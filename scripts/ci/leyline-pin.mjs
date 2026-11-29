@@ -122,7 +122,8 @@ async function branchHead(github, repo) {
   }
 }
 
-// null: no Web CI run that was not cancelled exists for the sha; true: one is queued or running.
+// null: no dispatched Web CI run that was not cancelled exists for the sha; true: one is
+// queued or running. The pull request's own runs wait for approval and never test it.
 async function ciState(github, repo, sha) {
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo,
@@ -131,7 +132,11 @@ async function ciState(github, repo, sha) {
     per_page: 20,
   })
   const runs = data.workflow_runs.filter(
-    (run) => run.head_sha === sha && run.conclusion !== 'cancelled',
+    (run) =>
+      run.head_sha === sha &&
+      run.event === 'workflow_dispatch' &&
+      run.head_branch === PIN_BRANCH &&
+      run.conclusion !== 'cancelled',
   )
   if (!runs.length) {
     return null
@@ -241,17 +246,32 @@ export async function updatePin(github, context, core) {
       parents: [mainSha],
     })
     if (head) {
-      await github.rest.git.updateRef({
-        ...repo,
-        ref: `heads/${PIN_BRANCH}`,
-        sha: commit.sha,
-        force: true,
-      })
+      // Compare-and-swap: a commit pushed since `head` was read keeps the branch.
+      const { data: repository } = await github.rest.repos.get(repo)
+      try {
+        await github.graphql(
+          `mutation($repositoryId: ID!, $name: GitRefname!, $before: GitObjectID!, $after: GitObjectID!) {
+            updateRefs(input: { repositoryId: $repositoryId, refUpdates: [{ name: $name, beforeOid: $before, afterOid: $after, force: true }] }) { clientMutationId }
+          }`,
+          {
+            repositoryId: repository.node_id,
+            name: `refs/heads/${PIN_BRANCH}`,
+            before: head,
+            after: commit.sha,
+          },
+        )
+      } catch (error) {
+        if ((await branchHead(github, repo)) !== head) {
+          return false
+        }
+        throw error
+      }
     } else {
       await github.rest.git.createRef({ ...repo, ref: `refs/heads/${PIN_BRANCH}`, sha: commit.sha })
     }
     head = commit.sha
     ciActive = null
+    return true
   }
 
   switch (action) {
@@ -312,8 +332,9 @@ export async function updatePin(github, context, core) {
       break
     case 'open':
     case 'update': {
-      if (!fresh) {
-        await rebuild()
+      if (!fresh && !(await rebuild())) {
+        summary.addRaw(`${PIN_BRANCH} moved while this run rebuilt it; the next run decides again.`)
+        break
       }
       let number = pull?.number
       if (pull) {

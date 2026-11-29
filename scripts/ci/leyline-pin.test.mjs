@@ -80,6 +80,13 @@ test('range entries group commits by merged Leyline pull request', async () => {
   assert.match(body, /## Evidence\n\n- Claim:/)
 })
 
+const dispatched = (run) => ({
+  head_sha: sha('d'),
+  event: 'workflow_dispatch',
+  head_branch: PIN_BRANCH,
+  ...run,
+})
+
 function fakeGithub({
   branch = null,
   ahead = [],
@@ -88,6 +95,7 @@ function fakeGithub({
   branchPin = sha('a'),
   runs = [],
   range = 'ahead',
+  movedTo = null,
 }) {
   const calls = []
   const record =
@@ -96,8 +104,18 @@ function fakeGithub({
       calls.push([name, args])
       return { data: typeof result === 'function' ? result(args) : result }
     }
+  let head = branch
   const github = {
     paginate: async () => [],
+    // updateRefs fails when the branch is no longer at beforeOid.
+    graphql: async (query, variables) => {
+      if (movedTo) {
+        head = movedTo
+        throw new Error('ref update rejected')
+      }
+      calls.push(['updateRef', variables])
+      return {}
+    },
     rest: {
       repos: {
         // Forge Web main is sha('c') pinning sha('a'); Leyline main is sha('b').
@@ -123,18 +141,18 @@ function fakeGithub({
               },
         }),
         listPullRequestsAssociatedWithCommit: async () => ({ data: [] }),
+        get: async () => ({ data: { node_id: 'R_web' } }),
       },
       git: {
         getRef: async () => {
-          if (!branch) {
+          if (!head) {
             throw Object.assign(new Error('missing'), { status: 404 })
           }
-          return { data: { object: { sha: branch } } }
+          return { data: { object: { sha: head } } }
         },
         createTree: record('createTree', { sha: sha('e') }),
         createCommit: record('createCommit', { sha: sha('f') }),
         createRef: record('createRef'),
-        updateRef: record('updateRef'),
       },
       pulls: {
         list: async () => ({ data: pulls }),
@@ -181,15 +199,35 @@ test('an updater-owned pin pull request is rebuilt in place', async () => {
     branch: sha('d'),
     ahead: [pinCommit],
     pulls: [{ number: 4 }],
-    runs: [{ head_sha: sha('d'), status: 'completed' }],
+    runs: [dispatched({ status: 'completed' })],
   })
   assert.equal(await updatePin(github, context, core), 'update')
   assert.deepEqual(
     calls.map(([name]) => name),
     ['createTree', 'createCommit', 'updateRef', 'updatePull', 'dispatch'],
   )
-  assert.equal(calls[2][1].force, true)
+  assert.deepEqual(calls[2][1], {
+    repositoryId: 'R_web',
+    name: `refs/heads/${PIN_BRANCH}`,
+    before: sha('d'),
+    after: sha('f'),
+  })
   assert.equal(calls[3][1].pull_number, 4)
+})
+
+test('a commit pushed while the pin is rebuilt keeps the branch and stops the run', async () => {
+  const { github, calls } = fakeGithub({
+    branch: sha('d'),
+    ahead: [pinCommit],
+    pulls: [{ number: 4 }],
+    runs: [dispatched({ status: 'completed' })],
+    movedTo: sha('9'),
+  })
+  await updatePin(github, context, core)
+  assert.deepEqual(
+    calls.map(([name]) => name),
+    ['createTree', 'createCommit'],
+  )
 })
 
 test('a newer Forge Web main rebuilds a pin pull request whose Leyline pin is current', async () => {
@@ -200,7 +238,7 @@ test('a newer Forge Web main rebuilds a pin pull request whose Leyline pin is cu
     pulls: [{ number: 4 }],
     branchPin: sha('b'),
   }
-  const finished = [{ head_sha: sha('d'), status: 'completed', conclusion: 'success' }]
+  const finished = [dispatched({ status: 'completed', conclusion: 'success' })]
   const stale = fakeGithub({ ...current, behind: 2, runs: finished })
   assert.equal(await updatePin(stale.github, context, core), 'update')
   assert.equal(stale.calls[2][0], 'updateRef')
@@ -219,12 +257,18 @@ test('a newer Forge Web main rebuilds a pin pull request whose Leyline pin is cu
     [['updatePull', 'Pin Leyline main bbbbbbb']],
   )
 
-  const cancelled = fakeGithub({ ...current, runs: [{ ...finished[0], conclusion: 'cancelled' }] })
-  assert.equal(await updatePin(cancelled.github, context, core), 'dispatch')
-  assert.deepEqual(
-    cancelled.calls.map(([name]) => name),
-    ['updatePull', 'dispatch'],
-  )
+  // Only dispatched runs count: the pull request's own runs wait for approval.
+  for (const runs of [
+    [{ ...finished[0], conclusion: 'cancelled' }],
+    [{ ...finished[0], event: 'pull_request', conclusion: 'action_required' }],
+  ]) {
+    const redispatch = fakeGithub({ ...current, runs })
+    assert.equal(await updatePin(redispatch.github, context, core), 'dispatch')
+    assert.deepEqual(
+      redispatch.calls.map(([name]) => name),
+      ['updatePull', 'dispatch'],
+    )
+  }
 })
 
 test('a pin branch with someone else’s commit is left alone with one comment', async () => {
