@@ -1,13 +1,24 @@
-import type { DamagePromptView } from '@engine/state/gre-state'
+import type { CardView, DamagePromptView } from '@engine/state/gre-state'
+import { ObjectIdentity, objectIdentityProps } from './ChoiceLabel'
 import type { DamageControls } from '@engine/runtime/prompts/family'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
+const cardIn = (cards: CardView[], id: number) => cards.find((card) => card.instanceId === id)
+
+/** A defending player has no card, even when a seat id equals some object's instance id. */
+const recipientCard = (
+  cards: CardView[],
+  assignment: { instanceId: number; isDefender: boolean },
+) => (assignment.isDefender ? undefined : cardIn(cards, assignment.instanceId))
+
 export function DamagePrompt({
   view,
   controls,
+  cards = [],
 }: {
   view: DamagePromptView
+  cards?: CardView[]
   controls: DamageControls | null
 }) {
   return (
@@ -22,7 +33,10 @@ export function DamagePrompt({
               data-grp-id={assigner.grpId || undefined}
               data-damage-assigner-id={assigner.instanceId}
             >
-              <strong>{assigner.name}</strong>{' '}
+              <strong>
+                {assigner.name}
+                <ObjectIdentity card={cardIn(cards, assigner.instanceId)} />
+              </strong>{' '}
               <small>
                 {assigner.assignedTotal}/{assigner.totalDamage} damage assigned
                 {assigner.canIgnoreBlockers ? ' · trample' : ''}
@@ -37,7 +51,10 @@ export function DamagePrompt({
                   data-assigned-damage={assignment.assignedDamage}
                 >
                   <div>
-                    <span>{assignment.name}</span>{' '}
+                    <span>
+                      {assignment.name}
+                      <ObjectIdentity card={recipientCard(cards, assignment)} />
+                    </span>{' '}
                     <small>
                       {assignment.isDefender ? 'defender' : `lethal ${assignment.minDamage || 0}`}
                       {assignment.maxDamage ? ` · max ${assignment.maxDamage}` : ''}
@@ -47,6 +64,7 @@ export function DamagePrompt({
                     <button
                       className={styles.target}
                       aria-label={`Remove 1 damage from ${assignment.name}`}
+                      {...objectIdentityProps(recipientCard(cards, assignment))}
                       onClick={() => controls?.adjust(assigner, assignment, -1)}
                       disabled={!controls || view.waiting || assignment.assignedDamage <= 0}
                     >
@@ -56,6 +74,7 @@ export function DamagePrompt({
                     <button
                       className={styles.target}
                       aria-label={`Assign 1 damage to ${assignment.name}`}
+                      {...objectIdentityProps(recipientCard(cards, assignment))}
                       onClick={() => controls?.adjust(assigner, assignment, 1)}
                       disabled={
                         !controls ||

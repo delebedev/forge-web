@@ -115,6 +115,8 @@ test('same-named choices mark the token copy and leave the original unmarked', (
   expect(originalButton).not.toContain('Token')
   expect(originalButton).not.toContain('Copy')
   expect(copyButton).toContain('Token copy')
+  expect(copyButton).toContain('aria-description="Token copy"')
+  expect(originalButton).not.toContain('aria-description')
 })
 
 test('static choices do not inspect an unrelated card with the same numeric id', () => {

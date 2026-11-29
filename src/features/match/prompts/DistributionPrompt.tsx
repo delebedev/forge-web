@@ -1,14 +1,19 @@
 /** Allocation controls use IDs bound to the displayed interaction, never stale rows. */
-import type { DistributionPromptView } from '@engine/state/gre-state'
+import type { CardView, DistributionPromptView } from '@engine/state/gre-state'
+import { ObjectIdentity, objectIdentityProps } from './ChoiceLabel'
 import type { DistributionControls } from '@engine/runtime/prompts/family'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
+const cardIn = (cards: CardView[], id: number) => cards.find((card) => card.instanceId === id)
+
 export function DistributionPrompt({
   view,
   controls,
+  cards = [],
 }: {
   view: DistributionPromptView
+  cards?: CardView[]
   controls: DistributionControls | null
 }) {
   const total = view.distributionCandidates.reduce((sum, candidate) => sum + candidate.amount, 0)
@@ -23,11 +28,15 @@ export function DistributionPrompt({
               data-instance-id={candidate.instanceId}
               data-grp-id={candidate.grpId || undefined}
             >
-              <span>{candidate.name}</span>
+              <span>
+                {candidate.name}
+                <ObjectIdentity card={cardIn(cards, candidate.instanceId)} />
+              </span>
               <div className={styles.damageControls}>
                 <button
                   className={styles.target}
                   aria-label={`Remove 1 from ${candidate.name}`}
+                  {...objectIdentityProps(cardIn(cards, candidate.instanceId))}
                   onClick={() => controls?.adjust(candidate.instanceId, -1)}
                   disabled={!controls || view.waiting || candidate.amount <= candidate.minAmount}
                 >
@@ -37,6 +46,7 @@ export function DistributionPrompt({
                 <button
                   className={styles.target}
                   aria-label={`Assign 1 to ${candidate.name}`}
+                  {...objectIdentityProps(cardIn(cards, candidate.instanceId))}
                   onClick={() => controls?.adjust(candidate.instanceId, 1)}
                   disabled={!controls || view.waiting || total >= view.maxSelect}
                 >

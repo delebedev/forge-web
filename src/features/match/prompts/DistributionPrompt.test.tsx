@@ -83,3 +83,40 @@ test('allocation renderer uses bound IDs and respects minima, total limits and s
   expect(html).toContain('data-grp-id="211"')
   expect(html).toContain('aria-label="2 assigned"')
 })
+
+test('same-named distribution rows mark the token copy on its row and controls', () => {
+  const copy = {
+    instanceId: 111,
+    grpId: 210,
+    name: 'Coral Merfolk',
+    typeLine: '',
+    manaCost: '',
+    powerToughness: '',
+    imageUrl: '',
+    tapped: false,
+    attacking: false,
+    playableLand: false,
+    playableSpell: false,
+    playableActivation: false,
+    controllerSeatId: 1,
+    objectType: 2,
+    copy: true,
+  }
+  const html = renderToStaticMarkup(
+    <DistributionPrompt
+      view={{
+        ...view,
+        distributionCandidates: [
+          { instanceId: 110, grpId: 210, name: 'Coral Merfolk', amount: 1, minAmount: 1 },
+          { instanceId: 111, grpId: 210, name: 'Coral Merfolk', amount: 2, minAmount: 1 },
+        ],
+      }}
+      controls={null}
+      cards={[copy]}
+    />,
+  )
+  const [original, copied] = html.split('data-instance-id=').slice(1)
+  expect(original).not.toContain('Token copy')
+  expect(copied).toContain('>Token copy</small>')
+  expect(copied).toContain('aria-label="Assign 1 to Coral Merfolk" aria-description="Token copy"')
+})

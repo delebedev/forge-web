@@ -1,6 +1,6 @@
 import type { CardView, SearchPromptView } from '@engine/state/gre-state'
 import type { SearchControls } from '@engine/runtime/prompts/family'
-import { ChoiceLabel } from './ChoiceLabel'
+import { ChoiceLabel, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
@@ -50,6 +50,7 @@ export function SearchPrompt({
                       data-grp-id={candidate.grpId || undefined}
                       data-zone-type={candidate.zoneType || undefined}
                       aria-pressed={candidate.selected}
+                      {...objectIdentityProps(card)}
                       onClick={() => controls?.toggle(candidate.instanceId)}
                       disabled={!controls || view.waiting || !candidate.sought}
                     >

@@ -3,7 +3,7 @@ import type { CardView, SelectionPromptView } from '@engine/state/gre-state'
 import type { SelectionControls } from '@engine/runtime/prompts/family'
 import { TextField } from '@shared/ui/Field'
 import { matchesCardName } from '@shared/cards/card-search'
-import { ChoiceLabel } from './ChoiceLabel'
+import { ChoiceLabel, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
@@ -67,37 +67,31 @@ function SelectionContents({
               No matching choices. Clear the filter to see all choices.
             </p>
           )}
-          {candidates.map((candidate) => (
-            <button
-              key={candidate.instanceId}
-              className={cx(styles.target, candidate.selected && styles.selected)}
-              data-choice-id={candidate.instanceId}
-              data-instance-id={candidate.staticChoice ? undefined : candidate.instanceId}
-              data-grp-id={candidate.grpId || undefined}
-              data-zone-type={candidate.zoneType || undefined}
-              aria-pressed={candidate.selected}
-              onClick={controls ? () => controls.toggle(candidate) : undefined}
-              aria-disabled={!controls || view.waiting}
-              disabled={
-                (!controls &&
-                  (candidate.staticChoice ||
-                    !cards.some((card) => card.instanceId === candidate.instanceId))) ||
-                Boolean(controls && view.waiting)
-              }
-            >
-              <ChoiceLabel
-                card={
-                  candidate.staticChoice
-                    ? undefined
-                    : cards.find((card) => card.instanceId === candidate.instanceId)
-                }
-                selected={candidate.selected}
+          {candidates.map((candidate) => {
+            const card = candidate.staticChoice
+              ? undefined
+              : cards.find((card) => card.instanceId === candidate.instanceId)
+            return (
+              <button
+                key={candidate.instanceId}
+                className={cx(styles.target, candidate.selected && styles.selected)}
+                data-choice-id={candidate.instanceId}
+                data-instance-id={candidate.staticChoice ? undefined : candidate.instanceId}
+                data-grp-id={candidate.grpId || undefined}
+                data-zone-type={candidate.zoneType || undefined}
+                aria-pressed={candidate.selected}
+                {...objectIdentityProps(card)}
+                onClick={controls ? () => controls.toggle(candidate) : undefined}
+                aria-disabled={!controls || view.waiting}
+                disabled={(!controls && !card) || Boolean(controls && view.waiting)}
               >
-                {candidate.name}
-                {candidate.weight == null ? '' : ` · ${candidate.weight} toward total`}
-              </ChoiceLabel>
-            </button>
-          ))}
+                <ChoiceLabel card={card} selected={candidate.selected}>
+                  {candidate.name}
+                  {candidate.weight == null ? '' : ` · ${candidate.weight} toward total`}
+                </ChoiceLabel>
+              </button>
+            )
+          })}
         </div>
       </div>
       <div className={styles.promptFooter}>

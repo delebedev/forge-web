@@ -1,6 +1,6 @@
 import type { CardView, TargetPromptView } from '@engine/state/gre-state'
 import type { TargetControls } from '@engine/runtime/prompts/family'
-import { ChoiceLabel } from './ChoiceLabel'
+import { ChoiceLabel, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
@@ -39,6 +39,7 @@ export function TargetPrompt({
               data-legal-action={target.legalAction}
               data-grp-id={target.grpId || undefined}
               aria-pressed={target.selected}
+              {...objectIdentityProps(cardFor(target.targetInstanceId))}
               onClick={controls ? () => void controls.choose(target) : undefined}
               aria-disabled={!controls || view.waiting}
               disabled={

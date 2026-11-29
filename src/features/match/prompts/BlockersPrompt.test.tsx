@@ -101,9 +101,11 @@ test('blocker groups and attacker rows mark token copies and unlabelled tokens',
     />,
   )
   const [heading, ...rows] = html.split('<button')
-  expect(heading).toContain('Token copy')
+  expect(heading).toContain('aria-label="Creature, Token copy blocking choices"')
+  expect(heading).toContain('>Token copy</small></strong>')
   const row = (id: number) => rows.find((part) => part.includes(`data-instance-id="${id}"`))!
   expect(row(original.instanceId)).not.toContain('Token')
   expect(row(token.instanceId)).toContain('>Token<')
+  expect(row(token.instanceId)).toContain('aria-description="Token"')
   expect(row(spirit.instanceId)).not.toContain('>Token<')
 })
