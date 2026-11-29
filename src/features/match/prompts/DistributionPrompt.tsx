@@ -7,6 +7,10 @@ import styles from './PromptDock.module.css'
 
 const cardIn = (cards: CardView[], id: number) => cards.find((card) => card.instanceId === id)
 
+/** A player recipient has no card, even when its seat id equals some object's instance id. */
+const recipientCard = (cards: CardView[], candidate: { instanceId: number; isPlayer?: boolean }) =>
+  candidate.isPlayer ? undefined : cardIn(cards, candidate.instanceId)
+
 export function DistributionPrompt({
   view,
   controls,
@@ -30,13 +34,13 @@ export function DistributionPrompt({
             >
               <span>
                 {candidate.name}
-                <ObjectIdentity card={cardIn(cards, candidate.instanceId)} />
+                <ObjectIdentity card={recipientCard(cards, candidate)} />
               </span>
               <div className={styles.damageControls}>
                 <button
                   className={styles.target}
                   aria-label={`Remove 1 from ${candidate.name}`}
-                  {...objectIdentityProps(cardIn(cards, candidate.instanceId))}
+                  {...objectIdentityProps(recipientCard(cards, candidate))}
                   onClick={() => controls?.adjust(candidate.instanceId, -1)}
                   disabled={!controls || view.waiting || candidate.amount <= candidate.minAmount}
                 >
@@ -46,7 +50,7 @@ export function DistributionPrompt({
                 <button
                   className={styles.target}
                   aria-label={`Assign 1 to ${candidate.name}`}
-                  {...objectIdentityProps(cardIn(cards, candidate.instanceId))}
+                  {...objectIdentityProps(recipientCard(cards, candidate))}
                   onClick={() => controls?.adjust(candidate.instanceId, 1)}
                   disabled={!controls || view.waiting || total >= view.maxSelect}
                 >

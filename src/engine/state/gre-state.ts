@@ -367,6 +367,8 @@ export type DistributionCandidate = {
   instanceId: number
   grpId: number
   name: string
+  /** A player recipient, whose seat id may equal some object's instance id. Set only when true. */
+  isPlayer?: boolean
   amount: number
   minAmount: number
 }
