@@ -154,7 +154,7 @@ jobs:
                 echo "The review target $prev..$head holds the commits pushed since the last complete review of this pull request, which reviewed $prev. Review that range and the code it directly affects; the rest of the pull request was reviewed already."
                 echo "A problem that was already in the code at $prev, which the new commits neither cause nor change, is one the earlier review missed. Post it only when it is a real defect, and start its comment with \`Advisory (previously missed):\` before the severity word. Problems that the new commits cause, also on lines they leave unchanged, are ordinary findings."
               fi
-              echo "Earlier review threads on this pull request, with replies and whether each is resolved or outdated, are in $DIR/threads.json. Do not post a finding that an earlier thread already raises, whatever its state: another step follows those threads up."
+              echo "Earlier review threads on this pull request, with replies and whether each is resolved or outdated, are in $DIR/threads.json. Do not post a finding that an earlier thread already raises, whatever its state: another step follows those threads up. The one exception is a problem that a resolved thread records as fixed and that the new commits bring back: post it as a new finding."
             } > "$DIR/system-prompt.md"
             echo "review_args=--add-dir $DIR --append-system-prompt-file $DIR/system-prompt.md" >> "$GITHUB_OUTPUT"
           fi
