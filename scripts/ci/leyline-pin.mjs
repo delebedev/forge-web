@@ -319,14 +319,15 @@ export async function updatePin(github, context, core) {
         await github.rest.pulls.update({ ...repo, pull_number: number, title, body: await body() })
       } else {
         // Opening before dispatching keeps a failed creation from restarting Web CI on every poll.
-        const { data: created } = await github.rest.pulls.create({
-          ...repo,
-          head: PIN_BRANCH,
-          base: 'main',
-          title,
-          body: await body(),
-        })
-        number = created.number
+        const created = await github.rest.pulls
+          .create({ ...repo, head: PIN_BRANCH, base: 'main', title, body: await body() })
+          .catch((error) => {
+            if (error.status === 403) {
+              error.message = `${error.message} Enable "Allow GitHub Actions to create and approve pull requests" under Settings > Actions > General.`
+            }
+            throw error
+          })
+        number = created.data.number
       }
       // Pushes made with the job token start no pull_request runs; a dispatched
       // run reports its checks, including the required gate, on the same head.
