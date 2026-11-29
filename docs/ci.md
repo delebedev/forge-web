@@ -49,6 +49,33 @@ long-soak CI checks are absent; run exploratory gameplay when investigating a sp
 Draft runs in the product browser suite; Sealed remains
 parked without an active browser journey.
 
+## Leyline pin
+
+The Leyline pin workflow (`.github/workflows/leyline-pin.yml`) polls Leyline
+main every 15 minutes. When main's `leyline` pin is behind it, the workflow
+keeps one open pull request, `Pin Leyline main <sha>`, on `automation/leyline-pin`.
+Each update rebuilds that branch as one commit on current main and lists the
+Leyline pull requests in the range. A Forge Web main merge also rebuilds it, so
+the pull request always tests current main. Polling needs no credential in Leyline.
+
+Pushes by the job token leave the pull request's own Web CI waiting for
+approval, so the workflow dispatches a full Web CI run on the branch instead.
+The pull request's checks omit dispatched runs, so that run's gate job also
+posts its result as a `CI gate` commit status on the head, which satisfies the
+required check. The pull request still shows the unapproved run; leave it. While a run is still in progress, the next Leyline
+commit waits for the following poll instead of cancelling it. After a squash
+merge, main reuses that dispatched run's proof when the tree is unchanged.
+
+The workflow rewrites the branch only while it holds the workflow's own single
+commit. A coupled fix pushed onto the branch stops updates and leaves one
+comment per Leyline commit; merge the pull request, or close it and delete the branch, to resume. The
+workflow closes its own pull request once main already pins Leyline main, or
+pins a Leyline commit that is not on Leyline main; the latter also warns until
+main pins a Leyline main commit again. Closing the workflow's own pull request
+is not a pause: the next poll reopens one from the same branch.
+
+Release starts by merging the latest green pin pull request.
+
 ## PR browser proof
 
 `scripts/ci/ci_scope.py` decides from the changed paths which jobs run and the

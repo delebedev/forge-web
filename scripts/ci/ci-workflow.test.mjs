@@ -218,3 +218,22 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
     assert.equal(gradle.with['cache-read-only'], "${{ github.ref != 'refs/heads/main' }}")
   }
 })
+
+test('dispatched Web CI on the Leyline pin branch reports its gate as a commit status', () => {
+  const gate = workflow.jobs.gate
+  assert.equal(gate.permissions.statuses, 'write')
+  const report = gate.steps.find(
+    (step) => step.name === 'Report the gate to the Leyline pin pull request',
+  )
+  assert.equal(
+    report.if,
+    "${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/automation/leyline-pin' }}",
+  )
+  assert.equal(
+    report.env.STATE,
+    "${{ steps.verify.outcome == 'success' && 'success' || 'failure' }}",
+  )
+  assert.match(report.run, /context='CI gate'/)
+  const verify = gate.steps.findIndex((step) => step.id === 'verify')
+  assert.ok(verify >= 0 && verify < gate.steps.indexOf(report))
+})

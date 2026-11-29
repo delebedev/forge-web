@@ -156,6 +156,33 @@ test('reuse lookup accepts only successful runs of the merged internal PR head',
   assert.equal(queries, 1)
 })
 
+test('reuse lookup accepts a dispatched run of the merged PR head but not a push run', async () => {
+  for (const [event, expected] of [
+    ['workflow_dispatch', 7],
+    ['push', null],
+  ]) {
+    const { github } = stackLookup()
+    github.rest.repos.listPullRequestsAssociatedWithCommit = async () => ({
+      data: [
+        {
+          merged_at: 'today',
+          merge_commit_sha: sha,
+          base: { ref: 'main' },
+          head: { sha: tree, repo: { full_name: 'owner/web' } },
+        },
+      ],
+    })
+    github.rest.actions.listWorkflowRuns = async () => ({
+      data: {
+        workflow_runs: [
+          { id: 7, head_sha: tree, event, status: 'completed', conclusion: 'success' },
+        ],
+      },
+    })
+    assert.equal(await findPrRun(github, context), expected)
+  }
+})
+
 function stackLookup(overrides = {}) {
   const bottom = {
     number: 314,

@@ -32,7 +32,7 @@ jobs:
           node-version: 24
       - name: Check CI and release selection
         run: |-
-          node --test scripts/ci/ci-proof.test.mjs scripts/ci/runtime-artifact.test.mjs
+          node --test scripts/ci/ci-proof.test.mjs scripts/ci/leyline-pin.test.mjs scripts/ci/runtime-artifact.test.mjs
           for group in build ci release; do python3 -m unittest discover -s "scripts/$group" -p "test_*.py"; done
       - name: Find successful merged PR run
         id: candidate
@@ -597,11 +597,16 @@ jobs:
       - browser-local
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      statuses: write
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
       - name: Verify required jobs and record tested tree
+        id: verify
         env:
           JOBS: ${{ toJSON(needs) }}
           RUN_TESTS: ${{ needs.changes.outputs.run-tests }}
@@ -633,3 +638,12 @@ jobs:
           path: ${{ runner.temp }}/ci-proof.json
           overwrite: true
           retention-days: 30
+      # The Leyline pin pull request leaves dispatched runs out of its checks, so
+      # its required gate arrives as a commit status on the tested head.
+      - name: Report the gate to the Leyline pin pull request
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/automation/leyline-pin' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ steps.verify.outcome == 'success' && 'success' || 'failure' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$STATE" -f context='CI gate' -f target_url="$RUN_URL" -f description='Web CI dispatched by the Leyline pin workflow'
