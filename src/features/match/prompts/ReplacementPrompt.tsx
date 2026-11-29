@@ -26,6 +26,7 @@ export function ReplacementPrompt({
           >
             <ChoiceLabel
               card={cards.find((card) => card.instanceId === candidate.sourceInstanceId)}
+              identity={false}
             >
               {candidate.name}
             </ChoiceLabel>

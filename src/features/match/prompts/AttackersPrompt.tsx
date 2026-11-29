@@ -1,6 +1,6 @@
 import type { CardView, AttackersPromptView } from '@engine/state/gre-state'
 import type { AttackerControls } from '@engine/runtime/prompts/family'
-import { ChoiceLabel } from './ChoiceLabel'
+import { ChoiceLabel, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
@@ -27,6 +27,7 @@ export function AttackersPrompt({
               data-instance-id={attacker.attackerInstanceId}
               data-grp-id={attacker.grpId || undefined}
               aria-pressed={attacker.selected}
+              {...objectIdentityProps(cardFor(attacker.attackerInstanceId))}
               onClick={controls ? () => void controls.choose(attacker) : undefined}
               aria-disabled={!controls || view.waiting}
               disabled={

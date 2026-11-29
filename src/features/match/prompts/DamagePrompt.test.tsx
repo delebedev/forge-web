@@ -1,3 +1,4 @@
+import { createFixture } from '../catalogue/fixture-builder'
 import { viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { bindingFor, promptHarness } from '@engine/testing/prompt-test-harness'
@@ -83,4 +84,36 @@ test('damage rows label lethal thresholds without claiming an unconditional mini
   expect(buttons(DamagePrompt({ view: b.view, controls: b.controls })).at(-1)!.props.disabled).toBe(
     false,
   )
+})
+
+test('damage rows mark a token copy blocker beside its same-named original', () => {
+  const { card: makeCard } = createFixture()
+  const attacker = makeCard('Grizzly Bears')
+  const original = makeCard('Isamaru, Hound of Konda')
+  const copy = { ...makeCard('Isamaru, Hound of Konda'), objectType: 2, copy: true }
+  const h = promptHarness()
+  h.owner.applyFamilyRequest({
+    type: 30,
+    assignDamageReq: {
+      damageAssigners: [
+        {
+          instanceId: attacker.instanceId,
+          totalDamage: 2,
+          assignments: [
+            { instanceId: original.instanceId, minDamage: 2, assignedDamage: 0 },
+            { instanceId: copy.instanceId, minDamage: 2, assignedDamage: 0 },
+          ],
+        },
+      ],
+    },
+  })
+  const b = bindingFor(h.owner, 'assignDamage')
+  const html = renderToStaticMarkup(
+    <DamagePrompt view={b.view} controls={b.controls} cards={[attacker, original, copy]} />,
+  )
+  const row = (id: number) =>
+    html.split(`data-damage-recipient-id="${id}"`)[1]!.split('</button></div></div>')[0]!
+  expect(row(original.instanceId)).not.toContain('Token copy')
+  expect(row(copy.instanceId)).toContain('>Token copy</small>')
+  expect(row(copy.instanceId)).toContain('aria-description="Token copy"')
 })

@@ -1,13 +1,18 @@
-import type { PaymentPromptView } from '@engine/state/gre-state'
+import type { CardView, PaymentPromptView } from '@engine/state/gre-state'
+import { ObjectIdentity, objectIdentityProps } from './ChoiceLabel'
 import type { PaymentControls } from '@engine/runtime/prompts/family'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
+const cardIn = (cards: CardView[], id: number) => cards.find((card) => card.instanceId === id)
+
 export function PaymentPrompt({
   view,
   controls,
+  cards = [],
 }: {
   view: PaymentPromptView
+  cards?: CardView[]
   controls: PaymentControls | null
 }) {
   return (
@@ -22,11 +27,15 @@ export function PaymentPrompt({
                 data-instance-id={candidate.instanceId}
                 data-grp-id={candidate.grpId || undefined}
               >
-                <span>{candidate.name}</span>
+                <span>
+                  {candidate.name}
+                  <ObjectIdentity card={cardIn(cards, candidate.instanceId)} />
+                </span>
                 <div className={styles.damageControls}>
                   <button
                     className={styles.target}
                     aria-label={`Remove one fewer counter from ${candidate.name}`}
+                    {...objectIdentityProps(cardIn(cards, candidate.instanceId))}
                     onClick={() => controls?.adjust(candidate, -1)}
                     disabled={!controls || view.waiting || candidate.amount <= candidate.minAmount}
                   >
@@ -40,6 +49,7 @@ export function PaymentPrompt({
                   <button
                     className={styles.target}
                     aria-label={`Remove one counter from ${candidate.name}`}
+                    {...objectIdentityProps(cardIn(cards, candidate.instanceId))}
                     onClick={() => controls?.adjust(candidate, 1)}
                     disabled={
                       !controls ||
@@ -69,8 +79,12 @@ export function PaymentPrompt({
                 data-ability-grp-id={candidate.abilityGrpId || undefined}
                 onClick={() => void controls?.pay(candidate)}
                 disabled={!controls || view.waiting}
+                {...objectIdentityProps(cardIn(cards, candidate.instanceId))}
               >
-                {candidate.name}
+                <span>
+                  {candidate.name}
+                  <ObjectIdentity card={cardIn(cards, candidate.instanceId)} described />
+                </span>
               </button>
             ))}
           </div>

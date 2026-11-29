@@ -92,6 +92,7 @@ export function PromptDock({
       ) : prompt.kind === 'assignDamage' ? (
         <DamagePrompt
           view={prompt}
+          cards={cards}
           controls={
             binding?.kind === 'assignDamage' && binding.view === prompt ? binding.controls : null
           }
@@ -130,6 +131,7 @@ export function PromptDock({
       ) : prompt.kind === 'payCosts' ? (
         <PaymentPrompt
           view={prompt}
+          cards={cards}
           controls={
             binding?.kind === 'payCosts' && binding.view === prompt ? binding.controls : null
           }
@@ -185,6 +187,7 @@ export function PromptDock({
       ) : prompt.kind === 'distribution' ? (
         <DistributionPrompt
           view={prompt}
+          cards={cards}
           controls={
             binding?.kind === 'distribution' && binding.view === prompt ? binding.controls : null
           }

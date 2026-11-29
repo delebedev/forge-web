@@ -1,3 +1,4 @@
+import { createFixture } from '../catalogue/fixture-builder'
 import { bindingFor, encodedPromptHarness } from '@engine/testing/prompt-test-harness'
 import { buttons } from './prompt-renderer-test-helpers'
 import { expect, test } from 'bun:test'
@@ -85,4 +86,37 @@ test('bound payment finish does not require a selection-ready flag', () => {
     />,
   )
   expect(html.match(/<button[^>]*>Done paying<\/button>/)?.[0]).not.toContain('disabled')
+})
+
+test('counter sources mark a token copy beside its same-named original', () => {
+  const { card: makeCard } = createFixture()
+  const original = makeCard('Hopeful Initiate')
+  const copy = { ...makeCard('Hopeful Initiate'), objectType: 2, copy: true }
+  const candidate = (id: number) => ({
+    interactionKey: 16,
+    instanceId: id,
+    grpId: original.grpId,
+    name: 'Hopeful Initiate',
+    minAmount: 0,
+    maxAmount: 1,
+    amount: 0,
+  })
+  const html = renderToStaticMarkup(
+    <PaymentPrompt
+      view={{
+        interactionKey: 16,
+        kind: 'payCosts',
+        message: 'Remove counters',
+        amountToGather: 1,
+        canSubmit: false,
+        gatherCounterCandidates: [candidate(original.instanceId), candidate(copy.instanceId)],
+      }}
+      controls={null}
+      cards={[original, copy]}
+    />,
+  )
+  const [first, second] = html.split('data-instance-id=').slice(1)
+  expect(first).not.toContain('Token copy')
+  expect(second).toContain('>Token copy</small>')
+  expect(second).toContain('aria-description="Token copy"')
 })

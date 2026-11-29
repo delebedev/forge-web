@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from 'react-dom/server'
 import { createFixture } from '../catalogue/fixture-builder'
 import { expect, test } from 'bun:test'
 import { bindingFor, promptHarness } from '@engine/testing/prompt-test-harness'
@@ -84,4 +85,27 @@ test('read-only card rows remain focusable with no executable handler', () => {
   expect(row.props.onClick).toBeUndefined()
   expect(rows.at(-1)!.props.disabled).toBe(true)
   expect(h.sent).toEqual([])
+})
+
+test('a token copy attacker keeps its exact name and carries the marker as a description', () => {
+  const { card: makeCard } = createFixture()
+  const copy = { ...makeCard('Isamaru, Hound of Konda'), objectType: 2, copy: true }
+  const h = promptHarness()
+  h.owner.applyFamilyRequest({
+    type: 26,
+    declareAttackersReq: {
+      attackers: [
+        {
+          attackerInstanceId: copy.instanceId,
+          legalDamageRecipients: [{ type: 1, playerSystemSeatId: 2 }],
+        },
+      ],
+    },
+  })
+  const bound = bindingFor(h.owner, 'attackers')
+  const html = renderToStaticMarkup(
+    <AttackersPrompt view={bound.view} controls={bound.controls} cards={[copy]} />,
+  )
+  expect(html).toContain('aria-description="Token copy"')
+  expect(html).toContain('aria-hidden="true">Token copy</small>')
 })
