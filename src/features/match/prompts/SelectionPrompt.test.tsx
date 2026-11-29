@@ -86,6 +86,37 @@ test('weighted selections expose each candidate contribution', () => {
   expect(html).toContain('Coral Merfolk · 1 toward total')
 })
 
+test('same-named choices mark the token copy and leave the original unmarked', () => {
+  const { card: makeCard } = createFixture()
+  const original = makeCard('Arabella, Abandoned Doll')
+  const copy = { ...makeCard('Arabella, Abandoned Doll'), token: true, copy: true }
+  const candidate = (id: number) => ({
+    interactionKey: 40,
+    instanceId: id,
+    grpId: original.grpId,
+    name: 'Arabella, Abandoned Doll',
+    zoneType: 3,
+    selected: false,
+    staticChoice: false,
+  })
+  const html = renderToStaticMarkup(
+    <SelectionPrompt
+      view={{
+        interactionKey: 40,
+        kind: 'selectN',
+        message: 'Choose a legendary permanent to keep',
+        selectNCandidates: [candidate(original.instanceId), candidate(copy.instanceId)],
+      }}
+      cards={[original, copy]}
+      controls={controls}
+    />,
+  )
+  const [originalButton, copyButton] = html.split('<button').slice(1)
+  expect(originalButton).not.toContain('Token')
+  expect(originalButton).not.toContain('Copy')
+  expect(copyButton).toContain('Token copy')
+})
+
 test('static choices do not inspect an unrelated card with the same numeric id', () => {
   const { card: makeCard } = createFixture()
   const card = makeCard('Lightning Bolt')

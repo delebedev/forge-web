@@ -83,7 +83,7 @@ const meta = {
     },
     selectionVariant: {
       control: { type: 'inline-radio' },
-      options: ['text choices', 'card choices'],
+      options: ['text choices', 'card choices', 'legend rule'],
     },
     onLegalAction: { table: { disable: true } },
   },
@@ -273,6 +273,11 @@ export const Selection: Story = {
         await screen.findByRole('complementary', { name: 'Lightning Bolt inspection' }),
       ).toBeInTheDocument()
       await userEvent.unhover(choice)
+    } else if ((globals['selectionVariant'] ?? args.selectionVariant) === 'legend rule') {
+      const choices = canvasElement.querySelectorAll('[data-prompt="selectN"] [data-choice-id]')
+      await expect(choices).toHaveLength(2)
+      await expect(choices[0]).not.toHaveTextContent('Token')
+      await expect(choices[1]).toHaveTextContent('Token copy')
     } else {
       const choices = canvasElement.querySelectorAll('[data-prompt="selectN"] [data-choice-id]')
       await expect(choices).toHaveLength(3)
@@ -291,6 +296,10 @@ export const Selection: Story = {
         'card choices': {
           viewport: { width: 1440, height: 900 },
           selectionVariant: 'card choices',
+        },
+        'legend rule': {
+          viewport: { width: 1440, height: 900 },
+          selectionVariant: 'legend rule',
         },
       },
     },

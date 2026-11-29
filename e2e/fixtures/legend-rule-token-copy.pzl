@@ -1,0 +1,21 @@
+# Mechanic: a token copy of a legendary creature triggers the legend rule beside its original.
+# Forcing: Heat Shimmer copies the only creature, so both same-named permanents are offered.
+# AI behavior: no hand or battlefield, so no opposing choices intervene.
+# Failure modes: unmarked choices hide which candidate is the token copy; keeping the wrong one fails the probe.
+# Card roles: Isamaru is the original, Heat Shimmer creates the copy, Mountain proves continued play.
+# Protocol path: Cast, target, resolution, legend-rule SelectN, then a land play.
+[metadata]
+Name:Legend rule with a token copy
+Goal:Survive
+Turns:5
+Difficulty:Easy
+Description:Copy Isamaru with Heat Shimmer, keep the original, then play Mountain.
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+humanbattlefield=Isamaru, Hound of Konda|SummonSick:False;Mountain;Mountain;Mountain
+humanhand=Heat Shimmer;Mountain
+humanlibrary=Mountain;Mountain;Mountain;Mountain;Mountain
+ailibrary=Forest;Forest;Forest;Forest;Forest
