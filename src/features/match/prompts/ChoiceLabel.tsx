@@ -29,7 +29,7 @@ export function choiceCard(
   id: number,
   { isPlayer = false }: { isPlayer?: boolean } = {},
 ): CardView | undefined {
-  return isPlayer ? undefined : cards.find((card) => card.instanceId === id)
+  return isPlayer ? undefined : cards.find((card) => card.instanceId === id || card.grpId === id)
 }
 
 /** A document-unique id for one row's marker within the displayed interaction. */
