@@ -58,9 +58,11 @@ Each update rebuilds that branch as one commit on current main and lists the
 Leyline pull requests in the range. A Forge Web main merge also rebuilds it, so
 the pull request always tests current main. Polling needs no credential in Leyline.
 
-The job token starts no `pull_request` runs, so the workflow dispatches Web CI
-on the branch. That full run reports its checks, including the required `CI gate`,
-on the pull request head. While a run is still in progress, the next Leyline
+Pushes by the job token leave the pull request's own Web CI waiting for
+approval, so the workflow dispatches a full Web CI run on the branch instead.
+The pull request's checks omit dispatched runs, so that run's gate job also
+posts its result as a `CI gate` commit status on the head, which satisfies the
+required check. The pull request still shows the unapproved run; leave it. While a run is still in progress, the next Leyline
 commit waits for the following poll instead of cancelling it. After a squash
 merge, main reuses that dispatched run's proof when the tree is unchanged.
 

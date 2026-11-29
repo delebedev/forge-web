@@ -191,6 +191,7 @@ export async function updatePin(github, context, core) {
   }
 
   const action = plan({ range: range.status, pull, owned, fresh, ciActive })
+  core.info(`Decision: ${action}`)
   const summary = core.summary
     .addHeading('Leyline pin')
     .addList([

@@ -153,6 +153,7 @@ function fakeGithub({
 
 const context = { repo: { owner: 'owner', repo: 'web' } }
 const core = {
+  info: () => {},
   warning: () => {},
   summary: {
     addHeading: () => core.summary,
