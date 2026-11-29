@@ -78,7 +78,7 @@ export function pinBody({ from, target, mainSha, pulls, direct, truncated }) {
     '## Review focus',
     '',
     'The Leyline pin workflow rebuilds this branch from main whenever Leyline main or Forge Web main moves.',
-    'A commit pushed by anyone else stops those updates until this pull request merges or closes.',
+    'A commit pushed by anyone else stops those updates until this pull request merges, or closes and its branch is deleted.',
   ].join('\n')
 }
 
@@ -208,6 +208,17 @@ export async function updatePin(github, context, core) {
       ...(await rangeEntries(github, range.commits)),
       truncated: range.total_commits > range.commits.length,
     })
+  // A run that failed after moving the branch leaves the previous title and range.
+  const refresh = async () => {
+    if (pull.title !== title) {
+      await github.rest.pulls.update({
+        ...repo,
+        pull_number: pull.number,
+        title,
+        body: await body(),
+      })
+    }
+  }
   const dispatch = () =>
     github.rest.actions.createWorkflowDispatch({
       ...repo,
@@ -259,6 +270,14 @@ export async function updatePin(github, context, core) {
       core.warning(
         `Main pins Leyline ${short(mainPin)}, which is not on Leyline main. Move the pin to a Leyline main commit by hand to resume.`,
       )
+      if (pull && owned) {
+        await github.rest.issues.createComment({
+          ...repo,
+          issue_number: pull.number,
+          body: `Main now pins Leyline \`${short(mainPin)}\`, which is not on Leyline main. Closing this pin pull request; the workflow opens a new one once main pins a Leyline main commit.`,
+        })
+        await github.rest.pulls.update({ ...repo, pull_number: pull.number, state: 'closed' })
+      }
       break
     case 'foreign':
       if (pull) {
@@ -277,6 +296,7 @@ export async function updatePin(github, context, core) {
       }
       break
     case 'current':
+      await refresh()
       summary.addRaw(
         `#${pull.number} already pins ${short(target)} on current main and has Web CI.`,
       )
@@ -285,6 +305,7 @@ export async function updatePin(github, context, core) {
       summary.addRaw(`Web CI is still running on ${short(head)}; a later run moves the pin.`)
       break
     case 'dispatch':
+      await refresh()
       await dispatch()
       summary.addRaw(`Started Web CI on ${short(head)}.`)
       break

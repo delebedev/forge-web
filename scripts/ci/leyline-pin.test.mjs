@@ -205,14 +205,24 @@ test('a newer Forge Web main rebuilds a pin pull request whose Leyline pin is cu
   assert.equal(stale.calls[2][0], 'updateRef')
 
   const fresh = fakeGithub({ ...current, runs: finished })
+  fresh.github.rest.pulls.list = async () => ({
+    data: [{ number: 4, title: 'Pin Leyline main bbbbbbb' }],
+  })
   assert.equal(await updatePin(fresh.github, context, core), 'current')
   assert.deepEqual(fresh.calls, [])
+
+  const retitled = fakeGithub({ ...current, runs: finished })
+  assert.equal(await updatePin(retitled.github, context, core), 'current')
+  assert.deepEqual(
+    retitled.calls.map(([name, args]) => [name, args.title]),
+    [['updatePull', 'Pin Leyline main bbbbbbb']],
+  )
 
   const cancelled = fakeGithub({ ...current, runs: [{ ...finished[0], conclusion: 'cancelled' }] })
   assert.equal(await updatePin(cancelled.github, context, core), 'dispatch')
   assert.deepEqual(
     cancelled.calls.map(([name]) => name),
-    ['dispatch'],
+    ['updatePull', 'dispatch'],
   )
 })
 

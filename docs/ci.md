@@ -67,8 +67,10 @@ merge, main reuses that dispatched run's proof when the tree is unchanged.
 The workflow rewrites the branch only while it holds the workflow's own single
 commit. A coupled fix pushed onto the branch stops updates and leaves one
 comment per Leyline commit; merge the pull request, or close it and delete the branch, to resume. The
-workflow closes its own pull request once main already pins Leyline main. When
-main pins a Leyline commit that is not on Leyline main, it only warns.
+workflow closes its own pull request once main already pins Leyline main, or
+pins a Leyline commit that is not on Leyline main; the latter also warns until
+main pins a Leyline main commit again. Closing the workflow's own pull request
+is not a pause: the next poll reopens one from the same branch.
 
 Release starts by merging the latest green pin pull request.
 
