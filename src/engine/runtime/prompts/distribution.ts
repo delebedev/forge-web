@@ -42,10 +42,12 @@ export function distributionPrompt(message: ProtoObject): PromptFamily | null {
       message: 'Distribute the amount',
       distributionCandidates: Array.from(amounts, ([instanceId, amount]) => {
         const grpId = context.tables.objects.get(instanceId)?.grpId ?? 0
+        const isPlayer = context.tables.players.has(instanceId)
         return {
           instanceId,
+          ...(isPlayer ? { isPlayer } : {}),
           grpId,
-          name: context.tables.players.has(instanceId)
+          name: isPlayer
             ? instanceId === context.viewerSeatId
               ? 'You'
               : 'Opponent'

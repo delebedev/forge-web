@@ -120,3 +120,37 @@ test('same-named distribution rows mark the token copy on its row and controls',
   expect(copied).toContain('>Token copy</small>')
   expect(copied).toContain('aria-label="Assign 1 to Coral Merfolk" aria-description="Token copy"')
 })
+
+test('a player recipient never takes the marker of an object sharing its id', () => {
+  const object = {
+    instanceId: 2,
+    grpId: 210,
+    name: 'Coral Merfolk',
+    typeLine: '',
+    manaCost: '',
+    powerToughness: '',
+    imageUrl: '',
+    tapped: false,
+    attacking: false,
+    playableLand: false,
+    playableSpell: false,
+    playableActivation: false,
+    controllerSeatId: 1,
+    objectType: 2,
+    copy: true,
+  }
+  const html = renderToStaticMarkup(
+    <DistributionPrompt
+      view={{
+        ...view,
+        distributionCandidates: [
+          { instanceId: 2, grpId: 0, name: 'Opponent', amount: 1, minAmount: 1, isPlayer: true },
+        ],
+      }}
+      controls={null}
+      cards={[object]}
+    />,
+  )
+  expect(html).not.toContain('Token copy')
+  expect(html).not.toContain('aria-description')
+})
