@@ -108,8 +108,16 @@ test('damage rows mark a token copy blocker beside its same-named original', () 
     },
   })
   const b = bindingFor(h.owner, 'assignDamage')
+  // The harness has no battlefield objects, so mark both recipients as creatures.
+  const view = {
+    ...b.view,
+    damageAssigners: b.view.damageAssigners.map((assigner) => ({
+      ...assigner,
+      assignments: assigner.assignments.map((row) => ({ ...row, isDefender: false })),
+    })),
+  }
   const html = renderToStaticMarkup(
-    <DamagePrompt view={b.view} controls={b.controls} cards={[attacker, original, copy]} />,
+    <DamagePrompt view={view} controls={b.controls} cards={[attacker, original, copy]} />,
   )
   const row = (id: number) =>
     html.split(`data-damage-recipient-id="${id}"`)[1]!.split('</button></div></div>')[0]!
