@@ -76,7 +76,7 @@ private fun CardRepository.forgeKeywordDefinitions(data: CardData?): List<String
         .orEmpty()
         .zip(data?.abilityKinds.orEmpty())
         .mapNotNull { (ability, kind) ->
-            findAbilityLocalization(ability.first)?.text.takeIf { kind == SlotKind.Keyword }
+            findAbilityLocalization(ability.first)?.declaration.takeIf { kind == SlotKind.Keyword }
         }.ifEmpty { data?.keywordNames.orEmpty() }
 
 fun forgeMechanicHelp(keywords: Iterable<String>): List<GreMechanicHelpDto> =
