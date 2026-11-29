@@ -89,7 +89,7 @@ test('weighted selections expose each candidate contribution', () => {
 test('same-named choices mark the token copy and leave the original unmarked', () => {
   const { card: makeCard } = createFixture()
   const original = makeCard('Arabella, Abandoned Doll')
-  const copy = { ...makeCard('Arabella, Abandoned Doll'), token: true, copy: true }
+  const copy = { ...makeCard('Arabella, Abandoned Doll'), objectType: 2, copy: true }
   const candidate = (id: number) => ({
     interactionKey: 40,
     instanceId: id,
