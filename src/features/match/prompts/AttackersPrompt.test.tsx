@@ -3,7 +3,7 @@ import { createFixture } from '../catalogue/fixture-builder'
 import { expect, test } from 'bun:test'
 import { bindingFor, promptHarness } from '@engine/testing/prompt-test-harness'
 import { AttackersPrompt } from './AttackersPrompt'
-import { buttons } from './prompt-renderer-test-helpers'
+import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 
 test('attacker renderer passes exact offered destinations and gates submit, waiting and read-only input', async () => {
   const h = promptHarness()
@@ -106,6 +106,6 @@ test('a token copy attacker keeps its exact name and carries the marker as a des
   const html = renderToStaticMarkup(
     <AttackersPrompt view={bound.view} controls={bound.controls} cards={[copy]} />,
   )
-  expect(html).toContain('aria-description="Token copy"')
-  expect(html).toContain('aria-hidden="true">Token copy</small>')
+  expect(describedMarkers(html)).toEqual(['Token copy'])
+  expect(html).not.toContain('aria-label')
 })

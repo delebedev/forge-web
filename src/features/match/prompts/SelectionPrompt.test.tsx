@@ -5,7 +5,7 @@ import type { SelectionPromptView } from '@engine/state/gre-state'
 import type { SelectionControls } from '@engine/runtime/prompts/family'
 import { createFixture } from '../catalogue/fixture-builder'
 import { SelectionPrompt } from './SelectionPrompt'
-import { buttons } from './prompt-renderer-test-helpers'
+import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 import { promptHarness, bindingFor } from '@engine/testing/prompt-test-harness'
 const controls: SelectionControls = {
   toggle: () => true,
@@ -115,8 +115,9 @@ test('same-named choices mark the token copy and leave the original unmarked', (
   expect(originalButton).not.toContain('Token')
   expect(originalButton).not.toContain('Copy')
   expect(copyButton).toContain('Token copy')
-  expect(copyButton).toContain('aria-description="Token copy"')
-  expect(originalButton).not.toContain('aria-description')
+  expect(describedMarkers(html)).toEqual(['Token copy'])
+  expect(copyButton).toContain('aria-describedby')
+  expect(originalButton).not.toContain('aria-describedby')
 })
 
 test('static choices do not inspect an unrelated card with the same numeric id', () => {

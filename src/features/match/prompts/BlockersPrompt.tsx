@@ -3,6 +3,8 @@ import type { BlockerControls } from '@engine/runtime/prompts/family'
 import {
   ChoiceLabel,
   ObjectIdentity,
+  choiceCard,
+  choiceIdentityId,
   objectIdentityLabel,
   objectIdentityProps,
 } from './ChoiceLabel'
@@ -23,7 +25,7 @@ export function BlockersPrompt({
       <div className={styles.promptBody}>
         <div className={cx(styles.targetList, styles.blockerList)}>
           {(view.blockers ?? []).map((blocker) => {
-            const blockerCard = cards.find((card) => card.instanceId === blocker.blockerInstanceId)
+            const blockerCard = choiceCard(cards, blocker.blockerInstanceId)
             const blockerIdentity = objectIdentityLabel(blockerCard)
             return (
               <div
@@ -38,37 +40,35 @@ export function BlockersPrompt({
                   {blocker.blockerName}
                   <ObjectIdentity card={blockerCard} />
                 </strong>
-                {blocker.attackers.map((attacker) => (
-                  <button
-                    key={attacker.attackerInstanceId}
-                    className={cx(styles.target, attacker.selected && styles.selected)}
-                    data-instance-id={attacker.attackerInstanceId}
-                    data-grp-id={attacker.grpId || undefined}
-                    aria-pressed={attacker.selected}
-                    {...objectIdentityProps(
-                      cards.find((card) => card.instanceId === attacker.attackerInstanceId),
-                    )}
-                    onClick={
-                      controls
-                        ? () => void controls.choose(blocker, attacker.attackerInstanceId)
-                        : undefined
-                    }
-                    aria-disabled={!controls || view.waiting}
-                    disabled={
-                      (!controls &&
-                        !cards.find((card) => card.instanceId === attacker.attackerInstanceId)) ||
-                      Boolean(controls && view.waiting)
-                    }
-                  >
-                    <ChoiceLabel selected={attacker.selected}>
-                      Block {attacker.name}
-                      <ObjectIdentity
-                        card={cards.find((card) => card.instanceId === attacker.attackerInstanceId)}
-                        described
-                      />
-                    </ChoiceLabel>
-                  </button>
-                ))}
+                {blocker.attackers.map((attacker) => {
+                  const attackerCard = choiceCard(cards, attacker.attackerInstanceId)
+                  const identityId = choiceIdentityId(
+                    view.interactionKey,
+                    `block-${blocker.blockerInstanceId}-${attacker.attackerInstanceId}`,
+                  )
+                  return (
+                    <button
+                      key={attacker.attackerInstanceId}
+                      className={cx(styles.target, attacker.selected && styles.selected)}
+                      data-instance-id={attacker.attackerInstanceId}
+                      data-grp-id={attacker.grpId || undefined}
+                      aria-pressed={attacker.selected}
+                      {...objectIdentityProps(attackerCard, identityId)}
+                      onClick={
+                        controls
+                          ? () => void controls.choose(blocker, attacker.attackerInstanceId)
+                          : undefined
+                      }
+                      aria-disabled={!controls || view.waiting}
+                      disabled={(!controls && !attackerCard) || Boolean(controls && view.waiting)}
+                    >
+                      <ChoiceLabel selected={attacker.selected}>
+                        Block {attacker.name}
+                        <ObjectIdentity card={attackerCard} id={identityId} described />
+                      </ChoiceLabel>
+                    </button>
+                  )
+                })}
               </div>
             )
           })}

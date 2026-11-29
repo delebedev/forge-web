@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { SearchPromptView } from '@engine/state/gre-state'
 import { SearchPrompt } from './SearchPrompt'
-import { buttons } from './prompt-renderer-test-helpers'
+import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 
 const view: SearchPromptView = {
   kind: 'search',
@@ -108,4 +108,41 @@ test('search waiting and read-only views disable named choices, submit and fail-
       expect(named(tree, name).props.disabled).toBe(true)
     }
   }
+})
+
+test('search rows mark a token copy candidate beside its same-named original', () => {
+  const card = (instanceId: number, extra: object = {}) => ({
+    instanceId,
+    grpId: 210,
+    name: 'Nightpack Ambusher',
+    typeLine: '',
+    manaCost: '',
+    powerToughness: '',
+    imageUrl: '',
+    tapped: false,
+    attacking: false,
+    playableLand: false,
+    playableSpell: false,
+    playableActivation: false,
+    controllerSeatId: 1,
+    ...extra,
+  })
+  const row = (instanceId: number) => ({
+    instanceId,
+    grpId: 210,
+    name: 'Nightpack Ambusher',
+    zoneType: 3,
+    selected: false,
+    sought: true,
+  })
+  const html = renderToStaticMarkup(
+    <SearchPrompt
+      view={{ ...view, searchGroups: [], searchCandidates: [row(120), row(121)] }}
+      cards={[card(120), card(121, { objectType: 2, copy: true })]}
+      controls={null}
+    />,
+  )
+  const [original, copy] = html.split('data-instance-id=').slice(1)
+  expect(describedMarkers(original!)).toEqual([])
+  expect(describedMarkers(copy!)).toEqual(['Token copy'])
 })

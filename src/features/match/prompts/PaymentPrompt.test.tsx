@@ -1,6 +1,6 @@
 import { createFixture } from '../catalogue/fixture-builder'
 import { bindingFor, encodedPromptHarness } from '@engine/testing/prompt-test-harness'
-import { buttons } from './prompt-renderer-test-helpers'
+import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PaymentPrompt } from './PaymentPrompt'
@@ -118,5 +118,6 @@ test('counter sources mark a token copy beside its same-named original', () => {
   const [first, second] = html.split('data-instance-id=').slice(1)
   expect(first).not.toContain('Token copy')
   expect(second).toContain('>Token copy</small>')
-  expect(second).toContain('aria-description="Token copy"')
+  expect(describedMarkers(second!)).toEqual(['Token copy', 'Token copy'])
+  expect(describedMarkers(first!)).toEqual([])
 })

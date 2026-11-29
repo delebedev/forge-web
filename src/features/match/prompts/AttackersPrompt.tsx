@@ -1,6 +1,6 @@
 import type { CardView, AttackersPromptView } from '@engine/state/gre-state'
 import type { AttackerControls } from '@engine/runtime/prompts/family'
-import { ChoiceLabel, objectIdentityProps } from './ChoiceLabel'
+import { ChoiceLabel, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
@@ -13,33 +13,43 @@ export function AttackersPrompt({
   controls: AttackerControls | null
   cards: CardView[]
 }) {
-  const cardFor = (id: number) => cards.find((card) => card.instanceId === id)
+  const cardFor = (id: number) => choiceCard(cards, id)
   return (
     <>
       <div className={styles.promptBody}>
         <div className={styles.targetList}>
-          {(view.attackers ?? []).map((attacker) => (
-            <button
-              key={`${attacker.attackerInstanceId}-${attacker.optionIndex}-${attacker.damageRecipientKey}`}
-              className={cx(styles.target, attacker.selected && styles.selected)}
-              data-option-index={attacker.optionIndex}
-              data-recipient={attacker.damageRecipientKey}
-              data-instance-id={attacker.attackerInstanceId}
-              data-grp-id={attacker.grpId || undefined}
-              aria-pressed={attacker.selected}
-              {...objectIdentityProps(cardFor(attacker.attackerInstanceId))}
-              onClick={controls ? () => void controls.choose(attacker) : undefined}
-              aria-disabled={!controls || view.waiting}
-              disabled={
-                (!controls && !cardFor(attacker.attackerInstanceId)) ||
-                Boolean(controls && view.waiting)
-              }
-            >
-              <ChoiceLabel card={cardFor(attacker.attackerInstanceId)} selected={attacker.selected}>
-                {attacker.name} attacks {attacker.damageRecipientName}
-              </ChoiceLabel>
-            </button>
-          ))}
+          {(view.attackers ?? []).map((attacker) => {
+            const identityId = choiceIdentityId(
+              view.interactionKey,
+              `attack-${attacker.attackerInstanceId}-${attacker.optionIndex}-${attacker.damageRecipientKey}`,
+            )
+            return (
+              <button
+                key={`${attacker.attackerInstanceId}-${attacker.optionIndex}-${attacker.damageRecipientKey}`}
+                className={cx(styles.target, attacker.selected && styles.selected)}
+                data-option-index={attacker.optionIndex}
+                data-recipient={attacker.damageRecipientKey}
+                data-instance-id={attacker.attackerInstanceId}
+                data-grp-id={attacker.grpId || undefined}
+                aria-pressed={attacker.selected}
+                {...objectIdentityProps(cardFor(attacker.attackerInstanceId), identityId)}
+                onClick={controls ? () => void controls.choose(attacker) : undefined}
+                aria-disabled={!controls || view.waiting}
+                disabled={
+                  (!controls && !cardFor(attacker.attackerInstanceId)) ||
+                  Boolean(controls && view.waiting)
+                }
+              >
+                <ChoiceLabel
+                  card={cardFor(attacker.attackerInstanceId)}
+                  identityId={identityId}
+                  selected={attacker.selected}
+                >
+                  {attacker.name} attacks {attacker.damageRecipientName}
+                </ChoiceLabel>
+              </button>
+            )
+          })}
         </div>
       </div>
       <div className={styles.promptFooter}>

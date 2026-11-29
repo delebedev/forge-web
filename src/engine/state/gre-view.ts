@@ -160,6 +160,7 @@ export function targetCandidateView(
   const player = tables.players.get(targetInstanceId)
   return {
     targetInstanceId,
+    ...(player ? { isPlayer: true } : {}),
     targetIdx,
     legalAction: asNumber(value['legalAction']),
     grpId,

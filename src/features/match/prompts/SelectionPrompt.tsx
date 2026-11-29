@@ -3,7 +3,7 @@ import type { CardView, SelectionPromptView } from '@engine/state/gre-state'
 import type { SelectionControls } from '@engine/runtime/prompts/family'
 import { TextField } from '@shared/ui/Field'
 import { matchesCardName } from '@shared/cards/card-search'
-import { ChoiceLabel, objectIdentityProps } from './ChoiceLabel'
+import { ChoiceLabel, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
@@ -70,7 +70,11 @@ function SelectionContents({
           {candidates.map((candidate) => {
             const card = candidate.staticChoice
               ? undefined
-              : cards.find((card) => card.instanceId === candidate.instanceId)
+              : choiceCard(cards, candidate.instanceId)
+            const identityId = choiceIdentityId(
+              view.interactionKey,
+              `select-${candidate.instanceId}`,
+            )
             return (
               <button
                 key={candidate.instanceId}
@@ -80,12 +84,12 @@ function SelectionContents({
                 data-grp-id={candidate.grpId || undefined}
                 data-zone-type={candidate.zoneType || undefined}
                 aria-pressed={candidate.selected}
-                {...objectIdentityProps(card)}
+                {...objectIdentityProps(card, identityId)}
                 onClick={controls ? () => controls.toggle(candidate) : undefined}
                 aria-disabled={!controls || view.waiting}
                 disabled={(!controls && !card) || Boolean(controls && view.waiting)}
               >
-                <ChoiceLabel card={card} selected={candidate.selected}>
+                <ChoiceLabel card={card} identityId={identityId} selected={candidate.selected}>
                   {candidate.name}
                   {candidate.weight == null ? '' : ` · ${candidate.weight} toward total`}
                 </ChoiceLabel>
