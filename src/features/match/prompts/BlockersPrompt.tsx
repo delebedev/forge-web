@@ -1,6 +1,6 @@
 import type { CardView, BlockersPromptView } from '@engine/state/gre-state'
 import type { BlockerControls } from '@engine/runtime/prompts/family'
-import { ChoiceLabel } from './ChoiceLabel'
+import { ChoiceLabel, ObjectIdentity } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
@@ -27,6 +27,9 @@ export function BlockersPrompt({
               data-grp-id={blocker.blockerGrpId || undefined}
             >
               <strong>{blocker.blockerName}</strong>
+              <ObjectIdentity
+                card={cards.find((card) => card.instanceId === blocker.blockerInstanceId)}
+              />
               {blocker.attackers.map((attacker) => (
                 <button
                   key={attacker.attackerInstanceId}
@@ -47,6 +50,9 @@ export function BlockersPrompt({
                   }
                 >
                   <ChoiceLabel selected={attacker.selected}>Block {attacker.name}</ChoiceLabel>
+                  <ObjectIdentity
+                    card={cards.find((card) => card.instanceId === attacker.attackerInstanceId)}
+                  />
                 </button>
               ))}
             </div>

@@ -42,6 +42,10 @@ export type CardView = {
   rulesText?: string
   faceDown?: boolean
   phasedOut?: boolean
+  /** A token rather than a card. Set only when true. */
+  token?: boolean
+  /** A copy of another object, such as a token copy of a creature. Set only when true. */
+  copy?: boolean
   attachedTo?: number
   counters?: CardCounter[]
   tapped: boolean
@@ -288,6 +292,7 @@ export type GameObject = {
   controllerSeatId?: number
   isTapped?: boolean
   isFacedown?: boolean
+  isCopy?: boolean
   cardTypes?: number[]
   superTypes?: number[]
   subtypes?: number[]
@@ -614,6 +619,7 @@ const CARD_TYPE_CREATURE = 2
 export const GAME_OBJECT_TYPE_EMBLEM = 4
 export const GAME_OBJECT_TYPE_TRIGGER_HOLDER = 9
 export const GAME_OBJECT_TYPE_CARD = 1
+export const GAME_OBJECT_TYPE_TOKEN = 2
 
 export const GAME_STATE_TYPE_FULL = 1
 
@@ -1660,6 +1666,8 @@ function cardView(
         : (meta?.rulesText ?? ''),
     imageUrl: meta?.imageUrl ?? sourceMeta?.imageUrl ?? '',
     faceDown: object.isFacedown === true,
+    ...(object.type === GAME_OBJECT_TYPE_TOKEN ? { token: true } : {}),
+    ...(object.isCopy === true ? { copy: true } : {}),
     tapped: object.isTapped === true,
     attacking: object.attackState === ATTACK_STATE_ATTACKING,
     blocked:

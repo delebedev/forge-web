@@ -42,6 +42,7 @@
 .target.done:hover:not(:disabled) { background: var(--accent-hover); }
 .target span { display: block; }
 .target .modeCost { margin-top: 6px; color: var(--muted); font-size: 12px; }
+.choiceIdentity { display: inline-block; margin: 3px 6px 0 0; padding: 0 5px; border: 1px solid var(--public-muted); border-radius: 2px; color: var(--ink); font-size: 11px; line-height: 16px; letter-spacing: .02em; }
 .choiceState { display: inline-block; margin-top: 3px; color: currentColor; font-size: 11px; }
 .searchList { max-height: 42cqh; overflow-y: auto; }
 .searchGroup { display: grid; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--panel-border); }
