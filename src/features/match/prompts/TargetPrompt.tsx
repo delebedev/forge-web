@@ -30,7 +30,7 @@ export function TargetPrompt({
 
         <div className={styles.targetList}>
           {view.candidates.map((target) => {
-            const card = choiceCard(cards, target.targetInstanceId)
+            const card = choiceCard(cards, target.targetInstanceId, { isPlayer: target.isPlayer })
             const identityId = choiceIdentityId(
               view.interactionKey,
               `target-${target.targetIdx}-${target.targetInstanceId}`,
