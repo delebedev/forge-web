@@ -85,5 +85,5 @@ test('replacement rows do not borrow the token marker of their source', () => {
     <ReplacementPrompt view={view} controls={null} cards={[source]} />,
   )
   expect(html).not.toContain('Token')
-  expect(html).not.toContain('aria-description')
+  expect(html).not.toContain('aria-describedby')
 })

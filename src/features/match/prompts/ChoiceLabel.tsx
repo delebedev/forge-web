@@ -13,6 +13,7 @@ export function objectIdentityLabel(card: CardView | undefined): string | undefi
   if (token && !/\btoken$/i.test(card.name)) {
     return 'Token'
   }
+  // A nontoken copy, such as a Clone, once the engine flags it.
   if (card?.copy) {
     return 'Copy'
   }
@@ -20,28 +21,49 @@ export function objectIdentityLabel(card: CardView | undefined): string | undefi
 }
 
 /**
- * Describes a token or copy on its control without changing the control's accessible name,
- * so same-named originals and copies keep stable names and still read differently.
+ * The card behind a choice row. A player has no card, even when its seat id equals
+ * some object's instance id.
  */
-export function objectIdentityProps(card: CardView | undefined): { 'aria-description'?: string } {
-  const label = objectIdentityLabel(card)
-  return label ? { 'aria-description': label } : {}
+export function choiceCard(
+  cards: CardView[],
+  id: number,
+  { isPlayer = false }: { isPlayer?: boolean } = {},
+): CardView | undefined {
+  return isPlayer ? undefined : cards.find((card) => card.instanceId === id)
+}
+
+/** A document-unique id for one row's marker within the displayed interaction. */
+export function choiceIdentityId(interactionKey: number, row: string): string {
+  return `choice-identity-${interactionKey}-${row}`
+}
+
+/**
+ * Points a control at its row's visible marker without changing the control's accessible
+ * name, so same-named originals and copies keep stable names and still read differently.
+ */
+export function objectIdentityProps(
+  card: CardView | undefined,
+  id: string,
+): { 'aria-describedby'?: string } {
+  return objectIdentityLabel(card) ? { 'aria-describedby': id } : {}
 }
 
 /**
  * Marks a token or copy so it stays distinguishable from a card with the same name.
- * Inside a control, pass `described` and spread `objectIdentityProps` onto that control.
+ * Inside a control, pass `described`; the control references `id` via `objectIdentityProps`.
  */
 export function ObjectIdentity({
   card,
+  id,
   described = false,
 }: {
   card: CardView | undefined
+  id?: string
   described?: boolean
 }) {
   const label = objectIdentityLabel(card)
   return label ? (
-    <small className={styles.choiceIdentity} aria-hidden={described || undefined}>
+    <small id={id} className={styles.choiceIdentity} aria-hidden={described || undefined}>
       {label}
     </small>
   ) : null
@@ -50,16 +72,16 @@ export function ObjectIdentity({
 export function ChoiceLabel({
   children,
   card,
+  identityId,
   selected = false,
   unavailable = false,
-  identity = true,
 }: {
   children: ReactNode
   card?: CardView
+  /** The marker id the control references. Omit when `card` is not the choice itself. */
+  identityId?: string
   selected?: boolean
   unavailable?: boolean
-  /** False when `card` is not the choice itself, such as a replacement effect's source. */
-  identity?: boolean
 }) {
   return (
     <>
@@ -67,7 +89,7 @@ export function ChoiceLabel({
         <img className={styles.choiceArt} src={artCropUrl(card.imageUrl)} alt="" />
       )}
       <span>{children}</span>
-      {identity && <ObjectIdentity card={card} described />}
+      {identityId && <ObjectIdentity card={card} id={identityId} described />}
       {unavailable && <small className={styles.choiceState}>Unavailable</small>}
       {selected && (
         <small className={styles.choiceState} aria-hidden="true">

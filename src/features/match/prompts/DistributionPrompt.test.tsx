@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { DistributionPromptView } from '@engine/state/gre-state'
 import { DistributionPrompt } from './DistributionPrompt'
-import { buttons } from './prompt-renderer-test-helpers'
+import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 const view: DistributionPromptView = {
   ...{
     interactionKey: 2,
@@ -118,7 +118,9 @@ test('same-named distribution rows mark the token copy on its row and controls',
   const [original, copied] = html.split('data-instance-id=').slice(1)
   expect(original).not.toContain('Token copy')
   expect(copied).toContain('>Token copy</small>')
-  expect(copied).toContain('aria-label="Assign 1 to Coral Merfolk" aria-description="Token copy"')
+  expect(copied).toContain('aria-label="Assign 1 to Coral Merfolk"')
+  expect(describedMarkers(copied!)).toEqual(['Token copy', 'Token copy'])
+  expect(describedMarkers(original!)).toEqual([])
 })
 
 test('a player recipient never takes the marker of an object sharing its id', () => {
@@ -152,5 +154,5 @@ test('a player recipient never takes the marker of an object sharing its id', ()
     />,
   )
   expect(html).not.toContain('Token copy')
-  expect(html).not.toContain('aria-description')
+  expect(html).not.toContain('aria-describedby')
 })

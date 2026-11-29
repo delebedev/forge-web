@@ -3,7 +3,7 @@ import { createFixture } from '../catalogue/fixture-builder'
 import { expect, test } from 'bun:test'
 import { bindingFor, promptHarness } from '@engine/testing/prompt-test-harness'
 import { BlockersPrompt } from './BlockersPrompt'
-import { buttons } from './prompt-renderer-test-helpers'
+import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 
 test('blocker renderer passes exact pair and gates waiting and read-only input', async () => {
   const h = promptHarness()
@@ -106,6 +106,7 @@ test('blocker groups and attacker rows mark token copies and unlabelled tokens',
   const row = (id: number) => rows.find((part) => part.includes(`data-instance-id="${id}"`))!
   expect(row(original.instanceId)).not.toContain('Token')
   expect(row(token.instanceId)).toContain('>Token<')
-  expect(row(token.instanceId)).toContain('aria-description="Token"')
+  expect(describedMarkers(row(token.instanceId))).toEqual(['Token'])
+  expect(describedMarkers(row(original.instanceId))).toEqual([])
   expect(row(spirit.instanceId)).not.toContain('>Token<')
 })

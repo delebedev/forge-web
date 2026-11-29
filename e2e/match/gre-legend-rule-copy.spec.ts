@@ -39,7 +39,12 @@ test('legend rule marks the token copy beside its same-named original', async ({
   )
   expect(copyId).toBeTruthy()
   await expect(original).not.toContainText('Token')
-  await expect(prompt.locator(`[data-choice-id="${copyId}"]`)).toContainText('Token copy')
+  const copyChoice = prompt.locator(`[data-choice-id="${copyId}"]`)
+  await expect(copyChoice).toContainText('Token copy')
+  // The marker describes the control; both names stay the card name.
+  await expect(copyChoice).toHaveAccessibleName('Isamaru, Hound of Konda')
+  await expect(copyChoice).toHaveAccessibleDescription('Token copy')
+  await expect(original).toHaveAccessibleName('Isamaru, Hound of Konda')
   if (recordDemos) {
     await page.waitForTimeout(1500)
   }

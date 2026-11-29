@@ -3,7 +3,7 @@ import { viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { bindingFor, promptHarness } from '@engine/testing/prompt-test-harness'
 import { DamagePrompt } from './DamagePrompt'
-import { buttons } from './prompt-renderer-test-helpers'
+import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 test('damage renderer edits exact pairs from retained callbacks and gates invalid, waiting and read-only submission', async () => {
@@ -119,9 +119,11 @@ test('damage rows mark a token copy blocker beside its same-named original', () 
   const html = renderToStaticMarkup(
     <DamagePrompt view={view} controls={b.controls} cards={[attacker, original, copy]} />,
   )
-  const row = (id: number) =>
-    html.split(`data-damage-recipient-id="${id}"`)[1]!.split('</button></div></div>')[0]!
+  // Each row runs from its recipient id to the next one.
+  const rows = html.split('data-damage-recipient-id=').slice(1)
+  const row = (id: number) => rows.find((part) => part.startsWith(`"${id}"`))!
   expect(row(original.instanceId)).not.toContain('Token copy')
   expect(row(copy.instanceId)).toContain('>Token copy</small>')
-  expect(row(copy.instanceId)).toContain('aria-description="Token copy"')
+  expect(describedMarkers(row(copy.instanceId))).toEqual(['Token copy', 'Token copy'])
+  expect(describedMarkers(row(original.instanceId))).toEqual([])
 })

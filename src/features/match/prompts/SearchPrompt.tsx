@@ -1,6 +1,6 @@
 import type { CardView, SearchPromptView } from '@engine/state/gre-state'
 import type { SearchControls } from '@engine/runtime/prompts/family'
-import { ChoiceLabel, objectIdentityProps } from './ChoiceLabel'
+import { ChoiceLabel, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
@@ -37,7 +37,11 @@ export function SearchPrompt({
                   (candidate) => !view.searchGroups.length || candidate.groupId === group.groupId,
                 )
                 .map((candidate) => {
-                  const card = cards.find((card) => card.instanceId === candidate.instanceId)
+                  const card = choiceCard(cards, candidate.instanceId)
+                  const identityId = choiceIdentityId(
+                    view.interactionKey,
+                    `search-${candidate.instanceId}`,
+                  )
                   return (
                     <button
                       key={candidate.instanceId}
@@ -50,12 +54,13 @@ export function SearchPrompt({
                       data-grp-id={candidate.grpId || undefined}
                       data-zone-type={candidate.zoneType || undefined}
                       aria-pressed={candidate.selected}
-                      {...objectIdentityProps(card)}
+                      {...objectIdentityProps(card, identityId)}
                       onClick={() => controls?.toggle(candidate.instanceId)}
                       disabled={!controls || view.waiting || !candidate.sought}
                     >
                       <ChoiceLabel
                         card={card}
+                        identityId={identityId}
                         selected={candidate.selected}
                         unavailable={!candidate.sought}
                       >

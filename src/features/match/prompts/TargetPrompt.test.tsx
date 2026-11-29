@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { TargetPromptView } from '@engine/state/gre-state'
 import { bindingFor, encodedPromptHarness } from '@engine/testing/prompt-test-harness'
 import { TargetPrompt } from './TargetPrompt'
-import { buttons } from './prompt-renderer-test-helpers'
+import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 
 const view: TargetPromptView = {
   interactionKey: 1,
@@ -87,4 +87,41 @@ test('read-only card rows remain focusable with no executable handler', () => {
   expect(row.props.onClick).toBeUndefined()
   expect(rows.at(-1)!.props.disabled).toBe(true)
   expect(h.sent).toEqual([])
+})
+
+test('target rows mark a token copy and never give a player an object marker', () => {
+  const { card: makeCard } = createFixture()
+  const original = makeCard('Isamaru, Hound of Konda')
+  const copy = { ...makeCard('Isamaru, Hound of Konda'), objectType: 2, copy: true }
+  // A token whose instance id equals the opponent's seat id.
+  const seatClash = { ...makeCard('Goblin'), instanceId: 2, objectType: 2 }
+  const target = (targetInstanceId: number, name: string, isPlayer = false) => ({
+    targetInstanceId,
+    targetIdx: 1,
+    legalAction: 1,
+    name,
+    grpId: 0,
+    selected: false,
+    ...(isPlayer ? { isPlayer } : {}),
+  })
+  const html = renderToStaticMarkup(
+    <TargetPrompt
+      view={{
+        ...view,
+        candidates: [
+          target(original.instanceId, original.name),
+          target(copy.instanceId, copy.name),
+          target(2, 'Opponent', true),
+        ],
+      }}
+      cards={[original, copy, seatClash]}
+      controls={null}
+    />,
+  )
+  const [originalRow, copyRow, playerRow] = html.split('<button').slice(1)
+  expect(describedMarkers(originalRow!)).toEqual([])
+  expect(describedMarkers(html)).toEqual(['Token copy'])
+  expect(copyRow).toContain('aria-describedby')
+  expect(playerRow).not.toContain('Token')
+  expect(playerRow).not.toContain('aria-describedby')
 })

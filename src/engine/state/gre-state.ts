@@ -356,6 +356,8 @@ export type AbilityMeta = {
 
 export type TargetCandidate = {
   targetInstanceId: number
+  /** A player target, whose seat id may equal some object's instance id. Set only when true. */
+  isPlayer?: boolean
   targetIdx: number
   legalAction: number
   name: string
@@ -393,6 +395,8 @@ export type ReplacementCandidate = {
 export type GatherCounterCandidate = {
   interactionKey: number
   instanceId: number
+  /** A player counter source, such as energy. Set only when true. */
+  isPlayer?: boolean
   grpId: number
   name: string
   minAmount: number
