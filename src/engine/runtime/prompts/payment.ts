@@ -52,6 +52,7 @@ export function paymentPrompt(message: ProtoObject): PromptFamily | null {
           gatherCounterCandidates: sources.map(({ id, min, max }) => ({
             interactionKey,
             instanceId: id,
+            ...(tables.players.has(id) ? { isPlayer: true } : {}),
             grpId: tables.objects.get(id)?.grpId ?? 0,
             name: objectLabel(id, tables, cardMeta, 'Counter source'),
             minAmount: min,

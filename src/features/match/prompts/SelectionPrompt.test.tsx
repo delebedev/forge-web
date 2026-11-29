@@ -5,7 +5,7 @@ import type { SelectionPromptView } from '@engine/state/gre-state'
 import type { SelectionControls } from '@engine/runtime/prompts/family'
 import { createFixture } from '../catalogue/fixture-builder'
 import { SelectionPrompt } from './SelectionPrompt'
-import { buttons } from './prompt-renderer-test-helpers'
+import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 import { promptHarness, bindingFor } from '@engine/testing/prompt-test-harness'
 const controls: SelectionControls = {
   toggle: () => true,
@@ -84,6 +84,40 @@ test('weighted selections expose each candidate contribution', () => {
 
   expect(html).toContain('Coral Merfolk · 2 toward total')
   expect(html).toContain('Coral Merfolk · 1 toward total')
+})
+
+test('same-named choices mark the token copy and leave the original unmarked', () => {
+  const { card: makeCard } = createFixture()
+  const original = makeCard('Arabella, Abandoned Doll')
+  const copy = { ...makeCard('Arabella, Abandoned Doll'), objectType: 2, copy: true }
+  const candidate = (id: number) => ({
+    interactionKey: 40,
+    instanceId: id,
+    grpId: original.grpId,
+    name: 'Arabella, Abandoned Doll',
+    zoneType: 3,
+    selected: false,
+    staticChoice: false,
+  })
+  const html = renderToStaticMarkup(
+    <SelectionPrompt
+      view={{
+        interactionKey: 40,
+        kind: 'selectN',
+        message: 'Choose a legendary permanent to keep',
+        selectNCandidates: [candidate(original.instanceId), candidate(copy.instanceId)],
+      }}
+      cards={[original, copy]}
+      controls={controls}
+    />,
+  )
+  const [originalButton, copyButton] = html.split('<button').slice(1)
+  expect(originalButton).not.toContain('Token')
+  expect(originalButton).not.toContain('Copy')
+  expect(copyButton).toContain('Token copy')
+  expect(describedMarkers(html)).toEqual(['Token copy'])
+  expect(copyButton).toContain('aria-describedby')
+  expect(originalButton).not.toContain('aria-describedby')
 })
 
 test('static choices do not inspect an unrelated card with the same numeric id', () => {

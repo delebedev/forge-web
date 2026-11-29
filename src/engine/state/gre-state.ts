@@ -42,6 +42,8 @@ export type CardView = {
   rulesText?: string
   faceDown?: boolean
   phasedOut?: boolean
+  /** A copy of another object, such as a token copy of a creature. Set only when true. */
+  copy?: boolean
   attachedTo?: number
   counters?: CardCounter[]
   tapped: boolean
@@ -288,6 +290,7 @@ export type GameObject = {
   controllerSeatId?: number
   isTapped?: boolean
   isFacedown?: boolean
+  isCopy?: boolean
   cardTypes?: number[]
   superTypes?: number[]
   subtypes?: number[]
@@ -353,6 +356,8 @@ export type AbilityMeta = {
 
 export type TargetCandidate = {
   targetInstanceId: number
+  /** A player target, whose seat id may equal some object's instance id. Set only when true. */
+  isPlayer?: boolean
   targetIdx: number
   legalAction: number
   name: string
@@ -364,6 +369,8 @@ export type DistributionCandidate = {
   instanceId: number
   grpId: number
   name: string
+  /** A player recipient, whose seat id may equal some object's instance id. Set only when true. */
+  isPlayer?: boolean
   amount: number
   minAmount: number
 }
@@ -388,6 +395,8 @@ export type ReplacementCandidate = {
 export type GatherCounterCandidate = {
   interactionKey: number
   instanceId: number
+  /** A player counter source, such as energy. Set only when true. */
+  isPlayer?: boolean
   grpId: number
   name: string
   minAmount: number
@@ -614,6 +623,7 @@ const CARD_TYPE_CREATURE = 2
 export const GAME_OBJECT_TYPE_EMBLEM = 4
 export const GAME_OBJECT_TYPE_TRIGGER_HOLDER = 9
 export const GAME_OBJECT_TYPE_CARD = 1
+export const GAME_OBJECT_TYPE_TOKEN = 2
 
 export const GAME_STATE_TYPE_FULL = 1
 
@@ -1660,6 +1670,7 @@ function cardView(
         : (meta?.rulesText ?? ''),
     imageUrl: meta?.imageUrl ?? sourceMeta?.imageUrl ?? '',
     faceDown: object.isFacedown === true,
+    ...(object.isCopy === true ? { copy: true } : {}),
     tapped: object.isTapped === true,
     attacking: object.attackState === ATTACK_STATE_ATTACKING,
     blocked:

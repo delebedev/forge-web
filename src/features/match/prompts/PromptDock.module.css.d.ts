@@ -3,6 +3,7 @@ declare const styles: {
   readonly "blockerList": string
   readonly "choiceArt": string
   readonly "choiceFilter": string
+  readonly "choiceIdentity": string
   readonly "choiceState": string
   readonly "damageAssigner": string
   readonly "damageControls": string

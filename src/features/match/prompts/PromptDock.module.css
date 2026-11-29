@@ -42,12 +42,15 @@
 .target.done:hover:not(:disabled) { background: var(--accent-hover); }
 .target span { display: block; }
 .target .modeCost { margin-top: 6px; color: var(--muted); font-size: 12px; }
+.choiceIdentity { display: inline-block; justify-self: start; margin: 3px 6px 0 0; padding: 0 5px; border: 1px solid var(--public-muted); border-radius: 2px; color: var(--ink); font-size: 11px; line-height: 16px; letter-spacing: .02em; }
+strong > .choiceIdentity, span > .choiceIdentity { margin: 0 0 0 8px; font-weight: 400; vertical-align: 1px; }
 .choiceState { display: inline-block; margin-top: 3px; color: currentColor; font-size: 11px; }
 .searchList { max-height: 42cqh; overflow-y: auto; }
 .searchGroup { display: grid; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--panel-border); }
 .searchGroup:last-child { padding-bottom: 0; border-bottom: 0; }
 .orderBadge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-right: 6px; border: 1px solid var(--public-text); color: var(--ink); font-size: 12px; }
 .promptPanel small { color: var(--muted); }
+.promptPanel .choiceIdentity { color: var(--ink); }
 .promptPanel[data-prompt='mulligan'] { position: absolute; padding: 24px; border: 0; border-radius: 4px; background: var(--public-surface); right: auto; left: 50%; bottom: calc(var(--hand-ideal-w) * 1.4 + 60px); transform: translateX(-50%); width: 360px; text-align: center; }
 .promptPanel[data-prompt='mulligan'] .targetList { flex-direction: row; }
 .promptPanel[data-prompt='mulligan'] .target { flex: 1; text-align: center; }

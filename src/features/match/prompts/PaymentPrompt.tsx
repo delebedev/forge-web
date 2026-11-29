@@ -1,4 +1,5 @@
-import type { PaymentPromptView } from '@engine/state/gre-state'
+import type { CardView, PaymentPromptView } from '@engine/state/gre-state'
+import { ObjectIdentity, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import type { PaymentControls } from '@engine/runtime/prompts/family'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
@@ -6,8 +7,10 @@ import styles from './PromptDock.module.css'
 export function PaymentPrompt({
   view,
   controls,
+  cards = [],
 }: {
   view: PaymentPromptView
+  cards?: CardView[]
   controls: PaymentControls | null
 }) {
   return (
@@ -15,64 +18,89 @@ export function PaymentPrompt({
       <div className={styles.promptBody}>
         {view.gatherCounterCandidates && (
           <div className={styles.damageList}>
-            {view.gatherCounterCandidates.map((candidate) => (
-              <div
-                key={candidate.instanceId}
-                className={styles.damageRow}
-                data-instance-id={candidate.instanceId}
-                data-grp-id={candidate.grpId || undefined}
-              >
-                <span>{candidate.name}</span>
-                <div className={styles.damageControls}>
-                  <button
-                    className={styles.target}
-                    aria-label={`Remove one fewer counter from ${candidate.name}`}
-                    onClick={() => controls?.adjust(candidate, -1)}
-                    disabled={!controls || view.waiting || candidate.amount <= candidate.minAmount}
-                  >
-                    −
-                  </button>
-                  <strong
-                    aria-label={`${candidate.amount} counters selected from ${candidate.name}`}
-                  >
-                    {candidate.amount}
-                  </strong>
-                  <button
-                    className={styles.target}
-                    aria-label={`Remove one counter from ${candidate.name}`}
-                    onClick={() => controls?.adjust(candidate, 1)}
-                    disabled={
-                      !controls ||
-                      view.waiting ||
-                      candidate.amount >= candidate.maxAmount ||
-                      view.gatherCounterCandidates!.reduce((sum, item) => sum + item.amount, 0) >=
-                        (view.amountToGather ?? 0)
-                    }
-                  >
-                    +
-                  </button>
+            {view.gatherCounterCandidates.map((candidate) => {
+              const card = choiceCard(cards, candidate.instanceId, { isPlayer: candidate.isPlayer })
+              const identityId = choiceIdentityId(
+                view.interactionKey,
+                `gather-${candidate.instanceId}`,
+              )
+              return (
+                <div
+                  key={candidate.instanceId}
+                  className={styles.damageRow}
+                  data-instance-id={candidate.instanceId}
+                  data-grp-id={candidate.grpId || undefined}
+                >
+                  <span>
+                    {candidate.name}
+                    <ObjectIdentity card={card} id={identityId} />
+                  </span>
+                  <div className={styles.damageControls}>
+                    <button
+                      className={styles.target}
+                      aria-label={`Remove one fewer counter from ${candidate.name}`}
+                      {...objectIdentityProps(card, identityId)}
+                      onClick={() => controls?.adjust(candidate, -1)}
+                      disabled={
+                        !controls || view.waiting || candidate.amount <= candidate.minAmount
+                      }
+                    >
+                      −
+                    </button>
+                    <strong
+                      aria-label={`${candidate.amount} counters selected from ${candidate.name}`}
+                    >
+                      {candidate.amount}
+                    </strong>
+                    <button
+                      className={styles.target}
+                      aria-label={`Remove one counter from ${candidate.name}`}
+                      {...objectIdentityProps(card, identityId)}
+                      onClick={() => controls?.adjust(candidate, 1)}
+                      disabled={
+                        !controls ||
+                        view.waiting ||
+                        candidate.amount >= candidate.maxAmount ||
+                        view.gatherCounterCandidates!.reduce((sum, item) => sum + item.amount, 0) >=
+                          (view.amountToGather ?? 0)
+                      }
+                    >
+                      +
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
 
         {!view.gatherCounterCandidates && (
           <div className={styles.targetList}>
-            {(view.payCostCandidates ?? []).map((candidate) => (
-              <button
-                key={`${candidate.actionIndex}:${candidate.instanceId}:${candidate.abilityGrpId}`}
-                className={styles.target}
-                data-action-index={candidate.actionIndex}
-                data-instance-id={candidate.instanceId}
-                data-grp-id={candidate.grpId || undefined}
-                data-ability-grp-id={candidate.abilityGrpId || undefined}
-                onClick={() => void controls?.pay(candidate)}
-                disabled={!controls || view.waiting}
-              >
-                {candidate.name}
-              </button>
-            ))}
+            {(view.payCostCandidates ?? []).map((candidate) => {
+              const card = choiceCard(cards, candidate.instanceId)
+              const identityId = choiceIdentityId(
+                view.interactionKey,
+                `pay-${candidate.actionIndex}-${candidate.instanceId}-${candidate.abilityGrpId}`,
+              )
+              return (
+                <button
+                  key={`${candidate.actionIndex}:${candidate.instanceId}:${candidate.abilityGrpId}`}
+                  className={styles.target}
+                  data-action-index={candidate.actionIndex}
+                  data-instance-id={candidate.instanceId}
+                  data-grp-id={candidate.grpId || undefined}
+                  data-ability-grp-id={candidate.abilityGrpId || undefined}
+                  onClick={() => void controls?.pay(candidate)}
+                  disabled={!controls || view.waiting}
+                  {...objectIdentityProps(card, identityId)}
+                >
+                  <span>
+                    {candidate.name}
+                    <ObjectIdentity card={card} id={identityId} described />
+                  </span>
+                </button>
+              )
+            })}
           </div>
         )}
       </div>

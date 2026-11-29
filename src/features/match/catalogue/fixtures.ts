@@ -449,7 +449,7 @@ export function castingBoard(variant: CastingVariant): BoardSnapshot {
   return { ...board({ stack: [spell] }), prompt }
 }
 
-export type SelectionVariant = 'text choices' | 'card choices'
+export type SelectionVariant = 'text choices' | 'card choices' | 'legend rule'
 
 export function selectionBoard(variant: SelectionVariant): BoardSnapshot {
   const { board, card } = createFixture(4000)
@@ -458,6 +458,9 @@ export function selectionBoard(variant: SelectionVariant): BoardSnapshot {
     card('Giant Growth', { grpId: 1002, mana: '{G}', art: ART.giantGrowth }),
     card('Opt', { grpId: 1003, mana: '{U}', art: ART.opt }),
   ]
+  if (variant === 'legend rule') {
+    return legendRuleSelectionBoard(board, card)
+  }
   const selectNView: Extract<PromptView, { kind: 'selectN' }> = {
     interactionKey: 1,
     kind: 'selectN',
@@ -515,6 +518,43 @@ export function selectionBoard(variant: SelectionVariant): BoardSnapshot {
       ...selectNView,
       instruction: selectionInstruction(selectNView),
     },
+  }
+}
+
+/** Two same-named legendary permanents: the original and a token copy of it. */
+function legendRuleSelectionBoard(
+  board: ReturnType<typeof createFixture>['board'],
+  card: ReturnType<typeof createFixture>['card'],
+): BoardSnapshot {
+  const options = {
+    grpId: 1010,
+    mana: '{1}{W}',
+    pt: '2/1',
+    type: 'Legendary Creature — Human Soldier',
+    art: ART.thalia,
+  }
+  const original = card('Thalia, Guardian of Thraben', options)
+  const copy = { ...card('Thalia, Guardian of Thraben', options), objectType: 2, copy: true }
+  const selectNView: Extract<PromptView, { kind: 'selectN' }> = {
+    interactionKey: 1,
+    kind: 'selectN',
+    message: 'Choose a legendary permanent to keep',
+    selectNCandidates: [original, copy].map((candidate) => ({
+      interactionKey: 1,
+      instanceId: candidate.instanceId,
+      grpId: candidate.grpId,
+      name: candidate.name,
+      zoneType: 3,
+      selected: false,
+      staticChoice: false,
+    })),
+    minSelect: 1,
+    maxSelect: 1,
+    canSubmit: false,
+  }
+  return {
+    ...board({ battlefield: [original, copy] }),
+    prompt: { ...selectNView, instruction: selectionInstruction(selectNView) },
   }
 }
 

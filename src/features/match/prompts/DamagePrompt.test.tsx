@@ -1,8 +1,9 @@
+import { createFixture } from '../catalogue/fixture-builder'
 import { viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { bindingFor, promptHarness } from '@engine/testing/prompt-test-harness'
 import { DamagePrompt } from './DamagePrompt'
-import { buttons } from './prompt-renderer-test-helpers'
+import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 test('damage renderer edits exact pairs from retained callbacks and gates invalid, waiting and read-only submission', async () => {
@@ -83,4 +84,46 @@ test('damage rows label lethal thresholds without claiming an unconditional mini
   expect(buttons(DamagePrompt({ view: b.view, controls: b.controls })).at(-1)!.props.disabled).toBe(
     false,
   )
+})
+
+test('damage rows mark a token copy blocker beside its same-named original', () => {
+  const { card: makeCard } = createFixture()
+  const attacker = makeCard('Grizzly Bears')
+  const original = makeCard('Isamaru, Hound of Konda')
+  const copy = { ...makeCard('Isamaru, Hound of Konda'), objectType: 2, copy: true }
+  const h = promptHarness()
+  h.owner.applyFamilyRequest({
+    type: 30,
+    assignDamageReq: {
+      damageAssigners: [
+        {
+          instanceId: attacker.instanceId,
+          totalDamage: 2,
+          assignments: [
+            { instanceId: original.instanceId, minDamage: 2, assignedDamage: 0 },
+            { instanceId: copy.instanceId, minDamage: 2, assignedDamage: 0 },
+          ],
+        },
+      ],
+    },
+  })
+  const b = bindingFor(h.owner, 'assignDamage')
+  // The harness has no battlefield objects, so mark both recipients as creatures.
+  const view = {
+    ...b.view,
+    damageAssigners: b.view.damageAssigners.map((assigner) => ({
+      ...assigner,
+      assignments: assigner.assignments.map((row) => ({ ...row, isDefender: false })),
+    })),
+  }
+  const html = renderToStaticMarkup(
+    <DamagePrompt view={view} controls={b.controls} cards={[attacker, original, copy]} />,
+  )
+  // Each row runs from its recipient id to the next one.
+  const rows = html.split('data-damage-recipient-id=').slice(1)
+  const row = (id: number) => rows.find((part) => part.startsWith(`"${id}"`))!
+  expect(row(original.instanceId)).not.toContain('Token copy')
+  expect(row(copy.instanceId)).toContain('>Token copy</small>')
+  expect(describedMarkers(row(copy.instanceId))).toEqual(['Token copy', 'Token copy'])
+  expect(describedMarkers(row(original.instanceId))).toEqual([])
 })

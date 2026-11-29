@@ -1,8 +1,9 @@
+import { renderToStaticMarkup } from 'react-dom/server'
 import { createFixture } from '../catalogue/fixture-builder'
 import { expect, test } from 'bun:test'
 import { bindingFor, promptHarness } from '@engine/testing/prompt-test-harness'
 import { BlockersPrompt } from './BlockersPrompt'
-import { buttons } from './prompt-renderer-test-helpers'
+import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 
 test('blocker renderer passes exact pair and gates waiting and read-only input', async () => {
   const h = promptHarness()
@@ -70,4 +71,42 @@ test('read-only card rows remain focusable with no executable handler', () => {
   expect(row.props.onClick).toBeUndefined()
   expect(rows.at(-1)!.props.disabled).toBe(true)
   expect(h.sent).toEqual([])
+})
+
+test('blocker groups and attacker rows mark token copies and unlabelled tokens', () => {
+  const { card: makeCard } = createFixture()
+  const blocker = { ...makeCard('Isamaru, Hound of Konda'), objectType: 2, copy: true }
+  const original = makeCard('Isamaru, Hound of Konda')
+  const token = { ...makeCard('Goblin Guide'), objectType: 2 }
+  const spirit = { ...makeCard('Spirit Token'), objectType: 2 }
+  const h = promptHarness()
+  h.owner.applyFamilyRequest({
+    type: 28,
+    declareBlockersReq: {
+      blockers: [
+        {
+          blockerInstanceId: blocker.instanceId,
+          attackerInstanceIds: [original.instanceId, token.instanceId, spirit.instanceId],
+          selectedAttackerInstanceIds: [],
+        },
+      ],
+    },
+  })
+  const bound = bindingFor(h.owner, 'blockers')
+  const html = renderToStaticMarkup(
+    <BlockersPrompt
+      view={bound.view}
+      controls={bound.controls}
+      cards={[blocker, original, token, spirit]}
+    />,
+  )
+  const [heading, ...rows] = html.split('<button')
+  expect(heading).toContain('aria-label="Creature, Token copy blocking choices"')
+  expect(heading).toContain('>Token copy</small></strong>')
+  const row = (id: number) => rows.find((part) => part.includes(`data-instance-id="${id}"`))!
+  expect(row(original.instanceId)).not.toContain('Token')
+  expect(row(token.instanceId)).toContain('>Token<')
+  expect(describedMarkers(row(token.instanceId))).toEqual(['Token'])
+  expect(describedMarkers(row(original.instanceId))).toEqual([])
+  expect(row(spirit.instanceId)).not.toContain('>Token<')
 })

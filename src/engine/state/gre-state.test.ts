@@ -282,6 +282,30 @@ test('Battlefield selectors split viewer and opponent permanents in shared zone'
   ).toEqual([200])
 })
 
+test('battlefield views keep token kind and copy flag so same-named objects stay distinguishable', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [450, 451, 452] }],
+    gameObjects: [
+      { instanceId: 450, type: 1, grpId: 910, zoneId: 28, ownerSeatId: 1, controllerSeatId: 1 },
+      {
+        instanceId: 451,
+        type: 2,
+        isCopy: true,
+        grpId: 910,
+        zoneId: 28,
+        ownerSeatId: 1,
+        controllerSeatId: 1,
+      },
+      { instanceId: 452, type: 2, grpId: 911, zoneId: 28, ownerSeatId: 1, controllerSeatId: 1 },
+    ],
+  })
+  const [original, copy, token] = cardsInZone(tables, ZONE_BATTLEFIELD, 1, [], new Map())
+  expect(original?.copy).toBeUndefined()
+  expect(copy).toMatchObject({ objectType: 2, copy: true })
+  expect(token?.objectType).toBe(2)
+  expect(token?.copy).toBeUndefined()
+})
+
 test('Phasing keeps the same battlefield object visible without stale legal actions', () => {
   let tables = applyGsmToTables(emptyTables(), {
     zones: [

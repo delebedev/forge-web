@@ -1,6 +1,6 @@
 import type { CardView, TargetPromptView } from '@engine/state/gre-state'
 import type { TargetControls } from '@engine/runtime/prompts/family'
-import { ChoiceLabel } from './ChoiceLabel'
+import { ChoiceLabel, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
@@ -13,7 +13,6 @@ export function TargetPrompt({
   controls: TargetControls | null
   cards: CardView[]
 }) {
-  const cardFor = (id: number) => cards.find((card) => card.instanceId === id)
   return (
     <>
       <div className={styles.promptBody}>
@@ -30,27 +29,32 @@ export function TargetPrompt({
         )}
 
         <div className={styles.targetList}>
-          {view.candidates.map((target) => (
-            <button
-              key={`${target.targetIdx}:${target.targetInstanceId}:${target.legalAction}`}
-              className={cx(styles.target, target.selected && styles.selected)}
-              data-target-index={target.targetIdx}
-              data-instance-id={target.targetInstanceId}
-              data-legal-action={target.legalAction}
-              data-grp-id={target.grpId || undefined}
-              aria-pressed={target.selected}
-              onClick={controls ? () => void controls.choose(target) : undefined}
-              aria-disabled={!controls || view.waiting}
-              disabled={
-                (!controls && !cardFor(target.targetInstanceId)) ||
-                Boolean(controls && view.waiting)
-              }
-            >
-              <ChoiceLabel card={cardFor(target.targetInstanceId)} selected={target.selected}>
-                {target.name}
-              </ChoiceLabel>
-            </button>
-          ))}
+          {view.candidates.map((target) => {
+            const card = choiceCard(cards, target.targetInstanceId, { isPlayer: target.isPlayer })
+            const identityId = choiceIdentityId(
+              view.interactionKey,
+              `target-${target.targetIdx}-${target.targetInstanceId}`,
+            )
+            return (
+              <button
+                key={`${target.targetIdx}:${target.targetInstanceId}:${target.legalAction}`}
+                className={cx(styles.target, target.selected && styles.selected)}
+                data-target-index={target.targetIdx}
+                data-instance-id={target.targetInstanceId}
+                data-legal-action={target.legalAction}
+                data-grp-id={target.grpId || undefined}
+                aria-pressed={target.selected}
+                {...objectIdentityProps(card, identityId)}
+                onClick={controls ? () => void controls.choose(target) : undefined}
+                aria-disabled={!controls || view.waiting}
+                disabled={(!controls && !card) || Boolean(controls && view.waiting)}
+              >
+                <ChoiceLabel card={card} identityId={identityId} selected={target.selected}>
+                  {target.name}
+                </ChoiceLabel>
+              </button>
+            )
+          })}
         </div>
       </div>
       <div className={styles.promptFooter}>
