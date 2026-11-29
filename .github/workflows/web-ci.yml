@@ -32,7 +32,7 @@ jobs:
           node-version: 24
       - name: Check CI and release selection
         run: |-
-          node --test scripts/ci/ci-proof.test.mjs scripts/ci/runtime-artifact.test.mjs
+          node --test scripts/ci/ci-proof.test.mjs scripts/ci/leyline-pin.test.mjs scripts/ci/runtime-artifact.test.mjs
           for group in build ci release; do python3 -m unittest discover -s "scripts/$group" -p "test_*.py"; done
       - name: Find successful merged PR run
         id: candidate

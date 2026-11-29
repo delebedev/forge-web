@@ -1,5 +1,7 @@
 import { setTimeout } from 'node:timers/promises'
 
+const PR_EVENTS = ['pull_request', 'workflow_dispatch']
+
 export function reusableProof(proof, tree, runId) {
   return (
     proof?.schema === 3 &&
@@ -98,12 +100,12 @@ export async function findPrRun(github, context, sleep = setTimeout) {
         owner,
         repo,
         workflow_id: 'web-ci.yml',
-        event: 'pull_request',
         head_sha: candidate.head.sha,
         per_page: 10,
       })
       const runs = data.workflow_runs.filter(
-        (run) => run.head_sha === candidate.head.sha && run.event === 'pull_request',
+        // The Leyline pin workflow dispatches Web CI on its pull request head.
+        (run) => run.head_sha === candidate.head.sha && PR_EVENTS.includes(run.event),
       )
       const run = runs.find((run) => run.status === 'completed' && run.conclusion === 'success')
       if (run) {
