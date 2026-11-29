@@ -55,7 +55,8 @@ The Leyline pin workflow (`.github/workflows/leyline-pin.yml`) polls Leyline
 main every 15 minutes. When main's `leyline` pin is behind it, the workflow
 keeps one open pull request, `Pin Leyline main <sha>`, on `automation/leyline-pin`.
 Each update rebuilds that branch as one commit on current main and lists the
-Leyline pull requests in the range. Polling needs no credential in Leyline.
+Leyline pull requests in the range. A Forge Web main merge also rebuilds it, so
+the pull request always tests current main. Polling needs no credential in Leyline.
 
 The job token starts no `pull_request` runs, so the workflow dispatches Web CI
 on the branch. That full run reports its checks, including the required `CI gate`,
@@ -65,9 +66,9 @@ merge, main reuses that dispatched run's proof when the tree is unchanged.
 
 The workflow rewrites the branch only while it holds the workflow's own single
 commit. A coupled fix pushed onto the branch stops updates and leaves one
-comment per Leyline commit; merge or close the pull request to resume. The
-workflow closes its own pull request once main already pins Leyline main.
-Run it by hand with an optional `leyline` input to pin an earlier main commit.
+comment per Leyline commit; merge the pull request, or close it and delete the branch, to resume. The
+workflow closes its own pull request once main already pins Leyline main. When
+main pins a Leyline commit that is not on Leyline main, it only warns.
 
 Release starts by merging the latest green pin pull request.
 

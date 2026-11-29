@@ -27,24 +27,18 @@ test('the updater owns only a branch holding its own single pin commit', () => {
 })
 
 test('plan moves the pin only when Leyline main is ahead and the branch is the updater’s', () => {
-  const base = {
-    range: 'ahead',
-    pull: { number: 1 },
-    owned: true,
-    branchPin: sha('a'),
-    target: sha('b'),
-    ciActive: false,
-  }
-  assert.equal(plan({ ...base, range: 'identical', pull: null }).action, 'noop')
-  assert.equal(plan({ ...base, range: 'behind' }).action, 'close')
-  assert.equal(plan({ ...base, range: 'identical', owned: false }).action, 'noop')
-  assert.equal(plan({ ...base, range: 'diverged' }).action, 'diverged')
-  assert.equal(plan({ ...base, pull: null, owned: false }).action, 'open')
-  assert.equal(plan({ ...base, owned: false }).action, 'foreign')
-  assert.equal(plan(base).action, 'update')
-  assert.equal(plan({ ...base, ciActive: true }).action, 'wait')
-  assert.equal(plan({ ...base, branchPin: sha('b') }).action, 'current')
-  assert.equal(plan({ ...base, branchPin: sha('b'), ciActive: null }).action, 'dispatch')
+  const base = { range: 'ahead', pull: { number: 1 }, owned: true, fresh: false, ciActive: false }
+  assert.equal(plan({ ...base, range: 'identical', pull: null }), 'noop')
+  assert.equal(plan({ ...base, range: 'behind' }), 'close')
+  assert.equal(plan({ ...base, range: 'identical', owned: false }), 'noop')
+  assert.equal(plan({ ...base, range: 'diverged' }), 'diverged')
+  assert.equal(plan({ ...base, pull: null }), 'open')
+  assert.equal(plan({ ...base, pull: null, owned: false }), 'foreign')
+  assert.equal(plan({ ...base, owned: false }), 'foreign')
+  assert.equal(plan(base), 'update')
+  assert.equal(plan({ ...base, ciActive: true }), 'wait')
+  assert.equal(plan({ ...base, fresh: true }), 'current')
+  assert.equal(plan({ ...base, fresh: true, ciActive: null }), 'dispatch')
 })
 
 test('range entries group commits by merged Leyline pull request', async () => {
@@ -89,6 +83,7 @@ test('range entries group commits by merged Leyline pull request', async () => {
 function fakeGithub({
   branch = null,
   ahead = [],
+  behind = 0,
   pulls = [],
   branchPin = sha('a'),
   runs = [],
@@ -119,7 +114,7 @@ function fakeGithub({
         }),
         compareCommitsWithBasehead: async ({ basehead }) => ({
           data: basehead.startsWith(sha('c'))
-            ? { commits: ahead }
+            ? { commits: ahead, behind_by: behind }
             : {
                 status: range,
                 ahead_by: 1,
@@ -158,6 +153,7 @@ function fakeGithub({
 
 const context = { repo: { owner: 'owner', repo: 'web' } }
 const core = {
+  warning: () => {},
   summary: {
     addHeading: () => core.summary,
     addList: () => core.summary,
@@ -170,13 +166,13 @@ test('a newer Leyline main opens one pull request from a fresh pin commit and di
   const { github, calls } = fakeGithub({})
   assert.equal(await updatePin(github, context, core), 'open')
   const names = calls.map(([name]) => name)
-  assert.deepEqual(names, ['createTree', 'createCommit', 'createRef', 'dispatch', 'createPull'])
+  assert.deepEqual(names, ['createTree', 'createCommit', 'createRef', 'createPull', 'dispatch'])
   assert.deepEqual(calls[0][1].tree, [
     { path: 'leyline', mode: '160000', type: 'commit', sha: sha('b') },
   ])
   assert.deepEqual(calls[1][1].parents, [sha('c')])
-  assert.equal(calls[3][1].ref, PIN_BRANCH)
-  assert.equal(calls[4][1].title, 'Pin Leyline main bbbbbbb')
+  assert.equal(calls[3][1].title, 'Pin Leyline main bbbbbbb')
+  assert.equal(calls[4][1].ref, PIN_BRANCH)
 })
 
 test('an updater-owned pin pull request is rebuilt in place', async () => {
@@ -189,10 +185,35 @@ test('an updater-owned pin pull request is rebuilt in place', async () => {
   assert.equal(await updatePin(github, context, core), 'update')
   assert.deepEqual(
     calls.map(([name]) => name),
-    ['createTree', 'createCommit', 'updateRef', 'dispatch', 'updatePull'],
+    ['createTree', 'createCommit', 'updateRef', 'updatePull', 'dispatch'],
   )
   assert.equal(calls[2][1].force, true)
-  assert.equal(calls[4][1].pull_number, 4)
+  assert.equal(calls[3][1].pull_number, 4)
+})
+
+test('a newer Forge Web main rebuilds a pin pull request whose Leyline pin is current', async () => {
+  const webFlow = { ...pinCommit, committer: { login: 'web-flow' } }
+  const current = {
+    branch: sha('d'),
+    ahead: [webFlow],
+    pulls: [{ number: 4 }],
+    branchPin: sha('b'),
+  }
+  const finished = [{ head_sha: sha('d'), status: 'completed', conclusion: 'success' }]
+  const stale = fakeGithub({ ...current, behind: 2, runs: finished })
+  assert.equal(await updatePin(stale.github, context, core), 'update')
+  assert.equal(stale.calls[2][0], 'updateRef')
+
+  const fresh = fakeGithub({ ...current, runs: finished })
+  assert.equal(await updatePin(fresh.github, context, core), 'current')
+  assert.deepEqual(fresh.calls, [])
+
+  const cancelled = fakeGithub({ ...current, runs: [{ ...finished[0], conclusion: 'cancelled' }] })
+  assert.equal(await updatePin(cancelled.github, context, core), 'dispatch')
+  assert.deepEqual(
+    cancelled.calls.map(([name]) => name),
+    ['dispatch'],
+  )
 })
 
 test('a pin branch with someone else’s commit is left alone with one comment', async () => {
@@ -208,6 +229,10 @@ test('a pin branch with someone else’s commit is left alone with one comment',
     ['comment'],
   )
   assert.match(calls[0][1].body, /leyline-pin-skip:b{40}/)
+
+  const orphan = fakeGithub({ branch: sha('d'), ahead: [pinCommit, coupled] })
+  assert.equal(await updatePin(orphan.github, context, core), 'foreign')
+  assert.deepEqual(orphan.calls, [])
 })
 
 test('nothing changes when main already pins Leyline main', async () => {

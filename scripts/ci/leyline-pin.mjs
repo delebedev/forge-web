@@ -15,37 +15,40 @@ export function pinTitle(target) {
   return `Pin Leyline main ${short(target)}`
 }
 
-// `ahead` lists the pin branch commits that are not on main.
+// `ahead` lists the pin branch commits that are not on main. GitHub may record
+// itself as the committer of a commit the job token created through the API.
 export function updaterOwns(ahead) {
   return (
     ahead.length <= 1 &&
     ahead.every(
       (commit) =>
         commit.author?.login === UPDATER &&
-        commit.committer?.login === UPDATER &&
+        [UPDATER, 'web-flow'].includes(commit.committer?.login) &&
         commit.commit.message.startsWith('Pin Leyline main '),
     )
   )
 }
 
-// `range` is the Leyline compare status from main's pin to the target.
-export function plan({ range, pull, owned, branchPin, target, ciActive }) {
+// `range` is the Leyline compare status from main's pin to Leyline main.
+// `fresh`: the branch already pins the target on current main.
+// `ciActive`: null when the head has no live or finished Web CI run.
+export function plan({ range, pull, owned, fresh, ciActive }) {
   if (range === 'identical' || range === 'behind') {
-    return pull && owned ? { action: 'close' } : { action: 'noop' }
+    return pull && owned ? 'close' : 'noop'
   }
   if (range !== 'ahead') {
-    return { action: 'diverged' }
-  }
-  if (!pull) {
-    return { action: 'open' }
+    return 'diverged'
   }
   if (!owned) {
-    return { action: 'foreign' }
+    return 'foreign'
   }
-  if (branchPin === target) {
-    return ciActive === null ? { action: 'dispatch' } : { action: 'current' }
+  if (!pull) {
+    return 'open'
   }
-  return ciActive ? { action: 'wait' } : { action: 'update' }
+  if (fresh) {
+    return ciActive === null ? 'dispatch' : 'current'
+  }
+  return ciActive ? 'wait' : 'update'
 }
 
 export function pinBody({ from, target, mainSha, pulls, direct, truncated }) {
@@ -74,7 +77,7 @@ export function pinBody({ from, target, mainSha, pulls, direct, truncated }) {
     '',
     '## Review focus',
     '',
-    'The Leyline pin workflow rebuilds this branch from main whenever Leyline main moves.',
+    'The Leyline pin workflow rebuilds this branch from main whenever Leyline main or Forge Web main moves.',
     'A commit pushed by anyone else stops those updates until this pull request merges or closes.',
   ].join('\n')
 }
@@ -119,7 +122,7 @@ async function branchHead(github, repo) {
   }
 }
 
-// null: no Web CI run exists for the sha; true: one is queued or running.
+// null: no Web CI run that was not cancelled exists for the sha; true: one is queued or running.
 async function ciState(github, repo, sha) {
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo,
@@ -127,7 +130,9 @@ async function ciState(github, repo, sha) {
     head_sha: sha,
     per_page: 20,
   })
-  const runs = data.workflow_runs.filter((run) => run.head_sha === sha)
+  const runs = data.workflow_runs.filter(
+    (run) => run.head_sha === sha && run.conclusion !== 'cancelled',
+  )
   if (!runs.length) {
     return null
   }
@@ -151,30 +156,20 @@ async function commentOnce(github, repo, number, target, body) {
   })
 }
 
-export async function updatePin(github, context, core, requested = '') {
+export async function updatePin(github, context, core) {
   const repo = context.repo
   const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: 'main' })
   const mainSha = main.commit.sha
   const mainPin = await pinAt(github, repo, mainSha)
   const { data: leylineMain } = await github.rest.repos.getBranch({ ...LEYLINE, branch: 'main' })
-  let target = leylineMain.commit.sha
-  if (requested) {
-    const { data } = await github.rest.repos.compareCommitsWithBasehead({
-      ...LEYLINE,
-      basehead: `${requested}...${target}`,
-    })
-    if (!['ahead', 'identical'].includes(data.status)) {
-      throw new Error(`${requested} is not on Leyline main`)
-    }
-    target = data.base_commit.sha
-  }
+  const target = leylineMain.commit.sha
 
   const { data: range } = await github.rest.repos.compareCommitsWithBasehead({
     ...LEYLINE,
     basehead: `${mainPin}...${target}`,
     per_page: 100,
   })
-  const head = await branchHead(github, repo)
+  let head = await branchHead(github, repo)
   const { data: openPulls } = await github.rest.pulls.list({
     ...repo,
     head: `${repo.owner}:${PIN_BRANCH}`,
@@ -183,7 +178,7 @@ export async function updatePin(github, context, core, requested = '') {
   })
   const pull = openPulls[0] ?? null
   let owned = true
-  let branchPin = null
+  let fresh = false
   let ciActive = null
   if (head) {
     const { data } = await github.rest.repos.compareCommitsWithBasehead({
@@ -191,29 +186,63 @@ export async function updatePin(github, context, core, requested = '') {
       basehead: `${mainSha}...${head}`,
     })
     owned = updaterOwns(data.commits)
-    branchPin = await pinAt(github, repo, head)
+    fresh = owned && data.behind_by === 0 && (await pinAt(github, repo, head)) === target
     ciActive = await ciState(github, repo, head)
   }
 
-  const decision = plan({ range: range.status, pull, owned, branchPin, target, ciActive })
+  const action = plan({ range: range.status, pull, owned, fresh, ciActive })
   const summary = core.summary
     .addHeading('Leyline pin')
     .addList([
       `Forge Web main ${short(mainSha)} pins Leyline ${short(mainPin)}`,
-      `Target Leyline main ${short(target)} (${range.status}, ${range.ahead_by} ahead)`,
-      `Pin branch ${head ? short(head) : 'absent'}, ${owned ? 'updater-owned' : 'has other commits'}`,
-      `Decision: ${decision.action}`,
+      `Leyline main ${short(target)} (${range.status}, ${range.ahead_by} ahead)`,
+      `Pin branch ${head ? short(head) : 'absent'}, ${owned ? 'updater-owned' : 'has other commits'}${fresh ? ', current' : ''}`,
+      `Decision: ${action}`,
     ])
-
-  const dispatch = async () => {
-    await github.rest.actions.createWorkflowDispatch({
+  const title = pinTitle(target)
+  const body = async () =>
+    pinBody({
+      from: mainPin,
+      target,
+      mainSha,
+      ...(await rangeEntries(github, range.commits)),
+      truncated: range.total_commits > range.commits.length,
+    })
+  const dispatch = () =>
+    github.rest.actions.createWorkflowDispatch({
       ...repo,
       workflow_id: CI_WORKFLOW,
       ref: PIN_BRANCH,
     })
+  // Rebuilding from main keeps workflow files identical to main, which the job
+  // token may push, and tests the latest Forge Web against the new pin.
+  const rebuild = async () => {
+    const { data: tree } = await github.rest.git.createTree({
+      ...repo,
+      base_tree: main.commit.commit.tree.sha,
+      tree: [{ path: 'leyline', mode: '160000', type: 'commit', sha: target }],
+    })
+    const { data: commit } = await github.rest.git.createCommit({
+      ...repo,
+      message: `${title}\n\nLeyline ${target}.`,
+      tree: tree.sha,
+      parents: [mainSha],
+    })
+    if (head) {
+      await github.rest.git.updateRef({
+        ...repo,
+        ref: `heads/${PIN_BRANCH}`,
+        sha: commit.sha,
+        force: true,
+      })
+    } else {
+      await github.rest.git.createRef({ ...repo, ref: `refs/heads/${PIN_BRANCH}`, sha: commit.sha })
+    }
+    head = commit.sha
+    ciActive = null
   }
 
-  switch (decision.action) {
+  switch (action) {
     case 'noop':
       summary.addRaw('Main already pins Leyline main or a later commit.')
       break
@@ -221,27 +250,39 @@ export async function updatePin(github, context, core, requested = '') {
       await github.rest.issues.createComment({
         ...repo,
         issue_number: pull.number,
-        body: `Main already pins Leyline \`${short(mainPin)}\`, which includes \`${short(target)}\`. Closing this pin pull request.`,
+        body: `Main already pins Leyline \`${short(mainPin)}\`, which includes Leyline main \`${short(target)}\`. Closing this pin pull request.`,
       })
       await github.rest.pulls.update({ ...repo, pull_number: pull.number, state: 'closed' })
       summary.addRaw(`Closed #${pull.number}.`)
       break
     case 'diverged':
-      summary.addRaw(
-        `Main pins Leyline ${short(mainPin)}, which is not on Leyline main. Pin Leyline by hand once that commit is merged.`,
+      core.warning(
+        `Main pins Leyline ${short(mainPin)}, which is not on Leyline main. Move the pin to a Leyline main commit by hand to resume.`,
       )
       break
-    case 'foreign': {
-      const message = `Leyline main moved to \`${short(target)}\`, but this branch has commits from someone other than the pin workflow, so the workflow left it alone. Move the pin yourself, or close this pull request to let the workflow open a fresh one.`
-      await commentOnce(github, repo, pull.number, target, message)
-      summary.addRaw(`Skipped #${pull.number}: the pin branch has other commits.`)
+    case 'foreign':
+      if (pull) {
+        await commentOnce(
+          github,
+          repo,
+          pull.number,
+          target,
+          `Leyline main moved to \`${short(target)}\`, but this branch has commits from someone other than the pin workflow, so the workflow left it alone. Move the pin yourself, or merge this pull request (or close it and delete the branch) to let the workflow continue.`,
+        )
+        summary.addRaw(`Skipped #${pull.number}: the pin branch has other commits.`)
+      } else {
+        core.warning(
+          `${PIN_BRANCH} has commits from someone else and no open pull request. Delete the branch to resume.`,
+        )
+      }
       break
-    }
     case 'current':
-      summary.addRaw(`#${pull.number} already pins ${short(target)} and has Web CI.`)
+      summary.addRaw(
+        `#${pull.number} already pins ${short(target)} on current main and has Web CI.`,
+      )
       break
     case 'wait':
-      summary.addRaw(`Web CI is still running on ${short(head)}; the next run moves the pin.`)
+      summary.addRaw(`Web CI is still running on ${short(head)}; a later run moves the pin.`)
       break
     case 'dispatch':
       await dispatch()
@@ -249,61 +290,32 @@ export async function updatePin(github, context, core, requested = '') {
       break
     case 'open':
     case 'update': {
-      const title = pinTitle(target)
-      const { data: tree } = await github.rest.git.createTree({
-        ...repo,
-        base_tree: main.commit.commit.tree.sha,
-        tree: [{ path: 'leyline', mode: '160000', type: 'commit', sha: target }],
-      })
-      const { data: commit } = await github.rest.git.createCommit({
-        ...repo,
-        message: `${title}\n\nLeyline ${target}.`,
-        tree: tree.sha,
-        parents: [mainSha],
-      })
-      // Rebuilding from main keeps workflow files identical to main, which the
-      // job token may push, and tests the latest Forge Web against the new pin.
-      if (head) {
-        await github.rest.git.updateRef({
-          ...repo,
-          ref: `heads/${PIN_BRANCH}`,
-          sha: commit.sha,
-          force: true,
-        })
-      } else {
-        await github.rest.git.createRef({
-          ...repo,
-          ref: `refs/heads/${PIN_BRANCH}`,
-          sha: commit.sha,
-        })
+      if (!fresh) {
+        await rebuild()
       }
-      // Pushes made with the job token start no pull_request runs; a dispatched
-      // run reports its checks, including the required gate, on the same head.
-      await dispatch()
-      const truncated = range.total_commits > range.commits.length
-      const body = pinBody({
-        from: mainPin,
-        target,
-        mainSha,
-        ...(await rangeEntries(github, range.commits)),
-        truncated,
-      })
+      let number = pull?.number
       if (pull) {
-        await github.rest.pulls.update({ ...repo, pull_number: pull.number, title, body })
-        summary.addRaw(`Updated #${pull.number} to ${short(commit.sha)} and started Web CI.`)
+        await github.rest.pulls.update({ ...repo, pull_number: number, title, body: await body() })
       } else {
+        // Opening before dispatching keeps a failed creation from restarting Web CI on every poll.
         const { data: created } = await github.rest.pulls.create({
           ...repo,
           head: PIN_BRANCH,
           base: 'main',
           title,
-          body,
+          body: await body(),
         })
-        summary.addRaw(`Opened #${created.number} at ${short(commit.sha)} and started Web CI.`)
+        number = created.number
       }
+      // Pushes made with the job token start no pull_request runs; a dispatched
+      // run reports its checks, including the required gate, on the same head.
+      if (ciActive === null) {
+        await dispatch()
+      }
+      summary.addRaw(`${pull ? 'Updated' : 'Opened'} #${number} at ${short(head)}.`)
       break
     }
   }
   await summary.write()
-  return decision.action
+  return action
 }
