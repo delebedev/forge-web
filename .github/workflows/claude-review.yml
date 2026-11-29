@@ -156,7 +156,12 @@ jobs:
               fi
               echo "Earlier review threads on this pull request, with replies and whether each is resolved or outdated, are in $DIR/threads.json. Do not post a finding that an earlier thread already raises, whatever its state: another step follows those threads up. The one exception is a problem that a resolved thread records as fixed and that the new commits bring back: post it as a new finding."
             } > "$DIR/system-prompt.md"
-            echo "review_args=--add-dir $DIR --append-system-prompt-file $DIR/system-prompt.md" >> "$GITHUB_OUTPUT"
+            echo "review_args=--add-dir $DIR" >> "$GITHUB_OUTPUT"
+            {
+              echo "system_prompt<<SYSTEM_PROMPT_END"
+              cat "$DIR/system-prompt.md"
+              echo "SYSTEM_PROMPT_END"
+            } >> "$GITHUB_OUTPUT"
           fi
           if [ "$mode" = delta ]; then
             echo "target=$prev..$head" >> "$GITHUB_OUTPUT"
@@ -206,6 +211,9 @@ jobs:
         uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         # Below the job limit, so a review that runs long still gets an INCOMPLETE verdict.
         timeout-minutes: 20
+        env:
+          # The action appends this to the session's system prompt.
+          APPEND_SYSTEM_PROMPT: ${{ steps.start.outputs.system_prompt }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # The job token posts the review, so no GitHub App or OIDC exchange is needed.
