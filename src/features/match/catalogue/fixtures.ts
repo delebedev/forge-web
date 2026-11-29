@@ -534,7 +534,7 @@ function legendRuleSelectionBoard(
     art: ART.thalia,
   }
   const original = card('Thalia, Guardian of Thraben', options)
-  const copy = { ...card('Thalia, Guardian of Thraben', options), token: true, copy: true }
+  const copy = { ...card('Thalia, Guardian of Thraben', options), objectType: 2, copy: true }
   const selectNView: Extract<PromptView, { kind: 'selectN' }> = {
     interactionKey: 1,
     kind: 'selectN',

@@ -282,7 +282,7 @@ test('Battlefield selectors split viewer and opponent permanents in shared zone'
   ).toEqual([200])
 })
 
-test('battlefield views mark tokens and copies so same-named objects stay distinguishable', () => {
+test('battlefield views keep token kind and copy flag so same-named objects stay distinguishable', () => {
   const tables = applyGsmToTables(emptyTables(), {
     zones: [{ zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [450, 451, 452] }],
     gameObjects: [
@@ -300,10 +300,9 @@ test('battlefield views mark tokens and copies so same-named objects stay distin
     ],
   })
   const [original, copy, token] = cardsInZone(tables, ZONE_BATTLEFIELD, 1, [], new Map())
-  expect(original?.token).toBeUndefined()
   expect(original?.copy).toBeUndefined()
-  expect(copy).toMatchObject({ token: true, copy: true })
-  expect(token).toMatchObject({ token: true })
+  expect(copy).toMatchObject({ objectType: 2, copy: true })
+  expect(token?.objectType).toBe(2)
   expect(token?.copy).toBeUndefined()
 })
 

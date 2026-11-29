@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react'
-import type { CardView } from '@engine/state/gre-state'
+import { GAME_OBJECT_TYPE_TOKEN, type CardView } from '@engine/state/gre-state'
 import { artCropUrl } from '@shared/cards/scryfall'
 import styles from './PromptDock.module.css'
 
 /** Names what kind of object a choice is when it is not a plain card. */
 export function objectIdentityLabel(card: CardView | undefined): string | undefined {
-  if (card?.token && card.copy) {
+  const token = card?.objectType === GAME_OBJECT_TYPE_TOKEN
+  if (token && card.copy) {
     return 'Token copy'
   }
-  if (card?.token) {
+  // Most token names already end in "Token"; repeating it adds no distinction.
+  if (token && !/\btoken$/i.test(card.name)) {
     return 'Token'
   }
   if (card?.copy) {
