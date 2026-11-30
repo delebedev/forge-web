@@ -1,4 +1,173 @@
 const runtimeVersion = '4.3'
+// The hosted runtime retries a rejected fetch but waits forever on one that stops sending
+// bytes. Its pending requests are sent again after FETCH_STALL_MS with no download activity:
+// no worker bytes, no release asset request outstanding and no lobby warmup running. A
+// release asset request may be held while the lobby warmup downloads the same file, so it
+// counts as activity and is never interrupted.
+const FETCH_STALL_MS = 15_000
+const FETCH_ATTEMPTS = 3
+// A stall timer this late means the worker was suspended or busy, not that bytes stopped.
+const STALL_TIMER_LATENESS_MS = 5_000
+const PROGRESS_INTERVAL_MS = 1_000
+const NULL_BODY_STATUSES = [204, 205, 304]
+const nativeFetch = globalThis.fetch?.bind(globalThis)
+let downloadedBytes = 0
+let releaseRequests = 0
+let warmupRunning = false
+let progressReportedAt = -Infinity
+
+class DownloadStalled extends Error {}
+
+function noteDownloaded(byteLength) {
+  downloadedBytes += byteLength
+  const now = performance.now()
+  if (now - progressReportedAt >= PROGRESS_INTERVAL_MS) {
+    progressReportedAt = now
+    postMessage({ event: 'download-progress', data: { bytes: downloadedBytes }, at: now })
+  }
+}
+
+function hostedRuntimeUrl(url) {
+  try {
+    const parsed = new URL(url)
+    return parsed.origin === 'https://cjrtnc.leaningtech.com' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+/** Responses the Response constructor cannot rebuild pass through unchanged. */
+function rebuildable(response) {
+  return response.type !== 'opaque' && response.status >= 200 && response.status <= 599
+}
+
+function rebuilt(response, body) {
+  const result = new Response(NULL_BODY_STATUSES.includes(response.status) ? null : body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  })
+  Object.defineProperty(result, 'url', { value: response.url })
+  return result
+}
+
+/** Streams a release asset unchanged, counting it as activity until its body ends. */
+async function countedFetch(input, init) {
+  releaseRequests++
+  let open = true
+  const finish = () => {
+    if (open) {
+      open = false
+      releaseRequests--
+    }
+  }
+  let response
+  try {
+    response = await nativeFetch(input, init)
+  } catch (error) {
+    finish()
+    throw error
+  }
+  if (!response.body || !rebuildable(response)) {
+    finish()
+    return response
+  }
+  const reader = response.body.getReader()
+  const body = new ReadableStream({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read()
+        if (done) {
+          finish()
+          controller.close()
+        } else {
+          noteDownloaded(value.byteLength)
+          controller.enqueue(value)
+        }
+      } catch (error) {
+        finish()
+        controller.error(error)
+      }
+    },
+    cancel(reason) {
+      finish()
+      return reader.cancel(reason)
+    },
+  })
+  return rebuilt(response, body)
+}
+
+/** Reads a hosted runtime body under the stall deadline, so no reader waits on a dead connection. */
+async function stallGuardedFetch(request) {
+  const controller = new AbortController()
+  let timer
+  const arm = () => {
+    const seen = downloadedBytes
+    const armedAt = performance.now()
+    timer = setTimeout(() => {
+      const late = performance.now() - armedAt - FETCH_STALL_MS > STALL_TIMER_LATENESS_MS
+      if (downloadedBytes === seen && releaseRequests === 0 && !warmupRunning && !late) {
+        controller.abort(new DownloadStalled())
+      } else {
+        arm()
+      }
+    }, FETCH_STALL_MS)
+  }
+  arm()
+  try {
+    const response = await nativeFetch(new Request(request, { signal: controller.signal }))
+    if (!rebuildable(response)) {
+      return response
+    }
+    const chunks = []
+    if (response.body) {
+      const reader = response.body.getReader()
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) {
+          break
+        }
+        chunks.push(value)
+        noteDownloaded(value.byteLength)
+      }
+    }
+    return rebuilt(response, new Blob(chunks))
+  } catch (error) {
+    throw controller.signal.aborted ? new DownloadStalled() : error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function guardedFetch(input, init) {
+  // A caller's own Request, signal or non-GET method keeps the native behaviour.
+  if (input instanceof Request || init?.signal || (init?.method ?? 'GET') !== 'GET') {
+    return nativeFetch(input, init)
+  }
+  const hosted = hostedRuntimeUrl(String(input))
+  if (!hosted) {
+    return countedFetch(input, init)
+  }
+  const request = new Request(input, init ?? undefined)
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await stallGuardedFetch(request)
+    } catch (error) {
+      if (!(error instanceof DownloadStalled)) {
+        throw error
+      }
+      if (attempt === FETCH_ATTEMPTS) {
+        report('download-stalled', { path: hosted.pathname, attempts: attempt })
+        throw new TypeError('Download stalled')
+      }
+    }
+  }
+}
+
+if (nativeFetch) {
+  globalThis.fetch = guardedFetch
+}
+
 let runtimeLoadError = ''
 try {
   importScripts(`https://cjrtnc.leaningtech.com/${runtimeVersion}/loader.js`)
@@ -156,6 +325,10 @@ async function resource(name, expectedSha256) {
 }
 
 onmessage = ({ data }) => {
+  if (data?.type === 'warmup') {
+    warmupRunning = data.running === true
+    return
+  }
   if (data?.type === 'heartbeat') {
     postMessage({ event: 'heartbeat', data: { nonce: data.nonce }, at: performance.now() })
     return

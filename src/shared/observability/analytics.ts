@@ -76,6 +76,7 @@ export type BrowserFailureKind =
   | 'engine-error'
   | 'timeout'
   | 'post-message'
+  | 'download-stalled'
   | 'closed'
   | 'unexpected'
 
@@ -105,6 +106,8 @@ export type BrowserFailureDiagnostic = {
   queueDurationMs?: number
   timerLatenessMs?: number
   heartbeatState?: 'not-started' | 'pending' | 'responsive'
+  /** Hosted runtime path of a download that stopped sending bytes. */
+  stalledPath?: string
 }
 
 type ExecutionAnalyticsContext = {

@@ -49,7 +49,12 @@ test('failure inspection bypasses a blocked receive without adding diagnostic tr
   )
 })
 
-async function initializationFixture(stall: 'library' | 'facade' | 'none') {
+async function initializationFixture(
+  stall: 'library' | 'facade' | 'none',
+  fetchFor?: (
+    contents: Record<string, string>,
+  ) => (path: string, init?: RequestInit) => Promise<Response>,
+) {
   const events: { event: string; data?: Record<string, unknown> }[] = []
   const contents: Record<string, string> = {
     'web/engine-worker.js': 'worker',
@@ -111,7 +116,19 @@ async function initializationFixture(stall: 'library' | 'facade' | 'none') {
       ],
     },
     postMessage: (event: (typeof events)[number]) => events.push(event),
-    fetch: async (path: string) => new Response(contents[path]),
+    fetch: (input: string | Request, init?: RequestInit) => {
+      // Hosted runtime requests arrive as Request objects carrying the stall signal.
+      const fetch = fetchFor?.(contents) ?? (async (path: string) => new Response(contents[path]))
+      return input instanceof Request
+        ? fetch(input.url, { signal: input.signal, method: input.method })
+        : fetch(input, init)
+    },
+    Request,
+    AbortController,
+    ReadableStream,
+    // Worker deadlines run a thousand times faster so stall tests finish quickly.
+    setTimeout: (callback: () => void, ms: number) => setTimeout(callback, ms / 1000),
+    clearTimeout,
     cheerpjInit: async () => {},
     cheerpOSAddStringFile() {},
     cheerpOSRemoveStringFile() {},
@@ -144,7 +161,7 @@ async function initializationFixture(stall: 'library' | 'facade' | 'none') {
     context,
   )
   await new Promise((resolve) => setTimeout(resolve, 10))
-  return { events, context }
+  return { events, context, advanceClock: (ms: number) => (clock += ms) }
 }
 
 test('initialization marks distinguish library and facade stalls without changing the pending command', async () => {
@@ -223,4 +240,264 @@ test('successful initialization retains the ordinary catalog path and emits no f
     expect.objectContaining({ event: 'reply', data: { id: 7, result: 'catalog-version' } }),
   )
   expect(events.some((e) => e.event === 'failure-diagnostic')).toBe(false)
+})
+
+/** A body that sends its first byte and then nothing, failing only when the request aborts. */
+function stalledResponse(init?: RequestInit): Response {
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array([0]))
+        init?.signal?.addEventListener('abort', () => controller.error(init.signal!.reason))
+      },
+    }),
+    { status: 206 },
+  )
+}
+
+const MODULES = 'https://cjrtnc.leaningtech.com/4.3/17/lib/modules'
+
+/** Fetches through the worker's global fetch, as the hosted runtime does. */
+function workerFetch(context: object, url: string): Promise<string> {
+  return runInContext(
+    `fetch(${JSON.stringify(url)}, { method: 'GET', mode: 'cors', headers: { Range: 'bytes=0-1' } }).then((r) => r.text())`,
+    context,
+  ) as Promise<string>
+}
+
+test('a hosted runtime request that stops sending bytes is sent again', async () => {
+  let requests = 0
+  const { events, context } = await initializationFixture(
+    'none',
+    (contents) => async (path, init) =>
+      path === MODULES
+        ? ++requests === 1
+          ? stalledResponse(init)
+          : new Response('ok', { status: 206 })
+        : new Response(contents[path]),
+  )
+  expect(await workerFetch(context, MODULES)).toBe('ok')
+  expect(requests).toBe(2)
+  expect(events.some((e) => e.event === 'download-stalled')).toBe(false)
+})
+
+test('a hosted runtime request that keeps stalling reports its path', async () => {
+  let requests = 0
+  const { events, context } = await initializationFixture(
+    'none',
+    (contents) => async (path, init) => {
+      if (path === MODULES) {
+        requests++
+        return stalledResponse(init)
+      }
+      return new Response(contents[path])
+    },
+  )
+  expect(await workerFetch(context, MODULES).catch((error) => String(error))).toContain('stalled')
+  expect(requests).toBe(3)
+  expect(events.filter((e) => e.event === 'download-stalled')).toEqual([
+    expect.objectContaining({ data: { path: '/4.3/17/lib/modules', attempts: 3 } }),
+  ])
+})
+
+test('a quiet release asset is never interrupted', async () => {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  let jarRequests = 0
+  const { events } = await initializationFixture('none', (contents) => async (path, init) => {
+    if (path === 'lib/test.jar') {
+      // The browser holds this request while the lobby warmup downloads the same file.
+      jarRequests++
+      await new Promise<void>((resolve, reject) => {
+        void held.then(resolve)
+        init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+      })
+    }
+    return new Response(contents[path])
+  })
+  await new Promise((resolve) => setTimeout(resolve, 60))
+  release()
+  await settled(events, 'reply')
+  expect(jarRequests).toBe(1)
+  expect(events).toContainEqual(
+    expect.objectContaining({ event: 'reply', data: { id: 7, result: 'catalog-version' } }),
+  )
+})
+
+async function settled(events: { event: string }[], name: string) {
+  for (let i = 0; i < 200 && !events.some((e) => e.event === name); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}
+
+test('a slow release download reports progress', async () => {
+  const { events } = await initializationFixture('none', (contents) => async (path) => {
+    if (path !== 'lib/test.jar') {
+      return new Response(contents[path])
+    }
+    const bytes = new TextEncoder().encode(contents[path])
+    let sent = 0
+    return new Response(
+      new ReadableStream({
+        async pull(controller) {
+          await new Promise((resolve) => setTimeout(resolve, 10))
+          if (sent === bytes.length) {
+            controller.close()
+          } else {
+            controller.enqueue(bytes.slice(sent, ++sent))
+          }
+        },
+      }),
+    )
+  })
+  await settled(events, 'reply')
+  expect(events).toContainEqual(
+    expect.objectContaining({ event: 'reply', data: { id: 7, result: 'catalog-version' } }),
+  )
+  expect(events.some((e) => e.event === 'download-progress')).toBe(true)
+})
+
+test('a hosted request waiting behind a live download on a slow link is not treated as stalled', async () => {
+  let slowDone!: () => void
+  const slowFinished = new Promise<void>((resolve) => (slowDone = resolve))
+  let queuedRequests = 0
+  const { events, context } = await initializationFixture(
+    'none',
+    (contents) => async (path, init) => {
+      if (path === `${MODULES}?slow`) {
+        let sent = 0
+        return new Response(
+          new ReadableStream({
+            async pull(controller) {
+              await new Promise((resolve) => setTimeout(resolve, 10))
+              if (++sent > 6) {
+                controller.close()
+                slowDone()
+              } else {
+                controller.enqueue(new Uint8Array([sent]))
+              }
+            },
+          }),
+        )
+      }
+      if (path === MODULES) {
+        queuedRequests++
+        await new Promise<void>((resolve, reject) => {
+          void slowFinished.then(resolve)
+          init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+        })
+        return new Response('late', { status: 206 })
+      }
+      return new Response(contents[path])
+    },
+  )
+  const [, queued] = await Promise.all([
+    workerFetch(context, `${MODULES}?slow`),
+    workerFetch(context, MODULES),
+  ])
+  expect(queued).toBe('late')
+  expect(queuedRequests).toBe(1)
+  expect(events.some((e) => e.event === 'download-stalled')).toBe(false)
+})
+
+test('a running lobby warmup counts as download activity', async () => {
+  let requests = 0
+  const { events, context } = await initializationFixture(
+    'none',
+    (contents) => async (path, init) => {
+      if (path === MODULES) {
+        requests++
+        return stalledResponse(init)
+      }
+      return new Response(contents[path])
+    },
+  )
+  runInContext("onmessage({ data: { type: 'warmup', running: true } })", context)
+  const result = workerFetch(context, MODULES).catch((error) => String(error))
+  await new Promise((resolve) => setTimeout(resolve, 80))
+  expect(requests).toBe(1)
+  runInContext("onmessage({ data: { type: 'warmup', running: false } })", context)
+  expect(await result).toContain('stalled')
+  expect(requests).toBe(3)
+  expect(events.some((e) => e.event === 'download-stalled')).toBe(true)
+})
+
+test('an outstanding release asset request counts as download activity', async () => {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  let requests = 0
+  const { context } = await initializationFixture('none', (contents) => async (path, init) => {
+    if (path === MODULES) {
+      requests++
+      return requests === 1 ? stalledResponse(init) : new Response('ok', { status: 206 })
+    }
+    if (path === 'lib/test.jar') {
+      await held
+    }
+    return new Response(contents[path])
+  })
+  const asset = runInContext(
+    "fetch('lib/test.jar').then((r) => r.text())",
+    context,
+  ) as Promise<string>
+  const hosted = workerFetch(context, MODULES)
+  await new Promise((resolve) => setTimeout(resolve, 80))
+  expect(requests).toBe(1)
+  release()
+  expect(await asset).toBe('jar')
+  expect(await hosted).toBe('ok')
+  expect(requests).toBe(2)
+})
+
+test('a late stall timer waits another period instead of aborting', async () => {
+  let requests = 0
+  const { context, advanceClock } = await initializationFixture(
+    'none',
+    (contents) => async (path, init) => {
+      if (path === MODULES) {
+        requests++
+        if (requests > 1) {
+          return new Response('ok', { status: 206 })
+        }
+        // The worker was suspended: the stall timer fires long after it was due.
+        advanceClock(60_000)
+        return new Promise<Response>((_, reject) =>
+          init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)),
+        )
+      }
+      return new Response(contents[path])
+    },
+  )
+  const hosted = workerFetch(context, MODULES)
+  await new Promise((resolve) => setTimeout(resolve, 22))
+  expect(requests).toBe(1)
+  expect(await hosted).toBe('ok')
+  expect(requests).toBe(2)
+})
+
+test('responses the runtime cannot rebuild and caller-owned requests pass through unchanged', async () => {
+  const native: unknown[] = []
+  const failed = Response.error()
+  const { context } = await initializationFixture('none', (contents) => async (path, init) => {
+    native.push(init?.signal)
+    return path === MODULES ? failed : new Response(contents[path])
+  })
+  context['failed'] = failed
+  expect(
+    await runInContext(`fetch(${JSON.stringify(MODULES)}).then((r) => r === failed)`, context),
+  ).toBe(true)
+  const signal = new AbortController().signal
+  context['callerSignal'] = signal
+  native.length = 0
+  await runInContext(`fetch(${JSON.stringify(MODULES)}, { signal: callerSignal })`, context)
+  expect(native).toEqual([signal])
+  native.length = 0
+  await runInContext(
+    `fetch(new Request(${JSON.stringify(MODULES)}, { signal: callerSignal }))`,
+    context,
+  )
+  expect(native).toEqual([signal])
+  expect(await runInContext("fetch('lib/test.jar', null).then((r) => r.text())", context)).toBe(
+    'jar',
+  )
 })

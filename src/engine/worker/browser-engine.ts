@@ -9,7 +9,12 @@ import type {
 import { BrowserDiagnostics } from './browser-diagnostics'
 import { parseGreCardMeta } from '../runtime/gre-card-meta'
 import { BrowserCommandTracker } from './browser-command-tracker'
-import { browserWarmupState, getBrowserRelease, type BrowserRelease } from './browser-release'
+import {
+  browserWarmupInProgress,
+  browserWarmupState,
+  getBrowserRelease,
+  type BrowserRelease,
+} from './browser-release'
 import {
   BrowserMatchSource,
   type BrowserEngineEvent,
@@ -122,7 +127,9 @@ export class BrowserEngine implements BrowserMatchHost {
   private runtimeVersion: string | undefined
   private runtimeLoaderReady = false
   private recycleReason = 'initial'
+  private lastStalledPath: string | undefined
   private readonly releaseProvider: () => Promise<BrowserRelease>
+  private readonly warmupInProgress: () => Promise<unknown> | null
   releaseId = ''
 
   constructor(
@@ -130,7 +137,9 @@ export class BrowserEngine implements BrowserMatchHost {
     workerFactory: (url: string) => Worker = createBrowserWorker,
     policy: BrowserEnginePolicy = {},
     releaseProvider?: () => Promise<BrowserRelease>,
+    warmupInProgress: () => Promise<unknown> | null = browserWarmupInProgress,
   ) {
+    this.warmupInProgress = warmupInProgress
     this.onEvent = onEvent
     this.workerFactory = workerFactory
     this.releaseProvider =
@@ -387,6 +396,7 @@ export class BrowserEngine implements BrowserMatchHost {
     this.runtimeLoaderReady = false
     this.heartbeatResponsive = false
     this.history.reset()
+    this.lastStalledPath = undefined
     this.worker = worker
     this.failure = null
     this.matches = 0
@@ -415,11 +425,34 @@ export class BrowserEngine implements BrowserMatchHost {
         )
       }
     }
+    this.reportWarmup(worker)
     this.onEvent({
       event: reason === 'initial' ? 'engine-created' : 'engine-recycled',
       data: { ...this.diagnostics(), reason },
       at: performance.now(),
     })
+  }
+
+  /** The lobby warmup shares the link with worker downloads; the worker counts it as activity. */
+  private reportWarmup(worker: Worker): void {
+    const warmup = this.warmupInProgress()
+    if (!warmup) {
+      return
+    }
+    const post = (running: boolean) => {
+      if (this.worker === worker) {
+        try {
+          worker.postMessage({ type: 'warmup', running })
+        } catch {
+          /* The worker failure path reports a closed worker. */
+        }
+      }
+    }
+    post(true)
+    void warmup.then(
+      () => post(false),
+      () => post(false),
+    )
   }
 
   private destroyWorker(error: Error): void {
@@ -547,6 +580,15 @@ export class BrowserEngine implements BrowserMatchHost {
       this.receiveMatchError(data)
       return
     }
+    if (data.event === 'download-progress') {
+      // A slow download that keeps receiving bytes is not a stalled command.
+      this.commands.downloadProgress()
+      return
+    }
+    if (data.event === 'download-stalled') {
+      this.receiveDownloadStalled(data)
+      return
+    }
     this.history.initializeMark(data.event, data.data)
     this.recordStage(data)
     this.onEvent(data)
@@ -605,6 +647,28 @@ export class BrowserEngine implements BrowserMatchHost {
     } catch {
       // Ignore malformed native callbacks; command failures arrive through replies.
     }
+  }
+
+  private receiveDownloadStalled(data: BrowserEngineEvent): void {
+    const path = isRecord(data.data) ? data.data['path'] : undefined
+    const stalledPath =
+      typeof path === 'string' && /^\/[a-zA-Z0-9_./-]{1,199}$/.test(path) ? path : undefined
+    const operation = this.commands.activeOperation()
+    if (!operation) {
+      // Nothing waits on a background fetch; keep the path for a later failure report.
+      this.lastStalledPath = stalledPath
+      return
+    }
+    this.fail(
+      this.failureFor(
+        'The game download stopped responding. Check your connection, then start a new game to retry.',
+        operation,
+        'download-stalled',
+        'asset',
+        undefined,
+        stalledPath ? { stalledPath } : {},
+      ),
+    )
   }
 
   private startHeartbeat(worker: Worker): void {
@@ -775,6 +839,7 @@ export class BrowserEngine implements BrowserMatchHost {
         operation,
         kind,
         lastStage: this.lastStage,
+        ...(this.lastStalledPath ? { stalledPath: this.lastStalledPath } : {}),
         snapshot: this.history.snapshot(
           undefined,
           operation === 'initialize' || operation === 'worker-load',
