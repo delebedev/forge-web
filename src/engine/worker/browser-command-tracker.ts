@@ -1,6 +1,9 @@
 import type { BrowserFailureOperation } from '@shared/observability/analytics'
 
 const MAX_HOST_TIMER_LATENESS_MS = 30_000
+// Download progress can extend a command to this multiple of its own timeout, measured from
+// the start of execution, so a trickling connection cannot hold a command open forever.
+const DOWNLOAD_PROGRESS_CEILING = 3
 const MAX_REPORTED_DURATION_MS = 300_000
 
 type PendingCommand = {
@@ -9,6 +12,8 @@ type PendingCommand = {
   reject: (reason: Error) => void
   timer: ReturnType<typeof setTimeout> | null
   enqueuedAt: number
+  startedAt: number | null
+  deadlineAt: number
   started: boolean
   queueDurationMs: number | null
 }
@@ -53,6 +58,8 @@ export class BrowserCommandTracker {
       reject,
       timer: null,
       enqueuedAt: Date.now(),
+      startedAt: null,
+      deadlineAt: 0,
       started: false,
       queueDurationMs: null,
     }
@@ -70,6 +77,7 @@ export class BrowserCommandTracker {
     }
     this.clearTimer(command)
     command.started = true
+    command.startedAt = Date.now()
     command.queueDurationMs = boundedDuration(queueDurationMs)
     this.activeId = id
     this.arm(id, command, 'execution')
@@ -80,14 +88,38 @@ export class BrowserCommandTracker {
     command?.resolve(value)
   }
 
-  /** Restarts the active command's deadline when it is the operation that made progress. */
-  progress(operation: BrowserFailureOperation = 'send'): void {
+  /** A newer game state restarts an executing send's deadline. */
+  progress(): void {
     const id = this.activeId
     const command = id == null ? undefined : this.pending.get(id)
-    if (id != null && command?.started && command.operation === operation) {
+    if (id != null && command?.started && command.operation === 'send') {
       this.clearTimer(command)
       this.arm(id, command, 'execution')
     }
+  }
+
+  /**
+   * Worker download bytes restart the executing command's deadline, never past
+   * DOWNLOAD_PROGRESS_CEILING times its timeout from the start of execution.
+   */
+  downloadProgress(): void {
+    const id = this.activeId
+    const command = id == null ? undefined : this.pending.get(id)
+    if (id == null || !command?.started || command.startedAt == null) {
+      return
+    }
+    const timeoutMs = this.timeoutFor(command.operation)
+    const now = Date.now()
+    const deadlineAt = Math.min(
+      now + timeoutMs,
+      command.startedAt + timeoutMs * DOWNLOAD_PROGRESS_CEILING,
+    )
+    // Only ever extends: a send's game-state progress may already hold a later deadline.
+    if (deadlineAt <= command.deadlineAt) {
+      return
+    }
+    this.clearTimer(command)
+    this.arm(id, command, 'execution', deadlineAt - now)
   }
 
   reject(id: number, error: Error): void {
@@ -150,9 +182,14 @@ export class BrowserCommandTracker {
     return null
   }
 
-  private arm(id: number, command: PendingCommand, phase: 'dispatch' | 'execution'): void {
-    const timeoutMs = this.timeoutFor(command.operation)
+  private arm(
+    id: number,
+    command: PendingCommand,
+    phase: 'dispatch' | 'execution',
+    timeoutMs = this.timeoutFor(command.operation),
+  ): void {
     const armedAt = Date.now()
+    command.deadlineAt = armedAt + timeoutMs
     command.timer = setTimeout(() => {
       if (this.pending.get(id) !== command) {
         return

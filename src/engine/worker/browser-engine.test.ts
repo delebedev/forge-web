@@ -3,6 +3,7 @@ import { encodeMessage } from '@engine/wire/gre-proto'
 import type { GreFrameBatch, GreFrameSink } from '../runtime/gre-frame-source'
 import { BrowserMatchSource, type BrowserEngineEvent } from './browser-match-source'
 import { BrowserDiagnostics } from './browser-diagnostics'
+import { BrowserCommandTracker } from './browser-command-tracker'
 import {
   BrowserDeckRejected,
   BrowserEngine,
@@ -14,6 +15,13 @@ import { sanitizeBrowserFailureSnapshot } from '@shared/observability/browser-fa
 
 type WorkerCommand = { type: string; id?: number; [key: string]: unknown }
 
+const injectedRelease: BrowserRelease = {
+  schemaVersion: 2,
+  releaseId: 'injected-test',
+  assets: [{ path: 'web/engine-worker.js', url: '/worker.js', bytes: 0, sha256: '' }],
+  startupAssets: [],
+}
+
 class FakeWorker {
   onmessage: ((event: MessageEvent<BrowserEngineEvent>) => void) | null = null
   onerror: ((event: ErrorEvent) => void) | null = null
@@ -22,6 +30,7 @@ class FakeWorker {
   terminated = false
   respond = true
   holdSends = false
+  holdStarts = false
   failNextStart = false
   rejectNextStart: Record<string, unknown> | null = null
   failNextClose = false
@@ -82,7 +91,11 @@ class FakeWorker {
           at: 0,
         })
       }
-      if (!this.respond || (command.type === 'send' && this.holdSends)) {
+      if (
+        !this.respond ||
+        (command.type === 'send' && this.holdSends) ||
+        (command.type === 'start' && this.holdStarts)
+      ) {
         return
       }
       if (command.type === 'initialize' && this.failNextInitialize) {
@@ -685,7 +698,7 @@ describe('BrowserEngine', () => {
     const engine = new BrowserEngine(
       () => {},
       () => worker as unknown as Worker,
-      { initializationTimeoutMs: 40 },
+      { initializationTimeoutMs: 50 },
     )
     const launch = engine.createMatch('a', 'b', 42)
     for (let elapsed = 0; elapsed < 120; elapsed += 20) {
@@ -698,6 +711,131 @@ describe('BrowserEngine', () => {
     worker.respond = true
     await launch
     expect(engine.diagnostics().failed).toBe(false)
+    engine.dispose()
+  })
+
+  it('extends a match start that is downloading runtime classes past the command timeout', async () => {
+    const worker = new FakeWorker()
+    worker.holdStarts = true
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      { commandTimeoutMs: 50 },
+    )
+    const launch = engine.createMatch('a', 'b', 42)
+    for (let elapsed = 0; elapsed < 120; elapsed += 20) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      worker.emit({ event: 'download-progress', data: { bytes: elapsed }, at: 0 })
+    }
+    expect(engine.diagnostics().failed).toBe(false)
+    const start = worker.commands.find((command) => command.type === 'start')!
+    worker.emit({ event: 'reply', data: { id: start.id, result: { matchId: 'm1' } }, at: 0 })
+    await launch
+    expect(engine.diagnostics().failed).toBe(false)
+    engine.dispose()
+  })
+
+  it('stops extending a command at three times its timeout', async () => {
+    const worker = new FakeWorker()
+    worker.respond = false
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      { initializationTimeoutMs: 30 },
+    )
+    const launch = engine.createMatch('a', 'b', 42).catch((error: unknown) => error)
+    const startedAt = Date.now()
+    let failure: unknown = null
+    void launch.then((value) => (failure = value))
+    while (!failure && Date.now() - startedAt < 300) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      worker.emit({ event: 'download-progress', data: { bytes: 1 }, at: 0 })
+    }
+    expect((failure as Error).message).toContain('timed out')
+    expect(Date.now() - startedAt).toBeLessThan(150)
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(80)
+    engine.dispose()
+  })
+
+  it('download progress never shortens a send deadline set by game progress', async () => {
+    const tracker = new BrowserCommandTracker({ timeoutFor: () => 40, onTimeout: () => timeouts++ })
+    let timeouts = 0
+    const { id, promise } = tracker.enqueue('send')
+    void promise.catch(() => undefined)
+    tracker.started(id, 0)
+    const startedAt = Date.now()
+    // Game progress keeps the send alive towards the 120 ms download ceiling.
+    while (Date.now() - startedAt < 100) {
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      tracker.progress()
+    }
+    // With little ceiling left, download bytes must not cut the 40 ms game-progress deadline.
+    tracker.downloadProgress()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(timeouts).toBe(0)
+    tracker.rejectAll(new Error('done'))
+  })
+
+  it('records a background download stall without ending a match that waits on nothing', async () => {
+    const worker = new FakeWorker()
+    worker.respondHeartbeat = true
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      { commandTimeoutMs: 20 },
+    )
+    await engine.createMatch('a', 'b', 42)
+    worker.emit({
+      event: 'download-stalled',
+      data: { path: '/4.3/17/lib/modules', attempts: 3 },
+      at: 0,
+    })
+    expect(engine.diagnostics().failed).toBe(false)
+    worker.respond = false
+    const failure = await engine.fetchCardMeta([1]).catch((error: unknown) => error)
+    expect((failure as BrowserEngineFailure).diagnostic).toMatchObject({
+      kind: 'timeout',
+      stalledPath: '/4.3/17/lib/modules',
+    })
+    engine.dispose()
+  })
+
+  it('drops a stalled path longer than an error report tag', async () => {
+    const worker = new FakeWorker()
+    worker.respond = false
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+    )
+    const launch = engine.createMatch('a', 'b', 42).catch((error: unknown) => error)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    worker.emit({ event: 'download-stalled', data: { path: `/${'a'.repeat(200)}` }, at: 0 })
+    const failure = (await launch) as BrowserEngineFailure
+    expect(failure.diagnostic.kind).toBe('download-stalled')
+    expect(failure.diagnostic.stalledPath).toBeUndefined()
+    engine.dispose()
+  })
+
+  it('tells a new worker while the lobby warmup is still downloading', async () => {
+    let finishWarmup!: () => void
+    const warmup = new Promise<void>((resolve) => (finishWarmup = resolve))
+    let running: Promise<unknown> | null = warmup
+    const worker = new FakeWorker()
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      {},
+      () => Promise.resolve(injectedRelease),
+      () => running,
+    )
+    await engine.createMatch('a', 'b', 42)
+    running = null
+    finishWarmup()
+    await warmup
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(
+      worker.commands.filter((command) => command.type === 'warmup').map((c) => c['running']),
+    ).toEqual([true, false])
     engine.dispose()
   })
 

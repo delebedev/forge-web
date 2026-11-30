@@ -1,16 +1,20 @@
 const runtimeVersion = '4.3'
 // The hosted runtime retries a rejected fetch but waits forever on one that stops sending
-// bytes. Its pending requests are sent again once no worker download has received bytes for
-// this long. Release assets are not interrupted: the lobby warmup may be downloading the same
-// file, and the browser holds this request until that download finishes.
+// bytes. Its pending requests are sent again after FETCH_STALL_MS with no download activity:
+// no worker bytes, no release asset request outstanding and no lobby warmup running. A
+// release asset request may be held while the lobby warmup downloads the same file, so it
+// counts as activity and is never interrupted.
 const FETCH_STALL_MS = 15_000
 const FETCH_ATTEMPTS = 3
+// A stall timer this late means the worker was suspended or busy, not that bytes stopped.
+const STALL_TIMER_LATENESS_MS = 5_000
 const PROGRESS_INTERVAL_MS = 1_000
 const NULL_BODY_STATUSES = [204, 205, 304]
 const nativeFetch = globalThis.fetch?.bind(globalThis)
 let downloadedBytes = 0
+let releaseRequests = 0
+let warmupRunning = false
 let progressReportedAt = -Infinity
-let stalledDownload = null
 
 class DownloadStalled extends Error {}
 
@@ -23,22 +27,18 @@ function noteDownloaded(byteLength) {
   }
 }
 
-/** Hosted runtime path only; never query strings, hosts or credentials. */
-function downloadPath(input) {
+function hostedRuntimeUrl(url) {
   try {
-    return new URL(typeof input === 'string' ? input : input.url).pathname
+    const parsed = new URL(url)
+    return parsed.origin === 'https://cjrtnc.leaningtech.com' ? parsed : null
   } catch {
-    return undefined
+    return null
   }
 }
 
-function hostedRuntime(input) {
-  try {
-    const url = new URL(typeof input === 'string' ? input : input.url, globalThis.location?.href)
-    return url.origin === 'https://cjrtnc.leaningtech.com'
-  } catch {
-    return false
-  }
+/** Responses the Response constructor cannot rebuild pass through unchanged. */
+function rebuildable(response) {
+  return response.type !== 'opaque' && response.status >= 200 && response.status <= 599
 }
 
 function rebuilt(response, body) {
@@ -51,29 +51,62 @@ function rebuilt(response, body) {
   return result
 }
 
-/** Streams a release asset unchanged while counting its bytes as download progress. */
+/** Streams a release asset unchanged, counting it as activity until its body ends. */
 async function countedFetch(input, init) {
-  const response = await nativeFetch(input, init)
-  if (!response.body) {
+  releaseRequests++
+  let open = true
+  const finish = () => {
+    if (open) {
+      open = false
+      releaseRequests--
+    }
+  }
+  let response
+  try {
+    response = await nativeFetch(input, init)
+  } catch (error) {
+    finish()
+    throw error
+  }
+  if (!response.body || !rebuildable(response)) {
+    finish()
     return response
   }
-  const counter = new TransformStream({
-    transform(chunk, controller) {
-      noteDownloaded(chunk.byteLength)
-      controller.enqueue(chunk)
+  const reader = response.body.getReader()
+  const body = new ReadableStream({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read()
+        if (done) {
+          finish()
+          controller.close()
+        } else {
+          noteDownloaded(value.byteLength)
+          controller.enqueue(value)
+        }
+      } catch (error) {
+        finish()
+        controller.error(error)
+      }
+    },
+    cancel(reason) {
+      finish()
+      return reader.cancel(reason)
     },
   })
-  return rebuilt(response, response.body.pipeThrough(counter))
+  return rebuilt(response, body)
 }
 
 /** Reads a hosted runtime body under the stall deadline, so no reader waits on a dead connection. */
-async function stallGuardedFetch(input, init) {
+async function stallGuardedFetch(request) {
   const controller = new AbortController()
   let timer
   const arm = () => {
     const seen = downloadedBytes
+    const armedAt = performance.now()
     timer = setTimeout(() => {
-      if (downloadedBytes === seen) {
+      const late = performance.now() - armedAt - FETCH_STALL_MS > STALL_TIMER_LATENESS_MS
+      if (downloadedBytes === seen && releaseRequests === 0 && !warmupRunning && !late) {
         controller.abort(new DownloadStalled())
       } else {
         arm()
@@ -82,7 +115,10 @@ async function stallGuardedFetch(input, init) {
   }
   arm()
   try {
-    const response = await nativeFetch(input, { ...init, signal: controller.signal })
+    const response = await nativeFetch(new Request(request, { signal: controller.signal }))
+    if (!rebuildable(response)) {
+      return response
+    }
     const chunks = []
     if (response.body) {
       const reader = response.body.getReader()
@@ -103,25 +139,25 @@ async function stallGuardedFetch(input, init) {
   }
 }
 
-async function guardedFetch(input, init = {}) {
-  if (init.signal || (init.method && init.method !== 'GET')) {
+async function guardedFetch(input, init) {
+  // A caller's own Request, signal or non-GET method keeps the native behaviour.
+  if (input instanceof Request || init?.signal || (init?.method ?? 'GET') !== 'GET') {
     return nativeFetch(input, init)
   }
-  if (!hostedRuntime(input)) {
+  const hosted = hostedRuntimeUrl(String(input))
+  if (!hosted) {
     return countedFetch(input, init)
   }
+  const request = new Request(input, init ?? undefined)
   for (let attempt = 1; ; attempt++) {
     try {
-      return await stallGuardedFetch(input, init)
+      return await stallGuardedFetch(request)
     } catch (error) {
       if (!(error instanceof DownloadStalled)) {
         throw error
       }
       if (attempt === FETCH_ATTEMPTS) {
-        if (!stalledDownload) {
-          stalledDownload = { path: downloadPath(input), attempts: attempt }
-          report('download-stalled', stalledDownload)
-        }
+        report('download-stalled', { path: hosted.pathname, attempts: attempt })
         throw new TypeError('Download stalled')
       }
     }
@@ -289,6 +325,10 @@ async function resource(name, expectedSha256) {
 }
 
 onmessage = ({ data }) => {
+  if (data?.type === 'warmup') {
+    warmupRunning = data.running === true
+    return
+  }
   if (data?.type === 'heartbeat') {
     postMessage({ event: 'heartbeat', data: { nonce: data.nonce }, at: performance.now() })
     return

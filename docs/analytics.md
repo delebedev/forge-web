@@ -123,7 +123,7 @@ and lines, stays in the dialog.
 | `bug-report-opened`                                                                                       | `report_id`, `source` (`header`, `sidebar`, or `board`), optional `match_id`, `deck_id`, `close_category`, numeric `close_code`, `connection_status`                         |
 | `whats-new-opened`                                                                                        | `source` (`landing`, `header`, or `auto`), `latest_date` (ISO publication date or empty)                                                                                     |
 | `whats-new-closed`                                                                                        | `source` (`landing`, `header`, or `auto`), `latest_date` from that opening                                                                                                   |
-| `discord-click` | `placement` (`post-game`, `whats-new`, or `bug-report`) |
+| `discord-click`                                                                                           | `placement` (`post-game`, `whats-new`, or `bug-report`)                                                                                                                      |
 | `play-without-account`                                                                                    | `source` (`login`)                                                                                                                                                           |
 | `challenge-opened`, `challenge-restart`, `challenge-first-action`, `challenge-solved`, `challenge-failed` | Bounded `challengeId`; first action includes numeric `actionType`, terminal events include `result`                                                                          |
 
@@ -140,8 +140,9 @@ bounded reason, operation, failure kind, and last successful stage. A command
 deadline also carries bounded command phase, queue duration, host-timer
 lateness, and heartbeat state. These distinguish a command that failed to
 dispatch from one that started and stopped progressing. A hosted runtime
-download that keeps receiving no bytes fails with kind `download-stalled`; its
-error report names the runtime path in `stalled_path`. A launch deck the
+download that keeps receiving no bytes while a command waits fails with kind
+`download-stalled`; its error report names the runtime path in `stalled_path`.
+A stall with no command waiting is kept as `stalled_path` on a later failure. A launch deck the
 engine refuses ends the attempt with `failed`, `reason=deck-rejected` and
 `operation=start`; it sends no failure report. The attempt
 and startup stages also carry bounded `warmup` (`none`, `partial`, `complete`,

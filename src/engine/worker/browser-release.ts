@@ -111,6 +111,11 @@ export async function releaseAssetBytes(path: string): Promise<Uint8Array> {
   throw new Error(`Release asset mismatch: ${path}. Refresh and retry.`)
 }
 
+/** The lobby warmup while it is still downloading, so the worker can count it as activity. */
+export function browserWarmupInProgress(): Promise<unknown> | null {
+  return warmupPromise && warmup.status === 'none' ? warmupPromise : null
+}
+
 export function browserWarmupState(): BrowserWarmup {
   return warmup
 }
