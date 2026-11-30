@@ -21,6 +21,8 @@ export type GreDebugHorizon = {
 export type GreDebugDiagnostics = {
   lastMessage: string
   errorCount: number
+  /** Every server rejection, including unpaid costs explained on the board. */
+  rejectionCount: number
   traffic: TrafficStats
   recentTypes: MessageTypeEntry[]
 }

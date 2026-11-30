@@ -24,6 +24,8 @@ export type BoardPresentation = {
 
 export type BoardSnapshot = {
   gameLog?: GameLogEntry[]
+  /** Why the player's last action did not happen, when the engine says so. */
+  actionNotice?: string | null
   connected: boolean
   status: string
   connectionClose: GreConnectionClose | null

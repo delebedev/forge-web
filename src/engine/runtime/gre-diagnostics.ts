@@ -6,6 +6,8 @@ import type { MessageTypeEntry, TrafficStats } from '@engine/state/gre-state'
 export class GreDiagnostics {
   logs: string[] = []
   errorCount = 0
+  /** Every IllegalRequest, including ones explained to the player instead of counted as errors. */
+  rejectionCount = 0
   messageTypeFeed: MessageTypeEntry[] = []
   lastMessage = 'none'
   trafficStats: TrafficStats = {
@@ -20,6 +22,7 @@ export class GreDiagnostics {
   reset(): void {
     this.logs = []
     this.errorCount = 0
+    this.rejectionCount = 0
     this.messageTypeFeed = []
     this.lastMessage = 'none'
     this.trafficStats = {

@@ -941,6 +941,7 @@ export function Board({
           onPass={onPassPriority}
           onResolveAll={onResolveAll}
           onEndTurn={onEndTurn}
+          notice={board.actionNotice}
         />
       )}
 

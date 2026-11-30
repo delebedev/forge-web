@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs'
-import { authenticateShell, expect } from '../support/gre-test'
+import { authenticateShell, expect, handZone } from '../support/gre-test'
 import { test, recordDemos, readyForVideo } from '../support/demo-test'
 import { startScenario } from '../support/gre-scenario'
 import { runGreAcceptanceSteps } from '../support/gre-acceptance'
@@ -316,4 +316,43 @@ test('browser AI pays for Arena with three lands and resolves its upkeep', async
   if (recordDemos) {
     await page.waitForTimeout(1500)
   }
+})
+
+test('a cast whose automatic payment fails tells the player why nothing happened', async ({
+  page,
+}, info) => {
+  test.setTimeout(180_000)
+  await page.addInitScript(() =>
+    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
+  )
+  await authenticateShell(page, 'unpayable-cast')
+  await startScenario(page, 'unpayable-orchard-cast', 42)
+  await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
+  const lions = handZone(page).filter({ hasText: 'Savannah Lions' })
+  await expect(lions).toBeVisible({ timeout: 60_000 })
+  const notice = page
+    .locator('[data-board]')
+    .getByRole('status')
+    .filter({ hasText: 'mana sources' })
+  await expect(notice).toHaveCount(0)
+  readyForVideo.add(page)
+  await lions.click()
+  await expect(notice).toHaveText(
+    "Couldn't pay that automatically. Tap your mana sources, then try again.",
+  )
+  await expect(lions).toBeVisible()
+  const orchard = page.locator(
+    '[data-zone="battlefield"][data-owner="self"] [data-card="Exotic Orchard"]',
+  )
+  await expect(orchard).toBeVisible()
+  await expect(orchard).not.toHaveAttribute('data-tapped', 'true')
+  const state = await page.evaluate(() => window.__greState()!)
+  expect(state.diagnostics.errorCount).toBe(0)
+  await page.mouse.move(640, 200)
+  await page.screenshot({ path: info.outputPath('unpayable-notice.png'), scale: 'css' })
+  if (recordDemos) {
+    await page.waitForTimeout(2500)
+  }
+  await page.getByRole('button', { name: 'Pass', exact: true }).click()
+  await expect(notice).toHaveCount(0)
 })

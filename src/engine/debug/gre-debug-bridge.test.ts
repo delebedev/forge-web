@@ -385,6 +385,48 @@ test('installed action wait ignores ambient inbound traffic with the same prompt
   }
 })
 
+test('installed action wait reports a rejection explained on the board as failure', async () => {
+  const originalBind = greStore.bindPrompt
+  const originalPrompt = greStore.prompt
+  const diagnostics = (greStore as unknown as { diagnostics: { rejectionCount: number } })
+    .diagnostics
+  const originalRejectionCount = diagnostics.rejectionCount
+  greStore.prompt = {
+    interactionKey: 1,
+    kind: 'mulligan',
+    result: 'Keep or mulligan',
+    message: 'Opening hand',
+  }
+  greStore.bindPrompt = () => ({
+    kind: 'mulligan',
+    view: {
+      kind: 'mulligan',
+      interactionKey: 1,
+      message: 'Opening hand',
+      result: 'Keep or mulligan',
+    },
+    controls: {
+      mulligan: async () => true,
+      keep: async () => {
+        diagnostics.rejectionCount += 1
+        return true
+      },
+    },
+  })
+  installGreDebugBridge({ actionTimeoutMs: 100, pollMs: 0 })
+
+  try {
+    const result = await window.__greActWait('keep')
+    expect(result.ok).toBe(false)
+    expect(result.error).toContain('was rejected')
+    expect(result.after?.diagnostics.errorCount).toBe(result.before?.diagnostics.errorCount)
+  } finally {
+    greStore.bindPrompt = originalBind
+    greStore.prompt = originalPrompt
+    diagnostics.rejectionCount = originalRejectionCount
+  }
+})
+
 test('installed action wait reports an inbound rejection as failure', async () => {
   const originalBind = greStore.bindPrompt
   const originalPrompt = greStore.prompt

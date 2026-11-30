@@ -107,6 +107,7 @@ function diagnostics(): GreDebugDiagnostics {
   return {
     lastMessage: greStore.lastMessage,
     errorCount: greStore.errorCount,
+    rejectionCount: greStore.rejectionCount,
     traffic: greStore.trafficStats,
     recentTypes: greStore.messageTypeFeed.slice(-RECENT_MESSAGE_TYPES),
   }
@@ -625,6 +626,7 @@ async function greActWaitFor(
       greStore.connected !== before.connected ||
       greStore.gameOver !== gameOverBefore ||
       greStore.errorCount > before.diagnostics.errorCount ||
+      greStore.rejectionCount > before.diagnostics.rejectionCount ||
       (greStore.trafficStats.recvMessages > recvMessagesAfterDispatch &&
         greStore.prompt !== promptAfterDispatch),
     timeoutMs,
@@ -634,7 +636,10 @@ async function greActWaitFor(
     return stallResult(`Action ${verb}`, before, evidence(), timeoutMs)
   }
   const after = evidence()
-  if (after.diagnostics.errorCount > before.diagnostics.errorCount) {
+  if (
+    after.diagnostics.errorCount > before.diagnostics.errorCount ||
+    after.diagnostics.rejectionCount > before.diagnostics.rejectionCount
+  ) {
     return { ok: false, error: `Action ${verb} was rejected`, state: greState(), before, after }
   }
   if (before.connected && !after.connected && !greStore.gameOver) {
