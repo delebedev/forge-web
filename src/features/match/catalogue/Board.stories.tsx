@@ -194,11 +194,22 @@ export const DenseCreatures: Story = {
         card.focus()
         const bounds = card.getBoundingClientRect()
         const viewport = lane.getBoundingClientRect()
-        const reached =
-          document.activeElement === card &&
-          bounds.left >= viewport.left &&
-          bounds.right <= viewport.right
-        return reached ? [] : [index]
+        const focused = document.activeElement === card
+        if (focused && bounds.left >= viewport.left && bounds.right <= viewport.right) {
+          return []
+        }
+        return [
+          {
+            name: card.dataset['card'],
+            index,
+            lane: name,
+            focused,
+            left: bounds.left,
+            right: bounds.right,
+            viewLeft: viewport.left,
+            viewRight: viewport.right,
+          },
+        ]
       })
       await expect(missed).toEqual([])
       cards.at(-2)!.focus()

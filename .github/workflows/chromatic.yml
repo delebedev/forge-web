@@ -68,13 +68,4 @@ jobs:
       # The CLI counts component errors without naming the story; its JUnit report names it.
       - name: Name errored stories
         if: failure()
-        run: |
-          python3 - <<'EOF'
-          import glob
-          import xml.etree.ElementTree as ET
-          for path in glob.glob('chromatic-build-*.xml'):
-              for case in ET.parse(path).iter('testcase'):
-                  if case.find('error') is not None:
-                      story = f"{case.get('classname')} > {case.get('name')}".strip()
-                      print(f'::error title=Chromatic component error::{story}')
-          EOF
+        run: python3 scripts/ci/chromatic_errors.py
