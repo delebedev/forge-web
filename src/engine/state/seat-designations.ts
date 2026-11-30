@@ -1,4 +1,5 @@
 import {
+  annotationDetailInt,
   annotationHasType,
   asArray,
   asNumber,
@@ -9,6 +10,12 @@ import {
 
 const ANNOTATION_ABILITY_WORD_ACTIVE = 39
 const ANNOTATION_DESIGNATION = 45
+/** Seat ids are 1 and 2; larger ids are object instances, as in `commanderObjectInstanceIds`. */
+const MAX_SEAT_ID = 2
+
+function isSeatId(id: number): boolean {
+  return id > 0 && id <= MAX_SEAT_ID
+}
 
 /** A lasting seat designation earned through a seat-owned ability-word count. */
 export type SeatDesignation = {
@@ -60,12 +67,12 @@ export function seatDesignations(
   const progress = new Map<number, Map<number, SeatDesignation['progress']>>()
   for (const annotation of annotations) {
     if (annotationHasType(annotation, ANNOTATION_DESIGNATION, 'Designation')) {
-      const kind = kindForType(detail(annotation, 'DesignationType'))
+      const kind = kindForType(annotationDetailInt(annotation, 'DesignationType'))
       if (!kind) {
         continue
       }
       for (const seat of asArray(annotation['affectedIds']).map(asNumber)) {
-        if (seat > 0) {
+        if (isSeatId(seat)) {
           gained.set(seat, (gained.get(seat) ?? new Set()).add(kind.designationType))
         }
       }
@@ -73,13 +80,13 @@ export function seatDesignations(
       const name = asArray(detailRow(annotation, 'AbilityWordName')?.['valueString'])[0]
       const kind = SEAT_DESIGNATION_KINDS.find((candidate) => candidate.abilityWord === name)
       const seat = asNumber(annotation['affectorId'])
-      if (!kind || seat <= 0) {
+      if (!kind || !isSeatId(seat)) {
         continue
       }
       const rows = progress.get(seat) ?? new Map()
       rows.set(kind.designationType, {
-        value: detail(annotation, 'value'),
-        threshold: detail(annotation, 'threshold'),
+        value: annotationDetailInt(annotation, 'value'),
+        threshold: annotationDetailInt(annotation, 'threshold'),
       })
       progress.set(seat, rows)
     }
@@ -119,10 +126,6 @@ function detailRow(annotation: ProtoObject, key: string): ProtoObject | undefine
   return asArray(annotation['details'])
     .filter(isRecord)
     .find((row) => row['key'] === key)
-}
-
-function detail(annotation: ProtoObject, key: string): number {
-  return asNumber(asArray(detailRow(annotation, key)?.['valueInt32'])[0])
 }
 
 function designationCard(kind: SeatDesignationKind, seatId: number): CardView {

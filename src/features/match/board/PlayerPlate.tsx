@@ -91,19 +91,30 @@ export function PlayerPlate({
         <div
           className={styles.emblemTiles}
           role="group"
-          aria-label={tileGroupLabel(owner, Boolean(dungeon?.name), gained.length > 0)}
+          aria-label={tileGroupLabel(owner, {
+            designation: gained.length > 0,
+            dungeon: Boolean(dungeon?.name),
+            emblem: emblems.length > 0,
+          })}
         >
           {gained.map((designation) => (
             <button
               key={designation.designationType}
               className={styles.emblemTile}
               aria-label={`${owner} designation: ${designation.name}`}
-              data-designation={designation.abilityWord}
               onClick={() => onHover?.(designation.card)}
               onMouseEnter={() => onHover?.(designation.card)}
-              onMouseLeave={() => onHover?.(null)}
+              onMouseLeave={(event) => {
+                if (!event.currentTarget.matches(':focus')) {
+                  onHover?.(null)
+                }
+              }}
               onFocus={() => onHover?.(designation.card)}
-              onBlur={() => onHover?.(null)}
+              onBlur={(event) => {
+                if (!event.currentTarget.matches(':hover')) {
+                  onHover?.(null)
+                }
+              }}
             >
               <span className={styles.emblemImage}>
                 <span className={styles.dungeonMark} aria-hidden="true">
@@ -202,7 +213,6 @@ export function PlayerPlate({
           {progress.map((designation) => (
             <span
               key={designation.designationType}
-              data-designation-progress={designation.abilityWord}
               title={`${designation.name} at ${designation.progress!.threshold}`}
             >
               {designation.abilityWord}{' '}
@@ -273,7 +283,7 @@ export function PlayerPlate({
   )
 }
 
-function tileGroupLabel(owner: string, dungeon: boolean, designations: boolean): string {
-  const kinds = [designations && 'designation', dungeon && 'dungeon', 'emblem'].filter(Boolean)
-  return `${owner} ${kinds.join(' and ')} tiles`
+function tileGroupLabel(owner: string, kinds: Record<string, boolean>): string {
+  const shown = Object.keys(kinds).filter((kind) => kinds[kind])
+  return `${owner} ${shown.join(' and ')} tiles`
 }

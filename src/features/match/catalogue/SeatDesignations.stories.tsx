@@ -110,6 +110,7 @@ export const Designation: Story = {
     await expect(
       canvas.queryByRole('group', { name: /designation progress/ }),
     ).not.toBeInTheDocument()
+    await expect(canvas.getByRole('group', { name: 'Your designation tiles' })).toBeInTheDocument()
     canvas.getByRole('button', { name: 'Your designation: Enduring story' }).focus()
     const story = await screen.findByRole('complementary', { name: 'Enduring story inspection' })
     await expect(story).toHaveTextContent('enduring story for the rest of the game')

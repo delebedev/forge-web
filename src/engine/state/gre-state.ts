@@ -1994,7 +1994,7 @@ export function asNumber(value: unknown): number {
   return typeof value === 'number' ? value : 0
 }
 
-function annotationDetailInt(annotation: ProtoObject, key: string): number {
+export function annotationDetailInt(annotation: ProtoObject, key: string): number {
   const detail = asArray(annotation['details']).find(
     (value) => isRecord(value) && value['key'] === key,
   )

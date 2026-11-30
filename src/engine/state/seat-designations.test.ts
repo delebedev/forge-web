@@ -116,3 +116,36 @@ test('ignores other designations and card-owned ability-word counts', () => {
     ]),
   ).toEqual(new Map())
 })
+
+test('a card-owned Ascend or Storied row creates no seat entry', () => {
+  expect(
+    seatDesignations([
+      count(40, 412, 'Ascend', 9, 10),
+      { ...designation(41, 412, 25, 186), affectedIds: [412] },
+    ]),
+  ).toEqual(new Map())
+})
+
+test('reads designation, value and threshold sent as uint32 details', () => {
+  expect(
+    seatDesignations([
+      {
+        ...count(50, 1, 'Storied', 0, 0),
+        details: [
+          { key: 'AbilityWordName', valueString: ['Storied'] },
+          { key: 'threshold', valueUint32: [3] },
+          { key: 'value', valueUint32: [2] },
+        ],
+      },
+      {
+        ...designation(51, 2, 0, 0),
+        details: [{ key: 'DesignationType', valueUint32: [6] }],
+      },
+    ]),
+  ).toEqual(
+    new Map([
+      [1, [expect.objectContaining({ gained: false, progress: { value: 2, threshold: 3 } })]],
+      [2, [expect.objectContaining({ name: "City's blessing", gained: true })]],
+    ]),
+  )
+})
