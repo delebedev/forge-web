@@ -51,6 +51,7 @@ import { buildBoardProjection, type BoardProjection } from '@engine/state/gre-pr
 import { dungeonCardIds } from '@engine/state/dungeon-view'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { GameLog } from '@engine/state/game-log'
+import { actionNoticeFor } from './action-notice'
 import { GreDiagnostics } from './gre-diagnostics'
 import { GreDispatch, type GreDecisionHorizon } from './gre-dispatch'
 import { greMessageTypeLabel } from '@engine/state/gre-labels'
@@ -229,6 +230,8 @@ export class GreStore {
   /** Annotation evidence from the current source, independent of presentation eviction. */
   private annotations: GreAnnotationEvidence[] = []
   private gameLog = new GameLog()
+  /** Why the last submitted action came back unchanged; shown until the player acts or the turn ends. */
+  private actionNotice: { text: string; turnNumber: number } | null = null
 
   /**
    * The step the board is showing, which may trail the newest one.
@@ -556,6 +559,7 @@ export class GreStore {
     return {
       connected: this.connected,
       gameLog: this.gameLog.snapshot(this.cardMeta),
+      actionNotice: this.currentActionNotice(),
       status: this.status,
       connectionClose: this.connectionClose,
       gameStateId: this.gameStateId,
@@ -929,6 +933,7 @@ export class GreStore {
     }
     const owner = Symbol()
     this.submittingActionOwner = owner
+    this.actionNotice = null
     this.publish()
     const systemSeatId = this.responseSeatId()
     const gameStateId = this.state.pendingActionsGameStateId
@@ -962,6 +967,20 @@ export class GreStore {
       this.releaseSubmittingAction(owner)
       throw error
     }
+  }
+
+  /** A rejection the player can act on is explained on the board; any other counts as an error. */
+  private showActionNotice(text: string | null): void {
+    if (text) {
+      this.actionNotice = { text, turnNumber: this.state.turn.turnNumber }
+    } else {
+      this.diagnostics.errorCount += 1
+    }
+  }
+
+  private currentActionNotice(): string | null {
+    const notice = this.actionNotice
+    return notice && notice.turnNumber === this.state.turn.turnNumber ? notice.text : null
   }
 
   private releaseSubmittingAction(owner: symbol): void {
@@ -1003,6 +1022,7 @@ export class GreStore {
     this.steps.reset()
     this.annotations = []
     this.gameLog.reset()
+    this.actionNotice = null
     this.shownSeq = null
     if (this.holdTimer) {
       clearTimeout(this.holdTimer)
@@ -1267,11 +1287,11 @@ export class GreStore {
         break
       case 12:
         // The server rejected something we sent. Swallowing this leaves the
-        // match stalled with no visible cause, so surface the reason and count
-        // it as an error rather than logging a bare type number.
-        this.diagnostics.errorCount += 1
+        // match stalled with no visible cause, so log the reason and either
+        // explain it on the board or count it as an error.
         this.dispatch.rejectPromptResponse()
-        this.log(`IllegalRequest: ${JSON.stringify(message['illegalRequest'] ?? message)}`)
+        this.log(`IllegalRequest: ${JSON.stringify(message['illegalRequestMessage'] ?? message)}`)
+        this.showActionNotice(actionNoticeFor(message))
         break
       case 11:
         this.dispatch.applyFamilyRequest(message)

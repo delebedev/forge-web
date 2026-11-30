@@ -6,6 +6,7 @@
 .skip { min-height: 34px; padding: 0 8px; background: transparent; color: var(--muted); }
 .skip:not(:disabled):hover { background: #efeee80c; color: var(--ink); }
 .control { grid-column: 1 / -1; padding: 8px; background: transparent; color: var(--muted); font-size: 11px !important; }
+.notice { grid-column: 1 / -1; margin: 0 0 4px; padding: 8px 10px; border-left: 2px solid var(--accent); border-radius: 3px; background: var(--public-surface); color: var(--ink); font: 400 13px/1.35 var(--public-body); }
 .control[aria-pressed=true] { color: var(--accent); background: #efeee808; }
 @media (max-width: 600px) {
   :global([data-challenge='true']) .actionDock { right: 8px; bottom: 8px; width: 150px; }
