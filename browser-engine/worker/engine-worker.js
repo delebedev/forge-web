@@ -1,4 +1,137 @@
 const runtimeVersion = '4.3'
+// The hosted runtime retries a rejected fetch but waits forever on one that stops sending
+// bytes. Its pending requests are sent again once no worker download has received bytes for
+// this long. Release assets are not interrupted: the lobby warmup may be downloading the same
+// file, and the browser holds this request until that download finishes.
+const FETCH_STALL_MS = 15_000
+const FETCH_ATTEMPTS = 3
+const PROGRESS_INTERVAL_MS = 1_000
+const NULL_BODY_STATUSES = [204, 205, 304]
+const nativeFetch = globalThis.fetch?.bind(globalThis)
+let downloadedBytes = 0
+let progressReportedAt = -Infinity
+let stalledDownload = null
+
+class DownloadStalled extends Error {}
+
+function noteDownloaded(byteLength) {
+  downloadedBytes += byteLength
+  const now = performance.now()
+  if (now - progressReportedAt >= PROGRESS_INTERVAL_MS) {
+    progressReportedAt = now
+    postMessage({ event: 'download-progress', data: { bytes: downloadedBytes }, at: now })
+  }
+}
+
+/** Hosted runtime path only; never query strings, hosts or credentials. */
+function downloadPath(input) {
+  try {
+    return new URL(typeof input === 'string' ? input : input.url).pathname
+  } catch {
+    return undefined
+  }
+}
+
+function hostedRuntime(input) {
+  try {
+    const url = new URL(typeof input === 'string' ? input : input.url, globalThis.location?.href)
+    return url.origin === 'https://cjrtnc.leaningtech.com'
+  } catch {
+    return false
+  }
+}
+
+function rebuilt(response, body) {
+  const result = new Response(NULL_BODY_STATUSES.includes(response.status) ? null : body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  })
+  Object.defineProperty(result, 'url', { value: response.url })
+  return result
+}
+
+/** Streams a release asset unchanged while counting its bytes as download progress. */
+async function countedFetch(input, init) {
+  const response = await nativeFetch(input, init)
+  if (!response.body) {
+    return response
+  }
+  const counter = new TransformStream({
+    transform(chunk, controller) {
+      noteDownloaded(chunk.byteLength)
+      controller.enqueue(chunk)
+    },
+  })
+  return rebuilt(response, response.body.pipeThrough(counter))
+}
+
+/** Reads a hosted runtime body under the stall deadline, so no reader waits on a dead connection. */
+async function stallGuardedFetch(input, init) {
+  const controller = new AbortController()
+  let timer
+  const arm = () => {
+    const seen = downloadedBytes
+    timer = setTimeout(() => {
+      if (downloadedBytes === seen) {
+        controller.abort(new DownloadStalled())
+      } else {
+        arm()
+      }
+    }, FETCH_STALL_MS)
+  }
+  arm()
+  try {
+    const response = await nativeFetch(input, { ...init, signal: controller.signal })
+    const chunks = []
+    if (response.body) {
+      const reader = response.body.getReader()
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) {
+          break
+        }
+        chunks.push(value)
+        noteDownloaded(value.byteLength)
+      }
+    }
+    return rebuilt(response, new Blob(chunks))
+  } catch (error) {
+    throw controller.signal.aborted ? new DownloadStalled() : error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function guardedFetch(input, init = {}) {
+  if (init.signal || (init.method && init.method !== 'GET')) {
+    return nativeFetch(input, init)
+  }
+  if (!hostedRuntime(input)) {
+    return countedFetch(input, init)
+  }
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await stallGuardedFetch(input, init)
+    } catch (error) {
+      if (!(error instanceof DownloadStalled)) {
+        throw error
+      }
+      if (attempt === FETCH_ATTEMPTS) {
+        if (!stalledDownload) {
+          stalledDownload = { path: downloadPath(input), attempts: attempt }
+          report('download-stalled', stalledDownload)
+        }
+        throw new TypeError('Download stalled')
+      }
+    }
+  }
+}
+
+if (nativeFetch) {
+  globalThis.fetch = guardedFetch
+}
+
 let runtimeLoadError = ''
 try {
   importScripts(`https://cjrtnc.leaningtech.com/${runtimeVersion}/loader.js`)

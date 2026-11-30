@@ -282,6 +282,7 @@ export function sanitizeBrowserFailureSnapshot(value: unknown): BrowserFailureSn
       'worker-error',
       'message-error',
       'post-message',
+      'download-stalled',
       'engine-error',
       'unexpected',
     ])

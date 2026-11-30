@@ -139,7 +139,9 @@ format, and seed. Its bounded stages are `attempt`, `worker-online`, `initializi
 bounded reason, operation, failure kind, and last successful stage. A command
 deadline also carries bounded command phase, queue duration, host-timer
 lateness, and heartbeat state. These distinguish a command that failed to
-dispatch from one that started and stopped progressing. A launch deck the
+dispatch from one that started and stopped progressing. A hosted runtime
+download that keeps receiving no bytes fails with kind `download-stalled`; its
+error report names the runtime path in `stalled_path`. A launch deck the
 engine refuses ends the attempt with `failed`, `reason=deck-rejected` and
 `operation=start`; it sends no failure report. The attempt
 and startup stages also carry bounded `warmup` (`none`, `partial`, `complete`,

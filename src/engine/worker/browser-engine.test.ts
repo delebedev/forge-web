@@ -679,6 +679,60 @@ describe('BrowserEngine', () => {
     engine.dispose()
   })
 
+  it('keeps initializing while downloads make progress past the initialize budget', async () => {
+    const worker = new FakeWorker()
+    worker.respond = false
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      { initializationTimeoutMs: 40 },
+    )
+    const launch = engine.createMatch('a', 'b', 42)
+    for (let elapsed = 0; elapsed < 120; elapsed += 20) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      worker.emit({ event: 'download-progress', data: { bytes: elapsed }, at: 0 })
+    }
+    expect(engine.diagnostics().failed).toBe(false)
+    const initialize = worker.commands.find((command) => command.type === 'initialize')!
+    worker.emit({ event: 'reply', data: { id: initialize.id, result: 'v1' }, at: 0 })
+    worker.respond = true
+    await launch
+    expect(engine.diagnostics().failed).toBe(false)
+    engine.dispose()
+  })
+
+  it('fails initialization at once with the stalled download and starts fresh on retry', async () => {
+    const first = new FakeWorker()
+    first.respond = false
+    const second = new FakeWorker()
+    const workers = [first, second]
+    const engine = new BrowserEngine(
+      () => {},
+      () => workers.shift() as unknown as Worker,
+    )
+    const launch = engine.createMatch('a', 'b', 42).catch((error: unknown) => error)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    first.emit({
+      event: 'download-stalled',
+      data: { path: '/4.3/17/lib/modules', attempts: 3 },
+      at: 0,
+    })
+    const failure = await launch
+
+    expect(failure).toBeInstanceOf(BrowserEngineFailure)
+    expect((failure as BrowserEngineFailure).message).toContain('download stopped responding')
+    expect((failure as BrowserEngineFailure).diagnostic).toMatchObject({
+      category: 'asset',
+      operation: 'initialize',
+      kind: 'download-stalled',
+      stalledPath: '/4.3/17/lib/modules',
+    })
+    expect(first.terminated).toBe(true)
+    await engine.createMatch('a', 'b', 42)
+    expect(engine.diagnostics()).toMatchObject({ failed: false, generation: 2 })
+    engine.dispose()
+  })
+
   it('attributes metadata timeouts to the catalog operation and last successful stage', async () => {
     const worker = new FakeWorker()
     const engine = new BrowserEngine(

@@ -547,6 +547,15 @@ export class BrowserEngine implements BrowserMatchHost {
       this.receiveMatchError(data)
       return
     }
+    if (data.event === 'download-progress') {
+      // A slow download that keeps receiving bytes is not a stalled startup.
+      this.commands.progress('initialize')
+      return
+    }
+    if (data.event === 'download-stalled') {
+      this.receiveDownloadStalled(data)
+      return
+    }
     this.history.initializeMark(data.event, data.data)
     this.recordStage(data)
     this.onEvent(data)
@@ -605,6 +614,22 @@ export class BrowserEngine implements BrowserMatchHost {
     } catch {
       // Ignore malformed native callbacks; command failures arrive through replies.
     }
+  }
+
+  private receiveDownloadStalled(data: BrowserEngineEvent): void {
+    const path = isRecord(data.data) ? data.data['path'] : undefined
+    this.fail(
+      this.failureFor(
+        'The game download stopped responding. Check your connection, then start a new game to retry.',
+        this.commands.activeOperation() ?? (this.currentSource ? 'match' : 'initialize'),
+        'download-stalled',
+        'asset',
+        undefined,
+        typeof path === 'string' && /^\/?[a-zA-Z0-9_./-]{1,240}$/.test(path)
+          ? { stalledPath: path }
+          : {},
+      ),
+    )
   }
 
   private startHeartbeat(worker: Worker): void {

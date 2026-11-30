@@ -80,10 +80,11 @@ export class BrowserCommandTracker {
     command?.resolve(value)
   }
 
-  progress(): void {
+  /** Restarts the active command's deadline when it is the operation that made progress. */
+  progress(operation: BrowserFailureOperation = 'send'): void {
     const id = this.activeId
     const command = id == null ? undefined : this.pending.get(id)
-    if (id != null && command?.started && command.operation === 'send') {
+    if (id != null && command?.started && command.operation === operation) {
       this.clearTimer(command)
       this.arm(id, command, 'execution')
     }
@@ -101,6 +102,11 @@ export class BrowserCommandTracker {
     }
     this.pending.clear()
     this.activeId = null
+  }
+
+  /** The command the worker is executing, if any. */
+  activeOperation(): BrowserFailureOperation | null {
+    return this.activeId == null ? null : this.operation(this.activeId)
   }
 
   operation(id: number): BrowserFailureOperation | null {
