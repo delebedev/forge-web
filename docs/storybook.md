@@ -58,6 +58,11 @@ the Bun runtime for package scripts:
 node node_modules/vitest/vitest.mjs run --config .storybook/vitest.config.ts
 ```
 
+Keep each `play` function well inside 15 seconds on a slow runner: Vitest's test
+timeout and Chromatic's interaction window both stop there. In loops over many
+elements, collect failures and assert once instead of awaiting an instrumented
+assertion per element.
+
 The checks use the default globals. Chromatic modes add visual coverage only.
 A `play` branch that runs only under a mode or a non-default arg is not checked
 in CI.
@@ -86,7 +91,8 @@ group checks ordinary and reduced-motion playback.
 Full visual runs are the default. Chromatic unlocks TurboSnap after ten
 successful CI builds; then `onlyChanged` can be enabled in the config file. The
 Storybook build emits dependency statistics for that option. Visual differences
-do not fail the workflow; rendering errors still fail. Builds on `main`
+do not fail the workflow; rendering errors still fail, and the workflow
+annotates each errored story by name. Builds on `main`
 automatically accept changes to keep the baseline current after merge. PR branch
 changes remain available for agent review under the completion policy in
 `AGENTS.md`.

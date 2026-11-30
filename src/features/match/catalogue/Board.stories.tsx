@@ -179,26 +179,39 @@ export const DenseCreatures: Story = {
       // Every card sits in the native tab order, so Tab moves through them in DOM order.
       // Real Tab presses cover entering the row and reaching its last card. The sweep
       // between uses focus(), which runs the same scroll-into-view handler. A Tab press
-      // through user-event re-scans the whole page's tab order, and 128 of them took most
-      // of this story's time.
-      for (const card of cards) {
-        await expect(card.tabIndex).toBe(0)
-      }
+      // through user-event re-scans the whole page's tab order.
+      await expect(cards.filter((card) => card.tabIndex !== 0)).toEqual([])
       lane.focus()
       await userEvent.tab()
       await expect(cards[0]).toHaveFocus()
       await userEvent.tab()
       await expect(cards[1]).toHaveFocus()
-      for (const card of cards) {
+      // The focus handler scrolls synchronously, so bounds are final once focus() returns.
+      // The sweep collects misses and asserts once. An instrumented assertion costs
+      // several milliseconds, and one per card would push this story past the 15 s
+      // Vitest and Chromatic limits on a slow runner.
+      const missed = cards.flatMap((card, index) => {
         card.focus()
-        await expect(card).toHaveFocus()
-        await waitFor(async () => {
-          const bounds = card.getBoundingClientRect()
-          const viewport = lane.getBoundingClientRect()
-          await expect(bounds.left).toBeGreaterThanOrEqual(viewport.left)
-          await expect(bounds.right).toBeLessThanOrEqual(viewport.right)
-        })
-      }
+        const bounds = card.getBoundingClientRect()
+        const viewport = lane.getBoundingClientRect()
+        const focused = document.activeElement === card
+        if (focused && bounds.left >= viewport.left && bounds.right <= viewport.right) {
+          return []
+        }
+        return [
+          {
+            name: card.dataset['card'],
+            index,
+            lane: name,
+            focused,
+            left: bounds.left,
+            right: bounds.right,
+            viewLeft: viewport.left,
+            viewRight: viewport.right,
+          },
+        ]
+      })
+      await expect(missed).toEqual([])
       cards.at(-2)!.focus()
       await userEvent.tab()
       await expect(cards.at(-1)).toHaveFocus()

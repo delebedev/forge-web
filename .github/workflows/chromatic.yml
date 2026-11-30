@@ -64,4 +64,8 @@ jobs:
       - name: Build Storybook
         run: bun run build-storybook
       - name: Publish visual checks
-        run: bun run chromatic --storybook-build-dir storybook-static --ci
+        run: bun run chromatic --storybook-build-dir storybook-static --ci --junit-report
+      # The CLI counts component errors without naming the story; its JUnit report names it.
+      - name: Name errored stories
+        if: failure()
+        run: python3 scripts/ci/chromatic_errors.py
