@@ -60,7 +60,7 @@ test(`player counters stay near life and emblem inspection remains available`, a
   await page.screenshot({ path: info.outputPath(`poison-cleared.png`) })
 })
 
-async function startCountersMatch(page: Page, text: string) {
+async function startCountersMatch(page: Page, text: string, cardArt: 'on' | 'off' = 'on') {
   await page.goto('/play/game?traffic=smoke')
   await page.evaluate(
     async ({ text }) => {
@@ -83,7 +83,7 @@ async function startCountersMatch(page: Page, text: string) {
       timeout: 240_000,
     })
     .toBeTruthy()
-  await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'on', {
+  await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', cardArt, {
     timeout: 240_000,
   })
 }
@@ -162,4 +162,57 @@ test(`energy acquisition and payment update player totals`, async ({ page }, inf
   })
   await expect(pass).toBeEnabled()
   await page.screenshot({ path: info.outputPath(`energy-paid.png`) })
+})
+
+test(`Ascend count gives way to a lasting city's blessing`, async ({ page }, info) => {
+  test.setTimeout(360_000)
+  await page.addInitScript(() => {
+    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true')
+  })
+  await authenticateShell(page)
+  const scenario = loadAcceptanceSuite('ascend').scenarios[0]!
+  // The suite declines kicker by its option; the Web prompt names that choice.
+  const steps = scenario.steps.map((step) =>
+    'choose' in step
+      ? { choose: { optional_cost: 'done', label: 'Cast without an additional cost' } }
+      : step,
+  )
+  const blessed = steps.findIndex((step) => 'expect' in step) + 1
+  await startCountersMatch(
+    page,
+    readFileSync(`leyline/data/puzzles/${scenario.puzzle}.pzl`, 'utf8'),
+    'off',
+  )
+  readyForVideo.add(page)
+  const progress = page.getByRole('group', { name: 'Your designation progress', exact: true })
+  const blessing = page.getByRole('button', {
+    name: "Your designation: City's blessing",
+    exact: true,
+  })
+  await expect(progress).toContainText('Ascend 8/10')
+  await expect(blessing).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath(`ascend-count.png`) })
+
+  await runGreAcceptanceSteps(page, { steps: steps.slice(0, blessed) })
+  await expect(blessing).toBeVisible()
+  await expect(progress).toHaveCount(0)
+  await blessing.click()
+  await expect(
+    page.getByRole('complementary', { name: "City's blessing inspection", exact: true }),
+  ).toContainText("city's blessing for the rest of the game")
+  await page.screenshot({ path: info.outputPath(`ascend-blessing.png`) })
+  await page.getByRole('button', { name: 'Board options', exact: true }).focus()
+
+  await runGreAcceptanceSteps(page, { steps: steps.slice(blessed) }, { fullControl: true })
+  await expect(blessing).toBeVisible()
+  await expect(progress).toHaveCount(0)
+  await expect(
+    page.getByRole('group', { name: "Opponent's designation progress", exact: true }),
+  ).toHaveCount(0)
+  // Targeting leaves Ornithopter's inspection open; moving inspection through the tile closes it.
+  await page.mouse.move(0, 0)
+  await blessing.focus()
+  await page.getByRole('button', { name: 'Board options', exact: true }).focus()
+  await expect(page.getByRole('complementary', { name: /inspection$/ })).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath(`ascend-blessing-kept.png`) })
 })

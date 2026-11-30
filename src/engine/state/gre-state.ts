@@ -1,6 +1,7 @@
 import { enumName } from '@engine/wire/gre-proto'
 import { emblemCardView } from './emblem-projection'
 import { manaColorLabel } from './gre-labels'
+import type { SeatDesignation } from './seat-designations'
 
 export type ObjectId = number
 
@@ -256,6 +257,7 @@ export type PlayerView = {
   teamId: number
   lifeTotal: number
   counters?: CardCounter[]
+  designations?: SeatDesignation[]
   startingLifeTotal: number
   handCount: number
   libraryCount: number

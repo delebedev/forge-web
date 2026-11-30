@@ -36,6 +36,7 @@ import { counterTotals, permanentState } from './permanent-state'
 import { targetSpecArrows } from './target-spec'
 import { emptyPlayer } from './gre-view'
 import { dungeonCardView, dungeonViews, type DungeonView } from './dungeon-view'
+import { seatDesignations } from './seat-designations'
 
 export type BoardProjection = {
   hand: CardView[]
@@ -83,9 +84,11 @@ export function buildBoardProjection(
   const actions: Action[] = actionsInFlight ? [] : current.actions
 
   const counters = counterTotals(state.persistentAnnotations.values())
+  const designations = seatDesignations(state.persistentAnnotations.values())
   const players = playerViews(tables, viewerSeatId, turn).map((player) => ({
     ...player,
     counters: counters.get(player.seatId) ?? [],
+    designations: designations.get(player.seatId) ?? [],
   }))
   const viewer = players.find((player) => player.isViewer) ?? emptyPlayer(viewerSeatId)
   const opponent = players.find((player) => !player.isViewer) ?? null
