@@ -1,6 +1,7 @@
 import { enumName } from '@engine/wire/gre-proto'
 import { emblemCardView } from './emblem-projection'
 import { manaColorLabel } from './gre-labels'
+import type { SeatDesignation } from './seat-designations'
 
 export type ObjectId = number
 
@@ -256,6 +257,7 @@ export type PlayerView = {
   teamId: number
   lifeTotal: number
   counters?: CardCounter[]
+  designations?: SeatDesignation[]
   startingLifeTotal: number
   handCount: number
   libraryCount: number
@@ -1992,7 +1994,7 @@ export function asNumber(value: unknown): number {
   return typeof value === 'number' ? value : 0
 }
 
-function annotationDetailInt(annotation: ProtoObject, key: string): number {
+export function annotationDetailInt(annotation: ProtoObject, key: string): number {
   const detail = asArray(annotation['details']).find(
     (value) => isRecord(value) && value['key'] === key,
   )

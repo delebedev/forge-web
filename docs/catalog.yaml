@@ -154,6 +154,15 @@ gre-runtime:
       drain are verified.
       Ring progression and a complete emblem-card inventory are outside this slice.
 
+  seat-designations:
+    status: wired
+    notes: >
+      Each player plate shows its Ascend or Storied count against the threshold,
+      then the city's blessing or the enduring story as an inspectable tile that
+      stays for the rest of the game. Ascend is verified through the browser
+      engine; Storied is covered by authored states until the pinned engine
+      publishes it. Monarch, initiative and day/night are outside this slice.
+
   combat-and-targeting:
     status: works
     notes: >

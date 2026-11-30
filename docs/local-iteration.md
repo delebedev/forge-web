@@ -108,6 +108,11 @@ preserve it.
 
 Player counter totals use persistent Counter annotations and their seat identity. Transient additions and removals remain game events rather than displayed totals. The player plate shows named positive totals near life, including Poison and Energy. Emblem inspection remains available with card art hidden.
 
+The plate also shows a player's Ascend or Storied count against its threshold
+until they gain the city's blessing or the enduring story; the gained
+designation then stays beside emblems for the rest of the game. The desktop
+`Ascend count` GRE check plays the pinned Ascend puzzle through both stages.
+
 ## Game log
 
 Open **Game log** from the table controls to inspect recent casts, land plays,

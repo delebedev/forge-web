@@ -48,6 +48,9 @@ export function PlayerPlate({
   onHover?: (card: CardView | null) => void
 }) {
   const owner = seat === 'self' ? 'Your' : "Opponent's"
+  const designations = player?.designations ?? []
+  const gained = designations.filter((designation) => designation.gained)
+  const progress = designations.filter((designation) => !designation.gained && designation.progress)
   const life = player?.lifeTotal ?? '–'
   const [change, setChange] = useState({ life, delta: 0, showLifeChange })
   if (change.life !== life || change.showLifeChange !== showLifeChange) {
@@ -84,12 +87,43 @@ export function PlayerPlate({
       data-active={active}
       data-has-priority={priority}
     >
-      {(emblems.length > 0 || dungeon?.name) && (
+      {(emblems.length > 0 || dungeon?.name || gained.length > 0) && (
         <div
           className={styles.emblemTiles}
           role="group"
-          aria-label={`${owner} ${dungeon?.name ? 'dungeon and emblem tiles' : 'emblem tiles'}`}
+          aria-label={tileGroupLabel(owner, {
+            designation: gained.length > 0,
+            dungeon: Boolean(dungeon?.name),
+            emblem: emblems.length > 0,
+          })}
         >
+          {gained.map((designation) => (
+            <button
+              key={designation.designationType}
+              className={styles.emblemTile}
+              aria-label={`${owner} designation: ${designation.name}`}
+              onClick={() => onHover?.(designation.card)}
+              onMouseEnter={() => onHover?.(designation.card)}
+              onMouseLeave={(event) => {
+                if (!event.currentTarget.matches(':focus')) {
+                  onHover?.(null)
+                }
+              }}
+              onFocus={() => onHover?.(designation.card)}
+              onBlur={(event) => {
+                if (!event.currentTarget.matches(':hover')) {
+                  onHover?.(null)
+                }
+              }}
+            >
+              <span className={styles.emblemImage}>
+                <span className={styles.dungeonMark} aria-hidden="true">
+                  {designation.name[0]}
+                </span>
+              </span>
+              <strong>{designation.tileLabel}</strong>
+            </button>
+          ))}
           {dungeon?.name && (
             <button
               className={styles.emblemTile}
@@ -170,6 +204,25 @@ export function PlayerPlate({
           ))}
         </div>
       )}
+      {progress.length > 0 && (
+        <div
+          className={styles.playerCounters}
+          role="group"
+          aria-label={`${owner} designation progress`}
+        >
+          {progress.map((designation) => (
+            <span
+              key={designation.designationType}
+              title={`${designation.name} at ${designation.progress!.threshold}`}
+            >
+              {designation.abilityWord}{' '}
+              <strong>
+                {designation.progress!.value}/{designation.progress!.threshold}
+              </strong>
+            </span>
+          ))}
+        </div>
+      )}
       {dungeon && (dungeon.name || dungeon.completed.length > 0) && (
         <div className={styles.dungeonProgress}>
           {dungeon.name && (
@@ -228,4 +281,9 @@ export function PlayerPlate({
       </div>
     </div>
   )
+}
+
+function tileGroupLabel(owner: string, kinds: Record<string, boolean>): string {
+  const shown = Object.keys(kinds).filter((kind) => kinds[kind])
+  return `${owner} ${shown.join(' and ')} tiles`
 }
