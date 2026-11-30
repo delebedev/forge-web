@@ -8,6 +8,9 @@ const UNPAYABLE_COST = 18
 const REQ_RESP_MISMATCH = 3
 const ACTION_CAST = 1
 const ACTION_PASS = 5
+const ACTION_MANA = 4
+const PERFORM_ACTION_RESP = 15
+const SELECT_TARGETS_RESP = 30
 
 class FakeSource implements GreFrameSource {
   sink: GreFrameSink | null = null
@@ -25,12 +28,15 @@ class FakeSource implements GreFrameSource {
   }
 }
 
-function rejection(reason: number, gameStateId = 2) {
+function rejection(reason: number, invalidType = PERFORM_ACTION_RESP) {
   return {
     type: ILLEGAL_REQUEST,
     msgId: 9,
-    gameStateId,
-    illegalRequestMessage: { invalidMessage: { type: 2, systemSeatId: 1 }, reason },
+    gameStateId: 2,
+    illegalRequestMessage: {
+      invalidMessage: { type: invalidType, systemSeatId: 1, gameStateId: 1, respId: 1 },
+      reason,
+    },
   }
 }
 
@@ -46,6 +52,7 @@ function turn(gameStateId: number, turnNumber: number) {
 
 const offered = [
   { actionType: ACTION_CAST, instanceId: 100, grpId: 900 },
+  { actionType: ACTION_MANA, instanceId: 200, abilityGrpId: 1001 },
   { actionType: ACTION_PASS },
 ]
 
@@ -64,8 +71,9 @@ async function harness() {
   return { store, source, deliver }
 }
 
-test('only an unpaid cost explains a rejection to the player', () => {
+test('only an unpaid cost of a chosen action explains a rejection to the player', () => {
   expect(actionNoticeFor(rejection(UNPAYABLE_COST))).toBe(UNPAYABLE_COST_NOTICE)
+  expect(actionNoticeFor(rejection(UNPAYABLE_COST, SELECT_TARGETS_RESP))).toBeNull()
   expect(actionNoticeFor(rejection(REQ_RESP_MISMATCH))).toBeNull()
   expect(actionNoticeFor({ type: ILLEGAL_REQUEST })).toBeNull()
 })
@@ -80,6 +88,7 @@ test('a rolled-back cast publishes the notice and keeps it over the same offer',
   expect(published).toBe(UNPAYABLE_COST_NOTICE)
   expect(store.snapshot().actionNotice).toBe(UNPAYABLE_COST_NOTICE)
   expect(store.snapshot().errorCount).toBe(0)
+  expect(store.rejectionCount).toBe(1)
   unsubscribe()
 })
 
@@ -89,12 +98,35 @@ test('an ordinary offer or other rejection shows no notice', async () => {
   deliver(rejection(REQ_RESP_MISMATCH), availableActions(2, 2, offered))
   expect(store.snapshot().actionNotice).toBeNull()
   expect(store.snapshot().errorCount).toBe(1)
+  expect(store.rejectionCount).toBe(1)
 })
 
 test('the next submitted action clears the notice', async () => {
   const { store, source, deliver } = await harness()
   deliver(rejection(UNPAYABLE_COST), availableActions(2, 2, offered))
   await store.passPriority()
+  expect(source.sent.length).toBe(1)
+  expect(store.snapshot().actionNotice).toBeNull()
+})
+
+test('tapping a mana source keeps the notice', async () => {
+  const { store, source, deliver } = await harness()
+  deliver(rejection(UNPAYABLE_COST), availableActions(2, 2, offered))
+  const mana = store.legalActions.find((action) => action.actionType === ACTION_MANA)!
+  await store.performLegalAction(mana)
+  expect(source.sent.length).toBe(1)
+  expect(store.snapshot().actionNotice).toBe(UNPAYABLE_COST_NOTICE)
+})
+
+test('a sent prompt response clears the notice', async () => {
+  const { store, source, deliver } = await harness()
+  deliver(rejection(UNPAYABLE_COST), availableActions(2, 2, offered))
+  const respond = (
+    store as unknown as {
+      sendGreResponse: (type: string, payload: object, generation: number) => Promise<boolean>
+    }
+  ).sendGreResponse.bind(store)
+  expect(await respond('SubmitTargetsReq', { gameStateId: 2 }, store.sessionGeneration)).toBe(true)
   expect(source.sent.length).toBe(1)
   expect(store.snapshot().actionNotice).toBeNull()
 })

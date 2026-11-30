@@ -27,17 +27,15 @@ export function ActionButton({
   onEndTurn?: () => void
   onFullControl?: (enabled: boolean) => void
   onCancelYield?: () => void
-  /** Why the last action did not happen, shown above the priority controls as a status message. */
+  /** Why the last action did not happen. The status region stays mounted so its text is announced. */
   notice?: string | null
 }) {
   const disabled = !interactive || gameOver
   return (
     <div className={styles.actionDock} data-stack={stackSize} data-respond={canRespond}>
-      {notice && (
-        <p className={styles.notice} role="status">
-          {notice}
-        </p>
-      )}
+      <p className={styles.notice} role="status">
+        {notice}
+      </p>
       {passing && onCancelYield ? (
         <button className={styles.primary} onClick={onCancelYield} disabled={disabled}>
           Cancel auto-pass

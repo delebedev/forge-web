@@ -51,7 +51,7 @@ import { buildBoardProjection, type BoardProjection } from '@engine/state/gre-pr
 import { dungeonCardIds } from '@engine/state/dungeon-view'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { GameLog } from '@engine/state/game-log'
-import { actionNoticeFor } from './action-notice'
+import { actionNoticeFor, clearsActionNotice } from './action-notice'
 import { GreDiagnostics } from './gre-diagnostics'
 import { GreDispatch, type GreDecisionHorizon } from './gre-dispatch'
 import { greMessageTypeLabel } from '@engine/state/gre-labels'
@@ -319,6 +319,10 @@ export class GreStore {
   }
   get errorCount(): number {
     return this.diagnostics.errorCount
+  }
+  /** Rejections drivers wait on; the player-facing error badge reads `errorCount`. */
+  get rejectionCount(): number {
+    return this.diagnostics.rejectionCount
   }
   get messageTypeFeed(): MessageTypeEntry[] {
     return this.diagnostics.messageTypeFeed
@@ -933,7 +937,6 @@ export class GreStore {
     }
     const owner = Symbol()
     this.submittingActionOwner = owner
-    this.actionNotice = null
     this.publish()
     const systemSeatId = this.responseSeatId()
     const gameStateId = this.state.pendingActionsGameStateId
@@ -956,6 +959,9 @@ export class GreStore {
       }
       if (this.sendActionBytes(bytes, expectedGeneration)) {
         this.recordFirstPlayerAction(asNumber(action['actionType']))
+        if (clearsActionNotice(asNumber(action['actionType']))) {
+          this.actionNotice = null
+        }
         this.log(`Sent ${label}`)
       } else {
         this.releaseSubmittingAction(owner)
@@ -1166,7 +1172,11 @@ export class GreStore {
     if (isCurrent && !isCurrent()) {
       return false
     }
-    return this.sendActionBytes(bytes, generation)
+    const sent = this.sendActionBytes(bytes, generation)
+    if (sent) {
+      this.actionNotice = null
+    }
+    return sent
   }
 
   private sendActionBytes(bytes: Uint8Array, generation: number): boolean {
@@ -1289,6 +1299,7 @@ export class GreStore {
         // The server rejected something we sent. Swallowing this leaves the
         // match stalled with no visible cause, so log the reason and either
         // explain it on the board or count it as an error.
+        this.diagnostics.rejectionCount += 1
         this.dispatch.rejectPromptResponse()
         this.log(`IllegalRequest: ${JSON.stringify(message['illegalRequestMessage'] ?? message)}`)
         this.showActionNotice(actionNoticeFor(message))

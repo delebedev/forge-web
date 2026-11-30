@@ -24,7 +24,7 @@ export async function completionState(page: Page): Promise<ActionCompletionState
       waiting: state.prompt?.waiting === true,
       terminal: state.gameOver,
       connected: state.connected,
-      errors: state.diagnostics.errorCount,
+      errors: state.diagnostics.errorCount + state.diagnostics.rejectionCount,
     }
   })
 }
