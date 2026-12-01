@@ -42,6 +42,11 @@ async function checkpoint(page: Page, info: TestInfo, label: string) {
   }
 }
 
+async function inspect(page: Page, instanceId: number) {
+  await page.locator(`[data-instance-id="${instanceId}"]`).first().hover()
+  return page.getByRole('complementary', { name: / inspection$/ })
+}
+
 async function playForestAndContinue(page: Page) {
   const before = (await visibleBoard(page)).self.filter(
     (card) => card.name === 'Forest' && !card.faceDown,
@@ -101,6 +106,11 @@ test('manifested lands and morphed enchantments use public creature lanes withou
     'Face-down card',
   )
   await expect(creatures.locator('[data-card="Grizzly Bears"]')).toBeVisible()
+  const ownInspection = await inspect(page, morph.instanceId)
+  await expect(ownInspection).toHaveAccessibleName('Lumithread Field (face down) inspection')
+  await expect(ownInspection).toContainText('Enchantment')
+  await expect(ownInspection).toContainText('Only you can see this face.')
+  await page.screenshot({ path: info.outputPath('own-face-down-inspection.png') })
   await checkpoint(page, info, 'morphed-enchantment-creature')
 
   await playForestAndContinue(page)
@@ -184,6 +194,10 @@ test('a donated manifested land conceals its identity then restores the opponent
       .getByRole('region', { name: 'Opponent creatures', exact: true })
       .locator(`[data-instance-id="${concealed.instanceId}"]`),
   ).toHaveAttribute('data-card', 'Face-down card')
+  const opponentInspection = await inspect(page, concealed.instanceId)
+  await expect(opponentInspection).toHaveAccessibleName('Face-down card inspection')
+  await expect(opponentInspection).not.toContainText('Island')
+  await page.screenshot({ path: info.outputPath('opponent-face-down-inspection.png') })
   await checkpoint(page, info, 'opponent-concealment')
   await resolveTo(
     page,

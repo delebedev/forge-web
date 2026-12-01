@@ -910,7 +910,7 @@ export function Board({
         )}
       </div>
 
-      <CardPreview card={hoveredCard} hideCardArt={view.hideCardArt} />
+      <CardPreview card={hoveredCard} hideCardArt={view.hideCardArt} replay={replay} />
       {interactive && !board.gameOver && !board.prompt && (
         <div className={styles.priorityStatus} role="status">
           {!board.connected

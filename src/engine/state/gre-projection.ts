@@ -139,14 +139,19 @@ export function buildBoardProjection(
     dungeonCard: dungeonCardView(dungeon, viewerSeatId),
     opponentDungeon,
     opponentDungeonCard: dungeonCardView(opponentDungeon, opponentSeatId),
-    battlefield: cardsInZone(tables, ZONE_BATTLEFIELD, viewerSeatId, actions, cardMeta).map(
-      decorate,
-    ),
-    graveyard: cardsInZone(tables, ZONE_GRAVEYARD, viewerSeatId, actions, cardMeta),
-    exile: cardsInZone(tables, ZONE_EXILE, viewerSeatId, actions, cardMeta),
+    battlefield: cardsInZone(
+      tables,
+      ZONE_BATTLEFIELD,
+      viewerSeatId,
+      actions,
+      cardMeta,
+      viewerSeatId,
+    ).map(decorate),
+    graveyard: cardsInZone(tables, ZONE_GRAVEYARD, viewerSeatId, actions, cardMeta, viewerSeatId),
+    exile: cardsInZone(tables, ZONE_EXILE, viewerSeatId, actions, cardMeta, viewerSeatId),
     sideboard: cardsInZone(tables, ZONE_SIDEBOARD, viewerSeatId, actions, cardMeta),
     libraryTop: visibleLibraryTop(tables, viewerSeatId, actions, cardMeta),
-    stack: cardsInZone(tables, ZONE_STACK, 0, actions, cardMeta),
+    stack: cardsInZone(tables, ZONE_STACK, 0, actions, cardMeta, viewerSeatId),
     stackCount: stackEntryCount(current.tables),
     targetArrows: targetSpecArrows(
       state.persistentAnnotations.values(),
@@ -166,14 +171,23 @@ export function buildBoardProjection(
         : [],
     opponentBattlefield:
       opponentSeatId > 0
-        ? cardsInZone(tables, ZONE_BATTLEFIELD, opponentSeatId, actions, cardMeta).map(decorate)
+        ? cardsInZone(
+            tables,
+            ZONE_BATTLEFIELD,
+            opponentSeatId,
+            actions,
+            cardMeta,
+            viewerSeatId,
+          ).map(decorate)
         : [],
     opponentGraveyard:
       opponentSeatId > 0
-        ? cardsInZone(tables, ZONE_GRAVEYARD, opponentSeatId, actions, cardMeta)
+        ? cardsInZone(tables, ZONE_GRAVEYARD, opponentSeatId, actions, cardMeta, viewerSeatId)
         : [],
     opponentExile:
-      opponentSeatId > 0 ? cardsInZone(tables, ZONE_EXILE, opponentSeatId, actions, cardMeta) : [],
+      opponentSeatId > 0
+        ? cardsInZone(tables, ZONE_EXILE, opponentSeatId, actions, cardMeta, viewerSeatId)
+        : [],
     canPass: passAction(actions) != null,
   }
 }

@@ -92,7 +92,7 @@ export function permanentState(
       }
     }
   }
-  return (card) =>
+  const decorate = (card: CardView): CardView =>
     reconcileEffectiveKeywords(
       {
         ...card,
@@ -122,6 +122,11 @@ export function permanentState(
         keywords.get(card.instanceId),
       ),
     )
+  // The hidden face shares the permanent's identity, so it carries the same current state.
+  return (card) => {
+    const decorated = decorate(card)
+    return card.hiddenFace ? { ...decorated, hiddenFace: decorate(card.hiddenFace) } : decorated
+  }
 }
 
 export function counterTotals(annotations: Iterable<ProtoObject>): Map<number, CardCounter[]> {

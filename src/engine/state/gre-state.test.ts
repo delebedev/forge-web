@@ -118,6 +118,91 @@ test('a face-down noncreature uses public land types without printed creature st
   expect(card.powerToughness).toBe('')
 })
 
+test('a face-down card carries its printed face only for the viewer it is private to', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [100, 101] }],
+    gameObjects: [
+      {
+        instanceId: 100,
+        grpId: 10,
+        zoneId: 28,
+        ownerSeatId: 1,
+        controllerSeatId: 1,
+        cardTypes: [2],
+        isFacedown: true,
+        visibility: 2,
+        viewers: [1],
+        power: { value: 2 },
+        toughness: { value: 2 },
+      },
+      {
+        instanceId: 101,
+        grpId: 3,
+        zoneId: 28,
+        ownerSeatId: 2,
+        controllerSeatId: 2,
+        cardTypes: [2],
+        isFacedown: true,
+        visibility: 1,
+        power: { value: 2 },
+        toughness: { value: 2 },
+      },
+    ],
+  })
+  const meta = new Map<number, CardMeta>([
+    [
+      10,
+      {
+        grpId: 10,
+        name: 'Lumithread Field',
+        types: 'Enchantment',
+        rulesText: 'Creatures you control get +0/+1.',
+        keywords: [],
+      },
+    ],
+  ])
+
+  const [own] = cardsInZone(tables, ZONE_BATTLEFIELD, 1, [], meta, 1)
+  const [opponent] = cardsInZone(tables, ZONE_BATTLEFIELD, 2, [], meta, 1)
+  expect(own).toMatchObject({ faceDown: true, typeLine: 'Creature', powerToughness: '2/2' })
+  expect(own?.hiddenFace).toMatchObject({
+    name: 'Lumithread Field',
+    faceDown: false,
+    typeLine: 'Enchantment',
+    powerToughness: '',
+    rulesText: 'Creatures you control get +0/+1.',
+  })
+  expect(own?.hiddenFaceSoleViewer).toBe(true)
+  expect(opponent?.faceDown).toBe(true)
+  expect(opponent?.hiddenFace).toBeUndefined()
+})
+
+test('a face-down card private to another seat, or without metadata, has no hidden face', () => {
+  const faceDown = (instanceId: number, viewers: number[]) => ({
+    instanceId,
+    grpId: 10,
+    zoneId: 28,
+    ownerSeatId: 2,
+    controllerSeatId: 2,
+    cardTypes: [2],
+    isFacedown: true,
+    visibility: 2,
+    viewers,
+  })
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [100, 101] }],
+    gameObjects: [faceDown(100, [2]), faceDown(101, [1, 2])],
+  })
+  const meta = new Map<number, CardMeta>([[10, { grpId: 10, name: 'Lumithread Field' }]])
+
+  const [otherSeat, shared] = cardsInZone(tables, ZONE_BATTLEFIELD, 2, [], meta, 1)
+  expect(otherSeat?.hiddenFace).toBeUndefined()
+  expect(shared?.hiddenFace?.name).toBe('Lumithread Field')
+  expect(shared?.hiddenFaceSoleViewer).toBe(false)
+  const loading = cardsInZone(tables, ZONE_BATTLEFIELD, 2, [], new Map(), 2)
+  expect(loading.map((card) => card.hiddenFace)).toEqual([undefined, undefined])
+})
+
 test('face-up refresh restores current types and older metadata-only objects remain readable', () => {
   let tables = applyGsmToTables(emptyTables(), {
     zones: [{ zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [100, 101] }],
