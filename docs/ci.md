@@ -52,8 +52,9 @@ parked without an active browser journey.
 ## Leyline pin
 
 The Leyline pin workflow (`.github/workflows/leyline-pin.yml`) checks Leyline
-main when a pinned Web CI run finishes its gate, on a 15-minute schedule that
-GitHub often skips, and on manual dispatch. When main's `leyline` pin is behind it, the workflow
+main when a dispatched Web CI run on the pin branch finishes its gate, on a
+15-minute schedule that GitHub often skips, and on manual dispatch. When main's
+`leyline` pin is behind it, the workflow
 keeps one open pull request, `Pin Leyline main <sha>`, on `automation/leyline-pin`.
 Each update rebuilds that branch as one commit on current main and lists the
 Leyline pull requests in the range. A Forge Web main merge also rebuilds it, so
