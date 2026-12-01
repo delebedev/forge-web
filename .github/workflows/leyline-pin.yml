@@ -1,19 +1,14 @@
 name: Leyline pin
 
 # Keeps one pull request that pins Leyline main and runs Web CI on it, so a
-# Leyline change that breaks Forge Web shows up on the pin pull request. The
-# gate of each dispatched Web CI run on the pin branch starts this workflow
-# again; the schedule is a fallback that GitHub often skips. Polling needs no
+# Leyline change that breaks Forge Web shows up on the pin pull request. Each
+# dispatched Web CI run on the pin branch starts this workflow again once its
+# gate and report finish; the schedule is a fallback that GitHub often skips. Polling needs no
 # credential in Leyline; a run with nothing to do finishes in seconds.
 on:
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
-    inputs:
-      finished_run:
-        description: Web CI run id whose gate has finished; counted as completed
-        required: false
-        default: ''
 
 concurrency:
   group: leyline-pin

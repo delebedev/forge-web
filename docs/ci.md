@@ -64,12 +64,14 @@ Pushes by the job token leave the pull request's own Web CI waiting for
 approval, so the workflow dispatches a full Web CI run on the branch instead.
 The pull request's checks omit dispatched runs, so that run's gate job also
 posts its result as a `CI gate` commit status on the head, which satisfies the
-required check. The pull request still shows the unapproved run; leave it. While a run is still in progress, the next Leyline
-commit waits instead of cancelling it. That run's gate then dispatches the pin
-workflow with its own run id, which the workflow counts as finished: a newer
-Leyline main or Forge Web main rebuilds the branch and dispatches Web CI, whose
-start cancels the rest of the superseded run; a current pin ends the chain
-without a new run. After a squash
+required check. The pull request still shows the unapproved run; leave it. While a run has not finished its gate, the next Leyline
+commit waits instead of cancelling it. Once the gate and the test report finish,
+the run's last job dispatches the pin workflow. Any pin run counts a dispatched
+run as finished once its `CI gate` job has completed: a newer Leyline main or
+Forge Web main rebuilds the branch and dispatches Web CI, whose start cancels
+the rest of the superseded run; a current pin ends the chain without a new run.
+A failed dispatch leaves the run green, and the schedule picks the pin up later.
+After a squash
 merge, main reuses that dispatched run's proof when the tree is unchanged.
 
 The workflow rewrites the branch only while it holds the workflow's own single
