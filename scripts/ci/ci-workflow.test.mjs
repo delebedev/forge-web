@@ -237,3 +237,22 @@ test('dispatched Web CI on the Leyline pin branch reports its gate as a commit s
   const verify = gate.steps.findIndex((step) => step.id === 'verify')
   assert.ok(verify >= 0 && verify < gate.steps.indexOf(report))
 })
+
+test('the gate of dispatched Web CI on the Leyline pin branch starts the pin workflow again', () => {
+  const gate = workflow.jobs.gate
+  assert.equal(gate.permissions.actions, 'write')
+  const report = gate.steps.find(
+    (step) => step.name === 'Report the gate to the Leyline pin pull request',
+  )
+  const chain = gate.steps.find((step) => step.name === 'Start the Leyline pin workflow again')
+  assert.equal(chain.if, report.if)
+  assert.match(
+    chain.run,
+    /gh workflow run leyline-pin\.yml .*--ref main -f finished_run="\$GITHUB_RUN_ID"/,
+  )
+  // Last, so a pin update that cancels this run cannot drop the gate or its status.
+  assert.equal(gate.steps.at(-1), chain)
+  const pin = YAML.parse(readFileSync('.github/workflows/leyline-pin.yml', 'utf8'))
+  assert.ok(pin.on.schedule.length)
+  assert.equal(pin.on.workflow_dispatch.inputs.finished_run.required, false)
+})

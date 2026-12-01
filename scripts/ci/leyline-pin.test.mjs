@@ -3,6 +3,8 @@ import test from 'node:test'
 import {
   PIN_BRANCH,
   UPDATER,
+  ciState,
+  finishedRun,
   pinBody,
   plan,
   rangeEntries,
@@ -294,4 +296,59 @@ test('nothing changes when main already pins Leyline main', async () => {
   const { github, calls } = fakeGithub({ range: 'identical' })
   assert.equal(await updatePin(github, context, core), 'noop')
   assert.deepEqual(calls, [])
+})
+
+test('the Web CI run that dispatched the pin workflow counts as finished', async () => {
+  assert.equal(finishedRun({}), null)
+  assert.equal(finishedRun({ payload: { inputs: { finished_run: '' } } }), null)
+  assert.equal(finishedRun({ payload: { inputs: { finished_run: 'abc' } } }), null)
+  assert.equal(finishedRun({ payload: { inputs: { finished_run: '1234' } } }), 1234)
+
+  const { github } = fakeGithub({ runs: [dispatched({ id: 7, status: 'in_progress' })] })
+  const repo = context.repo
+  assert.equal(await ciState(github, repo, sha('d')), true)
+  assert.equal(await ciState(github, repo, sha('d'), 7), false)
+  assert.equal(await ciState(github, repo, sha('d'), 8), true)
+  github.rest.actions.listWorkflowRuns = async () => ({
+    data: {
+      workflow_runs: [
+        dispatched({ id: 7, status: 'in_progress' }),
+        dispatched({ id: 9, status: 'queued' }),
+      ],
+    },
+  })
+  assert.equal(await ciState(github, repo, sha('d'), 7), true)
+})
+
+test('a pin run started by a finished Web CI gate updates a stale pin and leaves a current one', async () => {
+  const chained = { ...context, payload: { inputs: { finished_run: '7' } } }
+  const running = [dispatched({ id: 7, status: 'in_progress', conclusion: null })]
+  const branch = { branch: sha('d'), ahead: [pinCommit], pulls: [{ number: 4 }], runs: running }
+
+  // Leyline main moved while the run tested the old pin.
+  const stale = fakeGithub(branch)
+  assert.equal(await updatePin(stale.github, context, core), 'wait')
+  assert.deepEqual(stale.calls, [])
+  const moved = fakeGithub(branch)
+  assert.equal(await updatePin(moved.github, chained, core), 'update')
+  assert.deepEqual(
+    moved.calls.map(([name]) => name),
+    ['createTree', 'createCommit', 'updateRef', 'updatePull', 'dispatch'],
+  )
+
+  // The pin is current: no new Web CI, so the chain ends.
+  const current = fakeGithub({ ...branch, branchPin: sha('b') })
+  current.github.rest.pulls.list = async () => ({
+    data: [{ number: 4, title: 'Pin Leyline main bbbbbbb' }],
+  })
+  assert.equal(await updatePin(current.github, chained, core), 'current')
+  assert.deepEqual(current.calls, [])
+
+  // Another dispatched run on the same head still runs; its own gate chains again.
+  const other = fakeGithub({
+    ...branch,
+    runs: [...running, dispatched({ id: 8, status: 'queued', conclusion: null })],
+  })
+  assert.equal(await updatePin(other.github, chained, core), 'wait')
+  assert.deepEqual(other.calls, [])
 })

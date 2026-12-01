@@ -122,9 +122,17 @@ async function branchHead(github, repo) {
   }
 }
 
+// The Web CI run whose gate dispatched this run. Its gate has finished, though the
+// run itself stays in progress until its report job ends.
+export function finishedRun(context) {
+  const id = Number(context.payload?.inputs?.finished_run)
+  return Number.isSafeInteger(id) && id > 0 ? id : null
+}
+
 // null: no dispatched Web CI run that was not cancelled exists for the sha; true: one is
 // queued or running. The pull request's own runs wait for approval and never test it.
-async function ciState(github, repo, sha) {
+// `finished` counts as completed.
+export async function ciState(github, repo, sha, finished = null) {
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo,
     workflow_id: CI_WORKFLOW,
@@ -141,7 +149,7 @@ async function ciState(github, repo, sha) {
   if (!runs.length) {
     return null
   }
-  return runs.some((run) => run.status !== 'completed')
+  return runs.some((run) => run.status !== 'completed' && run.id !== finished)
 }
 
 async function commentOnce(github, repo, number, target, body) {
@@ -192,7 +200,7 @@ export async function updatePin(github, context, core) {
     })
     owned = updaterOwns(data.commits)
     fresh = owned && data.behind_by === 0 && (await pinAt(github, repo, head)) === target
-    ciActive = await ciState(github, repo, head)
+    ciActive = await ciState(github, repo, head, finishedRun(context))
   }
 
   const action = plan({ range: range.status, pull, owned, fresh, ciActive })
@@ -323,7 +331,9 @@ export async function updatePin(github, context, core) {
       )
       break
     case 'wait':
-      summary.addRaw(`Web CI is still running on ${short(head)}; a later run moves the pin.`)
+      summary.addRaw(
+        `Web CI is still running on ${short(head)}; its gate starts this workflow again to move the pin.`,
+      )
       break
     case 'dispatch':
       await refresh()

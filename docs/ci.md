@@ -51,8 +51,9 @@ parked without an active browser journey.
 
 ## Leyline pin
 
-The Leyline pin workflow (`.github/workflows/leyline-pin.yml`) polls Leyline
-main every 15 minutes. When main's `leyline` pin is behind it, the workflow
+The Leyline pin workflow (`.github/workflows/leyline-pin.yml`) checks Leyline
+main when a pinned Web CI run finishes its gate, on a 15-minute schedule that
+GitHub often skips, and on manual dispatch. When main's `leyline` pin is behind it, the workflow
 keeps one open pull request, `Pin Leyline main <sha>`, on `automation/leyline-pin`.
 Each update rebuilds that branch as one commit on current main and lists the
 Leyline pull requests in the range. A Forge Web main merge also rebuilds it, so
@@ -63,7 +64,11 @@ approval, so the workflow dispatches a full Web CI run on the branch instead.
 The pull request's checks omit dispatched runs, so that run's gate job also
 posts its result as a `CI gate` commit status on the head, which satisfies the
 required check. The pull request still shows the unapproved run; leave it. While a run is still in progress, the next Leyline
-commit waits for the following poll instead of cancelling it. After a squash
+commit waits instead of cancelling it. That run's gate then dispatches the pin
+workflow with its own run id, which the workflow counts as finished: a newer
+Leyline main or Forge Web main rebuilds the branch and dispatches Web CI, whose
+start cancels the rest of the superseded run; a current pin ends the chain
+without a new run. After a squash
 merge, main reuses that dispatched run's proof when the tree is unchanged.
 
 The workflow rewrites the branch only while it holds the workflow's own single

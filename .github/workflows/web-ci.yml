@@ -598,7 +598,7 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
-      actions: read
+      actions: write
       contents: read
       statuses: write
     steps:
@@ -647,3 +647,11 @@ jobs:
           STATE: ${{ steps.verify.outcome == 'success' && 'success' || 'failure' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$STATE" -f context='CI gate' -f target_url="$RUN_URL" -f description='Web CI dispatched by the Leyline pin workflow'
+      # Leyline main may have moved while this run tested the pin. A new pin
+      # commit dispatches Web CI on the same ref, which cancels what remains of
+      # this superseded run; an unchanged pin dispatches nothing.
+      - name: Start the Leyline pin workflow again
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/automation/leyline-pin' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run leyline-pin.yml --repo "$GITHUB_REPOSITORY" --ref main -f finished_run="$GITHUB_RUN_ID"
