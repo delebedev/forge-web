@@ -12,8 +12,10 @@ declare const styles: {
   readonly "chapterRail": string
   readonly "colorless": string
   readonly "compactArt": string
+  readonly "expandedRules": string
   readonly "faceArt": string
   readonly "faceCue": string
+  readonly "faceCueRules": string
   readonly "faceMana": string
   readonly "facePanel": string
   readonly "footer": string

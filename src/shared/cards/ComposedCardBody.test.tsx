@@ -202,6 +202,37 @@ test('derives each specialized layout from production card fields', () => {
   })
 })
 
+test('shows the other face rules for transforming, modal, and battle cards', () => {
+  const otherFace = {
+    grpId: 9,
+    name: 'Back Face',
+    manaCost: '',
+    typeLine: 'Creature — Insect',
+    rulesText: 'Flying\\n{T}: Add {U}.',
+    powerToughness: '3/2',
+    imageUrl: '',
+  }
+  for (const values of [
+    { name: 'Front Face', typeLine: 'Creature — Human', faceLayout: 'Transform' },
+    { name: 'Front Face', typeLine: 'Sorcery', faceLayout: 'Modal' },
+    { name: 'Front Face', typeLine: 'Battle — Siege', faceLayout: 'Transform' },
+  ]) {
+    const html = renderToStaticMarkup(
+      <ComposedCardBody
+        card={cardBodyFromView(
+          view({ ...values, rulesText: 'Front text.', linkedFaces: [otherFace] }),
+        )}
+      />,
+    )
+
+    expect(html).toContain('Front text.')
+    expect(html).toMatch(/aria-label="(Other|Defeated) face: Back Face"/)
+    expect(html).toContain('Creature — Insect · 3/2')
+    expect(html).toContain('Flying\n')
+    expect(html).toContain('aria-label="U"')
+  }
+})
+
 test('parses loyalty and progression rows without card-specific rules', () => {
   expect(parsePlaneswalkerRulesText('[+1]: Draw.\n[-2]: Destroy.')).toEqual([
     { label: '+1', text: 'Draw.' },

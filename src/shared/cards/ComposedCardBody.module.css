@@ -204,6 +204,10 @@
   white-space: pre-line;
 }
 
+.expandedRules {
+  flex-basis: 50%;
+}
+
 .rulesText {
   flex: none;
   margin-block: auto;
@@ -518,6 +522,12 @@
   font-size: 0.78em;
 }
 
+.faceCueRules {
+  margin: 0.2em 0 0;
+  font-family: var(--card-rules);
+  white-space: pre-line;
+}
+
 .back {
   --affinity: #9c735a;
   background: #171513;
@@ -548,6 +558,14 @@
   .faceArt,
   .compactArt {
     min-height: 28%;
+  }
+
+  .faceCueRules {
+    display: none;
+  }
+
+  .expandedRules {
+    flex-basis: 34%;
   }
 
   .facePanel p,

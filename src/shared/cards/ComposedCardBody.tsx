@@ -271,9 +271,12 @@ function PlaneswalkerBody({ card, decorativeArt }: BodyProps<PlaneswalkerCardBod
 function BattleBody({ card, decorativeArt }: BodyProps<BattleCardBody>) {
   return (
     <>
-      <CardArt card={card} decorative={decorativeArt} />
+      <CardArt card={card} compact={hasFaceRules(card.reverseFace)} decorative={decorativeArt} />
       <TypeLine card={card} />
-      <RulesBox text={card.rulesText}>
+      <RulesBox
+        text={withFaceText(card.rulesText, card.reverseFace)}
+        expanded={hasFaceRules(card.reverseFace)}
+      >
         {renderRulesText(card.rulesText)}
         {card.reverseFace && <FaceCue face={card.reverseFace} label="Defeated face" />}
       </RulesBox>
@@ -298,9 +301,12 @@ function SplitBody({ card, decorativeArt }: BodyProps<SplitCardBody>) {
 function TwoFacedBody({ card, decorativeArt }: BodyProps<TwoFacedCardBody>) {
   return (
     <>
-      <CardArt card={card} decorative={decorativeArt} />
+      <CardArt card={card} compact={hasFaceRules(card.reverseFace)} decorative={decorativeArt} />
       <TypeLine card={card} />
-      <RulesBox text={card.rulesText}>
+      <RulesBox
+        text={withFaceText(card.rulesText, card.reverseFace)}
+        expanded={hasFaceRules(card.reverseFace)}
+      >
         {renderRulesText(card.rulesText)}
         {card.reverseFace && <FaceCue face={card.reverseFace} label="Other face" />}
       </RulesBox>
@@ -415,13 +421,24 @@ function FacePanel({
 }
 
 function FaceCue({ face, label }: { face: CardFaceView; label: string }) {
+  const rulesText = normalizeRulesText(face.rulesText)
+  const value = face.powerToughness || face.loyalty || face.defense
   return (
-    <aside className={styles.faceCue}>
+    <aside className={styles.faceCue} aria-label={`${label}: ${face.name}`}>
       <span>{label}</span>
       <strong>{face.name}</strong>
-      <small>{face.typeLine}</small>
+      <small>{[face.typeLine, value].filter(Boolean).join(' · ')}</small>
+      {rulesText && <p className={styles.faceCueRules}>{renderRulesText(rulesText)}</p>}
     </aside>
   )
+}
+
+function hasFaceRules(face: CardFaceView | undefined): boolean {
+  return Boolean(face && normalizeRulesText(face.rulesText))
+}
+
+function withFaceText(rulesText: string, face: CardFaceView | undefined): string {
+  return face ? `${rulesText}\n${face.rulesText}` : rulesText
 }
 
 const RARITY_CLASSES: Record<string, string> = {
@@ -460,7 +477,15 @@ function TypeLine({ card }: { card: CardBodyBase }) {
   )
 }
 
-function RulesBox({ children, text }: { children: ReactNode; text: string }) {
+function RulesBox({
+  children,
+  text,
+  expanded = false,
+}: {
+  children: ReactNode
+  text: string
+  expanded?: boolean
+}) {
   const ref = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
@@ -500,7 +525,7 @@ function RulesBox({ children, text }: { children: ReactNode; text: string }) {
   }, [text])
 
   return (
-    <div ref={ref} className={styles.rulesBox}>
+    <div ref={ref} className={cx(styles.rulesBox, expanded && styles.expandedRules)}>
       <div className={styles.rulesText}>{children}</div>
     </div>
   )
