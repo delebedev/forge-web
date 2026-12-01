@@ -279,12 +279,13 @@ const layoutViews = [
   deadGone,
   beanstalkGiant,
   delver,
-  shatterskull,
   room,
   rangerClass,
   solvedCase,
   supplemental,
 ]
+
+const otherFaceViews = [invasion, delver, shatterskull]
 
 const ordinaryViews = [
   llanowarElves,
@@ -324,7 +325,14 @@ const dynamicViews: CardView[] = [
   { ...llanowarElves, name: 'Hidden identity', faceDown: true },
 ]
 
-export { ordinaryViews, layoutViews, dynamicViews, lightningBolt, longMulticolorCard }
+export {
+  ordinaryViews,
+  layoutViews,
+  otherFaceViews,
+  dynamicViews,
+  lightningBolt,
+  longMulticolorCard,
+}
 export const textViews = { short: marwyn, dense: yuriko, 'mana-heavy': longMulticolorCard }
 
 function card(values: Partial<CardView> & Pick<CardView, 'name' | 'typeLine'>): CardView {

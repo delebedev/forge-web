@@ -522,9 +522,11 @@
   font-size: 0.78em;
 }
 
-.faceCueRules {
-  margin: 0.2em 0 0;
+.faceCue .faceCueRules {
+  margin-block-start: 0.2em;
+  color: inherit;
   font-family: var(--card-rules);
+  font-size: inherit;
   white-space: pre-line;
 }
 
@@ -558,14 +560,6 @@
   .faceArt,
   .compactArt {
     min-height: 28%;
-  }
-
-  .faceCueRules {
-    display: none;
-  }
-
-  .expandedRules {
-    flex-basis: 34%;
   }
 
   .facePanel p,

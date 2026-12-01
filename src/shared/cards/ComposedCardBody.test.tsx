@@ -202,7 +202,7 @@ test('derives each specialized layout from production card fields', () => {
   })
 })
 
-test('shows the other face rules for transforming, modal, and battle cards', () => {
+test('shows the other face rules for transforming, modal, and battle cards on request', () => {
   const otherFace = {
     grpId: 9,
     name: 'Back Face',
@@ -212,25 +212,83 @@ test('shows the other face rules for transforming, modal, and battle cards', () 
     powerToughness: '3/2',
     imageUrl: '',
   }
-  for (const values of [
-    { name: 'Front Face', typeLine: 'Creature — Human', faceLayout: 'Transform' },
-    { name: 'Front Face', typeLine: 'Sorcery', faceLayout: 'Modal' },
-    { name: 'Front Face', typeLine: 'Battle — Siege', faceLayout: 'Transform' },
-  ]) {
-    const html = renderToStaticMarkup(
-      <ComposedCardBody
-        card={cardBodyFromView(
-          view({ ...values, rulesText: 'Front text.', linkedFaces: [otherFace] }),
-        )}
-      />,
+  for (const [values, label] of [
+    [{ typeLine: 'Creature — Human', faceLayout: 'Transform' }, 'Other face'],
+    [{ typeLine: 'Sorcery', faceLayout: 'Modal' }, 'Other face'],
+    [{ typeLine: 'Battle — Siege', faceLayout: 'Transform' }, 'Defeated face'],
+  ] as const) {
+    const card = cardBodyFromView(
+      view({ name: 'Front Face', ...values, rulesText: 'Front text.', linkedFaces: [otherFace] }),
     )
+    const inspected = renderToStaticMarkup(<ComposedCardBody card={card} showFaceRules />)
+    const inHand = renderToStaticMarkup(<ComposedCardBody card={card} />)
 
-    expect(html).toContain('Front text.')
-    expect(html).toMatch(/aria-label="(Other|Defeated) face: Back Face"/)
-    expect(html).toContain('Creature — Insect · 3/2')
-    expect(html).toContain('Flying\n')
-    expect(html).toContain('aria-label="U"')
+    expect(inspected).toContain('Front text.')
+    expect(inspected).toContain(`role="group" aria-label="${label}: Back Face"`)
+    expect(inspected).toContain('Creature — Insect · 3/2')
+    expect(inspected).toContain('Flying\n')
+    expect(inspected).toContain('aria-label="U"')
+    expect(inHand).toContain(`>${label}<`)
+    expect(inHand).toContain('Back Face')
+    expect(inHand).not.toContain('Flying')
+    expect(inHand).not.toContain('role="group"')
   }
+})
+
+test('removes mechanic reminders from the other face rules', () => {
+  const card = cardBodyFromView(
+    view({
+      name: 'Day Side',
+      typeLine: 'Creature — Human Werewolf',
+      faceLayout: 'Transform',
+      rulesText:
+        'Daybound (If a player casts no spells during their own turn, it becomes night next turn.)',
+      mechanicHelp: [
+        { keyword: 'Daybound', title: 'Daybound', description: 'Day and night.' },
+        { keyword: 'Nightbound', title: 'Nightbound', description: 'Day and night.' },
+      ],
+      linkedFaces: [
+        {
+          grpId: 9,
+          name: 'Night Side',
+          manaCost: '',
+          typeLine: 'Creature — Werewolf',
+          rulesText:
+            'Trample\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)',
+          powerToughness: '4/4',
+          imageUrl: '',
+        },
+      ],
+    }),
+  )
+
+  expect(card).toMatchObject({ layout: 'two-faced', reverseFaceRules: 'Trample\nNightbound' })
+})
+
+test('keeps only the cue when several other faces are linked', () => {
+  const face = (grpId: number, name: string) => ({
+    grpId,
+    name,
+    manaCost: '',
+    typeLine: 'Creature',
+    rulesText: `${name} text.`,
+    powerToughness: '',
+    imageUrl: '',
+  })
+  const card = cardBodyFromView(
+    view({
+      name: 'Base',
+      typeLine: 'Creature',
+      faceLayout: 'Specialize',
+      rulesText: 'Base text.',
+      linkedFaces: [face(2, 'White Side'), face(3, 'Blue Side')],
+    }),
+  )
+  const html = renderToStaticMarkup(<ComposedCardBody card={card} showFaceRules />)
+
+  expect(card).toMatchObject({ layout: 'two-faced', reverseFaceRules: '' })
+  expect(html).toContain('White Side')
+  expect(html).not.toContain('White Side text.')
 })
 
 test('parses loyalty and progression rows without card-specific rules', () => {

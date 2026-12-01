@@ -5,6 +5,7 @@ import { ComposedCardBody, cardBodyFromView } from './ComposedCardBody'
 import {
   ordinaryViews,
   layoutViews,
+  otherFaceViews,
   dynamicViews,
   lightningBolt,
   longMulticolorCard,
@@ -70,6 +71,25 @@ export const LayoutFamilies: Story = {
       description: {
         story:
           'Do Saga, planeswalker, Battle, split, Adventure, two-faced, Room, progression, and supplemental layouts remain readable at the selected size?',
+      },
+    },
+  },
+}
+
+export const OtherFaceRules: Story = {
+  render: () => (
+    <StoryStage>
+      {otherFaceViews.map((view) => (
+        <Face key={view.instanceId} size="inspection" view={view} showFaceRules />
+      ))}
+    </StoryStage>
+  ),
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'Does the inspection preview show the rules of a transformed, modal, or defeated face alongside the visible face?',
       },
     },
   },
@@ -167,10 +187,18 @@ function Gallery({ views, size }: { views: CardView[]; size: FaceSize }) {
   )
 }
 
-function Face({ size, view }: { size: FaceSize; view: CardView }) {
+function Face({
+  size,
+  view,
+  showFaceRules = false,
+}: {
+  size: FaceSize
+  view: CardView
+  showFaceRules?: boolean
+}) {
   return (
     <div style={{ width: `var(--card-face-width-${size})`, flex: '0 0 auto' }}>
-      <ComposedCardBody card={cardBodyFromView(view)} />
+      <ComposedCardBody card={cardBodyFromView(view)} showFaceRules={showFaceRules} />
     </div>
   )
 }

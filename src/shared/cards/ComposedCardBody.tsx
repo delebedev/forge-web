@@ -53,6 +53,8 @@ export interface BattleCardBody extends CardBodyBase {
   rulesText: string
   defense?: string
   reverseFace?: CardFaceView
+  /** The other face's displayed rules; empty when the other face is ambiguous. */
+  reverseFaceRules?: string
 }
 
 export interface SplitCardBody extends CardBodyBase {
@@ -66,6 +68,8 @@ export interface TwoFacedCardBody extends CardBodyBase {
   rulesText: string
   powerToughness?: string
   reverseFace?: CardFaceView
+  /** The other face's displayed rules; empty when the other face is ambiguous. */
+  reverseFaceRules?: string
 }
 
 export interface RoomCardBody extends CardBodyBase {
@@ -105,9 +109,12 @@ export type ComposedCardBodyModel =
 export function ComposedCardBody({
   card,
   decorativeArt = false,
+  showFaceRules = false,
 }: {
   card: ComposedCardBodyModel
   decorativeArt?: boolean
+  /** Shows the other face's rules text; meant for inspection-sized cards. */
+  showFaceRules?: boolean
 }) {
   const mana = parseManaSymbols(card.manaCost)
   const faceDown = card.layout === 'face-down'
@@ -133,7 +140,7 @@ export function ComposedCardBody({
           </span>
         </div>
 
-        <CardBody card={card} decorativeArt={decorativeArt} />
+        <CardBody card={card} decorativeArt={decorativeArt} showFaceRules={showFaceRules} />
 
         {card.stateLabels.length > 0 && (
           <div className={styles.stateRail} aria-label="Current card state">
@@ -201,9 +208,11 @@ function CardName({ name, manaCost }: { name: string; manaCost: string }) {
 function CardBody({
   card,
   decorativeArt,
+  showFaceRules,
 }: {
   card: ComposedCardBodyModel
   decorativeArt: boolean
+  showFaceRules: boolean
 }) {
   switch (card.layout) {
     case 'ordinary':
@@ -213,11 +222,13 @@ function CardBody({
     case 'planeswalker':
       return <PlaneswalkerBody card={card} decorativeArt={decorativeArt} />
     case 'battle':
-      return <BattleBody card={card} decorativeArt={decorativeArt} />
+      return <BattleBody card={card} decorativeArt={decorativeArt} showFaceRules={showFaceRules} />
     case 'split':
       return <SplitBody card={card} decorativeArt={decorativeArt} />
     case 'two-faced':
-      return <TwoFacedBody card={card} decorativeArt={decorativeArt} />
+      return (
+        <TwoFacedBody card={card} decorativeArt={decorativeArt} showFaceRules={showFaceRules} />
+      )
     case 'room':
       return <RoomBody card={card} decorativeArt={decorativeArt} />
     case 'progression':
@@ -268,17 +279,21 @@ function PlaneswalkerBody({ card, decorativeArt }: BodyProps<PlaneswalkerCardBod
   )
 }
 
-function BattleBody({ card, decorativeArt }: BodyProps<BattleCardBody>) {
+function BattleBody({
+  card,
+  decorativeArt,
+  showFaceRules,
+}: BodyProps<BattleCardBody> & { showFaceRules: boolean }) {
+  const faceRules = showFaceRules ? (card.reverseFaceRules ?? '') : ''
   return (
     <>
-      <CardArt card={card} compact={hasFaceRules(card.reverseFace)} decorative={decorativeArt} />
+      <CardArt card={card} compact={Boolean(faceRules)} decorative={decorativeArt} />
       <TypeLine card={card} />
-      <RulesBox
-        text={withFaceText(card.rulesText, card.reverseFace)}
-        expanded={hasFaceRules(card.reverseFace)}
-      >
+      <RulesBox text={`${card.rulesText}\n${faceRules}`} expanded={Boolean(faceRules)}>
         {renderRulesText(card.rulesText)}
-        {card.reverseFace && <FaceCue face={card.reverseFace} label="Defeated face" />}
+        {card.reverseFace && (
+          <FaceCue face={card.reverseFace} label="Defeated face" rulesText={faceRules} />
+        )}
       </RulesBox>
       {card.defense && <ValueBadge label="Defense">{card.defense}</ValueBadge>}
     </>
@@ -298,17 +313,21 @@ function SplitBody({ card, decorativeArt }: BodyProps<SplitCardBody>) {
   )
 }
 
-function TwoFacedBody({ card, decorativeArt }: BodyProps<TwoFacedCardBody>) {
+function TwoFacedBody({
+  card,
+  decorativeArt,
+  showFaceRules,
+}: BodyProps<TwoFacedCardBody> & { showFaceRules: boolean }) {
+  const faceRules = showFaceRules ? (card.reverseFaceRules ?? '') : ''
   return (
     <>
-      <CardArt card={card} compact={hasFaceRules(card.reverseFace)} decorative={decorativeArt} />
+      <CardArt card={card} compact={Boolean(faceRules)} decorative={decorativeArt} />
       <TypeLine card={card} />
-      <RulesBox
-        text={withFaceText(card.rulesText, card.reverseFace)}
-        expanded={hasFaceRules(card.reverseFace)}
-      >
+      <RulesBox text={`${card.rulesText}\n${faceRules}`} expanded={Boolean(faceRules)}>
         {renderRulesText(card.rulesText)}
-        {card.reverseFace && <FaceCue face={card.reverseFace} label="Other face" />}
+        {card.reverseFace && (
+          <FaceCue face={card.reverseFace} label="Other face" rulesText={faceRules} />
+        )}
       </RulesBox>
       {card.powerToughness && <ValueBadge>{card.powerToughness}</ValueBadge>}
     </>
@@ -420,25 +439,33 @@ function FacePanel({
   )
 }
 
-function FaceCue({ face, label }: { face: CardFaceView; label: string }) {
-  const rulesText = normalizeRulesText(face.rulesText)
+function FaceCue({
+  face,
+  label,
+  rulesText,
+}: {
+  face: CardFaceView
+  label: string
+  rulesText: string
+}) {
+  if (!rulesText) {
+    return (
+      <aside className={styles.faceCue}>
+        <span>{label}</span>
+        <strong>{face.name}</strong>
+        <small>{face.typeLine}</small>
+      </aside>
+    )
+  }
   const value = face.powerToughness || face.loyalty || face.defense
   return (
-    <aside className={styles.faceCue} aria-label={`${label}: ${face.name}`}>
+    <div className={styles.faceCue} role="group" aria-label={`${label}: ${face.name}`}>
       <span>{label}</span>
       <strong>{face.name}</strong>
       <small>{[face.typeLine, value].filter(Boolean).join(' · ')}</small>
-      {rulesText && <p className={styles.faceCueRules}>{renderRulesText(rulesText)}</p>}
-    </aside>
+      <span className={styles.faceCueRules}>{renderRulesText(rulesText)}</span>
+    </div>
   )
-}
-
-function hasFaceRules(face: CardFaceView | undefined): boolean {
-  return Boolean(face && normalizeRulesText(face.rulesText))
-}
-
-function withFaceText(rulesText: string, face: CardFaceView | undefined): string {
-  return face ? `${rulesText}\n${face.rulesText}` : rulesText
 }
 
 const RARITY_CLASSES: Record<string, string> = {
@@ -599,7 +626,16 @@ export function cardBodyFromView(card: CardView): ComposedCardBodyModel {
   }
   const saga = /(?:^|\s|—)Saga(?:$|\s)/i.test(card.typeLine) ? parseSagaRulesText(rulesText) : null
   const progression = isProgressionCard(card) ? parseProgressionRulesText(rulesText) : null
-  const reverseFace = card.linkedFaces?.find((face) => face.name !== card.name)
+  const otherFaces = card.linkedFaces?.filter((face) => face.name !== card.name) ?? []
+  const reverseFace = otherFaces[0]
+  // Meld and Specialize link several faces; the first is not necessarily the other side.
+  const reverseFaceRules =
+    otherFaces.length === 1
+      ? withoutMechanicReminders(
+          normalizeRulesText(otherFaces[0]!.rulesText),
+          card.mechanicHelp ?? [],
+        )
+      : ''
 
   if (/\bRoom\b/i.test(card.typeLine) && card.linkedFaces?.length) {
     return {
@@ -629,6 +665,7 @@ export function cardBodyFromView(card: CardView): ComposedCardBodyModel {
       rulesText,
       defense: currentValue(card, 'defense') ?? card.defense,
       reverseFace,
+      reverseFaceRules,
     }
   }
   if (/^Split$/i.test(card.faceLayout ?? '') && card.linkedFaces?.length) {
@@ -652,6 +689,7 @@ export function cardBodyFromView(card: CardView): ComposedCardBodyModel {
       rulesText,
       powerToughness: card.powerToughness || undefined,
       reverseFace,
+      reverseFaceRules,
     }
   }
   if (progression?.sections.length) {
