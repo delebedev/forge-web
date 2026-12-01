@@ -42,6 +42,12 @@ export type CardView = {
   /** Printed rules text for the visible face. Older replay metadata may omit it. */
   rulesText?: string
   faceDown?: boolean
+  /**
+   * The printed face of a face-down card whose identity is private to the
+   * viewer, such as their own manifested or cloaked permanent. Absent when the
+   * viewer may not see the hidden face.
+   */
+  hiddenFace?: CardView
   phasedOut?: boolean
   /** A copy of another object, such as a token copy of a creature. Set only when true. */
   copy?: boolean
@@ -752,12 +758,17 @@ export function applyGsmToTables(current: GreTables, gsm: ProtoObject): GreTable
   }
 }
 
+/**
+ * Cards in a zone on one seat's side. `inspectingSeatId` names the seat the
+ * state was projected for; a face-down card private to it carries its printed face.
+ */
 export function cardsInZone(
   tables: GreTables,
   zoneType: number,
   viewerSeatId: number,
   actions: Action[],
   cardMeta: Map<number, CardMeta>,
+  inspectingSeatId?: number,
 ): CardView[] {
   const ids =
     zoneType === ZONE_STACK
@@ -781,6 +792,14 @@ export function cardsInZone(
       )
       if (view && phasedOut) {
         view.phasedOut = true
+      }
+      if (
+        view &&
+        object?.isFacedown &&
+        inspectingSeatId != null &&
+        objectPrivateToViewer(object, inspectingSeatId)
+      ) {
+        view.hiddenFace = printedFaceView(view, cardMeta.get(view.grpId))
       }
       if (view && source && object?.type === GAME_OBJECT_TYPE_ABILITY) {
         view.sourceCard =
@@ -816,6 +835,22 @@ function objectVisibleToViewer(object: GameObject, viewerSeatId: number): boolea
     object.visibility === VISIBILITY_PUBLIC ||
     (object.visibility === VISIBILITY_PRIVATE && object.viewers?.includes(viewerSeatId) === true)
   )
+}
+
+function objectPrivateToViewer(object: GameObject, viewerSeatId: number): boolean {
+  return object.visibility === VISIBILITY_PRIVATE && object.viewers?.includes(viewerSeatId) === true
+}
+
+/** The printed characteristics behind a face-down view, for its viewer's inspection. */
+function printedFaceView(view: CardView, meta: CardMeta | undefined): CardView {
+  return {
+    ...view,
+    faceDown: false,
+    typeLine: typeLine(meta),
+    powerToughness:
+      meta?.power || meta?.toughness ? `${meta.power ?? ''}/${meta.toughness ?? ''}` : '',
+    keywords: meta?.keywords ?? [],
+  }
 }
 
 /** Hand identities require current visibility independently of retained card metadata. */
