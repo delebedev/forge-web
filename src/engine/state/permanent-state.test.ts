@@ -347,3 +347,35 @@ test('annotation-only frames publish fresh counter and attachment snapshots', as
   unsubscribe()
   source.stop()
 })
+
+test('the hidden face of an own face-down permanent carries its counters and granted keywords', () => {
+  const state = applyGsm(initial(), {
+    gameObjects: [
+      {
+        instanceId: 101,
+        grpId: 101,
+        controllerSeatId: 1,
+        isFacedown: true,
+        visibility: 2,
+        viewers: [1],
+        cardTypes: [2],
+        power: { value: 2 },
+        toughness: { value: 2 },
+      },
+    ],
+    persistentAnnotations: [
+      { id: 10, type: [9], affectedIds: [101], details: [{ key: 'grpid', valueInt32: [8] }] },
+    ],
+  })
+  const meta = new Map([[101, { grpId: 101, name: 'Hidden Ninja', types: 'Creature' }]])
+
+  const card = buildBoardProjection(state, meta, false).battlefield[0]
+  expect(card?.hiddenFace).toMatchObject({
+    name: 'Hidden Ninja',
+    grantedKeywords: ['Flying'],
+    counters: [
+      { type: 1, name: '+1/+1', count: 3 },
+      { type: 172, name: 'Stun', count: 2 },
+    ],
+  })
+})

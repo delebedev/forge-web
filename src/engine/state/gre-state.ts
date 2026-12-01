@@ -48,6 +48,8 @@ export type CardView = {
    * viewer may not see the hidden face.
    */
   hiddenFace?: CardView
+  /** True when the projected seat is the only seat allowed to see `hiddenFace`. */
+  hiddenFaceSoleViewer?: boolean
   phasedOut?: boolean
   /** A copy of another object, such as a token copy of a creature. Set only when true. */
   copy?: boolean
@@ -793,13 +795,17 @@ export function cardsInZone(
       if (view && phasedOut) {
         view.phasedOut = true
       }
+      const printedMeta = view ? cardMeta.get(view.grpId) : undefined
+      // Without loaded metadata there is no printed face to show; keep the face-down body.
       if (
         view &&
+        printedMeta &&
         object?.isFacedown &&
         inspectingSeatId != null &&
         objectPrivateToViewer(object, inspectingSeatId)
       ) {
-        view.hiddenFace = printedFaceView(view, cardMeta.get(view.grpId))
+        view.hiddenFace = printedFaceView(view, printedMeta)
+        view.hiddenFaceSoleViewer = object.viewers?.every((seat) => seat === inspectingSeatId)
       }
       if (view && source && object?.type === GAME_OBJECT_TYPE_ABILITY) {
         view.sourceCard =
@@ -842,14 +848,14 @@ function objectPrivateToViewer(object: GameObject, viewerSeatId: number): boolea
 }
 
 /** The printed characteristics behind a face-down view, for its viewer's inspection. */
-function printedFaceView(view: CardView, meta: CardMeta | undefined): CardView {
+function printedFaceView(view: CardView, meta: CardMeta): CardView {
   return {
     ...view,
     faceDown: false,
     typeLine: typeLine(meta),
     powerToughness:
-      meta?.power || meta?.toughness ? `${meta.power ?? ''}/${meta.toughness ?? ''}` : '',
-    keywords: meta?.keywords ?? [],
+      meta.power || meta.toughness ? `${meta.power ?? ''}/${meta.toughness ?? ''}` : '',
+    keywords: meta.keywords ?? [],
   }
 }
 

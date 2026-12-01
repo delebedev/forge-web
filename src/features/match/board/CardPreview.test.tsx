@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { CardView } from '@engine/state/gre-state'
-import { CardPreview, HIDDEN_FACE_HELP, HIDDEN_FACE_LABEL } from './CardPreview'
+import {
+  CardPreview,
+  HIDDEN_FACE_LABEL,
+  HIDDEN_FACE_NOTE,
+  OWN_HIDDEN_FACE_NOTE,
+} from './CardPreview'
 
 test('face-down inspection exposes neither identity nor mechanic help', () => {
   const card: CardView = {
@@ -57,6 +62,7 @@ test('an owned face-down card is inspected by its printed face, marked as hidden
     powerToughness: '2/2',
     faceDown: true,
     hiddenFace: printed,
+    hiddenFaceSoleViewer: true,
   }
 
   const html = renderToStaticMarkup(<CardPreview card={card} />)
@@ -66,7 +72,16 @@ test('an owned face-down card is inspected by its printed face, marked as hidden
   expect(html).toContain('3/2')
   expect(html).toContain('Secret help.')
   expect(html).toContain(HIDDEN_FACE_LABEL)
-  expect(html).toContain(HIDDEN_FACE_HELP.description)
+  expect(html).toContain(OWN_HIDDEN_FACE_NOTE)
+
+  const shared = renderToStaticMarkup(
+    <CardPreview card={{ ...card, hiddenFaceSoleViewer: false }} />,
+  )
+  expect(shared).toContain(HIDDEN_FACE_NOTE)
+  expect(shared).not.toContain('Only you')
+  const replay = renderToStaticMarkup(<CardPreview card={card} replay />)
+  expect(replay).toContain(HIDDEN_FACE_NOTE)
+  expect(replay).not.toContain('Only you')
 })
 
 test('dungeon inspection shows its full image', () => {
