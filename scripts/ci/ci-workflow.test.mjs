@@ -237,3 +237,23 @@ test('dispatched Web CI on the Leyline pin branch reports its gate as a commit s
   const verify = gate.steps.findIndex((step) => step.id === 'verify')
   assert.ok(verify >= 0 && verify < gate.steps.indexOf(report))
 })
+
+test('dispatched Web CI on the Leyline pin branch starts the pin workflow after its report', () => {
+  assert.equal(workflow.jobs.gate.permissions.actions, 'read')
+  const report = workflow.jobs.gate.steps.find(
+    (step) => step.name === 'Report the gate to the Leyline pin pull request',
+  )
+  const chain = workflow.jobs['pin-chain']
+  assert.deepEqual(chain.needs, ['gate', 'report'])
+  assert.equal(chain.if, report.if)
+  assert.deepEqual(chain.permissions, { actions: 'write' })
+  // A failed dispatch must keep the run successful so main can reuse its proof.
+  assert.deepEqual(
+    chain.steps.map((step) => step['continue-on-error']),
+    [true],
+  )
+  assert.match(chain.steps[0].run, /^gh workflow run leyline-pin\.yml .*--ref main$/)
+  const pin = YAML.parse(readFileSync('.github/workflows/leyline-pin.yml', 'utf8'))
+  assert.ok(pin.on.schedule.length)
+  assert.equal(pin.on.workflow_dispatch, null)
+})

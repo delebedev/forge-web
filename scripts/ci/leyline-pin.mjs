@@ -122,9 +122,23 @@ async function branchHead(github, repo) {
   }
 }
 
+const GATE_JOB = 'CI gate'
+
+// A run whose gate has finished has tested the head; only its report and the
+// job that starts this workflow again remain.
+async function gateFinished(github, repo, run) {
+  const { data } = await github.rest.actions.listJobsForWorkflowRun({
+    ...repo,
+    run_id: run.id,
+    filter: 'latest',
+    per_page: 100,
+  })
+  return data.jobs.some((job) => job.name === GATE_JOB && job.status === 'completed')
+}
+
 // null: no dispatched Web CI run that was not cancelled exists for the sha; true: one is
-// queued or running. The pull request's own runs wait for approval and never test it.
-async function ciState(github, repo, sha) {
+// still before its gate. The pull request's own runs wait for approval and never test it.
+export async function ciState(github, repo, sha) {
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo,
     workflow_id: CI_WORKFLOW,
@@ -141,7 +155,12 @@ async function ciState(github, repo, sha) {
   if (!runs.length) {
     return null
   }
-  return runs.some((run) => run.status !== 'completed')
+  for (const run of runs) {
+    if (run.status !== 'completed' && !(await gateFinished(github, repo, run))) {
+      return true
+    }
+  }
+  return false
 }
 
 async function commentOnce(github, repo, number, target, body) {
@@ -323,7 +342,9 @@ export async function updatePin(github, context, core) {
       )
       break
     case 'wait':
-      summary.addRaw(`Web CI is still running on ${short(head)}; a later run moves the pin.`)
+      summary.addRaw(
+        `Web CI on ${short(head)} has not finished its gate; that run starts this workflow again to move the pin.`,
+      )
       break
     case 'dispatch':
       await refresh()
