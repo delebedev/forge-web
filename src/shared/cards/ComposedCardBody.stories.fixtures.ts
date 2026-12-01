@@ -188,6 +188,25 @@ const delver = card({
   ],
 })
 
+const shatterskull = card({
+  name: 'Shatterskull Smashing',
+  setCode: 'ZNR',
+  rarity: 'Mythic',
+  manaCost: '{X}{R}{R}',
+  typeLine: 'Sorcery',
+  rulesText:
+    'Shatterskull Smashing deals X damage divided as you choose among up to two target creatures and/or planeswalkers. If X is 6 or more, Shatterskull Smashing deals twice X damage divided as you choose among them instead.',
+  faceLayout: 'Modal',
+  linkedFaces: [
+    face({
+      name: 'Shatterskull, the Hammer Pass',
+      typeLine: 'Land',
+      rulesText:
+        'As Shatterskull, the Hammer Pass enters, you may pay 3 life. If you do, it enters untapped. Otherwise, it enters tapped.\n{T}: Add {R}.',
+    }),
+  ],
+})
+
 const room = card({
   name: 'Surgical Suite // Hospital Room',
   typeLine: 'Enchantment — Room',
@@ -266,6 +285,8 @@ const layoutViews = [
   supplemental,
 ]
 
+const otherFaceViews = [invasion, delver, shatterskull]
+
 const ordinaryViews = [
   llanowarElves,
   lightningBolt,
@@ -304,7 +325,14 @@ const dynamicViews: CardView[] = [
   { ...llanowarElves, name: 'Hidden identity', faceDown: true },
 ]
 
-export { ordinaryViews, layoutViews, dynamicViews, lightningBolt, longMulticolorCard }
+export {
+  ordinaryViews,
+  layoutViews,
+  otherFaceViews,
+  dynamicViews,
+  lightningBolt,
+  longMulticolorCard,
+}
 export const textViews = { short: marwyn, dense: yuriko, 'mana-heavy': longMulticolorCard }
 
 function card(values: Partial<CardView> & Pick<CardView, 'name' | 'typeLine'>): CardView {

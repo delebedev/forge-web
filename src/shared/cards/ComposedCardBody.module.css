@@ -204,6 +204,10 @@
   white-space: pre-line;
 }
 
+.expandedRules {
+  flex-basis: 50%;
+}
+
 .rulesText {
   flex: none;
   margin-block: auto;
@@ -516,6 +520,14 @@
 .faceCue small {
   color: #625f58;
   font-size: 0.78em;
+}
+
+.faceCue .faceCueRules {
+  margin-block-start: 0.2em;
+  color: inherit;
+  font-family: var(--card-rules);
+  font-size: inherit;
+  white-space: pre-line;
 }
 
 .back {

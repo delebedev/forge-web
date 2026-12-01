@@ -23,7 +23,7 @@ export function CardPreview({
         {/\bDungeon\b/i.test(card.typeLine) && card.imageUrl && !hideCardArt ? (
           <img className={styles.dungeonPreview} src={card.imageUrl} alt={card.name} />
         ) : (
-          <ComposedCardBody card={cardBodyFromView(card)} />
+          <ComposedCardBody card={cardBodyFromView(card)} showFaceRules />
         )}
       </div>
       <CardMechanicHelp items={mechanicHelp} />
