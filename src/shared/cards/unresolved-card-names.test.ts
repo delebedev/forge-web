@@ -91,4 +91,47 @@ describe('unresolved card names', () => {
     ])
     expect(removeCardLines(text, ['Lightnig Bolt', 'Totally Fake'])).toBe('4 Lightnig Bolts')
   })
+
+  it('edits only the line whose card name it is, never a longer name or a comment', () => {
+    const text = [
+      '1 Giant',
+      '4 Bonecrusher Giant',
+      '4 Lightning Bolt # better than Shock',
+      'SB: 2x Shock',
+      '[Commander] 1 "Giant"',
+      '1 [C21] Giant',
+      '2,"Shock",M21,1',
+    ].join('\n')
+
+    expect(removeCardLines(text, ['Giant']).split('\n')).toEqual([
+      '4 Bonecrusher Giant',
+      '4 Lightning Bolt # better than Shock',
+      'SB: 2x Shock',
+      '2,"Shock",M21,1',
+    ])
+    expect(removeCardLines(text, ['Shock']).split('\n')).toEqual([
+      '1 Giant',
+      '4 Bonecrusher Giant',
+      '4 Lightning Bolt # better than Shock',
+      '[Commander] 1 "Giant"',
+      '1 [C21] Giant',
+    ])
+    expect(replaceCardName(text, 'Giant', 'Hill Giant').split('\n').slice(0, 2)).toEqual([
+      '1 Hill Giant',
+      '4 Bonecrusher Giant',
+    ])
+  })
+
+  it('suggests a card whose name the index lists on more than one row', () => {
+    const duplicated = testCardIndex([
+      { grpId: 1, name: 'Lightning Bolt' },
+      { grpId: 2, name: 'Lightning Bolt' },
+      { grpId: 3, name: 'Fireball' },
+      { grpId: 4, name: 'Fireball' },
+    ])
+
+    expect(describeUnresolvedName(duplicated, 'Lightnig Bolt').suggestion).toBe('Lightning Bolt')
+    expect(describeUnresolvedName(duplicated, 'Firebal').suggestion).toBe('Fireball')
+    expect(describeUnresolvedName(duplicated, 'Fire').suggestion).toBe('Fireball')
+  })
 })

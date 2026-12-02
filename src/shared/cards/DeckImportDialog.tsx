@@ -78,16 +78,23 @@ export function DeckImportDialog({
     setUnresolved([])
   }
 
-  /** Shows and reports a refusal; [names] the unresolved panel offers are not repeated as errors. */
+  /**
+   * Shows a refusal and reports it unless [report] is false; [names] the unresolved
+   * panel offers are not repeated as errors.
+   */
   function reject(
     stage: 'parse' | 'prepare' | 'validate',
     rejection: string[],
     text = deckText,
     names: UnresolvedName[] = [],
+    report = true,
   ): void {
     const offered = new Set(names.map(({ name }) => `Card not found: ${name}`))
     setUnresolved(names)
     setErrors(rejection.filter((error) => !offered.has(error)))
+    if (!report) {
+      return
+    }
     trackDeckImportRejected({
       stage,
       causes: decklistRejectionCauses(rejection),
@@ -111,8 +118,13 @@ export function DeckImportDialog({
     return index ? names.map((name) => describeUnresolvedName(index, name)) : []
   }
 
-  async function handleParse(text = deckText): Promise<void> {
+  /**
+   * Checks [text]. A recheck after a recovery action is not a new paste, so its
+   * refusal is shown but not reported again.
+   */
+  async function handleParse(text = deckText, recovery = false): Promise<void> {
     if (!text.trim()) {
+      invalidateRequest()
       return
     }
     const version = ++requestVersion.current
@@ -136,7 +148,7 @@ export function DeckImportDialog({
         if (version !== requestVersion.current) {
           return
         }
-        reject('parse', result.errors, text, names)
+        reject('parse', result.errors, text, names, !recovery)
       }
     } finally {
       if (version === requestVersion.current) {
@@ -214,7 +226,7 @@ export function DeckImportDialog({
   /** Applies a recovery edit to the pasted text and checks the result. */
   function recheck(text: string): void {
     setDeckText(text)
-    void handleParse(text)
+    void handleParse(text, true)
   }
 
   function acceptSuggestions(names: UnresolvedName[]): void {
@@ -296,7 +308,6 @@ export function DeckImportDialog({
                 disabled={parsing}
                 onChange={(e) => {
                   invalidateRequest()
-                  setLeftOut([])
                   setDeckText(e.currentTarget.value)
                 }}
                 rows={7}

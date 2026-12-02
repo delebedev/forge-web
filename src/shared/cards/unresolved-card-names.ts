@@ -29,9 +29,11 @@ export type UnresolvedName = {
 
 const NOT_FOUND = /^Card not found: (.+)$/
 const REBALANCED = /^A-(?=\S)/i
-// Characters that may border a name in an exported line: quotes, list and CSV
-// punctuation before it; printing, tag, marker and comment syntax after it.
-const BEFORE_NAME = new Set(['', ' ', '"', '“', '„', ',', ']', ':'])
+// What may precede the name on a card line: an `SB:` prefix, a leading tag, the
+// quantity (`4`, `4x`, `2,` or `"2",`), a bracketed printing and an opening quote.
+const NAME_START =
+  /^(?:SB:\s*)?(?:\[[^[\]]*\]\s+)?(?:"?\d+"?(?:x\s+|\s*,\s*"?|\s+))?(?:\[[^[\]]*\]\s+)?["“„]?/i
+// What may follow the name: printing, tag, marker, CSV, Forge `.dck` and comment syntax.
 const AFTER_NAME = new Set(['', ' ', '"', '”', ',', '(', '[', '*', '^', '|', '#'])
 const SPACES = /[\p{Zs}\t]+/gu
 
@@ -72,22 +74,15 @@ function normalizeLine(line: string): string {
   return line.replace(SPACES, ' ')
 }
 
-/** Start of each place [name] stands as a whole card name in [line]. */
-function nameOffsets(line: string, name: string): number[] {
-  const offsets: number[] = []
-  for (let at = line.indexOf(name); at >= 0; at = line.indexOf(name, at + 1)) {
-    const before = line.charAt(at - 1)
-    const after = line.charAt(at + name.length)
-    if (BEFORE_NAME.has(before) && AFTER_NAME.has(after)) {
-      offsets.push(at)
-    }
-  }
-  return offsets
+/** Offset of [name] when it is the card name [line] lists, or -1. */
+function nameOffset(line: string, name: string): number {
+  const at = NAME_START.exec(line)![0].length
+  return line.startsWith(name, at) && AFTER_NAME.has(line.charAt(at + name.length)) ? at : -1
 }
 
 /** True when some line of [text] names [name]. */
 export function decklistNames(text: string, name: string): boolean {
-  return text.split('\n').some((line) => nameOffsets(normalizeLine(line), name).length > 0)
+  return text.split('\n').some((line) => nameOffset(normalizeLine(line).trim(), name) >= 0)
 }
 
 /** Rewrites every line that names [from] to name [to] instead, keeping its quantity and decorations. */
@@ -95,11 +90,9 @@ export function replaceCardName(text: string, from: string, to: string): string 
   return text
     .split('\n')
     .map((line) => {
-      const normalized = normalizeLine(line)
-      const at = nameOffsets(normalized, from)[0]
-      return at === undefined
-        ? line
-        : normalized.slice(0, at) + to + normalized.slice(at + from.length)
+      const normalized = normalizeLine(line).trim()
+      const at = nameOffset(normalized, from)
+      return at < 0 ? line : normalized.slice(0, at) + to + normalized.slice(at + from.length)
     })
     .join('\n')
 }
@@ -108,6 +101,6 @@ export function replaceCardName(text: string, from: string, to: string): string 
 export function removeCardLines(text: string, names: string[]): string {
   return text
     .split('\n')
-    .filter((line) => !names.some((name) => nameOffsets(normalizeLine(line), name).length > 0))
+    .filter((line) => !names.some((name) => nameOffset(normalizeLine(line).trim(), name) >= 0))
     .join('\n')
 }

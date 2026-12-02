@@ -129,28 +129,45 @@ export class CardIndex {
     }
     const limit = suggestionLimit(needle)
     // Rank 2 * edits, plus one when only a face or flavor name is that close.
-    let best: IndexedCard | null = null
+    let best: string | null = null
     let bestRank = 2 * limit + 2
     let tied = false
-    for (let row = 0; row < this.cards.length; row++) {
-      const [own, ...aliases] = this.searchNames[row]!
-      const rank = Math.min(
-        2 * boundedEditDistance(needle, own!, limit),
-        ...aliases.map((name) => 2 * boundedEditDistance(needle, name, limit) + 1),
-      )
-      if (rank < bestRank) {
-        best = this.cards[row]!
-        bestRank = rank
-        tied = false
-      } else if (rank === bestRank && best) {
-        tied = true
+    for (let length = needle.length - limit; length <= needle.length + limit; length++) {
+      for (const { row, key, alias } of this.searchKeysByLength().get(length) ?? []) {
+        const rank = 2 * boundedEditDistance(needle, key, limit) + (alias ? 1 : 0)
+        const name = this.cards[row]!.name
+        if (rank < bestRank) {
+          best = name
+          bestRank = rank
+          tied = false
+        } else if (rank === bestRank && best !== null && best !== name) {
+          tied = true
+        }
       }
     }
-    if (best) {
-      return tied ? null : best.name
+    if (best !== null) {
+      return tied ? null : best
     }
-    const containing = this.search(query, 2)
-    return containing.length === 1 ? containing[0]!.name : null
+    const containing = new Set(this.search(query, 3).map((card) => card.name))
+    return containing.size === 1 ? [...containing][0]! : null
+  }
+
+  private keysByLength: Map<number, { row: number; key: string; alias: boolean }[]> | null = null
+
+  /** Search keys grouped by length, so a suggestion compares only names within its edit limit. */
+  private searchKeysByLength(): Map<number, { row: number; key: string; alias: boolean }[]> {
+    if (!this.keysByLength) {
+      const byLength = new Map<number, { row: number; key: string; alias: boolean }[]>()
+      this.searchNames.forEach((keys, row) =>
+        keys.forEach((key, index) => {
+          const bucket = byLength.get(key.length) ?? []
+          bucket.push({ row, key, alias: index > 0 })
+          byLength.set(key.length, bucket)
+        }),
+      )
+      this.keysByLength = byLength
+    }
+    return this.keysByLength
   }
 
   /**

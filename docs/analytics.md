@@ -109,7 +109,10 @@ and lines, stays in the dialog. Names the engine could not resolve are counted b
 the bounded kinds in `src/shared/cards/unresolved-card-names.ts`: `alchemy_prefix`
 (an `A-` rebalanced name the catalog lacks), `close_match` (the dialog offered a
 suggestion), `non_ascii` (no suggestion, a letter outside ASCII) and `other`. The
-names themselves and the suggested cards are never sent.
+names themselves and the suggested cards are never sent. A recheck the dialog runs after the
+player accepts a suggestion or leaves names out is not reported as another
+rejection; the recovery itself is the `deck-import-unresolved` event. The
+`deck-paste` recovery counts accumulate until the dialog closes or is reset.
 
 | Event                                                                                                     | Event-specific properties                                                                                                                                                                                                                    |
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
