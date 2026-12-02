@@ -240,11 +240,12 @@ export function PlayerPlate({
             data-zone="library"
             data-owner={seat}
             onClick={() =>
-              seat === 'self'
-                ? onOpenZone('Top of your Library', 'libraryTop')
-                : onOpenZone("Top of Opponent's Library", 'opponentLibraryTop')
+              onOpenZone(
+                `Top of ${owner} Library`,
+                seat === 'self' ? 'libraryTop' : 'opponentLibraryTop',
+              )
             }
-            title={`Inspect the top of ${seat === 'self' ? 'your' : "your opponent's"} library`}
+            title={`Inspect the top of ${owner.toLowerCase()} library`}
           >
             <span>{player?.libraryCount ?? 0}</span>
             <small>Library</small>

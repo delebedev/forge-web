@@ -362,14 +362,16 @@ export function GrePlay({
     setHoveredCard(null)
   }
 
+  const { libraryTop, opponentLibraryTop } = board
   useEffect(() => {
-    if (!zoneViewer || !libraryViewerIdentityChanged(zoneViewer, board)) {
+    const tops = { libraryTop, opponentLibraryTop }
+    if (!zoneViewer || !libraryViewerIdentityChanged(zoneViewer, tops)) {
       return
     }
-    const top = zoneLibraryTop(zoneViewer.source, board)
+    const top = zoneLibraryTop(zoneViewer.source, tops)
     setHoveredCard(null)
     setZoneViewer(top ? { ...zoneViewer, libraryInstanceId: top.instanceId } : null)
-  }, [board, zoneViewer])
+  }, [libraryTop, opponentLibraryTop, zoneViewer])
 
   const Container = spectator ? 'div' : 'main'
   return (

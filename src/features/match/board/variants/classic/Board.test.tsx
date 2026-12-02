@@ -291,7 +291,7 @@ test("revealed opponent library top makes the opponent's library inspectable", (
   const html = renderBoard(board({ opponentLibraryTop: card('Craw Wurm') }))
 
   expect(html).toContain('<button data-zone="library" data-owner="opponent"')
-  expect(html).toContain('title="Inspect the top of your opponent&#x27;s library"')
+  expect(html).toContain('title="Inspect the top of opponent&#x27;s library"')
   expect(html).toContain('<span data-zone="library" data-owner="self"')
 })
 
