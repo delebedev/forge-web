@@ -10,5 +10,8 @@
 .notice:empty { padding: 0; border: 0; }
 .control[aria-pressed=true] { color: var(--accent); background: #efeee808; }
 @media (max-width: 600px) {
+  .actionDock { right: 10px; bottom: 8px; grid-template-columns: 1fr 1fr; width: calc(50% - 14px); }
+  .primary { min-height: 44px; }
+  .control { grid-column: auto; padding: 4px; }
   :global([data-challenge='true']) .actionDock { right: 8px; bottom: 8px; width: 150px; }
 }

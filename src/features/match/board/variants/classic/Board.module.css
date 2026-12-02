@@ -154,7 +154,28 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 
 .arenaBoard:has(.supportCompact) { --creature-ideal-w: clamp(72px, 12cqh, 142px); --board-support-card-w: clamp(52px, 9cqh, 110px); }
 
+/* Portrait phones stack the table: chrome and the opponent on top, the battlefield,
+   the phase strip and the hand, then the player plate beside the pass controls. */
 @media (max-width: 600px) {
+  .arenaBoard {
+    --hand-ideal-w: 92px; --creature-ideal-w: 96px; --board-support-card-w: 62px;
+    --phone-chrome-h: 150px; --phone-dock-h: 96px;
+  }
+  .arenaBoard[data-decision]:not([data-decision='mulligan']), .arenaBoard[data-has-stack='true'], .arenaBoard[data-has-combat='true'] { --decision-space: 0px; }
+  .playerBox { width: calc(50% - 14px); }
+  .oppBox { top: 8px; left: 10px; }
+  .selfBox { bottom: 8px; left: 10px; }
+  .zones { gap: 8px; }
+  .statusCluster { top: 8px; right: 10px; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; max-width: calc(50% - 10px); }
+  .reportBug { padding: 9px 2px; }
+  .matchState { top: 92px; right: auto; left: 10px; justify-content: flex-start; max-width: calc(50% - 14px); }
+  .centerBoard { width: calc(100% - 16px); margin: var(--phone-chrome-h) 8px calc(var(--phone-dock-h) + var(--hand-ideal-w) * 1.4 + 68px); gap: 6px; }
+  .oppHandShelf { top: calc(var(--phone-chrome-h) - 34px); left: 8px; right: 8px; }
+  .handShelf { bottom: var(--phone-dock-h); left: 8px; right: 8px; }
+  .handGroup { grid-template-columns: minmax(0, 1fr) auto; }
+  .decisionColumn { top: var(--phone-chrome-h); right: 8px; bottom: calc(var(--phone-dock-h) + var(--hand-ideal-w) * 1.4 + 68px); width: min(292px, calc(100% - 16px)); }
+  .arenaBoard[data-decision] .decisionColumn { bottom: var(--phone-dock-h); }
+  .priorityStatus { display: none; }
   .arenaBoard[data-challenge='true'] { --hand-ideal-w: 92px; --board-card-w: 76px; --board-support-card-w: 62px; }
   .arenaBoard[data-challenge='true'] .oppBox { top: 8px; left: 10px; }
   .arenaBoard[data-challenge='true'] .selfBox { bottom: 8px; left: 10px; }
