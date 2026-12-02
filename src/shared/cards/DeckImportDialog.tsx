@@ -1,8 +1,22 @@
 /** Owns import validation until the caller commits the resolved deck. */
 
 import { useEffect, useRef, useState } from 'react'
-import { trackDeckImportRejected, trackDeckPaste } from '@shared/observability/analytics'
+import {
+  trackDeckImportRejected,
+  trackDeckImportUnresolved,
+  trackDeckPaste,
+} from '@shared/observability/analytics'
 import { decklistRejectionCauses } from '@shared/cards/decklist-rejection'
+import { loadCardIndex } from '@shared/cards/card-index'
+import {
+  decklistNames,
+  describeUnresolvedName,
+  removeCardLines,
+  replaceCardName,
+  unresolvedCardNames,
+  unresolvedNameKinds,
+  type UnresolvedName,
+} from '@shared/cards/unresolved-card-names'
 import { parseManaSymbols } from '@shared/cards/mana'
 import {
   commanderCandidates,
@@ -41,6 +55,9 @@ export function DeckImportDialog({
   const [sideboard, setSideboard] = useState<DecklistCard[]>([])
   const [commandZone, setCommandZone] = useState<DecklistCard[]>([])
   const [errors, setErrors] = useState<string[]>([])
+  const [unresolved, setUnresolved] = useState<UnresolvedName[]>([])
+  const [suggestionsAccepted, setSuggestionsAccepted] = useState(0)
+  const [leftOut, setLeftOut] = useState<string[]>([])
   const [commanderIndex, setCommanderIndex] = useState('')
   const [partnerIndex, setPartnerIndex] = useState('')
   const requestVersion = useRef(0)
@@ -58,28 +75,64 @@ export function DeckImportDialog({
     requestVersion.current += 1
     setParsing(false)
     setErrors([])
+    setUnresolved([])
   }
 
-  function reject(stage: 'parse' | 'prepare' | 'validate', rejection: string[]): void {
-    setErrors(rejection)
+  /**
+   * Shows a refusal and reports it unless [report] is false; [names] the unresolved
+   * panel offers are not repeated as errors.
+   */
+  function reject(
+    stage: 'parse' | 'prepare' | 'validate',
+    rejection: string[],
+    text = deckText,
+    names: UnresolvedName[] = [],
+    report = true,
+  ): void {
+    const offered = new Set(names.map(({ name }) => `Card not found: ${name}`))
+    setUnresolved(names)
+    setErrors(rejection.filter((error) => !offered.has(error)))
+    if (!report) {
+      return
+    }
     trackDeckImportRejected({
       stage,
       causes: decklistRejectionCauses(rejection),
       errorCount: rejection.length,
-      inputLength: deckText.length,
-      lineCount: nonBlankLineCount(deckText),
+      inputLength: text.length,
+      lineCount: nonBlankLineCount(text),
+      unresolved: unresolvedNameKinds(names),
     })
   }
 
-  async function handleParse(): Promise<void> {
-    if (!deckText.trim()) {
+  /**
+   * Unresolved names the dialog can fix in the pasted text. A name the text does not
+   * visibly contain keeps its plain error instead.
+   */
+  async function recoverableNames(text: string, rejection: string[]): Promise<UnresolvedName[]> {
+    const names = unresolvedCardNames(rejection).filter((name) => decklistNames(text, name))
+    if (!names.length) {
+      return []
+    }
+    const index = await loadCardIndex().catch(() => null)
+    return index ? names.map((name) => describeUnresolvedName(index, name)) : []
+  }
+
+  /**
+   * Checks [text]. A recheck after a recovery action is not a new paste, so its
+   * refusal is shown but not reported again.
+   */
+  async function handleParse(text = deckText, recovery = false): Promise<void> {
+    if (!text.trim()) {
+      invalidateRequest()
       return
     }
     const version = ++requestVersion.current
     setParsing(true)
     setErrors([])
+    setUnresolved([])
     try {
-      const result = await parseDecklist(deckText)
+      const result = await parseDecklist(text)
       if (version !== requestVersion.current) {
         return
       }
@@ -91,7 +144,11 @@ export function DeckImportDialog({
         setPartnerIndex('')
         setParsed(true)
       } else {
-        reject('parse', result.errors)
+        const names = await recoverableNames(text, result.errors)
+        if (version !== requestVersion.current) {
+          return
+        }
+        reject('parse', result.errors, text, names, !recovery)
       }
     } finally {
       if (version === requestVersion.current) {
@@ -147,6 +204,8 @@ export function DeckImportDialog({
         ),
         inputLength: deckText.length,
         lineCount: nonBlankLineCount(deckText),
+        suggestionsAccepted,
+        namesLeftOut: leftOut.length,
       })
       setSaving(true)
       await onImport({ name: deckName.trim() || 'Imported deck', deck: selected })
@@ -164,8 +223,42 @@ export function DeckImportDialog({
     }
   }
 
+  /** Applies a recovery edit to the pasted text and checks the result. */
+  function recheck(text: string): void {
+    setDeckText(text)
+    void handleParse(text, true)
+  }
+
+  function acceptSuggestions(names: UnresolvedName[]): void {
+    let text = deckText
+    for (const { name, suggestion } of names) {
+      if (suggestion) {
+        text = replaceCardName(text, name, suggestion)
+      }
+    }
+    trackDeckImportUnresolved({
+      action: names.length === 1 ? 'suggestion' : 'all_suggestions',
+      kinds: unresolvedNameKinds(names),
+    })
+    setSuggestionsAccepted((count) => count + names.length)
+    recheck(text)
+  }
+
+  function continueWithout(): void {
+    trackDeckImportUnresolved({ action: 'without', kinds: unresolvedNameKinds(unresolved) })
+    setLeftOut((names) => [...names, ...unresolved.map(({ name }) => name)])
+    recheck(
+      removeCardLines(
+        deckText,
+        unresolved.map(({ name }) => name),
+      ),
+    )
+  }
+
   function reset(): void {
     invalidateRequest()
+    setSuggestionsAccepted(0)
+    setLeftOut([])
     setDeckText('')
     setDeckName('')
     setParsed(false)
@@ -229,6 +322,15 @@ export function DeckImportDialog({
               </pre>
             </details>
 
+            {unresolved.length > 0 && (
+              <UnresolvedNames
+                names={unresolved}
+                disabled={parsing}
+                onAccept={acceptSuggestions}
+                onContinueWithout={continueWithout}
+              />
+            )}
+
             {errors.length > 0 && (
               <div className={styles.importErrors} role="alert">
                 {errors.map((err, i) => (
@@ -242,6 +344,7 @@ export function DeckImportDialog({
             <div className={styles.importActions}>
               <Button
                 size="compact"
+                variant={unresolved.length ? 'secondary' : 'primary'}
                 onClick={() => void handleParse()}
                 disabled={parsing || !deckText.trim()}
               >
@@ -265,6 +368,13 @@ export function DeckImportDialog({
               />
             </label>
 
+            {leftOut.length > 0 && (
+              <p className={styles.leftOut}>
+                Left out{' '}
+                {leftOut.length === 1 ? 'a card that was' : `${leftOut.length} cards that were`} not
+                found: {leftOut.join(', ')}
+              </p>
+            )}
             {commandZone.length > 0 && (
               <p>Commander: {commandZone.map((c) => c.card.name).join(' / ')}</p>
             )}
@@ -368,6 +478,70 @@ export function DeckImportDialog({
         )}
       </div>
     </Modal>
+  )
+}
+
+/** Names the engine could not resolve, each with its closest card when one is near. */
+function UnresolvedNames({
+  names,
+  disabled,
+  onAccept,
+  onContinueWithout,
+}: {
+  names: UnresolvedName[]
+  disabled: boolean
+  onAccept: (names: UnresolvedName[]) => void
+  onContinueWithout: () => void
+}) {
+  const suggested = names.filter(({ suggestion }) => suggestion)
+  return (
+    <section className={styles.unresolved} aria-labelledby="deck-import-unresolved" role="alert">
+      <h3 id="deck-import-unresolved" className={styles.unresolvedTitle}>
+        {names.length === 1 ? 'One card wasn’t found' : `${names.length} cards weren’t found`}
+      </h3>
+      <ul className={styles.unresolvedList}>
+        {names.map((entry) => (
+          <li key={entry.name} className={styles.unresolvedRow}>
+            <div className={styles.unresolvedText}>
+              <span className={styles.unresolvedName}>{entry.name}</span>
+              <span className={styles.unresolvedHint}>
+                {entry.suggestion ? (
+                  <>
+                    {entry.kind === 'alchemy_prefix'
+                      ? 'The rebalanced version isn’t available. Use '
+                      : 'Did you mean '}
+                    <strong>{entry.suggestion}</strong>
+                    {entry.kind === 'alchemy_prefix' ? ' instead?' : '?'}
+                  </>
+                ) : (
+                  'No close match. Fix the line or leave the card out.'
+                )}
+              </span>
+            </div>
+            {entry.suggestion && (
+              <Button
+                size="compact"
+                variant="secondary"
+                disabled={disabled}
+                onClick={() => onAccept([entry])}
+              >
+                Use {entry.suggestion}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className={styles.unresolvedActions}>
+        {suggested.length > 1 && (
+          <Button size="compact" disabled={disabled} onClick={() => onAccept(suggested)}>
+            Use all {suggested.length} suggestions
+          </Button>
+        )}
+        <Button size="compact" variant="secondary" disabled={disabled} onClick={onContinueWithout}>
+          {names.length === 1 ? 'Continue without it' : `Continue without these ${names.length}`}
+        </Button>
+      </div>
+    </section>
   )
 }
 

@@ -40,20 +40,116 @@ test('a pasted list survives the session resolving after the dialog opens', asyn
   await expect(deckList).toHaveValue('60 Forest')
 })
 
-test('an unresolved card keeps the dialog open with errors visible', async ({ page }) => {
+test('an unresolved card keeps the dialog open with a way forward', async ({ page }) => {
   await login(page)
   await openImportDialog(page)
 
   await page.getByRole('textbox', { name: 'Deck list' }).fill('4 Not A Real Card At All')
   await checkDeck(page)
 
-  await expect(page.getByText('Card not found: Not A Real Card At All')).toBeVisible({
-    timeout: ENGINE_START_MS,
-  })
+  const unresolved = page.getByRole('alert').filter({ hasText: 'One card wasn’t found' })
+  await expect(unresolved).toContainText('Not A Real Card At All', { timeout: ENGINE_START_MS })
+  await expect(unresolved).toContainText('No close match')
   // Still on the paste screen — no resolved-preview or editor to open from.
   await expect(page.getByRole('button', { name: 'Open in Editor' })).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Deck list' })).toBeVisible()
+
+  // Leaving out the only line empties the list and closes the panel.
+  await page.getByRole('button', { name: 'Continue without it' }).click()
+  await expect(page.getByRole('textbox', { name: 'Deck list' })).toHaveValue('')
+  await expect(unresolved).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Check deck' })).toBeDisabled()
 })
+
+test('a mistyped card takes its suggestion and an unknown card is left out', async ({
+  page,
+}, info) => {
+  await captureAnalytics(page)
+  await login(page)
+  await openImportDialog(page)
+  await page.setViewportSize({ width: 1280, height: 900 })
+
+  const deckList = page.getByRole('textbox', { name: 'Deck list' })
+  await deckList.fill(
+    [
+      '4 Lightnig Bolt (M10) 146',
+      '4 Lim-Dul the Necromancer',
+      '4 Kolaghan`s Command # removal',
+      '48 Mountain',
+      '2 Not A Real Card At All',
+    ].join('\n'),
+  )
+  await checkDeck(page)
+
+  const unresolved = page.getByRole('alert').filter({ hasText: 'cards weren’t found' })
+  await expect(unresolved).toContainText('2 cards weren’t found', { timeout: ENGINE_START_MS })
+  await expect(unresolved).toContainText('Did you mean Lightning Bolt?')
+  await page.getByRole('dialog').screenshot({ path: info.outputPath('unresolved-names.png') })
+
+  await page.getByRole('button', { name: 'Use Lightning Bolt' }).click()
+  await expect(deckList).toHaveValue(/^4 Lightning Bolt \(M10\) 146$/m)
+  await expect(page.getByRole('alert').filter({ hasText: 'One card wasn’t found' })).toContainText(
+    'Not A Real Card At All',
+    { timeout: ENGINE_START_MS },
+  )
+
+  await page.getByRole('button', { name: 'Continue without it' }).click()
+  await expect(
+    page.getByText('Left out a card that was not found: Not A Real Card At All'),
+  ).toBeVisible({
+    timeout: ENGINE_START_MS,
+  })
+  const preview = page.getByRole('dialog')
+  await expect(preview).toContainText('Lightning Bolt')
+  await expect(preview).toContainText('Lim-Dûl the Necromancer')
+  await expect(preview).toContainText("Kolaghan's Command")
+  await preview.screenshot({ path: info.outputPath('left-out.png') })
+
+  await page.getByPlaceholder('Deck name...').fill('Recovered deck')
+  await page.getByRole('button', { name: 'Open in Editor' }).click()
+  await expect
+    .poll(async () => (await analyticsEvents(page)).map(({ name }) => name))
+    .toContain('deck-paste')
+  const events = (await analyticsEvents(page)).filter(({ name }) => name.startsWith('deck-'))
+  // The panel's rechecks are not new rejections; each recovery is its own event.
+  expect(events.map(({ name }) => name)).toEqual([
+    'deck-import-rejected',
+    'deck-import-unresolved',
+    'deck-import-unresolved',
+    'deck-paste',
+  ])
+  expect(events[0]?.data).toMatchObject({ unresolved_close_match: 1, unresolved_other: 1 })
+  expect(events[1]?.data).toMatchObject({ action: 'suggestion', kind_close_match: 1 })
+  expect(events[2]?.data).toMatchObject({ action: 'without', kind_other: 1 })
+  expect(events[3]?.data).toMatchObject({ suggestionsAccepted: 1, namesLeftOut: 1 })
+  // Telemetry never carries card names.
+  expect(JSON.stringify(events)).not.toMatch(/Lightn|Real Card/)
+})
+
+/** Replaces the analytics tracker with a recorder the test can read. */
+async function captureAnalytics(page: Page) {
+  await page.addInitScript(() => {
+    const events: { name: string; data?: unknown }[] = []
+    Object.defineProperty(window, 'umami', {
+      configurable: false,
+      value: {
+        track: (name: string, data?: unknown) => {
+          events.push({ name, data })
+        },
+        identify: () => undefined,
+      },
+    })
+    Object.assign(window, { analyticsEvents: events })
+  })
+}
+
+async function analyticsEvents(page: Page) {
+  return page.evaluate(
+    () =>
+      (window as unknown as { analyticsEvents: { name: string; data?: Record<string, unknown> }[] })
+        .analyticsEvents,
+  )
+}
 
 test('commander choices come from the card index and the engine rejects an ineligible commander', async ({
   page,

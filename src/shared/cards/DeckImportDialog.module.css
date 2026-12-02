@@ -83,3 +83,69 @@
 .formatHelp { color: var(--public-muted); font-size: 12px; }
 .formatHelp summary { color: var(--public-accent); cursor: pointer; }
 .formatHelp pre { margin: 8px 0 0; white-space: pre-wrap; font: 12px/1.5 var(--public-body); }
+
+.unresolved {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--public-line);
+  border-radius: var(--public-radius);
+  background: var(--public-field);
+}
+
+.unresolvedTitle {
+  margin: 0;
+  font: 600 14px/1.4 var(--public-body);
+  color: var(--public-text);
+}
+
+.unresolvedList {
+  display: grid;
+  gap: 2px;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.unresolvedRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--public-line);
+}
+
+.unresolvedRow:first-child { border-top: 0; }
+
+.unresolvedText {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.unresolvedName {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--public-error);
+}
+
+.unresolvedHint {
+  font-size: 13px;
+  color: var(--public-muted);
+}
+
+.unresolvedHint strong { color: var(--public-text); font-weight: 600; }
+
+.unresolvedRow button { flex-shrink: 0; max-width: 45%; }
+
+.unresolvedActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.importDialog p.leftOut { font-size: 13px; }

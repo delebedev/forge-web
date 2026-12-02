@@ -7,7 +7,7 @@
 import { z } from 'zod'
 import { releaseAssetBytes } from '@engine/worker/browser-release'
 import { SealedSetSchema, type GreCardMetaDto, type SealedSet } from '@shared/api/contracts'
-import { cardSearchKey } from './card-search'
+import { boundedEditDistance, cardSearchKey, suggestionLimit } from './card-search'
 
 type GreCardMeta = GreCardMetaDto
 export type IndexedCard = GreCardMeta & {
@@ -114,6 +114,60 @@ export class CardIndex {
       }
     }
     return results
+  }
+
+  /**
+   * The card a mistyped name most likely means: the fewest edits under the search
+   * comparison, within a limit that grows with the name's length, else the only card
+   * whose names contain it. A card's own name outranks a face or flavor name at the
+   * same distance. Null when nothing is close or two cards tie.
+   */
+  closestName(query: string): string | null {
+    const needle = cardSearchKey(query)
+    if (needle.length === 0) {
+      return null
+    }
+    const limit = suggestionLimit(needle)
+    // Rank 2 * edits, plus one when only a face or flavor name is that close.
+    let best: string | null = null
+    let bestRank = 2 * limit + 2
+    let tied = false
+    for (let length = needle.length - limit; length <= needle.length + limit; length++) {
+      for (const { row, key, alias } of this.searchKeysByLength().get(length) ?? []) {
+        const rank = 2 * boundedEditDistance(needle, key, limit) + (alias ? 1 : 0)
+        const name = this.cards[row]!.name
+        if (rank < bestRank) {
+          best = name
+          bestRank = rank
+          tied = false
+        } else if (rank === bestRank && best !== null && best !== name) {
+          tied = true
+        }
+      }
+    }
+    if (best !== null) {
+      return tied ? null : best
+    }
+    const containing = new Set(this.search(query, 3).map((card) => card.name))
+    return containing.size === 1 ? [...containing][0]! : null
+  }
+
+  private keysByLength: Map<number, { row: number; key: string; alias: boolean }[]> | null = null
+
+  /** Search keys grouped by length, so a suggestion compares only names within its edit limit. */
+  private searchKeysByLength(): Map<number, { row: number; key: string; alias: boolean }[]> {
+    if (!this.keysByLength) {
+      const byLength = new Map<number, { row: number; key: string; alias: boolean }[]>()
+      this.searchNames.forEach((keys, row) =>
+        keys.forEach((key, index) => {
+          const bucket = byLength.get(key.length) ?? []
+          bucket.push({ row, key, alias: index > 0 })
+          byLength.set(key.length, bucket)
+        }),
+      )
+      this.keysByLength = byLength
+    }
+    return this.keysByLength
   }
 
   /**
