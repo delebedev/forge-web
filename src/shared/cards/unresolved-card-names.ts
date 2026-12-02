@@ -10,7 +10,7 @@ import type { CardIndex } from './card-index'
  * Bounded reasons a name stayed unresolved. Telemetry reports these counts, never the
  * names. `alchemy_prefix` is an Arena rebalanced name (`A-`) the catalog lacks,
  * `close_match` has a suggestion, `non_ascii` has neither and contains a letter
- * outside ASCII, and `other` is everything else.
+ * outside ASCII (not merely a symbol such as `™`), and `other` is everything else.
  */
 export const UNRESOLVED_NAME_KINDS = [
   'alchemy_prefix',
@@ -29,6 +29,8 @@ export type UnresolvedName = {
 
 const NOT_FOUND = /^Card not found: (.+)$/
 const REBALANCED = /^A-(?=\S)/i
+// A letter outside ASCII, such as an accent or another script; not a symbol like `™`.
+const NON_ASCII_LETTER = /(?![a-z])\p{L}/iu
 // What may precede the name on a card line: an `SB:` prefix, a leading tag, the
 // quantity (`4`, `4x`, `2,` or `"2",`), a bracketed printing and an opening quote.
 const NAME_START =
@@ -56,8 +58,7 @@ export function describeUnresolvedName(index: CardIndex, name: string): Unresolv
   if (suggestion) {
     return { name, suggestion, kind: 'close_match' }
   }
-  // eslint-disable-next-line no-control-regex
-  return { name, suggestion: null, kind: /[^\u0000-\u007f]/.test(name) ? 'non_ascii' : 'other' }
+  return { name, suggestion: null, kind: NON_ASCII_LETTER.test(name) ? 'non_ascii' : 'other' }
 }
 
 export function unresolvedNameKinds(

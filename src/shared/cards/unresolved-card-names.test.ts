@@ -62,6 +62,12 @@ describe('unresolved card names', () => {
       kind: 'non_ascii',
     })
     expect(describeUnresolvedName(index, 'Totally Fake')).toMatchObject({ kind: 'other' })
+    expect(describeUnresolvedName(index, 'Totally Fake™ – “promo”')).toMatchObject({
+      kind: 'other',
+    })
+    expect(describeUnresolvedName(index, 'Zauberstab des Bösen')).toMatchObject({
+      kind: 'non_ascii',
+    })
   })
 
   it('offers nothing when two cards are equally close or several contain the name', () => {
