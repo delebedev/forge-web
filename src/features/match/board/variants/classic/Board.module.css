@@ -161,7 +161,7 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 @media (max-width: 600px) {
   .arenaBoard:not([data-challenge='true']), .arenaBoard:not([data-challenge='true']):has(.supportCompact) {
     --hand-ideal-w: calc(92px * var(--board-hand-scale, .85) / .85);
-    --creature-ideal-w: calc(96px * var(--board-card-scale, .7) / .7);
+    --creature-ideal-w: calc(min(96px, 10.5cqh) * var(--board-card-scale, .7) / .7);
     --board-support-card-w: calc(62px * var(--board-card-scale, .7) / .7);
   }
   .arenaBoard:not([data-challenge='true']) {
@@ -178,6 +178,10 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard:not([data-challenge='true']):has(.selfBox > .playerCounters ~ .playerCounters) { --phone-plate-progress-h: 24px; }
   .arenaBoard:not([data-challenge='true']):has(.selfBox > .dungeonProgress) { --phone-plate-dungeon-h: 40px; }
   .arenaBoard:not([data-challenge='true']):is([data-decision]:not([data-decision='mulligan']), [data-has-stack='true'], [data-has-combat='true']) { --decision-space: 0px; }
+  /* A compact group may fill its 49% half of a phone lane: rescale the inline cap from
+     its desktop share (32cqw lands, 28cqw other permanents) and drop its 8px margin. */
+  .arenaBoard:not([data-challenge='true']) .landGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc((var(--support-card-max) + 8px) * 49 / 32 - 6px)); }
+  .arenaBoard:not([data-challenge='true']) .permanentGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc((var(--support-card-max) + 8px) * 49 / 28 - 6px)); }
   .arenaBoard:not([data-challenge='true']) .playerBox { width: calc(50% - 14px); }
   .arenaBoard:not([data-challenge='true']) .oppBox { top: 8px; left: 10px; }
   .arenaBoard:not([data-challenge='true']) .selfBox { bottom: 8px; left: 10px; }
