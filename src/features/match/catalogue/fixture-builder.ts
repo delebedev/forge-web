@@ -38,6 +38,7 @@ export type BoardOptions = {
   opponentHandCount?: number
   libraryCount?: number
   libraryTop?: CardView | null
+  opponentLibraryTop?: CardView | null
   turnNumber?: number
   phase?: string
   step?: string
@@ -197,6 +198,7 @@ export function createFixture(startId = 100) {
       exile,
       sideboard: [],
       libraryTop: options.libraryTop ?? null,
+      opponentLibraryTop: options.opponentLibraryTop ?? null,
       opponentHand: [],
       opponentBattlefield,
       opponentGraveyard,

@@ -590,6 +590,7 @@ export class GreStore {
       exile: board.exile,
       sideboard: board.sideboard,
       libraryTop: board.libraryTop,
+      opponentLibraryTop: board.opponentLibraryTop,
       opponentHand: board.opponentHand,
       opponentBattlefield: board.opponentBattlefield,
       opponentGraveyard: board.opponentGraveyard,

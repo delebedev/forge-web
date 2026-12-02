@@ -19,6 +19,7 @@ import {
   currentZoneViewer,
   currentHandHoveredCard,
   libraryViewerIdentityChanged,
+  zoneLibraryTop,
   type ZoneViewerState,
   type ZoneViewerSource,
 } from './board/types'
@@ -356,23 +357,19 @@ export function GrePlay({
       title: zoneTitle,
       source,
       matchId: board.currentMatchId,
-      libraryInstanceId: board.libraryTop?.instanceId,
+      libraryInstanceId: zoneLibraryTop(source, board)?.instanceId,
     })
     setHoveredCard(null)
   }
 
   useEffect(() => {
-    if (zoneViewer?.source !== 'libraryTop') {
+    if (!zoneViewer || !libraryViewerIdentityChanged(zoneViewer, board)) {
       return
     }
-    if (!libraryViewerIdentityChanged(zoneViewer, board.libraryTop)) {
-      return
-    }
+    const top = zoneLibraryTop(zoneViewer.source, board)
     setHoveredCard(null)
-    setZoneViewer(
-      board.libraryTop ? { ...zoneViewer, libraryInstanceId: board.libraryTop.instanceId } : null,
-    )
-  }, [board.libraryTop, zoneViewer])
+    setZoneViewer(top ? { ...zoneViewer, libraryInstanceId: top.instanceId } : null)
+  }, [board, zoneViewer])
 
   const Container = spectator ? 'div' : 'main'
   return (

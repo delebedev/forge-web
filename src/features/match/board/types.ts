@@ -6,7 +6,19 @@ import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { CardView } from '@engine/state/gre-state'
 
 export type ZoneViewerSource =
-  'graveyard' | 'opponentGraveyard' | 'exile' | 'opponentExile' | 'libraryTop' | 'opponentHand'
+  | 'graveyard'
+  | 'opponentGraveyard'
+  | 'exile'
+  | 'opponentExile'
+  | 'libraryTop'
+  | 'opponentLibraryTop'
+  | 'opponentHand'
+
+type LibraryTopSource = 'libraryTop' | 'opponentLibraryTop'
+
+function isLibraryTopSource(source: ZoneViewerSource): source is LibraryTopSource {
+  return source === 'libraryTop' || source === 'opponentLibraryTop'
+}
 
 export type ZoneViewerState = {
   title: string
@@ -22,18 +34,31 @@ export function currentZoneViewer(
   if (!zone || zone.matchId !== board.currentMatchId) {
     return null
   }
-  if (zone.source === 'libraryTop') {
-    return board.libraryTop ? { title: zone.title, cards: [board.libraryTop] } : null
+  if (isLibraryTopSource(zone.source)) {
+    const top = board[zone.source]
+    return top ? { title: zone.title, cards: [top] } : null
   }
   const cards = board[zone.source]
   return zone.source === 'opponentHand' && !cards.length ? null : { title: zone.title, cards }
 }
 
+/** The library top a zone viewer source shows, or undefined for other zones. */
+export function zoneLibraryTop(
+  source: ZoneViewerSource,
+  board: Pick<BoardSnapshot, LibraryTopSource>,
+): CardView | null | undefined {
+  return isLibraryTopSource(source) ? board[source] : undefined
+}
+
 export function libraryViewerIdentityChanged(
   zone: ZoneViewerState,
-  libraryTop: CardView | null | undefined,
+  board: Pick<BoardSnapshot, LibraryTopSource>,
 ): boolean {
-  return zone?.source === 'libraryTop' && zone.libraryInstanceId !== libraryTop?.instanceId
+  return (
+    zone != null &&
+    isLibraryTopSource(zone.source) &&
+    zone.libraryInstanceId !== board[zone.source]?.instanceId
+  )
 }
 
 export function currentHandHoveredCard(
@@ -52,6 +77,7 @@ export function currentHandHoveredCard(
     | 'stack'
     | 'commandZone'
     | 'libraryTop'
+    | 'opponentLibraryTop'
   >,
 ): CardView | null {
   if (!hovered || !priorKnownHandIds.has(hovered.instanceId)) {
@@ -69,6 +95,7 @@ export function currentHandHoveredCard(
     ...board.stack.flatMap((card) => (card.sourceCard ? [card, card.sourceCard] : [card])),
     ...(board.commandZone ?? []),
     ...(board.libraryTop ? [board.libraryTop] : []),
+    ...(board.opponentLibraryTop ? [board.opponentLibraryTop] : []),
   ]
   return visibleCards.find((card) => card.instanceId === hovered.instanceId) ?? null
 }

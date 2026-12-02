@@ -239,8 +239,12 @@ export function PlayerPlate({
             className={styles.zone}
             data-zone="library"
             data-owner={seat}
-            onClick={() => onOpenZone('Top of your Library', 'libraryTop')}
-            title="Inspect the top of your library"
+            onClick={() =>
+              seat === 'self'
+                ? onOpenZone('Top of your Library', 'libraryTop')
+                : onOpenZone("Top of Opponent's Library", 'opponentLibraryTop')
+            }
+            title={`Inspect the top of ${seat === 'self' ? 'your' : "your opponent's"} library`}
           >
             <span>{player?.libraryCount ?? 0}</span>
             <small>Library</small>

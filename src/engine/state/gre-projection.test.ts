@@ -486,6 +486,67 @@ test('projects only the current library top authorized for the viewer', () => {
   expect(buildBoardProjection(wrongViewer, meta, false).libraryTop).toBeNull()
 })
 
+test("projects the opponent's library top only while it is revealed to the viewer", () => {
+  const meta = new Map([
+    [900, { grpId: 900, name: 'Craw Wurm' }],
+    [901, { grpId: 901, name: 'Mountain' }],
+    [902, { grpId: 902, name: 'Forest' }],
+  ])
+  const library = (top: number) => ({
+    instanceId: top,
+    grpId: top + 800,
+    type: GAME_OBJECT_TYPE_CARD,
+    ownerSeatId: 2,
+    zoneId: 31,
+  })
+  const hidden = applyGsm(EMPTY_GAME_STATE, {
+    type: GAME_STATE_TYPE_FULL,
+    gameStateId: 1,
+    players: [
+      { systemSeatNumber: 1, lifeTotal: 20 },
+      { systemSeatNumber: 2, lifeTotal: 20 },
+    ],
+    zones: [
+      { zoneId: 30, type: ZONE_LIBRARY, ownerSeatId: 1, objectInstanceIds: [102] },
+      { zoneId: 31, type: ZONE_LIBRARY, ownerSeatId: 2, objectInstanceIds: [100, 101] },
+    ],
+    gameObjects: [
+      { ...library(102), ownerSeatId: 1, zoneId: 30, visibility: 2, viewers: [1] },
+      { ...library(100), visibility: 3 },
+      { ...library(101), visibility: 3 },
+    ],
+  })
+  const hiddenBoard = buildBoardProjection(hidden, meta, false)
+  expect(hiddenBoard.opponentSeatId).toBe(2)
+  expect(hiddenBoard.libraryTop).toMatchObject({ instanceId: 102, name: 'Forest' })
+  expect(hiddenBoard.opponentLibraryTop).toBeNull()
+
+  const revealed = applyGsm(hidden, {
+    gameStateId: 2,
+    gameObjects: [{ ...library(100), visibility: 2, viewers: [1] }],
+  })
+  expect(buildBoardProjection(revealed, meta, false).opponentLibraryTop).toMatchObject({
+    instanceId: 100,
+    name: 'Craw Wurm',
+  })
+
+  const drawn = applyGsm(revealed, {
+    gameStateId: 3,
+    zones: [{ zoneId: 31, type: ZONE_LIBRARY, ownerSeatId: 2, objectInstanceIds: [101] }],
+    gameObjects: [{ ...library(101), visibility: 2, viewers: [1] }],
+  })
+  expect(buildBoardProjection(drawn, meta, false).opponentLibraryTop).toMatchObject({
+    instanceId: 101,
+    name: 'Mountain',
+  })
+
+  const ownerOnly = applyGsm(drawn, {
+    gameStateId: 4,
+    gameObjects: [{ ...library(101), visibility: 2, viewers: [2] }],
+  })
+  expect(buildBoardProjection(ownerOnly, meta, false).opponentLibraryTop).toBeNull()
+})
+
 test('control changes move one permanent between battlefields without hiding a distinct copy', () => {
   const permanent = {
     instanceId: 100,

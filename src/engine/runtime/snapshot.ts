@@ -54,6 +54,7 @@ export type BoardSnapshot = {
   exile: CardView[]
   sideboard: CardView[]
   libraryTop?: CardView | null
+  opponentLibraryTop?: CardView | null
   opponentHand: CardView[]
   opponentBattlefield: CardView[]
   opponentGraveyard: CardView[]
