@@ -560,6 +560,7 @@ export function Board({
           // A pass offered to the viewer means the viewer is deciding for the controlled opponent.
           !board.canPass
         }
+        libraryTop={board.opponentLibraryTop}
         graveyard={board.opponentGraveyard}
         exile={board.opponentExile}
         emblems={board.opponentEmblems}

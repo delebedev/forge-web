@@ -286,6 +286,25 @@ test('authorized library top makes only the viewer library inspectable', () => {
   expect(html).toContain('<span data-zone="library" data-owner="opponent"')
 })
 
+test("revealed opponent library top makes the opponent's library inspectable", () => {
+  const { board, card } = createFixture(9100)
+  const html = renderBoard(board({ opponentLibraryTop: card('Craw Wurm') }))
+
+  expect(html).toContain('<button data-zone="library" data-owner="opponent"')
+  expect(html).toContain('title="Inspect the top of opponent&#x27;s library"')
+  expect(html).toContain('<span data-zone="library" data-owner="self"')
+})
+
+test('both revealed library tops keep distinct names at equal counts', () => {
+  const { board, card } = createFixture(9100)
+  const html = renderBoard(
+    board({ libraryTop: card('Command Tower'), opponentLibraryTop: card('Craw Wurm') }),
+  )
+
+  expect(html).toContain('aria-label="Your library, 33: inspect the top card"')
+  expect(html).toContain('aria-label="Opponent&#x27;s library, 33: inspect the top card"')
+})
+
 test('support lanes compact into two rows after three piles', () => {
   expect(renderBoard(supportBoard(3))).not.toContain('--support-card-max')
   const compact = renderBoard(supportBoard(4))

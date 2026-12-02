@@ -4,6 +4,7 @@ import {
   currentZoneViewer,
   currentHandHoveredCard,
   libraryViewerIdentityChanged,
+  zoneLibraryTop,
   type ZoneViewerState,
 } from './types'
 
@@ -29,6 +30,7 @@ function viewerBoard(overrides: Partial<Parameters<typeof currentZoneViewer>[1]>
   return {
     currentMatchId: 'match',
     libraryTop: null,
+    opponentLibraryTop: null,
     opponentHand: [],
     graveyard: [],
     opponentGraveyard: [],
@@ -67,7 +69,7 @@ test('library viewer reads current metadata for the same object identity', () =>
   const enriched = card(10, 'Command Tower')
 
   expect(currentZoneViewer(zone, viewerBoard({ libraryTop: enriched }))?.cards[0]).toBe(enriched)
-  expect(libraryViewerIdentityChanged(zone, enriched)).toBe(false)
+  expect(libraryViewerIdentityChanged(zone, viewerBoard({ libraryTop: enriched }))).toBe(false)
 })
 
 test('library viewer withdraws and clears hover when authorization or identity changes', () => {
@@ -79,8 +81,29 @@ test('library viewer withdraws and clears hover when authorization or identity c
   }
 
   expect(currentZoneViewer(zone, viewerBoard())).toBeNull()
-  expect(libraryViewerIdentityChanged(zone, null)).toBe(true)
-  expect(libraryViewerIdentityChanged(zone, card(11, 'Forest'))).toBe(true)
+  expect(libraryViewerIdentityChanged(zone, viewerBoard())).toBe(true)
+  expect(libraryViewerIdentityChanged(zone, viewerBoard({ libraryTop: card(11, 'Forest') }))).toBe(
+    true,
+  )
+})
+
+test("opponent library viewer follows the opponent's revealed top, not the viewer's", () => {
+  const zone: ZoneViewerState = {
+    title: "Top of Opponent's Library",
+    source: 'opponentLibraryTop',
+    matchId: 'match',
+    libraryInstanceId: 20,
+  }
+  const revealed = card(20, 'Craw Wurm')
+  const board = viewerBoard({ libraryTop: card(10, 'Forest'), opponentLibraryTop: revealed })
+
+  expect(currentZoneViewer(zone, board)?.cards).toEqual([revealed])
+  expect(zoneLibraryTop('opponentLibraryTop', board)).toBe(revealed)
+  expect(libraryViewerIdentityChanged(zone, board)).toBe(false)
+  expect(
+    libraryViewerIdentityChanged(zone, viewerBoard({ opponentLibraryTop: card(21, 'Mountain') })),
+  ).toBe(true)
+  expect(currentZoneViewer(zone, viewerBoard({ libraryTop: revealed }))).toBeNull()
 })
 
 test('known-hand inspection follows the current permitted inventory, including reset', () => {

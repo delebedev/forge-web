@@ -53,6 +53,8 @@ export type BoardProjection = {
   exile: CardView[]
   sideboard: CardView[]
   libraryTop: CardView | null
+  /** The opponent's library top, only while an effect reveals it to the viewer. */
+  opponentLibraryTop: CardView | null
   stack: CardView[]
   stackCount: number
   targetArrows: BoardArrow[]
@@ -150,7 +152,11 @@ export function buildBoardProjection(
     graveyard: cardsInZone(tables, ZONE_GRAVEYARD, viewerSeatId, actions, cardMeta, viewerSeatId),
     exile: cardsInZone(tables, ZONE_EXILE, viewerSeatId, actions, cardMeta, viewerSeatId),
     sideboard: cardsInZone(tables, ZONE_SIDEBOARD, viewerSeatId, actions, cardMeta),
-    libraryTop: visibleLibraryTop(tables, viewerSeatId, actions, cardMeta),
+    libraryTop: visibleLibraryTop(tables, viewerSeatId, viewerSeatId, actions, cardMeta),
+    opponentLibraryTop:
+      opponentSeatId > 0
+        ? visibleLibraryTop(tables, opponentSeatId, viewerSeatId, actions, cardMeta)
+        : null,
     stack: cardsInZone(tables, ZONE_STACK, 0, actions, cardMeta, viewerSeatId),
     stackCount: stackEntryCount(current.tables),
     targetArrows: targetSpecArrows(

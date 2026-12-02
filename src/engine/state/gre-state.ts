@@ -820,13 +820,15 @@ export function cardsInZone(
     )
 }
 
+/** The top card of `ownerSeatId`'s library, only while it is revealed to the viewer. */
 export function visibleLibraryTop(
   tables: GreTables,
+  ownerSeatId: number,
   viewerSeatId: number,
   actions: Action[],
   cardMeta: Map<number, CardMeta>,
 ): CardView | null {
-  const [instanceId] = objectIdsInZone(tables, ZONE_LIBRARY, viewerSeatId)
+  const [instanceId] = objectIdsInZone(tables, ZONE_LIBRARY, ownerSeatId)
   const object = instanceId ? tables.objects.get(instanceId) : undefined
   if (!object) {
     return null
