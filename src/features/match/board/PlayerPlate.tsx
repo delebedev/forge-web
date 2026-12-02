@@ -239,6 +239,7 @@ export function PlayerPlate({
             className={styles.zone}
             data-zone="library"
             data-owner={seat}
+            aria-label={`${owner} library, ${player?.libraryCount ?? 0}: inspect the top card`}
             onClick={() =>
               onOpenZone(
                 `Top of ${owner} Library`,
