@@ -7,7 +7,7 @@
 import { z } from 'zod'
 import { releaseAssetBytes } from '@engine/worker/browser-release'
 import { SealedSetSchema, type GreCardMetaDto, type SealedSet } from '@shared/api/contracts'
-import { cardSearchKey } from './card-search'
+import { boundedEditDistance, cardSearchKey, suggestionLimit } from './card-search'
 
 type GreCardMeta = GreCardMetaDto
 export type IndexedCard = GreCardMeta & {
@@ -114,6 +114,43 @@ export class CardIndex {
       }
     }
     return results
+  }
+
+  /**
+   * The card a mistyped name most likely means: the fewest edits under the search
+   * comparison, within a limit that grows with the name's length, else the only card
+   * whose names contain it. A card's own name outranks a face or flavor name at the
+   * same distance. Null when nothing is close or two cards tie.
+   */
+  closestName(query: string): string | null {
+    const needle = cardSearchKey(query)
+    if (needle.length === 0) {
+      return null
+    }
+    const limit = suggestionLimit(needle)
+    // Rank 2 * edits, plus one when only a face or flavor name is that close.
+    let best: IndexedCard | null = null
+    let bestRank = 2 * limit + 2
+    let tied = false
+    for (let row = 0; row < this.cards.length; row++) {
+      const [own, ...aliases] = this.searchNames[row]!
+      const rank = Math.min(
+        2 * boundedEditDistance(needle, own!, limit),
+        ...aliases.map((name) => 2 * boundedEditDistance(needle, name, limit) + 1),
+      )
+      if (rank < bestRank) {
+        best = this.cards[row]!
+        bestRank = rank
+        tied = false
+      } else if (rank === bestRank && best) {
+        tied = true
+      }
+    }
+    if (best) {
+      return tied ? null : best.name
+    }
+    const containing = this.search(query, 2)
+    return containing.length === 1 ? containing[0]!.name : null
   }
 
   /**

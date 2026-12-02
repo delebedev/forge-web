@@ -3,6 +3,7 @@ import {
   DECKLIST_REJECTION_CAUSES,
   type DecklistRejectionCause,
 } from '@shared/cards/decklist-rejection'
+import { UNRESOLVED_NAME_KINDS, type UnresolvedNameKind } from '@shared/cards/unresolved-card-names'
 import { deviceId } from '../device-id'
 /**
  * Umami custom event tracking.
@@ -24,6 +25,7 @@ const EVENTS = {
   LOGIN: 'login',
   DECK_PASTE: 'deck-paste',
   DECK_IMPORT_REJECTED: 'deck-import-rejected',
+  DECK_IMPORT_UNRESOLVED: 'deck-import-unresolved',
   DECK_SEARCH: 'deck-search',
   DECK_SAVED: 'deck-saved',
   DECK_DELETED: 'deck-deleted',
@@ -440,9 +442,17 @@ export function trackDeckPaste(props: {
   cardCount: number
   inputLength?: number
   lineCount?: number
+  suggestionsAccepted?: number
+  namesLeftOut?: number
 }): void {
   const data: AnalyticsProps = {
     cardCount: props.cardCount,
+  }
+  if (props.suggestionsAccepted) {
+    data['suggestionsAccepted'] = props.suggestionsAccepted
+  }
+  if (props.namesLeftOut) {
+    data['namesLeftOut'] = props.namesLeftOut
   }
   if (props.inputLength != null) {
     data['inputLength'] = props.inputLength
@@ -463,6 +473,7 @@ export function trackDeckImportRejected(props: {
   errorCount: number
   inputLength: number
   lineCount: number
+  unresolved?: Partial<Record<UnresolvedNameKind, number>>
 }): void {
   const data: AnalyticsProps = {
     stage: props.stage,
@@ -482,7 +493,35 @@ export function trackDeckImportRejected(props: {
     }
   }
   data['cause'] = primary ?? 'other'
+  for (const kind of UNRESOLVED_NAME_KINDS) {
+    const count = props.unresolved?.[kind]
+    if (count) {
+      data[`unresolved_${kind}`] = count
+    }
+  }
   track(EVENTS.DECK_IMPORT_REJECTED, data)
+}
+
+/**
+ * The player recovered unresolved decklist names: `suggestion` accepted one
+ * suggestion, `all_suggestions` accepted every offered suggestion, `without` left the
+ * unresolved lines out. Carries the bounded kinds of the names affected, never names.
+ */
+export function trackDeckImportUnresolved(props: {
+  action: 'suggestion' | 'all_suggestions' | 'without'
+  kinds: Partial<Record<UnresolvedNameKind, number>>
+}): void {
+  const data: AnalyticsProps = {
+    action: props.action,
+    count: UNRESOLVED_NAME_KINDS.reduce((total, kind) => total + (props.kinds[kind] ?? 0), 0),
+  }
+  for (const kind of UNRESOLVED_NAME_KINDS) {
+    const value = props.kinds[kind]
+    if (value) {
+      data[`kind_${kind}`] = value
+    }
+  }
+  track(EVENTS.DECK_IMPORT_UNRESOLVED, data)
 }
 
 export function trackDeckSearch(props: {

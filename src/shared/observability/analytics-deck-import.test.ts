@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from 'bun:test'
-import { setAnalyticsAccountId, trackDeckImportRejected } from './analytics'
+import {
+  setAnalyticsAccountId,
+  trackDeckImportRejected,
+  trackDeckImportUnresolved,
+  trackDeckPaste,
+} from './analytics'
 
 let restoreWindow: (() => void) | null = null
 
@@ -60,5 +65,40 @@ describe('deck import rejection analytics', () => {
       'cause_card_not_found',
       'cause_unrecognized_line',
     ])
+  })
+
+  it('adds bounded unresolved-name kinds to a rejection', () => {
+    const events = capture()
+    trackDeckImportRejected({
+      stage: 'parse',
+      causes: { card_not_found: 3 },
+      errorCount: 3,
+      inputLength: 80,
+      lineCount: 4,
+      unresolved: { close_match: 2, alchemy_prefix: 1 },
+    })
+
+    expect(events[0]?.data).toMatchObject({
+      cause_card_not_found: 3,
+      unresolved_close_match: 2,
+      unresolved_alchemy_prefix: 1,
+    })
+    expect(events[0]?.data).not.toHaveProperty('unresolved_other')
+  })
+
+  it('reports how unresolved names were recovered without naming them', () => {
+    const events = capture()
+    trackDeckImportUnresolved({ action: 'without', kinds: { other: 1, non_ascii: 1 } })
+    trackDeckPaste({ cardCount: 59, suggestionsAccepted: 0, namesLeftOut: 2 })
+
+    expect(events.map(({ name }) => name)).toEqual(['deck-import-unresolved', 'deck-paste'])
+    expect(events[0]?.data).toMatchObject({
+      action: 'without',
+      count: 2,
+      kind_other: 1,
+      kind_non_ascii: 1,
+    })
+    expect(events[1]?.data).toMatchObject({ cardCount: 59, namesLeftOut: 2 })
+    expect(events[1]?.data).not.toHaveProperty('suggestionsAccepted')
   })
 })

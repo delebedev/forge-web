@@ -40,19 +40,64 @@ test('a pasted list survives the session resolving after the dialog opens', asyn
   await expect(deckList).toHaveValue('60 Forest')
 })
 
-test('an unresolved card keeps the dialog open with errors visible', async ({ page }) => {
+test('an unresolved card keeps the dialog open with a way forward', async ({ page }) => {
   await login(page)
   await openImportDialog(page)
 
   await page.getByRole('textbox', { name: 'Deck list' }).fill('4 Not A Real Card At All')
   await checkDeck(page)
 
-  await expect(page.getByText('Card not found: Not A Real Card At All')).toBeVisible({
-    timeout: ENGINE_START_MS,
-  })
+  const unresolved = page.getByRole('alert').filter({ hasText: 'One card wasn’t found' })
+  await expect(unresolved).toContainText('Not A Real Card At All', { timeout: ENGINE_START_MS })
+  await expect(unresolved).toContainText('No close match')
+  await expect(page.getByRole('button', { name: 'Continue without it' })).toBeVisible()
   // Still on the paste screen — no resolved-preview or editor to open from.
   await expect(page.getByRole('button', { name: 'Open in Editor' })).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Deck list' })).toBeVisible()
+})
+
+test('a mistyped card takes its suggestion and an unknown card is left out', async ({
+  page,
+}, info) => {
+  await login(page)
+  await openImportDialog(page)
+  await page.setViewportSize({ width: 1280, height: 900 })
+
+  const deckList = page.getByRole('textbox', { name: 'Deck list' })
+  await deckList.fill(
+    [
+      '4 Lightnig Bolt (M10) 146',
+      '4 Lim-Dul the Necromancer',
+      '4 Kolaghan`s Command # removal',
+      '48 Mountain',
+      '2 Not A Real Card At All',
+    ].join('\n'),
+  )
+  await checkDeck(page)
+
+  const unresolved = page.getByRole('alert').filter({ hasText: 'cards weren’t found' })
+  await expect(unresolved).toContainText('2 cards weren’t found', { timeout: ENGINE_START_MS })
+  await expect(unresolved).toContainText('Did you mean Lightning Bolt?')
+  await page.getByRole('dialog').screenshot({ path: info.outputPath('unresolved-names.png') })
+
+  await page.getByRole('button', { name: 'Use Lightning Bolt' }).click()
+  await expect(deckList).toHaveValue(/^4 Lightning Bolt \(M10\) 146$/m)
+  await expect(page.getByRole('alert').filter({ hasText: 'One card wasn’t found' })).toContainText(
+    'Not A Real Card At All',
+    { timeout: ENGINE_START_MS },
+  )
+
+  await page.getByRole('button', { name: 'Continue without it' }).click()
+  await expect(
+    page.getByText('Left out a card that was not found: Not A Real Card At All'),
+  ).toBeVisible({
+    timeout: ENGINE_START_MS,
+  })
+  const preview = page.getByRole('dialog')
+  await expect(preview).toContainText('Lightning Bolt')
+  await expect(preview).toContainText('Lim-Dûl the Necromancer')
+  await expect(preview).toContainText("Kolaghan's Command")
+  await preview.screenshot({ path: info.outputPath('left-out.png') })
 })
 
 test('commander choices come from the card index and the engine rejects an ineligible commander', async ({
