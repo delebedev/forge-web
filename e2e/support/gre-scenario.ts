@@ -2,8 +2,16 @@ import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { appLoaded, enterWarmApp, waitForBrowserGameReady } from './gre-test'
 
-/** Set up the real runtime; all scenario actions remain visible browser input. */
-export async function startScenario(page: Page, name: string, seed?: number): Promise<void> {
+/**
+ * Set up the real runtime; all scenario actions remain visible browser input.
+ * `launch` adds start options such as a challenge's label, objective and turn limit.
+ */
+export async function startScenario(
+  page: Page,
+  name: string,
+  seed?: number,
+  launch: Record<string, unknown> = {},
+): Promise<void> {
   const text = readFileSync(new URL(`../fixtures/${name}.pzl`, import.meta.url), 'utf8')
   // A loaded app starts the match in place and keeps its engine.
   if (await appLoaded(page)) {
@@ -12,7 +20,7 @@ export async function startScenario(page: Page, name: string, seed?: number): Pr
     await page.goto('/play/game?traffic=smoke')
   }
   await page.evaluate(
-    async ({ name, text, seed }) => {
+    async ({ name, text, seed, launch }) => {
       const modulePath = '/src/engine/runtime/gre-session.ts'
       const { greSession } = await import(modulePath)
       const config = {
@@ -22,10 +30,11 @@ export async function startScenario(page: Page, name: string, seed?: number): Pr
         challengeId: name,
         puzzleText: text,
         ...(seed === undefined ? {} : { seed }),
+        ...launch,
       }
       greSession.startBrowser(config)
     },
-    { name, text, seed },
+    { name, text, seed, launch },
   )
   await page.waitForURL(/\/match\/puzzle/, { timeout: 20_000 })
   await waitForBrowserGameReady(page)

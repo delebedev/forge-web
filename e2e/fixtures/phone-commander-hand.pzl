@@ -1,0 +1,25 @@
+# Mechanic: a full hand, a command-zone commander and the table controls share a phone screen.
+# Forcing: seven cards in hand plus Kenrith in the command zone fill the hand shelf and the action rail.
+# AI behavior: a hand of lands and no instants, so the human keeps priority in Main 1.
+# Failure modes: the player plate, Pass dock or table chrome covers a hand card, the commander or another control.
+# Card roles: the hand cards fill the fan, Llanowar Elves is the cheap cast that taps a Forest,
+# Kenrith is the CMD rail entry, the AI's lands fill the opponent hand, permanents fill both lanes.
+# Protocol path: initial priority in Main 1 with hand and command-zone cast offers.
+[metadata]
+Name:Commander hand on a phone
+Goal:Survive
+Turns:5
+Difficulty:Easy
+Description:Commander in the command zone beside a full hand.
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=40
+AILife=40
+humancommand=Kenrith, the Returned King|IsCommander
+humanhand=Lightning Bolt;Llanowar Elves;Counterspell;Serra Angel;Craw Wurm;Hill Giant;Divination
+humanbattlefield=Forest;Island;Mountain;Plains;Swamp;Grizzly Bears;Hill Giant
+humanlibrary=Plains;Plains;Plains;Plains;Plains
+aihand=Mountain;Mountain;Mountain;Mountain;Mountain
+aibattlefield=Mountain;Mountain;Serra Angel;Grizzly Bears;Craw Wurm
+ailibrary=Mountain;Mountain;Mountain;Mountain;Mountain

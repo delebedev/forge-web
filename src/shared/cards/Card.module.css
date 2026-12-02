@@ -593,3 +593,11 @@
 
 .phasedOut .keywordMarks { top: 24px; }
 .phasedOut:has(.pileCount) .phasedOutBadge { left: 30px; }
+
+/* A phone board fits the whole hand and the action rail into the screen width, and its
+   tiles follow the board's card size so the Board options sliders keep working. */
+@media (max-width: 600px) {
+  :global([data-board]:not([data-challenge='true'])) .tile { --card-w: var(--board-card-w, 88px); }
+  :global([data-board]:not([data-challenge='true'])) .handCard.compact { --card-w: var(--board-hand-card-w, 92px); }
+  :global([data-board]:not([data-challenge='true'])) .mini { --card-w: var(--card-face-width-mini); }
+}
