@@ -10,8 +10,9 @@
 .notice:empty { padding: 0; border: 0; }
 .control[aria-pressed=true] { color: var(--accent); background: #efeee808; }
 @media (max-width: 600px) {
-  .actionDock { right: 10px; bottom: 8px; grid-template-columns: 1fr 1fr; width: calc(50% - 14px); }
-  .primary { min-height: 44px; }
-  .control { grid-column: auto; padding: 4px; }
+  /* Two rows on a phone board, whatever the stack offers, so the dock fits its reserve. */
+  :global([data-board]:not([data-challenge='true'])) .actionDock { right: 10px; bottom: 8px; display: flex; flex-wrap: wrap; width: calc(50% - 14px); }
+  :global([data-board]:not([data-challenge='true'])) .primary { flex: 1 0 100%; min-height: 44px; }
+  :global([data-board]:not([data-challenge='true'])) .skip, :global([data-board]:not([data-challenge='true'])) .control { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 4px; line-height: 1.15; }
   :global([data-challenge='true']) .actionDock { right: 8px; bottom: 8px; width: 150px; }
 }

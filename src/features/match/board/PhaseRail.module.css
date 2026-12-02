@@ -23,8 +23,8 @@
 /* Phones span the strip across the board above the raised hand and anchor stop
    menus to the strip, so edge phases keep their menu on screen. */
 @media (max-width: 600px) {
-  .phaseRail { bottom: calc(var(--phone-dock-h, 0px) + var(--hand-ideal-w) * 1.4 + 22px); max-width: calc(100% - 16px); gap: 0; }
-  .phase { position: static; }
-  .phase summary, .readOnly { padding: 9px 6px; }
-  .stopMenu { width: min(300px, calc(100vw - 16px)); box-sizing: border-box; }
+  :global([data-board]:not([data-challenge='true'])) .phaseRail { bottom: calc(var(--phone-dock-h, 0px) + var(--hand-ideal-w) * 1.4 + 22px); max-width: calc(100% - 16px); gap: 0; }
+  :global([data-board]:not([data-challenge='true'])) .phase { position: static; }
+  :global([data-board]:not([data-challenge='true'])) .phase summary, :global([data-board]:not([data-challenge='true'])) .readOnly { padding: 9px 6px; }
+  :global([data-board]:not([data-challenge='true'])) .stopMenu { width: min(300px, calc(100vw - 16px)); box-sizing: border-box; }
 }

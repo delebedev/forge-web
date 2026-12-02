@@ -596,6 +596,6 @@
 
 /* A phone board fits the whole hand and the action rail into the screen width. */
 @media (max-width: 600px) {
-  .handCard.compact { --card-w: var(--board-hand-card-w, 92px); }
-  .mini { --card-w: var(--card-face-width-mini); }
+  :global([data-board]:not([data-challenge='true'])) .handCard.compact { --card-w: var(--board-hand-card-w, 92px); }
+  :global([data-board]:not([data-challenge='true'])) .mini { --card-w: var(--card-face-width-mini); }
 }
