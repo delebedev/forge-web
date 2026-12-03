@@ -14,6 +14,19 @@ export function deckFitsGameType(deck: DeckDetail | null, gameType: string): dec
   return deck != null && Boolean(deck.hasCommander) === (gameType === 'commander')
 }
 
+/**
+ * Why a saved deck cannot start a game yet, as the picker shows it: its count against the
+ * format's size. A Commander deck needs exactly 100 cards; any other deck needs at least 60.
+ */
+export function deckSizeShortfall(deck: {
+  cardCount: number
+  hasCommander?: boolean
+}): string | null {
+  const required = deck.hasCommander ? 100 : 60
+  const legal = deck.hasCommander ? deck.cardCount === required : deck.cardCount >= required
+  return legal ? null : `${deck.cardCount}/${required} cards`
+}
+
 type StartResult = { ok: true } | { ok: false; error: string; clearPlayerDeck?: true }
 
 /**

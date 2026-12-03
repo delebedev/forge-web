@@ -9,7 +9,8 @@ import type { DeckDetail, AiMode } from '@shared/api/contracts'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import type { GameTypeId } from './game-types'
 import { PRECONSTRUCTED_DECKS, COMMANDER_DECKS, pastedDeck } from './preconstructed'
-import { deckFitsGameType } from './setup-game-start'
+import { deckFitsGameType, deckSizeShortfall } from './setup-game-start'
+import { useRouter } from '@shared/router'
 import styles from './GameSetup.module.css'
 
 export interface GameStartConfig {
@@ -57,6 +58,7 @@ export function GameSetup({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const library = useDecksSnapshot()
+  const router = useRouter()
   const importScope = useAccountScope(library.accountId)
   useEffect(() => {
     void decksStore.fetchDecks()
@@ -65,13 +67,14 @@ export function GameSetup({
   const readyDecks = commander ? COMMANDER_DECKS : PRECONSTRUCTED_DECKS
   const isReadyMade = (name: string) =>
     readyDecks.some((deck) => deck.name === name.replace(/^Pauper /, ''))
-  const visibleDecks = library.decks
-    .filter(
-      (deck) =>
-        Boolean(deck.hasCommander) === commander &&
-        (commander ? deck.cardCount === 100 : deck.cardCount >= 60),
-    )
+  const formatDecks = library.decks.filter((deck) => Boolean(deck.hasCommander) === commander)
+  const visibleDecks = formatDecks
+    .filter((deck) => !deckSizeShortfall(deck))
     .sort((a, b) => Number(isReadyMade(a.name)) - Number(isReadyMade(b.name)))
+  const unplayableDecks = formatDecks.flatMap((deck) => {
+    const shortfall = deckSizeShortfall(deck)
+    return shortfall ? [{ deck, shortfall }] : []
+  })
   const bundledDecks = readyDecks.filter(
     (deck) => !visibleDecks.some((saved) => saved.name.replace(/^Pauper /, '') === deck.name),
   )
@@ -207,6 +210,45 @@ export function GameSetup({
                     <span>{deck.cardCount} cards</span>
                   </div>
                 </button>
+              ))}
+              {unplayableDecks.map(({ deck, shortfall }) => (
+                <div
+                  key={deck.id}
+                  className={`${styles.deckTile} ${styles.unplayable}`}
+                  role="group"
+                  aria-label={`${deck.name} can't be played yet: ${shortfall}`}
+                >
+                  <img
+                    src={
+                      deck.coverName
+                        ? artCropUrl(scryfallUrl({ name: deck.coverName }))
+                        : CARD_BACK_URL
+                    }
+                    alt=""
+                  />
+                  <div>
+                    <span className={styles.deckName}>{deck.name}</span>
+                    <span>Can’t play yet · {shortfall}</span>
+                    <a
+                      href={`/decks/${encodeURIComponent(deck.id)}`}
+                      onClick={(event) => {
+                        if (
+                          event.button ||
+                          event.metaKey ||
+                          event.ctrlKey ||
+                          event.shiftKey ||
+                          event.altKey
+                        ) {
+                          return
+                        }
+                        event.preventDefault()
+                        router.navigate(event.currentTarget.getAttribute('href')!)
+                      }}
+                    >
+                      Open in Decks
+                    </a>
+                  </div>
+                </div>
               ))}
               {bundledDecks.map((deck) => (
                 <button
