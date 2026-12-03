@@ -15,9 +15,27 @@ let downloadedBytes = 0
 let releaseRequests = 0
 let warmupRunning = false
 let progressReportedAt = -Infinity
-// The latest hosted runtime request of the current command that failed or returned an HTTP error.
-// The runtime may recover from it, so it is reported only when the command fails.
+// The current command's first hosted runtime request that produced no response, else its first
+// one that returned an HTTP error. A missing response outranks an HTTP error, which the runtime
+// may expect for an optional file. The runtime may recover from either, so it is reported only
+// when the command fails.
 let hostedFailure = null
+
+function noteHostedFailure(path, status) {
+  if (!hostedFailure || (status === 0 && hostedFailure.status !== 0)) {
+    hostedFailure = { path, status }
+  }
+}
+
+/** Failure text whose first line names the error class, also where stacks hold only frames. */
+function errorText(error) {
+  if (typeof error?.name !== 'string' || typeof error?.message !== 'string') {
+    return String(error)
+  }
+  const head = `${error.name}: ${error.message}`
+  const stack = typeof error.stack === 'string' ? error.stack : ''
+  return stack.startsWith(error.name) ? stack : stack ? `${head}\n${stack}` : head
+}
 
 class DownloadStalled extends Error {}
 
@@ -156,13 +174,13 @@ async function guardedFetch(input, init) {
     try {
       const response = await stallGuardedFetch(request)
       if (response.status >= 400) {
-        hostedFailure = { path: hosted.pathname, status: response.status }
+        noteHostedFailure(hosted.pathname, response.status)
       }
       return response
     } catch (error) {
       if (!(error instanceof DownloadStalled)) {
         // Status 0: the request produced no response, as for a network error or a blocked host.
-        hostedFailure = { path: hosted.pathname, status: 0 }
+        noteHostedFailure(hosted.pathname, 0)
         throw error
       }
       if (attempt === FETCH_ATTEMPTS) {
@@ -582,7 +600,7 @@ async function dispatch(data, enqueuedAt) {
     const message =
       runtimeLoadError && data.type === 'initialize'
         ? runtimeLoadError
-        : String(commandError ?? error?.stack ?? error)
+        : String(commandError ?? errorText(error))
     if (data.id != null) {
       report('command-error', { type: data.type, message })
       report('reply', { id: data.id, error: message, ...(hostedFailure ? { hostedFailure } : {}) })

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { createContext, runInContext } from 'node:vm'
+import { browserFailureDetails } from '@shared/observability/browser-failure-details'
 
 test('failure inspection bypasses a blocked receive without adding diagnostic traffic to healthy commands', async () => {
   const events: { event: string; data?: unknown }[] = []
@@ -502,8 +503,14 @@ test('responses the runtime cannot rebuild and caller-owned requests pass throug
   )
 })
 
-test('a failed command names its last failed hosted runtime request; a later command does not', async () => {
-  const events: { event: string; data?: Record<string, unknown> }[] = []
+const MISSING = 'https://cjrtnc.leaningtech.com/4.3/17/lib/missing.jar'
+const OPTIONAL = 'https://cjrtnc.leaningtech.com/4.3/17/lib/optional.jar'
+
+/** Loads the worker with hosted fetches answered by `fetch` and the given runtime stub. */
+function workerContext(
+  events: { event: string; data?: Record<string, unknown> }[],
+  runtimeStub: Record<string, unknown>,
+) {
   const context = createContext({
     importScripts() {},
     performance,
@@ -516,25 +523,13 @@ test('a failed command names its last failed hosted runtime request; a later com
     URL,
     fetch: async (input: Request | string) => {
       const url = new URL(typeof input === 'string' ? input : input.url)
-      if (url.pathname.endsWith('/missing.jar')) {
+      if (url.pathname.endsWith('.jar')) {
         return new Response('', { status: 404 })
       }
       throw new TypeError('private network error')
     },
     postMessage: (event: { event: string; data?: Record<string, unknown> }) => events.push(event),
-    runtimeStub: {
-      // The hosted runtime swallows its fetch errors and fails the command without them.
-      receive: async (payload: string) => {
-        if (payload !== 'healthy') {
-          await runInContext(
-            `fetch('https://cjrtnc.leaningtech.com/4.3/17/lib/missing.jar').catch(() => {})`,
-            context,
-          )
-          await runInContext(`fetch('${MODULES}?token=private').catch(() => {})`, context)
-        }
-        return payload === 'healthy'
-      },
-    },
+    runtimeStub,
   })
   runInContext(
     readFileSync(
@@ -543,19 +538,75 @@ test('a failed command names its last failed hosted runtime request; a later com
     ),
     context,
   )
+  return context
+}
+
+test('a failed command names its hosted request that got no response over its HTTP errors', async () => {
+  const events: { event: string; data?: Record<string, unknown> }[] = []
+  const requests: Record<string, string[]> = {
+    'lost-then-404': [`${MODULES}?token=private`, MISSING],
+    '404-then-lost': [MISSING, MODULES],
+    'two-404s': [MISSING, OPTIONAL],
+    // Fails with no hosted request, so nothing from the previous command may carry over.
+    quiet: [],
+  }
+  const context: object = workerContext(events, {
+    // The hosted runtime swallows its fetch errors and fails the command without them.
+    receive: async (payload: string) => {
+      for (const url of requests[payload]!) {
+        await runInContext(`fetch(${JSON.stringify(url)}).catch(() => {})`, context)
+      }
+      return false
+    },
+  })
   runInContext(
-    "runtime = runtimeStub; onmessage({ data: { type: 'send', id: 1, payload: 'x' } }); onmessage({ data: { type: 'send', id: 2, payload: 'healthy' } })",
+    `runtime = runtimeStub; ${Object.keys(requests)
+      .map(
+        (payload, id) => `onmessage({ data: { type: 'send', id: ${id}, payload: '${payload}' } });`,
+      )
+      .join(' ')}`,
     context,
   )
   await new Promise((resolve) => setTimeout(resolve, 20))
   const replies = events.filter((e) => e.event === 'reply').map((e) => e.data)
+  const failed = (id: number, hostedFailure?: { path: string; status: number }) => ({
+    id,
+    error: expect.stringContaining('Game action failed'),
+    ...(hostedFailure ? { hostedFailure } : {}),
+  })
   expect(replies).toEqual([
-    {
-      id: 1,
-      error: expect.stringContaining('Game action failed'),
-      hostedFailure: { path: '/4.3/17/lib/modules', status: 0 },
-    },
-    { id: 2, result: undefined },
+    failed(0, { path: '/4.3/17/lib/modules', status: 0 }),
+    failed(1, { path: '/4.3/17/lib/modules', status: 0 }),
+    failed(2, { path: '/4.3/17/lib/missing.jar', status: 404 }),
+    failed(3),
   ])
+  expect(replies[3]).not.toHaveProperty('hostedFailure')
   expect(JSON.stringify(replies)).not.toMatch(/private/)
+})
+
+test('a failed command names the thrown class whether or not the stack repeats it', async () => {
+  const stacks = {
+    chromium: 'TypeError: Failed to fetch\n    at advice (worker.js:1:2)',
+    gecko: 'advice@worker.js:1:2\n',
+    empty: '',
+  }
+  for (const [engine, stack] of Object.entries(stacks)) {
+    const events: { event: string; data?: Record<string, unknown> }[] = []
+    const context = workerContext(events, {
+      advice: async () => {
+        throw Object.assign(new TypeError('Failed to fetch'), { stack })
+      },
+    })
+    runInContext("runtime = runtimeStub; onmessage({ data: { type: 'advice', id: 1 } })", context)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const error = String(events.find((e) => e.event === 'reply')!.data!['error'])
+    expect({ engine, line: error.split('\n', 1)[0] }).toEqual({
+      engine,
+      line: 'TypeError: Failed to fetch',
+    })
+    expect(
+      browserFailureDetails(Object.assign(new Error(error), { name: 'BrowserEngineFailure' }))
+        .exceptionClass,
+    ).toBe('TypeError')
+  }
 })
