@@ -35,6 +35,7 @@ class FakeWorker {
   rejectNextStart: Record<string, unknown> | null = null
   failNextClose = false
   failNextInitialize = false
+  initializeFailure: Record<string, unknown> = {}
   respondDiagnostic = true
   diagnosticRequests = 0
   respondHeartbeat = true
@@ -100,7 +101,11 @@ class FakeWorker {
       }
       if (command.type === 'initialize' && this.failNextInitialize) {
         this.failNextInitialize = false
-        this.emit({ event: 'reply', data: { id: command.id, error: 'catalog unavailable' }, at: 0 })
+        this.emit({
+          event: 'reply',
+          data: { id: command.id, error: 'catalog unavailable', ...this.initializeFailure },
+          at: 0,
+        })
         return
       }
       if (command.type === 'start' && this.failNextStart) {
@@ -653,6 +658,45 @@ describe('BrowserEngine', () => {
     expect(latest.errors()).toBe(0)
     expect(engine.diagnostics()).toMatchObject({ generation: 2, matches: 1, failed: false })
     engine.dispose()
+  })
+
+  it("keeps the failed command's last hosted runtime request as a bounded path and status", async () => {
+    for (const [hostedFailure, expected] of [
+      [
+        { path: '/4.3/jdk/rt.jar', status: 0 },
+        { runtimeFetchPath: '/4.3/jdk/rt.jar', runtimeFetchStatus: 0 },
+      ],
+      [
+        { path: '/4.3/jdk/rt.jar', status: 503 },
+        { runtimeFetchPath: '/4.3/jdk/rt.jar', runtimeFetchStatus: 503 },
+      ],
+      [
+        { path: '/4.3/jdk?token=private', status: 0 },
+        { runtimeFetchPath: undefined, runtimeFetchStatus: undefined },
+      ],
+      [
+        { path: '/4.3/jdk/rt.jar', status: 'offline' },
+        { runtimeFetchPath: undefined, runtimeFetchStatus: undefined },
+      ],
+    ] as const) {
+      const worker = new FakeWorker()
+      worker.failNextInitialize = true
+      worker.initializeFailure = { hostedFailure }
+      const engine = new BrowserEngine(
+        () => {},
+        () => worker as unknown as Worker,
+      )
+      const failure = await engine.createMatch('a', 'b', 42).catch((error: unknown) => error)
+
+      expect(failure).toBeInstanceOf(BrowserEngineFailure)
+      const diagnostic = (failure as BrowserEngineFailure).diagnostic
+      expect(diagnostic).toMatchObject({ operation: 'initialize', kind: 'command-error' })
+      expect({
+        runtimeFetchPath: diagnostic.runtimeFetchPath,
+        runtimeFetchStatus: diagnostic.runtimeFetchStatus,
+      }).toEqual(expected)
+      engine.dispose()
+    }
   })
 
   it('retries initialization in a fresh worker after a download failure', async () => {

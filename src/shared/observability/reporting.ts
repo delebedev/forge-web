@@ -178,6 +178,8 @@ export function reportBrowserFailure(
         command_timer_lateness_ms: diagnostic.timerLatenessMs ?? -1,
         heartbeat_state: diagnostic.heartbeatState ?? 'unknown',
         stalled_path: diagnostic.stalledPath,
+        runtime_fetch_path: diagnostic.runtimeFetchPath,
+        runtime_fetch_status: diagnostic.runtimeFetchStatus,
         attempt_id: context.attemptId,
         match_id: context.matchId,
         game_type: context.gameType,

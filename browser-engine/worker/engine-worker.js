@@ -15,6 +15,27 @@ let downloadedBytes = 0
 let releaseRequests = 0
 let warmupRunning = false
 let progressReportedAt = -Infinity
+// The current command's first hosted runtime request that produced no response, else its first
+// one that returned an HTTP error or failed reading the body of its response. A missing response outranks an HTTP error, which the runtime
+// may expect for an optional file. The runtime may recover from either, so it is reported only
+// when the command fails.
+let hostedFailure = null
+
+function noteHostedFailure(path, status) {
+  if (!hostedFailure || (status === 0 && hostedFailure.status !== 0)) {
+    hostedFailure = { path, status }
+  }
+}
+
+/** Failure text whose first line names the error class, also where stacks hold only frames. */
+function errorText(error) {
+  if (typeof error?.name !== 'string' || typeof error?.message !== 'string') {
+    return String(error)
+  }
+  const head = `${error.name}: ${error.message}`
+  const stack = typeof error.stack === 'string' ? error.stack : ''
+  return stack.startsWith(error.name) ? stack : stack ? `${head}\n${stack}` : head
+}
 
 class DownloadStalled extends Error {}
 
@@ -97,8 +118,11 @@ async function countedFetch(input, init) {
   return rebuilt(response, body)
 }
 
-/** Reads a hosted runtime body under the stall deadline, so no reader waits on a dead connection. */
-async function stallGuardedFetch(request) {
+/**
+ * Reads a hosted runtime body under the stall deadline, so no reader waits on a dead connection.
+ * `received.status` keeps the response status once headers arrive, also when the body then fails.
+ */
+async function stallGuardedFetch(request, received) {
   const controller = new AbortController()
   let timer
   const arm = () => {
@@ -116,6 +140,7 @@ async function stallGuardedFetch(request) {
   arm()
   try {
     const response = await nativeFetch(new Request(request, { signal: controller.signal }))
+    received.status = response.status
     if (!rebuildable(response)) {
       return response
     }
@@ -150,10 +175,17 @@ async function guardedFetch(input, init) {
   }
   const request = new Request(input, init ?? undefined)
   for (let attempt = 1; ; attempt++) {
+    const received = { status: 0 }
     try {
-      return await stallGuardedFetch(request)
+      const response = await stallGuardedFetch(request, received)
+      if (response.status >= 400) {
+        noteHostedFailure(hosted.pathname, response.status)
+      }
+      return response
     } catch (error) {
       if (!(error instanceof DownloadStalled)) {
+        // Status 0 only when no response arrived, as for a network error or a blocked host.
+        noteHostedFailure(hosted.pathname, received.status)
         throw error
       }
       if (attempt === FETCH_ATTEMPTS) {
@@ -355,6 +387,7 @@ async function dispatch(data, enqueuedAt) {
     })
   }
   commandError = null
+  hostedFailure = null
   try {
     let result
     switch (data.type) {
@@ -572,10 +605,10 @@ async function dispatch(data, enqueuedAt) {
     const message =
       runtimeLoadError && data.type === 'initialize'
         ? runtimeLoadError
-        : String(commandError ?? error?.stack ?? error)
+        : String(commandError ?? errorText(error))
     if (data.id != null) {
       report('command-error', { type: data.type, message })
-      report('reply', { id: data.id, error: message })
+      report('reply', { id: data.id, error: message, ...(hostedFailure ? { hostedFailure } : {}) })
     } else if (activeMatchId) {
       report('match-error', JSON.stringify([activeMatchId, message]))
     } else {

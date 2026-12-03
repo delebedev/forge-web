@@ -110,6 +110,10 @@ export type BrowserFailureDiagnostic = {
   heartbeatState?: 'not-started' | 'pending' | 'responsive'
   /** Hosted runtime path of a download that stopped sending bytes. */
   stalledPath?: string
+  /** Hosted runtime path of the failed command's last failed request. */
+  runtimeFetchPath?: string
+  /** HTTP status of that request; 0 when it produced no response. */
+  runtimeFetchStatus?: number
 }
 
 type ExecutionAnalyticsContext = {
@@ -181,6 +185,10 @@ export function trackBrowserLifecycle(
     queueDurationMs?: number
     timerLatenessMs?: number
     heartbeatState?: BrowserFailureDiagnostic['heartbeatState']
+    exception?: string
+    stalledPath?: string
+    runtimeFetchPath?: string
+    runtimeFetchStatus?: number
     warmup?: 'none' | 'partial' | 'complete' | 'failed'
     warmupBytes?: number
     warmupDurationMs?: number
@@ -201,6 +209,12 @@ export function trackBrowserLifecycle(
       ? { command_timer_lateness_ms: detail.timerLatenessMs }
       : {}),
     ...(detail.heartbeatState ? { heartbeat_state: detail.heartbeatState } : {}),
+    ...(detail.exception ? { exception: detail.exception } : {}),
+    ...(detail.stalledPath ? { stalled_path: detail.stalledPath } : {}),
+    ...(detail.runtimeFetchPath ? { runtime_fetch_path: detail.runtimeFetchPath } : {}),
+    ...(detail.runtimeFetchStatus != null
+      ? { runtime_fetch_status: detail.runtimeFetchStatus }
+      : {}),
     ...(detail.warmup ? { warmup: detail.warmup } : {}),
     ...(detail.warmupBytes != null ? { warmup_bytes: detail.warmupBytes } : {}),
     ...(detail.warmupDurationMs != null ? { warmup_duration_ms: detail.warmupDurationMs } : {}),

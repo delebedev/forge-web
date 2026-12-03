@@ -12,7 +12,11 @@ export function browserFailureDetails(error: unknown): {
     const stack = error.stack ?? ''
     const detail = stack.includes(error.message) ? stack : `${error.message}\n${stack}`
     text += `\n${detail}`.slice(0, 16_384)
-    name = /^[\w.$]{1,120}$/.test(error.name) ? error.name : 'unknown'
+    // A worker failure arrives as text; its leading error name identifies the thrown class.
+    const relayed = /^((?:[A-Z][\w$]{0,110})?(?:Error|Exception))(?::|$)/.exec(
+      error.message.split('\n', 1)[0] ?? '',
+    )
+    name = relayed?.[1] ?? (/^[\w.$]{1,120}$/.test(error.name) ? error.name : 'unknown')
     error = error.cause
   }
   const causes = [

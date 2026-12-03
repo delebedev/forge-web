@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, mock, spyOn } from 'bun:test'
 import { GreSessionStore } from './gre-session'
 import { parseGreMatchConfig } from './gre-match'
-import { BrowserDeckRejected, BrowserEngine } from '../worker/browser-engine'
+import { BrowserDeckRejected, BrowserEngine, BrowserEngineFailure } from '../worker/browser-engine'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import type { GreStore } from './gre-store'
 import { offlineGreStore } from '../testing/offline-match'
@@ -398,6 +398,60 @@ it('retires streaming before failure upload when the engine is already disposed'
     disconnect.mockRestore()
     upload.mockRestore()
     session.clear()
+    navigate.mockRestore()
+  }
+})
+
+it('names the failed command, its exception and hosted runtime request on the failure event', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  const session = sessionStore(null)
+
+  try {
+    session.startBrowser({
+      gameType: 'commander',
+      seat1Deck: '99 Island',
+      seat2Deck: '99 Mountain',
+      seed: 42,
+    })
+    const engine = new BrowserEngine(() => {})
+    engine.dispose()
+    const retired = session as unknown as {
+      browserEngine: BrowserEngine
+      failBrowser(error: Error): Promise<void>
+    }
+    retired.browserEngine = engine
+    await retired.failBrowser(
+      new BrowserEngineFailure('TypeError: Failed to fetch\n    at worker.js:1', {
+        category: 'runtime',
+        operation: 'initialize',
+        kind: 'command-error',
+        lastStage: 'jars-ready',
+        runtimeFetchPath: '/4.3/jdk/rt.jar',
+        runtimeFetchStatus: 0,
+      }),
+    )
+
+    expect(lifecycle).toHaveBeenCalledWith(
+      'failed',
+      expect.anything(),
+      expect.objectContaining({
+        reason: 'runtime',
+        operation: 'initialize',
+        kind: 'command-error',
+        lastStage: 'jars-ready',
+        exception: 'TypeError',
+        runtimeFetchPath: '/4.3/jdk/rt.jar',
+        runtimeFetchStatus: 0,
+      }),
+    )
+    expect(reportFailure.mock.calls[0]?.[1]).toMatchObject({
+      operation: 'initialize',
+      runtimeFetchPath: '/4.3/jdk/rt.jar',
+    })
+  } finally {
+    session.clear()
+    lifecycle.mockRestore()
     navigate.mockRestore()
   }
 })

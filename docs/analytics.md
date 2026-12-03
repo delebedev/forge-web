@@ -150,7 +150,13 @@ lateness, and heartbeat state. These distinguish a command that failed to
 dispatch from one that started and stopped progressing. A hosted runtime
 download that keeps receiving no bytes while a command waits fails with kind
 `download-stalled`; its error report names the runtime path in `stalled_path`.
-A stall with no command waiting is kept as `stalled_path` on a later failure. A launch deck the
+A stall with no command waiting is kept as `stalled_path` on a later failure.
+A failure also carries `exception`, the thrown class name only (the innermost Java
+exception, or the JavaScript error name of a worker failure). A failed command
+whose hosted runtime requests failed names one in `runtime_fetch_path` and its
+HTTP status in `runtime_fetch_status`: the first request that produced no
+response (`0`), otherwise the first that returned an HTTP error or whose body
+failed after its response arrived, with that response's status. Error reports carry the same two fields as tags. A launch deck the
 engine refuses ends the attempt with `failed`, `reason=deck-rejected` and
 `operation=start`; it sends no failure report. The attempt
 and startup stages also carry bounded `warmup` (`none`, `partial`, `complete`,
