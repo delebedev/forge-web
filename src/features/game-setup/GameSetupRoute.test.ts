@@ -79,6 +79,7 @@ describe('recent constructed decks', () => {
     const commanderDeck = {
       ...selectedDeck('Island'),
       content: '[Commander]\n1 Empress Galina\n[Deck]\n99 Island',
+      stats: { ...selectedDeck('Island').stats, totalCards: 100 },
       hasCommander: true,
     }
 
@@ -89,6 +90,24 @@ describe('recent constructed decks', () => {
         selectedDeck('Forest'),
       ),
     ).toEqual({ ok: false, error: 'Choose an opponent deck for this format.' })
+    expect(starts).toEqual([])
+  })
+
+  it('refuses a remembered opponent deck that is not a legal size, naming its count', async () => {
+    const starts: GreStartConfig[] = []
+    const start = createGameSetupStarter({ start: (config) => starts.push(config) })
+    const shortDeck = {
+      ...selectedDeck('Forest'),
+      stats: { ...selectedDeck('Forest').stats, totalCards: 42 },
+    }
+
+    expect(
+      start(
+        { gameType: 'constructed', mode: 'play', opponentMode: 'pick' },
+        selectedDeck('Plains'),
+        shortDeck,
+      ),
+    ).toEqual({ ok: false, error: 'Forest can’t be played yet: 42/60 cards. Finish it in Decks.' })
     expect(starts).toEqual([])
   })
 

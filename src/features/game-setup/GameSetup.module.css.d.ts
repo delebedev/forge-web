@@ -22,6 +22,7 @@ declare const styles: {
   readonly "pickOpponent": string
   readonly "rules": string
   readonly "selectedDeck": string
+  readonly "unplayable": string
 }
 
 export default styles

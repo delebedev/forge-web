@@ -32,6 +32,7 @@ import {
   shouldReplaceAutoDeck,
 } from './recent-decks'
 import { createGameSetupStarter } from './setup-game-start'
+import { deckSizeError, deckSizeProblem } from './deck-size'
 import { currentBrowserPreflight } from '@engine/worker/browser-support'
 import { warmBrowserRelease } from '@engine/worker/browser-release'
 
@@ -39,7 +40,7 @@ migrateStoredDeckKey('forge:constructed:playerDeck', STORAGE_KEY_GAME_PLAYER)
 migrateStoredDeckKey('forge:constructed:aiDeck', STORAGE_KEY_GAME_OPPONENT)
 
 function isPlayableRecentDeck(deck: RecentUserDeck): boolean {
-  return deck.cardCount >= 60 && !/\b(test|sample|demo|debug)\b/i.test(deck.name)
+  return !deckSizeProblem(deck) && !/\b(test|sample|demo|debug)\b/i.test(deck.name)
 }
 
 type BrowserAvailability = { status: 'available' } | { status: 'unavailable'; message: string }
@@ -161,7 +162,8 @@ export function GameSetupRoute() {
   function handleGameDeckPicked(deck: DeckDetail): void {
     if (isUnavailableDeck(deck)) {
       setDeckSelectionError(
-        `${deck.name} cannot launch with the local card database. Choose another deck or paste a decklist.`,
+        deckSizeError(deck) ??
+          `${deck.name} cannot launch with the local card database. Choose another deck or paste a decklist.`,
       )
       setPickerTarget(null)
       return

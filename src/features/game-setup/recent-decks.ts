@@ -1,5 +1,6 @@
 import type { DeckCard, DeckDetail } from '@shared/api/contracts'
 import type { WebDeckCard } from '@contract/wire-schemas'
+import { deckDetailSizeProblem } from './deck-size'
 
 export type RecentUserDeck = {
   id: string
@@ -89,7 +90,7 @@ export function isUnavailableDeck(deck: DeckDetail | null): boolean {
     return true
   }
   return (
-    (deck.stats.totalCards ?? 0) < 60 ||
+    deckDetailSizeProblem(deck) != null ||
     (!deck.content?.trim() && deck.cards.length === 0) ||
     // Decks remembered before cards were stored by name may hold id placeholders.
     deck.cards.some((card) => /^Card \d+$/.test(card.name))

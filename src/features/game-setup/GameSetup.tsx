@@ -9,7 +9,9 @@ import type { DeckDetail, AiMode } from '@shared/api/contracts'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import type { GameTypeId } from './game-types'
 import { PRECONSTRUCTED_DECKS, COMMANDER_DECKS, pastedDeck } from './preconstructed'
-import { deckFitsGameType } from './setup-game-start'
+import { deckFitsGameType, pickedDeckPlayable } from './setup-game-start'
+import { partitionByDeckSize } from './deck-size'
+import { useRouter } from '@shared/router'
 import styles from './GameSetup.module.css'
 
 export interface GameStartConfig {
@@ -57,6 +59,7 @@ export function GameSetup({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const library = useDecksSnapshot()
+  const router = useRouter()
   const importScope = useAccountScope(library.accountId)
   useEffect(() => {
     void decksStore.fetchDecks()
@@ -65,17 +68,16 @@ export function GameSetup({
   const readyDecks = commander ? COMMANDER_DECKS : PRECONSTRUCTED_DECKS
   const isReadyMade = (name: string) =>
     readyDecks.some((deck) => deck.name === name.replace(/^Pauper /, ''))
-  const visibleDecks = library.decks
-    .filter(
-      (deck) =>
-        Boolean(deck.hasCommander) === commander &&
-        (commander ? deck.cardCount === 100 : deck.cardCount >= 60),
-    )
-    .sort((a, b) => Number(isReadyMade(a.name)) - Number(isReadyMade(b.name)))
+  const librarySizes = partitionByDeckSize(
+    library.decks.filter((deck) => Boolean(deck.hasCommander) === commander),
+  )
+  const visibleDecks = librarySizes.playable.sort(
+    (a, b) => Number(isReadyMade(a.name)) - Number(isReadyMade(b.name)),
+  )
   const bundledDecks = readyDecks.filter(
     (deck) => !visibleDecks.some((saved) => saved.name.replace(/^Pauper /, '') === deck.name),
   )
-  const usable = playerDeck && Boolean(playerDeck.hasCommander) === commander
+  const usable = pickedDeckPlayable(playerDeck, gameType, library.decks)
   const opponentUsable = deckFitsGameType(opponentDeck, gameType)
   const cover =
     playerDeck?.commandZone?.[0] ??
@@ -83,6 +85,19 @@ export function GameSetup({
     playerDeck?.cards[0]
   const opponentDeckList = opponentUsable ? deckDetailToGreDeck(opponentDeck) : null
   const formatSelections = useRef<Partial<Record<GameTypeId, DeckDetail>>>({})
+  const refreshedPick = useRef<string | null>(null)
+  useEffect(() => {
+    // A pick remembered from an earlier visit may predate edits made in Decks.
+    const saved = playerDeck && library.decks.find((deck) => deck.id === playerDeck.id)
+    const key = saved && `${saved.id}:${saved.cardCount}`
+    if (!saved || !key || saved.cardCount === playerDeck.stats.totalCards) {
+      return
+    }
+    if (refreshedPick.current !== key) {
+      refreshedPick.current = key
+      void decksStore.fetchDeckDetail(saved.id).then((deck) => deck && onChooseDeck(deck))
+    }
+  }, [library.decks, playerDeck, onChooseDeck])
 
   function startConfig(): GameStartConfig {
     const random = readyDecks[Math.floor(Math.random() * readyDecks.length)]!
@@ -207,6 +222,46 @@ export function GameSetup({
                     <span>{deck.cardCount} cards</span>
                   </div>
                 </button>
+              ))}
+              {librarySizes.unplayable.map(({ deck, problem }) => (
+                <div
+                  key={deck.id}
+                  className={`${styles.deckTile} ${styles.unplayable}`}
+                  role="group"
+                  aria-label={`${deck.name} can't be played yet: ${problem}`}
+                >
+                  <img
+                    src={
+                      deck.coverName
+                        ? artCropUrl(scryfallUrl({ name: deck.coverName }))
+                        : CARD_BACK_URL
+                    }
+                    alt=""
+                  />
+                  <div>
+                    <span className={styles.deckName}>{deck.name}</span>
+                    <span>Can’t play yet · {problem}</span>
+                    <a
+                      href={`/decks/${encodeURIComponent(deck.id)}`}
+                      aria-label={`Open ${deck.name} in Decks`}
+                      onClick={(event) => {
+                        if (
+                          event.button ||
+                          event.metaKey ||
+                          event.ctrlKey ||
+                          event.shiftKey ||
+                          event.altKey
+                        ) {
+                          return
+                        }
+                        event.preventDefault()
+                        router.navigate(event.currentTarget.getAttribute('href')!)
+                      }}
+                    >
+                      Open in Decks
+                    </a>
+                  </div>
+                </div>
               ))}
               {bundledDecks.map((deck) => (
                 <button
