@@ -3,28 +3,43 @@ import type { GreStartConfig } from '@engine/runtime/start'
 import type { DeckDetail } from '@shared/api/contracts'
 import type { GameStartConfig } from './GameSetup'
 import { isUnavailableDeck } from './recent-decks'
+import { deckDetailSizeProblem, deckSizeError, deckSizeProblem } from './deck-size'
 
 const SELECTED_DECK_ERROR =
   'The selected deck has cards unavailable in the local card database. Choose another deck or paste a decklist.'
 
 const OPPONENT_FORMAT_ERROR = 'Choose an opponent deck for this format.'
 
-/** A Commander game needs a deck with a commander; any other game needs one without. */
+/**
+ * A Commander game needs a deck with a commander; any other game needs one without. Either
+ * way the deck must be a legal size for its format.
+ */
 export function deckFitsGameType(deck: DeckDetail | null, gameType: string): deck is DeckDetail {
-  return deck != null && Boolean(deck.hasCommander) === (gameType === 'commander')
+  return (
+    deck != null &&
+    Boolean(deck.hasCommander) === (gameType === 'commander') &&
+    !deckDetailSizeProblem(deck)
+  )
 }
 
 /**
- * Why a saved deck cannot start a game yet, as the picker shows it: its count against the
- * format's size. A Commander deck needs exactly 100 cards; any other deck needs at least 60.
+ * The picked deck can start a game of this type. A pick remembered from an earlier visit
+ * may predate edits in Decks, so the library's current count wins when it holds the deck.
  */
-export function deckSizeShortfall(deck: {
-  cardCount: number
-  hasCommander?: boolean
-}): string | null {
-  const required = deck.hasCommander ? 100 : 60
-  const legal = deck.hasCommander ? deck.cardCount === required : deck.cardCount >= required
-  return legal ? null : `${deck.cardCount}/${required} cards`
+export function pickedDeckPlayable(
+  deck: DeckDetail | null,
+  gameType: string,
+  library: readonly { id: string; cardCount: number; hasCommander?: boolean }[],
+): deck is DeckDetail {
+  const current = deck && library.find((saved) => saved.id === deck.id)
+  return deckFitsGameType(deck, gameType) && !(current && deckSizeProblem(current))
+}
+
+function opponentDeckError(deck: DeckDetail | null, gameType: string): string | null {
+  if (!deck || Boolean(deck.hasCommander) !== (gameType === 'commander')) {
+    return OPPONENT_FORMAT_ERROR
+  }
+  return deckSizeError(deck)
 }
 
 type StartResult = { ok: true } | { ok: false; error: string; clearPlayerDeck?: true }
@@ -55,15 +70,17 @@ export function createGameSetupStarter({
     try {
       const startConfig = gameSetupToGreStartConfig(config, playerDeck, opponentDeck)
       if (config.mode === 'play' && !config.deckList?.trim() && isUnavailableDeck(playerDeck)) {
-        return { ok: false, error: SELECTED_DECK_ERROR, clearPlayerDeck: true }
+        const sizeError = playerDeck && deckSizeError(playerDeck)
+        return { ok: false, error: sizeError ?? SELECTED_DECK_ERROR, clearPlayerDeck: true }
       }
-      // A remembered opponent deck may come from the other format; the engine would reject it.
-      if (
-        config.opponentMode === 'pick' &&
-        !config.opponentDeckList?.trim() &&
-        !deckFitsGameType(opponentDeck, config.gameType)
-      ) {
-        return { ok: false, error: OPPONENT_FORMAT_ERROR }
+      // A remembered opponent deck may come from the other format or no longer be a legal
+      // size; the engine would reject it.
+      const opponentError =
+        config.opponentMode === 'pick' && !config.opponentDeckList?.trim()
+          ? opponentDeckError(opponentDeck, config.gameType)
+          : null
+      if (opponentError) {
+        return { ok: false, error: opponentError }
       }
       start(startConfig)
       return { ok: true }
