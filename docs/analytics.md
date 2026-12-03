@@ -155,7 +155,8 @@ A failure also carries `exception`, the thrown class name only (the innermost Ja
 exception, or the JavaScript error name of a worker failure). A failed command
 whose hosted runtime requests failed names one in `runtime_fetch_path` and its
 HTTP status in `runtime_fetch_status`: the first request that produced no
-response (`0`), otherwise the first that returned an HTTP error. Error reports carry the same two fields as tags. A launch deck the
+response (`0`), otherwise the first that returned an HTTP error or whose body
+failed after its response arrived, with that response's status. Error reports carry the same two fields as tags. A launch deck the
 engine refuses ends the attempt with `failed`, `reason=deck-rejected` and
 `operation=start`; it sends no failure report. The attempt
 and startup stages also carry bounded `warmup` (`none`, `partial`, `complete`,

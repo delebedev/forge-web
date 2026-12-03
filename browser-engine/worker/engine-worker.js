@@ -16,7 +16,7 @@ let releaseRequests = 0
 let warmupRunning = false
 let progressReportedAt = -Infinity
 // The current command's first hosted runtime request that produced no response, else its first
-// one that returned an HTTP error. A missing response outranks an HTTP error, which the runtime
+// one that returned an HTTP error or failed reading the body of its response. A missing response outranks an HTTP error, which the runtime
 // may expect for an optional file. The runtime may recover from either, so it is reported only
 // when the command fails.
 let hostedFailure = null
@@ -118,8 +118,11 @@ async function countedFetch(input, init) {
   return rebuilt(response, body)
 }
 
-/** Reads a hosted runtime body under the stall deadline, so no reader waits on a dead connection. */
-async function stallGuardedFetch(request) {
+/**
+ * Reads a hosted runtime body under the stall deadline, so no reader waits on a dead connection.
+ * `received.status` keeps the response status once headers arrive, also when the body then fails.
+ */
+async function stallGuardedFetch(request, received) {
   const controller = new AbortController()
   let timer
   const arm = () => {
@@ -137,6 +140,7 @@ async function stallGuardedFetch(request) {
   arm()
   try {
     const response = await nativeFetch(new Request(request, { signal: controller.signal }))
+    received.status = response.status
     if (!rebuildable(response)) {
       return response
     }
@@ -171,16 +175,17 @@ async function guardedFetch(input, init) {
   }
   const request = new Request(input, init ?? undefined)
   for (let attempt = 1; ; attempt++) {
+    const received = { status: 0 }
     try {
-      const response = await stallGuardedFetch(request)
+      const response = await stallGuardedFetch(request, received)
       if (response.status >= 400) {
         noteHostedFailure(hosted.pathname, response.status)
       }
       return response
     } catch (error) {
       if (!(error instanceof DownloadStalled)) {
-        // Status 0: the request produced no response, as for a network error or a blocked host.
-        noteHostedFailure(hosted.pathname, 0)
+        // Status 0 only when no response arrived, as for a network error or a blocked host.
+        noteHostedFailure(hosted.pathname, received.status)
         throw error
       }
       if (attempt === FETCH_ATTEMPTS) {

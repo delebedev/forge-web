@@ -505,6 +505,7 @@ test('responses the runtime cannot rebuild and caller-owned requests pass throug
 
 const MISSING = 'https://cjrtnc.leaningtech.com/4.3/17/lib/missing.jar'
 const OPTIONAL = 'https://cjrtnc.leaningtech.com/4.3/17/lib/optional.jar'
+const BROKEN = 'https://cjrtnc.leaningtech.com/4.3/17/lib/broken.wasm'
 
 /** Loads the worker with hosted fetches answered by `fetch` and the given runtime stub. */
 function workerContext(
@@ -523,6 +524,17 @@ function workerContext(
     URL,
     fetch: async (input: Request | string) => {
       const url = new URL(typeof input === 'string' ? input : input.url)
+      if (url.pathname.endsWith('/broken.wasm')) {
+        // Headers arrive, then the connection drops while the body is read.
+        return new Response(
+          new ReadableStream({
+            pull(controller) {
+              controller.error(new TypeError('private network error'))
+            },
+          }),
+          { status: 503 },
+        )
+      }
       if (url.pathname.endsWith('.jar')) {
         return new Response('', { status: 404 })
       }
@@ -547,6 +559,7 @@ test('a failed command names its hosted request that got no response over its HT
     'lost-then-404': [`${MODULES}?token=private`, MISSING],
     '404-then-lost': [MISSING, MODULES],
     'two-404s': [MISSING, OPTIONAL],
+    'broken-body': [BROKEN],
     // Fails with no hosted request, so nothing from the previous command may carry over.
     quiet: [],
   }
@@ -578,9 +591,10 @@ test('a failed command names its hosted request that got no response over its HT
     failed(0, { path: '/4.3/17/lib/modules', status: 0 }),
     failed(1, { path: '/4.3/17/lib/modules', status: 0 }),
     failed(2, { path: '/4.3/17/lib/missing.jar', status: 404 }),
-    failed(3),
+    failed(3, { path: '/4.3/17/lib/broken.wasm', status: 503 }),
+    failed(4),
   ])
-  expect(replies[3]).not.toHaveProperty('hostedFailure')
+  expect(replies[4]).not.toHaveProperty('hostedFailure')
   expect(JSON.stringify(replies)).not.toMatch(/private/)
 })
 
