@@ -15,6 +15,9 @@ let downloadedBytes = 0
 let releaseRequests = 0
 let warmupRunning = false
 let progressReportedAt = -Infinity
+// The latest hosted runtime request of the current command that failed or returned an HTTP error.
+// The runtime may recover from it, so it is reported only when the command fails.
+let hostedFailure = null
 
 class DownloadStalled extends Error {}
 
@@ -151,9 +154,15 @@ async function guardedFetch(input, init) {
   const request = new Request(input, init ?? undefined)
   for (let attempt = 1; ; attempt++) {
     try {
-      return await stallGuardedFetch(request)
+      const response = await stallGuardedFetch(request)
+      if (response.status >= 400) {
+        hostedFailure = { path: hosted.pathname, status: response.status }
+      }
+      return response
     } catch (error) {
       if (!(error instanceof DownloadStalled)) {
+        // Status 0: the request produced no response, as for a network error or a blocked host.
+        hostedFailure = { path: hosted.pathname, status: 0 }
         throw error
       }
       if (attempt === FETCH_ATTEMPTS) {
@@ -355,6 +364,7 @@ async function dispatch(data, enqueuedAt) {
     })
   }
   commandError = null
+  hostedFailure = null
   try {
     let result
     switch (data.type) {
@@ -575,7 +585,7 @@ async function dispatch(data, enqueuedAt) {
         : String(commandError ?? error?.stack ?? error)
     if (data.id != null) {
       report('command-error', { type: data.type, message })
-      report('reply', { id: data.id, error: message })
+      report('reply', { id: data.id, error: message, ...(hostedFailure ? { hostedFailure } : {}) })
     } else if (activeMatchId) {
       report('match-error', JSON.stringify([activeMatchId, message]))
     } else {

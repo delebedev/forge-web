@@ -66,6 +66,26 @@ function deckRejectionOf(launch: Record<string, unknown>): BrowserDeckRejected |
   return new BrowserDeckRejected(seat, problem, String(rejected['detail'] ?? ''))
 }
 
+function hostedRuntimePath(path: unknown): string | undefined {
+  return typeof path === 'string' && /^\/[a-zA-Z0-9_./-]{1,199}$/.test(path) ? path : undefined
+}
+
+/** The worker's last failed hosted runtime request, kept only as a bounded path and HTTP status. */
+function hostedFetchFailure(value: unknown): Partial<BrowserFailureDiagnostic> {
+  if (!isRecord(value)) {
+    return {}
+  }
+  const path = hostedRuntimePath(value['path'])
+  const status = value['status']
+  return path &&
+    typeof status === 'number' &&
+    Number.isInteger(status) &&
+    status >= 0 &&
+    status <= 599
+    ? { runtimeFetchPath: path, runtimeFetchStatus: status }
+    : {}
+}
+
 const MAX_MATCHES_PER_WORKER = 5
 const INITIALIZATION_TIMEOUT_MS = 180_000
 const COMMAND_TIMEOUT_MS = 60_000
@@ -604,7 +624,14 @@ export class BrowserEngine implements BrowserMatchHost {
       if (data.data['error']) {
         this.commands.reject(
           id,
-          this.failureFor(String(data.data['error']), operation, 'command-error'),
+          this.failureFor(
+            String(data.data['error']),
+            operation,
+            'command-error',
+            undefined,
+            undefined,
+            hostedFetchFailure(data.data['hostedFailure']),
+          ),
         )
       } else {
         this.commands.resolve(id, data.data['result'])
@@ -650,9 +677,7 @@ export class BrowserEngine implements BrowserMatchHost {
   }
 
   private receiveDownloadStalled(data: BrowserEngineEvent): void {
-    const path = isRecord(data.data) ? data.data['path'] : undefined
-    const stalledPath =
-      typeof path === 'string' && /^\/[a-zA-Z0-9_./-]{1,199}$/.test(path) ? path : undefined
+    const stalledPath = hostedRuntimePath(isRecord(data.data) ? data.data['path'] : undefined)
     const operation = this.commands.activeOperation()
     if (!operation) {
       // Nothing waits on a background fetch; keep the path for a later failure report.

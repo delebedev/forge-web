@@ -31,6 +31,13 @@ Caused by: java.lang.ArithmeticException: private message
   error.cause = error
   expect(browserFailureDetails(error)).toEqual(details)
   expect(browserFailureDetails(new TypeError('private text')).exceptionClass).toBe('TypeError')
+  const relayed = (message: string) =>
+    Object.assign(new Error(message), { name: 'BrowserEngineFailure' })
+  expect(
+    browserFailureDetails(relayed('TypeError: private text\n    at worker.js:1')).exceptionClass,
+  ).toBe('TypeError')
+  expect(browserFailureDetails(relayed('Error: private text')).exceptionClass).toBe('Error')
+  expect(browserFailureDetails(relayed('private text')).exceptionClass).toBe('BrowserEngineFailure')
 })
 
 test('environment is limited to browser and OS family/version', () => {

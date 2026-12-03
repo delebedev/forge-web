@@ -501,3 +501,61 @@ test('responses the runtime cannot rebuild and caller-owned requests pass throug
     'jar',
   )
 })
+
+test('a failed command names its last failed hosted runtime request; a later command does not', async () => {
+  const events: { event: string; data?: Record<string, unknown> }[] = []
+  const context = createContext({
+    importScripts() {},
+    performance,
+    setTimeout,
+    clearTimeout,
+    AbortController,
+    Request,
+    Response,
+    Blob,
+    URL,
+    fetch: async (input: Request | string) => {
+      const url = new URL(typeof input === 'string' ? input : input.url)
+      if (url.pathname.endsWith('/missing.jar')) {
+        return new Response('', { status: 404 })
+      }
+      throw new TypeError('private network error')
+    },
+    postMessage: (event: { event: string; data?: Record<string, unknown> }) => events.push(event),
+    runtimeStub: {
+      // The hosted runtime swallows its fetch errors and fails the command without them.
+      receive: async (payload: string) => {
+        if (payload !== 'healthy') {
+          await runInContext(
+            `fetch('https://cjrtnc.leaningtech.com/4.3/17/lib/missing.jar').catch(() => {})`,
+            context,
+          )
+          await runInContext(`fetch('${MODULES}?token=private').catch(() => {})`, context)
+        }
+        return payload === 'healthy'
+      },
+    },
+  })
+  runInContext(
+    readFileSync(
+      new URL('../../../browser-engine/worker/engine-worker.js', import.meta.url),
+      'utf8',
+    ),
+    context,
+  )
+  runInContext(
+    "runtime = runtimeStub; onmessage({ data: { type: 'send', id: 1, payload: 'x' } }); onmessage({ data: { type: 'send', id: 2, payload: 'healthy' } })",
+    context,
+  )
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  const replies = events.filter((e) => e.event === 'reply').map((e) => e.data)
+  expect(replies).toEqual([
+    {
+      id: 1,
+      error: expect.stringContaining('Game action failed'),
+      hostedFailure: { path: '/4.3/17/lib/modules', status: 0 },
+    },
+    { id: 2, result: undefined },
+  ])
+  expect(JSON.stringify(replies)).not.toMatch(/private/)
+})

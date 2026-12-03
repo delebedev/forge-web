@@ -20,6 +20,7 @@ import {
   type BrowserFailureStage,
 } from '@shared/observability/analytics'
 import { reportBrowserFailure } from '@shared/observability/reporting'
+import { browserFailureDetails } from '@shared/observability/browser-failure-details'
 import { authStore } from '@shared/auth/auth'
 import type { GreGameType, GreStartConfig } from './start'
 
@@ -738,6 +739,10 @@ export class GreSessionStore {
         queueDurationMs: diagnostic.queueDurationMs,
         timerLatenessMs: diagnostic.timerLatenessMs,
         heartbeatState: diagnostic.heartbeatState,
+        exception: browserFailureDetails(error).exceptionClass,
+        stalledPath: diagnostic.stalledPath,
+        runtimeFetchPath: diagnostic.runtimeFetchPath,
+        runtimeFetchStatus: diagnostic.runtimeFetchStatus,
       })
       if (diagnostic.snapshot) {
         this.store.retainBrowserFailure(diagnostic.snapshot)
