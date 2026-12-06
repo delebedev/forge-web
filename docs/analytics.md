@@ -171,8 +171,10 @@ or browser error text.
 
 Browser-local `game-*`, `turn-milestone`, `browser-lifecycle` and
 `game-recovery` events also carry `engine_runtime` (`cheerpj` or `wasm`), the
-runtime of the worker that ran the attempt. A cold `attempt` has none yet,
-because the runtime is chosen when the worker starts. Error reports tag
+runtime of the worker that ran the attempt. An event sent before a worker
+exists for the attempt has none, because the runtime is chosen when the worker
+starts: a cold `attempt`, and recovery's `retry` and `game-recovery`
+`started`. Error reports tag
 `engine_runtime`, and browser replay journals record `engineRuntime` in their
 context.
 
@@ -220,7 +222,7 @@ zero count in the current release.
 | `format-select`             | Remove                           | Format remains on `game-start` and `deck-saved`                                         | Which formats produce saved decks and launched games?    |
 | `game-start`                | Keep                             | `GreStore.recordGameStart` after match creation                                         | Which player matches launch?                             |
 | `game-start-failed`         | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                         | Why does local startup fail?                             |
-| `engine-runtime-fallback`   | New                              | `BrowserEngine` when Wasm fails, reported by `GreSession` and the limited engine        | How often does Wasm fail, and at which stage?            |
+| `engine-runtime-fallback`   | New                              | `BrowserEngine` when Wasm fails, reported by `GreSession`, limited and puzzle validation        | How often does Wasm fail, and at which stage?            |
 | `game-complete`             | Keep                             | `GreStore.recordGameComplete` on terminal state                                         | Which player matches finish, and how?                    |
 | `game-concede`, `game-left` | Remove                           | Local lifecycle reports explicit leave                                                  | Where do players leave active matches?                   |
 | `prompt-response`           | Replace with `game-first-action` | `GreStore.sendPerformAction` after the first sent non-pass action                       | Does a player progress from connection to actual play?   |
