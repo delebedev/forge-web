@@ -3,6 +3,7 @@ import {
   BrowserDeckRejected,
   BrowserEngine,
   BrowserEngineFailure,
+  type EngineRuntimeFallback,
 } from '@engine/worker/browser-engine'
 import { replayBrowserMatch } from '../worker/browser-match-recovery'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
@@ -14,6 +15,7 @@ import { reactNavigate } from '@shared/router'
 import {
   ANALYTICS_RELEASE,
   trackBrowserLifecycle,
+  trackEngineRuntimeFallback,
   trackGameRecovery,
   type BrowserAnalyticsContext,
   type BrowserFailureDiagnostic,
@@ -309,6 +311,7 @@ export class GreSessionStore {
       const activeConfig = {
         ...config,
         engineBuild: connectedEngine.releaseId,
+        engineRuntime: connectedEngine.engineRuntime,
       }
       if (this.config?.attemptId === config.attemptId) {
         this.config = activeConfig
@@ -358,6 +361,14 @@ export class GreSessionStore {
     if (event.event === 'error') {
       void this.failBrowser(event.data)
       return
+    }
+    if (event.event === 'runtime-fallback') {
+      // A deck check between games falls back outside any attempt; the last game's identity stays off it.
+      const inGame = ['preparing', 'active', 'recovering'].includes(this.browserPhase)
+      trackEngineRuntimeFallback(
+        event.data as EngineRuntimeFallback,
+        inGame ? this.browserContext() : null,
+      )
     }
     if (event.event === 'closed' && this.browserPhase === 'active' && !this.store.gameOver) {
       void this.failBrowser('The local engine stopped unexpectedly.', {
@@ -497,6 +508,7 @@ export class GreSessionStore {
         match.source,
         {
           ...config,
+          engineRuntime: engine.engineRuntime,
           matchId: match.matchId,
           fetchCardMeta: (ids) => engine.fetchCardMeta(ids),
         },
@@ -787,6 +799,7 @@ export class GreSessionStore {
       deckId: config.deckId,
       frontendBuild: config.frontendBuild,
       engineBuild: this.browserEngineBuild || config.engineBuild,
+      engineRuntime: this.browserEngine?.engineRuntime ?? config.engineRuntime,
       seed: config.seed,
     }
   }

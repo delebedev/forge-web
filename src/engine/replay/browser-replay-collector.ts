@@ -112,6 +112,7 @@ export class BrowserReplayCollector {
         seat2Deck: this.config.seat2Deck,
         frontendBuild: this.config.frontendBuild,
         engineBuild: this.config.engineBuild,
+        engineRuntime: this.config.engineRuntime,
       },
     }
   }

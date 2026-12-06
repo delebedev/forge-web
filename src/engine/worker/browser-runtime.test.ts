@@ -1,0 +1,281 @@
+import { describe, expect, it } from 'bun:test'
+import type { BrowserEngineEvent } from './browser-match-source'
+import { BrowserDeckRejected, BrowserEngine, type EngineRuntimeFallback } from './browser-engine'
+import {
+  CHEERPJ_URL,
+  FakeRuntimeWorker as FakeWorker,
+  runtimeRelease as release,
+  WASM_URL,
+  type InitializeFailure,
+} from '../testing/runtime-worker'
+import {
+  ENGINE_RUNTIME_STORAGE_KEY,
+  EngineRuntimePolicy,
+  engineRuntimeOverride,
+  wasmEngineSupported,
+  type EngineRuntime,
+} from './browser-runtime'
+
+function policy(
+  options: { defaultRuntime?: EngineRuntime; forced?: EngineRuntime; capable?: boolean } = {},
+) {
+  return new EngineRuntimePolicy({
+    defaultRuntime: options.defaultRuntime ?? 'wasm',
+    override: () => options.forced ?? null,
+    wasmSupported: () => options.capable ?? true,
+  })
+}
+
+/** An engine whose workers are fakes; `failures` configures each worker created, in order. */
+function harness(
+  runtimes: EngineRuntimePolicy,
+  manifest = release(),
+  failures: (InitializeFailure | null)[] = [],
+) {
+  const workers: FakeWorker[] = []
+  const events: BrowserEngineEvent[] = []
+  const engine = new BrowserEngine(
+    (event) => events.push(event),
+    (url) => {
+      const worker = new FakeWorker(url)
+      worker.initializeFailure = failures[workers.length] ?? null
+      workers.push(worker)
+      return worker as unknown as Worker
+    },
+    {},
+    () => Promise.resolve(manifest),
+    () => null,
+    runtimes,
+  )
+  const fallbacks = () =>
+    events
+      .filter((event) => event.event === 'runtime-fallback')
+      .map((event) => {
+        const { from, to, stage } = event.data as EngineRuntimeFallback
+        return { from, to, stage }
+      })
+  const errors = () => events.filter((event) => event.event === 'error')
+  return { engine, workers, events, fallbacks, errors }
+}
+
+function storage(values: Record<string, string> = {}) {
+  return {
+    values,
+    getItem: (key: string) => values[key] ?? null,
+    setItem: (key: string, value: string) => {
+      values[key] = value
+    },
+    removeItem: (key: string) => {
+      delete values[key]
+    },
+  }
+}
+
+describe('engine runtime selection', () => {
+  it('keeps the CheerpJ default even when Wasm is available', () => {
+    expect(policy({ defaultRuntime: 'cheerpj' }).select(release()).runtime).toBe('cheerpj')
+  })
+
+  it('selects Wasm by default when the manifest has an entry and the browser validates it', () => {
+    expect(policy().select(release())).toMatchObject({
+      runtime: 'wasm',
+      forced: false,
+      entry: { worker: 'web/engine-wasm-worker.js' },
+    })
+  })
+
+  it('selects CheerpJ silently without a Wasm manifest entry, even when forced', () => {
+    expect(policy().select(release('none'))).toEqual({
+      runtime: 'cheerpj',
+      forced: false,
+      entry: { worker: 'web/engine-worker.js', startupAssets: release('none').startupAssets },
+    })
+    expect(policy({ forced: 'wasm' }).select(release('none')).runtime).toBe('cheerpj')
+  })
+
+  it('selects CheerpJ without the capability unless a tester forces Wasm', () => {
+    expect(policy({ capable: false }).select(release()).runtime).toBe('cheerpj')
+    expect(policy({ capable: false, forced: 'wasm' }).select(release())).toMatchObject({
+      runtime: 'wasm',
+      forced: true,
+    })
+    expect(policy({ forced: 'cheerpj' }).select(release())).toMatchObject({
+      runtime: 'cheerpj',
+      forced: true,
+    })
+  })
+
+  it('detects WasmGC with exception handling by validating a probe module', () => {
+    expect(wasmEngineSupported()).toBe(true)
+    expect(wasmEngineSupported({ validate: () => false })).toBe(false)
+    expect(
+      wasmEngineSupported({
+        validate: () => {
+          throw new Error('blocked')
+        },
+      }),
+    ).toBe(false)
+    expect(wasmEngineSupported({} as Pick<typeof WebAssembly, 'validate'>)).toBe(false)
+  })
+
+  it('reads the override from the tab query, then the device key, and ignores other values', () => {
+    const session = storage()
+    const local = storage({ [ENGINE_RUNTIME_STORAGE_KEY]: 'cheerpj' })
+    expect(engineRuntimeOverride({ search: '', session, local })).toBe('cheerpj')
+    expect(engineRuntimeOverride({ search: '?engine-runtime=wasm', session, local })).toBe('wasm')
+    // The tab keeps the query override after navigation drops it.
+    expect(engineRuntimeOverride({ search: '', session, local })).toBe('wasm')
+    expect(engineRuntimeOverride({ search: '?engine-runtime=auto', session, local })).toBe(
+      'cheerpj',
+    )
+    expect(
+      engineRuntimeOverride({ search: '?engine-runtime=jvm', session, local: storage() }),
+    ).toBeNull()
+    expect(
+      engineRuntimeOverride({
+        search: '',
+        session: undefined,
+        local: storage({ [ENGINE_RUNTIME_STORAGE_KEY]: 'fast' }),
+      }),
+    ).toBeNull()
+  })
+})
+
+describe('engine runtime fallback', () => {
+  it('runs a manifest without a Wasm entry exactly as before', async () => {
+    const legacy = harness(policy({ defaultRuntime: 'cheerpj' }), release('none'))
+    const withoutEntry = harness(policy(), release('none'))
+    for (const { engine } of [legacy, withoutEntry]) {
+      await engine.createMatch('a', 'b', 7, 'constructed', 'm')
+      engine.dispose()
+    }
+    const trace = ({ workers, events }: ReturnType<typeof harness>) => ({
+      urls: workers.map((worker) => worker.url),
+      commands: workers.flatMap((worker) => worker.commands.map((command) => command.type)),
+      events: events.map((event) => event.event),
+    })
+    expect(trace(withoutEntry)).toEqual(trace(legacy))
+    expect(trace(legacy).urls).toEqual([CHEERPJ_URL])
+    expect(withoutEntry.engine.engineRuntime).toBe('cheerpj')
+  })
+
+  for (const [name, manifest, failure, stage] of [
+    ['worker load', release(), 'worker-error', 'worker-load'],
+    ['manifest', release('missing-worker'), null, 'manifest'],
+    ['module compile', release(), { stages: [] }, 'module-compile'],
+    [
+      'catalog init',
+      release(),
+      { stages: ['runtime-ready', 'catalog-download-start'] },
+      'catalog-init',
+    ],
+  ] as const) {
+    it(`retries a ${name} failure on CheerpJ without reporting an engine error`, async () => {
+      const runtimes = policy()
+      const { engine, workers, fallbacks, errors, events } = harness(runtimes, manifest, [failure])
+
+      const match = await engine.createMatch('a', 'b', 7, 'constructed', 'm')
+
+      expect(match.matchId).toBe('m')
+      expect(workers.map((worker) => worker.url).at(-1)).toBe(CHEERPJ_URL)
+      expect(workers.slice(0, -1).every((worker) => worker.terminated)).toBe(true)
+      expect(fallbacks()).toEqual([{ from: 'wasm', to: 'cheerpj', stage }])
+      expect(errors()).toEqual([])
+      expect(engine.engineRuntime).toBe('cheerpj')
+      expect(events.find((event) => event.event === 'engine-recycled')?.data).toMatchObject({
+        reason: 'fallback',
+        runtime: 'cheerpj',
+      })
+      engine.dispose()
+    })
+  }
+
+  it('falls back once: a failed CheerpJ retry reports the failure', async () => {
+    const { engine, workers, fallbacks, errors } = harness(policy(), release(), [
+      { stages: [] },
+      { stages: [] },
+    ])
+
+    expect(await engine.createMatch('a', 'b', 7).catch((error: unknown) => error)).toHaveProperty(
+      'message',
+      'start failed',
+    )
+
+    expect(workers.map((worker) => worker.url)).toEqual([WASM_URL, CHEERPJ_URL])
+    expect(fallbacks()).toHaveLength(1)
+    expect(errors()).toHaveLength(1)
+    engine.dispose()
+  })
+
+  it('keeps CheerpJ for the rest of the page session after a fallback', async () => {
+    const runtimes = policy()
+    const first = harness(runtimes, release(), [{ stages: [] }])
+    await first.engine.createMatch('a', 'b', 7)
+    first.engine.dispose()
+
+    const next = harness(runtimes)
+    await next.engine.createMatch('a', 'b', 7)
+
+    expect(next.workers.map((worker) => worker.url)).toEqual([CHEERPJ_URL])
+    expect(runtimes.select(release()).runtime).toBe('cheerpj')
+    next.engine.dispose()
+  })
+
+  it('does not treat a deck rejection as a Wasm failure', async () => {
+    const runtimes = policy()
+    const { engine, workers, fallbacks } = harness(runtimes)
+    await engine.createMatch('a', 'b', 7)
+    workers[0]!.rejectNextStart = true
+
+    expect(await engine.createMatch('a', 'b', 7).catch((error: unknown) => error)).toBeInstanceOf(
+      BrowserDeckRejected,
+    )
+    await engine.createMatch('a', 'b', 7)
+
+    expect(workers.map((worker) => worker.url)).toEqual([WASM_URL])
+    expect(fallbacks()).toEqual([])
+    expect(runtimes.select(release()).runtime).toBe('wasm')
+    engine.dispose()
+  })
+
+  it('never falls back from a forced Wasm runtime', async () => {
+    const runtimes = policy({ defaultRuntime: 'cheerpj', forced: 'wasm' })
+    const { engine, workers, fallbacks, errors } = harness(runtimes, release(), [{ stages: [] }])
+
+    expect(await engine.createMatch('a', 'b', 7).catch((error: unknown) => error)).toHaveProperty(
+      'message',
+      'start failed',
+    )
+
+    expect(workers.map((worker) => worker.url)).toEqual([WASM_URL])
+    expect(fallbacks()).toEqual([])
+    expect(errors()).toHaveLength(1)
+    engine.dispose()
+  })
+
+  it('switches new engines to CheerpJ after the second Wasm failure in a match', async () => {
+    const runtimes = policy()
+    const { engine, workers, fallbacks, errors } = harness(runtimes)
+    const failMatch = async (worker: FakeWorker) => {
+      worker.emit('match-error', JSON.stringify(['m', 'engine fault']))
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    await engine.createMatch('a', 'b', 7, 'constructed', 'm')
+    await failMatch(workers[0]!)
+
+    expect(errors()).toHaveLength(1)
+    expect(fallbacks()).toEqual([])
+    expect(runtimes.select(release()).runtime).toBe('wasm')
+
+    // The recovery or next game runs on a fresh Wasm worker; its failure is the second.
+    await engine.createMatch('a', 'b', 7, 'constructed', 'm')
+    await failMatch(workers[1]!)
+
+    expect(workers.map((worker) => worker.url)).toEqual([WASM_URL, WASM_URL])
+    expect(errors()).toHaveLength(2)
+    expect(fallbacks()).toEqual([{ from: 'wasm', to: 'cheerpj', stage: 'match' }])
+    await engine.createMatch('a', 'b', 7, 'constructed', 'm')
+    expect(workers.at(-1)!.url).toBe(CHEERPJ_URL)
+    engine.dispose()
+  })
+})

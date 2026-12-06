@@ -16,6 +16,14 @@ import {
   type BrowserRelease,
 } from './browser-release'
 import {
+  engineRuntimePolicy,
+  fallbackStage,
+  type EngineFallbackStage,
+  type EngineRuntime,
+  type EngineRuntimePolicy,
+  type EngineRuntimeSelection,
+} from './browser-runtime'
+import {
   BrowserMatchSource,
   type BrowserEngineEvent,
   type BrowserMatchHost,
@@ -118,6 +126,14 @@ type BrowserEnginePolicy = {
 
 export type BrowserMatch = { matchId: string; source: BrowserMatchSource }
 
+/** Data of the `runtime-fallback` event: Wasm failed and the next worker runs on CheerpJ. */
+export type EngineRuntimeFallback = {
+  from: EngineRuntime
+  to: EngineRuntime
+  stage: EngineFallbackStage
+  failure: BrowserEngineFailure
+}
+
 /** Owns one browser JVM at a time and bounds its lifetime at match boundaries. */
 export class BrowserEngine implements BrowserMatchHost {
   private worker: Worker | null = null
@@ -150,6 +166,11 @@ export class BrowserEngine implements BrowserMatchHost {
   private lastStalledPath: string | undefined
   private readonly releaseProvider: () => Promise<BrowserRelease>
   private readonly warmupInProgress: () => Promise<unknown> | null
+  private readonly runtimes: EngineRuntimePolicy
+  private selection: EngineRuntimeSelection | null = null
+  /** The current worker answered `initialize`; until then a Wasm failure may fall back. */
+  private workerReady = false
+  private fallingBack = false
   releaseId = ''
 
   constructor(
@@ -158,7 +179,9 @@ export class BrowserEngine implements BrowserMatchHost {
     policy: BrowserEnginePolicy = {},
     releaseProvider?: () => Promise<BrowserRelease>,
     warmupInProgress: () => Promise<unknown> | null = browserWarmupInProgress,
+    runtimes: EngineRuntimePolicy = engineRuntimePolicy,
   ) {
+    this.runtimes = runtimes
     this.warmupInProgress = warmupInProgress
     this.onEvent = onEvent
     this.workerFactory = workerFactory
@@ -266,8 +289,14 @@ export class BrowserEngine implements BrowserMatchHost {
   async memory(): Promise<unknown> {
     return this.request('memory')
   }
+  /** The runtime of the current or last worker. */
+  get engineRuntime(): EngineRuntime | undefined {
+    return this.selection?.runtime
+  }
+
   diagnostics() {
     return {
+      runtime: this.selection?.runtime,
       generation: this.generation,
       matches: this.matches,
       maxMatchesPerWorker: this.policy.maxMatchesPerWorker,
@@ -383,7 +412,13 @@ export class BrowserEngine implements BrowserMatchHost {
   }
 
   private initialize(): Promise<void> {
-    this.initialization ??= this.releaseProvider()
+    this.initialization ??= this.startRuntime()
+    return this.initialization
+  }
+
+  /** Starts a worker on the selected runtime; a Wasm start that fails retries once on CheerpJ. */
+  private startRuntime(): Promise<void> {
+    return this.releaseProvider()
       .then((release) => {
         if (this.disposed) {
           throw new Error('Browser engine disposed')
@@ -396,21 +431,47 @@ export class BrowserEngine implements BrowserMatchHost {
       })
       .then((version) => {
         this.loadedCatalogVersion = String(version)
+        this.workerReady = true
       })
       .catch(async (error: unknown) => {
         this.fail(error instanceof Error ? error : new Error(String(error)))
         await this.failureCapture
+        if (this.fallingBack && !this.disposed) {
+          this.fallingBack = false
+          this.failure = null
+          this.recycleReason = 'fallback'
+          return this.startRuntime()
+        }
         throw this.failure ?? error
       })
-    return this.initialization
   }
 
   private createWorker(reason: string, release: BrowserRelease): void {
-    const workerAsset = release.assets.find((asset) => asset.path === 'web/engine-worker.js')
+    const selection = this.runtimes.select(release)
+    this.selection = selection
+    this.workerReady = false
+    this.lastStage = 'worker-create'
+    const workerAsset = release.assets.find((asset) => asset.path === selection.entry.worker)
     if (!workerAsset) {
-      throw new Error('Release worker asset is missing')
+      throw this.failureFor(
+        'Release worker asset is missing',
+        'worker-create',
+        'construction',
+        'asset',
+      )
     }
-    const worker = this.workerFactory(workerAsset.url)
+    let worker: Worker
+    try {
+      worker = this.workerFactory(workerAsset.url)
+    } catch (error) {
+      throw this.failureFor(
+        error instanceof Error ? error.message : String(error),
+        'worker-create',
+        'construction',
+        'worker',
+        error,
+      )
+    }
     this.lastStage = 'worker-created'
     this.runtimeVersion = undefined
     this.runtimeLoaderReady = false
@@ -574,7 +635,29 @@ export class BrowserEngine implements BrowserMatchHost {
       return
     }
     this.destroyWorker(error)
+    const selection = this.selection
+    if (selection && error instanceof BrowserEngineFailure) {
+      if (!this.workerReady && this.runtimes.canFallBack(selection)) {
+        // The pending start retries on CheerpJ; no match exists, so nothing has failed for the player.
+        this.runtimes.fallBack()
+        this.fallingBack = true
+        this.reportFallback(selection, fallbackStage(error.diagnostic), error)
+        return
+      }
+      if (this.workerReady && this.runtimes.noteFailure(selection)) {
+        this.reportFallback(selection, 'match', error)
+      }
+    }
     this.onEvent({ event: 'error', data: error, at: performance.now() })
+  }
+
+  private reportFallback(
+    selection: EngineRuntimeSelection,
+    stage: EngineFallbackStage,
+    failure: BrowserEngineFailure,
+  ): void {
+    const data: EngineRuntimeFallback = { from: selection.runtime, to: 'cheerpj', stage, failure }
+    this.onEvent({ event: 'runtime-fallback', data, at: performance.now() })
   }
 
   private receive(data: BrowserEngineEvent): void {

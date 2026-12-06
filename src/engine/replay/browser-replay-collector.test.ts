@@ -12,6 +12,7 @@ test('browser replay keeps ordered batches, responses, metadata, and launch cont
     seat2Deck: '99 Mountain\nCommander\n1 Zo-Zu the Punisher',
     frontendBuild: 'frontend-1',
     engineBuild: 'engine-1',
+    engineRuntime: 'wasm',
   })
 
   collector.incoming([{ type: 1, gameStateId: 1 }])
@@ -36,6 +37,7 @@ test('browser replay keeps ordered batches, responses, metadata, and launch cont
     matchId: 'browser-1',
     gameType: 'commander',
     seed: 42,
+    engineRuntime: 'wasm',
   })
   expect(bundle.batches).toEqual([{ messages: [{ type: 1, gameStateId: 1 }] }])
   expect(bundle.responses).toEqual([{ encoding: 'base64', payload: 'AQID' }])

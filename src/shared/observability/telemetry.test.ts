@@ -4,6 +4,7 @@ import {
   syncAnalyticsIdentity,
   trackGameStart,
   trackBrowserLifecycle,
+  trackEngineRuntimeFallback,
   trackJourney,
 } from './analytics'
 import { telemetry, UmamiTelemetrySink, type TelemetrySink } from './telemetry'
@@ -191,6 +192,7 @@ test('browser lifecycle joins attempt, match, account, format, and build identit
       deckId: 'deck-1',
       frontendBuild: 'frontend-1',
       engineBuild: 'engine-1',
+      engineRuntime: 'wasm',
       seed: 42,
     },
     { durationMs: 3210, cold: true },
@@ -210,6 +212,7 @@ test('browser lifecycle joins attempt, match, account, format, and build identit
         deck_id: 'deck-1',
         frontend_build: 'frontend-1',
         engine_build: 'engine-1',
+        engine_runtime: 'wasm',
         seed: 42,
         stage: 'match-started',
         duration_ms: 3210,
@@ -261,4 +264,47 @@ test('browser lifecycle carries bounded failure provenance', () => {
     runtime_fetch_path: '/4.3/jdk/lib.jar',
     runtime_fetch_status: 0,
   })
+})
+
+test('a runtime fallback names both runtimes, the failed stage and bounded failure provenance', () => {
+  const { events } = captureAnalytics(true)
+  const failure = Object.assign(new TypeError('module failed\n    at engine.wasm'), {
+    diagnostic: {
+      category: 'runtime' as const,
+      operation: 'initialize' as const,
+      kind: 'command-error' as const,
+      lastStage: 'worker-online' as const,
+    },
+  })
+
+  trackEngineRuntimeFallback(
+    { from: 'wasm', to: 'cheerpj', stage: 'module-compile', failure },
+    {
+      execution: 'browser',
+      attemptId: 'attempt-1',
+      matchId: 'browser-1',
+      gameType: 'constructed',
+      engineRuntime: 'wasm',
+    },
+  )
+  trackEngineRuntimeFallback({ from: 'wasm', to: 'cheerpj', stage: 'catalog-init', failure })
+
+  expect(events.map(({ name }) => name)).toEqual([
+    'engine-runtime-fallback',
+    'engine-runtime-fallback',
+  ])
+  expect(events[0]!.data).toMatchObject({
+    attempt_id: 'attempt-1',
+    match_id: 'browser-1',
+    engine_runtime: 'wasm',
+    from_runtime: 'wasm',
+    to_runtime: 'cheerpj',
+    failed_stage: 'module-compile',
+    operation: 'initialize',
+    kind: 'command-error',
+    last_stage: 'worker-online',
+    exception: 'TypeError',
+  })
+  expect(JSON.stringify(events)).not.toContain('module failed')
+  expect(events[1]!.data).not.toHaveProperty('attempt_id')
 })

@@ -1,0 +1,231 @@
+import type {
+  BrowserFailureDiagnostic,
+  BrowserFailureStage,
+  EngineRuntimeName,
+} from '@shared/observability/analytics'
+
+/** The two ways the browser can run the engine: a JVM in the browser, or the engine compiled to WasmGC. */
+export type EngineRuntime = EngineRuntimeName
+
+/** The runtime a build prefers when the browser and the release manifest allow it. */
+export const DEFAULT_ENGINE_RUNTIME: EngineRuntime = 'cheerpj'
+
+/** Internal override: `?engine-runtime=wasm|cheerpj|auto` for this tab, or the storage key on this device. */
+export const ENGINE_RUNTIME_PARAM = 'engine-runtime'
+export const ENGINE_RUNTIME_STORAGE_KEY = 'forgeweb:engine-runtime'
+
+/**
+ * Wasm failures in one page session after which new engines run on CheerpJ. The first failure
+ * keeps Wasm so the same-runtime recovery path is unchanged; a second suggests a runtime fault.
+ */
+const WASM_FAILURES_BEFORE_SWITCH = 2
+
+/** What one runtime needs from the release: its worker script and the files Play downloads first. */
+export type EngineRuntimeEntry = { worker: string; startupAssets: string[] }
+
+export type EngineRuntimeRelease = {
+  startupAssets: string[]
+  runtimes?: Partial<Record<EngineRuntime, EngineRuntimeEntry>>
+}
+
+export type EngineRuntimeSelection = {
+  runtime: EngineRuntime
+  entry: EngineRuntimeEntry
+  /** Chosen by the internal override; a forced runtime never falls back. */
+  forced: boolean
+}
+
+/** The stage a Wasm start failed at, as the fallback event reports it. */
+export type EngineFallbackStage =
+  'worker-load' | 'manifest' | 'module-compile' | 'catalog-init' | 'match'
+
+// Before the worker reports `runtime-ready`, it is still downloading, compiling and instantiating
+// its runtime; after it, a failure is in the engine's start or its catalog install.
+const MODULE_STAGES = new Set<BrowserFailureStage>([
+  'attempt',
+  'worker-create',
+  'worker-created',
+  'worker-online',
+  'initializing',
+  'release-ready',
+])
+
+/** Names the startup step a failed Wasm start reached, from the engine's failure diagnostic. */
+export function fallbackStage(
+  diagnostic: Pick<BrowserFailureDiagnostic, 'operation' | 'category' | 'lastStage'>,
+): EngineFallbackStage {
+  if (diagnostic.operation === 'worker-create' && diagnostic.category === 'asset') {
+    return 'manifest'
+  }
+  if (diagnostic.operation === 'worker-create' || diagnostic.operation === 'worker-load') {
+    return 'worker-load'
+  }
+  return MODULE_STAGES.has(diagnostic.lastStage) ? 'module-compile' : 'catalog-init'
+}
+
+export const CHEERPJ_WORKER = 'web/engine-worker.js'
+export const WASM_WORKER = 'web/engine-wasm-worker.js'
+
+/**
+ * Schema-2 manifests before runtime entries name only the CheerpJ worker and its startup set,
+ * and those top-level fields still describe CheerpJ for tabs that predate runtime entries.
+ */
+export function runtimeEntry(
+  release: EngineRuntimeRelease,
+  runtime: EngineRuntime,
+): EngineRuntimeEntry | null {
+  const entry = release.runtimes?.[runtime]
+  if (entry) {
+    return entry
+  }
+  return runtime === 'cheerpj'
+    ? { worker: CHEERPJ_WORKER, startupAssets: release.startupAssets }
+    : null
+}
+
+// A struct allocation (WasmGC) and a `try_table` catching a thrown tag (exnref exception
+// handling), the encodings the compiled engine uses. Validating it compiles and runs nothing.
+const WASM_ENGINE_PROBE = new Uint8Array([
+  0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x5f, 0x01, 0x7f, 0x00, 0x60,
+  0x00, 0x00, 0x03, 0x02, 0x01, 0x01, 0x0d, 0x03, 0x01, 0x00, 0x01, 0x0a, 0x16, 0x01, 0x14, 0x00,
+  0x41, 0x00, 0xfb, 0x00, 0x00, 0x1a, 0x02, 0x40, 0x1f, 0x40, 0x01, 0x00, 0x00, 0x00, 0x08, 0x00,
+  0x0b, 0x0b, 0x0b,
+])
+
+/** Whether this browser validates WasmGC with exception handling. */
+export function wasmEngineSupported(
+  wasm: Pick<typeof WebAssembly, 'validate'> | undefined = globalThis.WebAssembly,
+): boolean {
+  try {
+    return wasm?.validate(WASM_ENGINE_PROBE) === true
+  } catch {
+    return false
+  }
+}
+
+function parseRuntime(value: string | null | undefined): EngineRuntime | null {
+  return value === 'cheerpj' || value === 'wasm' ? value : null
+}
+
+type OverrideSources = {
+  search: string
+  session: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined
+  local: Pick<Storage, 'getItem'> | undefined
+}
+
+function browserOverrideSources(): OverrideSources {
+  const read = <T>(get: () => T): T | undefined => {
+    try {
+      return get()
+    } catch {
+      return undefined
+    }
+  }
+  return {
+    search: read(() => globalThis.location?.search) ?? '',
+    session: read(() => globalThis.sessionStorage),
+    local: read(() => globalThis.localStorage),
+  }
+}
+
+/**
+ * The internal override. The query parameter lasts for the tab, so it survives navigation;
+ * `auto` clears it. Otherwise the device's storage key applies. Unknown values are ignored.
+ */
+export function engineRuntimeOverride(
+  sources: OverrideSources = browserOverrideSources(),
+): EngineRuntime | null {
+  try {
+    const requested = new URLSearchParams(sources.search).get(ENGINE_RUNTIME_PARAM)
+    if (requested === 'auto') {
+      sources.session?.removeItem(ENGINE_RUNTIME_STORAGE_KEY)
+    } else if (parseRuntime(requested)) {
+      sources.session?.setItem(ENGINE_RUNTIME_STORAGE_KEY, requested!)
+    }
+    return (
+      parseRuntime(sources.session?.getItem(ENGINE_RUNTIME_STORAGE_KEY)) ??
+      parseRuntime(sources.local?.getItem(ENGINE_RUNTIME_STORAGE_KEY))
+    )
+  } catch {
+    return null
+  }
+}
+
+type EngineRuntimePolicyOptions = {
+  defaultRuntime?: EngineRuntime
+  override?: () => EngineRuntime | null
+  wasmSupported?: () => boolean
+}
+
+/** Chooses the runtime for each new worker and keeps CheerpJ once Wasm has failed this page session. */
+export class EngineRuntimePolicy {
+  private readonly defaultRuntime: EngineRuntime
+  private readonly override: () => EngineRuntime | null
+  private readonly wasmSupported: () => boolean
+  private supported: boolean | null = null
+  private wasmFailures = 0
+  private fellBack = false
+
+  constructor({
+    defaultRuntime = DEFAULT_ENGINE_RUNTIME,
+    override = engineRuntimeOverride,
+    wasmSupported = wasmEngineSupported,
+  }: EngineRuntimePolicyOptions = {}) {
+    this.defaultRuntime = defaultRuntime
+    this.override = override
+    this.wasmSupported = wasmSupported
+  }
+
+  /**
+   * A forced runtime skips the capability check, so a tester sees its failure. Without a usable
+   * manifest entry, or for an unforced Wasm the browser cannot validate, CheerpJ runs silently.
+   */
+  select(release: EngineRuntimeRelease): EngineRuntimeSelection {
+    const forced = this.override()
+    const cheerpj = { runtime: 'cheerpj' as const, entry: runtimeEntry(release, 'cheerpj')! }
+    const wasm = runtimeEntry(release, 'wasm')
+    if (forced) {
+      return forced === 'wasm' && wasm
+        ? { runtime: 'wasm', entry: wasm, forced: true }
+        : { ...cheerpj, forced: forced === 'cheerpj' }
+    }
+    if (this.defaultRuntime === 'wasm' && wasm && !this.fellBack && this.capable()) {
+      return { runtime: 'wasm', entry: wasm, forced: false }
+    }
+    return { ...cheerpj, forced: false }
+  }
+
+  /** Whether a failed start on this selection retries on CheerpJ. */
+  canFallBack(selection: EngineRuntimeSelection): boolean {
+    return selection.runtime === 'wasm' && !selection.forced && !this.fellBack
+  }
+
+  /** Every later selection in this page session is CheerpJ. */
+  fallBack(): void {
+    this.fellBack = true
+  }
+
+  /**
+   * Counts a failure after Wasm started. Returns true when it switches the page session to
+   * CheerpJ, which applies to the next worker; the failed game keeps its recovery flow.
+   */
+  noteFailure(selection: EngineRuntimeSelection): boolean {
+    if (!this.canFallBack(selection)) {
+      return false
+    }
+    this.wasmFailures += 1
+    if (this.wasmFailures < WASM_FAILURES_BEFORE_SWITCH) {
+      return false
+    }
+    this.fallBack()
+    return true
+  }
+
+  private capable(): boolean {
+    this.supported ??= this.wasmSupported()
+    return this.supported
+  }
+}
+
+/** The page session's runtime policy, shared by every engine and the lobby warmup. */
+export const engineRuntimePolicy = new EngineRuntimePolicy()

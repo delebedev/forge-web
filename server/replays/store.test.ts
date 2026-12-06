@@ -344,6 +344,7 @@ describe('legacy snapshots', () => {
         seat2Deck: null,
         frontendBuild: null,
         engineBuild: null,
+        engineRuntime: null,
         deviceId: null,
         accountId: null,
       },

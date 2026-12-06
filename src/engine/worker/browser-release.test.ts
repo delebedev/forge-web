@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { warmBrowserRelease } from './browser-release'
+import { resetBrowserReleaseForTest, warmBrowserRelease } from './browser-release'
+import { EngineRuntimePolicy } from './browser-runtime'
 
 const originalFetch = globalThis.fetch
 afterEach(() => {
@@ -50,4 +51,64 @@ it('retries a failed manifest before sharing a verified startup warmup', async (
     '/browser-engine/release.json',
     '/browser-engine/release.json',
   ])
+})
+
+it('warms only the startup set of the runtime the next engine selects', async () => {
+  resetBrowserReleaseForTest()
+  const files = new Map(
+    ['engine-worker.js', 'runtime.jar', 'engine-wasm-worker.js', 'engine.wasm'].map((name) => {
+      const content = new TextEncoder().encode(name)
+      return [name, { content, sha256: createHash('sha256').update(content).digest('hex') }]
+    }),
+  )
+  const asset = (path: string) => {
+    const file = files.get(path.split('/').at(-1)!)!
+    const url = `/browser-engine/objects/${file.sha256}/${path.split('/').at(-1)}`
+    return { path, url, bytes: file.content.byteLength, sha256: file.sha256 }
+  }
+  const requests: string[] = []
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = String(input)
+    requests.push(url)
+    if (url.endsWith('release.json')) {
+      return Response.json({
+        schemaVersion: 2,
+        releaseId: 'release',
+        startupAssets: ['web/engine-worker.js', 'lib/runtime.jar'],
+        runtimes: {
+          cheerpj: {
+            worker: 'web/engine-worker.js',
+            startupAssets: ['web/engine-worker.js', 'lib/runtime.jar'],
+          },
+          wasm: {
+            worker: 'web/engine-wasm-worker.js',
+            startupAssets: ['web/engine-wasm-worker.js', 'wasm/engine.wasm'],
+          },
+          future: { worker: 'web/other.js', startupAssets: [] },
+        },
+        assets: [
+          'web/engine-worker.js',
+          'lib/runtime.jar',
+          'web/engine-wasm-worker.js',
+          'wasm/engine.wasm',
+        ].map(asset),
+      })
+    }
+    return new Response(files.get(url.split('/').at(-1)!)!.content)
+  }) as typeof fetch
+  const runtimes = new EngineRuntimePolicy({
+    defaultRuntime: 'wasm',
+    override: () => null,
+    wasmSupported: () => true,
+  })
+
+  await warmBrowserRelease(new AbortController().signal, runtimes)
+
+  expect(
+    requests
+      .slice(1)
+      .map((url) => url.split('/').at(-1))
+      .sort(),
+  ).toEqual(['engine-wasm-worker.js', 'engine.wasm'])
+  resetBrowserReleaseForTest()
 })

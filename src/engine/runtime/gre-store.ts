@@ -70,6 +70,7 @@ import {
   trackGameStart,
   trackTurnMilestone,
   trackBrowserLifecycle,
+  type EngineRuntimeName,
   type GameMode,
 } from '@shared/observability/analytics'
 import { telemetry } from '@shared/observability/telemetry'
@@ -95,6 +96,7 @@ type GameAnalyticsContext = {
   attemptId?: string
   frontendBuild?: string
   engineBuild?: string
+  engineRuntime?: EngineRuntimeName
   seed?: number
 }
 
@@ -110,6 +112,7 @@ function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
     attemptId: config.attemptId,
     frontendBuild: config.frontendBuild,
     engineBuild: config.engineBuild,
+    engineRuntime: config.engineRuntime,
     seed: config.seed,
   }
 }
@@ -843,6 +846,7 @@ export class GreStore {
         this.analyticsContext?.execution === 'browser' ? undefined : this.backendRelease,
       frontend_build: this.analyticsContext?.frontendBuild,
       engine_build: this.analyticsContext?.engineBuild,
+      engine_runtime: this.analyticsContext?.engineRuntime,
     }
   }
 
@@ -1249,6 +1253,7 @@ export class GreStore {
           deckId: this.analyticsContext.deckId,
           frontendBuild: this.analyticsContext.frontendBuild,
           engineBuild: this.analyticsContext.engineBuild,
+          engineRuntime: this.analyticsContext.engineRuntime,
           seed: this.analyticsContext.seed,
         })
       }
