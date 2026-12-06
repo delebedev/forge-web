@@ -1,6 +1,10 @@
 import { afterEach, expect, it } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { resetBrowserReleaseForTest, warmBrowserRelease } from './browser-release'
+import {
+  getBrowserRelease,
+  resetBrowserReleaseForTest,
+  warmBrowserRelease,
+} from './browser-release'
 import { EngineRuntimePolicy } from './browser-runtime'
 
 const originalFetch = globalThis.fetch
@@ -110,5 +114,47 @@ it('warms only the startup set of the runtime the next engine selects', async ()
       .map((url) => url.split('/').at(-1))
       .sort(),
   ).toEqual(['engine-wasm-worker.js', 'engine.wasm'])
+  resetBrowserReleaseForTest()
+})
+
+it('ignores malformed and unknown runtime entries and warms the CheerpJ set', async () => {
+  resetBrowserReleaseForTest()
+  const content = new TextEncoder().encode('runtime')
+  const sha256 = createHash('sha256').update(content).digest('hex')
+  const requests: string[] = []
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = String(input)
+    requests.push(url)
+    return url.endsWith('release.json')
+      ? Response.json({
+          schemaVersion: 2,
+          releaseId: 'release',
+          startupAssets: ['lib/runtime.jar'],
+          runtimes: {
+            cheerpj: 'web/engine-worker.js',
+            wasm: { worker: 'web/engine-wasm-worker.js' },
+            future: { worker: 'web/other.js', startupAssets: [] },
+          },
+          assets: [
+            {
+              path: 'lib/runtime.jar',
+              url: `/browser-engine/objects/${sha256}/runtime.jar`,
+              bytes: content.byteLength,
+              sha256,
+            },
+          ],
+        })
+      : new Response(content)
+  }) as typeof fetch
+  const runtimes = new EngineRuntimePolicy({
+    defaultRuntime: 'wasm',
+    override: () => null,
+    wasmSupported: () => true,
+  })
+
+  expect((await getBrowserRelease()).runtimes).toEqual({})
+  await warmBrowserRelease(new AbortController().signal, runtimes)
+
+  expect(requests.slice(1)).toEqual([`/browser-engine/objects/${sha256}/runtime.jar`])
   resetBrowserReleaseForTest()
 })

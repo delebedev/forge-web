@@ -120,6 +120,7 @@ export function reportDiagnostic(
       ) {
         scope.setTags({
           engine_build: undefined,
+          engine_runtime: undefined,
           backend_release: undefined,
           replay_state: undefined,
           replay_ack_seq: undefined,

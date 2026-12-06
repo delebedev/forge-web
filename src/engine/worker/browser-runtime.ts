@@ -64,7 +64,6 @@ export function fallbackStage(
 }
 
 export const CHEERPJ_WORKER = 'web/engine-worker.js'
-export const WASM_WORKER = 'web/engine-wasm-worker.js'
 
 /**
  * Schema-2 manifests before runtime entries name only the CheerpJ worker and its startup set,

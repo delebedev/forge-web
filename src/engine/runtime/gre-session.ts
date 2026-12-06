@@ -56,7 +56,11 @@ function randomBrowserSeed(): number {
   return values[0]! % 2_147_483_648
 }
 
-function browserIdentity(config: GreStartConfig): GreStartConfig {
+/** A new attempt's identity; its runtime is unknown until its engine selects one. */
+function browserIdentity({
+  engineRuntime: _engineRuntime,
+  ...config
+}: GreStartConfig): GreStartConfig {
   return {
     ...config,
     execution: 'browser',

@@ -1,6 +1,5 @@
 import { z } from 'zod'
-import { BrowserEngine, type EngineRuntimeFallback } from '@engine/worker/browser-engine'
-import { trackEngineRuntimeFallback } from '@shared/observability/analytics'
+import { BrowserEngine, trackRuntimeFallbackEvent } from '@engine/worker/browser-engine'
 
 const DraftStateSchema = z.object({
   packNumber: z.number().int(),
@@ -40,12 +39,7 @@ type LimitedWorker = Pick<BrowserEngine, 'catalogVersion' | 'limited' | 'dispose
  * release once no command runs, when the worker itself fails, or when idle.
  */
 export function createLimitedEngine(
-  create: () => LimitedWorker = () =>
-    new BrowserEngine((event) => {
-      if (event.event === 'runtime-fallback') {
-        trackEngineRuntimeFallback(event.data as EngineRuntimeFallback)
-      }
-    }),
+  create: () => LimitedWorker = () => new BrowserEngine(trackRuntimeFallbackEvent),
 ): LimitedEngine {
   let engine: LimitedWorker | null = null
   let idle: ReturnType<typeof setTimeout> | null = null

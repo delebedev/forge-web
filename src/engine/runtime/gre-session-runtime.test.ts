@@ -121,3 +121,16 @@ it('names the runtime on the match start, failure event and failure report', asy
     store.clear()
   }
 })
+
+it('starts a new attempt without the previous attempt runtime', async () => {
+  const { store } = session(false)
+  try {
+    await store.connectBrowser(store.config!)
+    expect(store.config?.engineRuntime).toBe('wasm')
+    // The next attempt names its runtime once its engine connects it.
+    expect(await store.playAgain()).toBe(true)
+    expect(store.config?.engineRuntime).toBeUndefined()
+  } finally {
+    store.clear()
+  }
+})

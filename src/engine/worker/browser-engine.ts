@@ -1,4 +1,5 @@
 import { isRecord } from '@engine/state/gre-state'
+import { trackEngineRuntimeFallback } from '@shared/observability/analytics'
 import type {
   BrowserFailureCategory,
   BrowserFailureDiagnostic,
@@ -134,7 +135,20 @@ export type EngineRuntimeFallback = {
   failure: BrowserEngineFailure
 }
 
-/** Owns one browser JVM at a time and bounds its lifetime at match boundaries. */
+/**
+ * Reports a Wasm fallback for an engine that runs outside a game, such as limited or puzzle
+ * validation, and ignores its other events.
+ */
+export function trackRuntimeFallbackEvent(event: BrowserEngineEvent): void {
+  if (event.event === 'runtime-fallback') {
+    trackEngineRuntimeFallback(event.data as EngineRuntimeFallback)
+  }
+}
+
+/**
+ * Owns one engine worker at a time, on the runtime `EngineRuntimePolicy` selects, and bounds its
+ * lifetime at match boundaries.
+ */
 export class BrowserEngine implements BrowserMatchHost {
   private worker: Worker | null = null
   private readonly workerFactory: (url: string) => Worker
