@@ -39,6 +39,7 @@ import { NonHandActionRail, nonHandActionEntries } from '../../NonHandActionRail
 import { OppHandFan } from '../../OppHandFan'
 import { PhaseRail } from '../../PhaseRail'
 import { PlayerPlate } from '../../PlayerPlate'
+import { thinkingInputOf, useOpponentThinking } from '../../opponent-thinking'
 import { StackPanel, stackTargetNames } from '../../StackPanel'
 import { ZoneMotionLayer } from '../../ZoneMotionLayer'
 import type { ZoneViewerSource } from '../../types'
@@ -238,6 +239,7 @@ export function Board({
   const motionFor = (instanceId: number): PresentationMotionKind | undefined =>
     board.presentation?.hints.find((hint) => hint.affectedIds.includes(instanceId))?.kind
   const turnMotion = board.presentation?.hints.some((hint) => hint.kind === 'turn')
+  const thinking = useOpponentThinking(thinkingInputOf(board, interactive && !replay))
   const canEndMatch =
     interactive &&
     Boolean(board.currentMatchId) &&
@@ -913,18 +915,9 @@ export function Board({
 
       <CardPreview card={hoveredCard} hideCardArt={view.hideCardArt} replay={replay} />
       {interactive && !board.gameOver && !board.prompt && (
-        <div className={styles.priorityStatus} role="status">
-          {!board.connected
-            ? 'Connection interrupted. Game actions are paused.'
-            : board.presentation?.lagging
-              ? 'Catching up…'
-              : board.canPass
-                ? canRespond && board.stack.length > 0
-                  ? 'You may respond'
-                  : 'Your priority'
-                : board.prioritySeatId === board.opponentSeatId
-                  ? 'Waiting for opponent'
-                  : 'Waiting for the game'}
+        <div className={cx(styles.priorityStatus, thinking && styles.thinking)} role="status">
+          {thinking && <span className={styles.thinkingMark} aria-hidden="true" />}
+          {priorityStatusText(board, canRespond, thinking)}
         </div>
       )}
 
@@ -1012,6 +1005,23 @@ export function CardActionChooser({
 
 function actionsForCard(actions: LegalAction[], instanceId: number): LegalAction[] {
   return actions.filter((action) => action.instanceId === instanceId)
+}
+
+/** The status line under the decision column; thinking replaces catch-up text once shown. */
+function priorityStatusText(board: BoardSnapshot, canRespond: boolean, thinking: string | null) {
+  if (!board.connected) {
+    return 'Connection interrupted. Game actions are paused.'
+  }
+  if (thinking) {
+    return thinking
+  }
+  if (board.presentation?.lagging) {
+    return 'Catching up…'
+  }
+  if (!board.canPass) {
+    return ''
+  }
+  return canRespond && board.stack.length > 0 ? 'You may respond' : 'Your priority'
 }
 
 function creatureLaneStyle(count: number): CSSProperties {

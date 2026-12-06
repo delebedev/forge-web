@@ -782,6 +782,27 @@ export function interruptedBoard(): BoardSnapshot {
   return { ...midgameBoard(), connected: false, status: 'disconnected' }
 }
 
+/** The opponent's main phase with nothing offered to the viewer: the engine is deciding. */
+export function opponentDecidingBoard(): BoardSnapshot {
+  const board = midgameBoard()
+  const opponentSeatId = board.opponentSeatId
+  return {
+    ...board,
+    activeSeatId: opponentSeatId,
+    prioritySeatId: opponentSeatId,
+    decisionSeatId: opponentSeatId,
+    viewer: { ...board.viewer, hasPriority: false, isActive: false },
+    opponent: { ...board.opponent!, hasPriority: true, isActive: true },
+    stack: [],
+    stackCount: 0,
+    targetArrows: [],
+    legalActions: [],
+    nonHandActionCards: [],
+    canPass: false,
+    prompt: null,
+  }
+}
+
 export function outcomeBoard(): BoardSnapshot {
   return {
     ...midgameBoard(),
