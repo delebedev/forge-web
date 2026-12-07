@@ -59,6 +59,8 @@ declare const styles: {
   readonly "statusCluster": string
   readonly "supportCompact": string
   readonly "targetSelected": string
+  readonly "thinking": string
+  readonly "thinkingMark": string
   readonly "zone": string
   readonly "zones": string
 }

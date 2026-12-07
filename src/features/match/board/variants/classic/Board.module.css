@@ -60,6 +60,10 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 .resourceNote { color: var(--muted); font-size: 11px; }
 .priorityStatus { position: absolute; right: 24px; bottom: 130px; width: 210px; text-align: right; color: var(--muted); font-size: 12px; }
 .arenaBoard[data-has-priority='true'] .priorityStatus { color: var(--accent); }
+.priorityStatus.thinking { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.thinkingMark { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: thinking-pulse 1.4s ease-in-out infinite; }
+@keyframes thinking-pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .thinkingMark { animation: none; } }
 .centerBoard { position: relative; display: flex; flex-direction: column; justify-content: center; justify-self: center; gap: 16px; width: min(calc(100% - var(--decision-space) - 56px), 1180px); min-width: 0; min-height: 0; margin: 92px 0 calc(var(--hand-ideal-w) * 1.23 + 55px); transform: translateX(calc(var(--decision-space) * -.5)); }
 .centerBoard.dragging { background: #efeee808; outline: 1px dashed var(--accent); outline-offset: 8px; }
 .centerBoard.dragging::after { content: 'Drop to play'; position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); color: var(--ink); font-size: 14px; pointer-events: none; }
