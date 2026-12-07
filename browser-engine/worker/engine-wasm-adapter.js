@@ -5,11 +5,11 @@
 // `TeaVM.wasmGC.load(bytes)` loads the module from its uncompressed bytes, rejecting a module
 // the browser cannot compile. Its exports: `main([])`, called once to start the runtime;
 // `setListener((event, data) => ...)`, both strings, with CheerpJ's event names plus
-// `ai-timeout`; synchronous `addFile(path, bytes)`, `removeFile(path)` and
-// `failureDiagnostic()`, which answers the snapshot JSON; and one export per facade command,
-// with CheerpJ's arguments, answering a promise of a string: `""` for a failure it has reported
-// as `error`. `start` takes a trailing `aiTimeoutSeconds`, 0 for Forge's default. A command
-// promise rejects only when the module itself fails (a trap).
+// `ai-timeout`; synchronous `addFile(path, bytes)`, with the bytes as a string of one char per
+// byte, `removeFile(path)` and `failureDiagnostic()`, which answers the snapshot JSON; and one
+// export per facade command, with CheerpJ's arguments, answering a promise of a string: `""`
+// for a failure it has reported as `error`. `start` takes a trailing `aiTimeoutSeconds`, 0 for
+// Forge's default. A command promise rejects only when the module itself fails (a trap).
 //
 // `instantiateEngine(moduleBytes, emit)` loads and starts the module, routes its events to
 // `emit(event, data)`, and answers the engine facade described in `engine-worker-common.js`,
@@ -37,6 +37,18 @@ const WASM_COMMANDS = [
   'memory',
 ]
 
+/**
+ * The module's `addFile` takes a file's bytes as a string of one char per byte: the module copies a
+ * string in bulk, but reads a typed array one element at a time.
+ */
+function binaryString(bytes) {
+  const parts = []
+  for (let offset = 0; offset < bytes.length; offset += 32768) {
+    parts.push(String.fromCharCode.apply(null, bytes.subarray(offset, offset + 32768)))
+  }
+  return parts.join('')
+}
+
 async function instantiateEngine(moduleBytes, emit) {
   if (typeof globalThis.TeaVM?.wasmGC?.load !== 'function') {
     throw new Error('The Wasm engine loader did not define TeaVM')
@@ -48,7 +60,7 @@ async function instantiateEngine(moduleBytes, emit) {
   // so every later command fails with the same cause instead of entering a broken module.
   let trap = null
   const facade = {
-    addFile: (path, bytes) => engine.addFile(path, bytes),
+    addFile: (path, bytes) => engine.addFile(path, binaryString(bytes)),
     removeFile: (path) => engine.removeFile(path),
     failureDiagnostic: () => engine.failureDiagnostic(),
   }

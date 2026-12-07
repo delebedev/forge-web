@@ -178,9 +178,12 @@ adapter's order is correct and the reverse would be too.
 `load` rejects when the browser cannot compile the module (no WasmGC, exnref
 or string builtins), which is a module failure before `runtime-ready`.
 
-Files: `engine.addFile(path, bytes)` copies a `Uint8Array` into the module's
-in-memory file system and returns nothing; `engine.removeFile(path)` deletes
-one. The worker adds the catalog archive, the index and the card-name list
+Files: `engine.addFile(path, bytes)` writes a file into the module's in-memory
+file system and returns nothing. `bytes` is a string of one char per byte (0 to
+255), not a `Uint8Array`: the module copies a string in one go through the JS
+string builtins, but reads a typed array one element at a time, which took
+3.6 s per 16 MB in Firefox. The adapter converts. `engine.removeFile(path)`
+deletes one. The worker adds the catalog archive, the index and the card-name list
 under `/str/`, as the CheerpJ worker does, and removes them after
 `initialize`. The engine reads no other file and makes no network request.
 

@@ -16,7 +16,8 @@ type Listener = (event: string, data: string) => void
 
 export interface WasmEngine {
   setListener(listener: Listener): void
-  addFile(path: string, bytes: Uint8Array): void
+  /** `bytes`: one char per byte, as the browser adapter passes them. */
+  addFile(path: string, bytes: string): void
   removeFile(path: string): void
   failureDiagnostic(): string
   semanticsCanary(): string
@@ -105,7 +106,10 @@ export class NodeEngine {
       cardNames: ['/str/cardsfolder.index', manifest.cardNames],
     } as const
     for (const [virtual, entry] of Object.values(files)) {
-      exports.addFile(virtual, catalogFile(catalogDir, entry.file, entry.sha256))
+      exports.addFile(
+        virtual,
+        Buffer.from(catalogFile(catalogDir, entry.file, entry.sha256)).toString('latin1'),
+      )
     }
     let failure = ''
     node.onEvent = (event, data) => {
