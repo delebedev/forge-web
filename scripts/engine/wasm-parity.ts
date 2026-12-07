@@ -43,8 +43,8 @@ const games = readFileSync(path.join(jvm, 'games.tsv'), 'utf8')
     return { name, seed: Number(seed), deck1, deck2, gameType }
   })
 
-// The module writes the engine's warnings to standard output (console.log) and its errors to standard error
-// (console.error), as the page sees them. Every game runs in this one module, as a player's games run in one
+// The module writes Leyline's slf4j warnings to standard output (console.log) and its slf4j errors to standard
+// error (console.error), as the page sees them; Forge's tinylog writes both to console.log. Every game runs in this one module, as a player's games run in one
 // worker, so a report logged while a game runs fails that game: a game loop that outlives its game's shutdown
 // (a warning), and a warning that reached console.error, where the page would count it as an error.
 const survivors: string[] = []
