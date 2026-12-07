@@ -418,7 +418,9 @@ test('module progress is throttled and ends with the whole module', async () => 
 })
 
 test('a module the server delivered inflated reports the inflated size as its total', async () => {
-  const worker = await wasmWorker({ inflatedDelivery: true, chunkBytes: 512 })
+  // Chunks smaller than the stored size, so the first report comes before loading passes it.
+  expect(gzipSync(RAW_MODULE).byteLength).toBeGreaterThan(8)
+  const worker = await wasmWorker({ inflatedDelivery: true, chunkBytes: 8 })
 
   expect((await worker.initialize())?.result).toBe('catalog-1')
   const progress = worker.events.filter((e) => e.event === 'module-progress')
