@@ -25,7 +25,8 @@ mkdirSync(out, { recursive: true })
 const AI_LIMIT_SECONDS = 600
 const LOW_AI_LIMIT_SECONDS = 1
 const FRAMES_AFTER_AI_TIMEOUT = 20
-// The host fails a match whose heartbeat goes unanswered; no game may hold the event loop this long.
+// The host fails a match after 60 s without a heartbeat answer (HEARTBEAT_TIMEOUT_MS in browser-engine.ts) and
+// sends one every 10 s; the gate holds the module to one heartbeat interval, a margin under that timeout.
 const MAX_BUSY_MS = 10_000
 
 const node = await NodeEngine.load(values.module!, values.catalog!)

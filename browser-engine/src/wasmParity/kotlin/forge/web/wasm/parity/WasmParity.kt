@@ -39,6 +39,7 @@ import kotlin.system.exitProcess
  *
  * Files per game: `<name>.frames` (one base64 frame per line) and `<name>.inputs` (`afterFrames<TAB>base64`).
  * The Wasm side adds `<name>.outcome` (`completed`, or what went wrong, then any `ai-timeout` events).
+ * For an [AI_LIMIT] row both sides also write `<name>.timeouts`, one `ai-timeout` payload per line.
  */
 fun main(args: Array<String>) {
     when (args.firstOrNull()) {

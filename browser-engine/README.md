@@ -152,10 +152,12 @@ that speaks the protocol in `worker/engine-worker-common.js`:
   without a new state while the player has nothing to do. Heartbeat replies
   need the worker's event loop, so the engine must yield to it at least every
   60 s, even when one AI decision takes 10 s or more. The Wasm module runs on
-  the worker's own thread and returns to its event loop at least every 100 ms
-  while the engine has work, at frames and at the AI's deadline checks (see
-  "Yielding" under the module interface); the parity gate fails a game that
-  holds it for more than 10 s.
+  the worker's own thread. It returns to its event loop once it has held it for
+  100 ms, checked at each frame and each of the AI's deadline checks (see
+  "Yielding" under the module interface); a stretch with neither still runs to
+  its end, and a `failure-diagnostic` that arrives during it may be recorded as
+  timed out. The parity gate fails a game that holds the event loop for more
+  than 10 s.
   `failure-diagnostic` must answer within 1 s or is recorded as timed out.
 
 ### Wasm module interface
