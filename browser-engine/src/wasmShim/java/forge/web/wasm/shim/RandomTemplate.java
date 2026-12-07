@@ -1,5 +1,11 @@
 package forge.web.wasm.shim;
-/** Template whose nextInt(int) body (the JDK legacy algorithm) is copied into TeaVM's TRandom. Never instantiated. */
+/**
+ * Template whose nextInt(int) body (the JDK legacy algorithm) is copied into TeaVM's TRandom. Never instantiated.
+ *
+ * <p>The body is the algorithm that the API documentation of {@code java.util.Random.nextInt(int)} specifies,
+ * as OpenJDK 17 implements it (GNU General Public License, version 2 only, with the Classpath Exception;
+ * see {@code openjdk/NOTICE.md} beside this package).
+ */
 class RandomTemplate extends java.util.Random {
     @Override public int nextInt(int bound) {
         if (bound <= 0) throw new IllegalArgumentException("bound must be positive");
