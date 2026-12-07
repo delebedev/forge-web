@@ -50,7 +50,7 @@ monitor, which cooperative threads (TeaVM's async mode) turn into a yield.
 
 | Class | Reason |
 |---|---|
-| `org.slf4j.LoggerFactory` | slf4j finds providers through `ServiceLoader`. This one writes WARN and ERROR to standard error. |
+| `org.slf4j.LoggerFactory` | slf4j finds providers through `ServiceLoader`. This one writes ERROR to standard error (`console.error`) and WARN to standard output (`console.log`); CheerpJ's logback writes every level to standard output. |
 | `org.tinylog.Logger`, `Sink`, `TaggedLogger` | Forge logs through tinylog, whose configuration is loaded through reflection. |
 | `io.sentry.Sentry`, `Breadcrumb`, `protocol.SentryId` | Forge's crash reporting, which does nothing in the browser. |
 | `sun.misc.Unsafe` (`src/wasmUnsafe`) | An empty class, so that Guava's checks for `Unsafe` resolve and fall back to plain fields. |

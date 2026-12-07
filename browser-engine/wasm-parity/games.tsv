@@ -5,6 +5,8 @@
 # JVM orders them differently from run to run. Seeds here avoid that; a game that differs only there is that bug.
 # ai-limit: an AI-vs-AI game at a one-second AI limit that each side plays on its own; each must report an
 # ai-timeout and play on (the Grizzly Bears mirror's crowded boards make attack decisions slow).
+# puzzle-phyrexian-tower makes Leyline log a warning (an annotation-order cycle), which must reach console.log,
+# not console.error, in the module.
 # Games run in this order in one engine on each side, so a game may depend on the ones before it.
 allies-vs-lifegain	1000	25-12-20-5-color-allies-jacob-goudie-793478.txt	ANB Lifegain.txt	ai-vs-ai
 allies-vs-scout	1001	26-01-07-allies-goron27-797658.txt	Black Behavior Scout.txt	ai-vs-ai
@@ -33,3 +35,4 @@ human-curve-vs-spellementals	2012	mono-g-curve.txt	26-05-30-izzet-spellementals-
 puzzle-goblin-trailblazer	3001	../../../e2e/fixtures/inspection-goblin-trailblazer.pzl	-	puzzle
 puzzle-catalog-combat	3002	../../../e2e/fixtures/catalog-combat.pzl	-	puzzle
 ai-limit-grizzly-bears	7	../../../browser-engine/wasm-parity/grizzly-bears.txt	../../../browser-engine/wasm-parity/grizzly-bears.txt	ai-limit
+puzzle-phyrexian-tower	3003	../puzzles/phyrexian-tower-sacrifice-mana.pzl	-	puzzle
