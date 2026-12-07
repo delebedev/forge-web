@@ -1,0 +1,19 @@
+[metadata]
+Name:Leeches clears poison
+Goal:Win
+Turns:3
+Difficulty:Easy
+Description:Cast Leeches on yourself to clear your poison counters.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=25
+AILife=1
+humanbattlefield=Plains;Plains;Plains
+humanhand=Leeches
+humanlibrary=Swamp;Swamp
+aibattlefield=Centaur Courser
+ailibrary=Forest;Forest
+humancounters=POISON=3
+aicounters=POISON=5
