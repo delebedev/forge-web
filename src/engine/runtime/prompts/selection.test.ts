@@ -9,7 +9,8 @@ import {
   decodeGre,
   promptHarness,
 } from '@engine/testing/prompt-test-harness'
-import type { CardMeta, GreTables, ProtoObject } from '@engine/state/gre-state'
+import type { CardMeta, GreTables, ProtoObject, Zone } from '@engine/state/gre-state'
+import { ZONE_GRAVEYARD, ZONE_HAND, ZONE_LIBRARY } from '@engine/state/gre-state'
 test('open static SelectN uses its domain and submits zero-valued choices', async () => {
   const sent: { type: string; payload: ProtoObject }[] = []
   const dispatch = new GreDispatch(
@@ -105,6 +106,69 @@ test('Venture chooses catalog dungeon and room IDs through the existing SelectN 
   expect(sent).toEqual([
     { gameStateId: 1, respId: 50, selectNResp: { ids: [78769] } },
     { gameStateId: 1, respId: 51, selectNResp: { ids: [146074] } },
+  ])
+})
+
+test('a zone choice names each zone and its owner, and submits the chosen zone IDs', async () => {
+  const sent: ProtoObject[] = []
+  const zone = (zoneId: number, type: number, ownerSeatId: number): [number, Zone] => [
+    zoneId,
+    { zoneId, type, ownerSeatId, objectInstanceIds: [] },
+  ]
+  const tables: GreTables = {
+    objects: new Map(),
+    zones: new Map([
+      zone(31, ZONE_HAND, 1),
+      zone(32, ZONE_LIBRARY, 1),
+      zone(33, ZONE_GRAVEYARD, 1),
+      zone(37, ZONE_GRAVEYARD, 2),
+    ]),
+    players: new Map(),
+  }
+  const dispatch = new GreDispatch(
+    dispatchHost({
+      tables: () => tables,
+      sendGreResponse: (_type, payload) => {
+        sent.push(payload)
+        return Promise.resolve(true)
+      },
+    }),
+  )
+  const request = (msgId: number, minSel: number) => ({
+    type: 22,
+    msgId,
+    prompt: { promptId: 111, parameters: [{ parameterName: 'CardId', type: 5, numberValue: 400 }] },
+    selectNReq: { minSel, maxSel: 4, listType: 2, idType: 3, ids: [32, 33, 31, 37] },
+  })
+
+  dispatch.applyFamilyRequest(request(60, 0))
+  const view = viewFor(dispatch, 'selectN')
+  expect(promptHeading(view)).toBe('Choose zones to search')
+  expect(
+    view.selectNCandidates.map(({ instanceId, name, staticChoice }) => ({
+      instanceId,
+      name,
+      staticChoice,
+    })),
+  ).toEqual([
+    { instanceId: 32, name: 'Library', staticChoice: true },
+    { instanceId: 33, name: 'Graveyard', staticChoice: true },
+    { instanceId: 31, name: 'Hand', staticChoice: true },
+    { instanceId: 37, name: "Opponent's graveyard", staticChoice: true },
+  ])
+  expect(view.canSubmit).toBe(true)
+  await bindingFor(dispatch, 'selectN').controls.submit()
+
+  dispatch.applyFamilyRequest(request(61, 1))
+  expect(viewFor(dispatch, 'selectN').canSubmit).toBe(false)
+  bindingFor(dispatch, 'selectN').controls.toggle(
+    viewFor(dispatch, 'selectN').selectNCandidates[1]!,
+  )
+  await bindingFor(dispatch, 'selectN').controls.submit()
+
+  expect(sent).toEqual([
+    { gameStateId: 1, respId: 60, selectNResp: { ids: [] } },
+    { gameStateId: 1, respId: 61, selectNResp: { ids: [33] } },
   ])
 })
 
