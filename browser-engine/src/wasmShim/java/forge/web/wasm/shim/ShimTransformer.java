@@ -13,6 +13,7 @@ public class ShimTransformer implements ResourceTransformer {
         MAP.put("java/lang/Class.isAnonymousClass()Z", new String[]{"isAnonymousClass", "(Ljava/lang/Class;)Z"});
         MAP.put("java/lang/Thread.join(J)V", new String[]{"join", "(Ljava/lang/Thread;J)V"});
         MAP.put("java/lang/Thread.stop()V", new String[]{"stop", "(Ljava/lang/Thread;)V"});
+        MAP.put("java/lang/reflect/Method.invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;", new String[]{"invoke", "(Ljava/lang/reflect/Method;Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;"});
         MAP.put("java/lang/Thread.yield()V", new String[]{"yieldToEventLoop", "()V"});
         MAP.put("forge/util/AITimeoutTracker.check()V", new String[]{"aiCheck", "()V"});
         MAP.put("java/lang/Thread.getName()Ljava/lang/String;", new String[]{"threadName", "(Ljava/lang/Thread;)Ljava/lang/String;"});

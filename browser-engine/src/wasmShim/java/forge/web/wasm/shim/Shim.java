@@ -8,6 +8,22 @@ public final class Shim {
     public static boolean isAnonymousClass(Class<?> c) { String n = c.getName(); int i = n.lastIndexOf('$'); return i >= 0 && i + 1 < n.length() && Character.isDigit(n.charAt(i + 1)); }
     public static void stop(Thread t) { }
 
+    /**
+     * Method.invoke as the JDK defines it. TeaVM's lets an exception thrown by the invoked method escape unwrapped,
+     * so a caller that catches InvocationTargetException misses it: Guava's EventBus then lets one subscriber's
+     * exception end the game, where the JVM logs it and goes on.
+     */
+    public static Object invoke(java.lang.reflect.Method method, Object target, Object[] args)
+            throws IllegalAccessException, java.lang.reflect.InvocationTargetException {
+        try {
+            return method.invoke(target, args);
+        } catch (IllegalAccessException | IllegalArgumentException | java.lang.reflect.InvocationTargetException e) {
+            throw e;
+        } catch (Throwable thrown) {
+            throw new java.lang.reflect.InvocationTargetException(thrown);
+        }
+    }
+
     /** How long the engine may hold the event loop before {@link #yieldToEventLoop} returns to it. */
     private static final long YIELD_AFTER_NANOS = 100_000_000L;
     private static long lastYield = System.nanoTime();
