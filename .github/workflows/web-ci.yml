@@ -238,8 +238,9 @@ jobs:
       - name: Prepare pinned Forge dependencies
         run: python3 scripts/ci/ci-measure.py prepare bash -eo pipefail -c 'node scripts/dev/bootstrap.mjs --prepare-only'
       # JVM checks run in browser-runtime-test so runtime lanes start as soon as the artifact exists.
+      # The release must carry the Wasm module; `--require-wasm` fails it otherwise.
       - name: Build browser runtime
-        run: python3 scripts/ci/ci-measure.py browser-17 bash -eo pipefail -c 'bun run challenge:manifest && python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine browserDistribution catalogIndex cardIndex -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process && node scripts/build/build-browser-release.mjs'
+        run: python3 scripts/ci/ci-measure.py browser-17 bash -eo pipefail -c 'bun run challenge:manifest && python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine browserDistribution catalogIndex cardIndex wasmModule -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process && node scripts/build/build-browser-release.mjs --require-wasm'
       - name: Seal browser runtime
         run: |-
           node scripts/ci/runtime-artifact.mjs seal browser-17 public/browser-engine
@@ -359,6 +360,11 @@ jobs:
         uses: ./.github/actions/playwright-browsers
       - name: Run Browser Local smoke
         run: python3 scripts/ci/ci-measure.py browser-local bash -eo pipefail -c 'set -o pipefail; mkdir -p browser-smoke-output; timeout 8m bun run challenge:saved:check 2>&1 | tee browser-smoke-output/smoke.log; timeout 4m bun run challenge:browser:check --smoke 2>&1 | tee browser-smoke-output/curated.log'
+      # The same smoke once more on the Wasm engine, forced through the device override.
+      - name: Run Browser Local smoke on Wasm
+        env:
+          FORGE_WEB_ENGINE_RUNTIME: wasm
+        run: python3 scripts/ci/ci-measure.py browser-local-wasm bash -eo pipefail -c 'set -o pipefail; mkdir -p browser-smoke-output/wasm; timeout 8m bun run challenge:saved:check 2>&1 | tee browser-smoke-output/wasm/smoke.log; timeout 4m bun run challenge:browser:check --smoke 2>&1 | tee browser-smoke-output/wasm/curated.log'
       - name: Collect runner memory
         if: ${{ !cancelled() }}
         run: |

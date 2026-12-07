@@ -40,6 +40,10 @@ const wasmModule = ['engine-wasm.wasm.gz', 'engine-wasm.wasm']
   .find((path) => existsSync(path))
 const wasmLoader = join(wasmInput, 'engine-wasm-runtime.js')
 const hasWasm = Boolean(wasmModule) && existsSync(wasmLoader)
+// A published release must carry the Wasm runtime; a local build may run CheerpJ only.
+if (process.argv.includes('--require-wasm') && !hasWasm) {
+  throw new Error(`No Wasm module in ${wasmInput}; run \`bun run engine:wasm\` first`)
+}
 if (hasWasm) {
   mkdirSync(join(output, 'wasm'), { recursive: true })
   const module = readFileSync(wasmModule)
