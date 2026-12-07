@@ -368,13 +368,13 @@ jobs:
         uses: ./.github/actions/playwright-browsers
       - name: Run Browser Local smoke
         run: python3 scripts/ci/ci-measure.py browser-local bash -eo pipefail -c 'set -o pipefail; mkdir -p browser-smoke-output; timeout 8m bun run challenge:saved:check 2>&1 | tee browser-smoke-output/smoke.log; timeout 4m bun run challenge:browser:check --smoke 2>&1 | tee browser-smoke-output/curated.log'
-      # The same smoke once more on the Wasm engine, forced through the device override.
-      - name: Run Browser Local smoke on Wasm
-        # Runs after a CheerpJ failure too, so one run shows both runtimes.
+      # The same smoke once more on CheerpJ, the fallback runtime, forced through the device override.
+      - name: Run Browser Local smoke on CheerpJ
+        # Runs after a Wasm failure too, so one run shows both runtimes.
         if: ${{ !cancelled() }}
         env:
-          FORGE_WEB_ENGINE_RUNTIME: wasm
-        run: python3 scripts/ci/ci-measure.py browser-local-wasm bash -eo pipefail -c 'set -o pipefail; mkdir -p browser-smoke-output/wasm; timeout 8m bun run challenge:saved:check 2>&1 | tee browser-smoke-output/wasm/smoke.log; timeout 4m bun run challenge:browser:check --smoke 2>&1 | tee browser-smoke-output/wasm/curated.log'
+          FORGE_WEB_ENGINE_RUNTIME: cheerpj
+        run: python3 scripts/ci/ci-measure.py browser-local-cheerpj bash -eo pipefail -c 'set -o pipefail; mkdir -p browser-smoke-output/cheerpj; timeout 8m bun run challenge:saved:check 2>&1 | tee browser-smoke-output/cheerpj/smoke.log; timeout 4m bun run challenge:browser:check --smoke 2>&1 | tee browser-smoke-output/cheerpj/curated.log'
       - name: Collect runner memory
         if: ${{ !cancelled() }}
         run: |
