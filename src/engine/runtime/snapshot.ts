@@ -15,10 +15,7 @@ export type BoardPresentation = {
   moves: PresentationMove[]
 }
 
-/**
- * The board read-model plus what the store owns around it: connection, turn, outcome, prompt,
- * the game log and chrome diagnostics.
- */
+/** Fields fixtures and tests may omit, so they stay optional on the snapshot. */
 type OptionalBoardFields =
   | 'commandZone'
   | 'emblems'
@@ -30,6 +27,10 @@ type OptionalBoardFields =
   | 'libraryTop'
   | 'opponentLibraryTop'
 
+/**
+ * The board read-model plus what the store owns around it: connection, turn, outcome, prompt,
+ * the game log and chrome diagnostics.
+ */
 export type BoardSnapshot = Omit<BoardProjection, 'players' | OptionalBoardFields> &
   Partial<Pick<BoardProjection, OptionalBoardFields>> & {
     gameLog?: GameLogEntry[]
