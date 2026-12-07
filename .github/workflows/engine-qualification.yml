@@ -61,7 +61,10 @@ jobs:
       - name: Prepare pinned Forge dependencies
         run: node scripts/dev/bootstrap.mjs --prepare-only
       - name: Build browser engine
-        run: bun run browser:assets
+        # The Wasm module first, so the release carries `runtimes.wasm` for a Wasm or auto run.
+        run: |-
+          if [ "$FORGE_WEB_ENGINE_RUNTIME" != cheerpj ]; then bun run engine:wasm; fi
+          bun run browser:assets
         env:
           # As in Web CI, Kotlin compiles inside the Gradle process.
           ORG_GRADLE_PROJECT_kotlin.compiler.execution.strategy: in-process

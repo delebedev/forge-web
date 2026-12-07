@@ -12,6 +12,16 @@ test('curated smoke retains observations after a timeout without changing its wo
   const steps = workflow.jobs['browser-local'].steps
   const run = steps.find((step) => step.name === 'Run Browser Local smoke').run
   assert.match(run, /timeout 4m bun run challenge:browser:check --smoke/)
+  // The same smoke runs once more on the Wasm engine.
+  const wasm = steps.find((step) => step.name === 'Run Browser Local smoke on Wasm')
+  assert.equal(wasm.env.FORGE_WEB_ENGINE_RUNTIME, 'wasm')
+  // It runs after a CheerpJ failure too, and the job has room for both passes.
+  assert.equal(wasm.if, '${{ !cancelled() }}')
+  assert.ok(workflow.jobs['browser-local']['timeout-minutes'] >= 40)
+  assert.match(
+    wasm.run,
+    /challenge:saved:check[^;]*; timeout 4m bun run challenge:browser:check --smoke/,
+  )
   const upload = steps.find((step) => step.name === 'Upload Browser Local output')
   assert.equal(upload.if, '${{ !cancelled() }}')
   assert.ok(upload.with.path.split('\n').includes('browser-smoke-output/'))
@@ -201,7 +211,14 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
     (step) => step.name === 'Build browser runtime',
   ).run
   assert.doesNotMatch(build, /gradlew[^&]* check /)
-  assert.match(build, /browserDistribution catalogIndex cardIndex/)
+  assert.match(build, /browserDistribution catalogIndex cardIndex wasmModule /)
+  // A release without `runtimes.wasm` fails the build.
+  assert.match(build, /build-browser-release\.mjs --require-wasm/)
+  // The published release (publish-web.yml runs `release:build`) compiles and requires it too.
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
+  assert.match(scripts['release:build'], /^bun run browser:assets && bun run engine:wasm && /)
+  assert.match(scripts['release:build'], /build-browser-release\.mjs --require-wasm/)
+  assert.match(scripts['engine:wasm'], /gradlew -p browser-engine wasmModule /)
   const checks = workflow.jobs['browser-runtime-test']
   const run = checks.steps.find((step) => step.name === 'Check browser runtime').run
   assert.match(run, /gradlew -p browser-engine check /)

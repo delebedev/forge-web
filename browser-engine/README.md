@@ -28,7 +28,10 @@ checked for size and SHA-256 before use.
 "wasm": { "worker": "web/engine-wasm-worker.js", "startupAssets": [...],
 "module": "wasm/engine-wasm.wasm.gz", "loader": "wasm/engine-wasm-runtime.js" } }`. The
 build writes the `wasm` entry only when the module and its loader script exist
-(`browser-engine/build/wasm/` or `FORGE_WEB_WASM_ENGINE_DIR`).
+(`browser-engine/build/wasm/` or `FORGE_WEB_WASM_ENGINE_DIR`). `release:build`
+passes `--require-wasm`, which ships only `browser-engine/build/wasm/` and fails
+when `FORGE_WEB_WASM_ENGINE_DIR` names another directory; that variable is for
+`browser:assets` alone.
 The field is additive within schema 2. The top-level `startupAssets` stays the
 CheerpJ set, so a tab from the previous deployment ignores `runtimes` and keeps
 working; a manifest without `runtimes` is read as CheerpJ only. A malformed or
@@ -284,8 +287,10 @@ out of the reflection list, into `build/wasm-control` (never the shipped
 every puzzle. Leaving out `forge.game.keyword.SimpleKeyword` is no control: the gate
 still passed, so the module keeps that constructor by another route.
 
-Run `bun run browser:assets` first for the catalog. `release:build` does not
-compile the module; it ships it when `build/wasm/` holds one.
+Run `bun run browser:assets` first for the catalog. `browser:assets` ships the
+module when `build/wasm/` holds one and stays CheerpJ-only otherwise.
+`release:build` and Web CI's browser runtime build compile the module and pass
+`--require-wasm`, so a release without `runtimes.wasm` fails to build.
 
 `wasmModule` compiles `forge.web.wasm.WasmEngine` (`src/wasm`) and everything
 it reaches with TeaVM 0.17.1 from Maven Central into `build/wasm/`:
