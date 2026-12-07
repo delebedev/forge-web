@@ -7,6 +7,34 @@ public final class Shim {
     public static String getImplementationVersion(Package p) { return null; }
     public static boolean isAnonymousClass(Class<?> c) { String n = c.getName(); int i = n.lastIndexOf('$'); return i >= 0 && i + 1 < n.length() && Character.isDigit(n.charAt(i + 1)); }
     public static void stop(Thread t) { }
+
+    /** How long the engine may hold the event loop before {@link #yieldToEventLoop} returns to it. */
+    private static final long YIELD_AFTER_NANOS = 100_000_000L;
+    private static long lastYield = System.nanoTime();
+
+    /**
+     * Thread.yield, made to reach the event loop. TeaVM's yield switches only on every 30th call, and only once
+     * Date.now() is 100 ms past the thread's last switch, so a busy engine can hold the event loop far longer.
+     * This one counts on the monotonic clock and suspends through a zero-length sleep, which always goes through
+     * the event loop (a timer), so the worker answers heartbeats and reads commands while the engine thinks.
+     */
+    public static void yieldToEventLoop() {
+        if (System.nanoTime() - lastYield < YIELD_AFTER_NANOS) {
+            return;
+        }
+        try {
+            Thread.sleep(0);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt(); // a yield must not consume a pending interrupt
+        }
+        lastYield = System.nanoTime();
+    }
+
+    /** Forge's AI deadline check, which the AI calls often while it thinks: a yield point as well. */
+    public static void aiCheck() {
+        yieldToEventLoop();
+        forge.util.AITimeoutTracker.check();
+    }
     /** TeaVM leaves a thread created without a name unnamed; the JDK names it, and Forge reads it (isGameThread). */
     public static String threadName(Thread t) { String n = t.getName(); return n != null ? n : "Thread-" + t.getId(); }
     /**

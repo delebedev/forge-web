@@ -65,7 +65,7 @@ fun readGames(file: File): List<ParityGame> =
         .filter { it.isNotEmpty() && !it.startsWith("#") }
         .map { line ->
             val (name, seed, deck1, deck2, type) = line.split('\t')
-            require(type in setOf("ai-vs-ai", "constructed", "puzzle", PUZZLE_START)) { "unknown game type in $line" }
+            require(type in setOf("ai-vs-ai", "constructed", "puzzle", PUZZLE_START, AI_LIMIT)) { "unknown game type in $line" }
             ParityGame(name, seed.toInt(), deck1, deck2, type)
         }
 
@@ -83,6 +83,17 @@ private const val PUZZLE_START_SEED = 1
  * card's two door casts come from a HashSet (see wasm-parity/games.tsv).
  */
 private val UNORDERED_PUZZLES = setOf("room-surgical-suite.pzl")
+
+/**
+ * An AI-vs-AI game at a one-second AI limit, which each side plays on its own: where a decision is cut off depends
+ * on the clock, so the frames are not compared. Each side must report an `ai-timeout` and then play on, which
+ * shows that the cut-off decision's fallback is a legal answer.
+ */
+const val AI_LIMIT = "ai-limit"
+const val LOW_AI_LIMIT_SECONDS = 1
+
+/** How many frames a side must play after its first `ai-timeout` in an [AI_LIMIT] game. */
+const val FRAMES_AFTER_AI_TIMEOUT = 20
 
 /** The AI's per-decision limit on both sides, far past any decision, so that no limit changes a game. */
 const val AI_LIMIT_SECONDS = 600
@@ -118,6 +129,7 @@ private fun record(
     BrowserCallbacks.listen { event, data ->
         when (event) {
             "frame" -> frames.add(Json.parseToJsonElement(data).jsonArray[1].jsonPrimitive.content)
+            "ai-timeout" -> frames.aiTimeout(data)
             "error", "match-error" -> System.err.println("$event: $data")
         }
     }
@@ -128,6 +140,7 @@ private fun record(
         val matchId = "parity-${game.name}"
         // A puzzle row names its .pzl file (relative to the decks directory) in the first deck column.
         val startOnly = game.gameType == PUZZLE_START
+        val aiLimit = game.gameType == AI_LIMIT
         val puzzle = game.gameType == "puzzle" || startOnly
         val response =
             BrowserRuntime.startWithAiLimit(
@@ -135,10 +148,10 @@ private fun record(
                 if (puzzle) "" else File(decks, game.deck2).readText(),
                 game.seed,
                 matchId,
-                if (startOnly) "puzzle" else game.gameType,
+                if (startOnly) "puzzle" else if (aiLimit) "ai-vs-ai" else game.gameType,
                 if (puzzle) game.name else "",
                 if (puzzle) File(decks, game.deck1).readText() else "",
-                AI_LIMIT_SECONDS,
+                if (aiLimit) LOW_AI_LIMIT_SECONDS else AI_LIMIT_SECONDS,
             )
         check(response.isNotEmpty() && "deckRejected" !in response) { "${game.name}: start failed: $response" }
         val inputs = StringBuilder()
@@ -151,7 +164,7 @@ private fun record(
         send(authenticate())
         send(connect(matchId))
         var outcome = "completed"
-        val seat = if (game.gameType != "ai-vs-ai") Seat() else null
+        val seat = if (game.gameType != "ai-vs-ai" && !aiLimit) Seat() else null
         var answers = 0
         // A puzzle start keeps the frames up to its first prompt for seat 1; later ones may race the close.
         var kept: Int? = null
@@ -159,13 +172,17 @@ private fun record(
             var reply: ClientToGREMessage? = null
             val progressed =
                 frames.await(if (startOnly) START_WAIT_MS else WAIT_MS) { list ->
-                    (completed(list) || (seat?.next(list)?.also { reply = it } != null)).also { if (it) kept = list.size }
+                    (
+                        completed(list) ||
+                            (aiLimit && frames.playedOnAfterAiTimeout(list.size)) ||
+                            (seat?.next(list)?.also { reply = it } != null)
+                    ).also { if (it) kept = list.size }
                 }
             if (!progressed) {
                 outcome = "stalled after ${frames.size()} frames"
                 break
             }
-            if (startOnly || completed(frames.bytes())) break
+            if (startOnly || aiLimit || completed(frames.bytes())) break
             if (++answers > MAX_ANSWERS) {
                 // A deterministic end for a game the scripted seat cannot finish.
                 reply = ClientToGREMessage.newBuilder().setSystemSeatId(1).setType(ClientMessageType.ConcedeReq_097b).build()
@@ -173,6 +190,8 @@ private fun record(
             send(gre(reply!!))
         }
         BrowserRuntime.close()
+        if (aiLimit && frames.aiTimeouts().isEmpty()) outcome = "no ai-timeout at a $LOW_AI_LIMIT_SECONDS s limit"
+        if (aiLimit) File(out, "${game.name}.timeouts").writeText(frames.aiTimeouts().joinToString("") { "$it\n" })
         val recorded = frames.encoded().let { if (startOnly) it.take(kept ?: it.size) else it }
         File(out, "${game.name}.frames").writeText(recorded.joinToString("\n"))
         File(out, "${game.name}.inputs").writeText(inputs.toString())
@@ -311,7 +330,28 @@ private class Frames {
     private val encoded = ArrayList<String>()
     private val bytes = ArrayList<ByteArray>()
 
-    fun reset() = synchronized(lock) { encoded.clear().also { bytes.clear() } }
+    private val timeouts = ArrayList<String>()
+    private var firstTimeoutAt: Int? = null
+
+    fun reset() =
+        synchronized(lock) {
+            encoded.clear()
+            bytes.clear()
+            timeouts.clear()
+            firstTimeoutAt = null
+        }
+
+    fun aiTimeout(data: String) =
+        synchronized(lock) {
+            timeouts.add(data)
+            if (firstTimeoutAt == null) firstTimeoutAt = encoded.size
+            lock.notifyAll()
+        }
+
+    fun aiTimeouts(): List<String> = synchronized(lock) { ArrayList(timeouts) }
+
+    /** Called under the lock, from [await]. */
+    fun playedOnAfterAiTimeout(size: Int): Boolean = firstTimeoutAt?.let { size >= it + FRAMES_AFTER_AI_TIMEOUT } == true
 
     fun add(frame: String) =
         synchronized(lock) {
@@ -374,6 +414,15 @@ private fun compare(
         if (outcome != "completed") {
             same = false
             println("${game.name}: FAILED in Wasm: $outcome")
+            continue
+        }
+        if (game.gameType == AI_LIMIT) {
+            val jvmTimeouts = File(jvm, "${game.name}.timeouts").readLines().filter { it.isNotBlank() }
+            val wasmTimeouts = File(wasm, "${game.name}.timeouts").readLines().filter { it.isNotBlank() }
+            println(
+                "${game.name}: cut off at $LOW_AI_LIMIT_SECONDS s and played on, ${jvmTimeouts.size} ai-timeout (jvm, first " +
+                    "${jvmTimeouts.first()}) / ${wasmTimeouts.size} (wasm, first ${wasmTimeouts.first()})",
+            )
             continue
         }
         val left = frames(File(jvm, "${game.name}.frames"))
