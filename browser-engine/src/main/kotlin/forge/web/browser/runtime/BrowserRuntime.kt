@@ -8,7 +8,6 @@ import forge.web.browser.limited.SealedRequest
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import leyline.bridge.bootstrap.GameBootstrap
 import leyline.config.CostChoicePresentation
 import leyline.config.EngineSettings
 import leyline.config.PuzzleDefinition
@@ -45,7 +44,8 @@ object BrowserRuntime {
     ) {
         try {
             BrowserCallbacks.emit(event, data)
-        } catch (_: UnsatisfiedLinkError) {
+        } catch (_: LinkageError) {
+            // UnsatisfiedLinkError on hosts without the browser natives. The Wasm class library has only its superclass.
             println("$event $data")
         }
     }
@@ -123,7 +123,7 @@ object BrowserRuntime {
         }
         emit("resources-installed", files.toString())
         System.setProperty("leyline.res.dir", File(root, "res").absolutePath)
-        GameBootstrap.initializeCardDatabase(quiet = true, lazyCards = lazy)
+        CatalogLoad.load(lazy)
         emit("card-database-ready", StaticData.instance().commonCards.uniqueCards.size.toString())
         cards = if (index == null) ForgeCardRepository.open() else ForgeCardRepository.open(File(index).toPath(), resourceSha256)
         emit("catalog-ready", cards!!.findAllGrpIds().size.toString())
@@ -140,12 +140,29 @@ object BrowserRuntime {
         gameType: String,
         puzzleId: String,
         puzzleText: String,
+    ): String = startWithAiLimit(deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText, 0)
+
+    /**
+     * As [start], with the AI's time limit per decision in seconds; 0 keeps Forge's default.
+     * A separate name, because CheerpJ's library mode does not choose between overloads.
+     */
+    @JvmStatic
+    fun startWithAiLimit(
+        deck1: String,
+        deck2: String,
+        seed: Int,
+        matchId: String,
+        gameType: String,
+        puzzleId: String,
+        puzzleText: String,
+        aiTimeoutSeconds: Int,
     ): String =
         guarded {
+            require(aiTimeoutSeconds >= 0) { "AI time limit must not be negative" }
             check(handle == null) { "A match is already running" }
             val variant = gameType.trim().lowercase()
             require(
-                variant == "constructed" || variant == "commander" || variant == "puzzle",
+                variant == "constructed" || variant == "commander" || variant == "puzzle" || variant == AI_VS_AI,
             ) { "Unsupported browser game type: $gameType" }
             val commander = variant == "commander"
             if (variant == "puzzle") {
@@ -167,6 +184,7 @@ object BrowserRuntime {
                         promptFailsafeMs = null,
                         dieRollWinner = 1,
                         costChoicePresentation = CostChoicePresentation.ForgeText,
+                        aiTimeoutSeconds = aiTimeoutSeconds.takeIf { it > 0 },
                     ),
                     MatchCoordinator.NOOP,
                     checkNotNull(cards) { "Initialize the catalog first" },
@@ -215,8 +233,14 @@ object BrowserRuntime {
         seat2 = deck2.takeIf { gameType != "puzzle" }?.let(DeckSource::ForgeText),
         gameVariant = gameType.takeIf { it == "commander" },
         puzzleDefinition = puzzleId.takeIf { gameType == "puzzle" }?.let { PuzzleDefinition(it, puzzleText) },
-        spectatorMode = false,
+        spectatorMode = gameType == AI_VS_AI,
     )
+
+    /**
+     * Both seats are played by the AI and the connected client only watches. The product does not offer it;
+     * the Wasm module's Node harness uses it to play whole games without a scripted player.
+     */
+    private const val AI_VS_AI = "ai-vs-ai"
 
     @JvmStatic
     fun receive(payload: String): String =
@@ -295,10 +319,23 @@ object BrowserRuntime {
             "closed"
         }
 
+    /** The failure-time snapshot, read without waiting; the Wasm module serves it synchronously. */
+    @JvmStatic
+    fun failureDiagnostic(): String = BrowserDiagnostics.snapshot()
+
+    /**
+     * False where the host's JS engine owns the heap (the Wasm module), whose `Runtime` figures are constants.
+     * Memory reports then carry null heap figures and the host measures memory itself.
+     */
+    @JvmField
+    @Volatile
+    var heapMeasurable = true
+
     @JvmStatic
     fun memory(): String {
-        val runtime = Runtime.getRuntime()
         val loadedCards = StaticData.instance()?.commonCards?.uniqueCards?.size ?: 0
+        if (!heapMeasurable) return "{\"heapUsed\":null,\"heapTotal\":null,\"heapMax\":null,\"loadedCards\":$loadedCards}"
+        val runtime = Runtime.getRuntime()
         val heapUsed = runtime.totalMemory() - runtime.freeMemory()
         return "{\"heapUsed\":$heapUsed,\"heapTotal\":${runtime.totalMemory()}," +
             "\"heapMax\":${runtime.maxMemory()},\"loadedCards\":$loadedCards}"

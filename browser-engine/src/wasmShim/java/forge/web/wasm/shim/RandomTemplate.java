@@ -1,0 +1,12 @@
+package forge.web.wasm.shim;
+/** Template whose nextInt(int) body (the JDK legacy algorithm) is copied into TeaVM's TRandom. Never instantiated. */
+class RandomTemplate extends java.util.Random {
+    @Override public int nextInt(int bound) {
+        if (bound <= 0) throw new IllegalArgumentException("bound must be positive");
+        int r = next(31);
+        int m = bound - 1;
+        if ((bound & m) == 0) return (int) ((bound * (long) r) >> 31);
+        for (int u = r; u - (r = u % bound) + m < 0; u = next(31)) { }
+        return r;
+    }
+}

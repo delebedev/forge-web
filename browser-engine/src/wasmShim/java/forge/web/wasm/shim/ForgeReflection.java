@@ -1,0 +1,23 @@
+package forge.web.wasm.shim;
+import org.teavm.extension.spi.reflection.SimpleReflectionPolicy;
+/** Constructors Forge instantiates reflectively (ApiType, SpellApiToAi, TriggerType, ReplacementType). */
+public class ForgeReflection extends SimpleReflectionPolicy {
+    /** Abstract classes excluded: a reflectable abstract constructor makes TeaVM treat the class as instantiable
+     *  and try to emit bodies for its unimplemented interface methods (KeywordInstance.getTitle). */
+    private ClassPolicy concrete(String pk) { return selectClasses(inPackage(pk, true).and(c -> !ABSTRACT.test(c))); }
+    @Override protected void setup() {
+        concrete("forge.game.ability.effects").reflectableMembers(named("<init>"));
+        concrete("forge.ai.ability").reflectableMembers(named("<init>"));
+        concrete("forge.game.trigger").reflectableMembers(named("<init>"));
+        concrete("forge.game.replacement").reflectableMembers(named("<init>"));
+        concrete("forge.game.keyword").reflectableMembers(named("<init>")); // Keyword.getInstance
+        // Guava EventBus discovers subscribers via getDeclaredMethods + @Subscribe.
+        selectPackage("forge", true).reflectableMethods(withAnnotation("com.google.common.eventbus.Subscribe"));
+        // Leyline: HeadlessGuiBase answers the human-seat GUI interface with a dynamic proxy.
+        proxyGroup("forge.gui.interfaces.IGuiGame");
+        // Leyline: keyword ability ids are enumerated from the object's public int fields.
+        selectClass("leyline.game.data.KeywordAbilityIds").reflectablePublicFields();
+        // Leyline subscribes to Forge's EventBus as well.
+        selectPackage("leyline", true).reflectableMethods(withAnnotation("com.google.common.eventbus.Subscribe"));
+    }
+}
