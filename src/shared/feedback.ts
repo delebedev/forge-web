@@ -4,7 +4,7 @@ import {
   trackBugReportOpened,
 } from './observability/analytics'
 import { deviceId } from './device-id'
-import type { GreCloseCategory } from '@engine/runtime/gre-connection'
+import type { GreCloseCategory } from '@engine/runtime/gre-frame-source'
 
 const TALLY_FORM = 'https://tally.so/r/pbGADP'
 

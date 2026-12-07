@@ -56,9 +56,13 @@ import { GreDiagnostics } from './gre-diagnostics'
 import { GreDispatch, type GreDecisionHorizon } from './gre-dispatch'
 import { greMessageTypeLabel } from '@engine/state/gre-labels'
 import { outcomeFromIntermission, type GameOutcome } from '@engine/state/gre-outcome'
-import { type GreFrameBatch, type GreFrameSink, type GreFrameSource } from './gre-frame-source'
+import {
+  type GreConnectionClose,
+  type GreFrameBatch,
+  type GreFrameSink,
+  type GreFrameSource,
+} from './gre-frame-source'
 import { JourneyHealth } from './journey-health'
-import { classifyGreClose, type GreConnectionClose } from './gre-connection'
 import type { GreGameType, GreStartConfig } from './start'
 import type { BoardSnapshot } from './snapshot'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
@@ -219,7 +223,6 @@ export class GreStore {
   constructor(dependencies: GreStoreDependencies = pageDependencies) {
     this.dependencies = dependencies
   }
-  private backendRelease = 'unknown'
   connected = false
   status = 'idle'
   connectionClose: GreConnectionClose | null = null
@@ -734,29 +737,20 @@ export class GreStore {
         if (this.sourceGeneration !== generation) {
           return
         }
-        const category = classifyGreClose(close, this.state.gameOver)
+        const category = this.state.gameOver ? 'completed' : 'terminated'
         this.connectionClose = { category, code: close?.code ?? 0 }
-        if (
-          !this.state.gameOver &&
-          !recovering &&
-          category !== 'completed' &&
-          category !== 'abandoned'
-        ) {
+        if (!this.state.gameOver && !recovering) {
           this.disconnectIncidentId = crypto.randomUUID()
           trackJourney('journey-disconnected', {
             ...(this.analyticsContext ?? {}),
             match_id: this.matchId,
-            backend_release: this.backendRelease,
             disconnect_id: this.disconnectIncidentId,
             close_category: category,
             close_code: close?.code ?? 0,
             connection_status: 'closed',
           })
         }
-        this.journey.end(
-          category === 'completed' ? 'success' : category === 'abandoned' ? 'cancelled' : 'failure',
-          category,
-        )
+        this.journey.end(category === 'completed' ? 'success' : 'failure', category)
         this.submittingActionOwner = null
         this.connected = false
         this.status = 'closed'
@@ -846,8 +840,6 @@ export class GreStore {
       ...this.browserReplayStreamer?.diagnostics(),
       match_id: this.matchId,
       execution: this.analyticsContext?.execution ?? 'browser',
-      backend_release:
-        this.analyticsContext?.execution === 'browser' ? undefined : this.backendRelease,
       frontend_build: this.analyticsContext?.frontendBuild,
       engine_build: this.analyticsContext?.engineBuild,
       engine_runtime: this.analyticsContext?.engineRuntime,
@@ -1231,7 +1223,6 @@ export class GreStore {
       {
         ...(this.analyticsContext ?? {}),
         match_id: this.matchId,
-        backend_release: this.backendRelease,
       },
       this.gameStateId,
     )

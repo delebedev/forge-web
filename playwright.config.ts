@@ -24,7 +24,6 @@ function suiteMatch(name: keyof typeof suiteSpecs): RegExp {
   return new RegExp(`/(?:${files.join('|')})$`)
 }
 
-// The managed `gre` suite and the standalone `gre` project run the same specs.
 const GRE_SPECS = suiteMatch('gre')
 
 const standaloneConfig = defineConfig({
@@ -51,17 +50,6 @@ const standaloneConfig = defineConfig({
         browserName: 'chromium',
         channel: 'chromium',
         viewport: IPAD_VIEWPORT,
-      },
-    },
-    {
-      // Specs navigate relative to `baseURL`; against an already-running stack
-      // that is Leyline serving the built bundle rather than the Vite port.
-      name: 'gre',
-      testMatch: GRE_SPECS,
-      use: {
-        browserName: 'chromium',
-        channel: 'chromium',
-        baseURL: process.env['PLAYWRIGHT_BASE_URL'] ?? 'http://localhost:8080',
       },
     },
   ],

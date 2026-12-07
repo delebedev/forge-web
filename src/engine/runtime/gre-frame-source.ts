@@ -11,7 +11,11 @@
  * to invert a diff.
  */
 import type { ProtoObject } from '@engine/wire/gre-proto'
-import type { GreSourceClose } from './gre-connection'
+
+export type GreCloseCategory =
+  'transient' | 'terminated' | 'unavailable' | 'denied' | 'completed' | 'abandoned'
+export type GreSourceClose = { code: number; reason: string; wasClean: boolean }
+export type GreConnectionClose = Pick<GreSourceClose, 'code'> & { category: GreCloseCategory }
 
 export type GreFrameBatch = {
   /** Wire bytes received. Zero for already decoded batches. */
@@ -37,7 +41,6 @@ export interface GreFrameSource {
   start(sink: GreFrameSink): void
   stop(): void
   readonly isOpen: boolean
-  readonly isConnecting?: boolean
   send(bytes: Uint8Array): void
   /**
    * Whether anything reaches a peer when `send` is called.

@@ -1,5 +1,6 @@
+import { analyticsTraffic } from './analytics'
+
 const SAMPLE_KEY = 'forgeweb:replay:sampled'
-const SMOKE_KEY = 'forgeweb:telemetry:test'
 const RECORDER_ID = 'forgeweb-session-recorder'
 const RECORDER_SRC = 'https://a.forgeweb.app/recorder.js?v=3.3.1'
 const WEBSITE_ID = '6848b600-243c-4cda-aca4-efdd3ea9ec1e'
@@ -73,12 +74,8 @@ export function considerSessionReplay(): void {
   if (!window.location) {
     return
   }
-  let smoke = false
   try {
-    if (new URL(window.location.href).searchParams.get('traffic') === 'smoke') {
-      window.sessionStorage.setItem(SMOKE_KEY, 'true')
-    }
-    smoke = window.sessionStorage.getItem(SMOKE_KEY) === 'true'
+    void window.sessionStorage
   } catch {
     return
   }
@@ -87,7 +84,7 @@ export function considerSessionReplay(): void {
       production: import.meta.env.PROD,
       hostname: window.location.hostname,
       pathname: window.location.pathname,
-      smoke,
+      smoke: analyticsTraffic() === 'smoke',
       authenticated,
       sampled: sampledForReplay(window.sessionStorage),
     })

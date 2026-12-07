@@ -418,9 +418,10 @@ export class MatchReplayStore {
     let replay: ReplayBundle
     try {
       const metadata = await this.readMetadata(matchId)
-      replay = metadata?.journal
-        ? await this.readAppended(matchId, metadata.journal)
-        : await this.readLegacySnapshot(retained)
+      if (!metadata?.journal) {
+        return null
+      }
+      replay = await this.readAppended(matchId, metadata.journal)
     } catch {
       return null
     }
@@ -433,16 +434,6 @@ export class MatchReplayStore {
         pinnedUntilMs: pin?.pinnedUntilMs ?? null,
       },
     }
-  }
-
-  // shortcut: legacy snapshot export, delete after 2026-12-26 when the last pin expires
-  private async readLegacySnapshot(file: string): Promise<ReplayBundle> {
-    if (!file.endsWith('.browser.json.gz')) {
-      throw new Error('Unsupported legacy replay')
-    }
-    const compressed = await readFile(file)
-    const bytes = gunzipSync(compressed, { maxOutputLength: this.maxMatchBytes })
-    return decodeBundle(bytes)
   }
 
   /** Merges the committed members of a journal under its commit record's header and status. */

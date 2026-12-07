@@ -31,10 +31,8 @@ export function matchIdOf(name: string): string | null {
   return APPENDED_JOURNAL.exec(name)?.[1] ?? null
 }
 
-export const isLegacyBrowserReplay = (name: string) =>
-  name.endsWith('.browser.json') || name.endsWith('.browser.json.gz')
 export const isBrowserReplay = (name: string) =>
-  isLegacyBrowserReplay(name) || APPENDED_JOURNAL.test(name)
+  name.endsWith('.browser.json') || name.endsWith('.browser.json.gz') || APPENDED_JOURNAL.test(name)
 export const isReplayFile = (name: string) =>
   name.endsWith('.ndjson') || name.endsWith('.ndjson.gz') || isBrowserReplay(name)
 

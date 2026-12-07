@@ -27,7 +27,6 @@ import { MatchRoute } from '@features/match/MatchRoute'
 import { ReplayView } from '@features/replay/ReplayView'
 import { CuratedWatch } from '@features/replay/CuratedWatch'
 import { useAuthSnapshot } from '@shared/auth/hooks'
-import { REPLAY_ENABLED, SEALED_ENABLED } from '@features/limited/flags'
 
 const EntryDirections = import.meta.env.DEV
   ? lazy(() =>
@@ -79,10 +78,7 @@ export function ShellRoot() {
       </Suspense>
     )
   }
-  if (router.route === 'limited' && router.query.get('mode') === 'sealed' && !SEALED_ENABLED) {
-    return <NotFoundPage />
-  }
-  if (router.route === 'replay' && !REPLAY_ENABLED) {
+  if (router.route === 'replay' && !import.meta.env.DEV) {
     return <NotFoundPage />
   }
 

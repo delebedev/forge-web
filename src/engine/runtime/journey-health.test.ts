@@ -40,7 +40,7 @@ test('opening state alone does not claim readiness; failures and cancellations r
   health.begin('action-response', {}, 2)
   health.message(12, 2)
   expect(events.at(-1)).toMatchObject({ outcome: 'failure', reason: 'rejected' })
-  health.begin('reconnect')
+  health.begin('game-start')
   health.end('cancelled', 'left')
   expect(events.at(-1)).toMatchObject({ outcome: 'cancelled', reason: 'left' })
 })

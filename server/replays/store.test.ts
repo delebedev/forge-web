@@ -6,7 +6,6 @@ import {
   readFileSync,
   readdirSync,
   statSync,
-  truncateSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -313,59 +312,30 @@ describe('quota eviction', () => {
   })
 })
 
-describe('legacy snapshots', () => {
-  // shortcut: legacy snapshot export, delete after 2026-12-26 when the last pin expires
-  test('a legacy snapshot exports with its pin, refuses chunks, and expires by the same rules', async () => {
-    const { root, clock, open } = fixture()
-    const snapshot = {
-      ...chunkBundle(1),
-      status: { ...chunkBundle(1).status, pinnedUntilMs: null },
-    }
-    writeFileSync(join(root, `${matchId()}.browser.json.gz`), gzipSync(JSON.stringify(snapshot)))
-    writeFileSync(
-      join(root, `${matchId()}.browser-meta.json`),
-      JSON.stringify({
-        deviceId: 'device-1',
-        accountId: null,
-        createdAtMs: clock.now,
-        artifacts: [],
-        journal: null,
-      }),
-    )
-    const reopened = open()
-    expect(reopened.health().bytesUsed).toBe(stored(root))
-    expect(await reopened.export(matchId())).toEqual({
-      ...snapshot,
-      events: snapshot.events.map((event) => ({ ...event, messages: [], message: null })),
-      context: {
-        ...snapshot.context,
-        seed: null,
-        seat1Deck: null,
-        seat2Deck: null,
-        frontendBuild: null,
-        engineBuild: null,
-        engineRuntime: null,
-        deviceId: null,
-        accountId: null,
-      },
-    })
-    expect(await reopened.pin(matchId(), 'report-9')).toBe(true)
-    expect((await reopened.export(matchId()))!.status.reportId).toBe('report-9')
-    expect(reopened.ingestBrowserChunk(DEVICE, matchId(), 1, chunk(2))).rejects.toBeInstanceOf(
-      ReplayJournalRetired,
-    )
-    clock.now += 31 * DAY
-    await reopened.cleanup()
-    expect(readdirSync(root)).toEqual([])
-  })
-
-  test('a damaged legacy snapshot is not exported', async () => {
-    const { root, store } = fixture()
-    writeFileSync(join(root, `${matchId()}.browser.json.gz`), gzipSync('{"version":'))
-    expect(await store.export(matchId())).toBeNull()
-    truncateSync(join(root, `${matchId()}.browser.json.gz`), 4)
-    expect(await store.export(matchId())).toBeNull()
-  })
+test('a legacy snapshot is not exported, refuses chunks, and still expires', async () => {
+  const { root, clock, open } = fixture()
+  writeFileSync(
+    join(root, `${matchId()}.browser.json.gz`),
+    gzipSync(JSON.stringify(chunkBundle(1))),
+  )
+  writeFileSync(
+    join(root, `${matchId()}.browser-meta.json`),
+    JSON.stringify({
+      deviceId: 'device-1',
+      accountId: null,
+      createdAtMs: clock.now,
+      artifacts: [],
+      journal: null,
+    }),
+  )
+  const reopened = open()
+  expect(await reopened.export(matchId())).toBeNull()
+  expect(reopened.ingestBrowserChunk(DEVICE, matchId(), 1, chunk(2))).rejects.toBeInstanceOf(
+    ReplayJournalRetired,
+  )
+  clock.now += 31 * DAY
+  await reopened.cleanup()
+  expect(readdirSync(root)).toEqual([])
 })
 
 test('a full storage queue is busy instead of buffering', async () => {

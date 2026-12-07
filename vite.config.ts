@@ -19,8 +19,7 @@ function gitSha(): string {
   return raw.slice(0, 7)
 }
 
-const webPort = process.env['LEYLINE_WEBDOOR_PORT'] ?? '8080'
-const webUrl = process.env['LEYLINE_WEBDOOR_URL'] ?? `http://127.0.0.1:${webPort}`
+const webUrl = process.env['LEYLINE_WEBDOOR_URL'] ?? 'http://127.0.0.1:8080'
 const allowedHosts =
   process.env['VITE_ALLOWED_HOSTS']
     ?.split(',')
