@@ -1,4 +1,4 @@
-import { analyticsTraffic } from './analytics'
+import { analyticsTraffic, type TrafficPage } from './analytics'
 
 const SAMPLE_KEY = 'forgeweb:replay:sampled'
 const RECORDER_ID = 'forgeweb-session-recorder'
@@ -67,22 +67,25 @@ export function appendSessionReplayScript(target: Document): boolean {
   return true
 }
 
+type ReplayPage = TrafficPage & { location: Pick<Location, 'href' | 'hostname' | 'pathname'> }
+
 /** The page facts the policy reads; null when session storage is unavailable. */
-export function sessionReplayInputs(): Omit<
-  Parameters<typeof shouldLoadSessionReplay>[0],
-  'production'
-> | null {
+export function sessionReplayInputs(
+  page?: ReplayPage,
+): Omit<Parameters<typeof shouldLoadSessionReplay>[0], 'production'> | null {
+  let current: ReplayPage
   try {
-    void window.sessionStorage
+    current = page ?? window
+    void current.sessionStorage
   } catch {
     return null
   }
   return {
-    hostname: window.location.hostname,
-    pathname: window.location.pathname,
-    smoke: analyticsTraffic() === 'smoke',
+    hostname: current.location.hostname,
+    pathname: current.location.pathname,
+    smoke: analyticsTraffic(current) === 'smoke',
     authenticated,
-    sampled: sampledForReplay(window.sessionStorage),
+    sampled: sampledForReplay(current.sessionStorage),
   }
 }
 
