@@ -28,7 +28,10 @@ checked for size and SHA-256 before use.
 "wasm": { "worker": "web/engine-wasm-worker.js", "startupAssets": [...],
 "module": "wasm/engine-wasm.wasm.gz", "loader": "wasm/engine-wasm-runtime.js" } }`. The
 build writes the `wasm` entry only when the module and its loader script exist
-(`browser-engine/build/wasm/` or `FORGE_WEB_WASM_ENGINE_DIR`).
+(`browser-engine/build/wasm/` or `FORGE_WEB_WASM_ENGINE_DIR`). `release:build`
+passes `--require-wasm`, which ships only `browser-engine/build/wasm/` and fails
+when `FORGE_WEB_WASM_ENGINE_DIR` names another directory; that variable is for
+`browser:assets` alone.
 The field is additive within schema 2. The top-level `startupAssets` stays the
 CheerpJ set, so a tab from the previous deployment ignores `runtimes` and keeps
 working; a manifest without `runtimes` is read as CheerpJ only. A malformed or

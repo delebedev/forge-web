@@ -15,6 +15,9 @@ test('curated smoke retains observations after a timeout without changing its wo
   // The same smoke runs once more on the Wasm engine.
   const wasm = steps.find((step) => step.name === 'Run Browser Local smoke on Wasm')
   assert.equal(wasm.env.FORGE_WEB_ENGINE_RUNTIME, 'wasm')
+  // It runs after a CheerpJ failure too, and the job has room for both passes.
+  assert.equal(wasm.if, '${{ !cancelled() }}')
+  assert.ok(workflow.jobs['browser-local']['timeout-minutes'] >= 40)
   assert.match(
     wasm.run,
     /challenge:saved:check[^;]*; timeout 4m bun run challenge:browser:check --smoke/,
