@@ -8,7 +8,7 @@ import type {
 export type EngineRuntime = EngineRuntimeName
 
 /** The runtime a build prefers when the browser and the release manifest allow it. */
-export const DEFAULT_ENGINE_RUNTIME: EngineRuntime = 'cheerpj'
+export const DEFAULT_ENGINE_RUNTIME: EngineRuntime = 'wasm'
 
 /** Internal override: `?engine-runtime=wasm|cheerpj|auto` for this tab, or the storage key on this device. */
 export const ENGINE_RUNTIME_PARAM = 'engine-runtime'

@@ -52,9 +52,9 @@ until its full qualification matrix has been run.
 
 ## Engine runtimes
 
-The build default is `cheerpj` (`DEFAULT_ENGINE_RUNTIME` in
-`src/engine/worker/browser-runtime.ts`). When the default is `wasm`, a new worker
-runs Wasm only if the manifest has a `wasm` entry and the browser validates a
+The build default is `wasm` (`DEFAULT_ENGINE_RUNTIME` in
+`src/engine/worker/browser-runtime.ts`), with CheerpJ as its fallback. A new
+worker runs Wasm only if the manifest has a `wasm` entry and the browser validates a
 probe module using WasmGC and exnref exception handling (`try_table`);
 otherwise it runs CheerpJ without telling the player. The capability check
 validates bytes and does not read the user agent.
