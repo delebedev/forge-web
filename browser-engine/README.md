@@ -280,7 +280,7 @@ gate prints the first frame that still differs after Leyline's
 frames differ only in what that normalization hides still fails. Both sides also generate one sealed pool and one whole draft,
 which must match answer for answer, and a canary report (Java exceptions as
 the module implements them, card names folded without accents, a decklist
-typed without accents), which must match line for line. The AI limit is
+typed without accents), which must match line for line. The gate also starts every puzzle in `e2e/fixtures` and `public/challenges`, the ones the browser journeys and the bundled challenges start, and plays each up to its first prompt for seat 1; those frames must match too. The AI limit is
 600 s on both sides, far past any decision; neither side reports an expiry
 yet (see "AI limit"). The replay prints, per game, the longest time the module
 held the event loop without yielding. `-PwasmParityGames=<file>` runs another

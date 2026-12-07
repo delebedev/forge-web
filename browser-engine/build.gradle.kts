@@ -205,6 +205,9 @@ val wasmParityRecord by tasks.registering(JavaExec::class) {
             .orElse(layout.projectDirectory.file("wasm-parity/games.tsv").asFile.absolutePath)
             .get(),
         out.get().asFile.absolutePath,
+        // Every puzzle the browser journeys and the bundled challenges start, played to its first prompt.
+        repository.dir("e2e/fixtures").asFile.absolutePath,
+        repository.dir("public/challenges").asFile.absolutePath,
     )
     maxHeapSize = "2g"
     doFirst { out.get().asFile.deleteRecursively() }
