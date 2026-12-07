@@ -8,7 +8,18 @@ import type { GreStoreObserver } from './gre-store-events'
 import type { GreStartConfig } from './start'
 
 /** Collects the match for replay and streams it to the server, as `GreStore` emits events. */
-export class GreReplayRecorder implements GreStoreObserver {
+export class GreReplayRecorder implements Required<
+  Pick<
+    GreStoreObserver,
+    | 'sourceAttached'
+    | 'framesFolded'
+    | 'framesSent'
+    | 'cardMetadata'
+    | 'failureRetained'
+    | 'sessionFinished'
+    | 'sessionCleared'
+  >
+> {
   private collector: BrowserReplayCollector | null = null
   private streamer: BrowserReplayStreamer | null = null
   private readonly dependencies: GreStoreDependencies

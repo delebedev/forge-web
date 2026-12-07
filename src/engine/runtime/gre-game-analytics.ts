@@ -64,7 +64,12 @@ function gameEndReason(reason: number): string | undefined {
 }
 
 /** Game analytics for one match session, fed by the events `GreStore` emits. */
-export class GameAnalytics implements GreStoreObserver {
+export class GameAnalytics implements Required<
+  Pick<
+    GreStoreObserver,
+    'sessionBegun' | 'gameStarted' | 'gameEnded' | 'actionSent' | 'turnReached' | 'framesFolded'
+  >
+> {
   private matchId = ''
   private gameContext: GameAnalyticsContext | null = null
   private challengeId = ''

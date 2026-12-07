@@ -1650,6 +1650,44 @@ test('GRE records the first sent non-pass action once', async () => {
   }
 })
 
+test('browser GRE reports board-ready once when the first playable frames fold', async () => {
+  const store = await freshStore()
+  const analytics = captureAnalytics()
+  const originalAttach = store.attachSource
+  store.attachSource = () => {}
+
+  try {
+    store.connectSource(new FakeSource(), {
+      gameType: 'constructed',
+      deckId: 'deck-1',
+      execution: 'browser',
+      attemptId: 'attempt-1',
+      matchId: 'ready-match',
+      fetchCardMeta: async () => new Map(),
+    })
+    store.attachSource = originalAttach
+    const source = new FakeSource()
+    source.canSend = true
+    store.attachSource(source)
+    expect(store.isBrowserBoardReady).toBe(false)
+    const playable = {
+      byteLength: 0,
+      messages: [fullGameState(1, {}), availableActions(1, 1, [{ actionType: ACTION_PASS }])],
+    }
+    source.sink!.onBatch(playable)
+    source.sink!.onBatch(playable)
+
+    const ready = analytics.events.filter(
+      ({ name, data }) => name === 'browser-lifecycle' && data?.['stage'] === 'board-ready',
+    )
+    expect(ready).toHaveLength(1)
+    expect(store.isBrowserBoardReady).toBe(true)
+  } finally {
+    store.attachSource = originalAttach
+    analytics.restore()
+  }
+})
+
 test('local GRE records bounded turn milestones once across repeated frames', async () => {
   const store = await freshStore()
   const analytics = captureAnalytics()

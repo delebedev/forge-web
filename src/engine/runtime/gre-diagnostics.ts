@@ -5,7 +5,18 @@ import type { GreStoreObserver } from './gre-store-events'
 /** Log feed, message-type feed, traffic byte counters, and error count for a GRE session.
  *  Owned as its own unit so gre-store.ts doesn't have to interleave
  *  diagnostics bookkeeping with protocol handling. */
-export class GreDiagnostics implements GreStoreObserver {
+export class GreDiagnostics implements Required<
+  Pick<
+    GreStoreObserver,
+    | 'log'
+    | 'traffic'
+    | 'messageType'
+    | 'messageReceived'
+    | 'sourceFailed'
+    | 'requestRejected'
+    | 'stateReset'
+  >
+> {
   logs: string[] = []
   errorCount = 0
   /** Every IllegalRequest, including ones explained to the player instead of counted as errors. */
