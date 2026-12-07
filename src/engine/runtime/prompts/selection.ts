@@ -5,10 +5,7 @@ import {
   asNumber,
   isRecord,
   selectNCandidateView,
-  ZONE_GRAVEYARD,
-  ZONE_HAND,
-  ZONE_LIBRARY,
-  ZONE_SIDEBOARD,
+  zoneTypeLabel,
   type GreTables,
   type ProtoObject,
 } from '@engine/state/gre-state'
@@ -18,12 +15,6 @@ import type { PromptFamily } from './family'
 const ID_TYPE_PROMPT_PARAMETER_INDEX = 2
 const ID_TYPE_ZONE_INSTANCE_ID = 3
 const SELECT_ZONES_TO_SEARCH_PROMPT = 111
-const ZONE_NAMES: Record<number, string> = {
-  [ZONE_LIBRARY]: 'Library',
-  [ZONE_GRAVEYARD]: 'Graveyard',
-  [ZONE_HAND]: 'Hand',
-  [ZONE_SIDEBOARD]: 'Sideboard',
-}
 const PARAMETER_TYPE_NONLOCALIZED_STRING = 1
 const ALLOW_CANCEL_ABORT = 2
 const UNBOUNDED_MIN_WEIGHT = -2_147_483_648
@@ -187,7 +178,7 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
 /** A zone offered by ID, named by its type, with its owner when it is not the viewer's. */
 function zoneLabel(zoneId: number, tables: GreTables, viewerSeatId: number): string {
   const zone = tables.zones.get(zoneId)
-  const name = (zone && ZONE_NAMES[zone.type]) ?? 'Zone'
+  const name = zone ? zoneTypeLabel(zone.type) : 'Zone'
   return zone && zone.ownerSeatId > 0 && zone.ownerSeatId !== viewerSeatId
     ? `Opponent's ${name.toLowerCase()}`
     : name
