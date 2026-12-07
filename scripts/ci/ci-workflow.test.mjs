@@ -236,6 +236,20 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
   }
 })
 
+test('the Wasm parity gate runs beside the runtime lanes and gates the run', () => {
+  const steps = workflow.jobs['browser-runtime-test'].steps
+  const gate = steps.findIndex((step) => step.name === 'Wasm parity gate')
+  // The gate reads the indexed catalog, as the release does.
+  assert.match(steps[gate].run, /gradlew -p browser-engine catalogIndex wasmParity /)
+  assert.match(steps[gate].run, /-PbrowserPrune=true/)
+  // The module needs a Node that validates WasmGC with exnref.
+  assert.equal(steps[gate - 1].with['node-version'], 26)
+  // Runtime lanes and Browser Local never wait for the gate; the required gate does.
+  assert.ok(!workflow.jobs.runtime.needs.includes('browser-runtime-test'))
+  assert.ok(!workflow.jobs['browser-local'].needs.includes('browser-runtime-test'))
+  assert.ok(workflow.jobs.gate.needs.includes('browser-runtime-test'))
+})
+
 test('dispatched Web CI on the Leyline pin branch reports its gate as a commit status', () => {
   const gate = workflow.jobs.gate
   assert.equal(gate.permissions.statuses, 'write')

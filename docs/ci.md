@@ -187,8 +187,11 @@ Leyline once for Java 17, compiles the Wasm module (`wasmModule`, about 2–4
 minutes) and packages the Browser Local distribution; the release build fails
 without `runtimes.wasm` (`--require-wasm`). A separate
 `Browser runtime checks` job runs the browser-engine Gradle checks at the same
-time, so runtime lanes start as soon as the artifact is sealed. The required
-gate waits for both. Gradle itself runs on Java 21.
+time, so runtime lanes start as soon as the artifact is sealed. After the checks,
+that job runs the Wasm parity gate (`wasmParity`, see `browser-engine/README.md`)
+on Node 26, against a module compiled from the same tree (usually from the
+Gradle cache). The gate's negative control needs a second module compile and
+stays a manual check. The required gate waits for both jobs. Gradle itself runs on Java 21.
 Gradle caches task outputs using its tracked input fingerprints. Browser tests use the same
 pruning setting as the shipped distribution. Configuration
 caching is enabled.
@@ -228,6 +231,7 @@ engine-backed browser work. Conservative path classification stays in place.
 | Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE browser lane                                         |
 | Catalog identity and representative mechanics                                            | Isolated catalog browser lane                            |
 | Browser Local startup and one generated/bundled puzzle action, on CheerpJ and Wasm       | Browser Local smoke                                      |
+| The Wasm module plays the JVM's games, sealed pool, draft and canary identically         | Wasm parity gate in the browser runtime checks           |
 
 Bounded lethal-burn and concession scenarios prove terminal outcomes and retired
 controls. Normal deck launch, opening, first action and restart remain browser journeys.

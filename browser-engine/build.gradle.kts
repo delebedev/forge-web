@@ -207,6 +207,8 @@ val wasmParityRecord by tasks.registering(JavaExec::class) {
         out.get().asFile.absolutePath,
     )
     maxHeapSize = "2g"
+    // It reads the catalog manifest's index and card-name entries, which catalogIndex writes when both run.
+    mustRunAfter("catalogIndex")
     doFirst { out.get().asFile.deleteRecursively() }
 }
 
