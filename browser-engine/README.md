@@ -284,8 +284,10 @@ out of the reflection list, into `build/wasm-control` (never the shipped
 every puzzle. Leaving out `forge.game.keyword.SimpleKeyword` is no control: the gate
 still passed, so the module keeps that constructor by another route.
 
-Run `bun run browser:assets` first for the catalog. `release:build` does not
-compile the module; it ships it when `build/wasm/` holds one.
+Run `bun run browser:assets` first for the catalog. `browser:assets` ships the
+module when `build/wasm/` holds one and stays CheerpJ-only otherwise.
+`release:build` and Web CI's browser runtime build compile the module and pass
+`--require-wasm`, so a release without `runtimes.wasm` fails to build.
 
 `wasmModule` compiles `forge.web.wasm.WasmEngine` (`src/wasm`) and everything
 it reaches with TeaVM 0.17.1 from Maven Central into `build/wasm/`:

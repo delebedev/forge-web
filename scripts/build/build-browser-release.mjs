@@ -40,7 +40,8 @@ const wasmModule = ['engine-wasm.wasm.gz', 'engine-wasm.wasm']
   .find((path) => existsSync(path))
 const wasmLoader = join(wasmInput, 'engine-wasm-runtime.js')
 const hasWasm = Boolean(wasmModule) && existsSync(wasmLoader)
-// A published release must carry the Wasm runtime; a local build may run CheerpJ only.
+// `release:build` and CI pass --require-wasm, so a published release carries the Wasm runtime;
+// `browser:assets` alone builds a CheerpJ-only release unless `bun run engine:wasm` ran before.
 if (process.argv.includes('--require-wasm') && !hasWasm) {
   throw new Error(`No Wasm module in ${wasmInput}; run \`bun run engine:wasm\` first`)
 }
