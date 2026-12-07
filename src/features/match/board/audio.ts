@@ -36,9 +36,11 @@ export class BoardAudio {
   private generation = 0
 
   private createContext: () => AudioContext
+  private now: () => number
 
-  constructor(createContext = () => new AudioContext()) {
+  constructor(createContext = () => new AudioContext(), now = () => Date.now()) {
     this.createContext = createContext
+    this.now = now
   }
 
   snapshot = (): SoundPreferences => this.preferences
@@ -168,7 +170,7 @@ export class BoardAudio {
 
   private async playClip(cue: SoundCue): Promise<void> {
     const clip = SOUND_CUES[cue]
-    const requestedAt = Date.now()
+    const requestedAt = this.now()
     if (requestedAt - (this.lastPlayed.get(cue) ?? -Infinity) < clip.cooldown) {
       return
     }
@@ -186,7 +188,7 @@ export class BoardAudio {
         context.state !== 'running' ||
         this.preferences.muted ||
         this.preferences.volume === 0 ||
-        Date.now() - requestedAt > MAX_CUE_AGE_MS
+        this.now() - requestedAt > MAX_CUE_AGE_MS
       ) {
         return
       }
