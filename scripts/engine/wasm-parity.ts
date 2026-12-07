@@ -84,10 +84,8 @@ for (const game of games) {
     const problems = [
       ...run.errors,
       ...run.aiTimeouts.map((timeout) => `ai-timeout ${timeout}`),
-      ...survivors.slice(attributed),
       ...(run.completed ? [] : ['no MatchCompleted frame']),
     ]
-    attributed = survivors.length
     outcome = problems.length === 0 ? 'completed' : problems.join('\n')
     if (run.longestBusyMs > longestBusy.ms) {
       longestBusy = { ms: run.longestBusyMs, game: game.name }
@@ -104,20 +102,15 @@ for (const game of games) {
     outcome = `failed: ${error instanceof Error ? error.message : String(error)}`
     console.log(`wasm ${game.name}: ${outcome}`)
   }
+  // Reports logged while this game ran are its own, whether its replay finished or threw.
+  const mine = survivors.slice(attributed)
+  attributed = survivors.length
+  if (mine.length > 0) {
+    outcome = [...(outcome === 'completed' ? [] : [outcome]), ...mine].join('\n')
+  }
   writeFileSync(path.join(out, `${game.name}.frames`), frames.join('\n'))
   writeFileSync(path.join(out, `${game.name}.outcome`), `${outcome}\n`)
 }
-// A report that arrives after the last game's replay still fails that game.
-const late = survivors.slice(attributed)
-if (late.length > 0 && games.length > 0) {
-  const last = path.join(out, `${games.at(-1)!.name}.outcome`)
-  const problems = readFileSync(last, 'utf8')
-    .trim()
-    .split('\n')
-    .filter((line) => line !== 'completed')
-  writeFileSync(last, `${[...problems, ...late].join('\n')}\n`)
-}
-
 // Must match WasmParity.kt: each puzzle's validation, one sealed pool and one whole draft, picking each pack's
 // first card.
 const limitedStarted = performance.now()
