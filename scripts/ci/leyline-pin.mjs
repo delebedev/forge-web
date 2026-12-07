@@ -107,7 +107,7 @@ export function pinBody({ from, target, mainSha, pulls, direct, truncated }) {
     '## Evidence',
     '',
     `- Claim: Web CI on this head runs Forge Web main \`${short(mainSha)}\` against Leyline \`${short(target)}\`.`,
-    '- Regression: the regressions are in the Leyline pull requests above; this change only moves the pin.',
+    '- Regression: the regressions are in the Leyline pull requests above; this change only moves the pin and regenerates the descriptor from it.',
     `- Heads: Browser runtime CI on this pull request runs Leyline \`${target}\`.`,
     '- Not verified: Web desktop play at this exact pin.',
     '',

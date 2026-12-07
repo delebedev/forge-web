@@ -36,6 +36,23 @@ test('curated smoke retains observations after a timeout without changing its wo
   assert.match(driver, /toBeVisible\(\{ timeout: 240_000 \}\)/)
 })
 
+test('the Server job fails on a GRE descriptor that differs from the pinned Leyline proto', () => {
+  const server = workflow.jobs.server
+  // Every change that moves `leyline` or edits the descriptor is full scope, which runs this job.
+  assert.match(server.if, /needs\.changes\.outputs\.kind == 'full'/)
+  assert.ok(server.steps[0].with.submodules)
+  const step = server.steps.find(
+    (step) => step.name === 'Check the GRE descriptor against the pinned Leyline proto',
+  )
+  assert.match(step.run, /git -C leyline submodule update --init --depth 1 proto\/upstream\n/)
+  assert.match(step.run, /\nbun run gre:proto:check$/)
+  assert.ok(
+    server.steps.indexOf(step) > server.steps.findIndex((s) => /bun install/.test(s.run ?? '')),
+  )
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+  assert.equal(pkg.scripts['gre:proto:check'], 'node scripts/build/generate-gre-proto.mjs --check')
+})
+
 test('report and gate remain eligible after failure but stop on workflow cancellation', () => {
   assert.equal(workflow.jobs.gate.if, '${{ !cancelled() }}')
   assert.equal(
