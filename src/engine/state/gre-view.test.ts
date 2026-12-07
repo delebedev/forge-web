@@ -405,58 +405,79 @@ test('typed payment cost replaces optional-effect wording without inferring inte
   expect(payment(1, '').title).toBe('Optional action')
 })
 
-test("a renamed copy's modal trigger shows the modes of the card it copies", () => {
-  // Chameleon (grpId 50) entered as a copy of Jin Sakai (grpId 60) under its own name; the
-  // trigger it carries is Jin Sakai's, so only Jin Sakai's card describes its ability and modes.
-  const copyTables: GreTables = {
-    objects: new Map([
-      [119, { instanceId: 119, grpId: 900, parentId: 113 }],
-      [113, { instanceId: 113, grpId: 50 }],
-    ]),
-    zones: new Map(),
-    players: new Map(),
-  }
-  const copyMeta = new Map<number, CardMeta>([
-    [
-      50,
-      {
-        grpId: 50,
-        abilities: { 500: { text: 'You may have Chameleon enter as a copy', manaCost: null } },
-      },
-    ],
-    [
-      60,
-      {
-        grpId: 60,
-        abilities: {
-          900: {
-            text: 'Whenever a creature you control attacks alone, choose one —',
-            manaCost: null,
-          },
-          901: { text: 'Standoff — It gains double strike until end of turn.', manaCost: null },
-          902: { text: "Ghost — It can't be blocked this turn.", manaCost: null },
-        },
-      },
-    ],
-  ])
-  const view = castingOptionCandidateView(
-    {
-      ctoId: 2,
-      castingTimeOptionType: 10,
-      affectedId: 119,
-      grpId: 900,
-      modalReq: {
-        abilityGrpId: 900,
-        minSel: 1,
-        maxSel: 1,
-        modalOptions: [{ grpId: 901 }, { grpId: 902 }],
-      },
+// Chameleon (grpId 50) entered as a copy of Jin Sakai (grpId 60) under its own name; the
+// trigger it carries is Jin Sakai's, so only Jin Sakai's card describes its ability and modes.
+const copyTables: GreTables = {
+  objects: new Map([
+    [119, { instanceId: 119, grpId: 900, parentId: 113 }],
+    [113, { instanceId: 113, grpId: 50 }],
+  ]),
+  zones: new Map(),
+  players: new Map(),
+}
+const chameleon: CardMeta = {
+  grpId: 50,
+  name: 'Chameleon, Master of Disguise',
+  abilities: { 500: { text: 'You may have Chameleon enter as a copy', manaCost: null } },
+}
+const jinSakai: CardMeta = {
+  grpId: 60,
+  name: 'Jin Sakai, Ghost of Tsushima',
+  abilities: {
+    900: { text: 'Whenever a creature you control attacks alone, choose one —', manaCost: null },
+    901: { text: 'Standoff — It gains double strike until end of turn.', manaCost: null },
+    902: {
+      text: "Ghost — Jin Sakai, Ghost of Tsushima can't be blocked this turn.",
+      manaCost: null,
     },
-    copyTables,
-    copyMeta,
-  )!
-  expect(view.modalOptions.map((option) => option.label)).toEqual([
+  },
+}
+const copiedTrigger = {
+  ctoId: 2,
+  castingTimeOptionType: 10,
+  affectedId: 119,
+  grpId: 900,
+  modalReq: {
+    abilityGrpId: 900,
+    minSel: 1,
+    maxSel: 1,
+    modalOptions: [{ grpId: 901 }, { grpId: 902 }],
+  },
+}
+const modeLabels = (meta: Map<number, CardMeta>) =>
+  castingOptionCandidateView(copiedTrigger, copyTables, meta)!.modalOptions.map(
+    (option) => option.label,
+  )
+
+test("a renamed copy's modal trigger shows the modes of the card it copies, under the copy's name", () => {
+  expect(
+    modeLabels(
+      new Map([
+        [50, chameleon],
+        [60, jinSakai],
+      ]),
+    ),
+  ).toEqual([
     'Standoff — It gains double strike until end of turn.',
-    "Ghost — It can't be blocked this turn.",
+    "Ghost — Chameleon, Master of Disguise can't be blocked this turn.",
   ])
+})
+
+test("a modal option keeps its own card's text over another card that prints the same ids", () => {
+  const own: CardMeta = {
+    ...chameleon,
+    abilities: { 901: { text: 'Own first mode', manaCost: null } },
+  }
+  expect(
+    modeLabels(
+      new Map([
+        [60, jinSakai],
+        [50, own],
+      ]),
+    ),
+  ).toEqual(['Own first mode', "Ghost — Chameleon, Master of Disguise can't be blocked this turn."])
+})
+
+test('a modal option no card describes keeps the generic label', () => {
+  expect(modeLabels(new Map([[50, chameleon]]))).toEqual(['First choice', 'Second choice'])
 })
