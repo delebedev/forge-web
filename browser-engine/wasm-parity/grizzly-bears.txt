@@ -1,0 +1,3 @@
+Deck
+20 Forest
+40 Grizzly Bears

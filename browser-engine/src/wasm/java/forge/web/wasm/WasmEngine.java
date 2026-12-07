@@ -32,7 +32,7 @@ public final class WasmEngine {
         BrowserRuntime.heapMeasurable = false;
     }
 
-    /** Called by the Wasm build's BrowserCallbacks. Frames yield so the worker can answer heartbeats. */
+    /** Called by the Wasm build's BrowserCallbacks. Frames yield (Shim.yieldToEventLoop) so the worker answers heartbeats. */
     public static void emit(String event, String data) {
         Listener target = listener;
         if (target != null) {

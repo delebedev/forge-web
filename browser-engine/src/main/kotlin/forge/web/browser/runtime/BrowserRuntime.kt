@@ -1,6 +1,7 @@
 package forge.web.browser.runtime
 
 import forge.StaticData
+import forge.util.AITimeoutTracker
 import forge.web.browser.cards.BrowserDecks
 import forge.web.browser.limited.BrowserLimited
 import forge.web.browser.limited.DraftRequest
@@ -8,6 +9,8 @@ import forge.web.browser.limited.SealedRequest
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import leyline.config.CostChoicePresentation
 import leyline.config.EngineSettings
 import leyline.config.PuzzleDefinition
@@ -20,6 +23,7 @@ import leyline.match.MatchRuntimeHandle
 import leyline.match.MatchRuntimeLaunch
 import java.io.File
 import java.util.Base64
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
 
 /** Browser host for matches owned by the local JVM. */
@@ -33,6 +37,25 @@ object BrowserRuntime {
 
     @Volatile
     private var replaying = false
+
+    /** Whether the current match was started with its own AI limit; only such a match reports expiries. */
+    @Volatile private var reportAiTimeouts = false
+
+    init {
+        // Forge reports each AI decision its limit cut off; the worker forwards it with the match it belongs to.
+        AITimeoutTracker.setExpiryListener { _, _, decision, _, timeoutNanos ->
+            if (reportAiTimeouts) emit("ai-timeout", aiTimeout(decision, timeoutNanos))
+        }
+    }
+
+    internal fun aiTimeout(
+        decision: AITimeoutTracker.Decision,
+        timeoutNanos: Long,
+    ): String =
+        buildJsonObject {
+            put("decision", decision.name.lowercase())
+            put("seconds", TimeUnit.NANOSECONDS.toSeconds(timeoutNanos))
+        }.toString()
 
     internal fun receiveDiagnostic() = handle?.receiveDiagnostic
 
@@ -175,6 +198,7 @@ object BrowserRuntime {
                 }
             }
             val stableMatchId = matchId.trim().ifEmpty { "browser-$seed-${++matchSerial}" }
+            reportAiTimeouts = aiTimeoutSeconds > 0
             val runtime =
                 InProcessMatchRuntime(
                     EngineSettings(

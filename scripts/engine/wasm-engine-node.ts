@@ -160,6 +160,8 @@ export interface GameSpec {
   stallMs?: number
   /** End the game once this many frames have arrived, keeping only those; it then counts as completed. */
   untilFrames?: number
+  /** End the game, as completed, once this many frames have arrived after its first `ai-timeout`. */
+  framesAfterAiTimeout?: number
 }
 
 export interface GameRun {
@@ -256,6 +258,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     }
   }
   let lastFrameAt = performance.now()
+  let firstAiTimeoutAt: number | undefined
   let completed = false
   node.onEvent = (event, data) => {
     switch (event) {
@@ -267,7 +270,12 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
           }
           run.frames.push(payload)
           lastFrameAt = performance.now()
-          if (run.frames.length === spec.untilFrames) {
+          if (
+            run.frames.length === spec.untilFrames ||
+            (spec.framesAfterAiTimeout !== undefined &&
+              firstAiTimeoutAt !== undefined &&
+              run.frames.length >= firstAiTimeoutAt + spec.framesAfterAiTimeout)
+          ) {
             completed = true
             settle()
           } else if (isMatchCompleted(payload)) {
@@ -282,6 +290,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
       }
       case 'ai-timeout':
         run.aiTimeouts.push(data)
+        firstAiTimeoutAt ??= run.frames.length
         break
       case 'result':
         run.result = data

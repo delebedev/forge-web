@@ -3,6 +3,8 @@
 # puzzle: the first deck column names a .pzl file (relative to the decks directory); the scripted seat plays seat 1.
 # Forge keeps a Room card's locked doors in a HashSet, so when a scripted seat is offered both door casts the
 # JVM orders them differently from run to run. Seeds here avoid that; a game that differs only there is that bug.
+# ai-limit: an AI-vs-AI game at a one-second AI limit that each side plays on its own; each must report an
+# ai-timeout and play on (the Grizzly Bears mirror's crowded boards make attack decisions slow).
 # Games run in this order in one engine on each side, so a game may depend on the ones before it.
 allies-vs-lifegain	1000	25-12-20-5-color-allies-jacob-goudie-793478.txt	ANB Lifegain.txt	ai-vs-ai
 allies-vs-scout	1001	26-01-07-allies-goron27-797658.txt	Black Behavior Scout.txt	ai-vs-ai
@@ -30,3 +32,4 @@ human-jund-vs-uw	2011	26-03-31-jund-control-predrag133-829065.txt	26-06-08-uw-co
 human-curve-vs-spellementals	2012	mono-g-curve.txt	26-05-30-izzet-spellementals-brendan-moon-853242.txt	constructed
 puzzle-goblin-trailblazer	3001	../../../e2e/fixtures/inspection-goblin-trailblazer.pzl	-	puzzle
 puzzle-catalog-combat	3002	../../../e2e/fixtures/catalog-combat.pzl	-	puzzle
+ai-limit-grizzly-bears	7	../../../browser-engine/wasm-parity/grizzly-bears.txt	../../../browser-engine/wasm-parity/grizzly-bears.txt	ai-limit

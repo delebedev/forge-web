@@ -280,9 +280,11 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+      # Node 26 validates the Wasm module; 24 does not. It is set up before Gradle starts, because the
+      # parity replay's `node` resolves on the PATH of the daemon the first Gradle step starts.
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       # Gradle runs on the default Java 21; Java 17 is the browser engine's toolchain.
       - uses: actions/setup-java@v4
         with:
@@ -307,10 +309,6 @@ jobs:
         run: python3 scripts/ci/ci-measure.py browser-17-check bash -eo pipefail -c './leyline/gradlew -p browser-engine check -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process'
       # Runtime lanes do not need this job, so they never wait for the gate; the CI gate does.
       # The gate compiles its own module (the Gradle cache usually has it) and reads the indexed catalog.
-      # Node 26 validates the module; 24 does not.
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
       - name: Wasm parity gate
         run: python3 scripts/ci/ci-measure.py wasm-parity bash -eo pipefail -c 'python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine catalogIndex wasmParity -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process'
       - name: Stop build JVMs

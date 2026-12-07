@@ -136,9 +136,9 @@ that speaks the protocol in `worker/engine-worker-common.js`:
   Wasm, absent for CheerpJ). Each time the engine cuts a decision off, the
   worker posts `ai-timeout` `{ decision, seconds, matchId }`, where `matchId` is
   the match `start` is launching, else the active one. The host counts only the
-  expiries of its current attempt's match. The Wasm module accepts the limit
-  but does not enforce it yet, so it has no effect there and the module posts
-  no `ai-timeout` (see "AI limit" under the module interface).
+  expiries of its current attempt's match. A match started without a limit (CheerpJ)
+  runs at Forge's default and reports no expiries (see "AI limit" under the module
+  interface).
 - Timeouts: `initialize` has the runtime's own deadline (`ENGINE_RUNTIMES` in
   `src/engine/worker/browser-runtime.ts`): 180 s for CheerpJ and, provisionally,
   60 s for Wasm, so a hung Wasm start falls back quickly. The Wasm figure will be
@@ -152,13 +152,12 @@ that speaks the protocol in `worker/engine-worker-common.js`:
   without a new state while the player has nothing to do. Heartbeat replies
   need the worker's event loop, so the engine must yield to it at least every
   60 s, even when one AI decision takes 10 s or more. The Wasm module runs on
-  the worker's own thread. It yields when an engine thread waits, and on every
-  30th frame once a thread has run for 100 ms; an AI decision that emits no
-  frame holds the event loop until it ends (see "Yielding" under the module
-  interface). Bounding that at 15 s is the target of the AI-limit work, not
-  current behavior, so for now the heartbeat is the safety net for a long
-  decision. A `failure-diagnostic` that arrives during such a decision may be
-  recorded as timed out.
+  the worker's own thread. It returns to its event loop once it has held it for
+  100 ms, checked at each frame and each of the AI's deadline checks (see
+  "Yielding" under the module interface); a stretch with neither still runs to
+  its end, and a `failure-diagnostic` that arrives during it may be recorded as
+  timed out. The parity gate fails a game that holds the event loop for more
+  than 10 s.
   `failure-diagnostic` must answer within 1 s or is recorded as timed out.
 
 ### Wasm module interface
@@ -228,19 +227,28 @@ Events go through the one listener, with the same names and data as CheerpJ's
 `catalog-ready`, `materialized-cards`, `frame` (JSON `[matchId, base64]`),
 `replay-step`, `closed`, `result`, `match-error` and `error`. One is new:
 `ai-timeout` (JSON `{ "decision": kind, "seconds": limit }`), once per
-expired AI decision. The module does not emit it yet; see the AI limit below.
+expired AI decision; see the AI limit below.
 
 Yielding. Every command runs on its own cooperative engine thread, and its
 promise resolves in a later task. A thread returns to the event loop whenever
 it waits: the game thread at each human prompt, the receiving thread while the
-game thread works. Emitting a `frame` also yields, on every 30th frame once the
-thread has run for 100 ms (TeaVM's `Thread.yield`). An AI decision that emits no frame runs to its end without yielding.
+game thread works. A thread that works also returns to the event loop once the
+module has held it for 100 ms (by the monotonic clock), checked at every
+`frame` it emits and at every deadline check of Forge's AI, which the AI makes
+between candidate evaluations. TeaVM's own `Thread.yield` is not enough: it
+switches only on every 30th call and only when `Date.now()` is 100 ms past the
+thread's last switch, and AI-vs-AI games were seen holding the event loop for
+35 to 188 s. The shim redirects both calls (`src/wasmShim/README.md`).
 
-AI limit. In the module a future runs inline on the thread that asks for its
-result, so Forge's per-decision timeout cannot interrupt a decision, and
-`aiTimeoutSeconds` has no effect yet. Making it effective (a deadline the AI
-checks between candidate evaluations) is the open item that also produces
-`ai-timeout`.
+AI limit. Forge keeps one deadline per AI decision and its AI checks the clock
+against it at many points, returning what it has once the deadline passes. That
+works the same in the module, although a future runs inline on the thread that
+asks for its result: the timed wait never fires, but the AI cuts itself off.
+`BrowserRuntime` registers Forge's expiry listener and emits `ai-timeout` for
+each decision that reached its limit, for a match started with
+`aiTimeoutSeconds` above 0. A stretch with no
+deadline check (outside the AI, or in AI code that does not check) still runs to
+its end.
 
 ## Build
 
@@ -288,9 +296,11 @@ frames differ only in what that normalization hides still fails. Both sides also
 which must match answer for answer, and a canary report (Java exceptions as
 the module implements them, card names folded without accents, a decklist
 typed without accents), which must match line for line. The gate also starts every puzzle in `e2e/fixtures`, `public/challenges` and `leyline/data/puzzles`, the ones the browser journeys and the bundled challenges start, and plays each up to its first prompt for seat 1; those frames must match too. `room-surgical-suite.pzl` is left out: the JVM orders its Room's two door casts differently from run to run. The AI limit is
-600 s on both sides, far past any decision; neither side reports an expiry
-yet (see "AI limit"). The replay prints, per game, the longest time the module
-held the event loop without yielding. `-PwasmParityGames=<file>` runs another
+600 s on both sides, far past any decision, and any `ai-timeout` fails the game.
+One `ai-limit` row instead plays an AI-vs-AI game at a 1 s limit on each side
+on its own; each side must report an `ai-timeout` and play 20 more frames. The
+replay prints, per game, the longest time the module held the event loop
+without yielding, and fails a game over 10 s. `-PwasmParityGames=<file>` runs another
 matrix. `-PwasmReflectionExclude=<class>` builds a module with one class left
 out of the reflection list, into `build/wasm-control` (never the shipped
 `build/wasm`); the gate must then fail, which is its negative control. Leave out `forge.game.GameState`, whose `applyGameOnThread` starts

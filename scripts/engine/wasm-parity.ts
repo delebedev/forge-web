@@ -21,8 +21,13 @@ const jvm = values.jvm!
 const out = values.out!
 mkdirSync(out, { recursive: true })
 
-// Must match WasmParity.kt's AI_LIMIT_SECONDS.
+// Must match WasmParity.kt's AI_LIMIT_SECONDS, LOW_AI_LIMIT_SECONDS and FRAMES_AFTER_AI_TIMEOUT.
 const AI_LIMIT_SECONDS = 600
+const LOW_AI_LIMIT_SECONDS = 1
+const FRAMES_AFTER_AI_TIMEOUT = 20
+// The host fails a match after 60 s without a heartbeat answer (HEARTBEAT_TIMEOUT_MS in browser-engine.ts) and
+// sends one every 10 s; the gate holds the module to one heartbeat interval, a margin under that timeout.
+const MAX_BUSY_MS = 10_000
 
 const node = await NodeEngine.load(values.module!, values.catalog!)
 console.log(
@@ -73,6 +78,9 @@ for (const game of games) {
     // A puzzle row names its .pzl file (relative to the decks directory) in the first deck column. A
     // puzzle-start row plays only as far as the JVM recorded: up to the first prompt for seat 1.
     const startOnly = game.gameType === 'puzzle-start'
+    // An ai-limit row is an AI-vs-AI game at a one-second limit, played on its own: it must report an
+    // ai-timeout and play on.
+    const aiLimit = game.gameType === 'ai-limit'
     const puzzle = game.gameType === 'puzzle' || startOnly
     const run = await playGame(node, {
       deck1: puzzle ? '' : readFileSync(path.join(values.decks!, game.deck1), 'utf8'),
@@ -81,18 +89,38 @@ for (const game of games) {
       puzzleText: puzzle ? readFileSync(path.join(values.decks!, game.deck1), 'utf8') : '',
       seed: game.seed,
       matchId: `parity-${game.name}`,
-      gameType: startOnly ? 'puzzle' : (game.gameType as 'ai-vs-ai' | 'constructed' | 'puzzle'),
+      gameType: startOnly
+        ? 'puzzle'
+        : aiLimit
+          ? 'ai-vs-ai'
+          : (game.gameType as 'ai-vs-ai' | 'constructed' | 'puzzle'),
       ...(startOnly ? { untilFrames: jvmFrames(game.name) } : {}),
+      ...(aiLimit ? { framesAfterAiTimeout: FRAMES_AFTER_AI_TIMEOUT } : {}),
       inputs,
-      aiTimeoutSeconds: AI_LIMIT_SECONDS,
+      aiTimeoutSeconds: aiLimit ? LOW_AI_LIMIT_SECONDS : AI_LIMIT_SECONDS,
       stallMs: startOnly ? 30_000 : 600_000,
     })
     frames = run.frames
     totalMs += run.ms
+    if (aiLimit) {
+      writeFileSync(
+        path.join(out, `${game.name}.timeouts`),
+        run.aiTimeouts.map((t) => `${t}\n`).join(''),
+      )
+    }
     const problems = [
       ...run.errors,
-      ...run.aiTimeouts.map((timeout) => `ai-timeout ${timeout}`),
+      ...(aiLimit
+        ? run.aiTimeouts.length > 0
+          ? []
+          : [`no ai-timeout at a ${LOW_AI_LIMIT_SECONDS} s limit`]
+        : run.aiTimeouts.map((timeout) => `ai-timeout ${timeout}`)),
       ...(run.completed ? [] : ['no MatchCompleted frame']),
+      ...(run.longestBusyMs > MAX_BUSY_MS
+        ? [
+            `held the event loop ${run.longestBusyMs.toFixed(0)} ms without yielding (limit ${MAX_BUSY_MS} ms)`,
+          ]
+        : []),
     ]
     outcome = problems.length === 0 ? 'completed' : problems.join('\n')
     if (run.longestBusyMs > longestBusy.ms) {
