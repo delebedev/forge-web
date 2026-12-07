@@ -8,9 +8,13 @@ import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import type { BrowserRelease } from '../../src/engine/worker/browser-release'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { requestedEngineRuntime } from '../../scripts/lib/engine-qualification'
+import { DEFAULT_ENGINE_RUNTIME } from '../../src/engine/worker/browser-runtime'
 
-/** These journeys block or inspect CheerpJ's own files; a forced Wasm run never loads them. */
-const wasmForced = requestedEngineRuntime() === 'wasm'
+/**
+ * These journeys block or inspect CheerpJ's own files, which a Wasm run never loads: Wasm is
+ * forced, or nothing is forced and the build defaults to it (the test browsers pass its probe).
+ */
+const wasmForced = (requestedEngineRuntime() ?? DEFAULT_ENGINE_RUNTIME) === 'wasm'
 
 async function authenticate(page: Page): Promise<void> {
   const email = `browser-engine-${Date.now()}@example.test`
