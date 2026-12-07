@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
+import { ENGINE_WORKER } from '../support/engine-worker'
 
 async function authenticate(page: Page): Promise<void> {
   const email = `browser-engine-demo-${Date.now()}@example.test`
@@ -53,7 +54,7 @@ test('browser engine demo covers both formats and visible recovery', async ({ pa
   await startGame(page, 'Commander')
   await playDecisions(page, 3)
 
-  const worker = page.workers().find((candidate) => candidate.url().includes('engine-worker.js'))
+  const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))
   expect(worker).toBeDefined()
   await worker!.evaluate(() => {
     setTimeout(() => {

@@ -3,6 +3,7 @@ import { test, readyForVideo } from '../support/demo-test'
 import { writeFile } from 'node:fs/promises'
 import type { TranscriptBundle } from '../../src/engine/replay/gre-transcript'
 import { decodeMessage } from '../../src/engine/wire/gre-proto'
+import { ENGINE_WORKER } from '../support/engine-worker'
 
 const OPERATOR_TOKEN = 'forge-web-engine-operator-secret-1234567890'
 
@@ -85,7 +86,7 @@ test('feedback and an injected worker failure retain replayable diagnostics', as
   await page.getByRole('button', { name: /End Match/, exact: true }).click()
   await page.waitForURL(/\/play\/game/)
   const failedMatchId = await startBrowserGame(page)
-  const worker = page.workers().find((candidate) => candidate.url().includes('engine-worker.js'))
+  const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))
   expect(worker).toBeDefined()
   await worker!.evaluate(() => {
     setTimeout(() => {
@@ -206,7 +207,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
     await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Pass', exact: true })).toBeEnabled()
     const before = await page.evaluate(() => window.__greState!()!)
-    const worker = page.workers().find((candidate) => candidate.url().includes('engine-worker.js'))!
+    const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))!
     expect(worker, JSON.stringify(events)).toBeDefined()
     await worker.evaluate(() => {
       const fail = (event: MessageEvent) => {
@@ -341,9 +342,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
       )?.data?.['reason'],
     ).toBe('recovery')
     await page.screenshot({ path: info.outputPath('continued.png') })
-    const freshWorker = page
-      .workers()
-      .find((candidate) => candidate.url().includes('engine-worker.js'))!
+    const freshWorker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))!
     await freshWorker.evaluate(() => {
       setTimeout(() => {
         throw new Error('Recovery qualification second failure')
@@ -365,7 +364,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
       await expect(page.getByRole('button', { name: 'Pass', exact: true })).toBeEnabled()
       await page
         .workers()
-        .find((candidate) => candidate.url().includes('engine-worker.js'))!
+        .find((candidate) => ENGINE_WORKER.test(candidate.url()))!
         .evaluate(() => {
           setTimeout(() => {
             throw new Error('Recovery qualification cancellation')

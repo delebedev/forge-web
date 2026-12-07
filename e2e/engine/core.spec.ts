@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import type { BrowserRelease } from '../../src/engine/worker/browser-release'
+import { ENGINE_WORKER } from '../support/engine-worker'
 
 async function authenticate(page: Page): Promise<void> {
   const email = `browser-engine-${Date.now()}@example.test`
@@ -318,7 +319,7 @@ for (const [name, keyword] of [
     page.on('worker', (worker) => workers.push(worker.url()))
     await startScenario(page, `inspection-${name.toLowerCase().replaceAll(' ', '-')}`)
 
-    expect(workers.some((url) => url.includes('engine-worker.js'))).toBe(true)
+    expect(workers.some((url) => ENGINE_WORKER.test(url))).toBe(true)
 
     const card = page.locator(`[data-zone="hand"][data-owner="self"] [data-card="${name}"]`).first()
     await card.hover()
