@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import {
+  completedRun,
   requestedEngineRuntime,
   type EngineBenchmarkRun,
 } from '../../scripts/lib/engine-qualification'
@@ -172,5 +173,5 @@ test('engine benchmark', async ({ page, context, browserName }, info) => {
     join(outputDir, `run-${info.repeatEachIndex + 1}.json`),
     `${JSON.stringify(result, null, 2)}\n`,
   )
-  expect(['win', 'loss', 'draw'], played.terminal.message).toContain(played.terminal.kind)
+  expect(completedRun(result), played.terminal.message).toBe(true)
 })
