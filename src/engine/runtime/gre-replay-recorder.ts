@@ -1,0 +1,89 @@
+import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
+import { BrowserReplayStreamer } from '@engine/replay/browser-replay-streamer'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { CardMeta } from '@engine/state/gre-view-types'
+import type { BrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
+import type { GreStoreDependencies } from './gre-store'
+import type { GreStoreObserver } from './gre-store-events'
+import type { GreStartConfig } from './start'
+
+/** Collects the match for replay and streams it to the server, as `GreStore` emits events. */
+export class GreReplayRecorder implements Required<
+  Pick<
+    GreStoreObserver,
+    | 'sourceAttached'
+    | 'framesFolded'
+    | 'framesSent'
+    | 'cardMetadata'
+    | 'failureRetained'
+    | 'sessionFinished'
+    | 'sessionCleared'
+  >
+> {
+  private collector: BrowserReplayCollector | null = null
+  private streamer: BrowserReplayStreamer | null = null
+  private readonly dependencies: GreStoreDependencies
+  private readonly publish: () => void
+
+  constructor(dependencies: GreStoreDependencies, publish: () => void) {
+    this.dependencies = dependencies
+    this.publish = publish
+  }
+
+  sourceAttached(
+    config: GreStartConfig & { matchId: string },
+    recovered?: BrowserReplayCollector,
+  ): void {
+    this.collector = recovered ?? new BrowserReplayCollector(config)
+    this.streamer = config.challengeId
+      ? null
+      : new BrowserReplayStreamer(
+          this.collector,
+          config.matchId,
+          this.dependencies.replayUpload ?? fetch,
+          () => this.publish(),
+          undefined,
+          this.dependencies.retiredReplays,
+          this.dependencies.report,
+        )
+  }
+
+  framesFolded(messages: ProtoObject[]): void {
+    this.collector?.incoming(messages)
+    this.streamer?.observed()
+  }
+
+  framesSent(bytes: Uint8Array): void {
+    this.collector?.outgoing(bytes)
+    this.streamer?.observed()
+  }
+
+  cardMetadata(cards: Iterable<CardMeta>): void {
+    this.collector?.metadata(cards)
+  }
+
+  failureRetained(snapshot: BrowserFailureSnapshot): void {
+    this.collector?.diagnostic(snapshot)
+  }
+
+  sessionFinished(reason: 'completed' | 'left'): void {
+    this.streamer?.finish(reason)
+  }
+
+  sessionCleared(): void {
+    this.collector = null
+    this.streamer = null
+  }
+
+  snapshot() {
+    return this.collector?.snapshot('recovery') ?? null
+  }
+
+  diagnostics() {
+    return this.streamer?.diagnostics()
+  }
+
+  flush(reason: string, reportId?: string): Promise<boolean> {
+    return this.streamer?.flush(reason, reportId) ?? Promise.resolve(false)
+  }
+}

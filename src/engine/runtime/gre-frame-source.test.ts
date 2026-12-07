@@ -14,6 +14,7 @@ import { applyGsmToTables, type Action } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import { ActionType, GameStateType, ZoneType } from '@engine/generated/gre'
 import { hasPlayOf } from '@engine/priority/priority-derive'
+import type { GreStoreEvents } from './gre-store-events'
 
 /**
  * The store is a frame sink. These tests drive it through the sink contract with
@@ -1649,6 +1650,44 @@ test('GRE records the first sent non-pass action once', async () => {
   }
 })
 
+test('browser GRE reports board-ready once when the first playable frames fold', async () => {
+  const store = await freshStore()
+  const analytics = captureAnalytics()
+  const originalAttach = store.attachSource
+  store.attachSource = () => {}
+
+  try {
+    store.connectSource(new FakeSource(), {
+      gameType: 'constructed',
+      deckId: 'deck-1',
+      execution: 'browser',
+      attemptId: 'attempt-1',
+      matchId: 'ready-match',
+      fetchCardMeta: async () => new Map(),
+    })
+    store.attachSource = originalAttach
+    const source = new FakeSource()
+    source.canSend = true
+    store.attachSource(source)
+    expect(store.isBrowserBoardReady).toBe(false)
+    const playable = {
+      byteLength: 0,
+      messages: [fullGameState(1, {}), availableActions(1, 1, [{ actionType: ActionType.Pass }])],
+    }
+    source.sink!.onBatch(playable)
+    source.sink!.onBatch(playable)
+
+    const ready = analytics.events.filter(
+      ({ name, data }) => name === 'browser-lifecycle' && data?.['stage'] === 'board-ready',
+    )
+    expect(ready).toHaveLength(1)
+    expect(store.isBrowserBoardReady).toBe(true)
+  } finally {
+    store.attachSource = originalAttach
+    analytics.restore()
+  }
+})
+
 test('local GRE records bounded turn milestones once across repeated frames', async () => {
   const store = await freshStore()
   const analytics = captureAnalytics()
@@ -1717,10 +1756,10 @@ test('GRE omits player engagement events for puzzles', async () => {
       fetchCardMeta: async () => new Map(),
     })
     const privateStore = store as unknown as {
-      recordFirstPlayerAction(actionType: number): void
+      events: GreStoreEvents
       applyGsmPayload(message: Record<string, unknown>): void
     }
-    privateStore.recordFirstPlayerAction(ActionType.Play)
+    privateStore.events.emit('actionSent', ActionType.Play)
     privateStore.applyGsmPayload({
       gameStateMessage: { type: GameStateType.Full, gameStateId: 1, turnInfo: { turnNumber: 1 } },
     })
@@ -1730,7 +1769,7 @@ test('GRE omits player engagement events for puzzles', async () => {
       ),
     ).toHaveLength(0)
 
-    privateStore.recordFirstPlayerAction(ActionType.Play)
+    privateStore.events.emit('actionSent', ActionType.Play)
     privateStore.applyGsmPayload({
       gameStateMessage: { type: GameStateType.Full, gameStateId: 2, turnInfo: { turnNumber: 5 } },
     })

@@ -101,7 +101,10 @@ graph TB
 - Browser match journals contain local decisions and frames. Players may upload
   them through the authenticated replay API. Existing operator replay reads remain available.
 - `runtime/gre-store.ts` owns frame-source attachment, state projection, actions,
-  and traffic counters. Browser workers and read-only replay sources share this fold.
+  prompt binding and the presentation cursor. Browser workers and read-only replay sources share this fold.
+  Game analytics (`gre-game-analytics.ts`), diagnostics (`gre-diagnostics.ts`) and replay
+  collection (`gre-replay-recorder.ts`) observe the store through the events in
+  `gre-store-events.ts` and never write its fields.
   React reads it through `engine/runtime/hooks.ts`.
   Stack zone membership is top-first. The board projection preserves this order, and the stack panel marks its first visible entry as the next to resolve. When a zone row trails new ability objects, the accumulator preserves their incoming batch order above older entries until explicit membership arrives. Object refreshes retain that fallback order; deletion, stack exit and full state replacement retire it.
   Its `state/game-log.ts` fold retains at most 100 gameplay events for the board's Game log drawer. It reads transient action, transfer and damage annotations plus authoritative life totals. Card references enter history only when visible to the viewer in that frame. Full snapshots do not invent events, recovery discards events beyond a rolled-back boundary, and an explicit source reset or new match clears the history. Same-match reconnects retain it.

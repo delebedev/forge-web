@@ -1,0 +1,70 @@
+import type { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { GameOutcome } from '@engine/state/gre-outcome'
+import type { BrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
+import type { CardMeta } from '@engine/state/gre-view-types'
+import type { GreStartConfig } from './start'
+
+/**
+ * What `GreStore` tells the modules that watch it: game analytics, diagnostics and
+ * replay collection. The store folds frames and sends; observers never write back
+ * into its fields.
+ */
+export interface GreStoreObserver {
+  /** A new match session begins; per-game bookkeeping starts clean. */
+  sessionBegun?(): void
+  /** The match the session plays is known. Fires before any recovered frames are folded. */
+  gameStarted?(config: GreStartConfig, matchId: string): void
+  /** The frame source is about to attach; `recovered` is a collector carried over a reload. */
+  sourceAttached?(
+    config: GreStartConfig & { matchId: string },
+    recovered?: BrowserReplayCollector,
+  ): void
+  /** One arrival event was folded. `ready` is true when the board became playable. */
+  framesFolded?(messages: ProtoObject[], ready: boolean): void
+  /** Bytes the client sent to the source. */
+  framesSent?(bytes: Uint8Array): void
+  /** A game-state message was folded; `turn` is the turn now shown. */
+  turnReached?(turn: number): void
+  /** The player's action went out; `actionType` is the engine action type. */
+  actionSent?(actionType: number): void
+  /** The game is over for the viewer. */
+  gameEnded?(outcome: GameOutcome | null, turn: number): void
+  /** Card metadata arrived for cards on the board. */
+  cardMetadata?(cards: Iterable<CardMeta>): void
+  /** A browser failure snapshot to keep with the replay. */
+  failureRetained?(snapshot: BrowserFailureSnapshot): void
+  /** The match is over or left; replay delivery ends with `reason`. */
+  sessionFinished?(reason: 'completed' | 'left'): void
+  /** The session was torn down; per-session handles are dropped. */
+  sessionCleared?(): void
+  /** The game state was reset, by a new session or a source restart. */
+  stateReset?(): void
+  /** The source failed or the server rejected something the player cannot act on. */
+  sourceFailed?(): void
+  /** The server answered a request with IllegalRequest. */
+  requestRejected?(): void
+  log?(message: string): void
+  traffic?(direction: 'in' | 'out', byteLength: number): void
+  messageType?(type: string, direction: 'in' | 'out'): void
+  /** The latest decoded GRE message, for the diagnostics panel. */
+  messageReceived?(messageType: string, message: ProtoObject): void
+}
+
+export class GreStoreEvents {
+  private readonly observers: readonly GreStoreObserver[]
+
+  constructor(observers: readonly GreStoreObserver[]) {
+    this.observers = observers
+  }
+
+  emit<K extends keyof GreStoreObserver>(
+    event: K,
+    ...args: Parameters<NonNullable<GreStoreObserver[K]>>
+  ): void {
+    for (const observer of this.observers) {
+      const handler = observer[event] as ((...handlerArgs: unknown[]) => void) | undefined
+      handler?.apply(observer, args)
+    }
+  }
+}

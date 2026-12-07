@@ -1,9 +1,22 @@
+import type { ProtoObject } from '@engine/state/gre-records'
 import type { MessageTypeEntry, TrafficStats } from '@engine/state/gre-view-types'
+import type { GreStoreObserver } from './gre-store-events'
 
 /** Log feed, message-type feed, traffic byte counters, and error count for a GRE session.
  *  Owned as its own unit so gre-store.ts doesn't have to interleave
  *  diagnostics bookkeeping with protocol handling. */
-export class GreDiagnostics {
+export class GreDiagnostics implements Required<
+  Pick<
+    GreStoreObserver,
+    | 'log'
+    | 'traffic'
+    | 'messageType'
+    | 'messageReceived'
+    | 'sourceFailed'
+    | 'requestRejected'
+    | 'stateReset'
+  >
+> {
   logs: string[] = []
   errorCount = 0
   /** Every IllegalRequest, including ones explained to the player instead of counted as errors. */
@@ -19,7 +32,7 @@ export class GreDiagnostics {
 
   private nextMessageTypeId = 1
 
-  reset(): void {
+  stateReset(): void {
     this.logs = []
     this.errorCount = 0
     this.rejectionCount = 0
@@ -38,7 +51,7 @@ export class GreDiagnostics {
     this.logs = [`${new Date().toLocaleTimeString()} ${message}`, ...this.logs].slice(0, 80)
   }
 
-  recordTraffic(direction: 'in' | 'out', byteLength: number): void {
+  traffic(direction: 'in' | 'out', byteLength: number): void {
     this.trafficStats = {
       sentBytes: this.trafficStats.sentBytes + (direction === 'out' ? byteLength : 0),
       recvBytes: this.trafficStats.recvBytes + (direction === 'in' ? byteLength : 0),
@@ -47,7 +60,19 @@ export class GreDiagnostics {
     }
   }
 
-  addMessageType(type: string, direction: 'in' | 'out'): void {
+  messageReceived(messageType: string, message: ProtoObject): void {
+    this.lastMessage = JSON.stringify({ type: messageType, message }, null, 2)
+  }
+
+  sourceFailed(): void {
+    this.errorCount += 1
+  }
+
+  requestRejected(): void {
+    this.rejectionCount += 1
+  }
+
+  messageType(type: string, direction: 'in' | 'out'): void {
     const entry: MessageTypeEntry = {
       id: this.nextMessageTypeId++,
       time: new Date().toLocaleTimeString(),
