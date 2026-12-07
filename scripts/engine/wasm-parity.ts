@@ -82,10 +82,10 @@ for (const game of games) {
       seed: game.seed,
       matchId: `parity-${game.name}`,
       gameType: startOnly ? 'puzzle' : (game.gameType as 'ai-vs-ai' | 'constructed' | 'puzzle'),
-      ...(startOnly ? { untilFrames: jvmFrames(game.name), stallMs: 30_000 } : {}),
+      ...(startOnly ? { untilFrames: jvmFrames(game.name) } : {}),
       inputs,
       aiTimeoutSeconds: AI_LIMIT_SECONDS,
-      stallMs: 600_000,
+      stallMs: startOnly ? 30_000 : 600_000,
     })
     frames = run.frames
     totalMs += run.ms

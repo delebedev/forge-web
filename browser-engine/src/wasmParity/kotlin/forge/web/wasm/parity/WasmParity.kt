@@ -71,11 +71,18 @@ fun readGames(file: File): List<ParityGame> =
 
 /**
  * A puzzle that both sides start and play only up to the first prompt for seat 1, then compare. The recorder adds
- * one such row for every puzzle in the directories it is given: the puzzles the browser journeys and the bundled
- * challenges start, so a puzzle the module cannot set up fails here rather than in a browser.
+ * one such row for every puzzle in the directories it is given: the journeys' fixtures, the bundled challenges and
+ * Leyline's puzzles, which the journeys also start, so a puzzle the module cannot set up fails here rather than in a
+ * browser.
  */
 const val PUZZLE_START = "puzzle-start"
 private const val PUZZLE_START_SEED = 1
+
+/**
+ * Puzzles whose first prompt the JVM itself orders differently from run to run, so no start can match: a Room
+ * card's two door casts come from a HashSet (see wasm-parity/games.tsv).
+ */
+private val UNORDERED_PUZZLES = setOf("room-surgical-suite.pzl")
 
 /** The AI's per-decision limit on both sides, far past any decision, so that no limit changes a game. */
 const val AI_LIMIT_SECONDS = 600
@@ -93,9 +100,16 @@ private fun record(
     out.mkdirs()
     val starts =
         puzzleDirs
-            .flatMap { dir -> dir.listFiles { file -> file.extension == "pzl" }.orEmpty().sortedBy { it.name } }
-            .joinToString("") { file ->
-                val id = "start-" + file.nameWithoutExtension.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+            .flatMap { dir ->
+                dir
+                    .listFiles { file -> file.extension == "pzl" && file.name !in UNORDERED_PUZZLES }
+                    .orEmpty()
+                    .sortedBy { it.name }
+                    .map { dir to it }
+            }
+            .joinToString("") { (dir, file) ->
+                // The directory's name keeps ids apart when two directories hold puzzles of the same name.
+                val id = "start-${dir.name}-" + file.nameWithoutExtension.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
                 "$id\t$PUZZLE_START_SEED\t${decks.toPath().relativize(file.toPath())}\t-\t$PUZZLE_START\n"
             }
     val matrix = File(out, "games.tsv")
