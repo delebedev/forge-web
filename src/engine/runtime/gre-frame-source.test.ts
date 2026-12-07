@@ -1672,7 +1672,7 @@ test('browser GRE reports board-ready once when the first playable frames fold',
     expect(store.isBrowserBoardReady).toBe(false)
     const playable = {
       byteLength: 0,
-      messages: [fullGameState(1, {}), availableActions(1, 1, [{ actionType: ACTION_PASS }])],
+      messages: [fullGameState(1, {}), availableActions(1, 1, [{ actionType: ActionType.Pass }])],
     }
     source.sink!.onBatch(playable)
     source.sink!.onBatch(playable)
