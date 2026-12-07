@@ -49,8 +49,9 @@ export type EngineRuntimeDescriptor = {
  * from measured start times. It restarts with every downloaded byte, and downloads may stretch
  * it to CheerpJ's ceiling (3 × 180 s), so the clock effectively starts once the module has
  * arrived: a slow connection does not look like a failed Wasm start, while a module that hangs
- * in compilation or a catalog that hangs in its install falls back after 60 s. Wasm's AI decisions are limited to
- * 15 s so a single decision stays well inside the 60 s heartbeat and command deadlines.
+ * in compilation or a catalog that hangs in its install falls back after 60 s. Wasm's AI
+ * decisions are limited to 15 s, so a single decision stays well inside the 60 s heartbeat and
+ * command deadlines.
  */
 export const ENGINE_RUNTIMES: Record<EngineRuntime, EngineRuntimeDescriptor> = {
   cheerpj: { initializationTimeoutMs: 180_000 },

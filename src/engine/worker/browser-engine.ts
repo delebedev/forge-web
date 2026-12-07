@@ -223,9 +223,7 @@ export class BrowserEngine implements BrowserMatchHost {
       timeoutFor: (operation) =>
         operation === 'initialize' ? this.initializationTimeoutMs() : this.policy.commandTimeoutMs,
       ceilingFor: (operation) =>
-        operation === 'initialize'
-          ? (this.initializationCeilingMs() ?? this.initializationTimeoutMs() * 3)
-          : this.policy.commandTimeoutMs * 3,
+        operation === 'initialize' ? this.initializationCeilingMs() : undefined,
       onTimeout: ({ commandId, operation, phase, queueDurationMs, timerLatenessMs }) => {
         this.fail(
           this.failureFor(

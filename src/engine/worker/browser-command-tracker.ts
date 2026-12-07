@@ -28,8 +28,8 @@ export type BrowserCommandTimeout = {
 
 type BrowserCommandTrackerOptions = {
   timeoutFor: (operation: BrowserFailureOperation) => number
-  /** The latest download progress may stretch a command to, from its start; see below. */
-  ceilingFor?: (operation: BrowserFailureOperation) => number
+  /** How far download progress may stretch a command from its start; unset, the default below. */
+  ceilingFor?: (operation: BrowserFailureOperation) => number | undefined
   onTimeout: (timeout: BrowserCommandTimeout) => void
 }
 
@@ -39,13 +39,12 @@ export class BrowserCommandTracker {
   private nextId = 0
   private activeId: number | null = null
   private readonly timeoutFor: BrowserCommandTrackerOptions['timeoutFor']
-  private readonly ceilingFor: NonNullable<BrowserCommandTrackerOptions['ceilingFor']>
+  private readonly ceilingFor: BrowserCommandTrackerOptions['ceilingFor']
   private readonly onTimeout: BrowserCommandTrackerOptions['onTimeout']
 
   constructor(options: BrowserCommandTrackerOptions) {
     this.timeoutFor = options.timeoutFor
-    this.ceilingFor =
-      options.ceilingFor ?? ((operation) => this.timeoutFor(operation) * DOWNLOAD_PROGRESS_CEILING)
+    this.ceilingFor = options.ceilingFor
     this.onTimeout = options.onTimeout
   }
 
@@ -117,7 +116,8 @@ export class BrowserCommandTracker {
     const now = Date.now()
     const deadlineAt = Math.min(
       now + timeoutMs,
-      command.startedAt + this.ceilingFor(command.operation),
+      command.startedAt +
+        (this.ceilingFor?.(command.operation) ?? timeoutMs * DOWNLOAD_PROGRESS_CEILING),
     )
     // Only ever extends: a send's game-state progress may already hold a later deadline.
     if (deadlineAt <= command.deadlineAt) {
