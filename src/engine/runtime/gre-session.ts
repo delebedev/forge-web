@@ -367,6 +367,10 @@ export class GreSessionStore {
       void this.failBrowser(event.data)
       return
     }
+    if (event.event === 'ai-timeout') {
+      this.store.recordAiTimeout()
+      return
+    }
     if (event.event === 'runtime-fallback') {
       // A deck check between games falls back outside any attempt; the last game's identity stays off it.
       const inGame = ['preparing', 'active', 'recovering'].includes(this.browserPhase)
@@ -386,7 +390,7 @@ export class GreSessionStore {
     } else if (this.browserPhase === 'preparing' || this.browserPhase === 'recovering') {
       this.browserStatus = BROWSER_STATUS[event.event] ?? this.browserStatus
       if (
-        event.event === 'jars-progress' &&
+        (event.event === 'jars-progress' || event.event === 'module-progress') &&
         typeof event.data === 'object' &&
         event.data !== null &&
         'loadedBytes' in event.data &&
@@ -721,7 +725,7 @@ export class GreSessionStore {
         journal?.context?.engineBuild && !journal.status?.truncated ? journal : null
     }
     const message = error instanceof Error ? error.message : String(error)
-    const diagnostic =
+    const failure =
       error instanceof BrowserEngineFailure
         ? error.diagnostic
         : (fallback ?? {
@@ -730,6 +734,9 @@ export class GreSessionStore {
             kind: 'unexpected',
             lastStage: this.browserLastStage,
           })
+    const aiTimeouts = this.store.aiTimeouts
+    const diagnostic: BrowserFailureDiagnostic =
+      aiTimeouts > 0 ? { ...failure, aiTimeouts } : failure
     if (
       this.browserEngine &&
       !this.browserEngine.diagnostics().failed &&
@@ -760,6 +767,7 @@ export class GreSessionStore {
         stalledPath: diagnostic.stalledPath,
         runtimeFetchPath: diagnostic.runtimeFetchPath,
         runtimeFetchStatus: diagnostic.runtimeFetchStatus,
+        aiTimeouts: diagnostic.aiTimeouts,
       })
       if (diagnostic.snapshot) {
         this.store.retainBrowserFailure(diagnostic.snapshot)

@@ -222,6 +222,10 @@ export class BrowserEngine implements BrowserMatchHost {
     this.commands = new BrowserCommandTracker({
       timeoutFor: (operation) =>
         operation === 'initialize' ? this.initializationTimeoutMs() : this.policy.commandTimeoutMs,
+      ceilingFor: (operation) =>
+        operation === 'initialize'
+          ? (this.initializationCeilingMs() ?? this.initializationTimeoutMs() * 3)
+          : this.policy.commandTimeoutMs * 3,
       onTimeout: ({ commandId, operation, phase, queueDurationMs, timerLatenessMs }) => {
         this.fail(
           this.failureFor(
@@ -306,6 +310,13 @@ export class BrowserEngine implements BrowserMatchHost {
   /** The runtime of the current or last worker. */
   get engineRuntime(): EngineRuntime | undefined {
     return this.selection?.runtime
+  }
+
+  /** A test's initialization override keeps the default ceiling. */
+  private initializationCeilingMs(): number | undefined {
+    return this.initializationOverrideMs === undefined
+      ? this.selection?.initializationCeilingMs
+      : undefined
   }
 
   private initializationTimeoutMs(): number {
@@ -412,6 +423,10 @@ export class BrowserEngine implements BrowserMatchHost {
       gameType,
       ...(puzzle ? { puzzleId: puzzle.id, puzzleText: puzzle.text } : {}),
       ...(matchId ? { matchId } : {}),
+      // Only a runtime with its own AI limit sends one; CheerpJ keeps Forge's default.
+      ...(this.selection?.aiTimeoutSeconds != null
+        ? { aiTimeoutSeconds: this.selection.aiTimeoutSeconds }
+        : {}),
     })
     const rejected = isRecord(launch) ? deckRejectionOf(launch) : null
     if (rejected) {

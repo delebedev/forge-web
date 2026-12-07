@@ -119,4 +119,15 @@ export default [
     },
   },
   ...storybook.configs['flat/recommended'],
+  {
+    // The release joins these parts into one script per worker
+    // (scripts/build/browser-worker-source.mjs), so names cross files; the worker tests run
+    // the joined scripts.
+    files: ['browser-engine/worker/**/*.js'],
+    rules: {
+      'no-undef': 'off',
+      'prefer-const': 'off',
+      '@typescript-eslint/no-unused-vars': 'off',
+    },
+  },
 ]

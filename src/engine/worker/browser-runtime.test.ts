@@ -324,3 +324,41 @@ describe('engine runtime fallback', () => {
     engine.dispose()
   })
 })
+
+describe('per-runtime engine limits', () => {
+  it('limits AI decisions on Wasm only, and passes the limit with each match start', async () => {
+    expect(ENGINE_RUNTIMES.wasm.aiTimeoutSeconds).toBe(15)
+    expect(ENGINE_RUNTIMES.cheerpj.aiTimeoutSeconds).toBeUndefined()
+    for (const runtime of ['wasm', 'cheerpj'] as const) {
+      const { engine, workers } = harness(policy({ defaultRuntime: runtime }))
+      await engine.createMatch('a', 'b', 7, 'constructed', 'm')
+      const start = workers.at(-1)!.commands.find((command) => command.type === 'start')!
+      expect(start['aiTimeoutSeconds']).toBe(ENGINE_RUNTIMES[runtime].aiTimeoutSeconds)
+      expect('aiTimeoutSeconds' in start).toBe(runtime === 'wasm')
+      engine.dispose()
+    }
+  })
+
+  it('lets a Wasm module download run past three deadlines, up to its own ceiling', async () => {
+    const runtimes = policy({
+      descriptors: {
+        wasm: { initializationTimeoutMs: 20, initializationCeilingMs: 200 },
+        cheerpj: { initializationTimeoutMs: 1_000 },
+      },
+    })
+    const { engine, workers, fallbacks } = harness(runtimes, release(), ['hang'])
+    const launch = engine.createMatch('a', 'b', 7, 'constructed', 'm')
+    const startedAt = performance.now()
+    while (performance.now() - startedAt < 120) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      workers[0]!.emit('download-progress', { bytes: 1 })
+    }
+    // Past 3 × 20 ms, the default ceiling, and still on Wasm.
+    expect(fallbacks()).toEqual([])
+    expect(workers).toHaveLength(1)
+    // Bytes stop: the 20 ms deadline falls back, well before the ceiling.
+    await launch
+    expect(fallbacks()).toEqual([{ from: 'wasm', to: 'cheerpj', stage: 'module-compile' }])
+    engine.dispose()
+  })
+})

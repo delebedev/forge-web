@@ -30,17 +30,31 @@ export type EngineRuntimeRelease = {
 
 /** What the page knows about a runtime regardless of the release. */
 export type EngineRuntimeDescriptor = {
-  /** How long the worker may take to answer `initialize` before the start fails or falls back. */
+  /**
+   * How long the worker may go without answering `initialize`, and without receiving download
+   * bytes, before the start fails or falls back.
+   */
   initializationTimeoutMs: number
+  /**
+   * The most download progress can stretch `initialize` to, from its start. Unset, three times
+   * `initializationTimeoutMs`, as for every other command.
+   */
+  initializationCeilingMs?: number
+  /** Forge's time limit for one AI decision, in seconds; unset keeps Forge's own default. */
+  aiTimeoutSeconds?: number
 }
 
 /**
- * CheerpJ keeps the deadline it has always had. Wasm's is provisional: short enough that a hung
- * start falls back to CheerpJ quickly, to be tuned from measured start times.
+ * CheerpJ keeps the limits it has always had. Wasm's 60 s deadline is provisional, to be tuned
+ * from measured start times. It restarts with every downloaded byte, and downloads may stretch
+ * it to CheerpJ's ceiling (3 × 180 s), so the clock effectively starts once the module has
+ * arrived: a slow connection does not look like a failed Wasm start, while a module that hangs
+ * in compilation or a catalog that hangs in its install falls back after 60 s. Wasm's AI decisions are limited to
+ * 15 s so a single decision stays well inside the 60 s heartbeat and command deadlines.
  */
 export const ENGINE_RUNTIMES: Record<EngineRuntime, EngineRuntimeDescriptor> = {
   cheerpj: { initializationTimeoutMs: 180_000 },
-  wasm: { initializationTimeoutMs: 60_000 },
+  wasm: { initializationTimeoutMs: 60_000, initializationCeilingMs: 540_000, aiTimeoutSeconds: 15 },
 }
 
 export type EngineRuntimeSelection = EngineRuntimeDescriptor & {

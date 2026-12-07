@@ -1804,6 +1804,43 @@ test('GRE completion emits one result when normal game-over frames repeat', asyn
   }
 })
 
+test('a browser game reports the AI decisions its engine cut off', async () => {
+  const store = await freshStore()
+  const analytics = captureAnalytics()
+  const originalAttach = store.attachSource
+  store.attachSource = () => {}
+
+  try {
+    store.recordAiTimeout()
+    expect(store.aiTimeouts).toBe(0)
+    store.connectSource(new FakeSource(), {
+      gameType: 'constructed',
+      execution: 'browser',
+      matchId: 'ai-timeout-match',
+      fetchCardMeta: async () => new Map(),
+    })
+    store.recordAiTimeout()
+    store.recordAiTimeout()
+    const applyGsmPayload = (
+      store as unknown as { applyGsmPayload(message: Record<string, unknown>): void }
+    ).applyGsmPayload.bind(store)
+    applyGsmPayload({
+      gameStateMessage: {
+        type: GAME_STATE_TYPE_FULL,
+        gameStateId: 1,
+        gameInfo: { stage: 3, results: [{ scope: 2, result: 2, reason: 1 }] },
+      },
+    })
+
+    const results = analytics.events.filter(({ name }) => name === 'game-complete')
+    expect(results).toHaveLength(1)
+    expect(results[0]?.data).toMatchObject({ ai_timeouts: 2 })
+  } finally {
+    store.attachSource = originalAttach
+    analytics.restore()
+  }
+})
+
 test('object-free combat echoes retain granted Flying while re-prompts alone drive provisional attacker and blocker selection', async () => {
   const store = await freshStore()
   const source = new FakeSource()
