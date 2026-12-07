@@ -5,12 +5,16 @@ import {
   asNumber,
   isRecord,
   selectNCandidateView,
+  zoneTypeLabel,
+  type GreTables,
   type ProtoObject,
 } from '@engine/state/gre-state'
 import { selectNListType } from '@engine/state/gre-view'
 import type { PromptFamily } from './family'
 
 const ID_TYPE_PROMPT_PARAMETER_INDEX = 2
+const ID_TYPE_ZONE_INSTANCE_ID = 3
+const SELECT_ZONES_TO_SEARCH_PROMPT = 111
 const PARAMETER_TYPE_NONLOCALIZED_STRING = 1
 const ALLOW_CANCEL_ABORT = 2
 const UNBOUNDED_MIN_WEIGHT = -2_147_483_648
@@ -40,6 +44,8 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
   const listType = selectNListType(req['listType'])
   const staticList = asNumber(req['staticList'])
   const named = listType === 2 && asNumber(req['idType']) === ID_TYPE_PROMPT_PARAMETER_INDEX
+  const zones = listType === 2 && asNumber(req['idType']) === ID_TYPE_ZONE_INSTANCE_ID
+  const outerPrompt = isRecord(message['prompt']) ? asNumber(message['prompt']['promptId']) : 0
   const parameters = isRecord(req['prompt']) ? asArray(req['prompt']['parameters']) : []
   const rawIds = asArray(req['ids'])
   const weights = asArray(req['weights'])
@@ -70,12 +76,16 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
   return {
     kind: 'selectN',
     project(context, interactionKey) {
-      const { tables, cardMeta } = context
+      const { tables, cardMeta, viewerSeatId } = context
 
       const view: SelectionPromptView = {
         kind: 'selectN',
         interactionKey,
-        message: `${isCost ? 'PayCostsReq' : 'SelectNReq'} (${selected.size}/${maxSel || minSel} selected)`,
+        message: zones
+          ? outerPrompt === SELECT_ZONES_TO_SEARCH_PROMPT
+            ? 'Choose zones to search'
+            : 'Choose zones'
+          : `${isCost ? 'PayCostsReq' : 'SelectNReq'} (${selected.size}/${maxSel || minSel} selected)`,
         minSelect: minSel,
         maxSelect: maxSel,
         canSubmit: valid(),
@@ -88,26 +98,27 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
             typeof parameter['stringValue'] === 'string'
               ? parameter['stringValue']
               : `Option ${id}`
-          const candidate = named
-            ? {
-                interactionKey,
-                instanceId: id,
-                grpId: 0,
-                name: label,
-                zoneType: 0,
-                selected: selected.has(id),
-                staticChoice: true,
-              }
-            : selectNCandidateView(
-                id,
-                selected,
-                tables,
-                cardMeta,
-                listType,
-                staticList,
-                interactionKey,
-                asNumber(req['idType']),
-              )!
+          const candidate =
+            zones || named
+              ? {
+                  interactionKey,
+                  instanceId: id,
+                  grpId: 0,
+                  name: zones ? zoneLabel(id, tables, viewerSeatId) : label,
+                  zoneType: 0,
+                  selected: selected.has(id),
+                  staticChoice: true,
+                }
+              : selectNCandidateView(
+                  id,
+                  selected,
+                  tables,
+                  cardMeta,
+                  listType,
+                  staticList,
+                  interactionKey,
+                  asNumber(req['idType']),
+                )!
           return weight == null ? candidate : { ...candidate, weight }
         }),
       }
@@ -162,6 +173,15 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
       }
     },
   }
+}
+
+/** A zone offered by ID, named by its type, with its owner when it is not the viewer's. */
+function zoneLabel(zoneId: number, tables: GreTables, viewerSeatId: number): string {
+  const zone = tables.zones.get(zoneId)
+  const name = zone ? zoneTypeLabel(zone.type) : 'Zone'
+  return zone && zone.ownerSeatId > 0 && zone.ownerSeatId !== viewerSeatId
+    ? `Opponent's ${name.toLowerCase()}`
+    : name
 }
 
 function selectionBounds(req: ProtoObject, weighted: boolean) {

@@ -1490,7 +1490,7 @@ function groupSpecLabel(zoneType: number, subZoneType: number): string {
   return `${zone}${subZone ? ` / ${subZone}` : ''}`
 }
 
-function zoneTypeLabel(zoneType: number): string {
+export function zoneTypeLabel(zoneType: number): string {
   switch (zoneType) {
     case ZONE_LIBRARY:
       return 'Library'
