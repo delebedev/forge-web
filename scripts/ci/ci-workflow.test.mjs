@@ -242,12 +242,15 @@ test('the Wasm parity gate runs beside the runtime lanes and gates the run', () 
   // The gate reads the indexed catalog, as the release does.
   assert.match(steps[gate].run, /gradlew -p browser-engine catalogIndex wasmParity /)
   assert.match(steps[gate].run, /-PbrowserPrune=true/)
-  // The module needs a Node that validates WasmGC with exnref.
-  assert.equal(steps[gate - 1].with['node-version'], 26)
-  // Runtime lanes and Browser Local never wait for the gate; the required gate does.
-  assert.ok(!workflow.jobs.runtime.needs.includes('browser-runtime-test'))
+  // The module needs a Node that validates WasmGC with exnref, on the PATH before the first Gradle daemon starts.
+  const nodes = steps.filter((step) => step.uses === 'actions/setup-node@v4')
+  assert.deepEqual(
+    nodes.map((step) => step.with['node-version']),
+    [26],
+  )
+  assert.ok(steps.indexOf(nodes[0]) < steps.findIndex((step) => /gradlew/.test(step.run ?? '')))
+  // Browser Local never waits for the gate either (the runtime lanes and the CI gate are checked above).
   assert.ok(!workflow.jobs['browser-local'].needs.includes('browser-runtime-test'))
-  assert.ok(workflow.jobs.gate.needs.includes('browser-runtime-test'))
 })
 
 test('dispatched Web CI on the Leyline pin branch reports its gate as a commit status', () => {
