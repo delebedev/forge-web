@@ -1,7 +1,16 @@
 // Keeps one pull request that moves the `leyline` submodule to Leyline main, so
-// Web CI tests each new Leyline main commit before the release pin bump.
+// Web CI tests each new Leyline main commit before the release pin bump. The pin
+// commit also carries the GRE descriptor regenerated from that Leyline's proto.
 // The updater owns the pin branch only while the branch holds exactly its own
 // single commit on top of main; any other commit makes it leave the branch alone.
+
+import {
+  DESCRIPTOR_PATH,
+  RENAME_MAP,
+  UPSTREAM_PROTO_DIR,
+  UPSTREAM_PROTO_FILE,
+  descriptorJson,
+} from '../build/gre-descriptor.mjs'
 
 export const PIN_BRANCH = 'automation/leyline-pin'
 export const UPDATER = 'github-actions[bot]'
@@ -10,6 +19,33 @@ const CI_WORKFLOW = 'web-ci.yml'
 const SKIP_MARKER = 'leyline-pin-skip'
 
 export const short = (sha) => sha.slice(0, 7)
+
+async function fileAt(github, repo, path, ref) {
+  const { data } = await github.rest.repos.getContent({ ...repo, path, ref })
+  if (data.type !== 'file' || data.encoding !== 'base64') {
+    throw new Error(`${repo.owner}/${repo.repo} ${path} at ${ref} is not a readable file`)
+  }
+  return Buffer.from(data.content, 'base64').toString('utf8')
+}
+
+// The descriptor for Leyline `target`: its rename map applied to the upstream
+// proto its `proto/upstream` submodule pins, as `gre:proto` does locally.
+export async function leylineDescriptor(github, protobuf, target) {
+  const { data: upstream } = await github.rest.repos.getContent({
+    ...LEYLINE,
+    path: UPSTREAM_PROTO_DIR,
+    ref: target,
+  })
+  const source = upstream.submodule_git_url?.match(/github\.com[/:]([^/]+)\/(.+?)(?:\.git)?$/)
+  if (upstream.type !== 'submodule' || !source) {
+    throw new Error(`Leyline ${UPSTREAM_PROTO_DIR} at ${target} is not a GitHub submodule`)
+  }
+  const [proto, renameMap] = await Promise.all([
+    fileAt(github, { owner: source[1], repo: source[2] }, UPSTREAM_PROTO_FILE, upstream.sha),
+    fileAt(github, LEYLINE, RENAME_MAP, target),
+  ])
+  return descriptorJson(protobuf, proto, renameMap)
+}
 
 export function pinTitle(target) {
   return `Pin Leyline main ${short(target)}`
@@ -62,7 +98,7 @@ export function pinBody({ from, target, mainSha, pulls, direct, truncated }) {
   return [
     '## What changes',
     '',
-    `Brings Forge Web to Leyline main \`${short(target)}\` from \`${short(from)}\`. Leyline changes in this range:`,
+    `Brings Forge Web to Leyline main \`${short(target)}\` from \`${short(from)}\`, with \`${DESCRIPTOR_PATH}\` regenerated from that Leyline's proto. Leyline changes in this range:`,
     '',
     ...(changes.length ? changes : ['- No commits found in the range.']),
     '',
@@ -180,7 +216,8 @@ async function commentOnce(github, repo, number, target, body) {
   })
 }
 
-export async function updatePin(github, context, core) {
+// `protobuf` is the protobufjs module used to regenerate the descriptor.
+export async function updatePin(github, context, core, protobuf) {
   const repo = context.repo
   const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: 'main' })
   const mainSha = main.commit.sha
@@ -253,10 +290,14 @@ export async function updatePin(github, context, core) {
   // Rebuilding from main keeps workflow files identical to main, which the job
   // token may push, and tests the latest Forge Web against the new pin.
   const rebuild = async () => {
+    const descriptor = await leylineDescriptor(github, protobuf, target)
     const { data: tree } = await github.rest.git.createTree({
       ...repo,
       base_tree: main.commit.commit.tree.sha,
-      tree: [{ path: 'leyline', mode: '160000', type: 'commit', sha: target }],
+      tree: [
+        { path: 'leyline', mode: '160000', type: 'commit', sha: target },
+        { path: DESCRIPTOR_PATH, mode: '100644', type: 'blob', content: descriptor },
+      ],
     })
     const { data: commit } = await github.rest.git.createCommit({
       ...repo,
