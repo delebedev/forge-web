@@ -39,7 +39,9 @@ Components: ≤10 derived bindings (`useMemo`/plain computed reads) at the top.
 GRE messages: `wire/gre-proto.ts` decodes/encodes against the generated protobuf
 descriptor (`generated/messages.json`) — new GRE fields need the descriptor
 regenerated with `bun run gre:proto`, not hand-maintained types; CI fails a
-descriptor that differs from the pinned Leyline proto. REST/DTO types are `z.infer` types of the
+descriptor that differs from the pinned Leyline proto. The same command writes
+`generated/gre.ts`: enum constants (`ZoneType.Hand`) and message types are
+generated, never hand-written, so a renamed pin value fails `tsc`. REST/DTO types are `z.infer` types of the
 Zod schemas in `server/contract/wire-schemas.ts` (`@contract/wire-schemas`), the single product HTTP contract.
 [HTTP contract authoring](http-contract.md) owns field presence, numbers and the
 server parity suite. Generate CSS-module declarations with `bun run css:types`; don't

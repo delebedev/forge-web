@@ -4,14 +4,8 @@
  * play under a new id). The presentation read-model uses it to keep a move
  * connected to its prior card when the protocol reallocates the id.
  */
-import {
-  ANNOTATION_OBJECT_ID_CHANGED,
-  annotationHasType,
-  asArray,
-  asNumber,
-  isRecord,
-  type ProtoObject,
-} from './gre-state'
+import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-state'
+import { AnnotationType } from '../generated/gre'
 
 export type IdChain = {
   /** old instanceId -> new instanceId */
@@ -78,7 +72,7 @@ export function traceBack(chain: IdChain, instanceId: number): number[] {
 }
 
 function isObjectIdChanged(annotation: ProtoObject): boolean {
-  return annotationHasType(annotation, ANNOTATION_OBJECT_ID_CHANGED, 'ObjectIdChanged')
+  return annotationHasType(annotation, AnnotationType.ObjectIdChanged, 'ObjectIdChanged')
 }
 
 function idChangeDetails(annotation: ProtoObject): { origId: number | null; newId: number | null } {

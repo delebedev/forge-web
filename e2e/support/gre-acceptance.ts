@@ -6,14 +6,7 @@ import { parse } from 'yaml'
 import type { ActionCompletionState } from './action-completion'
 import { completionState, resolveResult } from './gre-action-completion'
 import { clickControl, requestDispatch, type ControlDispatch } from './gre-request-dispatch'
-import {
-  ACTION_CAST,
-  ACTION_CAST_ADVENTURE,
-  ACTION_CAST_MDFC,
-  ACTION_CAST_OMEN,
-  ACTION_PLAY,
-  ACTION_PLAY_MDFC,
-} from '../../src/engine/state/gre-state'
+import { ActionType } from '../../src/engine/generated/gre'
 
 export type RawSuite = {
   name: string
@@ -134,16 +127,16 @@ export async function runGreAcceptanceSteps(
         )
         break
       case 'cast_adventure':
-        await performSpecialAction(page, String(value), ACTION_CAST_ADVENTURE)
+        await performSpecialAction(page, String(value), ActionType.CastAdventure)
         break
       case 'cast_mdfc':
-        await performSpecialAction(page, String(value), ACTION_CAST_MDFC)
+        await performSpecialAction(page, String(value), ActionType.CastMdfc)
         break
       case 'play_mdfc':
-        await performSpecialAction(page, String(value), ACTION_PLAY_MDFC)
+        await performSpecialAction(page, String(value), ActionType.PlayMdfc)
         break
       case 'cast_omen':
-        await performSpecialAction(page, String(value), ACTION_CAST_OMEN)
+        await performSpecialAction(page, String(value), ActionType.CastOmen)
         break
       case 'target':
         await target(page, value)
@@ -758,7 +751,9 @@ export async function cast(page: Page, spec: ActionSpec): Promise<void> {
   const ability =
     spec.ability_grp_id == null ? '' : `[data-ability-grp-id="${spec.ability_grp_id}"]`
   const exactChoice = chooser
-    .locator(`[data-action-key][data-action-type="${ACTION_CAST}"]${alternativeSelector}${ability}`)
+    .locator(
+      `[data-action-key][data-action-type="${ActionType.Cast}"]${alternativeSelector}${ability}`,
+    )
     .filter({ visible: true })
   await expect(exactChoice).toHaveCount(1)
   await exactChoice.click()
@@ -1384,7 +1379,7 @@ function actionLocator(
   }
   const label = type === 'play_land' ? 'Play land' : type === 'cast' ? 'Cast spell' : 'Activate'
   if (type === 'play_land') {
-    return visibleActionCard(page, card, zone, ACTION_PLAY)
+    return visibleActionCard(page, card, zone, ActionType.Play)
   }
   if (type === 'cast') {
     return castActionLocator(page, card, zone, abilityGrpId, altCost == null ? undefined : true)
@@ -1417,11 +1412,11 @@ function castActionLocator(
   abilityGrpId: number | undefined,
   alternative: boolean | undefined,
 ) {
-  const source = visibleActionCard(page, card, zone, ACTION_CAST, abilityGrpId, alternative)
+  const source = visibleActionCard(page, card, zone, ActionType.Cast, abilityGrpId, alternative)
   const altSelector = alternative == null ? '' : `[data-alternative-cost="${alternative}"]`
   const abilitySelector = abilityGrpId == null ? '' : `[data-ability-grp-id="${abilityGrpId}"]`
   const direct = page.locator(
-    `[data-action-key][data-action-type="${ACTION_CAST}"]${altSelector}${abilitySelector}${zoneSelector(zone)}`,
+    `[data-action-key][data-action-type="${ActionType.Cast}"]${altSelector}${abilitySelector}${zoneSelector(zone)}`,
     { hasText: card },
   )
   return source.or(direct)
@@ -1789,13 +1784,13 @@ function phaseMatches(actual: string, expected: string): boolean {
 function specialActionType(type: string): number | null {
   switch (type) {
     case 'cast_adventure':
-      return ACTION_CAST_ADVENTURE
+      return ActionType.CastAdventure
     case 'cast_mdfc':
-      return ACTION_CAST_MDFC
+      return ActionType.CastMdfc
     case 'play_mdfc':
-      return ACTION_PLAY_MDFC
+      return ActionType.PlayMdfc
     case 'cast_omen':
-      return ACTION_CAST_OMEN
+      return ActionType.CastOmen
     default:
       return null
   }

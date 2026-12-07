@@ -4,7 +4,8 @@ import { dispatchHost } from '../testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { GreDispatch } from './gre-dispatch'
 import { decodeMessage } from '@engine/wire/gre-proto'
-import { ZONE_BATTLEFIELD, type GreTables, type ProtoObject } from '@engine/state/gre-state'
+import { type GreTables, type ProtoObject } from '@engine/state/gre-state'
+import { ZoneType } from '@engine/generated/gre'
 
 test('mulligan response is retired when a newer request arrives while encoding', async () => {
   const h = encodedPromptHarness()
@@ -170,7 +171,7 @@ test('stale phased-out target and combat candidates cannot write responses and r
         28,
         {
           zoneId: 28,
-          type: ZONE_BATTLEFIELD,
+          type: ZoneType.Battlefield,
           ownerSeatId: 0,
           objectInstanceIds: [2, 100, 101, 102],
         },
@@ -230,7 +231,12 @@ test('submit cannot confirm a stale selected phased-out target or combat assignm
     zones: new Map([
       [
         28,
-        { zoneId: 28, type: ZONE_BATTLEFIELD, ownerSeatId: 0, objectInstanceIds: [2, 100, 101] },
+        {
+          zoneId: 28,
+          type: ZoneType.Battlefield,
+          ownerSeatId: 0,
+          objectInstanceIds: [2, 100, 101],
+        },
       ],
     ]),
     players: new Map(),
@@ -262,7 +268,7 @@ test('a phased-out selected target echo releases automatic submission until phas
   const tables: GreTables = {
     objects: new Map([[2, { instanceId: 2, zoneId: 28 }]]),
     zones: new Map([
-      [28, { zoneId: 28, type: ZONE_BATTLEFIELD, ownerSeatId: 0, objectInstanceIds: [2] }],
+      [28, { zoneId: 28, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [2] }],
     ]),
     players: new Map(),
   }

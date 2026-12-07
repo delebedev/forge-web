@@ -1,3 +1,5 @@
+import { CastingTimeOptionType, GREMessageType, ResultReason } from '../generated/gre'
+
 export type ViewerResult = 'win' | 'loss' | 'draw' | 'unknown'
 
 export function outcomeTitle(result: ViewerResult, winningTeamId: number): string {
@@ -31,53 +33,53 @@ export function outcomeDetail(result: ViewerResult, winningTeamId: number, reaso
 
 export function greMessageTypeLabel(type: number): string {
   switch (type) {
-    case 1:
+    case GREMessageType.GameStateMessage:
       return 'GameStateMessage'
-    case 2:
+    case GREMessageType.ActionsAvailableReq:
       return 'ActionsAvailableReq'
-    case 7:
+    case GREMessageType.ConnectResp:
       return 'ConnectResp'
-    case 11:
+    case GREMessageType.GroupReq:
       return 'GroupReq'
-    case 15:
+    case GREMessageType.MulliganReq:
       return 'MulliganReq'
-    case 17:
+    case GREMessageType.OrderReq:
       return 'OrderReq'
-    case 22:
+    case GREMessageType.SelectNreq:
       return 'SelectNReq'
-    case 26:
+    case GREMessageType.DeclareAttackersReq:
       return 'DeclareAttackersReq'
-    case 27:
+    case GREMessageType.SubmitAttackersResp:
       return 'SubmitAttackersResp'
-    case 28:
+    case GREMessageType.DeclareBlockersReq:
       return 'DeclareBlockersReq'
-    case 29:
+    case GREMessageType.SubmitBlockersResp:
       return 'SubmitBlockersResp'
-    case 30:
+    case GREMessageType.AssignDamageReq:
       return 'AssignDamageReq'
-    case 31:
+    case GREMessageType.AssignDamageConfirmation:
       return 'AssignDamageConfirmation'
-    case 34:
+    case GREMessageType.SelectTargetsReq:
       return 'SelectTargetsReq'
-    case 35:
+    case GREMessageType.SubmitTargetsResp:
       return 'SubmitTargetsResp'
-    case 36:
+    case GREMessageType.PayCostsReq:
       return 'PayCostsReq'
-    case 37:
+    case GREMessageType.IntermissionReq:
       return 'IntermissionReq'
-    case 38:
+    case GREMessageType.DieRollResultsResp:
       return 'ChooseStartingPlayerReq'
-    case 43:
+    case GREMessageType.NumericInputReq:
       return 'NumericInputReq'
-    case 58:
+    case GREMessageType.StringInputReq:
       return 'StringInputReq'
-    case 44:
+    case GREMessageType.SearchReq:
       return 'SearchReq'
-    case 45:
+    case GREMessageType.OptionalActionMessage:
       return 'OptionalActionMessage'
-    case 46:
+    case GREMessageType.CastingTimeOptionsReq:
       return 'CastingTimeOptionsReq'
-    case 51:
+    case GREMessageType.QueuedGameStateMessage:
       return 'QueuedGameStateMessage'
     default:
       return `GRE type ${type}`
@@ -86,23 +88,23 @@ export function greMessageTypeLabel(type: number): string {
 
 export function castingOptionLabel(optionType: number): string {
   switch (optionType) {
-    case 1:
+    case CastingTimeOptionType.Done:
       return 'Cast without an additional cost'
-    case 3:
+    case CastingTimeOptionType.Kicker:
       return 'Pay kicker'
-    case 4:
+    case CastingTimeOptionType.Multikicker:
       return 'Pay multikicker'
-    case 5:
+    case CastingTimeOptionType.AdditionalCost:
       return 'Pay the additional cost'
-    case 6:
+    case CastingTimeOptionType.OptionalCost:
       return 'Pay the optional cost'
-    case 10:
+    case CastingTimeOptionType.Modal:
       return 'Choose a mode'
-    case 11:
+    case CastingTimeOptionType.ChooseOrCost:
       return 'Choose a cost'
-    case 17:
+    case CastingTimeOptionType.Bargain:
       return 'Bargain'
-    case 18:
+    case CastingTimeOptionType.OptionalCostPaid:
       return 'Use the paid optional cost'
     default:
       return 'Choose this casting option'
@@ -153,15 +155,15 @@ export function manaColorLabel(color: number): string {
 
 function resultReasonLabel(reason: number): string {
   switch (reason) {
-    case 1:
+    case ResultReason.Game:
       return 'game action'
-    case 2:
+    case ResultReason.Concede:
       return 'concession'
-    case 3:
+    case ResultReason.Timeout:
       return 'timeout'
-    case 4:
+    case ResultReason.Loop:
       return 'loop'
-    case 5:
+    case ResultReason.Force:
       return 'force result'
     default:
       return 'unknown result'

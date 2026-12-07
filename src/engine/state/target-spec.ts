@@ -4,14 +4,8 @@
  * GRE annotation data to board components.
  */
 import type { BoardArrow } from './arrow-view'
-import {
-  annotationHasType,
-  asArray,
-  asNumber,
-  type GreTables,
-  type ProtoObject,
-  ZONE_STACK,
-} from './gre-state'
+import { annotationHasType, asArray, asNumber, type GreTables, type ProtoObject } from './gre-state'
+import { ZoneType } from '../generated/gre'
 
 export const ANNOTATION_TARGET_SPEC = 26
 
@@ -73,7 +67,7 @@ function targetSpec(annotation: ProtoObject): TargetSpec | null {
 function stackInstanceIds(tables: GreTables): Set<number> {
   return new Set(
     Array.from(tables.zones.values())
-      .filter((zone) => zone.type === ZONE_STACK)
+      .filter((zone) => zone.type === ZoneType.Stack)
       .flatMap((zone) => zone.objectInstanceIds),
   )
 }

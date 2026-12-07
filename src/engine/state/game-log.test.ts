@@ -1,23 +1,8 @@
 import { expect, test } from 'bun:test'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { GameLog, GAME_LOG_LIMIT } from './game-log'
-import {
-  ACTION_CAST,
-  ACTION_CAST_LEFT,
-  ACTION_CAST_RIGHT,
-  ACTION_CAST_ADVENTURE,
-  ACTION_CAST_MDFC,
-  ACTION_CAST_PROTOTYPE,
-  ACTION_CAST_LEFT_ROOM,
-  ACTION_CAST_RIGHT_ROOM,
-  ACTION_CAST_OMEN,
-  ACTION_PLAY,
-  ACTION_PLAY_MDFC,
-  ZONE_HAND,
-  ZONE_LIBRARY,
-  type CardMeta,
-  type ProtoObject,
-} from './gre-state'
+import { type CardMeta, type ProtoObject } from './gre-state'
+import { ActionType, ZoneType } from '../generated/gre'
 import { EMPTY_ID_CHAIN, processIdChanges } from './gre-id-chain'
 
 const meta = new Map<number, CardMeta>([
@@ -200,8 +185,8 @@ test('damage resolves a retired source through the existing identity chain witho
 test('return wording follows the authoritative destination instead of the transfer category', () => {
   for (const category of ['Bounce', 'Return']) {
     for (const [type, expected] of [
-      [ZONE_HAND, 'Shock returns to hand.'],
-      [ZONE_LIBRARY, 'Shock returns to the library.'],
+      [ZoneType.Hand, 'Shock returns to hand.'],
+      [ZoneType.Library, 'Shock returns to the library.'],
       [0, 'Shock returns.'],
     ] as const) {
       const log = new GameLog()
@@ -227,17 +212,17 @@ test('return wording follows the authoritative destination instead of the transf
 
 test('includes supported cast and land-play variants while omitting mana and priority actions', () => {
   for (const action of [
-    ACTION_CAST,
-    ACTION_CAST_LEFT,
-    ACTION_CAST_RIGHT,
-    ACTION_CAST_ADVENTURE,
-    ACTION_CAST_MDFC,
-    ACTION_CAST_PROTOTYPE,
-    ACTION_CAST_LEFT_ROOM,
-    ACTION_CAST_RIGHT_ROOM,
-    ACTION_CAST_OMEN,
-    ACTION_PLAY,
-    ACTION_PLAY_MDFC,
+    ActionType.Cast,
+    ActionType.CastLeft,
+    ActionType.CastRight,
+    ActionType.CastAdventure,
+    ActionType.CastMdfc,
+    ActionType.CastPrototype,
+    ActionType.CastLeftRoom,
+    ActionType.CastRightRoom,
+    ActionType.CastOmen,
+    ActionType.Play,
+    ActionType.PlayMdfc,
   ]) {
     const log = new GameLog()
     const next = applyGsm(initial, {
@@ -246,7 +231,9 @@ test('includes supported cast and land-play variants while omitting mana and pri
     })
     log.append(initial, next, false)
     expect(log.snapshot(meta)[0]?.text).toBe(
-      action === ACTION_PLAY || action === ACTION_PLAY_MDFC ? 'You play Shock.' : 'You cast Shock.',
+      action === ActionType.Play || action === ActionType.PlayMdfc
+        ? 'You play Shock.'
+        : 'You cast Shock.',
     )
   }
   const log = new GameLog()

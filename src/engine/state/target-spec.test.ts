@@ -1,12 +1,13 @@
 import { expect, test } from 'bun:test'
 import { targetSpecArrows } from './target-spec'
-import { ZONE_STACK, type GreTables } from './gre-state'
+import { type GreTables } from './gre-state'
+import { ZoneType } from '../generated/gre'
 
 function tables(): GreTables {
   return {
     objects: new Map(),
     zones: new Map([
-      [40, { zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [700] }],
+      [40, { zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [700] }],
     ]),
     players: new Map([
       [1, {}],

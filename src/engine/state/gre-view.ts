@@ -4,7 +4,6 @@ import {
   asArray,
   asNumber,
   isRecord,
-  GAME_OBJECT_TYPE_ABILITY,
   objectGrpId,
   objectLabel,
   manaRequirementText,
@@ -18,6 +17,7 @@ import {
   type ProtoObject,
   type TargetCandidate,
 } from './gre-state'
+import { GameObjectType } from '../generated/gre'
 
 export type OptionalActionPresentation = {
   title: string
@@ -49,7 +49,7 @@ export function optionalActionPresentation(
   // A granted ability is described by the card that grants it, not by the card it is on.
   const abilityGrpId = source?.grpId ?? 0
   const ability =
-    source?.type === GAME_OBJECT_TYPE_ABILITY
+    source?.type === GameObjectType.Ability
       ? abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]
       : undefined
   const abilityText = ability?.text

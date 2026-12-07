@@ -13,7 +13,8 @@
 import { EMPTY_GAME_STATE, applyGsm } from '@engine/state/gre-accumulator'
 import type { GreNormalizer } from '@engine/replay/gre-enum-names'
 import type { TranscriptFrame } from '@engine/replay/gre-transcript'
-import { GAME_OBJECT_TYPE_ABILITY, ZONE_STACK, isRecord, zoneCount } from '@engine/state/gre-state'
+import { isRecord, zoneCount } from '@engine/state/gre-state'
+import { GameObjectType, ZoneType } from '@engine/generated/gre'
 
 /** Stack-occupied stretches, as transport positions (frames applied). */
 export type ReplayTimeline = {
@@ -44,7 +45,7 @@ export function buildReplayTimeline(
         state = applyGsm(state, payload)
         const stackZoneIds = new Set(
           Array.from(state.tables.zones.values())
-            .filter((zone) => zone.type === ZONE_STACK)
+            .filter((zone) => zone.type === ZoneType.Stack)
             .map((zone) => zone.zoneId),
         )
         freshStackAbility =
@@ -52,12 +53,12 @@ export function buildReplayTimeline(
           payload['gameObjects'].some(
             (object) =>
               isRecord(object) &&
-              Number(object['type']) === GAME_OBJECT_TYPE_ABILITY &&
+              Number(object['type']) === GameObjectType.Ability &&
               stackZoneIds.has(Number(object['zoneId'])),
           )
       }
     }
-    occupied.push(zoneCount(state.tables, ZONE_STACK, 0) > 0 || freshStackAbility)
+    occupied.push(zoneCount(state.tables, ZoneType.Stack, 0) > 0 || freshStackAbility)
   }
 
   return { occupied, runs: runsOf(occupied) }

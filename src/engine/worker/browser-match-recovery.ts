@@ -5,8 +5,13 @@ import {
   EMPTY_GAME_STATE,
   type GameState,
 } from '@engine/state/gre-accumulator'
-import { asNumber, isRecord, GAME_STATE_TYPE_FULL } from '@engine/state/gre-state'
-import { decodeMessage, enumValue, type ProtoObject } from '@engine/wire/gre-proto'
+import { asNumber, isRecord } from '@engine/state/gre-state'
+import {
+  ClientToMatchServiceMessageType,
+  GameStateType,
+  GREMessageType,
+} from '@engine/generated/gre'
+import { decodeMessage, type ProtoObject } from '@engine/wire/gre-proto'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
@@ -29,7 +34,7 @@ export async function replayBrowserMatch(
   ) {
     throw new Error('The saved match is incomplete or uses a different engine version.')
   }
-  const greType = await enumValue('ClientToMatchServiceMessageType', 'ClientToGremessage')
+  const greType = ClientToMatchServiceMessageType.ClientToGremessage
   const inputs: { seq: number; bytes: Uint8Array; gre: ProtoObject }[] = []
   for (const event of journal.events ?? []) {
     if (
@@ -61,7 +66,7 @@ export async function replayBrowserMatch(
   if (!target) {
     throw new Error('The saved decision request is missing.')
   }
-  const connectType = await enumValue('GREMessageType', 'ConnectResp_695e')
+  const connectType = GREMessageType.ConnectResp
   const collector = new BrowserReplayCollector(config)
   let hydrating = false
   const batches: GreFrameBatch[] = []
@@ -136,7 +141,7 @@ export async function replayBrowserMatch(
   const full = resync.find(
     (message) =>
       isRecord(message['gameStateMessage']) &&
-      message['gameStateMessage']['type'] === GAME_STATE_TYPE_FULL,
+      message['gameStateMessage']['type'] === GameStateType.Full,
   )
   const request = resync.find((message) => message['type'] === target['type'])
   const decision = (message: ProtoObject) =>

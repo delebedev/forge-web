@@ -7,7 +7,7 @@ import type { GreStore } from './gre-store'
 import { offlineGreStore } from '../testing/offline-match'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import { fullGameState } from '../testing/gre-test-frames'
-import { ZONE_HAND } from '@engine/state/gre-state'
+import { ZoneType } from '@engine/generated/gre'
 import { parseGreCardMeta } from './gre-card-meta'
 import * as router from '@shared/router'
 import * as analytics from '@shared/observability/analytics'
@@ -60,7 +60,7 @@ it('replaces browser metadata and state when starting another browser game', asy
     send: () => {},
   }
   const frame = fullGameState(1, {
-    zones: [{ zoneId: 31, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [100] }],
+    zones: [{ zoneId: 31, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [100] }],
     gameObjects: [{ instanceId: 100, grpId: 42, ownerSeatId: 1, controllerSeatId: 1 }],
   })
   const session = sessionStore({ execution: 'browser', gameType: 'constructed' })

@@ -4,7 +4,7 @@ import {
   PIN_BRANCH,
   UPDATER,
   ciState,
-  leylineDescriptor,
+  leylineGeneratedFiles,
   pinBody,
   plan,
   rangeEntries,
@@ -186,7 +186,21 @@ function fakeGithub({
 
 // Stands in for protobufjs, which this job does not install: the descriptor
 // carries the renamed proto text.
-const protobuf = { parse: (proto) => ({ root: { toJSON: () => ({ proto }) } }) }
+const NAMESPACE = {
+  wotc: {
+    nested: { mtgo: { nested: { gre: { nested: { external: { nested: { messaging: {} } } } } } } },
+  },
+}
+const protobuf = {
+  parse: (proto) => ({
+    root: {
+      toJSON: () => ({
+        proto,
+        nested: structuredClone(NAMESPACE),
+      }),
+    },
+  }),
+}
 
 // Leyline sha('b') pins upstream proto sha('7') and renames one placeholder.
 const UPSTREAM_PROTO =
@@ -218,7 +232,8 @@ function content({ owner, repo, path, ref }) {
 
 test('the descriptor applies the target Leyline rename map to the upstream proto it pins', async () => {
   const { github } = fakeGithub({})
-  const { proto } = JSON.parse(await leylineDescriptor(github, protobuf, sha('b')))
+  const [descriptor] = await leylineGeneratedFiles(github, protobuf, sha('b'))
+  const { proto } = JSON.parse(descriptor.content)
   assert.equal(proto, UPSTREAM_PROTO.replace('Phct469', 'Mutagen'))
 })
 
@@ -239,11 +254,15 @@ test('a newer Leyline main opens one pull request from a fresh pin commit and di
   assert.equal(await updatePin(github, context, core, protobuf), 'open')
   const names = calls.map(([name]) => name)
   assert.deepEqual(names, ['createTree', 'createCommit', 'createRef', 'createPull', 'dispatch'])
-  const [pin, descriptor] = calls[0][1].tree
+  const [pin, descriptor, types] = calls[0][1].tree
   assert.deepEqual(pin, { path: 'leyline', mode: '160000', type: 'commit', sha: sha('b') })
   assert.equal(descriptor.path, 'src/engine/generated/messages.json')
-  assert.equal(descriptor.content, await leylineDescriptor(github, protobuf, sha('b')))
-  assert.equal(calls[0][1].tree.length, 2)
+  assert.equal(types.path, 'src/engine/generated/gre.ts')
+  assert.deepEqual(
+    [descriptor, types].map(({ path, content }) => ({ path, content })),
+    await leylineGeneratedFiles(github, protobuf, sha('b')),
+  )
+  assert.equal(calls[0][1].tree.length, 3)
   assert.deepEqual(calls[1][1].parents, [sha('c')])
   assert.equal(calls[3][1].title, 'Pin Leyline main bbbbbbb')
   assert.equal(calls[4][1].ref, PIN_BRANCH)

@@ -2,13 +2,6 @@ import { noCardMeta } from './gre-card-meta'
 import type { BrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
 import { buildGreWrapper, enumValue, type ProtoObject } from '@engine/wire/gre-proto'
 import {
-  ACTION_PASS,
-  GAME_OBJECT_TYPE_EMBLEM,
-  ZONE_EXILE,
-  ZONE_GRAVEYARD,
-  ZONE_LIBRARY,
-  ZONE_SIDEBOARD,
-  ZONE_STACK,
   asArray,
   asNumber,
   isRecord,
@@ -27,6 +20,14 @@ import {
   type MessageTypeEntry,
   type TrafficStats,
 } from '@engine/state/gre-state'
+import {
+  ActionType,
+  ClientMessageType,
+  GameObjectType,
+  GREMessageType,
+  ResultReason,
+  ZoneType,
+} from '@engine/generated/gre'
 import {
   EMPTY_GAME_STATE,
   StepRing,
@@ -123,15 +124,15 @@ function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
 
 function gameEndReason(reason: number): string | undefined {
   switch (reason) {
-    case 1:
+    case ResultReason.Game:
       return 'action'
-    case 2:
+    case ResultReason.Concede:
       return 'concession'
-    case 3:
+    case ResultReason.Timeout:
       return 'timeout'
-    case 4:
+    case ResultReason.Loop:
       return 'loop'
-    case 5:
+    case ResultReason.Force:
       return 'force'
     default:
       return reason > 0 ? 'unknown' : undefined
@@ -852,7 +853,7 @@ export class GreStore {
 
   async concede(): Promise<void> {
     const generation = this.sourceGeneration
-    const type = await enumValue('ClientMessageType', 'ConcedeReq_097b')
+    const type = ClientMessageType.ConcedeReq
     const bytes = await buildGreWrapper({
       type,
       systemSeatId: this.responseSeatId(),
@@ -943,7 +944,7 @@ export class GreStore {
     const gameStateId = this.state.pendingActionsGameStateId
     const respId = this.state.pendingActionsMsgId
     try {
-      const type = await enumValue('ClientMessageType', 'PerformActionResp_097b')
+      const type = ClientMessageType.PerformActionResp
       const bytes = await buildGreWrapper({
         type,
         systemSeatId,
@@ -1007,7 +1008,7 @@ export class GreStore {
     }
     const turnNumber = this.turnNumber
     const bytes = await buildGreWrapper({
-      type: await enumValue('ClientMessageType', 'SetSettingsReq_097b'),
+      type: ClientMessageType.SetSettingsReq,
       systemSeatId: this.viewerSeatId,
       setSettingsReq: { settings, turnNumber },
     })
@@ -1113,13 +1114,13 @@ export class GreStore {
   }
 
   private recordFirstPlayerAction(actionType: number): void {
-    if (this.analyticsChallengeId && !this.analyticsFirstAction && actionType !== ACTION_PASS) {
+    if (this.analyticsChallengeId && !this.analyticsFirstAction && actionType !== ActionType.Pass) {
       this.analyticsFirstAction = true
       telemetry.track('challenge_first_action', this.analyticsChallengeId, { actionType })
       return
     }
     if (
-      actionType === ACTION_PASS ||
+      actionType === ActionType.Pass ||
       this.analyticsFirstAction ||
       this.analyticsContext?.mode !== 'play' ||
       this.analyticsContext.gameType === 'puzzle' ||
@@ -1288,24 +1289,24 @@ export class GreStore {
     }
     this.status = 'receiving GRE'
     switch (type) {
-      case 1:
-      case 51:
+      case GREMessageType.GameStateMessage:
+      case GREMessageType.QueuedGameStateMessage:
         this.applyGsmPayload(message)
         break
-      case 2:
+      case GREMessageType.ActionsAvailableReq:
         this.state = applyActions(this.state, message)
         this.submittingActionOwner = null
         this.requestMissingMeta()
         this.log(`ActionsAvailableReq actions=${this.state.actions.length}`)
         break
-      case 7:
+      case GREMessageType.ConnectResp:
         this.log('ConnectResp')
         this.prioritySettings =
           isRecord(message['connectResp']) && isRecord(message['connectResp']['settings'])
             ? message['connectResp']['settings']
             : {}
         break
-      case 10:
+      case GREMessageType.SetSettingsResp:
         if (
           isRecord(message['setSettingsResp']) &&
           isRecord(message['setSettingsResp']['settings'])
@@ -1313,7 +1314,7 @@ export class GreStore {
           this.prioritySettings = message['setSettingsResp']['settings']
         }
         break
-      case 12:
+      case GREMessageType.IllegalRequest:
         // The server rejected something we sent. Swallowing this leaves the
         // match stalled with no visible cause, so log the reason and either
         // explain it on the board or count it as an error.
@@ -1322,20 +1323,20 @@ export class GreStore {
         this.log(`IllegalRequest: ${JSON.stringify(message['illegalRequestMessage'] ?? message)}`)
         this.showActionNotice(actionNoticeFor(message))
         break
-      case 11:
+      case GREMessageType.GroupReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 17:
+      case GREMessageType.OrderReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 6:
+      case GREMessageType.ChooseStartingPlayerReq:
         // Sent to the die-roll winner. The match starts without a response, so
         // the client never answers it. The seat list it carries is the choice
         // being offered, not our seat; reading a seat out of it makes the
         // client render the wrong player's zones.
         this.log('ChooseStartingPlayerReq: not answered by the client')
         break
-      case 38:
+      case GREMessageType.DieRollResultsResp:
         // DieRollResults is informational and goes to BOTH seats. Answering it
         // with a ChooseStartingPlayerResp is unsolicited: the server replies
         // IllegalRequest/ReqRespMismatch and the match never leaves the
@@ -1343,68 +1344,68 @@ export class GreStore {
         // that actually chooses, may be answered.
         this.log('DieRollResultsResp')
         break
-      case 15:
+      case GREMessageType.MulliganReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 22:
+      case GREMessageType.SelectNreq:
         this.dispatch.applyFamilyRequest(message)
         this.requestMissingMeta()
         break
-      case 36:
+      case GREMessageType.PayCostsReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 42:
+      case GREMessageType.DistributionReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 43:
+      case GREMessageType.NumericInputReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 58:
+      case GREMessageType.StringInputReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 34:
+      case GREMessageType.SelectTargetsReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 35:
+      case GREMessageType.SubmitTargetsResp:
         this.log('SubmitTargetsResp')
         this.dispatch.retireFamilyContinuation('targets')
         break
-      case 26:
+      case GREMessageType.DeclareAttackersReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 27:
+      case GREMessageType.SubmitAttackersResp:
         this.log('SubmitAttackersResp')
         this.dispatch.retireFamilyContinuation('attackers')
         break
-      case 28:
+      case GREMessageType.DeclareBlockersReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 29:
+      case GREMessageType.SubmitBlockersResp:
         this.log('SubmitBlockersResp')
         this.dispatch.retireFamilyContinuation('blockers')
         break
-      case 30:
+      case GREMessageType.AssignDamageReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 31:
+      case GREMessageType.AssignDamageConfirmation:
         this.log('AssignDamageConfirmation')
         break
-      case 37:
+      case GREMessageType.IntermissionReq:
         this.applyIntermissionReq(message)
         break
-      case 39:
+      case GREMessageType.SelectReplacementReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 44:
+      case GREMessageType.SearchReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 49:
+      case GREMessageType.SearchFromGroupsReq:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 45:
+      case GREMessageType.OptionalActionMessage:
         this.dispatch.applyFamilyRequest(message)
         break
-      case 46:
+      case GREMessageType.CastingTimeOptionsReq:
         this.dispatch.applyFamilyRequest(message)
         break
       default:
@@ -1420,7 +1421,7 @@ export class GreStore {
     const responseWindow =
       type === 2 &&
       stackEntryCount(this.state.tables) > 0 &&
-      this.state.actions.some((action) => action.actionType !== ACTION_PASS)
+      this.state.actions.some((action) => action.actionType !== ActionType.Pass)
     if ((this.prompt || playerPriority || responseWindow) && !this.presentingStackAbility()) {
       this.snapPresentationToLive()
     }
@@ -1499,11 +1500,11 @@ export class GreStore {
     stack: number
   } {
     return {
-      library: this.zoneCount(ZONE_LIBRARY),
-      graveyard: this.zoneCount(ZONE_GRAVEYARD),
-      exile: this.zoneCount(ZONE_EXILE),
-      sideboard: this.zoneCount(ZONE_SIDEBOARD),
-      stack: this.zoneCount(ZONE_STACK, 0),
+      library: this.zoneCount(ZoneType.Library),
+      graveyard: this.zoneCount(ZoneType.Graveyard),
+      exile: this.zoneCount(ZoneType.Exile),
+      sideboard: this.zoneCount(ZoneType.Sideboard),
+      stack: this.zoneCount(ZoneType.Stack, 0),
     }
   }
 
@@ -1514,7 +1515,7 @@ export class GreStore {
   private requestMissingMeta(): void {
     const grpIds = [
       ...Array.from(this.state.tables.objects.values(), (object) =>
-        object.type === GAME_OBJECT_TYPE_EMBLEM
+        object.type === GameObjectType.Emblem
           ? (object.objectSourceGrpId ?? 0)
           : (object.grpId ?? 0),
       ),
@@ -1617,7 +1618,7 @@ export class GreStore {
     const generation = this.sourceGeneration
     const replay = this.browserReplayStreamer
     try {
-      const type = await enumValue('ClientMessageType', 'CheckpointReq')
+      const type = ClientMessageType.CheckpointReq
       const bytes = await buildGreWrapper({
         type,
         systemSeatId: this.responseSeatId(),

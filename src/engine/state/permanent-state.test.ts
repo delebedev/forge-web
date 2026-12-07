@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
-import { GAME_STATE_TYPE_FULL, ZONE_BATTLEFIELD } from './gre-state'
+import { GameStateType, ZoneType } from '../generated/gre'
 
 function counter(id: number, type: number, count: number) {
   return {
@@ -16,13 +16,13 @@ function counter(id: number, type: number, count: number) {
 }
 function initial() {
   return applyGsm(EMPTY_GAME_STATE, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 1,
     players: [
       { systemSeatNumber: 1, lifeTotal: 20 },
       { systemSeatNumber: 2, lifeTotal: 20 },
     ],
-    zones: [{ zoneId: 30, type: ZONE_BATTLEFIELD, objectInstanceIds: [101, 102] }],
+    zones: [{ zoneId: 30, type: ZoneType.Battlefield, objectInstanceIds: [101, 102] }],
     gameObjects: [
       {
         instanceId: 101,
@@ -85,7 +85,7 @@ test('player counters use current persistent totals and retire with zero, deleti
   })
   expect(project(removed).viewer.counters).toEqual([])
   expect(project(removed).opponent?.counters).toEqual([])
-  expect(project(applyGsm(state, { type: GAME_STATE_TYPE_FULL })).viewer.counters).toEqual([])
+  expect(project(applyGsm(state, { type: GameStateType.Full })).viewer.counters).toEqual([])
 })
 
 test('projects active packed keyword grants and retires them without duplicating printed keywords', () => {
@@ -176,7 +176,7 @@ test('projects Class level and solved Case state', () => {
 test('full replacement clears omitted permanent state and does not decorate other zones', () => {
   const first = initial()
   const replaced = applyGsm(first, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     players: [...first.tables.players.values()],
     zones: [...first.tables.zones.values()],
     gameObjects: [...first.tables.objects.values()],
@@ -185,7 +185,7 @@ test('full replacement clears omitted permanent state and does not decorate othe
   expect(project(replaced).opponentBattlefield[0]?.attachedTo).toBeUndefined()
   const moved = applyGsm(first, {
     zones: [
-      { zoneId: 30, type: ZONE_BATTLEFIELD, objectInstanceIds: [102] },
+      { zoneId: 30, type: ZoneType.Battlefield, objectInstanceIds: [102] },
       { zoneId: 31, type: 5, ownerSeatId: 1, objectInstanceIds: [101] },
     ],
   })
@@ -305,7 +305,7 @@ test('annotation-only frames publish fresh counter and attachment snapshots', as
           {
             type: 1,
             gameStateMessage: {
-              type: GAME_STATE_TYPE_FULL,
+              type: GameStateType.Full,
               gameStateId: 1,
               gameObjects: [...first.tables.objects.values()],
               zones: [...first.tables.zones.values()],

@@ -1,14 +1,14 @@
 import type { MulliganPromptView } from '@engine/state/gre-state'
 import { asNumber, isRecord, type ProtoObject } from '@engine/state/gre-state'
-import { enumValueSync } from '@engine/wire/gre-proto'
 import type { PromptFamily, PromptResponse } from './family'
+import { MulliganOption } from '@engine/generated/gre'
 
 export function mulliganResponse(decision: 'AcceptHand' | 'Mulligan'): PromptResponse {
   return {
     type: 'MulliganResp_097b',
     payload: {
       mulliganResp: {
-        decision: enumValueSync('MulliganOption', decision),
+        decision: MulliganOption[decision],
       },
     },
   }

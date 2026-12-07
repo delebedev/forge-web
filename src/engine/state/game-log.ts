@@ -1,25 +1,12 @@
 import {
-  ACTION_CAST,
-  ACTION_CAST_LEFT,
-  ACTION_CAST_RIGHT,
-  ACTION_CAST_ADVENTURE,
-  ACTION_CAST_MDFC,
-  ACTION_CAST_PROTOTYPE,
-  ACTION_CAST_LEFT_ROOM,
-  ACTION_CAST_RIGHT_ROOM,
-  ACTION_CAST_OMEN,
-  ACTION_ACTIVATE,
-  ACTION_PLAY,
-  ACTION_PLAY_MDFC,
   annotationHasType,
   asArray,
   asNumber,
   isRecord,
-  ZONE_HAND,
-  ZONE_LIBRARY,
   type CardMeta,
   type ProtoObject,
 } from './gre-state'
+import { ActionType, ZoneType } from '../generated/gre'
 import type { GameState } from './gre-accumulator'
 import { EMPTY_ID_CHAIN, resolveId, type IdChain } from './gre-id-chain'
 
@@ -35,18 +22,18 @@ const PRIVATE_VISIBILITY = 2
 const USER_ACTION = 73
 const ZONE_TRANSFER = 1
 const DAMAGE_DEALT = 3
-const CAST_ACTIONS = new Set([
-  ACTION_CAST,
-  ACTION_CAST_LEFT,
-  ACTION_CAST_RIGHT,
-  ACTION_CAST_ADVENTURE,
-  ACTION_CAST_MDFC,
-  ACTION_CAST_PROTOTYPE,
-  ACTION_CAST_LEFT_ROOM,
-  ACTION_CAST_RIGHT_ROOM,
-  ACTION_CAST_OMEN,
+const CAST_ACTIONS = new Set<number>([
+  ActionType.Cast,
+  ActionType.CastLeft,
+  ActionType.CastRight,
+  ActionType.CastAdventure,
+  ActionType.CastMdfc,
+  ActionType.CastPrototype,
+  ActionType.CastLeftRoom,
+  ActionType.CastRightRoom,
+  ActionType.CastOmen,
 ])
-const PLAY_ACTIONS = new Set([ACTION_PLAY, ACTION_PLAY_MDFC])
+const PLAY_ACTIONS = new Set<number>([ActionType.Play, ActionType.PlayMdfc])
 const ABILITY_OBJECT = 3
 
 const TRANSFER_TEXT: Readonly<Record<string, string>> = {
@@ -154,7 +141,7 @@ export class GameLog {
             ? self
               ? ' play '
               : ' plays '
-            : action === ACTION_ACTIVATE
+            : action === ActionType.Activate
               ? self
                 ? ' activate an ability of '
                 : ' activates an ability of '
@@ -189,9 +176,9 @@ export class GameLog {
         const destination = state.tables.zones.get(asNumber(detail(annotation, 'zone_dest')))
         const suffix =
           category === 'Bounce' || category === 'Return'
-            ? destination?.type === ZONE_HAND
+            ? destination?.type === ZoneType.Hand
               ? ' returns to hand.'
-              : destination?.type === ZONE_LIBRARY
+              : destination?.type === ZoneType.Library
                 ? ' returns to the library.'
                 : ' returns.'
             : typeof category === 'string'

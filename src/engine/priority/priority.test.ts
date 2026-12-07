@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { GreFrameSink, GreFrameSource } from '@engine/runtime/gre-frame-source'
-import { GAME_STATE_TYPE_FULL } from '@engine/state/gre-state'
+import { GameStateType } from '@engine/generated/gre'
 import { GreStore } from '@engine/runtime/gre-store'
 import { NO_DWELL } from '@engine/state/presentation-policy'
 import { PriorityController } from './priority'
@@ -50,7 +50,7 @@ function grantPriority(source: FakeSource): void {
         type: 1,
         gameStateId: 1,
         gameStateMessage: {
-          type: GAME_STATE_TYPE_FULL,
+          type: GameStateType.Full,
           gameStateId: 1,
           turnInfo: {
             phase: 2,
@@ -242,7 +242,7 @@ test('priority reads the newest stack while presentation is holding an older ste
         type: 1,
         gameStateId: 1,
         gameStateMessage: {
-          type: GAME_STATE_TYPE_FULL,
+          type: GameStateType.Full,
           gameStateId: 1,
           turnInfo: {
             phase: 2,

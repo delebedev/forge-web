@@ -10,12 +10,7 @@ import {
   TAP_DWELL_MS,
 } from '@engine/state/presentation-policy'
 import { STEP_RING_CAPACITY } from '@engine/state/gre-accumulator'
-import {
-  ACTION_PASS,
-  GAME_OBJECT_TYPE_ABILITY,
-  ZONE_BATTLEFIELD,
-  ZONE_STACK,
-} from '@engine/state/gre-state'
+import { ActionType, GameObjectType, ZoneType } from '@engine/generated/gre'
 
 /**
  * What the board shows versus what the server has said.
@@ -40,7 +35,7 @@ class FakeSource implements GreFrameSource {
   send(): void {}
 }
 
-const BATTLEFIELD = { zoneId: 28, type: ZONE_BATTLEFIELD, ownerSeatId: 0 }
+const BATTLEFIELD = { zoneId: 28, type: ZoneType.Battlefield, ownerSeatId: 0 }
 const TAP_ANNOTATION = {
   id: 1,
   affectedIds: [100],
@@ -99,7 +94,7 @@ test('stack abilities are shown in order before the next decision', async () => 
     byteLength: 0,
     messages: [
       fullGameState(1, {
-        zones: [{ zoneId: 27, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [] }],
+        zones: [{ zoneId: 27, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [] }],
       }),
     ],
   })
@@ -116,7 +111,7 @@ test('stack abilities are shown in order before the next decision', async () => 
           {
             instanceId: 107,
             grpId: 900,
-            type: GAME_OBJECT_TYPE_ABILITY,
+            type: GameObjectType.Ability,
             zoneId: 27,
             ownerSeatId: 1,
             controllerSeatId: 1,
@@ -135,7 +130,7 @@ test('stack abilities are shown in order before the next decision', async () => 
           {
             instanceId: 111,
             grpId: 901,
-            type: GAME_OBJECT_TYPE_ABILITY,
+            type: GameObjectType.Ability,
             zoneId: 27,
             ownerSeatId: 1,
             controllerSeatId: 1,
@@ -143,7 +138,7 @@ test('stack abilities are shown in order before the next decision', async () => 
         ],
       }),
       diffGameState(6, { diffDeletedInstanceIds: [111] }),
-      availableActions(6, 4, [{ actionType: ACTION_PASS }]),
+      availableActions(6, 4, [{ actionType: ActionType.Pass }]),
       {
         type: 26,
         gameStateId: 6,
@@ -172,7 +167,7 @@ test('replay holds consecutive stack abilities before a later decision', async (
     byteLength: 0,
     messages: [
       fullGameState(1, {
-        zones: [{ zoneId: 27, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [] }],
+        zones: [{ zoneId: 27, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [] }],
       }),
     ],
   })
@@ -183,7 +178,7 @@ test('replay holds consecutive stack abilities before a later decision', async (
         {
           instanceId,
           grpId: 900 + instanceId,
-          type: GAME_OBJECT_TYPE_ABILITY,
+          type: GameObjectType.Ability,
           zoneId: 27,
           ownerSeatId: 1,
           controllerSeatId: 1,
@@ -197,7 +192,7 @@ test('replay holds consecutive stack abilities before a later decision', async (
       diffGameState(3, { diffDeletedInstanceIds: [107] }),
       ability(4, 111),
       diffGameState(5, { diffDeletedInstanceIds: [111] }),
-      availableActions(5, 4, [{ actionType: ACTION_PASS }]),
+      availableActions(5, 4, [{ actionType: ActionType.Pass }]),
       {
         type: 26,
         gameStateId: 5,
@@ -314,7 +309,7 @@ test('a live spell response window catches the presentation up before exposing a
         update: 3,
         zones: [
           { ...BATTLEFIELD, objectInstanceIds: [100] },
-          { zoneId: 27, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [200] },
+          { zoneId: 27, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [200] },
         ],
         gameObjects: [
           {
