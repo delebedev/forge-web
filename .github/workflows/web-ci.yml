@@ -330,7 +330,8 @@ jobs:
       - ui
       - browser-runtime
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # Two smoke passes, CheerpJ and Wasm, each up to 12 minutes, plus setup.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

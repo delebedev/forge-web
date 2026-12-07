@@ -17,7 +17,10 @@ const TEXT_LIMIT = 1024
 /** Observations only: the smoke command and its outer timeout still own execution. */
 export function browserSmokeDiagnostics(outputRoot: string) {
   const started = Date.now()
-  const directory = join(outputRoot, `curated-${started}-${process.pid}`)
+  // A forced runtime names the directory, so a CheerpJ and a Wasm pass in one output root differ.
+  const runtime = process.env['FORGE_WEB_ENGINE_RUNTIME']
+  const prefix = runtime && runtime !== 'auto' ? `curated-${runtime}` : 'curated'
+  const directory = join(outputRoot, `${prefix}-${started}-${process.pid}`)
   let page: Page | undefined
   let lastStage = 'starting'
   let writeWarning = false
