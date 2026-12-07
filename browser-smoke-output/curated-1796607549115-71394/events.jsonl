@@ -1,0 +1,3 @@
+{"at":"2026-12-07T01:39:09.116Z","event":"stage","detail":{"name":"starting"}}
+{"at":"2026-12-07T01:39:09.116Z","event":"stage","detail":{"name":"preview:start"}}
+{"at":"2026-12-07T01:39:09.160Z","event":"stage","detail":{"name":"browser:launch"}}

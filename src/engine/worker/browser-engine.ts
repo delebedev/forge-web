@@ -213,17 +213,11 @@ export class BrowserEngine implements BrowserMatchHost {
       heartbeatIntervalMs: policy.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS,
       heartbeatTimeoutMs: policy.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS,
     }
-    for (const value of Object.values(this.policy)) {
+    this.initializationOverrideMs = policy.initializationTimeoutMs
+    for (const value of [...Object.values(this.policy), this.initializationOverrideMs ?? 1]) {
       if (!Number.isSafeInteger(value) || value < 1) {
         throw new Error('Engine limits must be positive integers')
       }
-    }
-    this.initializationOverrideMs = policy.initializationTimeoutMs
-    if (
-      this.initializationOverrideMs !== undefined &&
-      (!Number.isSafeInteger(this.initializationOverrideMs) || this.initializationOverrideMs < 1)
-    ) {
-      throw new Error('Engine limits must be positive integers')
     }
     this.commands = new BrowserCommandTracker({
       timeoutFor: (operation) =>
