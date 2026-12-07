@@ -1,12 +1,8 @@
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-  ACTION_CAST_ADVENTURE,
-  type CardView,
-  type LegalAction,
-  type TargetPromptView,
-} from '@engine/state/gre-state'
+import { type CardView, type LegalAction, type TargetPromptView } from '@engine/state/gre-state'
+import { ActionType } from '@engine/generated/gre'
 import { droppedLegalAction, useBoardInteractions } from './board-interactions'
 
 const targetCard = { instanceId: 202 } as CardView
@@ -59,7 +55,7 @@ test('board targets have no interaction until game input is enabled', () => {
 
 test('hand drops preserve the exact special cast action', () => {
   const exactAction: LegalAction = {
-    actionType: ACTION_CAST_ADVENTURE,
+    actionType: ActionType.CastAdventure,
     instanceId: 101,
     grpId: 10,
     facetId: 7,

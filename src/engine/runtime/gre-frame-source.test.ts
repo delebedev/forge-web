@@ -10,19 +10,12 @@ import { availableActions, fullGameState, diffGameState } from '../testing/gre-t
 import { decodeMessage } from '@engine/wire/gre-proto'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import {
-  ACTION_PASS,
-  ACTION_ACTIVATE,
-  ACTION_PLAY,
   applyGsmToTables,
   deriveLegalActions,
-  GAME_STATE_TYPE_FULL,
-  ZONE_EXILE,
-  ZONE_GRAVEYARD,
-  ZONE_HAND,
-  ZONE_BATTLEFIELD,
   type Action,
   type CardMeta,
 } from '@engine/state/gre-state'
+import { ActionType, GameStateType, ZoneType } from '@engine/generated/gre'
 import { hasPlayOf } from '@engine/priority/priority-derive'
 
 /**
@@ -53,10 +46,10 @@ class FakeSource implements GreFrameSource {
   }
 }
 
-const HAND_ZONE = { zoneId: 31, type: ZONE_HAND, ownerSeatId: 1 }
-const BATTLEFIELD_ZONE = { zoneId: 28, type: ZONE_BATTLEFIELD, ownerSeatId: 0 }
-const GRAVEYARD_ZONE = { zoneId: 29, type: ZONE_GRAVEYARD, ownerSeatId: 1 }
-const EXILE_ZONE = { zoneId: 30, type: ZONE_EXILE, ownerSeatId: 1 }
+const HAND_ZONE = { zoneId: 31, type: ZoneType.Hand, ownerSeatId: 1 }
+const BATTLEFIELD_ZONE = { zoneId: 28, type: ZoneType.Battlefield, ownerSeatId: 0 }
+const GRAVEYARD_ZONE = { zoneId: 29, type: ZoneType.Graveyard, ownerSeatId: 1 }
+const EXILE_ZONE = { zoneId: 30, type: ZoneType.Exile, ownerSeatId: 1 }
 
 async function freshStore(dependencies: Partial<GreStoreDependencies> = {}) {
   Object.defineProperty(globalThis, 'location', {
@@ -111,7 +104,7 @@ test('annotation telemetry includes each published persistent annotation once', 
         type: 1,
         gameStateId: 1,
         gameStateMessage: {
-          type: GAME_STATE_TYPE_FULL,
+          type: GameStateType.Full,
           gameStateId: 1,
           annotations: [{ id: 1, type: [34] }],
           persistentAnnotations: [{ id: 2, type: [26] }],
@@ -148,7 +141,7 @@ test('annotation telemetry outlives the bounded presentation ring', async () => 
       type: 1,
       gameStateId: index + 1,
       gameStateMessage: {
-        type: index === 0 ? GAME_STATE_TYPE_FULL : undefined,
+        type: index === 0 ? GameStateType.Full : undefined,
         gameStateId: index + 1,
         annotations: [{ id: index + 1, type: [16] }],
       },
@@ -191,7 +184,7 @@ test('a current action horizon routes once while the board cursor trails', async
       }),
     ],
   })
-  const action = { actionType: 3, instanceId: 100, shouldStop: true }
+  const action = { actionType: ActionType.Play, instanceId: 100, shouldStop: true }
   source.sink!.onBatch({
     byteLength: 0,
     messages: [availableActions(59, 60, [action])],
@@ -207,7 +200,7 @@ test('a current action horizon routes once while the board cursor trails', async
   const view = store.legalActions[0]!
   expect(view).toMatchObject({
     grpId: 7,
-    zoneType: ZONE_HAND,
+    zoneType: ZoneType.Hand,
     cardName: 'Plains',
     label: 'Play Plains',
   })
@@ -352,14 +345,14 @@ test('non-hand action cards use current zones and the offered face while the boa
   })
   const actions = [
     {
-      actionType: 1,
+      actionType: ActionType.Cast,
       instanceId: 100,
       grpId: 70,
       facetId: 2,
       abilityGrpId: 145173,
       shouldStop: true,
     },
-    { actionType: 1, instanceId: 101, grpId: 8 },
+    { actionType: ActionType.Cast, instanceId: 101, grpId: 8 },
   ]
   source.sink!.onBatch({
     byteLength: 0,
@@ -373,8 +366,8 @@ test('non-hand action cards use current zones and the offered face while the boa
       .snapshot()
       .nonHandActionCards.map(({ card, action }) => [card.name, card.imageUrl, action.zoneType]),
   ).toEqual([
-    ['Disturb back', 'back.jpg', ZONE_GRAVEYARD],
-    ['Exiled spell', '', ZONE_EXILE],
+    ['Disturb back', 'back.jpg', ZoneType.Graveyard],
+    ['Exiled spell', '', ZoneType.Exile],
   ])
   expect(hasPlayOf(store.snapshot())).toBe(true)
   await store.performLegalAction(store.snapshot().nonHandActionCards[0]!.action)
@@ -412,7 +405,7 @@ test('an inspected opponent-owned face-down exile spell retains its exact cast a
       }),
     ],
   })
-  const action = { actionType: 1, instanceId: 101, grpId: 8, shouldStop: true }
+  const action = { actionType: ActionType.Cast, instanceId: 101, grpId: 8, shouldStop: true }
   source.sink!.onBatch({ byteLength: 0, messages: [availableActions(71, 72, [action])] })
   const entries = store.snapshot().nonHandActionCards
   expect(entries).toHaveLength(1)
@@ -422,7 +415,7 @@ test('an inspected opponent-owned face-down exile spell retains its exact cast a
     faceDown: true,
     powerToughness: '3/3',
   })
-  expect(entries[0]!.action.zoneType).toBe(ZONE_EXILE)
+  expect(entries[0]!.action.zoneType).toBe(ZoneType.Exile)
   await store.performLegalAction(entries[0]!.action)
   const wrapper = await decodeMessage('ClientToMatchServiceMessage', source.sent.at(-1)!)
   const response = await decodeMessage('ClientToGREMessage', expectBytes(wrapper['payload']))
@@ -700,7 +693,7 @@ test('a recovered browser source restores only its live request without a second
     gameType: 'constructed' as const,
   }
   const collector = new BrowserReplayCollector(config)
-  const request = availableActions(32, 33, [{ actionType: ACTION_PASS }])
+  const request = availableActions(32, 33, [{ actionType: ActionType.Pass }])
   try {
     store.connectSource(
       source,
@@ -1617,8 +1610,8 @@ test('GRE records the first sent non-pass action once', async () => {
     source.canSend = true
     store.attachSource(source)
     const actions = [
-      { actionType: ACTION_PASS },
-      { actionType: ACTION_PLAY, instanceId: 100, grpId: 10 },
+      { actionType: ActionType.Pass },
+      { actionType: ActionType.Play, instanceId: 100, grpId: 10 },
     ]
     const available = (msgId: number) => availableActions(1, msgId, actions)
     source.sink!.onBatch({
@@ -1636,17 +1629,17 @@ test('GRE records the first sent non-pass action once', async () => {
     expect(analytics.events.filter(({ name }) => name === 'game-first-action')).toHaveLength(0)
     source.sink!.onBatch({ byteLength: 0, messages: [available(2)] })
     await store.performLegalAction(
-      store.legalActions.find(({ actionType }) => actionType === ACTION_PLAY)!,
+      store.legalActions.find(({ actionType }) => actionType === ActionType.Play)!,
     )
     source.sink!.onBatch({ byteLength: 0, messages: [available(3)] })
     await store.performLegalAction(
-      store.legalActions.find(({ actionType }) => actionType === ACTION_PLAY)!,
+      store.legalActions.find(({ actionType }) => actionType === ActionType.Play)!,
     )
 
     const firstActions = analytics.events.filter(({ name }) => name === 'game-first-action')
     expect(firstActions).toHaveLength(1)
     expect(firstActions[0]?.data).toMatchObject({
-      actionType: ACTION_PLAY,
+      actionType: ActionType.Play,
       gameType: 'constructed',
       format: 'constructed',
       match_id: 'first-action-match',
@@ -1684,7 +1677,7 @@ test('local GRE records bounded turn milestones once across repeated frames', as
     const turn = (turnNumber: number) =>
       applyGsmPayload({
         gameStateMessage: {
-          type: GAME_STATE_TYPE_FULL,
+          type: GameStateType.Full,
           gameStateId: turnNumber,
           turnInfo: { turnNumber },
         },
@@ -1730,9 +1723,9 @@ test('GRE omits player engagement events for puzzles', async () => {
       recordFirstPlayerAction(actionType: number): void
       applyGsmPayload(message: Record<string, unknown>): void
     }
-    privateStore.recordFirstPlayerAction(ACTION_PLAY)
+    privateStore.recordFirstPlayerAction(ActionType.Play)
     privateStore.applyGsmPayload({
-      gameStateMessage: { type: GAME_STATE_TYPE_FULL, gameStateId: 1, turnInfo: { turnNumber: 1 } },
+      gameStateMessage: { type: GameStateType.Full, gameStateId: 1, turnInfo: { turnNumber: 1 } },
     })
     expect(
       analytics.events.filter(
@@ -1740,9 +1733,9 @@ test('GRE omits player engagement events for puzzles', async () => {
       ),
     ).toHaveLength(0)
 
-    privateStore.recordFirstPlayerAction(ACTION_PLAY)
+    privateStore.recordFirstPlayerAction(ActionType.Play)
     privateStore.applyGsmPayload({
-      gameStateMessage: { type: GAME_STATE_TYPE_FULL, gameStateId: 2, turnInfo: { turnNumber: 5 } },
+      gameStateMessage: { type: GameStateType.Full, gameStateId: 2, turnInfo: { turnNumber: 5 } },
     })
     expect(
       analytics.events.filter(
@@ -1780,7 +1773,7 @@ test('GRE completion emits one result when normal game-over frames repeat', asyn
     const gameOver = (gameStateId: number) =>
       applyGsmPayload({
         gameStateMessage: {
-          type: GAME_STATE_TYPE_FULL,
+          type: GameStateType.Full,
           gameStateId,
           gameInfo: { stage: 3, results: [{ scope: 2, result: 2, reason: 1 }] },
         },
@@ -1826,7 +1819,7 @@ test('a browser game reports the AI decisions its engine cut off, also while it 
     ).applyGsmPayload.bind(store)
     applyGsmPayload({
       gameStateMessage: {
-        type: GAME_STATE_TYPE_FULL,
+        type: GameStateType.Full,
         gameStateId: 1,
         gameInfo: { stage: 3, results: [{ scope: 2, result: 2, reason: 1 }] },
       },
@@ -2033,9 +2026,9 @@ test('retained legal actions cannot activate a phased-out card while sibling and
   source.canSend = true
   store.attachSource(source)
   const actions: Action[] = [
-    { actionType: ACTION_ACTIVATE, instanceId: 100, grpId: 10, uniqueAbilityId: 801 },
-    { actionType: ACTION_ACTIVATE, instanceId: 101, grpId: 11, uniqueAbilityId: 802 },
-    { actionType: ACTION_PASS },
+    { actionType: ActionType.Activate, instanceId: 100, grpId: 10, uniqueAbilityId: 801 },
+    { actionType: ActionType.Activate, instanceId: 101, grpId: 11, uniqueAbilityId: 802 },
+    { actionType: ActionType.Pass },
   ]
   source.sink!.onBatch({
     byteLength: 0,
@@ -2055,7 +2048,7 @@ test('retained legal actions cannot activate a phased-out card while sibling and
   })
   const retained = store.legalActions.find((action) => action.instanceId === 100)!
   const sibling = store.legalActions.find((action) => action.instanceId === 101)!
-  const pass = store.legalActions.find((action) => action.actionType === ACTION_PASS)!
+  const pass = store.legalActions.find((action) => action.actionType === ActionType.Pass)!
   source.sink!.onBatch({
     byteLength: 0,
     messages: [diffGameState(1, { gameObjects: [{ instanceId: 100, zoneId: 12 }] })],

@@ -1,4 +1,5 @@
 import protobuf from 'protobufjs'
+import { ClientToMatchServiceMessageType, type GreMessageTypes } from '../generated/gre'
 import messagesDescriptor from '../generated/messages.json' with { type: 'json' }
 
 const PACKAGE = 'wotc.mtgo.gre.external.messaging'
@@ -17,6 +18,11 @@ export function enumName(enumName: string, value: number): string | null {
   return root.lookupEnum(`${PACKAGE}.${enumName}`).valuesById[value] ?? null
 }
 
+export async function decodeMessage<K extends keyof GreMessageTypes>(
+  typeName: K,
+  bytes: Uint8Array,
+): Promise<GreMessageTypes[K]>
+export async function decodeMessage(typeName: string, bytes: Uint8Array): Promise<ProtoObject>
 export async function decodeMessage(typeName: string, bytes: Uint8Array): Promise<ProtoObject> {
   const type = (await greRoot()).lookupType(`${PACKAGE}.${typeName}`)
   return type.toObject(type.decode(bytes), {
@@ -27,6 +33,11 @@ export async function decodeMessage(typeName: string, bytes: Uint8Array): Promis
   }) as ProtoObject
 }
 
+export async function encodeMessage<K extends keyof GreMessageTypes>(
+  typeName: K,
+  value: GreMessageTypes[K],
+): Promise<Uint8Array>
+export async function encodeMessage(typeName: string, value: ProtoObject): Promise<Uint8Array>
 export async function encodeMessage(typeName: string, value: ProtoObject): Promise<Uint8Array> {
   const type = (await greRoot()).lookupType(`${PACKAGE}.${typeName}`)
   const err = type.verify(value)
@@ -36,6 +47,7 @@ export async function encodeMessage(typeName: string, value: ProtoObject): Promi
   return type.encode(type.create(value)).finish()
 }
 
+/** Name-to-number lookup for names only known at runtime; known names use the generated constants. */
 export async function enumValue(enumName: string, valueName: string): Promise<number> {
   return enumValueSync(enumName, valueName)
 }
@@ -52,10 +64,9 @@ export function enumValueSync(enumName: string, valueName: string): number {
 }
 
 export async function buildMatchWrapper(
-  typeName: string,
+  messageType: ClientToMatchServiceMessageType,
   payload: Uint8Array,
 ): Promise<Uint8Array> {
-  const messageType = await enumValue('ClientToMatchServiceMessageType', typeName)
   return encodeMessage('ClientToMatchServiceMessage', {
     requestId: Date.now() % 1_000_000,
     timestamp: Date.now(),
@@ -66,5 +77,5 @@ export async function buildMatchWrapper(
 
 export async function buildGreWrapper(value: ProtoObject): Promise<Uint8Array> {
   const payload = await encodeMessage('ClientToGREMessage', value)
-  return buildMatchWrapper('ClientToGremessage', payload)
+  return buildMatchWrapper(ClientToMatchServiceMessageType.ClientToGremessage, payload)
 }

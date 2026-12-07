@@ -6,7 +6,7 @@ import {
   transcriptFrames,
   type TranscriptBundle,
 } from './gre-transcript'
-import { GAME_STATE_TYPE_FULL } from '@engine/state/gre-state'
+import { GameStateType } from '@engine/generated/gre'
 
 const BUNDLE_PATH = 'public/replays/green-stompy-v-red-burn-v1.greplay.json'
 
@@ -246,7 +246,7 @@ test('the curated transcript carries card data for every card it shows', async (
     const message = frame.message as { gameStateMessage?: { type?: unknown } }
     return (
       message.gameStateMessage?.type === 'Full' ||
-      message.gameStateMessage?.type === GAME_STATE_TYPE_FULL
+      message.gameStateMessage?.type === GameStateType.Full
     )
   })
   const shown = new Set(

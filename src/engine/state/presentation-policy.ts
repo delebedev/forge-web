@@ -21,19 +21,12 @@ import {
   cardsInZone,
   isRecord,
   objectZoneType,
-  ZONE_BATTLEFIELD,
-  ZONE_COMMAND,
-  ZONE_EXILE,
-  ZONE_GRAVEYARD,
-  ZONE_HAND,
-  ZONE_LIBRARY,
-  ZONE_SIDEBOARD,
-  ZONE_STACK,
   type CardMeta,
   type CardView,
   type GreTables,
   type ProtoObject,
 } from './gre-state'
+import { ZoneType } from '../generated/gre'
 import type { GameState, Step } from './gre-accumulator'
 import { processIdChanges, resolveId, traceBack, type IdChain } from './gre-id-chain'
 
@@ -248,8 +241,8 @@ export function presentationMoves(
     if (
       !prior ||
       prior.controllerSeatId === card.controllerSeatId ||
-      objectZoneType(instanceId, previous.state.tables) !== ZONE_BATTLEFIELD ||
-      objectZoneType(instanceId, step.state.tables) !== ZONE_BATTLEFIELD
+      objectZoneType(instanceId, previous.state.tables) !== ZoneType.Battlefield ||
+      objectZoneType(instanceId, step.state.tables) !== ZoneType.Battlefield
     ) {
       continue
     }
@@ -273,14 +266,14 @@ function cardsById(state: GameState, cardMeta: Map<number, CardMeta>): Map<numbe
   state.tables.players.forEach((_player, seatId) => seats.add(seatId))
   state.tables.zones.forEach((zone) => seats.add(zone.ownerSeatId))
   const zoneTypes = [
-    ZONE_LIBRARY,
-    ZONE_HAND,
-    ZONE_BATTLEFIELD,
-    ZONE_STACK,
-    ZONE_GRAVEYARD,
-    ZONE_EXILE,
-    ZONE_COMMAND,
-    ZONE_SIDEBOARD,
+    ZoneType.Library,
+    ZoneType.Hand,
+    ZoneType.Battlefield,
+    ZoneType.Stack,
+    ZoneType.Graveyard,
+    ZoneType.Exile,
+    ZoneType.Command,
+    ZoneType.Sideboard,
   ]
   for (const zoneType of zoneTypes) {
     for (const seatId of seats) {
@@ -314,21 +307,21 @@ function zoneOwner(zone: PresentationZoneRef, card: CardView | undefined): numbe
 
 function presentationZone(zoneType: number | undefined): PresentationZone | undefined {
   switch (zoneType) {
-    case ZONE_LIBRARY:
+    case ZoneType.Library:
       return 'library'
-    case ZONE_HAND:
+    case ZoneType.Hand:
       return 'hand'
-    case ZONE_STACK:
+    case ZoneType.Stack:
       return 'stack'
-    case ZONE_BATTLEFIELD:
+    case ZoneType.Battlefield:
       return 'battlefield'
-    case ZONE_GRAVEYARD:
+    case ZoneType.Graveyard:
       return 'graveyard'
-    case ZONE_EXILE:
+    case ZoneType.Exile:
       return 'exile'
-    case ZONE_COMMAND:
+    case ZoneType.Command:
       return 'command'
-    case ZONE_SIDEBOARD:
+    case ZoneType.Sideboard:
       return 'sideboard'
     default:
       return undefined

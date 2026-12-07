@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
-import { GAME_OBJECT_TYPE_TOKEN, type CardView } from '@engine/state/gre-state'
+import { type CardView } from '@engine/state/gre-state'
+import { GameObjectType } from '@engine/generated/gre'
 import { artCropUrl } from '@shared/cards/scryfall'
 import styles from './PromptDock.module.css'
 
 /** Names what kind of object a choice is when it is not a plain card. */
 export function objectIdentityLabel(card: CardView | undefined): string | undefined {
-  const token = card?.objectType === GAME_OBJECT_TYPE_TOKEN
+  const token = card?.objectType === GameObjectType.Token
   if (token && card.copy) {
     return 'Token copy'
   }

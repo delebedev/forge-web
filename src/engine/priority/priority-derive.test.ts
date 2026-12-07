@@ -1,17 +1,6 @@
 import { expect, test } from 'bun:test'
-import {
-  ACTION_CAST,
-  ACTION_CAST_ADVENTURE,
-  ACTION_CAST_LEFT_ROOM,
-  ACTION_CAST_MDFC,
-  ACTION_CAST_OMEN,
-  ACTION_CAST_PROTOTYPE,
-  ACTION_CAST_RIGHT_ROOM,
-  ACTION_PASS,
-  ACTION_PLAY_MDFC,
-  type CardView,
-  type LegalAction,
-} from '@engine/state/gre-state'
+import { type CardView, type LegalAction } from '@engine/state/gre-state'
+import { ActionType } from '@engine/generated/gre'
 import { hasPlayOf, opponentOnStackOf } from './priority-derive'
 
 function card(partial: Partial<CardView>): CardView {
@@ -54,14 +43,14 @@ function action(actionType: number, shouldStop = false): LegalAction {
 
 test('runtime stop-worthy card actions count as plays', () => {
   const variants = [
-    ACTION_CAST,
-    ACTION_CAST_ADVENTURE,
-    ACTION_CAST_MDFC,
-    ACTION_PLAY_MDFC,
-    ACTION_CAST_PROTOTYPE,
-    ACTION_CAST_LEFT_ROOM,
-    ACTION_CAST_RIGHT_ROOM,
-    ACTION_CAST_OMEN,
+    ActionType.Cast,
+    ActionType.CastAdventure,
+    ActionType.CastMdfc,
+    ActionType.PlayMdfc,
+    ActionType.CastPrototype,
+    ActionType.CastLeftRoom,
+    ActionType.CastRightRoom,
+    ActionType.CastOmen,
   ]
 
   for (const actionType of variants) {
@@ -69,7 +58,7 @@ test('runtime stop-worthy card actions count as plays', () => {
       true,
     )
   }
-  expect(hasPlayOf({ legalActions: [action(ACTION_PASS)], nonHandActionCards: [] })).toBe(false)
+  expect(hasPlayOf({ legalActions: [action(ActionType.Pass)], nonHandActionCards: [] })).toBe(false)
   expect(
     hasPlayOf({ legalActions: [], nonHandActionCards: [{ action: action(7), card: card({}) }] }),
   ).toBe(false)

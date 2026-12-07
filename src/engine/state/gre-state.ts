@@ -2,6 +2,19 @@ import { enumName } from '@engine/wire/gre-proto'
 import { emblemCardView } from './emblem-projection'
 import { manaColorLabel } from './gre-labels'
 import type { SeatDesignation } from './seat-designations'
+import {
+  ActionType,
+  AnnotationType,
+  AttackState,
+  BlockState,
+  CardType,
+  GameObjectType,
+  GameStateType,
+  OrderingContext,
+  SubZoneType,
+  Visibility,
+  ZoneType,
+} from '../generated/gre'
 
 export type ObjectId = number
 
@@ -591,7 +604,7 @@ export function objectLabel(
   fallback?: string,
 ): string {
   const object = tables.objects.get(instanceId)
-  if (object?.type === GAME_OBJECT_TYPE_EMBLEM) {
+  if (object?.type === GameObjectType.Emblem) {
     const name = cardMeta.get(object.objectSourceGrpId ?? 0)?.name
     return name ? `${name} emblem` : 'Emblem'
   }
@@ -609,14 +622,14 @@ export function abilitySourceGrpId(
   ability: GameObject | undefined,
   tables: GreTables,
 ): number | undefined {
-  if (ability?.type !== GAME_OBJECT_TYPE_ABILITY) {
+  if (ability?.type !== GameObjectType.Ability) {
     return undefined
   }
   const source = tables.objects.get(ability.parentId ?? 0)
   if (!source) {
     return ability.objectSourceGrpId
   }
-  return source.type === GAME_OBJECT_TYPE_EMBLEM ? source.objectSourceGrpId : source.grpId
+  return source.type === GameObjectType.Emblem ? source.objectSourceGrpId : source.grpId
 }
 
 export function objectZoneType(instanceId: number, tables: GreTables): number {
@@ -628,64 +641,16 @@ export function objectZoneType(instanceId: number, tables: GreTables): number {
   return 0
 }
 
-const PHASED_OUT_ZONE_ID = 12
-
 export function objectIsPhasedOut(instanceId: number, tables: GreTables): boolean {
   return (
     tables.objects.get(instanceId)?.zoneId === PHASED_OUT_ZONE_ID &&
-    objectZoneType(instanceId, tables) === ZONE_BATTLEFIELD
+    objectZoneType(instanceId, tables) === ZoneType.Battlefield
   )
 }
 
-export const ZONE_HAND = 2
-export const ZONE_BATTLEFIELD = 3
-export const ZONE_STACK = 4
-export const ZONE_GRAVEYARD = 5
-export const ZONE_EXILE = 6
-export const ZONE_COMMAND = 7
-export const ZONE_LIBRARY = 1
-export const ZONE_SIDEBOARD = 10
-
-const VISIBILITY_PUBLIC = 1
-const VISIBILITY_PRIVATE = 2
-export const ACTION_CAST = 1
-export const ACTION_ACTIVATE = 2
-export const ACTION_PLAY = 3
-export const ACTION_ACTIVATE_MANA = 4
-export const ACTION_PASS = 5
-export const ACTION_CAST_LEFT = 10
-export const ACTION_CAST_RIGHT = 11
-export const ACTION_CAST_ADVENTURE = 16
-export const ACTION_CAST_MDFC = 18
-export const ACTION_PLAY_MDFC = 19
-export const ACTION_CAST_PROTOTYPE = 21
-export const ACTION_CAST_LEFT_ROOM = 22
-export const ACTION_CAST_RIGHT_ROOM = 23
-export const ACTION_CAST_OMEN = 24
-export const ATTACK_STATE_ATTACKING = 2
-export const BLOCK_STATE_BLOCKING = 2
-export const BLOCK_STATE_BLOCKED = 3
-export const BLOCK_STATE_UNBLOCKED = 4
-const ANNOTATION_REVEALED_CARD_DELETED = 60
-const ANNOTATION_DESIGNATION = 45
+/** Mirrors Leyline `ZoneIds.PHASED_OUT`: an object-status zone id, not a `ZoneType`. */
+const PHASED_OUT_ZONE_ID = 12
 const DESIGNATION_TYPE_COMMANDER = 1
-export const ANNOTATION_OBJECT_ID_CHANGED = 13
-/** `GameStateType.Full`. Frames of this type replace accumulated state rather
- *  than merging onto it. Numeric because `gre-proto.ts` decodes with
- *  `enums: Number` — the wire never carries the `GameStateType_Full` string. */
-/**
- * Object kinds worth distinguishing at the render edge. An ability on the stack
- * is a real stack entry but has no card of its own to draw, which is a different
- * situation from a card whose metadata has not arrived yet.
- */
-export const GAME_OBJECT_TYPE_ABILITY = 3
-const CARD_TYPE_CREATURE = 2
-export const GAME_OBJECT_TYPE_EMBLEM = 4
-export const GAME_OBJECT_TYPE_TRIGGER_HOLDER = 9
-export const GAME_OBJECT_TYPE_CARD = 1
-export const GAME_OBJECT_TYPE_TOKEN = 2
-
-export const GAME_STATE_TYPE_FULL = 1
 
 export function applyGsmToTables(current: GreTables, gsm: ProtoObject): GreTables {
   const objects = new Map(current.objects)
@@ -713,7 +678,7 @@ export function applyGsmToTables(current: GreTables, gsm: ProtoObject): GreTable
   for (const annotation of asArray(gsm['annotations'])) {
     if (
       !isRecord(annotation) ||
-      !annotationHasType(annotation, ANNOTATION_REVEALED_CARD_DELETED, 'RevealedCardDeleted')
+      !annotationHasType(annotation, AnnotationType.RevealedCardDeleted, 'RevealedCardDeleted')
     ) {
       continue
     }
@@ -765,7 +730,7 @@ export function applyGsmToTables(current: GreTables, gsm: ProtoObject): GreTable
 
   const stackZoneIds = new Set(
     Array.from(zones.values())
-      .filter((zone) => zone.type === ZONE_STACK)
+      .filter((zone) => zone.type === ZoneType.Stack)
       .map((zone) => zone.zoneId),
   )
   const listedInAnyZone = new Set(
@@ -777,7 +742,7 @@ export function applyGsmToTables(current: GreTables, gsm: ProtoObject): GreTable
   const isPendingStackAbility = (id: number) => {
     const object = objects.get(id)
     return (
-      object?.type === GAME_OBJECT_TYPE_ABILITY &&
+      object?.type === GameObjectType.Ability &&
       stackZoneIds.has(object.zoneId ?? 0) &&
       !listedInAnyZone.has(id)
     )
@@ -798,7 +763,7 @@ export function applyGsmToTables(current: GreTables, gsm: ProtoObject): GreTable
     const previous = current.objects.get(id)
     const object = objects.get(id)
     const enteredStack =
-      !previous || previous.type !== GAME_OBJECT_TYPE_ABILITY || previous.zoneId !== object?.zoneId
+      !previous || previous.type !== GameObjectType.Ability || previous.zoneId !== object?.zoneId
     return enteredStack && isPendingStackAbility(id) && !retained.includes(id)
   })
   return {
@@ -806,7 +771,7 @@ export function applyGsmToTables(current: GreTables, gsm: ProtoObject): GreTable
     zones,
     players,
     stackAbilityOrder:
-      asNumber(gsm['type']) === GAME_STATE_TYPE_FULL ? [] : [...introduced, ...retained],
+      asNumber(gsm['type']) === GameStateType.Full ? [] : [...introduced, ...retained],
   }
 }
 
@@ -823,7 +788,7 @@ export function cardsInZone(
   inspectingSeatId?: number,
 ): CardView[] {
   const ids =
-    zoneType === ZONE_STACK
+    zoneType === ZoneType.Stack
       ? stackObjectIds(tables)
       : objectIdsInZone(tables, zoneType, viewerSeatId)
 
@@ -831,7 +796,7 @@ export function cardsInZone(
     .map((id) => {
       const object = tables.objects.get(id)
       const source =
-        object?.type === GAME_OBJECT_TYPE_ABILITY
+        object?.type === GameObjectType.Ability
           ? tables.objects.get(object.parentId ?? 0)
           : undefined
       const phasedOut = objectIsPhasedOut(id, tables)
@@ -857,7 +822,7 @@ export function cardsInZone(
         view.hiddenFace = printedFaceView(view, printedMeta)
         view.hiddenFaceSoleViewer = object.viewers?.every((seat) => seat === inspectingSeatId)
       }
-      if (view && source && object?.type === GAME_OBJECT_TYPE_ABILITY) {
+      if (view && source && object?.type === GameObjectType.Ability) {
         view.sourceCard =
           cardView(source, [], cardMeta, undefined, objectZoneType(source.instanceId, tables)) ??
           undefined
@@ -878,25 +843,25 @@ export function visibleLibraryTop(
   actions: Action[],
   cardMeta: Map<number, CardMeta>,
 ): CardView | null {
-  const [instanceId] = objectIdsInZone(tables, ZONE_LIBRARY, ownerSeatId)
+  const [instanceId] = objectIdsInZone(tables, ZoneType.Library, ownerSeatId)
   const object = instanceId ? tables.objects.get(instanceId) : undefined
   if (!object) {
     return null
   }
   return objectVisibleToViewer(object, viewerSeatId)
-    ? cardView(object, actions, cardMeta, undefined, ZONE_LIBRARY)
+    ? cardView(object, actions, cardMeta, undefined, ZoneType.Library)
     : null
 }
 
 function objectVisibleToViewer(object: GameObject, viewerSeatId: number): boolean {
   return (
-    object.visibility === VISIBILITY_PUBLIC ||
-    (object.visibility === VISIBILITY_PRIVATE && object.viewers?.includes(viewerSeatId) === true)
+    object.visibility === Visibility.Public ||
+    (object.visibility === Visibility.Private && object.viewers?.includes(viewerSeatId) === true)
   )
 }
 
 function objectPrivateToViewer(object: GameObject, viewerSeatId: number): boolean {
-  return object.visibility === VISIBILITY_PRIVATE && object.viewers?.includes(viewerSeatId) === true
+  return object.visibility === Visibility.Private && object.viewers?.includes(viewerSeatId) === true
 }
 
 /** The printed characteristics behind a face-down view, for its viewer's inspection. */
@@ -918,7 +883,7 @@ export function visibleHandCards(
   viewerSeatId: number,
   cardMeta: Map<number, CardMeta>,
 ): CardView[] {
-  return cardsInZone(tables, ZONE_HAND, ownerSeatId, [], cardMeta).filter(
+  return cardsInZone(tables, ZoneType.Hand, ownerSeatId, [], cardMeta).filter(
     (card) =>
       !card.faceDown && objectVisibleToViewer(tables.objects.get(card.instanceId)!, viewerSeatId),
   )
@@ -937,7 +902,7 @@ export function commandZoneCards(
   cardMeta: Map<number, CardMeta>,
   annotations: Iterable<ProtoObject> = [],
 ): CardView[] {
-  const cards = cardsInZone(tables, ZONE_COMMAND, viewerSeatId, actions, cardMeta)
+  const cards = cardsInZone(tables, ZoneType.Command, viewerSeatId, actions, cardMeta)
   const rows = Array.from(annotations)
   const dungeonIds = new Set(
     rows
@@ -947,7 +912,7 @@ export function commandZoneCards(
   const commanderIds = commanderObjectInstanceIds(rows)
   return commanderIds.size === 0
     ? cards.filter(
-        (card) => card.objectType === GAME_OBJECT_TYPE_CARD && !dungeonIds.has(card.instanceId),
+        (card) => card.objectType === GameObjectType.Card && !dungeonIds.has(card.instanceId),
       )
     : cards.filter((card) => commanderIds.has(card.instanceId) && !dungeonIds.has(card.instanceId))
 }
@@ -958,7 +923,7 @@ export function commandZoneCards(
 export function commanderObjectInstanceIds(annotations: Iterable<ProtoObject>): Set<number> {
   const ids = new Set<number>()
   for (const annotation of annotations) {
-    if (!annotationHasType(annotation, ANNOTATION_DESIGNATION, 'Designation')) {
+    if (!annotationHasType(annotation, AnnotationType.Designation, 'Designation')) {
       continue
     }
     if (annotationDetailInt(annotation, 'DesignationType') !== DESIGNATION_TYPE_COMMANDER) {
@@ -982,13 +947,13 @@ export function stackEntryCount(tables: GreTables): number {
 }
 
 function stackObjectIds(tables: GreTables): Set<number> {
-  const listed = objectIdsInZone(tables, ZONE_STACK, 0)
+  const listed = objectIdsInZone(tables, ZoneType.Stack, 0)
   const listedInAnyZone = new Set(
     Array.from(tables.zones.values()).flatMap((zone) => zone.objectInstanceIds),
   )
   const stackZoneIds = new Set(
     Array.from(tables.zones.values())
-      .filter((zone) => zone.type === ZONE_STACK)
+      .filter((zone) => zone.type === ZoneType.Stack)
       .map((zone) => zone.zoneId),
   )
   // An ability's own zone id keeps it observable when the incremental stack
@@ -997,7 +962,7 @@ function stackObjectIds(tables: GreTables): Set<number> {
   for (const id of tables.stackAbilityOrder ?? tables.objects.keys()) {
     const object = tables.objects.get(id)
     if (
-      object?.type === GAME_OBJECT_TYPE_ABILITY &&
+      object?.type === GameObjectType.Ability &&
       stackZoneIds.has(object.zoneId ?? 0) &&
       !listedInAnyZone.has(object.instanceId) &&
       !listed.has(object.instanceId)
@@ -1052,10 +1017,10 @@ export function playerViews(tables: GreTables, viewerSeatId: number, turn: TurnV
         teamId: player?.teamId ?? seatId,
         lifeTotal: player?.lifeTotal ?? 0,
         startingLifeTotal: player?.startingLifeTotal ?? 0,
-        handCount: zoneCount(tables, ZONE_HAND, seatId),
-        libraryCount: zoneCount(tables, ZONE_LIBRARY, seatId),
-        graveyardCount: zoneCount(tables, ZONE_GRAVEYARD, seatId),
-        exileCount: zoneCount(tables, ZONE_EXILE, seatId),
+        handCount: zoneCount(tables, ZoneType.Hand, seatId),
+        libraryCount: zoneCount(tables, ZoneType.Library, seatId),
+        graveyardCount: zoneCount(tables, ZoneType.Graveyard, seatId),
+        exileCount: zoneCount(tables, ZoneType.Exile, seatId),
         isViewer: seatId === viewerSeatId,
         hasPriority: seatId === turn.prioritySeatId,
         isActive: seatId === turn.activeSeatId,
@@ -1146,7 +1111,7 @@ export function deriveLegalActions(
     const zoneType = objectZoneType(instanceId, tables)
     const objectMeta = cardMeta.get(tables.objects.get(instanceId)?.grpId ?? 0)
     const roomFaceIndex =
-      actionType === ACTION_CAST_LEFT_ROOM ? 0 : actionType === ACTION_CAST_RIGHT_ROOM ? 1 : -1
+      actionType === ActionType.CastLeftRoom ? 0 : actionType === ActionType.CastRightRoom ? 1 : -1
     const roomFaceGrpId =
       roomFaceIndex >= 0 && isRoom(objectMeta)
         ? objectMeta?.linkedFaceGrpIds?.[roomFaceIndex]
@@ -1200,7 +1165,7 @@ function manaOptionColor(option: unknown, instanceId: number): number | null {
 }
 
 function manaActionColors(action: Action): number[] {
-  if (action.actionType !== ACTION_ACTIVATE_MANA) {
+  if (action.actionType !== ActionType.ActivateMana) {
     return []
   }
   const selections = asArray(action.manaSelections).filter(isRecord)
@@ -1284,7 +1249,7 @@ function legalActionIdentityKey(identity: LegalActionIdentity): string {
 }
 
 export function passAction(actions: Action[]): Action | undefined {
-  return actions.find((a) => a.actionType === ACTION_PASS)
+  return actions.find((a) => a.actionType === ActionType.Pass)
 }
 
 export function attackCandidateView(
@@ -1508,9 +1473,9 @@ export function orderCandidateView(
 
 export function orderContextLabel(context: number): string {
   switch (context) {
-    case 1:
+    case OrderingContext.OrderingForBottom:
       return 'Order on bottom (first picked goes first)'
-    case 2:
+    case OrderingContext.OrderingForTop:
       return 'Order on top (first picked goes first)'
     default:
       return 'Choose an order'
@@ -1539,21 +1504,21 @@ function groupSpecLabel(zoneType: number, subZoneType: number): string {
 
 export function zoneTypeLabel(zoneType: number): string {
   switch (zoneType) {
-    case ZONE_LIBRARY:
+    case ZoneType.Library:
       return 'Library'
-    case ZONE_HAND:
+    case ZoneType.Hand:
       return 'Hand'
-    case ZONE_BATTLEFIELD:
+    case ZoneType.Battlefield:
       return 'Battlefield'
-    case ZONE_STACK:
+    case ZoneType.Stack:
       return 'Stack'
-    case ZONE_GRAVEYARD:
+    case ZoneType.Graveyard:
       return 'Graveyard'
-    case ZONE_EXILE:
+    case ZoneType.Exile:
       return 'Exile'
-    case ZONE_COMMAND:
+    case ZoneType.Command:
       return 'Command zone'
-    case ZONE_SIDEBOARD:
+    case ZoneType.Sideboard:
       return 'Sideboard'
     default:
       return 'Destination'
@@ -1562,9 +1527,9 @@ export function zoneTypeLabel(zoneType: number): string {
 
 function subZoneTypeLabel(subZoneType: number): string {
   switch (subZoneType) {
-    case 1:
+    case SubZoneType.Top:
       return 'Top'
-    case 2:
+    case SubZoneType.Bottom:
       return 'Bottom'
     default:
       return ''
@@ -1693,16 +1658,16 @@ export function searchCandidateView(
 }
 
 function objectBelongsInView(object: GameObject, zoneType: number, viewerSeatId: number): boolean {
-  if (zoneType === ZONE_STACK) {
+  if (zoneType === ZoneType.Stack) {
     return true
   }
-  if (zoneType === ZONE_COMMAND) {
+  if (zoneType === ZoneType.Command) {
     return object.controllerSeatId === viewerSeatId || object.ownerSeatId === viewerSeatId
   }
-  if (zoneType === ZONE_BATTLEFIELD) {
+  if (zoneType === ZoneType.Battlefield) {
     return (object.controllerSeatId ?? object.ownerSeatId) === viewerSeatId
   }
-  if (zoneType === ZONE_GRAVEYARD || zoneType === ZONE_EXILE) {
+  if (zoneType === ZoneType.Graveyard || zoneType === ZoneType.Exile) {
     return object.controllerSeatId === viewerSeatId || object.ownerSeatId === viewerSeatId
   }
   return true
@@ -1712,13 +1677,15 @@ function zoneBelongsInView(zone: Zone, zoneType: number, seatId: number): boolea
   if (zone.type !== zoneType) {
     return false
   }
-  if (zoneType === ZONE_COMMAND) {
+  if (zoneType === ZoneType.Command) {
     return zone.ownerSeatId === 0 || zone.ownerSeatId === seatId
   }
   return (
     zone.ownerSeatId === seatId ||
     (zone.ownerSeatId === 0 &&
-      (zoneType === ZONE_BATTLEFIELD || zoneType === ZONE_GRAVEYARD || zoneType === ZONE_EXILE))
+      (zoneType === ZoneType.Battlefield ||
+        zoneType === ZoneType.Graveyard ||
+        zoneType === ZoneType.Exile))
   )
 }
 
@@ -1732,7 +1699,7 @@ function cardView(
   if (!object) {
     return null
   }
-  if (object.type === GAME_OBJECT_TYPE_EMBLEM) {
+  if (object.type === GameObjectType.Emblem) {
     return emblemCardView(object, cardMeta)
   }
   const grpId = object.grpId ?? 0
@@ -1746,8 +1713,8 @@ function cardView(
     name:
       meta?.name ??
       sourceMeta?.name ??
-      (object.type === GAME_OBJECT_TYPE_ABILITY ? 'Ability' : 'Card'),
-    typeLine: object.type === GAME_OBJECT_TYPE_ABILITY ? 'Ability' : currentTypeLine(object, meta),
+      (object.type === GameObjectType.Ability ? 'Ability' : 'Card'),
+    typeLine: object.type === GameObjectType.Ability ? 'Ability' : currentTypeLine(object, meta),
     setCode: meta?.setCode ?? undefined,
     rarity: meta?.rarity ?? undefined,
     manaCost: meta?.manaCost ?? '',
@@ -1757,32 +1724,30 @@ function cardView(
     faceLayout: meta?.faceLayout ?? undefined,
     linkedFaces,
     rulesText:
-      object.type === GAME_OBJECT_TYPE_ABILITY
+      object.type === GameObjectType.Ability
         ? (sourceMeta?.abilities?.[grpId]?.text ?? '')
         : (meta?.rulesText ?? ''),
     imageUrl: meta?.imageUrl ?? sourceMeta?.imageUrl ?? '',
     faceDown: object.isFacedown === true,
     ...(object.isCopy === true ? { copy: true } : {}),
     tapped: object.isTapped === true,
-    attacking: object.attackState === ATTACK_STATE_ATTACKING,
+    attacking: object.attackState === AttackState.Attacking,
     blocked:
-      object.blockState === BLOCK_STATE_BLOCKED
+      object.blockState === BlockState.Blocked
         ? true
-        : object.blockState === BLOCK_STATE_UNBLOCKED
+        : object.blockState === BlockState.Unblocked
           ? false
           : undefined,
     blocking:
-      object.blockState === BLOCK_STATE_BLOCKING
-        ? (object.blockInfo?.attackerIds ?? [])
-        : undefined,
+      object.blockState === BlockState.Blocking ? (object.blockInfo?.attackerIds ?? []) : undefined,
     playableLand: actions.some(
-      (a) => a.actionType === ACTION_PLAY && a.instanceId === object.instanceId,
+      (a) => a.actionType === ActionType.Play && a.instanceId === object.instanceId,
     ),
     playableSpell: actions.some(
-      (a) => a.actionType === ACTION_CAST && a.instanceId === object.instanceId,
+      (a) => a.actionType === ActionType.Cast && a.instanceId === object.instanceId,
     ),
     playableActivation: actions.some(
-      (a) => a.actionType === ACTION_ACTIVATE && a.instanceId === object.instanceId,
+      (a) => a.actionType === ActionType.Activate && a.instanceId === object.instanceId,
     ),
     controllerSeatId: object.controllerSeatId ?? object.ownerSeatId ?? 0,
     keywords: object.isFacedown ? [] : (meta?.keywords ?? []),
@@ -1889,8 +1854,8 @@ export function cardViewForAction(
   // An offered exile cast describes the inspected spell, not a concealed permanent.
   if (
     view &&
-    action.actionType === ACTION_CAST &&
-    objectZoneType(object.instanceId, tables) === ZONE_EXILE
+    action.actionType === ActionType.Cast &&
+    objectZoneType(object.instanceId, tables) === ZoneType.Exile
   ) {
     const inspected = { ...object, isFacedown: false }
     view.typeLine = currentTypeLine(inspected, cardMeta.get(grpId))
@@ -1928,10 +1893,12 @@ function currentTypeLine(object: GameObject, meta: CardMeta | undefined): string
 
 function powerToughness(object: GameObject, meta: CardMeta | undefined, zoneType?: number): string {
   const printedVehicle =
-    zoneType !== ZONE_BATTLEFIELD && !object.isFacedown && /\bVehicle\b/i.test(meta?.subtypes ?? '')
+    zoneType !== ZoneType.Battlefield &&
+    !object.isFacedown &&
+    /\bVehicle\b/i.test(meta?.subtypes ?? '')
   if (
     object.cardTypes != null &&
-    !object.cardTypes.includes(CARD_TYPE_CREATURE) &&
+    !object.cardTypes.includes(CardType.Creature) &&
     !printedVehicle
   ) {
     return ''
@@ -1966,39 +1933,39 @@ function actionLabel(
   const suffix = altCostLabel(abilityGrpId, alternativeGrpId)
   const zoneSuffix = actionZoneLabel(zoneType)
   switch (actionType) {
-    case ACTION_CAST:
+    case ActionType.Cast:
       return `${cardName ? `Cast ${cardName}` : 'Cast'}${suffix}${zoneSuffix}`
-    case ACTION_ACTIVATE:
+    case ActionType.Activate:
       return abilityText
         ? `${cardName} — ${abilityText}${suffix}${zoneSuffix}`
         : `${cardName ? `Activate ${cardName}` : 'Activate'}${suffix}${zoneSuffix}`
-    case ACTION_ACTIVATE_MANA:
+    case ActionType.ActivateMana:
       return abilityText
         ? `${cardName} — ${abilityText}${suffix}${zoneSuffix}`
         : cardName
           ? `Use ${cardName}${zoneSuffix}`
           : 'Continue'
-    case ACTION_PLAY:
+    case ActionType.Play:
       return `${cardName ? `Play ${cardName}` : 'Play'}${zoneSuffix}`
-    case ACTION_CAST_LEFT:
+    case ActionType.CastLeft:
       return specialCardActionLabel('Cast', cardName, 'Left half', zoneSuffix)
-    case ACTION_CAST_RIGHT:
+    case ActionType.CastRight:
       return specialCardActionLabel('Cast', cardName, 'Right half', zoneSuffix)
-    case ACTION_CAST_ADVENTURE:
+    case ActionType.CastAdventure:
       return specialCardActionLabel('Cast', cardName, 'Adventure', zoneSuffix)
-    case ACTION_CAST_MDFC:
+    case ActionType.CastMdfc:
       return specialCardActionLabel('Cast', cardName, 'MDFC', zoneSuffix)
-    case ACTION_PLAY_MDFC:
+    case ActionType.PlayMdfc:
       return specialCardActionLabel('Play', cardName, 'MDFC', zoneSuffix)
-    case ACTION_CAST_PROTOTYPE:
+    case ActionType.CastPrototype:
       return specialCardActionLabel('Cast', cardName, 'Prototype', zoneSuffix)
-    case ACTION_CAST_LEFT_ROOM:
+    case ActionType.CastLeftRoom:
       return specialCardActionLabel('Cast', cardName, 'Left Room', zoneSuffix)
-    case ACTION_CAST_RIGHT_ROOM:
+    case ActionType.CastRightRoom:
       return specialCardActionLabel('Cast', cardName, 'Right Room', zoneSuffix)
-    case ACTION_CAST_OMEN:
+    case ActionType.CastOmen:
       return specialCardActionLabel('Cast', cardName, 'Omen', zoneSuffix)
-    case ACTION_PASS:
+    case ActionType.Pass:
       return 'Pass priority'
     default:
       return cardName ? `Use ${cardName}${zoneSuffix}` : 'Continue'
@@ -2016,15 +1983,15 @@ function specialCardActionLabel(
 
 function actionZoneLabel(zoneType: number): string {
   switch (zoneType) {
-    case ZONE_LIBRARY:
+    case ZoneType.Library:
       return ' from library'
-    case ZONE_GRAVEYARD:
+    case ZoneType.Graveyard:
       return ' from graveyard'
-    case ZONE_EXILE:
+    case ZoneType.Exile:
       return ' from exile'
-    case ZONE_COMMAND:
+    case ZoneType.Command:
       return ' from command zone'
-    case ZONE_SIDEBOARD:
+    case ZoneType.Sideboard:
       return ' from sideboard'
     default:
       return ''
@@ -2032,7 +1999,7 @@ function actionZoneLabel(zoneType: number): string {
 }
 
 function actionTypeUsesAbilityRail(actionType: number, abilityGrpId: number): boolean {
-  return actionType === ACTION_CAST && abilityGrpId > 0 && abilityGrpId !== 0
+  return actionType === ActionType.Cast && abilityGrpId > 0 && abilityGrpId !== 0
 }
 
 function altCostLabel(abilityGrpId: number, alternativeGrpId: number): string {

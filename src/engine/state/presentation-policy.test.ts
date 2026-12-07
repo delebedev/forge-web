@@ -1,16 +1,8 @@
 import { expect, test } from 'bun:test'
 import { EMPTY_GAME_STATE, type GameState, type Step } from './gre-accumulator'
 import { EMPTY_ID_CHAIN } from './gre-id-chain'
-import {
-  ZONE_BATTLEFIELD,
-  ZONE_GRAVEYARD,
-  ZONE_HAND,
-  ZONE_LIBRARY,
-  ZONE_STACK,
-  type GameObject,
-  type GreTables,
-  type Zone,
-} from './gre-state'
+import { type GameObject, type GreTables, type Zone } from './gre-state'
+import { ZoneType } from '../generated/gre'
 import {
   HUMAN_DWELL,
   NO_DWELL,
@@ -146,7 +138,7 @@ const MOVE_META = new Map([[9001, { grpId: 9001, name: 'Moving Card' }]])
 test('presentation move follows a draw from library to hand', () => {
   const previous = step([], {
     seq: 1,
-    state: gameState([zone(11, ZONE_LIBRARY, [7])], [object(7, 11)]),
+    state: gameState([zone(11, ZoneType.Library, [7])], [object(7, 11)]),
   })
   const current = step(
     [
@@ -162,7 +154,7 @@ test('presentation move follows a draw from library to hand', () => {
     ],
     {
       seq: 2,
-      state: gameState([zone(12, ZONE_HAND, [7])], [object(7, 12)]),
+      state: gameState([zone(12, ZoneType.Hand, [7])], [object(7, 12)]),
     },
   )
 
@@ -180,7 +172,7 @@ test('presentation move follows a draw from library to hand', () => {
 test('playing a land arrives in its lane without a floating card tween', () => {
   const previous = step([], {
     seq: 1,
-    state: gameState([zone(31, ZONE_HAND, [7])], [object(7, 31)]),
+    state: gameState([zone(31, ZoneType.Hand, [7])], [object(7, 31)]),
   })
   const current = step(
     [
@@ -196,7 +188,7 @@ test('playing a land arrives in its lane without a floating card tween', () => {
     ],
     {
       seq: 2,
-      state: gameState([zone(28, ZONE_BATTLEFIELD, [7], 0)], [object(7, 28)]),
+      state: gameState([zone(28, ZoneType.Battlefield, [7], 0)], [object(7, 28)]),
     },
   )
 
@@ -209,7 +201,7 @@ test('playing a land arrives in its lane without a floating card tween', () => {
 test('presentation move redacts a hidden opponent draw', () => {
   const previous = step([], {
     seq: 1,
-    state: gameState([zone(11, ZONE_LIBRARY, [7], 2)], [object(7, 11, 2)]),
+    state: gameState([zone(11, ZoneType.Library, [7], 2)], [object(7, 11, 2)]),
   })
   const current = step(
     [
@@ -225,7 +217,7 @@ test('presentation move redacts a hidden opponent draw', () => {
     ],
     {
       seq: 2,
-      state: gameState([zone(12, ZONE_HAND, [7], 2)], [object(7, 12, 2)]),
+      state: gameState([zone(12, ZoneType.Hand, [7], 2)], [object(7, 12, 2)]),
     },
   )
 
@@ -244,7 +236,7 @@ test('presentation move redacts a hidden opponent draw', () => {
 test('presentation move bridges a reallocated card onto the stack', () => {
   const previous = step([], {
     seq: 1,
-    state: gameState([zone(31, ZONE_HAND, [7])], [object(7, 31)]),
+    state: gameState([zone(31, ZoneType.Hand, [7])], [object(7, 31)]),
   })
   const current = step(
     [
@@ -268,7 +260,7 @@ test('presentation move bridges a reallocated card onto the stack', () => {
     ],
     {
       seq: 2,
-      state: gameState([zone(27, ZONE_STACK, [8], 0)], [object(8, 27)]),
+      state: gameState([zone(27, ZoneType.Stack, [8], 0)], [object(8, 27)]),
     },
   )
 
@@ -287,7 +279,7 @@ test('presentation move follows a permanent out of the battlefield', () => {
   const previous = step([], {
     seq: 1,
     state: gameState(
-      [zone(20, ZONE_BATTLEFIELD, [9]), zone(21, ZONE_GRAVEYARD, [])],
+      [zone(20, ZoneType.Battlefield, [9]), zone(21, ZoneType.Graveyard, [])],
       [object(9, 20)],
     ),
   })
@@ -306,7 +298,7 @@ test('presentation move follows a permanent out of the battlefield', () => {
     {
       seq: 2,
       state: gameState(
-        [zone(20, ZONE_BATTLEFIELD, []), zone(21, ZONE_GRAVEYARD, [9])],
+        [zone(20, ZoneType.Battlefield, []), zone(21, ZoneType.Graveyard, [9])],
         [object(9, 21)],
       ),
     },
@@ -326,7 +318,7 @@ test('presentation move follows a permanent out of the battlefield', () => {
 test('opponent card motion stays masked when it leaves a hidden hand', () => {
   const previous = step([], {
     seq: 1,
-    state: gameState([zone(31, ZONE_HAND, [7], 2)], [object(7, 31, 2)]),
+    state: gameState([zone(31, ZoneType.Hand, [7], 2)], [object(7, 31, 2)]),
   })
   const current = step(
     [
@@ -342,7 +334,7 @@ test('opponent card motion stays masked when it leaves a hidden hand', () => {
     ],
     {
       seq: 2,
-      state: gameState([zone(27, ZONE_STACK, [7], 0)], [object(7, 27, 2)]),
+      state: gameState([zone(27, ZoneType.Stack, [7], 0)], [object(7, 27, 2)]),
     },
   )
 
@@ -360,7 +352,7 @@ test('opponent card motion stays masked when it leaves a hidden hand', () => {
 test('presentation move keeps distinct controller and destination owners', () => {
   const previous = step([], {
     seq: 1,
-    state: gameState([zone(20, ZONE_BATTLEFIELD, [9], 0)], [object(9, 20, 2, 1)]),
+    state: gameState([zone(20, ZoneType.Battlefield, [9], 0)], [object(9, 20, 2, 1)]),
   })
   const current = step(
     [
@@ -377,7 +369,7 @@ test('presentation move keeps distinct controller and destination owners', () =>
     {
       seq: 2,
       state: gameState(
-        [zone(20, ZONE_BATTLEFIELD, [], 0), zone(21, ZONE_GRAVEYARD, [9], 1)],
+        [zone(20, ZoneType.Battlefield, [], 0), zone(21, ZoneType.Graveyard, [9], 1)],
         [object(9, 21, 2, 1)],
       ),
     },
@@ -396,7 +388,7 @@ test('presentation move keeps distinct controller and destination owners', () =>
 test('presentation move follows multiple id reallocations in one frame', () => {
   const previous = step([], {
     seq: 1,
-    state: gameState([zone(31, ZONE_HAND, [7])], [object(7, 31)]),
+    state: gameState([zone(31, ZoneType.Hand, [7])], [object(7, 31)]),
   })
   const current = step(
     [
@@ -428,7 +420,7 @@ test('presentation move follows multiple id reallocations in one frame', () => {
     ],
     {
       seq: 2,
-      state: gameState([zone(20, ZONE_BATTLEFIELD, [9], 0)], [object(9, 20)]),
+      state: gameState([zone(20, ZoneType.Battlefield, [9], 0)], [object(9, 20)]),
     },
   )
 
@@ -442,8 +434,8 @@ test('presentation move follows multiple id reallocations in one frame', () => {
 })
 
 test('battlefield controller changes move the same card in either direction', () => {
-  const battlefield = zone(20, ZONE_BATTLEFIELD, [9], 0)
-  const seats = [battlefield, zone(21, ZONE_HAND, [], 1), zone(22, ZONE_HAND, [], 2)]
+  const battlefield = zone(20, ZoneType.Battlefield, [9], 0)
+  const seats = [battlefield, zone(21, ZoneType.Hand, [], 1), zone(22, ZoneType.Hand, [], 2)]
   for (const [from, to] of [
     [2, 1],
     [1, 2],

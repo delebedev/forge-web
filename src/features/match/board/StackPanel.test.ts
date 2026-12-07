@@ -1,14 +1,10 @@
 import { expect, test } from 'bun:test'
-import {
-  GAME_OBJECT_TYPE_ABILITY,
-  GAME_OBJECT_TYPE_TRIGGER_HOLDER,
-  type CardView,
-} from '@engine/state/gre-state'
+import { type CardView } from '@engine/state/gre-state'
+import { GameObjectType, ZoneType } from '@engine/generated/gre'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { buildBoardProjection } from '@engine/state/gre-projection'
-import { ZONE_BATTLEFIELD, ZONE_STACK } from '@engine/state/gre-state'
 import type { GreFrameSink, GreFrameSource } from '@engine/runtime/gre-frame-source'
 import { diffGameState, fullGameState } from '@engine/testing/gre-test-frames'
 import { isRenderableStackCard, StackPanel, stackTargetNames } from './StackPanel'
@@ -47,8 +43,8 @@ test('a token on the stack is drawn', () => {
 test('an ability is not drawn as a card', () => {
   // It is a real stack entry with no card of its own, and these pile up in a
   // long game watched from the outside.
-  expect(isRenderableStackCard(entry({ objectType: GAME_OBJECT_TYPE_ABILITY }))).toBe(false)
-  expect(isRenderableStackCard(entry({ objectType: GAME_OBJECT_TYPE_TRIGGER_HOLDER }))).toBe(false)
+  expect(isRenderableStackCard(entry({ objectType: GameObjectType.Ability }))).toBe(false)
+  expect(isRenderableStackCard(entry({ objectType: GameObjectType.TriggerHolder }))).toBe(false)
 })
 
 test('with no kind reported, having details is what decides', () => {
@@ -62,9 +58,9 @@ test('the queue retains every spell and ability in resolution order', () => {
     entry({ instanceId: 6 - index, objectType: 1, name: `Spell ${6 - index}` }),
   )
   cards.unshift(
-    entry({ instanceId: 7, objectType: GAME_OBJECT_TYPE_ABILITY, name: 'Activated ability' }),
+    entry({ instanceId: 7, objectType: GameObjectType.Ability, name: 'Activated ability' }),
   )
-  cards.push(entry({ instanceId: 8, objectType: GAME_OBJECT_TYPE_TRIGGER_HOLDER, name: 'Holder' }))
+  cards.push(entry({ instanceId: 8, objectType: GameObjectType.TriggerHolder, name: 'Holder' }))
   const html = renderToStaticMarkup(createElement(StackPanel, { cards, viewerSeatId: 1 }))
   expect(html).toContain('data-count="7"')
   expect(html).toContain('Activated ability')
@@ -104,7 +100,7 @@ for (const order of [
           [9002, { grpId: 9002, name: 'Stack ability' }],
         ]),
       )
-      const stackZone = { zoneId: 27, type: ZONE_STACK, ownerSeatId: 0 }
+      const stackZone = { zoneId: 27, type: ZoneType.Stack, ownerSeatId: 0 }
       sink!.onBatch({
         byteLength: 0,
         messages: [
@@ -122,7 +118,7 @@ for (const order of [
               {
                 instanceId: 10,
                 grpId: 9002,
-                type: GAME_OBJECT_TYPE_ABILITY,
+                type: GameObjectType.Ability,
                 zoneId: 27,
                 parentId: 20,
                 ownerSeatId: 1,
@@ -166,7 +162,7 @@ for (const order of [
 test('an unlisted activated ability resolves before a listed spell in the panel', () => {
   const initial = applyGsm(EMPTY_GAME_STATE, {
     gameStateId: 1,
-    zones: [{ zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [301] }],
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [301] }],
     gameObjects: [
       { instanceId: 301, grpId: 900002, type: 1, zoneId: 40, ownerSeatId: 1, controllerSeatId: 1 },
     ],
@@ -185,7 +181,7 @@ test('an unlisted activated ability resolves before a listed spell in the panel'
       {
         instanceId: 302,
         grpId: 900001,
-        type: GAME_OBJECT_TYPE_ABILITY,
+        type: GameObjectType.Ability,
         zoneId: 40,
         parentId: 100,
         ownerSeatId: 1,
@@ -220,13 +216,13 @@ test('an unlisted activated ability resolves before a listed spell in the panel'
   const resynced = applyGsm(activated, {
     type: 1,
     gameStateId: 3,
-    zones: [{ zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [301] }],
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [301] }],
     gameObjects: [
       { instanceId: 301, grpId: 900002, type: 1, zoneId: 40, ownerSeatId: 1, controllerSeatId: 1 },
       {
         instanceId: 302,
         grpId: 900001,
-        type: GAME_OBJECT_TYPE_ABILITY,
+        type: GameObjectType.Ability,
         zoneId: 40,
         parentId: 100,
         ownerSeatId: 1,
@@ -246,8 +242,8 @@ test("an opponent spell names the viewer's creature it targets", () => {
     gameStateId: 1,
     players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
     zones: [
-      { zoneId: 28, type: ZONE_BATTLEFIELD, ownerSeatId: 0, objectInstanceIds: [101] },
-      { zoneId: 27, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [112] },
+      { zoneId: 28, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [101] },
+      { zoneId: 27, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [112] },
     ],
     gameObjects: [
       { instanceId: 101, grpId: 9101, type: 1, zoneId: 28, ownerSeatId: 1, controllerSeatId: 1 },

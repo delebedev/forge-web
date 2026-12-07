@@ -19,13 +19,12 @@ import {
   asNumber,
   isRecord,
   zoneCount,
-  GAME_STATE_TYPE_FULL,
-  ZONE_HAND,
   type Action,
   type GreTables,
   type ProtoObject,
   type TurnView,
 } from './gre-state'
+import { GameStateType, ZoneType } from '../generated/gre'
 
 export type GameState = {
   gameStateId: number
@@ -81,7 +80,7 @@ const EMPTY_TABLES: GreTables = { objects: new Map(), zones: new Map(), players:
  * chain, say) ask the same question one way instead of re-deriving it.
  */
 export function isFullFrame(state: GameState, gsm: ProtoObject): boolean {
-  return asNumber(gsm['type']) === GAME_STATE_TYPE_FULL || state.gameStateId === 0
+  return asNumber(gsm['type']) === GameStateType.Full || state.gameStateId === 0
 }
 
 /** Fold step for GSM payloads (message types 1 and 51). */
@@ -99,7 +98,7 @@ export function applyGsm(state: GameState, gsm: ProtoObject): GameState {
   const annotations = asArray(gsm['annotations']).filter(isRecord)
   const gameStateId = asNumber(gsm['gameStateId']) || state.gameStateId
   const startingHandSeen =
-    state.startingHandSeen || zoneCount(tables, ZONE_HAND, state.viewerSeatId) >= 7
+    state.startingHandSeen || zoneCount(tables, ZoneType.Hand, state.viewerSeatId) >= 7
 
   const gameInfo = gsm['gameInfo']
   const gameOverNow = isRecord(gameInfo) && asNumber(gameInfo['stage']) === 3

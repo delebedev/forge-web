@@ -6,6 +6,7 @@ import {
   promptHarness,
 } from '@engine/testing/prompt-test-harness'
 import { decodeMessage, encodeMessage, enumValue } from '@engine/wire/gre-proto'
+import { ClientMessageType } from '@engine/generated/gre'
 
 const request = (msgId = 7, error = '') => ({
   type: 58,
@@ -44,7 +45,7 @@ test('card name requires nonempty text and encodes one correlated explicit answe
   expect(await bound.controls.submit()).toBe(false)
   expect(sent).toHaveLength(1)
   expect(await decodeGre(sent[0])).toEqual({
-    type: await enumValue('ClientMessageType', 'StringInputResp_097b'),
+    type: ClientMessageType.StringInputResp,
     systemSeatId: 1,
     gameStateId: 17,
     respId: 7,

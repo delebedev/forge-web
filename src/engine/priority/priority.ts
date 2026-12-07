@@ -1,6 +1,7 @@
 import { type GreStore, greStore } from '@engine/runtime/gre-store'
 import { enumValue } from '@engine/wire/gre-proto'
 import { fullControlOf, stopsOf, STOP_TYPES, yieldingOf, type StepKey } from './priority-policy'
+import { AutoPassOption, SettingScope, SettingStatus } from '@engine/generated/gre'
 
 export type PriorityUiState = {
   stops: Set<StepKey>
@@ -52,14 +53,10 @@ export class PriorityController {
         transientStops: [
           {
             stopType: await enumValue('StopType', stopType),
-            appliesTo: await enumValue(
-              'SettingScope',
-              scope === 'self' ? 'Team_ac6e' : 'Opponents',
-            ),
-            status: await enumValue(
-              'SettingStatus',
-              stopsOf(this.store.prioritySettings).has(key) ? 'Clear_a3fe' : 'Set',
-            ),
+            appliesTo: scope === 'self' ? SettingScope.Team : SettingScope.Opponents,
+            status: stopsOf(this.store.prioritySettings).has(key)
+              ? SettingStatus.Clear
+              : SettingStatus.Set,
           },
         ],
       },
@@ -75,8 +72,8 @@ export class PriorityController {
     this.requestedFullControl = enabled
     const sent = await this.store.setPrioritySettings(
       {
-        autoPassOption: await enumValue('AutoPassOption', enabled ? 'FullControl' : 'Clear_a465'),
-        stackAutoPassOption: await enumValue('AutoPassOption', 'Clear_a465'),
+        autoPassOption: enabled ? AutoPassOption.FullControl : AutoPassOption.Clear,
+        stackAutoPassOption: AutoPassOption.Clear,
       },
       generation,
     )
@@ -92,7 +89,7 @@ export class PriorityController {
       return
     }
     const generation = this.store.sessionGeneration
-    const clear = await enumValue('AutoPassOption', 'Clear_a465')
+    const clear = AutoPassOption.Clear
     await this.store.setPrioritySettings(
       { autoPassOption: clear, stackAutoPassOption: clear },
       generation,
@@ -104,8 +101,8 @@ export class PriorityController {
     const generation = this.store.sessionGeneration
     const sent = await this.store.setPrioritySettings(
       {
-        autoPassOption: await enumValue('AutoPassOption', 'UnlessOpponentAction'),
-        stackAutoPassOption: await enumValue('AutoPassOption', 'Clear_a465'),
+        autoPassOption: AutoPassOption.UnlessOpponentAction,
+        stackAutoPassOption: AutoPassOption.Clear,
       },
       generation,
     )
@@ -119,8 +116,8 @@ export class PriorityController {
     const generation = this.store.sessionGeneration
     const sent = await this.store.setPrioritySettings(
       {
-        autoPassOption: await enumValue('AutoPassOption', 'Clear_a465'),
-        stackAutoPassOption: await enumValue('AutoPassOption', 'ResolveAll'),
+        autoPassOption: AutoPassOption.Clear,
+        stackAutoPassOption: AutoPassOption.ResolveAll,
       },
       generation,
     )

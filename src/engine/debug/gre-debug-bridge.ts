@@ -22,13 +22,8 @@ import { enumValue } from '@engine/wire/gre-proto'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { DEFAULT_GRE_OPPONENT_DECK, DEFAULT_GRE_PLAYER_DECK } from '@engine/runtime/gre-match'
 import { promptOptionSummaries } from '@engine/state/gre-prompt-view'
-import {
-  ACTION_ACTIVATE,
-  ACTION_CAST,
-  ACTION_PLAY,
-  type CardView,
-  type LegalAction,
-} from '@engine/state/gre-state'
+import { type CardView, type LegalAction } from '@engine/state/gre-state'
+import { ActionType } from '@engine/generated/gre'
 import type {
   GreDebugCard,
   GreDebugDiagnostics,
@@ -232,7 +227,7 @@ async function dispatch(verb: string, args: (string | number)[]): Promise<GreDeb
       if (!c) {
         return err(`Land not found: ${a0}`)
       }
-      const action = exactCardAction(c, ACTION_PLAY)
+      const action = exactCardAction(c, ActionType.Play)
       if (typeof action === 'string') {
         return err(action)
       }
@@ -244,7 +239,7 @@ async function dispatch(verb: string, args: (string | number)[]): Promise<GreDeb
       if (!c) {
         return err(`Spell not found: ${a0}`)
       }
-      const action = exactCardAction(c, ACTION_CAST)
+      const action = exactCardAction(c, ActionType.Cast)
       if (typeof action === 'string') {
         return err(action)
       }
@@ -256,7 +251,7 @@ async function dispatch(verb: string, args: (string | number)[]): Promise<GreDeb
       if (!c) {
         return err(`Card not found: ${a0}`)
       }
-      const action = exactCardAction(c, ACTION_ACTIVATE)
+      const action = exactCardAction(c, ActionType.Activate)
       if (typeof action === 'string') {
         return err(action)
       }

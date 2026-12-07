@@ -6,7 +6,8 @@ import {
   applyActions,
   applyGsm,
 } from './gre-accumulator'
-import { GAME_STATE_TYPE_FULL, ZONE_BATTLEFIELD, ZONE_HAND, zoneCount } from './gre-state'
+import { zoneCount } from './gre-state'
+import { GameStateType, ZoneType } from '../generated/gre'
 
 /**
  * Every fixture here types enums as NUMBERS, matching the wire: `gre-proto.ts`
@@ -15,8 +16,8 @@ import { GAME_STATE_TYPE_FULL, ZONE_BATTLEFIELD, ZONE_HAND, zoneCount } from './
  * numeric is what makes the Full/Diff and ObjectIdChanged tests load-bearing.
  */
 
-const HAND_ZONE = { zoneId: 31, type: ZONE_HAND, ownerSeatId: 1 }
-const BATTLEFIELD_ZONE = { zoneId: 28, type: ZONE_BATTLEFIELD, ownerSeatId: 0 }
+const HAND_ZONE = { zoneId: 31, type: ZoneType.Hand, ownerSeatId: 1 }
+const BATTLEFIELD_ZONE = { zoneId: 28, type: ZoneType.Battlefield, ownerSeatId: 0 }
 
 test('a Full frame replaces accumulated tables instead of merging onto them', () => {
   const opening = applyGsm(EMPTY_GAME_STATE, {
@@ -27,18 +28,18 @@ test('a Full frame replaces accumulated tables instead of merging onto them', ()
       { instanceId: 101, grpId: 2, ownerSeatId: 1, controllerSeatId: 1 },
     ],
   })
-  expect(zoneCount(opening.tables, ZONE_HAND, 1)).toBe(2)
+  expect(zoneCount(opening.tables, ZoneType.Hand, 1)).toBe(2)
 
   // A Full frame is the whole truth: 101 is absent from it, so it must be gone.
   // If Full were mistaken for a Diff this merges and 101 survives.
   const resync = applyGsm(opening, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 2,
     zones: [{ ...HAND_ZONE, objectInstanceIds: [100] }],
     gameObjects: [{ instanceId: 100, grpId: 1, ownerSeatId: 1, controllerSeatId: 1 }],
   })
 
-  expect(zoneCount(resync.tables, ZONE_HAND, 1)).toBe(1)
+  expect(zoneCount(resync.tables, ZoneType.Hand, 1)).toBe(1)
   expect(resync.tables.objects.has(101)).toBe(false)
 })
 
@@ -92,7 +93,7 @@ test('deleted instances leave both the object map and every zone listing', () =>
 
   expect(after.tables.objects.has(201)).toBe(false)
   expect(after.tables.zones.get(28)?.objectInstanceIds).toEqual([200])
-  expect(zoneCount(after.tables, ZONE_BATTLEFIELD, 1)).toBe(1)
+  expect(zoneCount(after.tables, ZoneType.Battlefield, 1)).toBe(1)
 })
 
 test('transient annotations are ephemeral; persistent ones accumulate and prune', () => {
@@ -143,7 +144,7 @@ test('a Full frame clears accumulated persistent annotations', () => {
     gameStateId: 1,
     persistentAnnotations: [{ id: 500, type: [14] }],
   })
-  const resync = applyGsm(withPersistent, { type: GAME_STATE_TYPE_FULL, gameStateId: 2 })
+  const resync = applyGsm(withPersistent, { type: GameStateType.Full, gameStateId: 2 })
 
   expect(resync.persistentAnnotations.size).toBe(0)
 })
@@ -156,13 +157,13 @@ test('a Full frame retains TargetSpec only while its affector remains on the sta
     persistentAnnotations: [{ id: 500, type: [26], affectorId: 700, affectedIds: [2] }],
   })
   const stillOnStack = applyGsm(targeting, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 2,
     zones: [{ zoneId: 40, type: 4, ownerSeatId: 0, objectInstanceIds: [700] }],
     gameObjects: [{ instanceId: 700, grpId: 1, zoneId: 40, ownerSeatId: 1, controllerSeatId: 1 }],
   })
   const resolved = applyGsm(stillOnStack, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 3,
     zones: [{ zoneId: 40, type: 4, ownerSeatId: 0, objectInstanceIds: [] }],
   })

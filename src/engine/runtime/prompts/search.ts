@@ -6,8 +6,6 @@ import { selectionCountInstruction } from '@engine/state/gre-prompt-view'
  * selected IDs; supported grouped requests select within one group at a time.
  */
 import {
-  ZONE_GRAVEYARD,
-  ZONE_LIBRARY,
   asArray,
   asNumber,
   isRecord,
@@ -16,6 +14,7 @@ import {
   type ProtoObject,
   type SearchPromptView,
 } from '@engine/state/gre-state'
+import { ZoneType } from '@engine/generated/gre'
 import type { PromptContext, PromptResponse, FamilyRequest } from './family'
 
 export function searchPrompt(message: ProtoObject): FamilyRequest {
@@ -107,8 +106,8 @@ export function searchPrompt(message: ProtoObject): FamilyRequest {
         ? owners[0]
         : undefined
     const zoneTypes = new Set(zones.map((id) => context.tables.zones.get(id)?.type))
-    const searchedZones = zoneTypes.has(ZONE_GRAVEYARD)
-      ? zoneTypes.has(ZONE_LIBRARY)
+    const searchedZones = zoneTypes.has(ZoneType.Graveyard)
+      ? zoneTypes.has(ZoneType.Library)
         ? 'library and graveyard'
         : 'graveyard'
       : 'library'

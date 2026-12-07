@@ -1,7 +1,8 @@
-import { buildMatchWrapper, encodeMessage, enumValue } from './gre-proto'
+import { buildMatchWrapper, encodeMessage, greRoot } from './gre-proto'
+import { ClientMessageType, ClientToMatchServiceMessageType } from '../generated/gre'
 
 export async function loadGreProto(): Promise<void> {
-  await enumValue('ClientMessageType', 'ConnectReq_097b')
+  await greRoot()
 }
 
 export async function buildBootstrapMessages(
@@ -15,7 +16,7 @@ export async function buildBootstrapMessages(
   })
 
   const connectGre = await encodeMessage('ClientToGREMessage', {
-    type: await enumValue('ClientMessageType', 'ConnectReq_097b'),
+    type: ClientMessageType.ConnectReq,
     systemSeatId: viewerSeatId,
     connectReq: {},
   })
@@ -25,7 +26,10 @@ export async function buildBootstrapMessages(
   })
 
   return [
-    await buildMatchWrapper('AuthenticateRequest_f487', authPayload),
-    await buildMatchWrapper('ClientToMatchDoorConnectRequest_f487', connectPayload),
+    await buildMatchWrapper(ClientToMatchServiceMessageType.AuthenticateRequest, authPayload),
+    await buildMatchWrapper(
+      ClientToMatchServiceMessageType.ClientToMatchDoorConnectRequest,
+      connectPayload,
+    ),
   ]
 }

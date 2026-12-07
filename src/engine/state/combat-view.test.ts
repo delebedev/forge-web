@@ -3,7 +3,8 @@ import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
 import { combatGroups } from './combat-view'
 import { computeArrows } from './arrow-view'
-import { GAME_STATE_TYPE_FULL, ZONE_BATTLEFIELD, type GameObject } from './gre-state'
+import { type GameObject } from './gre-state'
+import { GameStateType, ZoneType } from '../generated/gre'
 
 const objects: GameObject[] = [
   { instanceId: 101, grpId: 1, ownerSeatId: 1, attackState: 2, blockState: 3 },
@@ -12,10 +13,10 @@ const objects: GameObject[] = [
   { instanceId: 202, grpId: 4, ownerSeatId: 2, blockState: 2, blockInfo: { attackerIds: [101] } },
 ]
 const state = applyGsm(EMPTY_GAME_STATE, {
-  type: GAME_STATE_TYPE_FULL,
+  type: GameStateType.Full,
   gameStateId: 1,
   players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
-  zones: [{ zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [101, 102, 201, 202] }],
+  zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101, 102, 201, 202] }],
   gameObjects: objects.map((object) => ({ ...object, zoneId: 28, type: 1 })),
 })
 const meta = new Map([
@@ -86,7 +87,7 @@ test('refreshes and full state replacements retire obsolete combat relationships
     })),
   })
   expect(groups(current)).toEqual([])
-  expect(groups(applyGsm(state, { type: GAME_STATE_TYPE_FULL, gameStateId: 3 }))).toEqual([])
+  expect(groups(applyGsm(state, { type: GameStateType.Full, gameStateId: 3 }))).toEqual([])
 })
 
 test('local declaration arrows still use only the current draft, not confirmed groups', () => {

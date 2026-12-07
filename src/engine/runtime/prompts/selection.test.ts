@@ -10,13 +10,7 @@ import {
   promptHarness,
 } from '@engine/testing/prompt-test-harness'
 import type { CardMeta, GreTables, ProtoObject, Zone } from '@engine/state/gre-state'
-import {
-  GAME_OBJECT_TYPE_ABILITY,
-  GAME_OBJECT_TYPE_EMBLEM,
-  ZONE_GRAVEYARD,
-  ZONE_HAND,
-  ZONE_LIBRARY,
-} from '@engine/state/gre-state'
+import { GameObjectType, ZoneType } from '@engine/generated/gre'
 test('open static SelectN uses its domain and submits zero-valued choices', async () => {
   const sent: { type: string; payload: ProtoObject }[] = []
   const dispatch = new GreDispatch(
@@ -124,10 +118,10 @@ test('a zone choice names each zone and its owner, and submits the chosen zone I
   const tables: GreTables = {
     objects: new Map(),
     zones: new Map([
-      zone(31, ZONE_HAND, 1),
-      zone(32, ZONE_LIBRARY, 1),
-      zone(33, ZONE_GRAVEYARD, 1),
-      zone(37, ZONE_GRAVEYARD, 2),
+      zone(31, ZoneType.Hand, 1),
+      zone(32, ZoneType.Library, 1),
+      zone(33, ZoneType.Graveyard, 1),
+      zone(37, ZoneType.Graveyard, 2),
     ]),
     players: new Map(),
   }
@@ -184,15 +178,15 @@ test('a trigger order names each pending ability by its source, sends one pick, 
     objects: new Map([
       [300, { instanceId: 300, type: 1, grpId: 900 }],
       [301, { instanceId: 301, type: 1, grpId: 901 }],
-      [320, { instanceId: 320, type: GAME_OBJECT_TYPE_ABILITY, grpId: 9001, parentId: 300 }],
-      [321, { instanceId: 321, type: GAME_OBJECT_TYPE_ABILITY, grpId: 9002, parentId: 300 }],
-      [322, { instanceId: 322, type: GAME_OBJECT_TYPE_ABILITY, grpId: 9003, parentId: 301 }],
-      [302, { instanceId: 302, type: GAME_OBJECT_TYPE_EMBLEM, grpId: 5, objectSourceGrpId: 902 }],
+      [320, { instanceId: 320, type: GameObjectType.Ability, grpId: 9001, parentId: 300 }],
+      [321, { instanceId: 321, type: GameObjectType.Ability, grpId: 9002, parentId: 300 }],
+      [322, { instanceId: 322, type: GameObjectType.Ability, grpId: 9003, parentId: 301 }],
+      [302, { instanceId: 302, type: GameObjectType.Emblem, grpId: 5, objectSourceGrpId: 902 }],
       [
         323,
         {
           instanceId: 323,
-          type: GAME_OBJECT_TYPE_ABILITY,
+          type: GameObjectType.Ability,
           grpId: 9004,
           parentId: 302,
           objectSourceGrpId: 2,

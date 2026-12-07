@@ -1,26 +1,5 @@
 import { expect, test } from 'bun:test'
 import {
-  ACTION_ACTIVATE,
-  ACTION_CAST,
-  ACTION_CAST_ADVENTURE,
-  ACTION_CAST_LEFT,
-  ACTION_CAST_LEFT_ROOM,
-  ACTION_CAST_MDFC,
-  ACTION_CAST_OMEN,
-  ACTION_CAST_PROTOTYPE,
-  ACTION_CAST_RIGHT,
-  ACTION_CAST_RIGHT_ROOM,
-  ACTION_PLAY,
-  ACTION_PLAY_MDFC,
-  ATTACK_STATE_ATTACKING,
-  GAME_OBJECT_TYPE_ABILITY,
-  ZONE_BATTLEFIELD,
-  ZONE_EXILE,
-  ZONE_GRAVEYARD,
-  ZONE_HAND,
-  ZONE_LIBRARY,
-  ZONE_SIDEBOARD,
-  ZONE_STACK,
   deriveLegalActions,
   selectManaAction,
   applyGsmToTables,
@@ -45,6 +24,7 @@ import {
   type CardMeta,
   type GreTables,
 } from './gre-state'
+import { ActionType, AttackState, GameObjectType, ZoneType } from '../generated/gre'
 
 function emptyTables(): GreTables {
   return { objects: new Map(), zones: new Map(), players: new Map() }
@@ -52,7 +32,7 @@ function emptyTables(): GreTables {
 
 test('current face-down types replace printed land and enchantment characteristics', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [100, 101] }],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [100, 101] }],
     gameObjects: [
       {
         instanceId: 100,
@@ -80,14 +60,14 @@ test('current face-down types replace printed land and enchantment characteristi
     [10, { grpId: 10, name: 'Forest', types: 'Basic Land', subtypes: 'Forest' }],
     [11, { grpId: 11, name: 'Lumithread Field', types: 'Enchantment' }],
   ])
-  const cards = cardsInZone(tables, ZONE_BATTLEFIELD, 1, [], meta)
+  const cards = cardsInZone(tables, ZoneType.Battlefield, 1, [], meta)
   expect(cards.map((card) => card.typeLine)).toEqual(['Creature', 'Creature'])
   expect(cards.map((card) => card.powerToughness)).toEqual(['2/2', '2/2'])
 })
 
 test('a face-down noncreature uses public land types without printed creature stats', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [100] }],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [100] }],
     gameObjects: [
       {
         instanceId: 100,
@@ -113,14 +93,14 @@ test('a face-down noncreature uses public land types without printed creature st
       },
     ],
   ])
-  const card = cardsInZone(tables, ZONE_BATTLEFIELD, 1, [], meta)[0]!
+  const card = cardsInZone(tables, ZoneType.Battlefield, 1, [], meta)[0]!
   expect(card.typeLine).toBe('Land — Forest')
   expect(card.powerToughness).toBe('')
 })
 
 test('a face-down card carries its printed face only for the viewer it is private to', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [100, 101] }],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [100, 101] }],
     gameObjects: [
       {
         instanceId: 100,
@@ -162,8 +142,8 @@ test('a face-down card carries its printed face only for the viewer it is privat
     ],
   ])
 
-  const [own] = cardsInZone(tables, ZONE_BATTLEFIELD, 1, [], meta, 1)
-  const [opponent] = cardsInZone(tables, ZONE_BATTLEFIELD, 2, [], meta, 1)
+  const [own] = cardsInZone(tables, ZoneType.Battlefield, 1, [], meta, 1)
+  const [opponent] = cardsInZone(tables, ZoneType.Battlefield, 2, [], meta, 1)
   expect(own).toMatchObject({ faceDown: true, typeLine: 'Creature', powerToughness: '2/2' })
   expect(own?.hiddenFace).toMatchObject({
     name: 'Lumithread Field',
@@ -190,22 +170,22 @@ test('a face-down card private to another seat, or without metadata, has no hidd
     viewers,
   })
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [100, 101] }],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [100, 101] }],
     gameObjects: [faceDown(100, [2]), faceDown(101, [1, 2])],
   })
   const meta = new Map<number, CardMeta>([[10, { grpId: 10, name: 'Lumithread Field' }]])
 
-  const [otherSeat, shared] = cardsInZone(tables, ZONE_BATTLEFIELD, 2, [], meta, 1)
+  const [otherSeat, shared] = cardsInZone(tables, ZoneType.Battlefield, 2, [], meta, 1)
   expect(otherSeat?.hiddenFace).toBeUndefined()
   expect(shared?.hiddenFace?.name).toBe('Lumithread Field')
   expect(shared?.hiddenFaceSoleViewer).toBe(false)
-  const loading = cardsInZone(tables, ZONE_BATTLEFIELD, 2, [], new Map(), 2)
+  const loading = cardsInZone(tables, ZoneType.Battlefield, 2, [], new Map(), 2)
   expect(loading.map((card) => card.hiddenFace)).toEqual([undefined, undefined])
 })
 
 test('face-up refresh restores current types and older metadata-only objects remain readable', () => {
   let tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [100, 101] }],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [100, 101] }],
     gameObjects: [
       {
         instanceId: 100,
@@ -227,7 +207,7 @@ test('face-up refresh restores current types and older metadata-only objects rem
   tables = applyGsmToTables(tables, {
     gameObjects: [{ instanceId: 100, grpId: 10, zoneId: 28, ownerSeatId: 1, cardTypes: [3] }],
   })
-  const cards = cardsInZone(tables, ZONE_BATTLEFIELD, 1, [], meta)
+  const cards = cardsInZone(tables, ZoneType.Battlefield, 1, [], meta)
   expect(cards[0]).toMatchObject({ typeLine: 'Enchantment', faceDown: false, powerToughness: '' })
   expect(cards[1]?.typeLine).toBe('Basic Land — Forest')
 })
@@ -235,9 +215,9 @@ test('face-up refresh restores current types and older metadata-only objects rem
 test('Vehicle inspection keeps printed stats while battlefield stats follow creature state', () => {
   const tables = applyGsmToTables(emptyTables(), {
     zones: [
-      { zoneId: 31, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [100] },
-      { zoneId: 27, type: ZONE_STACK, objectInstanceIds: [101] },
-      { zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [102, 103] },
+      { zoneId: 31, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [100] },
+      { zoneId: 27, type: ZoneType.Stack, objectInstanceIds: [101] },
+      { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [102, 103] },
     ],
     gameObjects: [
       { instanceId: 100, grpId: 10, zoneId: 31, ownerSeatId: 1, cardTypes: [1] },
@@ -267,13 +247,14 @@ test('Vehicle inspection keeps printed stats while battlefield stats follow crea
       },
     ],
   ])
-  expect(cardsInZone(tables, ZONE_HAND, 1, [], meta)[0]?.powerToughness).toBe('3/3')
-  expect(cardsInZone(tables, ZONE_STACK, 1, [], meta)[0]?.powerToughness).toBe('3/3')
+  expect(cardsInZone(tables, ZoneType.Hand, 1, [], meta)[0]?.powerToughness).toBe('3/3')
+  expect(cardsInZone(tables, ZoneType.Stack, 1, [], meta)[0]?.powerToughness).toBe('3/3')
   expect(
-    cardViewForAction({ instanceId: 100, actionType: ACTION_CAST }, tables, meta)?.powerToughness,
+    cardViewForAction({ instanceId: 100, actionType: ActionType.Cast }, tables, meta)
+      ?.powerToughness,
   ).toBe('3/3')
   expect(
-    cardsInZone(tables, ZONE_BATTLEFIELD, 1, [], meta).map((card) => card.powerToughness),
+    cardsInZone(tables, ZoneType.Battlefield, 1, [], meta).map((card) => card.powerToughness),
   ).toEqual(['', '6/6'])
 })
 
@@ -282,11 +263,11 @@ test('Full GSM builds opening hand selectors', () => {
     zones: [
       {
         zoneId: 10,
-        type: ZONE_HAND,
+        type: ZoneType.Hand,
         ownerSeatId: 1,
         objectInstanceIds: [100, 101, 102, 103, 104, 105, 106],
       },
-      { zoneId: 20, type: ZONE_BATTLEFIELD, objectInstanceIds: [] },
+      { zoneId: 20, type: ZoneType.Battlefield, objectInstanceIds: [] },
     ],
     gameObjects: [100, 101, 102, 103, 104, 105, 106].map((instanceId) => ({
       instanceId,
@@ -297,10 +278,10 @@ test('Full GSM builds opening hand selectors', () => {
     })),
   })
 
-  const actions: Action[] = [{ actionType: ACTION_PLAY, instanceId: 100 }]
+  const actions: Action[] = [{ actionType: ActionType.Play, instanceId: 100 }]
   const hand = cardsInZone(
     tables,
-    ZONE_HAND,
+    ZoneType.Hand,
     1,
     actions,
     new Map([
@@ -327,8 +308,8 @@ test('Full GSM builds opening hand selectors', () => {
 test('Diff moves a land from hand to shared battlefield', () => {
   let tables = applyGsmToTables(emptyTables(), {
     zones: [
-      { zoneId: 10, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [100, 101] },
-      { zoneId: 20, type: ZONE_BATTLEFIELD, objectInstanceIds: [] },
+      { zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [100, 101] },
+      { zoneId: 20, type: ZoneType.Battlefield, objectInstanceIds: [] },
     ],
     gameObjects: [
       { instanceId: 100, grpId: 75556, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 },
@@ -338,21 +319,23 @@ test('Diff moves a land from hand to shared battlefield', () => {
 
   tables = applyGsmToTables(tables, {
     zones: [
-      { zoneId: 10, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [101] },
-      { zoneId: 20, type: ZONE_BATTLEFIELD, objectInstanceIds: [100] },
+      { zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [101] },
+      { zoneId: 20, type: ZoneType.Battlefield, objectInstanceIds: [100] },
     ],
     gameObjects: [
       { instanceId: 100, grpId: 75556, zoneId: 20, ownerSeatId: 1, controllerSeatId: 1 },
     ],
   })
 
-  expect(cardsInZone(tables, ZONE_HAND, 1, [], new Map())).toHaveLength(1)
-  expect(cardsInZone(tables, ZONE_BATTLEFIELD, 1, [], new Map())).toHaveLength(1)
+  expect(cardsInZone(tables, ZoneType.Hand, 1, [], new Map())).toHaveLength(1)
+  expect(cardsInZone(tables, ZoneType.Battlefield, 1, [], new Map())).toHaveLength(1)
 })
 
 test('Battlefield selectors split viewer and opponent permanents in shared zone', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 20, type: ZONE_BATTLEFIELD, ownerSeatId: 0, objectInstanceIds: [100, 200] }],
+    zones: [
+      { zoneId: 20, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [100, 200] },
+    ],
     gameObjects: [
       { instanceId: 100, grpId: 75556, zoneId: 20, ownerSeatId: 1, controllerSeatId: 1 },
       { instanceId: 200, grpId: 75556, zoneId: 20, ownerSeatId: 2, controllerSeatId: 2 },
@@ -360,16 +343,16 @@ test('Battlefield selectors split viewer and opponent permanents in shared zone'
   })
 
   expect(
-    cardsInZone(tables, ZONE_BATTLEFIELD, 1, [], new Map()).map((card) => card.instanceId),
+    cardsInZone(tables, ZoneType.Battlefield, 1, [], new Map()).map((card) => card.instanceId),
   ).toEqual([100])
   expect(
-    cardsInZone(tables, ZONE_BATTLEFIELD, 2, [], new Map()).map((card) => card.instanceId),
+    cardsInZone(tables, ZoneType.Battlefield, 2, [], new Map()).map((card) => card.instanceId),
   ).toEqual([200])
 })
 
 test('battlefield views keep token kind and copy flag so same-named objects stay distinguishable', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [450, 451, 452] }],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [450, 451, 452] }],
     gameObjects: [
       { instanceId: 450, type: 1, grpId: 910, zoneId: 28, ownerSeatId: 1, controllerSeatId: 1 },
       {
@@ -384,7 +367,7 @@ test('battlefield views keep token kind and copy flag so same-named objects stay
       { instanceId: 452, type: 2, grpId: 911, zoneId: 28, ownerSeatId: 1, controllerSeatId: 1 },
     ],
   })
-  const [original, copy, token] = cardsInZone(tables, ZONE_BATTLEFIELD, 1, [], new Map())
+  const [original, copy, token] = cardsInZone(tables, ZoneType.Battlefield, 1, [], new Map())
   expect(original?.copy).toBeUndefined()
   expect(copy).toMatchObject({ objectType: 2, copy: true })
   expect(token?.objectType).toBe(2)
@@ -394,8 +377,8 @@ test('battlefield views keep token kind and copy flag so same-named objects stay
 test('Phasing keeps the same battlefield object visible without stale legal actions', () => {
   let tables = applyGsmToTables(emptyTables(), {
     zones: [
-      { zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [442, 443] },
-      { zoneId: 12, type: ZONE_EXILE, ownerSeatId: 1, objectInstanceIds: [444] },
+      { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [442, 443] },
+      { zoneId: 12, type: ZoneType.Exile, ownerSeatId: 1, objectInstanceIds: [444] },
     ],
     gameObjects: [
       { instanceId: 442, grpId: 901, zoneId: 28, ownerSeatId: 1, controllerSeatId: 1 },
@@ -403,18 +386,21 @@ test('Phasing keeps the same battlefield object visible without stale legal acti
       { instanceId: 444, grpId: 903, zoneId: 12, ownerSeatId: 1, controllerSeatId: 1 },
     ],
   })
-  const actions = [442, 443, 444].map((instanceId) => ({ actionType: ACTION_ACTIVATE, instanceId }))
+  const actions = [442, 443, 444].map((instanceId) => ({
+    actionType: ActionType.Activate,
+    instanceId,
+  }))
   tables = applyGsmToTables(tables, {
     gameObjects: [{ ...tables.objects.get(442), instanceId: 442, zoneId: 12 }],
   })
   expect(tables.zones.get(28)?.objectInstanceIds).toEqual([442, 443])
-  expect(objectZoneType(442, tables)).toBe(ZONE_BATTLEFIELD)
-  const phased = cardsInZone(tables, ZONE_BATTLEFIELD, 1, actions, new Map())
+  expect(objectZoneType(442, tables)).toBe(ZoneType.Battlefield)
+  const phased = cardsInZone(tables, ZoneType.Battlefield, 1, actions, new Map())
   expect(phased.map((card) => card.instanceId)).toEqual([442, 443])
   expect(phased[0]).toMatchObject({ phasedOut: true, playableActivation: false })
   expect(phased[1]).toMatchObject({ playableActivation: true })
   expect(phased[1]?.phasedOut).toBeUndefined()
-  expect(cardsInZone(tables, ZONE_EXILE, 1, actions, new Map())[0]?.phasedOut).toBeUndefined()
+  expect(cardsInZone(tables, ZoneType.Exile, 1, actions, new Map())[0]?.phasedOut).toBeUndefined()
   expect(deriveLegalActions(actions, tables, new Map()).map((action) => action.instanceId)).toEqual(
     [443, 444],
   )
@@ -422,7 +408,7 @@ test('Phasing keeps the same battlefield object visible without stale legal acti
   tables = applyGsmToTables(tables, {
     gameObjects: [{ ...tables.objects.get(442), instanceId: 442, zoneId: 28 }],
   })
-  const returned = cardsInZone(tables, ZONE_BATTLEFIELD, 1, actions, new Map())
+  const returned = cardsInZone(tables, ZoneType.Battlefield, 1, actions, new Map())
   expect(returned.map((card) => card.instanceId)).toEqual([442, 443])
   expect(returned[0]?.phasedOut).toBeUndefined()
   expect(returned[0]?.playableActivation).toBe(true)
@@ -438,10 +424,10 @@ test('Player views expose life, priority, active player, and zone counts', () =>
       { systemSeatNumber: 2, lifeTotal: 9, startingLifeTotal: 20 },
     ],
     zones: [
-      { zoneId: 10, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [100, 101] },
-      { zoneId: 11, type: ZONE_LIBRARY, ownerSeatId: 1, objectInstanceIds: [102, 103, 104] },
-      { zoneId: 12, type: ZONE_GRAVEYARD, ownerSeatId: 1, objectInstanceIds: [105] },
-      { zoneId: 13, type: ZONE_HAND, ownerSeatId: 2, objectInstanceIds: [200] },
+      { zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [100, 101] },
+      { zoneId: 11, type: ZoneType.Library, ownerSeatId: 1, objectInstanceIds: [102, 103, 104] },
+      { zoneId: 12, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [105] },
+      { zoneId: 13, type: ZoneType.Hand, ownerSeatId: 2, objectInstanceIds: [200] },
     ],
   })
 
@@ -470,17 +456,17 @@ test('Player views expose life, priority, active player, and zone counts', () =>
 
 test('Zone and action selectors expose stack count and labels', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [300] }],
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [300] }],
     gameObjects: [
       { instanceId: 300, grpId: 75446, zoneId: 40, ownerSeatId: 1, controllerSeatId: 1 },
     ],
   })
   const actions: Action[] = [
-    { actionType: ACTION_CAST, instanceId: 300, shouldStop: true },
+    { actionType: ActionType.Cast, instanceId: 300, shouldStop: true },
     { actionType: 5 },
   ]
 
-  expect(zoneCount(tables, ZONE_STACK, 0)).toBe(1)
+  expect(zoneCount(tables, ZoneType.Stack, 0)).toBe(1)
   expect(
     deriveLegalActions(
       actions,
@@ -489,7 +475,7 @@ test('Zone and action selectors expose stack count and labels', () => {
     ),
   ).toEqual([
     {
-      actionType: ACTION_CAST,
+      actionType: ActionType.Cast,
       instanceId: 300,
       grpId: 75446,
       facetId: 0,
@@ -498,7 +484,7 @@ test('Zone and action selectors expose stack count and labels', () => {
       sourceId: 0,
       alternativeGrpId: 0,
       alternativeSourceZcid: 0,
-      zoneType: ZONE_STACK,
+      zoneType: ZoneType.Stack,
       hasAlternativeCost: false,
       cardName: 'Lightning Bolt',
       shouldStop: true,
@@ -526,8 +512,8 @@ test('Zone and action selectors expose stack count and labels', () => {
 test('Legal-action keys stay distinct across the shapes that share a card', () => {
   const tables = applyGsmToTables(emptyTables(), {
     zones: [
-      { zoneId: 10, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [100] },
-      { zoneId: 20, type: ZONE_BATTLEFIELD, ownerSeatId: 1, objectInstanceIds: [200] },
+      { zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [100] },
+      { zoneId: 20, type: ZoneType.Battlefield, ownerSeatId: 1, objectInstanceIds: [200] },
     ],
     gameObjects: [
       { instanceId: 100, grpId: 75446, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 },
@@ -539,13 +525,13 @@ test('Legal-action keys stay distinct across the shapes that share a card', () =
   // for an alternative cost, or activate either of its abilities. All of those
   // collapse to the same array position from one update to the next.
   const actions: Action[] = [
-    { actionType: ACTION_CAST, instanceId: 100 },
-    { actionType: ACTION_CAST, instanceId: 100, alternativeGrpId: 9001 },
-    { actionType: ACTION_CAST, instanceId: 100, facetId: 1, uniqueAbilityId: 41 },
-    { actionType: ACTION_CAST, instanceId: 100, facetId: 1, uniqueAbilityId: 42 },
-    { actionType: ACTION_ACTIVATE, instanceId: 200, abilityGrpId: 1 },
-    { actionType: ACTION_ACTIVATE, instanceId: 200, abilityGrpId: 2 },
-    { actionType: ACTION_PLAY, instanceId: 200 },
+    { actionType: ActionType.Cast, instanceId: 100 },
+    { actionType: ActionType.Cast, instanceId: 100, alternativeGrpId: 9001 },
+    { actionType: ActionType.Cast, instanceId: 100, facetId: 1, uniqueAbilityId: 41 },
+    { actionType: ActionType.Cast, instanceId: 100, facetId: 1, uniqueAbilityId: 42 },
+    { actionType: ActionType.Activate, instanceId: 200, abilityGrpId: 1 },
+    { actionType: ActionType.Activate, instanceId: 200, abilityGrpId: 2 },
+    { actionType: ActionType.Play, instanceId: 200 },
     { actionType: 5 },
   ]
 
@@ -560,7 +546,7 @@ test('Zone selectors trust the zone listing over a stale object zoneId', () => {
   // isn't re-sent. Zone-authoritative reads must trust the listing, not the
   // stale obj.zoneId — otherwise the spell "ghosts" back onto the stack.
   let tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [300] }],
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [300] }],
     gameObjects: [
       { instanceId: 300, grpId: 75446, zoneId: 40, ownerSeatId: 1, controllerSeatId: 1 },
     ],
@@ -568,24 +554,24 @@ test('Zone selectors trust the zone listing over a stale object zoneId', () => {
 
   tables = applyGsmToTables(tables, {
     zones: [
-      { zoneId: 30, type: ZONE_GRAVEYARD, ownerSeatId: 1, objectInstanceIds: [300] },
-      { zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [] },
+      { zoneId: 30, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [300] },
+      { zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [] },
     ],
   })
 
-  expect(zoneCount(tables, ZONE_STACK, 1)).toBe(0)
-  expect(zoneCount(tables, ZONE_GRAVEYARD, 1)).toBe(1)
-  expect(cardsInZone(tables, ZONE_STACK, 1, [], new Map())).toHaveLength(0)
-  expect(cardsInZone(tables, ZONE_GRAVEYARD, 1, [], new Map())).toHaveLength(1)
+  expect(zoneCount(tables, ZoneType.Stack, 1)).toBe(0)
+  expect(zoneCount(tables, ZoneType.Graveyard, 1)).toBe(1)
+  expect(cardsInZone(tables, ZoneType.Stack, 1, [], new Map())).toHaveLength(0)
+  expect(cardsInZone(tables, ZoneType.Graveyard, 1, [], new Map())).toHaveLength(1)
   expect(
-    deriveLegalActions([{ actionType: ACTION_CAST, instanceId: 300 }], tables, new Map())[0]
+    deriveLegalActions([{ actionType: ActionType.Cast, instanceId: 300 }], tables, new Map())[0]
       ?.zoneType,
-  ).toBe(ZONE_GRAVEYARD)
+  ).toBe(ZoneType.Graveyard)
 })
 
 test('RevealedCardDeleted annotations remove stale revealed proxies', () => {
   let tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 35, type: ZONE_HAND, ownerSeatId: 2, objectInstanceIds: [117, 118] }],
+    zones: [{ zoneId: 35, type: ZoneType.Hand, ownerSeatId: 2, objectInstanceIds: [117, 118] }],
     gameObjects: [
       { instanceId: 117, grpId: 93018, zoneId: 35, ownerSeatId: 2, controllerSeatId: 2 },
       { instanceId: 118, grpId: 79334, zoneId: 35, ownerSeatId: 2, controllerSeatId: 2 },
@@ -595,7 +581,7 @@ test('RevealedCardDeleted annotations remove stale revealed proxies', () => {
   })
 
   tables = applyGsmToTables(tables, {
-    zones: [{ zoneId: 35, type: ZONE_HAND, ownerSeatId: 2, objectInstanceIds: [118] }],
+    zones: [{ zoneId: 35, type: ZoneType.Hand, ownerSeatId: 2, objectInstanceIds: [118] }],
     gameObjects: [
       { instanceId: 117, grpId: 93018, zoneId: 30, ownerSeatId: 2, controllerSeatId: 2 },
       { instanceId: 138, grpId: 93018, zoneId: 37, ownerSeatId: 2, controllerSeatId: 2 },
@@ -608,7 +594,7 @@ test('RevealedCardDeleted annotations remove stale revealed proxies', () => {
 
   const hand = cardsInZone(
     tables,
-    ZONE_HAND,
+    ZoneType.Hand,
     2,
     [],
     new Map([
@@ -621,11 +607,11 @@ test('RevealedCardDeleted annotations remove stale revealed proxies', () => {
 
 test('Action selectors expose alternate-cost cast actions', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 10, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [101] }],
     gameObjects: [{ instanceId: 101, grpId: 123, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 }],
   })
   const actions: Action[] = [
-    { actionType: ACTION_CAST, instanceId: 101, grpId: 123, alternativeGrpId: 456 },
+    { actionType: ActionType.Cast, instanceId: 101, grpId: 123, alternativeGrpId: 456 },
   ]
 
   expect(
@@ -634,13 +620,13 @@ test('Action selectors expose alternate-cost cast actions', () => {
     label: 'Cast Path of Peril (Alt cost)',
     hasAlternativeCost: true,
     alternativeGrpId: 456,
-    zoneType: ZONE_HAND,
+    zoneType: ZoneType.Hand,
   })
 })
 
 test('Action selectors use localized ability text and keep activation context', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 10, type: ZONE_GRAVEYARD, ownerSeatId: 1, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 10, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [101] }],
     gameObjects: [{ instanceId: 101, grpId: 123, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 }],
   })
   const metadata = new Map([
@@ -656,7 +642,14 @@ test('Action selectors use localized ability text and keep activation context', 
 
   expect(
     deriveLegalActions(
-      [{ actionType: ACTION_ACTIVATE, instanceId: 101, abilityGrpId: 456, alternativeGrpId: 199 }],
+      [
+        {
+          actionType: ActionType.Activate,
+          instanceId: 101,
+          abilityGrpId: 456,
+          alternativeGrpId: 199,
+        },
+      ],
       tables,
       metadata,
     )[0]?.label,
@@ -665,7 +658,7 @@ test('Action selectors use localized ability text and keep activation context', 
 
 test('Action selectors label copied abilities from the source catalog and preserve exact choices', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 10, type: ZONE_BATTLEFIELD, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 10, type: ZoneType.Battlefield, objectInstanceIds: [101] }],
     gameObjects: [{ instanceId: 101, grpId: 123, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 }],
   })
   const metadata = new Map<number, CardMeta>([
@@ -684,9 +677,9 @@ test('Action selectors label copied abilities from the source catalog and preser
   ])
   const actions = deriveLegalActions(
     [
-      { actionType: ACTION_ACTIVATE, instanceId: 101, abilityGrpId: 456, uniqueAbilityId: 54 },
-      { actionType: ACTION_ACTIVATE, instanceId: 101, abilityGrpId: 457, uniqueAbilityId: 55 },
-      { actionType: ACTION_ACTIVATE, instanceId: 101, abilityGrpId: 456, uniqueAbilityId: 56 },
+      { actionType: ActionType.Activate, instanceId: 101, abilityGrpId: 456, uniqueAbilityId: 54 },
+      { actionType: ActionType.Activate, instanceId: 101, abilityGrpId: 457, uniqueAbilityId: 55 },
+      { actionType: ActionType.Activate, instanceId: 101, abilityGrpId: 456, uniqueAbilityId: 56 },
     ],
     tables,
     metadata,
@@ -705,11 +698,11 @@ test('Action selectors label copied abilities from the source catalog and preser
 
 test('Action selectors label alternate-cost graveyard casts', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 30, type: ZONE_GRAVEYARD, ownerSeatId: 1, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 30, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [101] }],
     gameObjects: [{ instanceId: 101, grpId: 123, zoneId: 30, ownerSeatId: 1, controllerSeatId: 1 }],
   })
   const actions: Action[] = [
-    { actionType: ACTION_CAST, instanceId: 101, grpId: 123, alternativeGrpId: 199 },
+    { actionType: ActionType.Cast, instanceId: 101, grpId: 123, alternativeGrpId: 199 },
   ]
 
   expect(
@@ -721,25 +714,25 @@ test('Action selectors label alternate-cost graveyard casts', () => {
   ).toMatchObject({
     label: 'Cast Glimpse of Freedom (Escape) from graveyard',
     hasAlternativeCost: true,
-    zoneType: ZONE_GRAVEYARD,
+    zoneType: ZoneType.Graveyard,
   })
 })
 
 test('Action selectors give special and unknown card actions player-facing labels', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 60, type: ZONE_EXILE, ownerSeatId: 1, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 60, type: ZoneType.Exile, ownerSeatId: 1, objectInstanceIds: [101] }],
     gameObjects: [{ instanceId: 101, grpId: 123, zoneId: 60, ownerSeatId: 1, controllerSeatId: 1 }],
   })
   const actionTypes = [
-    ACTION_CAST_LEFT,
-    ACTION_CAST_RIGHT,
-    ACTION_CAST_ADVENTURE,
-    ACTION_CAST_MDFC,
-    ACTION_PLAY_MDFC,
-    ACTION_CAST_PROTOTYPE,
-    ACTION_CAST_LEFT_ROOM,
-    ACTION_CAST_RIGHT_ROOM,
-    ACTION_CAST_OMEN,
+    ActionType.CastLeft,
+    ActionType.CastRight,
+    ActionType.CastAdventure,
+    ActionType.CastMdfc,
+    ActionType.PlayMdfc,
+    ActionType.CastPrototype,
+    ActionType.CastLeftRoom,
+    ActionType.CastRightRoom,
+    ActionType.CastOmen,
     99,
   ]
 
@@ -765,7 +758,7 @@ test('Action selectors give special and unknown card actions player-facing label
 
 test('Room actions resolve their ordered face names and action costs', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 20, type: ZONE_BATTLEFIELD, ownerSeatId: 0, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 20, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [101] }],
     gameObjects: [{ instanceId: 101, grpId: 900, zoneId: 20, ownerSeatId: 1, controllerSeatId: 1 }],
   })
   const meta = new Map([
@@ -787,7 +780,7 @@ test('Room actions resolve their ordered face names and action costs', () => {
     deriveLegalActions(
       [
         {
-          actionType: ACTION_CAST_LEFT_ROOM,
+          actionType: ActionType.CastLeftRoom,
           instanceId: 101,
           manaCost: [
             { color: [7], count: 1 },
@@ -795,7 +788,7 @@ test('Room actions resolve their ordered face names and action costs', () => {
           ],
         },
         {
-          actionType: ACTION_CAST_RIGHT_ROOM,
+          actionType: ActionType.CastRightRoom,
           instanceId: 101,
           manaCost: [
             { color: [7], count: 3 },
@@ -814,7 +807,7 @@ test('Room actions resolve their ordered face names and action costs', () => {
 
 test('regular Cast actions keep both offered split face names and costs', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 10, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [101] }],
     gameObjects: [{ instanceId: 101, grpId: 900, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 }],
   })
   const meta = new Map([
@@ -827,13 +820,13 @@ test('regular Cast actions keep both offered split face names and costs', () => 
     deriveLegalActions(
       [
         {
-          actionType: ACTION_CAST,
+          actionType: ActionType.Cast,
           instanceId: 101,
           grpId: 901,
           manaCost: [{ color: [4], count: 1 }],
         },
         {
-          actionType: ACTION_CAST,
+          actionType: ActionType.Cast,
           instanceId: 101,
           grpId: 902,
           manaCost: [
@@ -853,32 +846,32 @@ test('regular Cast actions keep both offered split face names and costs', () => 
 
 test('a cast with no engine mana requirement does not display its printed cost', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 10, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [101] }],
     gameObjects: [{ instanceId: 101, grpId: 901, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 }],
   })
   const metadata = new Map([[901, { grpId: 901, name: 'Free Spell', manaCost: '{4}{R}' }]])
 
   expect(
-    deriveLegalActions([{ actionType: ACTION_CAST, instanceId: 101 }], tables, metadata)[0],
+    deriveLegalActions([{ actionType: ActionType.Cast, instanceId: 101 }], tables, metadata)[0],
   ).not.toHaveProperty('manaCost')
 })
 
 test('Object label helpers use metadata and stable fallbacks', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 10, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [101] }],
     gameObjects: [{ instanceId: 101, grpId: 123, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 }],
   })
   const meta = new Map([[123, { grpId: 123, name: 'Giant Growth' }]])
 
   expect(objectGrpId(101, tables)).toBe(123)
-  expect(objectZoneType(101, tables)).toBe(ZONE_HAND)
+  expect(objectZoneType(101, tables)).toBe(ZoneType.Hand)
   expect(objectLabel(101, tables, meta)).toBe('Giant Growth')
   expect(objectLabel(999, tables, meta, 'Player seat 999')).toBe('Player seat 999')
 })
 
 test('Attack candidate selector labels selectable attackers', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 20, type: ZONE_BATTLEFIELD, ownerSeatId: 0, objectInstanceIds: [300] }],
+    zones: [{ zoneId: 20, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [300] }],
     gameObjects: [
       {
         instanceId: 300,
@@ -886,14 +879,14 @@ test('Attack candidate selector labels selectable attackers', () => {
         zoneId: 20,
         ownerSeatId: 1,
         controllerSeatId: 1,
-        attackState: ATTACK_STATE_ATTACKING,
+        attackState: AttackState.Attacking,
       },
     ],
   })
 
   const card = cardsInZone(
     tables,
-    ZONE_BATTLEFIELD,
+    ZoneType.Battlefield,
     1,
     [],
     new Map([[75446, { grpId: 75446, name: 'Goblin' }]]),
@@ -928,7 +921,9 @@ test('Attack candidate selector labels selectable attackers', () => {
 
 test('Block candidate selector labels blocker assignments', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 20, type: ZONE_BATTLEFIELD, ownerSeatId: 0, objectInstanceIds: [300, 400] }],
+    zones: [
+      { zoneId: 20, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [300, 400] },
+    ],
     gameObjects: [
       { instanceId: 300, grpId: 69953, zoneId: 20, ownerSeatId: 1, controllerSeatId: 1 },
       {
@@ -937,7 +932,7 @@ test('Block candidate selector labels blocker assignments', () => {
         zoneId: 20,
         ownerSeatId: 2,
         controllerSeatId: 2,
-        attackState: ATTACK_STATE_ATTACKING,
+        attackState: AttackState.Attacking,
       },
     ],
   })
@@ -963,7 +958,9 @@ test('Block candidate selector labels blocker assignments', () => {
 
 test('Damage assignment selector labels blockers and defender slots', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 20, type: ZONE_BATTLEFIELD, ownerSeatId: 0, objectInstanceIds: [300, 400] }],
+    zones: [
+      { zoneId: 20, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [300, 400] },
+    ],
     gameObjects: [
       { instanceId: 300, grpId: 700, zoneId: 20, ownerSeatId: 1, controllerSeatId: 1 },
       { instanceId: 400, grpId: 701, zoneId: 20, ownerSeatId: 2, controllerSeatId: 2 },
@@ -1027,14 +1024,14 @@ test('Damage assignment selector labels blockers and defender slots', () => {
 
 test('Action selectors expose cast and pass', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 10, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [101] }],
     gameObjects: [
       { instanceId: 101, grpId: 75446, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 },
     ],
   })
-  const actions: Action[] = [{ actionType: ACTION_CAST, instanceId: 101 }, { actionType: 5 }]
+  const actions: Action[] = [{ actionType: ActionType.Cast, instanceId: 101 }, { actionType: 5 }]
 
-  const hand = cardsInZone(tables, ZONE_HAND, 1, actions, new Map())
+  const hand = cardsInZone(tables, ZoneType.Hand, 1, actions, new Map())
   expect(hand[0]?.playableSpell).toBe(true)
   expect(passAction(actions)).toEqual({ actionType: 5 })
 })
@@ -1042,8 +1039,8 @@ test('Action selectors expose cast and pass', () => {
 test('Card selectors expose activations in hand and battlefield', () => {
   const tables = applyGsmToTables(emptyTables(), {
     zones: [
-      { zoneId: 10, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [101] },
-      { zoneId: 20, type: ZONE_BATTLEFIELD, ownerSeatId: 0, objectInstanceIds: [102] },
+      { zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [101] },
+      { zoneId: 20, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [102] },
     ],
     gameObjects: [
       { instanceId: 101, grpId: 111, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 },
@@ -1051,30 +1048,34 @@ test('Card selectors expose activations in hand and battlefield', () => {
     ],
   })
   const actions: Action[] = [
-    { actionType: ACTION_ACTIVATE, instanceId: 101 },
-    { actionType: ACTION_ACTIVATE, instanceId: 102 },
+    { actionType: ActionType.Activate, instanceId: 101 },
+    { actionType: ActionType.Activate, instanceId: 102 },
   ]
 
-  expect(cardsInZone(tables, ZONE_HAND, 1, actions, new Map())[0]?.playableActivation).toBe(true)
-  expect(cardsInZone(tables, ZONE_BATTLEFIELD, 1, actions, new Map())[0]?.playableActivation).toBe(
+  expect(cardsInZone(tables, ZoneType.Hand, 1, actions, new Map())[0]?.playableActivation).toBe(
     true,
   )
+  expect(
+    cardsInZone(tables, ZoneType.Battlefield, 1, actions, new Map())[0]?.playableActivation,
+  ).toBe(true)
 })
 
 test('Card selectors expose sideboard cards for SelectN prompts', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 34, type: ZONE_SIDEBOARD, ownerSeatId: 1, objectInstanceIds: [401] }],
+    zones: [{ zoneId: 34, type: ZoneType.Sideboard, ownerSeatId: 1, objectInstanceIds: [401] }],
     gameObjects: [
       { instanceId: 401, grpId: 76393, zoneId: 34, ownerSeatId: 1, controllerSeatId: 1 },
     ],
   })
   const meta = new Map([[76393, { grpId: 76393, name: 'Environmental Sciences' }]])
 
-  expect(cardsInZone(tables, ZONE_SIDEBOARD, 1, [], meta)[0]?.name).toBe('Environmental Sciences')
+  expect(cardsInZone(tables, ZoneType.Sideboard, 1, [], meta)[0]?.name).toBe(
+    'Environmental Sciences',
+  )
   expect(selectNCandidateView(401, new Set([401]), tables, meta)).toMatchObject({
     instanceId: 401,
     name: 'Environmental Sciences',
-    zoneType: ZONE_SIDEBOARD,
+    zoneType: ZoneType.Sideboard,
     selected: true,
     staticChoice: false,
   })
@@ -1122,7 +1123,7 @@ test('SelectN static-list candidates expose static choice labels', () => {
   })
 
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 10, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [101] }],
     gameObjects: [
       { instanceId: 101, grpId: 102738, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 },
     ],
@@ -1139,14 +1140,14 @@ test('SelectN static-list candidates expose static choice labels', () => {
   ).toMatchObject({
     instanceId: 101,
     name: 'Mountain',
-    zoneType: ZONE_HAND,
+    zoneType: ZoneType.Hand,
     staticChoice: false,
   })
 })
 
 test('SelectN static subset values keep their labels when an object shares the id', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 28, type: ZONE_BATTLEFIELD, ownerSeatId: 1, objectInstanceIds: [448] }],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, ownerSeatId: 1, objectInstanceIds: [448] }],
     gameObjects: [
       { instanceId: 448, grpId: 102738, zoneId: 28, ownerSeatId: 1, controllerSeatId: 1 },
     ],
@@ -1199,7 +1200,7 @@ test('SelectN static subsets resolve arbitrary subtype and card names', () => {
 
 test('Search candidate selector marks legal searched cards', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 32, type: ZONE_LIBRARY, ownerSeatId: 1, objectInstanceIds: [501, 502] }],
+    zones: [{ zoneId: 32, type: ZoneType.Library, ownerSeatId: 1, objectInstanceIds: [501, 502] }],
     gameObjects: [
       { instanceId: 501, grpId: 75556, zoneId: 32, ownerSeatId: 1, controllerSeatId: 1 },
       { instanceId: 502, grpId: 75446, zoneId: 32, ownerSeatId: 1, controllerSeatId: 1 },
@@ -1213,14 +1214,14 @@ test('Search candidate selector marks legal searched cards', () => {
   expect(searchCandidateView(501, new Set([501]), new Set([501]), tables, meta)).toMatchObject({
     instanceId: 501,
     name: 'Plains',
-    zoneType: ZONE_LIBRARY,
+    zoneType: ZoneType.Library,
     selected: true,
     sought: true,
   })
   expect(searchCandidateView(502, new Set([501]), new Set([501]), tables, meta)).toMatchObject({
     instanceId: 502,
     name: 'Lightning Bolt',
-    zoneType: ZONE_LIBRARY,
+    zoneType: ZoneType.Library,
     selected: false,
     sought: false,
   })
@@ -1228,7 +1229,7 @@ test('Search candidate selector marks legal searched cards', () => {
 
 test('Group selectors label candidates and destination specs', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 32, type: ZONE_LIBRARY, ownerSeatId: 1, objectInstanceIds: [501] }],
+    zones: [{ zoneId: 32, type: ZoneType.Library, ownerSeatId: 1, objectInstanceIds: [501] }],
     gameObjects: [
       { instanceId: 501, grpId: 79334, zoneId: 32, ownerSeatId: 1, controllerSeatId: 1 },
     ],
@@ -1242,11 +1243,15 @@ test('Group selectors label candidates and destination specs', () => {
     selectedGroup: 1,
   })
   expect(
-    groupSpecView({ lowerBound: 0, upperBound: 1, zoneType: ZONE_LIBRARY, subZoneType: 2 }, 1, 1),
+    groupSpecView(
+      { lowerBound: 0, upperBound: 1, zoneType: ZoneType.Library, subZoneType: 2 },
+      1,
+      1,
+    ),
   ).toEqual({
     index: 1,
     label: 'Library / Bottom',
-    zoneType: ZONE_LIBRARY,
+    zoneType: ZoneType.Library,
     subZoneType: 2,
     lowerBound: 0,
     upperBound: 1,
@@ -1257,8 +1262,8 @@ test('Group selectors label candidates and destination specs', () => {
 test('Card selectors expose viewer cards in shared graveyard and exile zones', () => {
   const tables = applyGsmToTables(emptyTables(), {
     zones: [
-      { zoneId: 30, type: ZONE_GRAVEYARD, ownerSeatId: 0, objectInstanceIds: [301, 302] },
-      { zoneId: 31, type: ZONE_EXILE, ownerSeatId: 0, objectInstanceIds: [401, 402] },
+      { zoneId: 30, type: ZoneType.Graveyard, ownerSeatId: 0, objectInstanceIds: [301, 302] },
+      { zoneId: 31, type: ZoneType.Exile, ownerSeatId: 0, objectInstanceIds: [401, 402] },
     ],
     gameObjects: [
       { instanceId: 301, grpId: 1, zoneId: 30, ownerSeatId: 1, controllerSeatId: 1 },
@@ -1269,22 +1274,24 @@ test('Card selectors expose viewer cards in shared graveyard and exile zones', (
   })
 
   expect(
-    cardsInZone(tables, ZONE_GRAVEYARD, 1, [], new Map()).map((card) => card.instanceId),
+    cardsInZone(tables, ZoneType.Graveyard, 1, [], new Map()).map((card) => card.instanceId),
   ).toEqual([301])
-  expect(cardsInZone(tables, ZONE_EXILE, 1, [], new Map()).map((card) => card.instanceId)).toEqual([
-    401,
-  ])
   expect(
-    cardsInZone(tables, ZONE_GRAVEYARD, 2, [], new Map()).map((card) => card.instanceId),
+    cardsInZone(tables, ZoneType.Exile, 1, [], new Map()).map((card) => card.instanceId),
+  ).toEqual([401])
+  expect(
+    cardsInZone(tables, ZoneType.Graveyard, 2, [], new Map()).map((card) => card.instanceId),
   ).toEqual([302])
-  expect(cardsInZone(tables, ZONE_EXILE, 2, [], new Map()).map((card) => card.instanceId)).toEqual([
-    402,
-  ])
+  expect(
+    cardsInZone(tables, ZoneType.Exile, 2, [], new Map()).map((card) => card.instanceId),
+  ).toEqual([402])
 })
 
 test('missing metadata uses neutral labels while preserving exact identities', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 20, type: ZONE_BATTLEFIELD, ownerSeatId: 1, objectInstanceIds: [100, 101] }],
+    zones: [
+      { zoneId: 20, type: ZoneType.Battlefield, ownerSeatId: 1, objectInstanceIds: [100, 101] },
+    ],
     gameObjects: [
       { instanceId: 100, type: 1, grpId: 700, zoneId: 20, ownerSeatId: 1 },
       { instanceId: 101, type: 3, grpId: 701, zoneId: 20, ownerSeatId: 1 },
@@ -1295,7 +1302,7 @@ test('missing metadata uses neutral labels while preserving exact identities', (
   expect(objectLabel(101, tables, new Map())).toBe('Ability')
   expect(
     deriveLegalActions(
-      [{ actionType: ACTION_ACTIVATE, instanceId: 100, abilityGrpId: 701 }],
+      [{ actionType: ActionType.Activate, instanceId: 100, abilityGrpId: 701 }],
       tables,
       new Map(),
     )[0],
@@ -1305,11 +1312,13 @@ test('missing metadata uses neutral labels while preserving exact identities', (
     cardName: 'Card',
   })
   expect(
-    cardsInZone(tables, ZONE_BATTLEFIELD, 1, [], new Map()).map(({ instanceId, grpId, name }) => ({
-      instanceId,
-      grpId,
-      name,
-    })),
+    cardsInZone(tables, ZoneType.Battlefield, 1, [], new Map()).map(
+      ({ instanceId, grpId, name }) => ({
+        instanceId,
+        grpId,
+        name,
+      }),
+    ),
   ).toEqual([
     { instanceId: 100, grpId: 700, name: 'Card' },
     { instanceId: 101, grpId: 701, name: 'Ability' },
@@ -1318,7 +1327,7 @@ test('missing metadata uses neutral labels while preserving exact identities', (
 
 test('Card selectors prefer dynamic power and toughness over card metadata', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 20, type: ZONE_BATTLEFIELD, ownerSeatId: 0, objectInstanceIds: [500] }],
+    zones: [{ zoneId: 20, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [500] }],
     gameObjects: [
       {
         instanceId: 500,
@@ -1335,7 +1344,7 @@ test('Card selectors prefer dynamic power and toughness over card metadata', () 
   expect(
     cardsInZone(
       tables,
-      ZONE_BATTLEFIELD,
+      ZoneType.Battlefield,
       1,
       [],
       new Map([[900, { grpId: 900, name: 'Monastery Swiftspear', power: '1', toughness: '2' }]]),
@@ -1362,25 +1371,25 @@ test.each([
   ['missing power stays missing', { toughness: {} }, { grpId: 900, power: '3' }, '/0'],
 ] as const)('Card selectors preserve numeric wrapper presence: %s', (_, stats, meta, expected) => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 20, type: ZONE_BATTLEFIELD, objectInstanceIds: [500] }],
+    zones: [{ zoneId: 20, type: ZoneType.Battlefield, objectInstanceIds: [500] }],
     gameObjects: [{ instanceId: 500, grpId: 900, zoneId: 20, ownerSeatId: 1, ...stats }],
   })
   expect(
-    cardsInZone(tables, ZONE_BATTLEFIELD, 1, [], new Map(meta ? [[900, meta]] : []))[0]
+    cardsInZone(tables, ZoneType.Battlefield, 1, [], new Map(meta ? [[900, meta]] : []))[0]
       ?.powerToughness,
   ).toBe(expected)
 })
 
 test('stack abilities use source card metadata without changing ability identity', () => {
   const tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [301] }],
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [301] }],
     gameObjects: [
       { instanceId: 100, grpId: 75446, zoneId: 20, ownerSeatId: 1, controllerSeatId: 1 },
       {
         instanceId: 301,
         grpId: 900001,
         parentId: 100,
-        type: GAME_OBJECT_TYPE_ABILITY,
+        type: GameObjectType.Ability,
         zoneId: 40,
         ownerSeatId: 1,
         controllerSeatId: 1,
@@ -1388,18 +1397,18 @@ test('stack abilities use source card metadata without changing ability identity
     ],
   })
   const metadata = new Map([[75446, { grpId: 75446, name: 'Goblin', imageUrl: '/goblin.jpg' }]])
-  expect(cardsInZone(tables, ZONE_STACK, 0, [], metadata)[0]).toMatchObject({
+  expect(cardsInZone(tables, ZoneType.Stack, 0, [], metadata)[0]).toMatchObject({
     instanceId: 301,
     grpId: 900001,
     name: 'Goblin',
     imageUrl: '/goblin.jpg',
-    objectType: GAME_OBJECT_TYPE_ABILITY,
+    objectType: GameObjectType.Ability,
   })
 })
 
 test('unlisted stack abilities appear until deleted without admitting unlisted spells', () => {
   let tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [301] }],
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [301] }],
     gameObjects: [
       { instanceId: 100, grpId: 75446, zoneId: 20, ownerSeatId: 1, controllerSeatId: 1 },
       { instanceId: 301, grpId: 75446, zoneId: 40, ownerSeatId: 1, controllerSeatId: 1 },
@@ -1411,7 +1420,7 @@ test('unlisted stack abilities appear until deleted without admitting unlisted s
         instanceId: 302,
         grpId: 900001,
         parentId: 100,
-        type: GAME_OBJECT_TYPE_ABILITY,
+        type: GameObjectType.Ability,
         zoneId: 40,
         ownerSeatId: 1,
         controllerSeatId: 1,
@@ -1419,15 +1428,15 @@ test('unlisted stack abilities appear until deleted without admitting unlisted s
       { instanceId: 303, grpId: 75446, zoneId: 40, ownerSeatId: 1, controllerSeatId: 1 },
     ],
   })
-  expect(cardsInZone(tables, ZONE_STACK, 0, [], new Map()).map((card) => card.instanceId)).toEqual([
-    302, 301,
-  ])
+  expect(
+    cardsInZone(tables, ZoneType.Stack, 0, [], new Map()).map((card) => card.instanceId),
+  ).toEqual([302, 301])
   expect(stackEntryCount(tables)).toBe(2)
 
   tables = applyGsmToTables(tables, { diffDeletedInstanceIds: [302] })
-  expect(cardsInZone(tables, ZONE_STACK, 0, [], new Map()).map((card) => card.instanceId)).toEqual([
-    301,
-  ])
+  expect(
+    cardsInZone(tables, ZoneType.Stack, 0, [], new Map()).map((card) => card.instanceId),
+  ).toEqual([301])
   expect(stackEntryCount(tables)).toBe(1)
 })
 
@@ -1435,19 +1444,19 @@ test('fallback stack abilities preserve batch order and put later batches first'
   const ability = (instanceId: number) => ({
     instanceId,
     grpId: 900001,
-    type: GAME_OBJECT_TYPE_ABILITY,
+    type: GameObjectType.Ability,
     zoneId: 40,
     ownerSeatId: 1,
     controllerSeatId: 1,
   })
   let tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [301] }],
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [301] }],
     gameObjects: [
       { instanceId: 301, grpId: 75446, zoneId: 40, ownerSeatId: 1, controllerSeatId: 1 },
     ],
   })
   const order = () =>
-    cardsInZone(tables, ZONE_STACK, 0, [], new Map()).map((card) => card.instanceId)
+    cardsInZone(tables, ZoneType.Stack, 0, [], new Map()).map((card) => card.instanceId)
   tables = applyGsmToTables(tables, { gameObjects: [ability(900), ability(2)] })
   expect(order()).toEqual([900, 2, 301])
   tables = applyGsmToTables(tables, { gameObjects: [ability(1)] })
@@ -1457,12 +1466,12 @@ test('fallback stack abilities preserve batch order and put later batches first'
   tables = applyGsmToTables(tables, { diffDeletedInstanceIds: [1] })
   expect(order()).toEqual([900, 2, 301])
   tables = applyGsmToTables(tables, {
-    zones: [{ zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [2, 900, 301] }],
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [2, 900, 301] }],
   })
   expect(order()).toEqual([2, 900, 301])
   tables = applyGsmToTables(tables, {
     zones: [
-      { zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [900, 301] },
+      { zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [900, 301] },
       { zoneId: 50, type: 9, ownerSeatId: 0, objectInstanceIds: [2] },
     ],
   })
@@ -1477,7 +1486,7 @@ test('fallback stack abilities preserve batch order and put later batches first'
   tables = applyGsmToTables(tables, { gameObjects: [ability(2)] })
   expect(order()).toEqual([2, 900, 301])
   tables = applyGsmToTables(tables, {
-    zones: [{ zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [301] }],
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [301] }],
     gameObjects: [{ ...ability(900), zoneId: 50 }],
   })
   expect(order()).toEqual([2, 301])
@@ -1488,14 +1497,14 @@ test('authoritative membership retires fallback even before object deletion', ()
   const ability = {
     instanceId: 302,
     grpId: 900001,
-    type: GAME_OBJECT_TYPE_ABILITY,
+    type: GameObjectType.Ability,
     zoneId: 40,
     ownerSeatId: 1,
     controllerSeatId: 1,
   }
   const zone = (objectInstanceIds: number[]) => ({
     zoneId: 40,
-    type: ZONE_STACK,
+    type: ZoneType.Stack,
     ownerSeatId: 0,
     objectInstanceIds,
   })
@@ -1506,7 +1515,7 @@ test('authoritative membership retires fallback even before object deletion', ()
     ],
   })
   const order = () =>
-    cardsInZone(tables, ZONE_STACK, 0, [], new Map()).map((card) => card.instanceId)
+    cardsInZone(tables, ZoneType.Stack, 0, [], new Map()).map((card) => card.instanceId)
   tables = applyGsmToTables(tables, { gameObjects: [ability] })
   expect(order()).toEqual([302, 301])
   tables = applyGsmToTables(tables, { zones: [zone([302, 301])] })
@@ -1521,12 +1530,12 @@ test('authoritative membership retires fallback even before object deletion', ()
 
 test('an ability listed outside the stack is not restored by its stale object zone', () => {
   let tables = applyGsmToTables(emptyTables(), {
-    zones: [{ zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [] }],
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [] }],
     gameObjects: [
       {
         instanceId: 302,
         grpId: 900001,
-        type: GAME_OBJECT_TYPE_ABILITY,
+        type: GameObjectType.Ability,
         zoneId: 40,
         ownerSeatId: 1,
         controllerSeatId: 1,

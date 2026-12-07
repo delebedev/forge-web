@@ -11,27 +11,19 @@ import {
   cardsInZone,
   cardViewForAction,
   commandZoneCards,
-  GAME_OBJECT_TYPE_EMBLEM,
   deriveLegalActions,
   passAction,
   playerViews,
   stackEntryCount,
   visibleLibraryTop,
   visibleHandCards,
-  ZONE_BATTLEFIELD,
-  ZONE_COMMAND,
-  ZONE_EXILE,
-  ZONE_GRAVEYARD,
-  ZONE_HAND,
-  ZONE_LIBRARY,
-  ZONE_SIDEBOARD,
-  ZONE_STACK,
   type Action,
   type CardMeta,
   type CardView,
   type LegalAction,
   type PlayerView,
 } from './gre-state'
+import { GameObjectType, ZoneType } from '../generated/gre'
 import { counterTotals, permanentState } from './permanent-state'
 import { targetSpecArrows } from './target-spec'
 import { emptyPlayer } from './gre-view'
@@ -108,12 +100,12 @@ export function buildBoardProjection(
   )
   const nonHandActionCards = legalActions.flatMap((action) => {
     if (
-      action.zoneType !== ZONE_GRAVEYARD &&
-      action.zoneType !== ZONE_EXILE &&
-      action.zoneType !== ZONE_LIBRARY &&
-      action.zoneType !== ZONE_COMMAND &&
+      action.zoneType !== ZoneType.Graveyard &&
+      action.zoneType !== ZoneType.Exile &&
+      action.zoneType !== ZoneType.Library &&
+      action.zoneType !== ZoneType.Command &&
       !(
-        action.zoneType === ZONE_HAND &&
+        action.zoneType === ZoneType.Hand &&
         inOtherPlayersHand(action.instanceId, current.tables, viewerSeatId)
       )
     ) {
@@ -126,15 +118,15 @@ export function buildBoardProjection(
   const decorate = permanentState(state.persistentAnnotations.values(), cardMeta, tables.objects)
 
   return {
-    hand: cardsInZone(tables, ZONE_HAND, viewerSeatId, actions, cardMeta),
+    hand: cardsInZone(tables, ZoneType.Hand, viewerSeatId, actions, cardMeta),
     commandZone,
-    emblems: cardsInZone(current.tables, ZONE_COMMAND, viewerSeatId, [], cardMeta).filter(
-      (card) => card.objectType === GAME_OBJECT_TYPE_EMBLEM,
+    emblems: cardsInZone(current.tables, ZoneType.Command, viewerSeatId, [], cardMeta).filter(
+      (card) => card.objectType === GameObjectType.Emblem,
     ),
     opponentEmblems:
       opponentSeatId > 0
-        ? cardsInZone(current.tables, ZONE_COMMAND, opponentSeatId, [], cardMeta).filter(
-            (card) => card.objectType === GAME_OBJECT_TYPE_EMBLEM,
+        ? cardsInZone(current.tables, ZoneType.Command, opponentSeatId, [], cardMeta).filter(
+            (card) => card.objectType === GameObjectType.Emblem,
           )
         : [],
     dungeon,
@@ -143,21 +135,28 @@ export function buildBoardProjection(
     opponentDungeonCard: dungeonCardView(opponentDungeon, opponentSeatId),
     battlefield: cardsInZone(
       tables,
-      ZONE_BATTLEFIELD,
+      ZoneType.Battlefield,
       viewerSeatId,
       actions,
       cardMeta,
       viewerSeatId,
     ).map(decorate),
-    graveyard: cardsInZone(tables, ZONE_GRAVEYARD, viewerSeatId, actions, cardMeta, viewerSeatId),
-    exile: cardsInZone(tables, ZONE_EXILE, viewerSeatId, actions, cardMeta, viewerSeatId),
-    sideboard: cardsInZone(tables, ZONE_SIDEBOARD, viewerSeatId, actions, cardMeta),
+    graveyard: cardsInZone(
+      tables,
+      ZoneType.Graveyard,
+      viewerSeatId,
+      actions,
+      cardMeta,
+      viewerSeatId,
+    ),
+    exile: cardsInZone(tables, ZoneType.Exile, viewerSeatId, actions, cardMeta, viewerSeatId),
+    sideboard: cardsInZone(tables, ZoneType.Sideboard, viewerSeatId, actions, cardMeta),
     libraryTop: visibleLibraryTop(tables, viewerSeatId, viewerSeatId, actions, cardMeta),
     opponentLibraryTop:
       opponentSeatId > 0
         ? visibleLibraryTop(tables, opponentSeatId, viewerSeatId, actions, cardMeta)
         : null,
-    stack: cardsInZone(tables, ZONE_STACK, 0, actions, cardMeta, viewerSeatId),
+    stack: cardsInZone(tables, ZoneType.Stack, 0, actions, cardMeta, viewerSeatId),
     stackCount: stackEntryCount(current.tables),
     targetArrows: targetSpecArrows(
       state.persistentAnnotations.values(),
@@ -179,7 +178,7 @@ export function buildBoardProjection(
       opponentSeatId > 0
         ? cardsInZone(
             tables,
-            ZONE_BATTLEFIELD,
+            ZoneType.Battlefield,
             opponentSeatId,
             actions,
             cardMeta,
@@ -188,11 +187,11 @@ export function buildBoardProjection(
         : [],
     opponentGraveyard:
       opponentSeatId > 0
-        ? cardsInZone(tables, ZONE_GRAVEYARD, opponentSeatId, actions, cardMeta, viewerSeatId)
+        ? cardsInZone(tables, ZoneType.Graveyard, opponentSeatId, actions, cardMeta, viewerSeatId)
         : [],
     opponentExile:
       opponentSeatId > 0
-        ? cardsInZone(tables, ZONE_EXILE, opponentSeatId, actions, cardMeta, viewerSeatId)
+        ? cardsInZone(tables, ZoneType.Exile, opponentSeatId, actions, cardMeta, viewerSeatId)
         : [],
     canPass: passAction(actions) != null,
   }
@@ -205,7 +204,7 @@ function inOtherPlayersHand(
   viewerSeatId: number,
 ): boolean {
   for (const zone of tables.zones.values()) {
-    if (zone.type === ZONE_HAND && zone.objectInstanceIds.includes(instanceId)) {
+    if (zone.type === ZoneType.Hand && zone.objectInstanceIds.includes(instanceId)) {
       return zone.ownerSeatId !== viewerSeatId
     }
   }

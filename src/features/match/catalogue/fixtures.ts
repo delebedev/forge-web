@@ -9,18 +9,8 @@ import { targetingInstruction } from '@engine/runtime/prompts/targeting'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { buildBoardProjection } from '@engine/state/gre-projection'
-import {
-  ACTION_CAST,
-  ACTION_CAST_ADVENTURE,
-  GAME_OBJECT_TYPE_ABILITY,
-  GAME_STATE_TYPE_FULL,
-  ZONE_BATTLEFIELD,
-  ZONE_EXILE,
-  ZONE_GRAVEYARD,
-  type CardMeta,
-  type PromptView,
-  type ProtoObject,
-} from '@engine/state/gre-state'
+import { type CardMeta, type PromptView, type ProtoObject } from '@engine/state/gre-state'
+import { ActionType, GameObjectType, GameStateType, ZoneType } from '@engine/generated/gre'
 import { createFixture } from './fixture-builder'
 
 const ART = {
@@ -228,7 +218,7 @@ export function crowdedBoard(variant: CrowdedVariant = 'hand and stack'): BoardS
     stack: [
       {
         ...fixture.card('Llanowar Elves', { owner: 'opponent' }),
-        objectType: GAME_OBJECT_TYPE_ABILITY,
+        objectType: GameObjectType.Ability,
       },
       ...Array.from({ length: 5 }, (_, index) => ({ ...base.stack[0]!, instanceId: 1404 - index })),
     ],
@@ -691,48 +681,48 @@ export function outsideHandBoard(): BoardSnapshot {
   const actions = [
     action('Cast Lightning Bolt (Flashback) from graveyard', {
       card: bolt,
-      actionType: ACTION_CAST,
-      zoneType: ZONE_GRAVEYARD,
+      actionType: ActionType.Cast,
+      zoneType: ZoneType.Graveyard,
       abilityGrpId: 35,
     }),
     action('Cast Bramble Familiar (Adventure) from exile', {
       card: familiar,
-      actionType: ACTION_CAST_ADVENTURE,
-      zoneType: ZONE_EXILE,
+      actionType: ActionType.CastAdventure,
+      zoneType: ZoneType.Exile,
       facetId: 11,
       uniqueAbilityId: 701,
     }),
     action('Cast Bramble Familiar (Adventure alternate) from exile', {
       card: familiar,
-      actionType: ACTION_CAST_ADVENTURE,
-      zoneType: ZONE_EXILE,
+      actionType: ActionType.CastAdventure,
+      zoneType: ZoneType.Exile,
       facetId: 11,
       uniqueAbilityId: 702,
     }),
     action('Use Bramble Familiar from exile', {
       card: familiar,
       actionType: 99,
-      zoneType: ZONE_EXILE,
+      zoneType: ZoneType.Exile,
     }),
     action('Cast Fetch Quest from exile', {
       card: fetchQuest,
-      actionType: ACTION_CAST_ADVENTURE,
-      zoneType: ZONE_EXILE,
+      actionType: ActionType.CastAdventure,
+      zoneType: ZoneType.Exile,
       facetId: 12,
       uniqueAbilityId: 703,
     }),
     action('Cast Fetch Quest (alternate) from exile', {
       card: fetchQuest,
-      actionType: ACTION_CAST_ADVENTURE,
-      zoneType: ZONE_EXILE,
+      actionType: ActionType.CastAdventure,
+      zoneType: ZoneType.Exile,
       facetId: 12,
       uniqueAbilityId: 704,
     }),
     ...extras.map((candidate, index) =>
       action(`Cast ${candidate.name}`, {
         card: candidate,
-        actionType: ACTION_CAST,
-        zoneType: index < 4 ? ZONE_GRAVEYARD : ZONE_EXILE,
+        actionType: ActionType.Cast,
+        zoneType: index < 4 ? ZoneType.Graveyard : ZoneType.Exile,
       }),
     ),
   ]
@@ -921,14 +911,14 @@ export function attachmentsBoard(stage: AttachmentStage): BoardSnapshot {
     },
   ]
   const initial = applyGsm(EMPTY_GAME_STATE, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 1,
     turnInfo: { activePlayer: 1, priorityPlayer: 1, turnNumber: 4, phase: 2 },
     players: [
       { systemSeatNumber: 1, lifeTotal: 23 },
       { systemSeatNumber: 2, lifeTotal: 20 },
     ],
-    zones: [{ zoneId: 30, type: ZONE_BATTLEFIELD, objectInstanceIds: [101, 102, 103, 104] }],
+    zones: [{ zoneId: 30, type: ZoneType.Battlefield, objectInstanceIds: [101, 102, 103, 104] }],
     gameObjects: objects,
     persistentAnnotations: [
       { id: 1, type: [20], affectorId: 102, affectedIds: [101] },
@@ -950,7 +940,7 @@ export function attachmentsBoard(stage: AttachmentStage): BoardSnapshot {
       { ...objects[3], power: { value: 3 }, toughness: { value: 1 } },
     ],
     zones: [
-      { zoneId: 30, type: ZONE_BATTLEFIELD, objectInstanceIds: [101, 103, 104] },
+      { zoneId: 30, type: ZoneType.Battlefield, objectInstanceIds: [101, 103, 104] },
       { zoneId: 31, type: 5, ownerSeatId: 2, objectInstanceIds: [102] },
     ],
     diffDeletedPersistentAnnotationIds: [1, 3, 4, 5],

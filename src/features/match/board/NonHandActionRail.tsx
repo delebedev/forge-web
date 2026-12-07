@@ -1,15 +1,7 @@
 import { useState } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import {
-  legalActionKey,
-  ZONE_COMMAND,
-  ZONE_EXILE,
-  ZONE_GRAVEYARD,
-  ZONE_HAND,
-  ZONE_LIBRARY,
-  type CardView,
-  type LegalAction,
-} from '@engine/state/gre-state'
+import { legalActionKey, type CardView, type LegalAction } from '@engine/state/gre-state'
+import { ZoneType } from '@engine/generated/gre'
 import { Card } from '../../../shared/cards/Card'
 import styles from './NonHandActionRail.module.css'
 
@@ -33,15 +25,15 @@ type NonHandActionBoard = Pick<BoardSnapshot, 'nonHandActionCards'> & {
 }
 
 function zoneLabel(zoneType: number): NonHandActionEntry['zone'] | null {
-  return zoneType === ZONE_GRAVEYARD
+  return zoneType === ZoneType.Graveyard
     ? 'Graveyard'
-    : zoneType === ZONE_EXILE
+    : zoneType === ZoneType.Exile
       ? 'Exile'
-      : zoneType === ZONE_COMMAND
+      : zoneType === ZoneType.Command
         ? 'Command zone'
-        : zoneType === ZONE_LIBRARY
+        : zoneType === ZoneType.Library
           ? 'Library top'
-          : zoneType === ZONE_HAND
+          : zoneType === ZoneType.Hand
             ? 'Opponent hand'
             : null
 }
@@ -50,10 +42,10 @@ export function nonHandActionEntries(board: NonHandActionBoard): NonHandActionEn
   const entries = new Map<string, NonHandActionEntry>()
   const commandZone = board.commandZone ?? []
   for (const card of commandZone) {
-    entries.set(entryKey({ card, zone: 'Command zone', zoneType: ZONE_COMMAND, actions: [] }), {
+    entries.set(entryKey({ card, zone: 'Command zone', zoneType: ZoneType.Command, actions: [] }), {
       card,
       zone: 'Command zone',
-      zoneType: ZONE_COMMAND,
+      zoneType: ZoneType.Command,
       actions: [],
     })
   }

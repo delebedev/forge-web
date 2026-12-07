@@ -1,7 +1,8 @@
 import { viewFor } from '@engine/testing/prompt-test-harness'
 import type { CastingControls } from '@engine/runtime/prompts/family'
 import { expect, test } from 'bun:test'
-import { ACTION_CAST, type CardView, type LegalAction } from '@engine/state/gre-state'
+import { type CardView, type LegalAction } from '@engine/state/gre-state'
+import { ActionType } from '@engine/generated/gre'
 
 Object.defineProperty(globalThis, 'location', {
   configurable: true,
@@ -74,7 +75,7 @@ const debugCard: CardView = {
 
 function debugAction(label: string, abilityGrpId: number): LegalAction {
   return {
-    actionType: ACTION_CAST,
+    actionType: ActionType.Cast,
     instanceId: debugCard.instanceId,
     grpId: debugCard.grpId,
     facetId: 0,

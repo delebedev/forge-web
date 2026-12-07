@@ -1,42 +1,49 @@
-// Regenerates the GRE descriptor from the pinned Leyline submodule's upstream
-// proto and rename map. `--check` writes nothing and fails when the committed
-// descriptor differs.
+// Regenerates the GRE descriptor and its TypeScript types from the pinned
+// Leyline submodule's upstream proto and rename map. `--check` writes nothing
+// and fails when a committed generated file differs.
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import protobuf from 'protobufjs'
 import {
-  DESCRIPTOR_PATH,
   RENAME_MAP,
   UPSTREAM_PROTO_DIR,
   UPSTREAM_PROTO_FILE,
-  descriptorJson,
+  generatedFiles,
 } from './gre-descriptor.mjs'
 
 const rootDir = path.resolve(import.meta.dirname, '../..')
 const leyline = path.join(rootDir, 'leyline')
 const check = process.argv.includes('--check')
-const output = path.join(rootDir, DESCRIPTOR_PATH)
 const upstreamFile = path.join(leyline, UPSTREAM_PROTO_DIR, UPSTREAM_PROTO_FILE)
 
 const [upstream, renameMap] = await Promise.all([
   read(upstreamFile),
   read(path.join(leyline, RENAME_MAP)),
 ])
-const descriptor = descriptorJson(protobuf, upstream, renameMap)
+const files = generatedFiles(protobuf, upstream, renameMap)
 
 if (check) {
-  const committed = await fs.readFile(output, 'utf8').catch(() => null)
-  if (committed !== descriptor) {
+  const stale = []
+  for (const file of files) {
+    const committed = await fs.readFile(path.join(rootDir, file.path), 'utf8').catch(() => null)
+    if (committed !== file.content) {
+      stale.push(file.path)
+    }
+  }
+  if (stale.length > 0) {
     console.error(
-      `${DESCRIPTOR_PATH} does not match the pinned Leyline proto. Run \`bun run gre:proto\` and commit the result.`,
+      `${stale.join(', ')} does not match the pinned Leyline proto. Run \`bun run gre:proto\` and commit the result.`,
     )
     process.exit(1)
   }
-  console.log(`${DESCRIPTOR_PATH} matches the pinned Leyline proto`)
+  console.log(`${files.map((file) => file.path).join(', ')} match the pinned Leyline proto`)
 } else {
-  await fs.mkdir(path.dirname(output), { recursive: true })
-  await fs.writeFile(output, descriptor)
-  console.log(`generated ${DESCRIPTOR_PATH} from ${path.relative(rootDir, upstreamFile)}`)
+  for (const file of files) {
+    const output = path.join(rootDir, file.path)
+    await fs.mkdir(path.dirname(output), { recursive: true })
+    await fs.writeFile(output, file.content)
+  }
+  console.log(`generated ${files.map((file) => file.path).join(', ')} from ${path.relative(rootDir, upstreamFile)}`)
 }
 
 async function read(file) {

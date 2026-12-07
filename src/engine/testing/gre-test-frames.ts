@@ -7,12 +7,8 @@
  * fixture keeps the exact shape the test intends. Type values are the numeric
  * ones `gre-proto.ts` decodes, not protobuf enum names.
  */
-import {
-  GAME_STATE_TYPE_FULL,
-  type Action,
-  type GameObject,
-  type Zone,
-} from '@engine/state/gre-state'
+import { type Action, type GameObject, type Zone } from '@engine/state/gre-state'
+import { GameStateType } from '@engine/generated/gre'
 
 const GRE_MESSAGE_GAME_STATE = 1
 const GRE_MESSAGE_ACTIONS_AVAILABLE = 2
@@ -51,7 +47,7 @@ export function fullGameState<F extends GameStateFrameFields>(
   gameStateId: number,
   fields: F,
 ): GreGameStateFrame<F> {
-  return gameStateFrame(gameStateId, GAME_STATE_TYPE_FULL, fields)
+  return gameStateFrame(gameStateId, GameStateType.Full, fields)
 }
 
 /** A diff state merges onto the accumulated tables. */

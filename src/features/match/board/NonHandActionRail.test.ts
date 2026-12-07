@@ -1,18 +1,8 @@
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-  ACTION_CAST_ADVENTURE,
-  ACTION_CAST,
-  ZONE_COMMAND,
-  ZONE_EXILE,
-  ZONE_GRAVEYARD,
-  ZONE_HAND,
-  ZONE_LIBRARY,
-  ZONE_SIDEBOARD,
-  type CardView,
-  type LegalAction,
-} from '@engine/state/gre-state'
+import { type CardView, type LegalAction } from '@engine/state/gre-state'
+import { ActionType, ZoneType } from '@engine/generated/gre'
 import { NonHandActionRail, nonHandActionEntries } from './NonHandActionRail'
 
 function card(instanceId: number, name: string): CardView {
@@ -36,7 +26,7 @@ function card(instanceId: number, name: string): CardView {
 function action(
   instanceId: number,
   zoneType: number,
-  actionType = ACTION_CAST,
+  actionType: number = ActionType.Cast,
   alternativeGrpId = 0,
 ): LegalAction {
   return {
@@ -64,12 +54,19 @@ test('non-hand rail keeps only exact legal graveyard, exile, and command actions
   const exiledBack = { ...exiled, grpId: 30, name: 'Exiled back face' }
   const unknown = card(4, 'Unknown-action card')
   const commander = card(5, 'Commander')
-  const normal = action(1, ZONE_GRAVEYARD)
-  const alternate = action(1, ZONE_GRAVEYARD, ACTION_CAST, 88)
-  const adventure = action(3, ZONE_EXILE, ACTION_CAST_ADVENTURE)
-  const backAdventure = { ...action(3, ZONE_EXILE, ACTION_CAST_ADVENTURE), grpId: 30, facetId: 2 }
-  const unknownAction = action(4, ZONE_GRAVEYARD, 99)
-  const commanderAction = { ...action(5, ZONE_COMMAND), label: 'Cast Commander from command zone' }
+  const normal = action(1, ZoneType.Graveyard)
+  const alternate = action(1, ZoneType.Graveyard, ActionType.Cast, 88)
+  const adventure = action(3, ZoneType.Exile, ActionType.CastAdventure)
+  const backAdventure = {
+    ...action(3, ZoneType.Exile, ActionType.CastAdventure),
+    grpId: 30,
+    facetId: 2,
+  }
+  const unknownAction = action(4, ZoneType.Graveyard, 99)
+  const commanderAction = {
+    ...action(5, ZoneType.Command),
+    label: 'Cast Commander from command zone',
+  }
 
   const entries = nonHandActionEntries({
     nonHandActionCards: [
@@ -79,7 +76,7 @@ test('non-hand rail keeps only exact legal graveyard, exile, and command actions
       { card: exiledBack, action: backAdventure },
       { card: unknown, action: unknownAction },
       { card: commander, action: commanderAction },
-      { card: inert, action: action(2, ZONE_SIDEBOARD) },
+      { card: inert, action: action(2, ZoneType.Sideboard) },
     ],
   })
 
@@ -102,10 +99,12 @@ test('non-hand cards expose their exact legal ability identity', () => {
     ...card(1, 'Champion of Dusan'),
     imageUrl: 'https://cards.scryfall.io/normal/front/champion.jpg',
   }
-  const renew = { ...action(1, ZONE_GRAVEYARD, 2, 44), abilityGrpId: 188841 }
+  const renew = { ...action(1, ZoneType.Graveyard, 2, 44), abilityGrpId: 188841 }
   const html = renderToStaticMarkup(
     createElement(NonHandActionRail, {
-      entries: [{ card: champion, zone: 'Graveyard', zoneType: ZONE_GRAVEYARD, actions: [renew] }],
+      entries: [
+        { card: champion, zone: 'Graveyard', zoneType: ZoneType.Graveyard, actions: [renew] },
+      ],
       disabled: false,
       onAction: () => {},
       onHover: () => {},
@@ -122,13 +121,15 @@ test('non-hand cards expose their exact legal ability identity', () => {
 test('command-zone rail renders its source label and current taxed cost', () => {
   const commander = card(5, 'Commander')
   const cast = {
-    ...action(5, ZONE_COMMAND),
+    ...action(5, ZoneType.Command),
     label: 'Cast Commander from command zone',
     manaCost: '{2}{W}',
   }
   const html = renderToStaticMarkup(
     createElement(NonHandActionRail, {
-      entries: [{ card: commander, zone: 'Command zone', zoneType: ZONE_COMMAND, actions: [cast] }],
+      entries: [
+        { card: commander, zone: 'Command zone', zoneType: ZoneType.Command, actions: [cast] },
+      ],
       disabled: false,
       onAction: () => {},
       onHover: () => {},
@@ -143,7 +144,7 @@ test('command-zone rail renders its source label and current taxed cost', () => 
 test('persistent command cards merge exact actions by instance id and stay disabled without one', () => {
   const commander = card(5, 'Commander')
   const unavailable = card(6, 'Unavailable commander')
-  const cast = { ...action(5, ZONE_COMMAND), label: 'Cast Commander from command zone' }
+  const cast = { ...action(5, ZoneType.Command), label: 'Cast Commander from command zone' }
   const entries = nonHandActionEntries({
     commandZone: [commander, unavailable],
     nonHandActionCards: [{ card: { ...commander, name: 'Action copy' }, action: cast }],
@@ -175,10 +176,10 @@ test('persistent command cards merge exact actions by instance id and stay disab
 
 test('library actions use the existing rail with exact source and casting identity', () => {
   const top = card(7, 'Grizzly Bears')
-  const cast = { ...action(7, ZONE_LIBRARY), label: 'Cast Grizzly Bears from library' }
+  const cast = { ...action(7, ZoneType.Library), label: 'Cast Grizzly Bears from library' }
   const entries = nonHandActionEntries({ nonHandActionCards: [{ card: top, action: cast }] })
   expect(entries).toEqual([
-    { card: top, zone: 'Library top', zoneType: ZONE_LIBRARY, actions: [cast] },
+    { card: top, zone: 'Library top', zoneType: ZoneType.Library, actions: [cast] },
   ])
   const html = renderToStaticMarkup(
     createElement(NonHandActionRail, {
@@ -195,10 +196,10 @@ test('library actions use the existing rail with exact source and casting identi
 
 test('controlled opponent hand actions use the rail with their source zone', () => {
   const bears = { ...card(8, 'Grizzly Bears'), controllerSeatId: 2 }
-  const cast = { ...action(8, ZONE_HAND), label: 'Cast Grizzly Bears' }
+  const cast = { ...action(8, ZoneType.Hand), label: 'Cast Grizzly Bears' }
   const entries = nonHandActionEntries({ nonHandActionCards: [{ card: bears, action: cast }] })
   expect(entries).toEqual([
-    { card: bears, zone: 'Opponent hand', zoneType: ZONE_HAND, actions: [cast] },
+    { card: bears, zone: 'Opponent hand', zoneType: ZoneType.Hand, actions: [cast] },
   ])
   const html = renderToStaticMarkup(
     createElement(NonHandActionRail, {
@@ -209,6 +210,6 @@ test('controlled opponent hand actions use the rail with their source zone', () 
     }),
   )
   expect(html).toContain('OPP')
-  expect(html).toContain(`data-source-zone="${ZONE_HAND}"`)
+  expect(html).toContain(`data-source-zone="${ZoneType.Hand}"`)
   expect(html).toContain('Cast Grizzly Bears')
 })

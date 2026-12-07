@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { EMPTY_ID_CHAIN, processIdChanges, resolveId, traceBack } from './gre-id-chain'
-import { ANNOTATION_OBJECT_ID_CHANGED } from './gre-state'
+import { AnnotationType } from '../generated/gre'
 
 /**
  * Annotation `type` is numeric on the wire (`gre-proto.ts` decodes with
@@ -11,7 +11,7 @@ import { ANNOTATION_OBJECT_ID_CHANGED } from './gre-state'
 function idChanged(
   origId: number,
   newId: number,
-  type: number | string = ANNOTATION_OBJECT_ID_CHANGED,
+  type: number | string = AnnotationType.ObjectIdChanged,
 ) {
   return {
     type: [type],
@@ -68,7 +68,7 @@ test('a cyclic chain terminates instead of hanging', () => {
 test('valueUint32 details are read as well as valueInt32', () => {
   const chain = processIdChanges(EMPTY_ID_CHAIN, [
     {
-      type: [ANNOTATION_OBJECT_ID_CHANGED],
+      type: [AnnotationType.ObjectIdChanged],
       details: [
         { key: 'orig_id', valueUint32: [100] },
         { key: 'new_id', valueUint32: [200] },

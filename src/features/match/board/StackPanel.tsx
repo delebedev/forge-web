@@ -1,9 +1,5 @@
-import {
-  GAME_OBJECT_TYPE_ABILITY,
-  GAME_OBJECT_TYPE_EMBLEM,
-  GAME_OBJECT_TYPE_TRIGGER_HOLDER,
-  type CardView,
-} from '@engine/state/gre-state'
+import { type CardView } from '@engine/state/gre-state'
+import { GameObjectType } from '@engine/generated/gre'
 import type { BoardArrow } from '@engine/state/arrow-view'
 import type { PresentationMotionKind } from '@engine/state/presentation-policy'
 import { cx } from '@shared/react/cx'
@@ -14,7 +10,7 @@ import styles from './StackPanel.module.css'
 /** An ability without a source card remains a text entry. */
 export function isRenderableStackCard(card: CardView): boolean {
   const kind = card.objectType ?? 0
-  if (kind === GAME_OBJECT_TYPE_ABILITY || kind === GAME_OBJECT_TYPE_TRIGGER_HOLDER) {
+  if (kind === GameObjectType.Ability || kind === GameObjectType.TriggerHolder) {
     return false
   }
   if (kind > 0) {
@@ -85,7 +81,7 @@ export function StackPanel({
   /** Confirmed target names of a stack entry, in group order. */
   targetsFor?: (instanceId: number) => string[] | undefined
 }) {
-  const entries = cards.filter((card) => card.objectType !== GAME_OBJECT_TYPE_TRIGGER_HOLDER)
+  const entries = cards.filter((card) => card.objectType !== GameObjectType.TriggerHolder)
   if (entries.length === 0) {
     return null
   }
@@ -149,10 +145,10 @@ export function StackPanel({
                   />
                 </div>
               )}
-              {card.objectType === GAME_OBJECT_TYPE_ABILITY && (
+              {card.objectType === GameObjectType.Ability && (
                 <>
                   <span className={styles.ability}>
-                    {card.sourceCard?.objectType === GAME_OBJECT_TYPE_EMBLEM
+                    {card.sourceCard?.objectType === GameObjectType.Emblem
                       ? 'Emblem ability'
                       : 'Ability'}
                   </span>

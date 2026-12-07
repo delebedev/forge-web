@@ -7,7 +7,7 @@ import {
   bindingFor,
   decodeGre,
 } from '../../testing/prompt-test-harness'
-import { enumValue } from '@engine/wire/gre-proto'
+import { ClientMessageType } from '@engine/generated/gre'
 import type { GreTables, ProtoObject } from '@engine/state/gre-state'
 const numeric = (msgId = 1) => ({
   type: 43,
@@ -118,7 +118,7 @@ test('numeric input encodes the nested protocol default body for X equals zero',
   expect(await bound.controls.submit()).toBe(true)
   expect(sent).toHaveLength(1)
   expect(await decodeGre(sent[0])).toEqual({
-    type: await enumValue('ClientMessageType', 'NumericInputResp_097b'),
+    type: ClientMessageType.NumericInputResp,
     systemSeatId: 1,
     gameStateId: 11,
     respId: 9,

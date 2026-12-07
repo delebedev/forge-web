@@ -30,6 +30,7 @@ import {
   type GreTables,
   type ProtoObject,
 } from '@engine/state/gre-state'
+import { GREMessageType } from '@engine/generated/gre'
 export interface GreDispatchHost {
   sessionGeneration(): number
   gameStateId(): number
@@ -99,53 +100,53 @@ export class GreDispatch {
     const type = asNumber(message['type'])
     let model: FamilyRequest
     switch (type) {
-      case 15:
+      case GREMessageType.MulliganReq:
         model = mulliganPrompt(message)
         break
-      case 30:
+      case GREMessageType.AssignDamageReq:
         model = damagePrompt(message)
         break
-      case 26:
+      case GREMessageType.DeclareAttackersReq:
         model = attackersPrompt(message)
         break
-      case 28:
+      case GREMessageType.DeclareBlockersReq:
         model = blockersPrompt(message)
         break
-      case 34:
+      case GREMessageType.SelectTargetsReq:
         model = targetingPrompt(message)
         break
-      case 22:
+      case GREMessageType.SelectNreq:
         model = selectionPrompt(message)
         break
-      case 36:
+      case GREMessageType.PayCostsReq:
         model = selectionPrompt(message) ?? paymentPrompt(message)
         break
-      case 46:
+      case GREMessageType.CastingTimeOptionsReq:
         model = castingPrompt(message)
         break
-      case 43:
+      case GREMessageType.NumericInputReq:
         model = numericPrompt(message)
         break
-      case 58:
+      case GREMessageType.StringInputReq:
         model = cardNamePrompt(message)
         break
-      case 11:
+      case GREMessageType.GroupReq:
         model = groupPrompt(message)
         break
-      case 17:
+      case GREMessageType.OrderReq:
         model = orderPrompt(message)
         break
-      case 42:
+      case GREMessageType.DistributionReq:
         model = distributionPrompt(message)
         break
-      case 39:
+      case GREMessageType.SelectReplacementReq:
         model = replacementPrompt(message)
         break
-      case 45:
+      case GREMessageType.OptionalActionMessage:
         model = optionalActionPrompt(message)
         break
-      case 44:
-      case 49:
+      case GREMessageType.SearchReq:
+      case GREMessageType.SearchFromGroupsReq:
         model = searchPrompt(message)
         break
       default:

@@ -6,8 +6,8 @@ import type { OptionalActionPromptView } from '@engine/state/gre-state'
  */
 import { isRecord, type ProtoObject } from '@engine/state/gre-state'
 import { optionalActionPresentation } from '@engine/state/gre-view'
-import { enumValueSync } from '@engine/wire/gre-proto'
 import type { PromptFamily } from './family'
+import { OptionResponse } from '@engine/generated/gre'
 
 export function optionalActionPrompt(message: ProtoObject): PromptFamily | null {
   if (!isRecord(message['optionalActionMessage'])) {
@@ -47,7 +47,7 @@ export function optionalActionPrompt(message: ProtoObject): PromptFamily | null 
               type: 'OptionalActionResp',
               payload: {
                 optionalResp: {
-                  response: enumValueSync('OptionResponse', accept ? 'AllowYes' : 'CancelNo'),
+                  response: accept ? OptionResponse.AllowYes : OptionResponse.CancelNo,
                 },
               },
             })),

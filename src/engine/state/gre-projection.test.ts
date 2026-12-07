@@ -1,31 +1,21 @@
 import { expect, test } from 'bun:test'
 import { applyActions, applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
-import {
-  ACTION_CAST,
-  GAME_OBJECT_TYPE_ABILITY,
-  GAME_OBJECT_TYPE_CARD,
-  GAME_STATE_TYPE_FULL,
-  ZONE_BATTLEFIELD,
-  ZONE_COMMAND,
-  ZONE_LIBRARY,
-  ZONE_STACK,
-  ZONE_HAND,
-} from './gre-state'
+import { ActionType, GameObjectType, GameStateType, ZoneType } from '../generated/gre'
 
 test('opponent hand requires current viewer permission even while presentation retains known identities', () => {
   const shown = applyGsm(EMPTY_GAME_STATE, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 1,
     players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
     zones: [
-      { zoneId: 32, type: ZONE_HAND, ownerSeatId: 2, objectInstanceIds: [101, 102, 103, 104] },
+      { zoneId: 32, type: ZoneType.Hand, ownerSeatId: 2, objectInstanceIds: [101, 102, 103, 104] },
     ],
     gameObjects: [
       {
         instanceId: 101,
         grpId: 501,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         zoneId: 32,
         ownerSeatId: 2,
         visibility: 1,
@@ -33,7 +23,7 @@ test('opponent hand requires current viewer permission even while presentation r
       {
         instanceId: 102,
         grpId: 502,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         zoneId: 32,
         ownerSeatId: 2,
         visibility: 2,
@@ -42,13 +32,13 @@ test('opponent hand requires current viewer permission even while presentation r
       {
         instanceId: 103,
         grpId: 503,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         zoneId: 32,
         ownerSeatId: 2,
         visibility: 2,
         viewers: [2],
       },
-      { instanceId: 104, grpId: 504, type: GAME_OBJECT_TYPE_CARD, zoneId: 32, ownerSeatId: 2 },
+      { instanceId: 104, grpId: 504, type: GameObjectType.Card, zoneId: 32, ownerSeatId: 2 },
     ],
   })
   expect(
@@ -61,7 +51,7 @@ test('opponent hand requires current viewer permission even while presentation r
       {
         instanceId: 101,
         grpId: 501,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         zoneId: 32,
         ownerSeatId: 2,
         visibility: 2,
@@ -70,7 +60,7 @@ test('opponent hand requires current viewer permission even while presentation r
       {
         instanceId: 102,
         grpId: 502,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         zoneId: 32,
         ownerSeatId: 2,
         visibility: 2,
@@ -83,7 +73,7 @@ test('opponent hand requires current viewer permission even while presentation r
     gameStateId: 5,
     gameObjects: [101, 102].map((instanceId) => ({
       instanceId,
-      type: GAME_OBJECT_TYPE_CARD,
+      type: GameObjectType.Card,
       zoneId: 32,
       ownerSeatId: 2,
       controllerSeatId: 2,
@@ -94,11 +84,11 @@ test('opponent hand requires current viewer permission even while presentation r
   expect(buildBoardProjection(concealed, new Map(), false).opponent?.handCount).toBe(4)
   expect(concealed.tables.objects.get(101)?.grpId).toBeUndefined()
   const restored = applyGsm(withdrawn, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 4,
     players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
     zones: [
-      { zoneId: 32, type: ZONE_HAND, ownerSeatId: 2, objectInstanceIds: [101, 102, 103, 104] },
+      { zoneId: 32, type: ZoneType.Hand, ownerSeatId: 2, objectInstanceIds: [101, 102, 103, 104] },
     ],
   })
   expect(buildBoardProjection(restored, new Map(), false).opponentHand).toEqual([])
@@ -110,18 +100,18 @@ test('opponent hand requires current viewer permission even while presentation r
 
 test('reports the current raw stack while card presentation trails', () => {
   const shown = applyGsm(EMPTY_GAME_STATE, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 1,
-    zones: [{ zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [] }],
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [] }],
   })
   const current = applyGsm(shown, {
     gameStateId: 2,
-    zones: [{ zoneId: 40, type: ZONE_STACK, ownerSeatId: 0, objectInstanceIds: [] }],
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [] }],
     gameObjects: [
       {
         instanceId: 300,
         grpId: 900,
-        type: GAME_OBJECT_TYPE_ABILITY,
+        type: GameObjectType.Ability,
         zoneId: 40,
         ownerSeatId: 1,
         controllerSeatId: 1,
@@ -140,14 +130,14 @@ test('reports the current raw stack while card presentation trails', () => {
 
 test('projects the current legal command-zone cast after an instance change', () => {
   const shown = applyGsm(EMPTY_GAME_STATE, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 1,
-    zones: [{ zoneId: 70, type: ZONE_COMMAND, ownerSeatId: 1, objectInstanceIds: [100] }],
+    zones: [{ zoneId: 70, type: ZoneType.Command, ownerSeatId: 1, objectInstanceIds: [100] }],
     gameObjects: [
       {
         instanceId: 100,
         grpId: 900,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 1,
         controllerSeatId: 1,
         zoneId: 70,
@@ -156,12 +146,12 @@ test('projects the current legal command-zone cast after an instance change', ()
   })
   const current = applyGsm(shown, {
     gameStateId: 2,
-    zones: [{ zoneId: 70, type: ZONE_COMMAND, ownerSeatId: 1, objectInstanceIds: [101, 102] }],
+    zones: [{ zoneId: 70, type: ZoneType.Command, ownerSeatId: 1, objectInstanceIds: [101, 102] }],
     gameObjects: [
       {
         instanceId: 101,
         grpId: 900,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 1,
         controllerSeatId: 1,
         zoneId: 71,
@@ -169,7 +159,7 @@ test('projects the current legal command-zone cast after an instance change', ()
       {
         instanceId: 102,
         grpId: 901,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 1,
         controllerSeatId: 1,
         zoneId: 71,
@@ -178,7 +168,9 @@ test('projects the current legal command-zone cast after an instance change', ()
   })
   const withActions = applyActions(current, {
     msgId: 3,
-    actionsAvailableReq: { actions: [{ actionType: ACTION_CAST, instanceId: 101, grpId: 900 }] },
+    actionsAvailableReq: {
+      actions: [{ actionType: ActionType.Cast, instanceId: 101, grpId: 900 }],
+    },
   })
 
   const board = buildBoardProjection(
@@ -194,21 +186,27 @@ test('projects the current legal command-zone cast after an instance change', ()
   expect(board.nonHandActionCards).toHaveLength(1)
   expect(board.nonHandActionCards[0]).toMatchObject({
     card: { instanceId: 101, name: 'Commander' },
-    action: { instanceId: 101, zoneType: ZONE_COMMAND, label: 'Cast Commander from command zone' },
+    action: {
+      instanceId: 101,
+      zoneType: ZoneType.Command,
+      label: 'Cast Commander from command zone',
+    },
   })
   expect(board.commandZone.map((card) => card.instanceId)).toEqual([101, 102])
 })
 
 test('keeps an unavailable commander visible and excludes other command-zone objects when designated', () => {
   const state = applyGsm(EMPTY_GAME_STATE, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 1,
-    zones: [{ zoneId: 70, type: ZONE_COMMAND, ownerSeatId: 0, objectInstanceIds: [100, 101, 200] }],
+    zones: [
+      { zoneId: 70, type: ZoneType.Command, ownerSeatId: 0, objectInstanceIds: [100, 101, 200] },
+    ],
     gameObjects: [
       {
         instanceId: 100,
         grpId: 900,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 1,
         controllerSeatId: 1,
         zoneId: 70,
@@ -216,7 +214,7 @@ test('keeps an unavailable commander visible and excludes other command-zone obj
       {
         instanceId: 101,
         grpId: 901,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 1,
         controllerSeatId: 1,
         zoneId: 70,
@@ -224,7 +222,7 @@ test('keeps an unavailable commander visible and excludes other command-zone obj
       {
         instanceId: 200,
         grpId: 902,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 2,
         controllerSeatId: 2,
         zoneId: 70,
@@ -270,14 +268,14 @@ test('keeps an unavailable commander visible and excludes other command-zone obj
 
 test('removes a cast commander and shows the returned object identity', () => {
   const initial = applyGsm(EMPTY_GAME_STATE, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 1,
-    zones: [{ zoneId: 70, type: ZONE_COMMAND, ownerSeatId: 0, objectInstanceIds: [100] }],
+    zones: [{ zoneId: 70, type: ZoneType.Command, ownerSeatId: 0, objectInstanceIds: [100] }],
     gameObjects: [
       {
         instanceId: 100,
         grpId: 900,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 1,
         controllerSeatId: 1,
         zoneId: 70,
@@ -295,18 +293,18 @@ test('removes a cast commander and shows the returned object identity', () => {
   })
   const cast = applyGsm(initial, {
     gameStateId: 2,
-    zones: [{ zoneId: 70, type: ZONE_COMMAND, ownerSeatId: 0, objectInstanceIds: [] }],
+    zones: [{ zoneId: 70, type: ZoneType.Command, ownerSeatId: 0, objectInstanceIds: [] }],
     diffDeletedInstanceIds: [100],
     diffDeletedPersistentAnnotationIds: [1],
   })
   const returned = applyGsm(cast, {
     gameStateId: 3,
-    zones: [{ zoneId: 70, type: ZONE_COMMAND, ownerSeatId: 0, objectInstanceIds: [300] }],
+    zones: [{ zoneId: 70, type: ZoneType.Command, ownerSeatId: 0, objectInstanceIds: [300] }],
     gameObjects: [
       {
         instanceId: 300,
         grpId: 900,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 1,
         controllerSeatId: 1,
         zoneId: 70,
@@ -335,14 +333,14 @@ test('removes a cast commander and shows the returned object identity', () => {
 
 test('shows dungeon progress as an emblem tile without duplicating the command-zone card', () => {
   const state = applyGsm(EMPTY_GAME_STATE, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 1,
-    zones: [{ zoneId: 70, type: ZONE_COMMAND, ownerSeatId: 0, objectInstanceIds: [401] }],
+    zones: [{ zoneId: 70, type: ZoneType.Command, ownerSeatId: 0, objectInstanceIds: [401] }],
     gameObjects: [
       {
         instanceId: 401,
         grpId: 78769,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 1,
         controllerSeatId: 1,
         zoneId: 70,
@@ -392,14 +390,14 @@ test('projects only the current library top authorized for the viewer', () => {
     [901, { grpId: 901, name: 'Forest' }],
   ])
   const authorized = applyGsm(EMPTY_GAME_STATE, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 1,
-    zones: [{ zoneId: 30, type: ZONE_LIBRARY, ownerSeatId: 1, objectInstanceIds: [100, 101] }],
+    zones: [{ zoneId: 30, type: ZoneType.Library, ownerSeatId: 1, objectInstanceIds: [100, 101] }],
     gameObjects: [
       {
         instanceId: 100,
         grpId: 900,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 1,
         zoneId: 30,
         visibility: 2,
@@ -408,7 +406,7 @@ test('projects only the current library top authorized for the viewer', () => {
       {
         instanceId: 101,
         grpId: 901,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 1,
         zoneId: 30,
         visibility: 3,
@@ -421,24 +419,26 @@ test('projects only the current library top authorized for the viewer', () => {
   })
 
   const playable = applyActions(authorized, {
-    actionsAvailableReq: { actions: [{ actionType: ACTION_CAST, instanceId: 100, grpId: 900 }] },
+    actionsAvailableReq: {
+      actions: [{ actionType: ActionType.Cast, instanceId: 100, grpId: 900 }],
+    },
   })
   expect(buildBoardProjection(playable, meta, false).nonHandActionCards).toMatchObject([
     {
       card: { instanceId: 100 },
-      action: { zoneType: ZONE_LIBRARY, label: 'Cast Command Tower from library' },
+      action: { zoneType: ZoneType.Library, label: 'Cast Command Tower from library' },
     },
   ])
   expect(buildBoardProjection(playable, meta, true).nonHandActionCards).toEqual([])
 
   const drawn = applyGsm(authorized, {
     gameStateId: 2,
-    zones: [{ zoneId: 30, type: ZONE_LIBRARY, ownerSeatId: 1, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 30, type: ZoneType.Library, ownerSeatId: 1, objectInstanceIds: [101] }],
     gameObjects: [
       {
         instanceId: 101,
         grpId: 901,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 1,
         zoneId: 30,
         visibility: 2,
@@ -457,7 +457,7 @@ test('projects only the current library top authorized for the viewer', () => {
       {
         instanceId: 101,
         grpId: 901,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 1,
         zoneId: 30,
         visibility: 3,
@@ -468,14 +468,14 @@ test('projects only the current library top authorized for the viewer', () => {
   expect(buildBoardProjection(permissionRemoved, meta, false).libraryTop).toBeNull()
 
   const wrongViewer = applyGsm(EMPTY_GAME_STATE, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 1,
-    zones: [{ zoneId: 30, type: ZONE_LIBRARY, ownerSeatId: 1, objectInstanceIds: [100] }],
+    zones: [{ zoneId: 30, type: ZoneType.Library, ownerSeatId: 1, objectInstanceIds: [100] }],
     gameObjects: [
       {
         instanceId: 100,
         grpId: 900,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         ownerSeatId: 1,
         zoneId: 30,
         visibility: 2,
@@ -495,20 +495,20 @@ test("projects the opponent's library top only while it is revealed to the viewe
   const library = (top: number) => ({
     instanceId: top,
     grpId: top + 800,
-    type: GAME_OBJECT_TYPE_CARD,
+    type: GameObjectType.Card,
     ownerSeatId: 2,
     zoneId: 31,
   })
   const hidden = applyGsm(EMPTY_GAME_STATE, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 1,
     players: [
       { systemSeatNumber: 1, lifeTotal: 20 },
       { systemSeatNumber: 2, lifeTotal: 20 },
     ],
     zones: [
-      { zoneId: 30, type: ZONE_LIBRARY, ownerSeatId: 1, objectInstanceIds: [102] },
-      { zoneId: 31, type: ZONE_LIBRARY, ownerSeatId: 2, objectInstanceIds: [100, 101] },
+      { zoneId: 30, type: ZoneType.Library, ownerSeatId: 1, objectInstanceIds: [102] },
+      { zoneId: 31, type: ZoneType.Library, ownerSeatId: 2, objectInstanceIds: [100, 101] },
     ],
     gameObjects: [
       { ...library(102), ownerSeatId: 1, zoneId: 30, visibility: 2, viewers: [1] },
@@ -532,7 +532,7 @@ test("projects the opponent's library top only while it is revealed to the viewe
 
   const drawn = applyGsm(revealed, {
     gameStateId: 3,
-    zones: [{ zoneId: 31, type: ZONE_LIBRARY, ownerSeatId: 2, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 31, type: ZoneType.Library, ownerSeatId: 2, objectInstanceIds: [101] }],
     gameObjects: [{ ...library(101), visibility: 2, viewers: [1] }],
   })
   expect(buildBoardProjection(drawn, meta, false).opponentLibraryTop).toMatchObject({
@@ -551,16 +551,18 @@ test('control changes move one permanent between battlefields without hiding a d
   const permanent = {
     instanceId: 100,
     grpId: 900,
-    type: GAME_OBJECT_TYPE_CARD,
+    type: GameObjectType.Card,
     zoneId: 20,
     ownerSeatId: 2,
     controllerSeatId: 2,
   }
   let state = applyGsm(EMPTY_GAME_STATE, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 1,
     players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
-    zones: [{ zoneId: 20, type: ZONE_BATTLEFIELD, ownerSeatId: 0, objectInstanceIds: [100, 101] }],
+    zones: [
+      { zoneId: 20, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [100, 101] },
+    ],
     gameObjects: [
       permanent,
       { ...permanent, instanceId: 101, ownerSeatId: 1, controllerSeatId: 1 },
@@ -585,11 +587,11 @@ test('control changes move one permanent between battlefields without hiding a d
 test('phased-out actions cannot shift an adjacent public-zone action card', () => {
   const state = applyActions(
     applyGsm(EMPTY_GAME_STATE, {
-      type: GAME_STATE_TYPE_FULL,
+      type: GameStateType.Full,
       gameStateId: 1,
       zones: [
-        { zoneId: 28, type: ZONE_BATTLEFIELD, objectInstanceIds: [442] },
-        { zoneId: 70, type: ZONE_COMMAND, ownerSeatId: 1, objectInstanceIds: [443] },
+        { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [442] },
+        { zoneId: 70, type: ZoneType.Command, ownerSeatId: 1, objectInstanceIds: [443] },
       ],
       gameObjects: [
         { instanceId: 442, grpId: 901, zoneId: 12, ownerSeatId: 1, controllerSeatId: 1 },
@@ -599,8 +601,8 @@ test('phased-out actions cannot shift an adjacent public-zone action card', () =
     {
       actionsAvailableReq: {
         actions: [
-          { actionType: ACTION_CAST, instanceId: 442, grpId: 901 },
-          { actionType: ACTION_CAST, instanceId: 443, grpId: 902 },
+          { actionType: ActionType.Cast, instanceId: 442, grpId: 901 },
+          { actionType: ActionType.Cast, instanceId: 443, grpId: 902 },
         ],
       },
     },
@@ -620,19 +622,19 @@ test('phased-out actions cannot shift an adjacent public-zone action card', () =
 
 test('a controlled opponent hand card with an offered action joins the non-hand actions', () => {
   const state = applyGsm(EMPTY_GAME_STATE, {
-    type: GAME_STATE_TYPE_FULL,
+    type: GameStateType.Full,
     gameStateId: 1,
     players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
     zones: [
-      { zoneId: 31, type: ZONE_HAND, ownerSeatId: 1, objectInstanceIds: [10] },
-      { zoneId: 35, type: ZONE_HAND, ownerSeatId: 2, objectInstanceIds: [20, 21] },
+      { zoneId: 31, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [10] },
+      { zoneId: 35, type: ZoneType.Hand, ownerSeatId: 2, objectInstanceIds: [20, 21] },
     ],
     gameObjects: [
-      { instanceId: 10, grpId: 600, type: GAME_OBJECT_TYPE_CARD, zoneId: 31, ownerSeatId: 1 },
+      { instanceId: 10, grpId: 600, type: GameObjectType.Card, zoneId: 31, ownerSeatId: 1 },
       ...[20, 21].map((instanceId) => ({
         instanceId,
         grpId: 600 + instanceId,
-        type: GAME_OBJECT_TYPE_CARD,
+        type: GameObjectType.Card,
         zoneId: 35,
         ownerSeatId: 2,
         controllerSeatId: 2,
@@ -650,15 +652,15 @@ test('a controlled opponent hand card with an offered action joins the non-hand 
     msgId: 2,
     actionsAvailableReq: {
       actions: [
-        { actionType: ACTION_CAST, instanceId: 10, grpId: 600 },
-        { actionType: ACTION_CAST, instanceId: 20, grpId: 620 },
+        { actionType: ActionType.Cast, instanceId: 10, grpId: 600 },
+        { actionType: ActionType.Cast, instanceId: 20, grpId: 620 },
       ],
     },
   })
 
   const board = buildBoardProjection(withActions, meta, false)
   expect(board.nonHandActionCards.map(({ card }) => card.instanceId)).toEqual([20])
-  expect(board.nonHandActionCards[0]?.action.zoneType).toBe(ZONE_HAND)
+  expect(board.nonHandActionCards[0]?.action.zoneType).toBe(ZoneType.Hand)
   expect(board.hand.map((card) => card.instanceId)).toEqual([10])
 
   const noActions = applyActions(state, { msgId: 3, actionsAvailableReq: { actions: [] } })

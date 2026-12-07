@@ -1,6 +1,6 @@
 // Keeps one pull request that moves the `leyline` submodule to Leyline main, so
 // Web CI tests each new Leyline main commit before the release pin bump. The pin
-// commit also carries the GRE descriptor regenerated from that Leyline's proto.
+// commit also carries the GRE descriptor and types regenerated from that Leyline's proto.
 // The updater owns the pin branch only while the branch holds exactly its own
 // single commit on top of main; any other commit makes it leave the branch alone.
 
@@ -9,8 +9,9 @@ import {
   RENAME_MAP,
   UPSTREAM_PROTO_DIR,
   UPSTREAM_PROTO_FILE,
-  descriptorJson,
+  generatedFiles,
 } from '../build/gre-descriptor.mjs'
+import { TYPES_PATH } from '../build/gre-types.mjs'
 
 export const PIN_BRANCH = 'automation/leyline-pin'
 export const UPDATER = 'github-actions[bot]'
@@ -28,9 +29,9 @@ async function fileAt(github, repo, path, ref) {
   return Buffer.from(data.content, 'base64').toString('utf8')
 }
 
-// The descriptor for Leyline `target`: its rename map applied to the upstream
+// The generated GRE files for Leyline `target`: its rename map applied to the upstream
 // proto its `proto/upstream` submodule pins, as `gre:proto` does locally.
-export async function leylineDescriptor(github, protobuf, target) {
+export async function leylineGeneratedFiles(github, protobuf, target) {
   const { data: upstream } = await github.rest.repos.getContent({
     ...LEYLINE,
     path: UPSTREAM_PROTO_DIR,
@@ -44,7 +45,7 @@ export async function leylineDescriptor(github, protobuf, target) {
     fileAt(github, { owner: source[1], repo: source[2] }, UPSTREAM_PROTO_FILE, upstream.sha),
     fileAt(github, LEYLINE, RENAME_MAP, target),
   ])
-  return descriptorJson(protobuf, proto, renameMap)
+  return generatedFiles(protobuf, proto, renameMap)
 }
 
 export function pinTitle(target) {
@@ -98,7 +99,7 @@ export function pinBody({ from, target, mainSha, pulls, direct, truncated }) {
   return [
     '## What changes',
     '',
-    `Brings Forge Web to Leyline main \`${short(target)}\` from \`${short(from)}\`, with \`${DESCRIPTOR_PATH}\` regenerated from that Leyline's proto. Leyline changes in this range:`,
+    `Brings Forge Web to Leyline main \`${short(target)}\` from \`${short(from)}\`, with the GRE descriptor and types (\`${DESCRIPTOR_PATH}\`, \`${TYPES_PATH}\`) regenerated from that Leyline's proto. Leyline changes in this range:`,
     '',
     ...(changes.length ? changes : ['- No commits found in the range.']),
     '',
@@ -107,7 +108,7 @@ export function pinBody({ from, target, mainSha, pulls, direct, truncated }) {
     '## Evidence',
     '',
     `- Claim: Web CI on this head runs Forge Web main \`${short(mainSha)}\` against Leyline \`${short(target)}\`.`,
-    '- Regression: the regressions are in the Leyline pull requests above; this change only moves the pin and regenerates the descriptor from it.',
+    '- Regression: the regressions are in the Leyline pull requests above; this change only moves the pin and regenerates the descriptor and types from it.',
     `- Heads: Browser runtime CI on this pull request runs Leyline \`${target}\`.`,
     '- Not verified: Web desktop play at this exact pin.',
     '',
@@ -290,13 +291,13 @@ export async function updatePin(github, context, core, protobuf) {
   // Rebuilding from main keeps workflow files identical to main, which the job
   // token may push, and tests the latest Forge Web against the new pin.
   const rebuild = async () => {
-    const descriptor = await leylineDescriptor(github, protobuf, target)
+    const generated = await leylineGeneratedFiles(github, protobuf, target)
     const { data: tree } = await github.rest.git.createTree({
       ...repo,
       base_tree: main.commit.commit.tree.sha,
       tree: [
         { path: 'leyline', mode: '160000', type: 'commit', sha: target },
-        { path: DESCRIPTOR_PATH, mode: '100644', type: 'blob', content: descriptor },
+        ...generated.map(({ path, content }) => ({ path, mode: '100644', type: 'blob', content })),
       ],
     })
     const { data: commit } = await github.rest.git.createCommit({

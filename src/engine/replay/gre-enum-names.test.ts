@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { greNormalizer } from './gre-enum-names'
 import { parseTranscriptBundle, transcriptFrames } from './gre-transcript'
-import { GAME_STATE_TYPE_FULL } from '@engine/state/gre-state'
+import { GameStateType } from '@engine/generated/gre'
 
 const BUNDLE_PATH = 'public/replays/green-stompy-v-red-burn-v1.greplay.json'
 
@@ -19,7 +19,7 @@ test('a type-name-prefixed enum resolves to the same number as the bare name', a
 
   expect(prefixed.misses).toEqual([])
   expect(bare.misses).toEqual([])
-  expect(prefixed.message['type']).toBe(GAME_STATE_TYPE_FULL)
+  expect(prefixed.message['type']).toBe(GameStateType.Full)
   expect(prefixed.message).toEqual(bare.message)
 })
 
