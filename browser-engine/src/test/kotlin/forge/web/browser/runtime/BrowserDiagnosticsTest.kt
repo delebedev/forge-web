@@ -1,6 +1,7 @@
 package forge.web.browser.runtime
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -35,5 +36,20 @@ class BrowserDiagnosticsTest {
             thread.join(2_000)
         }
         assertFalse(Json.parseToJsonElement(BrowserDiagnostics.snapshot()).jsonObject.containsKey("receiveElapsedMs"))
+    }
+
+    @Test
+    fun `heap figures are null where the heap cannot be measured`() {
+        BrowserRuntime.heapMeasurable = false
+        try {
+            for (report in listOf(BrowserDiagnostics.snapshot(), BrowserRuntime.memory())) {
+                val json = Json.parseToJsonElement(report).jsonObject
+                for (field in listOf("heapUsed", "heapTotal", "heapMax")) {
+                    assertEquals(JsonNull, json.getValue(field), "$field in $report")
+                }
+            }
+        } finally {
+            BrowserRuntime.heapMeasurable = true
+        }
     }
 }

@@ -239,7 +239,7 @@ object BrowserRuntime {
 
     /**
      * Both seats are played by the AI and the connected client only watches. The product does not offer it;
-     * the Wasm parity gate and its Node harness use it to play whole games without a scripted player.
+     * the Wasm module's Node harness uses it to play whole games without a scripted player.
      */
     private const val AI_VS_AI = "ai-vs-ai"
 

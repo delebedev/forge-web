@@ -126,7 +126,9 @@ that speaks the protocol in `worker/engine-worker-common.js`:
   Wasm, absent for CheerpJ). Each time the engine cuts a decision off, the
   worker posts `ai-timeout` `{ decision, seconds, matchId }`, where `matchId` is
   the match `start` is launching, else the active one. The host counts only the
-  expiries of its current attempt's match.
+  expiries of its current attempt's match. The Wasm module accepts the limit
+  but does not enforce it yet, so it has no effect there and the module posts
+  no `ai-timeout` (see "AI limit" under the module interface).
 - Timeouts: `initialize` has the runtime's own deadline (`ENGINE_RUNTIMES` in
   `src/engine/worker/browser-runtime.ts`): 180 s for CheerpJ and, provisionally,
   60 s for Wasm, so a hung Wasm start falls back quickly. The Wasm figure will be
@@ -138,12 +140,13 @@ that speaks the protocol in `worker/engine-worker-common.js`:
   state a `send` emits restarts its 60 s. Heartbeats go out every 10 s during a
   match and fail it after 60 s unanswered, and the board fails after 180 s
   without a new state while the player has nothing to do. Heartbeat replies
-  need the worker's event loop, so the engine must yield to it between AI
-  decisions and at least every 60 s, even when one decision takes 10 s or more.
-  The Wasm module runs on the worker's own thread and yields whenever an
-  engine thread waits, so an AI decision holds the event loop for as long as
-  it computes. The module does not yet enforce the 15 s limit (see "AI limit"
-  under the module interface), so the heartbeat is the safety net for a long
+  need the worker's event loop, so the engine must yield to it at least every
+  60 s, even when one AI decision takes 10 s or more. The Wasm module runs on
+  the worker's own thread. It yields when an engine thread waits, and on every
+  30th frame once a thread has run for 100 ms; an AI decision that emits no
+  frame holds the event loop until it ends (see "Yielding" under the module
+  interface). Bounding that at 15 s is the target of the AI-limit work, not
+  current behavior, so for now the heartbeat is the safety net for a long
   decision. A `failure-diagnostic` that arrives during such a decision may be
   recorded as timed out.
   `failure-diagnostic` must answer within 1 s or is recorded as timed out.
@@ -191,8 +194,8 @@ aiTimeoutSeconds)`, `receive(payload)`, `receiveSilently(payload)`,
 answers a JS boolean: `receive` and `receiveSilently` answer `"ok"` and `close`
 answers `"closed"`, as `BrowserRuntime` does, and each answers `""` on failure. `start` also accepts
 the game type `ai-vs-ai`, in which both seats are AI players and the connected
-client only watches. The product does not offer it; the parity gate and the
-Node harness use it, and such a match sends no `result` and ends with its
+client only watches. The product does not offer it; the Node harness
+(`bun run engine:wasm-play`) uses it, and such a match sends no `result` and ends with its
 `MatchCompleted` frame. `memory()` and `failureDiagnostic()` answer
 `heapUsed`, `heapTotal` and `heapMax` as `null`: the JS engine owns the
 module's heap and the module cannot measure it, so the host measures memory

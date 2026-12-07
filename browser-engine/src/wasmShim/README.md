@@ -6,15 +6,15 @@ compiled only into the module; the JVM and CheerpJ builds never see them.
 The rule for every replacement is the JDK's observable behavior, above all
 iteration order, because a different order changes which card the AI picks and
 therefore every later frame. A parity gate that replays the same games on the
-JVM and in the module is what proves it.
+JVM and in the module, to prove it, is planned and not yet in the repository.
 
 ## Transformer and reflection
 
 | Class | Reason |
 |---|---|
-| `forge.web.wasm.shim.ShimTransformer` | TeaVM resource transformer. It replaces class-library classes listed under *Replaced* below. It also redirects JDK calls TeaVM lacks to `Shim` and retypes `ConcurrentHashMap.KeySetView` as `Set`. It patches `TRandom.nextInt(int)` and `TArrays.sort(Object[])` to the JDK algorithms, and makes `Fiber` grow its stacks without `Arrays.copyOf`. Finally, it works around a TeaVM vtable bug for `KeywordInstance.getTitle`. |
+| `forge.web.wasm.shim.ShimTransformer` | TeaVM resource transformer. It replaces class-library classes listed under *Replaced* below. It also redirects JDK calls TeaVM lacks to `Shim` and retypes `ConcurrentHashMap.KeySetView` as `Set`. It patches `TRandom.nextInt(int)` and `TArrays.sort(Object[])` to the JDK algorithms, and makes `Fiber` grow its stacks without `Arrays.copyOf`. It reads every `Character.UnicodeBlock` constant as null and turns `UnicodeBlock.equals` into `Object.equals`. Finally, it works around a TeaVM vtable bug for `KeywordInstance.getTitle`. |
 | `forge.web.wasm.shim.ForgeReflection` | Reflection list. Forge creates effects, AI logic, triggers, replacements and keywords by constructor reflection. Guava's EventBus finds `@Subscribe` methods by reflection. Leyline uses a dynamic proxy for `IGuiGame` and reads keyword ability ids from public fields. A class missing here fails at run time, not at compile time. |
-| `Shim` | Static stand-ins for JDK methods TeaVM lacks or implements incompletely, which the transformer redirects to it: `Runtime.maxMemory`, `File.toPath`, `Files.readString`, `System.getenv`, `Collections.emptyNavigableMap`, `Spliterators.emptySpliterator`, `ConcurrentHashMap.newKeySet`, `Package.getImplementationVersion`, `Class.isAnonymousClass`, both `Character.UnicodeBlock.of` overloads, and `Thread.join(long)` and `Thread.stop`, which do nothing because futures run inline. |
+| `Shim` | Static stand-ins for JDK methods TeaVM lacks or implements incompletely, which the transformer redirects to it: `Runtime.maxMemory`, `File.toPath`, `Files.readString`, `System.getenv`, `Collections.emptyNavigableMap` (a mutable `TreeMap`), `Spliterators.emptySpliterator`, `ConcurrentHashMap.newKeySet`, `Package.getImplementationVersion` (always null), `Class.isAnonymousClass` (judged from the class name), both `Character.UnicodeBlock.of` overloads, and `Thread.join(long)` and `Thread.stop`, which do nothing because futures run inline. |
 | `openjdk/JdkSort`, `TimSort`, `ComparableTimSort` | The JDK's TimSort, because TeaVM's merge sort orders elements under contract-breaking comparators differently. The two sorts are OpenJDK sources under GPLv2 with the Classpath Exception; see `openjdk/NOTICE.md`. |
 | `RandomTemplate` | Source of the JDK's `Random.nextInt(int)` body; TeaVM's inherited algorithm draws different numbers from the same seed. |
 | `FiberGrow` | `Arrays.copyOf` for `Fiber`. Once `copyOf` can suspend, `Fiber.push` recurses into itself. |
