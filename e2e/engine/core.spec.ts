@@ -7,6 +7,10 @@ import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import type { BrowserRelease } from '../../src/engine/worker/browser-release'
 import { ENGINE_WORKER } from '../support/engine-worker'
+import { requestedEngineRuntime } from '../../scripts/lib/engine-qualification'
+
+/** These journeys block or inspect CheerpJ's own files; a forced Wasm run never loads them. */
+const wasmForced = requestedEngineRuntime() === 'wasm'
 
 async function authenticate(page: Page): Promise<void> {
   const email = `browser-engine-${Date.now()}@example.test`
@@ -213,6 +217,14 @@ test('an initializing browser game can be cancelled without leaving a stale matc
 
 for (const fault of ['release', 'runtime', 'worker'] as const) {
   test(`a blocked ${fault} offers a retry`, async ({ page, context }, info) => {
+    test.skip(
+      wasmForced && fault === 'runtime',
+      'Blocks the CheerpJ loader, which Wasm does not load; Wasm counterpart: a blocked module or loader',
+    )
+    test.skip(
+      wasmForced && fault === 'worker',
+      'Blocks engine-worker.js, which Wasm does not load; Wasm counterpart: a blocked engine-wasm-worker.js',
+    )
     await authenticate(page)
     if (fault === 'release') {
       await context.route('**/browser-engine/release.json', (route) =>
@@ -242,6 +254,10 @@ for (const fault of ['release', 'runtime', 'worker'] as const) {
 }
 
 test('browser worker and release assets bypass stale cached URLs', async ({ page, context }) => {
+  test.skip(
+    wasmForced,
+    'Checks CheerpJ worker and preload addresses; Wasm counterpart: stale cached module addresses',
+  )
   await authenticate(page)
   await context.route('https://cjrtnc.leaningtech.com/4.3/loader.js', (route) =>
     route.fulfill({ contentType: 'application/javascript', body: '' }),
