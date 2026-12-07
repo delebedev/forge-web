@@ -13,3 +13,11 @@ for one that breaks it (one that is not transitive, for example), and Forge has
 such comparators. A different order changes which card the AI picks.
 `JdkSort` (ours) is the entry point the shim transformer patches into TeaVM's
 `Arrays.sort(Object[]...)` overloads.
+
+`RandomTemplate` (one package up, ours) carries the body of
+`java.util.Random.nextInt(int)` as that method's API documentation specifies
+it, so that the module draws the same numbers from a seed as the JVM. It falls
+under the same OpenJDK licence.
+
+The repository's root `NOTICE` lists these works with the other third-party
+ones.

@@ -42,6 +42,21 @@ Kenney Casino Audio 1.1 and Interface Sounds 1.0: CC0.
   public/sounds/kenney/interface-license.txt
   Cue mapping: docs/board-sounds.md.
 
+Browser engine, Wasm build
+--------------------------
+TeaVM: https://teavm.org
+  Apache License 2.0. Compiles the engine to WebAssembly; its class library is
+  compiled into the module. Class-library files replaced or added under
+  browser-engine/src/wasmShim/java/org/teavm/classlib keep TeaVM's headers
+  where they derive from it.
+OpenJDK: https://openjdk.org
+  GNU General Public License, version 2 only, with the Classpath Exception.
+  java.util.TimSort and java.util.ComparableTimSort from OpenJDK 17, unmodified
+  apart from package and imports, under their original headers, so that the
+  module sorts as the JVM does. The body of java.util.Random.nextInt(int), as
+  its API documentation specifies it, is used for the same reason. See
+  browser-engine/src/wasmShim/java/forge/web/wasm/shim/openjdk/NOTICE.md.
+
 Other dependencies and hosted runtime
 -------------------------------------
 React, React DOM, Base UI, Sentry, and Zod: MIT.
