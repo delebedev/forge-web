@@ -13,6 +13,12 @@ test(`emblem persists, inspects and resolves after its creator dies`, async ({ p
   })
   await authenticateShell(page)
   const scenario = loadAcceptanceSuite('emblems').scenarios[0]!
+  // Phase boundaries by step content, so added prompt steps in the scenario do not shift them.
+  const { steps } = scenario
+  const murder = steps.findIndex((step) => step['cast'] === 'Murder')
+  const shock = steps.findIndex((step) => step['cast'] === 'Shock')
+  const emblemTarget = steps.findIndex((step, index) => index > shock && 'pass_until' in step) + 1
+  expect([murder, shock, emblemTarget].every((index) => index > 0)).toBe(true)
 
   const text = readFileSync(`leyline/data/puzzles/${scenario.puzzle}.pzl`, 'utf8')
   await page.route('**/api/puzzles/emblem-persistence', (route) =>
@@ -26,7 +32,7 @@ test(`emblem persists, inspects and resolves after its creator dies`, async ({ p
   ).toBeVisible({ timeout: 240_000 })
 
   await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'on')
-  await runGreAcceptanceSteps(page, { steps: scenario.steps.slice(0, 3) })
+  await runGreAcceptanceSteps(page, { steps: steps.slice(0, murder) })
   const tile = page.getByRole('button', {
     name: 'Your emblem: Sephiroth, One-Winged Angel',
     exact: true,
@@ -40,7 +46,7 @@ test(`emblem persists, inspects and resolves after its creator dies`, async ({ p
       timeout: 30_000,
     })
     .toBeGreaterThan(0)
-  await runGreAcceptanceSteps(page, { steps: scenario.steps.slice(3, 9) })
+  await runGreAcceptanceSteps(page, { steps: steps.slice(murder, shock) })
   await expect(
     page.locator('[data-zone="battlefield"] [data-card="Sephiroth, One-Winged Angel"]'),
   ).toHaveCount(0)
@@ -57,7 +63,7 @@ test(`emblem persists, inspects and resolves after its creator dies`, async ({ p
   await expect(tile).toHaveAttribute('data-instance-id', identity!)
   await page.screenshot({ path: info.outputPath(`persistent-emblem.png`) })
   await page.getByRole('button', { name: 'Board options', exact: true }).focus()
-  await runGreAcceptanceSteps(page, { steps: scenario.steps.slice(9, 12) })
+  await runGreAcceptanceSteps(page, { steps: steps.slice(shock, emblemTarget) })
   const stack = page.getByRole('complementary', { name: 'Stack', exact: true })
   await expect(stack).toContainText('Emblem ability')
   await expect(stack).toContainText(effect)
@@ -69,7 +75,7 @@ test(`emblem persists, inspects and resolves after its creator dies`, async ({ p
   ).toBeVisible()
   await expect(stack.locator(`[data-instance-id="${identity}"]`)).toBeVisible()
   await page.screenshot({ path: info.outputPath(`emblem-trigger.png`) })
-  await runGreAcceptanceSteps(page, { steps: scenario.steps.slice(12) })
+  await runGreAcceptanceSteps(page, { steps: steps.slice(emblemTarget) })
   await expect(page.getByRole('heading', { name: 'Victory', exact: true }).first()).toBeVisible()
   await expect(tile).toBeVisible()
   await page.screenshot({ path: info.outputPath(`emblem-victory.png`) })
