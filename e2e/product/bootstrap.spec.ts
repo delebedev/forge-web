@@ -3,6 +3,39 @@ import { expect, test } from '@playwright/test'
 
 test.use({ baseURL: `http://127.0.0.1:${managedPorts({ preview: 15164 }).preview}` })
 
+test('a rendering crash shows a recovery screen that reloads the app', async ({
+  page,
+}, testInfo) => {
+  // The next DOM removal React makes fails, as it does when something outside the app has
+  // already moved the node; the root error boundary must then show a way back.
+  await page.addInitScript(() => {
+    const removeChild = Node.prototype.removeChild
+    Node.prototype.removeChild = function <T extends Node>(this: Node, child: T): T {
+      if ((window as { __failNextRemoval?: boolean }).__failNextRemoval) {
+        ;(window as { __failNextRemoval?: boolean }).__failNextRemoval = false
+        throw new DOMException(
+          'The node to be removed is not a child of this node.',
+          'NotFoundError',
+        )
+      }
+      return removeChild.call(this, child) as T
+    }
+  })
+  await page.goto('/about')
+  const home = page.locator('a[href="/"]').first()
+  await expect(home).toBeVisible()
+  await page.evaluate(() => {
+    ;(window as { __failNextRemoval?: boolean }).__failNextRemoval = true
+  })
+  await home.click()
+
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('app-crash-recovery.png') })
+  await page.getByRole('button', { name: 'Reload page', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Play your next game.' })).toBeVisible()
+})
+
 for (const extension of ['js', 'css']) {
   test(`built application recovers from failed ${extension} preload on explicit refresh`, async ({
     page,

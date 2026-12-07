@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider, installRoutes } from '@shared/router'
 import { resolveRoute } from './routes'
 import { ShellRoot } from './ShellRoot'
+import { AppCrashRecovery } from './AppCrashRecovery'
 import { WhatsNewProvider } from '@features/whats-new/WhatsNewController'
 
 installRoutes(resolveRoute)
@@ -15,7 +16,7 @@ export function mountApp(target: HTMLElement): void {
   updateReportingContext()
   greStore.subscribe(updateReportingContext)
   createRoot(target).render(
-    <ErrorBoundary fallback={<></>}>
+    <ErrorBoundary fallback={<AppCrashRecovery />}>
       <RouterProvider>
         <WhatsNewProvider>
           <ShellRoot />
