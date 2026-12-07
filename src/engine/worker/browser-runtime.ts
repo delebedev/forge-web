@@ -28,7 +28,22 @@ export type EngineRuntimeRelease = {
   runtimes?: Partial<Record<EngineRuntime, EngineRuntimeEntry>>
 }
 
-export type EngineRuntimeSelection = {
+/** What the page knows about a runtime regardless of the release. */
+export type EngineRuntimeDescriptor = {
+  /** How long the worker may take to answer `initialize` before the start fails or falls back. */
+  initializationTimeoutMs: number
+}
+
+/**
+ * CheerpJ keeps the deadline it has always had. Wasm's is provisional: short enough that a hung
+ * start falls back to CheerpJ quickly, to be tuned from measured start times.
+ */
+export const ENGINE_RUNTIMES: Record<EngineRuntime, EngineRuntimeDescriptor> = {
+  cheerpj: { initializationTimeoutMs: 180_000 },
+  wasm: { initializationTimeoutMs: 60_000 },
+}
+
+export type EngineRuntimeSelection = EngineRuntimeDescriptor & {
   runtime: EngineRuntime
   entry: EngineRuntimeEntry
   /** Chosen by the internal override; a forced runtime never falls back. */
@@ -152,6 +167,7 @@ export function engineRuntimeOverride(
 
 type EngineRuntimePolicyOptions = {
   defaultRuntime?: EngineRuntime
+  descriptors?: Record<EngineRuntime, EngineRuntimeDescriptor>
   override?: () => EngineRuntime | null
   wasmSupported?: () => boolean
 }
@@ -161,6 +177,7 @@ export class EngineRuntimePolicy {
   private readonly defaultRuntime: EngineRuntime
   private readonly override: () => EngineRuntime | null
   private readonly wasmSupported: () => boolean
+  private readonly descriptors: Record<EngineRuntime, EngineRuntimeDescriptor>
   private supported: boolean | null = null
   private wasmFailures = 0
   private fellBack = false
@@ -169,7 +186,9 @@ export class EngineRuntimePolicy {
     defaultRuntime = DEFAULT_ENGINE_RUNTIME,
     override = engineRuntimeOverride,
     wasmSupported = wasmEngineSupported,
+    descriptors = ENGINE_RUNTIMES,
   }: EngineRuntimePolicyOptions = {}) {
+    this.descriptors = descriptors
     this.defaultRuntime = defaultRuntime
     this.override = override
     this.wasmSupported = wasmSupported
@@ -181,17 +200,22 @@ export class EngineRuntimePolicy {
    */
   select(release: EngineRuntimeRelease): EngineRuntimeSelection {
     const forced = this.override()
-    const cheerpj = { runtime: 'cheerpj' as const, entry: runtimeEntry(release, 'cheerpj')! }
     const wasm = runtimeEntry(release, 'wasm')
+    const choose = (runtime: EngineRuntime, entry: EngineRuntimeEntry, isForced: boolean) => ({
+      ...this.descriptors[runtime],
+      runtime,
+      entry,
+      forced: isForced,
+    })
+    const cheerpj = (isForced: boolean) =>
+      choose('cheerpj', runtimeEntry(release, 'cheerpj')!, isForced)
     if (forced) {
-      return forced === 'wasm' && wasm
-        ? { runtime: 'wasm', entry: wasm, forced: true }
-        : { ...cheerpj, forced: forced === 'cheerpj' }
+      return forced === 'wasm' && wasm ? choose('wasm', wasm, true) : cheerpj(forced === 'cheerpj')
     }
     if (this.defaultRuntime === 'wasm' && wasm && !this.fellBack && this.capable()) {
-      return { runtime: 'wasm', entry: wasm, forced: false }
+      return choose('wasm', wasm, false)
     }
-    return { ...cheerpj, forced: false }
+    return cheerpj(false)
   }
 
   /** Whether a failed start on this selection retries on CheerpJ. */

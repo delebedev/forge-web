@@ -2,6 +2,12 @@ import { readFileSync } from 'node:fs'
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test'
 
 import { managedPorts } from './scripts/lib/playwright-ports'
+import {
+  assertEngineRuntimeShipped,
+  engineRuntimeStorageState,
+  requestedEngineBrowser,
+  requestedEngineRuntime,
+} from './scripts/lib/engine-qualification'
 
 const suite = process.env['FORGE_WEB_PLAYWRIGHT_SUITE']
 
@@ -211,6 +217,46 @@ const engineBase = makeSmokeConfig({
   webPort: 15193,
 })
 
+const engineBenchBase = makeSmokeConfig({
+  name: 'engine-bench',
+  testMatch: /engine\/benchmark\.bench\.ts/,
+  timeout: 1_800_000,
+  frontendPort: 15195,
+  webPort: 15196,
+})
+
+/**
+ * The engine journeys run in Chrome unless `FORGE_WEB_ENGINE_BROWSER` names Chromium, Firefox or
+ * WebKit; `FORGE_WEB_ENGINE_RUNTIME` forces the runtime through the device override.
+ */
+function engineProject(base: PlaywrightTestConfig) {
+  const runtime = requestedEngineRuntime()
+  if (suite === 'engine' || suite === 'engine-bench') {
+    assertEngineRuntimeShipped('public/browser-engine/release.json', runtime)
+  }
+  const browser = process.env['FORGE_WEB_ENGINE_BROWSER'] ? requestedEngineBrowser() : 'chrome'
+  return {
+    name: browser,
+    use: {
+      ...(browser === 'chrome' || browser === 'chromium'
+        ? {
+            browserName: 'chromium' as const,
+            channel: browser,
+            launchOptions: {
+              args: ['--host-resolver-rules=MAP forgeweb.app 127.0.0.1'],
+            },
+          }
+        : { browserName: browser }),
+      ...(runtime
+        ? { storageState: engineRuntimeStorageState(String(base.use!.baseURL), runtime) }
+        : {}),
+      viewport: { width: 1280, height: 720 },
+      deviceScaleFactor: 1,
+      video: process.env['BROWSER_ENGINE_VIDEO'] === '1' ? ('on' as const) : ('off' as const),
+    },
+  }
+}
+
 const transportPort = managedPorts(
   { frontend: 15182 },
   suite === 'transport' ? process.env : {},
@@ -330,21 +376,13 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
     ...engineBase,
     outputDir: process.env['BROWSER_ENGINE_OUTPUT_DIR'],
     preserveOutput: 'always',
-    projects: [
-      {
-        name: 'chrome',
-        use: {
-          browserName: 'chromium',
-          channel: 'chrome',
-          launchOptions: {
-            args: ['--host-resolver-rules=MAP forgeweb.app 127.0.0.1'],
-          },
-          viewport: { width: 1280, height: 720 },
-          deviceScaleFactor: 1,
-          video: process.env['BROWSER_ENGINE_VIDEO'] === '1' ? 'on' : 'off',
-        },
-      },
-    ],
+    projects: [engineProject(engineBase)],
+  }),
+  'engine-bench': defineConfig({
+    ...engineBenchBase,
+    workers: 1,
+    outputDir: process.env['BROWSER_ENGINE_OUTPUT_DIR'],
+    projects: [engineProject(engineBenchBase)],
   }),
 }
 

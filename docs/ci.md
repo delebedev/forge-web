@@ -42,6 +42,15 @@ frontend distribution for the generated
 saved-puzzle read/play/rating journey and one bundled combat puzzle. The complete bundled challenge
 sweep and the browser-engine specs under `e2e/engine/` are local helpers.
 
+Engine qualification (`.github/workflows/engine-qualification.yml`) is a manual
+workflow and never a required check. Dispatch it with a browser (Chromium,
+Firefox or WebKit), an engine runtime (CheerpJ, Wasm or the build's choice) and
+a lane: the `e2e/engine/` journeys, the Browser Local checks, or three
+benchmark runs. It builds the engine assets itself and uploads the Playwright
+output, logs and benchmark JSON. Locally the same lanes read
+`FORGE_WEB_ENGINE_BROWSER` and `FORGE_WEB_ENGINE_RUNTIME`; see
+`browser-engine/README.md`.
+
 Screenshot and video authoring, live telemetry delivery and additional device
 viewports remain explicit local helpers. The live telemetry check sends real events to
 external sinks. Worker recycling is covered by deterministic lifecycle tests. Full-game and

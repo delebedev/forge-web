@@ -71,10 +71,11 @@ function browserIdentity({
   }
 }
 
-const BROWSER_STATUS: Record<string, string> = {
+/** Startup progress copy per worker event. It names no runtime: the same text shows for CheerpJ and Wasm. */
+export const BROWSER_STATUS: Record<string, string> = {
   'engine-created': 'Starting the local engine…',
   'engine-recycled': 'Restarting the local engine…',
-  initializing: 'Downloading the Java runtime…',
+  initializing: 'Downloading the rules engine…',
   'release-ready': 'Release files verified',
   'runtime-ready': 'Loading game rules…',
   'jars-ready': 'Starting the rules engine…',

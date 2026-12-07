@@ -268,7 +268,11 @@ test('browser worker and release assets bypass stale cached URLs', async ({ page
   }
 })
 
-test('background suspension survives and refresh offers a fresh local match', async ({ page }) => {
+test('background suspension survives and refresh offers a fresh local match', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'Freezing the page needs the Chrome DevTools Protocol')
   test.setTimeout(600_000)
   await authenticate(page)
   const gameplayRequests: string[] = []

@@ -104,6 +104,31 @@ and tested candidate, then run the affected Web checks on that final pin. Do not
 publish an intermediate local merge SHA or change repository merge settings to
 preserve it.
 
+## Engine benchmark
+
+`bun run engine:bench --runtime cheerpj --browser chromium --runs 3 --output bench.json`
+plays the same seeded Constructed mirror match from the lobby to its result,
+once per run, with the copilot choosing every decision. It needs the engine
+assets (`bun run browser:assets`) and starts its own product server and Vite.
+`--runtime` is `cheerpj`, `wasm` or `auto`; `--browser` is `chromium`,
+`firefox` or `webkit`; `--seed` changes the game.
+
+Each run uses a fresh browser profile and reports:
+
+- cold start: Start game to a playable board in that fresh profile;
+- warm start: the same in a second tab of the profile after the game, with the
+  browser cache filled;
+- game time, outcome, and a fingerprint of turns, last game state id, GRE frames
+  and decisions; equal fingerprints show the runs played the same game;
+- the engine worker's JavaScript heap, sampled every second for the peak and
+  read again after a forced collection (Chromium only; other browsers report
+  none), plus the engine's own heap figure;
+- any `engine-runtime-fallback` event.
+
+The table prints at the end and the JSON goes to `--output`. One unmeasured
+match first warms the dev server's module transforms, so the first run's cold
+start is comparable with the others.
+
 ## Player counters
 
 Player counter totals use persistent Counter annotations and their seat identity. Transient additions and removals remain game events rather than displayed totals. The player plate shows named positive totals near life, including Poison and Energy. Emblem inspection remains available with card art hidden.
