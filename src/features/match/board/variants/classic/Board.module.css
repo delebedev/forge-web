@@ -58,7 +58,8 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 .lifeTarget.targetSelected { background: var(--accent); border-style: solid; }
 .lifeTarget.targetSelected .lifeTotal { color: var(--public-bg); }
 .resourceNote { color: var(--muted); font-size: 11px; }
-.priorityStatus { position: absolute; right: 24px; bottom: 130px; width: 210px; text-align: right; color: var(--muted); font-size: 12px; }
+/* Just above the action dock: its 24px offset, Pass 48px, Pass turn 34px, Full control 30px and two 6px gaps. */
+.priorityStatus { position: absolute; right: 24px; bottom: 154px; width: 210px; text-align: right; color: var(--muted); font-size: 12px; }
 .arenaBoard[data-has-priority='true'] .priorityStatus { color: var(--accent); }
 .priorityStatus.thinking { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .thinkingMark { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: thinking-pulse 1.4s ease-in-out infinite; }
