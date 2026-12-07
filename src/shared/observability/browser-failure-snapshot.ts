@@ -48,6 +48,7 @@ export type InitializationObservation = {
   }
 }
 
+/** Initialization marks in order. Wasm has no library to load, so it skips the middle two. */
 export const INITIALIZATION_STAGES = [
   'initializing',
   'jars-ready',
@@ -77,7 +78,7 @@ function resourcePath(value: unknown, hosted: boolean): string | undefined {
     if (path.length > 240 || !/^\/[a-zA-Z0-9_./-]+$/.test(path)) {
       return
     }
-    if (hosted ? !path.startsWith('/4.3/') : !/^\/(web|lib|catalog)\//.test(path)) {
+    if (hosted ? !path.startsWith('/4.3/') : !/^\/(web|lib|catalog|wasm)\//.test(path)) {
       return
     }
     return path

@@ -15,7 +15,9 @@ ALLOWED_FILES = {'index.html', 'package.json', 'bun.lock', 'vite.config.ts',
                  'scripts/release/frontend-release-scope.py', 'scripts/release/test_frontend_release_scope.py',
                  '.github/workflows/publish-web.yml', '.github/workflows/web-ci.yml',
                  'scripts/build/build-browser-catalog.py', 'scripts/build/test_build_browser_catalog.py',
-                 'scripts/build/build-browser-release.mjs', 'scripts/challenges/browser-challenge-manifest.ts',
+                 'scripts/build/build-browser-release.mjs', 'scripts/build/browser-worker-source.mjs',
+                 'scripts/build/browser-worker-source.d.mts',
+                 'scripts/challenges/browser-challenge-manifest.ts',
                  # The product server builds without Leyline; the pin only feeds the browser engine.
                  'leyline'}
 

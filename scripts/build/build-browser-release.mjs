@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -11,17 +12,47 @@ import {
 import { execFileSync } from 'node:child_process'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { gunzipSync } from 'node:zlib'
+import { constants, gunzipSync, gzipSync } from 'node:zlib'
+import { workerSource } from './browser-worker-source.mjs'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const output = join(root, 'public/browser-engine')
 const objects = join(output, 'objects')
 
+// The Wasm engine module and its loader script, when this build has them.
+const wasmInput = process.env['FORGE_WEB_WASM_ENGINE_DIR'] ?? join(root, 'browser-engine/build/wasm')
+const WASM_MODULE = 'wasm/engine-wasm.wasm.gz'
+const WASM_LOADER = 'wasm/engine-wasm-runtime.js'
+
 rmSync(objects, { recursive: true, force: true })
+rmSync(join(output, 'wasm'), { recursive: true, force: true })
+rmSync(join(output, 'web/engine-wasm-worker.js'), { force: true })
 
 mkdirSync(join(output, 'web'), { recursive: true })
-for (const name of ['engine-worker.js', 'runtime-preload.json']) {
-  cpSync(join(root, 'browser-engine/worker', name), join(output, 'web', name))
+writeFileSync(join(output, 'web/engine-worker.js'), workerSource('engine-worker.js'))
+cpSync(
+  join(root, 'browser-engine/worker/runtime-preload.json'),
+  join(output, 'web/runtime-preload.json'),
+)
+
+const wasmModule = ['engine-wasm.wasm.gz', 'engine-wasm.wasm']
+  .map((name) => join(wasmInput, name))
+  .find((path) => existsSync(path))
+const wasmLoader = join(wasmInput, 'engine-wasm-runtime.js')
+const hasWasm = Boolean(wasmModule) && existsSync(wasmLoader)
+if (hasWasm) {
+  mkdirSync(join(output, 'wasm'), { recursive: true })
+  const module = readFileSync(wasmModule)
+  // The production origin does not compress, so the module ships gzip-compressed and the
+  // worker inflates it.
+  writeFileSync(
+    join(output, WASM_MODULE),
+    wasmModule.endsWith('.gz')
+      ? module
+      : gzipSync(module, { level: constants.Z_BEST_COMPRESSION }),
+  )
+  cpSync(wasmLoader, join(output, WASM_LOADER))
+  writeFileSync(join(output, 'web/engine-wasm-worker.js'), workerSource('engine-wasm-worker.js'))
 }
 
 function files(directory) {
@@ -68,19 +99,31 @@ for (const asset of assets) {
 
 const classpath = JSON.parse(readFileSync(join(output, 'lib/classpath.json'), 'utf8'))
 const catalog = JSON.parse(readFileSync(join(output, 'catalog/manifest.json'), 'utf8'))
+const catalogStartup = [
+  'catalog/manifest.json',
+  ...[catalog.archive, catalog.index, catalog.cardNames]
+    .filter(Boolean)
+    .map((entry) => `catalog/${entry.file}`),
+]
 const startupAssets = [
   'web/engine-worker.js',
   'web/runtime-preload.json',
   'catalog/card-images.json.gz',
   'lib/classpath.json',
   ...classpath.map((name) => `lib/${name}`),
-  'catalog/manifest.json',
-  ...[catalog.archive, catalog.index, catalog.cardNames]
-    .filter(Boolean)
-    .map((entry) => `catalog/${entry.file}`),
+  ...catalogStartup,
 ]
+const wasmStartupAssets = hasWasm
+  ? [
+      'web/engine-wasm-worker.js',
+      'catalog/card-images.json.gz',
+      WASM_LOADER,
+      WASM_MODULE,
+      ...catalogStartup,
+    ]
+  : []
 // The product UI loads the card index lazily on the main thread, so it is not a startup asset.
-for (const path of [...startupAssets, 'catalog/card-index.json.gz']) {
+for (const path of [...startupAssets, ...wasmStartupAssets, 'catalog/card-index.json.gz']) {
   if (!assets.some((asset) => asset.path === path)) {
     throw new Error(`Missing release asset: ${path}`)
   }
@@ -97,6 +140,17 @@ const release = {
   startupAssets,
   runtimes: {
     cheerpj: { worker: 'web/engine-worker.js', startupAssets },
+    // Without the module this release runs CheerpJ only.
+    ...(hasWasm
+      ? {
+          wasm: {
+            worker: 'web/engine-wasm-worker.js',
+            startupAssets: wasmStartupAssets,
+            module: WASM_MODULE,
+            loader: WASM_LOADER,
+          },
+        }
+      : {}),
   },
 }
 const releaseId = sha256(JSON.stringify(release))

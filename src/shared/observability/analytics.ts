@@ -120,6 +120,8 @@ export type BrowserFailureDiagnostic = {
   runtimeFetchPath?: string
   /** HTTP status of that request; 0 when it produced no response. */
   runtimeFetchStatus?: number
+  /** AI decisions the engine cut off at its time limit in the failed match. */
+  aiTimeouts?: number
 }
 
 type ExecutionAnalyticsContext = {
@@ -197,6 +199,7 @@ export function trackBrowserLifecycle(
     stalledPath?: string
     runtimeFetchPath?: string
     runtimeFetchStatus?: number
+    aiTimeouts?: number
     warmup?: 'none' | 'partial' | 'complete' | 'failed'
     warmupBytes?: number
     warmupDurationMs?: number
@@ -223,6 +226,7 @@ export function trackBrowserLifecycle(
     ...(detail.runtimeFetchStatus != null
       ? { runtime_fetch_status: detail.runtimeFetchStatus }
       : {}),
+    ...(detail.aiTimeouts != null ? { ai_timeouts: detail.aiTimeouts } : {}),
     ...(detail.warmup ? { warmup: detail.warmup } : {}),
     ...(detail.warmupBytes != null ? { warmup_bytes: detail.warmupBytes } : {}),
     ...(detail.warmupDurationMs != null ? { warmup_duration_ms: detail.warmupDurationMs } : {}),
@@ -396,6 +400,8 @@ export function trackGameComplete(
     lossReason?: string
     matchId: string
     deckId?: string
+    /** AI decisions the browser engine cut off at its time limit in this match. */
+    aiTimeouts?: number
   } & ExecutionAnalyticsContext,
 ): void {
   const data: AnalyticsProps = {
@@ -419,6 +425,9 @@ export function trackGameComplete(
   }
   if (props.deckId) {
     data['deck_id'] = props.deckId
+  }
+  if (props.aiTimeouts != null) {
+    data['ai_timeouts'] = props.aiTimeouts
   }
   Object.assign(data, browserContextData(props))
   track(EVENTS.GAME_COMPLETE, data)

@@ -324,3 +324,55 @@ describe('engine runtime fallback', () => {
     engine.dispose()
   })
 })
+
+describe('per-runtime engine limits', () => {
+  it('limits AI decisions on Wasm only, and passes the limit with each match start', async () => {
+    expect(ENGINE_RUNTIMES.wasm.aiTimeoutSeconds).toBe(15)
+    expect(ENGINE_RUNTIMES.cheerpj.aiTimeoutSeconds).toBeUndefined()
+    for (const runtime of ['wasm', 'cheerpj'] as const) {
+      const { engine, workers } = harness(policy({ defaultRuntime: runtime }))
+      await engine.createMatch('a', 'b', 7, 'constructed', 'm')
+      const start = workers.at(-1)!.commands.find((command) => command.type === 'start')!
+      expect(start['aiTimeoutSeconds']).toBe(ENGINE_RUNTIMES[runtime].aiTimeoutSeconds)
+      expect('aiTimeoutSeconds' in start).toBe(runtime === 'wasm')
+      engine.dispose()
+    }
+  })
+
+  /** A hung Wasm start fed download bytes until `feedMs`; answers when it fell back, from its start. */
+  async function fallbackAfter(feedMs: number) {
+    const runtimes = policy({
+      descriptors: {
+        wasm: { initializationTimeoutMs: 40, initializationCeilingMs: 400 },
+        cheerpj: { initializationTimeoutMs: 5_000 },
+      },
+    })
+    const { engine, workers, fallbacks } = harness(runtimes, release(), ['hang'])
+    const launch = engine.createMatch('a', 'b', 7, 'constructed', 'm')
+    const startedAt = performance.now()
+    while (fallbacks().length === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      if (performance.now() - startedAt < feedMs) {
+        workers[0]!.emit('download-progress', { bytes: 1 })
+      }
+    }
+    const elapsed = performance.now() - startedAt
+    await launch
+    expect(fallbacks()).toEqual([{ from: 'wasm', to: 'cheerpj', stage: 'module-compile' }])
+    engine.dispose()
+    return elapsed
+  }
+
+  it('lets a Wasm module download run past three deadlines, then falls back at the deadline', async () => {
+    // Bytes for 200 ms, past 3 × 40 ms, the default ceiling; then the 40 ms deadline applies.
+    const elapsed = await fallbackAfter(200)
+    expect(elapsed).toBeGreaterThanOrEqual(200)
+    expect(elapsed).toBeLessThan(350)
+  })
+
+  it('stops stretching a Wasm start at its ceiling', async () => {
+    const elapsed = await fallbackAfter(Infinity)
+    expect(elapsed).toBeGreaterThanOrEqual(390)
+    expect(elapsed).toBeLessThan(800)
+  })
+})

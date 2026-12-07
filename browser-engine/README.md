@@ -25,7 +25,10 @@ checked for size and SHA-256 before use.
 
 `runtimes` names each runtime's worker script and startup set:
 `{ "cheerpj": { "worker": "web/engine-worker.js", "startupAssets": [...] },
-"wasm": { "worker": "web/engine-wasm-worker.js", "startupAssets": [...] } }`.
+"wasm": { "worker": "web/engine-wasm-worker.js", "startupAssets": [...],
+"module": "wasm/engine-wasm.wasm.gz", "loader": "wasm/engine-wasm-runtime.js" } }`. The
+build writes the `wasm` entry only when the module and its loader script exist
+(`browser-engine/build/wasm/` or `FORGE_WEB_WASM_ENGINE_DIR`).
 The field is additive within schema 2. The top-level `startupAssets` stays the
 CheerpJ set, so a tab from the previous deployment ignores `runtimes` and keeps
 working; a manifest without `runtimes` is read as CheerpJ only. A malformed or
@@ -86,7 +89,7 @@ benchmark.
 ### Wasm worker contract
 
 The Wasm worker is a classic Web Worker script at `web/engine-wasm-worker.js`
-that speaks `worker/engine-worker.js`'s protocol:
+that speaks the protocol in `worker/engine-worker-common.js`:
 
 - Commands arrive as `{ type, id, ...args }` and run one at a time in order.
   Each command first posts `command-start` `{ id, type, queueDurationMs }`, then
@@ -104,17 +107,43 @@ that speaks `worker/engine-worker.js`'s protocol:
   `match-error` for a failure outside a command.
 - Files come only from the release manifest passed to `initialize`, each
   checked for size and SHA-256. The Wasm startup set lists the worker, the
-  module and every file needed before `initialized`.
+  loader script, the module and every file needed before `initialized`. The
+  module ships gzip-compressed: the worker checks the stored bytes, posts
+  `module-progress` `{ loadedBytes, totalBytes }` while it downloads, inflates
+  it with `DecompressionStream` into one buffer of the manifest's content size,
+  and drops the compressed bytes before loading it, so it holds at most the
+  compressed module and one uncompressed copy. The catalog files are handed to
+  the module with `addFile` and removed after initialization, as CheerpJ does
+  with its string files.
+- `engine-wasm-adapter.js` is the one place that knows the module's own
+  interface (summarized in its header), and maps it onto the facade CheerpJ's
+  `BrowserRuntime` exposes. After a module trap every later command fails with
+  the same cause. `failure-diagnostic` calls the module's synchronous
+  `failureDiagnostic()` outside the queue. The worker scripts share
+  `engine-worker-common.js`; the release joins each worker's parts into one
+  classic script (`scripts/build/browser-worker-source.mjs`).
+- `start` carries the runtime's AI decision limit, `aiTimeoutSeconds` (15 for
+  Wasm, absent for CheerpJ). The engine posts `ai-timeout`
+  `{ decision, seconds }` each time it cuts a decision off.
 - Timeouts: `initialize` has the runtime's own deadline (`ENGINE_RUNTIMES` in
   `src/engine/worker/browser-runtime.ts`): 180 s for CheerpJ and, provisionally,
   60 s for Wasm, so a hung Wasm start falls back quickly. The Wasm figure will be
-  tuned from measured start times. Other commands have 60 s; `download-progress`
-  events extend a command up to three times its budget, and each newer game
+  tuned from measured start times. Every downloaded byte restarts the deadline,
+  and Wasm downloads may stretch `initialize` to 540 s, CheerpJ's ceiling, so the
+  60 s effectively counts from the end of the module download. Other commands
+  have 60 s; `download-progress` events extend a command up to three times its
+  budget, and each newer game
   state a `send` emits restarts its 60 s. Heartbeats go out every 10 s during a
   match and fail it after 60 s unanswered, and the board fails after 180 s
   without a new state while the player has nothing to do. Heartbeat replies
   need the worker's event loop, so the engine must yield to it between AI
   decisions and at least every 60 s, even when one decision takes 10 s or more.
+  The Wasm module runs on the worker's own thread and yields at every prompt
+  wait, after every frame and between AI decisions, so one AI decision holds
+  the event loop for at most its 15 s limit plus slack. That stays well inside
+  both 60 s budgets, so the host policy is the same for both runtimes; a
+  `failure-diagnostic` that arrives during such a decision may be recorded as
+  timed out.
   `failure-diagnostic` must answer within 1 s or is recorded as timed out.
 
 ## Build
@@ -126,15 +155,15 @@ This directory is a standalone Gradle build over the Leyline composite build;
 run its tasks with `./leyline/gradlew -p browser-engine <task>`. JVM tests run
 with `./leyline/gradlew -p browser-engine check -PruntimeJavaVersion=17`.
 
-| Package | Owns |
-| --- | --- |
+| Package                     | Owns                                                           |
+| --------------------------- | -------------------------------------------------------------- |
 | `forge.web.browser.runtime` | Worker facade, native callbacks, diagnostics and card metadata |
-| `forge.web.browser.cards` | Card projection, Web decklists and deck validation |
-| `forge.web.browser.limited` | Draft, sealed and print sheets |
-| `forge.web.browser.catalog` | Build-time catalog and card index generators |
+| `forge.web.browser.cards`   | Card projection, Web decklists and deck validation             |
+| `forge.web.browser.limited` | Draft, sealed and print sheets                                 |
+| `forge.web.browser.catalog` | Build-time catalog and card index generators                   |
 
-`worker/` holds the Web Worker script and CheerpJ preload list that the release
-copies into `web/`.
+`worker/` holds the Web Worker scripts and CheerpJ preload list that the release
+puts into `web/`.
 
 Revalidate HTML and `release.json`. Serve `/browser-engine/objects/` as public,
 long-lived, immutable content. Retain objects from the current and immediately previous manifest so stale tabs

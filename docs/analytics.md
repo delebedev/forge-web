@@ -157,7 +157,12 @@ exception, or the JavaScript error name of a worker failure). A failed command
 whose hosted runtime requests failed names one in `runtime_fetch_path` and its
 HTTP status in `runtime_fetch_status`: the first request that produced no
 response (`0`), otherwise the first that returned an HTTP error or whose body
-failed after its response arrived, with that response's status. Error reports carry the same two fields as tags. A launch deck the
+failed after its response arrived, with that response's status. Error reports carry the same two fields as tags.
+A runtime with an AI decision limit (Wasm, 15 s) counts the decisions its engine
+cut off at that limit in the current match: `game-complete` carries the count as
+`ai_timeouts` for every browser game, and a failed match carries it as
+`ai_timeouts` on `browser-lifecycle` and as an error-report tag when it is not
+zero. A launch deck the
 engine refuses ends the attempt with `failed`, `reason=deck-rejected` and
 `operation=start`; it sends no failure report. The attempt
 and startup stages also carry bounded `warmup` (`none`, `partial`, `complete`,
@@ -214,25 +219,25 @@ The event names below are the contract for comparing dashboards across client
 revisions. A removed event has no live caller and must not be interpreted as a
 zero count in the current release.
 
-| Historical event            | Disposition                      | Current caller                                                                          | Product question                                         |
-| --------------------------- | -------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `deck-paste`                | Keep                             | `DeckImportDialog` after a valid parse                                                  | Does pasted-deck import reach a usable deck?             |
-| `deck-import-rejected`      | New                              | `DeckImportDialog` when parsing, the dialog's deck checks, or validation refuse a paste | Why does pasted-deck import fail?                        |
-| `deck-import-unresolved`    | New                              | `DeckImportDialog` when the player accepts a suggestion or leaves unresolved names out  | Which unresolved names do players recover, and how?      |
-| `format-select`             | Remove                           | Format remains on `game-start` and `deck-saved`                                         | Which formats produce saved decks and launched games?    |
-| `game-start`                | Keep                             | `GreStore.recordGameStart` after match creation                                         | Which player matches launch?                             |
-| `game-start-failed`         | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                         | Why does local startup fail?                             |
-| `engine-runtime-fallback`   | New                              | `BrowserEngine` when Wasm fails, reported by `GreSession`, limited and puzzle validation        | How often does Wasm fail, and at which stage?            |
-| `game-complete`             | Keep                             | `GreStore.recordGameComplete` on terminal state                                         | Which player matches finish, and how?                    |
-| `game-concede`, `game-left` | Remove                           | Local lifecycle reports explicit leave                                                  | Where do players leave active matches?                   |
-| `prompt-response`           | Replace with `game-first-action` | `GreStore.sendPerformAction` after the first sent non-pass action                       | Does a player progress from connection to actual play?   |
-| `turn-milestone`            | Keep, bounded                    | `GreStore.applyGsmPayload` at turns 1, 5, 10, and 20                                    | How deep do unfinished player matches progress?          |
-| `login`                     | Keep                             | `LoginPage` after code verification                                                     | Does passwordless login succeed, and why does it fail?   |
-| `challenge-opened`          | Restore for browser links        | `BrowserChallenge` on opening a curated link                                            | Which challenge attempts open?                           |
-| `challenge-first-action`    | Restore for browser links        | `GreStore` after the first non-pass action                                              | Which opened challenges reach interaction?               |
-| `challenge-stack-opened`    | Remove                           | The duplicate challenge action seam was removed                                         | Which challenge attempts exercise the stack interaction? |
-| `spectator-start`           | Remove                           | Public watch reads saved games                                                          | Historical live spectator launches                       |
-| `spectator-complete`        | Remove                           | Public watch reads saved games                                                          | Historical live spectator outcomes                       |
+| Historical event            | Disposition                      | Current caller                                                                           | Product question                                         |
+| --------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `deck-paste`                | Keep                             | `DeckImportDialog` after a valid parse                                                   | Does pasted-deck import reach a usable deck?             |
+| `deck-import-rejected`      | New                              | `DeckImportDialog` when parsing, the dialog's deck checks, or validation refuse a paste  | Why does pasted-deck import fail?                        |
+| `deck-import-unresolved`    | New                              | `DeckImportDialog` when the player accepts a suggestion or leaves unresolved names out   | Which unresolved names do players recover, and how?      |
+| `format-select`             | Remove                           | Format remains on `game-start` and `deck-saved`                                          | Which formats produce saved decks and launched games?    |
+| `game-start`                | Keep                             | `GreStore.recordGameStart` after match creation                                          | Which player matches launch?                             |
+| `game-start-failed`         | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                          | Why does local startup fail?                             |
+| `engine-runtime-fallback`   | New                              | `BrowserEngine` when Wasm fails, reported by `GreSession`, limited and puzzle validation | How often does Wasm fail, and at which stage?            |
+| `game-complete`             | Keep                             | `GreStore.recordGameComplete` on terminal state                                          | Which player matches finish, and how?                    |
+| `game-concede`, `game-left` | Remove                           | Local lifecycle reports explicit leave                                                   | Where do players leave active matches?                   |
+| `prompt-response`           | Replace with `game-first-action` | `GreStore.sendPerformAction` after the first sent non-pass action                        | Does a player progress from connection to actual play?   |
+| `turn-milestone`            | Keep, bounded                    | `GreStore.applyGsmPayload` at turns 1, 5, 10, and 20                                     | How deep do unfinished player matches progress?          |
+| `login`                     | Keep                             | `LoginPage` after code verification                                                      | Does passwordless login succeed, and why does it fail?   |
+| `challenge-opened`          | Restore for browser links        | `BrowserChallenge` on opening a curated link                                             | Which challenge attempts open?                           |
+| `challenge-first-action`    | Restore for browser links        | `GreStore` after the first non-pass action                                               | Which opened challenges reach interaction?               |
+| `challenge-stack-opened`    | Remove                           | The duplicate challenge action seam was removed                                          | Which challenge attempts exercise the stack interaction? |
+| `spectator-start`           | Remove                           | Public watch reads saved games                                                           | Historical live spectator launches                       |
+| `spectator-complete`        | Remove                           | Public watch reads saved games                                                           | Historical live spectator outcomes                       |
 
 `game-first-action` excludes pass-priority actions, spectators, and puzzles.
 Turn milestones exclude spectators and puzzles, emit once per current match, and

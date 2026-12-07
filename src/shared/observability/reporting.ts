@@ -183,6 +183,7 @@ export function reportBrowserFailure(
         stalled_path: diagnostic.stalledPath,
         runtime_fetch_path: diagnostic.runtimeFetchPath,
         runtime_fetch_status: diagnostic.runtimeFetchStatus,
+        ai_timeouts: diagnostic.aiTimeouts,
         attempt_id: context.attemptId,
         match_id: context.matchId,
         game_type: context.gameType,

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import { createContext, runInContext } from 'node:vm'
+import { workerSource } from '../../../scripts/build/browser-worker-source.mjs'
 import { browserFailureDetails } from '@shared/observability/browser-failure-details'
 
 test('failure inspection bypasses a blocked receive without adding diagnostic traffic to healthy commands', async () => {
@@ -20,13 +20,7 @@ test('failure inspection bypasses a blocked receive without adding diagnostic tr
       diagnostics: async () => JSON.stringify({ runtime: 'available', heapUsed: 42 }),
     },
   })
-  runInContext(
-    readFileSync(
-      new URL('../../../browser-engine/worker/engine-worker.js', import.meta.url),
-      'utf8',
-    ),
-    context,
-  )
+  runInContext(workerSource('engine-worker.js'), context)
   runInContext(
     "runtime = runtimeStub; diagnosticWake = wakeDiagnostic; onmessage({ data: { type: 'send', id: 3, payload: 'private' } })",
     context,
@@ -150,13 +144,7 @@ async function initializationFixture(
           },
     releaseStub: { schemaVersion: 2, releaseId: 'test-release', assets },
   })
-  runInContext(
-    readFileSync(
-      new URL('../../../browser-engine/worker/engine-worker.js', import.meta.url),
-      'utf8',
-    ),
-    context,
-  )
+  runInContext(workerSource('engine-worker.js'), context)
   runInContext(
     "onmessage({data:{type:'initialize',id:7,generation:3,release:releaseStub}})",
     context,
@@ -230,6 +218,10 @@ test('owned asset bookkeeping preserves only the first failure without swallowin
 
 test('successful initialization retains the ordinary catalog path and emits no failure snapshot', async () => {
   const { events } = await initializationFixture('none')
+  // The fixture waits only 10 ms; a loaded machine may need longer to finish initializing.
+  for (let i = 0; i < 100 && !events.some((e) => e.event === 'reply'); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
   expect(
     events
       .filter((e) =>
@@ -543,13 +535,7 @@ function workerContext(
     postMessage: (event: { event: string; data?: Record<string, unknown> }) => events.push(event),
     runtimeStub,
   })
-  runInContext(
-    readFileSync(
-      new URL('../../../browser-engine/worker/engine-worker.js', import.meta.url),
-      'utf8',
-    ),
-    context,
-  )
+  runInContext(workerSource('engine-worker.js'), context)
   return context
 }
 

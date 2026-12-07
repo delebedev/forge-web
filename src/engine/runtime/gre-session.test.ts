@@ -463,6 +463,97 @@ it('names the failed command, its exception and hosted runtime request on the fa
   }
 })
 
+it('shows Wasm module progress and reports AI expiries only on their own match', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  const session = sessionStore(null)
+  const internal = session as unknown as {
+    browserEngine: BrowserEngine
+    browserPhase: string
+    onBrowserEvent(event: BrowserEngineEvent): void
+    failBrowser(error: Error): Promise<void>
+  }
+  const source: GreFrameSource = {
+    isOpen: true,
+    canSend: false,
+    start: () => {},
+    stop: () => {},
+    send: () => {},
+  }
+  const fail = async () => {
+    const engine = new BrowserEngine(() => {})
+    engine.dispose()
+    internal.browserEngine = engine
+    await internal.failBrowser(
+      new BrowserEngineFailure('RuntimeError: unreachable', {
+        category: 'runtime',
+        operation: 'match',
+        kind: 'command-error',
+        lastStage: 'match-started',
+      }),
+    )
+  }
+
+  try {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Island',
+      seat2Deck: '60 Mountain',
+      seed: 42,
+    })
+    internal.browserPhase = 'preparing'
+    internal.onBrowserEvent({
+      event: 'module-progress',
+      data: { loadedBytes: 2_097_152, totalBytes: 15_728_640 },
+      at: 0,
+    })
+    expect(session.snapshot().browserStatus).toBe('Loading game rules · 2 of 15 MB')
+
+    // An earlier game's expiries do not belong to this attempt.
+    greStore.connectSource(source, {
+      execution: 'browser',
+      gameType: 'constructed',
+      matchId: 'browser-earlier',
+      fetchCardMeta: async () => new Map(),
+    })
+    internal.onBrowserEvent({
+      event: 'ai-timeout',
+      data: { decision: 'attack', seconds: 15 },
+      at: 0,
+    })
+    await fail()
+    expect(lifecycle.mock.calls.at(-1)?.[2]).not.toHaveProperty('aiTimeouts', 1)
+    expect(reportFailure.mock.calls.at(-1)?.[1]).not.toHaveProperty('aiTimeouts')
+
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Island',
+      seat2Deck: '60 Mountain',
+      seed: 43,
+    })
+    greStore.connectSource(source, {
+      execution: 'browser',
+      gameType: 'constructed',
+      matchId: session.config!.matchId!,
+      fetchCardMeta: async () => new Map(),
+    })
+    for (const decision of ['attack', 'block']) {
+      internal.onBrowserEvent({ event: 'ai-timeout', data: { decision, seconds: 15 }, at: 0 })
+    }
+    await fail()
+    expect(lifecycle).toHaveBeenLastCalledWith(
+      'failed',
+      expect.anything(),
+      expect.objectContaining({ aiTimeouts: 2 }),
+    )
+    expect(reportFailure.mock.calls.at(-1)?.[1]).toMatchObject({ aiTimeouts: 2 })
+  } finally {
+    session.clear()
+    lifecycle.mockRestore()
+    navigate.mockRestore()
+  }
+})
+
 it('preserves the recovery timeout reason and diagnostic after abort retires the engine', async () => {
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')

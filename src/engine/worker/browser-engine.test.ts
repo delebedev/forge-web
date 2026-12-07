@@ -1478,6 +1478,39 @@ it('keeps initialization clocks separate, rejects stale attribution and resets c
   expect(history.snapshot(undefined, true).initialization).toBeUndefined()
 })
 
+it("keeps the Wasm worker's shorter mark sequence and its module path", () => {
+  const history = new BrowserDiagnostics()
+  history.initialize(7, 3, 'test-release', 60000)
+  history.command(7, 'initialize', 'start')
+  for (const [stage, workerElapsedMs] of [
+    ['initializing', 0],
+    ['facade-ready', 40],
+    ['jars-ready', 50],
+  ] as const) {
+    history.initializeMark(stage, { commandId: 7, generation: 3, workerElapsedMs })
+  }
+  const snapshot = history.snapshot(
+    {
+      runtime: 'unavailable',
+      initializationResources: {
+        commandId: 7,
+        generation: 3,
+        started: 3,
+        completed: 2,
+        firstFailure: { path: '/wasm/engine-wasm.wasm.gz', kind: 'decode', workerElapsedMs: 30 },
+      },
+    },
+    true,
+  )
+  expect(snapshot.initialization!.marks.map((m) => m.stage)).toEqual([
+    'initializing',
+    'facade-ready',
+  ])
+  expect(sanitizeBrowserFailureSnapshot(snapshot)!.initialization!.resources!.firstFailure).toEqual(
+    { path: '/wasm/engine-wasm.wasm.gz', kind: 'decode', workerElapsedMs: 30 },
+  )
+})
+
 it('bounds and sanitizes initialization resources through repeated reporting sanitization', () => {
   const snapshot = sanitizeBrowserFailureSnapshot({
     runtime: 'unavailable',

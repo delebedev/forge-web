@@ -383,6 +383,7 @@ export class GreStore {
   private analyticsCompleted = false
   private analyticsFirstAction = false
   private analyticsTurnMilestones = new Set<number>()
+  private analyticsAiTimeouts = 0
   private browserBoardReady = false
   private browserReplay: BrowserReplayCollector | null = null
   private browserReplayStreamer: BrowserReplayStreamer | null = null
@@ -1061,7 +1062,20 @@ export class GreStore {
     this.analyticsCompleted = false
     this.analyticsFirstAction = false
     this.analyticsTurnMilestones.clear()
+    this.analyticsAiTimeouts = 0
     this.browserBoardReady = false
+  }
+
+  /** The browser engine cut an AI decision off at its time limit in the current game. */
+  recordAiTimeout(): void {
+    if (this.analyticsContext) {
+      this.analyticsAiTimeouts += 1
+    }
+  }
+
+  /** AI decisions cut off at the engine's time limit in `matchId`, if it is the current game. */
+  aiTimeoutsIn(matchId: string): number {
+    return this.analyticsContext && this.analyticsMatchId === matchId ? this.analyticsAiTimeouts : 0
   }
 
   private recordGameStart(config: GreStartConfig, matchId: string): void {
@@ -1089,6 +1103,9 @@ export class GreStore {
       turn: this.turnNumber > 0 ? this.turnNumber : undefined,
       puzzle: this.analyticsContext.gameType === 'puzzle',
       lossReason: this.outcome ? gameEndReason(this.outcome.reason) : undefined,
+      ...(this.analyticsContext.execution === 'browser'
+        ? { aiTimeouts: this.analyticsAiTimeouts }
+        : {}),
     })
     if (this.analyticsChallengeId) {
       telemetry.track(
