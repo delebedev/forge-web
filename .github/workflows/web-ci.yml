@@ -253,13 +253,6 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           overwrite: true
-      # The parity gate runs after the upload, so runtime lanes do not wait for it; the CI gate does.
-      # It replays against the module compiled above. Node 26 validates the module; 24 does not.
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
-      - name: Wasm parity gate
-        run: python3 scripts/ci/ci-measure.py wasm-parity bash -eo pipefail -c './leyline/gradlew -p browser-engine wasmParity -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process'
       - name: Stop build JVMs
         if: always()
         timeout-minutes: 1
@@ -276,8 +269,7 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-    # The build, then the Wasm parity gate.
-    timeout-minutes: 45
+    timeout-minutes: 30
   browser-runtime-test:
     name: Browser runtime checks (Java 17)
     needs: changes
@@ -313,6 +305,14 @@ jobs:
         run: python3 scripts/ci/ci-measure.py prepare-test bash -eo pipefail -c 'node scripts/dev/bootstrap.mjs --prepare-only'
       - name: Check browser runtime
         run: python3 scripts/ci/ci-measure.py browser-17-check bash -eo pipefail -c './leyline/gradlew -p browser-engine check -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process'
+      # Runtime lanes do not need this job, so they never wait for the gate; the CI gate does.
+      # The gate compiles its own module (the Gradle cache usually has it) and needs the catalog.
+      # Node 26 validates the module; 24 does not.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Wasm parity gate
+        run: python3 scripts/ci/ci-measure.py wasm-parity bash -eo pipefail -c 'python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine wasmParity -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process'
       - name: Stop build JVMs
         if: always()
         timeout-minutes: 1
@@ -330,7 +330,8 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-    timeout-minutes: 30
+    # The JVM checks, then the Wasm parity gate.
+    timeout-minutes: 50
   browser-local:
     name: Browser Local (Chromium)
     needs:
@@ -600,7 +601,7 @@ jobs:
             ci-results/**/TEST-*.xml
             ci-results/**/junit.xml
           check_name: Web Test Results
-          comment_mode: 'off'
+          comment_mode: "off"
           deduplicate_classes_by_file_name: true
   gate:
     name: CI gate

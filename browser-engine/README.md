@@ -287,8 +287,8 @@ out of the reflection list, into `build/wasm-control` (never the shipped
 every puzzle. Leaving out `forge.game.keyword.SimpleKeyword` is no control: the gate
 still passed, so the module keeps that constructor by another route.
 
-Web CI's browser runtime builder runs the gate on every full run, against the
-module it compiled (`docs/ci.md`). The negative control needs a second compile
+Web CI's `Browser runtime checks` job runs the gate on every full run
+(`docs/ci.md`). The negative control needs a second compile
 and is run by hand when the reflection list or the gate changes.
 
 Run `bun run browser:assets` first for the catalog. `browser:assets` ships the
