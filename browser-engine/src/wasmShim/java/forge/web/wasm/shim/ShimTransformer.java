@@ -1,0 +1,177 @@
+package forge.web.wasm.shim;
+import org.objectweb.asm.*;
+import org.teavm.extension.spi.transformation.*;
+import java.util.*;
+public class ShimTransformer implements ResourceTransformer {
+    static final Map<String, String[]> MAP = new HashMap<>();
+    static {
+        // owner.name+desc -> {staticName, staticDesc}
+        MAP.put("java/lang/Runtime.maxMemory()J", new String[]{"maxMemory", "(Ljava/lang/Runtime;)J"});
+        MAP.put("java/io/File.toPath()Ljava/nio/file/Path;", new String[]{"toPath", "(Ljava/io/File;)Ljava/nio/file/Path;"});
+        MAP.put("java/util/Collections.emptyNavigableMap()Ljava/util/NavigableMap;", new String[]{"emptyNavigableMap", "()Ljava/util/NavigableMap;"});
+        MAP.put("java/lang/Package.getImplementationVersion()Ljava/lang/String;", new String[]{"getImplementationVersion", "(Ljava/lang/Package;)Ljava/lang/String;"});
+        MAP.put("java/lang/Class.isAnonymousClass()Z", new String[]{"isAnonymousClass", "(Ljava/lang/Class;)Z"});
+        MAP.put("java/lang/Thread.join(J)V", new String[]{"join", "(Ljava/lang/Thread;J)V"});
+        MAP.put("java/lang/Thread.stop()V", new String[]{"stop", "(Ljava/lang/Thread;)V"});
+        MAP.put("java/lang/System.getenv()Ljava/util/Map;", new String[]{"getenv", "()Ljava/util/Map;"});
+        MAP.put("java/nio/file/Files.readString(Ljava/nio/file/Path;)Ljava/lang/String;", new String[]{"readString", "(Ljava/nio/file/Path;)Ljava/lang/String;"});
+        MAP.put("java/util/Spliterators.emptySpliterator()Ljava/util/Spliterator;", new String[]{"emptySpliterator", "()Ljava/util/Spliterator;"});
+        MAP.put("java/lang/Character$UnicodeBlock.of(C)Ljava/lang/Character$UnicodeBlock;", new String[]{"unicodeBlockOf", "(C)Ljava/lang/Object;"});
+        MAP.put("java/lang/Character$UnicodeBlock.of(I)Ljava/lang/Character$UnicodeBlock;", new String[]{"unicodeBlockOfCp", "(I)Ljava/lang/Object;"});
+    }
+    public static int hits;
+    static final String TC = "org/teavm/classlib/java/util/TComparator";
+    /** Replaces TeaVM's merge sort for Object[] with the JDK's TimSort so ties/inconsistent comparators order identically. */
+    static byte[] patchArraysSort(byte[] res) {
+        org.objectweb.asm.tree.ClassNode cn = new org.objectweb.asm.tree.ClassNode();
+        new ClassReader(res).accept(cn, 0);
+        Map<String, String> targets = Map.of(
+            "([Ljava/lang/Object;)V", "([Ljava/lang/Object;)V",
+            "([Ljava/lang/Object;II)V", "([Ljava/lang/Object;II)V",
+            "([Ljava/lang/Object;IIL" + TC + ";)V", "([Ljava/lang/Object;IIL" + TC + ";)V",
+            "([Ljava/lang/Object;L" + TC + ";)V", "([Ljava/lang/Object;L" + TC + ";)V");
+        for (org.objectweb.asm.tree.MethodNode m : cn.methods) {
+            if (!m.name.equals("sort") || !targets.containsKey(m.desc)) continue;
+            org.objectweb.asm.tree.InsnList il = new org.objectweb.asm.tree.InsnList();
+            Type[] args = Type.getArgumentTypes(m.desc);
+            for (int i = 0, slot = 0; i < args.length; slot += args[i].getSize(), i++)
+                il.add(new org.objectweb.asm.tree.VarInsnNode(args[i].getOpcode(Opcodes.ILOAD), slot));
+            il.add(new org.objectweb.asm.tree.MethodInsnNode(Opcodes.INVOKESTATIC, "forge/web/wasm/shim/JdkSort", "sort", m.desc.replace(TC, "java/util/Comparator"), false));
+            il.add(new org.objectweb.asm.tree.InsnNode(Opcodes.RETURN));
+            m.instructions = il; m.tryCatchBlocks.clear(); m.localVariables = null;
+            hits++;
+        }
+        ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cn.accept(w);
+        return w.toByteArray();
+    }
+    /** Adds JDK-compatible nextInt(int) to TRandom (TeaVM inherits a different algorithm from RandomGenerator). */
+    static byte[] patchRandom(byte[] res) {
+        try (java.io.InputStream in = ShimTransformer.class.getResourceAsStream("/forge/web/wasm/shim/RandomTemplate.class")) {
+            org.objectweb.asm.tree.ClassNode tpl = new org.objectweb.asm.tree.ClassNode();
+            new ClassReader(in.readAllBytes()).accept(tpl, 0);
+            org.objectweb.asm.tree.ClassNode cn = new org.objectweb.asm.tree.ClassNode();
+            new ClassReader(res).accept(cn, 0);
+            for (org.objectweb.asm.tree.MethodNode m : tpl.methods) {
+                if (!m.name.equals("nextInt") || !m.desc.equals("(I)I")) continue;
+                for (org.objectweb.asm.tree.AbstractInsnNode i = m.instructions.getFirst(); i != null; i = i.getNext())
+                    if (i instanceof org.objectweb.asm.tree.MethodInsnNode mi && (mi.owner.equals("forge/web/wasm/shim/RandomTemplate") || mi.owner.equals("java/util/Random")))
+                        mi.owner = "org/teavm/classlib/java/util/TRandom";
+                m.localVariables = null;
+                cn.methods.add(m);
+            }
+            ClassWriter w = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+            cn.accept(w);
+            return w.toByteArray();
+        } catch (java.io.IOException e) { throw new RuntimeException(e); }
+    }
+    /**
+     * Compiled class-library replacements (this source set's own `org/teavm/classlib` classes). The build passes
+     * their directory, because the stock class library comes first on the compiler's class path.
+     */
+    private static final java.nio.file.Path REPLACEMENTS = java.nio.file.Path.of(
+            Objects.requireNonNull(System.getProperty("forge.wasm.shimClasses"), "forge.wasm.shimClasses"));
+
+    @Override public byte[] transform(ResourceTransformerEnvironment env, String name, byte[] res) {
+        if (name.startsWith("org/teavm/classlib/")) {
+            java.nio.file.Path replacement = REPLACEMENTS.resolve(name);
+            if (java.nio.file.Files.exists(replacement)) {
+                try { hits++; return java.nio.file.Files.readAllBytes(replacement); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+            }
+        }
+        if (name.equals("org/teavm/classlib/java/util/TRandom.class")) return patchRandom(res);
+        if (name.equals("forge/game/keyword/KeywordInstance.class")) {
+            // TeaVM 0.17.1 fills KeywordInstance's vtable slot with the interface's abstract getTitle and fails to emit it.
+            org.objectweb.asm.tree.ClassNode cn = new org.objectweb.asm.tree.ClassNode();
+            new ClassReader(res).accept(cn, 0);
+            MethodVisitor mv = cn.visitMethod(Opcodes.ACC_PUBLIC, "getTitle", "()Ljava/lang/String;", null, null);
+            mv.visitCode();
+            mv.visitTypeInsn(Opcodes.NEW, "java/lang/AbstractMethodError"); mv.visitInsn(Opcodes.DUP);
+            mv.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/AbstractMethodError", "<init>", "()V", false);
+            mv.visitInsn(Opcodes.ATHROW); mv.visitMaxs(2, 1); mv.visitEnd();
+            hits++;
+            ClassWriter cw = new ClassWriter(0); cn.accept(cw); return cw.toByteArray();
+        }
+        if (name.equals("forge/game/keyword/KeywordWithCost.class")) {
+            // Pairs with the KeywordInstance stub: the title of cost keywords comes from KeywordWithCostInterface's
+            // default method, which a superclass method would otherwise shadow.
+            org.objectweb.asm.tree.ClassNode cn = new org.objectweb.asm.tree.ClassNode();
+            new ClassReader(res).accept(cn, 0);
+            MethodVisitor mv = cn.visitMethod(Opcodes.ACC_PUBLIC, "getTitle", "()Ljava/lang/String;", null, null);
+            mv.visitCode();
+            mv.visitVarInsn(Opcodes.ALOAD, 0);
+            mv.visitMethodInsn(Opcodes.INVOKESPECIAL, "forge/game/keyword/KeywordWithCostInterface", "getTitle", "()Ljava/lang/String;", true);
+            mv.visitInsn(Opcodes.ARETURN); mv.visitMaxs(1, 1); mv.visitEnd();
+            hits++;
+            ClassWriter cw = new ClassWriter(0); cn.accept(cw); return cw.toByteArray();
+        }
+        if (name.equals("org/teavm/runtime/Fiber.class")) {
+            ClassReader fr = new ClassReader(res); ClassWriter fw = new ClassWriter(0);
+            fr.accept(new ClassVisitor(Opcodes.ASM9, fw) {
+                @Override public MethodVisitor visitMethod(int a, String n, String d, String s, String[] e) {
+                    return new MethodVisitor(Opcodes.ASM9, super.visitMethod(a, n, d, s, e)) {
+                        @Override public void visitMethodInsn(int op, String owner, String mn, String md, boolean itf) {
+                            if (owner.equals("java/util/Arrays") && mn.equals("copyOf")) { hits++; owner = "forge/web/wasm/shim/FiberGrow"; }
+                            super.visitMethodInsn(op, owner, mn, md, itf);
+                        }
+                    };
+                }
+            }, 0);
+            return fw.toByteArray();
+        }
+        if (name.equals("org/teavm/classlib/java/util/TArrays.class")) return patchArraysSort(res);
+        if (name.equals("org/teavm/classlib/java/util/zip/TZipFile.class")) {
+            // A raw inflater reports the end of a deflated entry only after one more input byte, which the JDK
+            // supplies as a dummy byte. TeaVM limits the entry stream to the compressed size, so every deflated
+            // entry ends in EOFException; let the stream read one byte past it (the next header).
+            ClassReader zr = new ClassReader(res); ClassWriter zw = new ClassWriter(0);
+            zr.accept(new ClassVisitor(Opcodes.ASM9, zw) {
+                @Override public MethodVisitor visitMethod(int a, String n, String d, String s, String[] e) {
+                    MethodVisitor mv = super.visitMethod(a, n, d, s, e);
+                    if (!n.equals("getInputStream")) return mv;
+                    return new MethodVisitor(Opcodes.ASM9, mv) {
+                        @Override public void visitFieldInsn(int op, String owner, String fn, String fd) {
+                            if (op == Opcodes.PUTFIELD && owner.endsWith("TZipFile$RAFStream") && fn.equals("mLength")) {
+                                hits++; super.visitInsn(Opcodes.LCONST_1); super.visitInsn(Opcodes.LADD);
+                            }
+                            super.visitFieldInsn(op, owner, fn, fd);
+                        }
+                        @Override public void visitMaxs(int stack, int locals) { super.visitMaxs(stack + 2, locals); }
+                    };
+                }
+            }, 0);
+            return zw.toByteArray();
+        }
+        if (!name.endsWith(".class") || name.startsWith("org/teavm/") || name.startsWith("java/") || name.startsWith("forge/web/wasm/shim/")) return res;
+        ClassReader r = new ClassReader(res);
+        ClassWriter w = new ClassWriter(0);
+        boolean[] changed = {false};
+        // ConcurrentHashMap.KeySetView is absent in TeaVM: retype it as java.util.Set everywhere (fields, casts, calls).
+        boolean ksv = new String(res, java.nio.charset.StandardCharsets.ISO_8859_1).contains("ConcurrentHashMap$KeySetView");
+        if (ksv) changed[0] = true;
+        ClassVisitor inner = new ClassVisitor(Opcodes.ASM9, w) {
+            @Override public MethodVisitor visitMethod(int a, String n, String d, String s, String[] e) {
+                return new MethodVisitor(Opcodes.ASM9, super.visitMethod(a, n, d, s, e)) {
+                    @Override public void visitMethodInsn(int op, String owner, String mn, String md, boolean itf) {
+                        if (owner.equals("java/util/concurrent/ConcurrentHashMap") && mn.equals("newKeySet")) { changed[0] = true; hits++; super.visitMethodInsn(Opcodes.INVOKESTATIC, "forge/web/wasm/shim/Shim", "newKeySet", "()Ljava/util/Set;", false); return; }
+                        if (ksv && owner.equals("java/util/Set") && op == Opcodes.INVOKEVIRTUAL) { op = Opcodes.INVOKEINTERFACE; itf = true; }
+                        if (owner.equals("java/lang/Character$UnicodeBlock") && mn.equals("equals")) { changed[0] = true; hits++; super.visitMethodInsn(op, "java/lang/Object", mn, md, itf); return; }
+                        String[] t = MAP.get(owner + "." + mn + md);
+                        if (t != null) { changed[0] = true; hits++; super.visitMethodInsn(Opcodes.INVOKESTATIC, "forge/web/wasm/shim/Shim", t[0], t[1], false); return; }
+                        super.visitMethodInsn(op, owner, mn, md, itf);
+                    }
+                    @Override public void visitFieldInsn(int op, String owner, String fn, String fd) {
+                        if (op == Opcodes.GETSTATIC && owner.equals("java/lang/Character$UnicodeBlock")) { changed[0] = true; hits++; super.visitInsn(Opcodes.ACONST_NULL); return; }
+                        super.visitFieldInsn(op, owner, fn, fd);
+                    }
+                    @Override public void visitTypeInsn(int op, String t) {
+                        if (t.equals("java/lang/Character$UnicodeBlock")) { changed[0] = true; t = "java/lang/Object"; }
+                        super.visitTypeInsn(op, t);
+                    }
+                };
+            }
+        };
+        r.accept(ksv ? new org.objectweb.asm.commons.ClassRemapper(inner, new org.objectweb.asm.commons.SimpleRemapper("java/util/concurrent/ConcurrentHashMap$KeySetView", "java/util/Set")) : inner, 0);
+        return changed[0] ? w.toByteArray() : res;
+    }
+}

@@ -28,7 +28,8 @@ internal object BrowserDiagnostics {
             try {
                 BrowserCallbacks.awaitFailureDiagnostic()
                 BrowserCallbacks.emit("failure-diagnostic", snapshot())
-            } catch (_: UnsatisfiedLinkError) {
+            } catch (_: LinkageError) {
+                // UnsatisfiedLinkError on hosts without the browser natives. The Wasm class library has only its superclass.
                 // Non-browser hosts have no native diagnostic channel.
             } catch (_: Throwable) {
                 BrowserCallbacks.emit("failure-diagnostic", "{\"runtime\":\"unavailable\"}")

@@ -39,6 +39,8 @@
     "gre:smoke": "bun x playwright test --project=gre",
     "e2e": "bun scripts/dev/run-e2e.ts",
     "engine:bench": "bun scripts/dev/engine-benchmark.ts",
+    "engine:wasm": "./leyline/gradlew -p browser-engine wasmModule -PruntimeJavaVersion=17 -PbrowserPrune=true",
+    "engine:wasm-play": "node scripts/engine/wasm-play.ts",
     "product:smoke": "bun scripts/dev/run-product-smoke.ts",
     "gre": "bun scripts/dev/run-gre.ts",
     "forge-catalog:smoke": "bun scripts/dev/run-forge-catalog.ts",
