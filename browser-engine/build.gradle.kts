@@ -128,7 +128,10 @@ tasks.named<JavaCompile>(wasmUnsafe.compileJavaTaskName) {
 }
 
 val wasmOptimization = providers.gradleProperty("wasmOptimization").orElse("SIMPLE")
-val wasmOutput = layout.buildDirectory.dir("wasm")
+// -PwasmReflectionExclude=<class>: leave one class out of the reflection list, for the parity gate's negative
+// control. That module goes to build/wasm-control, so the release, which ships build/wasm, never picks it up.
+val wasmReflectionExclude = providers.gradleProperty("wasmReflectionExclude").orElse("")
+val wasmOutput = layout.buildDirectory.dir(if (wasmReflectionExclude.get().isEmpty()) "wasm" else "wasm-control")
 
 // The module's class path, in lookup order: the module's own replacements come before the classes they replace.
 val wasmProgramFiles: FileCollection =
@@ -165,10 +168,8 @@ val wasmModule by tasks.registering(JavaExec::class) {
     // -PwasmNames=true keeps function names for debugging; the release has none.
     systemProperty("forge.wasm.names", providers.gradleProperty("wasmNames").orElse("false").get())
     inputs.property("names", providers.gradleProperty("wasmNames").orElse("false"))
-    // -PwasmReflectionExclude=<class>: leave one class out of the reflection list. The parity gate must then fail.
-    val reflectionExclude = providers.gradleProperty("wasmReflectionExclude").orElse("")
-    systemProperty("forge.wasm.reflectionExclude", reflectionExclude.get())
-    inputs.property("reflectionExclude", reflectionExclude)
+    systemProperty("forge.wasm.reflectionExclude", wasmReflectionExclude.get())
+    inputs.property("reflectionExclude", wasmReflectionExclude)
     systemProperty("forge.wasm.shimClasses", wasmShim.java.classesDirectory.get().asFile.absolutePath)
     // Measured peak: see README.md. Fits a 16 GB runner with room for Gradle.
     maxHeapSize = providers.gradleProperty("wasmHeap").orElse("4g").get()
@@ -221,6 +222,8 @@ val wasmParityReplay by tasks.registering(Exec::class) {
         wasmParityRoot.get().dir("jvm").asFile.absolutePath,
         "--out",
         out.get().asFile.absolutePath,
+        "--module",
+        wasmOutput.get().asFile.absolutePath,
     )
     doFirst { out.get().asFile.deleteRecursively() }
 }

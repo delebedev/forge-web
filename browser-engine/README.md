@@ -206,7 +206,9 @@ fails (a trap such as `RuntimeError`), and the worker treats that as a
 runtime failure. Send one command at a time; the worker's queue already does.
 `failureDiagnostic()` is synchronous and returns the snapshot JSON that the
 CheerpJ runtime emits as `failure-diagnostic`. The worker calls it from the
-`failure-diagnostic` handler, outside the queue.
+`failure-diagnostic` handler, outside the queue. The module also exports a
+synchronous `semanticsCanary()`, which only the parity gate calls (the worker
+does not); it loads every card.
 
 Events go through the one listener, with the same names and data as CheerpJ's
 `BrowserCallbacks.emit`: `resources-installed`, `card-database-ready`,
@@ -267,17 +269,18 @@ The parity gate plays every game of `wasm-parity/games.tsv` on the JVM
 through `BrowserRuntime`, with Leyline's scripted seat answering seat 1 in
 constructed games, and journals the messages it sends. Node then replays those
 messages into the module, which must send the same frames byte for byte. The
-first differing frame is printed, normalized as Leyline's `catalog-parity`
-normalizes it. Both sides also generate one sealed pool and one whole draft,
+gate prints the first frame that still differs after Leyline's
+`catalog-parity` normalization, around its first differing line; a game whose
+frames differ only in what that normalization hides still fails. Both sides also generate one sealed pool and one whole draft,
 which must match answer for answer, and a canary report (Java exceptions as
 the module implements them, card names folded without accents, a decklist
 typed without accents), which must match line for line. The AI limit is
-600 s on both sides so that no decision is cut short; a game in which it
-fires fails by name. The replay prints, per game, the longest time the module
+600 s on both sides, far past any decision; neither side reports an expiry
+yet (see "AI limit"). The replay prints, per game, the longest time the module
 held the event loop without yielding. `-PwasmParityGames=<file>` runs another
 matrix. `-PwasmReflectionExclude=<class>` builds a module with one class left
-out of the reflection list; the gate must then fail, which is its negative
-control. Leave out `forge.game.GameState`, whose `applyGameOnThread` starts
+out of the reflection list, into `build/wasm-control` (never the shipped
+`build/wasm`); the gate must then fail, which is its negative control. Leave out `forge.game.GameState`, whose `applyGameOnThread` starts
 every puzzle. Leaving out `forge.game.keyword.SimpleKeyword` is no control: the gate
 still passed, so the module keeps that constructor by another route.
 

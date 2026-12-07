@@ -352,14 +352,19 @@ private fun compare(
             (0 until maxOf(left.size, right.size)).firstOrNull {
                 l.frame(left.getOrNull(it)) != r.frame(right.getOrNull(it))
             }
+        same = false
         if (first == null) {
-            println("${game.name}: identical up to annotation order and ids, ${left.size} frames")
+            // The gate's contract is byte parity; this only says where the difference lies.
+            println("${game.name}: DIFFERS in bytes, identical up to annotation order and ids, ${left.size} frames")
             continue
         }
-        same = false
         println("${game.name}: DIFFERS at frame $first of ${left.size} (jvm) / ${right.size} (wasm)")
-        println("--- jvm\n${left.getOrNull(first)?.let(::describe) ?: "<end>"}")
-        println("--- wasm\n${right.getOrNull(first)?.let(::describe) ?: "<end>"}")
+        val jvmLines = left.getOrNull(first)?.let(::describe)?.lines() ?: listOf("<end>")
+        val wasmLines = right.getOrNull(first)?.let(::describe)?.lines() ?: listOf("<end>")
+        val line = (0 until maxOf(jvmLines.size, wasmLines.size)).firstOrNull { jvmLines.getOrNull(it) != wasmLines.getOrNull(it) } ?: 0
+        val window = maxOf(0, line - 10) until line + 10
+        println("--- jvm, from line ${window.first + 1}\n${window.mapNotNull(jvmLines::getOrNull).joinToString("\n")}")
+        println("--- wasm, from line ${window.first + 1}\n${window.mapNotNull(wasmLines::getOrNull).joinToString("\n")}")
     }
     println(if (same) "wasm parity: PASS" else "wasm parity: FAIL")
     return same
@@ -420,5 +425,5 @@ private fun describe(frame: ByteArray): String {
     val message = MatchServiceToClientMessage.parseFrom(frame)
     val gre = message.greToClientEvent.greToClientMessagesList
     val text = if (gre.isEmpty()) message.toString() else gre.joinToString("\n", transform = GREToClientMessage::toString)
-    return text.lineSequence().take(60).joinToString("\n")
+    return text
 }

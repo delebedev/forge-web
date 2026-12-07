@@ -1,6 +1,12 @@
 package forge.web.wasm.shim;
 import org.teavm.extension.spi.reflection.SimpleReflectionPolicy;
-/** Constructors Forge instantiates reflectively (ApiType, SpellApiToAi, TriggerType, ReplacementType). */
+/**
+ * What the module keeps for reflection: the constructors Forge calls reflectively (effects, AI logic, triggers,
+ * replacements, keywords), Guava EventBus {@code @Subscribe} methods, the {@code IGuiGame} proxy, Leyline's keyword
+ * ability ids, and named members read or called by reflection: {@code StaticData}'s print-sheet fields (sealed and
+ * draft), {@code GameState.applyGameOnThread} (puzzle start) and the copilot snapshot's fields and methods.
+ * {@code forge.wasm.reflectionExclude} leaves classes out, for the parity gate's negative control.
+ */
 public class ForgeReflection extends SimpleReflectionPolicy {
     /** Abstract classes excluded: a reflectable abstract constructor makes TeaVM treat the class as instantiable
      *  and try to emit bodies for its unimplemented interface methods (KeywordInstance.getTitle). */

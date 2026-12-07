@@ -15,7 +15,7 @@ import org.teavm.jso.typedarrays.Int8Array;
 
 /**
  * The WasmGC module's exports: the CheerpJ facade's methods, each returning a promise, plus file and listener
- * plumbing. See browser-engine/README.md, "Wasm module interface".
+ * plumbing, and the parity gate's {@code semanticsCanary}. See browser-engine/README.md, "Wasm module interface".
  */
 public final class WasmEngine {
     private WasmEngine() {}
