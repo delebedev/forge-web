@@ -31,34 +31,47 @@ function translatePage() {
     }
   }
   let timer = 0
-  new MutationObserver(() => {
+  const observer = new MutationObserver(() => {
     clearTimeout(timer)
     timer = window.setTimeout(translate, 20)
-  }).observe(document, { childList: true, subtree: true, characterData: true })
+  })
+  observer.observe(document, { childList: true, subtree: true, characterData: true })
+  ;(window as { stopPageTranslation?: () => void }).stopPageTranslation = () => {
+    observer.disconnect()
+    clearTimeout(timer)
+  }
 }
 
 test(
   'a translated page keeps the board through game over and back to Play',
   { tag: '@cold' },
   async ({ page }) => {
-    // Its own page: the translation observer must not outlive this test.
+    // Its own page: the translation init script and observer must not outlive this test.
     const consoleErrors = collectConsoleErrors(page)
     await page.addInitScript(translatePage)
 
-    await authenticateShell(page)
-    await startScenario(page, 'terminal-controls')
-    await runGreAcceptanceSteps(page, {
-      steps: [
-        { wait: { action: { type: 'cast', card: 'Lightning Bolt', zone: 'hand' } } },
-        { cast: { type: 'cast', card: 'Lightning Bolt', zone: 'hand' } },
-        { target: 'opponent' },
-        { expect: { outcome: 'Victory' } },
-      ],
-    })
-    await expect(page.getByText('You won by game action', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Back to Play', exact: true }).click()
-    await expect(page).toHaveURL(/\/play\/game$/)
-    await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeVisible()
-    expect(consoleErrors).toEqual([])
+    try {
+      await authenticateShell(page)
+      await startScenario(page, 'terminal-controls')
+      await runGreAcceptanceSteps(page, {
+        steps: [
+          { wait: { action: { type: 'cast', card: 'Lightning Bolt', zone: 'hand' } } },
+          { cast: { type: 'cast', card: 'Lightning Bolt', zone: 'hand' } },
+          { target: 'opponent' },
+          { expect: { outcome: 'Victory' } },
+        ],
+      })
+      await expect(page.getByText('You won by game action', { exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'Back to Play', exact: true }).click()
+      await expect(page).toHaveURL(/\/play\/game$/)
+      await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeVisible()
+      expect(consoleErrors).toEqual([])
+    } finally {
+      // The @cold page is discarded afterwards; stop the observer anyway so nothing it
+      // scheduled runs on that document once the test is over.
+      await page
+        .evaluate(() => (window as { stopPageTranslation?: () => void }).stopPageTranslation?.())
+        .catch(() => undefined)
+    }
   },
 )
