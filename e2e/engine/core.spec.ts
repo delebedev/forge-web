@@ -219,11 +219,11 @@ for (const fault of ['release', 'runtime', 'worker'] as const) {
   test(`a blocked ${fault} offers a retry`, async ({ page, context }, info) => {
     test.skip(
       wasmForced && fault === 'runtime',
-      'Blocks the CheerpJ loader, which Wasm does not load; Wasm counterpart: a blocked module or loader',
+      'Blocks the CheerpJ loader, which Wasm does not load; Wasm counterpart not yet written: a blocked module or loader',
     )
     test.skip(
       wasmForced && fault === 'worker',
-      'Blocks engine-worker.js, which Wasm does not load; Wasm counterpart: a blocked engine-wasm-worker.js',
+      'Blocks engine-worker.js, which Wasm does not load; Wasm counterpart not yet written: a blocked engine-wasm-worker.js',
     )
     await authenticate(page)
     if (fault === 'release') {
@@ -256,7 +256,7 @@ for (const fault of ['release', 'runtime', 'worker'] as const) {
 test('browser worker and release assets bypass stale cached URLs', async ({ page, context }) => {
   test.skip(
     wasmForced,
-    'Checks CheerpJ worker and preload addresses; Wasm counterpart: stale cached module addresses',
+    'Checks CheerpJ worker and preload addresses; Wasm counterpart not yet written: stale cached module addresses',
   )
   await authenticate(page)
   await context.route('https://cjrtnc.leaningtech.com/4.3/loader.js', (route) =>
