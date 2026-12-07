@@ -100,7 +100,11 @@ main when a dispatched Web CI run on the pin branch finishes its gate, on a
 `leyline` pin is behind it, the workflow
 keeps one open pull request, `Pin Leyline main <sha>`, on `automation/leyline-pin`.
 Each update rebuilds that branch as one commit on current main and lists the
-Leyline pull requests in the range. A Forge Web main merge also rebuilds it, so
+Leyline pull requests in the range. The commit also regenerates the GRE
+descriptor (`src/engine/generated/messages.json`) from that Leyline's upstream
+proto and rename map, as `bun run gre:proto` does. The `Server (Bun)` job runs
+`bun run gre:proto:check` and fails when the committed descriptor differs from
+the pinned proto. A Forge Web main merge also rebuilds it, so
 the pull request always tests current main. Polling needs no credential in Leyline.
 
 Pushes by the job token leave the pull request's own Web CI waiting for

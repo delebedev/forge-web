@@ -4,6 +4,7 @@ import {
   PIN_BRANCH,
   UPDATER,
   ciState,
+  leylineDescriptor,
   pinBody,
   plan,
   rangeEntries,
@@ -129,8 +130,11 @@ function fakeGithub({
             },
           },
         }),
-        getContent: async ({ ref }) => ({
-          data: { type: 'submodule', sha: ref === sha('c') ? sha('a') : branchPin },
+        getContent: async (args) => ({
+          data: content(args) ?? {
+            type: 'submodule',
+            sha: args.ref === sha('c') ? sha('a') : branchPin,
+          },
         }),
         compareCommitsWithBasehead: async ({ basehead }) => ({
           data: basehead.startsWith(sha('c'))
@@ -180,6 +184,44 @@ function fakeGithub({
   return { github, calls }
 }
 
+// Stands in for protobufjs, which this job does not install: the descriptor
+// carries the renamed proto text.
+const protobuf = { parse: (proto) => ({ root: { toJSON: () => ({ proto }) } }) }
+
+// Leyline sha('b') pins upstream proto sha('7') and renames one placeholder.
+const UPSTREAM_PROTO =
+  'syntax = "proto3";\nenum SubType {\n\tSubType_None = 0;\n\tPhct469 = 469;\n}\n'
+const RENAME_MAP = 's/\\tPhct469 = 469;/\\tMutagen = 469;/\n'
+const file = (text) => ({
+  type: 'file',
+  encoding: 'base64',
+  content: Buffer.from(text).toString('base64'),
+})
+function content({ owner, repo, path, ref }) {
+  if (owner === 'delebedev' && repo === 'leyline' && ref === sha('b')) {
+    if (path === 'proto/upstream') {
+      return {
+        type: 'submodule',
+        sha: sha('7'),
+        submodule_git_url: 'https://github.com/upstream/Proto.git',
+      }
+    }
+    if (path === 'proto/rename-map.sed') {
+      return file(RENAME_MAP)
+    }
+  }
+  if (owner === 'upstream' && repo === 'Proto' && path === 'messages.proto' && ref === sha('7')) {
+    return file(UPSTREAM_PROTO)
+  }
+  return null
+}
+
+test('the descriptor applies the target Leyline rename map to the upstream proto it pins', async () => {
+  const { github } = fakeGithub({})
+  const { proto } = JSON.parse(await leylineDescriptor(github, protobuf, sha('b')))
+  assert.equal(proto, UPSTREAM_PROTO.replace('Phct469', 'Mutagen'))
+})
+
 const context = { repo: { owner: 'owner', repo: 'web' } }
 const core = {
   info: () => {},
@@ -194,12 +236,14 @@ const core = {
 
 test('a newer Leyline main opens one pull request from a fresh pin commit and dispatches Web CI', async () => {
   const { github, calls } = fakeGithub({})
-  assert.equal(await updatePin(github, context, core), 'open')
+  assert.equal(await updatePin(github, context, core, protobuf), 'open')
   const names = calls.map(([name]) => name)
   assert.deepEqual(names, ['createTree', 'createCommit', 'createRef', 'createPull', 'dispatch'])
-  assert.deepEqual(calls[0][1].tree, [
-    { path: 'leyline', mode: '160000', type: 'commit', sha: sha('b') },
-  ])
+  const [pin, descriptor] = calls[0][1].tree
+  assert.deepEqual(pin, { path: 'leyline', mode: '160000', type: 'commit', sha: sha('b') })
+  assert.equal(descriptor.path, 'src/engine/generated/messages.json')
+  assert.equal(descriptor.content, await leylineDescriptor(github, protobuf, sha('b')))
+  assert.equal(calls[0][1].tree.length, 2)
   assert.deepEqual(calls[1][1].parents, [sha('c')])
   assert.equal(calls[3][1].title, 'Pin Leyline main bbbbbbb')
   assert.equal(calls[4][1].ref, PIN_BRANCH)
@@ -212,7 +256,7 @@ test('an updater-owned pin pull request is rebuilt in place', async () => {
     pulls: [{ number: 4 }],
     runs: [dispatched({ status: 'completed' })],
   })
-  assert.equal(await updatePin(github, context, core), 'update')
+  assert.equal(await updatePin(github, context, core, protobuf), 'update')
   assert.deepEqual(
     calls.map(([name]) => name),
     ['createTree', 'createCommit', 'updateRef', 'updatePull', 'dispatch'],
@@ -234,7 +278,7 @@ test('a commit pushed while the pin is rebuilt keeps the branch and stops the ru
     runs: [dispatched({ status: 'completed' })],
     movedTo: sha('9'),
   })
-  await updatePin(github, context, core)
+  await updatePin(github, context, core, protobuf)
   assert.deepEqual(
     calls.map(([name]) => name),
     ['createTree', 'createCommit'],
@@ -251,18 +295,18 @@ test('a newer Forge Web main rebuilds a pin pull request whose Leyline pin is cu
   }
   const finished = [dispatched({ status: 'completed', conclusion: 'success' })]
   const stale = fakeGithub({ ...current, behind: 2, runs: finished })
-  assert.equal(await updatePin(stale.github, context, core), 'update')
+  assert.equal(await updatePin(stale.github, context, core, protobuf), 'update')
   assert.equal(stale.calls[2][0], 'updateRef')
 
   const fresh = fakeGithub({ ...current, runs: finished })
   fresh.github.rest.pulls.list = async () => ({
     data: [{ number: 4, title: 'Pin Leyline main bbbbbbb' }],
   })
-  assert.equal(await updatePin(fresh.github, context, core), 'current')
+  assert.equal(await updatePin(fresh.github, context, core, protobuf), 'current')
   assert.deepEqual(fresh.calls, [])
 
   const retitled = fakeGithub({ ...current, runs: finished })
-  assert.equal(await updatePin(retitled.github, context, core), 'current')
+  assert.equal(await updatePin(retitled.github, context, core, protobuf), 'current')
   assert.deepEqual(
     retitled.calls.map(([name, args]) => [name, args.title]),
     [['updatePull', 'Pin Leyline main bbbbbbb']],
@@ -274,7 +318,7 @@ test('a newer Forge Web main rebuilds a pin pull request whose Leyline pin is cu
     [{ ...finished[0], event: 'pull_request', conclusion: 'action_required' }],
   ]) {
     const redispatch = fakeGithub({ ...current, runs })
-    assert.equal(await updatePin(redispatch.github, context, core), 'dispatch')
+    assert.equal(await updatePin(redispatch.github, context, core, protobuf), 'dispatch')
     assert.deepEqual(
       redispatch.calls.map(([name]) => name),
       ['updatePull', 'dispatch'],
@@ -289,7 +333,7 @@ test('a pin branch with someone else’s commit is left alone with one comment',
     ahead: [pinCommit, coupled],
     pulls: [{ number: 4 }],
   })
-  assert.equal(await updatePin(github, context, core), 'foreign')
+  assert.equal(await updatePin(github, context, core, protobuf), 'foreign')
   assert.deepEqual(
     calls.map(([name]) => name),
     ['comment'],
@@ -297,13 +341,13 @@ test('a pin branch with someone else’s commit is left alone with one comment',
   assert.match(calls[0][1].body, /leyline-pin-skip:b{40}/)
 
   const orphan = fakeGithub({ branch: sha('d'), ahead: [pinCommit, coupled] })
-  assert.equal(await updatePin(orphan.github, context, core), 'foreign')
+  assert.equal(await updatePin(orphan.github, context, core, protobuf), 'foreign')
   assert.deepEqual(orphan.calls, [])
 })
 
 test('nothing changes when main already pins Leyline main', async () => {
   const { github, calls } = fakeGithub({ range: 'identical' })
-  assert.equal(await updatePin(github, context, core), 'noop')
+  assert.equal(await updatePin(github, context, core, protobuf), 'noop')
   assert.deepEqual(calls, [])
 })
 
@@ -325,10 +369,10 @@ test('any pin run after a finished Web CI gate updates a stale pin and leaves a 
 
   // Leyline main moved while the run tested the old pin.
   const testing = fakeGithub({ ...branch, gates: { 7: 'in_progress' } })
-  assert.equal(await updatePin(testing.github, context, core), 'wait')
+  assert.equal(await updatePin(testing.github, context, core, protobuf), 'wait')
   assert.deepEqual(testing.calls, [])
   const moved = fakeGithub({ ...branch, gates: { 7: 'completed' } })
-  assert.equal(await updatePin(moved.github, context, core), 'update')
+  assert.equal(await updatePin(moved.github, context, core, protobuf), 'update')
   assert.deepEqual(
     moved.calls.map(([name]) => name),
     ['createTree', 'createCommit', 'updateRef', 'updatePull', 'dispatch'],
@@ -339,6 +383,6 @@ test('any pin run after a finished Web CI gate updates a stale pin and leaves a 
   current.github.rest.pulls.list = async () => ({
     data: [{ number: 4, title: 'Pin Leyline main bbbbbbb' }],
   })
-  assert.equal(await updatePin(current.github, context, core), 'current')
+  assert.equal(await updatePin(current.github, context, core, protobuf), 'current')
   assert.deepEqual(current.calls, [])
 })

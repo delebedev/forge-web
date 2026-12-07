@@ -24,6 +24,7 @@
     "typecheck:e2e": "tsc -p e2e/tsconfig.json",
     "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ .",
     "gre:proto": "node scripts/build/generate-gre-proto.mjs",
+    "gre:proto:check": "node scripts/build/generate-gre-proto.mjs --check",
     "runtime:check": "scripts/release/check-server-distribution.sh",
     "format": "prettier --write --ignore-unknown '**/*.{js,mjs,cjs,ts,mts,cts,tsx}'",
     "format:check": "prettier --check --ignore-unknown '**/*.{js,mjs,cjs,ts,mts,cts,tsx}'",
