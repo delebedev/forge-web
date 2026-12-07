@@ -14,6 +14,7 @@ import { applyGsmToTables, type Action } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import { ActionType, GameStateType, ZoneType } from '@engine/generated/gre'
 import { hasPlayOf } from '@engine/priority/priority-derive'
+import type { GreStoreEvents } from './gre-store-events'
 
 /**
  * The store is a frame sink. These tests drive it through the sink contract with
@@ -1717,10 +1718,10 @@ test('GRE omits player engagement events for puzzles', async () => {
       fetchCardMeta: async () => new Map(),
     })
     const privateStore = store as unknown as {
-      recordFirstPlayerAction(actionType: number): void
+      events: GreStoreEvents
       applyGsmPayload(message: Record<string, unknown>): void
     }
-    privateStore.recordFirstPlayerAction(ActionType.Play)
+    privateStore.events.emit('actionSent', ActionType.Play)
     privateStore.applyGsmPayload({
       gameStateMessage: { type: GameStateType.Full, gameStateId: 1, turnInfo: { turnNumber: 1 } },
     })
@@ -1730,7 +1731,7 @@ test('GRE omits player engagement events for puzzles', async () => {
       ),
     ).toHaveLength(0)
 
-    privateStore.recordFirstPlayerAction(ActionType.Play)
+    privateStore.events.emit('actionSent', ActionType.Play)
     privateStore.applyGsmPayload({
       gameStateMessage: { type: GameStateType.Full, gameStateId: 2, turnInfo: { turnNumber: 5 } },
     })

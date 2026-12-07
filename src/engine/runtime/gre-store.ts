@@ -18,7 +18,6 @@ import {
   ClientMessageType,
   GameObjectType,
   GREMessageType,
-  ResultReason,
   ZoneType,
 } from '@engine/generated/gre'
 import {
@@ -47,6 +46,9 @@ import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { GameLog } from '@engine/state/game-log'
 import { actionNoticeFor, clearsActionNotice } from './action-notice'
 import { GreDiagnostics } from './gre-diagnostics'
+import { GameAnalytics } from './gre-game-analytics'
+import { GreReplayRecorder } from './gre-replay-recorder'
+import { GreStoreEvents } from './gre-store-events'
 import { GreDispatch, type GreDecisionHorizon } from './gre-dispatch'
 import { greMessageTypeLabel } from '@engine/state/gre-labels'
 import { outcomeFromIntermission, type GameOutcome } from '@engine/state/gre-outcome'
@@ -59,19 +61,8 @@ import {
 import { JourneyHealth } from './journey-health'
 import type { GreGameType, GreStartConfig } from './start'
 import type { BoardSnapshot } from './snapshot'
-import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
-import { BrowserReplayStreamer } from '@engine/replay/browser-replay-streamer'
-import {
-  trackJourney,
-  trackGameComplete,
-  trackGameFirstAction,
-  trackGameStart,
-  trackTurnMilestone,
-  trackBrowserLifecycle,
-  type EngineRuntimeName,
-  type GameMode,
-} from '@shared/observability/analytics'
-import { telemetry } from '@shared/observability/telemetry'
+import type { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
+import { trackJourney } from '@shared/observability/analytics'
 import {
   reportDiagnostic,
   reportGreFailure,
@@ -83,54 +74,6 @@ import {
 } from '@engine/replay/retired-replay-deliveries'
 
 const META_FETCH_DELAY_MS = 50
-const TURN_MILESTONES = new Set([1, 5, 10, 20])
-
-type GameAnalyticsContext = {
-  mode: GameMode
-  gameType: GreGameType
-  format?: string
-  deckId?: string
-  execution?: 'browser'
-  attemptId?: string
-  frontendBuild?: string
-  engineBuild?: string
-  engineRuntime?: EngineRuntimeName
-  seed?: number
-}
-
-function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
-  const gameType = config.gameType ?? (config.challengeId ? 'puzzle' : 'constructed')
-  const format = gameType === 'puzzle' ? undefined : gameType
-  return {
-    mode: 'play',
-    gameType,
-    format,
-    deckId: config.deckId,
-    execution: config.execution ?? 'browser',
-    attemptId: config.attemptId,
-    frontendBuild: config.frontendBuild,
-    engineBuild: config.engineBuild,
-    engineRuntime: config.engineRuntime,
-    seed: config.seed,
-  }
-}
-
-function gameEndReason(reason: number): string | undefined {
-  switch (reason) {
-    case ResultReason.Game:
-      return 'action'
-    case ResultReason.Concede:
-      return 'concession'
-    case ResultReason.Timeout:
-      return 'timeout'
-    case ResultReason.Loop:
-      return 'loop'
-    case ResultReason.Force:
-      return 'force'
-    default:
-      return reason > 0 ? 'unknown' : undefined
-  }
-}
 
 export type GreAnnotationEvidence = {
   seq: number
@@ -216,6 +159,8 @@ export class GreStore {
 
   constructor(dependencies: GreStoreDependencies = pageDependencies) {
     this.dependencies = dependencies
+    this.replay = new GreReplayRecorder(dependencies, () => this.publish())
+    this.events = new GreStoreEvents([this.diagnostics, this.analytics, this.replay])
   }
   connected = false
   status = 'idle'
@@ -290,7 +235,7 @@ export class GreStore {
     return this.state.gameOver
   }
   get isBrowserBoardReady(): boolean {
-    return this.browserBoardReady
+    return this.analytics.isBrowserBoardReady
   }
   get outcome(): GameOutcome | null {
     return this.state.outcome
@@ -299,7 +244,10 @@ export class GreStore {
     return this.sourceGeneration
   }
 
-  private diagnostics = new GreDiagnostics()
+  private readonly diagnostics = new GreDiagnostics()
+  private readonly analytics = new GameAnalytics()
+  private readonly replay: GreReplayRecorder
+  private readonly events: GreStoreEvents
   private dispatch = new GreDispatch({
     sessionGeneration: () => this.sourceGeneration,
     gameStateId: () => this.gameStateId,
@@ -373,20 +321,6 @@ export class GreStore {
   private authToken = ''
   private sourceGeneration = 0
   private subscribers = new Set<() => void>()
-  private analyticsMatchId = ''
-  private analyticsContext: GameAnalyticsContext | null = null
-  private analyticsChallengeId = ''
-  private analyticsStartAt = 0
-  private analyticsCompleted = false
-  private analyticsFirstAction = false
-  private analyticsTurnMilestones = new Set<number>()
-  // AI expiries belong to a match id, not to the analytics context: the engine can report them
-  // while `start` runs, before the match connects and its game analytics begin.
-  private aiTimeoutMatchId = ''
-  private aiTimeoutCount = 0
-  private browserBoardReady = false
-  private browserReplay: BrowserReplayCollector | null = null
-  private browserReplayStreamer: BrowserReplayStreamer | null = null
   private disconnectIncidentId = ''
 
   /**
@@ -736,7 +670,7 @@ export class GreStore {
         if (!this.state.gameOver && !recovering) {
           this.disconnectIncidentId = crypto.randomUUID()
           trackJourney('journey-disconnected', {
-            ...(this.analyticsContext ?? {}),
+            ...(this.analytics.context ?? {}),
             match_id: this.matchId,
             disconnect_id: this.disconnectIncidentId,
             close_category: category,
@@ -749,7 +683,7 @@ export class GreStore {
         this.connected = false
         this.status = 'closed'
         if (this.state.gameOver) {
-          this.browserReplayStreamer?.finish('completed')
+          this.events.emit('sessionFinished', 'completed')
         }
         this.publish()
       },
@@ -757,7 +691,7 @@ export class GreStore {
         if (this.sourceGeneration !== generation) {
           return
         }
-        const execution = this.analyticsContext?.execution ?? 'browser'
+        const execution = this.analytics.context?.execution ?? 'browser'
         // Browser worker failures already carry their diagnostic through the session owner.
         if (!(execution === 'browser' && phase === 'transport' && error === undefined)) {
           reportGreFailure(
@@ -773,7 +707,7 @@ export class GreStore {
             : phase === 'apply'
               ? 'frame apply error'
               : 'browser engine error'
-        this.diagnostics.errorCount += 1
+        this.events.emit('sourceFailed')
         this.publish()
       },
     }
@@ -796,14 +730,14 @@ export class GreStore {
     },
   ): void {
     this.clearSession()
-    this.resetGameAnalytics()
+    this.events.emit('sessionBegun')
     this.fetchCardMeta = config.fetchCardMeta
     this.currentMatchId = this.matchId = this.wireMatchId = config.matchId
     this.spectatorMode = !source.canSend
     this.currentGameType = config.gameType ?? 'constructed'
     this.watchReducedMotion()
     this.setDwellPolicy(humanDwellPolicy())
-    this.recordGameStart(config, config.matchId)
+    this.events.emit('gameStarted', config, config.matchId)
     if (recovered) {
       for (const batch of recovered.batches) {
         this.applyBatch(batch)
@@ -811,18 +745,7 @@ export class GreStore {
       this.dispatch.reset()
       this.applyBatch({ byteLength: 0, messages: [recovered.request] })
     }
-    this.browserReplay = recovered?.collector ?? new BrowserReplayCollector(config)
-    this.browserReplayStreamer = config.challengeId
-      ? null
-      : new BrowserReplayStreamer(
-          this.browserReplay,
-          config.matchId,
-          this.dependencies.replayUpload ?? fetch,
-          () => this.publish(),
-          undefined,
-          this.dependencies.retiredReplays,
-          this.dependencies.report,
-        )
+    this.events.emit('sourceAttached', config, recovered?.collector)
     this.attachSource(source, false, !recovered)
   }
 
@@ -831,17 +754,17 @@ export class GreStore {
       return undefined
     }
     return {
-      ...this.browserReplayStreamer?.diagnostics(),
+      ...this.replay.diagnostics(),
       match_id: this.matchId,
-      execution: this.analyticsContext?.execution ?? 'browser',
-      frontend_build: this.analyticsContext?.frontendBuild,
-      engine_build: this.analyticsContext?.engineBuild,
-      engine_runtime: this.analyticsContext?.engineRuntime,
+      execution: this.analytics.context?.execution ?? 'browser',
+      frontend_build: this.analytics.context?.frontendBuild,
+      engine_build: this.analytics.context?.engineBuild,
+      engine_runtime: this.analytics.context?.engineRuntime,
     }
   }
 
   browserReplaySnapshot() {
-    return this.browserReplay?.snapshot('recovery') ?? null
+    return this.replay.snapshot()
   }
 
   async concede(): Promise<void> {
@@ -859,7 +782,7 @@ export class GreStore {
   }
 
   disconnect(): void {
-    this.browserReplayStreamer?.finish(this.state.gameOver ? 'completed' : 'left')
+    this.events.emit('sessionFinished', this.state.gameOver ? 'completed' : 'left')
     this.journey.end('cancelled', 'left')
     this.sourceGeneration++
     this.source?.stop()
@@ -879,8 +802,7 @@ export class GreStore {
     this.disconnect()
     this.fetchCardMeta = noCardMeta
     this.cardMeta = new Map()
-    this.browserReplay = null
-    this.browserReplayStreamer = null
+    this.events.emit('sessionCleared')
     this.currentMatchId = ''
     this.currentGameType = null
     this.spectatorMode = false
@@ -953,7 +875,7 @@ export class GreStore {
         return
       }
       if (this.sendActionBytes(bytes, expectedGeneration)) {
-        this.recordFirstPlayerAction(asNumber(action['actionType']))
+        this.events.emit('actionSent', asNumber(action['actionType']))
         if (clearsActionNotice(asNumber(action['actionType']))) {
           this.actionNotice = null
         }
@@ -975,7 +897,7 @@ export class GreStore {
     if (text) {
       this.actionNotice = { text, turnNumber: this.state.turn.turnNumber }
     } else {
-      this.diagnostics.errorCount += 1
+      this.events.emit('sourceFailed')
     }
   }
 
@@ -1032,7 +954,7 @@ export class GreStore {
     this.idChain = EMPTY_ID_CHAIN
     this.submittingActionOwner = null
     this.projectionCache = null
-    this.diagnostics.reset()
+    this.events.emit('stateReset')
     this.pendingMeta.clear()
     this.inFlightMeta.clear()
     if (this.metaFetchTimer) {
@@ -1043,101 +965,14 @@ export class GreStore {
     this.prioritySettings = {}
   }
 
-  private resetGameAnalytics(): void {
-    this.analyticsMatchId = ''
-    this.analyticsContext = null
-    this.analyticsChallengeId = ''
-    this.analyticsStartAt = 0
-    this.analyticsCompleted = false
-    this.analyticsFirstAction = false
-    this.analyticsTurnMilestones.clear()
-    this.browserBoardReady = false
-  }
-
   /** The browser engine cut an AI decision off at its time limit in `matchId`. */
   recordAiTimeout(matchId: string): void {
-    if (matchId !== this.aiTimeoutMatchId) {
-      this.aiTimeoutMatchId = matchId
-      this.aiTimeoutCount = 0
-    }
-    this.aiTimeoutCount += 1
+    this.analytics.recordAiTimeout(matchId)
   }
 
   /** AI decisions the browser engine cut off at its time limit in `matchId`. */
   aiTimeoutsIn(matchId: string): number {
-    return matchId && matchId === this.aiTimeoutMatchId ? this.aiTimeoutCount : 0
-  }
-
-  private recordGameStart(config: GreStartConfig, matchId: string): void {
-    this.analyticsMatchId = matchId
-    this.analyticsContext = gameAnalyticsContext(config)
-    this.analyticsChallengeId = config.execution === 'browser' ? (config.challengeId ?? '') : ''
-    this.analyticsStartAt = Date.now()
-    trackGameStart({ ...this.analyticsContext, matchId })
-  }
-
-  private recordGameComplete(): void {
-    if (!this.analyticsContext || !this.analyticsMatchId || this.analyticsCompleted) {
-      return
-    }
-    this.analyticsCompleted = true
-    const durationSec =
-      this.analyticsStartAt > 0
-        ? Math.max(0, Math.round((Date.now() - this.analyticsStartAt) / 1000))
-        : undefined
-    trackGameComplete({
-      ...this.analyticsContext,
-      matchId: this.analyticsMatchId,
-      result: this.outcome?.viewerResult ?? 'unknown',
-      durationSec,
-      turn: this.turnNumber > 0 ? this.turnNumber : undefined,
-      puzzle: this.analyticsContext.gameType === 'puzzle',
-      lossReason: this.outcome ? gameEndReason(this.outcome.reason) : undefined,
-      ...(this.analyticsContext.execution === 'browser'
-        ? { aiTimeouts: this.aiTimeoutsIn(this.analyticsMatchId) }
-        : {}),
-    })
-    if (this.analyticsChallengeId) {
-      telemetry.track(
-        this.outcome?.viewerResult === 'win' ? 'challenge_solved' : 'challenge_failed',
-        this.analyticsChallengeId,
-        { result: this.outcome?.viewerResult ?? 'unknown' },
-      )
-    }
-  }
-
-  private recordFirstPlayerAction(actionType: number): void {
-    if (this.analyticsChallengeId && !this.analyticsFirstAction && actionType !== ActionType.Pass) {
-      this.analyticsFirstAction = true
-      telemetry.track('challenge_first_action', this.analyticsChallengeId, { actionType })
-      return
-    }
-    if (
-      actionType === ActionType.Pass ||
-      this.analyticsFirstAction ||
-      this.analyticsContext?.mode !== 'play' ||
-      this.analyticsContext.gameType === 'puzzle' ||
-      !this.analyticsMatchId
-    ) {
-      return
-    }
-    this.analyticsFirstAction = true
-    trackGameFirstAction({ ...this.analyticsContext, matchId: this.analyticsMatchId, actionType })
-  }
-
-  private recordTurnMilestone(): void {
-    const turn = this.turnNumber
-    if (
-      !TURN_MILESTONES.has(turn) ||
-      this.analyticsTurnMilestones.has(turn) ||
-      this.analyticsContext?.mode !== 'play' ||
-      this.analyticsContext.gameType === 'puzzle' ||
-      !this.analyticsMatchId
-    ) {
-      return
-    }
-    this.analyticsTurnMilestones.add(turn)
-    trackTurnMilestone({ ...this.analyticsContext, matchId: this.analyticsMatchId, turn })
+    return this.analytics.aiTimeoutsIn(matchId)
   }
 
   private send(bytes: Uint8Array, expectedGeneration: number): boolean {
@@ -1151,8 +986,7 @@ export class GreStore {
     }
     try {
       source.send(bytes)
-      this.browserReplay?.outgoing(bytes)
-      this.browserReplayStreamer?.observed()
+      this.events.emit('framesSent', bytes)
     } catch (error) {
       if (source.isOpen) {
         throw error
@@ -1215,7 +1049,7 @@ export class GreStore {
     this.journey.begin(
       'action-response',
       {
-        ...(this.analyticsContext ?? {}),
+        ...(this.analytics.context ?? {}),
         match_id: this.matchId,
       },
       this.gameStateId,
@@ -1240,28 +1074,7 @@ export class GreStore {
           ready
       }
       if (batch.messages.length > 0) {
-        this.browserReplay?.incoming(batch.messages)
-        this.browserReplayStreamer?.observed()
-      }
-      if (
-        ready &&
-        !this.browserBoardReady &&
-        this.analyticsContext?.execution === 'browser' &&
-        this.analyticsContext.attemptId &&
-        this.analyticsMatchId
-      ) {
-        this.browserBoardReady = true
-        trackBrowserLifecycle('board-ready', {
-          execution: 'browser',
-          attemptId: this.analyticsContext.attemptId,
-          matchId: this.analyticsMatchId,
-          gameType: this.analyticsContext.gameType,
-          deckId: this.analyticsContext.deckId,
-          frontendBuild: this.analyticsContext.frontendBuild,
-          engineBuild: this.analyticsContext.engineBuild,
-          engineRuntime: this.analyticsContext.engineRuntime,
-          seed: this.analyticsContext.seed,
-        })
+        this.events.emit('framesFolded', batch.messages, ready)
       }
     } finally {
       this.publish()
@@ -1274,7 +1087,7 @@ export class GreStore {
     const gsId = asNumber(message['gameStateId'])
     const messageType = greMessageTypeLabel(type)
     this.addMessageType(messageType, 'in')
-    this.diagnostics.lastMessage = JSON.stringify({ type: messageType, message }, null, 2)
+    this.events.emit('messageReceived', messageType, message)
     // Prompts carry the game state id in the envelope, and responses echo it
     // back, so this has to track every message type — not only GSM payloads.
     if (gsId > 0 && gsId !== this.state.gameStateId) {
@@ -1311,7 +1124,7 @@ export class GreStore {
         // The server rejected something we sent. Swallowing this leaves the
         // match stalled with no visible cause, so log the reason and either
         // explain it on the board or count it as an error.
-        this.diagnostics.rejectionCount += 1
+        this.events.emit('requestRejected')
         this.dispatch.rejectPromptResponse()
         this.log(`IllegalRequest: ${JSON.stringify(message['illegalRequestMessage'] ?? message)}`)
         this.showActionNotice(actionNoticeFor(message))
@@ -1475,9 +1288,9 @@ export class GreStore {
     this.log(
       `GSM gsId=${this.gameStateId} objects=${this.state.tables.objects.size} zones=${this.state.tables.zones.size}`,
     )
-    this.recordTurnMilestone()
+    this.events.emit('turnReached', this.turnNumber)
     if (this.state.gameOver) {
-      this.recordGameComplete()
+      this.events.emit('gameEnded', this.outcome, this.turnNumber)
     }
   }
 
@@ -1555,7 +1368,7 @@ export class GreStore {
           next.set(grpId, card)
         }
         this.cardMeta = next
-        this.browserReplay?.metadata(cards.values())
+        this.events.emit('cardMetadata', cards.values())
         for (const card of cards.values()) {
           for (const linkedGrpId of card.linkedFaceGrpIds ?? []) {
             if (!this.cardMeta.has(linkedGrpId) && !this.inFlightMeta.has(linkedGrpId)) {
@@ -1581,11 +1394,11 @@ export class GreStore {
   }
 
   retainBrowserFailure(snapshot: BrowserFailureSnapshot): void {
-    this.browserReplay?.diagnostic(snapshot)
+    this.events.emit('failureRetained', snapshot)
   }
 
   uploadBrowserReplay(reason: string, reportId?: string): Promise<boolean> {
-    return this.browserReplayStreamer?.flush(reason, reportId) ?? Promise.resolve(false)
+    return this.replay.flush(reason, reportId)
   }
 
   private applyIntermissionReq(message: ProtoObject): void {
@@ -1603,13 +1416,12 @@ export class GreStore {
       result: outcome?.detail,
     }
     this.log(`IntermissionReq: ${outcome?.detail ?? 'game over'}`)
-    this.recordGameComplete()
+    this.events.emit('gameEnded', this.outcome, this.turnNumber)
     void this.sendCheckpointReq(message)
   }
 
   private async sendCheckpointReq(message: ProtoObject): Promise<void> {
     const generation = this.sourceGeneration
-    const replay = this.browserReplayStreamer
     try {
       const type = ClientMessageType.CheckpointReq
       const bytes = await buildGreWrapper({
@@ -1624,7 +1436,7 @@ export class GreStore {
     } finally {
       // Completion follows the terminal send attempt, including any retained checkpoint.
       if (this.sourceGeneration === generation) {
-        replay?.finish('completed')
+        this.events.emit('sessionFinished', 'completed')
       }
     }
   }
@@ -1746,15 +1558,15 @@ export class GreStore {
   }
 
   private log(message: string): void {
-    this.diagnostics.log(message)
+    this.events.emit('log', message)
   }
 
   private recordTraffic(direction: 'in' | 'out', byteLength: number): void {
-    this.diagnostics.recordTraffic(direction, byteLength)
+    this.events.emit('traffic', direction, byteLength)
   }
 
   private addMessageType(type: string, direction: 'in' | 'out'): void {
-    this.diagnostics.addMessageType(type, direction)
+    this.events.emit('messageType', type, direction)
   }
 
   private publish(): void {
