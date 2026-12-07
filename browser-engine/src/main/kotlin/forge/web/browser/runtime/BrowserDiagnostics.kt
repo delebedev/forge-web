@@ -47,9 +47,10 @@ internal object BrowserDiagnostics {
                 put("phaseElapsedMs", phase.elapsedMs)
             }
             if (receiving) put("receiveElapsedMs", (System.nanoTime() - startedAt).coerceAtLeast(0) / 1_000_000)
-            put("heapUsed", runtime.totalMemory() - runtime.freeMemory())
-            put("heapTotal", runtime.totalMemory())
-            put("heapMax", runtime.maxMemory())
+            val measured = BrowserRuntime.heapMeasurable
+            put("heapUsed", if (measured) runtime.totalMemory() - runtime.freeMemory() else null)
+            put("heapTotal", if (measured) runtime.totalMemory() else null)
+            put("heapMax", if (measured) runtime.maxMemory() else null)
         }.toString()
     }
 }

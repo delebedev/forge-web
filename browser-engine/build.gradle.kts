@@ -147,7 +147,7 @@ val wasmModule by tasks.registering(JavaExec::class) {
         "Compiles BrowserRuntime to build/wasm: engine-wasm.wasm, its gzip copy and TeaVM's loader " +
         "(-PwasmOptimization=SIMPLE|ADVANCED|FULL)."
     classpath = wasmBuild.output + teavmCompiler + wasmShim.output
-    mainClass.set("forge.web.wasm.build.WasmCompile")
+    mainClass.set("forge.web.wasm.compiler.WasmCompile")
     val out = wasmOutput
     // A strict build reports every diagnostic; the task fails on any of them.
     inputs.files(wasmClassPath)

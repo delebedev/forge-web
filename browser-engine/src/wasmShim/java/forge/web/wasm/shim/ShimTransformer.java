@@ -36,7 +36,7 @@ public class ShimTransformer implements ResourceTransformer {
             Type[] args = Type.getArgumentTypes(m.desc);
             for (int i = 0, slot = 0; i < args.length; slot += args[i].getSize(), i++)
                 il.add(new org.objectweb.asm.tree.VarInsnNode(args[i].getOpcode(Opcodes.ILOAD), slot));
-            il.add(new org.objectweb.asm.tree.MethodInsnNode(Opcodes.INVOKESTATIC, "forge/web/wasm/shim/JdkSort", "sort", m.desc.replace(TC, "java/util/Comparator"), false));
+            il.add(new org.objectweb.asm.tree.MethodInsnNode(Opcodes.INVOKESTATIC, "forge/web/wasm/shim/openjdk/JdkSort", "sort", m.desc.replace(TC, "java/util/Comparator"), false));
             il.add(new org.objectweb.asm.tree.InsnNode(Opcodes.RETURN));
             m.instructions = il; m.tryCatchBlocks.clear(); m.localVariables = null;
             hits++;

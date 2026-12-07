@@ -29,7 +29,8 @@ public final class WasmEngine {
     private static Listener listener;
 
     public static void main(String[] args) {
-        // Exports work once the runtime has started; there is nothing else to set up.
+        // The JS engine owns the heap; TeaVM's Runtime figures are constants.
+        BrowserRuntime.heapMeasurable = false;
     }
 
     /** Called by the Wasm build's BrowserCallbacks. Frames yield so the worker can answer heartbeats. */
@@ -151,16 +152,8 @@ public final class WasmEngine {
         return async(BrowserRuntime::close);
     }
 
-    /**
-     * The JS engine owns a WasmGC module's heap, and the module cannot measure it; TeaVM's Runtime reports
-     * constants. The heap fields are null, so the host measures memory itself.
-     */
     @JSExport
     public static JSPromise<JSString> memory() {
-        return async(() -> {
-            forge.StaticData data = forge.StaticData.instance();
-            int loadedCards = data == null ? 0 : data.getCommonCards().getUniqueCards().size();
-            return "{\"heapUsed\":null,\"heapTotal\":null,\"heapMax\":null,\"loadedCards\":" + loadedCards + "}";
-        });
+        return async(BrowserRuntime::memory);
     }
 }

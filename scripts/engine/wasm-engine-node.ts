@@ -1,4 +1,4 @@
-// Loads the WasmGC engine in Node or Bun through the same exports the browser worker uses.
+// Loads the WasmGC engine in Node (Bun cannot validate the module) through the same exports the browser worker uses.
 // See browser-engine/README.md, "Wasm module interface".
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'

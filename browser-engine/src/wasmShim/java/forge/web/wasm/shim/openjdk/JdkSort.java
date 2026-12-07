@@ -1,4 +1,4 @@
-package forge.web.wasm.shim;
+package forge.web.wasm.shim.openjdk;
 import java.util.Comparator;
 /** JDK Arrays.sort(Object[]...) semantics (TimSort), patched into TeaVM's TArrays by ShimTransformer. */
 public final class JdkSort {

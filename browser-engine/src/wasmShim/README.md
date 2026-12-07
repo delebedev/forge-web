@@ -5,8 +5,8 @@ them or behaves differently from the JDK in a way a game can observe. They are
 compiled only into the module; the JVM and CheerpJ builds never see them.
 The rule for every replacement is the JDK's observable behavior, above all
 iteration order, because a different order changes which card the AI picks and
-therefore every later frame. The parity gate (`bun run engine:wasm-parity`)
-is what proves it.
+therefore every later frame. A parity gate that replays the same games on the
+JVM and in the module is what proves it.
 
 ## Transformer and reflection
 
@@ -14,8 +14,8 @@ is what proves it.
 |---|---|
 | `forge.web.wasm.shim.ShimTransformer` | TeaVM resource transformer. It replaces class-library classes listed under *Replaced* below. It also redirects JDK calls TeaVM lacks to `Shim` and retypes `ConcurrentHashMap.KeySetView` as `Set`. It patches `TRandom.nextInt(int)` and `TArrays.sort(Object[])` to the JDK algorithms, and makes `Fiber` grow its stacks without `Arrays.copyOf`. Finally, it works around a TeaVM vtable bug for `KeywordInstance.getTitle`. |
 | `forge.web.wasm.shim.ForgeReflection` | Reflection list. Forge creates effects, AI logic, triggers, replacements and keywords by constructor reflection. Guava's EventBus finds `@Subscribe` methods by reflection. Leyline uses a dynamic proxy for `IGuiGame` and reads keyword ability ids from public fields. A class missing here fails at run time, not at compile time. |
-| `Shim` | Static stand-ins for JDK methods TeaVM lacks: `Runtime.maxMemory`, `File.toPath`, `Files.readString`, `System.getenv`, `Character.UnicodeBlock.of`, and `Thread.join(long)` and `Thread.stop` (which do nothing, because futures run inline). |
-| `JdkSort`, `TimSort`, `ComparableTimSort` | The JDK's TimSort. TeaVM's merge sort orders equal elements, and elements under inconsistent comparators, differently. `TimSort` and `ComparableTimSort` are OpenJDK sources under GPLv2 with the Classpath Exception. |
+| `Shim` | Static stand-ins for JDK methods TeaVM lacks or implements incompletely, which the transformer redirects to it: `Runtime.maxMemory`, `File.toPath`, `Files.readString`, `System.getenv`, `Collections.emptyNavigableMap`, `Spliterators.emptySpliterator`, `ConcurrentHashMap.newKeySet`, `Package.getImplementationVersion`, `Class.isAnonymousClass`, both `Character.UnicodeBlock.of` overloads, and `Thread.join(long)` and `Thread.stop`, which do nothing because futures run inline. |
+| `openjdk/JdkSort`, `TimSort`, `ComparableTimSort` | The JDK's TimSort, because TeaVM's merge sort orders elements under contract-breaking comparators differently. The two sorts are OpenJDK sources under GPLv2 with the Classpath Exception; see `openjdk/NOTICE.md`. |
 | `RandomTemplate` | Source of the JDK's `Random.nextInt(int)` body; TeaVM's inherited algorithm draws different numbers from the same seed. |
 | `FiberGrow` | `Arrays.copyOf` for `Fiber`. Once `copyOf` can suspend, `Fiber.push` recurses into itself. |
 
@@ -25,7 +25,7 @@ is what proves it.
 |---|---|
 | `THashMap`, `THashSet`, `TLinkedHashMap` | JDK hash spreading, table sizing and tree bins, so that iteration order matches the JVM. |
 | `TConcurrentHashMap` | The same, for `ConcurrentHashMap` (deck and card pools iterate it). |
-| `TThreadLocal`, `TInheritableThreadLocal` | A new thread inherits values from the main thread. Forge keeps the seeded random in an inheritable thread local, and TeaVM's version started every game thread unseeded. |
+| `TThreadLocal`, `TInheritableThreadLocal` | A thread with no value of its own in an inheritable thread local takes the value most recently set on any thread. TeaVM cannot hook thread creation safely, so this stands in for inheriting from the creator. Forge seeds its random source in one just before the match thread starts, and TeaVM's version started every game thread unseeded. |
 | `TCopyOnWriteArrayList` | One snapshot per iteration, and no `Iterator.remove`. TeaVM's `removeIf` used it and threw. |
 | `TLinkedBlockingDeque` | Weakly consistent iterators, so that removing during iteration behaves as on the JDK. |
 

@@ -140,12 +140,12 @@ that speaks the protocol in `worker/engine-worker-common.js`:
   without a new state while the player has nothing to do. Heartbeat replies
   need the worker's event loop, so the engine must yield to it between AI
   decisions and at least every 60 s, even when one decision takes 10 s or more.
-  The Wasm module runs on the worker's own thread and yields at every prompt
-  wait, after every frame and between AI decisions, so one AI decision holds
-  the event loop for at most its 15 s limit plus slack. That stays well inside
-  both 60 s budgets, so the host policy is the same for both runtimes; a
-  `failure-diagnostic` that arrives during such a decision may be recorded as
-  timed out.
+  The Wasm module runs on the worker's own thread and yields whenever an
+  engine thread waits, so an AI decision holds the event loop for as long as
+  it computes. The module does not yet enforce the 15 s limit (see "AI limit"
+  under the module interface), so the heartbeat is the safety net for a long
+  decision. A `failure-diagnostic` that arrives during such a decision may be
+  recorded as timed out.
   `failure-diagnostic` must answer within 1 s or is recorded as timed out.
 
 ### Wasm module interface
@@ -188,14 +188,15 @@ aiTimeoutSeconds)`, `receive(payload)`, `receiveSilently(payload)`,
 `draft(request)`, `draftComplete(request)`, `sealed(request)`, `advice()`,
 `close()` and `memory()`. Only `start` has the extra argument:
 `aiTimeoutSeconds`, a whole number, with 0 meaning Forge's default. No export
-answers a JS boolean: `receive`, `receiveSilently` and `close` answer `"ok"`
-where CheerpJ's facade answers `true`, and `""` on failure. `start` also accepts
+answers a JS boolean: `receive` and `receiveSilently` answer `"ok"` and `close`
+answers `"closed"`, as `BrowserRuntime` does, and each answers `""` on failure. `start` also accepts
 the game type `ai-vs-ai`, in which both seats are AI players and the connected
 client only watches. The product does not offer it; the parity gate and the
 Node harness use it, and such a match sends no `result` and ends with its
-`MatchCompleted` frame. `memory()` answers `heapUsed`, `heapTotal` and
-`heapMax` as `null`: the JS engine owns the module's heap and the module cannot
-measure it, so the host measures memory itself. `loadedCards` is real. Results
+`MatchCompleted` frame. `memory()` and `failureDiagnostic()` answer
+`heapUsed`, `heapTotal` and `heapMax` as `null`: the JS engine owns the
+module's heap and the module cannot measure it, so the host measures memory
+itself. `loadedCards` is real. Results
 and failures match CheerpJ: a failed command emits `error` with the stack
 trace and resolves to `""`. A promise rejects only when the module itself
 fails (a trap such as `RuntimeError`), and the worker treats that as a

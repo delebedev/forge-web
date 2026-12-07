@@ -324,10 +324,19 @@ object BrowserRuntime {
     @JvmStatic
     fun failureDiagnostic(): String = BrowserDiagnostics.snapshot()
 
+    /**
+     * False where the host's JS engine owns the heap (the Wasm module), whose `Runtime` figures are constants.
+     * Memory reports then carry null heap figures and the host measures memory itself.
+     */
+    @JvmField
+    @Volatile
+    var heapMeasurable = true
+
     @JvmStatic
     fun memory(): String {
-        val runtime = Runtime.getRuntime()
         val loadedCards = StaticData.instance()?.commonCards?.uniqueCards?.size ?: 0
+        if (!heapMeasurable) return "{\"heapUsed\":null,\"heapTotal\":null,\"heapMax\":null,\"loadedCards\":$loadedCards}"
+        val runtime = Runtime.getRuntime()
         val heapUsed = runtime.totalMemory() - runtime.freeMemory()
         return "{\"heapUsed\":$heapUsed,\"heapTotal\":${runtime.totalMemory()}," +
             "\"heapMax\":${runtime.maxMemory()},\"loadedCards\":$loadedCards}"
