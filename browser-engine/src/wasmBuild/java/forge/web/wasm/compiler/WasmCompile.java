@@ -64,6 +64,10 @@ public final class WasmCompile {
                 }
             }
         }
+        // Every class compiled into the module, for the license inventory (wasmLicenses in build.gradle.kts).
+        if (tool.getClasses() != null) {
+            Files.write(new File(out, args[3] + ".classes.txt").toPath(), tool.getClasses().stream().sorted().toList());
+        }
         System.out.printf("teavm: %d classes, %d diagnostics, %d s, heap limit %d MB%n",
                 tool.getClasses() == null ? 0 : tool.getClasses().size(), problems.size(),
                 (System.currentTimeMillis() - started) / 1000, Runtime.getRuntime().maxMemory() >> 20);

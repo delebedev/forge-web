@@ -1,0 +1,34 @@
+# The Wasm module's license inventory: every library with a class compiled into engine-wasm.wasm, and its license.
+# Columns: library (group:module, or the part of this build), license (SPDX), note.
+# `wasmLicenses` (build.gradle.kts) runs after every module build and fails when a library in the module has no row
+# here or a row names one the module no longer holds. Its report, build/wasm-licenses.tsv, adds versions and class
+# counts. Keep NOTICE's "Browser engine, Wasm build" section in step with this file.
+forge-web:browser-engine	GPL-3.0-only	This repository.
+forge-web:wasm	GPL-3.0-only	This repository. Stand-ins for two Forge classes (FModel, Localizer) derive from Forge, GPL-3.0.
+forge-web:wasm-shim	GPL-3.0-only AND Apache-2.0	This repository. Class-library files derived from TeaVM keep TeaVM's Apache-2.0 headers.
+forge-web:wasm-unsafe	GPL-3.0-only	This repository: an empty sun.misc.Unsafe.
+openjdk:sources	GPL-2.0-only WITH Classpath-exception-2.0	TimSort and ComparableTimSort from OpenJDK 17. The Random.nextInt(int) body the shim patches into TeaVM's Random counts under org.teavm:teavm-classlib's classes. See browser-engine/src/wasmShim/java/forge/web/wasm/shim/openjdk/NOTICE.md.
+openjdk:java.base	GPL-2.0-only WITH Classpath-exception-2.0	JDK classes TeaVM's class library lacks (java.time's Clock, Instant, ZoneId and their supertypes), compiled from the build's JDK 17.
+leyline:engine	GPL-3.0	Leyline, which states GPL-3.0 without "only" or "or later". See leyline/LICENSE and leyline/NOTICE.
+leyline:domain	GPL-3.0	Leyline.
+leyline:gre-proto	GPL-3.0	Leyline's classes generated from MtgaProto's protocol definitions; upstream MtgaProto specifies no license (see NOTICE).
+forge:forge-core	GPL-3.0	Forge: GPL version 3, with version 3 or later grants in individual source files. See leyline/forge/LICENSE and the file headers.
+forge:forge-game	GPL-3.0	Forge.
+forge:forge-ai	GPL-3.0	Forge.
+forge:forge-gui	GPL-3.0	Forge.
+org.teavm:teavm-classlib	Apache-2.0	TeaVM's Java class library.
+org.teavm:teavm-core	Apache-2.0	TeaVM runtime support.
+org.teavm:teavm-interop	Apache-2.0	TeaVM.
+org.teavm:teavm-jso	Apache-2.0	TeaVM.
+org.teavm:teavm-jso-apis	Apache-2.0	TeaVM.
+org.teavm:teavm-jso-impl	Apache-2.0	TeaVM.
+org.teavm:teavm-platform	Apache-2.0	TeaVM.
+org.jetbrains.kotlin:kotlin-stdlib	Apache-2.0	Kotlin standard library.
+org.jetbrains.kotlinx:kotlinx-serialization-core-jvm	Apache-2.0	kotlinx.serialization.
+org.jetbrains.kotlinx:kotlinx-serialization-json-jvm	Apache-2.0	kotlinx.serialization.
+com.google.guava:guava	Apache-2.0	Guava.
+com.google.guava:failureaccess	Apache-2.0	Guava.
+com.google.protobuf:protobuf-java	BSD-3-Clause	Protocol Buffers for Java.
+org.apache.commons:commons-lang3	Apache-2.0	Apache Commons Lang. Its NOTICE file must travel with redistributions.
+org.slf4j:slf4j-api	MIT	SLF4J API.
+com.jcraft:jzlib	BSD-3-Clause	JZlib (BSD-style license).
