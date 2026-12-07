@@ -4,6 +4,7 @@ import { midgameBoard, targetingBoard } from '../catalogue/fixtures'
 import {
   nextThinking,
   STILL_THINKING_LABEL,
+  STILL_WAITING_LABEL,
   THINKING_IDLE,
   THINKING_LABEL,
   THINKING_SHOW_AFTER_MS,
@@ -13,9 +14,18 @@ import {
   thinkingLabelOf,
   type ThinkingInput,
   type ThinkingState,
+  WAITING_LABEL,
 } from './opponent-thinking'
 
-const WAITING: ThinkingInput = { live: true, awaitingPlayer: false, presenting: false }
+const WAITING: ThinkingInput = {
+  live: true,
+  awaitingPlayer: false,
+  presenting: false,
+  frame: 12,
+  opponentNamed: true,
+}
+/** The opponent's next state arrives in a single frame, already caught up. */
+const NEXT_FRAME: ThinkingInput = { ...WAITING, frame: 13 }
 const PRESENTING: ThinkingInput = { ...WAITING, presenting: true }
 const PLAYER_DECIDES: ThinkingInput = { ...WAITING, awaitingPlayer: true }
 const ENDED: ThinkingInput = { ...WAITING, live: false }
@@ -73,6 +83,18 @@ test('a frame arriving during the delay resets it', () => {
   ).toEqual([null, null, null, null, THINKING_LABEL])
 })
 
+test('a single caught-up frame during the delay restarts it', () => {
+  expect(
+    run([
+      [0, WAITING],
+      [500, NEXT_FRAME],
+      [THINKING_SHOW_AFTER_MS, NEXT_FRAME],
+      [500 + THINKING_SHOW_AFTER_MS - 1, NEXT_FRAME],
+      [500 + THINKING_SHOW_AFTER_MS, NEXT_FRAME],
+    ]),
+  ).toEqual([null, null, null, null, THINKING_LABEL])
+})
+
 test('once shown it does not blink between the frames of one opponent turn', () => {
   const shown = THINKING_SHOW_AFTER_MS
   expect(
@@ -80,9 +102,9 @@ test('once shown it does not blink between the frames of one opponent turn', () 
       [0, WAITING],
       [shown, WAITING],
       [shown + 100, PRESENTING],
-      [shown + 400, WAITING],
-      [shown + 500, PRESENTING],
-      [shown + 900, WAITING],
+      [shown + 400, NEXT_FRAME],
+      [shown + 500, { ...PRESENTING, frame: 14 }],
+      [shown + 900, { ...WAITING, frame: 14 }],
     ]),
   ).toEqual([null, THINKING_LABEL, THINKING_LABEL, THINKING_LABEL, THINKING_LABEL, THINKING_LABEL])
 })
@@ -94,7 +116,7 @@ test('a long wait turns reassuring, counted from when it appeared and across fra
       [0, WAITING],
       [shown, WAITING],
       [shown + 1000, PRESENTING],
-      [shown + THINKING_STILL_AFTER_MS - 1, WAITING],
+      [shown + THINKING_STILL_AFTER_MS - 1, NEXT_FRAME],
       [shown + THINKING_STILL_AFTER_MS, PRESENTING],
       [shown + THINKING_STILL_AFTER_MS * 5, WAITING],
     ]),
@@ -148,10 +170,39 @@ test('timers are due exactly at each transition', () => {
   expect(thinkingDueAt(THINKING_IDLE)).toBeNull()
 })
 
+test('a wait the engine has not given to the opponent names no one', () => {
+  const viewerNamed = { ...WAITING, opponentNamed: false }
+  const shown = THINKING_SHOW_AFTER_MS
+  expect(
+    run([
+      [0, viewerNamed],
+      [shown, viewerNamed],
+      [shown + THINKING_STILL_AFTER_MS, viewerNamed],
+    ]),
+  ).toEqual([null, WAITING_LABEL, STILL_WAITING_LABEL])
+})
+
+test('the wording names the opponent once a frame does, and keeps it for the rest of the wait', () => {
+  const viewerNamed = { ...WAITING, opponentNamed: false }
+  const shown = THINKING_SHOW_AFTER_MS
+  expect(
+    run([
+      [0, viewerNamed],
+      [shown, viewerNamed],
+      [shown + 100, { ...NEXT_FRAME, opponentNamed: true }],
+      [shown + 200, { ...viewerNamed, frame: 14 }],
+      [shown + THINKING_STILL_AFTER_MS, { ...viewerNamed, frame: 14 }],
+    ]),
+  ).toEqual([null, WAITING_LABEL, THINKING_LABEL, THINKING_LABEL, STILL_THINKING_LABEL])
+})
+
 function opponentWaiting(): BoardSnapshot {
+  const board = midgameBoard()
   return {
-    ...midgameBoard(),
+    ...board,
     gameStateId: 12,
+    prioritySeatId: board.opponentSeatId,
+    decisionSeatId: board.opponentSeatId,
     prompt: null,
     canPass: false,
     legalActions: [],
@@ -171,11 +222,26 @@ test('the board reads as waiting on the opponent only when nothing is offered to
   expect(thinkingInputOf({ ...opponentWaiting(), prompt }, true).awaitingPlayer).toBe(true)
 })
 
+test('the opponent is named only when the engine names them', () => {
+  const board = opponentWaiting()
+  const viewer = board.viewerSeatId
+  // The viewer's own submission in flight: nothing offered, the viewer still holds priority.
+  expect(
+    thinkingInputOf({ ...board, prioritySeatId: viewer, decisionSeatId: viewer }, true)
+      .opponentNamed,
+  ).toBe(false)
+  expect(thinkingInputOf({ ...board, prioritySeatId: viewer }, true).opponentNamed).toBe(true)
+  expect(thinkingInputOf({ ...board, decisionSeatId: viewer }, true).opponentNamed).toBe(true)
+})
+
 test('only a live match the viewer plays in can show it', () => {
   expect(thinkingInputOf(opponentWaiting(), false).live).toBe(false)
   expect(thinkingInputOf({ ...opponentWaiting(), gameOver: true }, true).live).toBe(false)
   expect(thinkingInputOf({ ...opponentWaiting(), connected: false }, true).live).toBe(false)
   expect(thinkingInputOf({ ...opponentWaiting(), gameStateId: 0 }, true).live).toBe(false)
+  expect(thinkingInputOf({ ...opponentWaiting(), status: 'frame decode error' }, true).live).toBe(
+    false,
+  )
 })
 
 test('a lagging presentation counts as presenting', () => {

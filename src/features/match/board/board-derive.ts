@@ -97,11 +97,15 @@ export function tappedManaCountOf(board: BoardSnapshot): number {
   return board.battlefield.filter(isLand).filter((card) => card.tapped).length
 }
 
+/** A prompt, priority or legal action is offered to the viewer. */
+export function viewerHasDecision(
+  board: Pick<BoardSnapshot, 'canPass' | 'legalActions' | 'prompt'>,
+): boolean {
+  return board.canPass || board.legalActions.length > 0 || board.prompt != null
+}
+
 export function visibleStackOf(board: BoardSnapshot): CardView[] {
-  return board.stack.length > 0 &&
-    (board.canPass || board.legalActions.length > 0 || board.prompt != null)
-    ? board.stack
-    : []
+  return board.stack.length > 0 && viewerHasDecision(board) ? board.stack : []
 }
 
 /** Group across both controllers: an opponent's Aura can enchant your creature. */
