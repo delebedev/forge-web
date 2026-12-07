@@ -19,6 +19,7 @@ export interface WasmEngine {
   addFile(path: string, bytes: Uint8Array): void
   removeFile(path: string): void
   failureDiagnostic(): string
+  semanticsCanary(): string
   initializeWithCardNames(
     archive: string,
     destination: string,
@@ -40,6 +41,10 @@ export interface WasmEngine {
   receive(payload: string): Promise<string>
   close(): Promise<string>
   memory(): Promise<string>
+  draft(request: string): Promise<string>
+  draftComplete(request: string): Promise<string>
+  sealed(request: string): Promise<string>
+  validatePuzzle(text: string): Promise<string>
 }
 
 type TeaVMGlobal = {
@@ -140,8 +145,11 @@ export interface GameSpec {
   deck2: string
   seed: number
   matchId: string
-  /** `ai-vs-ai` needs no inputs beyond the bootstrap; `constructed` replays `inputs` for seat 1. */
-  gameType: 'ai-vs-ai' | 'constructed'
+  /** `ai-vs-ai` needs no inputs beyond the bootstrap; `constructed` and `puzzle` replay `inputs` for seat 1. */
+  gameType: 'ai-vs-ai' | 'constructed' | 'puzzle'
+  /** For `puzzle`: its id and text (the decks are then empty). */
+  puzzleId?: string
+  puzzleText?: string
   inputs?: GameInput[]
   aiTimeoutSeconds: number
   /** Fail the game when no frame arrives for this long. */
@@ -156,6 +164,10 @@ export interface GameRun {
   aiTimeouts: string[]
   errors: string[]
   ms: number
+  /** The longest time the module held the event loop: how late a 20 ms timer ran, at worst. */
+  longestBusyMs: number
+  /** Each stretch over a second without a yield: its length and the frames that arrived before and during it. */
+  longStretches: { ms: number; fromFrame: number; toFrame: number }[]
 }
 
 const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
@@ -217,6 +229,8 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     aiTimeouts: [],
     errors: [],
     ms: 0,
+    longestBusyMs: 0,
+    longStretches: [],
   }
   const inputs = spec.inputs ?? []
   let next = 0
@@ -268,6 +282,18 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     }
   }
   const started = performance.now()
+  // A timer runs only when the module yields, so its largest gap is the longest stretch without a yield.
+  let tick = performance.now()
+  let tickFrames = 0
+  const busy = setInterval(() => {
+    const now = performance.now()
+    run.longestBusyMs = Math.max(run.longestBusyMs, now - tick)
+    if (now - tick > 1000) {
+      run.longStretches.push({ ms: now - tick, fromFrame: tickFrames, toFrame: run.frames.length })
+    }
+    tick = now
+    tickFrames = run.frames.length
+  }, 20)
   const stallMs = spec.stallMs ?? 120_000
   const watchdog = setInterval(() => {
     if (performance.now() - lastFrameAt > stallMs) {
@@ -281,12 +307,13 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     spec.seed,
     spec.matchId,
     spec.gameType,
-    '',
-    '',
+    spec.puzzleId ?? '',
+    spec.puzzleText ?? '',
     spec.aiTimeoutSeconds,
   )
   if (!response || response.includes('deckRejected')) {
     clearInterval(watchdog)
+    clearInterval(busy)
     throw new Error(`start failed: ${response || run.errors.join('\n')}`)
   }
   if (inputs.length === 0) {
@@ -299,6 +326,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
   await finished
   run.completed = completed
   clearInterval(watchdog)
+  clearInterval(busy)
   await pending
   await engine.close()
   run.ms = performance.now() - started

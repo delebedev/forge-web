@@ -15,7 +15,7 @@ import org.teavm.jso.typedarrays.Int8Array;
 
 /**
  * The WasmGC module's exports: the CheerpJ facade's methods, each returning a promise, plus file and listener
- * plumbing. See browser-engine/README.md, "Wasm module interface".
+ * plumbing, and the parity gate's {@code semanticsCanary}. See browser-engine/README.md, "Wasm module interface".
  */
 public final class WasmEngine {
     private WasmEngine() {}
@@ -68,6 +68,12 @@ public final class WasmEngine {
     @JSExport
     public static void removeFile(String path) {
         new File(path).delete();
+    }
+
+    /** Java exception semantics as this module implements them; the parity gate compares it with the JVM's. */
+    @JSExport
+    public static String semanticsCanary() {
+        return forge.web.browser.runtime.SemanticsCanary.report();
     }
 
     @JSExport

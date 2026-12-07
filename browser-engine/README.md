@@ -195,7 +195,7 @@ answers a JS boolean: `receive` and `receiveSilently` answer `"ok"` and `close`
 answers `"closed"`, as `BrowserRuntime` does, and each answers `""` on failure. `start` also accepts
 the game type `ai-vs-ai`, in which both seats are AI players and the connected
 client only watches. The product does not offer it; the Node harness
-(`bun run engine:wasm-play`) uses it, and such a match sends no `result` and ends with its
+(`bun run engine:wasm-play`) and the parity gate use it, and such a match sends no `result` and ends with its
 `MatchCompleted` frame. `memory()` and `failureDiagnostic()` answer
 `heapUsed`, `heapTotal` and `heapMax` as `null`: the JS engine owns the
 module's heap and the module cannot measure it, so the host measures memory
@@ -206,7 +206,9 @@ fails (a trap such as `RuntimeError`), and the worker treats that as a
 runtime failure. Send one command at a time; the worker's queue already does.
 `failureDiagnostic()` is synchronous and returns the snapshot JSON that the
 CheerpJ runtime emits as `failure-diagnostic`. The worker calls it from the
-`failure-diagnostic` handler, outside the queue.
+`failure-diagnostic` handler, outside the queue. The module also exports a
+synchronous `semanticsCanary()`, which only the parity gate calls (the worker
+does not); it loads every card.
 
 Events go through the one listener, with the same names and data as CheerpJ's
 `BrowserCallbacks.emit`: `resources-installed`, `card-database-ready`,
@@ -260,7 +262,27 @@ removing card rules.
 ```sh
 bun run engine:wasm                          # build/wasm/: module, gzip copy, loader
 bun run engine:wasm-play -- --ai-limit 600   # one AI-vs-AI game through the exports, in Node
+bun run engine:wasm-parity                   # the parity gate: the module must play as the JVM does
 ```
+
+The parity gate plays every game of `wasm-parity/games.tsv` on the JVM
+through `BrowserRuntime`, with Leyline's scripted seat answering seat 1 in
+constructed games, and journals the messages it sends. Node then replays those
+messages into the module, which must send the same frames byte for byte. The
+gate prints the first frame that still differs after Leyline's
+`catalog-parity` normalization, around its first differing line; a game whose
+frames differ only in what that normalization hides still fails. Both sides also generate one sealed pool and one whole draft,
+which must match answer for answer, and a canary report (Java exceptions as
+the module implements them, card names folded without accents, a decklist
+typed without accents), which must match line for line. The AI limit is
+600 s on both sides, far past any decision; neither side reports an expiry
+yet (see "AI limit"). The replay prints, per game, the longest time the module
+held the event loop without yielding. `-PwasmParityGames=<file>` runs another
+matrix. `-PwasmReflectionExclude=<class>` builds a module with one class left
+out of the reflection list, into `build/wasm-control` (never the shipped
+`build/wasm`); the gate must then fail, which is its negative control. Leave out `forge.game.GameState`, whose `applyGameOnThread` starts
+every puzzle. Leaving out `forge.game.keyword.SimpleKeyword` is no control: the gate
+still passed, so the module keeps that constructor by another route.
 
 Run `bun run browser:assets` first for the catalog. `release:build` does not
 compile the module; it ships it when `build/wasm/` holds one.

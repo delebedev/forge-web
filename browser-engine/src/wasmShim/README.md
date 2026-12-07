@@ -5,15 +5,15 @@ them or behaves differently from the JDK in a way a game can observe. They are
 compiled only into the module; the JVM and CheerpJ builds never see them.
 The rule for every replacement is the JDK's observable behavior, above all
 iteration order, because a different order changes which card the AI picks and
-therefore every later frame. A parity gate that replays the same games on the
-JVM and in the module, to prove it, is planned and not yet in the repository.
+therefore every later frame. The parity gate (`bun run engine:wasm-parity`)
+proves it: the module must replay the JVM's games frame for frame.
 
 ## Transformer and reflection
 
 | Class | Reason |
 |---|---|
 | `forge.web.wasm.shim.ShimTransformer` | TeaVM resource transformer. It replaces class-library classes listed under *Replaced* below. It also redirects JDK calls TeaVM lacks to `Shim` and retypes `ConcurrentHashMap.KeySetView` as `Set`. It patches `TRandom.nextInt(int)` and `TArrays.sort(Object[])` to the JDK algorithms, and makes `Fiber` grow its stacks without `Arrays.copyOf`. It reads every `Character.UnicodeBlock` constant as null and turns `UnicodeBlock.equals` into `Object.equals`. Finally, it works around a TeaVM vtable bug for `KeywordInstance.getTitle`. |
-| `forge.web.wasm.shim.ForgeReflection` | Reflection list. Forge creates effects, AI logic, triggers, replacements and keywords by constructor reflection. Guava's EventBus finds `@Subscribe` methods by reflection. Leyline uses a dynamic proxy for `IGuiGame` and reads keyword ability ids from public fields. A class missing here fails at run time, not at compile time. |
+| `forge.web.wasm.shim.ForgeReflection` | Reflection list. Forge creates effects, AI logic, triggers, replacements and keywords by constructor reflection. Guava's EventBus finds `@Subscribe` methods by reflection. Leyline uses a dynamic proxy for `IGuiGame` and reads keyword ability ids from public fields. Named members read or called by reflection are kept too: `StaticData`'s print-sheet fields (sealed and draft), `GameState.applyGameOnThread` (puzzle start) and the copilot snapshot's fields and methods. A member missing here fails at run time, not at compile time. `-PwasmReflectionExclude` leaves a class out for the parity gate's negative control. |
 | `Shim` | Static stand-ins for JDK methods TeaVM lacks or implements incompletely, which the transformer redirects to it: `Runtime.maxMemory`, `File.toPath`, `Files.readString`, `System.getenv`, `Collections.emptyNavigableMap` (a mutable `TreeMap`), `Spliterators.emptySpliterator`, `ConcurrentHashMap.newKeySet`, `Package.getImplementationVersion` (always null), `Class.isAnonymousClass` (judged from the class name), both `Character.UnicodeBlock.of` overloads, and `Thread.join(long)` and `Thread.stop`, which do nothing because futures run inline. |
 | `openjdk/JdkSort`, `TimSort`, `ComparableTimSort` | The JDK's TimSort, because TeaVM's merge sort orders elements under contract-breaking comparators differently. The two sorts are OpenJDK sources under GPLv2 with the Classpath Exception; see `openjdk/NOTICE.md`. |
 | `RandomTemplate` | Source of the JDK's `Random.nextInt(int)` body; TeaVM's inherited algorithm draws different numbers from the same seed. |
@@ -44,7 +44,7 @@ monitor, which cooperative threads (TeaVM's async mode) turn into a yield.
 | `TAtomicReferenceArray`, `TLongAdder` | Plain fields, since only one thread runs at a time. |
 | `TStringJoiner`, `THexFormat` | Used by Leyline and Kotlin's standard library. |
 | `TMessageDigest`, `TInvalidParameterException` | Only reached by the catalog-descriptor path, which the module never takes; it throws if called. |
-| `TNormalizer` | Identity normalization. It is only correct for ASCII card names, so diacritic folding in name lookup does not happen in the module. |
+| `TNormalizer` | Canonical decomposition for the Latin letters with diacritics (U+00C0–U+017F), which covers every accented character in card names, so that names typed without accents resolve as on the JVM. The parity gate's canary folds every such catalog name on both sides. |
 
 ## Library stand-ins
 
