@@ -383,7 +383,10 @@ export class GreStore {
   private analyticsCompleted = false
   private analyticsFirstAction = false
   private analyticsTurnMilestones = new Set<number>()
-  private analyticsAiTimeouts = 0
+  // AI expiries belong to a match id, not to the analytics context: the engine can report them
+  // while `start` runs, before the match connects and its game analytics begin.
+  private aiTimeoutMatchId = ''
+  private aiTimeoutCount = 0
   private browserBoardReady = false
   private browserReplay: BrowserReplayCollector | null = null
   private browserReplayStreamer: BrowserReplayStreamer | null = null
@@ -1062,20 +1065,21 @@ export class GreStore {
     this.analyticsCompleted = false
     this.analyticsFirstAction = false
     this.analyticsTurnMilestones.clear()
-    this.analyticsAiTimeouts = 0
     this.browserBoardReady = false
   }
 
-  /** The browser engine cut an AI decision off at its time limit in the current game. */
-  recordAiTimeout(): void {
-    if (this.analyticsContext) {
-      this.analyticsAiTimeouts += 1
+  /** The browser engine cut an AI decision off at its time limit in `matchId`. */
+  recordAiTimeout(matchId: string): void {
+    if (matchId !== this.aiTimeoutMatchId) {
+      this.aiTimeoutMatchId = matchId
+      this.aiTimeoutCount = 0
     }
+    this.aiTimeoutCount += 1
   }
 
-  /** AI decisions cut off at the engine's time limit in `matchId`, if it is the current game. */
+  /** AI decisions the browser engine cut off at its time limit in `matchId`. */
   aiTimeoutsIn(matchId: string): number {
-    return this.analyticsContext && this.analyticsMatchId === matchId ? this.analyticsAiTimeouts : 0
+    return matchId && matchId === this.aiTimeoutMatchId ? this.aiTimeoutCount : 0
   }
 
   private recordGameStart(config: GreStartConfig, matchId: string): void {
@@ -1104,7 +1108,7 @@ export class GreStore {
       puzzle: this.analyticsContext.gameType === 'puzzle',
       lossReason: this.outcome ? gameEndReason(this.outcome.reason) : undefined,
       ...(this.analyticsContext.execution === 'browser'
-        ? { aiTimeouts: this.analyticsAiTimeouts }
+        ? { aiTimeouts: this.aiTimeoutsIn(this.analyticsMatchId) }
         : {}),
     })
     if (this.analyticsChallengeId) {

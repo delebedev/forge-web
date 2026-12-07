@@ -473,13 +473,6 @@ it('shows Wasm module progress and reports AI expiries only on their own match',
     onBrowserEvent(event: BrowserEngineEvent): void
     failBrowser(error: Error): Promise<void>
   }
-  const source: GreFrameSource = {
-    isOpen: true,
-    canSend: false,
-    start: () => {},
-    stop: () => {},
-    send: () => {},
-  }
   const fail = async () => {
     const engine = new BrowserEngine(() => {})
     engine.dispose()
@@ -509,33 +502,28 @@ it('shows Wasm module progress and reports AI expiries only on their own match',
     })
     expect(session.snapshot().browserStatus).toBe('Loading game rules · 2 of 15 MB')
 
-    // An earlier game's expiries do not belong to this attempt.
-    greStore.connectSource(source, {
-      execution: 'browser',
-      gameType: 'constructed',
-      matchId: 'browser-earlier',
-      fetchCardMeta: async () => new Map(),
-    })
+    // An earlier attempt's expiry does not belong to the next one.
     internal.onBrowserEvent({
       event: 'ai-timeout',
-      data: { decision: 'attack', seconds: 15 },
+      data: { decision: 'mulligan', seconds: 15 },
       at: 0,
     })
-    await fail()
-    expect(lifecycle.mock.calls.at(-1)?.[2]).not.toHaveProperty('aiTimeouts', 1)
-    expect(reportFailure.mock.calls.at(-1)?.[1]).not.toHaveProperty('aiTimeouts')
-
     session.startBrowser({
       gameType: 'constructed',
       seat1Deck: '60 Island',
       seat2Deck: '60 Mountain',
       seed: 43,
     })
-    greStore.connectSource(source, {
-      execution: 'browser',
+    await fail()
+    expect(lifecycle.mock.calls.at(-1)?.[2]).not.toHaveProperty('aiTimeouts', 1)
+    expect(reportFailure.mock.calls.at(-1)?.[1]).not.toHaveProperty('aiTimeouts')
+
+    // Expiries while `start` runs, before the match connects, count for this attempt.
+    session.startBrowser({
       gameType: 'constructed',
-      matchId: session.config!.matchId!,
-      fetchCardMeta: async () => new Map(),
+      seat1Deck: '60 Island',
+      seat2Deck: '60 Mountain',
+      seed: 44,
     })
     for (const decision of ['attack', 'block']) {
       internal.onBrowserEvent({ event: 'ai-timeout', data: { decision, seconds: 15 }, at: 0 })

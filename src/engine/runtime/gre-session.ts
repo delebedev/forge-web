@@ -368,7 +368,8 @@ export class GreSessionStore {
       return
     }
     if (event.event === 'ai-timeout') {
-      this.store.recordAiTimeout()
+      // The attempt's match id is known before `start` answers, so expiries during it count.
+      this.store.recordAiTimeout(this.config?.matchId ?? '')
       return
     }
     if (event.event === 'runtime-fallback') {

@@ -35,6 +35,8 @@ type Fixture = {
   moduleSha?: string
   archiveSha?: string
   engine?: FakeEngine
+  /** Deliver each asset in chunks of this size. */
+  chunkBytes?: number
 }
 
 async function wasmWorker(options: Fixture = {}) {
@@ -114,7 +116,21 @@ async function wasmWorker(options: Fixture = {}) {
     postMessage: (event: WorkerEvent) => events.push(event),
     fetch: async (url: string) => {
       const asset = assets.find((entry) => entry.url === url)
-      return asset ? new Response(files[asset.path] as BodyInit) : new Response('', { status: 404 })
+      if (!asset) {
+        return new Response('', { status: 404 })
+      }
+      const bytes = files[asset.path]!
+      const size = options.chunkBytes ?? bytes.byteLength
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            for (let offset = 0; offset < bytes.byteLength; offset += size) {
+              controller.enqueue(bytes.slice(offset, offset + size))
+            }
+            controller.close()
+          },
+        }),
+      )
     },
   })
   context['importScripts'] = () => runInContext(FAKE_LOADER, context)
@@ -356,5 +372,40 @@ test('a module that cannot answer a diagnostic reports it unavailable', async ()
   expect(worker.events.at(-1)).toMatchObject({
     event: 'failure-diagnostic',
     data: { runtime: 'unavailable' },
+  })
+})
+
+test('a command answering false, null or nothing has failed', async () => {
+  let answer: unknown = false
+  const worker = await wasmWorker({ engine: { receive: async () => answer } })
+  await worker.initialize()
+
+  for (const [id, value] of [
+    [2, false],
+    [3, null],
+    [4, undefined],
+    [5, 'false'],
+  ] as const) {
+    answer = value
+    worker.send({ type: 'send', id, payload: 'action' })
+    expect((await worker.settled(id))?.error).toContain('Game action failed')
+  }
+  answer = 'true'
+  worker.send({ type: 'send', id: 6, payload: 'action' })
+  expect((await worker.settled(6))?.error).toBeUndefined()
+})
+
+test('module progress is throttled and ends with the whole module', async () => {
+  // Many small chunks, as a slow connection delivers them.
+  const module = gzipSync(RAW_MODULE)
+  const worker = await wasmWorker({ module, chunkBytes: 2 })
+  await worker.initialize()
+
+  const progress = worker.events.filter((e) => e.event === 'module-progress')
+  expect(module.byteLength / 2).toBeGreaterThan(10)
+  expect(progress.length).toBeLessThanOrEqual(2)
+  expect(progress.at(-1)!.data).toEqual({
+    loadedBytes: module.byteLength,
+    totalBytes: module.byteLength,
   })
 })

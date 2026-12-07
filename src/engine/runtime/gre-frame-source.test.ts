@@ -1804,23 +1804,24 @@ test('GRE completion emits one result when normal game-over frames repeat', asyn
   }
 })
 
-test('a browser game reports the AI decisions its engine cut off', async () => {
+test('a browser game reports the AI decisions its engine cut off, also while it started', async () => {
   const store = await freshStore()
   const analytics = captureAnalytics()
   const originalAttach = store.attachSource
   store.attachSource = () => {}
 
   try {
-    store.recordAiTimeout()
-    expect(store.aiTimeoutsIn('ai-timeout-match')).toBe(0)
+    // An earlier match's expiry, then one while this match's `start` runs, before it connects.
+    store.recordAiTimeout('earlier-match')
+    store.recordAiTimeout('ai-timeout-match')
+    expect(store.aiTimeoutsIn('earlier-match')).toBe(0)
     store.connectSource(new FakeSource(), {
       gameType: 'constructed',
       execution: 'browser',
       matchId: 'ai-timeout-match',
       fetchCardMeta: async () => new Map(),
     })
-    store.recordAiTimeout()
-    store.recordAiTimeout()
+    store.recordAiTimeout('ai-timeout-match')
     const applyGsmPayload = (
       store as unknown as { applyGsmPayload(message: Record<string, unknown>): void }
     ).applyGsmPayload.bind(store)
