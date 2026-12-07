@@ -106,6 +106,15 @@ function SelectionContents({
         >
           Submit selection
         </button>
+        {view.automaticAction && (
+          <button
+            className={styles.target}
+            disabled={!controls?.automatic || view.waiting}
+            onClick={() => void controls?.automatic?.()}
+          >
+            {view.automaticAction}
+          </button>
+        )}
         {view.canCancel && (
           <button
             className={styles.target}

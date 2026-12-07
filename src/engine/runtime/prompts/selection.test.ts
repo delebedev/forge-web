@@ -10,7 +10,13 @@ import {
   promptHarness,
 } from '@engine/testing/prompt-test-harness'
 import type { CardMeta, GreTables, ProtoObject, Zone } from '@engine/state/gre-state'
-import { ZONE_GRAVEYARD, ZONE_HAND, ZONE_LIBRARY } from '@engine/state/gre-state'
+import {
+  GAME_OBJECT_TYPE_ABILITY,
+  GAME_OBJECT_TYPE_EMBLEM,
+  ZONE_GRAVEYARD,
+  ZONE_HAND,
+  ZONE_LIBRARY,
+} from '@engine/state/gre-state'
 test('open static SelectN uses its domain and submits zero-valued choices', async () => {
   const sent: { type: string; payload: ProtoObject }[] = []
   const dispatch = new GreDispatch(
@@ -169,6 +175,106 @@ test('a zone choice names each zone and its owner, and submits the chosen zone I
   expect(sent).toEqual([
     { gameStateId: 1, respId: 60, selectNResp: { ids: [] } },
     { gameStateId: 1, respId: 61, selectNResp: { ids: [33] } },
+  ])
+})
+
+test('a trigger order names each pending ability by its source, sends one pick, or lets the game order them', async () => {
+  const sent: ProtoObject[] = []
+  const tables: GreTables = {
+    objects: new Map([
+      [300, { instanceId: 300, type: 1, grpId: 900 }],
+      [301, { instanceId: 301, type: 1, grpId: 901 }],
+      [320, { instanceId: 320, type: GAME_OBJECT_TYPE_ABILITY, grpId: 9001, parentId: 300 }],
+      [321, { instanceId: 321, type: GAME_OBJECT_TYPE_ABILITY, grpId: 9002, parentId: 300 }],
+      [322, { instanceId: 322, type: GAME_OBJECT_TYPE_ABILITY, grpId: 9003, parentId: 301 }],
+      [302, { instanceId: 302, type: GAME_OBJECT_TYPE_EMBLEM, grpId: 5, objectSourceGrpId: 902 }],
+      [
+        323,
+        {
+          instanceId: 323,
+          type: GAME_OBJECT_TYPE_ABILITY,
+          grpId: 9004,
+          parentId: 302,
+          objectSourceGrpId: 2,
+        },
+      ],
+    ]),
+    zones: new Map(),
+    players: new Map(),
+  }
+  const cardMeta = new Map<number, CardMeta>([
+    [
+      900,
+      {
+        grpId: 900,
+        name: 'Hero of Bladehold',
+        abilities: {
+          9001: { text: 'Battle cry' },
+          9002: { text: 'Whenever this creature attacks, create two 1/1 Soldier tokens.' },
+        },
+      },
+    ],
+    [901, { grpId: 901, name: 'Soul Warden' }],
+    [902, { grpId: 902, name: 'Sephiroth', abilities: { 9004: { text: 'Emblem trigger' } } }],
+  ])
+  const dispatch = new GreDispatch(
+    dispatchHost({
+      tables: () => tables,
+      cardMeta: () => cardMeta,
+      sendGreResponse: (_type, payload) => {
+        sent.push(payload)
+        return Promise.resolve(true)
+      },
+    }),
+  )
+  const request = (msgId: number, ids: number[]) => ({
+    type: 22,
+    msgId,
+    prompt: { promptId: 23 },
+    selectNReq: {
+      context: 4,
+      optionContext: 3,
+      listType: 2,
+      idType: 1,
+      minSel: 1,
+      maxSel: ids.length,
+      ids,
+    },
+  })
+
+  dispatch.applyFamilyRequest(request(70, [320, 321, 322, 323]))
+  const view = viewFor(dispatch, 'selectN')
+  expect(promptHeading(view)).toBe('Order your triggered abilities')
+  expect(promptInstruction(view)).toBe(
+    'Choose the ability to put on the stack next. It resolves after the abilities still to be ordered.',
+  )
+  expect(view.automaticAction).toBe('Let the game order them')
+  expect(view.selectNCandidates.map(({ instanceId, name }) => ({ instanceId, name }))).toEqual([
+    { instanceId: 320, name: 'Hero of Bladehold — Battle cry' },
+    {
+      instanceId: 321,
+      name: 'Hero of Bladehold — Whenever this creature attacks, create two 1/1 Soldier tokens.',
+    },
+    { instanceId: 322, name: 'Soul Warden' },
+    { instanceId: 323, name: 'Sephiroth — Emblem trigger' },
+  ])
+  expect(view.canSubmit).toBe(false)
+  const binding = bindingFor(dispatch, 'selectN')
+  binding.controls.toggle(view.selectNCandidates[0]!)
+  binding.controls.toggle(viewFor(dispatch, 'selectN').selectNCandidates[1]!)
+  expect(
+    viewFor(dispatch, 'selectN')
+      .selectNCandidates.filter((candidate) => candidate.selected)
+      .map((candidate) => candidate.instanceId),
+  ).toEqual([321])
+  await bindingFor(dispatch, 'selectN').controls.submit()
+
+  dispatch.applyFamilyRequest(request(71, [320, 322]))
+  await bindingFor(dispatch, 'selectN').controls.automatic!()
+
+  expect(sent).toEqual([
+    { gameStateId: 1, respId: 70, selectNResp: { ids: [321] } },
+    { gameStateId: 1, respId: 71, selectNResp: { ids: [0], useArbitrary: 2 } },
   ])
 })
 
