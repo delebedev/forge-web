@@ -277,7 +277,9 @@ fires fails by name. The replay prints, per game, the longest time the module
 held the event loop without yielding. `-PwasmParityGames=<file>` runs another
 matrix. `-PwasmReflectionExclude=<class>` builds a module with one class left
 out of the reflection list; the gate must then fail, which is its negative
-control.
+control. Leave out `forge.game.GameState`, whose `applyGameOnThread` starts
+every puzzle. Leaving out `forge.game.keyword.SimpleKeyword` is no control: the gate
+still passed, so the module keeps that constructor by another route.
 
 Run `bun run browser:assets` first for the catalog. `release:build` does not
 compile the module; it ships it when `build/wasm/` holds one.
