@@ -149,7 +149,13 @@ private fun record(
                 if (puzzle) "" else File(decks, game.deck2).readText(),
                 game.seed,
                 matchId,
-                if (startOnly) "puzzle" else if (aiLimit) "ai-vs-ai" else game.gameType,
+                if (startOnly) {
+                    "puzzle"
+                } else if (aiLimit) {
+                    "ai-vs-ai"
+                } else {
+                    game.gameType
+                },
                 if (puzzle) game.name else "",
                 if (puzzle) File(decks, game.deck1).readText() else "",
                 if (aiLimit) LOW_AI_LIMIT_SECONDS else AI_LIMIT_SECONDS,
