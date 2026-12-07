@@ -424,7 +424,10 @@ const jinSakai: CardMeta = {
   grpId: 60,
   name: 'Jin Sakai, Ghost of Tsushima',
   abilities: {
-    900: { text: 'Whenever a creature you control attacks alone, choose one —', manaCost: null },
+    900: {
+      text: 'Whenever a creature you control attacks alone, Jin Sakai, Ghost of Tsushima has you choose one —',
+      manaCost: null,
+    },
     901: { text: 'Standoff — It gains double strike until end of turn.', manaCost: null },
     902: {
       text: "Ghost — Jin Sakai, Ghost of Tsushima can't be blocked this turn.",
@@ -461,6 +464,18 @@ test("a renamed copy's modal trigger shows the modes of the card it copies, unde
     'Standoff — It gains double strike until end of turn.',
     "Ghost — Chameleon, Master of Disguise can't be blocked this turn.",
   ])
+  expect(
+    castingOptionCandidateView(
+      copiedTrigger,
+      copyTables,
+      new Map([
+        [50, chameleon],
+        [60, jinSakai],
+      ]),
+    )!.label,
+  ).toBe(
+    'Whenever a creature you control attacks alone, Chameleon, Master of Disguise has you choose one —',
+  )
 })
 
 test("a modal option keeps its own card's text over another card that prints the same ids", () => {
