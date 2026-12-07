@@ -411,6 +411,92 @@ test('repeatable modal casting submits ordered duplicates and exposes abort', as
   ])
 })
 
+test('weighted modal casting keeps the chosen modes within the budget maxSel states', async () => {
+  const sent: Array<{ type: string; payload: ProtoObject }> = []
+  const dispatch = new GreDispatch(
+    dispatchHost({
+      gameStateId: () => 5,
+      sendGreResponse: (type, payload) => {
+        sent.push({ type, payload })
+        return Promise.resolve(true)
+      },
+    }),
+  )
+  // A season: draw (1 paw), copy (2 paws), return (3 paws), up to five paws.
+  dispatch.applyFamilyRequest({
+    type: 46,
+    msgId: 92,
+    gameStateId: 74,
+    allowCancel: 2,
+    castingTimeOptionsReq: {
+      castingTimeOptionReq: [
+        {
+          ctoId: 2,
+          castingTimeOptionType: 10,
+          modalReq: {
+            maxSel: 5,
+            repeatedSelectAllowed: true,
+            isWeighted: true,
+            modalOptions: [
+              { grpId: 901, weight: 1 },
+              { grpId: 902, weight: 2 },
+              { grpId: 903, weight: 3 },
+            ],
+          },
+        },
+      ],
+    },
+  })
+  const add = (index: number) => {
+    const option = viewFor(dispatch, 'castingOptions').castingOptions![0]!
+    return bindingFor(dispatch, 'castingOptions').controls.adjustModalOption(
+      option,
+      option.modalOptions[index]!,
+      1,
+    )
+  }
+  const selectable = () =>
+    viewFor(dispatch, 'castingOptions').castingOptions![0]!.modalOptions.map(
+      ({ weight, selectable }) => [weight, selectable],
+    )
+  expect(add(2)).toBe(true)
+  // Two paws left: the 3-paw mode no longer fits, the cheaper modes still do.
+  expect(selectable()).toEqual([
+    [1, true],
+    [2, true],
+    [3, false],
+  ])
+  expect(add(2)).toBe(false)
+  expect(add(0)).toBe(true)
+  expect(add(0)).toBe(true)
+  const option = viewFor(dispatch, 'castingOptions').castingOptions![0]!
+  expect(option).toMatchObject({ weighted: true, spent: 5, selectionPayable: true })
+  expect(selectable()).toEqual([
+    [1, false],
+    [2, false],
+    [3, false],
+  ])
+  expect(add(0)).toBe(false)
+
+  await bindingFor(dispatch, 'castingOptions').controls.submitModalOptions(option)
+  expect(sent).toEqual([
+    {
+      type: 'CastingTimeOptionsResp_097b',
+      payload: {
+        gameStateId: 74,
+        respId: 92,
+        castingTimeOptionsResp: {
+          castingTimeOptionResp: {
+            ctoId: 2,
+            castingTimeOptionType: 10,
+            chooseModalResp: { grpIds: [903, 901, 901] },
+          },
+        },
+      },
+    },
+  ])
+})
+
 for (const choiceKind of ['vote', 'ordinary']) {
   test(`${choiceKind} modal choice submits its exact option and request identity`, async () => {
     let sent: ProtoObject | null = null

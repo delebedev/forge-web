@@ -288,3 +288,50 @@ test('renderer pointer callbacks edit and deliver through the real binding; wait
     },
   })
 })
+
+test("a weighted mode choice shows each mode's paw cost and stops picks past the budget", () => {
+  const { owner } = promptHarness()
+  owner.applyFamilyRequest({
+    type: 46,
+    msgId: 9,
+    gameStateId: 10,
+    allowCancel: 2,
+    castingTimeOptionsReq: {
+      castingTimeOptionReq: [
+        {
+          ctoId: 2,
+          castingTimeOptionType: 10,
+          modalReq: {
+            maxSel: 5,
+            repeatedSelectAllowed: true,
+            isWeighted: true,
+            modalOptions: [
+              { grpId: 501, weight: 1 },
+              { grpId: 503, weight: 3 },
+            ],
+          },
+        },
+      ],
+    },
+  })
+  const addButton = (label: string) => {
+    const bound = bindingFor(owner, 'castingOptions')
+    return buttons(CastingPrompt({ view: bound.view, controls: bound.controls })).find(
+      (button) => button.props['aria-label'] === `Add ${label}`,
+    )!
+  }
+  addButton('Second choice').props.onClick()
+  addButton('First choice').props.onClick()
+  addButton('First choice').props.onClick()
+  const bound = bindingFor(owner, 'castingOptions')
+  const markup = renderToStaticMarkup(<CastingPrompt view={bound.view} controls={bound.controls} />)
+  expect(markup).toContain('5 of 5 paws spent')
+  expect(markup).toContain('1 paw')
+  expect(markup).toContain('3 paws')
+  expect(addButton('First choice').props.disabled).toBe(true)
+  expect(addButton('Second choice').props.disabled).toBe(true)
+  const submit = buttons(CastingPrompt({ view: bound.view, controls: bound.controls })).find(
+    (button) => button.props.children === 'Submit modes',
+  )!
+  expect(submit.props.disabled).toBeFalsy()
+})

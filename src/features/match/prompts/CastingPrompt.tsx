@@ -82,7 +82,12 @@ export function CastingPrompt({
                   aria-label={option.label}
                   aria-busy={view.waiting}
                 >
-                  {multiSelect && (
+                  {multiSelect && option.weighted && (
+                    <small className={styles.selectionHint}>
+                      {option.spent ?? 0} of {option.maxSelect} paws spent
+                    </small>
+                  )}
+                  {multiSelect && !option.weighted && (
                     <small className={styles.selectionHint}>
                       {selectedCount} selected · choose {option.minSelect}–{option.maxSelect}
                       {selectedCount >= option.minSelect && !option.selectionPayable
@@ -98,6 +103,9 @@ export function CastingPrompt({
                         data-grp-id={modal.grpId}
                       >
                         <ChoiceLabel selected={modal.selected}>{modal.label}</ChoiceLabel>
+                        {option.weighted && (
+                          <span className={styles.modeCost}>{pawCost(modal.weight ?? 0)}</span>
+                        )}
                         <div className={styles.damageControls}>
                           <button
                             className={styles.target}
@@ -233,7 +241,7 @@ function castingFooter(view: CastingPromptView, controls: CastingControls | null
             {submit(
               view.isVote ? 'Abstain' : 'Submit modes',
               () => void controls?.submitModalOptions(option),
-              count < option.minSelect || count > option.maxSelect || !option.selectionPayable,
+              count < option.minSelect || !option.selectionPayable,
             )}
           </div>
         )
@@ -248,4 +256,9 @@ function castingFooter(view: CastingPromptView, controls: CastingControls | null
     </>
   )
   return <div className={styles.promptFooter}>{actions}</div>
+}
+
+/** A mode's share of a season's paw budget, as the card states it. */
+function pawCost(weight: number): string {
+  return weight === 1 ? '1 paw' : `${weight} paws`
 }

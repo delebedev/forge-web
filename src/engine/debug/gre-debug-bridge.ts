@@ -436,9 +436,11 @@ async function dispatch(verb: string, args: (string | number)[]): Promise<GreDeb
             0,
           )
           return err(
-            opt.maxSelect > 0 && selectedCount >= opt.maxSelect
-              ? `Choose at most ${opt.maxSelect} casting modes`
-              : `Casting mode cannot be paid with the current selection: ${m.label}`,
+            opt.weighted
+              ? `Spend at most ${opt.maxSelect} paws: ${m.label} does not fit`
+              : opt.maxSelect > 0 && selectedCount >= opt.maxSelect
+                ? `Choose at most ${opt.maxSelect} casting modes`
+                : `Casting mode cannot be paid with the current selection: ${m.label}`,
           )
         }
         if (opt.maxSelect > 1) {

@@ -209,15 +209,19 @@ export function castingOptionCandidateView(
   )
   const selectedGrpIds = selectedModalGrpIds.filter((grpId) => availableGrpIds.has(grpId))
   const repeatsAllowed = isRecord(modalReq) && modalReq['repeatedSelectAllowed'] === true
+  const weighted = isRecord(modalReq) && modalReq['isWeighted'] === true
+  const spent = modeSelectionSpend(modalReq, selectedGrpIds)
+  const fits = (grpId: number) =>
+    maxSelect <= 0 || modeSelectionSpend(modalReq, [...selectedGrpIds, grpId]) <= maxSelect
   const modalOptions = projectedModalOptions.map((option) => ({
     ...option,
     selectable:
       option.available &&
       (repeatsAllowed
-        ? (maxSelect <= 0 || selectedGrpIds.length < maxSelect) &&
+        ? fits(option.grpId) &&
           modeSelectionAllowed(modalReq, [...selectedGrpIds, option.grpId], true)
         : option.selected ||
-          ((maxSelect <= 0 || selectedGrpIds.length < maxSelect) &&
+          (fits(option.grpId) &&
             modeSelectionAllowed(modalReq, [...selectedGrpIds, option.grpId], maxSelect > 1))),
   }))
   return {
@@ -229,9 +233,11 @@ export function castingOptionCandidateView(
     minSelect,
     maxSelect,
     repeatsAllowed,
+    weighted,
+    spent,
     selectionPayable:
       selectedGrpIds.length >= minSelect &&
-      selectedGrpIds.length <= maxSelect &&
+      spent <= maxSelect &&
       modeSelectionAllowed(modalReq, selectedGrpIds),
     label: optionalCostText(value, optionType) || ability?.text || castingOptionLabel(optionType),
     manaColors: castingManaColors(value),
@@ -363,10 +369,28 @@ function modalOptionCandidate(
     available,
     selectable: available,
     selected: available && selectedModalGrpIds.includes(grpId),
+    ...(asNumber(value['weight']) > 0 ? { weight: asNumber(value['weight']) } : {}),
     selectedCount: available
       ? selectedModalGrpIds.filter((selectedGrpId) => selectedGrpId === grpId).length
       : 0,
   }
+}
+
+/**
+ * Budget a mode selection spends against `maxSel`: on a weighted request
+ * (`isWeighted`, such as a season's paw points) the summed `weight` of the
+ * chosen modes, otherwise their number.
+ */
+export function modeSelectionSpend(modalReq: unknown, selectedGrpIds: number[]): number {
+  if (!isRecord(modalReq) || modalReq['isWeighted'] !== true) {
+    return selectedGrpIds.length
+  }
+  const weights = new Map(
+    asArray(modalReq['modalOptions'])
+      .filter(isRecord)
+      .map((option) => [asNumber(option['grpId']), asNumber(option['weight'])] as const),
+  )
+  return selectedGrpIds.reduce((sum, grpId) => sum + (weights.get(grpId) ?? 0), 0)
 }
 
 export function modeSelectionAllowed(

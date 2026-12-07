@@ -94,6 +94,10 @@ export type CastingOptionCandidate = {
   minSelect: number
   maxSelect: number
   repeatsAllowed?: boolean
+  /** The modes spend a budget (`isWeighted`): `maxSelect` bounds the summed weights, not the count. */
+  weighted?: boolean
+  /** Budget spent by the current selection: the summed weights when weighted, otherwise the count. */
+  spent?: number
   selectionPayable: boolean
   label: string
   manaColors: number[]
@@ -116,6 +120,8 @@ export type ModalOptionCandidate = {
   selectable: boolean
   selected: boolean
   selectedCount?: number
+  /** This mode's share of a weighted choice's budget, such as a season's paw count. */
+  weight?: number
 }
 
 export type SelectNCandidate = {
