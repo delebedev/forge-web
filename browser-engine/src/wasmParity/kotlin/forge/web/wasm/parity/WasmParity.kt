@@ -348,19 +348,27 @@ private fun compare(
         }
         val l = Normalizer()
         val r = Normalizer()
-        val first =
-            (0 until maxOf(left.size, right.size)).firstOrNull {
-                l.frame(left.getOrNull(it)) != r.frame(right.getOrNull(it))
+        var first: Int? = null
+        var jvmLines = listOf("<end>")
+        var wasmLines = listOf("<end>")
+        for (index in 0 until maxOf(left.size, right.size)) {
+            // Normalizer is stateful: each frame goes through it once, in order.
+            val a = l.frame(left.getOrNull(index))
+            val b = r.frame(right.getOrNull(index))
+            if (a != b) {
+                first = index
+                a?.let { jvmLines = render(it).lines() }
+                b?.let { wasmLines = render(it).lines() }
+                break
             }
+        }
         same = false
         if (first == null) {
             // The gate's contract is byte parity; this only says where the difference lies.
             println("${game.name}: DIFFERS in bytes, identical up to annotation order and ids, ${left.size} frames")
             continue
         }
-        println("${game.name}: DIFFERS at frame $first of ${left.size} (jvm) / ${right.size} (wasm)")
-        val jvmLines = left.getOrNull(first)?.let(::describe)?.lines() ?: listOf("<end>")
-        val wasmLines = right.getOrNull(first)?.let(::describe)?.lines() ?: listOf("<end>")
+        println("${game.name}: DIFFERS at frame $first of ${left.size} (jvm) / ${right.size} (wasm), normalized")
         val line = (0 until maxOf(jvmLines.size, wasmLines.size)).firstOrNull { jvmLines.getOrNull(it) != wasmLines.getOrNull(it) } ?: 0
         val window = maxOf(0, line - 10) until line + 10
         println("--- jvm, from line ${window.first + 1}\n${window.mapNotNull(jvmLines::getOrNull).joinToString("\n")}")
@@ -376,7 +384,8 @@ private fun frames(file: File): List<ByteArray> = file.readLines().filter { it.i
  * Leyline's catalog-parity normalization (`CatalogParityTool` on Leyline's engine harness), and nothing wider:
  * annotations in each game-state message sorted and without ids, and deleted persistent annotations named by
  * their content. Forge fires some simultaneous events in hash order, which changes between JVM runs of the
- * same game. Any other difference fails.
+ * same game. The gate's verdict is byte parity: this normalization only finds and prints the first frame that
+ * differs in more than annotation order and ids. It never makes a game pass.
  */
 private class Normalizer {
     private val persistent = HashMap<Int, String>()
@@ -421,8 +430,11 @@ private class Normalizer {
             .toStringUtf8()
 }
 
-private fun describe(frame: ByteArray): String {
-    val message = MatchServiceToClientMessage.parseFrom(frame)
+/** A normalized frame as text: its messages, then the deleted persistent annotations named by content. */
+private fun render(normalized: Pair<MatchServiceToClientMessage, List<List<String>>>): String =
+    describe(normalized.first) + normalized.second.joinToString("") { "\ndeleted persistent annotations: $it" }
+
+private fun describe(message: MatchServiceToClientMessage): String {
     val gre = message.greToClientEvent.greToClientMessagesList
     val text = if (gre.isEmpty()) message.toString() else gre.joinToString("\n", transform = GREToClientMessage::toString)
     return text
