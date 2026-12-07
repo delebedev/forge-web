@@ -12,8 +12,12 @@ test('curated smoke retains observations after a timeout without changing its wo
   const steps = workflow.jobs['browser-local'].steps
   const run = steps.find((step) => step.name === 'Run Browser Local smoke').run
   assert.match(run, /timeout 4m bun run challenge:browser:check --smoke/)
-  // The first pass takes the build default, so it sets no runtime.
-  assert.equal(steps.find((step) => step.name === 'Run Browser Local smoke').env, undefined)
+  // The first pass forces Wasm, the build default: unforced, a failed Wasm start would fall back
+  // to CheerpJ and pass.
+  assert.equal(
+    steps.find((step) => step.name === 'Run Browser Local smoke').env.FORGE_WEB_ENGINE_RUNTIME,
+    'wasm',
+  )
   // The same smoke runs once more on CheerpJ, the fallback runtime.
   const cheerpj = steps.find((step) => step.name === 'Run Browser Local smoke on CheerpJ')
   assert.equal(cheerpj.env.FORGE_WEB_ENGINE_RUNTIME, 'cheerpj')
