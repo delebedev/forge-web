@@ -313,15 +313,19 @@ const SMOKE_FLAG = 'forgeweb:telemetry:test'
 let accountId: string | null = null
 let identifiedAccountId: string | null | undefined
 
-export function analyticsTraffic(): 'smoke' | 'production' {
+/** The page facts traffic detection reads; the browser window by default. */
+export type TrafficPage = {
+  location?: Pick<Location, 'href'>
+  sessionStorage: Pick<Storage, 'getItem' | 'setItem'>
+}
+
+export function analyticsTraffic(page?: TrafficPage): 'smoke' | 'production' {
   try {
-    if (
-      window.location?.href &&
-      new URL(window.location.href).searchParams.get('traffic') === 'smoke'
-    ) {
-      window.sessionStorage.setItem(SMOKE_FLAG, 'true')
+    const { location, sessionStorage } = page ?? window
+    if (location?.href && new URL(location.href).searchParams.get('traffic') === 'smoke') {
+      sessionStorage.setItem(SMOKE_FLAG, 'true')
     }
-    return window.sessionStorage.getItem(SMOKE_FLAG) === 'true' ? 'smoke' : 'production'
+    return sessionStorage.getItem(SMOKE_FLAG) === 'true' ? 'smoke' : 'production'
   } catch {
     return 'production'
   }
