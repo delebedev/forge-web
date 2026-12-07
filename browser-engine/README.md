@@ -123,8 +123,10 @@ that speaks the protocol in `worker/engine-worker-common.js`:
   `engine-worker-common.js`; the release joins each worker's parts into one
   classic script (`scripts/build/browser-worker-source.mjs`).
 - `start` carries the runtime's AI decision limit, `aiTimeoutSeconds` (15 for
-  Wasm, absent for CheerpJ). The engine posts `ai-timeout`
-  `{ decision, seconds }` each time it cuts a decision off.
+  Wasm, absent for CheerpJ). Each time the engine cuts a decision off, the
+  worker posts `ai-timeout` `{ decision, seconds, matchId }`, where `matchId` is
+  the match `start` is launching, else the active one. The host counts only the
+  expiries of its current attempt's match.
 - Timeouts: `initialize` has the runtime's own deadline (`ENGINE_RUNTIMES` in
   `src/engine/worker/browser-runtime.ts`): 180 s for CheerpJ and, provisionally,
   60 s for Wasm, so a hung Wasm start falls back quickly. The Wasm figure will be

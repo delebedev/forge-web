@@ -109,13 +109,30 @@ async function digest(bytes: ArrayBuffer): Promise<string> {
   return Array.from(value, (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
+/**
+ * Which form of the asset `bytes` is: as stored, or inflated by a server that sent a `.gz`
+ * asset with `Content-Encoding: gzip`; null when it is neither.
+ */
+async function matchedForm(
+  asset: BrowserReleaseAsset,
+  bytes: ArrayBuffer,
+): Promise<'stored' | 'inflated' | null> {
+  const actual = await digest(bytes)
+  if (bytes.byteLength === asset.bytes && actual === asset.sha256) {
+    return 'stored'
+  }
+  return bytes.byteLength === asset.contentBytes && actual === asset.contentSha256
+    ? 'inflated'
+    : null
+}
+
 async function fetchVerified(asset: BrowserReleaseAsset, signal: AbortSignal): Promise<number> {
   const response = await fetch(asset.url, { signal })
   if (!response.ok) {
     throw new Error(`Asset download failed: ${asset.path} (${response.status})`)
   }
   const bytes = await response.arrayBuffer()
-  if (bytes.byteLength !== asset.bytes || (await digest(bytes)) !== asset.sha256) {
+  if (!(await matchedForm(asset, bytes))) {
     throw new Error(`Release asset mismatch: ${asset.path}`)
   }
   return bytes.byteLength
@@ -136,15 +153,12 @@ export async function releaseAssetBytes(path: string): Promise<Uint8Array> {
     throw new Error(`Asset download failed: ${path} (${response.status})`)
   }
   const bytes = await response.arrayBuffer()
-  const actual = await digest(bytes)
-  if (bytes.byteLength === asset.bytes && actual === asset.sha256) {
-    if (!path.endsWith('.gz')) {
-      return new Uint8Array(bytes)
-    }
+  const form = await matchedForm(asset, bytes)
+  if (form === 'stored' && path.endsWith('.gz')) {
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
     return new Uint8Array(await new Response(stream).arrayBuffer())
   }
-  if (bytes.byteLength === asset.contentBytes && actual === asset.contentSha256) {
+  if (form) {
     return new Uint8Array(bytes)
   }
   throw new Error(`Release asset mismatch: ${path}. Refresh and retry.`)

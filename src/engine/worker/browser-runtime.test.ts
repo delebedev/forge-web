@@ -343,7 +343,7 @@ describe('per-runtime engine limits', () => {
   async function fallbackAfter(feedMs: number) {
     const runtimes = policy({
       descriptors: {
-        wasm: { initializationTimeoutMs: 40, initializationCeilingMs: 400 },
+        wasm: { initializationTimeoutMs: 200, initializationCeilingMs: 2_000 },
         cheerpj: { initializationTimeoutMs: 5_000 },
       },
     })
@@ -351,7 +351,7 @@ describe('per-runtime engine limits', () => {
     const launch = engine.createMatch('a', 'b', 7, 'constructed', 'm')
     const startedAt = performance.now()
     while (fallbacks().length === 0) {
-      await new Promise((resolve) => setTimeout(resolve, 10))
+      await new Promise((resolve) => setTimeout(resolve, 50))
       if (performance.now() - startedAt < feedMs) {
         workers[0]!.emit('download-progress', { bytes: 1 })
       }
@@ -363,16 +363,17 @@ describe('per-runtime engine limits', () => {
     return elapsed
   }
 
+  // Wide margins: a 200 ms deadline kept alive by 50 ms pulses survives a loaded runner.
   it('lets a Wasm module download run past three deadlines, then falls back at the deadline', async () => {
-    // Bytes for 200 ms, past 3 × 40 ms, the default ceiling; then the 40 ms deadline applies.
-    const elapsed = await fallbackAfter(200)
-    expect(elapsed).toBeGreaterThanOrEqual(200)
-    expect(elapsed).toBeLessThan(350)
+    // Bytes for 1 s, past 3 × 200 ms, the default ceiling; then the 200 ms deadline applies.
+    const elapsed = await fallbackAfter(1_000)
+    expect(elapsed).toBeGreaterThanOrEqual(1_000)
+    expect(elapsed).toBeLessThan(1_700)
   })
 
   it('stops stretching a Wasm start at its ceiling', async () => {
     const elapsed = await fallbackAfter(Infinity)
-    expect(elapsed).toBeGreaterThanOrEqual(390)
-    expect(elapsed).toBeLessThan(800)
+    expect(elapsed).toBeGreaterThanOrEqual(1_990)
+    expect(elapsed).toBeLessThan(3_500)
   })
 })

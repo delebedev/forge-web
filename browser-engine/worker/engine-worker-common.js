@@ -116,6 +116,8 @@ let runtime
 let diagnosticWake = null
 let commandQueue = Promise.resolve()
 let activeMatchId = null
+// The match `start` is launching, before it answers and becomes the active match.
+let startingMatchId = null
 let commandError = null
 let release
 let cardImages
@@ -166,8 +168,11 @@ function runtimeEvent(event, value) {
   }
   if (event === 'error') {
     commandError = value
-  } else if (event === 'failure-diagnostic' || event === 'ai-timeout') {
+  } else if (event === 'failure-diagnostic') {
     report(event, JSON.parse(value))
+  } else if (event === 'ai-timeout') {
+    // The match the engine was running, so the host never counts it for another one.
+    report(event, { ...JSON.parse(value), matchId: startingMatchId ?? activeMatchId })
   } else if (event === 'frame') {
     const [matchId, payload] = JSON.parse(value)
     report(event, { matchId, payload })
@@ -190,7 +195,8 @@ async function digest(bytes) {
 /**
  * The release asset's bytes after the manifest's size and hash check. A `.gz` asset is checked
  * as stored and, when `decompressGzip` is set, inflated; a server that already inflated it is
- * checked against the manifest's content size and hash. `onBytes` sees the download progress.
+ * checked against the manifest's content size and hash. `onBytes(loaded, total)` sees the
+ * download progress; `total` is decided once, from the response, as the size that will arrive.
  */
 async function releaseAsset(path, decompressGzip = false, onBytes) {
   const observation = initializationObservation
@@ -247,7 +253,17 @@ async function loadReleaseAsset(path, failure, onBytes) {
     failure.status = response.status
     throw new Error(`Asset download failed: ${path} (${response.status})`)
   }
-  const bytes = onBytes ? await readCounted(response, onBytes) : await response.arrayBuffer()
+  // A server that sends a `.gz` asset with `Content-Encoding: gzip` delivers it inflated.
+  const encoding = response.headers.get('content-encoding') ?? ''
+  const length = Number(response.headers.get('content-length'))
+  const arrivesInflated =
+    path.endsWith('.gz') &&
+    expected.contentBytes != null &&
+    (/gzip/i.test(encoding) || length === expected.contentBytes)
+  const total = arrivesInflated ? expected.contentBytes : expected.bytes
+  const bytes = onBytes
+    ? await readCounted(response, (loaded) => onBytes(loaded, total))
+    : await response.arrayBuffer()
   failure.kind = 'integrity'
   const actual = await digest(bytes)
   const stored = bytes.byteLength === expected.bytes && actual === expected.sha256
@@ -471,7 +487,13 @@ async function dispatch(data, enqueuedAt) {
         if (data.aiTimeoutSeconds != null) {
           args.push(data.aiTimeoutSeconds)
         }
-        const response = await runtime.start(...args)
+        startingMatchId = data.matchId ?? null
+        let response
+        try {
+          response = await runtime.start(...args)
+        } finally {
+          startingMatchId = null
+        }
         if (!response) {
           throw new Error('Match launch failed; see engine error')
         }

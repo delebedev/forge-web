@@ -35,6 +35,10 @@ type Fixture = {
   moduleSha?: string
   archiveSha?: string
   engine?: FakeEngine
+  /** Deliver each asset in chunks of this size. */
+  chunkBytes?: number
+  /** Deliver the module already inflated, as a server that decompresses `.gz` does. */
+  inflatedDelivery?: boolean
 }
 
 async function wasmWorker(options: Fixture = {}) {
@@ -114,7 +118,26 @@ async function wasmWorker(options: Fixture = {}) {
     postMessage: (event: WorkerEvent) => events.push(event),
     fetch: async (url: string) => {
       const asset = assets.find((entry) => entry.url === url)
-      return asset ? new Response(files[asset.path] as BodyInit) : new Response('', { status: 404 })
+      if (!asset) {
+        return new Response('', { status: 404 })
+      }
+      const bytes =
+        options.inflatedDelivery && asset.path === 'wasm/engine-wasm.wasm.gz'
+          ? RAW_MODULE
+          : files[asset.path]!
+      const size = options.chunkBytes ?? bytes.byteLength
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            for (let offset = 0; offset < bytes.byteLength; offset += size) {
+              controller.enqueue(bytes.slice(offset, offset + size))
+            }
+            controller.close()
+          },
+        }),
+        // A server that decodes the `.gz` names the encoding, as browsers then see it.
+        bytes === RAW_MODULE ? { headers: { 'Content-Encoding': 'gzip' } } : undefined,
+      )
     },
   })
   context['importScripts'] = () => runInContext(FAKE_LOADER, context)
@@ -357,4 +380,76 @@ test('a module that cannot answer a diagnostic reports it unavailable', async ()
     event: 'failure-diagnostic',
     data: { runtime: 'unavailable' },
   })
+})
+
+test('a command answering false, null or nothing has failed', async () => {
+  let answer: unknown = false
+  const worker = await wasmWorker({ engine: { receive: async () => answer } })
+  await worker.initialize()
+
+  for (const [id, value] of [
+    [2, false],
+    [3, null],
+    [4, undefined],
+    [5, 'false'],
+  ] as const) {
+    answer = value
+    worker.send({ type: 'send', id, payload: 'action' })
+    expect((await worker.settled(id))?.error).toContain('Game action failed')
+  }
+  answer = 'true'
+  worker.send({ type: 'send', id: 6, payload: 'action' })
+  expect((await worker.settled(6))?.error).toBeUndefined()
+})
+
+test('module progress is throttled and ends with the whole module', async () => {
+  // Many small chunks, as a slow connection delivers them.
+  const module = gzipSync(RAW_MODULE)
+  const worker = await wasmWorker({ module, chunkBytes: 2 })
+  await worker.initialize()
+
+  const progress = worker.events.filter((e) => e.event === 'module-progress')
+  expect(module.byteLength / 2).toBeGreaterThan(10)
+  expect(progress.length).toBeLessThanOrEqual(2)
+  expect(progress.at(-1)!.data).toEqual({
+    loadedBytes: module.byteLength,
+    totalBytes: module.byteLength,
+  })
+})
+
+test('a module the server delivered inflated reports the inflated size as its total', async () => {
+  // Chunks smaller than the stored size, so the first report comes before loading passes it.
+  expect(gzipSync(RAW_MODULE).byteLength).toBeGreaterThan(8)
+  const worker = await wasmWorker({ inflatedDelivery: true, chunkBytes: 8 })
+
+  expect((await worker.initialize())?.result).toBe('catalog-1')
+  const progress = worker.events.filter((e) => e.event === 'module-progress')
+  expect(progress.at(-1)!.data).toEqual({
+    loadedBytes: RAW_MODULE.byteLength,
+    totalBytes: RAW_MODULE.byteLength,
+  })
+  // The total is the inflated size from the first event, so the share never goes backwards.
+  for (const { data } of progress) {
+    expect((data as Record<string, number>)['totalBytes']).toBe(RAW_MODULE.byteLength)
+  }
+})
+
+test('an AI expiry names the match the engine was running, also during start', async () => {
+  const worker = await wasmWorker({
+    engine: {
+      start: async (...args: unknown[]) => {
+        worker.emit('ai-timeout', JSON.stringify({ decision: 'mulligan', seconds: 15 }))
+        return JSON.stringify({ matchId: args[3] })
+      },
+    },
+  })
+  await worker.initialize()
+
+  worker.send({ type: 'start', id: 2, deck1: 'a', deck2: 'b', matchId: 'm', aiTimeoutSeconds: 15 })
+  await worker.settled(2)
+  worker.emit('ai-timeout', JSON.stringify({ decision: 'attack', seconds: 15 }))
+  expect(worker.events.filter((e) => e.event === 'ai-timeout').map((e) => e.data)).toEqual([
+    { decision: 'mulligan', seconds: 15, matchId: 'm' },
+    { decision: 'attack', seconds: 15, matchId: 'm' },
+  ])
 })

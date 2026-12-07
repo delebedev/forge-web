@@ -64,7 +64,9 @@ async function instantiateEngine(moduleBytes, emit) {
         trap = error
         throw error
       }
-      return WASM_BOOLEAN_COMMANDS.has(name) ? result !== '' && result !== 'false' : result
+      return WASM_BOOLEAN_COMMANDS.has(name)
+        ? result != null && result !== false && result !== '' && result !== 'false'
+        : result
     }
   }
   // `start` always takes the AI limit; 0 keeps Forge's default.

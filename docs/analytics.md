@@ -162,7 +162,8 @@ A runtime with an AI decision limit (Wasm, 15 s) counts the decisions its engine
 cut off at that limit in the current match: `game-complete` carries the count as
 `ai_timeouts` for every browser game, and a failed match carries it as
 `ai_timeouts` on `browser-lifecycle` and as an error-report tag when it is not
-zero. A launch deck the
+zero. A recovered match counts only the expiries after its replay; the failed
+match's own `failed` event carries the earlier ones. A launch deck the
 engine refuses ends the attempt with `failed`, `reason=deck-rejected` and
 `operation=start`; it sends no failure report. The attempt
 and startup stages also carry bounded `warmup` (`none`, `partial`, `complete`,

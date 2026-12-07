@@ -1,3 +1,4 @@
+import { isRecord } from '@engine/state/gre-state'
 import { clearGreMatchConfig, loadGreMatchConfig, saveGreMatchConfig } from './gre-match'
 import {
   BrowserDeckRejected,
@@ -368,7 +369,17 @@ export class GreSessionStore {
       return
     }
     if (event.event === 'ai-timeout') {
-      this.store.recordAiTimeout()
+      // The worker names the match the engine was running, also while `start` runs. An expiry
+      // from a match this attempt replaced, still running until its `close`, is not counted.
+      // Recovery replays decisions already made, and their expiries were already counted.
+      const matchId = isRecord(event.data) ? event.data['matchId'] : undefined
+      if (
+        this.browserPhase !== 'recovering' &&
+        typeof matchId === 'string' &&
+        matchId === this.config?.matchId
+      ) {
+        this.store.recordAiTimeout(matchId)
+      }
       return
     }
     if (event.event === 'runtime-fallback') {
@@ -734,7 +745,7 @@ export class GreSessionStore {
             kind: 'unexpected',
             lastStage: this.browserLastStage,
           })
-    // Only the failing attempt's own match counts; a launch that never connected has none.
+    // Only the failing attempt's own match counts, including expiries while `start` ran.
     const aiTimeouts = this.store.aiTimeoutsIn(this.config?.matchId ?? '')
     const diagnostic: BrowserFailureDiagnostic =
       aiTimeouts > 0 ? { ...failure, aiTimeouts } : failure

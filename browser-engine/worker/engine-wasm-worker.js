@@ -8,7 +8,7 @@
 // compressed bytes, so the worker holds at most the compressed module and one uncompressed copy,
 // and it drops its reference to that copy once the module is loaded.
 /* global nativeFetch, countedFetch, acceptRelease, release, releaseAsset, report,
-   instantiateEngine, runtimeEvent, initializeMark, startWorker */
+   instantiateEngine, runtimeEvent, initializeMark, startWorker, PROGRESS_INTERVAL_MS */
 
 const runtimeVersion = 'wasm'
 
@@ -32,10 +32,25 @@ async function loadEngine(data) {
     URL.revokeObjectURL(loaderUrl)
   }
 
-  const totalBytes = release.assets.find((asset) => asset.path === entry.module)?.bytes ?? 0
-  let moduleBytes = await releaseAsset(entry.module, true, (loadedBytes) =>
-    report('module-progress', { loadedBytes, totalBytes }),
-  )
+  const asset = release.assets.find((candidate) => candidate.path === entry.module)
+  // Once per PROGRESS_INTERVAL_MS, then the final count. The total is the size that arrives,
+  // inflated when the server decoded the `.gz`, chosen once so the share never goes backwards.
+  let reportedAt = -Infinity
+  let loaded = 0
+  let total = asset?.bytes ?? 0
+  const progress = (final = false) => {
+    const now = performance.now()
+    if (final || now - reportedAt >= PROGRESS_INTERVAL_MS) {
+      reportedAt = now
+      report('module-progress', { loadedBytes: loaded, totalBytes: Math.max(total, loaded) })
+    }
+  }
+  let moduleBytes = await releaseAsset(entry.module, true, (loadedBytes, totalBytes) => {
+    loaded = loadedBytes
+    total = totalBytes
+    progress()
+  })
+  progress(true)
   const engine = await instantiateEngine(moduleBytes, runtimeEvent)
   moduleBytes = null
   report('runtime-ready')
