@@ -8,6 +8,8 @@
 .control { grid-column: 1 / -1; padding: 8px; background: transparent; color: var(--muted); font-size: 11px !important; }
 .notice { position: absolute; right: 0; bottom: calc(100% + 6px); left: 0; margin: 0; padding: 8px 10px; border-left: 2px solid var(--panel-border); border-radius: 3px; background: var(--public-surface); color: var(--ink); font: 400 13px/1.35 var(--public-body); }
 .notice:empty { padding: 0; border: 0; }
+/* On a desktop board the priority status line sits directly above the dock; the notice goes above it. */
+@media (min-width: 601px) { .notice { bottom: calc(100% + 28px); } }
 .control[aria-pressed=true] { color: var(--accent); background: #efeee808; }
 @media (max-width: 600px) {
   /* Two rows on a phone board, whatever the stack offers, so the dock fits its reserve. */

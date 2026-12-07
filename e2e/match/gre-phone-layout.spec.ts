@@ -141,6 +141,7 @@ for (const viewport of viewports) {
       expect(shown.x + shown.width).toBeLessThanOrEqual(viewport.size.width + 0.5)
       expect(shown.y + shown.height).toBeLessThanOrEqual(viewport.size.height + 0.5)
       await expectApart(priority, status, 'priority status clears the turn line')
+      await expectApart(priority, button(page, 'Pass'), 'priority status clears Pass')
 
       const opponentHand = page.getByRole('region', { name: 'Opponent hand: 5 cards' })
       await expectApart(opponentHand, status, 'opponent hand clears the turn line')
