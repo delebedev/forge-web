@@ -61,7 +61,10 @@ jobs:
       - name: Prepare pinned Forge dependencies
         run: node scripts/dev/bootstrap.mjs --prepare-only
       - name: Build browser engine
-        run: bun run challenge:manifest && python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine browserDistribution catalogIndex cardIndex -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process && node scripts/build/build-browser-release.mjs
+        run: bun run browser:assets
+        env:
+          # As in Web CI, Kotlin compiles inside the Gradle process.
+          ORG_GRADLE_PROJECT_kotlin.compiler.execution.strategy: in-process
       - name: Stop build JVMs
         run: ./leyline/gradlew -p browser-engine --stop
       - name: Install browser

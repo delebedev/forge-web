@@ -21,6 +21,7 @@ public/browser-engine/
 *storybook.log
 storybook-static/
 test-results/
+browser-smoke-output/
 .local/
 
 # IDE

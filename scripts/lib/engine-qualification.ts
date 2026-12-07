@@ -2,7 +2,9 @@
  * Browser and engine runtime selection for engine qualification runs: the engine journeys,
  * the Browser Local checks and the benchmark read the same two environment variables.
  *
- * - `FORGE_WEB_ENGINE_BROWSER`: `chromium` (default), `firefox` or `webkit`.
+ * - `FORGE_WEB_ENGINE_BROWSER`: `chromium`, `firefox` or `webkit`. Unset, Browser Local and the
+ *   benchmark use Playwright's Chromium, while the engine journeys keep running in Chrome
+ *   (`engineProject` in `playwright.config.ts`).
  * - `FORGE_WEB_ENGINE_RUNTIME`: `cheerpj`, `wasm`, or `auto`/unset for the build's own choice.
  *
  * A forced runtime goes through the product's device override, so a run exercises the same
@@ -105,4 +107,34 @@ export async function launchEngineBrowser(
     }
   }
   return browser
+}
+
+/** One benchmark run, as `e2e/engine/benchmark.bench.ts` writes it and the benchmark command reads it. */
+export type EngineBenchmarkRun = {
+  browser: string
+  browserVersion: string | null
+  requestedRuntime: EngineRuntime | 'auto'
+  runtime: string | null
+  warmRuntime: string | null
+  seed: number
+  coldReadyMs: number
+  warmReadyMs: number
+  gameMs: number
+  outcome: 'win' | 'loss' | 'draw' | 'budget' | 'interrupted' | 'failure'
+  terminalMessage: string | null
+  fingerprint: {
+    turns: number | null
+    gameStateId: number | null
+    frames: number
+    decisions: number
+  }
+  workerHeapPeakBytes: number | null
+  workerHeapAfterGcBytes: number | null
+  engineHeapUsedBytes: number | null
+  fallbacks: Record<string, unknown>[]
+}
+
+/** Whether a run played its match to a result, so its figures describe a whole game. */
+export function completedRun(run: Pick<EngineBenchmarkRun, 'outcome'>): boolean {
+  return run.outcome === 'win' || run.outcome === 'loss' || run.outcome === 'draw'
 }

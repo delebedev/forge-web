@@ -109,6 +109,11 @@ it('owns browser launches, retries, and disposal without server match requests',
       if (command.type === 'initialize') {
         queueMicrotask(() =>
           this.onmessage?.({
+            data: { event: 'initializing', data: {}, at: 0 },
+          } as MessageEvent<BrowserEngineEvent>),
+        )
+        queueMicrotask(() =>
+          this.onmessage?.({
             data: {
               event: 'jars-progress',
               data: { loadedBytes: 2_097_152, totalBytes: 31_457_280 },
@@ -158,6 +163,7 @@ it('owns browser launches, retries, and disposal without server match requests',
     const first = session.config!
     await session.connectBrowser(first)
     expect(statuses).toContain('Loading game rules · 2 of 30 MB')
+    expect(statuses).toContain('Downloading the rules engine…')
     expect(statuses.filter((status) => /java|jvm|cheerpj|wasm/i.test(status))).toEqual([])
 
     expect(greStore.currentMatchId).toBe(first.matchId!)

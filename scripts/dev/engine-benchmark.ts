@@ -6,12 +6,17 @@
  * [--runs 3] [--seed 20261207] [--output path.json]`. Each run is a fresh browser profile; see
  * `e2e/engine/benchmark.bench.ts` for what one run measures.
  */
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { PLAYWRIGHT_CLI, playwrightEnv } from '../lib/playwright-env'
-import { requestedEngineBrowser, requestedEngineRuntime } from '../lib/engine-qualification'
+import {
+  completedRun,
+  requestedEngineBrowser,
+  requestedEngineRuntime,
+  type EngineBenchmarkRun,
+} from '../lib/engine-qualification'
 
 const { values } = parseArgs({
   args: Bun.argv.slice(2),
@@ -32,6 +37,7 @@ if (!Number.isSafeInteger(runs) || runs < 1) {
 }
 const dir = mkdtempSync(join(tmpdir(), 'forge-web-engine-bench-'))
 const output = resolve(values.output ?? join(dir, 'benchmark.json'))
+mkdirSync(dirname(output), { recursive: true })
 
 const proc = Bun.spawn({
   cmd: ['node', PLAYWRIGHT_CLI, 'test', `--repeat-each=${runs}`, '--workers=1'],
@@ -46,23 +52,14 @@ const proc = Bun.spawn({
 })
 const exitCode = await proc.exited
 
-type Run = {
-  runtime: string | null
-  coldReadyMs: number
-  warmReadyMs: number
-  gameMs: number
-  outcome: string
-  fingerprint: { turns: number | null; gameStateId: number | null; frames: number }
-  workerHeapPeakBytes: number | null
-  workerHeapAfterGcBytes: number | null
-  fallbacks: unknown[]
-}
 const results = readdirSync(dir)
   .filter((file) => /^run-\d+\.json$/.test(file))
   .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]))
-  .map((file) => JSON.parse(readFileSync(join(dir, file), 'utf8')) as Run)
+  .map((file) => JSON.parse(readFileSync(join(dir, file), 'utf8')) as EngineBenchmarkRun)
 
-const fingerprints = new Set(results.map((run) => JSON.stringify(run.fingerprint)))
+// A run that did not reach a result has a partial game and fingerprint; it counts as failed.
+const completed = results.filter(completedRun)
+const fingerprints = new Set(completed.map((run) => JSON.stringify(run.fingerprint)))
 const report = {
   schemaVersion: 1,
   recordedAt: new Date().toISOString(),
@@ -70,8 +67,8 @@ const report = {
   requestedRuntime: runtime,
   seed: Number(values.seed),
   runs: results,
-  sameGame: results.length > 1 ? fingerprints.size === 1 : null,
-  failedRuns: runs - results.length,
+  sameGame: completed.length > 1 ? fingerprints.size === 1 : null,
+  failedRuns: runs - completed.length,
 }
 writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`)
 
@@ -103,7 +100,9 @@ if (report.sameGame === false) {
   console.log('Fingerprints differ: the runs did not play the same game.')
 }
 if (report.failedRuns > 0) {
-  console.log(`${report.failedRuns} run(s) wrote no result; see the Playwright output above.`)
+  console.log(
+    `${report.failedRuns} run(s) did not finish their match; see the Playwright output above.`,
+  )
 }
 console.log(`JSON: ${output}`)
 process.exit(exitCode)

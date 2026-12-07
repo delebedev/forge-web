@@ -11,7 +11,10 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
-import { requestedEngineRuntime } from '../../scripts/lib/engine-qualification'
+import {
+  requestedEngineRuntime,
+  type EngineBenchmarkRun,
+} from '../../scripts/lib/engine-qualification'
 import { WorkerHeapProbe } from '../support/worker-heap'
 
 declare global {
@@ -140,7 +143,7 @@ test('engine benchmark', async ({ page, context, browserName }, info) => {
   const fallbacks = [...coldEvents, ...warmEvents]
     .filter((event) => event.name === 'engine-runtime-fallback')
     .map((event) => event.data)
-  const result = {
+  const result: EngineBenchmarkRun = {
     browser: browserName,
     browserVersion: context.browser()?.version() ?? null,
     requestedRuntime: requestedEngineRuntime() ?? 'auto',
