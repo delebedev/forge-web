@@ -7,6 +7,7 @@ import { authenticateShell, expect } from '../support/gre-test'
 import { enumValue, type ProtoObject } from '../../src/engine/wire/gre-proto'
 import { asArray, asNumber, isRecord } from '../../src/engine/state/gre-state'
 import { resolveTo } from '../support/gre-actions'
+import { ENGINE_WORKER } from '../support/engine-worker'
 
 for (const shuffle of [false, true]) {
   test(`Ponder ${shuffle ? 'accepts' : 'declines'} shuffle after reordering and resumes play`, async ({
@@ -23,7 +24,7 @@ for (const shuffle of [false, true]) {
     const release = (await releaseResponse.json()) as { releaseId: string }
     writeFileSync(info.outputPath('served-release.json'), JSON.stringify(release))
     await startScenario(page, 'optional-shuffle', 42)
-    expect(page.workers().some((worker) => worker.url().includes('engine-worker.js'))).toBe(true)
+    expect(page.workers().some((worker) => ENGINE_WORKER.test(worker.url()))).toBe(true)
     await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
     readyForVideo.add(page)
     await runGreAcceptanceSteps(page, {

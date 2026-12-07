@@ -1,6 +1,7 @@
 import { startScenario } from '../support/gre-scenario'
 import { authenticateShell, expect, test } from '../support/gre-test'
 import { runGreAcceptanceSteps } from '../support/gre-acceptance'
+import { ENGINE_WORKER } from '../support/engine-worker'
 
 for (const branch of ['sacrifice', 'discard'] as const) {
   test(`additional cost: ${branch} displays and pays the offered branch`, async ({
@@ -14,7 +15,7 @@ for (const branch of ['sacrifice', 'discard'] as const) {
     await startScenario(page, 'cost-choice')
     await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
 
-    expect(page.workers().some((worker) => worker.url().includes('engine-worker.js'))).toBe(true)
+    expect(page.workers().some((worker) => ENGINE_WORKER.test(worker.url()))).toBe(true)
 
     await runGreAcceptanceSteps(page, { steps: [{ cast: 'Demand Answers' }] })
     const prompt = page.locator('[data-prompt="castingOptions"]')

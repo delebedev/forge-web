@@ -1,6 +1,7 @@
 import { managedPorts } from '../../scripts/lib/playwright-ports'
 import { expect, test, type Route } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
+import { ENGINE_WORKER } from '../support/engine-worker'
 
 test('browser failure reaches actual Umami and Better Stack sinks', async ({ page }, info) => {
   test.skip(process.env['BROWSER_ENGINE_LIVE_TELEMETRY'] !== '1')
@@ -88,7 +89,7 @@ test('browser failure reaches actual Umami and Better Stack sinks', async ({ pag
       timeout: 240_000,
     })
     .not.toBeFalsy()
-  const worker = page.workers().find((candidate) => candidate.url().includes('engine-worker.js'))
+  const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))
   expect(worker).toBeDefined()
   await worker!.evaluate(() => {
     setTimeout(() => {

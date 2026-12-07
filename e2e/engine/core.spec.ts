@@ -6,6 +6,15 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import type { BrowserRelease } from '../../src/engine/worker/browser-release'
+import { ENGINE_WORKER } from '../support/engine-worker'
+import { requestedEngineRuntime } from '../../scripts/lib/engine-qualification'
+import { DEFAULT_ENGINE_RUNTIME } from '../../src/engine/worker/browser-runtime'
+
+/**
+ * These journeys block or inspect CheerpJ's own files, which a Wasm run never loads: Wasm is
+ * forced, or nothing is forced and the build defaults to it (the test browsers pass its probe).
+ */
+const wasmRuns = (requestedEngineRuntime() ?? DEFAULT_ENGINE_RUNTIME) === 'wasm'
 
 async function authenticate(page: Page): Promise<void> {
   const email = `browser-engine-${Date.now()}@example.test`
@@ -212,6 +221,14 @@ test('an initializing browser game can be cancelled without leaving a stale matc
 
 for (const fault of ['release', 'runtime', 'worker'] as const) {
   test(`a blocked ${fault} offers a retry`, async ({ page, context }, info) => {
+    test.skip(
+      wasmRuns && fault === 'runtime',
+      'Blocks the CheerpJ loader, which Wasm does not load; Wasm counterpart not yet written: a blocked module or loader',
+    )
+    test.skip(
+      wasmRuns && fault === 'worker',
+      'Blocks engine-worker.js, which Wasm does not load; Wasm counterpart not yet written: a blocked engine-wasm-worker.js',
+    )
     await authenticate(page)
     if (fault === 'release') {
       await context.route('**/browser-engine/release.json', (route) =>
@@ -241,6 +258,10 @@ for (const fault of ['release', 'runtime', 'worker'] as const) {
 }
 
 test('browser worker and release assets bypass stale cached URLs', async ({ page, context }) => {
+  test.skip(
+    wasmRuns,
+    'Checks CheerpJ worker and preload addresses; Wasm counterpart not yet written: stale cached module addresses',
+  )
   await authenticate(page)
   await context.route('https://cjrtnc.leaningtech.com/4.3/loader.js', (route) =>
     route.fulfill({ contentType: 'application/javascript', body: '' }),
@@ -318,7 +339,7 @@ for (const [name, keyword] of [
     page.on('worker', (worker) => workers.push(worker.url()))
     await startScenario(page, `inspection-${name.toLowerCase().replaceAll(' ', '-')}`)
 
-    expect(workers.some((url) => url.includes('engine-worker.js'))).toBe(true)
+    expect(workers.some((url) => ENGINE_WORKER.test(url))).toBe(true)
 
     const card = page.locator(`[data-zone="hand"][data-owner="self"] [data-card="${name}"]`).first()
     await card.hover()
