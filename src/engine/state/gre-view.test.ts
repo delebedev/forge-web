@@ -481,3 +481,37 @@ test("a modal option keeps its own card's text over another card that prints the
 test('a modal option no card describes keeps the generic label', () => {
   expect(modeLabels(new Map([[50, chameleon]]))).toEqual(['First choice', 'Second choice'])
 })
+
+test("a modal spell's option label never borrows the text of an ability that shares its card grpId", () => {
+  // A spell's option carries its card grpId (77); Jin Sakai happens to print an ability with key 77.
+  const spellTables: GreTables = {
+    objects: new Map([[300, { instanceId: 300, grpId: 77 }]]),
+    zones: new Map(),
+    players: new Map(),
+  }
+  const command: CardMeta = {
+    grpId: 77,
+    name: 'Some Command',
+    abilities: { 771: { text: 'Draw a card.', manaCost: null } },
+  }
+  const unrelated: CardMeta = {
+    ...jinSakai,
+    abilities: { 77: { text: 'Unrelated ability', manaCost: null } },
+  }
+  const view = castingOptionCandidateView(
+    {
+      ctoId: 3,
+      castingTimeOptionType: 10,
+      affectedId: 300,
+      grpId: 77,
+      modalReq: { abilityGrpId: 770, minSel: 1, maxSel: 1, modalOptions: [{ grpId: 771 }] },
+    },
+    spellTables,
+    new Map([
+      [60, unrelated],
+      [77, command],
+    ]),
+  )!
+  expect(view.label).toBe('Choose a mode')
+  expect(view.modalOptions.map((option) => option.label)).toEqual(['Draw a card.'])
+})

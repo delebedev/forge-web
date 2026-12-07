@@ -192,8 +192,10 @@ export function castingOptionCandidateView(
   const abilityGrpId = isRecord(modalReq) ? asNumber(modalReq['abilityGrpId']) : 0
   const minSelect = isRecord(modalReq) ? Math.max(0, asNumber(modalReq['minSel'])) : 0
   const maxSelect = isRecord(modalReq) ? asNumber(modalReq['maxSel']) || minSelect : 0
-  const describe = castingOptionAbility(value, tables, cardMeta)
-  const ability = describe(grpId)
+  const { own, describe } = castingOptionAbility(value, tables, cardMeta)
+  // A spell's option carries its card grpId, a trigger's its ability grpId; only an ability id
+  // may be described by another card.
+  const ability = grpId > 0 && grpId === abilityGrpId ? describe(grpId) : own(grpId)
   const offeredModalOptions = isRecord(modalReq) ? asArray(modalReq['modalOptions']) : []
   const projectedModalOptions = isRecord(modalReq)
     ? [
@@ -440,22 +442,27 @@ function castingOptionAbility(
   value: ProtoObject,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
-): (grpId: number) => AbilityMeta | undefined {
+): {
+  own: (grpId: number) => AbilityMeta | undefined
+  describe: (grpId: number) => AbilityMeta | undefined
+} {
   const object = tables.objects.get(asNumber(value['affectedId']))
   const cardObject = object?.parentId ? tables.objects.get(object.parentId) : object
-  const own = cardMeta.get(cardObject?.grpId ?? 0)
+  const card = cardMeta.get(cardObject?.grpId ?? 0)
+  const own = (grpId: number) => card?.abilities?.[grpId]
   if (!isRecord(value['modalReq'])) {
-    return (grpId) => own?.abilities?.[grpId]
+    return { own, describe: own }
   }
   // A copy that keeps its own name carries the copied card's modal abilities: the card that
   // prints a mode describes it, and the text names the copy, not the card it copies.
-  return (grpId) => {
-    const card = abilityCard(grpId, own, cardMeta)
-    const ability = card?.abilities?.[grpId]
-    return ability && card !== own && card?.name && own?.name
-      ? { ...ability, text: ability.text.replaceAll(card.name, own.name) }
+  const describe = (grpId: number) => {
+    const printer = abilityCard(grpId, card, cardMeta)
+    const ability = printer?.abilities?.[grpId]
+    return ability && printer !== card && printer?.name && card?.name
+      ? { ...ability, text: ability.text.replaceAll(printer.name, card.name) }
       : ability
   }
+  return { own, describe }
 }
 
 function fallbackModalLabel(index: number): string {
