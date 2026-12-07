@@ -4,7 +4,6 @@ import { midgameBoard, targetingBoard } from '../catalogue/fixtures'
 import {
   nextThinking,
   STILL_THINKING_LABEL,
-  STILL_WAITING_LABEL,
   THINKING_IDLE,
   THINKING_LABEL,
   THINKING_SHOW_AFTER_MS,
@@ -14,7 +13,6 @@ import {
   thinkingLabelOf,
   type ThinkingInput,
   type ThinkingState,
-  WAITING_LABEL,
 } from './opponent-thinking'
 
 const WAITING: ThinkingInput = {
@@ -22,7 +20,6 @@ const WAITING: ThinkingInput = {
   awaitingPlayer: false,
   presenting: false,
   frame: 12,
-  opponentNamed: true,
 }
 /** The opponent's next state arrives in a single frame, already caught up. */
 const NEXT_FRAME: ThinkingInput = { ...WAITING, frame: 13 }
@@ -170,32 +167,6 @@ test('timers are due exactly at each transition', () => {
   expect(thinkingDueAt(THINKING_IDLE)).toBeNull()
 })
 
-test('a wait the engine has not given to the opponent names no one', () => {
-  const viewerNamed = { ...WAITING, opponentNamed: false }
-  const shown = THINKING_SHOW_AFTER_MS
-  expect(
-    run([
-      [0, viewerNamed],
-      [shown, viewerNamed],
-      [shown + THINKING_STILL_AFTER_MS, viewerNamed],
-    ]),
-  ).toEqual([null, WAITING_LABEL, STILL_WAITING_LABEL])
-})
-
-test('the wording names the opponent once a frame does, and keeps it for the rest of the wait', () => {
-  const viewerNamed = { ...WAITING, opponentNamed: false }
-  const shown = THINKING_SHOW_AFTER_MS
-  expect(
-    run([
-      [0, viewerNamed],
-      [shown, viewerNamed],
-      [shown + 100, { ...NEXT_FRAME, opponentNamed: true }],
-      [shown + 200, { ...viewerNamed, frame: 14 }],
-      [shown + THINKING_STILL_AFTER_MS, { ...viewerNamed, frame: 14 }],
-    ]),
-  ).toEqual([null, WAITING_LABEL, THINKING_LABEL, THINKING_LABEL, STILL_THINKING_LABEL])
-})
-
 function opponentWaiting(): BoardSnapshot {
   const board = midgameBoard()
   return {
@@ -222,16 +193,19 @@ test('the board reads as waiting on the opponent only when nothing is offered to
   expect(thinkingInputOf({ ...opponentWaiting(), prompt }, true).awaitingPlayer).toBe(true)
 })
 
-test('the opponent is named only when the engine names them', () => {
+test('a wait whose frames name the viewer still reads as the opponent thinking', () => {
   const board = opponentWaiting()
   const viewer = board.viewerSeatId
-  // The viewer's own submission in flight: nothing offered, the viewer still holds priority.
+  // The engine's states while the AI decides keep naming the viewer as priority and decision player.
+  const input = thinkingInputOf({ ...board, prioritySeatId: viewer, decisionSeatId: viewer }, true)
+  const shown = THINKING_SHOW_AFTER_MS
   expect(
-    thinkingInputOf({ ...board, prioritySeatId: viewer, decisionSeatId: viewer }, true)
-      .opponentNamed,
-  ).toBe(false)
-  expect(thinkingInputOf({ ...board, prioritySeatId: viewer }, true).opponentNamed).toBe(true)
-  expect(thinkingInputOf({ ...board, decisionSeatId: viewer }, true).opponentNamed).toBe(true)
+    run([
+      [0, input],
+      [shown, input],
+      [shown + THINKING_STILL_AFTER_MS, input],
+    ]),
+  ).toEqual([null, THINKING_LABEL, STILL_THINKING_LABEL])
 })
 
 test('only a live match the viewer plays in can show it', () => {

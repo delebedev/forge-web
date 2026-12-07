@@ -11,9 +11,11 @@
  * shown it stays until the player has a decision or the match stops, so the
  * frames of one opponent turn do not make it blink.
  *
- * The engine owns who is deciding. The wording names the opponent only once a
- * frame of this wait has named the opponent as the priority or decision
- * player; until then it says the game is working, without naming anyone.
+ * The wait is the opponent's. A Forge Web match has one other player, so the
+ * engine is working for the opponent whenever nothing is offered to the
+ * viewer. The frames of that wait cannot say so: the states the engine
+ * publishes while the opponent decides almost never name the opponent as the
+ * priority or decision player.
  */
 import { useEffect, useRef, useState } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
@@ -26,8 +28,6 @@ export const THINKING_STILL_AFTER_MS = 6000
 
 export const THINKING_LABEL = 'Opponent is thinking'
 export const STILL_THINKING_LABEL = 'Opponent is still thinking'
-export const WAITING_LABEL = 'Waiting for the game'
-export const STILL_WAITING_LABEL = 'Still waiting for the game'
 
 export type ThinkingInput = {
   /** A live match the viewer plays in: connected, started, not failed and not over. */
@@ -38,23 +38,20 @@ export type ThinkingInput = {
   presenting: boolean
   /** Identity of the newest state; a change is a new frame. */
   frame: number
-  /** The newest state names the opponent as the priority or decision player. */
-  opponentNamed: boolean
 }
 
 /**
  * `pending` counts the quiet time since the last frame. `shown` is visible
- * from `since`; `still` and `opponent` only ever turn on during one wait.
+ * from `since`; `still` only ever turns on during one wait.
  */
 export type ThinkingState =
   | { phase: 'idle' }
   | { phase: 'pending'; since: number; frame: number }
-  | { phase: 'shown'; since: number; still: boolean; opponent: boolean }
+  | { phase: 'shown'; since: number; still: boolean }
 
 export const THINKING_IDLE: ThinkingState = { phase: 'idle' }
 
 export function thinkingInputOf(board: BoardSnapshot, interactive: boolean): ThinkingInput {
-  const opponent = board.opponentSeatId
   return {
     live:
       interactive &&
@@ -66,8 +63,6 @@ export function thinkingInputOf(board: BoardSnapshot, interactive: boolean): Thi
     awaitingPlayer: viewerHasDecision(board),
     presenting: board.presentation?.lagging === true,
     frame: board.gameStateId,
-    opponentNamed:
-      opponent > 0 && (board.prioritySeatId === opponent || board.decisionSeatId === opponent),
   }
 }
 
@@ -91,20 +86,12 @@ export function nextThinking(
         return { phase: 'pending', since: now, frame: input.frame }
       }
       return now - state.since >= THINKING_SHOW_AFTER_MS
-        ? {
-            phase: 'shown',
-            since: state.since + THINKING_SHOW_AFTER_MS,
-            still: false,
-            opponent: input.opponentNamed,
-          }
+        ? { phase: 'shown', since: state.since + THINKING_SHOW_AFTER_MS, still: false }
         : state
-    case 'shown': {
-      const still = state.still || now - state.since >= THINKING_STILL_AFTER_MS
-      const opponent = state.opponent || input.opponentNamed
-      return still === state.still && opponent === state.opponent
+    case 'shown':
+      return state.still || now - state.since < THINKING_STILL_AFTER_MS
         ? state
-        : { ...state, still, opponent }
-    }
+        : { ...state, still: true }
   }
 }
 
@@ -124,10 +111,7 @@ export function thinkingLabelOf(state: ThinkingState): string | null {
   if (state.phase !== 'shown') {
     return null
   }
-  if (state.opponent) {
-    return state.still ? STILL_THINKING_LABEL : THINKING_LABEL
-  }
-  return state.still ? STILL_WAITING_LABEL : WAITING_LABEL
+  return state.still ? STILL_THINKING_LABEL : THINKING_LABEL
 }
 
 /** The indicator's wording for the current board, or null while it is hidden. */
@@ -135,17 +119,13 @@ export function useOpponentThinking(input: ThinkingInput): string | null {
   const [state, setState] = useState<ThinkingState>(THINKING_IDLE)
   const latest = useRef(input)
   latest.current = input
-  const { live, awaitingPlayer, presenting, frame, opponentNamed } = input
+  const { live, awaitingPlayer, presenting, frame } = input
 
   useEffect(() => {
     setState((previous) =>
-      nextThinking(
-        previous,
-        { live, awaitingPlayer, presenting, frame, opponentNamed },
-        performance.now(),
-      ),
+      nextThinking(previous, { live, awaitingPlayer, presenting, frame }, performance.now()),
     )
-  }, [live, awaitingPlayer, presenting, frame, opponentNamed])
+  }, [live, awaitingPlayer, presenting, frame])
 
   useEffect(() => {
     const due = thinkingDueAt(state)
