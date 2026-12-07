@@ -357,8 +357,8 @@ private fun compare(
             val b = r.frame(right.getOrNull(index))
             if (a != b) {
                 first = index
-                a?.let { jvmLines = render(it).lines() }
-                b?.let { wasmLines = render(it).lines() }
+                a?.let { jvmLines = render(it.first, l.lastDeletions).lines() }
+                b?.let { wasmLines = render(it.first, r.lastDeletions).lines() }
                 break
             }
         }
@@ -389,22 +389,33 @@ private fun frames(file: File): List<ByteArray> = file.readLines().filter { it.i
  */
 private class Normalizer {
     private val persistent = HashMap<Int, String>()
+    private val readable = HashMap<Int, String>()
+
+    /** The last frame's deleted persistent annotations, readable, for the printout only. */
+    var lastDeletions: List<List<String>> = emptyList()
+        private set
 
     fun frame(frame: ByteArray?): Pair<MatchServiceToClientMessage, List<List<String>>>? {
         if (frame == null) return null
         val message = MatchServiceToClientMessage.parseFrom(frame).toBuilder()
         val deletions = ArrayList<List<String>>()
+        val shown = ArrayList<List<String>>()
         for (gre in message.greToClientEventBuilder.greToClientMessagesBuilderList) {
             if (!gre.hasGameStateMessage()) continue
             val state = gre.gameStateMessageBuilder
             deletions.add(state.diffDeletedPersistentAnnotationIdsList.map { persistent[it] ?: "unknown $it" }.sorted())
-            state.persistentAnnotationsList.forEach { persistent[it.id] = key(it) }
+            shown.add(state.diffDeletedPersistentAnnotationIdsList.map { readable[it] ?: "unknown $it" }.sorted())
+            state.persistentAnnotationsList.forEach {
+                persistent[it.id] = key(it)
+                readable[it.id] = it.toBuilder().clearId().build().toString().replace(Regex("\\s+"), " ").trim()
+            }
             val annotations = canonical(state.annotationsList)
             val kept = canonical(state.persistentAnnotationsList)
             state.clearAnnotations().addAllAnnotations(annotations)
             state.clearPersistentAnnotations().addAllPersistentAnnotations(kept)
             state.clearDiffDeletedPersistentAnnotationIds()
         }
+        lastDeletions = shown
         return message.build() to deletions
     }
 
@@ -431,8 +442,10 @@ private class Normalizer {
 }
 
 /** A normalized frame as text: its messages, then the deleted persistent annotations named by content. */
-private fun render(normalized: Pair<MatchServiceToClientMessage, List<List<String>>>): String =
-    describe(normalized.first) + normalized.second.joinToString("") { "\ndeleted persistent annotations: $it" }
+private fun render(
+    message: MatchServiceToClientMessage,
+    deletions: List<List<String>>,
+): String = describe(message) + deletions.joinToString("") { "\ndeleted persistent annotations: $it" }
 
 private fun describe(message: MatchServiceToClientMessage): String {
     val gre = message.greToClientEvent.greToClientMessagesList
