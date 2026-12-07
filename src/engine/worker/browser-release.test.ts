@@ -57,7 +57,7 @@ it('retries a failed manifest before sharing a verified startup warmup', async (
   ])
 })
 
-it('warms only the startup set of the runtime the next engine selects', async () => {
+it('warms only the startup set of the runtime the next engine selects, counting every file', async () => {
   resetBrowserReleaseForTest()
   const files = new Map(
     ['engine-worker.js', 'runtime.jar', 'engine-wasm-worker.js', 'engine.wasm'].map((name) => {
@@ -106,8 +106,15 @@ it('warms only the startup set of the runtime the next engine selects', async ()
     wasmSupported: () => true,
   })
 
-  await warmBrowserRelease(new AbortController().signal, runtimes)
+  const warmup = await warmBrowserRelease(new AbortController().signal, runtimes)
 
+  // Both files download at once; the reported total must count each of them.
+  expect(warmup).toMatchObject({
+    status: 'complete',
+    bytes:
+      files.get('engine-wasm-worker.js')!.content.byteLength +
+      files.get('engine.wasm')!.content.byteLength,
+  })
   expect(
     requests
       .slice(1)

@@ -196,7 +196,10 @@ export function warmBrowserRelease(
       let next = 0
       const download = async () => {
         while (next < pending.length) {
-          transferred += await fetchVerified(pending[next++]!, signal)
+          // Not `transferred += await …`: that reads the total before the download, so
+          // concurrent downloads would overwrite each other's bytes.
+          const bytes = await fetchVerified(pending[next++]!, signal)
+          transferred += bytes
         }
       }
       await Promise.all(Array.from({ length: Math.min(3, pending.length) }, download))
