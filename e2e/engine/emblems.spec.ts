@@ -1,6 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { authenticateShell, expect, test } from '../support/gre-test'
 import { loadAcceptanceSuite, runGreAcceptanceSteps } from '../support/gre-acceptance'
+import { guardEngineRuntime } from '../support/engine-runtime'
+
+guardEngineRuntime(test)
 
 const effect = 'Whenever a creature dies, target opponent loses 1 life and you gain 1 life.'
 

@@ -43,6 +43,17 @@ export function requestedEngineRuntime(env: Env = process.env): EngineRuntime | 
   return value
 }
 
+/** Whether the release manifest at `releasePath` exists and has an entry for `runtime`. */
+export function releaseShipsRuntime(releasePath: string, runtime: EngineRuntime): boolean {
+  if (!existsSync(releasePath)) {
+    return false
+  }
+  const release = JSON.parse(readFileSync(releasePath, 'utf8')) as {
+    runtimes?: Partial<Record<EngineRuntime, unknown>>
+  }
+  return Boolean(release.runtimes?.[runtime])
+}
+
 /** Fails when `runtime` is forced but the release manifest at `releasePath` has no entry for it. */
 export function assertEngineRuntimeShipped(
   releasePath: string,
@@ -54,10 +65,7 @@ export function assertEngineRuntimeShipped(
   if (!existsSync(releasePath)) {
     throw new Error(`Forcing Wasm needs a built release at ${releasePath}`)
   }
-  const release = JSON.parse(readFileSync(releasePath, 'utf8')) as {
-    runtimes?: Partial<Record<EngineRuntime, unknown>>
-  }
-  if (!release.runtimes?.wasm) {
+  if (!releaseShipsRuntime(releasePath, 'wasm')) {
     throw new Error(
       `${releasePath} has no Wasm runtime entry; a forced Wasm run would silently use CheerpJ`,
     )
