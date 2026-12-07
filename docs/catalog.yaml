@@ -79,8 +79,7 @@ game-modes:
   puzzle:
     status: partial
     notes: >
-      PUZZLES_ENABLED (src/features/limited/flags.ts) is off: the product ships
-      login/constructed/draft first, so the puzzle browse/paste/generate UI
+      The product ships login/constructed/draft first, so the puzzle browse/paste/generate UI
       was deleted rather than ported and /play/puzzle carries no route.
       Puzzle matches themselves still run — the GRE play route accepts a
       puzzle param, /dev/puzzle/:id (DevLoader) auto-boots one, and the
@@ -220,7 +219,7 @@ gre-runtime:
     status: n/a
     notes: >
       ReplayView.tsx is a development-only local transcript viewer with
-      seek/play/pause. REPLAY_ENABLED follows Vite's shared development flag,
+      seek/play/pause. The route follows Vite's shared development flag,
       so production returns not-found and has no replay navigation item.
 
 

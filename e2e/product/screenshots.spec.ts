@@ -89,7 +89,7 @@ const SEEDED_DECK = 'Abzan Siege'
 
 const SHELLS = [
   { name: 'shell-game-play', path: '/play/game' },
-  // shell-puzzle omitted: puzzle entry point parked behind PUZZLES_ENABLED.
+  // shell-puzzle omitted: the puzzle entry point is parked.
   { name: 'shell-decks', path: '/decks', seedDeck: true },
   { name: 'shell-replay', path: '/play/replay' },
 ]

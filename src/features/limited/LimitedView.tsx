@@ -6,7 +6,6 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { SEALED_ENABLED } from './flags'
 import type { SealedSet } from '@shared/api/contracts'
 import { loadCardIndex } from '@shared/cards/card-index'
 import { draftStore } from '@features/limited/draft-store'
@@ -219,24 +218,22 @@ export function LimitedView({
   if (phase === 'idle') {
     return (
       <div className={styles.setupScreen}>
-        {SEALED_ENABLED && (
-          <div className={styles.modeToggle}>
-            <button
-              className={cx(styles.modeTab, mode === 'draft' && styles.active)}
-              type="button"
-              onClick={() => switchMode('draft')}
-            >
-              Draft
-            </button>
-            <button
-              className={cx(styles.modeTab, mode === 'sealed' && styles.active)}
-              type="button"
-              onClick={() => switchMode('sealed')}
-            >
-              Sealed
-            </button>
-          </div>
-        )}
+        <div className={styles.modeToggle}>
+          <button
+            className={cx(styles.modeTab, mode === 'draft' && styles.active)}
+            type="button"
+            onClick={() => switchMode('draft')}
+          >
+            Draft
+          </button>
+          <button
+            className={cx(styles.modeTab, mode === 'sealed' && styles.active)}
+            type="button"
+            onClick={() => switchMode('sealed')}
+          >
+            Sealed
+          </button>
+        </div>
 
         <h2 className={styles.setupTitle}>{cfg.title}</h2>
         <p className={styles.setupSubtitle}>{cfg.subtitle}</p>

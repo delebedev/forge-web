@@ -38,7 +38,6 @@ class FakeSource implements GreFrameSource {
   canSend: boolean = false
   sink: GreFrameSink | null = null
   isOpen = true
-  isConnecting = false
   sent: Uint8Array[] = []
   stopped = false
 

@@ -1,6 +1,6 @@
 import { trackJourney, type AnalyticsProps } from '@shared/observability/analytics'
 
-export type JourneyBoundary = 'game-start' | 'action-response' | 'reconnect'
+export type JourneyBoundary = 'game-start' | 'action-response'
 export type JourneyOutcome = 'success' | 'failure' | 'timeout' | 'cancelled'
 const RESPONSE_TIMEOUT_MS = 30_000
 const READY_TIMEOUT_MS = 60_000
@@ -54,7 +54,6 @@ export class JourneyHealth {
     const actionable = REQUEST_TYPES.has(type)
     if (actionable || (watch && type === 1)) {
       this.finish('game-start', 'success')
-      this.finish('reconnect', 'success')
     }
     const action = this.pending.get('action-response')
     if (action && stateId > action.stateId && (type === 1 || type === 51 || actionable)) {

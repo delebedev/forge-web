@@ -63,7 +63,7 @@ test('bug reports share one correlation id with analytics and explicit form cont
     accountId: 'account-1',
     matchId: 'match-1',
     deckId: 'deck-1',
-    closeCategory: 'abandoned',
+    closeCategory: 'terminated',
     closeCode: 1000,
     connectionStatus: 'disconnected',
   })
@@ -89,7 +89,7 @@ test('bug reports share one correlation id with analytics and explicit form cont
       deck_id: 'deck-1',
       source: 'board',
       traffic: 'smoke',
-      close_category: 'abandoned',
+      close_category: 'terminated',
       close_code: 1000,
       connection_status: 'disconnected',
     },

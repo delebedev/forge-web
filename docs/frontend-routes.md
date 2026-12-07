@@ -32,8 +32,8 @@ client-side.
 
 Roadmap curation and status changes are described in [roadmap.md](roadmap.md).
 
-`/play/puzzle` and `/play/puzzle/:id` carry no `ROUTES` entry: `PUZZLES_ENABLED`
-is off and the puzzle components are deleted, so those pathnames fall through
+`/play/puzzle` and `/play/puzzle/:id` carry no `ROUTES` entry: the puzzle
+components are deleted, so those pathnames fall through
 to the 404 case like any other unmatched path.
 
 ## Layout Structure

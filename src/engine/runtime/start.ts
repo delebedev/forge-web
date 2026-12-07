@@ -3,10 +3,8 @@ import type { EngineRuntimeName } from '@shared/observability/analytics'
 export type GreGameType =
   'constructed' | 'commander' | 'brawl' | 'oathbreaker' | 'puzzle' | 'draft' | 'sealed'
 
-export type GreExecution = 'browser'
-
 export type GreStartConfig = {
-  execution?: GreExecution
+  execution?: 'browser'
   /** A limited course game: its event and the number of games the course had finished before it. */
   courseEvent?: string
   courseSeed?: number | null
