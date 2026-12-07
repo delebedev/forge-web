@@ -56,6 +56,13 @@ OpenJDK: https://openjdk.org
   module sorts as the JVM does. The body of java.util.Random.nextInt(int), as
   its API documentation specifies it, is used for the same reason. See
   browser-engine/src/wasmShim/java/forge/web/wasm/shim/openjdk/NOTICE.md.
+JVM libraries compiled into the module with the engine, among them:
+  Kotlin standard library, kotlinx.serialization, and Guava: Apache License 2.0.
+  Protocol Buffers for Java: BSD 3-Clause.
+  The engine's Gradle and Maven builds select these and Forge's further
+  dependencies and their versions. Preserve their license and copyright
+  notices when redistributing the module; this notice is not a complete
+  license manifest for compiled distributions.
 
 Other dependencies and hosted runtime
 -------------------------------------
