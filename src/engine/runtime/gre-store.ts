@@ -1414,12 +1414,12 @@ export class GreStore {
     // Decisions belong to the newest state. Animation must not delay a live
     // player's next action, including ordinary priority after the AI turn.
     const playerPriority =
-      type === 2 &&
+      type === GREMessageType.ActionsAvailableReq &&
       this.source?.canSend &&
       !this.spectatorMode &&
       passAction(this.state.actions) != null
     const responseWindow =
-      type === 2 &&
+      type === GREMessageType.ActionsAvailableReq &&
       stackEntryCount(this.state.tables) > 0 &&
       this.state.actions.some((action) => action.actionType !== ActionType.Pass)
     if ((this.prompt || playerPriority || responseWindow) && !this.presentingStackAbility()) {

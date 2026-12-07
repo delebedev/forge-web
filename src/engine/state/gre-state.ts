@@ -643,11 +643,13 @@ export function objectZoneType(instanceId: number, tables: GreTables): number {
 
 export function objectIsPhasedOut(instanceId: number, tables: GreTables): boolean {
   return (
-    tables.objects.get(instanceId)?.zoneId === ZoneType.PhasedOut &&
+    tables.objects.get(instanceId)?.zoneId === PHASED_OUT_ZONE_ID &&
     objectZoneType(instanceId, tables) === ZoneType.Battlefield
   )
 }
 
+/** Mirrors Leyline `ZoneIds.PHASED_OUT`: an object-status zone id, not a `ZoneType`. */
+const PHASED_OUT_ZONE_ID = 12
 const DESIGNATION_TYPE_COMMANDER = 1
 
 export function applyGsmToTables(current: GreTables, gsm: ProtoObject): GreTables {
