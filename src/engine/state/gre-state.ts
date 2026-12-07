@@ -571,6 +571,25 @@ export function objectLabel(
   )
 }
 
+/**
+ * The grpId naming an ability's source: an emblem parent's creator (the emblem's own grpId has
+ * no card metadata), otherwise the parent's grpId, or the ability's own `objectSourceGrpId`
+ * when it has no parent. Undefined for an object that is not an ability.
+ */
+export function abilitySourceGrpId(
+  ability: GameObject | undefined,
+  tables: GreTables,
+): number | undefined {
+  if (ability?.type !== GAME_OBJECT_TYPE_ABILITY) {
+    return undefined
+  }
+  const source = tables.objects.get(ability.parentId ?? 0)
+  if (!source) {
+    return ability.objectSourceGrpId
+  }
+  return source.type === GAME_OBJECT_TYPE_EMBLEM ? source.objectSourceGrpId : source.grpId
+}
+
 export function objectZoneType(instanceId: number, tables: GreTables): number {
   for (const zone of tables.zones.values()) {
     if (zone.objectInstanceIds.includes(instanceId)) {
@@ -791,7 +810,7 @@ export function cardsInZone(
         object,
         phasedOut ? [] : actions,
         cardMeta,
-        source?.type === GAME_OBJECT_TYPE_EMBLEM ? source.objectSourceGrpId : source?.grpId,
+        abilitySourceGrpId(object, tables),
         zoneType,
       )
       if (view && phasedOut) {

@@ -1,10 +1,9 @@
 import { selectionCountInstruction, selectionCountRequirement } from '@engine/state/gre-prompt-view'
 import type { SelectionPromptView } from '@engine/state/gre-state'
 import {
+  abilitySourceGrpId,
   asArray,
   asNumber,
-  GAME_OBJECT_TYPE_ABILITY,
-  GAME_OBJECT_TYPE_EMBLEM,
   isRecord,
   selectNCandidateView,
   zoneTypeLabel,
@@ -220,16 +219,7 @@ function pendingAbilityLabel(
   cardMeta: Map<number, CardMeta>,
 ): string {
   const ability = tables.objects.get(instanceId)
-  const source =
-    ability?.type === GAME_OBJECT_TYPE_ABILITY
-      ? tables.objects.get(ability.parentId ?? 0)
-      : undefined
-  // An emblem's own grpId has no card metadata; its creator's grpId names it.
-  const sourceGrpId =
-    source?.type === GAME_OBJECT_TYPE_EMBLEM
-      ? source.objectSourceGrpId
-      : source?.grpId || ability?.objectSourceGrpId
-  const sourceMeta = cardMeta.get(sourceGrpId ?? 0)
+  const sourceMeta = cardMeta.get(abilitySourceGrpId(ability, tables) ?? 0)
   const name = sourceMeta?.name ?? 'Triggered ability'
   const text = sourceMeta?.abilities?.[ability?.grpId ?? 0]?.text
   return text ? `${name} — ${text}` : name
