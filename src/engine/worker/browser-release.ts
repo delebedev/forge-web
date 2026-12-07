@@ -115,7 +115,12 @@ async function fetchVerified(asset: BrowserReleaseAsset, signal: AbortSignal): P
     throw new Error(`Asset download failed: ${asset.path} (${response.status})`)
   }
   const bytes = await response.arrayBuffer()
-  if (bytes.byteLength !== asset.bytes || (await digest(bytes)) !== asset.sha256) {
+  const actual = await digest(bytes)
+  // A server that sends a `.gz` asset with `Content-Encoding: gzip` delivers it inflated, which
+  // the worker accepts too; the warmup must as well.
+  const stored = bytes.byteLength === asset.bytes && actual === asset.sha256
+  const inflated = bytes.byteLength === asset.contentBytes && actual === asset.contentSha256
+  if (!stored && !inflated) {
     throw new Error(`Release asset mismatch: ${asset.path}`)
   }
   return bytes.byteLength

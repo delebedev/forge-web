@@ -158,3 +158,33 @@ it('ignores malformed and unknown runtime entries and warms the CheerpJ set', as
   expect(requests.slice(1)).toEqual([`/browser-engine/objects/${sha256}/runtime.jar`])
   resetBrowserReleaseForTest()
 })
+
+it('accepts a gzip startup asset that the server delivered inflated', async () => {
+  const content = new TextEncoder().encode('{"card":"image"}')
+  const stored = new Uint8Array(Bun.gzipSync(content))
+  const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+  globalThis.fetch = (async (input: string | URL | Request) =>
+    String(input).endsWith('release.json')
+      ? Response.json({
+          schemaVersion: 2,
+          releaseId: 'release',
+          startupAssets: ['catalog/card-images.json.gz'],
+          assets: [
+            {
+              path: 'catalog/card-images.json.gz',
+              url: `/browser-engine/objects/${hash(stored)}/card-images.json.gz`,
+              bytes: stored.byteLength,
+              sha256: hash(stored),
+              contentBytes: content.byteLength,
+              contentSha256: hash(content),
+            },
+          ],
+        })
+      : // As with `Content-Encoding: gzip`: the browser hands over the inflated bytes.
+        new Response(content)) as typeof fetch
+
+  expect(await warmBrowserRelease(new AbortController().signal)).toMatchObject({
+    status: 'complete',
+    bytes: content.byteLength,
+  })
+})
