@@ -14,7 +14,7 @@ import { DEFAULT_ENGINE_RUNTIME } from '../../src/engine/worker/browser-runtime'
  * These journeys block or inspect CheerpJ's own files, which a Wasm run never loads: Wasm is
  * forced, or nothing is forced and the build defaults to it (the test browsers pass its probe).
  */
-const wasmForced = (requestedEngineRuntime() ?? DEFAULT_ENGINE_RUNTIME) === 'wasm'
+const wasmRuns = (requestedEngineRuntime() ?? DEFAULT_ENGINE_RUNTIME) === 'wasm'
 
 async function authenticate(page: Page): Promise<void> {
   const email = `browser-engine-${Date.now()}@example.test`
@@ -222,11 +222,11 @@ test('an initializing browser game can be cancelled without leaving a stale matc
 for (const fault of ['release', 'runtime', 'worker'] as const) {
   test(`a blocked ${fault} offers a retry`, async ({ page, context }, info) => {
     test.skip(
-      wasmForced && fault === 'runtime',
+      wasmRuns && fault === 'runtime',
       'Blocks the CheerpJ loader, which Wasm does not load; Wasm counterpart not yet written: a blocked module or loader',
     )
     test.skip(
-      wasmForced && fault === 'worker',
+      wasmRuns && fault === 'worker',
       'Blocks engine-worker.js, which Wasm does not load; Wasm counterpart not yet written: a blocked engine-wasm-worker.js',
     )
     await authenticate(page)
@@ -259,7 +259,7 @@ for (const fault of ['release', 'runtime', 'worker'] as const) {
 
 test('browser worker and release assets bypass stale cached URLs', async ({ page, context }) => {
   test.skip(
-    wasmForced,
+    wasmRuns,
     'Checks CheerpJ worker and preload addresses; Wasm counterpart not yet written: stale cached module addresses',
   )
   await authenticate(page)
