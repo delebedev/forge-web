@@ -2,30 +2,23 @@
  * Which runtime an engine journey ran on. A Wasm start that fails falls back to CheerpJ without
  * an error, so a journey would pass on CheerpJ while Wasm was broken. `guardEngineRuntime` fails
  * such a journey; journeys that choose their runtime or provoke the fallback opt out with the
- * `OWN_RUNTIME` tag, or an annotation of that type when only some runs of a test do.
+ * `OWN_RUNTIME` tag.
  */
-import { existsSync, readFileSync } from 'node:fs'
 import type { Page, TestType } from '@playwright/test'
-import { requestedEngineRuntime } from '../../scripts/lib/engine-qualification'
+import { releaseShipsRuntime, requestedEngineRuntime } from '../../scripts/lib/engine-qualification'
 import {
   DEFAULT_ENGINE_RUNTIME,
   ENGINE_RUNTIME_STORAGE_KEY,
   type EngineRuntime,
 } from '../../src/engine/worker/browser-runtime'
+import { CHEERPJ_WORKER, WASM_WORKER } from './engine-worker'
 
 /** Tag for a journey that forces its own runtime or makes the engine fall back on purpose. */
 export const OWN_RUNTIME = '@own-runtime'
 
-const CHEERPJ_WORKER = /\/engine-worker\.js(?:$|\?)/
-const WASM_WORKER = /\/engine-wasm-worker\.js(?:$|\?)/
-
 /** Whether the release the suite serves has a Wasm entry. */
-export function releaseShipsWasm(path = 'public/browser-engine/release.json'): boolean {
-  if (!existsSync(path)) {
-    return false
-  }
-  const release = JSON.parse(readFileSync(path, 'utf8')) as { runtimes?: { wasm?: unknown } }
-  return Boolean(release.runtimes?.wasm)
+export function releaseShipsWasm(): boolean {
+  return releaseShipsRuntime('public/browser-engine/release.json', 'wasm')
 }
 
 /**
@@ -50,10 +43,7 @@ export function guardEngineRuntime(test: TestType<{ page: Page }, object>): void
   })
   test.afterEach(({ page }, info) => {
     const expected = expectedEngineRuntime()
-    const owns =
-      info.tags.includes(OWN_RUNTIME) ||
-      info.annotations.some((annotation) => annotation.type === OWN_RUNTIME)
-    if (!expected || owns || info.status === 'skipped') {
+    if (!expected || info.tags.includes(OWN_RUNTIME) || info.status === 'skipped') {
       return
     }
     const other = expected === 'wasm' ? CHEERPJ_WORKER : WASM_WORKER
