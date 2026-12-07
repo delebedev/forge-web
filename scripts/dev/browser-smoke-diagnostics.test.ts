@@ -211,8 +211,11 @@ test('a forced runtime names the diagnostics directory', () => {
     expect(diagnostics.directory).toMatch(/\/curated-wasm-\d+-\d+$/)
     diagnostics.close()
   } finally {
-    if (previous === undefined) {delete process.env['FORGE_WEB_ENGINE_RUNTIME']}
-    else {process.env['FORGE_WEB_ENGINE_RUNTIME'] = previous}
+    if (previous === undefined) {
+      delete process.env['FORGE_WEB_ENGINE_RUNTIME']
+    } else {
+      process.env['FORGE_WEB_ENGINE_RUNTIME'] = previous
+    }
     rmSync(root, { recursive: true, force: true })
   }
 })
