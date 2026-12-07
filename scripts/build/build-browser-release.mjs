@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { join, relative } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { constants, gunzipSync, gzipSync } from 'node:zlib'
 import { workerSource } from './browser-worker-source.mjs'
@@ -42,6 +42,15 @@ const wasmLoader = join(wasmInput, 'engine-wasm-runtime.js')
 const hasWasm = Boolean(wasmModule) && existsSync(wasmLoader)
 // `release:build` and CI pass --require-wasm, so a published release carries the Wasm runtime;
 // `browser:assets` alone builds a CheerpJ-only release unless `bun run engine:wasm` ran before.
+if (
+  process.argv.includes('--require-wasm') &&
+  process.env['FORGE_WEB_WASM_ENGINE_DIR'] &&
+  resolve(wasmInput) !== resolve(root, 'browser-engine/build/wasm')
+) {
+  // `release:build` compiles into browser-engine/build/wasm; shipping another directory would
+  // publish a module this build did not compile.
+  throw new Error('--require-wasm ships the module engine:wasm built; unset FORGE_WEB_WASM_ENGINE_DIR')
+}
 if (process.argv.includes('--require-wasm') && !hasWasm) {
   throw new Error(`No Wasm module in ${wasmInput}; run \`bun run engine:wasm\` first`)
 }
