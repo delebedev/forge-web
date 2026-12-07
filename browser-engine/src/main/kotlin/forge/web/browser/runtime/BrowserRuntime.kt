@@ -8,7 +8,6 @@ import forge.web.browser.limited.SealedRequest
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import leyline.bridge.bootstrap.CoreCatalog
 import leyline.config.CostChoicePresentation
 import leyline.config.EngineSettings
 import leyline.config.PuzzleDefinition
@@ -124,7 +123,7 @@ object BrowserRuntime {
         }
         emit("resources-installed", files.toString())
         System.setProperty("leyline.res.dir", File(root, "res").absolutePath)
-        CoreCatalog.initialize(quiet = true, lazyCards = lazy)
+        CatalogLoad.load(lazy)
         emit("card-database-ready", StaticData.instance().commonCards.uniqueCards.size.toString())
         cards = if (index == null) ForgeCardRepository.open() else ForgeCardRepository.open(File(index).toPath(), resourceSha256)
         emit("catalog-ready", cards!!.findAllGrpIds().size.toString())

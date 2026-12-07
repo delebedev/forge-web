@@ -1,9 +1,9 @@
 package forge.web.browser.limited
 
-import forge.StaticData
 import forge.deck.DeckSection
 import forge.item.generation.UnOpenedProduct
 import forge.localinstance.properties.ForgeConstants
+import forge.model.FModel
 import forge.util.MyRandom
 import kotlinx.serialization.Serializable
 import leyline.game.generator.HeadlessBoosterDraft
@@ -78,7 +78,7 @@ internal object BrowserLimited {
         seed: Long,
     ): SealedPool =
         seeded(seed) {
-            val product = UnOpenedProduct(StaticData.instance().boosters.get(supported(set)))
+            val product = UnOpenedProduct(FModel.getMagicDb().boosters.get(supported(set)))
             SealedPool(List(SEALED_PACKS) { product.get() }.flatten().map { it.name })
         }
 
