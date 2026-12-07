@@ -1,6 +1,7 @@
 import { startScenario } from '../support/gre-scenario'
 import { authenticateShell, expect, test } from '../support/gre-test'
 import { runGreAcceptanceSteps } from '../support/gre-acceptance'
+import { collectConsoleErrors } from '../support/gre-browser-observations'
 
 /**
  * Browser page translation replaces each text node with its own `<font>` wrappers, the way
@@ -36,29 +37,30 @@ function translatePage() {
   }).observe(document, { childList: true, subtree: true, characterData: true })
 }
 
-test('a translated page keeps the board through game over and back to Play', async ({ page }) => {
-  const domErrors: string[] = []
-  page.on('console', (message) => {
-    if (/NotFoundError|removeChild|insertBefore/.test(message.text())) {
-      domErrors.push(message.text().slice(0, 300))
-    }
-  })
-  page.on('pageerror', (error) => domErrors.push(error.message))
-  await page.addInitScript(translatePage)
+test(
+  'a translated page keeps the board through game over and back to Play',
+  { tag: '@cold' },
+  async ({ page }) => {
+    // Its own page: the translation observer must not outlive this test.
+    const consoleErrors = collectConsoleErrors(page)
+    await page.addInitScript(translatePage)
 
-  await authenticateShell(page)
-  await startScenario(page, 'terminal-controls')
-  await runGreAcceptanceSteps(page, {
-    steps: [
-      { wait: { action: { type: 'cast', card: 'Lightning Bolt', zone: 'hand' } } },
-      { cast: { type: 'cast', card: 'Lightning Bolt', zone: 'hand' } },
-      { target: 'opponent' },
-      { expect: { outcome: 'Victory' } },
-    ],
-  })
-  await expect(page.getByText('You won by game action', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Back to Play', exact: true }).click()
-  await expect(page).toHaveURL(/\/play\/game$/)
-  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeVisible()
-  expect(domErrors).toEqual([])
-})
+    await authenticateShell(page)
+    await startScenario(page, 'terminal-controls')
+    await runGreAcceptanceSteps(page, {
+      steps: [
+        { wait: { action: { type: 'cast', card: 'Lightning Bolt', zone: 'hand' } } },
+        { cast: { type: 'cast', card: 'Lightning Bolt', zone: 'hand' } },
+        { target: 'opponent' },
+        { expect: { outcome: 'Victory' } },
+      ],
+    })
+    await expect(page.getByText('You won by game action', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Back to Play', exact: true }).click()
+    await expect(page).toHaveURL(/\/play\/game$/)
+    await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeVisible()
+    expect(
+      consoleErrors.filter((error) => /NotFoundError|removeChild|insertBefore/.test(error)),
+    ).toEqual([])
+  },
+)
