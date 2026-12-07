@@ -33,7 +33,7 @@ import kotlin.system.exitProcess
  * `compare` then checks the two.
  *
  * ```
- * record <catalog dir> <decks dir> <games.tsv> <out dir>
+ * record <catalog dir> <decks dir> <games.tsv> <out dir> [puzzle dir...]
  * compare <jvm dir> <wasm dir>
  * ```
  *
@@ -42,7 +42,7 @@ import kotlin.system.exitProcess
  */
 fun main(args: Array<String>) {
     when (args.firstOrNull()) {
-        "record" -> record(File(args[1]), File(args[2]), File(args[3]), File(args[4]))
+        "record" -> record(File(args[1]), File(args[2]), File(args[3]), File(args[4]), args.drop(5).map(::File))
         "compare" -> if (!compare(File(args[1]), File(args[2]))) exitProcess(1)
         else -> error("usage: record <catalog> <decks> <games.tsv> <out> | compare <jvm> <wasm>")
     }
@@ -65,13 +65,29 @@ fun readGames(file: File): List<ParityGame> =
         .filter { it.isNotEmpty() && !it.startsWith("#") }
         .map { line ->
             val (name, seed, deck1, deck2, type) = line.split('\t')
-            require(type in setOf("ai-vs-ai", "constructed", "puzzle")) { "unknown game type in $line" }
+            require(type in setOf("ai-vs-ai", "constructed", "puzzle", PUZZLE_START)) { "unknown game type in $line" }
             ParityGame(name, seed.toInt(), deck1, deck2, type)
         }
+
+/**
+ * A puzzle that both sides start and play only up to the first prompt for seat 1, then compare. The recorder adds
+ * one such row for every puzzle in the directories it is given: the journeys' fixtures, the bundled challenges and
+ * Leyline's puzzles, which the journeys also start, so a puzzle the module cannot set up fails here rather than in a
+ * browser.
+ */
+const val PUZZLE_START = "puzzle-start"
+private const val PUZZLE_START_SEED = 1
+
+/**
+ * Puzzles whose first prompt the JVM itself orders differently from run to run, so no start can match: a Room
+ * card's two door casts come from a HashSet (see wasm-parity/games.tsv).
+ */
+private val UNORDERED_PUZZLES = setOf("room-surgical-suite.pzl")
 
 /** The AI's per-decision limit on both sides, far past any decision, so that no limit changes a game. */
 const val AI_LIMIT_SECONDS = 600
 private const val WAIT_MS = 600_000L
+private const val START_WAIT_MS = 60_000L
 private const val MAX_ANSWERS = 3000
 
 private fun record(
@@ -79,9 +95,25 @@ private fun record(
     decks: File,
     gamesFile: File,
     out: File,
+    puzzleDirs: List<File>,
 ) {
     out.mkdirs()
-    gamesFile.copyTo(File(out, "games.tsv"), overwrite = true)
+    val starts =
+        puzzleDirs
+            .flatMap { dir ->
+                dir
+                    .listFiles { file -> file.extension == "pzl" && file.name !in UNORDERED_PUZZLES }
+                    .orEmpty()
+                    .sortedBy { it.name }
+                    .map { dir to it }
+            }
+            .joinToString("") { (dir, file) ->
+                // The directory's name keeps ids apart when two directories hold puzzles of the same name.
+                val id = "start-${dir.name}-" + file.nameWithoutExtension.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+                "$id\t$PUZZLE_START_SEED\t${decks.toPath().relativize(file.toPath())}\t-\t$PUZZLE_START\n"
+            }
+    val matrix = File(out, "games.tsv")
+    matrix.writeText(gamesFile.readText().trimEnd() + "\n" + starts)
     val frames = Frames()
     BrowserCallbacks.listen { event, data ->
         when (event) {
@@ -90,19 +122,20 @@ private fun record(
         }
     }
     val catalogVersion = initialize(catalog, File(out, "engine-root"))
-    for (game in readGames(gamesFile)) {
+    for (game in readGames(matrix)) {
         val started = System.currentTimeMillis()
         frames.reset()
         val matchId = "parity-${game.name}"
         // A puzzle row names its .pzl file (relative to the decks directory) in the first deck column.
-        val puzzle = game.gameType == "puzzle"
+        val startOnly = game.gameType == PUZZLE_START
+        val puzzle = game.gameType == "puzzle" || startOnly
         val response =
             BrowserRuntime.startWithAiLimit(
                 if (puzzle) "" else File(decks, game.deck1).readText(),
                 if (puzzle) "" else File(decks, game.deck2).readText(),
                 game.seed,
                 matchId,
-                game.gameType,
+                if (startOnly) "puzzle" else game.gameType,
                 if (puzzle) game.name else "",
                 if (puzzle) File(decks, game.deck1).readText() else "",
                 AI_LIMIT_SECONDS,
@@ -120,17 +153,19 @@ private fun record(
         var outcome = "completed"
         val seat = if (game.gameType != "ai-vs-ai") Seat() else null
         var answers = 0
+        // A puzzle start keeps the frames up to its first prompt for seat 1; later ones may race the close.
+        var kept: Int? = null
         while (true) {
             var reply: ClientToGREMessage? = null
             val progressed =
-                frames.await(WAIT_MS) { list ->
-                    completed(list) || (seat?.next(list)?.also { reply = it } != null)
+                frames.await(if (startOnly) START_WAIT_MS else WAIT_MS) { list ->
+                    (completed(list) || (seat?.next(list)?.also { reply = it } != null)).also { if (it) kept = list.size }
                 }
             if (!progressed) {
                 outcome = "stalled after ${frames.size()} frames"
                 break
             }
-            if (completed(frames.bytes())) break
+            if (startOnly || completed(frames.bytes())) break
             if (++answers > MAX_ANSWERS) {
                 // A deterministic end for a game the scripted seat cannot finish.
                 reply = ClientToGREMessage.newBuilder().setSystemSeatId(1).setType(ClientMessageType.ConcedeReq_097b).build()
@@ -138,13 +173,14 @@ private fun record(
             send(gre(reply!!))
         }
         BrowserRuntime.close()
-        File(out, "${game.name}.frames").writeText(frames.encoded().joinToString("\n"))
+        val recorded = frames.encoded().let { if (startOnly) it.take(kept ?: it.size) else it }
+        File(out, "${game.name}.frames").writeText(recorded.joinToString("\n"))
         File(out, "${game.name}.inputs").writeText(inputs.toString())
-        println("jvm ${game.name}: $outcome, ${frames.size()} frames, ${System.currentTimeMillis() - started} ms")
+        println("jvm ${game.name}: $outcome, ${recorded.size} frames, ${System.currentTimeMillis() - started} ms")
         check(outcome == "completed") { "${game.name}: $outcome" }
     }
     val started = System.currentTimeMillis()
-    val puzzles = readGames(gamesFile).filter { it.gameType == "puzzle" }.map { File(decks, it.deck1).readText() }
+    val puzzles = readGames(matrix).filter { it.gameType == "puzzle" }.map { File(decks, it.deck1).readText() }
     File(out, "limited.txt").writeText(limited(catalogVersion, puzzles))
     println("jvm limited: ${System.currentTimeMillis() - started} ms")
     // After the games: the canary loads every card to fold their names.

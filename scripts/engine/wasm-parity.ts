@@ -51,6 +51,11 @@ console.error = (...args: unknown[]) => {
   writeError(...args)
 }
 
+const jvmFrames = (name: string) =>
+  readFileSync(path.join(jvm, `${name}.frames`), 'utf8')
+    .split('\n')
+    .filter(Boolean).length
+
 let totalMs = 0
 let longestBusy = { ms: 0, game: '' }
 let attributed = 0
@@ -65,8 +70,10 @@ for (const game of games) {
   let outcome: string
   let frames: string[] = []
   try {
-    // A puzzle row names its .pzl file (relative to the decks directory) in the first deck column.
-    const puzzle = game.gameType === 'puzzle'
+    // A puzzle row names its .pzl file (relative to the decks directory) in the first deck column. A
+    // puzzle-start row plays only as far as the JVM recorded: up to the first prompt for seat 1.
+    const startOnly = game.gameType === 'puzzle-start'
+    const puzzle = game.gameType === 'puzzle' || startOnly
     const run = await playGame(node, {
       deck1: puzzle ? '' : readFileSync(path.join(values.decks!, game.deck1), 'utf8'),
       deck2: puzzle ? '' : readFileSync(path.join(values.decks!, game.deck2), 'utf8'),
@@ -74,10 +81,11 @@ for (const game of games) {
       puzzleText: puzzle ? readFileSync(path.join(values.decks!, game.deck1), 'utf8') : '',
       seed: game.seed,
       matchId: `parity-${game.name}`,
-      gameType: game.gameType as 'ai-vs-ai' | 'constructed' | 'puzzle',
+      gameType: startOnly ? 'puzzle' : (game.gameType as 'ai-vs-ai' | 'constructed' | 'puzzle'),
+      ...(startOnly ? { untilFrames: jvmFrames(game.name) } : {}),
       inputs,
       aiTimeoutSeconds: AI_LIMIT_SECONDS,
-      stallMs: 600_000,
+      stallMs: startOnly ? 30_000 : 600_000,
     })
     frames = run.frames
     totalMs += run.ms

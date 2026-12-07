@@ -158,6 +158,8 @@ export interface GameSpec {
   aiTimeoutSeconds: number
   /** Fail the game when no frame arrives for this long. */
   stallMs?: number
+  /** End the game once this many frames have arrived, keeping only those; it then counts as completed. */
+  untilFrames?: number
 }
 
 export interface GameRun {
@@ -260,9 +262,15 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
       case 'frame': {
         const [matchId, payload] = JSON.parse(data) as [string, string]
         if (matchId === spec.matchId) {
+          if (spec.untilFrames !== undefined && run.frames.length >= spec.untilFrames) {
+            break
+          }
           run.frames.push(payload)
           lastFrameAt = performance.now()
-          if (isMatchCompleted(payload)) {
+          if (run.frames.length === spec.untilFrames) {
+            completed = true
+            settle()
+          } else if (isMatchCompleted(payload)) {
             // A watched AI-vs-AI match sends no `result`; its last frame is the outcome.
             completed = true
             settle()

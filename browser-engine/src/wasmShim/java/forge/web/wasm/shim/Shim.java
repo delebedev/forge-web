@@ -7,6 +7,8 @@ public final class Shim {
     public static String getImplementationVersion(Package p) { return null; }
     public static boolean isAnonymousClass(Class<?> c) { String n = c.getName(); int i = n.lastIndexOf('$'); return i >= 0 && i + 1 < n.length() && Character.isDigit(n.charAt(i + 1)); }
     public static void stop(Thread t) { }
+    /** TeaVM leaves a thread created without a name unnamed; the JDK names it, and Forge reads it (isGameThread). */
+    public static String threadName(Thread t) { String n = t.getName(); return n != null ? n : "Thread-" + t.getId(); }
     /**
      * Waits, as the JDK does, until the thread ends or the time passes (0: no limit). Sleeping lets the other
      * cooperative threads run, so a game loop that was told to stop can reach its end while its owner waits.
