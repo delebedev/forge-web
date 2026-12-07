@@ -306,6 +306,9 @@ out of the reflection list, into `build/wasm-control` (never the shipped
 `build/wasm`); the gate must then fail, which is its negative control. Leave out `forge.game.GameState`, whose `applyGameOnThread` starts
 every puzzle. Leaving out `forge.game.keyword.SimpleKeyword` is no control: the gate
 still passed, so the module keeps that constructor by another route.
+The module writes Leyline's slf4j warnings to `console.log` and its slf4j
+errors to `console.error` (Forge's tinylog writes both to `console.log`); a warning on `console.error` fails the
+game it arrived in (`puzzle-phyrexian-tower` logs one).
 
 Web CI's `Browser runtime checks` job runs the gate on every full run
 (`docs/ci.md`). The negative control needs a second compile

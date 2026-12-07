@@ -43,18 +43,25 @@ const games = readFileSync(path.join(jvm, 'games.tsv'), 'utf8')
     return { name, seed: Number(seed), deck1, deck2, gameType }
   })
 
-// The module writes Leyline's warnings to standard error, which reaches console.error. Every game runs in this
-// one module, as a player's games run in one worker, so a game loop that outlives its game's shutdown fails the
-// game during which the module reports it.
+// The module writes Leyline's slf4j warnings to standard output (console.log) and its slf4j errors to standard
+// error (console.error), as the page sees them; Forge's tinylog writes both to console.log. Every game runs in this one module, as a player's games run in one
+// worker, so a report logged while a game runs fails that game: a game loop that outlives its game's shutdown
+// (a warning), and a warning that reached console.error, where the page would count it as an error.
 const survivors: string[] = []
-const writeError = console.error.bind(console)
-console.error = (...args: unknown[]) => {
-  const line = args.map(String).join(' ')
-  if (line.includes('still running after shutdown')) {
-    survivors.push(line)
+const report =
+  (write: (...args: unknown[]) => void, error: boolean) =>
+  (...args: unknown[]) => {
+    const line = args.map(String).join(' ')
+    if (line.includes('still running after shutdown')) {
+      survivors.push(line)
+    }
+    if (error && line.startsWith('WARN ')) {
+      survivors.push(`a warning reached console.error: ${line}`)
+    }
+    write(...args)
   }
-  writeError(...args)
-}
+console.log = report(console.log.bind(console), false)
+console.error = report(console.error.bind(console), true)
 
 const jvmFrames = (name: string) =>
   readFileSync(path.join(jvm, `${name}.frames`), 'utf8')
