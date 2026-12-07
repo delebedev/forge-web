@@ -39,8 +39,22 @@ const games = readFileSync(path.join(jvm, 'games.tsv'), 'utf8')
   .map((line) => line.trim())
   .filter((line) => line && !line.startsWith('#'))
   .map((line) => {
-    const [name, seed, deck1, deck2, gameType] = line.split('\t')
-    return { name, seed: Number(seed), deck1, deck2, gameType }
+    // An optional sixth column holds a row to a tighter event-loop limit, in ms.
+    const [name, seed, deck1, deck2, gameType, maxBusyMs] = line.split('\t')
+    return {
+      name,
+      seed: Number(seed),
+      deck1,
+      deck2,
+      gameType,
+      maxBusyMs: maxBusyMs ? Number(maxBusyMs) : MAX_BUSY_MS,
+    }
+  })
+  .map((game) => {
+    if (!(game.maxBusyMs > 0)) {
+      throw new Error(`${game.name}: the event-loop limit must be a positive number of ms`)
+    }
+    return game
   })
 
 // The module writes Leyline's slf4j warnings to standard output (console.log) and its slf4j errors to standard
@@ -123,9 +137,9 @@ for (const game of games) {
           : [`no ai-timeout at a ${LOW_AI_LIMIT_SECONDS} s limit`]
         : run.aiTimeouts.map((timeout) => `ai-timeout ${timeout}`)),
       ...(run.completed ? [] : ['no MatchCompleted frame']),
-      ...(run.longestBusyMs > MAX_BUSY_MS
+      ...(run.longestBusyMs > game.maxBusyMs
         ? [
-            `held the event loop ${run.longestBusyMs.toFixed(0)} ms without yielding (limit ${MAX_BUSY_MS} ms)`,
+            `held the event loop ${run.longestBusyMs.toFixed(0)} ms without yielding (limit ${game.maxBusyMs} ms)`,
           ]
         : []),
     ]
