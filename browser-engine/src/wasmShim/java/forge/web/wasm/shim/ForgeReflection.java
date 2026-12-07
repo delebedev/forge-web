@@ -24,5 +24,7 @@ public class ForgeReflection extends SimpleReflectionPolicy {
         selectClass("leyline.game.data.KeywordAbilityIds").reflectablePublicFields();
         // Leyline subscribes to Forge's EventBus as well.
         selectPackage("leyline", true).reflectableMethods(withAnnotation("com.google.common.eventbus.Subscribe"));
+        // Forge Web: BrowserPrintSheets installs lazily built print sheets into StaticData (sealed and draft).
+        selectClass("forge.StaticData").reflectableFields(namedEither("printSheets", "blockDataFolder"));
     }
 }
