@@ -8,25 +8,12 @@
 import type {
   MulliganPromptView,
   DamagePromptView,
-  DamageAssignerCandidate,
-  DamageAssignmentCandidate,
   AttackersPromptView,
   BlockersPromptView,
-  AttackCandidate,
-  BlockCandidate,
   PaymentPromptView,
-  PayCostCandidate,
-  GatherCounterCandidate,
   TargetPromptView,
-  TargetCandidate,
-  CardMeta,
   CastingPromptView,
   SelectionPromptView,
-  SelectNCandidate,
-  CastingOptionCandidate,
-  CastingOptionSelectCandidate,
-  ModalOptionCandidate,
-  GreTables,
   NumericPromptView,
   CardNamePromptView,
   DistributionPromptView,
@@ -35,9 +22,24 @@ import type {
   ReplacementPromptView,
   OptionalActionPromptView,
   SearchPromptView,
-  ProtoObject,
   PromptView,
-} from '@engine/state/gre-state'
+} from '@engine/state/gre-prompt-types'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { GreTables } from '@engine/state/gre-tables'
+import type {
+  DamageAssignerCandidate,
+  DamageAssignmentCandidate,
+  AttackCandidate,
+  BlockCandidate,
+  PayCostCandidate,
+  GatherCounterCandidate,
+  TargetCandidate,
+  CardMeta,
+  SelectNCandidate,
+  CastingOptionCandidate,
+  CastingOptionSelectCandidate,
+  ModalOptionCandidate,
+} from '@engine/state/gre-view-types'
 
 export type AttackerControls = {
   choose(candidate: AttackCandidate): Promise<boolean>

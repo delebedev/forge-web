@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { targetSpecArrows } from './target-spec'
-import { type GreTables } from './gre-state'
+import type { GreTables } from './gre-tables'
 import { ZoneType } from '../generated/gre'
 
 function tables(): GreTables {

@@ -12,7 +12,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { CardView } from '@engine/state/gre-state'
+import type { CardView } from '@engine/state/gre-view-types'
 import { greNormalizer } from '@engine/replay/gre-enum-names'
 import { GreStore } from '@engine/runtime/gre-store'
 import { humanDwellPolicy } from '@engine/state/presentation-policy'

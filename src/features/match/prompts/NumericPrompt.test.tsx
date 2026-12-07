@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { NumericPromptView } from '@engine/state/gre-state'
+import type { NumericPromptView } from '@engine/state/gre-prompt-types'
 import { NumericPrompt } from './NumericPrompt'
 import { buttons } from './prompt-renderer-test-helpers'
 

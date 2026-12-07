@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { legalActionKey, type CardView, type LegalAction } from '@engine/state/gre-state'
+import { legalActionKey, type CardView, type LegalAction } from '@engine/state/gre-view-types'
 import { ZoneType } from '@engine/generated/gre'
 import { Card } from '../../../shared/cards/Card'
 import styles from './NonHandActionRail.module.css'

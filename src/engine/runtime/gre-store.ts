@@ -1,25 +1,18 @@
 import { noCardMeta } from './gre-card-meta'
 import type { BrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
 import { buildGreWrapper, enumValue, type ProtoObject } from '@engine/wire/gre-proto'
-import {
-  asArray,
-  asNumber,
-  isRecord,
-  matchesLegalAction,
-  selectManaAction,
-  objectIsPhasedOut,
-  passAction,
-  phaseLabel,
-  stackEntryCount,
-  stepLabel,
-  zoneCount,
-  type Action,
-  type CardMeta,
-  type LegalAction,
-  type PromptView,
-  type MessageTypeEntry,
-  type TrafficStats,
-} from '@engine/state/gre-state'
+import { phaseLabel, stepLabel } from '@engine/state/gre-labels'
+import { matchesLegalAction, selectManaAction, passAction } from '@engine/state/gre-legal-actions'
+import type { PromptView } from '@engine/state/gre-prompt-types'
+import { asArray, asNumber, isRecord } from '@engine/state/gre-records'
+import { objectIsPhasedOut, type Action } from '@engine/state/gre-tables'
+import type {
+  CardMeta,
+  LegalAction,
+  MessageTypeEntry,
+  TrafficStats,
+} from '@engine/state/gre-view-types'
+import { stackEntryCount, zoneCount } from '@engine/state/gre-zone-queries'
 import {
   ActionType,
   ClientMessageType,

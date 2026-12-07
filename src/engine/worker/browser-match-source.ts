@@ -5,7 +5,7 @@ import type {
   GreFrameSource,
 } from '../runtime/gre-frame-source'
 import { decodeMessage } from '@engine/wire/gre-proto'
-import { asArray, isRecord } from '@engine/state/gre-state'
+import { asArray, isRecord } from '@engine/state/gre-records'
 
 export type BrowserEngineEvent = { event: string; data?: unknown; at: number }
 

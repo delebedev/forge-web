@@ -1,3 +1,6 @@
+import { SubZoneType, ZoneType } from '../generated/gre'
+import { asArray, asNumber, isRecord } from './gre-records'
+
 import { CastingTimeOptionType, GREMessageType, ResultReason } from '../generated/gre'
 
 export type ViewerResult = 'win' | 'loss' | 'draw' | 'unknown'
@@ -168,4 +171,120 @@ function resultReasonLabel(reason: number): string {
     default:
       return 'unknown result'
   }
+}
+
+export function phaseLabel(value: string | number): string {
+  switch (String(value)) {
+    case '1':
+      return 'Beginning'
+    case '2':
+      return 'Main1'
+    case '3':
+      return 'Combat'
+    case '4':
+      return 'Main2'
+    case '5':
+      return 'Ending'
+    default:
+      return String(value || '-')
+  }
+}
+
+export function stepLabel(value: string | number): string {
+  switch (String(value)) {
+    case '1':
+      return 'Untap'
+    case '2':
+      return 'Upkeep'
+    case '3':
+      return 'Draw'
+    case '4':
+      return 'BeginCombat'
+    case '5':
+      return 'DeclareAttack'
+    case '6':
+      return 'DeclareBlock'
+    case '7':
+      return 'CombatDamage'
+    case '8':
+      return 'EndCombat'
+    case '9':
+      return 'End'
+    case '10':
+      return 'Cleanup'
+    case '11':
+      return 'FirstStrikeDamage'
+    default:
+      return String(value || '-')
+  }
+}
+
+export function zoneTypeLabel(zoneType: number): string {
+  switch (zoneType) {
+    case ZoneType.Library:
+      return 'Library'
+    case ZoneType.Hand:
+      return 'Hand'
+    case ZoneType.Battlefield:
+      return 'Battlefield'
+    case ZoneType.Stack:
+      return 'Stack'
+    case ZoneType.Graveyard:
+      return 'Graveyard'
+    case ZoneType.Exile:
+      return 'Exile'
+    case ZoneType.Command:
+      return 'Command zone'
+    case ZoneType.Sideboard:
+      return 'Sideboard'
+    default:
+      return 'Destination'
+  }
+}
+
+export function subZoneTypeLabel(subZoneType: number): string {
+  switch (subZoneType) {
+    case SubZoneType.Top:
+      return 'Top'
+    case SubZoneType.Bottom:
+      return 'Bottom'
+    default:
+      return ''
+  }
+}
+
+export function manaRequirementsText(value: unknown): string {
+  return [...asArray(value)]
+    .sort((left, right) => Number(isGenericRequirement(right)) - Number(isGenericRequirement(left)))
+    .map(manaRequirementText)
+    .join('')
+}
+
+function isGenericRequirement(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    asArray(value['color']).map(asNumber).length === 1 &&
+    asNumber(asArray(value['color'])[0]) === 7
+  )
+}
+
+export function manaRequirementText(value: unknown): string {
+  if (!isRecord(value)) {
+    return ''
+  }
+  const colors = asArray(value['color']).map(asNumber)
+  const count = asNumber(value['count'])
+  if (colors.length === 1 && colors[0] === 7) {
+    return `{${count}}`
+  }
+  const token = colors
+    .map(
+      (color) =>
+        ['?', 'W', 'U', 'B', 'R', 'G', 'P', '?', 'X', 'Y', '2', '?', 'C', 'S'][color] ?? '?',
+    )
+    .join('/')
+  if (!token || token.includes('?')) {
+    return ''
+  }
+  return `{${token}}`.repeat(Math.max(1, count))
 }

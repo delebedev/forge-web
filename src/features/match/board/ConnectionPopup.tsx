@@ -1,4 +1,4 @@
-import type { MessageTypeEntry, TrafficStats } from '@engine/state/gre-state'
+import type { MessageTypeEntry, TrafficStats } from '@engine/state/gre-view-types'
 import type { GreGameType } from '@engine/runtime/start'
 import { cx } from '@shared/react/cx'
 import { Modal } from '@shared/ui/Modal'

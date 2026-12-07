@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import type { CardView } from '@engine/state/gre-state'
+import type { CardView } from '@engine/state/gre-view-types'
 import { Card } from './Card'
 import { ComposedCardBody, cardBodyFromView } from './ComposedCardBody'
 import {

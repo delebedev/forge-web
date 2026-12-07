@@ -1,5 +1,6 @@
 /** Allocation controls use IDs bound to the displayed interaction, never stale rows. */
-import type { CardView, DistributionPromptView } from '@engine/state/gre-state'
+import type { DistributionPromptView } from '@engine/state/gre-prompt-types'
+import type { CardView } from '@engine/state/gre-view-types'
 import { ObjectIdentity, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import type { DistributionControls } from '@engine/runtime/prompts/family'
 import { cx } from '@shared/react/cx'

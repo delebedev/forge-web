@@ -1,4 +1,4 @@
-import { isRecord } from '@engine/state/gre-state'
+import { isRecord } from '@engine/state/gre-records'
 import { clearGreMatchConfig, loadGreMatchConfig, saveGreMatchConfig } from './gre-match'
 import {
   BrowserDeckRejected,

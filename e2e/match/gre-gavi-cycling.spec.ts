@@ -5,7 +5,7 @@ import { resolveTo } from '../support/gre-actions'
 import { readBrowserJournal } from '../support/gre-browser-observations'
 import { startScenario } from '../support/gre-scenario'
 import { authenticateShell, expect } from '../support/gre-test'
-import { asArray, isRecord } from '../../src/engine/state/gre-state'
+import { asArray, isRecord } from '../../src/engine/state/gre-records'
 import { decodeMessage, enumValue } from '../../src/engine/wire/gre-proto'
 
 for (const choice of ['no-mana-free', 'mana-free', 'mana-paid'] as const) {

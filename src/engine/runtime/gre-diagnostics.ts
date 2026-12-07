@@ -1,4 +1,4 @@
-import type { MessageTypeEntry, TrafficStats } from '@engine/state/gre-state'
+import type { MessageTypeEntry, TrafficStats } from '@engine/state/gre-view-types'
 
 /** Log feed, message-type feed, traffic byte counters, and error count for a GRE session.
  *  Owned as its own unit so gre-store.ts doesn't have to interleave

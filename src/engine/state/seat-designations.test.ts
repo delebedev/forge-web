@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
-import type { ProtoObject } from './gre-state'
+import type { ProtoObject } from './gre-records'
 import { seatDesignations } from './seat-designations'
 
 function count(id: number, seat: number, word: string, value: number, threshold: number) {

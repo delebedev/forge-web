@@ -4,7 +4,8 @@ import { dispatchHost } from '../testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { GreDispatch } from './gre-dispatch'
 import { decodeMessage } from '@engine/wire/gre-proto'
-import { type GreTables, type ProtoObject } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { GreTables } from '@engine/state/gre-tables'
 import { ZoneType } from '@engine/generated/gre'
 
 test('mulligan response is retired when a newer request arrives while encoding', async () => {

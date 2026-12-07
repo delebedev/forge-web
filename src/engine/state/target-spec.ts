@@ -4,7 +4,8 @@
  * GRE annotation data to board components.
  */
 import type { BoardArrow } from './arrow-view'
-import { annotationHasType, asArray, asNumber, type GreTables, type ProtoObject } from './gre-state'
+import { annotationHasType, asArray, asNumber, type ProtoObject } from './gre-records'
+import type { GreTables } from './gre-tables'
 import { ZoneType } from '../generated/gre'
 
 export const ANNOTATION_TARGET_SPEC = 26

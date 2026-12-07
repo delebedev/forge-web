@@ -1,12 +1,6 @@
-import type { TargetPromptView } from '@engine/state/gre-state'
-import {
-  asArray,
-  asNumber,
-  isRecord,
-  objectLabel,
-  objectIsPhasedOut,
-  type ProtoObject,
-} from '@engine/state/gre-state'
+import type { TargetPromptView } from '@engine/state/gre-prompt-types'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import { objectLabel, objectIsPhasedOut } from '@engine/state/gre-tables'
 import { targetCandidateView } from '@engine/state/gre-view'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
 

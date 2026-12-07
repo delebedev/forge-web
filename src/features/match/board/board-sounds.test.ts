@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 import { GreStore } from '@engine/runtime/gre-store'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import type { CardView, PromptView } from '@engine/state/gre-state'
+import type { PromptView } from '@engine/state/gre-prompt-types'
+import type { CardView } from '@engine/state/gre-view-types'
 import { BoardSounds } from './board-sounds'
 
 const empty = new GreStore().snapshot()

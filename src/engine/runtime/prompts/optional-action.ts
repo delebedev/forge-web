@@ -1,10 +1,10 @@
-import type { OptionalActionPromptView } from '@engine/state/gre-state'
+import type { OptionalActionPromptView } from '@engine/state/gre-prompt-types'
 /**
  * Owns source-scoped presentation and the allow/decline choice. Enum numbers
  * come from the wire descriptor synchronously; asynchronous encoding, freshness,
  * waiting and retirement stay under the shared interaction owner.
  */
-import { isRecord, type ProtoObject } from '@engine/state/gre-state'
+import { isRecord, type ProtoObject } from '@engine/state/gre-records'
 import { optionalActionPresentation } from '@engine/state/gre-view'
 import type { PromptFamily } from './family'
 import { OptionResponse } from '@engine/generated/gre'

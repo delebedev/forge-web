@@ -1,4 +1,5 @@
-import type { CardMeta, CardView, GameObject } from './gre-state'
+import type { GameObject } from './gre-tables'
+import type { CardMeta, CardView } from './gre-view-types'
 
 /** Emblem identity belongs to the object; display metadata belongs to its creator. */
 export function emblemCardView(object: GameObject, cardMeta: Map<number, CardMeta>): CardView {

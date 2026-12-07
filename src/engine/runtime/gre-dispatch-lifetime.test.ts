@@ -8,7 +8,7 @@ import {
   encodedPromptHarness,
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
-import type { ProtoObject } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
 test('decision horizon exposes the exact pending prompt identity without response access', () => {
   const dispatch = new GreDispatch(dispatchHost())
 

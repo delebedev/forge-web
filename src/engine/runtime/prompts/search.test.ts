@@ -8,7 +8,8 @@ import {
   decodeGre,
 } from '../../testing/prompt-test-harness'
 import { buildGreWrapper, enumValue } from '@engine/wire/gre-proto'
-import type { GreTables, ProtoObject } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { GreTables } from '@engine/state/gre-tables'
 const search = (msgId = 1) => ({
   type: 49,
   msgId,

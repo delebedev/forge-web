@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { GroupPromptView } from '@engine/state/gre-state'
+import type { GroupPromptView } from '@engine/state/gre-prompt-types'
 import { GroupPrompt } from './GroupPrompt'
 import { buttons } from './prompt-renderer-test-helpers'
 const view: GroupPromptView = {

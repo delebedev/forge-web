@@ -1,16 +1,10 @@
 import { selectionCountInstruction, selectionCountRequirement } from '@engine/state/gre-prompt-view'
-import type { SelectionPromptView } from '@engine/state/gre-state'
-import {
-  abilitySourceGrpId,
-  asArray,
-  asNumber,
-  isRecord,
-  selectNCandidateView,
-  zoneTypeLabel,
-  type CardMeta,
-  type GreTables,
-  type ProtoObject,
-} from '@engine/state/gre-state'
+import type { SelectionPromptView } from '@engine/state/gre-prompt-types'
+import { selectNCandidateView } from '@engine/state/gre-candidates'
+import { zoneTypeLabel } from '@engine/state/gre-labels'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import { abilitySourceGrpId, type GreTables } from '@engine/state/gre-tables'
+import type { CardMeta } from '@engine/state/gre-view-types'
 import { selectNListType } from '@engine/state/gre-view'
 import type { PromptFamily } from './family'
 

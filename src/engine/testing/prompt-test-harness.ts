@@ -1,5 +1,8 @@
 import { GreDispatch, type GreDispatchHost } from '../runtime/gre-dispatch'
-import type { CardMeta, GreTables, PromptView, ProtoObject } from '@engine/state/gre-state'
+import type { PromptView } from '@engine/state/gre-prompt-types'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { GreTables } from '@engine/state/gre-tables'
+import type { CardMeta } from '@engine/state/gre-view-types'
 import type { PromptBinding } from '../runtime/prompts/family'
 import { buildGreWrapper, decodeMessage, enumValue } from '@engine/wire/gre-proto'
 

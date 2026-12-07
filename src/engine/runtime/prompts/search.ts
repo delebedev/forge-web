@@ -5,15 +5,10 @@ import { selectionCountInstruction } from '@engine/state/gre-prompt-view'
  * Grouped responses preserve the original group descriptors, replacing only their
  * selected IDs; supported grouped requests select within one group at a time.
  */
-import {
-  asArray,
-  asNumber,
-  isRecord,
-  objectIsPhasedOut,
-  searchCandidateView,
-  type ProtoObject,
-  type SearchPromptView,
-} from '@engine/state/gre-state'
+import { searchCandidateView } from '@engine/state/gre-candidates'
+import type { SearchPromptView } from '@engine/state/gre-prompt-types'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import { objectIsPhasedOut } from '@engine/state/gre-tables'
 import { ZoneType } from '@engine/generated/gre'
 import type { PromptContext, PromptResponse, FamilyRequest } from './family'
 

@@ -16,7 +16,7 @@ import { targetingInstruction } from '@engine/runtime/prompts/targeting'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { PromptView } from '@engine/state/gre-state'
+import type { PromptView } from '@engine/state/gre-prompt-types'
 import { PromptDock } from './PromptDock'
 
 const prompts: PromptView[] = [

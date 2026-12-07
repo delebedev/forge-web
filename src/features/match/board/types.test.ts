@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import type { CardView } from '@engine/state/gre-state'
+import type { CardView } from '@engine/state/gre-view-types'
 import {
   currentZoneViewer,
   currentHandHoveredCard,

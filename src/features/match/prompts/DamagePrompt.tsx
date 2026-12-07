@@ -1,4 +1,5 @@
-import type { CardView, DamagePromptView } from '@engine/state/gre-state'
+import type { DamagePromptView } from '@engine/state/gre-prompt-types'
+import type { CardView } from '@engine/state/gre-view-types'
 import { ObjectIdentity, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import type { DamageControls } from '@engine/runtime/prompts/family'
 import { cx } from '@shared/react/cx'

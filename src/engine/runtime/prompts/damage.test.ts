@@ -7,7 +7,7 @@ import {
   encodedPromptHarness,
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
-import type { ProtoObject } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
 test('damage assignment preserves ranges while allowing free creature splits', async () => {
   const sent: ProtoObject[] = []
   const dispatch = new GreDispatch(

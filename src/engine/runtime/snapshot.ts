@@ -1,11 +1,11 @@
+import type { PromptView } from '@engine/state/gre-prompt-types'
 import type {
   LegalAction,
   CardView,
   MessageTypeEntry,
   PlayerView,
-  PromptView,
   TrafficStats,
-} from '@engine/state/gre-state'
+} from '@engine/state/gre-view-types'
 import type { GameOutcome } from '@engine/state/gre-outcome'
 import type { BoardArrow } from '@engine/state/arrow-view'
 import type { DungeonView } from '@engine/state/dungeon-view'

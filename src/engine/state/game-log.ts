@@ -1,11 +1,5 @@
-import {
-  annotationHasType,
-  asArray,
-  asNumber,
-  isRecord,
-  type CardMeta,
-  type ProtoObject,
-} from './gre-state'
+import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
+import type { CardMeta } from './gre-view-types'
 import { ActionType, ZoneType } from '../generated/gre'
 import type { GameState } from './gre-accumulator'
 import { EMPTY_ID_CHAIN, resolveId, type IdChain } from './gre-id-chain'

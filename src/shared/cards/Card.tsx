@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
-import type { CardView, LegalAction } from '@engine/state/gre-state'
+import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import type { PresentationMotionKind } from '@engine/state/presentation-policy'
 import { counterIcon, keywordIcons, parseManaSymbols } from './mana'
 import { cx } from '@shared/react/cx'

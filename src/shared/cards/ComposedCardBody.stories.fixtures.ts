@@ -1,4 +1,4 @@
-import type { CardFaceView, CardView } from '@engine/state/gre-state'
+import type { CardFaceView, CardView } from '@engine/state/gre-view-types'
 
 let nextId = 0
 

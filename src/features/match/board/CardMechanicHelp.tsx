@@ -1,4 +1,4 @@
-import type { MechanicHelp } from '@engine/state/gre-state'
+import type { MechanicHelp } from '@engine/state/gre-view-types'
 import { keywordIcons, parseManaSymbols } from '@shared/cards/mana'
 import styles from './CardMechanicHelp.module.css'
 

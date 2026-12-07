@@ -1,12 +1,7 @@
-import type { BlockersPromptView } from '@engine/state/gre-state'
-import {
-  asArray,
-  asNumber,
-  isRecord,
-  blockCandidateView,
-  objectIsPhasedOut,
-  type ProtoObject,
-} from '@engine/state/gre-state'
+import type { BlockersPromptView } from '@engine/state/gre-prompt-types'
+import { blockCandidateView } from '@engine/state/gre-candidates'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import { objectIsPhasedOut } from '@engine/state/gre-tables'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
 
 const INSUFFICIENT_BLOCKERS = 1

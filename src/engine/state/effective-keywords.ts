@@ -1,4 +1,5 @@
-import type { CardMeta, CardView, GameObject } from './gre-state'
+import type { GameObject } from './gre-tables'
+import type { CardMeta, CardView } from './gre-view-types'
 
 /** Explicit grant identities, shared by every card that receives the keyword. */
 export const GRANTED_KEYWORDS: ReadonlyMap<number, string> = new Map([

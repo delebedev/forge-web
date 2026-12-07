@@ -9,7 +9,9 @@ import {
   decodeGre,
   promptHarness,
 } from '@engine/testing/prompt-test-harness'
-import type { CardMeta, GreTables, ProtoObject, Zone } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { GreTables, Zone } from '@engine/state/gre-tables'
+import type { CardMeta } from '@engine/state/gre-view-types'
 import { GameObjectType, ZoneType } from '@engine/generated/gre'
 test('open static SelectN uses its domain and submits zero-valued choices', async () => {
   const sent: { type: string; payload: ProtoObject }[] = []

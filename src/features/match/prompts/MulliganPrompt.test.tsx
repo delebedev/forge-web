@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { MulliganPrompt } from './MulliganPrompt'
 import { buttons } from './prompt-renderer-test-helpers'
-import type { MulliganPromptView } from '@engine/state/gre-state'
+import type { MulliganPromptView } from '@engine/state/gre-prompt-types'
 
 test('opening hand invokes bound decisions and disables waiting or read-only input', () => {
   const calls: string[] = []

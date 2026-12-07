@@ -1,13 +1,6 @@
-import {
-  annotationHasType,
-  asArray,
-  asNumber,
-  dungeonRoomName,
-  isRecord,
-  type CardMeta,
-  type CardView,
-  type ProtoObject,
-} from './gre-state'
+import { dungeonRoomName } from './gre-candidates'
+import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
+import type { CardMeta, CardView } from './gre-view-types'
 
 export type DungeonView = {
   instanceId: number | null

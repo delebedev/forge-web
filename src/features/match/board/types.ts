@@ -3,7 +3,7 @@
  */
 
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import type { CardView } from '@engine/state/gre-state'
+import type { CardView } from '@engine/state/gre-view-types'
 
 export type ZoneViewerSource =
   | 'graveyard'

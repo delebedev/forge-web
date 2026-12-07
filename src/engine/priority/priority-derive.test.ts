@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { type CardView, type LegalAction } from '@engine/state/gre-state'
+import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import { ActionType } from '@engine/generated/gre'
 import { hasPlayOf, opponentOnStackOf } from './priority-derive'
 

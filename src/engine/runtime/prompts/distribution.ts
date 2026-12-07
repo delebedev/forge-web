@@ -4,13 +4,8 @@
  * ceiling. Submission rechecks all amounts and total bounds under FamilyScope.
  * Viewer identity affects labels only; transport and lifetime remain outside.
  */
-import {
-  asArray,
-  asNumber,
-  isRecord,
-  type DistributionPromptView,
-  type ProtoObject,
-} from '@engine/state/gre-state'
+import type { DistributionPromptView } from '@engine/state/gre-prompt-types'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
 import type { PromptContext, PromptFamily } from './family'
 
 export function distributionPrompt(message: ProtoObject): PromptFamily | null {

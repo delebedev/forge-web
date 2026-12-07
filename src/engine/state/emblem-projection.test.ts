@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
-import { objectLabel, type CardMeta } from './gre-state'
+import { objectLabel } from './gre-tables'
+import type { CardMeta } from './gre-view-types'
 
 const metadata = new Map<number, CardMeta>([
   [

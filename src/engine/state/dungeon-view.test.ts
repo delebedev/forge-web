@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { dungeonViews } from './dungeon-view'
-import type { CardMeta, ProtoObject } from './gre-state'
+import type { ProtoObject } from './gre-records'
+import type { CardMeta } from './gre-view-types'
 
 const meta = new Map<number, CardMeta>([
   [

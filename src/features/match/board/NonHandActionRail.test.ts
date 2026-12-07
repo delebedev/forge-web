@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { type CardView, type LegalAction } from '@engine/state/gre-state'
+import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import { ActionType, ZoneType } from '@engine/generated/gre'
 import { NonHandActionRail, nonHandActionEntries } from './NonHandActionRail'
 

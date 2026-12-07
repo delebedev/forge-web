@@ -2,7 +2,7 @@ import { useBoardInteractions } from '@features/match/board/board-interactions'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { useEffect, useState } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import type { CardView, LegalAction } from '@engine/state/gre-state'
+import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import { Board } from '@features/match/board/variants/classic/Board'
 import { READ_ONLY_INTERACTIONS } from '@features/match/board/read-only-interactions'
 import {

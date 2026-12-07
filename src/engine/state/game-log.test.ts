@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { GameLog, GAME_LOG_LIMIT } from './game-log'
-import { type CardMeta, type ProtoObject } from './gre-state'
+import type { ProtoObject } from './gre-records'
+import type { CardMeta } from './gre-view-types'
 import { ActionType, ZoneType } from '../generated/gre'
 import { EMPTY_ID_CHAIN, processIdChanges } from './gre-id-chain'
 

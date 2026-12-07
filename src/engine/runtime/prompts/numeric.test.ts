@@ -8,7 +8,8 @@ import {
   decodeGre,
 } from '../../testing/prompt-test-harness'
 import { ClientMessageType } from '@engine/generated/gre'
-import type { GreTables, ProtoObject } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { GreTables } from '@engine/state/gre-tables'
 const numeric = (msgId = 1) => ({
   type: 43,
   msgId,

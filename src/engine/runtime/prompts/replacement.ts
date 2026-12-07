@@ -1,10 +1,11 @@
-import type { ReplacementPromptView } from '@engine/state/gre-state'
+import type { ReplacementPromptView } from '@engine/state/gre-prompt-types'
 /**
  * Required ordinary choices resolve an interaction-local ID to its complete
  * offered descriptor. Optional or object-selection shapes remain visible but
  * cannot be answered here. Metadata changes presentation, never response identity.
  */
-import { asArray, asNumber, isRecord, objectLabel, type ProtoObject } from '@engine/state/gre-state'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import { objectLabel } from '@engine/state/gre-tables'
 import type { FamilyRequest } from './family'
 
 export function replacementPrompt(message: ProtoObject): FamilyRequest {

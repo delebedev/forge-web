@@ -1,5 +1,5 @@
 import type { BrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
-import type { CardMeta } from '@engine/state/gre-state'
+import type { CardMeta } from '@engine/state/gre-view-types'
 import type { ProtoObject } from '@engine/wire/gre-proto'
 import type { GreStartConfig } from '@engine/runtime/start'
 import type { TranscriptBundle, TranscriptEvent } from './gre-transcript'

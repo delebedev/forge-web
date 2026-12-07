@@ -1,5 +1,5 @@
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import type { PromptView } from '@engine/state/gre-state'
+import type { PromptView } from '@engine/state/gre-prompt-types'
 import type { SoundCue } from './sound-cues'
 
 const ZONE_CUES: Record<string, SoundCue | undefined> = {

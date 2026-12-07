@@ -1,4 +1,4 @@
-import type { MulliganPromptView } from '@engine/state/gre-state'
+import type { MulliganPromptView } from '@engine/state/gre-prompt-types'
 import type { MulliganControls } from '@engine/runtime/prompts/family'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'

@@ -4,7 +4,7 @@
  * threading four extra card arrays through props.
  */
 
-import type { CardView } from '@engine/state/gre-state'
+import type { CardView } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 
 export function isLand(card: CardView): boolean {

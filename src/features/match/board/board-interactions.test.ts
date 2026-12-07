@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { type CardView, type LegalAction, type TargetPromptView } from '@engine/state/gre-state'
+import type { TargetPromptView } from '@engine/state/gre-prompt-types'
+import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import { ActionType } from '@engine/generated/gre'
 import { droppedLegalAction, useBoardInteractions } from './board-interactions'
 

@@ -22,7 +22,7 @@ import { enumValue } from '@engine/wire/gre-proto'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { DEFAULT_GRE_OPPONENT_DECK, DEFAULT_GRE_PLAYER_DECK } from '@engine/runtime/gre-match'
 import { promptOptionSummaries } from '@engine/state/gre-prompt-view'
-import { type CardView, type LegalAction } from '@engine/state/gre-state'
+import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import { ActionType } from '@engine/generated/gre'
 import type {
   GreDebugCard,

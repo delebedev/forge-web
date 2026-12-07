@@ -4,7 +4,7 @@
  * state and a message and returns a new state.
  *
  * - Full frames replace the tables + persistent annotations wholesale; Diff
- *   frames merge onto the previous state. See `applyGsmToTables` (gre-state.ts)
+ *   frames merge onto the previous state. See `applyGsmToTables` (gre-tables.ts)
  *   for the proto3 whole-object-replace merge itself.
  * - Annotations are ephemeral (this frame's values only); persistent
  *   annotations accumulate across frames, keyed by id.
@@ -12,18 +12,10 @@
  */
 import { outcomeFromResults, type GameOutcome } from './gre-outcome'
 import { isLiveTargetSpec } from './target-spec'
-import {
-  applyGsmToTables,
-  annotationHasType,
-  asArray,
-  asNumber,
-  isRecord,
-  zoneCount,
-  type Action,
-  type GreTables,
-  type ProtoObject,
-  type TurnView,
-} from './gre-state'
+import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
+import { applyGsmToTables, type Action, type GreTables } from './gre-tables'
+import type { TurnView } from './gre-view-types'
+import { zoneCount } from './gre-zone-queries'
 import { GameStateType, ZoneType } from '../generated/gre'
 
 export type GameState = {

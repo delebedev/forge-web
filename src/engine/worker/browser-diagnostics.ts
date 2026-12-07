@@ -1,5 +1,5 @@
 import { decodeMessage } from '@engine/wire/gre-proto'
-import { isRecord } from '@engine/state/gre-state'
+import { isRecord } from '@engine/state/gre-records'
 import {
   sanitizeBrowserFailureSnapshot,
   INITIALIZATION_STAGES,

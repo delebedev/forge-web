@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { DistributionPromptView } from '@engine/state/gre-state'
+import type { DistributionPromptView } from '@engine/state/gre-prompt-types'
 import { DistributionPrompt } from './DistributionPrompt'
 import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 const view: DistributionPromptView = {

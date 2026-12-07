@@ -5,7 +5,8 @@ import {
   optionalActionPresentation,
   targetCandidateView,
 } from './gre-view'
-import type { CardMeta, GreTables } from './gre-state'
+import type { GreTables } from './gre-tables'
+import type { CardMeta } from './gre-view-types'
 
 const tables: GreTables = {
   objects: new Map([[100, { instanceId: 100, grpId: 42 }]]),

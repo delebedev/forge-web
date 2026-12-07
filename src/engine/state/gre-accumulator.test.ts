@@ -6,7 +6,7 @@ import {
   applyActions,
   applyGsm,
 } from './gre-accumulator'
-import { zoneCount } from './gre-state'
+import { zoneCount } from './gre-zone-queries'
 import { GameStateType, ZoneType } from '../generated/gre'
 
 /**

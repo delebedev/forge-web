@@ -1,6 +1,6 @@
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { BoardArrow } from '@engine/state/arrow-view'
-import type { CardView, LegalAction, MechanicHelp, PlayerView } from '@engine/state/gre-state'
+import type { CardView, LegalAction, MechanicHelp, PlayerView } from '@engine/state/gre-view-types'
 
 const VIEWER_SEAT = 1
 const OPPONENT_SEAT = 2

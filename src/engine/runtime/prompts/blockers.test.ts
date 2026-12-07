@@ -1,7 +1,7 @@
 import { viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { bindingFor, encodedPromptHarness, decodeGre } from '../../testing/prompt-test-harness'
-import { asArray, type ProtoObject } from '@engine/state/gre-state'
+import { asArray, type ProtoObject } from '@engine/state/gre-records'
 
 test('blocker selection waits for its echo before submitting the fresh envelope', async () => {
   const h = encodedPromptHarness()

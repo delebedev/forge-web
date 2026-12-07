@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { type CardView } from '@engine/state/gre-state'
+import type { CardView } from '@engine/state/gre-view-types'
 import { GameObjectType } from '@engine/generated/gre'
 import { artCropUrl } from '@shared/cards/scryfall'
 import styles from './PromptDock.module.css'

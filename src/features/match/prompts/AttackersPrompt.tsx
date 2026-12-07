@@ -1,4 +1,5 @@
-import type { CardView, AttackersPromptView } from '@engine/state/gre-state'
+import type { AttackersPromptView } from '@engine/state/gre-prompt-types'
+import type { CardView } from '@engine/state/gre-view-types'
 import type { AttackerControls } from '@engine/runtime/prompts/family'
 import { ChoiceLabel, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { CastingPromptView, CastingOptionCandidate } from '@engine/state/gre-state'
+import type { CastingPromptView } from '@engine/state/gre-prompt-types'
+import type { CastingOptionCandidate } from '@engine/state/gre-view-types'
 import type { CastingControls } from '@engine/runtime/prompts/family'
 import { CastingPrompt } from './CastingPrompt'
 import { buttons } from './prompt-renderer-test-helpers'

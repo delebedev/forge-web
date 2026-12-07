@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CardView, PlayerView, TargetCandidate } from '@engine/state/gre-state'
+import type { CardView, PlayerView, TargetCandidate } from '@engine/state/gre-view-types'
 import type { DungeonView } from '@engine/state/dungeon-view'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from '@shared/cards/scryfall'

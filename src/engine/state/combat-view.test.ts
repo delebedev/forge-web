@@ -3,7 +3,7 @@ import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
 import { combatGroups } from './combat-view'
 import { computeArrows } from './arrow-view'
-import { type GameObject } from './gre-state'
+import type { GameObject } from './gre-tables'
 import { GameStateType, ZoneType } from '../generated/gre'
 
 const objects: GameObject[] = [

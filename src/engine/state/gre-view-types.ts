@@ -1,0 +1,417 @@
+import type { SeatDesignation } from './seat-designations'
+import type { ProtoObject } from './gre-records'
+
+export type ObjectId = number
+
+export type CardCounter = { type: number; name: string; count: number }
+
+export type CardFaceView = {
+  grpId: number
+  name: string
+  typeLine: string
+  manaCost: string
+  powerToughness: string
+  rulesText: string
+  imageUrl: string
+  loyalty?: string
+  defense?: string
+}
+
+export type CardView = {
+  instanceId: number
+  grpId: number
+  /**
+   * The object kind, so a view can tell a card from an ability on the stack.
+   * Absent on hand-built scenes, which have no server object behind them.
+   */
+  objectType?: number
+  name: string
+  setCode?: string
+  rarity?: string
+  typeLine: string
+  manaCost: string
+  powerToughness: string
+  loyalty?: string
+  defense?: string
+  faceLayout?: string
+  linkedFaces?: CardFaceView[]
+  /** Printed rules text for the visible face. Older replay metadata may omit it. */
+  rulesText?: string
+  faceDown?: boolean
+  /**
+   * The printed face of a face-down card whose identity is private to the
+   * viewer, such as their own manifested or cloaked permanent. Absent when the
+   * viewer may not see the hidden face.
+   */
+  hiddenFace?: CardView
+  /** True when the projected seat is the only seat allowed to see `hiddenFace`. */
+  hiddenFaceSoleViewer?: boolean
+  phasedOut?: boolean
+  /** A copy of another object, such as a token copy of a creature. Set only when true. */
+  copy?: boolean
+  attachedTo?: number
+  counters?: CardCounter[]
+  tapped: boolean
+  attacking: boolean
+  /** Confirmed combat state, absent until blockers have been declared. */
+  blocked?: boolean
+  blocking?: number[]
+  playableLand: boolean
+  playableSpell: boolean
+  playableActivation: boolean
+  imageUrl: string
+  controllerSeatId: number
+  /** The card that created this stack ability, when its object is available. */
+  sourceCard?: CardView
+  /** Evergreen keywords currently active on the card, for display as marks.
+   *  Optional: a card built before this existed simply has none to show. */
+  keywords?: string[]
+  grantedKeywords?: string[]
+  classLevel?: number
+  solved?: boolean
+  mechanicHelp?: MechanicHelp[]
+  /** Ordered faces for a Room card. The first face is its left door. */
+  roomDoors?: Array<{ grpId: number; name: string; manaCost: string; unlocked: boolean }>
+}
+
+export type MechanicHelp = {
+  keyword: string
+  title: string
+  description: string
+  cost?: string | null
+}
+
+export type CastingOptionCandidate = {
+  interactionKey: number
+  ctoId: number
+  optionType: number
+  grpId: number
+  abilityGrpId: number
+  minSelect: number
+  maxSelect: number
+  repeatsAllowed?: boolean
+  /** The modes spend a budget (`isWeighted`): `maxSelect` bounds the summed weights, not the count. */
+  weighted?: boolean
+  /** Budget spent by the current selection: the summed weights when weighted, otherwise the count. */
+  spent?: number
+  selectionPayable: boolean
+  label: string
+  manaColors: number[]
+  selectedManaColor: number | null
+  modalOptions: ModalOptionCandidate[]
+  selectNOptions: CastingOptionSelectCandidate[]
+}
+
+export type CastingOptionSelectCandidate = {
+  id: number
+  label: string
+}
+
+export type ModalOptionCandidate = {
+  index: number
+  grpId: number
+  label: string
+  additionalCost: string | null
+  available: boolean
+  selectable: boolean
+  selected: boolean
+  selectedCount?: number
+  /** This mode's share of a weighted choice's budget, such as a season's paw count. */
+  weight?: number
+}
+
+export type SelectNCandidate = {
+  interactionKey: number
+  instanceId: number
+  grpId: number
+  name: string
+  zoneType: number
+  selected: boolean
+  staticChoice: boolean
+  weight?: number
+}
+
+export type SearchCandidate = {
+  instanceId: number
+  grpId: number
+  name: string
+  zoneType: number
+  selected: boolean
+  sought: boolean
+  groupId?: number
+}
+
+export type SearchGroupView = {
+  groupId: number
+  label: string
+  minSelect: number
+  maxSelect: number
+  selected: number
+}
+
+export type AttackCandidate = {
+  attackerInstanceId: number
+  optionIndex: number
+  damageRecipient: ProtoObject
+  damageRecipientKey: string
+  damageRecipientName: string
+  name: string
+  grpId: number
+  selected: boolean
+}
+
+export type BlockCandidate = {
+  blockerInstanceId: number
+  blockerName: string
+  blockerGrpId: number
+  attackers: Array<{
+    attackerInstanceId: number
+    name: string
+    grpId: number
+    selected: boolean
+  }>
+}
+
+export type DamageAssignmentCandidate = {
+  interactionKey: number
+  instanceId: number
+  name: string
+  grpId: number
+  minDamage: number
+  maxDamage: number
+  assignedDamage: number
+  isDefender: boolean
+}
+
+export type DamageAssignerCandidate = {
+  interactionKey: number
+  instanceId: number
+  name: string
+  grpId: number
+  totalDamage: number
+  assignedTotal: number
+  canIgnoreBlockers: boolean
+  assignments: DamageAssignmentCandidate[]
+}
+
+export type GroupCandidate = {
+  instanceId: number
+  grpId: number
+  name: string
+  selectedGroup: number
+}
+
+export type GroupSpecCandidate = {
+  index: number
+  label: string
+  zoneType: number
+  subZoneType: number
+  lowerBound: number
+  upperBound: number
+  count: number
+}
+
+export type OrderCandidate = {
+  instanceId: number
+  grpId: number
+  name: string
+  /** 1-based position in the chosen order, or null if not yet placed. */
+  position: number | null
+}
+
+export type LegalAction = {
+  actionType: number
+  instanceId: number
+  grpId: number
+  facetId: number
+  abilityGrpId: number
+  uniqueAbilityId: number
+  sourceId: number
+  alternativeGrpId: number
+  alternativeSourceZcid: number
+  zoneType: number
+  hasAlternativeCost: boolean
+  label: string
+  cardName: string
+  shouldStop: boolean
+  manaCost?: string
+  manaColor?: number
+}
+
+export type LegalActionIdentity = Pick<
+  LegalAction,
+  | 'actionType'
+  | 'instanceId'
+  | 'grpId'
+  | 'facetId'
+  | 'abilityGrpId'
+  | 'uniqueAbilityId'
+  | 'sourceId'
+  | 'alternativeGrpId'
+  | 'alternativeSourceZcid'
+>
+
+export function legalActionIdentityKey(identity: LegalActionIdentity): string {
+  return [
+    identity.actionType,
+    identity.instanceId,
+    identity.grpId,
+    identity.facetId,
+    identity.abilityGrpId,
+    identity.uniqueAbilityId,
+    identity.sourceId,
+    identity.alternativeGrpId,
+    identity.alternativeSourceZcid,
+  ].join(':')
+}
+
+/**
+ * Identity of an action across state updates, for list reconciliation. The
+ * engine replaces the whole legal-action array on every message, so keying by
+ * position would let a button keep its DOM node — and the focus on it — while
+ * becoming a different action underneath.
+ */
+export function legalActionKey(action: LegalAction): string {
+  const key = `${legalActionIdentityKey(action)}:${action.zoneType}`
+  return action.manaColor === undefined ? key : `${key}:mana:${action.manaColor}`
+}
+
+export type PlayerView = {
+  seatId: number
+  teamId: number
+  lifeTotal: number
+  counters?: CardCounter[]
+  designations?: SeatDesignation[]
+  startingLifeTotal: number
+  handCount: number
+  libraryCount: number
+  graveyardCount: number
+  exileCount: number
+  isViewer: boolean
+  hasPriority: boolean
+  isActive: boolean
+}
+
+export type CardMeta = {
+  grpId: number
+  name?: string | null
+  setCode?: string | null
+  rarity?: string | null
+  manaCost?: string | null
+  power?: string | null
+  toughness?: string | null
+  loyalty?: string | null
+  defense?: string | null
+  faceLayout?: string | null
+  types?: string | null
+  subtypes?: string | null
+  rulesText?: string | null
+  imageUrl?: string | null
+  /** Evergreen keywords the card is printed with. */
+  keywords?: string[]
+  mechanicHelp?: MechanicHelp[]
+  abilities?: Record<number, AbilityMeta>
+  linkedFaceGrpIds?: number[]
+}
+
+/**
+ * The card that describes an ability: the card it is on, else a card that prints it. A granted
+ * ability is described by the card that grants it, a copied one by the card it copies.
+ */
+export function abilityCard(
+  grpId: number,
+  own: CardMeta | undefined,
+  cardMeta: ReadonlyMap<number, CardMeta>,
+): CardMeta | undefined {
+  if (grpId <= 0) {
+    return undefined
+  }
+  if (own?.abilities?.[grpId]) {
+    return own
+  }
+  for (const card of cardMeta.values()) {
+    if (card.abilities?.[grpId]) {
+      return card
+    }
+  }
+  return undefined
+}
+
+export type AbilityMeta = {
+  text: string
+  manaCost?: string | null
+  keyword?: string | null
+}
+
+export type TargetCandidate = {
+  targetInstanceId: number
+  /** A player target, whose seat id may equal some object's instance id. Set only when true. */
+  isPlayer?: boolean
+  targetIdx: number
+  legalAction: number
+  name: string
+  grpId: number
+  selected: boolean
+}
+
+export type DistributionCandidate = {
+  instanceId: number
+  grpId: number
+  name: string
+  /** A player recipient, whose seat id may equal some object's instance id. Set only when true. */
+  isPlayer?: boolean
+  amount: number
+  minAmount: number
+}
+
+export type PayCostCandidate = {
+  interactionKey: number
+  actionIndex: number
+  actionType: number
+  instanceId: number
+  grpId: number
+  abilityGrpId: number
+  name: string
+}
+
+export type ReplacementCandidate = {
+  replacementEffectId: number
+  sourceInstanceId: number
+  name: string
+  detail: string
+}
+
+export type GatherCounterCandidate = {
+  interactionKey: number
+  instanceId: number
+  /** A player counter source, such as energy. Set only when true. */
+  isPlayer?: boolean
+  grpId: number
+  name: string
+  minAmount: number
+  maxAmount: number
+  amount: number
+}
+
+export type TurnView = {
+  phase: string
+  step: string
+  turnNumber: number
+  activeSeatId: number
+  prioritySeatId: number
+  decisionSeatId: number
+}
+
+export type TrafficStats = {
+  sentBytes: number
+  recvBytes: number
+  sentMessages: number
+  recvMessages: number
+}
+
+export type MessageTypeEntry = {
+  id: number
+  time: string
+  direction: 'in' | 'out'
+  type: string
+}

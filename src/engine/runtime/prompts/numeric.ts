@@ -1,10 +1,11 @@
-import type { NumericPromptView } from '@engine/state/gre-state'
+import type { NumericPromptView } from '@engine/state/gre-prompt-types'
 /**
  * Owns the numeric draft and legal stepping within the offered request constraints.
  * Response encoding preserves protobuf's default-zero empty body; interaction
  * freshness and delivery remain with the shared family scope.
  */
-import { asArray, asNumber, isRecord, objectLabel, type ProtoObject } from '@engine/state/gre-state'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import { objectLabel } from '@engine/state/gre-tables'
 import type { PromptFamily } from './family'
 
 function allowed(req: ProtoObject, value: number): boolean {

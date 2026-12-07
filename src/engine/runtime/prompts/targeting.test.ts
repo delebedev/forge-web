@@ -7,7 +7,8 @@ import {
   decodeGre,
   viewFor,
 } from '../../testing/prompt-test-harness'
-import { type GreTables, type ProtoObject } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { GreTables } from '@engine/state/gre-tables'
 
 test('abortable target prompts cancel without a response id and wait for server state', async () => {
   let accepted = true

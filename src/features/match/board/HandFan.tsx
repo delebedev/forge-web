@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { CardView, LegalAction } from '@engine/state/gre-state'
+import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import type { PresentationMotionKind } from '@engine/state/presentation-policy'
 import { cx } from '@shared/react/cx'
 import { Card } from '../../../shared/cards/Card'

@@ -1,7 +1,7 @@
 import { viewFor } from '@engine/testing/prompt-test-harness'
 import type { CastingControls } from '@engine/runtime/prompts/family'
 import { expect, test } from 'bun:test'
-import { type CardView, type LegalAction } from '@engine/state/gre-state'
+import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import { ActionType } from '@engine/generated/gre'
 
 Object.defineProperty(globalThis, 'location', {

@@ -1,4 +1,4 @@
-import { isRecord } from '@engine/state/gre-state'
+import { isRecord } from '@engine/state/gre-records'
 import type { ProtoObject } from '@engine/wire/gre-proto'
 
 /** `FailureReason.UnpayableCost`: the chosen action was rolled back because its cost was not paid. */

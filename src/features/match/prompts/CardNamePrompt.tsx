@@ -1,4 +1,4 @@
-import type { CardNamePromptView } from '@engine/state/gre-state'
+import type { CardNamePromptView } from '@engine/state/gre-prompt-types'
 import type { CardNameControls } from '@engine/runtime/prompts/family'
 import { CARD_NAME_INPUT_LIMIT } from '@engine/runtime/prompts/card-name'
 import { TextField } from '@shared/ui/Field'
