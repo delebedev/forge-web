@@ -21,8 +21,8 @@ const objects = join(output, 'objects')
 
 // The Wasm engine module and its loader script, when this build has them.
 const wasmInput = process.env['FORGE_WEB_WASM_ENGINE_DIR'] ?? join(root, 'browser-engine/build/wasm')
-const WASM_MODULE = 'wasm/engine.wasm.gz'
-const WASM_LOADER = 'wasm/engine-loader.js'
+const WASM_MODULE = 'wasm/engine-wasm.wasm.gz'
+const WASM_LOADER = 'wasm/engine-wasm-runtime.js'
 
 rmSync(objects, { recursive: true, force: true })
 rmSync(join(output, 'wasm'), { recursive: true, force: true })
@@ -35,10 +35,10 @@ cpSync(
   join(output, 'web/runtime-preload.json'),
 )
 
-const wasmModule = ['engine.wasm.gz', 'engine.wasm']
+const wasmModule = ['engine-wasm.wasm.gz', 'engine-wasm.wasm']
   .map((name) => join(wasmInput, name))
   .find((path) => existsSync(path))
-const wasmLoader = join(wasmInput, 'engine-loader.js')
+const wasmLoader = join(wasmInput, 'engine-wasm-runtime.js')
 const hasWasm = Boolean(wasmModule) && existsSync(wasmLoader)
 if (hasWasm) {
   mkdirSync(join(output, 'wasm'), { recursive: true })

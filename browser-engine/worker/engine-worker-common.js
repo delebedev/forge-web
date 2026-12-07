@@ -116,6 +116,9 @@ let commandError = null
 let release
 let cardImages
 let initializationObservation
+// A runtime that can answer a failure diagnostic at once, while a command runs, sets this to a
+// function answering the snapshot JSON. CheerpJ answers through `awaitFailureDiagnostic`.
+let runtimeFailureDiagnostic = null
 // The runtime's own diagnostic resources for a failed initialization; CheerpJ replaces it.
 let runtimeResources = () => undefined
 const initializeElapsed = () =>
@@ -152,7 +155,7 @@ function runtimeEvent(event, value) {
   }
   if (event === 'error') {
     commandError = value
-  } else if (event === 'failure-diagnostic') {
+  } else if (event === 'failure-diagnostic' || event === 'ai-timeout') {
     report(event, JSON.parse(value))
   } else if (event === 'frame') {
     const [matchId, payload] = JSON.parse(value)
@@ -370,7 +373,13 @@ function startWorker(runtimeVersion) {
       if (diagnosticWake) {
         diagnosticWake()
       } else {
-        report('failure-diagnostic', { runtime: 'unavailable' })
+        let snapshot = { runtime: 'unavailable' }
+        try {
+          snapshot = runtimeFailureDiagnostic ? JSON.parse(runtimeFailureDiagnostic()) : snapshot
+        } catch {
+          /* A module that has trapped may not answer; report it as unavailable. */
+        }
+        report('failure-diagnostic', snapshot)
       }
       return
     }

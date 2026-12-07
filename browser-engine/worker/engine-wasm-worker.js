@@ -3,9 +3,10 @@
 // interface.
 //
 // The manifest's `runtimes.wasm` entry names the module (`module`, gzip-compressed) and its
-// loader script (`loader`). Both are checked against the manifest like every release asset. The
-// module is inflated as a stream straight into compilation, so the worker holds the compressed
-// bytes and never a second whole copy of the raw module, and drops both once instantiated.
+// loader script (`loader`). Both are checked against the manifest like every release asset.
+// The module is inflated into one buffer of the size the manifest gives, so the worker holds
+// at most the compressed bytes and one uncompressed copy, and drops its references to both
+// once the module is instantiated.
 const runtimeVersion = 'wasm'
 
 if (nativeFetch) {
@@ -28,57 +29,55 @@ async function initializeEngine(data) {
     URL.revokeObjectURL(loaderUrl)
   }
 
-  const totalBytes = release.assets.find((asset) => asset.path === entry.module)?.bytes ?? 0
+  const asset = release.assets.find((candidate) => candidate.path === entry.module)
   let compressed = await releaseAsset(entry.module, false, (loadedBytes) =>
-    report('module-progress', { loadedBytes, totalBytes }),
+    report('module-progress', { loadedBytes, totalBytes: asset?.bytes ?? 0 }),
   )
-  // A server that inflated the `.gz` delivers the module itself, which starts with `\0asm`.
-  const gzip = compressed[0] === 0x1f && compressed[1] === 0x8b
-  // Compilation sees a broken stream only as an unreadable body; keep the real cause.
-  let inflateError = null
-  const body = gzip
-    ? watchInflate(inflatedStream(compressed), (error) => (inflateError = error))
-    : compressed
+  // A server that already inflated the `.gz` delivers the module itself, which starts `\0asm`.
+  let moduleBytes =
+    compressed[0] === 0x1f && compressed[1] === 0x8b
+      ? await inflateModule(compressed, asset?.contentBytes)
+      : compressed
   compressed = null
-  try {
-    runtime = await instantiateEngine(
-      new Response(body, { headers: { 'content-type': 'application/wasm' } }),
-      { emit: runtimeEvent, awaitFailureDiagnostic },
-    )
-  } catch (error) {
-    throw inflateError
-      ? new Error(`The engine module could not be decompressed: ${errorText(inflateError)}`)
-      : error
-  }
+  const engine = await instantiateEngine(moduleBytes, runtimeEvent)
+  moduleBytes = null
+  runtime = engine
+  runtimeFailureDiagnostic = () => engine.failureDiagnostic()
   report('runtime-ready')
   initializeMark('facade-ready')
   return installCatalog(
-    (path, bytes) => runtime.addFile(path, bytes),
-    (path) => runtime.removeFile(path),
+    (path, bytes) => engine.addFile(path, bytes),
+    (path) => engine.removeFile(path),
   )
 }
 
-/** Passes the inflated stream through, noting why it failed if it does. */
-function watchInflate(stream, onError) {
-  const reader = stream.getReader()
-  return new ReadableStream({
-    async pull(controller) {
-      try {
-        const { done, value } = await reader.read()
-        if (done) {
-          controller.close()
-        } else {
-          controller.enqueue(value)
-        }
-      } catch (error) {
-        onError(error)
-        controller.error(error)
+/** The module inflated into one buffer of the manifest's content size, when it has one. */
+async function inflateModule(compressed, size) {
+  try {
+    if (!size) {
+      return await inflate(compressed)
+    }
+    const bytes = new Uint8Array(size)
+    let offset = 0
+    const reader = inflatedStream(compressed).getReader()
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) {
+        break
       }
-    },
-    cancel(reason) {
-      return reader.cancel(reason)
-    },
-  })
+      if (offset + value.byteLength > size) {
+        throw new Error('the module is larger than the release says')
+      }
+      bytes.set(value, offset)
+      offset += value.byteLength
+    }
+    if (offset !== size) {
+      throw new Error('the module is smaller than the release says')
+    }
+    return bytes
+  } catch (error) {
+    throw new Error(`The engine module could not be decompressed: ${errorText(error)}`)
+  }
 }
 
 startWorker(runtimeVersion)

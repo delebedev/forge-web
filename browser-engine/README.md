@@ -26,7 +26,7 @@ checked for size and SHA-256 before use.
 `runtimes` names each runtime's worker script and startup set:
 `{ "cheerpj": { "worker": "web/engine-worker.js", "startupAssets": [...] },
 "wasm": { "worker": "web/engine-wasm-worker.js", "startupAssets": [...],
-"module": "wasm/engine.wasm.gz", "loader": "wasm/engine-loader.js" } }`. The
+"module": "wasm/engine-wasm.wasm.gz", "loader": "wasm/engine-wasm-runtime.js" } }`. The
 build writes the `wasm` entry only when the module and its loader script exist
 (`browser-engine/build/wasm/` or `FORGE_WEB_WASM_ENGINE_DIR`).
 The field is additive within schema 2. The top-level `startupAssets` stays the
@@ -108,19 +108,23 @@ that speaks `worker/engine-worker.js`'s protocol:
 - Files come only from the release manifest passed to `initialize`, each
   checked for size and SHA-256. The Wasm startup set lists the worker, the
   loader script, the module and every file needed before `initialized`. The
-  module ships gzip-compressed: the worker checks the stored bytes, inflates
-  them with `DecompressionStream` as a stream straight into compilation, and
-  posts `module-progress` `{ loadedBytes, totalBytes }` while it downloads. The
-  catalog files are handed to the module with `addFile` and removed after
-  initialization, as CheerpJ does with its string files.
+  module ships gzip-compressed: the worker checks the stored bytes, posts
+  `module-progress` `{ loadedBytes, totalBytes }` while it downloads, inflates
+  it with `DecompressionStream` into one buffer of the manifest's content size,
+  and drops the compressed bytes before loading it, so it holds at most the
+  compressed module and one uncompressed copy. The catalog files are handed to
+  the module with `addFile` and removed after initialization, as CheerpJ does
+  with its string files.
 - `engine-wasm-adapter.js` is the one place that knows the module's own
-  interface: the loader script defines `ForgeWasmEngine.instantiate(response,
-host)`, which answers the same facade CheerpJ's `BrowserRuntime` does. The
-  worker scripts share `engine-worker-common.js`; the release joins each
-  worker's parts into one classic script (`scripts/build/browser-worker-source.mjs`).
+  interface (see "Wasm module interface"), and maps it onto the facade CheerpJ's
+  `BrowserRuntime` exposes. After a module trap every later command fails with
+  the same cause. `failure-diagnostic` calls the module's synchronous
+  `failureDiagnostic()` outside the queue. The worker scripts share
+  `engine-worker-common.js`; the release joins each worker's parts into one
+  classic script (`scripts/build/browser-worker-source.mjs`).
 - `start` carries the runtime's AI decision limit, `aiTimeoutSeconds` (15 for
-  Wasm, absent for CheerpJ). The engine posts `ai-timeout` with the decision kind
-  each time it cuts a decision off.
+  Wasm, absent for CheerpJ). The engine posts `ai-timeout`
+  `{ decision, seconds }` each time it cuts a decision off.
 - Timeouts: `initialize` has the runtime's own deadline (`ENGINE_RUNTIMES` in
   `src/engine/worker/browser-runtime.ts`): 180 s for CheerpJ and, provisionally,
   60 s for Wasm, so a hung Wasm start falls back quickly. The Wasm figure will be
@@ -134,9 +138,12 @@ host)`, which answers the same facade CheerpJ's `BrowserRuntime` does. The
   without a new state while the player has nothing to do. Heartbeat replies
   need the worker's event loop, so the engine must yield to it between AI
   decisions and at least every 60 s, even when one decision takes 10 s or more.
-  Wasm's 15 s AI limit keeps one decision well inside both 60 s budgets, so the
-  host policy is the same for both runtimes; a module that does not yield
-  between decisions still fails the heartbeat after 60 s, as CheerpJ would.
+  The Wasm module runs on the worker's own thread and yields at every prompt
+  wait, after every frame and between AI decisions, so one AI decision holds
+  the event loop for at most its 15 s limit plus slack. That stays well inside
+  both 60 s budgets, so the host policy is the same for both runtimes; a
+  `failure-diagnostic` that arrives during such a decision may be recorded as
+  timed out.
   `failure-diagnostic` must answer within 1 s or is recorded as timed out.
 
 ## Build
