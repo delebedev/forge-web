@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { seo } from './scripts/build/seo'
+import { parseWasmShare, WASM_SHARE_ENV } from './src/engine/worker/wasm-share'
 import { defineConfig, type Plugin } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
 import { execSync } from 'node:child_process'
@@ -25,6 +26,16 @@ const allowedHosts =
     ?.split(',')
     .map((host) => host.trim())
     .filter(Boolean) ?? []
+
+/** Fails the build, and the dev server, when the Wasm share is not an integer from 0 to 100. */
+function engineWasmShare(): Plugin {
+  return {
+    name: 'forge-web-engine-wasm-share',
+    configResolved(config) {
+      parseWasmShare(config.env[WASM_SHARE_ENV])
+    },
+  }
+}
 
 /** Serves Leyline puzzle fixtures to the development challenge pages. */
 function devPuzzles(): Plugin {
@@ -52,7 +63,7 @@ export default defineConfig({
   define: {
     __GIT_SHA__: JSON.stringify(gitSha()),
   },
-  plugins: [react(), devPuzzles(), seo()],
+  plugins: [react(), devPuzzles(), seo(), engineWasmShare()],
   resolve: {
     alias: {
       '@app': fileURLToPath(new URL('./src/app', import.meta.url)),

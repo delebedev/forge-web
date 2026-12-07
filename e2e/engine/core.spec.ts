@@ -7,7 +7,7 @@ import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import type { BrowserRelease } from '../../src/engine/worker/browser-release'
 import { CHEERPJ_WORKER, ENGINE_WORKER } from '../support/engine-worker'
-import { DEFAULT_ENGINE_RUNTIME } from '../../src/engine/worker/browser-runtime'
+import { ENGINE_WASM_SHARE } from '../../src/engine/worker/browser-runtime'
 import {
   guardEngineRuntime,
   OWN_RUNTIME,
@@ -364,7 +364,7 @@ for (const [fault, inject] of Object.entries(WASM_FAULTS)) {
 
   test(`Wasm default: ${fault} falls back to CheerpJ`, { tag: OWN_RUNTIME }, async ({ page }) => {
     test.skip(!releaseShipsWasm(), 'The release has no Wasm runtime')
-    test.skip(DEFAULT_ENGINE_RUNTIME !== 'wasm', 'The build does not default to Wasm')
+    test.skip(ENGINE_WASM_SHARE !== 100, 'The build does not run Wasm for every desktop browser')
     await authenticate(page)
     await useDefaultEngineRuntime(page)
     const events = await recordAnalytics(page)

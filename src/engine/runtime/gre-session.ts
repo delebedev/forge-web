@@ -5,6 +5,7 @@ import {
   BrowserEngine,
   BrowserEngineFailure,
   type EngineRuntimeFallback,
+  type EngineRuntimeSelected,
 } from '@engine/worker/browser-engine'
 import { replayBrowserMatch } from '../worker/browser-match-recovery'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
@@ -17,6 +18,7 @@ import {
   ANALYTICS_RELEASE,
   trackBrowserLifecycle,
   trackEngineRuntimeFallback,
+  trackEngineRuntimeSelected,
   trackGameRecovery,
   type BrowserAnalyticsContext,
   type BrowserFailureDiagnostic,
@@ -382,13 +384,16 @@ export class GreSessionStore {
       }
       return
     }
-    if (event.event === 'runtime-fallback') {
-      // A deck check between games falls back outside any attempt; the last game's identity stays off it.
+    if (event.event === 'runtime-selected' || event.event === 'runtime-fallback') {
+      // A deck check between games starts or falls back outside any attempt; the last game's
+      // identity stays off it.
       const inGame = ['preparing', 'active', 'recovering'].includes(this.browserPhase)
-      trackEngineRuntimeFallback(
-        event.data as EngineRuntimeFallback,
-        inGame ? this.browserContext() : null,
-      )
+      const context = inGame ? this.browserContext() : null
+      if (event.event === 'runtime-selected') {
+        trackEngineRuntimeSelected(event.data as EngineRuntimeSelected, context)
+      } else {
+        trackEngineRuntimeFallback(event.data as EngineRuntimeFallback, context)
+      }
     }
     if (event.event === 'closed' && this.browserPhase === 'active' && !this.store.gameOver) {
       void this.failBrowser('The local engine stopped unexpectedly.', {

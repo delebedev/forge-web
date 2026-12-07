@@ -1,5 +1,8 @@
 import { isRecord } from '@engine/state/gre-state'
-import { trackEngineRuntimeFallback } from '@shared/observability/analytics'
+import {
+  trackEngineRuntimeFallback,
+  trackEngineRuntimeSelected,
+} from '@shared/observability/analytics'
 import type {
   BrowserFailureCategory,
   BrowserFailureDiagnostic,
@@ -23,6 +26,7 @@ import {
   type EngineFallbackStage,
   type EngineRuntime,
   type EngineRuntimePolicy,
+  type EngineRuntimeReason,
   type EngineRuntimeSelection,
 } from './browser-runtime'
 import {
@@ -136,12 +140,21 @@ export type EngineRuntimeFallback = {
   failure: BrowserEngineFailure
 }
 
+/** Data of the `runtime-selected` event, sent as each worker is created. */
+export type EngineRuntimeSelected = {
+  runtime: EngineRuntime
+  reason: EngineRuntimeReason
+  wasmShare: number
+}
+
 /**
- * Reports a Wasm fallback for an engine that runs outside a game, such as limited or puzzle
- * validation, and ignores its other events.
+ * Reports the runtime selection and any Wasm fallback for an engine that runs outside a game,
+ * such as limited or puzzle validation, and ignores its other events.
  */
-export function trackRuntimeFallbackEvent(event: BrowserEngineEvent): void {
-  if (event.event === 'runtime-fallback') {
+export function trackRuntimeEvents(event: BrowserEngineEvent): void {
+  if (event.event === 'runtime-selected') {
+    trackEngineRuntimeSelected(event.data as EngineRuntimeSelected)
+  } else if (event.event === 'runtime-fallback') {
     trackEngineRuntimeFallback(event.data as EngineRuntimeFallback)
   }
 }
@@ -484,6 +497,12 @@ export class BrowserEngine implements BrowserMatchHost {
   private createWorker(reason: string, release: BrowserRelease): void {
     const selection = this.runtimes.select(release)
     this.selection = selection
+    const selected: EngineRuntimeSelected = {
+      runtime: selection.runtime,
+      reason: selection.reason,
+      wasmShare: selection.wasmShare,
+    }
+    this.onEvent({ event: 'runtime-selected', data: selected, at: performance.now() })
     this.workerReady = false
     this.lastStage = 'worker-create'
     const workerAsset = release.assets.find((asset) => asset.path === selection.entry.worker)

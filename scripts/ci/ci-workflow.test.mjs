@@ -297,3 +297,42 @@ test('dispatched Web CI on the Leyline pin branch starts the pin workflow after 
   assert.ok(pin.on.schedule.length)
   assert.equal(pin.on.workflow_dispatch, null)
 })
+
+test('runtime journey lanes force Wasm, so a silent fallback to CheerpJ fails them', () => {
+  assert.equal(workflow.jobs.runtime.env.FORGE_WEB_ENGINE_RUNTIME, 'wasm')
+  // The suites those lanes run pass the variable to Playwright and apply it to every page.
+  const env = readFileSync('scripts/lib/playwright-env.ts', 'utf8')
+  assert.match(env, /FORGE_WEB_ENGINE_RUNTIME: process\.env\['FORGE_WEB_ENGINE_RUNTIME'\]/)
+  const config = readFileSync('playwright.config.ts', 'utf8')
+  assert.match(config, /const runtime = journeyEngineRuntime\(\)/)
+  assert.match(readFileSync('e2e/support/gre-test.ts', 'utf8'), /journeyEngineRuntime\(\)/)
+})
+
+test('a published release builds with the Wasm share from the repository variable, 30 by default', () => {
+  const publish = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8')).jobs.publish
+  assert.equal(publish.env.VITE_ENGINE_WASM_SHARE, "${{ vars.FORGE_WEB_WASM_SHARE || '30' }}")
+  const names = publish.steps.map((step) => step.name)
+  const check = publish.steps.find((step) => step.name === 'Check Wasm share')
+  assert.ok(names.indexOf('Check Wasm share') < names.indexOf('Build production web'))
+  assert.match(check.run, /GITHUB_STEP_SUMMARY/)
+  const dir = mkdtempSync(join(tmpdir(), 'wasm-share-'))
+  try {
+    const summary = join(dir, 'summary.md')
+    const run = (share) =>
+      spawnSync('bash', ['-c', check.run], {
+        env: { ...process.env, VITE_ENGINE_WASM_SHARE: share, GITHUB_STEP_SUMMARY: summary },
+      }).status
+    for (const share of ['0', '10', '30', '100']) {
+      assert.equal(run(share), 0, share)
+    }
+    for (const share of ['', '101', '-1', '30%', '030', 'all', '3 0']) {
+      assert.notEqual(run(share), 0, share)
+    }
+    assert.match(readFileSync(summary, 'utf8'), /Wasm share: 30% of desktop browsers/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  // The deployment receipt names the share the release was built with.
+  const record = publish.steps.find((step) => step.name === 'Record deployed revisions')
+  assert.match(record.run, /wasm_share=int\(os\.environ\['VITE_ENGINE_WASM_SHARE'\]\)/)
+})
