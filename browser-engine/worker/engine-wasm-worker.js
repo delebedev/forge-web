@@ -33,24 +33,24 @@ async function loadEngine(data) {
   }
 
   const asset = release.assets.find((candidate) => candidate.path === entry.module)
-  // Once per PROGRESS_INTERVAL_MS, then the final count. A server that inflated the `.gz`
-  // delivers more bytes than the stored size; the total is then the inflated size.
+  // Once per PROGRESS_INTERVAL_MS, then the final count. The total is the size that arrives,
+  // inflated when the server decoded the `.gz`, chosen once so the share never goes backwards.
   let reportedAt = -Infinity
-  const progress = (loadedBytes, final = false) => {
+  let loaded = 0
+  let total = asset?.bytes ?? 0
+  const progress = (final = false) => {
     const now = performance.now()
     if (final || now - reportedAt >= PROGRESS_INTERVAL_MS) {
       reportedAt = now
-      const totalBytes =
-        loadedBytes > (asset?.bytes ?? 0) ? (asset?.contentBytes ?? loadedBytes) : asset.bytes
-      report('module-progress', { loadedBytes, totalBytes })
+      report('module-progress', { loadedBytes: loaded, totalBytes: Math.max(total, loaded) })
     }
   }
-  let loaded = 0
-  let moduleBytes = await releaseAsset(entry.module, true, (loadedBytes) => {
+  let moduleBytes = await releaseAsset(entry.module, true, (loadedBytes, totalBytes) => {
     loaded = loadedBytes
-    progress(loadedBytes)
+    total = totalBytes
+    progress()
   })
-  progress(loaded, true)
+  progress(true)
   const engine = await instantiateEngine(moduleBytes, runtimeEvent)
   moduleBytes = null
   report('runtime-ready')

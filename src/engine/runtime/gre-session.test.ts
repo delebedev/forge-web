@@ -532,6 +532,14 @@ it('shows Wasm module progress and reports AI expiries only on their own match',
       data: { decision: 'attack', seconds: 15, matchId: earlier },
       at: 0,
     })
+    // A recovery replays decisions already made; their expiries were counted the first time.
+    internal.browserPhase = 'recovering'
+    internal.onBrowserEvent({
+      event: 'ai-timeout',
+      data: { decision: 'attack', seconds: 15, matchId: session.config!.matchId },
+      at: 0,
+    })
+    internal.browserPhase = 'preparing'
     for (const decision of ['attack', 'block']) {
       internal.onBrowserEvent({
         event: 'ai-timeout',

@@ -135,6 +135,8 @@ async function wasmWorker(options: Fixture = {}) {
             controller.close()
           },
         }),
+        // A server that decodes the `.gz` names the encoding, as browsers then see it.
+        bytes === RAW_MODULE ? { headers: { 'Content-Encoding': 'gzip' } } : undefined,
       )
     },
   })
@@ -424,9 +426,9 @@ test('a module the server delivered inflated reports the inflated size as its to
     loadedBytes: RAW_MODULE.byteLength,
     totalBytes: RAW_MODULE.byteLength,
   })
+  // The total is the inflated size from the first event, so the share never goes backwards.
   for (const { data } of progress) {
-    const { loadedBytes, totalBytes } = data as Record<string, number>
-    expect(loadedBytes).toBeLessThanOrEqual(totalBytes)
+    expect((data as Record<string, number>)['totalBytes']).toBe(RAW_MODULE.byteLength)
   }
 })
 

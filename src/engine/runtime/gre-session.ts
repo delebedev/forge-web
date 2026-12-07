@@ -371,8 +371,13 @@ export class GreSessionStore {
     if (event.event === 'ai-timeout') {
       // The worker names the match the engine was running, also while `start` runs. An expiry
       // from a match this attempt replaced, still running until its `close`, is not counted.
+      // Recovery replays decisions already made, and their expiries were already counted.
       const matchId = isRecord(event.data) ? event.data['matchId'] : undefined
-      if (typeof matchId === 'string' && matchId === this.config?.matchId) {
+      if (
+        this.browserPhase !== 'recovering' &&
+        typeof matchId === 'string' &&
+        matchId === this.config?.matchId
+      ) {
         this.store.recordAiTimeout(matchId)
       }
       return
