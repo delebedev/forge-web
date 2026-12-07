@@ -1360,6 +1360,16 @@ async function satisfyVisibleIncidentalPrompt(
   ) {
     return dispatch(submitGroups).catch(() => false)
   }
+  // A trigger order the step did not ask for keeps the game's order, as an unattended player would.
+  const automaticOrder = page
+    .locator('[data-prompt="selectN"]')
+    .getByRole('button', { name: 'Let the game order them', exact: true })
+  if (
+    !awaitedPrompts.has('SelectNReq') &&
+    (await automaticOrder.isEnabled({ timeout: 100 }).catch(() => false))
+  ) {
+    return dispatch(automaticOrder).catch(() => false)
+  }
   return false
 }
 
