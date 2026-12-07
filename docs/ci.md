@@ -40,7 +40,7 @@ catalog-only configuration.
 Browser Local combines the validated Java 17 assets with the UI job's tested
 frontend distribution for the generated
 saved-puzzle read/play/rating journey and one bundled combat puzzle, then runs
-the same smoke again with the Wasm runtime forced (`FORGE_WEB_ENGINE_RUNTIME=wasm`). The complete bundled challenge
+the same smoke again with CheerpJ, the fallback runtime, forced (`FORGE_WEB_ENGINE_RUNTIME=cheerpj`). The first pass forces Wasm, the build default: unforced, a Wasm start that fails falls back to CheerpJ without an error and the smoke would pass. The complete bundled challenge
 sweep and the browser-engine specs under `e2e/engine/` are local helpers.
 
 Engine qualification (`.github/workflows/engine-qualification.yml`) is a manual
