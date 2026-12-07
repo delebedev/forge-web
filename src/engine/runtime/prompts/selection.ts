@@ -4,6 +4,7 @@ import {
   asArray,
   asNumber,
   GAME_OBJECT_TYPE_ABILITY,
+  GAME_OBJECT_TYPE_EMBLEM,
   isRecord,
   selectNCandidateView,
   zoneTypeLabel,
@@ -45,18 +46,19 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
   }
   const isCost = cost != null
   const canCancel = isCost && asNumber(message['allowCancel']) === ALLOW_CANCEL_ABORT
-  const minSel = Math.max(0, asNumber(req['minSel']))
-  const maxSel = asNumber(req['maxSel']) || minSel
-  const listType = selectNListType(req['listType'])
-  const staticList = asNumber(req['staticList'])
-  const named = listType === 2 && asNumber(req['idType']) === ID_TYPE_PROMPT_PARAMETER_INDEX
-  const zones = listType === 2 && asNumber(req['idType']) === ID_TYPE_ZONE_INSTANCE_ID
   // Ordering simultaneous triggers: one pick at a time, each going onto the stack next.
   const triggerOrder =
     !cost &&
     asNumber(req['context']) === SELECTION_CONTEXT_TRIGGERED_ABILITY &&
     asNumber(req['optionContext']) === OPTION_CONTEXT_STACKING &&
     asNumber(req['idType']) === ID_TYPE_INSTANCE_ID
+  const limits = triggerOrder ? { ...req, minSel: 1, maxSel: 1 } : req
+  const minSel = Math.max(0, asNumber(limits['minSel']))
+  const maxSel = asNumber(limits['maxSel']) || minSel
+  const listType = selectNListType(req['listType'])
+  const staticList = asNumber(req['staticList'])
+  const named = listType === 2 && asNumber(req['idType']) === ID_TYPE_PROMPT_PARAMETER_INDEX
+  const zones = listType === 2 && asNumber(req['idType']) === ID_TYPE_ZONE_INSTANCE_ID
   const outerPrompt = isRecord(message['prompt']) ? asNumber(message['prompt']['promptId']) : 0
   const parameters = isRecord(req['prompt']) ? asArray(req['prompt']['parameters']) : []
   const rawIds = asArray(req['ids'])
@@ -73,9 +75,7 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
       ? entries
       : openStaticChoiceIds(staticList).map((id) => ({ id, weight: undefined }))
   const offered = new Set(domain.map(({ id }) => id))
-  const bounds = triggerOrder
-    ? selectionBounds({ minSel: 1, maxSel: 1 }, false)
-    : selectionBounds(req, weighted)
+  const bounds = selectionBounds(limits, weighted)
   const selected = new Set<number>()
   const facts = () =>
     selectionFacts(
@@ -102,8 +102,8 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
               ? 'Choose zones to search'
               : 'Choose zones'
             : `${isCost ? 'PayCostsReq' : 'SelectNReq'} (${selected.size}/${maxSel || minSel} selected)`,
-        minSelect: triggerOrder ? 1 : minSel,
-        maxSelect: triggerOrder ? 1 : maxSel,
+        minSelect: minSel,
+        maxSelect: maxSel,
         canSubmit: valid(),
         canCancel,
         ...(triggerOrder && { automaticAction: 'Let the game order them' }),
@@ -174,7 +174,7 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
               if (selected.has(candidate.instanceId)) {
                 selected.delete(candidate.instanceId)
               } else {
-                if (maxSel <= 1 || triggerOrder) {
+                if (maxSel <= 1) {
                   selected.clear()
                 }
                 selected.add(candidate.instanceId)
@@ -224,7 +224,11 @@ function pendingAbilityLabel(
     ability?.type === GAME_OBJECT_TYPE_ABILITY
       ? tables.objects.get(ability.parentId ?? 0)
       : undefined
-  const sourceMeta = cardMeta.get(source?.grpId ?? 0)
+  // An emblem's own grpId has no card metadata; its creator's grpId names it.
+  const sourceGrpId =
+    ability?.objectSourceGrpId ||
+    (source?.type === GAME_OBJECT_TYPE_EMBLEM ? source.objectSourceGrpId : source?.grpId)
+  const sourceMeta = cardMeta.get(sourceGrpId ?? 0)
   const name = sourceMeta?.name ?? 'Triggered ability'
   const text = sourceMeta?.abilities?.[ability?.grpId ?? 0]?.text
   return text ? `${name} — ${text}` : name

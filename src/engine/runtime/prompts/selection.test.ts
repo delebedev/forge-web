@@ -12,6 +12,7 @@ import {
 import type { CardMeta, GreTables, ProtoObject, Zone } from '@engine/state/gre-state'
 import {
   GAME_OBJECT_TYPE_ABILITY,
+  GAME_OBJECT_TYPE_EMBLEM,
   ZONE_GRAVEYARD,
   ZONE_HAND,
   ZONE_LIBRARY,
@@ -186,6 +187,8 @@ test('a trigger order names each pending ability by its source, sends one pick, 
       [320, { instanceId: 320, type: GAME_OBJECT_TYPE_ABILITY, grpId: 9001, parentId: 300 }],
       [321, { instanceId: 321, type: GAME_OBJECT_TYPE_ABILITY, grpId: 9002, parentId: 300 }],
       [322, { instanceId: 322, type: GAME_OBJECT_TYPE_ABILITY, grpId: 9003, parentId: 301 }],
+      [302, { instanceId: 302, type: GAME_OBJECT_TYPE_EMBLEM, grpId: 5, objectSourceGrpId: 902 }],
+      [323, { instanceId: 323, type: GAME_OBJECT_TYPE_ABILITY, grpId: 9004, parentId: 302 }],
     ]),
     zones: new Map(),
     players: new Map(),
@@ -203,6 +206,7 @@ test('a trigger order names each pending ability by its source, sends one pick, 
       },
     ],
     [901, { grpId: 901, name: 'Soul Warden' }],
+    [902, { grpId: 902, name: 'Sephiroth', abilities: { 9004: { text: 'Emblem trigger' } } }],
   ])
   const dispatch = new GreDispatch(
     dispatchHost({
@@ -229,7 +233,7 @@ test('a trigger order names each pending ability by its source, sends one pick, 
     },
   })
 
-  dispatch.applyFamilyRequest(request(70, [320, 321, 322]))
+  dispatch.applyFamilyRequest(request(70, [320, 321, 322, 323]))
   const view = viewFor(dispatch, 'selectN')
   expect(promptHeading(view)).toBe('Order your triggered abilities')
   expect(promptInstruction(view)).toBe(
@@ -243,6 +247,7 @@ test('a trigger order names each pending ability by its source, sends one pick, 
       name: 'Hero of Bladehold — Whenever this creature attacks, create two 1/1 Soldier tokens.',
     },
     { instanceId: 322, name: 'Soul Warden' },
+    { instanceId: 323, name: 'Sephiroth — Emblem trigger' },
   ])
   expect(view.canSubmit).toBe(false)
   const binding = bindingFor(dispatch, 'selectN')
