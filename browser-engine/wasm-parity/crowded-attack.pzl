@@ -1,0 +1,16 @@
+[metadata]
+Name:Crowded attack
+Goal:Survive
+Turns:1
+Difficulty:Easy
+Description:Wasm parity gate: the AI decides one attack over two crowded boards, a decision long enough that the module must yield at its deadline checks.
+
+[state]
+ActivePlayer=AI
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+humanbattlefield=Grizzly Bears;Grizzly Bears;Grizzly Bears;Centaur Courser;Centaur Courser;Giant Spider;Giant Spider;Serra Angel;Vampire Nighthawk;Typhoid Rats;Typhoid Rats;Hill Giant;Hill Giant;Craw Wurm;Wall of Stone;Elvish Warrior;Gray Ogre;Coral Merfolk
+humanlibrary=Forest;Forest
+aibattlefield=Grizzly Bears;Grizzly Bears;Grizzly Bears;Centaur Courser;Centaur Courser;Serra Angel;Serra Angel;Vampire Nighthawk;Vampire Nighthawk;Typhoid Rats;Hill Giant;Hill Giant;Craw Wurm;Craw Wurm;Elvish Warrior;Gray Ogre;Gray Ogre;Raging Goblin
+ailibrary=Mountain;Mountain

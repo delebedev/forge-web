@@ -323,7 +323,10 @@ typed without accents), which must match line for line. The gate also starts eve
 One `ai-limit` row instead plays an AI-vs-AI game at a 1 s limit on each side
 on its own; each side must report an `ai-timeout` and play 20 more frames. The
 replay prints, per game, the longest time the module held the event loop
-without yielding, and fails a game over 10 s. `-PwasmParityGames=<file>` runs another
+without yielding, and fails a game over 10 s, or over the limit in the row's
+optional sixth column. `puzzle-crowded-attack` uses one to cover the yield at the
+AI's deadline checks: its one long AI decision emits no frame, so without that
+yield it holds the loop about 4 s, past its 2 s limit, and with it 0.1 to 0.4 s. `-PwasmParityGames=<file>` runs another
 matrix. `-PwasmReflectionExclude=<class>` builds a module with one class left
 out of the reflection list, into `build/wasm-control` (never the shipped
 `build/wasm`); the gate must then fail, which is its negative control. Leave out `forge.game.GameState`, whose `applyGameOnThread` starts
