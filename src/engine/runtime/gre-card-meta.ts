@@ -1,4 +1,5 @@
-import { isRecord, type CardMeta } from '@engine/state/gre-state'
+import { isRecord } from '@engine/state/gre-records'
+import type { CardMeta } from '@engine/state/gre-view-types'
 
 /** Default for sources that carry no catalog, such as replays without embedded card metadata. */
 export async function noCardMeta(

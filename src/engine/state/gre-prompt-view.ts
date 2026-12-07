@@ -1,4 +1,4 @@
-import type { PromptView } from './gre-state'
+import type { PromptView } from './gre-prompt-types'
 
 const KIND_HEADINGS: Record<string, string> = {
   targets: 'Choose a target',

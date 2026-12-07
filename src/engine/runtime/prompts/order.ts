@@ -3,15 +3,9 @@
  * placed ID removes it. Submission requires each offered ID exactly once.
  * Metadata changes labels without changing the draft or contextual ordering hint.
  */
-import {
-  asArray,
-  asNumber,
-  isRecord,
-  orderCandidateView,
-  orderContextLabel,
-  type OrderPromptView,
-  type ProtoObject,
-} from '@engine/state/gre-state'
+import { orderCandidateView, orderContextLabel } from '@engine/state/gre-candidates'
+import type { OrderPromptView } from '@engine/state/gre-prompt-types'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
 import type { PromptContext, PromptFamily } from './family'
 
 export function orderPrompt(message: ProtoObject): PromptFamily | null {

@@ -1,4 +1,4 @@
-import type { CardView } from '@engine/state/gre-state'
+import type { CardView } from '@engine/state/gre-view-types'
 import type { DraftCard } from '@shared/api/contracts'
 import { scryfallUrl } from './scryfall'
 

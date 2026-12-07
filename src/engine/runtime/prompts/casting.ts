@@ -1,12 +1,6 @@
-import type { CastingPromptView } from '@engine/state/gre-state'
-import {
-  asArray,
-  asNumber,
-  isRecord,
-  type CastingOptionCandidate,
-  type ModalOptionCandidate,
-  type ProtoObject,
-} from '@engine/state/gre-state'
+import type { CastingPromptView } from '@engine/state/gre-prompt-types'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import type { CastingOptionCandidate, ModalOptionCandidate } from '@engine/state/gre-view-types'
 import {
   castingManaColors,
   castingOptionCandidateView,

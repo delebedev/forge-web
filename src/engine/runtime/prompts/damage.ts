@@ -1,12 +1,6 @@
-import type { DamagePromptView } from '@engine/state/gre-state'
-import {
-  asArray,
-  asNumber,
-  isRecord,
-  damageAssignerCandidateView,
-  damageAssignmentKey,
-  type ProtoObject,
-} from '@engine/state/gre-state'
+import type { DamagePromptView } from '@engine/state/gre-prompt-types'
+import { damageAssignerCandidateView, damageAssignmentKey } from '@engine/state/gre-candidates'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
 import type { PromptFamily } from './family'
 
 const PLAYER_SEAT_IDS = new Set([1, 2])

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { ReplacementPromptView } from '@engine/state/gre-state'
+import type { ReplacementPromptView } from '@engine/state/gre-prompt-types'
 import { ReplacementPrompt } from './ReplacementPrompt'
 import { buttons } from './prompt-renderer-test-helpers'
 const view: ReplacementPromptView = {

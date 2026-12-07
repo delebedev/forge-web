@@ -1,4 +1,4 @@
-import type { CastingPromptView } from '@engine/state/gre-state'
+import type { CastingPromptView } from '@engine/state/gre-prompt-types'
 import type { CastingControls } from '@engine/runtime/prompts/family'
 import { manaColorLabel } from '@engine/state/gre-labels'
 import { ChoiceLabel } from './ChoiceLabel'

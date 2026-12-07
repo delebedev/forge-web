@@ -1,0 +1,156 @@
+import type {
+  AttackCandidate,
+  BlockCandidate,
+  CastingOptionCandidate,
+  DamageAssignerCandidate,
+  DistributionCandidate,
+  GatherCounterCandidate,
+  GroupCandidate,
+  GroupSpecCandidate,
+  OrderCandidate,
+  PayCostCandidate,
+  ReplacementCandidate,
+  SearchCandidate,
+  SearchGroupView,
+  SelectNCandidate,
+  TargetCandidate,
+} from './gre-view-types'
+
+export type PromptPresentation = {
+  instruction?: string
+  interactionKey: number
+  message: string
+  source?: { instanceId: number; name: string }
+  canSubmit?: boolean
+  waiting?: boolean
+}
+
+export type MulliganPromptView = PromptPresentation & { kind: 'mulligan'; result: string }
+
+export type GameOverPromptView = PromptPresentation & { kind: 'gameOver'; result?: string }
+
+export type UnsupportedPromptView = PromptPresentation & { kind: 'unsupported' }
+
+export type DamagePromptView = PromptPresentation & {
+  kind: 'assignDamage'
+  damageAssigners: DamageAssignerCandidate[]
+}
+
+export type AttackersPromptView = PromptPresentation & {
+  kind: 'attackers'
+  attackers: AttackCandidate[]
+}
+
+export type BlockersPromptView = PromptPresentation & {
+  kind: 'blockers'
+  blockers: BlockCandidate[]
+}
+
+export type PaymentPromptView = PromptPresentation & {
+  kind: 'payCosts'
+  payCostCandidates?: PayCostCandidate[]
+  gatherCounterCandidates?: GatherCounterCandidate[]
+  amountToGather?: number
+  canCancel?: boolean
+}
+
+export type TargetPromptView = PromptPresentation & {
+  kind: 'targets'
+  targetGroups?: Array<{ index: number; min: number; max: number; selected: number }>
+  candidates: TargetCandidate[]
+  canCancel?: boolean
+}
+
+export type SelectionPromptView = PromptPresentation & {
+  kind: 'selectN'
+  selectNCandidates: SelectNCandidate[]
+  minSelect?: number
+  maxSelect?: number
+  canCancel?: boolean
+  /** Label of an action that answers by letting the game decide, sent through `automatic`. */
+  automaticAction?: string
+}
+
+export type CastingPromptView = PromptPresentation & {
+  kind: 'castingOptions'
+  isVote?: boolean
+  canCancel?: boolean
+  castingOptions: CastingOptionCandidate[]
+}
+
+export type CardNamePromptView = PromptPresentation & {
+  kind: 'cardNameInput'
+  value: string
+  validationError: string
+}
+
+export type NumericPromptView = PromptPresentation & {
+  kind: 'numericInput'
+  numericValue: number
+  numericMin: number
+  numericMax: number
+  numericStep?: number
+  decrementEnabled: boolean
+  incrementEnabled: boolean
+}
+
+export type SearchPromptView = PromptPresentation & {
+  kind: 'search'
+  minSelect?: number
+  maxSelect?: number
+  canFail?: boolean
+  searchCandidates: SearchCandidate[]
+  searchGroups: SearchGroupView[]
+}
+
+export type GroupPromptView = PromptPresentation & {
+  kind: 'group'
+  groupCandidates: GroupCandidate[]
+  groupSpecs: GroupSpecCandidate[]
+}
+
+export type OrderPromptView = PromptPresentation & {
+  kind: 'order'
+  orderCandidates: OrderCandidate[]
+  orderContextLabel: string
+}
+
+export type DistributionPromptView = PromptPresentation & {
+  kind: 'distribution'
+  distributionCandidates: DistributionCandidate[]
+  minSelect: number
+  maxSelect: number
+}
+
+export type ReplacementPromptView = PromptPresentation & {
+  kind: 'replacement'
+  replacementCandidates: ReplacementCandidate[]
+}
+
+export type OptionalActionPromptView = PromptPresentation & {
+  kind: 'optionalAction'
+  result: string
+  paymentCost?: string
+  /** Replaces Accept and Decline when the effect names both outcomes. */
+  choiceLabels?: { accept: string; decline: string }
+}
+
+export type PromptView =
+  | DamagePromptView
+  | MulliganPromptView
+  | GameOverPromptView
+  | UnsupportedPromptView
+  | AttackersPromptView
+  | BlockersPromptView
+  | PaymentPromptView
+  | TargetPromptView
+  | SelectionPromptView
+  | CastingPromptView
+  | NumericPromptView
+  | CardNamePromptView
+  | SearchPromptView
+  | GroupPromptView
+  | OrderPromptView
+  | DistributionPromptView
+  | ReplacementPromptView
+  | OptionalActionPromptView

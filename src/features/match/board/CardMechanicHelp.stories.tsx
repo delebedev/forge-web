@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import { useState } from 'react'
-import type { CardView, MechanicHelp } from '@engine/state/gre-state'
+import type { CardView, MechanicHelp } from '@engine/state/gre-view-types'
 import { Card } from '../../../shared/cards/Card'
 import { CardMechanicHelp } from './CardMechanicHelp'
 

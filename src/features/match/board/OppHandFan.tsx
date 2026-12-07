@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { CardView } from '@engine/state/gre-state'
+import type { CardView } from '@engine/state/gre-view-types'
 import { Card } from '../../../shared/cards/Card'
 import styles from './OppHandFan.module.css'
 

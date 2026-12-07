@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, screen, within } from 'storybook/test'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { buildBoardProjection } from '@engine/state/gre-projection'
-import type { ProtoObject } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
 import { createFixture } from './fixture-builder'
 import { BoardStory } from './BoardStory'
 

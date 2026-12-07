@@ -1,4 +1,4 @@
-import type { OptionalActionPromptView } from '@engine/state/gre-state'
+import type { OptionalActionPromptView } from '@engine/state/gre-prompt-types'
 import type { OptionalActionControls } from '@engine/runtime/prompts/family'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'

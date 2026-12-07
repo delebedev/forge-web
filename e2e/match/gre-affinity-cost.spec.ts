@@ -5,7 +5,7 @@ import { startScenario } from '../support/gre-scenario'
 import { castSpell, resolveTo } from '../support/gre-actions'
 import { runGreAcceptanceSteps } from '../support/gre-acceptance'
 import { readBrowserJournal } from '../support/gre-browser-observations'
-import { asArray, asNumber, isRecord } from '../../src/engine/state/gre-state'
+import { asArray, asNumber, isRecord } from '../../src/engine/state/gre-records'
 import { enumValue } from '../../src/engine/wire/gre-proto'
 import type { GreStore } from '../../src/engine/runtime/gre-store'
 

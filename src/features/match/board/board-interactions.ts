@@ -10,7 +10,8 @@
 
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { useCallback, useRef, useState } from 'react'
-import type { CardView, LegalAction, PromptView } from '@engine/state/gre-state'
+import type { PromptView } from '@engine/state/gre-prompt-types'
+import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 
 export type BoardClick = {
   selectable: boolean

@@ -1,4 +1,4 @@
-import type { MessageTypeEntry, TrafficStats } from '@engine/state/gre-state'
+import type { MessageTypeEntry, TrafficStats } from '@engine/state/gre-view-types'
 import type { GreAnnotationEvidence } from '@engine/runtime/gre-store'
 import type { GreStartConfig } from '@engine/runtime/start'
 

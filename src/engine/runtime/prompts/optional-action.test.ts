@@ -7,7 +7,8 @@ import {
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
 import { enumValue } from '@engine/wire/gre-proto'
-import type { GreTables, ProtoObject } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { GreTables } from '@engine/state/gre-tables'
 
 const request = (msgId = 7): ProtoObject => ({
   type: 45,

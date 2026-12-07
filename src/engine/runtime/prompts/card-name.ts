@@ -1,4 +1,4 @@
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-state'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
 import type { FamilyRequest } from './family'
 
 export const CARD_NAME_INPUT_LIMIT = 512

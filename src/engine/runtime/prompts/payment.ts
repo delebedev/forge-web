@@ -1,5 +1,6 @@
-import type { PaymentPromptView } from '@engine/state/gre-state'
-import { asArray, asNumber, isRecord, objectLabel, type ProtoObject } from '@engine/state/gre-state'
+import type { PaymentPromptView } from '@engine/state/gre-prompt-types'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import { objectLabel } from '@engine/state/gre-tables'
 import type { PromptFamily, PromptResponse } from './family'
 
 export function paymentPrompt(message: ProtoObject): PromptFamily | null {

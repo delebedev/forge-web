@@ -5,7 +5,7 @@ import {
   EMPTY_GAME_STATE,
   type GameState,
 } from '@engine/state/gre-accumulator'
-import { asNumber, isRecord } from '@engine/state/gre-state'
+import { asNumber, isRecord } from '@engine/state/gre-records'
 import {
   ClientToMatchServiceMessageType,
   GameStateType,

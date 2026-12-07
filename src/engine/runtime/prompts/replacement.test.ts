@@ -7,7 +7,9 @@ import {
   bindingFor,
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
-import type { CardMeta, GreTables, ProtoObject } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { GreTables } from '@engine/state/gre-tables'
+import type { CardMeta } from '@engine/state/gre-view-types'
 import { replacementPrompt } from './replacement'
 import { optionalActionPrompt } from './optional-action'
 const rows = [101, 102].map((id) => ({

@@ -1,0 +1,315 @@
+import { enumName } from '@engine/wire/gre-proto'
+import { emblemCardView } from './emblem-projection'
+import {
+  ActionType,
+  AttackState,
+  BlockState,
+  CardType,
+  GameObjectType,
+  ZoneType,
+} from '../generated/gre'
+import { displayEnumName } from './gre-candidates'
+import { objectZoneType } from './gre-tables'
+import type { Action, GameObject, GreTables } from './gre-tables'
+import type { CardFaceView, CardMeta, CardView } from './gre-view-types'
+
+export function cardView(
+  object: GameObject | undefined,
+  actions: Action[],
+  cardMeta: Map<number, CardMeta>,
+  sourceGrpId?: number,
+  zoneType?: number,
+): CardView | null {
+  if (!object) {
+    return null
+  }
+  if (object.type === GameObjectType.Emblem) {
+    return emblemCardView(object, cardMeta)
+  }
+  const grpId = object.grpId ?? 0
+  const meta = cardMeta.get(grpId)
+  const sourceMeta = sourceGrpId ? cardMeta.get(sourceGrpId) : undefined
+  const linkedFaces = linkedFaceViews(meta, cardMeta)
+  return {
+    instanceId: object.instanceId,
+    grpId,
+    objectType: object.type ?? 0,
+    name:
+      meta?.name ??
+      sourceMeta?.name ??
+      (object.type === GameObjectType.Ability ? 'Ability' : 'Card'),
+    typeLine: object.type === GameObjectType.Ability ? 'Ability' : currentTypeLine(object, meta),
+    setCode: meta?.setCode ?? undefined,
+    rarity: meta?.rarity ?? undefined,
+    manaCost: meta?.manaCost ?? '',
+    powerToughness: powerToughness(object, meta, zoneType),
+    loyalty: meta?.loyalty ?? undefined,
+    defense: meta?.defense ?? undefined,
+    faceLayout: meta?.faceLayout ?? undefined,
+    linkedFaces,
+    rulesText:
+      object.type === GameObjectType.Ability
+        ? (sourceMeta?.abilities?.[grpId]?.text ?? '')
+        : (meta?.rulesText ?? ''),
+    imageUrl: meta?.imageUrl ?? sourceMeta?.imageUrl ?? '',
+    faceDown: object.isFacedown === true,
+    ...(object.isCopy === true ? { copy: true } : {}),
+    tapped: object.isTapped === true,
+    attacking: object.attackState === AttackState.Attacking,
+    blocked:
+      object.blockState === BlockState.Blocked
+        ? true
+        : object.blockState === BlockState.Unblocked
+          ? false
+          : undefined,
+    blocking:
+      object.blockState === BlockState.Blocking ? (object.blockInfo?.attackerIds ?? []) : undefined,
+    playableLand: actions.some(
+      (a) => a.actionType === ActionType.Play && a.instanceId === object.instanceId,
+    ),
+    playableSpell: actions.some(
+      (a) => a.actionType === ActionType.Cast && a.instanceId === object.instanceId,
+    ),
+    playableActivation: actions.some(
+      (a) => a.actionType === ActionType.Activate && a.instanceId === object.instanceId,
+    ),
+    controllerSeatId: object.controllerSeatId ?? object.ownerSeatId ?? 0,
+    keywords: object.isFacedown ? [] : (meta?.keywords ?? []),
+    mechanicHelp: meta?.mechanicHelp ?? [],
+    roomDoors: isRoom(meta)
+      ? linkedFaces?.slice(0, 2).map((face) => {
+          return {
+            grpId: face.grpId,
+            name: face.name,
+            manaCost: face.manaCost,
+            unlocked: false,
+          }
+        })
+      : undefined,
+  }
+}
+
+function linkedFaceViews(
+  meta: CardMeta | undefined,
+  cardMeta: Map<number, CardMeta>,
+): CardFaceView[] | undefined {
+  const direct = meta?.linkedFaceGrpIds
+    ?.map((id) => cardMeta.get(id))
+    .filter((face) => face != null)
+  const parent = direct?.length === 1 && direct[0]?.name?.includes('//') ? direct[0] : undefined
+  const faces = parent
+    ? parent.linkedFaceGrpIds?.map((id) => cardMeta.get(id)).filter((face) => face != null)
+    : direct
+  const views = faces
+    ?.filter((face) => face.grpId !== meta?.grpId && !face.name?.includes('//'))
+    .map((face) => ({
+      grpId: face.grpId,
+      name: face.name ?? 'Card face',
+      typeLine: typeLine(face),
+      manaCost: face.manaCost ?? '',
+      powerToughness: powerToughness({ instanceId: 0 }, face),
+      rulesText: face.rulesText ?? '',
+      imageUrl: face.imageUrl ?? '',
+      loyalty: face.loyalty ?? undefined,
+      defense: face.defense ?? undefined,
+    }))
+  return views?.length ? views : undefined
+}
+
+export function isRoom(meta: CardMeta | undefined): boolean {
+  return (
+    meta?.subtypes?.split(/\s+/).includes('Room') === true && meta.name?.includes('//') === true
+  )
+}
+
+export function cardViewForAction(
+  action: Pick<Action, 'instanceId' | 'grpId' | 'actionType'>,
+  tables: GreTables,
+  cardMeta: Map<number, CardMeta>,
+): CardView | null {
+  const object = tables.objects.get(action.instanceId ?? 0)
+  if (!object) {
+    return null
+  }
+  const grpId = action.grpId ?? object.grpId ?? 0
+  const view = cardView(
+    { ...object, grpId },
+    [action],
+    cardMeta,
+    undefined,
+    objectZoneType(object.instanceId, tables),
+  )
+  // An offered exile cast describes the inspected spell, not a concealed permanent.
+  if (
+    view &&
+    action.actionType === ActionType.Cast &&
+    objectZoneType(object.instanceId, tables) === ZoneType.Exile
+  ) {
+    const inspected = { ...object, isFacedown: false }
+    view.typeLine = currentTypeLine(inspected, cardMeta.get(grpId))
+    view.powerToughness = powerToughness(inspected, cardMeta.get(grpId))
+  }
+  return view
+}
+
+export function typeLine(meta: CardMeta | undefined): string {
+  const types = meta?.types?.trim() ?? ''
+  const subtypes = meta?.subtypes?.trim() ?? ''
+  if (types && subtypes) {
+    return `${types} — ${subtypes}`
+  }
+  return types || subtypes
+}
+
+/** Live public characteristics take precedence over the underlying printed face. */
+function currentTypeLine(object: GameObject, meta: CardMeta | undefined): string {
+  if (object.cardTypes == null) {
+    return object.isFacedown ? '' : typeLine(meta)
+  }
+  const names = (kind: string, values: number[] = []) =>
+    values
+      .map((value) => enumName(kind, value))
+      .filter((name) => name != null)
+      .map(displayEnumName)
+  const types = [
+    ...names('SuperType', object.superTypes),
+    ...names('CardType', object.cardTypes),
+  ].join(' ')
+  const subtypes = names('SubType', object.subtypes).join(' ')
+  return types && subtypes ? `${types} — ${subtypes}` : types || subtypes
+}
+
+export function powerToughness(
+  object: GameObject,
+  meta: CardMeta | undefined,
+  zoneType?: number,
+): string {
+  const printedVehicle =
+    zoneType !== ZoneType.Battlefield &&
+    !object.isFacedown &&
+    /\bVehicle\b/i.test(meta?.subtypes ?? '')
+  if (
+    object.cardTypes != null &&
+    !object.cardTypes.includes(CardType.Creature) &&
+    !printedVehicle
+  ) {
+    return ''
+  }
+  const power = wrappedNumber(object.power)
+  const toughness = wrappedNumber(object.toughness)
+  if (power != null || toughness != null) {
+    return `${power ?? ''}/${toughness ?? ''}`
+  }
+  if (object.isFacedown) {
+    return ''
+  }
+  if (!meta?.power && !meta?.toughness) {
+    return ''
+  }
+  return `${meta.power ?? ''}/${meta.toughness ?? ''}`
+}
+
+function wrappedNumber(value: { value?: number } | undefined): number | null {
+  // A present protobuf wrapper can omit its default zero scalar.
+  return value == null ? null : (value.value ?? 0)
+}
+
+export function actionLabel(
+  actionType: number,
+  cardName: string,
+  abilityGrpId = 0,
+  alternativeGrpId = 0,
+  zoneType = 0,
+  abilityText = '',
+): string {
+  const suffix = altCostLabel(abilityGrpId, alternativeGrpId)
+  const zoneSuffix = actionZoneLabel(zoneType)
+  switch (actionType) {
+    case ActionType.Cast:
+      return `${cardName ? `Cast ${cardName}` : 'Cast'}${suffix}${zoneSuffix}`
+    case ActionType.Activate:
+      return abilityText
+        ? `${cardName} — ${abilityText}${suffix}${zoneSuffix}`
+        : `${cardName ? `Activate ${cardName}` : 'Activate'}${suffix}${zoneSuffix}`
+    case ActionType.ActivateMana:
+      return abilityText
+        ? `${cardName} — ${abilityText}${suffix}${zoneSuffix}`
+        : cardName
+          ? `Use ${cardName}${zoneSuffix}`
+          : 'Continue'
+    case ActionType.Play:
+      return `${cardName ? `Play ${cardName}` : 'Play'}${zoneSuffix}`
+    case ActionType.CastLeft:
+      return specialCardActionLabel('Cast', cardName, 'Left half', zoneSuffix)
+    case ActionType.CastRight:
+      return specialCardActionLabel('Cast', cardName, 'Right half', zoneSuffix)
+    case ActionType.CastAdventure:
+      return specialCardActionLabel('Cast', cardName, 'Adventure', zoneSuffix)
+    case ActionType.CastMdfc:
+      return specialCardActionLabel('Cast', cardName, 'MDFC', zoneSuffix)
+    case ActionType.PlayMdfc:
+      return specialCardActionLabel('Play', cardName, 'MDFC', zoneSuffix)
+    case ActionType.CastPrototype:
+      return specialCardActionLabel('Cast', cardName, 'Prototype', zoneSuffix)
+    case ActionType.CastLeftRoom:
+      return specialCardActionLabel('Cast', cardName, 'Left Room', zoneSuffix)
+    case ActionType.CastRightRoom:
+      return specialCardActionLabel('Cast', cardName, 'Right Room', zoneSuffix)
+    case ActionType.CastOmen:
+      return specialCardActionLabel('Cast', cardName, 'Omen', zoneSuffix)
+    case ActionType.Pass:
+      return 'Pass priority'
+    default:
+      return cardName ? `Use ${cardName}${zoneSuffix}` : 'Continue'
+  }
+}
+
+function specialCardActionLabel(
+  verb: 'Cast' | 'Play',
+  cardName: string,
+  mode: string,
+  zoneSuffix: string,
+): string {
+  return `${cardName ? `${verb} ${cardName}` : verb} (${mode})${zoneSuffix}`
+}
+
+function actionZoneLabel(zoneType: number): string {
+  switch (zoneType) {
+    case ZoneType.Library:
+      return ' from library'
+    case ZoneType.Graveyard:
+      return ' from graveyard'
+    case ZoneType.Exile:
+      return ' from exile'
+    case ZoneType.Command:
+      return ' from command zone'
+    case ZoneType.Sideboard:
+      return ' from sideboard'
+    default:
+      return ''
+  }
+}
+
+export function actionTypeUsesAbilityRail(actionType: number, abilityGrpId: number): boolean {
+  return actionType === ActionType.Cast && abilityGrpId > 0 && abilityGrpId !== 0
+}
+
+function altCostLabel(abilityGrpId: number, alternativeGrpId: number): string {
+  const id = alternativeGrpId || abilityGrpId
+  switch (id) {
+    case 35:
+      return ' (Flashback)'
+    case 97:
+      return ' (Overload)'
+    case 170:
+      return ' (Jump-start)'
+    case 199:
+      return ' (Escape)'
+    case 215:
+      return ' (Disturb)'
+    case 221:
+      return ' (Cleave)'
+    default:
+      return alternativeGrpId > 0 ? ' (Alt cost)' : ''
+  }
+}

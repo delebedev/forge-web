@@ -1,7 +1,7 @@
 import { viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { SelectionPromptView } from '@engine/state/gre-state'
+import type { SelectionPromptView } from '@engine/state/gre-prompt-types'
 import type { SelectionControls } from '@engine/runtime/prompts/family'
 import { createFixture } from '../catalogue/fixture-builder'
 import { SelectionPrompt } from './SelectionPrompt'

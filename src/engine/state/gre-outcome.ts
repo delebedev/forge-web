@@ -1,5 +1,5 @@
 import { outcomeDetail, outcomeTitle, type ViewerResult } from './gre-labels'
-import { asNumber, isRecord, type ProtoObject } from './gre-state'
+import { asNumber, isRecord, type ProtoObject } from './gre-records'
 
 export type GameOutcome = {
   resultType: number

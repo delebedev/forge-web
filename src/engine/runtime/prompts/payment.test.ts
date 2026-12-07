@@ -1,4 +1,4 @@
-import type { PromptView } from '@engine/state/gre-state'
+import type { PromptView } from '@engine/state/gre-prompt-types'
 import { promptInstruction } from '@engine/state/gre-prompt-view'
 import { paymentInstruction } from './payment'
 import { viewFor } from '@engine/testing/prompt-test-harness'
@@ -10,7 +10,8 @@ import {
   encodedPromptHarness,
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
-import type { GreTables, ProtoObject } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { GreTables } from '@engine/state/gre-tables'
 
 test('payment actions preserve the request envelope and exact server action', async () => {
   const sent: Array<{ type: string; payload: ProtoObject; generation: number }> = []

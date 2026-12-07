@@ -5,7 +5,7 @@ import { startScenario } from '../support/gre-scenario'
 import { runGreAcceptanceSteps } from '../support/gre-acceptance'
 import { readBrowserJournal } from '../support/gre-browser-observations'
 import { resolveTo } from '../support/gre-actions'
-import { isRecord } from '../../src/engine/state/gre-state'
+import { isRecord } from '../../src/engine/state/gre-records'
 
 test('attacker can inspect confirmed opponent blocks before a legal sacrifice response', async ({
   page,

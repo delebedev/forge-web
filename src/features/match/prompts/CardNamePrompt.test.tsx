@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { CardNamePrompt } from './CardNamePrompt'
-import type { CardNamePromptView } from '@engine/state/gre-state'
+import type { CardNamePromptView } from '@engine/state/gre-prompt-types'
 
 const view: CardNamePromptView = {
   kind: 'cardNameInput',

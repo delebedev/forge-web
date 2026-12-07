@@ -1,0 +1,584 @@
+import { expect, test } from 'bun:test'
+import type { GreTables } from './gre-tables'
+import { deriveLegalActions, passAction, selectManaAction } from './gre-legal-actions'
+import { applyGsmToTables, objectLabel, objectZoneType, type Action } from './gre-tables'
+import { legalActionKey, type CardMeta } from './gre-view-types'
+import { cardsInZone, zoneCount } from './gre-zone-queries'
+import { ActionType, ZoneType } from '../generated/gre'
+
+function emptyTables(): GreTables {
+  return { objects: new Map(), zones: new Map(), players: new Map() }
+}
+
+test('Phasing keeps the same battlefield object visible without stale legal actions', () => {
+  let tables = applyGsmToTables(emptyTables(), {
+    zones: [
+      { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [442, 443] },
+      { zoneId: 12, type: ZoneType.Exile, ownerSeatId: 1, objectInstanceIds: [444] },
+    ],
+    gameObjects: [
+      { instanceId: 442, grpId: 901, zoneId: 28, ownerSeatId: 1, controllerSeatId: 1 },
+      { instanceId: 443, grpId: 902, zoneId: 28, ownerSeatId: 1, controllerSeatId: 1 },
+      { instanceId: 444, grpId: 903, zoneId: 12, ownerSeatId: 1, controllerSeatId: 1 },
+    ],
+  })
+  const actions = [442, 443, 444].map((instanceId) => ({
+    actionType: ActionType.Activate,
+    instanceId,
+  }))
+  tables = applyGsmToTables(tables, {
+    gameObjects: [{ ...tables.objects.get(442), instanceId: 442, zoneId: 12 }],
+  })
+  expect(tables.zones.get(28)?.objectInstanceIds).toEqual([442, 443])
+  expect(objectZoneType(442, tables)).toBe(ZoneType.Battlefield)
+  const phased = cardsInZone(tables, ZoneType.Battlefield, 1, actions, new Map())
+  expect(phased.map((card) => card.instanceId)).toEqual([442, 443])
+  expect(phased[0]).toMatchObject({ phasedOut: true, playableActivation: false })
+  expect(phased[1]).toMatchObject({ playableActivation: true })
+  expect(phased[1]?.phasedOut).toBeUndefined()
+  expect(cardsInZone(tables, ZoneType.Exile, 1, actions, new Map())[0]?.phasedOut).toBeUndefined()
+  expect(deriveLegalActions(actions, tables, new Map()).map((action) => action.instanceId)).toEqual(
+    [443, 444],
+  )
+
+  tables = applyGsmToTables(tables, {
+    gameObjects: [{ ...tables.objects.get(442), instanceId: 442, zoneId: 28 }],
+  })
+  const returned = cardsInZone(tables, ZoneType.Battlefield, 1, actions, new Map())
+  expect(returned.map((card) => card.instanceId)).toEqual([442, 443])
+  expect(returned[0]?.phasedOut).toBeUndefined()
+  expect(returned[0]?.playableActivation).toBe(true)
+  expect(deriveLegalActions(actions, tables, new Map()).map((action) => action.instanceId)).toEqual(
+    [442, 443, 444],
+  )
+})
+
+test('Zone and action selectors expose stack count and labels', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [300] }],
+    gameObjects: [
+      { instanceId: 300, grpId: 75446, zoneId: 40, ownerSeatId: 1, controllerSeatId: 1 },
+    ],
+  })
+  const actions: Action[] = [
+    { actionType: ActionType.Cast, instanceId: 300, shouldStop: true },
+    { actionType: 5 },
+  ]
+
+  expect(zoneCount(tables, ZoneType.Stack, 0)).toBe(1)
+  expect(
+    deriveLegalActions(
+      actions,
+      tables,
+      new Map([[75446, { grpId: 75446, name: 'Lightning Bolt' }]]),
+    ),
+  ).toEqual([
+    {
+      actionType: ActionType.Cast,
+      instanceId: 300,
+      grpId: 75446,
+      facetId: 0,
+      abilityGrpId: 0,
+      uniqueAbilityId: 0,
+      sourceId: 0,
+      alternativeGrpId: 0,
+      alternativeSourceZcid: 0,
+      zoneType: ZoneType.Stack,
+      hasAlternativeCost: false,
+      cardName: 'Lightning Bolt',
+      shouldStop: true,
+      label: 'Cast Lightning Bolt',
+    },
+    {
+      actionType: 5,
+      instanceId: 0,
+      grpId: 0,
+      facetId: 0,
+      abilityGrpId: 0,
+      uniqueAbilityId: 0,
+      sourceId: 0,
+      alternativeGrpId: 0,
+      alternativeSourceZcid: 0,
+      zoneType: 0,
+      hasAlternativeCost: false,
+      cardName: '',
+      shouldStop: false,
+      label: 'Pass priority',
+    },
+  ])
+})
+
+test('Legal-action keys stay distinct across the shapes that share a card', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [
+      { zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [100] },
+      { zoneId: 20, type: ZoneType.Battlefield, ownerSeatId: 1, objectInstanceIds: [200] },
+    ],
+    gameObjects: [
+      { instanceId: 100, grpId: 75446, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 },
+      { instanceId: 200, grpId: 75556, zoneId: 20, ownerSeatId: 1, controllerSeatId: 1 },
+    ],
+  })
+
+  // One instance can offer several actions at once: cast it normally, cast it
+  // for an alternative cost, or activate either of its abilities. All of those
+  // collapse to the same array position from one update to the next.
+  const actions: Action[] = [
+    { actionType: ActionType.Cast, instanceId: 100 },
+    { actionType: ActionType.Cast, instanceId: 100, alternativeGrpId: 9001 },
+    { actionType: ActionType.Cast, instanceId: 100, facetId: 1, uniqueAbilityId: 41 },
+    { actionType: ActionType.Cast, instanceId: 100, facetId: 1, uniqueAbilityId: 42 },
+    { actionType: ActionType.Activate, instanceId: 200, abilityGrpId: 1 },
+    { actionType: ActionType.Activate, instanceId: 200, abilityGrpId: 2 },
+    { actionType: ActionType.Play, instanceId: 200 },
+    { actionType: 5 },
+  ]
+
+  const keys = deriveLegalActions(actions, tables, new Map()).map(legalActionKey)
+  expect(new Set(keys).size).toBe(actions.length)
+})
+
+test('Zone selectors trust the zone listing over a stale object zoneId', () => {
+  // leyline sends incomplete diffs: a zone's membership updates without a
+  // matching GameObject.zoneId update. Here the stack drops the resolved
+  // spell in its listing, but the object record (still carrying zoneId=40)
+  // isn't re-sent. Zone-authoritative reads must trust the listing, not the
+  // stale obj.zoneId — otherwise the spell "ghosts" back onto the stack.
+  let tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [300] }],
+    gameObjects: [
+      { instanceId: 300, grpId: 75446, zoneId: 40, ownerSeatId: 1, controllerSeatId: 1 },
+    ],
+  })
+
+  tables = applyGsmToTables(tables, {
+    zones: [
+      { zoneId: 30, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [300] },
+      { zoneId: 40, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [] },
+    ],
+  })
+
+  expect(zoneCount(tables, ZoneType.Stack, 1)).toBe(0)
+  expect(zoneCount(tables, ZoneType.Graveyard, 1)).toBe(1)
+  expect(cardsInZone(tables, ZoneType.Stack, 1, [], new Map())).toHaveLength(0)
+  expect(cardsInZone(tables, ZoneType.Graveyard, 1, [], new Map())).toHaveLength(1)
+  expect(
+    deriveLegalActions([{ actionType: ActionType.Cast, instanceId: 300 }], tables, new Map())[0]
+      ?.zoneType,
+  ).toBe(ZoneType.Graveyard)
+})
+
+test('Action selectors expose alternate-cost cast actions', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [101] }],
+    gameObjects: [{ instanceId: 101, grpId: 123, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 }],
+  })
+  const actions: Action[] = [
+    { actionType: ActionType.Cast, instanceId: 101, grpId: 123, alternativeGrpId: 456 },
+  ]
+
+  expect(
+    deriveLegalActions(actions, tables, new Map([[123, { grpId: 123, name: 'Path of Peril' }]]))[0],
+  ).toMatchObject({
+    label: 'Cast Path of Peril (Alt cost)',
+    hasAlternativeCost: true,
+    alternativeGrpId: 456,
+    zoneType: ZoneType.Hand,
+  })
+})
+
+test('Action selectors use localized ability text and keep activation context', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 10, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [101] }],
+    gameObjects: [{ instanceId: 101, grpId: 123, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 }],
+  })
+  const metadata = new Map([
+    [
+      123,
+      {
+        grpId: 123,
+        name: 'Memory Cycle',
+        abilities: { 456: { text: 'Cycling {2}' } },
+      },
+    ],
+  ])
+
+  expect(
+    deriveLegalActions(
+      [
+        {
+          actionType: ActionType.Activate,
+          instanceId: 101,
+          abilityGrpId: 456,
+          alternativeGrpId: 199,
+        },
+      ],
+      tables,
+      metadata,
+    )[0]?.label,
+  ).toBe('Memory Cycle — Cycling {2} (Escape) from graveyard')
+})
+
+test('Action selectors label copied abilities from the source catalog and preserve exact choices', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 10, type: ZoneType.Battlefield, objectInstanceIds: [101] }],
+    gameObjects: [{ instanceId: 101, grpId: 123, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 }],
+  })
+  const metadata = new Map<number, CardMeta>([
+    [
+      789,
+      {
+        grpId: 789,
+        name: 'Ability source',
+        abilities: { 456: { text: 'Draw two cards.' }, 457: { text: 'Exile two cards.' } },
+      },
+    ],
+    [
+      123,
+      { grpId: 123, name: 'Ability recipient', abilities: { 458: { text: 'Draw one card.' } } },
+    ],
+  ])
+  const actions = deriveLegalActions(
+    [
+      { actionType: ActionType.Activate, instanceId: 101, abilityGrpId: 456, uniqueAbilityId: 54 },
+      { actionType: ActionType.Activate, instanceId: 101, abilityGrpId: 457, uniqueAbilityId: 55 },
+      { actionType: ActionType.Activate, instanceId: 101, abilityGrpId: 456, uniqueAbilityId: 56 },
+    ],
+    tables,
+    metadata,
+  )
+  expect(actions.map((action) => action.label)).toEqual([
+    'Ability recipient — Draw two cards.',
+    'Ability recipient — Exile two cards.',
+    'Ability recipient — Draw two cards.',
+  ])
+  expect(actions.map((action) => [action.abilityGrpId, action.uniqueAbilityId])).toEqual([
+    [456, 54],
+    [457, 55],
+    [456, 56],
+  ])
+})
+
+test('Action selectors label alternate-cost graveyard casts', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 30, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [101] }],
+    gameObjects: [{ instanceId: 101, grpId: 123, zoneId: 30, ownerSeatId: 1, controllerSeatId: 1 }],
+  })
+  const actions: Action[] = [
+    { actionType: ActionType.Cast, instanceId: 101, grpId: 123, alternativeGrpId: 199 },
+  ]
+
+  expect(
+    deriveLegalActions(
+      actions,
+      tables,
+      new Map([[123, { grpId: 123, name: 'Glimpse of Freedom' }]]),
+    )[0],
+  ).toMatchObject({
+    label: 'Cast Glimpse of Freedom (Escape) from graveyard',
+    hasAlternativeCost: true,
+    zoneType: ZoneType.Graveyard,
+  })
+})
+
+test('Action selectors give special and unknown card actions player-facing labels', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 60, type: ZoneType.Exile, ownerSeatId: 1, objectInstanceIds: [101] }],
+    gameObjects: [{ instanceId: 101, grpId: 123, zoneId: 60, ownerSeatId: 1, controllerSeatId: 1 }],
+  })
+  const actionTypes = [
+    ActionType.CastLeft,
+    ActionType.CastRight,
+    ActionType.CastAdventure,
+    ActionType.CastMdfc,
+    ActionType.PlayMdfc,
+    ActionType.CastPrototype,
+    ActionType.CastLeftRoom,
+    ActionType.CastRightRoom,
+    ActionType.CastOmen,
+    99,
+  ]
+
+  expect(
+    deriveLegalActions(
+      actionTypes.map((actionType) => ({ actionType, instanceId: 101 })),
+      tables,
+      new Map([[123, { grpId: 123, name: 'Branching Card' }]]),
+    ).map((action) => action.label),
+  ).toEqual([
+    'Cast Branching Card (Left half) from exile',
+    'Cast Branching Card (Right half) from exile',
+    'Cast Branching Card (Adventure) from exile',
+    'Cast Branching Card (MDFC) from exile',
+    'Play Branching Card (MDFC) from exile',
+    'Cast Branching Card (Prototype) from exile',
+    'Cast Branching Card (Left Room) from exile',
+    'Cast Branching Card (Right Room) from exile',
+    'Cast Branching Card (Omen) from exile',
+    'Use Branching Card from exile',
+  ])
+})
+
+test('Room actions resolve their ordered face names and action costs', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 20, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [101] }],
+    gameObjects: [{ instanceId: 101, grpId: 900, zoneId: 20, ownerSeatId: 1, controllerSeatId: 1 }],
+  })
+  const meta = new Map([
+    [
+      900,
+      {
+        grpId: 900,
+        name: 'Surgical Suite // Hospital Room',
+        types: 'Enchantment',
+        subtypes: 'Room',
+        linkedFaceGrpIds: [901, 902],
+      },
+    ],
+    [901, { grpId: 901, name: 'Surgical Suite', manaCost: '{1}{W}' }],
+    [902, { grpId: 902, name: 'Hospital Room', manaCost: '{3}{W}' }],
+  ])
+
+  expect(
+    deriveLegalActions(
+      [
+        {
+          actionType: ActionType.CastLeftRoom,
+          instanceId: 101,
+          manaCost: [
+            { color: [7], count: 1 },
+            { color: [1], count: 1 },
+          ],
+        },
+        {
+          actionType: ActionType.CastRightRoom,
+          instanceId: 101,
+          manaCost: [
+            { color: [7], count: 3 },
+            { color: [1], count: 1 },
+          ],
+        },
+      ],
+      tables,
+      meta,
+    ),
+  ).toMatchObject([
+    { cardName: 'Surgical Suite', label: 'Cast Surgical Suite (Left Room)', manaCost: '{1}{W}' },
+    { cardName: 'Hospital Room', label: 'Cast Hospital Room (Right Room)', manaCost: '{3}{W}' },
+  ])
+})
+
+test('regular Cast actions keep both offered split face names and costs', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [101] }],
+    gameObjects: [{ instanceId: 101, grpId: 900, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 }],
+  })
+  const meta = new Map([
+    [900, { grpId: 900, name: 'Dead // Gone', types: 'Instant', linkedFaceGrpIds: [901, 902] }],
+    [901, { grpId: 901, name: 'Dead', manaCost: '{R}' }],
+    [902, { grpId: 902, name: 'Gone', manaCost: '{2}{R}' }],
+  ])
+
+  expect(
+    deriveLegalActions(
+      [
+        {
+          actionType: ActionType.Cast,
+          instanceId: 101,
+          grpId: 901,
+          manaCost: [{ color: [4], count: 1 }],
+        },
+        {
+          actionType: ActionType.Cast,
+          instanceId: 101,
+          grpId: 902,
+          manaCost: [
+            { color: [7], count: 2 },
+            { color: [4], count: 1 },
+          ],
+        },
+      ],
+      tables,
+      meta,
+    ),
+  ).toMatchObject([
+    { cardName: 'Dead', label: 'Cast Dead', manaCost: '{R}' },
+    { cardName: 'Gone', label: 'Cast Gone', manaCost: '{2}{R}' },
+  ])
+})
+
+test('a cast with no engine mana requirement does not display its printed cost', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [101] }],
+    gameObjects: [{ instanceId: 101, grpId: 901, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 }],
+  })
+  const metadata = new Map([[901, { grpId: 901, name: 'Free Spell', manaCost: '{4}{R}' }]])
+
+  expect(
+    deriveLegalActions([{ actionType: ActionType.Cast, instanceId: 101 }], tables, metadata)[0],
+  ).not.toHaveProperty('manaCost')
+})
+
+test('Action selectors expose cast and pass', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 10, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [101] }],
+    gameObjects: [
+      { instanceId: 101, grpId: 75446, zoneId: 10, ownerSeatId: 1, controllerSeatId: 1 },
+    ],
+  })
+  const actions: Action[] = [{ actionType: ActionType.Cast, instanceId: 101 }, { actionType: 5 }]
+
+  const hand = cardsInZone(tables, ZoneType.Hand, 1, actions, new Map())
+  expect(hand[0]?.playableSpell).toBe(true)
+  expect(passAction(actions)).toEqual({ actionType: 5 })
+})
+
+test('missing metadata uses neutral labels while preserving exact identities', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [
+      { zoneId: 20, type: ZoneType.Battlefield, ownerSeatId: 1, objectInstanceIds: [100, 101] },
+    ],
+    gameObjects: [
+      { instanceId: 100, type: 1, grpId: 700, zoneId: 20, ownerSeatId: 1 },
+      { instanceId: 101, type: 3, grpId: 701, zoneId: 20, ownerSeatId: 1 },
+    ],
+  })
+
+  expect(objectLabel(100, tables, new Map())).toBe('Card')
+  expect(objectLabel(101, tables, new Map())).toBe('Ability')
+  expect(
+    deriveLegalActions(
+      [{ actionType: ActionType.Activate, instanceId: 100, abilityGrpId: 701 }],
+      tables,
+      new Map(),
+    )[0],
+  ).toMatchObject({
+    instanceId: 100,
+    grpId: 700,
+    cardName: 'Card',
+  })
+  expect(
+    cardsInZone(tables, ZoneType.Battlefield, 1, [], new Map()).map(
+      ({ instanceId, grpId, name }) => ({
+        instanceId,
+        grpId,
+        name,
+      }),
+    ),
+  ).toEqual([
+    { instanceId: 100, grpId: 700, name: 'Card' },
+    { instanceId: 101, grpId: 701, name: 'Ability' },
+  ])
+})
+
+test('mana alternatives have distinct exact actions while simultaneous output stays together', () => {
+  const raw = {
+    actionType: 4,
+    instanceId: 100,
+    manaPaymentOptions: [
+      { mana: [{ color: 1, count: 2, srcInstanceId: 100 }] },
+      { mana: [{ color: 2, count: 2, srcInstanceId: 100 }] },
+    ],
+    manaSelections: [
+      { instanceId: 100, selectionCount: 1, options: [{ selectedColor: 1 }, { selectedColor: 2 }] },
+    ],
+  }
+  const views = deriveLegalActions([raw], emptyTables(), new Map())
+  expect(views.map((view) => view.label)).toEqual(['Use Card (White)', 'Use Card (Blue)'])
+  expect(new Set(views.map(legalActionKey)).size).toBe(2)
+  const simultaneous = {
+    ...raw,
+    manaPaymentOptions: [
+      {
+        mana: [
+          { color: 1, count: 1 },
+          { color: 2, count: 1 },
+        ],
+      },
+    ],
+    manaSelections: [],
+  }
+  expect(deriveLegalActions([simultaneous], emptyTables(), new Map())).toHaveLength(1)
+  expect(selectManaAction(simultaneous)).toBe(simultaneous)
+  expect(selectManaAction(simultaneous, 2)).toBeNull()
+  const multipleSelections = {
+    ...raw,
+    manaSelections: [...raw.manaSelections, ...raw.manaSelections],
+  }
+  expect(deriveLegalActions([multipleSelections], emptyTables(), new Map())).toHaveLength(1)
+  expect(selectManaAction(multipleSelections)).toBe(multipleSelections)
+})
+
+test('separate single-color mana offers keep exact identities and distinguish colors', () => {
+  const actions = [1, 2].map((color) => ({
+    actionType: 4,
+    instanceId: 100,
+    grpId: 10,
+    abilityGrpId: 1000 + color,
+    uniqueAbilityId: 50,
+    manaPaymentOptions: [{ mana: [{ color, count: 1, srcInstanceId: 100 }] }],
+    manaSelections: [{ instanceId: 100, selectionCount: 1, options: [{ selectedColor: color }] }],
+  }))
+  const metadata = new Map([[10, { grpId: 10, name: 'Prairie Stream' }]])
+  const original = structuredClone(actions)
+  const views = deriveLegalActions(actions, emptyTables(), metadata)
+  const withoutSelections = deriveLegalActions(
+    actions.map((action) => ({ ...action, manaSelections: [] })),
+    emptyTables(),
+    metadata,
+  )
+  expect(views.map(legalActionKey)).toEqual(withoutSelections.map(legalActionKey))
+  expect(views.map((view) => view.label)).toEqual([
+    'Use Prairie Stream (White)',
+    'Use Prairie Stream (Blue)',
+  ])
+  for (const [index, action] of actions.entries()) {
+    const view = views[index]!
+    expect(view).not.toHaveProperty('manaColor')
+    expect(view).toMatchObject({
+      actionType: action.actionType,
+      instanceId: action.instanceId,
+      abilityGrpId: action.abilityGrpId,
+      uniqueAbilityId: action.uniqueAbilityId,
+    })
+    expect(selectManaAction(action, view.manaColor)).toBe(action)
+  }
+  expect(actions).toEqual(original)
+  const meaningful = new Map([
+    [10, { grpId: 10, name: 'Prairie Stream', abilities: { 1001: { text: 'Add {W}.' } } }],
+  ])
+  expect(deriveLegalActions(actions, emptyTables(), meaningful)[0]!.label).toBe(
+    'Prairie Stream — Add {W}. (White)',
+  )
+})
+
+test('mana action labels retain ability text and the source-card fallback', () => {
+  const actions = [
+    { actionType: 4, instanceId: 100, grpId: 10, abilityGrpId: 401 },
+    { actionType: 4, instanceId: 100, grpId: 10, abilityGrpId: 402 },
+  ]
+  const metadata = new Map([
+    [
+      10,
+      {
+        grpId: 10,
+        name: 'Nykthos, Shrine to Nyx',
+        abilities: {
+          401: { text: 'Add {C}.' },
+          402: { text: 'Choose a color. Add mana equal to your devotion to that color.' },
+        },
+      },
+    ],
+  ])
+  expect(deriveLegalActions(actions, emptyTables(), metadata).map((view) => view.label)).toEqual([
+    'Nykthos, Shrine to Nyx — Add {C}.',
+    'Nykthos, Shrine to Nyx — Choose a color. Add mana equal to your devotion to that color.',
+  ])
+  expect(
+    deriveLegalActions(
+      actions,
+      emptyTables(),
+      new Map([[10, { grpId: 10, name: 'Nykthos, Shrine to Nyx' }]]),
+    )[0]!.label,
+  ).toBe('Use Nykthos, Shrine to Nyx')
+})

@@ -4,7 +4,7 @@
  * play under a new id). The presentation read-model uses it to keep a move
  * connected to its prior card when the protocol reallocates the id.
  */
-import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-state'
+import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
 import { AnnotationType } from '../generated/gre'
 
 export type IdChain = {

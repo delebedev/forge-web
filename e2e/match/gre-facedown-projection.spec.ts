@@ -1,5 +1,5 @@
 import type { Page, TestInfo } from '@playwright/test'
-import type { CardView } from '../../src/engine/state/gre-state'
+import type { CardView } from '../../src/engine/state/gre-view-types'
 import { test, readyForVideo, recordDemos } from '../support/demo-test'
 import { authenticateShell, expect } from '../support/gre-test'
 import { startScenario } from '../support/gre-scenario'

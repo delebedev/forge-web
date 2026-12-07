@@ -1,4 +1,4 @@
-import type { PromptView } from '@engine/state/gre-state'
+import type { PromptView } from '@engine/state/gre-prompt-types'
 import {
   promptInstruction,
   promptHeading,
@@ -9,7 +9,7 @@ import { encodedPromptHarness as harness } from '../../testing/prompt-test-harne
 import { expect, test } from 'bun:test'
 import { type GreDispatch } from '../gre-dispatch'
 import { decodeMessage, enumValue } from '@engine/wire/gre-proto'
-import type { ProtoObject } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
 
 const request = (msgId = 7, gameStateId = 40): ProtoObject => ({
   type: 42,

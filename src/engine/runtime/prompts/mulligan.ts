@@ -1,5 +1,5 @@
-import type { MulliganPromptView } from '@engine/state/gre-state'
-import { asNumber, isRecord, type ProtoObject } from '@engine/state/gre-state'
+import type { MulliganPromptView } from '@engine/state/gre-prompt-types'
+import { asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
 import type { PromptFamily, PromptResponse } from './family'
 import { MulliganOption } from '@engine/generated/gre'
 

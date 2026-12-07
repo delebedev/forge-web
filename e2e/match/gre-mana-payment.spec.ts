@@ -4,7 +4,7 @@ import { test, recordDemos, readyForVideo } from '../support/demo-test'
 import { startScenario } from '../support/gre-scenario'
 import { runGreAcceptanceSteps } from '../support/gre-acceptance'
 import { readBrowserJournal } from '../support/gre-browser-observations'
-import { asArray, asNumber, isRecord } from '../../src/engine/state/gre-state'
+import { asArray, asNumber, isRecord } from '../../src/engine/state/gre-records'
 import { decodeMessage, enumValue } from '../../src/engine/wire/gre-proto'
 
 // Separate mono-color offers must remain distinguishable without rewriting their payloads.

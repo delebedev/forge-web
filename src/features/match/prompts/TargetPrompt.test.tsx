@@ -1,7 +1,7 @@
 import { createFixture } from '../catalogue/fixture-builder'
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { TargetPromptView } from '@engine/state/gre-state'
+import type { TargetPromptView } from '@engine/state/gre-prompt-types'
 import { bindingFor, encodedPromptHarness } from '@engine/testing/prompt-test-harness'
 import { TargetPrompt } from './TargetPrompt'
 import { buttons, describedMarkers } from './prompt-renderer-test-helpers'

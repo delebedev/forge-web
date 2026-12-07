@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { CardView, SelectionPromptView } from '@engine/state/gre-state'
+import type { SelectionPromptView } from '@engine/state/gre-prompt-types'
+import type { CardView } from '@engine/state/gre-view-types'
 import type { SelectionControls } from '@engine/runtime/prompts/family'
 import { TextField } from '@shared/ui/Field'
 import { matchesCardName } from '@shared/cards/card-search'

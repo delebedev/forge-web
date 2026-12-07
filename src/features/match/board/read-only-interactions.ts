@@ -1,4 +1,4 @@
-import type { CardView } from '@engine/state/gre-state'
+import type { CardView } from '@engine/state/gre-view-types'
 import type { BoardClick, BoardInteractions } from './board-interactions'
 
 export const READ_ONLY_INTERACTIONS: BoardInteractions = {

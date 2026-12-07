@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { EMPTY_GAME_STATE, type GameState, type Step } from './gre-accumulator'
 import { EMPTY_ID_CHAIN } from './gre-id-chain'
-import { type GameObject, type GreTables, type Zone } from './gre-state'
+import type { GameObject, GreTables, Zone } from './gre-tables'
 import { ZoneType } from '../generated/gre'
 import {
   HUMAN_DWELL,

@@ -1,7 +1,7 @@
 import { resolveTo, castSpell } from '../support/gre-actions'
 import { startScenario } from '../support/gre-scenario'
 import type { Page, TestInfo } from '@playwright/test'
-import type { CardView } from '../../src/engine/state/gre-state'
+import type { CardView } from '../../src/engine/state/gre-view-types'
 import { writeFileSync } from 'node:fs'
 import { test as demoTest, readyForVideo } from '../support/demo-test'
 import { checkDeck, expect, test, startPuzzleGame } from '../support/gre-test'

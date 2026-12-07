@@ -119,6 +119,35 @@ export default [
   },
   ...storybook.configs['flat/recommended'],
   {
+    // The UI reads the engine's view surface (view and prompt types, constants, labels), not the
+    // protocol tables, legal-action derivation or view builders behind it.
+    files: [
+      'src/features/**/*.{ts,tsx}',
+      'src/shared/**/*.{ts,tsx}',
+      'src/app/**/*.{ts,tsx}',
+      'src/shell/**/*.{ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@engine/state/gre-tables',
+                '@engine/state/gre-legal-actions',
+                '@engine/state/gre-candidates',
+                '@engine/state/gre-card-view',
+              ],
+              message:
+                'UI code imports the engine view surface (gre-view-types, gre-prompt-types, gre-constants, gre-labels), not protocol internals.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Classic worker scripts. The release joins each worker's parts into one script, so a part
     // names what it takes from another in a `global` comment and what it gives in `exported`,
     // which only the base unused-variable rule reads, and only in scripts.

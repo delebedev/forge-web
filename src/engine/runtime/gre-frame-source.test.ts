@@ -9,12 +9,9 @@ import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import { availableActions, fullGameState, diffGameState } from '../testing/gre-test-frames'
 import { decodeMessage } from '@engine/wire/gre-proto'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
-import {
-  applyGsmToTables,
-  deriveLegalActions,
-  type Action,
-  type CardMeta,
-} from '@engine/state/gre-state'
+import { deriveLegalActions } from '@engine/state/gre-legal-actions'
+import { applyGsmToTables, type Action } from '@engine/state/gre-tables'
+import type { CardMeta } from '@engine/state/gre-view-types'
 import { ActionType, GameStateType, ZoneType } from '@engine/generated/gre'
 import { hasPlayOf } from '@engine/priority/priority-derive'
 

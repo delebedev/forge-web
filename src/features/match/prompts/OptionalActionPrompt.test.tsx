@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { ReactNode } from 'react'
-import type { OptionalActionPromptView } from '@engine/state/gre-state'
+import type { OptionalActionPromptView } from '@engine/state/gre-prompt-types'
 import { OptionalActionPrompt } from './OptionalActionPrompt'
 import { buttons } from './prompt-renderer-test-helpers'
 const view: OptionalActionPromptView = {

@@ -1,4 +1,5 @@
-import type { CardView, BlockersPromptView } from '@engine/state/gre-state'
+import type { BlockersPromptView } from '@engine/state/gre-prompt-types'
+import type { CardView } from '@engine/state/gre-view-types'
 import type { BlockerControls } from '@engine/runtime/prompts/family'
 import {
   ChoiceLabel,

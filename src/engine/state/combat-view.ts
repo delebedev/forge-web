@@ -1,4 +1,4 @@
-import type { CardView } from './gre-state'
+import type { CardView } from './gre-view-types'
 
 export type CombatGroup = {
   attacker: CardView

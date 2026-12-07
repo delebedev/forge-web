@@ -2,7 +2,8 @@ import { viewFor } from '@engine/testing/prompt-test-harness'
 import { promptHarness as harness } from '../../testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { type GreDispatch } from '../gre-dispatch'
-import type { CardMeta, ProtoObject } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { CardMeta } from '@engine/state/gre-view-types'
 
 const group = (msgId = 7): ProtoObject => ({
   type: 11,

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import type { CardFaceView, CardView } from '@engine/state/gre-state'
+import type { CardFaceView, CardView } from '@engine/state/gre-view-types'
 import { parseManaSymbols } from './mana'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from './scryfall'

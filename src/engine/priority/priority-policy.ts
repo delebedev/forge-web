@@ -1,4 +1,4 @@
-import { asArray, asNumber, isRecord } from '@engine/state/gre-state'
+import { asArray, asNumber, isRecord } from '@engine/state/gre-records'
 import type { ProtoObject } from '@engine/wire/gre-proto'
 
 export type StepKey = string

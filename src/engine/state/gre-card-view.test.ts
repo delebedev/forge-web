@@ -1,0 +1,57 @@
+import { expect, test } from 'bun:test'
+import type { GreTables } from './gre-tables'
+import { cardViewForAction } from './gre-card-view'
+import { applyGsmToTables } from './gre-tables'
+import { type CardMeta } from './gre-view-types'
+import { cardsInZone } from './gre-zone-queries'
+import { ActionType, ZoneType } from '../generated/gre'
+
+function emptyTables(): GreTables {
+  return { objects: new Map(), zones: new Map(), players: new Map() }
+}
+
+test('Vehicle inspection keeps printed stats while battlefield stats follow creature state', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [
+      { zoneId: 31, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [100] },
+      { zoneId: 27, type: ZoneType.Stack, objectInstanceIds: [101] },
+      { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [102, 103] },
+    ],
+    gameObjects: [
+      { instanceId: 100, grpId: 10, zoneId: 31, ownerSeatId: 1, cardTypes: [1] },
+      { instanceId: 101, grpId: 10, zoneId: 27, ownerSeatId: 1, cardTypes: [1] },
+      { instanceId: 102, grpId: 10, zoneId: 28, ownerSeatId: 1, cardTypes: [1] },
+      {
+        instanceId: 103,
+        grpId: 10,
+        zoneId: 28,
+        ownerSeatId: 1,
+        cardTypes: [1, 2],
+        power: { value: 6 },
+        toughness: { value: 6 },
+      },
+    ],
+  })
+  const meta = new Map<number, CardMeta>([
+    [
+      10,
+      {
+        grpId: 10,
+        name: 'Test Vehicle',
+        types: 'Artifact',
+        subtypes: 'Vehicle',
+        power: '3',
+        toughness: '3',
+      },
+    ],
+  ])
+  expect(cardsInZone(tables, ZoneType.Hand, 1, [], meta)[0]?.powerToughness).toBe('3/3')
+  expect(cardsInZone(tables, ZoneType.Stack, 1, [], meta)[0]?.powerToughness).toBe('3/3')
+  expect(
+    cardViewForAction({ instanceId: 100, actionType: ActionType.Cast }, tables, meta)
+      ?.powerToughness,
+  ).toBe('3/3')
+  expect(
+    cardsInZone(tables, ZoneType.Battlefield, 1, [], meta).map((card) => card.powerToughness),
+  ).toEqual(['', '6/6'])
+})

@@ -1,4 +1,4 @@
-import type { CardView, MechanicHelp } from '@engine/state/gre-state'
+import type { CardView, MechanicHelp } from '@engine/state/gre-view-types'
 import { CardMechanicHelp } from './CardMechanicHelp'
 import {
   ComposedCardBody,

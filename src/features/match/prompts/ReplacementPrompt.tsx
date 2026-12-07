@@ -1,4 +1,5 @@
-import type { CardView, ReplacementPromptView } from '@engine/state/gre-state'
+import type { ReplacementPromptView } from '@engine/state/gre-prompt-types'
+import type { CardView } from '@engine/state/gre-view-types'
 import type { ReplacementControls } from '@engine/runtime/prompts/family'
 import { ChoiceLabel } from './ChoiceLabel'
 import styles from './PromptDock.module.css'

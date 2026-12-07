@@ -1,5 +1,5 @@
 /** Renders the family draft; all mutations use controls bound to this interaction. */
-import type { GroupPromptView } from '@engine/state/gre-state'
+import type { GroupPromptView } from '@engine/state/gre-prompt-types'
 import type { GroupControls } from '@engine/runtime/prompts/family'
 import { ChoiceLabel } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'

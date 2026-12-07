@@ -1,4 +1,4 @@
-import type { PromptView } from '@engine/state/gre-state'
+import type { PromptView } from '@engine/state/gre-prompt-types'
 import { promptInstruction, promptHeading } from '@engine/state/gre-prompt-view'
 import { castingInstruction } from './casting'
 import { viewFor } from '../../testing/prompt-test-harness'
@@ -11,7 +11,8 @@ import {
   promptHarness,
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
-import type { GreTables, ProtoObject } from '@engine/state/gre-state'
+import type { ProtoObject } from '@engine/state/gre-records'
+import type { GreTables } from '@engine/state/gre-tables'
 test('modal casting response preserves request identities before the next prompt', async () => {
   const sent: { type: string; payload: ProtoObject }[] = []
   const tables: GreTables = {

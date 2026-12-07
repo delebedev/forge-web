@@ -1,4 +1,4 @@
-import { type CardView } from '@engine/state/gre-state'
+import type { CardView } from '@engine/state/gre-view-types'
 import { GameObjectType } from '@engine/generated/gre'
 import type { BoardArrow } from '@engine/state/arrow-view'
 import type { PresentationMotionKind } from '@engine/state/presentation-policy'

@@ -3,7 +3,8 @@ import { lostKeywords } from './effective-keywords'
 import { permanentState } from './permanent-state'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
-import type { CardMeta, GameObject } from './gre-state'
+import type { GameObject } from './gre-tables'
+import type { CardMeta } from './gre-view-types'
 
 const meta: CardMeta = {
   grpId: 100,

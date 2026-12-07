@@ -4,9 +4,9 @@ import {
   asArray,
   asNumber,
   isRecord,
-  type CardView,
   type ProtoObject,
-} from './gre-state'
+} from './gre-records'
+import type { CardView } from './gre-view-types'
 
 const ANNOTATION_ABILITY_WORD_ACTIVE = 39
 const ANNOTATION_DESIGNATION = 45

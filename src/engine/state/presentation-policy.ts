@@ -14,18 +14,10 @@
  *   advancing it — a rollback resync is the usual cause — so there is no
  *   transition to show, and holding one would animate the change backwards.
  */
-import {
-  annotationHasType,
-  asArray,
-  asNumber,
-  cardsInZone,
-  isRecord,
-  objectZoneType,
-  type CardMeta,
-  type CardView,
-  type GreTables,
-  type ProtoObject,
-} from './gre-state'
+import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
+import { objectZoneType, type GreTables } from './gre-tables'
+import type { CardMeta, CardView } from './gre-view-types'
+import { cardsInZone } from './gre-zone-queries'
 import { ZoneType } from '../generated/gre'
 import type { GameState, Step } from './gre-accumulator'
 import { processIdChanges, resolveId, traceBack, type IdChain } from './gre-id-chain'

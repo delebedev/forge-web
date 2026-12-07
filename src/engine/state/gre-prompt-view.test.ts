@@ -5,7 +5,7 @@ import { damageInstruction } from '@engine/runtime/prompts/damage'
 import { searchInstruction } from '@engine/runtime/prompts/search'
 import { describe, expect, it } from 'bun:test'
 import { promptHeading, promptOptionSummaries } from './gre-prompt-view'
-import type { PromptView } from './gre-state'
+import type { PromptView } from './gre-prompt-types'
 
 describe('promptHeading', () => {
   it('uses friendly labels for raw request codes', () => {

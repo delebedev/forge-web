@@ -7,7 +7,7 @@
  * fixture keeps the exact shape the test intends. Type values are the numeric
  * ones `gre-proto.ts` decodes, not protobuf enum names.
  */
-import { type Action, type GameObject, type Zone } from '@engine/state/gre-state'
+import type { Action, GameObject, Zone } from '@engine/state/gre-tables'
 import { GameStateType } from '@engine/generated/gre'
 
 const GRE_MESSAGE_GAME_STATE = 1

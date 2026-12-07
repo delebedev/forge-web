@@ -1,22 +1,17 @@
 import { castingOptionLabel, costChoiceLabel } from './gre-labels'
+import { manaRequirementText } from './gre-labels'
+import { asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
+import { objectGrpId, objectLabel, type GreTables } from './gre-tables'
 import {
   abilityCard,
-  asArray,
-  asNumber,
-  isRecord,
-  objectGrpId,
-  objectLabel,
-  manaRequirementText,
   type AbilityMeta,
   type CardMeta,
   type CastingOptionCandidate,
   type CastingOptionSelectCandidate,
   type PlayerView,
-  type GreTables,
   type ModalOptionCandidate,
-  type ProtoObject,
   type TargetCandidate,
-} from './gre-state'
+} from './gre-view-types'
 import { GameObjectType } from '../generated/gre'
 
 export type OptionalActionPresentation = {

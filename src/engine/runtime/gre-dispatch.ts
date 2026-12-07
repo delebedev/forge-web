@@ -22,14 +22,10 @@ import type {
   FamilyScope,
   PromptResponse,
 } from './prompts/family'
-import {
-  asNumber,
-  isRecord,
-  type CardMeta,
-  type PromptView,
-  type GreTables,
-  type ProtoObject,
-} from '@engine/state/gre-state'
+import type { PromptView } from '@engine/state/gre-prompt-types'
+import { asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import type { GreTables } from '@engine/state/gre-tables'
+import type { CardMeta } from '@engine/state/gre-view-types'
 import { GREMessageType } from '@engine/generated/gre'
 export interface GreDispatchHost {
   sessionGeneration(): number

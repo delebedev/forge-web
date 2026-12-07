@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { OppHandFan } from './OppHandFan'
-import type { CardView } from '@engine/state/gre-state'
+import type { CardView } from '@engine/state/gre-view-types'
 
 test('opponent hand exposes its count without card identities', () => {
   const html = renderToStaticMarkup(<OppHandFan count={12} />)

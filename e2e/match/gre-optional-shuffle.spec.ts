@@ -5,7 +5,7 @@ import { observeGreResponses, readBrowserJournal } from '../support/gre-browser-
 import { startScenario } from '../support/gre-scenario'
 import { authenticateShell, expect } from '../support/gre-test'
 import { enumValue, type ProtoObject } from '../../src/engine/wire/gre-proto'
-import { asArray, asNumber, isRecord } from '../../src/engine/state/gre-state'
+import { asArray, asNumber, isRecord } from '../../src/engine/state/gre-records'
 import { resolveTo } from '../support/gre-actions'
 import { ENGINE_WORKER } from '../support/engine-worker'
 

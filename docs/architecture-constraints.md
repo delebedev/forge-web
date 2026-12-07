@@ -72,6 +72,12 @@ The SEO plugin bundles page sources through the Vite config, which does not
 resolve these aliases. Files it reaches, such as `app/seo.ts` and the pages it
 renders, use relative imports; an alias there breaks `bun run build`.
 
+UI code (`src/features`, `src/shared`, `src/app`, `src/shell`) reads the engine's
+view surface (`gre-view-types`, `gre-prompt-types`, `gre-constants`,
+`gre-labels`). It does not import `gre-tables`, `gre-legal-actions`,
+`gre-candidates` or `gre-card-view` under `engine/state/`; that is enforced by
+`no-restricted-imports` in `eslint.config.js`.
+
 ### C10. Every Mutation Publishes
 
 Every observable GRE mutation publishes through the external-store boundary.

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { SearchPromptView } from '@engine/state/gre-state'
+import type { SearchPromptView } from '@engine/state/gre-prompt-types'
 import { SearchPrompt } from './SearchPrompt'
 import { buttons, describedMarkers } from './prompt-renderer-test-helpers'
 

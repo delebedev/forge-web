@@ -3,15 +3,9 @@
  * Bounds govern submission rather than intermediate moves so players can rebalance
  * piles. Responses preserve request group order and destination descriptors.
  */
-import {
-  asArray,
-  asNumber,
-  isRecord,
-  groupCandidateView,
-  groupSpecView,
-  type GroupPromptView,
-  type ProtoObject,
-} from '@engine/state/gre-state'
+import { groupCandidateView, groupSpecView } from '@engine/state/gre-candidates'
+import type { GroupPromptView } from '@engine/state/gre-prompt-types'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
 
 export function groupPrompt(message: ProtoObject): PromptFamily | null {

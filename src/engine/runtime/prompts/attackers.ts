@@ -1,14 +1,11 @@
-import type { AttackersPromptView } from '@engine/state/gre-state'
+import type { AttackersPromptView } from '@engine/state/gre-prompt-types'
 import {
-  asArray,
-  asNumber,
-  isRecord,
   attackCandidateView,
   attackOptionKey,
   damageRecipientIdentity,
-  objectIsPhasedOut,
-  type ProtoObject,
-} from '@engine/state/gre-state'
+} from '@engine/state/gre-candidates'
+import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import { objectIsPhasedOut } from '@engine/state/gre-tables'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
 
 export function attackersPrompt(message: ProtoObject): PromptFamily | null {

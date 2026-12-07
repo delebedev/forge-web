@@ -1,5 +1,5 @@
 import type { CombatGroup } from '@engine/state/combat-view'
-import type { CardView } from '@engine/state/gre-state'
+import type { CardView } from '@engine/state/gre-view-types'
 import styles from './CombatSummary.module.css'
 
 function combatName(card: CardView): string {

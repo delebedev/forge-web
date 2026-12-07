@@ -12,7 +12,7 @@
  */
 import { greNormalizer, type EnumMiss, type GreNormalizer } from './gre-enum-names'
 import type { GreFrameSink, GreFrameSource } from '@engine/runtime/gre-frame-source'
-import type { CardMeta } from '@engine/state/gre-state'
+import type { CardMeta } from '@engine/state/gre-view-types'
 import { normalizeCardImageUrl } from '@shared/cards/scryfall'
 
 export type TranscriptBundle = {

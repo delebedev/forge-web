@@ -13,7 +13,8 @@
 import { EMPTY_GAME_STATE, applyGsm } from '@engine/state/gre-accumulator'
 import type { GreNormalizer } from '@engine/replay/gre-enum-names'
 import type { TranscriptFrame } from '@engine/replay/gre-transcript'
-import { isRecord, zoneCount } from '@engine/state/gre-state'
+import { isRecord } from '@engine/state/gre-records'
+import { zoneCount } from '@engine/state/gre-zone-queries'
 import { GameObjectType, ZoneType } from '@engine/generated/gre'
 
 /** Stack-occupied stretches, as transport positions (frames applied). */

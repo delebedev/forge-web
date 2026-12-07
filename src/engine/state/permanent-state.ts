@@ -1,17 +1,8 @@
 import { enumName } from '@engine/wire/gre-proto'
 import { GRANTED_KEYWORDS, lostKeywords, reconcileEffectiveKeywords } from './effective-keywords'
-import {
-  annotationHasType,
-  asArray,
-  asNumber,
-  isRecord,
-  type CardCounter,
-  type CardMeta,
-  type CardView,
-  type MechanicHelp,
-  type GameObject,
-  type ProtoObject,
-} from './gre-state'
+import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
+import type { GameObject } from './gre-tables'
+import type { CardCounter, CardMeta, CardView, MechanicHelp } from './gre-view-types'
 
 /** Current persistent rows describe totals and relationships, never event deltas. */
 export function permanentState(
