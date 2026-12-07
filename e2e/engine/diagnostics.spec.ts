@@ -4,6 +4,9 @@ import { writeFile } from 'node:fs/promises'
 import type { TranscriptBundle } from '../../src/engine/replay/gre-transcript'
 import { decodeMessage } from '../../src/engine/wire/gre-proto'
 import { ENGINE_WORKER } from '../support/engine-worker'
+import { guardEngineRuntime, OWN_RUNTIME } from '../support/engine-runtime'
+
+guardEngineRuntime(test)
 
 const OPERATOR_TOKEN = 'forge-web-engine-operator-secret-1234567890'
 
@@ -147,6 +150,10 @@ for (const format of ['Constructed', 'Commander'] as const) {
     page,
   }, info) => {
     test.setTimeout(600_000)
+    if (format === 'Constructed') {
+      // It fails a Wasm game twice, which moves the page's later games to CheerpJ.
+      info.annotations.push({ type: OWN_RUNTIME })
+    }
     page.setDefaultTimeout(30_000)
     await page.addInitScript(() =>
       localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),

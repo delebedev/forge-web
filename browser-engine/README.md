@@ -86,6 +86,13 @@ through the device override, and forcing Wasm without a `wasm` manifest entry
 fails before any browser starts. For example,
 `FORGE_WEB_ENGINE_BROWSER=firefox FORGE_WEB_ENGINE_RUNTIME=cheerpj bun run e2e engine`.
 Without `FORGE_WEB_ENGINE_BROWSER` the journeys keep running in Chrome.
+A journey fails when its page started a worker of the other runtime than the
+one expected: the forced runtime, or Wasm when nothing is forced, the build
+defaults to it and the release ships it. A Wasm start that falls back would
+otherwise pass on CheerpJ. Journeys that choose their own runtime or provoke the
+fallback carry the `@own-runtime` tag (`e2e/support/engine-runtime.ts`). Each
+runtime's failure journeys force their runtime, so both keep that coverage
+whatever the default is.
 `docs/ci.md` describes the manual CI workflow and `docs/local-iteration.md` the
 benchmark.
 

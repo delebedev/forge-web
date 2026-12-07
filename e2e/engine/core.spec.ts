@@ -7,14 +7,16 @@ import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import type { BrowserRelease } from '../../src/engine/worker/browser-release'
 import { ENGINE_WORKER } from '../support/engine-worker'
-import { requestedEngineRuntime } from '../../scripts/lib/engine-qualification'
 import { DEFAULT_ENGINE_RUNTIME } from '../../src/engine/worker/browser-runtime'
+import {
+  guardEngineRuntime,
+  OWN_RUNTIME,
+  recordAnalytics,
+  releaseShipsWasm,
+  useDefaultEngineRuntime,
+} from '../support/engine-runtime'
 
-/**
- * These journeys block or inspect CheerpJ's own files, which a Wasm run never loads: Wasm is
- * forced, or nothing is forced and the build defaults to it (the test browsers pass its probe).
- */
-const wasmRuns = (requestedEngineRuntime() ?? DEFAULT_ENGINE_RUNTIME) === 'wasm'
+guardEngineRuntime(test)
 
 async function authenticate(page: Page): Promise<void> {
   const email = `browser-engine-${Date.now()}@example.test`
@@ -219,75 +221,138 @@ test('an initializing browser game can be cancelled without leaving a stale matc
   releaseRequest?.()
 })
 
-for (const fault of ['release', 'runtime', 'worker'] as const) {
-  test(`a blocked ${fault} offers a retry`, async ({ page, context }, info) => {
-    test.skip(
-      wasmRuns && fault === 'runtime',
-      'Blocks the CheerpJ loader, which Wasm does not load; Wasm counterpart not yet written: a blocked module or loader',
-    )
-    test.skip(
-      wasmRuns && fault === 'worker',
-      'Blocks engine-worker.js, which Wasm does not load; Wasm counterpart not yet written: a blocked engine-wasm-worker.js',
-    )
-    await authenticate(page)
-    if (fault === 'release') {
-      await context.route('**/browser-engine/release.json', (route) =>
-        route.fulfill({ status: 503 }),
-      )
-    }
-    if (fault === 'runtime') {
-      await context.route('https://cjrtnc.leaningtech.com/4.3/loader.js', (route) =>
-        route.abort('blockedbyclient'),
-      )
-    }
-    if (fault === 'worker') {
-      const manifest = (await (
-        await page.request.get('/browser-engine/release.json')
-      ).json()) as BrowserRelease
-      const worker = manifest.assets.find((asset) => asset.path === 'web/engine-worker.js')!
-      await context.route(`**${worker.url}`, (route) => route.abort('blockedbyclient'))
-    }
-    await page.goto('/play/game?traffic=smoke')
-    await startBrowserGame(page)
-    await expect(page.getByRole('button', { name: 'Retry in browser', exact: true })).toBeVisible({
-      timeout: 240_000,
-    })
-    await expect(page.getByRole('alert')).toContainText('could not start')
-    await page.screenshot({ path: info.outputPath(`${fault}-failure.png`) })
+test('a blocked release offers a retry', async ({ page, context }, info) => {
+  await authenticate(page)
+  await context.route('**/browser-engine/release.json', (route) => route.fulfill({ status: 503 }))
+  await page.goto('/play/game?traffic=smoke')
+  await startBrowserGame(page)
+  await expectRetry(page)
+  await page.screenshot({ path: info.outputPath('release-failure.png') })
+})
+
+async function expectRetry(page: Page): Promise<void> {
+  await expect(page.getByRole('button', { name: 'Retry in browser', exact: true })).toBeVisible({
+    timeout: 240_000,
   })
+  await expect(page.getByRole('alert')).toContainText('could not start')
 }
 
-test('browser worker and release assets bypass stale cached URLs', async ({ page, context }) => {
-  test.skip(
-    wasmRuns,
-    'Checks CheerpJ worker and preload addresses; Wasm counterpart not yet written: stale cached module addresses',
-  )
-  await authenticate(page)
-  await context.route('https://cjrtnc.leaningtech.com/4.3/loader.js', (route) =>
-    route.fulfill({ contentType: 'application/javascript', body: '' }),
-  )
-  const requests: string[] = []
-  context.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/browser-engine/')) {
-      requests.push(request.url())
-    }
-  })
+async function releaseAsset(page: Page, path: string) {
   const manifest = (await (
     await page.request.get('/browser-engine/release.json')
   ).json()) as BrowserRelease
-  await page.goto('/play/game?traffic=smoke')
-  await startBrowserGame(page)
-  await expect
-    .poll(() => requests.some((url) => new URL(url).pathname.endsWith('/runtime-preload.json')), {
-      timeout: 30_000,
+  return manifest.assets.find((asset) => asset.path === path)!
+}
+
+// CheerpJ's failure paths, with CheerpJ forced whatever the build's default.
+for (const fault of ['runtime', 'worker'] as const) {
+  test(
+    `CheerpJ: a blocked ${fault} offers a retry`,
+    { tag: OWN_RUNTIME },
+    async ({ page, context }, info) => {
+      await authenticate(page)
+      if (fault === 'runtime') {
+        await context.route('https://cjrtnc.leaningtech.com/4.3/loader.js', (route) =>
+          route.abort('blockedbyclient'),
+        )
+      } else {
+        const worker = await releaseAsset(page, 'web/engine-worker.js')
+        await context.route(`**${worker.url}`, (route) => route.abort('blockedbyclient'))
+      }
+      await page.goto('/play/game?traffic=smoke&engine-runtime=cheerpj')
+      await startBrowserGame(page)
+      await expectRetry(page)
+      await page.screenshot({ path: info.outputPath(`cheerpj-${fault}-failure.png`) })
+    },
+  )
+}
+
+test(
+  'CheerpJ: worker and release assets bypass stale cached URLs',
+  { tag: OWN_RUNTIME },
+  async ({ page, context }) => {
+    await authenticate(page)
+    await context.route('https://cjrtnc.leaningtech.com/4.3/loader.js', (route) =>
+      route.fulfill({ contentType: 'application/javascript', body: '' }),
+    )
+    const requests: string[] = []
+    context.on('request', (request) => {
+      if (new URL(request.url()).pathname.startsWith('/browser-engine/')) {
+        requests.push(request.url())
+      }
     })
-    .toBe(true)
-  for (const path of ['web/engine-worker.js', 'web/runtime-preload.json']) {
-    const asset = manifest.assets.find((asset) => asset.path === path)!
-    expect(asset.url).toContain(`/objects/${asset.sha256}/`)
-    expect(requests.some((url) => new URL(url).pathname === asset.url)).toBe(true)
-  }
-})
+    const manifest = (await (
+      await page.request.get('/browser-engine/release.json')
+    ).json()) as BrowserRelease
+    await page.goto('/play/game?traffic=smoke&engine-runtime=cheerpj')
+    await startBrowserGame(page)
+    await expect
+      .poll(() => requests.some((url) => new URL(url).pathname.endsWith('/runtime-preload.json')), {
+        timeout: 30_000,
+      })
+      .toBe(true)
+    for (const path of ['web/engine-worker.js', 'web/runtime-preload.json']) {
+      const asset = manifest.assets.find((asset) => asset.path === path)!
+      expect(asset.url).toContain(`/objects/${asset.sha256}/`)
+      expect(requests.some((url) => new URL(url).pathname === asset.url)).toBe(true)
+    }
+  },
+)
+
+/**
+ * Wasm's failure paths. Forced, the failure shows with a retry. As the build's default, the start
+ * falls back to CheerpJ, reports `engine-runtime-fallback` and plays.
+ */
+const WASM_FAULTS = {
+  // The module's bytes do not match the release.
+  'a corrupt module': async (page: Page) => {
+    const module = await releaseAsset(page, 'wasm/engine-wasm.wasm.gz')
+    await page
+      .context()
+      .route(`**${module.url}`, (route) => route.fulfill({ body: Buffer.alloc(module.bytes, 7) }))
+  },
+  'a blocked Wasm worker': async (page: Page) => {
+    const worker = await releaseAsset(page, 'web/engine-wasm-worker.js')
+    await page.context().route(`**${worker.url}`, (route) => route.abort('blockedbyclient'))
+  },
+  // A tab that kept an older release's addresses after its files were removed.
+  'a stale module address': async (page: Page) => {
+    const module = await releaseAsset(page, 'wasm/engine-wasm.wasm.gz')
+    await page.context().route(`**${module.url}`, (route) => route.fulfill({ status: 404 }))
+  },
+} as const
+
+for (const [fault, inject] of Object.entries(WASM_FAULTS)) {
+  test(`Wasm forced: ${fault} offers a retry`, { tag: OWN_RUNTIME }, async ({ page }, info) => {
+    test.skip(!releaseShipsWasm(), 'The release has no Wasm runtime')
+    await authenticate(page)
+    await inject(page)
+    const workers: string[] = []
+    page.on('worker', (worker) => workers.push(worker.url()))
+    await page.goto('/play/game?traffic=smoke&engine-runtime=wasm')
+    await startBrowserGame(page)
+    await expectRetry(page)
+    expect(workers.filter((url) => /\/engine-worker\.js/.test(url))).toEqual([])
+    await page.screenshot({ path: info.outputPath(`wasm-${fault.replaceAll(' ', '-')}.png`) })
+  })
+
+  test(`Wasm default: ${fault} falls back to CheerpJ`, { tag: OWN_RUNTIME }, async ({ page }) => {
+    test.skip(!releaseShipsWasm(), 'The release has no Wasm runtime')
+    test.skip(DEFAULT_ENGINE_RUNTIME !== 'wasm', 'The build does not default to Wasm')
+    await authenticate(page)
+    await useDefaultEngineRuntime(page)
+    const events = await recordAnalytics(page)
+    await inject(page)
+    const workers: string[] = []
+    page.on('worker', (worker) => workers.push(worker.url()))
+    await page.goto('/play/game?traffic=smoke')
+    await startBrowserGame(page)
+    await waitForBoard(page)
+    expect(await events()).toContain('engine-runtime-fallback')
+    expect(workers.some((url) => /\/engine-worker\.js/.test(url))).toBe(true)
+    await expect(page.getByRole('alert')).toBeHidden()
+  })
+}
 
 test('background suspension survives and refresh offers a fresh local match', async ({
   page,
