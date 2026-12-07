@@ -19,13 +19,12 @@ from typing import Iterable
 # printing under the prefixed name.
 REBALANCED_NAME_PREFIX = "A-"
 
+# Forge's catalog start-up looks formats up by name (Standard, Pioneer, Modern,
+# Commander, Oathbreaker, Brawl, Duel Commander), all from these two directories.
+# Shipping the directories whole keeps a Forge update that reads one more format working.
+FORMAT_DIRECTORIES = ("formats/Sanctioned", "formats/Casual")
+
 RESOURCE_FILES = (
-    "formats/Sanctioned/Standard.txt",
-    "formats/Sanctioned/Pioneer.txt",
-    "formats/Sanctioned/Modern.txt",
-    "formats/Casual/Commander.txt",
-    "formats/Casual/Oathbreaker.txt",
-    "formats/Casual/Brawl.txt",
     "lists/TypeLists.txt",
     "lists/NonStackingKWList.txt",
     "languages/en-US.properties",
@@ -139,7 +138,9 @@ def main() -> None:
         (f"res/draft/rankings/{code.lower()}.rnk", (forge_res / "draft/rankings" / f"{code.lower()}.rnk").read_bytes())
         for code in LIMITED_SETS
     )
-    for directory, pattern in (("ai", "*.ai"), ("editions", "*.txt"), ("blockdata", "*.txt"), ("tokenscripts", "*.txt")):
+    directories = [("ai", "*.ai"), ("editions", "*.txt"), ("blockdata", "*.txt"), ("tokenscripts", "*.txt")]
+    directories += [(directory, "*.txt") for directory in FORMAT_DIRECTORIES]
+    for directory, pattern in directories:
         root = forge_res / directory
         entries.extend(
             (f"res/{directory}/{path.relative_to(root).as_posix()}", path.read_bytes())
