@@ -312,7 +312,7 @@ jobs:
         with:
           node-version: 26
       - name: Wasm parity gate
-        run: python3 scripts/ci/ci-measure.py wasm-parity bash -eo pipefail -c 'python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine catalogIndex cardIndex wasmParity -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process'
+        run: python3 scripts/ci/ci-measure.py wasm-parity bash -eo pipefail -c 'python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine catalogIndex wasmParity -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process'
       - name: Stop build JVMs
         if: always()
         timeout-minutes: 1
