@@ -190,15 +190,27 @@ test('a browser without required APIs shows an honest retry', async ({ page }) =
     Object.defineProperty(window, 'Worker', { value: undefined, configurable: true }),
   )
   await authenticate(page)
+  // Hold the deck library so its own loading status shows beside the availability message.
+  let releaseDecks = () => {}
+  const decksHeld = new Promise<void>((resolve) => (releaseDecks = resolve))
+  await page.route(/\/api\/decks\?/, async (route) => {
+    await decksHeld
+    await route.continue()
+  })
   await page.goto('/play/game?traffic=smoke')
   await expect(
     page.getByRole('button', { name: 'Browser unavailable', exact: true }),
   ).toBeDisabled()
-  await expect(page.getByRole('status')).toContainText('Web Workers are unavailable')
-  await page.getByRole('button', { name: 'Check browser again', exact: true }).click()
+  await expect(page.getByRole('status').getByText('Loading your decks…')).toBeVisible()
+  const availability = page.getByRole('status').filter({ hasText: 'Web Workers are unavailable' })
+  await expect(availability).toBeVisible()
+  releaseDecks()
+  await expect(page.getByText('Loading your decks…')).toBeHidden()
+  await availability.getByRole('button', { name: 'Check browser again', exact: true }).click()
   await expect(
     page.getByRole('button', { name: 'Browser unavailable', exact: true }),
   ).toBeDisabled()
+  await expect(availability).toBeVisible()
 })
 
 test('an initializing browser game can be cancelled without leaving a stale match', async ({
