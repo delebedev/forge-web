@@ -46,6 +46,27 @@ test('only abortable SelectN prompts show action cancellation', () => {
   expect(required).not.toContain('>Cancel</button>')
 })
 
+test('a selection with an automatic action shows it only when it is offered', () => {
+  const view: SelectionPromptView = {
+    interactionKey: 22,
+    kind: 'selectN',
+    message: 'Order your triggered abilities',
+    canSubmit: false,
+    selectNCandidates: [],
+  }
+  const offered = renderToStaticMarkup(
+    <SelectionPrompt
+      cards={[]}
+      view={{ ...view, automaticAction: 'Let the game order them' }}
+      controls={{ ...controls, automatic: async () => true }}
+    />,
+  )
+  const plain = renderToStaticMarkup(<SelectionPrompt cards={[]} view={view} controls={controls} />)
+
+  expect(offered).toContain('>Let the game order them</button>')
+  expect(plain).not.toContain('Let the game order them')
+})
+
 test('weighted selections expose each candidate contribution', () => {
   const prompt: SelectionPromptView = {
     interactionKey: 13,

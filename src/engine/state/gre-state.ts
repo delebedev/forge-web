@@ -462,6 +462,8 @@ export type SelectionPromptView = PromptPresentation & {
   minSelect?: number
   maxSelect?: number
   canCancel?: boolean
+  /** Label of an action that answers by letting the game decide, sent through `automatic`. */
+  automaticAction?: string
 }
 
 export type CastingPromptView = PromptPresentation & {

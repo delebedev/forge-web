@@ -3,18 +3,24 @@ import type { SelectionPromptView } from '@engine/state/gre-state'
 import {
   asArray,
   asNumber,
+  GAME_OBJECT_TYPE_ABILITY,
   isRecord,
   selectNCandidateView,
   zoneTypeLabel,
+  type CardMeta,
   type GreTables,
   type ProtoObject,
 } from '@engine/state/gre-state'
 import { selectNListType } from '@engine/state/gre-view'
 import type { PromptFamily } from './family'
 
+const ID_TYPE_INSTANCE_ID = 1
 const ID_TYPE_PROMPT_PARAMETER_INDEX = 2
 const ID_TYPE_ZONE_INSTANCE_ID = 3
 const SELECT_ZONES_TO_SEARCH_PROMPT = 111
+const SELECTION_CONTEXT_TRIGGERED_ABILITY = 4
+const OPTION_CONTEXT_STACKING = 3
+const ORDER_ARBITRARY_ONCE = 2
 const PARAMETER_TYPE_NONLOCALIZED_STRING = 1
 const ALLOW_CANCEL_ABORT = 2
 const UNBOUNDED_MIN_WEIGHT = -2_147_483_648
@@ -45,6 +51,12 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
   const staticList = asNumber(req['staticList'])
   const named = listType === 2 && asNumber(req['idType']) === ID_TYPE_PROMPT_PARAMETER_INDEX
   const zones = listType === 2 && asNumber(req['idType']) === ID_TYPE_ZONE_INSTANCE_ID
+  // Ordering simultaneous triggers: one pick at a time, each going onto the stack next.
+  const triggerOrder =
+    !cost &&
+    asNumber(req['context']) === SELECTION_CONTEXT_TRIGGERED_ABILITY &&
+    asNumber(req['optionContext']) === OPTION_CONTEXT_STACKING &&
+    asNumber(req['idType']) === ID_TYPE_INSTANCE_ID
   const outerPrompt = isRecord(message['prompt']) ? asNumber(message['prompt']['promptId']) : 0
   const parameters = isRecord(req['prompt']) ? asArray(req['prompt']['parameters']) : []
   const rawIds = asArray(req['ids'])
@@ -61,7 +73,9 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
       ? entries
       : openStaticChoiceIds(staticList).map((id) => ({ id, weight: undefined }))
   const offered = new Set(domain.map(({ id }) => id))
-  const bounds = selectionBounds(req, weighted)
+  const bounds = triggerOrder
+    ? selectionBounds({ minSel: 1, maxSel: 1 }, false)
+    : selectionBounds(req, weighted)
   const selected = new Set<number>()
   const facts = () =>
     selectionFacts(
@@ -81,15 +95,18 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
       const view: SelectionPromptView = {
         kind: 'selectN',
         interactionKey,
-        message: zones
-          ? outerPrompt === SELECT_ZONES_TO_SEARCH_PROMPT
-            ? 'Choose zones to search'
-            : 'Choose zones'
-          : `${isCost ? 'PayCostsReq' : 'SelectNReq'} (${selected.size}/${maxSel || minSel} selected)`,
-        minSelect: minSel,
-        maxSelect: maxSel,
+        message: triggerOrder
+          ? 'Order your triggered abilities'
+          : zones
+            ? outerPrompt === SELECT_ZONES_TO_SEARCH_PROMPT
+              ? 'Choose zones to search'
+              : 'Choose zones'
+            : `${isCost ? 'PayCostsReq' : 'SelectNReq'} (${selected.size}/${maxSel || minSel} selected)`,
+        minSelect: triggerOrder ? 1 : minSel,
+        maxSelect: triggerOrder ? 1 : maxSel,
         canSubmit: valid(),
         canCancel,
+        ...(triggerOrder && { automaticAction: 'Let the game order them' }),
         selectNCandidates: domain.map(({ id, weight }) => {
           const parameter = parameters[id - 1]
           const label =
@@ -98,8 +115,17 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
             typeof parameter['stringValue'] === 'string'
               ? parameter['stringValue']
               : `Option ${id}`
-          const candidate =
-            zones || named
+          const candidate = triggerOrder
+            ? {
+                interactionKey,
+                instanceId: id,
+                grpId: 0,
+                name: pendingAbilityLabel(id, tables, cardMeta),
+                zoneType: 0,
+                selected: selected.has(id),
+                staticChoice: true,
+              }
+            : zones || named
               ? {
                   interactionKey,
                   instanceId: id,
@@ -122,7 +148,12 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
           return weight == null ? candidate : { ...candidate, weight }
         }),
       }
-      return { ...view, instruction: selectionInstruction(view, bounds) }
+      return {
+        ...view,
+        instruction: triggerOrder
+          ? 'Choose the ability to put on the stack next. It resolves after the abilities still to be ordered.'
+          : selectionInstruction(view, bounds),
+      }
     },
     bind(view, scope) {
       if (view.kind !== 'selectN') {
@@ -143,7 +174,7 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
               if (selected.has(candidate.instanceId)) {
                 selected.delete(candidate.instanceId)
               } else {
-                if (maxSel <= 1) {
+                if (maxSel <= 1 || triggerOrder) {
                   selected.clear()
                 }
                 selected.add(candidate.instanceId)
@@ -169,10 +200,34 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
                 : { type: 'SelectNresp', payload: { selectNResp: { ids } } }
             }),
           cancel: () => scope.cancel(() => canCancel),
+          ...(triggerOrder && {
+            automatic: () =>
+              scope.submit(() => ({
+                type: 'SelectNresp',
+                payload: { selectNResp: { ids: [0], useArbitrary: ORDER_ARBITRARY_ONCE } },
+              })),
+          }),
         },
       }
     },
   }
+}
+
+/** A triggered ability waiting to be ordered, named by its source card and the ability's text. */
+function pendingAbilityLabel(
+  instanceId: number,
+  tables: GreTables,
+  cardMeta: Map<number, CardMeta>,
+): string {
+  const ability = tables.objects.get(instanceId)
+  const source =
+    ability?.type === GAME_OBJECT_TYPE_ABILITY
+      ? tables.objects.get(ability.parentId ?? 0)
+      : undefined
+  const sourceMeta = cardMeta.get(source?.grpId ?? 0)
+  const name = sourceMeta?.name ?? 'Triggered ability'
+  const text = sourceMeta?.abilities?.[ability?.grpId ?? 0]?.text
+  return text ? `${name} — ${text}` : name
 }
 
 /** A zone offered by ID, named by its type, with its owner when it is not the viewer's. */

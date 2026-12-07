@@ -120,6 +120,7 @@ export type SelectionControls = {
   toggle(candidate: SelectNCandidate): boolean
   submit(): Promise<boolean>
   cancel(): Promise<boolean>
+  automatic?(): Promise<boolean>
 }
 export type CastingControls = {
   chooseCastingOption(option: CastingOptionCandidate): Promise<boolean>
