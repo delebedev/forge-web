@@ -51,12 +51,16 @@ for (const game of games) {
   let outcome: string
   let frames: string[] = []
   try {
+    // A puzzle row names its .pzl file (relative to the decks directory) in the first deck column.
+    const puzzle = game.gameType === 'puzzle'
     const run = await playGame(node, {
-      deck1: readFileSync(path.join(values.decks!, game.deck1), 'utf8'),
-      deck2: readFileSync(path.join(values.decks!, game.deck2), 'utf8'),
+      deck1: puzzle ? '' : readFileSync(path.join(values.decks!, game.deck1), 'utf8'),
+      deck2: puzzle ? '' : readFileSync(path.join(values.decks!, game.deck2), 'utf8'),
+      puzzleId: puzzle ? game.name : '',
+      puzzleText: puzzle ? readFileSync(path.join(values.decks!, game.deck1), 'utf8') : '',
       seed: game.seed,
       matchId: `parity-${game.name}`,
-      gameType: game.gameType as 'ai-vs-ai' | 'constructed',
+      gameType: game.gameType as 'ai-vs-ai' | 'constructed' | 'puzzle',
       inputs,
       aiTimeoutSeconds: AI_LIMIT_SECONDS,
       stallMs: 600_000,
@@ -87,10 +91,16 @@ for (const game of games) {
   writeFileSync(path.join(out, `${game.name}.frames`), frames.join('\n'))
   writeFileSync(path.join(out, `${game.name}.outcome`), `${outcome}\n`)
 }
-// Must match WasmParity.kt: one sealed pool and one whole draft, picking each pack's first card.
+// Must match WasmParity.kt: each puzzle's validation, one sealed pool and one whole draft, picking each pack's
+// first card.
 const limitedStarted = performance.now()
 const limited: string[] = []
 const catalogVersion = node.catalogVersion
+for (const game of games.filter((game) => game.gameType === 'puzzle')) {
+  limited.push(
+    await node.engine.validatePuzzle(readFileSync(path.join(values.decks!, game.deck1), 'utf8')),
+  )
+}
 limited.push(await node.engine.sealed(JSON.stringify({ set: 'FDN', seed: 7, catalogVersion })))
 const picks: string[] = []
 const draftRequest = () => JSON.stringify({ set: 'FDN', seed: 11, picks, catalogVersion })

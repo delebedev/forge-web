@@ -44,6 +44,7 @@ export interface WasmEngine {
   draft(request: string): Promise<string>
   draftComplete(request: string): Promise<string>
   sealed(request: string): Promise<string>
+  validatePuzzle(text: string): Promise<string>
 }
 
 type TeaVMGlobal = {
@@ -144,8 +145,11 @@ export interface GameSpec {
   deck2: string
   seed: number
   matchId: string
-  /** `ai-vs-ai` needs no inputs beyond the bootstrap; `constructed` replays `inputs` for seat 1. */
-  gameType: 'ai-vs-ai' | 'constructed'
+  /** `ai-vs-ai` needs no inputs beyond the bootstrap; `constructed` and `puzzle` replay `inputs` for seat 1. */
+  gameType: 'ai-vs-ai' | 'constructed' | 'puzzle'
+  /** For `puzzle`: its id and text (the decks are then empty). */
+  puzzleId?: string
+  puzzleText?: string
   inputs?: GameInput[]
   aiTimeoutSeconds: number
   /** Fail the game when no frame arrives for this long. */
@@ -303,8 +307,8 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     spec.seed,
     spec.matchId,
     spec.gameType,
-    '',
-    '',
+    spec.puzzleId ?? '',
+    spec.puzzleText ?? '',
     spec.aiTimeoutSeconds,
   )
   if (!response || response.includes('deckRejected')) {

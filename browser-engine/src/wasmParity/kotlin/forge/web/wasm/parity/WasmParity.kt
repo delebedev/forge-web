@@ -65,7 +65,7 @@ fun readGames(file: File): List<ParityGame> =
         .filter { it.isNotEmpty() && !it.startsWith("#") }
         .map { line ->
             val (name, seed, deck1, deck2, type) = line.split('\t')
-            require(type == "ai-vs-ai" || type == "constructed") { "unknown game type in $line" }
+            require(type in setOf("ai-vs-ai", "constructed", "puzzle")) { "unknown game type in $line" }
             ParityGame(name, seed.toInt(), deck1, deck2, type)
         }
 
@@ -94,15 +94,17 @@ private fun record(
         val started = System.currentTimeMillis()
         frames.reset()
         val matchId = "parity-${game.name}"
+        // A puzzle row names its .pzl file (relative to the decks directory) in the first deck column.
+        val puzzle = game.gameType == "puzzle"
         val response =
             BrowserRuntime.startWithAiLimit(
-                File(decks, game.deck1).readText(),
-                File(decks, game.deck2).readText(),
+                if (puzzle) "" else File(decks, game.deck1).readText(),
+                if (puzzle) "" else File(decks, game.deck2).readText(),
                 game.seed,
                 matchId,
                 game.gameType,
-                "",
-                "",
+                if (puzzle) game.name else "",
+                if (puzzle) File(decks, game.deck1).readText() else "",
                 AI_LIMIT_SECONDS,
             )
         check(response.isNotEmpty() && "deckRejected" !in response) { "${game.name}: start failed: $response" }
@@ -116,7 +118,7 @@ private fun record(
         send(authenticate())
         send(connect(matchId))
         var outcome = "completed"
-        val seat = if (game.gameType == "constructed") Seat() else null
+        val seat = if (game.gameType != "ai-vs-ai") Seat() else null
         var answers = 0
         while (true) {
             var reply: ClientToGREMessage? = null
@@ -142,20 +144,25 @@ private fun record(
         check(outcome == "completed") { "${game.name}: $outcome" }
     }
     val started = System.currentTimeMillis()
-    File(out, "limited.txt").writeText(limited(catalogVersion))
+    val puzzles = readGames(gamesFile).filter { it.gameType == "puzzle" }.map { File(decks, it.deck1).readText() }
+    File(out, "limited.txt").writeText(limited(catalogVersion, puzzles))
     println("jvm limited: ${System.currentTimeMillis() - started} ms")
     // After the games: the canary loads every card to fold their names.
     File(out, "canary.txt").writeText(SemanticsCanary.report())
 }
 
-// Must match wasm-parity.ts: one sealed pool and one whole draft, picking each pack's first card.
+// Must match wasm-parity.ts: each puzzle's validation, one sealed pool and one whole draft, picking each pack's first card.
 private const val LIMITED_SET = "FDN"
 private const val SEALED_SEED = 7L
 private const val DRAFT_SEED = 11L
 
 /** Every answer of the limited exports, one per line, as the product asks for them. */
-private fun limited(catalogVersion: String): String {
+private fun limited(
+    catalogVersion: String,
+    puzzles: List<String>,
+): String {
     val out = StringBuilder()
+    for (text in puzzles) out.append(BrowserRuntime.validatePuzzle(text)).append('\n')
     out.append(BrowserRuntime.sealed("""{"set":"$LIMITED_SET","seed":$SEALED_SEED,"catalogVersion":"$catalogVersion"}""")).append('\n')
     val picks = mutableListOf<String>()
 
@@ -316,7 +323,7 @@ private fun compare(
     val jvmLimited = File(jvm, "limited.txt").readText()
     val wasmLimited = File(wasm, "limited.txt").takeIf { it.exists() }?.readText() ?: ""
     if (jvmLimited == wasmLimited) {
-        println("limited: identical, sealed pool and ${jvmLimited.lines().count { it.isNotBlank() } - 2} draft answers")
+        println("limited: identical, ${jvmLimited.lines().count { it.isNotBlank() }} answers (puzzle validations, sealed pool, draft)")
     } else {
         same = false
         val first = jvmLimited.lines().zip(wasmLimited.lines()).indexOfFirst { (a, b) -> a != b }

@@ -1,5 +1,6 @@
 # The Wasm parity gate's game matrix: name, seed, deck 1, deck 2 (files in leyline/data/decks), game type.
 # ai-vs-ai: Forge AI on both seats. constructed: Leyline's scripted seat plays seat 1 through receive.
+# puzzle: the first deck column names a .pzl file (relative to the decks directory); the scripted seat plays seat 1.
 # Forge keeps a Room card's locked doors in a HashSet, so when a scripted seat is offered both door casts the
 # JVM orders them differently from run to run. Seeds here avoid that; a game that differs only there is that bug.
 # Games run in this order in one engine on each side, so a game may depend on the ones before it.
@@ -27,3 +28,5 @@ human-tokens-vs-momo	2009	26-05-09-mono-w-tokens-max-florian-l-844019.txt	26-05-
 human-lands-vs-sultai	2010	User MonoG Lands.txt	26-05-30-sultai-control-remycloyd-853276.txt	constructed
 human-jund-vs-uw	2011	26-03-31-jund-control-predrag133-829065.txt	26-06-08-uw-control-taldoitalo-856937.txt	constructed
 human-curve-vs-spellementals	2012	mono-g-curve.txt	26-05-30-izzet-spellementals-brendan-moon-853242.txt	constructed
+puzzle-goblin-trailblazer	3001	../../../e2e/fixtures/inspection-goblin-trailblazer.pzl	-	puzzle
+puzzle-catalog-combat	3002	../../../e2e/fixtures/catalog-combat.pzl	-	puzzle

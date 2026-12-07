@@ -26,5 +26,11 @@ public class ForgeReflection extends SimpleReflectionPolicy {
         selectPackage("leyline", true).reflectableMethods(withAnnotation("com.google.common.eventbus.Subscribe"));
         // Forge Web: BrowserPrintSheets installs lazily built print sheets into StaticData (sealed and draft).
         selectClass("forge.StaticData").reflectableFields(namedEither("printSheets", "blockDataFolder"));
+        // Leyline: puzzles start through GameState.applyGameOnThread; the copilot snapshot reads and writes these.
+        selectClass("forge.game.GameState").reflectableMethods(named("applyGameOnThread")).reflectableFields(named("idToCard"));
+        selectClass("forge.game.zone.Zone").reflectableFields(namedEither("cardsAddedThisTurn", "enteredFromThisTurn"));
+        selectClass("forge.game.player.Player").reflectableFields(named("life"));
+        selectClass("forge.game.player.PlayerView").reflectableMethods(named("updateLife"));
+        selectClass("forge.game.zone.MagicStack").reflectableFields(named("stack"));
     }
 }
