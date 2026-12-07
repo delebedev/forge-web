@@ -42,7 +42,8 @@
     "e2e/match/gre-lost-keywords.spec.ts",
     "e2e/match/gre-hand-reach.spec.ts",
     "e2e/match/gre-phone-layout.spec.ts",
-    "e2e/match/gre-route-history.spec.ts"
+    "e2e/match/gre-route-history.spec.ts",
+    "e2e/match/gre-page-translation.spec.ts"
   ],
   "catalog": ["e2e/engine/forge-catalog.spec.ts"],
   "transport": [
