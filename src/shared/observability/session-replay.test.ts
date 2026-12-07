@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it } from 'bun:test'
 import {
   appendSessionReplayScript,
   sampledForReplay,
+  sessionReplayInputs,
   shouldLoadSessionReplay,
 } from './session-replay'
 
@@ -83,3 +84,32 @@ describe('session replay policy', () => {
 })
 
 const WEBSITE_ID_FOR_TEST = '6848b600-243c-4cda-aca4-efdd3ea9ec1e'
+
+describe('session replay inputs', () => {
+  const original = globalThis.window
+
+  afterEach(() => {
+    globalThis.window = original
+  })
+
+  function page(href: string, stored: Record<string, string> = {}) {
+    const url = new URL(href)
+    const storage = new Map(Object.entries(stored))
+    globalThis.window = {
+      location: { href, hostname: url.hostname, pathname: url.pathname },
+      sessionStorage: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => storage.set(key, value),
+      },
+    } as unknown as Window & typeof globalThis
+  }
+
+  it('reads a smoke landing and the stored smoke flag as smoke traffic', () => {
+    page('https://forgeweb.app/play/game?traffic=smoke')
+    expect(sessionReplayInputs()?.smoke).toBe(true)
+    page('https://forgeweb.app/play/game', { 'forgeweb:telemetry:test': 'true' })
+    expect(sessionReplayInputs()?.smoke).toBe(true)
+    page('https://forgeweb.app/play/game')
+    expect(sessionReplayInputs()?.smoke).toBe(false)
+  })
+})

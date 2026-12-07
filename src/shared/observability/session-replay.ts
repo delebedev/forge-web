@@ -67,6 +67,25 @@ export function appendSessionReplayScript(target: Document): boolean {
   return true
 }
 
+/** The page facts the policy reads; null when session storage is unavailable. */
+export function sessionReplayInputs(): Omit<
+  Parameters<typeof shouldLoadSessionReplay>[0],
+  'production'
+> | null {
+  try {
+    void window.sessionStorage
+  } catch {
+    return null
+  }
+  return {
+    hostname: window.location.hostname,
+    pathname: window.location.pathname,
+    smoke: analyticsTraffic() === 'smoke',
+    authenticated,
+    sampled: sampledForReplay(window.sessionStorage),
+  }
+}
+
 export function considerSessionReplay(): void {
   if (requested || typeof window === 'undefined' || typeof document === 'undefined') {
     return
@@ -74,20 +93,10 @@ export function considerSessionReplay(): void {
   if (!window.location) {
     return
   }
-  try {
-    void window.sessionStorage
-  } catch {
-    return
-  }
+  const inputs = sessionReplayInputs()
   if (
-    !shouldLoadSessionReplay({
-      production: import.meta.env.PROD,
-      hostname: window.location.hostname,
-      pathname: window.location.pathname,
-      smoke: analyticsTraffic() === 'smoke',
-      authenticated,
-      sampled: sampledForReplay(window.sessionStorage),
-    })
+    inputs === null ||
+    !shouldLoadSessionReplay({ production: import.meta.env.PROD, ...inputs })
   ) {
     return
   }

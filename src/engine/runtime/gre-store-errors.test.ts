@@ -112,7 +112,6 @@ test('reporting context carries the active match builds and disappears on retire
   expect(store.reportingContext()).toEqual({
     match_id: 'synthetic-match',
     execution: 'browser',
-    backend_release: undefined,
     frontend_build: 'frontend-test',
     engine_build: 'engine-test',
   })

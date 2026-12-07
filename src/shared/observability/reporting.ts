@@ -57,7 +57,6 @@ export interface ReportingMatchContext {
   frontend_build?: string
   engine_build?: string
   engine_runtime?: string
-  backend_release?: string
   replay_state?: string
   replay_ack_seq?: number
   replay_failure?: string
@@ -73,7 +72,6 @@ export function setReportingContext(context: ReportingMatchContext | undefined):
       frontend_build: context?.frontend_build,
       engine_build: context?.engine_build,
       engine_runtime: context?.engine_runtime,
-      backend_release: context?.backend_release,
       replay_state: context?.replay_state,
       replay_ack_seq: context?.replay_ack_seq,
       replay_failure: context?.replay_failure,
@@ -121,7 +119,6 @@ export function reportDiagnostic(
         scope.setTags({
           engine_build: undefined,
           engine_runtime: undefined,
-          backend_release: undefined,
           replay_state: undefined,
           replay_ack_seq: undefined,
           replay_failure: undefined,

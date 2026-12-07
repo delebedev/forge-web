@@ -12,8 +12,7 @@
  */
 import type { ProtoObject } from '@engine/wire/gre-proto'
 
-export type GreCloseCategory =
-  'transient' | 'terminated' | 'unavailable' | 'denied' | 'completed' | 'abandoned'
+export type GreCloseCategory = 'transient' | 'terminated' | 'completed'
 export type GreSourceClose = { code: number; reason: string; wasClean: boolean }
 export type GreConnectionClose = Pick<GreSourceClose, 'code'> & { category: GreCloseCategory }
 
