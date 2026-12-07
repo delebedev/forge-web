@@ -8,6 +8,8 @@ import {
   type TestInfo,
 } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
+import { forceEngineRuntime, journeyEngineRuntime } from '../../scripts/lib/engine-qualification'
+import { ENGINE_RUNTIME_STORAGE_KEY } from '../../src/engine/worker/browser-runtime'
 import type { GreDebugResult, GreDebugWindow } from '../../src/engine/debug/gre-debug-contract'
 
 type GreHarness = {
@@ -39,6 +41,9 @@ const TEST_EVENTS = [
 
 const TEST_COOKIE = 'forge-e2e-test'
 
+/** The runtime this suite forces in every page, so a Wasm start cannot fall back unnoticed. */
+const FORCED_RUNTIME = journeyEngineRuntime()
+
 // Page is an event emitter at runtime; its typings list only the typed overloads.
 type Emitter = {
   listeners(event: string): unknown[]
@@ -54,6 +59,7 @@ async function openWarmPage(browser: Browser, testInfo: TestInfo): Promise<WarmP
     colorScheme: use.colorScheme,
   }
   const context = await browser.newContext(options)
+  await forceEngineRuntime(context, FORCED_RUNTIME)
   return { context, page: await context.newPage() }
 }
 
@@ -87,6 +93,10 @@ export async function appLoaded(page: Page): Promise<boolean> {
 }
 
 export const test = base.extend<{ gre: GreHarness }, WorkerFixtures>({
+  context: async ({ context }, use) => {
+    await forceEngineRuntime(context, FORCED_RUNTIME)
+    await use(context)
+  },
   warmEngine: [false, { option: true, scope: 'worker' }],
   warmPage: [
     // eslint-disable-next-line no-empty-pattern
@@ -119,14 +129,24 @@ export const test = base.extend<{ gre: GreHarness }, WorkerFixtures>({
     await context.clearCookies()
     await context.addCookies([{ name: TEST_COOKIE, value: testInfo.testId, url: baseURL }])
     if (await appLoaded(shared)) {
-      await shared.evaluate((keep) => {
-        const kept = sessionStorage.getItem(keep)
-        localStorage.clear()
-        sessionStorage.clear()
-        if (kept !== null) {
-          sessionStorage.setItem(keep, kept)
-        }
-      }, 'forgeweb:telemetry:test')
+      await shared.evaluate(
+        ({ keep, runtimeKey, runtime }) => {
+          const kept = sessionStorage.getItem(keep)
+          localStorage.clear()
+          sessionStorage.clear()
+          if (kept !== null) {
+            sessionStorage.setItem(keep, kept)
+          }
+          if (runtime) {
+            localStorage.setItem(runtimeKey, runtime)
+          }
+        },
+        {
+          keep: 'forgeweb:telemetry:test',
+          runtimeKey: ENGINE_RUNTIME_STORAGE_KEY,
+          runtime: FORCED_RUNTIME,
+        },
+      )
     }
     const emitter = shared as unknown as Emitter
     const listeners = new Map(TEST_EVENTS.map((event) => [event, emitter.listeners(event)]))

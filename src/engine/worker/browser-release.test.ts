@@ -101,7 +101,8 @@ it('warms only the startup set of the runtime the next engine selects, counting 
     return new Response(files.get(url.split('/').at(-1)!)!.content)
   }) as typeof fetch
   const runtimes = new EngineRuntimePolicy({
-    defaultRuntime: 'wasm',
+    wasmShare: 100,
+    desktop: () => true,
     override: () => null,
     wasmSupported: () => true,
   })
@@ -154,7 +155,8 @@ it('ignores malformed and unknown runtime entries and warms the CheerpJ set', as
       : new Response(content)
   }) as typeof fetch
   const runtimes = new EngineRuntimePolicy({
-    defaultRuntime: 'wasm',
+    wasmShare: 100,
+    desktop: () => true,
     override: () => null,
     wasmSupported: () => true,
   })

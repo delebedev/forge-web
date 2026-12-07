@@ -9,8 +9,11 @@ import {
   type InitializeFailure,
 } from '../testing/runtime-worker'
 import {
+  desktopBrowser,
+  ENGINE_ROLLOUT_BUCKET_KEY,
   ENGINE_RUNTIME_STORAGE_KEY,
   ENGINE_RUNTIMES,
+  engineRolloutBucket,
   EngineRuntimePolicy,
   engineRuntimeOverride,
   wasmEngineSupported,
@@ -20,16 +23,20 @@ import {
 
 function policy(
   options: {
-    defaultRuntime?: EngineRuntime
+    share?: number
     forced?: EngineRuntime
     capable?: boolean
+    desktop?: boolean
+    bucket?: () => number | null
     descriptors?: Record<EngineRuntime, EngineRuntimeDescriptor>
   } = {},
 ) {
   return new EngineRuntimePolicy({
-    defaultRuntime: options.defaultRuntime ?? 'wasm',
+    wasmShare: options.share ?? 100,
     override: () => options.forced ?? null,
     wasmSupported: () => options.capable ?? true,
+    desktop: () => options.desktop ?? true,
+    bucket: options.bucket ?? (() => null),
     ...(options.descriptors ? { descriptors: options.descriptors } : {}),
   })
 }
@@ -80,8 +87,8 @@ function storage(values: Record<string, string> = {}) {
 }
 
 describe('engine runtime selection', () => {
-  it('keeps the CheerpJ default even when Wasm is available', () => {
-    expect(policy({ defaultRuntime: 'cheerpj' }).select(release()).runtime).toBe('cheerpj')
+  it('keeps CheerpJ at share 0 even when Wasm is available', () => {
+    expect(policy({ share: 0 }).select(release()).runtime).toBe('cheerpj')
   })
 
   it('selects Wasm by default when the manifest has an entry and the browser validates it', () => {
@@ -96,6 +103,8 @@ describe('engine runtime selection', () => {
     expect(policy().select(release('none'))).toEqual({
       runtime: 'cheerpj',
       forced: false,
+      reason: 'no-entry',
+      wasmShare: 100,
       initializationTimeoutMs: 180_000,
       entry: { worker: 'web/engine-worker.js', startupAssets: release('none').startupAssets },
     })
@@ -112,6 +121,135 @@ describe('engine runtime selection', () => {
       runtime: 'cheerpj',
       forced: true,
     })
+  })
+
+  it('admits a desktop browser to Wasm when its bucket is below the share', () => {
+    const at = (share: number, bucket: number | null) =>
+      policy({ share, bucket: () => bucket }).select(release())
+    expect(at(30, 10)).toMatchObject({ runtime: 'wasm', forced: false, reason: 'rollout' })
+    expect(at(30, 29).runtime).toBe('wasm')
+    expect(at(30, 30)).toMatchObject({ runtime: 'cheerpj', reason: 'holdback', wasmShare: 30 })
+    expect(at(30, 50).reason).toBe('holdback')
+    // Lowering the share keeps the lower buckets on Wasm.
+    expect(at(10, 9).runtime).toBe('wasm')
+    expect(at(10, 10).runtime).toBe('cheerpj')
+    // A browser without a bucket (no storage) stays out of a partial share.
+    expect(at(30, null).reason).toBe('holdback')
+  })
+
+  it('needs no bucket at share 100 and admits nobody at share 0', () => {
+    let draws = 0
+    const bucket = () => {
+      draws += 1
+      return 0
+    }
+    expect(policy({ share: 100, bucket }).select(release()).reason).toBe('rollout')
+    expect(policy({ share: 0, bucket }).select(release())).toMatchObject({
+      runtime: 'cheerpj',
+      reason: 'holdback',
+      wasmShare: 0,
+    })
+    expect(draws).toBe(0)
+  })
+
+  it('reads the bucket once per page session', () => {
+    let draws = 0
+    const runtimes = policy({
+      share: 30,
+      bucket: () => {
+        draws += 1
+        return 5
+      },
+    })
+    runtimes.select(release())
+    runtimes.select(release())
+    expect(draws).toBe(1)
+  })
+
+  it('runs CheerpJ on phones and tablets at any share and bucket', () => {
+    for (const share of [30, 100]) {
+      expect(policy({ share, desktop: false, bucket: () => 0 }).select(release())).toMatchObject({
+        runtime: 'cheerpj',
+        reason: 'mobile',
+      })
+    }
+  })
+
+  it('lets a forced runtime beat the share and the device rule', () => {
+    expect(policy({ share: 0, desktop: false, forced: 'wasm' }).select(release())).toMatchObject({
+      runtime: 'wasm',
+      forced: true,
+      reason: 'forced',
+    })
+    expect(policy({ forced: 'cheerpj' }).select(release()).reason).toBe('forced')
+  })
+
+  it('names why CheerpJ runs when the browser cannot validate Wasm', () => {
+    expect(policy({ capable: false }).select(release()).reason).toBe('unsupported')
+  })
+
+  it('keeps one bucket per browser in local storage, drawn from crypto', () => {
+    const values = storage()
+    const random = (array: Uint32Array) => {
+      array[0] = 1234
+      return array
+    }
+    expect(engineRolloutBucket(values, random)).toBe(34)
+    expect(values.values[ENGINE_ROLLOUT_BUCKET_KEY]).toBe('34')
+    expect(
+      engineRolloutBucket(values, () => {
+        throw new Error('drawn again')
+      }),
+    ).toBe(34)
+    // A damaged value is drawn again.
+    values.values[ENGINE_ROLLOUT_BUCKET_KEY] = '100'
+    expect(engineRolloutBucket(values, random)).toBe(34)
+    // Default source draws a valid bucket.
+    const fresh = engineRolloutBucket(storage())!
+    expect(Number.isInteger(fresh) && fresh >= 0 && fresh < 100).toBe(true)
+  })
+
+  it('has no bucket when storage is unavailable', () => {
+    expect(engineRolloutBucket(undefined)).toBeNull()
+    const blocked = {
+      getItem: () => {
+        throw new Error('denied')
+      },
+      setItem: () => {},
+    }
+    expect(engineRolloutBucket(blocked)).toBeNull()
+    const full = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('quota')
+      },
+    }
+    expect(engineRolloutBucket(full)).toBeNull()
+  })
+
+  it('tells desktop browsers from phones and tablets', () => {
+    const chrome =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+    const firefox =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0'
+    expect(desktopBrowser({ userAgent: chrome, maxTouchPoints: 0 })).toBe(true)
+    expect(desktopBrowser({ userAgent: firefox, maxTouchPoints: 10 })).toBe(true)
+    expect(desktopBrowser({ userAgent: chrome, userAgentData: { mobile: false } })).toBe(true)
+    expect(desktopBrowser({ userAgent: chrome, userAgentData: { mobile: true } })).toBe(false)
+    expect(
+      desktopBrowser({
+        userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131 Mobile',
+      }),
+    ).toBe(false)
+    for (const device of ['iPhone', 'iPad', 'iPod touch']) {
+      expect(
+        desktopBrowser({ userAgent: `Mozilla/5.0 (${device}; CPU OS 18_0 like Mac OS X)` }),
+      ).toBe(false)
+    }
+    // iPadOS asks for desktop sites with a Macintosh user agent; touch points give it away.
+    expect(
+      desktopBrowser({ userAgent: chrome.replace('Chrome/131.0.0.0 ', ''), maxTouchPoints: 5 }),
+    ).toBe(false)
   })
 
   it('detects WasmGC with exception handling by validating a probe module', () => {
@@ -152,7 +290,7 @@ describe('engine runtime selection', () => {
 
 describe('engine runtime fallback', () => {
   it('runs a manifest without a Wasm entry exactly as before', async () => {
-    const legacy = harness(policy({ defaultRuntime: 'cheerpj' }), release('none'))
+    const legacy = harness(policy({ share: 0 }), release('none'))
     const withoutEntry = harness(policy(), release('none'))
     for (const { engine } of [legacy, withoutEntry]) {
       await engine.createMatch('a', 'b', 7, 'constructed', 'm')
@@ -208,7 +346,7 @@ describe('engine runtime fallback', () => {
       runtime: 'wasm',
       initializationTimeoutMs: ENGINE_RUNTIMES.wasm.initializationTimeoutMs,
     })
-    expect(policy({ defaultRuntime: 'cheerpj' }).select(release())).toMatchObject({
+    expect(policy({ share: 0 }).select(release())).toMatchObject({
       runtime: 'cheerpj',
       initializationTimeoutMs: 180_000,
     })
@@ -284,7 +422,7 @@ describe('engine runtime fallback', () => {
   })
 
   it('never falls back from a forced Wasm runtime', async () => {
-    const runtimes = policy({ defaultRuntime: 'cheerpj', forced: 'wasm' })
+    const runtimes = policy({ share: 0, forced: 'wasm' })
     const { engine, workers, fallbacks, errors } = harness(runtimes, release(), [{ stages: [] }])
 
     expect(await engine.createMatch('a', 'b', 7).catch((error: unknown) => error)).toHaveProperty(
@@ -300,7 +438,7 @@ describe('engine runtime fallback', () => {
 
   it('switches new engines to CheerpJ after the second Wasm failure in a match', async () => {
     const runtimes = policy()
-    const { engine, workers, fallbacks, errors } = harness(runtimes)
+    const { engine, workers, events, fallbacks, errors } = harness(runtimes)
     const failMatch = async (worker: FakeWorker) => {
       worker.emit('match-error', JSON.stringify(['m', 'engine fault']))
       await new Promise((resolve) => setTimeout(resolve, 5))
@@ -321,6 +459,14 @@ describe('engine runtime fallback', () => {
     expect(fallbacks()).toEqual([{ from: 'wasm', to: 'cheerpj', stage: 'match' }])
     await engine.createMatch('a', 'b', 7, 'constructed', 'm')
     expect(workers.at(-1)!.url).toBe(CHEERPJ_URL)
+    // Each worker reports its selection as it is created.
+    expect(
+      events.filter((event) => event.event === 'runtime-selected').map((event) => event.data),
+    ).toEqual([
+      { runtime: 'wasm', reason: 'rollout', wasmShare: 100 },
+      { runtime: 'wasm', reason: 'rollout', wasmShare: 100 },
+      { runtime: 'cheerpj', reason: 'fallback', wasmShare: 100 },
+    ])
     engine.dispose()
   })
 })
@@ -330,7 +476,7 @@ describe('per-runtime engine limits', () => {
     expect(ENGINE_RUNTIMES.wasm.aiTimeoutSeconds).toBe(15)
     expect(ENGINE_RUNTIMES.cheerpj.aiTimeoutSeconds).toBeUndefined()
     for (const runtime of ['wasm', 'cheerpj'] as const) {
-      const { engine, workers } = harness(policy({ defaultRuntime: runtime }))
+      const { engine, workers } = harness(policy({ share: runtime === 'wasm' ? 100 : 0 }))
       await engine.createMatch('a', 'b', 7, 'constructed', 'm')
       const start = workers.at(-1)!.commands.find((command) => command.type === 'start')!
       expect(start['aiTimeoutSeconds']).toBe(ENGINE_RUNTIMES[runtime].aiTimeoutSeconds)

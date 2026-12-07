@@ -122,6 +122,7 @@ rejection; the recovery itself is the `deck-import-unresolved` event. The
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                   |
 | `turn-milestone`                                                                                          | start fields, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                 |
 | `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`                                                                                 |
+| `engine-runtime-selected`                                                                                 | `engine_runtime`, bounded `reason`, `wasm_share` (0 to 100), browser context when a game is starting                                                                                                                                         |
 | `engine-runtime-fallback`                                                                                 | `from_runtime`, `to_runtime`, bounded `failed_stage`, failure `operation`, `kind`, `last_stage`, `exception`, browser context when a game is starting                                                                                        |
 | `deck-paste`                                                                                              | `cardCount`, `inputLength`, `lineCount`, optional `suggestionsAccepted` and `namesLeftOut` counts from unresolved-name recovery                                                                                                              |
 | `deck-import-rejected`                                                                                    | `stage` (`parse`, `prepare`, or `validate`), `errorCount`, `inputLength`, `lineCount`, `cause` (the most frequent cause), one `cause_<category>` count per cause present, and one `unresolved_<kind>` count per unresolved-name kind present |
@@ -184,6 +185,15 @@ starts: a cold `attempt`, and recovery's `retry` and `game-recovery`
 `engine_runtime`, and browser replay journals record `engineRuntime` in their
 context.
 
+`engine-runtime-selected` is sent as each engine worker starts. It carries
+`engine_runtime`, `wasm_share` (the build's Wasm share) and `reason`: `forced`
+(the internal override), `rollout` (unforced Wasm), `holdback` (outside the Wasm
+share), `mobile` (a phone or tablet), `unsupported` (no WasmGC), `no-entry` (the
+release has no Wasm entry) or `fallback` (CheerpJ after a Wasm failure in this
+page session), with the attempt context when a game was starting. The rollout
+bucket is never sent. `rollout` against `holdback` within one release compares
+the Wasm and CheerpJ cohorts of desktop browsers.
+
 `engine-runtime-fallback` records that Wasm failed and the page session now
 runs CheerpJ. It carries `from_runtime`, `to_runtime`, bounded `failed_stage`
 (`worker-load`, `manifest`, `module-compile`, `catalog-init`, or `match` when a
@@ -228,6 +238,7 @@ zero count in the current release.
 | `format-select`             | Remove                           | Format remains on `game-start` and `deck-saved`                                          | Which formats produce saved decks and launched games?    |
 | `game-start`                | Keep                             | `GreStore.recordGameStart` after match creation                                          | Which player matches launch?                             |
 | `game-start-failed`         | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                          | Why does local startup fail?                             |
+| `engine-runtime-selected`   | New                              | `BrowserEngine` per new worker, reported by `GreSession`, limited and puzzle validation  | Which runtime does each cohort run, and why?             |
 | `engine-runtime-fallback`   | New                              | `BrowserEngine` when Wasm fails, reported by `GreSession`, limited and puzzle validation | How often does Wasm fail, and at which stage?            |
 | `game-complete`             | Keep                             | `GreStore.recordGameComplete` on terminal state                                          | Which player matches finish, and how?                    |
 | `game-concede`, `game-left` | Remove                           | Local lifecycle reports explicit leave                                                   | Where do players leave active matches?                   |

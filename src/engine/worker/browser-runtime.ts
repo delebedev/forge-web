@@ -3,16 +3,31 @@ import type {
   BrowserFailureStage,
   EngineRuntimeName,
 } from '@shared/observability/analytics'
+import { parseWasmShare, WASM_SHARE_ENV } from './wasm-share'
 
 /** The two ways the browser can run the engine: a JVM in the browser, or the engine compiled to WasmGC. */
 export type EngineRuntime = EngineRuntimeName
 
-/** The runtime a build prefers when the browser and the release manifest allow it. */
-export const DEFAULT_ENGINE_RUNTIME: EngineRuntime = 'wasm'
+/**
+ * The percentage of desktop browsers that run Wasm, fixed when the frontend is built
+ * (`VITE_ENGINE_WASM_SHARE`, validated by the build; unset is 100). The rest run CheerpJ.
+ */
+export const ENGINE_WASM_SHARE = parseWasmShare(import.meta.env?.[WASM_SHARE_ENV])
 
 /** Internal override: `?engine-runtime=wasm|cheerpj|auto` for this tab, or the storage key on this device. */
 export const ENGINE_RUNTIME_PARAM = 'engine-runtime'
 export const ENGINE_RUNTIME_STORAGE_KEY = 'forgeweb:engine-runtime'
+
+/** This browser's rollout bucket, 0 to 99, drawn once; the browser runs Wasm when it is below the share. */
+export const ENGINE_ROLLOUT_BUCKET_KEY = 'forgeweb:engine-rollout-bucket'
+
+/**
+ * Why a worker runs its runtime: `forced` by the override, `rollout` (unforced Wasm), `holdback`
+ * (outside the Wasm share), `mobile` (a phone or tablet), `unsupported` (no WasmGC),
+ * `no-entry` (the release has no Wasm entry) or `fallback` (Wasm failed in this page session).
+ */
+export type EngineRuntimeReason =
+  'forced' | 'rollout' | 'holdback' | 'mobile' | 'unsupported' | 'no-entry' | 'fallback'
 
 /**
  * Wasm failures in one page session after which new engines run on CheerpJ. The first failure
@@ -63,6 +78,9 @@ export type EngineRuntimeSelection = EngineRuntimeDescriptor & {
   entry: EngineRuntimeEntry
   /** Chosen by the internal override; a forced runtime never falls back. */
   forced: boolean
+  reason: EngineRuntimeReason
+  /** The build's Wasm share, reported with the selection. */
+  wasmShare: number
 }
 
 /** The stage a Wasm start failed at, as the fallback event reports it. */
@@ -132,6 +150,62 @@ export function wasmEngineSupported(
   }
 }
 
+type DeviceNavigator = {
+  userAgent?: string
+  maxTouchPoints?: number
+  userAgentData?: { mobile?: boolean }
+}
+
+/**
+ * Whether this is a desktop browser. Phones and tablets run CheerpJ unless forced: Wasm has not
+ * been checked there. iPadOS reports a Macintosh user agent, told apart by its touch points.
+ */
+export function desktopBrowser(
+  nav: DeviceNavigator | undefined = globalThis.navigator as DeviceNavigator | undefined,
+): boolean {
+  if (!nav || nav.userAgentData?.mobile) {
+    return false
+  }
+  const agent = nav.userAgent ?? ''
+  if (/Android|iPhone|iPad|iPod/i.test(agent)) {
+    return false
+  }
+  return !(/Macintosh/.test(agent) && (nav.maxTouchPoints ?? 0) > 1)
+}
+
+/**
+ * This browser's rollout bucket: drawn once from `crypto.getRandomValues` and kept in local
+ * storage, so the browser stays in or out of the share between visits, and lowering the share
+ * keeps the lower buckets on Wasm. Null when storage is unavailable.
+ */
+export function engineRolloutBucket(
+  storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = readStorage(),
+  random: (array: Uint32Array) => Uint32Array = (array) => crypto.getRandomValues(array),
+): number | null {
+  try {
+    if (!storage) {
+      return null
+    }
+    const stored = storage.getItem(ENGINE_ROLLOUT_BUCKET_KEY)
+    if (stored !== null && /^[1-9]?[0-9]$/.test(stored)) {
+      return Number(stored)
+    }
+    const bucket = random(new Uint32Array(1))[0]! % 100
+    storage.setItem(ENGINE_ROLLOUT_BUCKET_KEY, String(bucket))
+    return bucket
+  } catch {
+    return null
+  }
+}
+
+function readStorage(): Storage | undefined {
+  try {
+    return globalThis.localStorage
+  } catch {
+    return undefined
+  }
+}
+
 function parseRuntime(value: string | null | undefined): EngineRuntime | null {
   return value === 'cheerpj' || value === 'wasm' ? value : null
 }
@@ -181,56 +255,86 @@ export function engineRuntimeOverride(
 }
 
 type EngineRuntimePolicyOptions = {
-  defaultRuntime?: EngineRuntime
+  /** Percentage of desktop browsers that run Wasm; the build's share by default. */
+  wasmShare?: number
   descriptors?: Record<EngineRuntime, EngineRuntimeDescriptor>
   override?: () => EngineRuntime | null
   wasmSupported?: () => boolean
+  desktop?: () => boolean
+  bucket?: () => number | null
 }
 
 /** Chooses the runtime for each new worker and keeps CheerpJ once Wasm has failed this page session. */
 export class EngineRuntimePolicy {
-  private readonly defaultRuntime: EngineRuntime
+  private readonly wasmShare: number
   private readonly override: () => EngineRuntime | null
   private readonly wasmSupported: () => boolean
+  private readonly desktop: () => boolean
+  private readonly bucket: () => number | null
   private readonly descriptors: Record<EngineRuntime, EngineRuntimeDescriptor>
   private supported: boolean | null = null
+  private drawnBucket: number | null | undefined
   private wasmFailures = 0
   private fellBack = false
 
   constructor({
-    defaultRuntime = DEFAULT_ENGINE_RUNTIME,
+    wasmShare = ENGINE_WASM_SHARE,
     override = engineRuntimeOverride,
     wasmSupported = wasmEngineSupported,
+    desktop = desktopBrowser,
+    bucket = engineRolloutBucket,
     descriptors = ENGINE_RUNTIMES,
   }: EngineRuntimePolicyOptions = {}) {
     this.descriptors = descriptors
-    this.defaultRuntime = defaultRuntime
+    this.wasmShare = wasmShare
     this.override = override
     this.wasmSupported = wasmSupported
+    this.desktop = desktop
+    this.bucket = bucket
   }
 
   /**
-   * A forced runtime skips the capability check, so a tester sees its failure. Without a usable
-   * manifest entry, or for an unforced Wasm the browser cannot validate, CheerpJ runs silently.
+   * A forced runtime skips every other rule, so a tester can run either on any device and sees
+   * its failure. Unforced Wasm needs a manifest entry, no fallback in this page session, a
+   * browser that validates WasmGC, a desktop browser and a bucket inside the share; otherwise
+   * CheerpJ runs silently.
    */
   select(release: EngineRuntimeRelease): EngineRuntimeSelection {
     const forced = this.override()
     const wasm = runtimeEntry(release, 'wasm')
-    const choose = (runtime: EngineRuntime, entry: EngineRuntimeEntry, isForced: boolean) => ({
+    const choose = (
+      runtime: EngineRuntime,
+      entry: EngineRuntimeEntry,
+      reason: EngineRuntimeReason,
+    ) => ({
       ...this.descriptors[runtime],
       runtime,
       entry,
-      forced: isForced,
+      forced: reason === 'forced',
+      reason,
+      wasmShare: this.wasmShare,
     })
-    const cheerpj = (isForced: boolean) =>
-      choose('cheerpj', runtimeEntry(release, 'cheerpj')!, isForced)
-    if (forced) {
-      return forced === 'wasm' && wasm ? choose('wasm', wasm, true) : cheerpj(forced === 'cheerpj')
+    const cheerpj = (reason: EngineRuntimeReason) =>
+      choose('cheerpj', runtimeEntry(release, 'cheerpj')!, reason)
+    if (forced === 'cheerpj') {
+      return cheerpj('forced')
     }
-    if (this.defaultRuntime === 'wasm' && wasm && !this.fellBack && this.capable()) {
-      return choose('wasm', wasm, false)
+    if (!wasm) {
+      return cheerpj('no-entry')
     }
-    return cheerpj(false)
+    if (forced === 'wasm') {
+      return choose('wasm', wasm, 'forced')
+    }
+    if (this.fellBack) {
+      return cheerpj('fallback')
+    }
+    if (!this.capable()) {
+      return cheerpj('unsupported')
+    }
+    if (!this.desktop()) {
+      return cheerpj('mobile')
+    }
+    return this.inShare() ? choose('wasm', wasm, 'rollout') : cheerpj('holdback')
   }
 
   /** Whether a failed start on this selection retries on CheerpJ. */
@@ -262,6 +366,20 @@ export class EngineRuntimePolicy {
   private capable(): boolean {
     this.supported ??= this.wasmSupported()
     return this.supported
+  }
+
+  /** Share 100 needs no bucket and share 0 admits nobody; a browser without a bucket is out. */
+  private inShare(): boolean {
+    if (this.wasmShare >= 100) {
+      return true
+    }
+    if (this.wasmShare <= 0) {
+      return false
+    }
+    if (this.drawnBucket === undefined) {
+      this.drawnBucket = this.bucket()
+    }
+    return this.drawnBucket !== null && this.drawnBucket < this.wasmShare
   }
 }
 

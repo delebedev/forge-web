@@ -7,6 +7,7 @@ import {
   assertEngineRuntimeShipped,
   completedRun,
   engineRuntimeStorageState,
+  journeyEngineRuntime,
   requestedEngineBrowser,
   requestedEngineRuntime,
 } from './engine-qualification'
@@ -53,6 +54,25 @@ it('forces the runtime through the product device override for the app origin', 
       },
     ],
   })
+})
+
+it('forces the runtime for both origins of a suite that serves a built frontend', () => {
+  const state = engineRuntimeStorageState(['http://127.0.0.1:1', 'http://127.0.0.1:2'], 'wasm')
+  expect(state.origins.map((origin) => origin.origin)).toEqual([
+    'http://127.0.0.1:1',
+    'http://127.0.0.1:2',
+  ])
+})
+
+it('forces the runtime in every journey suite page but leaves the engine suites to their projects', () => {
+  const wasm = { FORGE_WEB_ENGINE_RUNTIME: 'wasm' }
+  for (const suite of ['gre', 'product', 'forge-catalog']) {
+    expect(journeyEngineRuntime({ ...wasm, FORGE_WEB_PLAYWRIGHT_SUITE: suite })).toBe('wasm')
+  }
+  for (const suite of ['engine', 'engine-bench']) {
+    expect(journeyEngineRuntime({ ...wasm, FORGE_WEB_PLAYWRIGHT_SUITE: suite })).toBeNull()
+  }
+  expect(journeyEngineRuntime({ FORGE_WEB_PLAYWRIGHT_SUITE: 'gre' })).toBeNull()
 })
 
 it('counts only a run that reached a result as complete', () => {

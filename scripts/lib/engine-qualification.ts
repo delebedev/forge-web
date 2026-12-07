@@ -43,6 +43,19 @@ export function requestedEngineRuntime(env: Env = process.env): EngineRuntime | 
   return value
 }
 
+/** Suites that force their runtime per project, so a journey tagged `@own-runtime` can choose its own. */
+const OWN_RUNTIME_SUITES = ['engine', 'engine-bench']
+
+/**
+ * The runtime the journey suites (product, gre, catalog) force in every page they open, also
+ * after a test clears storage. Null for the engine suites and when nothing is forced.
+ */
+export function journeyEngineRuntime(env: Env = process.env): EngineRuntime | null {
+  return OWN_RUNTIME_SUITES.includes(env['FORGE_WEB_PLAYWRIGHT_SUITE'] ?? '')
+    ? null
+    : requestedEngineRuntime(env)
+}
+
 /** Whether the release manifest at `releasePath` exists and has an entry for `runtime`. */
 export function releaseShipsRuntime(releasePath: string, runtime: EngineRuntime): boolean {
   if (!existsSync(releasePath)) {
@@ -72,11 +85,14 @@ export function assertEngineRuntimeShipped(
   }
 }
 
-/** Playwright storage state that sets the device override for `origin`. */
-export function engineRuntimeStorageState(origin: string, runtime: EngineRuntime) {
+/** Playwright storage state that sets the device override for each origin. */
+export function engineRuntimeStorageState(origins: string | string[], runtime: EngineRuntime) {
   return {
     cookies: [],
-    origins: [{ origin, localStorage: [{ name: ENGINE_RUNTIME_STORAGE_KEY, value: runtime }] }],
+    origins: [origins].flat().map((origin) => ({
+      origin,
+      localStorage: [{ name: ENGINE_RUNTIME_STORAGE_KEY, value: runtime }],
+    })),
   }
 }
 

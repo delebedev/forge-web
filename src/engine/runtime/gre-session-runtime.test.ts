@@ -33,7 +33,8 @@ function track<T>(tracked: T & { mockRestore(): void }): T {
 /** A session whose engines run fake workers; the first Wasm worker fails before the catalog. */
 function session(failFirstWasm: boolean) {
   const runtimes = new EngineRuntimePolicy({
-    defaultRuntime: 'wasm',
+    wasmShare: 100,
+    desktop: () => true,
     override: () => null,
     wasmSupported: () => true,
   })
@@ -66,6 +67,9 @@ it('starts the match on CheerpJ after a Wasm start failure and reports only the 
   const fallback = track(
     spyOn(analytics, 'trackEngineRuntimeFallback').mockImplementation(() => {}),
   )
+  const selected = track(
+    spyOn(analytics, 'trackEngineRuntimeSelected').mockImplementation(() => {}),
+  )
   const lifecycle = track(spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {}))
   const gameStart = track(spyOn(analytics, 'trackGameStart').mockImplementation(() => {}))
   const { store, workers } = session(true)
@@ -86,6 +90,12 @@ it('starts the match on CheerpJ after a Wasm start failure and reports only the 
       attemptId: store.config!.attemptId,
       engineRuntime: 'wasm',
     })
+    // Each worker start reports its runtime and why, with the attempt's context.
+    expect(selected.mock.calls.map(([data]) => data)).toEqual([
+      { runtime: 'wasm', reason: 'rollout', wasmShare: 100 },
+      { runtime: 'cheerpj', reason: 'fallback', wasmShare: 100 },
+    ])
+    expect(selected.mock.calls[0]![1]).toMatchObject({ attemptId: store.config!.attemptId })
     expect(lifecycle.mock.calls.map(([stage]) => stage)).not.toContain('failed')
     expect(lifecycle).toHaveBeenCalledWith(
       'match-started',

@@ -22,6 +22,7 @@ const EVENTS = {
   GAME_FIRST_ACTION: 'game-first-action',
   TURN_MILESTONE: 'turn-milestone',
   BROWSER_LIFECYCLE: 'browser-lifecycle',
+  ENGINE_RUNTIME_SELECTED: 'engine-runtime-selected',
   ENGINE_RUNTIME_FALLBACK: 'engine-runtime-fallback',
   GAME_RECOVERY: 'game-recovery',
   LOGIN: 'login',
@@ -230,6 +231,26 @@ export function trackBrowserLifecycle(
     ...(detail.warmup ? { warmup: detail.warmup } : {}),
     ...(detail.warmupBytes != null ? { warmup_bytes: detail.warmupBytes } : {}),
     ...(detail.warmupDurationMs != null ? { warmup_duration_ms: detail.warmupDurationMs } : {}),
+  })
+}
+
+/**
+ * The runtime a new engine worker runs and why, with the build's Wasm share, so the Wasm and
+ * CheerpJ cohorts of one release can be compared. Engines outside a game send no context.
+ */
+export function trackEngineRuntimeSelected(
+  selected: {
+    runtime: EngineRuntimeName
+    reason: 'forced' | 'rollout' | 'holdback' | 'mobile' | 'unsupported' | 'no-entry' | 'fallback'
+    wasmShare: number
+  },
+  context?: BrowserAnalyticsContext | null,
+): void {
+  track(EVENTS.ENGINE_RUNTIME_SELECTED, {
+    ...(context ? browserContextData(context) : {}),
+    engine_runtime: selected.runtime,
+    reason: selected.reason,
+    wasm_share: selected.wasmShare,
   })
 }
 

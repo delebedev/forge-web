@@ -27,6 +27,33 @@ the live backend. Candidate-image preflight, backups, cutover and public health
 verification remain deployment responsibilities. Their operating procedure is
 owned by the deployment runbook.
 
+### Wasm share
+
+A published release runs the engine on Wasm for a share of desktop browsers and
+on CheerpJ for the rest (`browser-engine/README.md` explains the selection).
+The publish job sets `VITE_ENGINE_WASM_SHARE` from the repository variable
+`FORGE_WEB_WASM_SHARE`, or 30 when the variable is unset. The **Check Wasm
+share** step fails the run before any build unless the value is an integer from
+0 to 100, and the frontend build rejects one too. The run summary shows the
+share, and the `deployed-release` artifact's `deployment.json` records it as
+`wasm_share`.
+
+To change the share to N:
+
+1. In the repository's **Settings → Secrets and variables → Actions →
+   Variables**, set `FORGE_WEB_WASM_SHARE` to N (0 turns Wasm off for every
+   unforced browser; delete the variable to return to 30).
+2. Run **Publish Forge Web** on `main`. Publishing the commit that is already
+   live is allowed: the job waits for that commit's green Web CI, rebuilds the
+   whole release (`bun run release:build`, engine assets and frontend) with the
+   new share and cuts over to it. When the live backend is that commit too, the
+   classifier finds no changed paths and publishes a web release, which replaces
+   only the static files.
+3. Check the run summary's **Wasm share** line, then the
+   `engine-runtime-selected` events (`docs/analytics.md`). A browser picks the
+   new share up when it next loads the page; its bucket stays the same, so a
+   lower share moves only the browsers above it to CheerpJ.
+
 Full-breadth Web CI runs all Bun unit tests, Python script tests, native Node
 checks, server tests, Java 17 browser-engine tests,
 SEO and distribution checks. Product and local gameplay journeys
@@ -42,6 +69,12 @@ frontend distribution for the generated
 saved-puzzle read/play/rating journey and one bundled combat puzzle, then runs
 the same smoke again with CheerpJ, the fallback runtime, forced (`FORGE_WEB_ENGINE_RUNTIME=cheerpj`). The first pass forces Wasm, the build default: unforced, a Wasm start that fails falls back to CheerpJ without an error and the smoke would pass. The complete bundled challenge
 sweep and the browser-engine specs under `e2e/engine/` are local helpers.
+
+The Runtime journey lanes (product, catalog and GRE) force Wasm
+(`FORGE_WEB_ENGINE_RUNTIME=wasm`) in every page they open, warm engines and
+pages that clear storage included. A forced runtime never falls back, so a
+green lane proves its journeys ran on Wasm; unforced, a failed Wasm start would
+continue on CheerpJ and pass.
 
 Engine qualification (`.github/workflows/engine-qualification.yml`) is a manual
 workflow and never a required check. Dispatch it with a browser (Chromium,

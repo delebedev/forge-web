@@ -5,6 +5,7 @@ import { managedPorts } from './scripts/lib/playwright-ports'
 import {
   assertEngineRuntimeShipped,
   engineRuntimeStorageState,
+  journeyEngineRuntime,
   requestedEngineBrowser,
   requestedEngineRuntime,
 } from './scripts/lib/engine-qualification'
@@ -106,6 +107,14 @@ function makeSmokeConfig({
     ? 'bash scripts/ci/run-ci-server.sh'
     : 'bun server/main.ts'
   const serverLog = `/tmp/forge-web-${name}-${webPort}-${process.pid}-web.log`
+  // A forced runtime never falls back, so a journey that passes ran on it (`docs/ci.md`).
+  const runtime = journeyEngineRuntime()
+  if (suite === name) {
+    assertEngineRuntimeShipped('public/browser-engine/release.json', runtime)
+  }
+  const origins = [frontendPort, builtFrontendPort]
+    .filter((port) => port != null)
+    .map((port) => `http://127.0.0.1:${port}`)
   const webCommand = `bash -lc 'set -o pipefail; LEYLINE_WEB_PORT=${webPort} LEYLINE_WEB_LOGIN_CODE=123456 LEYLINE_WEB_ALLOW_FIXED_LOGIN_CODE=true LEYLINE_WEB_RATE_LIMIT_ENABLED=false LEYLINE_WEB_AUTH_SECRET=forge-web-${name}-test-secret-1234567890 LEYLINE_WEB_REPLAY_OPERATOR_TOKEN=forge-web-${name}-operator-secret-1234567890 LEYLINE_PATHS_STATE="${stateDir}" ${serverCommand} 2>&1 | tee ${serverLog} >&2'`
 
   return defineConfig({
@@ -133,7 +142,11 @@ function makeSmokeConfig({
     projects: [
       {
         name: 'chromium',
-        use: { browserName: 'chromium', channel: 'chromium' },
+        use: {
+          browserName: 'chromium',
+          channel: 'chromium',
+          ...(runtime ? { storageState: engineRuntimeStorageState(origins, runtime) } : {}),
+        },
       },
     ],
     webServer: [

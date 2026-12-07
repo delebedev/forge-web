@@ -52,17 +52,38 @@ until its full qualification matrix has been run.
 
 ## Engine runtimes
 
-The build default is `wasm` (`DEFAULT_ENGINE_RUNTIME` in
-`src/engine/worker/browser-runtime.ts`), with CheerpJ as its fallback. A new
-worker runs Wasm only if the manifest has a `wasm` entry and the browser validates a
-probe module using WasmGC and exnref exception handling (`try_table`);
-otherwise it runs CheerpJ without telling the player. The capability check
-validates bytes and does not read the user agent.
+Wasm runs for a share of desktop browsers fixed when the frontend is built, and
+CheerpJ for the rest and as Wasm's fallback (`EngineRuntimePolicy` in
+`src/engine/worker/browser-runtime.ts`). `VITE_ENGINE_WASM_SHARE` is an integer
+from 0 to 100; unset means 100, so development and CI builds run Wasm wherever
+it is supported. Any other value fails the build. A published release takes its
+share from the publish workflow (`docs/ci.md`).
+
+Unforced, a new worker runs Wasm only when all of these hold, in this order;
+the first that fails names the CheerpJ `reason` in telemetry:
+
+1. the manifest has a `wasm` entry (`no-entry`);
+2. Wasm has not fallen back in this page session (`fallback`);
+3. the browser validates a probe module using WasmGC and exnref exception
+   handling (`try_table`) (`unsupported`);
+4. the browser is on a desktop (`mobile`): phones and tablets run CheerpJ at any
+   share, since Wasm has not been checked there. `navigator.userAgentData.mobile`,
+   an Android, iPhone, iPad or iPod user agent, or a Macintosh user agent with
+   more than one touch point (iPadOS) marks a phone or tablet;
+5. the browser's bucket is below the share (`holdback`). The bucket is an
+   integer from 0 to 99 drawn once with `crypto.getRandomValues` and kept in the
+   `forgeweb:engine-rollout-bucket` `localStorage` key, so a browser does not
+   switch runtimes between visits and lowering the share from 30 to 10 keeps
+   buckets 0 to 9 on Wasm. Share 100 draws no bucket and share 0 admits nobody;
+   without storage the browser runs CheerpJ.
+
+Otherwise it runs Wasm (`rollout`). The player is not told which runtime runs.
 
 An internal override, not shown in the UI, forces either runtime:
 `?engine-runtime=wasm|cheerpj` holds for the tab (`auto` clears it), and the
 `forgeweb:engine-runtime` `localStorage` key holds for the device. A forced
-runtime skips the capability check and never falls back. A manifest without a
+runtime skips the capability check, the device rule and the share, on any
+device, and never falls back (`reason` `forced`). A manifest without a
 `wasm` entry still runs CheerpJ.
 
 When Wasm fails before its worker answers `initialize` (the worker script does
@@ -87,8 +108,8 @@ fails before any browser starts. For example,
 `FORGE_WEB_ENGINE_BROWSER=firefox FORGE_WEB_ENGINE_RUNTIME=cheerpj bun run e2e engine`.
 Without `FORGE_WEB_ENGINE_BROWSER` the journeys keep running in Chrome.
 A journey fails when its page started a worker of the other runtime than the
-one expected: the forced runtime, or Wasm when nothing is forced, the build
-defaults to it and the release ships it. A Wasm start that falls back would
+one expected: the forced runtime, or Wasm when nothing is forced, the build's
+share is 100 and the release ships it. A Wasm start that falls back would
 otherwise pass on CheerpJ. Journeys that choose their own runtime or provoke the
 fallback carry the `@own-runtime` tag (`e2e/support/engine-runtime.ts`). Each
 runtime's failure journeys force their runtime, so both keep that coverage
