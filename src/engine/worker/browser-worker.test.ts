@@ -218,6 +218,10 @@ test('owned asset bookkeeping preserves only the first failure without swallowin
 
 test('successful initialization retains the ordinary catalog path and emits no failure snapshot', async () => {
   const { events } = await initializationFixture('none')
+  // The fixture waits only 10 ms; a loaded machine may need longer to finish initializing.
+  for (let i = 0; i < 100 && !events.some((e) => e.event === 'reply'); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
   expect(
     events
       .filter((e) =>

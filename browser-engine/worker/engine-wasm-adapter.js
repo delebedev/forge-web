@@ -1,11 +1,20 @@
-// The one place that knows the Wasm module's own interface (browser-engine/README.md, "Wasm
-// module interface"). The release build puts it between `engine-worker-common.js` and
-// `engine-wasm-worker.js`.
+// The one place that knows the Wasm module's own interface. The release build puts it between
+// `engine-worker-common.js` and `engine-wasm-worker.js`.
 //
-// The module's loader script, already run with `importScripts`, defines `TeaVM`.
-// `instantiateEngine(moduleBytes, emit)` loads the module from its uncompressed bytes, starts
-// it once, routes its events to `emit(event, data)`, and answers the engine facade described
-// in `engine-worker-common.js`, plus `addFile`, `removeFile` and `failureDiagnostic`.
+// The module's interface: its loader script, run with `importScripts`, defines `TeaVM`, and
+// `TeaVM.wasmGC.load(bytes)` loads the module from its uncompressed bytes, rejecting a module
+// the browser cannot compile. Its exports: `main([])`, called once to start the runtime;
+// `setListener((event, data) => ...)`, both strings, with CheerpJ's event names plus
+// `ai-timeout`; synchronous `addFile(path, bytes)`, `removeFile(path)` and
+// `failureDiagnostic()`, which answers the snapshot JSON; and one export per facade command,
+// with CheerpJ's arguments, answering a promise of a string: `""` for a failure it has reported
+// as `error`. `start` takes a trailing `aiTimeoutSeconds`, 0 for Forge's default. A command
+// promise rejects only when the module itself fails (a trap).
+//
+// `instantiateEngine(moduleBytes, emit)` loads and starts the module, routes its events to
+// `emit(event, data)`, and answers the engine facade described in `engine-worker-common.js`,
+// plus `addFile`, `removeFile` and `failureDiagnostic`.
+/* exported instantiateEngine */
 
 // The facade methods that answer success as a boolean on CheerpJ. The module answers every
 // command with a string, and `""` for a failure it has reported as `error`.

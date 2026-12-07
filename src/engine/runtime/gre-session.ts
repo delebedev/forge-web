@@ -734,7 +734,8 @@ export class GreSessionStore {
             kind: 'unexpected',
             lastStage: this.browserLastStage,
           })
-    const aiTimeouts = this.store.aiTimeouts
+    // Only the failing attempt's own match counts; a launch that never connected has none.
+    const aiTimeouts = this.store.aiTimeoutsIn(this.config?.matchId ?? '')
     const diagnostic: BrowserFailureDiagnostic =
       aiTimeouts > 0 ? { ...failure, aiTimeouts } : failure
     if (

@@ -1,5 +1,9 @@
 // The CheerpJ engine worker. The release build puts `engine-worker-common.js` in front of this
 // file; see that file for the protocol.
+/* global nativeFetch, countedFetch, downloadedBytes, releaseRequests, warmupRunning,
+   rebuildable, rebuilt, noteDownloaded, noteHostedFailure, report, acceptRelease, releaseJson,
+   awaitFailureDiagnostic, runtimeEvent, release, releaseAsset, initializeMark, startWorker */
+
 const runtimeVersion = '4.3'
 // The hosted runtime retries a rejected fetch but waits forever on one that stops sending
 // bytes. Its pending requests are sent again after FETCH_STALL_MS with no download activity:
@@ -104,15 +108,16 @@ if (nativeFetch) {
   globalThis.fetch = guardedFetch
 }
 
+let loadError = ''
 try {
   importScripts(`https://cjrtnc.leaningtech.com/${runtimeVersion}/loader.js`)
 } catch {
-  runtimeLoadError =
+  loadError =
     'The game runtime could not load. Check whether your browser or an extension blocks cjrtnc.leaningtech.com, then retry or use another browser.'
 }
 
 const MAX_HOSTED_RESOURCES = 8
-runtimeResources = () => {
+function hostedResources() {
   const completedHosted = []
   let truncated = false
   try {
@@ -144,7 +149,7 @@ runtimeResources = () => {
   return { completedHosted, truncated }
 }
 
-async function initializeEngine(data) {
+async function loadEngine(data) {
   await acceptRelease(data, 'web/engine-worker.js')
   const preloadResources = await releaseJson('web/runtime-preload.json')
   await cheerpjInit({
@@ -177,9 +182,9 @@ async function initializeEngine(data) {
   initializeMark('jars-ready', { count: jars.length, bytes: jarBytes })
   const library = await cheerpjRunLibrary(classpath.join(':'))
   initializeMark('library-return')
-  runtime = await library.forge.web.browser.runtime.BrowserRuntime
+  const runtime = await library.forge.web.browser.runtime.BrowserRuntime
   initializeMark('facade-ready')
-  return installCatalog(cheerpOSAddStringFile, cheerpOSRemoveStringFile)
+  return { runtime, addFile: cheerpOSAddStringFile, removeFile: cheerpOSRemoveStringFile }
 }
 
-startWorker(runtimeVersion)
+startWorker({ version: runtimeVersion, loadError, resources: hostedResources, load: loadEngine })

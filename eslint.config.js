@@ -120,14 +120,17 @@ export default [
   },
   ...storybook.configs['flat/recommended'],
   {
-    // The release joins these parts into one script per worker
-    // (scripts/build/browser-worker-source.mjs), so names cross files; the worker tests run
-    // the joined scripts.
+    // Classic worker scripts. The release joins each worker's parts into one script, so a part
+    // names what it takes from another in a `global` comment and what it gives in `exported`,
+    // which only the base unused-variable rule reads, and only in scripts.
     files: ['browser-engine/worker/**/*.js'],
+    languageOptions: { sourceType: 'script' },
     rules: {
-      'no-undef': 'off',
-      'prefer-const': 'off',
       '@typescript-eslint/no-unused-vars': 'off',
+      'no-unused-vars': [
+        'error',
+        { varsIgnorePattern: '^_', argsIgnorePattern: '^_', caughtErrors: 'all' },
+      ],
     },
   },
 ]

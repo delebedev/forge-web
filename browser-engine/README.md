@@ -89,7 +89,7 @@ benchmark.
 ### Wasm worker contract
 
 The Wasm worker is a classic Web Worker script at `web/engine-wasm-worker.js`
-that speaks `worker/engine-worker.js`'s protocol:
+that speaks the protocol in `worker/engine-worker-common.js`:
 
 - Commands arrive as `{ type, id, ...args }` and run one at a time in order.
   Each command first posts `command-start` `{ id, type, queueDurationMs }`, then
@@ -116,7 +116,7 @@ that speaks `worker/engine-worker.js`'s protocol:
   the module with `addFile` and removed after initialization, as CheerpJ does
   with its string files.
 - `engine-wasm-adapter.js` is the one place that knows the module's own
-  interface (see "Wasm module interface"), and maps it onto the facade CheerpJ's
+  interface (summarized in its header), and maps it onto the facade CheerpJ's
   `BrowserRuntime` exposes. After a module trap every later command fails with
   the same cause. `failure-diagnostic` calls the module's synchronous
   `failureDiagnostic()` outside the queue. The worker scripts share

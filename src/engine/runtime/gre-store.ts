@@ -1073,9 +1073,9 @@ export class GreStore {
     }
   }
 
-  /** AI decisions cut off at the engine's time limit in the current game. */
-  get aiTimeouts(): number {
-    return this.analyticsAiTimeouts
+  /** AI decisions cut off at the engine's time limit in `matchId`, if it is the current game. */
+  aiTimeoutsIn(matchId: string): number {
+    return this.analyticsContext && this.analyticsMatchId === matchId ? this.analyticsAiTimeouts : 0
   }
 
   private recordGameStart(config: GreStartConfig, matchId: string): void {

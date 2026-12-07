@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { createContext, runInContext } from 'node:vm'
-import { gzipSync } from 'node:zlib'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { workerSource } from '../../../scripts/build/browser-worker-source.mjs'
 import { fallbackStage } from './browser-runtime'
 import type { BrowserFailureStage } from '@shared/observability/analytics'
@@ -71,7 +71,9 @@ async function wasmWorker(options: Fixture = {}) {
       path === 'wasm/engine-wasm.wasm.gz' ? (options.moduleSha ?? sha256(bytes)) : sha256(bytes),
     ...(path === 'wasm/engine-wasm.wasm.gz'
       ? { contentBytes: RAW_MODULE.byteLength, contentSha256: sha256(RAW_MODULE) }
-      : {}),
+      : path.endsWith('.gz')
+        ? { contentBytes: gunzipSync(bytes).byteLength }
+        : {}),
   }))
   const events: WorkerEvent[] = []
   const calls: unknown[][] = []

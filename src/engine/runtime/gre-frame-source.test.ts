@@ -1812,7 +1812,7 @@ test('a browser game reports the AI decisions its engine cut off', async () => {
 
   try {
     store.recordAiTimeout()
-    expect(store.aiTimeouts).toBe(0)
+    expect(store.aiTimeoutsIn('ai-timeout-match')).toBe(0)
     store.connectSource(new FakeSource(), {
       gameType: 'constructed',
       execution: 'browser',

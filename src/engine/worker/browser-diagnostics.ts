@@ -33,7 +33,13 @@ export class BrowserDiagnostics {
     ) {
       return
     }
-    if (stage !== INITIALIZATION_STAGES[observation.marks.length]) {
+    // Each mark must come later in the sequence than the one before it.
+    const previous = observation.marks.at(-1)?.stage
+    if (
+      !INITIALIZATION_STAGES.includes(stage) ||
+      (previous !== undefined &&
+        INITIALIZATION_STAGES.indexOf(stage) <= INITIALIZATION_STAGES.indexOf(previous))
+    ) {
       return
     }
     const elapsed = data['workerElapsedMs']

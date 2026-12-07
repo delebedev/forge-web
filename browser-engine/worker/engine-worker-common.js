@@ -2,12 +2,16 @@
 // `reply` per command, heartbeat, failure diagnostics, release asset downloads checked against
 // the manifest, the catalog install and card metadata. The release build puts this file in
 // front of each runtime's worker script (`engine-worker.js` for CheerpJ,
-// `engine-wasm-worker.js` for Wasm). That script defines `initializeEngine(data)`, which
-// loads its runtime and sets `runtime`, then calls `startWorker`.
+// `engine-wasm-worker.js` for Wasm). That script loads its runtime and calls `startWorker`.
 //
 // `runtime` is the engine facade both runtimes expose: `initialize*`, `start`, `receive`,
 // `receiveSilently`, `metadata`, `decklist`, `validatePuzzle`, `advice`, `draft`,
 // `draftComplete`, `sealed`, `memory` and `close`, each answering a string or a boolean.
+//
+// The release joins the parts into one classic script, so each part lists in a `global`
+// comment the names it takes from another and in an `exported` comment the names it gives.
+/* exported releaseRequests, warmupRunning, noteHostedFailure, countedFetch, runtimeEvent,
+   awaitFailureDiagnostic, acceptRelease, releaseJson, initializeMark, startWorker */
 
 const PROGRESS_INTERVAL_MS = 1_000
 const NULL_BODY_STATUSES = [204, 205, 304]
@@ -116,11 +120,11 @@ let commandError = null
 let release
 let cardImages
 let initializationObservation
-// A runtime that can answer a failure diagnostic at once, while a command runs, sets this to a
-// function answering the snapshot JSON. CheerpJ answers through `awaitFailureDiagnostic`.
+// A runtime that can answer a failure diagnostic at once, while a command runs: a function
+// answering the snapshot JSON. CheerpJ answers through `awaitFailureDiagnostic` instead.
 let runtimeFailureDiagnostic = null
-// The runtime's own diagnostic resources for a failed initialization; CheerpJ replaces it.
-let runtimeResources = () => undefined
+// What the runtime's worker script passed to `startWorker`.
+let engineWorker
 const initializeElapsed = () =>
   Math.max(0, Math.round(performance.now() - initializationObservation.origin))
 function initializationResources() {
@@ -128,7 +132,14 @@ function initializationResources() {
     return undefined
   }
   const { commandId, generation, started, completed, firstFailure } = initializationObservation
-  return { commandId, generation, started, completed, firstFailure, ...runtimeResources() }
+  return {
+    commandId,
+    generation,
+    started,
+    completed,
+    firstFailure,
+    ...engineWorker.resources?.(),
+  }
 }
 const report = (event, data) =>
   postMessage({
@@ -201,7 +212,11 @@ async function releaseAsset(path, decompressGzip = false, onBytes) {
     let bytes = asset.bytes
     if (decompressGzip && asset.stored) {
       failure.kind = 'decode'
-      bytes = await inflate(bytes)
+      try {
+        bytes = await inflate(bytes, asset.contentBytes)
+      } catch (error) {
+        throw new Error(`Release asset could not be decompressed: ${path} (${errorText(error)})`)
+      }
     }
     if (observation) {
       observation.completed++
@@ -215,7 +230,10 @@ async function releaseAsset(path, decompressGzip = false, onBytes) {
   }
 }
 
-/** `{ bytes, stored }`: `stored` is false when the server delivered a `.gz` asset inflated. */
+/**
+ * `{ bytes, stored, contentBytes }`: `stored` is false when the server delivered a `.gz` asset
+ * inflated; `contentBytes` is the manifest's inflated size.
+ */
 async function loadReleaseAsset(path, failure, onBytes) {
   const expected = release.assets.find((asset) => asset.path === path)
   if (!expected) {
@@ -240,7 +258,7 @@ async function loadReleaseAsset(path, failure, onBytes) {
   if (!stored && !delivered) {
     throw new Error(`Release asset mismatch: ${path}. Refresh and retry.`)
   }
-  return { bytes: new Uint8Array(bytes), stored }
+  return { bytes: new Uint8Array(bytes), stored, contentBytes: expected.contentBytes }
 }
 
 /** Reads a body into one buffer, reporting the bytes received so far. */
@@ -266,12 +284,29 @@ async function readCounted(response, onBytes) {
   return bytes.buffer
 }
 
-function inflatedStream(bytes) {
-  return new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-}
-
-async function inflate(bytes) {
-  return new Uint8Array(await new Response(inflatedStream(bytes)).arrayBuffer())
+/**
+ * Inflates into one buffer of the manifest's inflated size, so a large asset never exists as
+ * a list of chunks and a second whole copy at once.
+ */
+async function inflate(bytes, size) {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()
+  const inflated = new Uint8Array(size)
+  let offset = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) {
+      break
+    }
+    if (offset + value.byteLength > size) {
+      throw new Error('larger than the release says')
+    }
+    inflated.set(value, offset)
+    offset += value.byteLength
+  }
+  if (offset !== size) {
+    throw new Error('smaller than the release says')
+  }
+  return inflated
 }
 
 async function releaseJson(path) {
@@ -353,12 +388,15 @@ async function installCatalog(addFile, removeFile) {
   return version
 }
 
-// The worker-specific script's message for an initialize that cannot run at all.
-let runtimeLoadError = ''
-
-/** Announces the worker and starts taking commands. */
-function startWorker(runtimeVersion) {
-  report('worker-online', { runtimeReady: !runtimeLoadError, runtimeVersion })
+/**
+ * Announces the worker and starts taking commands. `version` names the runtime; `loadError` is
+ * the message for an `initialize` that cannot run at all; `resources()` adds the runtime's own
+ * diagnostic resources to a failed initialization; and `load(data)` loads the runtime for
+ * `initialize`, answering `{ runtime, addFile, removeFile, failureDiagnostic? }`.
+ */
+function startWorker(worker) {
+  engineWorker = worker
+  report('worker-online', { runtimeReady: !worker.loadError, runtimeVersion: worker.version })
   onmessage = ({ data }) => {
     if (data?.type === 'warmup') {
       warmupRunning = data.running === true
@@ -410,10 +448,13 @@ async function dispatch(data, enqueuedAt) {
           completed: 0,
         }
         initializeMark('initializing')
-        if (runtimeLoadError) {
-          throw new Error(runtimeLoadError)
+        if (engineWorker.loadError) {
+          throw new Error(engineWorker.loadError)
         }
-        result = await initializeEngine(data)
+        const engine = await engineWorker.load(data)
+        runtime = engine.runtime
+        runtimeFailureDiagnostic = engine.failureDiagnostic ?? null
+        result = await installCatalog(engine.addFile, engine.removeFile)
         break
       }
       case 'start': {
@@ -516,8 +557,8 @@ async function dispatch(data, enqueuedAt) {
     }
   } catch (error) {
     const message =
-      runtimeLoadError && data.type === 'initialize'
-        ? runtimeLoadError
+      engineWorker.loadError && data.type === 'initialize'
+        ? engineWorker.loadError
         : String(commandError ?? errorText(error))
     if (data.id != null) {
       report('command-error', { type: data.type, message })
