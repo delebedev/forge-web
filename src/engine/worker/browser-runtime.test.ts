@@ -10,19 +10,27 @@ import {
 } from '../testing/runtime-worker'
 import {
   ENGINE_RUNTIME_STORAGE_KEY,
+  ENGINE_RUNTIMES,
   EngineRuntimePolicy,
   engineRuntimeOverride,
   wasmEngineSupported,
   type EngineRuntime,
+  type EngineRuntimeDescriptor,
 } from './browser-runtime'
 
 function policy(
-  options: { defaultRuntime?: EngineRuntime; forced?: EngineRuntime; capable?: boolean } = {},
+  options: {
+    defaultRuntime?: EngineRuntime
+    forced?: EngineRuntime
+    capable?: boolean
+    descriptors?: Record<EngineRuntime, EngineRuntimeDescriptor>
+  } = {},
 ) {
   return new EngineRuntimePolicy({
     defaultRuntime: options.defaultRuntime ?? 'wasm',
     override: () => options.forced ?? null,
     wasmSupported: () => options.capable ?? true,
+    ...(options.descriptors ? { descriptors: options.descriptors } : {}),
   })
 }
 
@@ -88,6 +96,7 @@ describe('engine runtime selection', () => {
     expect(policy().select(release('none'))).toEqual({
       runtime: 'cheerpj',
       forced: false,
+      initializationTimeoutMs: 180_000,
       entry: { worker: 'web/engine-worker.js', startupAssets: release('none').startupAssets },
     })
     expect(policy({ forced: 'wasm' }).select(release('none')).runtime).toBe('cheerpj')
@@ -189,6 +198,42 @@ describe('engine runtime fallback', () => {
       engine.dispose()
     })
   }
+
+  it('gives each runtime its own initialization deadline, Wasm shorter than CheerpJ', () => {
+    expect(ENGINE_RUNTIMES.cheerpj.initializationTimeoutMs).toBe(180_000)
+    expect(ENGINE_RUNTIMES.wasm.initializationTimeoutMs).toBeLessThan(
+      ENGINE_RUNTIMES.cheerpj.initializationTimeoutMs,
+    )
+    expect(policy().select(release())).toMatchObject({
+      runtime: 'wasm',
+      initializationTimeoutMs: ENGINE_RUNTIMES.wasm.initializationTimeoutMs,
+    })
+    expect(policy({ defaultRuntime: 'cheerpj' }).select(release())).toMatchObject({
+      runtime: 'cheerpj',
+      initializationTimeoutMs: 180_000,
+    })
+  })
+
+  it('falls back from a hung Wasm start at the Wasm deadline, then waits on CheerpJ’s', async () => {
+    const runtimes = policy({
+      descriptors: {
+        wasm: { initializationTimeoutMs: 20 },
+        cheerpj: { initializationTimeoutMs: 60 },
+      },
+    })
+    const { engine, workers, fallbacks, errors } = harness(runtimes, release(), ['hang', 'hang'])
+    const startedAt = performance.now()
+
+    const failure = await engine.createMatch('a', 'b', 7).catch((error: unknown) => error)
+    const elapsed = performance.now() - startedAt
+
+    expect(workers.map((worker) => worker.url)).toEqual([WASM_URL, CHEERPJ_URL])
+    expect(fallbacks()).toEqual([{ from: 'wasm', to: 'cheerpj', stage: 'module-compile' }])
+    expect(String(failure)).toContain('initialize timed out')
+    expect(errors()).toHaveLength(1)
+    expect(elapsed).toBeGreaterThanOrEqual(75)
+    engine.dispose()
+  })
 
   it('falls back once: a failed CheerpJ retry reports the failure', async () => {
     const { engine, workers, fallbacks, errors } = harness(policy(), release(), [

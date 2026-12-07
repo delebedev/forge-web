@@ -2,7 +2,8 @@ import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import type { BrowserRelease } from '../worker/browser-release'
 
 export type WorkerCommand = { type: string; id?: number; [key: string]: unknown }
-export type InitializeFailure = { stages: readonly string[] } | 'worker-error'
+/** How a fake start fails: at given stages, by a script error, or by never answering `initialize`. */
+export type InitializeFailure = { stages: readonly string[] } | 'worker-error' | 'hang'
 
 export const CHEERPJ_URL = '/browser-engine/objects/c/engine-worker.js'
 export const WASM_URL = '/browser-engine/objects/w/engine-wasm-worker.js'
@@ -75,6 +76,9 @@ export class FakeRuntimeWorker {
       this.emit('worker-online', { runtimeReady: true, runtimeVersion: 'test' })
       if (failure === 'worker-error') {
         this.onerror?.({ message: 'script failed' } as ErrorEvent)
+        return
+      }
+      if (failure === 'hang') {
         return
       }
       for (const stage of failure?.stages ?? ['runtime-ready', 'initialized']) {

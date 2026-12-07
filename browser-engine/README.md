@@ -67,7 +67,21 @@ startup status. A deck rejection is not a failure. A failure after Wasm started
 keeps the usual failure and recovery flow; the second such failure in a page
 session also switches later workers to CheerpJ, so one fault still recovers on
 the runtime that ran the game and a repeated one stops costing games.
-Telemetry is described in `docs/analytics.md`.
+Telemetry is described in `docs/analytics.md`. Startup status copy names no
+runtime, so the player reads the same text on either.
+
+### Qualification
+
+The engine journeys, the Browser Local checks and the benchmark run on any
+browser and runtime through two environment variables:
+`FORGE_WEB_ENGINE_BROWSER` (`chromium`, `firefox` or `webkit`) and
+`FORGE_WEB_ENGINE_RUNTIME` (`cheerpj`, `wasm` or `auto`). A forced runtime is set
+through the device override, and forcing Wasm without a `wasm` manifest entry
+fails before any browser starts. For example,
+`FORGE_WEB_ENGINE_BROWSER=firefox FORGE_WEB_ENGINE_RUNTIME=cheerpj bun run e2e engine`.
+Without `FORGE_WEB_ENGINE_BROWSER` the journeys keep running in Chrome.
+`docs/ci.md` describes the manual CI workflow and `docs/local-iteration.md` the
+benchmark.
 
 ### Wasm worker contract
 
@@ -91,7 +105,10 @@ that speaks `worker/engine-worker.js`'s protocol:
 - Files come only from the release manifest passed to `initialize`, each
   checked for size and SHA-256. The Wasm startup set lists the worker, the
   module and every file needed before `initialized`.
-- Timeouts: `initialize` has 180 s, other commands 60 s; `download-progress`
+- Timeouts: `initialize` has the runtime's own deadline (`ENGINE_RUNTIMES` in
+  `src/engine/worker/browser-runtime.ts`): 180 s for CheerpJ and, provisionally,
+  60 s for Wasm, so a hung Wasm start falls back quickly. The Wasm figure will be
+  tuned from measured start times. Other commands have 60 s; `download-progress`
   events extend a command up to three times its budget, and each newer game
   state a `send` emits restarts its 60 s. Heartbeats go out every 10 s during a
   match and fail it after 60 s unanswered, and the board fails after 180 s

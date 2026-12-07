@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, mock, spyOn } from 'bun:test'
-import { GreSessionStore } from './gre-session'
+import { BROWSER_STATUS, GreSessionStore } from './gre-session'
 import { parseGreMatchConfig } from './gre-match'
 import { BrowserDeckRejected, BrowserEngine, BrowserEngineFailure } from '../worker/browser-engine'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
@@ -158,6 +158,7 @@ it('owns browser launches, retries, and disposal without server match requests',
     const first = session.config!
     await session.connectBrowser(first)
     expect(statuses).toContain('Loading game rules · 2 of 30 MB')
+    expect(statuses.filter((status) => /java|jvm|cheerpj|wasm/i.test(status))).toEqual([])
 
     expect(greStore.currentMatchId).toBe(first.matchId!)
     expect(greStore.currentGameType).toBe('commander')
@@ -920,4 +921,11 @@ it('gives every launched match its own identity, so each replay journal has one 
     navigate.mockRestore()
     lifecycle.mockRestore()
   }
+})
+
+it('startup copy names no engine runtime, so it reads the same on CheerpJ and Wasm', () => {
+  expect(BROWSER_STATUS['initializing']).toBe('Downloading the rules engine…')
+  expect(
+    Object.values(BROWSER_STATUS).filter((copy) => /java|jvm|cheerpj|wasm/i.test(copy)),
+  ).toEqual([])
 })

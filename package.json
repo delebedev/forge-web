@@ -38,6 +38,7 @@
     "screenshots:ipad": "bun x playwright test --project=ipad e2e/product/screenshots.spec.ts",
     "gre:smoke": "bun x playwright test --project=gre",
     "e2e": "bun scripts/dev/run-e2e.ts",
+    "engine:bench": "bun scripts/dev/engine-benchmark.ts",
     "product:smoke": "bun scripts/dev/run-product-smoke.ts",
     "gre": "bun scripts/dev/run-gre.ts",
     "forge-catalog:smoke": "bun scripts/dev/run-forge-catalog.ts",

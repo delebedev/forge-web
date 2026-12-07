@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { chromium, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { launchEngineBrowser } from '../lib/engine-qualification'
 import { preview } from 'vite'
 import type { GeneratedPuzzle } from '../../server/contract/wire-schemas'
 
 const firstId = '123e4567-e89b-42d3-a456-426614174000'
 const puzzleText = readFileSync('public/challenges/bolt-at-three-v1.pzl', 'utf8')
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } })
-const browser = await chromium.launch({ channel: 'chromium' })
+const browser = await launchEngineBrowser()
 const base = server.resolvedUrls!.local[0]!
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
 

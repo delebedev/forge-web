@@ -17,6 +17,7 @@ import {
   type BrowserRelease,
 } from './browser-release'
 import {
+  ENGINE_RUNTIMES,
   engineRuntimePolicy,
   fallbackStage,
   type EngineFallbackStage,
@@ -96,7 +97,6 @@ function hostedFetchFailure(value: unknown): Partial<BrowserFailureDiagnostic> {
 }
 
 const MAX_MATCHES_PER_WORKER = 5
-const INITIALIZATION_TIMEOUT_MS = 180_000
 const COMMAND_TIMEOUT_MS = 60_000
 const DIAGNOSTIC_TIMEOUT_MS = 1_000
 const HEARTBEAT_INTERVAL_MS = 10_000
@@ -118,6 +118,7 @@ const injectedWorkerRelease: BrowserRelease = {
 
 type BrowserEnginePolicy = {
   maxMatchesPerWorker?: number
+  /** Overrides the selected runtime's initialization deadline; tests use it. */
   initializationTimeoutMs?: number
   commandTimeoutMs?: number
   heartbeatIntervalMs?: number
@@ -153,7 +154,7 @@ export class BrowserEngine implements BrowserMatchHost {
   private worker: Worker | null = null
   private readonly workerFactory: (url: string) => Worker
   private readonly onEvent: (event: BrowserEngineEvent) => void
-  private readonly policy: Required<BrowserEnginePolicy>
+  private readonly policy: Required<Omit<BrowserEnginePolicy, 'initializationTimeoutMs'>>
   private readonly commands: BrowserCommandTracker
   private readonly history = new BrowserDiagnostics()
   private failureCapture: Promise<void> | null = null
@@ -185,6 +186,7 @@ export class BrowserEngine implements BrowserMatchHost {
   /** The current worker answered `initialize`; until then a Wasm failure may fall back. */
   private workerReady = false
   private fallingBack = false
+  private readonly initializationOverrideMs: number | undefined
   releaseId = ''
 
   constructor(
@@ -207,7 +209,6 @@ export class BrowserEngine implements BrowserMatchHost {
     this.policy = {
       diagnosticTimeoutMs: policy.diagnosticTimeoutMs ?? DIAGNOSTIC_TIMEOUT_MS,
       maxMatchesPerWorker: policy.maxMatchesPerWorker ?? MAX_MATCHES_PER_WORKER,
-      initializationTimeoutMs: policy.initializationTimeoutMs ?? INITIALIZATION_TIMEOUT_MS,
       commandTimeoutMs: policy.commandTimeoutMs ?? COMMAND_TIMEOUT_MS,
       heartbeatIntervalMs: policy.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS,
       heartbeatTimeoutMs: policy.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS,
@@ -217,11 +218,16 @@ export class BrowserEngine implements BrowserMatchHost {
         throw new Error('Engine limits must be positive integers')
       }
     }
+    this.initializationOverrideMs = policy.initializationTimeoutMs
+    if (
+      this.initializationOverrideMs !== undefined &&
+      (!Number.isSafeInteger(this.initializationOverrideMs) || this.initializationOverrideMs < 1)
+    ) {
+      throw new Error('Engine limits must be positive integers')
+    }
     this.commands = new BrowserCommandTracker({
       timeoutFor: (operation) =>
-        operation === 'initialize'
-          ? this.policy.initializationTimeoutMs
-          : this.policy.commandTimeoutMs,
+        operation === 'initialize' ? this.initializationTimeoutMs() : this.policy.commandTimeoutMs,
       onTimeout: ({ commandId, operation, phase, queueDurationMs, timerLatenessMs }) => {
         this.fail(
           this.failureFor(
@@ -306,6 +312,14 @@ export class BrowserEngine implements BrowserMatchHost {
   /** The runtime of the current or last worker. */
   get engineRuntime(): EngineRuntime | undefined {
     return this.selection?.runtime
+  }
+
+  private initializationTimeoutMs(): number {
+    return (
+      this.initializationOverrideMs ??
+      this.selection?.initializationTimeoutMs ??
+      ENGINE_RUNTIMES.cheerpj.initializationTimeoutMs
+    )
   }
 
   diagnostics() {
@@ -898,12 +912,7 @@ export class BrowserEngine implements BrowserMatchHost {
     const { id, promise } = this.commands.enqueue(type)
     this.history.command(id, type, 'enqueue')
     if (type === 'initialize') {
-      this.history.initialize(
-        id,
-        this.generation,
-        this.releaseId,
-        this.policy.initializationTimeoutMs,
-      )
+      this.history.initialize(id, this.generation, this.releaseId, this.initializationTimeoutMs())
     }
     if (input) {
       void this.history.input(id, input)

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { chromium, devices, expect, type Page } from '@playwright/test'
+import { devices, expect, type Page } from '@playwright/test'
+import { launchEngineBrowser } from '../lib/engine-qualification'
 import { preview } from 'vite'
 import { browserSmokeDiagnostics } from '../dev/browser-smoke-diagnostics'
 import {
@@ -16,7 +17,7 @@ const diagnostics = process.argv.includes('--smoke')
 diagnostics?.stage('preview:start')
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } })
 diagnostics?.stage('browser:launch')
-const browser = await chromium.launch({ channel: 'chromium' })
+const browser = await launchEngineBrowser()
 diagnostics?.stage('assets:verify', { browser: browser.version() })
 const base = server.resolvedUrls!.local[0]!
 const releaseResponse = await fetch(new URL('/browser-engine/release.json', base))
@@ -199,7 +200,11 @@ async function qualify(): Promise<void> {
   await expect(errorPage.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 90_000 })
   await errorContext.close()
 
-  const phone = await browser.newContext({ ...devices['iPhone 13'] })
+  // Firefox has no mobile emulation; it checks the phone-sized layout without touch metadata.
+  const { isMobile: _isMobile, defaultBrowserType: _type, ...phoneLayout } = devices['iPhone 13']
+  const phone = await browser.newContext(
+    browser.browserType().name() === 'firefox' ? phoneLayout : devices['iPhone 13'],
+  )
   const touchPage = await phone.newPage()
   await touchPage.goto(base)
   const puzzleLink = touchPage
