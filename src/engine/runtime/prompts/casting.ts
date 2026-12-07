@@ -11,6 +11,7 @@ import {
   castingManaColors,
   castingOptionCandidateView,
   modeSelectionAllowed,
+  modeSelectionSpend,
 } from '@engine/state/gre-view'
 import type { PromptFamily, PromptResponse } from './family'
 
@@ -120,7 +121,7 @@ export function castingPrompt(message: ProtoObject): PromptFamily | null {
             selected.splice(index, 1)
           } else {
             if (
-              selected.length >= option.maxSelect ||
+              modeSelectionSpend(request, [...selected, modal.grpId]) > option.maxSelect ||
               (request['repeatedSelectAllowed'] !== true && selected.includes(modal.grpId))
             ) {
               return false
@@ -222,7 +223,7 @@ export function castingPrompt(message: ProtoObject): PromptFamily | null {
               if (
                 selectedModes.some((id) => !offered.has(id)) ||
                 selectedModes.length < option.minSelect ||
-                selectedModes.length > option.maxSelect ||
+                modeSelectionSpend(request, selectedModes) > option.maxSelect ||
                 !modeSelectionAllowed(request, selectedModes)
               ) {
                 return null
