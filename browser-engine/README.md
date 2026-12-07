@@ -360,7 +360,8 @@ when a library has a class in the module but no row in `wasm-licenses.tsv`, or
 a row names a library the module no longer holds. Its report,
 `build/wasm-licenses.tsv`, adds versions and class counts. A Leyline pin or a
 dependency bump that brings a new library into the module fails here until the
-library's row and the root `NOTICE` are added.
+library has a row. The check reads only `wasm-licenses.tsv`; keeping the root
+`NOTICE` in step with it is a manual step of the same change.
 
 The optimization level is SIMPLE, because it keeps Java's exceptions: at FULL
 a null receiver inside an inlined call traps (`RuntimeError: dereferencing a
