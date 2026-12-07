@@ -38,8 +38,22 @@ const games = readFileSync(path.join(jvm, 'games.tsv'), 'utf8')
     return { name, seed: Number(seed), deck1, deck2, gameType }
   })
 
+// The module writes Leyline's warnings to standard error, which reaches console.error. Every game runs in this
+// one module, as a player's games run in one worker, so a game loop that outlives its game's shutdown fails the
+// game during which the module reports it.
+const survivors: string[] = []
+const writeError = console.error.bind(console)
+console.error = (...args: unknown[]) => {
+  const line = args.map(String).join(' ')
+  if (line.includes('still running after shutdown')) {
+    survivors.push(line)
+  }
+  writeError(...args)
+}
+
 let totalMs = 0
 let longestBusy = { ms: 0, game: '' }
+let attributed = 0
 for (const game of games) {
   const inputs: GameInput[] = readFileSync(path.join(jvm, `${game.name}.inputs`), 'utf8')
     .split('\n')
@@ -70,8 +84,10 @@ for (const game of games) {
     const problems = [
       ...run.errors,
       ...run.aiTimeouts.map((timeout) => `ai-timeout ${timeout}`),
+      ...survivors.slice(attributed),
       ...(run.completed ? [] : ['no MatchCompleted frame']),
     ]
+    attributed = survivors.length
     outcome = problems.length === 0 ? 'completed' : problems.join('\n')
     if (run.longestBusyMs > longestBusy.ms) {
       longestBusy = { ms: run.longestBusyMs, game: game.name }
@@ -91,6 +107,17 @@ for (const game of games) {
   writeFileSync(path.join(out, `${game.name}.frames`), frames.join('\n'))
   writeFileSync(path.join(out, `${game.name}.outcome`), `${outcome}\n`)
 }
+// A report that arrives after the last game's replay still fails that game.
+const late = survivors.slice(attributed)
+if (late.length > 0 && games.length > 0) {
+  const last = path.join(out, `${games.at(-1)!.name}.outcome`)
+  const problems = readFileSync(last, 'utf8')
+    .trim()
+    .split('\n')
+    .filter((line) => line !== 'completed')
+  writeFileSync(last, `${[...problems, ...late].join('\n')}\n`)
+}
+
 // Must match WasmParity.kt: each puzzle's validation, one sealed pool and one whole draft, picking each pack's
 // first card.
 const limitedStarted = performance.now()

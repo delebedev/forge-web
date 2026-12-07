@@ -7,8 +7,20 @@ public final class Shim {
     public static String getImplementationVersion(Package p) { return null; }
     public static boolean isAnonymousClass(Class<?> c) { String n = c.getName(); int i = n.lastIndexOf('$'); return i >= 0 && i + 1 < n.length() && Character.isDigit(n.charAt(i + 1)); }
     public static void stop(Thread t) { }
-    /** Futures run inline, so a timed-out evaluation thread never exists to wait for. */
-    public static void join(Thread t, long ms) { }
+    /**
+     * Waits, as the JDK does, until the thread ends or the time passes (0: no limit). Sleeping lets the other
+     * cooperative threads run, so a game loop that was told to stop can reach its end while its owner waits.
+     */
+    public static void join(Thread t, long ms) throws InterruptedException {
+        final long end = System.currentTimeMillis() + ms;
+        while (t.isAlive() && t != Thread.currentThread()) {
+            final long left = end - System.currentTimeMillis();
+            if (ms > 0 && left <= 0) {
+                return;
+            }
+            Thread.sleep(ms > 0 ? Math.min(left, 5) : 5);
+        }
+    }
     /** TeaVM's Files.readString uses BufferedReader.transferTo, which its class library lacks. */
     public static String readString(java.nio.file.Path p) throws java.io.IOException { return new String(java.nio.file.Files.readAllBytes(p), java.nio.charset.StandardCharsets.UTF_8); }
     public static java.util.Spliterator<?> emptySpliterator() { return java.util.Spliterators.spliterator(new Object[0], 0); }
