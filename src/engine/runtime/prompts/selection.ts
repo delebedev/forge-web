@@ -226,8 +226,9 @@ function pendingAbilityLabel(
       : undefined
   // An emblem's own grpId has no card metadata; its creator's grpId names it.
   const sourceGrpId =
-    ability?.objectSourceGrpId ||
-    (source?.type === GAME_OBJECT_TYPE_EMBLEM ? source.objectSourceGrpId : source?.grpId)
+    source?.type === GAME_OBJECT_TYPE_EMBLEM
+      ? source.objectSourceGrpId
+      : source?.grpId || ability?.objectSourceGrpId
   const sourceMeta = cardMeta.get(sourceGrpId ?? 0)
   const name = sourceMeta?.name ?? 'Triggered ability'
   const text = sourceMeta?.abilities?.[ability?.grpId ?? 0]?.text
