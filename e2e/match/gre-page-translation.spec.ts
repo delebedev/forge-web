@@ -59,8 +59,6 @@ test(
     await page.getByRole('button', { name: 'Back to Play', exact: true }).click()
     await expect(page).toHaveURL(/\/play\/game$/)
     await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeVisible()
-    expect(
-      consoleErrors.filter((error) => /NotFoundError|removeChild|insertBefore/.test(error)),
-    ).toEqual([])
+    expect(consoleErrors).toEqual([])
   },
 )
