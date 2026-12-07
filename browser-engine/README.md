@@ -68,8 +68,10 @@ the first that fails names the CheerpJ `reason` in telemetry:
    handling (`try_table`) (`unsupported`);
 4. the browser is on a desktop (`mobile`): phones and tablets run CheerpJ at any
    share, since Wasm has not been checked there. `navigator.userAgentData.mobile`,
-   an Android, iPhone, iPad or iPod user agent, or a Macintosh user agent with
-   more than one touch point (iPadOS) marks a phone or tablet;
+   an Android, iPhone, iPad or iPod user agent, or more than one touch point
+   with a Macintosh user agent (iPadOS) or a coarse primary pointer (an Android
+   tablet asking for desktop sites) marks a phone or tablet. A touch laptop
+   keeps a fine primary pointer and stays a desktop;
 5. the browser's bucket is below the share (`holdback`). The bucket is an
    integer from 0 to 99 drawn once with `crypto.getRandomValues` and kept in the
    `forgeweb:engine-rollout-bucket` `localStorage` key, so a browser does not

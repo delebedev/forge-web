@@ -156,12 +156,23 @@ type DeviceNavigator = {
   userAgentData?: { mobile?: boolean }
 }
 
+function coarsePrimaryPointer(): boolean {
+  try {
+    return globalThis.matchMedia?.('(pointer: coarse)').matches === true
+  } catch {
+    return false
+  }
+}
+
 /**
  * Whether this is a desktop browser. Phones and tablets run CheerpJ unless forced: Wasm has not
- * been checked there. iPadOS reports a Macintosh user agent, told apart by its touch points.
+ * been checked there. A tablet asking for desktop sites sends a desktop user agent: iPadOS a
+ * Macintosh one, told apart by its touch points, and Android a Linux one, told apart by a touch
+ * screen as its primary pointer. A touch laptop's primary pointer stays fine.
  */
 export function desktopBrowser(
   nav: DeviceNavigator | undefined = globalThis.navigator as DeviceNavigator | undefined,
+  coarsePointer: () => boolean = coarsePrimaryPointer,
 ): boolean {
   if (!nav || nav.userAgentData?.mobile) {
     return false
@@ -170,7 +181,8 @@ export function desktopBrowser(
   if (/Android|iPhone|iPad|iPod/i.test(agent)) {
     return false
   }
-  return !(/Macintosh/.test(agent) && (nav.maxTouchPoints ?? 0) > 1)
+  const touch = (nav.maxTouchPoints ?? 0) > 1
+  return !(touch && (/Macintosh/.test(agent) || coarsePointer()))
 }
 
 /**
@@ -281,7 +293,7 @@ export class EngineRuntimePolicy {
     wasmShare = ENGINE_WASM_SHARE,
     override = engineRuntimeOverride,
     wasmSupported = wasmEngineSupported,
-    desktop = desktopBrowser,
+    desktop = () => desktopBrowser(),
     bucket = engineRolloutBucket,
     descriptors = ENGINE_RUNTIMES,
   }: EngineRuntimePolicyOptions = {}) {

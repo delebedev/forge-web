@@ -5,6 +5,7 @@ import {
   trackGameStart,
   trackBrowserLifecycle,
   trackEngineRuntimeFallback,
+  trackEngineRuntimeSelected,
   trackJourney,
 } from './analytics'
 import { telemetry, UmamiTelemetrySink, type TelemetrySink } from './telemetry'
@@ -307,4 +308,40 @@ test('a runtime fallback names both runtimes, the failed stage and bounded failu
   })
   expect(JSON.stringify(events)).not.toContain('module failed')
   expect(events[1]!.data).not.toHaveProperty('attempt_id')
+})
+
+test('a runtime selection names the runtime, its reason and the share, never the bucket', () => {
+  const { events } = captureAnalytics(true)
+  trackEngineRuntimeSelected(
+    { runtime: 'cheerpj', reason: 'holdback', wasmShare: 30 },
+    {
+      execution: 'browser',
+      attemptId: 'attempt-1',
+      matchId: 'browser-1',
+      gameType: 'constructed',
+      engineRuntime: 'wasm',
+    },
+  )
+  trackEngineRuntimeSelected({ runtime: 'wasm', reason: 'rollout', wasmShare: 30 })
+
+  expect(events.map(({ name }) => name)).toEqual([
+    'engine-runtime-selected',
+    'engine-runtime-selected',
+  ])
+  // The selected runtime wins over the context's previous one.
+  expect(events[0]!.data).toMatchObject({
+    attempt_id: 'attempt-1',
+    match_id: 'browser-1',
+    engine_runtime: 'cheerpj',
+    reason: 'holdback',
+    wasm_share: 30,
+  })
+  expect(events[1]!.data).toMatchObject({
+    engine_runtime: 'wasm',
+    reason: 'rollout',
+    wasm_share: 30,
+  })
+  // An engine outside a game sends no attempt context.
+  expect(events[1]!.data).not.toHaveProperty('attempt_id')
+  expect(JSON.stringify(events)).not.toContain('bucket')
 })

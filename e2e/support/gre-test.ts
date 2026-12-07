@@ -10,6 +10,7 @@ import {
 import { existsSync, readFileSync } from 'node:fs'
 import { forceEngineRuntime, journeyEngineRuntime } from '../../scripts/lib/engine-qualification'
 import { ENGINE_RUNTIME_STORAGE_KEY } from '../../src/engine/worker/browser-runtime'
+import { assertEngineWorkers, OWN_RUNTIME } from './engine-runtime'
 import type { GreDebugResult, GreDebugWindow } from '../../src/engine/debug/gre-debug-contract'
 
 type GreHarness = {
@@ -77,6 +78,32 @@ function scopedInitScript(testId: string, script: unknown, arg: unknown): string
   return `if (document.cookie.split('; ').includes(${JSON.stringify(`${TEST_COOKIE}=${testId}`)})) { ${source} }`
 }
 
+/**
+ * Runs the test on `page` and, when the suite forces a runtime, fails a passing test whose page
+ * started a worker of the other runtime: forcing was lost on some page and Wasm fell back.
+ */
+async function useGuarded(
+  page: Page,
+  use: (page: Page) => Promise<void>,
+  testInfo: TestInfo,
+): Promise<void> {
+  if (!FORCED_RUNTIME || testInfo.tags.includes(OWN_RUNTIME)) {
+    await use(page)
+    return
+  }
+  const workers: string[] = []
+  const record = (worker: { url(): string }) => void workers.push(worker.url())
+  page.on('worker', record)
+  try {
+    await use(page)
+  } finally {
+    page.off('worker', record)
+  }
+  if (testInfo.status === 'passed') {
+    assertEngineWorkers(FORCED_RUNTIME, workers)
+  }
+}
+
 /** Whether the page already runs the app, so a match can start without reloading it. */
 export async function appLoaded(page: Page): Promise<boolean> {
   if (!/^https?:/.test(page.url())) {
@@ -112,7 +139,7 @@ export const test = base.extend<{ gre: GreHarness }, WorkerFixtures>({
   // Tests tagged @cold keep their own page, so the first boot stays covered.
   page: async ({ page, browser, warmEngine, warmPage }, use, testInfo) => {
     if (!warmEngine || testInfo.tags.includes('@cold')) {
-      await use(page)
+      await useGuarded(page, use, testInfo)
       return
     }
     warmPage.current ??= await openWarmPage(browser, testInfo)
@@ -159,7 +186,7 @@ export const test = base.extend<{ gre: GreHarness }, WorkerFixtures>({
       }
     }) as Page['addInitScript']
     try {
-      await use(shared)
+      await useGuarded(shared, use, testInfo)
     } finally {
       shared.addInitScript = addInitScript
       await shared.unrouteAll({ behavior: 'ignoreErrors' })

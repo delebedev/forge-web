@@ -233,7 +233,19 @@ describe('engine runtime selection', () => {
     const firefox =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0'
     expect(desktopBrowser({ userAgent: chrome, maxTouchPoints: 0 })).toBe(true)
-    expect(desktopBrowser({ userAgent: firefox, maxTouchPoints: 10 })).toBe(true)
+    // A touch laptop keeps a fine primary pointer.
+    expect(desktopBrowser({ userAgent: firefox, maxTouchPoints: 10 }, () => false)).toBe(true)
+    // An Android tablet asking for desktop sites sends a Linux user agent, with touch as its
+    // primary pointer.
+    const linux =
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36'
+    expect(
+      desktopBrowser(
+        { userAgent: linux, maxTouchPoints: 5, userAgentData: { mobile: false } },
+        () => true,
+      ),
+    ).toBe(false)
+    expect(desktopBrowser({ userAgent: linux, maxTouchPoints: 0 }, () => true)).toBe(true)
     expect(desktopBrowser({ userAgent: chrome, userAgentData: { mobile: false } })).toBe(true)
     expect(desktopBrowser({ userAgent: chrome, userAgentData: { mobile: true } })).toBe(false)
     expect(
