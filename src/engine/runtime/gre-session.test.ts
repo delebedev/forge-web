@@ -503,9 +503,10 @@ it('shows Wasm module progress and reports AI expiries only on their own match',
     expect(session.snapshot().browserStatus).toBe('Loading game rules · 2 of 15 MB')
 
     // An earlier attempt's expiry does not belong to the next one.
+    const earlier = session.config!.matchId!
     internal.onBrowserEvent({
       event: 'ai-timeout',
-      data: { decision: 'mulligan', seconds: 15 },
+      data: { decision: 'mulligan', seconds: 15, matchId: earlier },
       at: 0,
     })
     session.startBrowser({
@@ -525,8 +526,18 @@ it('shows Wasm module progress and reports AI expiries only on their own match',
       seat2Deck: '60 Mountain',
       seed: 44,
     })
+    // The replaced match may still report an expiry until it closes; it is not counted.
+    internal.onBrowserEvent({
+      event: 'ai-timeout',
+      data: { decision: 'attack', seconds: 15, matchId: earlier },
+      at: 0,
+    })
     for (const decision of ['attack', 'block']) {
-      internal.onBrowserEvent({ event: 'ai-timeout', data: { decision, seconds: 15 }, at: 0 })
+      internal.onBrowserEvent({
+        event: 'ai-timeout',
+        data: { decision, seconds: 15, matchId: session.config!.matchId },
+        at: 0,
+      })
     }
     await fail()
     expect(lifecycle).toHaveBeenLastCalledWith(

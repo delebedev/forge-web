@@ -116,6 +116,8 @@ let runtime
 let diagnosticWake = null
 let commandQueue = Promise.resolve()
 let activeMatchId = null
+// The match `start` is launching, before it answers and becomes the active match.
+let startingMatchId = null
 let commandError = null
 let release
 let cardImages
@@ -166,8 +168,11 @@ function runtimeEvent(event, value) {
   }
   if (event === 'error') {
     commandError = value
-  } else if (event === 'failure-diagnostic' || event === 'ai-timeout') {
+  } else if (event === 'failure-diagnostic') {
     report(event, JSON.parse(value))
+  } else if (event === 'ai-timeout') {
+    // The match the engine was running, so the host never counts it for another one.
+    report(event, { ...JSON.parse(value), matchId: startingMatchId ?? activeMatchId })
   } else if (event === 'frame') {
     const [matchId, payload] = JSON.parse(value)
     report(event, { matchId, payload })
@@ -471,7 +476,13 @@ async function dispatch(data, enqueuedAt) {
         if (data.aiTimeoutSeconds != null) {
           args.push(data.aiTimeoutSeconds)
         }
-        const response = await runtime.start(...args)
+        startingMatchId = data.matchId ?? null
+        let response
+        try {
+          response = await runtime.start(...args)
+        } finally {
+          startingMatchId = null
+        }
         if (!response) {
           throw new Error('Match launch failed; see engine error')
         }

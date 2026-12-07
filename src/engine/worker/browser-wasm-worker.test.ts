@@ -37,6 +37,8 @@ type Fixture = {
   engine?: FakeEngine
   /** Deliver each asset in chunks of this size. */
   chunkBytes?: number
+  /** Deliver the module already inflated, as a server that decompresses `.gz` does. */
+  inflatedDelivery?: boolean
 }
 
 async function wasmWorker(options: Fixture = {}) {
@@ -119,7 +121,10 @@ async function wasmWorker(options: Fixture = {}) {
       if (!asset) {
         return new Response('', { status: 404 })
       }
-      const bytes = files[asset.path]!
+      const bytes =
+        options.inflatedDelivery && asset.path === 'wasm/engine-wasm.wasm.gz'
+          ? RAW_MODULE
+          : files[asset.path]!
       const size = options.chunkBytes ?? bytes.byteLength
       return new Response(
         new ReadableStream({
@@ -408,4 +413,39 @@ test('module progress is throttled and ends with the whole module', async () => 
     loadedBytes: module.byteLength,
     totalBytes: module.byteLength,
   })
+})
+
+test('a module the server delivered inflated reports the inflated size as its total', async () => {
+  const worker = await wasmWorker({ inflatedDelivery: true, chunkBytes: 512 })
+
+  expect((await worker.initialize())?.result).toBe('catalog-1')
+  const progress = worker.events.filter((e) => e.event === 'module-progress')
+  expect(progress.at(-1)!.data).toEqual({
+    loadedBytes: RAW_MODULE.byteLength,
+    totalBytes: RAW_MODULE.byteLength,
+  })
+  for (const { data } of progress) {
+    const { loadedBytes, totalBytes } = data as Record<string, number>
+    expect(loadedBytes).toBeLessThanOrEqual(totalBytes)
+  }
+})
+
+test('an AI expiry names the match the engine was running, also during start', async () => {
+  const worker = await wasmWorker({
+    engine: {
+      start: async (...args: unknown[]) => {
+        worker.emit('ai-timeout', JSON.stringify({ decision: 'mulligan', seconds: 15 }))
+        return JSON.stringify({ matchId: args[3] })
+      },
+    },
+  })
+  await worker.initialize()
+
+  worker.send({ type: 'start', id: 2, deck1: 'a', deck2: 'b', matchId: 'm', aiTimeoutSeconds: 15 })
+  await worker.settled(2)
+  worker.emit('ai-timeout', JSON.stringify({ decision: 'attack', seconds: 15 }))
+  expect(worker.events.filter((e) => e.event === 'ai-timeout').map((e) => e.data)).toEqual([
+    { decision: 'mulligan', seconds: 15, matchId: 'm' },
+    { decision: 'attack', seconds: 15, matchId: 'm' },
+  ])
 })
