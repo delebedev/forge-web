@@ -364,6 +364,29 @@ export type CardMeta = {
   linkedFaceGrpIds?: number[]
 }
 
+/**
+ * The card that describes an ability: the card it is on, else a card that prints it. A granted
+ * ability is described by the card that grants it, a copied one by the card it copies.
+ */
+export function abilityCard(
+  grpId: number,
+  own: CardMeta | undefined,
+  cardMeta: ReadonlyMap<number, CardMeta>,
+): CardMeta | undefined {
+  if (grpId <= 0) {
+    return undefined
+  }
+  if (own?.abilities?.[grpId]) {
+    return own
+  }
+  for (const card of cardMeta.values()) {
+    if (card.abilities?.[grpId]) {
+      return card
+    }
+  }
+  return undefined
+}
+
 export type AbilityMeta = {
   text: string
   manaCost?: string | null
@@ -1145,10 +1168,7 @@ export function deriveLegalActions(
         abilityGrpId,
         alternativeGrpId,
         zoneType,
-        meta?.abilities?.[abilityGrpId]?.text ??
-          Array.from(cardMeta.values()).find((card) => card.abilities?.[abilityGrpId])?.abilities?.[
-            abilityGrpId
-          ]?.text,
+        abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]?.text,
       ),
     }
     const colors = manaActionColors(action)
