@@ -251,6 +251,20 @@ export type LegalActionIdentity = Pick<
   | 'alternativeSourceZcid'
 >
 
+export function legalActionIdentityKey(identity: LegalActionIdentity): string {
+  return [
+    identity.actionType,
+    identity.instanceId,
+    identity.grpId,
+    identity.facetId,
+    identity.abilityGrpId,
+    identity.uniqueAbilityId,
+    identity.sourceId,
+    identity.alternativeGrpId,
+    identity.alternativeSourceZcid,
+  ].join(':')
+}
+
 /**
  * Identity of an action across state updates, for list reconciliation. The
  * engine replaces the whole legal-action array on every message, so keying by
@@ -400,18 +414,4 @@ export type MessageTypeEntry = {
   time: string
   direction: 'in' | 'out'
   type: string
-}
-
-export function legalActionIdentityKey(identity: LegalActionIdentity): string {
-  return [
-    identity.actionType,
-    identity.instanceId,
-    identity.grpId,
-    identity.facetId,
-    identity.abilityGrpId,
-    identity.uniqueAbilityId,
-    identity.sourceId,
-    identity.alternativeGrpId,
-    identity.alternativeSourceZcid,
-  ].join(':')
 }

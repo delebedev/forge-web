@@ -140,7 +140,7 @@ export default [
                 '@engine/state/gre-card-view',
               ],
               message:
-                'UI code imports the engine view surface (gre-view-types, gre-prompt-types, gre-constants, gre-labels), not protocol internals.',
+                'UI code imports the engine view surface (gre-view-types, gre-prompt-types, @engine/generated/gre, gre-labels), not protocol internals.',
             },
           ],
         },
