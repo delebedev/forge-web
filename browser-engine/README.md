@@ -195,7 +195,7 @@ answers a JS boolean: `receive` and `receiveSilently` answer `"ok"` and `close`
 answers `"closed"`, as `BrowserRuntime` does, and each answers `""` on failure. `start` also accepts
 the game type `ai-vs-ai`, in which both seats are AI players and the connected
 client only watches. The product does not offer it; the Node harness
-(`bun run engine:wasm-play`) uses it, and such a match sends no `result` and ends with its
+(`bun run engine:wasm-play`) and the parity gate use it, and such a match sends no `result` and ends with its
 `MatchCompleted` frame. `memory()` and `failureDiagnostic()` answer
 `heapUsed`, `heapTotal` and `heapMax` as `null`: the JS engine owns the
 module's heap and the module cannot measure it, so the host measures memory
@@ -260,7 +260,24 @@ removing card rules.
 ```sh
 bun run engine:wasm                          # build/wasm/: module, gzip copy, loader
 bun run engine:wasm-play -- --ai-limit 600   # one AI-vs-AI game through the exports, in Node
+bun run engine:wasm-parity                   # the parity gate: the module must play as the JVM does
 ```
+
+The parity gate plays every game of `wasm-parity/games.tsv` on the JVM
+through `BrowserRuntime`, with Leyline's scripted seat answering seat 1 in
+constructed games, and journals the messages it sends. Node then replays those
+messages into the module, which must send the same frames byte for byte. The
+first differing frame is printed, normalized as Leyline's `catalog-parity`
+normalizes it. Both sides also generate one sealed pool and one whole draft,
+which must match answer for answer, and a canary report (Java exceptions as
+the module implements them, card names folded without accents, a decklist
+typed without accents), which must match line for line. The AI limit is
+600 s on both sides so that no decision is cut short; a game in which it
+fires fails by name. The replay prints, per game, the longest time the module
+held the event loop without yielding. `-PwasmParityGames=<file>` runs another
+matrix. `-PwasmReflectionExclude=<class>` builds a module with one class left
+out of the reflection list; the gate must then fail, which is its negative
+control.
 
 Run `bun run browser:assets` first for the catalog. `release:build` does not
 compile the module; it ships it when `build/wasm/` holds one.

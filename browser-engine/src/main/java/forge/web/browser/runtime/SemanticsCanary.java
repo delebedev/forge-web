@@ -1,0 +1,137 @@
+package forge.web.browser.runtime;
+
+import forge.StaticData;
+import forge.item.PaperCard;
+import java.text.Normalizer;
+import java.util.TreeSet;
+import java.util.function.IntUnaryOperator;
+
+/**
+ * Java exception semantics that Forge relies on, checked the same way on every runtime. Forge catches
+ * {@link NullPointerException} and other runtime exceptions in many places; a compiler that turns one of them
+ * into a trap, or loses it, changes the game. Each case runs once through a small static method an optimizer can
+ * inline and once through a call it cannot resolve statically. Once the catalog is installed, the report also
+ * folds every card name with a non-ASCII character as Forge and Leyline do, and checks decklist lines typed without
+ * accents. The Wasm parity gate compares this report from the JVM with the module's.
+ */
+public final class SemanticsCanary {
+    private SemanticsCanary() {}
+
+    /** A field the null case reads. */
+    static final class Holder {
+        int value = 7;
+
+        int value() {
+            return value;
+        }
+    }
+
+    // Inlinable cases: small, static, monomorphic.
+    private static int receiver(Holder holder) {
+        return holder.value();
+    }
+
+    private static int field(Holder holder) {
+        return holder.value;
+    }
+
+    private static int index(int[] values, int at) {
+        return values[at];
+    }
+
+    private static int cast(Object value) {
+        return ((String) value).length();
+    }
+
+    private static int divide(int dividend, int divisor) {
+        return dividend / divisor;
+    }
+
+    /** One per case; the array element is chosen at run time, so the call is not resolved statically. */
+    private static final IntUnaryOperator[] OPAQUE = {
+        n -> receiver(n < 0 ? new Holder() : null),
+        n -> field(n < 0 ? new Holder() : null),
+        n -> index(new int[n], n),
+        n -> cast(n < 0 ? "text" : (Object) Integer.valueOf(n)),
+        n -> divide(n, n - n),
+    };
+
+    private static final String[] NAMES = {"null-receiver", "null-field", "array-index", "class-cast", "divide-by-zero"};
+
+    /** One line per case and path: `name path: ExceptionSimpleName`, or `name path: none <result>`. */
+    public static String report() {
+        Holder none = null;
+        Object number = Integer.valueOf(3);
+        int[] empty = new int[1];
+        int zero = NAMES.length - NAMES.length;
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < NAMES.length; i++) {
+            final int c = i;
+            line(out, NAMES[i] + " inline", () -> switch (c) {
+                case 0 -> receiver(none);
+                case 1 -> field(none);
+                case 2 -> index(empty, 1);
+                case 3 -> cast(number);
+                default -> divide(1, zero);
+            });
+            line(out, NAMES[i] + " opaque", () -> OPAQUE[c].applyAsInt(1));
+        }
+        catalog(out);
+        return out.toString();
+    }
+
+    /** Decklist lines that name accented cards without their accents. */
+    private static final String UNACCENTED_DECK =
+            "4 Deja Vu\n4 Dandan\n2 Juzam Djinn\n1 Barad-dur\n1 Aether Vial\n1 Lim-Dul's Vault\n";
+
+    private static void catalog(StringBuilder out) {
+        StaticData data = StaticData.instance();
+        if (data == null) {
+            return;
+        }
+        // The catalog loads cards lazily; folding every name needs all of them. Run this after the games.
+        data.ensureAllCardsLoaded();
+        TreeSet<String> names = new TreeSet<>();
+        for (PaperCard card : data.getCommonCards().getUniqueCards()) {
+            String name = card.getName();
+            for (int i = 0; i < name.length(); i++) {
+                if (name.charAt(i) > 127) {
+                    names.add(name);
+                    break;
+                }
+            }
+        }
+        for (String name : names) {
+            // Forge's AI card lists strip marks after NFD; Leyline's loose deck names keep letters and digits.
+            String stripped = Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+            StringBuilder loose = new StringBuilder();
+            for (char c : Normalizer.normalize(name.replace("Æ", "Ae").replace("æ", "ae"), Normalizer.Form.NFD)
+                    .toLowerCase().toCharArray()) {
+                if (Character.isLetterOrDigit(c)) {
+                    loose.append(c);
+                }
+            }
+            out.append("fold ").append(name).append(" | ").append(stripped).append(" | ").append(loose).append('\n');
+        }
+        out.append("decklist ").append(BrowserRuntime.decklist(UNACCENTED_DECK, "constructed", true)).append('\n');
+    }
+
+    private interface Case {
+        int run();
+    }
+
+    private static void line(StringBuilder out, String name, Case body) {
+        out.append(name).append(": ");
+        try {
+            out.append("none ").append(body.run());
+        } catch (RuntimeException caught) {
+            // By type, not class name: a compiled module need not keep names.
+            out.append(caught instanceof NullPointerException ? "NullPointerException"
+                    : caught instanceof ArrayIndexOutOfBoundsException ? "ArrayIndexOutOfBoundsException"
+                    : caught instanceof ClassCastException ? "ClassCastException"
+                    : caught instanceof ArithmeticException ? "ArithmeticException"
+                    : "other RuntimeException");
+        }
+        out.append('\n');
+    }
+}

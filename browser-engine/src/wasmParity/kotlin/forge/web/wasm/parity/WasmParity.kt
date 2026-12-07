@@ -1,0 +1,417 @@
+package forge.web.wasm.parity
+
+import forge.web.browser.runtime.BrowserCallbacks
+import forge.web.browser.runtime.BrowserRuntime
+import forge.web.browser.runtime.SemanticsCanary
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import wotc.mtgo.gre.external.messaging.Messages.AnnotationInfo
+import wotc.mtgo.gre.external.messaging.Messages.AuthenticateRequest
+import wotc.mtgo.gre.external.messaging.Messages.ClientMessageType
+import wotc.mtgo.gre.external.messaging.Messages.ClientToGREMessage
+import wotc.mtgo.gre.external.messaging.Messages.ClientToMatchDoorConnectRequest
+import wotc.mtgo.gre.external.messaging.Messages.ClientToMatchServiceMessage
+import wotc.mtgo.gre.external.messaging.Messages.ClientToMatchServiceMessageType
+import wotc.mtgo.gre.external.messaging.Messages.GREToClientMessage
+import wotc.mtgo.gre.external.messaging.Messages.MatchGameRoomStateType
+import wotc.mtgo.gre.external.messaging.Messages.MatchServiceToClientMessage
+import java.io.File
+import java.util.Base64
+import java.util.zip.GZIPInputStream
+import kotlin.system.exitProcess
+
+/**
+ * The JVM half of the Wasm parity gate. `record` plays the game matrix through [BrowserRuntime], the entry
+ * the Wasm module exports, with Leyline's scripted seat on seat 1 of human games, and writes every game's frames
+ * and the client messages it sent. `scripts/engine/wasm-parity.ts` replays those messages through the module.
+ * `compare` then checks the two.
+ *
+ * ```
+ * record <catalog dir> <decks dir> <games.tsv> <out dir>
+ * compare <jvm dir> <wasm dir>
+ * ```
+ *
+ * Files per game: `<name>.frames` (one base64 frame per line) and `<name>.inputs` (`afterFrames<TAB>base64`).
+ * The Wasm side adds `<name>.outcome` (`completed`, or what went wrong, then any `ai-timeout` events).
+ */
+fun main(args: Array<String>) {
+    when (args.firstOrNull()) {
+        "record" -> record(File(args[1]), File(args[2]), File(args[3]), File(args[4]))
+        "compare" -> if (!compare(File(args[1]), File(args[2]))) exitProcess(1)
+        else -> error("usage: record <catalog> <decks> <games.tsv> <out> | compare <jvm> <wasm>")
+    }
+    exitProcess(0)
+}
+
+/** A game of the matrix: `ai-vs-ai` has two AI seats; `constructed` puts the scripted seat on seat 1. */
+class ParityGame(
+    val name: String,
+    val seed: Int,
+    val deck1: String,
+    val deck2: String,
+    val gameType: String,
+)
+
+fun readGames(file: File): List<ParityGame> =
+    file
+        .readLines()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") }
+        .map { line ->
+            val (name, seed, deck1, deck2, type) = line.split('\t')
+            require(type == "ai-vs-ai" || type == "constructed") { "unknown game type in $line" }
+            ParityGame(name, seed.toInt(), deck1, deck2, type)
+        }
+
+/** The AI's per-decision limit on both sides, far past any decision, so that no limit changes a game. */
+const val AI_LIMIT_SECONDS = 600
+private const val WAIT_MS = 600_000L
+private const val MAX_ANSWERS = 3000
+
+private fun record(
+    catalog: File,
+    decks: File,
+    gamesFile: File,
+    out: File,
+) {
+    out.mkdirs()
+    gamesFile.copyTo(File(out, "games.tsv"), overwrite = true)
+    val frames = Frames()
+    BrowserCallbacks.listen { event, data ->
+        when (event) {
+            "frame" -> frames.add(Json.parseToJsonElement(data).jsonArray[1].jsonPrimitive.content)
+            "error", "match-error" -> System.err.println("$event: $data")
+        }
+    }
+    val catalogVersion = initialize(catalog, File(out, "engine-root"))
+    for (game in readGames(gamesFile)) {
+        val started = System.currentTimeMillis()
+        frames.reset()
+        val matchId = "parity-${game.name}"
+        val response =
+            BrowserRuntime.startWithAiLimit(
+                File(decks, game.deck1).readText(),
+                File(decks, game.deck2).readText(),
+                game.seed,
+                matchId,
+                game.gameType,
+                "",
+                "",
+                AI_LIMIT_SECONDS,
+            )
+        check(response.isNotEmpty() && "deckRejected" !in response) { "${game.name}: start failed: $response" }
+        val inputs = StringBuilder()
+
+        fun send(bytes: ByteArray) {
+            val payload = Base64.getEncoder().encodeToString(bytes)
+            inputs.append(frames.size()).append('\t').append(payload).append('\n')
+            check(BrowserRuntime.receive(payload) == "ok") { "${game.name}: receive failed" }
+        }
+        send(authenticate())
+        send(connect(matchId))
+        var outcome = "completed"
+        val seat = if (game.gameType == "constructed") Seat() else null
+        var answers = 0
+        while (true) {
+            var reply: ClientToGREMessage? = null
+            val progressed =
+                frames.await(WAIT_MS) { list ->
+                    completed(list) || (seat?.next(list)?.also { reply = it } != null)
+                }
+            if (!progressed) {
+                outcome = "stalled after ${frames.size()} frames"
+                break
+            }
+            if (completed(frames.bytes())) break
+            if (++answers > MAX_ANSWERS) {
+                // A deterministic end for a game the scripted seat cannot finish.
+                reply = ClientToGREMessage.newBuilder().setSystemSeatId(1).setType(ClientMessageType.ConcedeReq_097b).build()
+            }
+            send(gre(reply!!))
+        }
+        BrowserRuntime.close()
+        File(out, "${game.name}.frames").writeText(frames.encoded().joinToString("\n"))
+        File(out, "${game.name}.inputs").writeText(inputs.toString())
+        println("jvm ${game.name}: $outcome, ${frames.size()} frames, ${System.currentTimeMillis() - started} ms")
+        check(outcome == "completed") { "${game.name}: $outcome" }
+    }
+    val started = System.currentTimeMillis()
+    File(out, "limited.txt").writeText(limited(catalogVersion))
+    println("jvm limited: ${System.currentTimeMillis() - started} ms")
+    // After the games: the canary loads every card to fold their names.
+    File(out, "canary.txt").writeText(SemanticsCanary.report())
+}
+
+// Must match wasm-parity.ts: one sealed pool and one whole draft, picking each pack's first card.
+private const val LIMITED_SET = "FDN"
+private const val SEALED_SEED = 7L
+private const val DRAFT_SEED = 11L
+
+/** Every answer of the limited exports, one per line, as the product asks for them. */
+private fun limited(catalogVersion: String): String {
+    val out = StringBuilder()
+    out.append(BrowserRuntime.sealed("""{"set":"$LIMITED_SET","seed":$SEALED_SEED,"catalogVersion":"$catalogVersion"}""")).append('\n')
+    val picks = mutableListOf<String>()
+
+    fun request() =
+        buildJsonObject {
+            put("set", LIMITED_SET)
+            put("seed", DRAFT_SEED)
+            put("picks", JsonArray(picks.map(::JsonPrimitive)))
+            put("catalogVersion", catalogVersion)
+        }.toString()
+    while (true) {
+        val answer = BrowserRuntime.draft(request())
+        out.append(answer).append('\n')
+        val state = Json.parseToJsonElement(answer).jsonObject
+        check(state.containsKey("pack")) { "draft failed: $answer" }
+        if (state.getValue("complete").jsonPrimitive.content == "true") break
+        picks += state.getValue("pack").jsonArray.first().jsonPrimitive.content
+    }
+    out.append(BrowserRuntime.draftComplete(request())).append('\n')
+    return out.toString()
+}
+
+/** Installs the release catalog the way the worker does: archive, identity index and card names. */
+private fun initialize(
+    catalog: File,
+    root: File,
+): String {
+    val manifest = Json.parseToJsonElement(File(catalog, "manifest.json").readText()).jsonObject
+
+    fun entry(key: String) = manifest.getValue(key).jsonObject
+
+    fun file(key: String): String {
+        val name = entry(key).getValue("file").jsonPrimitive.content
+        val source = File(catalog, name)
+        if (!name.endsWith(".gz")) return source.absolutePath
+        val target = File(root, name.removeSuffix(".gz")).also { it.parentFile.mkdirs() }
+        GZIPInputStream(source.inputStream()).use { input -> target.outputStream().use { input.copyTo(it) } }
+        return target.absolutePath
+    }
+    val sha = entry("archive").getValue("sha256").jsonPrimitive.content
+    val version =
+        BrowserRuntime.initializeWithCardNames(
+            file("archive"),
+            File(root, "files").absolutePath,
+            file("index"),
+            sha,
+            true,
+            file("cardNames"),
+        )
+    check(version.isNotEmpty()) { "catalog initialization failed" }
+    return version
+}
+
+private fun completed(frames: List<ByteArray>): Boolean {
+    val last = frames.lastOrNull() ?: return false
+    val message = MatchServiceToClientMessage.parseFrom(last)
+    return message.hasMatchGameRoomStateChangedEvent() &&
+        message.matchGameRoomStateChangedEvent.gameRoomInfo.stateType == MatchGameRoomStateType.MatchCompleted
+}
+
+/** The client's authenticate message, as `src/engine/wire/gre-bootstrap.ts` builds it. */
+private fun authenticate(): ByteArray =
+    ClientToMatchServiceMessage
+        .newBuilder()
+        .setRequestId(1)
+        .setClientToMatchServiceMessageType(ClientToMatchServiceMessageType.AuthenticateRequest_f487)
+        .setPayload(
+            AuthenticateRequest
+                .newBuilder()
+                .setClientId("forge-web-gre-1")
+                .setPlayerName("Web Player")
+                .build()
+                .toByteString(),
+        ).build()
+        .toByteArray()
+
+private fun connect(matchId: String): ByteArray =
+    ClientToMatchServiceMessage
+        .newBuilder()
+        .setRequestId(1)
+        .setClientToMatchServiceMessageType(ClientToMatchServiceMessageType.ClientToMatchDoorConnectRequest_f487)
+        .setPayload(
+            ClientToMatchDoorConnectRequest
+                .newBuilder()
+                .setMatchId(matchId)
+                .setClientToGreMessageBytes(
+                    ClientToGREMessage
+                        .newBuilder()
+                        .setSystemSeatId(1)
+                        .setType(ClientMessageType.ConnectReq_097b)
+                        .build()
+                        .toByteString(),
+                ).build()
+                .toByteString(),
+        ).build()
+        .toByteArray()
+
+private fun gre(message: ClientToGREMessage): ByteArray =
+    ClientToMatchServiceMessage
+        .newBuilder()
+        .setRequestId(1)
+        .setClientToMatchServiceMessageType(ClientToMatchServiceMessageType.ClientToGremessage)
+        .setPayload(message.toByteString())
+        .build()
+        .toByteArray()
+
+/** Frames as the runtime emits them, with a monitor the recorder waits on. */
+private class Frames {
+    private val lock = Object()
+    private val encoded = ArrayList<String>()
+    private val bytes = ArrayList<ByteArray>()
+
+    fun reset() = synchronized(lock) { encoded.clear().also { bytes.clear() } }
+
+    fun add(frame: String) =
+        synchronized(lock) {
+            encoded.add(frame)
+            bytes.add(Base64.getDecoder().decode(frame))
+            lock.notifyAll()
+        }
+
+    fun size(): Int = synchronized(lock) { encoded.size }
+
+    fun encoded(): List<String> = synchronized(lock) { ArrayList(encoded) }
+
+    fun bytes(): List<ByteArray> = synchronized(lock) { ArrayList(bytes) }
+
+    fun await(
+        ms: Long,
+        ready: (List<ByteArray>) -> Boolean,
+    ): Boolean {
+        val deadline = System.currentTimeMillis() + ms
+        synchronized(lock) {
+            while (!ready(bytes)) {
+                val left = deadline - System.currentTimeMillis()
+                if (left <= 0) return false
+                lock.wait(left)
+            }
+            return true
+        }
+    }
+}
+
+private fun compare(
+    jvm: File,
+    wasm: File,
+): Boolean {
+    var same = true
+    val jvmCanary = File(jvm, "canary.txt").readText()
+    val wasmCanary = File(wasm, "canary.txt").readText()
+    if (jvmCanary == wasmCanary) {
+        val folds = jvmCanary.lines().count { it.startsWith("fold ") }
+        println("canary: identical, ${jvmCanary.lines().count { it.isNotBlank() }} lines ($folds folded card names)")
+    } else {
+        same = false
+        println("canary: differs\n--- jvm\n$jvmCanary--- wasm\n$wasmCanary")
+    }
+    val jvmLimited = File(jvm, "limited.txt").readText()
+    val wasmLimited = File(wasm, "limited.txt").takeIf { it.exists() }?.readText() ?: ""
+    if (jvmLimited == wasmLimited) {
+        println("limited: identical, sealed pool and ${jvmLimited.lines().count { it.isNotBlank() } - 2} draft answers")
+    } else {
+        same = false
+        val first = jvmLimited.lines().zip(wasmLimited.lines()).indexOfFirst { (a, b) -> a != b }
+        println(
+            "limited: DIFFERS at answer ${first + 1}\n--- jvm\n${jvmLimited.lines().getOrNull(
+                first,
+            )}\n--- wasm\n${wasmLimited.lines().getOrNull(first)}",
+        )
+    }
+    for (game in readGames(File(jvm, "games.tsv"))) {
+        val outcome = File(wasm, "${game.name}.outcome").takeIf { it.exists() }?.readText()?.trim() ?: "not played"
+        if (outcome != "completed") {
+            same = false
+            println("${game.name}: FAILED in Wasm: $outcome")
+            continue
+        }
+        val left = frames(File(jvm, "${game.name}.frames"))
+        val right = frames(File(wasm, "${game.name}.frames"))
+        if (left.size == right.size && left.indices.all { left[it].contentEquals(right[it]) }) {
+            println("${game.name}: identical, ${left.size} frames")
+            continue
+        }
+        val l = Normalizer()
+        val r = Normalizer()
+        val first =
+            (0 until maxOf(left.size, right.size)).firstOrNull {
+                l.frame(left.getOrNull(it)) != r.frame(right.getOrNull(it))
+            }
+        if (first == null) {
+            println("${game.name}: identical up to annotation order and ids, ${left.size} frames")
+            continue
+        }
+        same = false
+        println("${game.name}: DIFFERS at frame $first of ${left.size} (jvm) / ${right.size} (wasm)")
+        println("--- jvm\n${left.getOrNull(first)?.let(::describe) ?: "<end>"}")
+        println("--- wasm\n${right.getOrNull(first)?.let(::describe) ?: "<end>"}")
+    }
+    println(if (same) "wasm parity: PASS" else "wasm parity: FAIL")
+    return same
+}
+
+private fun frames(file: File): List<ByteArray> = file.readLines().filter { it.isNotEmpty() }.map { Base64.getDecoder().decode(it) }
+
+/**
+ * Leyline's catalog-parity normalization (`CatalogParityTool` on Leyline's engine harness), and nothing wider:
+ * annotations in each game-state message sorted and without ids, and deleted persistent annotations named by
+ * their content. Forge fires some simultaneous events in hash order, which changes between JVM runs of the
+ * same game. Any other difference fails.
+ */
+private class Normalizer {
+    private val persistent = HashMap<Int, String>()
+
+    fun frame(frame: ByteArray?): Pair<MatchServiceToClientMessage, List<List<String>>>? {
+        if (frame == null) return null
+        val message = MatchServiceToClientMessage.parseFrom(frame).toBuilder()
+        val deletions = ArrayList<List<String>>()
+        for (gre in message.greToClientEventBuilder.greToClientMessagesBuilderList) {
+            if (!gre.hasGameStateMessage()) continue
+            val state = gre.gameStateMessageBuilder
+            deletions.add(state.diffDeletedPersistentAnnotationIdsList.map { persistent[it] ?: "unknown $it" }.sorted())
+            state.persistentAnnotationsList.forEach { persistent[it.id] = key(it) }
+            val annotations = canonical(state.annotationsList)
+            val kept = canonical(state.persistentAnnotationsList)
+            state.clearAnnotations().addAllAnnotations(annotations)
+            state.clearPersistentAnnotations().addAllPersistentAnnotations(kept)
+            state.clearDiffDeletedPersistentAnnotationIds()
+        }
+        return message.build() to deletions
+    }
+
+    private fun canonical(annotations: List<AnnotationInfo>): List<AnnotationInfo> =
+        annotations
+            .map {
+                it
+                    .toBuilder()
+                    .clearId()
+                    .clearAffectedIds()
+                    .addAllAffectedIds(it.affectedIdsList.sorted())
+                    .build()
+            }.sortedBy(::key)
+
+    private fun key(annotation: AnnotationInfo): String =
+        annotation
+            .toBuilder()
+            .clearId()
+            .clearAffectedIds()
+            .addAllAffectedIds(annotation.affectedIdsList.sorted())
+            .build()
+            .toByteString()
+            .toStringUtf8()
+}
+
+private fun describe(frame: ByteArray): String {
+    val message = MatchServiceToClientMessage.parseFrom(frame)
+    val gre = message.greToClientEvent.greToClientMessagesList
+    val text = if (gre.isEmpty()) message.toString() else gre.joinToString("\n", transform = GREToClientMessage::toString)
+    return text.lineSequence().take(60).joinToString("\n")
+}

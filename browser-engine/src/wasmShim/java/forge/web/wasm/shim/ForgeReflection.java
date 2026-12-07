@@ -4,7 +4,12 @@ import org.teavm.extension.spi.reflection.SimpleReflectionPolicy;
 public class ForgeReflection extends SimpleReflectionPolicy {
     /** Abstract classes excluded: a reflectable abstract constructor makes TeaVM treat the class as instantiable
      *  and try to emit bodies for its unimplemented interface methods (KeywordInstance.getTitle). */
-    private ClassPolicy concrete(String pk) { return selectClasses(inPackage(pk, true).and(c -> !ABSTRACT.test(c))); }
+    private ClassPolicy concrete(String pk) {
+        return selectClasses(inPackage(pk, true).and(c -> !ABSTRACT.test(c)).and(c -> !EXCLUDED.contains(c.name())));
+    }
+    /** Classes left out on purpose, for the parity gate's negative control (-PwasmReflectionExclude). */
+    private static final java.util.Set<String> EXCLUDED = java.util.Set.of(
+            System.getProperty("forge.wasm.reflectionExclude", "").split(","));
     @Override protected void setup() {
         concrete("forge.game.ability.effects").reflectableMembers(named("<init>"));
         concrete("forge.ai.ability").reflectableMembers(named("<init>"));

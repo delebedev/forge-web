@@ -1,0 +1,120 @@
+// The Wasm half of the parity gate: replays the client messages the JVM recorder sent, game by game in the
+// recorder's order, through the module's exports, and writes the frames for `WasmParity compare`.
+// Run through `bun run engine:wasm-parity`, which records, replays and compares.
+// node scripts/engine/wasm-parity.ts --jvm <dir> --out <dir> [--module dir] [--catalog dir] [--decks dir]
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { parseArgs } from 'node:util'
+
+import { type GameInput, NodeEngine, playGame } from './wasm-engine-node.ts'
+
+const { values } = parseArgs({
+  options: {
+    jvm: { type: 'string' },
+    out: { type: 'string' },
+    module: { type: 'string', default: 'browser-engine/build/wasm' },
+    catalog: { type: 'string', default: 'public/browser-engine/catalog' },
+    decks: { type: 'string', default: 'leyline/data/decks' },
+  },
+})
+const jvm = values.jvm!
+const out = values.out!
+mkdirSync(out, { recursive: true })
+
+// Must match WasmParity.kt's AI_LIMIT_SECONDS.
+const AI_LIMIT_SECONDS = 600
+
+const node = await NodeEngine.load(values.module!, values.catalog!)
+console.log(
+  `wasm: module ${node.timings.loadMs.toFixed(0)} ms, catalog ${node.timings.initializeMs.toFixed(0)} ms`,
+)
+
+const games = readFileSync(path.join(jvm, 'games.tsv'), 'utf8')
+  .split('\n')
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith('#'))
+  .map((line) => {
+    const [name, seed, deck1, deck2, gameType] = line.split('\t')
+    return { name, seed: Number(seed), deck1, deck2, gameType }
+  })
+
+let totalMs = 0
+let longestBusy = { ms: 0, game: '' }
+for (const game of games) {
+  const inputs: GameInput[] = readFileSync(path.join(jvm, `${game.name}.inputs`), 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [afterFrames, payload] = line.split('\t')
+      return { afterFrames: Number(afterFrames), payload }
+    })
+  let outcome: string
+  let frames: string[] = []
+  try {
+    const run = await playGame(node, {
+      deck1: readFileSync(path.join(values.decks!, game.deck1), 'utf8'),
+      deck2: readFileSync(path.join(values.decks!, game.deck2), 'utf8'),
+      seed: game.seed,
+      matchId: `parity-${game.name}`,
+      gameType: game.gameType as 'ai-vs-ai' | 'constructed',
+      inputs,
+      aiTimeoutSeconds: AI_LIMIT_SECONDS,
+      stallMs: 600_000,
+    })
+    frames = run.frames
+    totalMs += run.ms
+    const problems = [
+      ...run.errors,
+      ...run.aiTimeouts.map((timeout) => `ai-timeout ${timeout}`),
+      ...(run.completed ? [] : ['no MatchCompleted frame']),
+    ]
+    outcome = problems.length === 0 ? 'completed' : problems.join('\n')
+    if (run.longestBusyMs > longestBusy.ms) {
+      longestBusy = { ms: run.longestBusyMs, game: game.name }
+    }
+    console.log(
+      `wasm ${game.name}: ${run.frames.length} frames, ${run.ms.toFixed(0)} ms, longest without yielding ${run.longestBusyMs.toFixed(0)} ms`,
+    )
+    for (const stretch of run.longStretches) {
+      console.log(
+        `wasm ${game.name}: ${stretch.ms.toFixed(0)} ms without yielding, after frame ${stretch.fromFrame}, frames ${stretch.fromFrame + 1}-${stretch.toFrame} during it`,
+      )
+    }
+  } catch (error) {
+    outcome = `failed: ${error instanceof Error ? error.message : String(error)}`
+    console.log(`wasm ${game.name}: ${outcome}`)
+  }
+  writeFileSync(path.join(out, `${game.name}.frames`), frames.join('\n'))
+  writeFileSync(path.join(out, `${game.name}.outcome`), `${outcome}\n`)
+}
+// Must match WasmParity.kt: one sealed pool and one whole draft, picking each pack's first card.
+const limitedStarted = performance.now()
+const limited: string[] = []
+const catalogVersion = node.catalogVersion
+limited.push(await node.engine.sealed(JSON.stringify({ set: 'FDN', seed: 7, catalogVersion })))
+const picks: string[] = []
+const draftRequest = () => JSON.stringify({ set: 'FDN', seed: 11, picks, catalogVersion })
+for (;;) {
+  const answer = await node.engine.draft(draftRequest())
+  limited.push(answer)
+  const state = answer ? (JSON.parse(answer) as { pack?: string[]; complete?: boolean }) : {}
+  if (!state.pack) {
+    console.log(`wasm limited: draft failed: ${answer || node.engine.failureDiagnostic()}`)
+    break
+  }
+  if (state.complete) {
+    limited.push(await node.engine.draftComplete(draftRequest()))
+    break
+  }
+  picks.push(state.pack[0]!)
+}
+writeFileSync(path.join(out, 'limited.txt'), limited.map((line) => `${line}\n`).join(''))
+console.log(`wasm limited: ${(performance.now() - limitedStarted).toFixed(0)} ms`)
+
+// After the games: the canary loads every card to fold their names.
+writeFileSync(path.join(out, 'canary.txt'), node.engine.semanticsCanary())
+console.log(`wasm: ${games.length} games in ${(totalMs / 1000).toFixed(1)} s of play`)
+console.log(
+  `wasm: longest stretch without yielding ${longestBusy.ms.toFixed(0)} ms, in ${longestBusy.game}`,
+)
+process.exit(0)

@@ -165,7 +165,70 @@ val wasmModule by tasks.registering(JavaExec::class) {
     // -PwasmNames=true keeps function names for debugging; the release has none.
     systemProperty("forge.wasm.names", providers.gradleProperty("wasmNames").orElse("false").get())
     inputs.property("names", providers.gradleProperty("wasmNames").orElse("false"))
+    // -PwasmReflectionExclude=<class>: leave one class out of the reflection list. The parity gate must then fail.
+    val reflectionExclude = providers.gradleProperty("wasmReflectionExclude").orElse("")
+    systemProperty("forge.wasm.reflectionExclude", reflectionExclude.get())
+    inputs.property("reflectionExclude", reflectionExclude)
     systemProperty("forge.wasm.shimClasses", wasmShim.java.classesDirectory.get().asFile.absolutePath)
     // Measured peak: see README.md. Fits a 16 GB runner with room for Gradle.
     maxHeapSize = providers.gradleProperty("wasmHeap").orElse("4g").get()
+}
+
+// Wasm parity gate: `bun run engine:wasm-parity`. The JVM recorder plays wasm-parity/games.tsv through
+// BrowserRuntime with Leyline's scripted seat; the Node script replays its client messages through the module;
+// `compare` checks the frames. Leyline's scripted seat lives in its engine's harness classes.
+val leylineHarness =
+    files(repository.dir("leyline/engine/build/classes/kotlin/harness")) {
+        builtBy(gradle.includedBuild("leyline").task(":engine:harnessClasses"))
+    }
+val wasmParity: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output + configurations.runtimeClasspath.get() + leylineHarness
+}
+// The recorder's BrowserCallbacks comes before main's.
+val wasmParityClassPath = wasmParity.output + sourceSets.main.get().output + leylineHarness + wasmProgram
+val wasmParityRoot = layout.buildDirectory.dir("wasm-parity")
+
+val wasmParityRecord by tasks.registering(JavaExec::class) {
+    description = "Plays the parity games on the JVM through BrowserRuntime and records frames and client messages."
+    classpath = wasmParityClassPath
+    mainClass.set("forge.web.wasm.parity.WasmParityKt")
+    val out = wasmParityRoot.map { it.dir("jvm") }
+    args(
+        "record",
+        repository.dir("public/browser-engine/catalog").asFile.absolutePath,
+        repository.dir("leyline/data/decks").asFile.absolutePath,
+        // -PwasmParityGames=<file> runs another matrix, for iteration.
+        providers
+            .gradleProperty("wasmParityGames")
+            .map { file(it).absolutePath }
+            .orElse(layout.projectDirectory.file("wasm-parity/games.tsv").asFile.absolutePath)
+            .get(),
+        out.get().asFile.absolutePath,
+    )
+    maxHeapSize = "2g"
+    doFirst { out.get().asFile.deleteRecursively() }
+}
+
+val wasmParityReplay by tasks.registering(Exec::class) {
+    description = "Replays the recorded client messages through the WasmGC module in Node."
+    dependsOn(wasmParityRecord, wasmModule)
+    workingDir(repository)
+    val out = wasmParityRoot.map { it.dir("wasm") }
+    commandLine(
+        "node",
+        "scripts/engine/wasm-parity.ts",
+        "--jvm",
+        wasmParityRoot.get().dir("jvm").asFile.absolutePath,
+        "--out",
+        out.get().asFile.absolutePath,
+    )
+    doFirst { out.get().asFile.deleteRecursively() }
+}
+
+tasks.register<JavaExec>("wasmParity") {
+    description = "Wasm parity gate: the module must play every game of wasm-parity/games.tsv as the JVM does."
+    dependsOn(wasmParityReplay)
+    classpath = wasmParityClassPath
+    mainClass.set("forge.web.wasm.parity.WasmParityKt")
+    args("compare", wasmParityRoot.get().dir("jvm").asFile.absolutePath, wasmParityRoot.get().dir("wasm").asFile.absolutePath)
 }

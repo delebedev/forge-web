@@ -5,8 +5,8 @@ them or behaves differently from the JDK in a way a game can observe. They are
 compiled only into the module; the JVM and CheerpJ builds never see them.
 The rule for every replacement is the JDK's observable behavior, above all
 iteration order, because a different order changes which card the AI picks and
-therefore every later frame. A parity gate that replays the same games on the
-JVM and in the module, to prove it, is planned and not yet in the repository.
+therefore every later frame. The parity gate (`bun run engine:wasm-parity`)
+proves it: the module must replay the JVM's games frame for frame.
 
 ## Transformer and reflection
 
@@ -44,7 +44,7 @@ monitor, which cooperative threads (TeaVM's async mode) turn into a yield.
 | `TAtomicReferenceArray`, `TLongAdder` | Plain fields, since only one thread runs at a time. |
 | `TStringJoiner`, `THexFormat` | Used by Leyline and Kotlin's standard library. |
 | `TMessageDigest`, `TInvalidParameterException` | Only reached by the catalog-descriptor path, which the module never takes; it throws if called. |
-| `TNormalizer` | Identity normalization. It is only correct for ASCII card names, so diacritic folding in name lookup does not happen in the module. |
+| `TNormalizer` | Canonical decomposition for the Latin letters with diacritics (U+00C0–U+017F), which covers every accented character in card names, so that names typed without accents resolve as on the JVM. The parity gate's canary folds every such catalog name on both sides. |
 
 ## Library stand-ins
 

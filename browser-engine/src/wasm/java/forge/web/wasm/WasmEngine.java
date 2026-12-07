@@ -70,6 +70,12 @@ public final class WasmEngine {
         new File(path).delete();
     }
 
+    /** Java exception semantics as this module implements them; the parity gate compares it with the JVM's. */
+    @JSExport
+    public static String semanticsCanary() {
+        return forge.web.browser.runtime.SemanticsCanary.report();
+    }
+
     @JSExport
     public static String failureDiagnostic() {
         return BrowserRuntime.failureDiagnostic();

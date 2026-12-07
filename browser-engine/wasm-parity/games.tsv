@@ -1,0 +1,29 @@
+# The Wasm parity gate's game matrix: name, seed, deck 1, deck 2 (files in leyline/data/decks), game type.
+# ai-vs-ai: Forge AI on both seats. constructed: Leyline's scripted seat plays seat 1 through receive.
+# Forge keeps a Room card's locked doors in a HashSet, so when a scripted seat is offered both door casts the
+# JVM orders them differently from run to run. Seeds here avoid that; a game that differs only there is that bug.
+# Games run in this order in one engine on each side, so a game may depend on the ones before it.
+allies-vs-lifegain	1000	25-12-20-5-color-allies-jacob-goudie-793478.txt	ANB Lifegain.txt	ai-vs-ai
+allies-vs-scout	1001	26-01-07-allies-goron27-797658.txt	Black Behavior Scout.txt	ai-vs-ai
+naya-vs-black-aggro	1002	26-01-10-naya-control-yunk3r-798417.txt	Black aggro.txt	ai-vs-ai
+ketramose-vs-elves	1003	26-01-24-ketramose-control-francisco-sifuentes-p-802914.txt	Green elves.txt	ai-vs-ai
+boros-vs-stompy	1004	26-01-26-boros-control-enderw-804485.txt	Green stompy.txt	ai-vs-ai
+grixis-vs-sacrifice	1005	26-01-30-grixis-control-martin-dominguez-805471.txt	Pauper Black Sacrifice.txt	ai-vs-ai
+jund-vs-tempo	1006	26-02-01-jund-demos-albert-loaiza-806643.txt	Pauper Blue Tempo.txt	ai-vs-ai
+elementals-vs-burn	1007	26-02-07-4c-elementals-silversane-808608.txt	Pauper Red Burn.txt	ai-vs-ai
+esper-vs-lifegain	1008	26-02-21-esper-exile-caleb-wiggins-815136.txt	Pauper White Lifegain.txt	ai-vs-ai
+jund-aggro-vs-red	1009	26-02-21-jund-aggro-resonance-ryan-young-815079.txt	Red aggro.txt	ai-vs-ai
+dimir-vs-prowess	1010	26-02-25-dimir-control-aedand-816427.txt	User UR Prowess.txt	ai-vs-ai
+doomsday-vs-tokens	1011	26-05-29-superior-doomsday-tyler-fritz-852980.txt	26-05-09-mono-w-tokens-max-florian-l-844019.txt	ai-vs-ai
+human-rdw-vs-esper	2001	26-03-07-red-deck-wins-quinn-tonole-819932.txt	26-02-25-esper-control-brian-feria-816429.txt	constructed
+human-jeskai-vs-temur	2002	26-03-15-jeskai-luis-v-822304.txt	26-03-15-temur-hamonizer-ismael-eleut-rio-823206.txt	constructed
+human-jeskai-aggro-vs-mono-black	2003	26-03-25-jeskai-aggro-hankthepigeon-826627.txt	26-03-25-mono-black-control-nathanael-williams-827087.txt	constructed
+human-burn-vs-elementals	2004	mono-r-burn.txt	26-04-08-mono-u-elementals-marceli-szmagli-ski-832057.txt	constructed
+human-stompy-vs-blink	2005	Pauper Green Stompy.txt	26-04-11-mono-blue-blink-jerson-po-833207.txt	constructed
+human-elves-vs-golgari	2006	Green elves.txt	26-04-23-golgari-midrange-tentaclefan-838086.txt	constructed
+human-red-vs-airbending	2007	Red aggro.txt	26-05-09-bant-airbending-aldofiore-844034.txt	constructed
+human-black-vs-jeskai	2008	Black aggro.txt	26-05-17-jeskai-control-kritik-846755.txt	constructed
+human-tokens-vs-momo	2009	26-05-09-mono-w-tokens-max-florian-l-844019.txt	26-05-30-azorius-momo-jakub-pardubsky-853579.txt	constructed
+human-lands-vs-sultai	2010	User MonoG Lands.txt	26-05-30-sultai-control-remycloyd-853276.txt	constructed
+human-jund-vs-uw	2011	26-03-31-jund-control-predrag133-829065.txt	26-06-08-uw-control-taldoitalo-856937.txt	constructed
+human-curve-vs-spellementals	2012	mono-g-curve.txt	26-05-30-izzet-spellementals-brendan-moon-853242.txt	constructed
