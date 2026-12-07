@@ -42,9 +42,9 @@ async function loadEngine(data) {
   initializeMark('facade-ready')
   return {
     runtime: engine,
-    addFile: (path, bytes) => engine.addFile(path, bytes),
-    removeFile: (path) => engine.removeFile(path),
-    failureDiagnostic: () => engine.failureDiagnostic(),
+    addFile: engine.addFile,
+    removeFile: engine.removeFile,
+    failureDiagnostic: engine.failureDiagnostic,
   }
 }
 

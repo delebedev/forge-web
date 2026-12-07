@@ -22,6 +22,15 @@ const ignored = [
   '**/*.module.css.d.ts',
 ]
 
+const unusedVarsOptions = {
+  vars: 'all',
+  varsIgnorePattern: '^_',
+  args: 'after-used',
+  argsIgnorePattern: '^_',
+  caughtErrors: 'all',
+  caughtErrorsIgnorePattern: '^_',
+}
+
 const authored = ['**/*.{js,mjs,cjs,ts,mts,cts,tsx}']
 
 export default [
@@ -60,17 +69,7 @@ export default [
     rules: {
       'unused-imports/no-unused-imports': 'error',
       'no-unused-vars': 'off',
-      '@typescript-eslint/no-unused-vars': [
-        'error',
-        {
-          vars: 'all',
-          varsIgnorePattern: '^_',
-          args: 'after-used',
-          argsIgnorePattern: '^_',
-          caughtErrors: 'all',
-          caughtErrorsIgnorePattern: '^_',
-        },
-      ],
+      '@typescript-eslint/no-unused-vars': ['error', unusedVarsOptions],
       // Explicit `any` cleanup is a later ratchet.
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-empty-object-type': [
@@ -127,10 +126,7 @@ export default [
     languageOptions: { sourceType: 'script' },
     rules: {
       '@typescript-eslint/no-unused-vars': 'off',
-      'no-unused-vars': [
-        'error',
-        { varsIgnorePattern: '^_', argsIgnorePattern: '^_', caughtErrors: 'all' },
-      ],
+      'no-unused-vars': ['error', unusedVarsOptions],
     },
   },
 ]
