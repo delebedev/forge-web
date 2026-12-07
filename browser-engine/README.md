@@ -352,6 +352,16 @@ reason, as well as the transformer and the reflection list. A class that Forge
 creates by reflection and is missing from that list fails at run time, not at
 compile time.
 
+Every module build ends with `wasmLicenses`, the license inventory check.
+`WasmCompile` lists the classes TeaVM compiled (`engine-wasm.wasm.classes.txt`),
+the check traces each to the class-path entry that supplied it (or, for a JDK
+class TeaVM's class library lacks, to the building JDK), and it fails
+when a library has a class in the module but no row in `wasm-licenses.tsv`, or
+a row names a library the module no longer holds. Its report,
+`build/wasm-licenses.tsv`, adds versions and class counts. A Leyline pin or a
+dependency bump that brings a new library into the module fails here until the
+library's row and the root `NOTICE` are added.
+
 The optimization level is SIMPLE, because it keeps Java's exceptions: at FULL
 a null receiver inside an inlined call traps (`RuntimeError: dereferencing a
 null pointer`) instead of throwing a `NullPointerException` that Forge

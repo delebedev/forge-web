@@ -1,3 +1,5 @@
+import java.util.zip.ZipFile
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -137,12 +139,141 @@ val wasmOutput = layout.buildDirectory.dir(if (wasmReflectionExclude.get().isEmp
 val wasmProgramFiles: FileCollection =
     files(teavmCompiler, wasmShim.output, wasm.output, wasmUnsafe.output, sourceSets.main.get().output, wasmProgram)
 
+// Each class-path entry's name for the license inventory: a library's group:module and version, or the part of
+// this build it comes from.
+fun Configuration.artifactNames(): Provider<List<Pair<String, String>>> =
+    incoming.artifacts.resolvedArtifacts.map { artifacts ->
+        artifacts.map { artifact ->
+            val name =
+                when (val id = artifact.id.componentIdentifier) {
+                    is ModuleComponentIdentifier -> "${id.group}:${id.module}\t${id.version}"
+                    is ProjectComponentIdentifier -> "${id.build.buildPath.removePrefix(":")}${id.projectPath}\t-"
+                    else -> "${id.displayName}\t-"
+                }
+            artifact.file.absolutePath to name
+        }
+    }
+
 val wasmClassPath by tasks.registering {
     val program = wasmProgramFiles
     inputs.files(program)
     val file = layout.buildDirectory.file("wasm-classpath.txt")
-    outputs.file(file)
-    doLast { file.get().asFile.writeText(program.files.joinToString("\n") { it.absolutePath }) }
+    val names = layout.buildDirectory.file("wasm-classpath-names.tsv")
+    outputs.files(file, names)
+    val libraries = teavmCompiler.artifactNames().zip(wasmProgram.artifactNames()) { a, b -> a + b }
+    val own =
+        listOf(
+            "forge-web:wasm-shim" to wasmShim.output.classesDirs,
+            "forge-web:wasm" to wasm.output.classesDirs,
+            "forge-web:wasm-unsafe" to wasmUnsafe.output.classesDirs,
+            "forge-web:browser-engine" to sourceSets.main.get().output.classesDirs,
+        ).flatMap { (name, dirs) -> dirs.files.map { it.absolutePath to "$name\t-" } }
+    doLast {
+        file.get().asFile.writeText(program.files.joinToString("\n") { it.absolutePath })
+        val known = (own + libraries.get()).toMap()
+        names.get().asFile.writeText(
+            program.files.joinToString("") { "${it.absolutePath}\t${known[it.absolutePath] ?: "unknown\t-"}\n" },
+        )
+    }
+}
+
+// The module's license inventory: every library with a class in the module must have a row in
+// wasm-licenses.tsv, and every row must still name one. TeaVM lists the classes it compiled; each is traced to
+// the first class-path entry that holds it, in the compiler's lookup order. A JDK class TeaVM implements is found
+// under its class-library name (java.util.HashMap: org.teavm.classlib.java.util.THashMap), in this build's own
+// replacements first. A JDK class TeaVM's class library lacks is compiled from the compiling JDK itself
+// (openjdk:java.base). The report, with class counts and versions, goes to build/wasm-licenses.tsv.
+val wasmLicenses by tasks.registering {
+    description = "Checks that every library compiled into the Wasm module has a row in wasm-licenses.tsv."
+    val classes = wasmOutput.map { it.file("engine-wasm.wasm.classes.txt") }
+    val names = layout.buildDirectory.file("wasm-classpath-names.tsv")
+    val inventory = layout.projectDirectory.file("wasm-licenses.tsv")
+    val report = layout.buildDirectory.file("wasm-licenses.tsv")
+    inputs.files(classes, names, inventory)
+    outputs.file(report)
+    doLast {
+        val entries =
+            names.get().asFile.readLines().filter { it.isNotBlank() }.map { line ->
+                val (path, name, version) = line.split('\t')
+                Triple(File(path), name, version)
+            }
+        val contents =
+            entries.map { (file, _, _) ->
+                if (file.isDirectory) {
+                    file.walkTopDown().filter { it.isFile }.map { it.relativeTo(file).invariantSeparatorsPath }.toSet()
+                } else if (file.isFile) {
+                    ZipFile(file).use { zip -> zip.entries().asSequence().map { it.name }.toSet() }
+                } else {
+                    emptySet()
+                }
+            }
+        val own = entries.indices.filter { entries[it].second.startsWith("forge-web:") }
+
+        fun owner(
+            path: String,
+            ownFirst: Boolean,
+        ): Int? {
+            val order = if (ownFirst) own + entries.indices.filterNot { it in own } else entries.indices.toList()
+            return order.firstOrNull { path in contents[it] }
+        }
+        // Classes in this build's own source that keep another work's license (see NOTICE).
+        val carved =
+            listOf("TimSort", "ComparableTimSort").map { "forge.web.wasm.shim.openjdk.$it" to "openjdk:sources" }
+        val counts = sortedMapOf<String, Int>()
+        val versions = mutableMapOf<String, String>()
+        val untraced = mutableListOf<String>()
+
+        fun trace(name: String): Int? {
+            val path = name.replace('.', '/') + ".class"
+            val mapped =
+                name.substringBeforeLast('.', "").replace('.', '/').let { pkg ->
+                    "org/teavm/classlib/$pkg/T${name.substringAfterLast('.')}.class"
+                }
+            return owner(path, false) ?: owner(mapped, true)
+        }
+        for (name in classes.get().asFile.readLines().filter { it.isNotBlank() }) {
+            val special = carved.firstOrNull { name == it.first || name.startsWith(it.first + "$") }?.second
+            // A class TeaVM generates (a lambda, an annotation's implementation) belongs to its enclosing class.
+            var enclosing = name
+            var index = trace(enclosing)
+            while (index == null && '$' in enclosing.substringAfterLast('.')) {
+                enclosing = enclosing.substringBeforeLast('$')
+                index = trace(enclosing)
+            }
+            // TeaVM compiles a JDK class its class library lacks from the compiling JDK's own bytecode.
+            val jdk = index == null && ClassLoader.getPlatformClassLoader().getResource(name.replace('.', '/') + ".class") != null
+            val library =
+                special ?: index?.let { entries[it].second } ?: "openjdk:java.base".takeIf { jdk } ?: run {
+                    untraced += name
+                    continue
+                }
+            counts[library] = (counts[library] ?: 0) + 1
+            index?.let { if (special == null) versions[library] = entries[it].third }
+        }
+        val rows =
+            inventory.asFile.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.associate { line ->
+                val columns = line.split('\t')
+                columns[0] to columns.getOrElse(1) { "" }
+            }
+        report.get().asFile.writeText(
+            "# library\tversion\tclasses\tlicense\n" +
+                counts.entries.joinToString("") { (library, count) ->
+                    "$library\t${versions[library] ?: "-"}\t$count\t${rows[library] ?: "MISSING"}\n"
+                },
+        )
+        val missing = counts.keys.filter { rows[it].isNullOrBlank() }
+        val stale = rows.keys.filter { it !in counts }
+        val problems =
+            missing.map { "$it ${versions[it] ?: ""} has ${counts[it]} classes in the module but no row in wasm-licenses.tsv" } +
+                stale.map { "$it has a row in wasm-licenses.tsv but no class in the module" } +
+                untraced.take(20).map { "$it is in the module but in no class-path entry" }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "Wasm license inventory (report: ${report.get().asFile}):\n" + problems.joinToString("\n") { "  $it" } +
+                    "\nAdd or remove the rows in browser-engine/wasm-licenses.tsv and update NOTICE.",
+            )
+        }
+    }
 }
 
 val wasmModule by tasks.registering(JavaExec::class) {
@@ -173,6 +304,7 @@ val wasmModule by tasks.registering(JavaExec::class) {
     systemProperty("forge.wasm.shimClasses", wasmShim.java.classesDirectory.get().asFile.absolutePath)
     // Measured peak: see README.md. Fits a 16 GB runner with room for Gradle.
     maxHeapSize = providers.gradleProperty("wasmHeap").orElse("4g").get()
+    finalizedBy(wasmLicenses)
 }
 
 // Wasm parity gate: `bun run engine:wasm-parity`. The JVM recorder plays wasm-parity/games.tsv through

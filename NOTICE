@@ -56,13 +56,22 @@ OpenJDK: https://openjdk.org
   module sorts as the JVM does. The body of java.util.Random.nextInt(int), as
   its API documentation specifies it, is used for the same reason. See
   browser-engine/src/wasmShim/java/forge/web/wasm/shim/openjdk/NOTICE.md.
-JVM libraries compiled into the module with the engine, among them:
-  Kotlin standard library, kotlinx.serialization, and Guava: Apache License 2.0.
+  TeaVM also compiles the few JDK classes its class library lacks from the
+  building JDK (OpenJDK 17; Eclipse Temurin in CI): java.time's Clock,
+  Instant, ZoneId, ZoneOffset and the interfaces they implement.
+Libraries compiled into the module with the engine, besides Leyline, Forge,
+TeaVM and the OpenJDK sources above:
+  Kotlin standard library, kotlinx.serialization (core, JSON), Guava (with
+  failureaccess), and Apache Commons Lang 3: Apache License 2.0. Commons Lang
+  ships a NOTICE file that travels with redistributions.
   Protocol Buffers for Java: BSD 3-Clause.
-  The engine's Gradle and Maven builds select these and Forge's further
-  dependencies and their versions. Preserve their license and copyright
-  notices when redistributing the module; this notice is not a complete
-  license manifest for compiled distributions.
+  JZlib: BSD-style (3-clause).
+  SLF4J API: MIT.
+  This list is complete for the module as built: browser-engine/wasm-licenses.tsv
+  names every library with a class in the module, and the module build fails
+  when a library enters or leaves it without a change to that file. The
+  builds select versions; preserve each library's license and copyright
+  notices when redistributing the module.
 
 Other dependencies and hosted runtime
 -------------------------------------
