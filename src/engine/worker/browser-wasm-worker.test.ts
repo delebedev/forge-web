@@ -13,6 +13,8 @@ const WASM_MAGIC = [0x00, 0x61, 0x73, 0x6d]
 const RAW_MODULE = new Uint8Array([...WASM_MAGIC, 1, 0, 0, 0, ...new Array<number>(4096).fill(7)])
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 const text = (value: string) => new TextEncoder().encode(value)
+// Bytes on both sides of 0x80, which a text encoding would change.
+const ARCHIVE = new Uint8Array([0x00, 0x41, 0x7f, 0x80, 0x9f, 0xc3, 0xff])
 
 // The fake module's loader, shaped like TeaVM's: `load` rejects bytes that are not Wasm, as a
 // compiler would, and answers the exports the test controls through `fake.engine`.
@@ -48,7 +50,7 @@ async function wasmWorker(options: Fixture = {}) {
     'catalog/card-images.json.gz': gzipSync(text('{"0:island":["island.jpg"]}')),
     'wasm/engine-wasm-runtime.js': text(FAKE_LOADER),
     'wasm/engine-wasm.wasm.gz': module,
-    'catalog/cards.bin': text('archive'),
+    'catalog/cards.bin': ARCHIVE,
     'catalog/card-index.bin': text('index'),
     'catalog/card-names.bin': text('names'),
   }
@@ -85,7 +87,11 @@ async function wasmWorker(options: Fixture = {}) {
     engine: {
       main: (args: unknown[]) => calls.push(['main', args]),
       setListener: (listener: unknown) => (fake['listener'] = listener),
-      addFile: (path: string, bytes: Uint8Array) => calls.push(['addFile', path, bytes.byteLength]),
+      // The module takes a file as a string of one char per byte.
+      addFile: (path: string, bytes: string) => {
+        fake[path] = Array.from(bytes, (char) => char.charCodeAt(0))
+        calls.push(['addFile', path, bytes.length])
+      },
       removeFile: (path: string) => calls.push(['removeFile', path]),
       failureDiagnostic: () => JSON.stringify({ runtime: 'available', heapUsed: 42 }),
       initializeWithCardNames: async (...args: unknown[]) => {
@@ -237,6 +243,7 @@ test('the Wasm worker announces itself and initializes in the contract order', a
     ['removeFile', '/str/card-index.bin'],
     ['removeFile', '/str/card-names.bin'],
   ])
+  expect(worker.fake['/str/cards.bin']).toEqual(Array.from(ARCHIVE))
 })
 
 test('a module that fails its hash never reaches the compiler', async () => {
