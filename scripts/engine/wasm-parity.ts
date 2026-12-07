@@ -38,8 +38,22 @@ const games = readFileSync(path.join(jvm, 'games.tsv'), 'utf8')
     return { name, seed: Number(seed), deck1, deck2, gameType }
   })
 
+// The module writes Leyline's warnings to standard error, which reaches console.error. Every game runs in this
+// one module, as a player's games run in one worker, so a game loop that outlives its game's shutdown fails the
+// game during which the module reports it.
+const survivors: string[] = []
+const writeError = console.error.bind(console)
+console.error = (...args: unknown[]) => {
+  const line = args.map(String).join(' ')
+  if (line.includes('still running after shutdown')) {
+    survivors.push(line)
+  }
+  writeError(...args)
+}
+
 let totalMs = 0
 let longestBusy = { ms: 0, game: '' }
+let attributed = 0
 for (const game of games) {
   const inputs: GameInput[] = readFileSync(path.join(jvm, `${game.name}.inputs`), 'utf8')
     .split('\n')
@@ -87,6 +101,12 @@ for (const game of games) {
   } catch (error) {
     outcome = `failed: ${error instanceof Error ? error.message : String(error)}`
     console.log(`wasm ${game.name}: ${outcome}`)
+  }
+  // Reports logged while this game ran are its own, whether its replay finished or threw.
+  const mine = survivors.slice(attributed)
+  attributed = survivors.length
+  if (mine.length > 0) {
+    outcome = [...(outcome === 'completed' ? [] : [outcome]), ...mine].join('\n')
   }
   writeFileSync(path.join(out, `${game.name}.frames`), frames.join('\n'))
   writeFileSync(path.join(out, `${game.name}.outcome`), `${outcome}\n`)
