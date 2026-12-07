@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it } from 'bun:test'
 import {
   appendSessionReplayScript,
   sampledForReplay,
@@ -104,5 +104,23 @@ describe('session replay inputs', () => {
     const storedFlag = page('https://forgeweb.app/play/game', { 'forgeweb:telemetry:test': 'true' })
     expect(sessionReplayInputs(storedFlag)?.smoke).toBe(true)
     expect(sessionReplayInputs(page('https://forgeweb.app/play/game'))?.smoke).toBe(false)
+  })
+
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+
+  afterEach(() => {
+    if (originalWindow) {
+      Object.defineProperty(globalThis, 'window', originalWindow)
+    } else {
+      Reflect.deleteProperty(globalThis, 'window')
+    }
+  })
+
+  it('reads the browser window when no page is given', () => {
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: page('https://forgeweb.app/play/game?traffic=smoke'),
+    })
+    expect(sessionReplayInputs()?.smoke).toBe(true)
   })
 })
