@@ -29,7 +29,7 @@ afterEach(() => {
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: originalStorage })
 })
 
-function audio(decode = async () => ({}) as AudioBuffer) {
+function audio(decode = async () => ({}) as AudioBuffer, now?: () => number) {
   const voices: Array<{ started: boolean; stopped: boolean }> = []
   const gains: Array<{ gain: { value: number } }> = []
   const context = {
@@ -73,7 +73,7 @@ function audio(decode = async () => ({}) as AudioBuffer) {
       return voice
     },
   }
-  const player = new BoardAudio(() => context as unknown as AudioContext)
+  const player = new BoardAudio(() => context as unknown as AudioContext, now)
   players.push(player)
   return { player, context, voices, gains }
 }
@@ -195,22 +195,21 @@ test('a slow asset cannot play a stale event even while the board remains active
   const requested = new Promise<void>((resolve) => {
     cueRequested = resolve
   })
-  const now = spyOn(Date, 'now').mockImplementation(() => {
-    cueRequested()
-    return clock
-  })
-  try {
-    const { player, voices } = audio(() => loaded)
-    player.unlock()
-    player.play(['draw'])
-    await requested
-    clock += 300
-    finish!({} as AudioBuffer)
-    await waitForBatch()
-    expect(voices).toHaveLength(0)
-  } finally {
-    now.mockRestore()
-  }
+  // Only the player reads this clock, so its first reading is the cue's stamp.
+  const { player, voices } = audio(
+    () => loaded,
+    () => {
+      cueRequested()
+      return clock
+    },
+  )
+  player.unlock()
+  player.play(['draw'])
+  await requested
+  clock += 300
+  finish!({} as AudioBuffer)
+  await waitForBatch()
+  expect(voices).toHaveLength(0)
 })
 
 test('reload adopts preferences saved after construction', () => {
