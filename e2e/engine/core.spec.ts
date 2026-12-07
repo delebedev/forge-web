@@ -261,7 +261,11 @@ for (const fault of ['runtime', 'worker'] as const) {
   test(
     `CheerpJ: a blocked ${fault} offers a retry`,
     { tag: OWN_RUNTIME },
-    async ({ page, context }, info) => {
+    async ({ page, context, browserName }, info) => {
+      test.skip(
+        fault === 'runtime' && browserName === 'firefox',
+        "Playwright's Firefox does not route a worker's importScripts request",
+      )
       await authenticate(page)
       if (fault === 'runtime') {
         await context.route('https://cjrtnc.leaningtech.com/4.3/loader.js', (route) =>
@@ -436,7 +440,10 @@ for (const [name, keyword] of [
   ['Goblin Trailblazer', 'Menace'],
   ['Zurgo Bellstriker', 'Dash'],
 ] as const) {
-  test(`card inspection shows ${keyword} help with optional artwork`, async ({ page }) => {
+  test(`card inspection shows ${keyword} help with optional artwork`, async ({
+    page,
+    browserName,
+  }) => {
     await authenticate(page)
     const workers: string[] = []
     page.on('worker', (worker) => workers.push(worker.url()))
@@ -471,9 +478,12 @@ for (const [name, keyword] of [
       )
       .toBe(true)
     await page.mouse.move(2, 2)
+    // WebKit's Tab skips buttons unless Safari's "Press Tab to highlight each item" is on;
+    // Option-Tab reaches every control there.
+    const nextControl = browserName === 'webkit' ? 'Alt+Tab' : 'Tab'
     let focused = false
     for (let tabs = 0; tabs < 100 && !focused; tabs += 1) {
-      await page.keyboard.press('Tab')
+      await page.keyboard.press(nextControl)
       focused = await card.evaluate(
         (element) => element === document.activeElement || element.contains(document.activeElement),
       )
