@@ -442,7 +442,22 @@ function castingOptionAbilities(
 ): CardMeta['abilities'] {
   const object = tables.objects.get(asNumber(value['affectedId']))
   const cardObject = object?.parentId ? tables.objects.get(object.parentId) : object
-  return cardMeta.get(cardObject?.grpId ?? 0)?.abilities
+  const own = cardMeta.get(cardObject?.grpId ?? 0)?.abilities
+  const modalReq = isRecord(value['modalReq']) ? value['modalReq'] : null
+  const ids = [
+    asNumber(modalReq?.['abilityGrpId']),
+    asNumber(value['grpId']),
+    ...asArray(modalReq?.['modalOptions'])
+      .filter(isRecord)
+      .map((option) => asNumber(option['grpId'])),
+  ].filter((id) => id > 0)
+  const describes = (abilities: CardMeta['abilities']) => ids.some((id) => abilities?.[id])
+  if (ids.length === 0 || describes(own)) {
+    return own
+  }
+  // A copy that keeps its own card (and name) carries the copied card's abilities, so the
+  // card that prints them describes the request's ability and modes.
+  return Array.from(cardMeta.values()).find((entry) => describes(entry.abilities))?.abilities ?? own
 }
 
 function fallbackModalLabel(index: number): string {

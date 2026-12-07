@@ -404,3 +404,59 @@ test('typed payment cost replaces optional-effect wording without inferring inte
   expect(payment(2, '{2}').title).toBe('Optional action')
   expect(payment(1, '').title).toBe('Optional action')
 })
+
+test("a renamed copy's modal trigger shows the modes of the card it copies", () => {
+  // Chameleon (grpId 50) entered as a copy of Jin Sakai (grpId 60) under its own name; the
+  // trigger it carries is Jin Sakai's, so only Jin Sakai's card describes its ability and modes.
+  const copyTables: GreTables = {
+    objects: new Map([
+      [119, { instanceId: 119, grpId: 900, parentId: 113 }],
+      [113, { instanceId: 113, grpId: 50 }],
+    ]),
+    zones: new Map(),
+    players: new Map(),
+  }
+  const copyMeta = new Map<number, CardMeta>([
+    [
+      50,
+      {
+        grpId: 50,
+        abilities: { 500: { text: 'You may have Chameleon enter as a copy', manaCost: null } },
+      },
+    ],
+    [
+      60,
+      {
+        grpId: 60,
+        abilities: {
+          900: {
+            text: 'Whenever a creature you control attacks alone, choose one —',
+            manaCost: null,
+          },
+          901: { text: 'Standoff — It gains double strike until end of turn.', manaCost: null },
+          902: { text: "Ghost — It can't be blocked this turn.", manaCost: null },
+        },
+      },
+    ],
+  ])
+  const view = castingOptionCandidateView(
+    {
+      ctoId: 2,
+      castingTimeOptionType: 10,
+      affectedId: 119,
+      grpId: 900,
+      modalReq: {
+        abilityGrpId: 900,
+        minSel: 1,
+        maxSel: 1,
+        modalOptions: [{ grpId: 901 }, { grpId: 902 }],
+      },
+    },
+    copyTables,
+    copyMeta,
+  )!
+  expect(view.modalOptions.map((option) => option.label)).toEqual([
+    'Standoff — It gains double strike until end of turn.',
+    "Ghost — It can't be blocked this turn.",
+  ])
+})
