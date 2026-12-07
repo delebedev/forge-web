@@ -1353,6 +1353,13 @@ async function satisfyVisibleIncidentalPrompt(
   ) {
     return dispatch(assignDamage).catch(() => false)
   }
+  const gameOrder = page.getByRole('button', { name: 'Let the game order them', exact: true })
+  if (
+    !awaitedPrompts.has('SelectNReq') &&
+    (await gameOrder.isEnabled({ timeout: 100 }).catch(() => false))
+  ) {
+    return dispatch(gameOrder).catch(() => false)
+  }
   const submitGroups = page.getByRole('button', { name: 'Submit groups' })
   if (
     !awaitedPrompts.has('GroupReq') &&
