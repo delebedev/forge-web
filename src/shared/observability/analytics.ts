@@ -5,6 +5,7 @@ import {
 } from '@shared/cards/decklist-rejection'
 import { UNRESOLVED_NAME_KINDS, type UnresolvedNameKind } from '@shared/cards/unresolved-card-names'
 import { deviceId } from '../device-id'
+import { browserFailureDetails } from './browser-failure-details'
 /**
  * Umami custom event tracking.
  * Self-hosted at a.forgeweb.app; script loaded in index.html.
@@ -21,6 +22,7 @@ const EVENTS = {
   GAME_FIRST_ACTION: 'game-first-action',
   TURN_MILESTONE: 'turn-milestone',
   BROWSER_LIFECYCLE: 'browser-lifecycle',
+  ENGINE_RUNTIME_FALLBACK: 'engine-runtime-fallback',
   GAME_RECOVERY: 'game-recovery',
   LOGIN: 'login',
   DECK_PASTE: 'deck-paste',
@@ -45,8 +47,12 @@ export type BrowserAnalyticsContext = {
   deckId?: string
   frontendBuild?: string
   engineBuild?: string
+  engineRuntime?: EngineRuntimeName
   seed?: number
 }
+
+/** The engine runtime that ran an attempt: the JVM in the browser, or the WasmGC build. */
+export type EngineRuntimeName = 'cheerpj' | 'wasm'
 
 export type BrowserFailureCategory =
   'asset' | 'heartbeat' | 'progress' | 'catalog' | 'runtime' | 'worker'
@@ -121,6 +127,7 @@ type ExecutionAnalyticsContext = {
   attemptId?: string
   frontendBuild?: string
   engineBuild?: string
+  engineRuntime?: EngineRuntimeName
   seed?: number
 }
 
@@ -143,6 +150,7 @@ function browserContextData(
     ...(props.deckId ? { deck_id: props.deckId } : {}),
     ...(props.frontendBuild ? { frontend_build: props.frontendBuild } : {}),
     ...(props.engineBuild ? { engine_build: props.engineBuild } : {}),
+    ...(props.engineRuntime ? { engine_runtime: props.engineRuntime } : {}),
     ...(props.seed != null ? { seed: props.seed } : {}),
   }
 }
@@ -218,6 +226,33 @@ export function trackBrowserLifecycle(
     ...(detail.warmup ? { warmup: detail.warmup } : {}),
     ...(detail.warmupBytes != null ? { warmup_bytes: detail.warmupBytes } : {}),
     ...(detail.warmupDurationMs != null ? { warmup_duration_ms: detail.warmupDurationMs } : {}),
+  })
+}
+
+/**
+ * Wasm failed and the page session now runs CheerpJ. `stage` is the startup step that failed, or
+ * `match` when repeated failures after a start switched it. Engines outside a game send no context.
+ */
+export function trackEngineRuntimeFallback(
+  fallback: {
+    from: EngineRuntimeName
+    to: EngineRuntimeName
+    stage: 'worker-load' | 'manifest' | 'module-compile' | 'catalog-init' | 'match'
+    failure: Error & { diagnostic: BrowserFailureDiagnostic }
+  },
+  context?: BrowserAnalyticsContext | null,
+): void {
+  const { diagnostic } = fallback.failure
+  const exception = browserFailureDetails(fallback.failure).exceptionClass
+  track(EVENTS.ENGINE_RUNTIME_FALLBACK, {
+    ...(context ? browserContextData(context) : {}),
+    from_runtime: fallback.from,
+    to_runtime: fallback.to,
+    failed_stage: fallback.stage,
+    operation: diagnostic.operation,
+    kind: diagnostic.kind,
+    last_stage: diagnostic.lastStage,
+    ...(exception ? { exception } : {}),
   })
 }
 

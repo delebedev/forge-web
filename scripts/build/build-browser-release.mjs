@@ -87,12 +87,17 @@ for (const path of [...startupAssets, 'catalog/card-index.json.gz']) {
 }
 
 const release = {
+  // Additive within schema 2: tabs from the previous deployment ignore `runtimes` and keep
+  // reading the top-level CheerpJ worker and `startupAssets`.
   schemaVersion: 2,
   frontendCommit: revision(root),
   leylineCommit: revision(join(root, 'leyline')),
   forgeCommit: revision(join(root, 'leyline/forge')),
   assets,
   startupAssets,
+  runtimes: {
+    cheerpj: { worker: 'web/engine-worker.js', startupAssets },
+  },
 }
 const releaseId = sha256(JSON.stringify(release))
 writeFileSync(

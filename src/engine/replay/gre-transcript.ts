@@ -44,6 +44,7 @@ export type TranscriptContext = {
   seat2Deck?: string
   frontendBuild?: string
   engineBuild?: string
+  engineRuntime?: string
 }
 
 export type TranscriptEvent = {

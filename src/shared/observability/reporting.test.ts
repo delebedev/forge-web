@@ -112,6 +112,7 @@ Caused by: java.lang.ArithmeticException
       attemptId: 'first',
       matchId: 'test-match',
       gameType: 'constructed',
+      engineRuntime: 'wasm',
     } as const
     const budget = new ReportBudget()
     expect(reports).toHaveLength(0)
@@ -133,6 +134,7 @@ Caused by: java.lang.ArithmeticException
     expect(reports).toHaveLength(1)
     expect(reports[0]!.fingerprint).toContain('java.lang.ArithmeticException')
     expect(reports[0]!.tags['runtime_loader_version']).toBe('4.3')
+    expect(reports[0]!.tags['engine_runtime']).toBe('wasm')
     expect(reports[0]!.tags).toMatchObject({
       replay_state: 'failed',
       replay_ack_seq: 7,
@@ -152,7 +154,12 @@ Caused by: java.lang.ArithmeticException
 })
 
 test('generic errors retain capture-time match context and exit clears the reporting scope', () => {
-  setReportingContext({ match_id: 'first', execution: 'browser', engine_build: 'engine-build' })
+  setReportingContext({
+    match_id: 'first',
+    execution: 'browser',
+    engine_build: 'engine-build',
+    engine_runtime: 'wasm',
+  })
   try {
     const firstEvent = {
       type: undefined,
@@ -162,6 +169,7 @@ test('generic errors retain capture-time match context and exit clears the repor
       match_id: 'first',
       execution: 'browser',
       engine_build: 'engine-build',
+      engine_runtime: 'wasm',
     })
     setReportingContext({ match_id: 'second', execution: 'browser' })
     expect(Sentry.getIsolationScope().getScopeData().tags).toMatchObject({
@@ -169,6 +177,7 @@ test('generic errors retain capture-time match context and exit clears the repor
       execution: 'browser',
     })
     expect(Sentry.getIsolationScope().getScopeData().tags['engine_build']).toBeUndefined()
+    expect(Sentry.getIsolationScope().getScopeData().tags['engine_runtime']).toBeUndefined()
     expect(sanitizeReportingEvent(firstEvent).tags?.['match_id']).toBe('first')
     setReportingContext(undefined)
     expect(Sentry.getIsolationScope().getScopeData().tags['match_id']).toBeUndefined()
@@ -204,6 +213,7 @@ test('late reports for a retired match cannot borrow replacement match versions'
     match_id: 'new',
     execution: 'browser',
     engine_build: 'new-engine',
+    engine_runtime: 'cheerpj',
     replay_state: 'acknowledged',
     replay_ack_seq: 99,
   })
@@ -224,6 +234,7 @@ test('late reports for a retired match cannot borrow replacement match versions'
     )
     expect(tags['match_id']).toBe('old')
     expect(tags['engine_build']).toBeUndefined()
+    expect(tags['engine_runtime']).toBeUndefined()
     expect(tags['replay_ack_seq']).toBeUndefined()
   } finally {
     capture.mockRestore()

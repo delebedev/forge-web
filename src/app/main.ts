@@ -3,10 +3,13 @@ import '@shared/cards/mana.css'
 import '@shell/public-theme.css'
 import { initReporting, reportBootstrapFailure } from '@shared/observability/reporting'
 import { initSessionReplay } from '@shared/observability/session-replay'
+import { engineRuntimeOverride } from '@engine/worker/browser-runtime'
 import type { mountApp as MountApp } from './mount'
 
 initReporting()
 initSessionReplay()
+// Keeps an internal `?engine-runtime=` override for the tab before navigation drops the query.
+engineRuntimeOverride()
 
 async function bootstrap(): Promise<void> {
   const target = document.getElementById('app')

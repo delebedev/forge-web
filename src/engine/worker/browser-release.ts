@@ -1,3 +1,10 @@
+import {
+  engineRuntimePolicy,
+  type EngineRuntime,
+  type EngineRuntimeEntry,
+  type EngineRuntimePolicy,
+} from './browser-runtime'
+
 export type BrowserReleaseAsset = {
   path: string
   url: string
@@ -7,17 +14,49 @@ export type BrowserReleaseAsset = {
   contentSha256?: string
 }
 
+/**
+ * Schema 2. `startupAssets` is the CheerpJ startup set, which tabs predating `runtimes` still read;
+ * `runtimes` names each runtime's worker and startup set and may omit `wasm`.
+ */
 export type BrowserRelease = {
   schemaVersion: 2
   releaseId: string
   assets: BrowserReleaseAsset[]
   startupAssets: string[]
+  runtimes?: Partial<Record<EngineRuntime, EngineRuntimeEntry>>
 }
 
 export type BrowserWarmup = {
   status: 'none' | 'partial' | 'complete' | 'failed'
   bytes: number
   durationMs: number
+}
+
+function validRuntimeEntry(value: unknown): value is EngineRuntimeEntry {
+  if (!value || typeof value !== 'object') {
+    return false
+  }
+  const entry = value as Partial<EngineRuntimeEntry>
+  return (
+    typeof entry.worker === 'string' &&
+    Array.isArray(entry.startupAssets) &&
+    entry.startupAssets.every((path) => typeof path === 'string')
+  )
+}
+
+/** Keeps the runtime entries this client understands; a malformed one is treated as absent. */
+function knownRuntimes(value: unknown): BrowserRelease['runtimes'] {
+  if (!value || typeof value !== 'object') {
+    return undefined
+  }
+  const entries = value as Record<string, unknown>
+  const runtimes: NonNullable<BrowserRelease['runtimes']> = {}
+  for (const runtime of ['cheerpj', 'wasm'] as const) {
+    if (validRuntimeEntry(entries[runtime])) {
+      runtimes[runtime] = entries[runtime]
+    }
+  }
+  return runtimes
 }
 
 let releasePromise: Promise<BrowserRelease> | null = null
@@ -56,7 +95,7 @@ export function getBrowserRelease(): Promise<BrowserRelease> {
       if (!validRelease(release)) {
         throw new Error('Release manifest is incompatible. Refresh and retry.')
       }
-      return release
+      return { ...release, runtimes: knownRuntimes(release.runtimes) }
     })
     .catch((error: unknown) => {
       releasePromise = null
@@ -120,7 +159,11 @@ export function browserWarmupState(): BrowserWarmup {
   return warmup
 }
 
-export function warmBrowserRelease(signal: AbortSignal): Promise<BrowserWarmup> {
+/** Downloads the startup set of the runtime the next engine would select. */
+export function warmBrowserRelease(
+  signal: AbortSignal,
+  runtimes: Pick<EngineRuntimePolicy, 'select'> = engineRuntimePolicy,
+): Promise<BrowserWarmup> {
   if (warmupPromise) {
     return warmupPromise
   }
@@ -129,7 +172,7 @@ export function warmBrowserRelease(signal: AbortSignal): Promise<BrowserWarmup> 
   warmupPromise = getBrowserRelease()
     .then(async (release) => {
       const byPath = new Map(release.assets.map((asset) => [asset.path, asset]))
-      const pending = release.startupAssets.map((path) => {
+      const pending = runtimes.select(release).entry.startupAssets.map((path) => {
         const asset = byPath.get(path)
         if (!asset) {
           throw new Error(`Release asset is missing: ${path}`)
@@ -160,4 +203,11 @@ export function warmBrowserRelease(signal: AbortSignal): Promise<BrowserWarmup> 
     })
     .then((result) => (warmup = result))
   return warmupPromise
+}
+
+/** Forgets the cached manifest and warmup so a test can load another release. */
+export function resetBrowserReleaseForTest(): void {
+  releasePromise = null
+  warmupPromise = null
+  warmup = { status: 'none', bytes: 0, durationMs: 0 }
 }

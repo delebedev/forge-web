@@ -32,6 +32,7 @@ const contextSchema = z.object({
   seat2Deck: optionalString,
   frontendBuild: optionalString,
   engineBuild: optionalString,
+  engineRuntime: optionalString,
   deviceId: optionalString,
   accountId: optionalString,
 })

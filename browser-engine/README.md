@@ -1,7 +1,10 @@
 # Browser-local engine
 
 The signed-in product can run the pinned Forge engine in one Web Worker through
-the existing React game board. CheerpJ 4.3 supplies the Java 17 runtime.
+the existing React game board. The engine has two runtimes: `cheerpj`, where
+CheerpJ 4.3 supplies a Java 17 runtime, and `wasm`, the same engine compiled
+ahead of time to WasmGC. Both workers speak one message protocol, so everything
+above the worker is shared. See [Engine runtimes](#engine-runtimes).
 Browser-local gameplay needs no server match slot, gameplay API request, or
 WebSocket; the product shell, release assets, and card art still load over HTTP.
 
@@ -20,17 +23,82 @@ same-origin startup set from the worker metadata, classpath, and selected
 catalog files. The lobby and worker consume that one manifest. Every file is
 checked for size and SHA-256 before use.
 
-On supported browsers, the signed-in play lobby downloads the startup set at
-bounded concurrency. Save-Data suppresses automatic warmup. Failures remain non-fatal and Play retries through ordinary
+`runtimes` names each runtime's worker script and startup set:
+`{ "cheerpj": { "worker": "web/engine-worker.js", "startupAssets": [...] },
+"wasm": { "worker": "web/engine-wasm-worker.js", "startupAssets": [...] } }`.
+The field is additive within schema 2. The top-level `startupAssets` stays the
+CheerpJ set, so a tab from the previous deployment ignores `runtimes` and keeps
+working; a manifest without `runtimes` is read as CheerpJ only. A malformed or
+unknown entry is ignored. `wasm` is optional.
+
+On supported browsers, the signed-in play lobby downloads the selected
+runtime's startup set at bounded concurrency. Save-Data suppresses automatic warmup. Failures remain non-fatal and Play retries through ordinary
 HTTP caching. Hosted CheerpJ files stay lazy.
 Reloading or leaving a game ends it.
 
 All play runs in the browser engine; there is no server engine to fall back to.
+A Wasm start falls back to CheerpJ in the same page; see below.
 Unsupported browsers and failed engine startups show a retryable error. Roll
 back by atomically restoring the preceding application root.
 
 Current desktop Chrome is the qualification target. Edge remains best-effort
 until its full qualification matrix has been run.
+
+## Engine runtimes
+
+The build default is `cheerpj` (`DEFAULT_ENGINE_RUNTIME` in
+`src/engine/worker/browser-runtime.ts`). When the default is `wasm`, a new worker
+runs Wasm only if the manifest has a `wasm` entry and the browser validates a
+probe module using WasmGC and exnref exception handling (`try_table`);
+otherwise it runs CheerpJ without telling the player. The capability check
+validates bytes and does not read the user agent.
+
+An internal override, not shown in the UI, forces either runtime:
+`?engine-runtime=wasm|cheerpj` holds for the tab (`auto` clears it), and the
+`forgeweb:engine-runtime` `localStorage` key holds for the device. A forced
+runtime skips the capability check and never falls back. A manifest without a
+`wasm` entry still runs CheerpJ.
+
+When Wasm fails before its worker answers `initialize` (the worker script does
+not load, its manifest entry names a missing file, the module does not compile,
+or the catalog does not install), the engine retries once on CheerpJ, and every
+later worker in that page session is CheerpJ. The player sees the ordinary
+startup status. A deck rejection is not a failure. A failure after Wasm started
+keeps the usual failure and recovery flow; the second such failure in a page
+session also switches later workers to CheerpJ, so one fault still recovers on
+the runtime that ran the game and a repeated one stops costing games.
+Telemetry is described in `docs/analytics.md`.
+
+### Wasm worker contract
+
+The Wasm worker is a classic Web Worker script at `web/engine-wasm-worker.js`
+that speaks `worker/engine-worker.js`'s protocol:
+
+- Commands arrive as `{ type, id, ...args }` and run one at a time in order.
+  Each command first posts `command-start` `{ id, type, queueDurationMs }`, then
+  exactly one `reply` `{ id, result }` or `{ id, error }`. `heartbeat`
+  `{ nonce }`, `failure-diagnostic` and `warmup` bypass the queue.
+- Lifecycle events, in order: `worker-online` `{ runtimeReady, runtimeVersion }`
+  as soon as the script runs; during `initialize`, `initializing`,
+  `release-ready` `{ releaseId }`, `runtime-ready` once the module is compiled
+  and instantiated, `facade-ready`, `catalog-download-start`,
+  `catalog-assets-ready`, then `initialized` with the catalog version that is
+  also the reply's result. A failure before `runtime-ready` is reported as a
+  module failure and after it as a catalog failure. `start` posts `started`
+  with the launch result, or replies with `deckRejected` for an unplayable deck.
+  Match traffic arrives as `frame` `{ matchId, payload }`, `closed`, and
+  `match-error` for a failure outside a command.
+- Files come only from the release manifest passed to `initialize`, each
+  checked for size and SHA-256. The Wasm startup set lists the worker, the
+  module and every file needed before `initialized`.
+- Timeouts: `initialize` has 180 s, other commands 60 s; `download-progress`
+  events extend a command up to three times its budget, and each newer game
+  state a `send` emits restarts its 60 s. Heartbeats go out every 10 s during a
+  match and fail it after 60 s unanswered, and the board fails after 180 s
+  without a new state while the player has nothing to do. Heartbeat replies
+  need the worker's event loop, so the engine must yield to it between AI
+  decisions and at least every 60 s, even when one decision takes 10 s or more.
+  `failure-diagnostic` must answer within 1 s or is recorded as timed out.
 
 ## Build
 

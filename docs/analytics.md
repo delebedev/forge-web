@@ -122,6 +122,7 @@ rejection; the recovery itself is the `deck-import-unresolved` event. The
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                   |
 | `turn-milestone`                                                                                          | start fields, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                 |
 | `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`                                                                                 |
+| `engine-runtime-fallback`                                                                                 | `from_runtime`, `to_runtime`, bounded `failed_stage`, failure `operation`, `kind`, `last_stage`, `exception`, browser context when a game is starting                                                                                        |
 | `deck-paste`                                                                                              | `cardCount`, `inputLength`, `lineCount`, optional `suggestionsAccepted` and `namesLeftOut` counts from unresolved-name recovery                                                                                                              |
 | `deck-import-rejected`                                                                                    | `stage` (`parse`, `prepare`, or `validate`), `errorCount`, `inputLength`, `lineCount`, `cause` (the most frequent cause), one `cause_<category>` count per cause present, and one `unresolved_<kind>` count per unresolved-name kind present |
 | `deck-import-unresolved`                                                                                  | `action` (`suggestion`, `all_suggestions`, or `without`), `count` of names affected, and one `kind_<kind>` count per unresolved-name kind                                                                                                    |
@@ -168,6 +169,25 @@ identity joins the local game start to its browser attempt. Startup failures rem
 local and explicit. Events never include a decklist, card name, GRE payload,
 or browser error text.
 
+Browser-local `game-*`, `turn-milestone`, `browser-lifecycle` and
+`game-recovery` events also carry `engine_runtime` (`cheerpj` or `wasm`), the
+runtime of the worker that ran the attempt. An event sent before a worker
+exists for the attempt has none, because the runtime is chosen when the worker
+starts: a cold `attempt`, and recovery's `retry` and `game-recovery`
+`started`. Error reports tag
+`engine_runtime`, and browser replay journals record `engineRuntime` in their
+context.
+
+`engine-runtime-fallback` records that Wasm failed and the page session now
+runs CheerpJ. It carries `from_runtime`, `to_runtime`, bounded `failed_stage`
+(`worker-load`, `manifest`, `module-compile`, `catalog-init`, or `match` when a
+second failure after start switched later workers), the failure's `operation`,
+`kind`, `last_stage` and `exception` class, and the attempt context when a game
+was starting. A startup fallback sends no `failed` lifecycle event and no
+error report, since the attempt continues on CheerpJ; a `match` fallback
+accompanies that failure's own `failed` event and report. Count fallbacks by distinct `device_id` and
+compare `engine_runtime` cohorts only within one release.
+
 Same-tab recovery starts a fresh attempt with `retry` and `reason=recovery`,
 then reports the ordinary startup, match-started and board-ready stages.
 Cancelling recovery reports `cancelled`; the failed attempt keeps its own terminal event.
@@ -202,6 +222,7 @@ zero count in the current release.
 | `format-select`             | Remove                           | Format remains on `game-start` and `deck-saved`                                         | Which formats produce saved decks and launched games?    |
 | `game-start`                | Keep                             | `GreStore.recordGameStart` after match creation                                         | Which player matches launch?                             |
 | `game-start-failed`         | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                         | Why does local startup fail?                             |
+| `engine-runtime-fallback`   | New                              | `BrowserEngine` when Wasm fails, reported by `GreSession`, limited and puzzle validation        | How often does Wasm fail, and at which stage?            |
 | `game-complete`             | Keep                             | `GreStore.recordGameComplete` on terminal state                                         | Which player matches finish, and how?                    |
 | `game-concede`, `game-left` | Remove                           | Local lifecycle reports explicit leave                                                  | Where do players leave active matches?                   |
 | `prompt-response`           | Replace with `game-first-action` | `GreStore.sendPerformAction` after the first sent non-pass action                       | Does a player progress from connection to actual play?   |
