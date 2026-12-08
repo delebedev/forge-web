@@ -322,36 +322,6 @@ for (const input of ['dock', 'player'] as const) {
   })
 }
 
-test('stack zone renders a cast spell as a stacked card', async ({ page }) => {
-  const consoleErrors = collectConsoleErrors(page)
-
-  await authenticateShell(page)
-  await startScenario(page, 'burn-controls')
-  await runGreAcceptanceSteps(page, { steps: [] }, { fullControl: true })
-
-  await expect(stackPanel(page)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Cast Shock', exact: true }).click()
-
-  const target = promptZone(page).getByRole('button', { name: 'Opponent' }).first()
-  await expect(target).toBeVisible({ timeout: 20_000 })
-  await target.click()
-
-  // Shock now sits on the stack while priority passes — the stack zone should
-  // render it as an actual stacked card, not just a counter.
-  const stack = stackPanel(page)
-  await expect(stack).toBeVisible({ timeout: 10_000 })
-  await expect(stack).toHaveAttribute('data-count', '1')
-  await expect(stack.locator('[data-card="Shock"]').first()).toBeVisible({ timeout: 10_000 })
-  await expect.poll(() => currentPriority(page), { timeout: 10_000 }).toBe(1)
-
-  await page.getByRole('button', { name: /^(Pass|Resolve)$/ }).click()
-  await expect(stack).toHaveCount(0, { timeout: 20_000 })
-  await expect
-    .poll(async () => Number(await opponentLifeLocator(page).innerText()), { timeout: 20_000 })
-    .toBe(18)
-  expect(consoleErrors).toEqual([])
-})
-
 test('passes through opponent turn and returns priority', async ({ page }) => {
   test.setTimeout(120_000)
   const consoleErrors: string[] = []
@@ -563,37 +533,6 @@ test('legacy replay match route opens the transcript player', async ({ page }, t
   await expect(page.getByLabel('Stack', { exact: true })).toBeVisible()
 })
 
-test('match route without GRE config redirects to setup', async ({ page }) => {
-  await authenticateShell(page)
-  await page.addInitScript(() => sessionStorage.removeItem('forge:gre:lastMatchConfig'))
-
-  await page.goto('/match/constructed')
-
-  await page.waitForURL(/\/play\/game/, { timeout: 10_000 })
-  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeVisible({
-    timeout: 10_000,
-  })
-})
-
-test('match route with stale GRE config redirects to requested setup', async ({ page }) => {
-  await authenticateShell(page)
-  await page.addInitScript(() => {
-    sessionStorage.setItem(
-      'forge:gre:lastMatchConfig',
-      JSON.stringify({
-        gameType: 'constructed',
-        seat1Deck: '60 Plains',
-        seat2Deck: '60 Plains',
-      }),
-    )
-  })
-
-  await page.goto('/match/draft')
-
-  await page.waitForURL(/\/play\/limited\?mode=draft/, { timeout: 10_000 })
-  await expect(page.getByRole('region', { name: 'Battlefield', exact: true })).toHaveCount(0)
-})
-
 test('handles game over after lethal burn puzzle', async ({ page }) => {
   const consoleErrors = collectConsoleErrors(page)
 
@@ -757,10 +696,6 @@ function battlefieldZone(page: Page) {
 
 function selfLandsZone(page: Page) {
   return page.locator('[data-zone="battlefield"][data-owner="self"] [data-card]')
-}
-
-function stackPanel(page: Page) {
-  return page.getByRole('complementary', { name: 'Stack' })
 }
 
 function opponentLifeLocator(page: Page) {

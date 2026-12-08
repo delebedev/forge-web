@@ -7,10 +7,9 @@ import { startScenario } from '../support/gre-scenario'
 type Point = { x: number; y: number }
 type Box = { x: number; y: number; width: number; height: number }
 
-const phones = [
-  { name: 'phone 390x844', size: { width: 390, height: 844 }, phone: true },
-  { name: 'phone 412x915', size: { width: 412, height: 915 }, phone: true },
-]
+// One phone: no board breakpoint falls between common phone widths (the narrowest is 520 px), so a
+// second width (412x915 until December 2026) replayed the same layout as four more cold tests.
+const phones = [{ name: 'phone 390x844', size: { width: 390, height: 844 }, phone: true }]
 const viewports = [
   ...phones,
   { name: 'desktop 1280x800', size: { width: 1280, height: 800 }, phone: false },
