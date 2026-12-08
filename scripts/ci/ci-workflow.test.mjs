@@ -453,6 +453,32 @@ test('no lane or published release chooses an engine runtime: every browser runs
   assert.doesNotMatch(readFileSync('scripts/lib/playwright-env.ts', 'utf8'), /ENGINE_RUNTIME/)
 })
 
+test('the parity matrix rejects a seed whose game seeds overflow a Java int', () => {
+  // Game seeds are seed * 10000 + index; 214747 is the largest seed whose 10000 games fit.
+  const directory = mkdtempSync(join(tmpdir(), 'parity-seed-'))
+  try {
+    const run = (seed) =>
+      spawnSync(
+        'node',
+        [
+          'scripts/engine/wasm-parity-matrix.ts',
+          '--out',
+          join(directory, 'm.tsv'),
+          `--seed=${seed}`,
+        ],
+        { encoding: 'utf8' },
+      )
+    assert.equal(run(214747).status, 0)
+    for (const seed of [214748, -1, 1.5]) {
+      const result = run(seed)
+      assert.notEqual(result.status, 0)
+      assert.match(result.stderr, /--seed must be a whole number from 0 to 214747/)
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 test('the nightly wide Wasm parity run takes a dated or given seed, reports, and fails on a module fault', () => {
   const nightly = YAML.parse(readFileSync('.github/workflows/wasm-parity-nightly.yml', 'utf8'))
   assert.equal(nightly.on.schedule.length, 1)

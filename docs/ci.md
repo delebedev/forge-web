@@ -86,9 +86,10 @@ No CI workflow runs Firefox or WebKit. See `browser-engine/README.md`.
 
 Screenshot and video authoring, live telemetry delivery and additional device
 viewports remain explicit local helpers. The live telemetry check sends real events to
-external sinks. Worker recycling is covered by deterministic lifecycle tests. The nightly wide Wasm
-parity run below is the only full-game CI check; there is no long-soak check. Run
-exploratory gameplay when investigating a specific issue.
+external sinks. Worker recycling is covered by deterministic lifecycle tests. The Wasm
+parity gate plays a fixed game matrix on every run; the nightly wide Wasm parity run below
+is the only check that draws new seeded games each night. There is no long-soak check.
+Run exploratory gameplay when investigating a specific issue.
 Draft runs in the product browser suite; Sealed remains
 parked without an active browser journey.
 
