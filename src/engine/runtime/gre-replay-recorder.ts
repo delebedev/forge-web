@@ -1,6 +1,6 @@
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { BrowserReplayStreamer } from '@engine/replay/browser-replay-streamer'
-import type { ProtoObject } from '@engine/state/gre-records'
+import type { GREToClientMessage } from '@engine/generated/gre'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import type { BrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
 import type { GreStoreDependencies } from './gre-store'
@@ -48,7 +48,7 @@ export class GreReplayRecorder implements Required<
         )
   }
 
-  framesFolded(messages: ProtoObject[]): void {
+  framesFolded(messages: GREToClientMessage[]): void {
     this.collector?.incoming(messages)
     this.streamer?.observed()
   }

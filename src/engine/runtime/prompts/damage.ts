@@ -1,47 +1,47 @@
 import type { DamagePromptView } from '@engine/state/gre-prompt-types'
 import { damageAssignerCandidateView, damageAssignmentKey } from '@engine/state/gre-candidates'
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import type { DamageAssigner, DamageAssignment, GREToClientMessage } from '@engine/generated/gre'
 import type { PromptFamily } from './family'
 
 const PLAYER_SEAT_IDS = new Set([1, 2])
 
-export function damagePrompt(message: ProtoObject): PromptFamily | null {
-  const req = message['assignDamageReq']
-  if (!isRecord(req)) {
+export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
+  const req = message.assignDamageReq
+  if (!req) {
     return null
   }
-  const rows = asArray(req['damageAssigners']).filter(isRecord)
-  const slots = (row: ProtoObject) => asArray(row['assignments']).filter(isRecord)
+  const rows = req.damageAssigners ?? []
+  const slots = (row: DamageAssigner) => row.assignments ?? []
   const draft = new Map<string, number>()
   for (const row of rows) {
     for (const slot of slots(row)) {
       draft.set(
-        damageAssignmentKey(asNumber(row['instanceId']), asNumber(slot['instanceId'])),
-        asNumber(slot['assignedDamage']),
+        damageAssignmentKey(row.instanceId ?? 0, slot.instanceId ?? 0),
+        slot.assignedDamage ?? 0,
       )
     }
   }
-  const amount = (row: ProtoObject, slot: ProtoObject) =>
-    draft.get(damageAssignmentKey(asNumber(row['instanceId']), asNumber(slot['instanceId']))) ?? 0
+  const amount = (row: DamageAssigner, slot: DamageAssignment) =>
+    draft.get(damageAssignmentKey(row.instanceId ?? 0, slot.instanceId ?? 0)) ?? 0
   const valid = () =>
     rows.length > 0 &&
     rows.every((row) => {
       const assignments = slots(row)
-      const isDefender = (slot: ProtoObject) => PLAYER_SEAT_IDS.has(asNumber(slot['instanceId']))
+      const isDefender = (slot: DamageAssignment) => PLAYER_SEAT_IDS.has(slot.instanceId ?? 0)
       const damagesDefender = assignments.some((slot) => isDefender(slot) && amount(row, slot) > 0)
       return (
-        asNumber(row['instanceId']) > 0 &&
+        (row.instanceId ?? 0) > 0 &&
         assignments.length > 0 &&
         assignments.reduce((total, slot) => total + amount(row, slot), 0) ===
-          asNumber(row['totalDamage']) &&
+          (row.totalDamage ?? 0) &&
         assignments.every((slot) => {
           const assigned = amount(row, slot)
-          const maximum = asNumber(slot['maxDamage'])
+          const maximum = slot.maxDamage ?? 0
           return (
-            asNumber(slot['instanceId']) > 0 &&
+            (slot.instanceId ?? 0) > 0 &&
             assigned >= 0 &&
             (maximum <= 0 || assigned <= maximum) &&
-            (!damagesDefender || isDefender(slot) || assigned >= asNumber(slot['minDamage']))
+            (!damagesDefender || isDefender(slot) || assigned >= (slot.minDamage ?? 0))
           )
         })
       )
@@ -74,10 +74,9 @@ export function damagePrompt(message: ProtoObject): PromptFamily | null {
         controls: scope && {
           adjust: (assigner, assignment, delta) =>
             scope.edit(() => {
-              const row = rows.find((row) => asNumber(row['instanceId']) === assigner.instanceId)
+              const row = rows.find((row) => (row.instanceId ?? 0) === assigner.instanceId)
               const slot =
-                row &&
-                slots(row).find((slot) => asNumber(slot['instanceId']) === assignment.instanceId)
+                row && slots(row).find((slot) => (slot.instanceId ?? 0) === assignment.instanceId)
               if (
                 assigner.interactionKey !== view.interactionKey ||
                 assignment.interactionKey !== view.interactionKey ||
@@ -88,9 +87,7 @@ export function damagePrompt(message: ProtoObject): PromptFamily | null {
                 return false
               }
               const maximum =
-                asNumber(slot['maxDamage']) > 0
-                  ? asNumber(slot['maxDamage'])
-                  : asNumber(row['totalDamage'])
+                (slot.maxDamage ?? 0) > 0 ? (slot.maxDamage ?? 0) : (row.totalDamage ?? 0)
               const next = Math.max(0, Math.min(maximum, amount(row, slot) + delta))
               if (next === amount(row, slot)) {
                 return false
@@ -106,9 +103,9 @@ export function damagePrompt(message: ProtoObject): PromptFamily | null {
                     payload: {
                       assignDamageResp: {
                         assigners: rows.map((row) => ({
-                          instanceId: asNumber(row['instanceId']),
+                          instanceId: row.instanceId ?? 0,
                           assignments: slots(row).map((slot) => ({
-                            instanceId: asNumber(slot['instanceId']),
+                            instanceId: slot.instanceId ?? 0,
                             assignedDamage: amount(row, slot),
                           })),
                         })),

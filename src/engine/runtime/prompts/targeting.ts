@@ -1,21 +1,21 @@
 import type { TargetPromptView } from '@engine/state/gre-prompt-types'
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import { AllowCancel, SelectAction, type GREToClientMessage } from '@engine/generated/gre'
 import { objectLabel, objectIsPhasedOut } from '@engine/state/gre-tables'
 import { targetCandidateView } from '@engine/state/gre-view'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
 
-export function targetingPrompt(message: ProtoObject): PromptFamily | null {
-  const req = message['selectTargetsReq']
-  if (!isRecord(req)) {
+export function targetingPrompt(message: GREToClientMessage): PromptFamily | null {
+  const req = message.selectTargetsReq
+  if (!req) {
     return null
   }
-  const groups = asArray(req['targets']).filter(isRecord)
+  const groups = req.targets ?? []
   const candidates = ({ tables, cardMeta, viewerSeatId }: PromptContext) =>
     groups.flatMap((group) =>
-      asArray(group['targets']).flatMap((target) => {
+      (group.targets ?? []).flatMap((target) => {
         const candidate = targetCandidateView(
           target,
-          asNumber(group['targetIdx']),
+          group.targetIdx ?? 0,
           tables,
           cardMeta,
           viewerSeatId,
@@ -26,8 +26,8 @@ export function targetingPrompt(message: ProtoObject): PromptFamily | null {
   const canSubmit = (context: PromptContext) =>
     groups.length > 0 &&
     groups.every((group) => {
-      const selected = asNumber(group['selectedTargets'])
-      return selected >= asNumber(group['minTargets']) && selected <= asNumber(group['maxTargets'])
+      const selected = group.selectedTargets ?? 0
+      return selected >= (group.minTargets ?? 0) && selected <= (group.maxTargets ?? 0)
     }) &&
     !candidates(context).some(
       (candidate) =>
@@ -35,27 +35,22 @@ export function targetingPrompt(message: ProtoObject): PromptFamily | null {
     )
   const completion = (context: PromptContext): PromptResponse | null =>
     canSubmit(context) ? { type: 'SubmitTargetsReq', payload: {} } : null
-  const canCancel = asNumber(message['allowCancel']) === 2
-  const sourceId = asNumber(req['sourceId'])
+  const canCancel = message.allowCancel === AllowCancel.Abort
+  const sourceId = req.sourceId ?? 0
   return {
     kind: 'targets',
     continuation: {
       key: JSON.stringify([
         sourceId,
-        asNumber(req['abilityGrpId']),
-        groups.map((group) => [
-          asNumber(group['targetIdx']),
-          isRecord(group['prompt'])
-            ? asNumber(group['prompt']['promptId'])
-            : asNumber(group['promptId']),
-        ]),
+        req.abilityGrpId ?? 0,
+        groups.map((group) => [group.targetIdx ?? 0, group.prompt?.promptId ?? 0]),
       ]),
       automaticResponse(context) {
         return groups.length > 0 &&
           groups.every((group) => {
-            const min = asNumber(group['minTargets'])
-            const max = asNumber(group['maxTargets'])
-            return min > 0 && min === max && asNumber(group['selectedTargets']) === max
+            const min = group.minTargets ?? 0
+            const max = group.maxTargets ?? 0
+            return min > 0 && min === max && (group.selectedTargets ?? 0) === max
           })
           ? completion(context)
           : null
@@ -88,10 +83,10 @@ export function targetingPrompt(message: ProtoObject): PromptFamily | null {
               }
             : undefined,
         targetGroups: groups.map((group) => ({
-          index: asNumber(group['targetIdx']),
-          min: asNumber(group['minTargets']),
-          max: asNumber(group['maxTargets']),
-          selected: asNumber(group['selectedTargets']),
+          index: group.targetIdx ?? 0,
+          min: group.minTargets ?? 0,
+          max: group.maxTargets ?? 0,
+          selected: group.selectedTargets ?? 0,
         })),
         canSubmit: canSubmit(context),
         canCancel,
@@ -111,18 +106,15 @@ export function targetingPrompt(message: ProtoObject): PromptFamily | null {
               if (objectIsPhasedOut(candidate.targetInstanceId, scope.context().tables)) {
                 return null
               }
-              const group = groups.find(
-                (group) => asNumber(group['targetIdx']) === candidate.targetIdx,
-              )
+              const group = groups.find((group) => (group.targetIdx ?? 0) === candidate.targetIdx)
               const target =
                 group &&
-                asArray(group['targets']).find(
+                (group.targets ?? []).find(
                   (target) =>
-                    isRecord(target) &&
-                    asNumber(target['targetInstanceId']) === candidate.targetInstanceId &&
-                    asNumber(target['legalAction']) === candidate.legalAction,
+                    (target.targetInstanceId ?? 0) === candidate.targetInstanceId &&
+                    (target.legalAction ?? 0) === candidate.legalAction,
                 )
-              if (!group || !isRecord(target)) {
+              if (!group || !target) {
                 return null
               }
               return {
@@ -133,8 +125,8 @@ export function targetingPrompt(message: ProtoObject): PromptFamily | null {
                       ...group,
                       selectedTargets: Math.max(
                         0,
-                        asNumber(group['selectedTargets']) +
-                          (asNumber(target['legalAction']) === 2 ? -1 : 1),
+                        (group.selectedTargets ?? 0) +
+                          (target.legalAction === SelectAction.Unselect ? -1 : 1),
                       ),
                       targets: [target],
                     },

@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test'
 import type { GreTables } from './gre-tables'
 import { deriveLegalActions, passAction, selectManaAction } from './gre-legal-actions'
-import { applyGsmToTables, objectLabel, objectZoneType, type Action } from './gre-tables'
+import { applyGsmToTables, objectLabel, objectZoneType } from './gre-tables'
 import { legalActionKey, type CardMeta } from './gre-view-types'
 import { cardsInZone, zoneCount } from './gre-zone-queries'
-import { ActionType, ZoneType } from '../generated/gre'
+import { ActionType, ZoneType, type Action } from '../generated/gre'
 
 function emptyTables(): GreTables {
   return { objects: new Map(), zones: new Map(), players: new Map() }
@@ -286,7 +286,7 @@ test('Action selectors give special and unknown card actions player-facing label
     zones: [{ zoneId: 60, type: ZoneType.Exile, ownerSeatId: 1, objectInstanceIds: [101] }],
     gameObjects: [{ instanceId: 101, grpId: 123, zoneId: 60, ownerSeatId: 1, controllerSeatId: 1 }],
   })
-  const actionTypes = [
+  const actionTypes: ActionType[] = [
     ActionType.CastLeft,
     ActionType.CastRight,
     ActionType.CastAdventure,
@@ -296,12 +296,12 @@ test('Action selectors give special and unknown card actions player-facing label
     ActionType.CastLeftRoom,
     ActionType.CastRightRoom,
     ActionType.CastOmen,
-    99,
+    99 as ActionType, // Outside the protocol: an unknown type must stay unlabelled.
   ]
 
   expect(
     deriveLegalActions(
-      actionTypes.map((actionType) => ({ actionType, instanceId: 101 })),
+      actionTypes.map((actionType): Action => ({ actionType, instanceId: 101 })),
       tables,
       new Map([[123, { grpId: 123, name: 'Branching Card' }]]),
     ).map((action) => action.label),
@@ -472,8 +472,8 @@ test('missing metadata uses neutral labels while preserving exact identities', (
 })
 
 test('mana alternatives have distinct exact actions while simultaneous output stays together', () => {
-  const raw = {
-    actionType: 4,
+  const raw: Action = {
+    actionType: ActionType.ActivateMana,
     instanceId: 100,
     manaPaymentOptions: [
       { mana: [{ color: 1, count: 2, srcInstanceId: 100 }] },
@@ -486,7 +486,7 @@ test('mana alternatives have distinct exact actions while simultaneous output st
   const views = deriveLegalActions([raw], emptyTables(), new Map())
   expect(views.map((view) => view.label)).toEqual(['Use Card (White)', 'Use Card (Blue)'])
   expect(new Set(views.map(legalActionKey)).size).toBe(2)
-  const simultaneous = {
+  const simultaneous: Action = {
     ...raw,
     manaPaymentOptions: [
       {
@@ -501,17 +501,17 @@ test('mana alternatives have distinct exact actions while simultaneous output st
   expect(deriveLegalActions([simultaneous], emptyTables(), new Map())).toHaveLength(1)
   expect(selectManaAction(simultaneous)).toBe(simultaneous)
   expect(selectManaAction(simultaneous, 2)).toBeNull()
-  const multipleSelections = {
+  const multipleSelections: Action = {
     ...raw,
-    manaSelections: [...raw.manaSelections, ...raw.manaSelections],
+    manaSelections: [...raw.manaSelections!, ...raw.manaSelections!],
   }
   expect(deriveLegalActions([multipleSelections], emptyTables(), new Map())).toHaveLength(1)
   expect(selectManaAction(multipleSelections)).toBe(multipleSelections)
 })
 
 test('separate single-color mana offers keep exact identities and distinguish colors', () => {
-  const actions = [1, 2].map((color) => ({
-    actionType: 4,
+  const actions = ([1, 2] as const).map((color): Action => ({
+    actionType: ActionType.ActivateMana,
     instanceId: 100,
     grpId: 10,
     abilityGrpId: 1000 + color,
@@ -553,9 +553,9 @@ test('separate single-color mana offers keep exact identities and distinguish co
 })
 
 test('mana action labels retain ability text and the source-card fallback', () => {
-  const actions = [
-    { actionType: 4, instanceId: 100, grpId: 10, abilityGrpId: 401 },
-    { actionType: 4, instanceId: 100, grpId: 10, abilityGrpId: 402 },
+  const actions: Action[] = [
+    { actionType: ActionType.ActivateMana, instanceId: 100, grpId: 10, abilityGrpId: 401 },
+    { actionType: ActionType.ActivateMana, instanceId: 100, grpId: 10, abilityGrpId: 402 },
   ]
   const metadata = new Map([
     [

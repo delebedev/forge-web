@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { TargetPromptView } from '@engine/state/gre-prompt-types'
 import type { CardView, LegalAction } from '@engine/state/gre-view-types'
-import { ActionType } from '@engine/generated/gre'
+import { ActionType, DamageRecType, type GREToClientMessage } from '@engine/generated/gre'
 import { droppedLegalAction, useBoardInteractions } from './board-interactions'
 
 const targetCard = { instanceId: 202 } as CardView
@@ -91,7 +91,7 @@ test('board card input uses the same current target controls and makes retained 
   const { encodedPromptHarness, bindingFor, decodeGre } =
     await import('@engine/testing/prompt-test-harness')
   const h = encodedPromptHarness()
-  const request = (msgId: number) => ({
+  const request = (msgId: number): GREToClientMessage => ({
     type: 34,
     msgId,
     gameStateId: 6,
@@ -140,7 +140,7 @@ test('board attacker uses the same exact family control and refuses ambiguous, w
   const candidate = {
     attackerInstanceId: 101,
     optionIndex: 0,
-    damageRecipient: { type: 1, playerSystemSeatId: 2 },
+    damageRecipient: { type: DamageRecType.Team, playerSystemSeatId: 2 },
     damageRecipientKey: '1:0:2:0',
     damageRecipientName: 'Opponent',
     name: 'Coral Merfolk',

@@ -1,11 +1,10 @@
 import { noCardMeta } from './gre-card-meta'
 import type { BrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
-import { buildGreWrapper, enumValue, type ProtoObject } from '@engine/wire/gre-proto'
+import { buildGreWrapper, enumValue } from '@engine/wire/gre-proto'
 import { phaseLabel, stepLabel } from '@engine/state/gre-labels'
 import { matchesLegalAction, selectManaAction, passAction } from '@engine/state/gre-legal-actions'
 import type { PromptView } from '@engine/state/gre-prompt-types'
-import { asArray, asNumber, isRecord } from '@engine/state/gre-records'
-import { objectIsPhasedOut, type Action } from '@engine/state/gre-tables'
+import { objectIsPhasedOut } from '@engine/state/gre-tables'
 import type {
   CardMeta,
   LegalAction,
@@ -19,6 +18,11 @@ import {
   GameObjectType,
   GREMessageType,
   ZoneType,
+  type AnnotationInfo,
+  type ClientToGREMessage,
+  type GREToClientMessage,
+  type SettingsMessage,
+  type Action,
 } from '@engine/generated/gre'
 import {
   EMPTY_GAME_STATE,
@@ -84,55 +88,37 @@ export type GreAnnotationEvidence = {
   details: Record<string, Array<boolean | number | string>>
 }
 
-function debugAnnotationDetails(annotation: ProtoObject): GreAnnotationEvidence['details'] {
+function debugAnnotationDetails(annotation: AnnotationInfo): GreAnnotationEvidence['details'] {
   const result: GreAnnotationEvidence['details'] = {}
-  for (const rawDetail of asArray(annotation['details'])) {
-    if (!isRecord(rawDetail) || typeof rawDetail['key'] !== 'string') {
+  for (const detail of annotation.details ?? []) {
+    if (typeof detail.key !== 'string') {
       continue
     }
-    const values = [
-      'valueUint32',
-      'valueInt32',
-      'valueUint64',
-      'valueInt64',
-      'valueBool',
-      'valueString',
-      'valueFloat',
-      'valueDouble',
+    result[detail.key] = [
+      ...(detail.valueUint32 ?? []),
+      ...(detail.valueInt32 ?? []),
+      ...(detail.valueUint64 ?? []),
+      ...(detail.valueInt64 ?? []),
+      ...(detail.valueBool ?? []),
+      ...(detail.valueString ?? []),
+      ...(detail.valueFloat ?? []),
+      ...(detail.valueDouble ?? []),
     ]
-      .flatMap((field) => asArray(rawDetail[field]))
-      .flatMap((value): Array<boolean | number | string> => {
-        if (typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') {
-          return [value]
-        }
-        if (typeof value === 'bigint') {
-          return [value.toString()]
-        }
-        return []
-      })
-    result[rawDetail['key']] = values
   }
   return result
 }
 
 function debugAnnotation(
-  annotation: ProtoObject,
+  annotation: AnnotationInfo,
   seq: number,
   state: GameState,
 ): GreAnnotationEvidence {
-  const rawTypes = Array.isArray(annotation['type'])
-    ? annotation['type']
-    : annotation['type'] == null
-      ? []
-      : [annotation['type']]
   return {
     seq,
     gsId: state.gameStateId,
     phase: phaseLabel(state.turn.phase),
     turn: state.turn.turnNumber,
-    types: rawTypes.filter(
-      (type): type is number | string => typeof type === 'number' || typeof type === 'string',
-    ),
+    types: annotation.type ?? [],
     details: debugAnnotationDetails(annotation),
   }
 }
@@ -314,7 +300,7 @@ export class GreStore {
   private pendingMeta = new Set<number>()
   private inFlightMeta = new Set<number>()
   private metaFetchTimer: ReturnType<typeof setTimeout> | null = null
-  prioritySettings: ProtoObject = {}
+  prioritySettings: SettingsMessage = {}
   private spectatorMode = false
   private matchId = ''
   private wireMatchId = ''
@@ -701,7 +687,7 @@ export class GreStore {
     recovered?: {
       collector: BrowserReplayCollector
       batches: GreFrameBatch[]
-      request: ProtoObject
+      request: GREToClientMessage
     },
   ): void {
     this.clearSession()
@@ -850,8 +836,8 @@ export class GreStore {
         return
       }
       if (this.sendActionBytes(bytes, expectedGeneration)) {
-        this.events.emit('actionSent', asNumber(action['actionType']))
-        if (clearsActionNotice(asNumber(action['actionType']))) {
+        this.events.emit('actionSent', action.actionType ?? 0)
+        if (clearsActionNotice(action.actionType ?? 0)) {
           this.actionNotice = null
         }
         this.log(`Sent ${label}`)
@@ -890,7 +876,7 @@ export class GreStore {
   }
 
   async setPrioritySettings(
-    settings: ProtoObject,
+    settings: SettingsMessage,
     generation = this.sourceGeneration,
   ): Promise<boolean> {
     if (!this.source?.canSend || this.gameOver) {
@@ -977,11 +963,11 @@ export class GreStore {
 
   private async sendGreResponse(
     typeName: string,
-    payload: ProtoObject,
+    payload: ClientToGREMessage,
     generation: number,
     isCurrent?: () => boolean,
   ): Promise<boolean> {
-    const gameStateId = asNumber(payload['gameStateId'])
+    const gameStateId = payload.gameStateId ?? 0
     if (gameStateId <= 0) {
       throw new Error(`${typeName} requires its request gameStateId`)
     }
@@ -1045,8 +1031,7 @@ export class GreStore {
       for (const message of batch.messages) {
         this.applyGreMessage(message)
         ready =
-          this.journey.message(asNumber(message['type']), this.gameStateId, this.spectatorMode) ||
-          ready
+          this.journey.message(message.type ?? 0, this.gameStateId, this.spectatorMode) || ready
       }
       if (batch.messages.length > 0) {
         this.events.emit('framesFolded', batch.messages, ready)
@@ -1057,9 +1042,9 @@ export class GreStore {
     return ready
   }
 
-  private applyGreMessage(message: ProtoObject): void {
-    const type = asNumber(message['type'])
-    const gsId = asNumber(message['gameStateId'])
+  private applyGreMessage(message: GREToClientMessage): void {
+    const type = message.type ?? 0
+    const gsId = message.gameStateId ?? 0
     const messageType = greMessageTypeLabel(type)
     this.addMessageType(messageType, 'in')
     this.events.emit('messageReceived', messageType, message)
@@ -1082,17 +1067,11 @@ export class GreStore {
         break
       case GREMessageType.ConnectResp:
         this.log('ConnectResp')
-        this.prioritySettings =
-          isRecord(message['connectResp']) && isRecord(message['connectResp']['settings'])
-            ? message['connectResp']['settings']
-            : {}
+        this.prioritySettings = message.connectResp?.settings ?? {}
         break
       case GREMessageType.SetSettingsResp:
-        if (
-          isRecord(message['setSettingsResp']) &&
-          isRecord(message['setSettingsResp']['settings'])
-        ) {
-          this.prioritySettings = message['setSettingsResp']['settings']
+        if (message.setSettingsResp?.settings) {
+          this.prioritySettings = message.setSettingsResp.settings
         }
         break
       case GREMessageType.IllegalRequest:
@@ -1101,7 +1080,7 @@ export class GreStore {
         // explain it on the board or count it as an error.
         this.events.emit('requestRejected')
         this.dispatch.rejectPromptResponse()
-        this.log(`IllegalRequest: ${JSON.stringify(message['illegalRequestMessage'] ?? message)}`)
+        this.log(`IllegalRequest: ${JSON.stringify(message.illegalRequestMessage ?? message)}`)
         this.showActionNotice(actionNoticeFor(message))
         break
       case GREMessageType.GroupReq:
@@ -1209,11 +1188,9 @@ export class GreStore {
     this.trackRequestAge()
   }
 
-  private applyGsmPayload(message: ProtoObject): void {
-    const gsm =
-      message['gameStateMessage'] ??
-      (message['queuedGameStateMessage'] as ProtoObject | undefined)?.['gameStateMessage']
-    if (!isRecord(gsm)) {
+  private applyGsmPayload(message: GREToClientMessage): void {
+    const gsm = message.gameStateMessage
+    if (!gsm) {
       return
     }
     const wasFull = isFullFrame(this.state, gsm)
@@ -1227,10 +1204,7 @@ export class GreStore {
     // so id mappings learned before it no longer describe anything.
     this.idChain = processIdChanges(wasFull ? EMPTY_ID_CHAIN : this.idChain, this.state.annotations)
     this.gameLog.append(previousState, this.state, wasFull, this.idChain)
-    const publishedAnnotations = [
-      ...this.state.annotations,
-      ...asArray(gsm['persistentAnnotations']).filter(isRecord),
-    ]
+    const publishedAnnotations = [...this.state.annotations, ...(gsm.persistentAnnotations ?? [])]
     // Persistent rows describe ongoing state, not a new visual event. Keeping
     // them out of the step prevents a counter/attachment from pulsing again on
     // every later GSM while retaining the full feed in annotationHistory.
@@ -1376,10 +1350,9 @@ export class GreStore {
     return this.replay.flush(reason, reportId)
   }
 
-  private applyIntermissionReq(message: ProtoObject): void {
-    const intermission = message['intermissionReq']
+  private applyIntermissionReq(message: GREToClientMessage): void {
     const outcome = outcomeFromIntermission(
-      isRecord(intermission) ? intermission : null,
+      message.intermissionReq,
       viewerTeamId(this.state.tables, this.viewerSeatId),
     )
     this.state = { ...this.state, outcome, gameOver: true, actions: [] }
@@ -1395,7 +1368,7 @@ export class GreStore {
     void this.sendCheckpointReq(message)
   }
 
-  private async sendCheckpointReq(message: ProtoObject): Promise<void> {
+  private async sendCheckpointReq(message: GREToClientMessage): Promise<void> {
     const generation = this.sourceGeneration
     try {
       const type = ClientMessageType.CheckpointReq
@@ -1403,7 +1376,7 @@ export class GreStore {
         type,
         systemSeatId: this.responseSeatId(),
         gameStateId: this.gameStateId,
-        respId: asNumber(message['msgId']),
+        respId: message.msgId ?? 0,
       })
       if (this.send(bytes, generation)) {
         this.log('CheckpointReq: acknowledged game over')

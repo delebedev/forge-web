@@ -7,37 +7,32 @@ import { selectionCountInstruction } from '@engine/state/gre-prompt-view'
  */
 import { searchCandidateView } from '@engine/state/gre-candidates'
 import type { SearchPromptView } from '@engine/state/gre-prompt-types'
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
 import { objectIsPhasedOut } from '@engine/state/gre-tables'
-import { ZoneType } from '@engine/generated/gre'
+import { GroupingStyle, ZoneType, type Group, type GREToClientMessage } from '@engine/generated/gre'
 import type { PromptContext, PromptResponse, FamilyRequest } from './family'
 
-export function searchPrompt(message: ProtoObject): FamilyRequest {
-  const grouped = isRecord(message['searchFromGroupsReq'])
-  const req = grouped ? message['searchFromGroupsReq'] : message['searchReq']
-  if (!isRecord(req)) {
+export function searchPrompt(message: GREToClientMessage): FamilyRequest {
+  const groupedReq = message.searchFromGroupsReq
+  const flatReq = message.searchReq
+  const grouped = groupedReq != null
+  const req = groupedReq ?? flatReq
+  if (!req) {
     return null
   }
-  const groups = grouped ? asArray(req['groups']).filter(isRecord) : []
-  const groupIds = groups.flatMap((group) =>
-    asArray(group['ids'])
-      .map(asNumber)
-      .filter((id) => id > 0),
-  )
+  const groups: Group[] = groupedReq?.groups ?? []
+  const groupIds = groups.flatMap((group) => (group.ids ?? []).filter((id) => id > 0))
   if (
     grouped &&
     !(
-      asNumber(req['groupingStyle']) === 1 &&
+      groupedReq.groupingStyle === GroupingStyle.SingleGroup &&
       groups.length > 0 &&
       new Set(groupIds).size === groupIds.length &&
       groups.every(
         (group) =>
-          asNumber(group['groupId']) !== 0 &&
-          asArray(group['ids']).length > 0 &&
-          asArray(group['ids'])
-            .map(asNumber)
-            .every((id) => id > 0) &&
-          asNumber(group['maxSelect']) > 0,
+          (group.groupId ?? 0) !== 0 &&
+          (group.ids ?? []).length > 0 &&
+          (group.ids ?? []).every((id) => id > 0) &&
+          (group.maxSelect ?? 0) > 0,
       )
     )
   ) {
@@ -47,26 +42,15 @@ export function searchPrompt(message: ProtoObject): FamilyRequest {
       diagnostic: 'SearchFromGroupsReq: unsupported group shape',
     }
   }
-  const sought = new Set(
-    grouped
-      ? groupIds
-      : asArray(req['itemsSought'])
-          .map(asNumber)
-          .filter((id) => id > 0),
-  )
-  const searched = grouped
-    ? groupIds
-    : asArray(req['itemsToSearch'])
-        .map(asNumber)
-        .filter((id) => id > 0)
+  const sought = new Set(grouped ? groupIds : (flatReq?.itemsSought ?? []).filter((id) => id > 0))
+  const searched = grouped ? groupIds : (flatReq?.itemsToSearch ?? []).filter((id) => id > 0)
   const ids = searched.length ? searched : [...sought]
-  const zones = asArray(req['zonesToSearch']).map(asNumber)
-  const canFail = asNumber(req['allowFailToFind']) > 0
-  const max = Math.max(0, asNumber(req['maxFind']))
-  const min = Math.max(0, asNumber(req['minFind'])) || (canFail || !sought.size ? 0 : 1)
+  const zones = req.zonesToSearch ?? []
+  const canFail = (req.allowFailToFind ?? 0) > 0
+  const max = Math.max(0, req.maxFind ?? 0)
+  const min = Math.max(0, req.minFind ?? 0) || (canFail || !sought.size ? 0 : 1)
   let selected = new Set<number>()
-  const groupOf = (id: number) =>
-    groups.find((group) => asArray(group['ids']).map(asNumber).includes(id))
+  const groupOf = (id: number) => groups.find((group) => (group.ids ?? []).includes(id))
   const available = (id: number, context: PromptContext) =>
     ids.includes(id) && sought.has(id) && !objectIsPhasedOut(id, context.tables)
   function project(context: PromptContext, interactionKey: number): SearchPromptView {
@@ -82,18 +66,14 @@ export function searchPrompt(message: ProtoObject): FamilyRequest {
         )
         const group = groupOf(id)
         return candidate
-          ? [{ ...candidate, ...(group ? { groupId: asNumber(group['groupId']) } : {}) }]
+          ? [{ ...candidate, ...(group ? { groupId: group.groupId ?? 0 } : {}) }]
           : []
       })
-    const selectedGroup = groups.find((group) =>
-      asArray(group['ids'])
-        .map(asNumber)
-        .some((id) => selected.has(id)),
-    )
+    const selectedGroup = groups.find((group) => (group.ids ?? []).some((id) => selected.has(id)))
     const groupValid =
       !selectedGroup ||
-      (selected.size >= asNumber(selectedGroup['minSelect']) &&
-        selected.size <= asNumber(selectedGroup['maxSelect']))
+      (selected.size >= (selectedGroup.minSelect ?? 0) &&
+        selected.size <= (selectedGroup.maxSelect ?? 0))
 
     const owners = zones.map((id) => context.tables.zones.get(id)?.ownerSeatId)
     const knownOwner =
@@ -123,12 +103,12 @@ export function searchPrompt(message: ProtoObject): FamilyRequest {
         (max <= 0 || selected.size <= max) &&
         [...selected].every((id) => available(id, context)),
       searchGroups: groups.map((group, index) => ({
-        groupId: asNumber(group['groupId']),
+        groupId: group.groupId ?? 0,
         label: `Option ${index + 1}`,
-        minSelect: Math.max(0, asNumber(group['minSelect'])),
-        maxSelect: Math.max(0, asNumber(group['maxSelect'])),
+        minSelect: Math.max(0, group.minSelect ?? 0),
+        maxSelect: Math.max(0, group.maxSelect ?? 0),
         selected: searchCandidates.filter(
-          (candidate) => candidate.groupId === asNumber(group['groupId']) && candidate.selected,
+          (candidate) => candidate.groupId === (group.groupId ?? 0) && candidate.selected,
         ).length,
       })),
     }
@@ -141,9 +121,7 @@ export function searchPrompt(message: ProtoObject): FamilyRequest {
           payload: {
             searchFromGroupsResp: {
               groups: groups.flatMap((group) => {
-                const ids = asArray(group['ids'])
-                  .map(asNumber)
-                  .filter((id) => chosen.has(id))
+                const ids = (group.ids ?? []).filter((id) => chosen.has(id))
                 return ids.length ? [{ ...group, ids }] : []
               }),
             },
@@ -173,13 +151,13 @@ export function searchPrompt(message: ProtoObject): FamilyRequest {
               } else {
                 const group = groupOf(id)
                 if (group) {
-                  const members = new Set(asArray(group['ids']).map(asNumber))
+                  const members = new Set(group.ids ?? [])
                   for (const selectedId of updated) {
                     if (!members.has(selectedId)) {
                       updated.delete(selectedId)
                     }
                   }
-                  if (updated.size >= asNumber(group['maxSelect'])) {
+                  if (updated.size >= (group.maxSelect ?? 0)) {
                     return false
                   }
                 }

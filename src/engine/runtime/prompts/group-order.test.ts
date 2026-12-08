@@ -2,10 +2,10 @@ import { viewFor } from '@engine/testing/prompt-test-harness'
 import { promptHarness as harness } from '../../testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { type GreDispatch } from '../gre-dispatch'
-import type { ProtoObject } from '@engine/state/gre-records'
+import { type GREToClientMessage } from '@engine/generated/gre'
 import type { CardMeta } from '@engine/state/gre-view-types'
 
-const group = (msgId = 7): ProtoObject => ({
+const group = (msgId = 7): GREToClientMessage => ({
   type: 11,
   msgId,
   gameStateId: 31,
@@ -18,7 +18,7 @@ const group = (msgId = 7): ProtoObject => ({
     ],
   },
 })
-const order = (msgId = 8): ProtoObject => ({
+const order = (msgId = 8): GREToClientMessage => ({
   type: 17,
   msgId,
   gameStateId: 32,
@@ -185,8 +185,11 @@ for (const kind of ['group', 'order'] as const) {
     ]) {
       const { owner, sent } = harness()
       const msg = request()
-      const req = msg[kind === 'group' ? 'groupReq' : 'orderReq'] as ProtoObject
-      req[kind === 'group' ? 'instanceIds' : 'ids'] = ids
+      if (kind === 'group') {
+        msg.groupReq!.instanceIds = ids
+      } else {
+        msg.orderReq!.ids = ids
+      }
       owner.applyFamilyRequest(msg)
       const bound = stage(owner)
       expect(await bound.controls.submit()).toBe(false)

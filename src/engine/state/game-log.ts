@@ -1,6 +1,13 @@
-import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
+import { annotationDetail, annotationHasType } from './gre-records'
 import type { CardMeta } from './gre-view-types'
-import { ActionType, ZoneType } from '../generated/gre'
+import {
+  ActionType,
+  AnnotationType,
+  GameObjectType,
+  Visibility,
+  ZoneType,
+  type AnnotationInfo,
+} from '../generated/gre'
 import type { GameState } from './gre-accumulator'
 import { EMPTY_ID_CHAIN, resolveId, type IdChain } from './gre-id-chain'
 
@@ -11,11 +18,6 @@ type CardReference = { grpId: number }
 type LogPart = string | CardReference
 type StoredEntry = { id: number; stateId: number; turn: number; parts: LogPart[] }
 
-const PUBLIC_VISIBILITY = 1
-const PRIVATE_VISIBILITY = 2
-const USER_ACTION = 73
-const ZONE_TRANSFER = 1
-const DAMAGE_DEALT = 3
 const CAST_ACTIONS = new Set<number>([
   ActionType.Cast,
   ActionType.CastLeft,
@@ -28,7 +30,6 @@ const CAST_ACTIONS = new Set<number>([
   ActionType.CastOmen,
 ])
 const PLAY_ACTIONS = new Set<number>([ActionType.Play, ActionType.PlayMdfc])
-const ABILITY_OBJECT = 3
 
 const TRANSFER_TEXT: Readonly<Record<string, string>> = {
   Resolve: ' resolves.',
@@ -46,13 +47,14 @@ const TRANSFER_TEXT: Readonly<Record<string, string>> = {
   SBA_UnattachedAura: ' goes to the graveyard.',
 }
 
-function detail(annotation: ProtoObject, key: string): unknown {
-  const row = asArray(annotation['details']).find((raw) => isRecord(raw) && raw['key'] === key)
-  return isRecord(row)
-    ? (asArray(row['valueString'])[0] ??
-        asArray(row['valueInt32'])[0] ??
-        asArray(row['valueUint32'])[0])
-    : undefined
+function detail(annotation: AnnotationInfo, key: string): string | number | undefined {
+  const row = annotationDetail(annotation, key)
+  return row?.valueString?.[0] ?? row?.valueInt32?.[0] ?? row?.valueUint32?.[0]
+}
+
+function detailNumber(annotation: AnnotationInfo, key: string): number {
+  const value = detail(annotation, key)
+  return typeof value === 'number' ? value : 0
 }
 
 function playerLabel(seat: number, viewer: number): string {
@@ -66,14 +68,14 @@ function visibleCard(state: GameState, id: number): CardReference | null {
     return null
   }
   const visible =
-    object.visibility === PUBLIC_VISIBILITY ||
-    (object.visibility === PRIVATE_VISIBILITY && object.viewers?.includes(state.viewerSeatId))
+    object.visibility === Visibility.Public ||
+    (object.visibility === Visibility.Private && object.viewers?.includes(state.viewerSeatId))
   if (!visible) {
     return null
   }
-  if (object.type === ABILITY_OBJECT) {
+  if (object.type === GameObjectType.Ability) {
     const parent = state.tables.objects.get(object.parentId ?? 0)
-    return parent?.type === ABILITY_OBJECT ? null : visibleCard(state, object.parentId ?? 0)
+    return parent?.type === GameObjectType.Ability ? null : visibleCard(state, object.parentId ?? 0)
   }
   return (object.grpId ?? 0) > 0 ? { grpId: object.grpId! } : null
 }
@@ -122,10 +124,10 @@ export class GameLog {
         continue
       }
       seen.add(key)
-      const affected = asArray(annotation['affectedIds']).map(asNumber)
-      const actor = asNumber(annotation['affectorId'])
-      if (annotationHasType(annotation, USER_ACTION, 'UserActionTaken')) {
-        const action = asNumber(detail(annotation, 'actionType'))
+      const affected = annotation.affectedIds ?? []
+      const actor = annotation.affectorId ?? 0
+      if (annotationHasType(annotation, AnnotationType.UserActionTaken)) {
+        const action = detailNumber(annotation, 'actionType')
         const self = actor === state.viewerSeatId
         const verb = CAST_ACTIONS.has(action)
           ? self
@@ -148,8 +150,8 @@ export class GameLog {
             '.',
           ])
         }
-      } else if (annotationHasType(annotation, DAMAGE_DEALT, 'DamageDealt')) {
-        const amount = asNumber(detail(annotation, 'damage'))
+      } else if (annotationHasType(annotation, AnnotationType.DamageDealt)) {
+        const amount = detailNumber(annotation, 'damage')
         const source = card(actor) ?? visibleCard(previous, actor)
         if (amount > 0) {
           for (const id of affected) {
@@ -165,9 +167,9 @@ export class GameLog {
             )
           }
         }
-      } else if (annotationHasType(annotation, ZONE_TRANSFER, 'ZoneTransfer')) {
+      } else if (annotationHasType(annotation, AnnotationType.ZoneTransfer)) {
         const category = detail(annotation, 'category')
-        const destination = state.tables.zones.get(asNumber(detail(annotation, 'zone_dest')))
+        const destination = state.tables.zones.get(detailNumber(annotation, 'zone_dest'))
         const suffix =
           category === 'Bounce' || category === 'Return'
             ? destination?.type === ZoneType.Hand

@@ -10,9 +10,14 @@ import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { buildBoardProjection } from '@engine/state/gre-projection'
 import type { PromptView } from '@engine/state/gre-prompt-types'
-import type { ProtoObject } from '@engine/state/gre-records'
 import type { CardMeta } from '@engine/state/gre-view-types'
-import { ActionType, GameObjectType, GameStateType, ZoneType } from '@engine/generated/gre'
+import {
+  ActionType,
+  GameObjectType,
+  GameStateType,
+  ZoneType,
+  type AnnotationInfo,
+} from '@engine/generated/gre'
 import { createFixture } from './fixture-builder'
 
 const ART = {
@@ -703,7 +708,7 @@ export function outsideHandBoard(): BoardSnapshot {
     }),
     action('Use Bramble Familiar from exile', {
       card: familiar,
-      actionType: 99,
+      actionType: 99 as ActionType,
       zoneType: ZoneType.Exile,
     }),
     action('Cast Fetch Quest from exile', {
@@ -866,7 +871,7 @@ const attachmentMetadata = new Map<number, CardMeta>([
   ],
 ])
 
-function counter(id: number, target: number, type: number, count: number): ProtoObject {
+function counter(id: number, target: number, type: number, count: number): AnnotationInfo {
   return {
     id,
     type: [14],
@@ -878,7 +883,7 @@ function counter(id: number, target: number, type: number, count: number): Proto
   }
 }
 
-function swiftfootKeywords(id: number, target: number): ProtoObject {
+function swiftfootKeywords(id: number, target: number): AnnotationInfo {
   return {
     id,
     type: [9, 51],

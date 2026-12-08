@@ -11,10 +11,10 @@ import {
   promptHarness,
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
-import type { ProtoObject } from '@engine/state/gre-records'
+import { type ClientToGREMessage, type GREToClientMessage } from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 test('modal casting response preserves request identities before the next prompt', async () => {
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const tables: GreTables = {
     objects: new Map([
       [100, { instanceId: 100, grpId: 42 }],
@@ -88,7 +88,7 @@ test('modal casting response preserves request identities before the next prompt
 })
 
 test('mana choices submit every exact cto in request order', async () => {
-  const sent: ProtoObject[] = []
+  const sent: ClientToGREMessage[] = []
   let currentGameStateId = 5
   const dispatch = new GreDispatch(
     dispatchHost({
@@ -198,7 +198,7 @@ test('a rejected mana response releases the current prompt', async () => {
 })
 
 test('multi-select modal casting stages bounded choices and submits exact request identities', async () => {
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const dispatch = new GreDispatch(
     dispatchHost({
       gameStateId: () => 5,
@@ -333,7 +333,7 @@ test('multi-select modal casting stages bounded choices and submits exact reques
 })
 
 test('repeatable modal casting submits ordered duplicates and exposes abort', async () => {
-  const sent: Array<{ type: string; payload: ProtoObject }> = []
+  const sent: Array<{ type: string; payload: ClientToGREMessage }> = []
   const dispatch = new GreDispatch(
     dispatchHost({
       gameStateId: () => 5,
@@ -413,7 +413,7 @@ test('repeatable modal casting submits ordered duplicates and exposes abort', as
 })
 
 test('weighted modal casting keeps the chosen modes within the budget maxSel states', async () => {
-  const sent: Array<{ type: string; payload: ProtoObject }> = []
+  const sent: Array<{ type: string; payload: ClientToGREMessage }> = []
   const dispatch = new GreDispatch(
     dispatchHost({
       gameStateId: () => 5,
@@ -500,7 +500,7 @@ test('weighted modal casting keeps the chosen modes within the budget maxSel sta
 
 for (const choiceKind of ['vote', 'ordinary']) {
   test(`${choiceKind} modal choice submits its exact option and request identity`, async () => {
-    let sent: ProtoObject | null = null
+    let sent: ClientToGREMessage | null = null
     const dispatch = new GreDispatch(
       dispatchHost({
         sendGreResponse: (_type, payload) => {
@@ -552,7 +552,7 @@ for (const choiceKind of ['vote', 'ordinary']) {
 }
 
 test('optional vote submits an empty selection to abstain', async () => {
-  let sent: ProtoObject | null = null
+  let sent: ClientToGREMessage | null = null
   const dispatch = new GreDispatch(
     dispatchHost({
       sendGreResponse: (_type, payload) => {
@@ -590,7 +590,7 @@ test('optional vote submits an empty selection to abstain', async () => {
   })
 })
 
-const plainRequest = (msgId = 17) => ({
+const plainRequest = (msgId = 17): GREToClientMessage => ({
   type: 46,
   msgId,
   gameStateId: 23,

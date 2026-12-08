@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
-import { GameStateType, ZoneType } from '../generated/gre'
+import { GameStateType, ZoneType, type AnnotationInfo } from '../generated/gre'
 
-function counter(id: number, type: number, count: number) {
+function counter(id: number, type: number, count: number): AnnotationInfo {
   return {
     id,
     type: [5, 6, 14],
@@ -192,10 +192,10 @@ test('full replacement clears omitted permanent state and does not decorate othe
   expect(project(moved).graveyard[0]?.counters).toBeUndefined()
 })
 
-test('a named annotation works and unknown counter types remain visible', () => {
+test('unknown counter types remain visible', () => {
   const board = project(
     applyGsm(initial(), {
-      persistentAnnotations: [{ ...counter(2, 9999, 1), type: ['Counter'] }],
+      persistentAnnotations: [counter(2, 9999, 1)],
     }),
   )
   expect(board.battlefield[0]?.counters).toContainEqual({

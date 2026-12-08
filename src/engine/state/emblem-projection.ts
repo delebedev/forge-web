@@ -6,7 +6,7 @@ export function emblemCardView(object: GameObject, cardMeta: Map<number, CardMet
   const source = cardMeta.get(object.objectSourceGrpId ?? 0)
   const rulesText =
     object.uniqueAbilities
-      ?.map((ability) => source?.abilities?.[ability.grpId]?.text)
+      ?.map((ability) => source?.abilities?.[ability.grpId ?? 0]?.text)
       .filter(Boolean)
       .join('\n') ?? ''
   return {

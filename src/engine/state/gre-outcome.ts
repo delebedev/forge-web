@@ -1,5 +1,5 @@
 import { outcomeDetail, outcomeTitle, type ViewerResult } from './gre-labels'
-import { asNumber, isRecord, type ProtoObject } from './gre-records'
+import { MatchScope, ResultType, type IntermissionReq, type ResultSpec } from '../generated/gre'
 
 export type GameOutcome = {
   resultType: number
@@ -12,24 +12,25 @@ export type GameOutcome = {
 }
 
 export function outcomeFromIntermission(
-  intermission: ProtoObject | null,
+  intermission: IntermissionReq | undefined,
   viewerTeamId: number,
 ): GameOutcome | null {
-  const result = intermission?.['result']
-  return isRecord(result) ? outcomeFromResult(result, viewerTeamId) : null
+  const result = intermission?.result
+  return result ? outcomeFromResult(result, viewerTeamId) : null
 }
 
-export function outcomeFromResults(results: unknown[], viewerTeamId: number): GameOutcome | null {
-  const result =
-    results.find((value) => isRecord(value) && asNumber(value['scope']) === 2) ??
-    results.find((value) => isRecord(value))
-  return isRecord(result) ? outcomeFromResult(result, viewerTeamId) : null
+export function outcomeFromResults(
+  results: ResultSpec[] | undefined,
+  viewerTeamId: number,
+): GameOutcome | null {
+  const result = results?.find((value) => value.scope === MatchScope.Match) ?? results?.[0]
+  return result ? outcomeFromResult(result, viewerTeamId) : null
 }
 
-function outcomeFromResult(result: ProtoObject, viewerTeamId: number): GameOutcome {
-  const resultType = asNumber(result['result'])
-  const reason = asNumber(result['reason'])
-  const winningTeamId = asNumber(result['winningTeamId'])
+function outcomeFromResult(result: ResultSpec, viewerTeamId: number): GameOutcome {
+  const resultType = result.result ?? 0
+  const reason = result.reason ?? 0
+  const winningTeamId = result.winningTeamId ?? 0
   const viewerResult = viewerResultFor(resultType, winningTeamId, viewerTeamId)
   const title = outcomeTitle(viewerResult, winningTeamId)
   const detail = outcomeDetail(viewerResult, winningTeamId, reason)
@@ -41,10 +42,10 @@ function viewerResultFor(
   winningTeamId: number,
   viewerTeamId: number,
 ): ViewerResult {
-  if (resultType === 2) {
+  if (resultType === ResultType.Draw) {
     return 'draw'
   }
-  if (resultType !== 3 || winningTeamId <= 0 || viewerTeamId <= 0) {
+  if (resultType !== ResultType.WinLoss || winningTeamId <= 0 || viewerTeamId <= 0) {
     return 'unknown'
   }
   return winningTeamId === viewerTeamId ? 'win' : 'loss'

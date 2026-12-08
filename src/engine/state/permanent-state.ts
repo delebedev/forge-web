@@ -1,12 +1,13 @@
 import { enumName } from '@engine/wire/gre-proto'
 import { GRANTED_KEYWORDS, lostKeywords, reconcileEffectiveKeywords } from './effective-keywords'
-import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
+import { annotationDetail, annotationDetailInts, annotationHasType } from './gre-records'
+import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 import type { GameObject } from './gre-tables'
 import type { CardCounter, CardMeta, CardView, MechanicHelp } from './gre-view-types'
 
 /** Current persistent rows describe totals and relationships, never event deltas. */
 export function permanentState(
-  annotations: Iterable<ProtoObject>,
+  annotations: Iterable<AnnotationInfo>,
   cardMeta: ReadonlyMap<number, CardMeta>,
   objects?: ReadonlyMap<number, GameObject>,
 ): (card: CardView) => CardView {
@@ -33,21 +34,16 @@ export function permanentState(
   const solved = new Set<number>()
   const unlockedRoomDoors = new Map<number, Set<number>>()
   for (const annotation of persistent) {
-    const affected = asArray(annotation['affectedIds'])
-      .map(asNumber)
-      .filter((id) => id > 0)
-    if (annotationHasType(annotation, 20, 'Attachment')) {
-      const source = asNumber(annotation['affectorId'])
+    const affected = (annotation.affectedIds ?? []).filter((id) => id > 0)
+    if (annotationHasType(annotation, AnnotationType.Attachment)) {
+      const source = annotation.affectorId ?? 0
       if (source > 0 && affected[0] && source !== affected[0]) {
         attachments.set(source, affected[0])
       }
     }
-    if (annotationHasType(annotation, 45, 'Designation')) {
-      const designation = asArray(annotation['details'])
-        .filter(isRecord)
-        .find((detail) => detail['key'] === 'DesignationType')
-      const doorIndex = asNumber(asArray(designation?.['valueInt32'])[0]) - 19
-      const designationType = asNumber(asArray(designation?.['valueInt32'])[0])
+    if (annotationHasType(annotation, AnnotationType.Designation)) {
+      const designationType = annotationDetail(annotation, 'DesignationType')?.valueInt32?.[0] ?? 0
+      const doorIndex = designationType - 19
       if (designationType === 15) {
         affected.forEach((id) => solved.add(id))
       }
@@ -59,21 +55,14 @@ export function permanentState(
         }
       }
     }
-    if (annotationHasType(annotation, 88, 'ClassLevel')) {
-      const level = asArray(annotation['details'])
-        .filter(isRecord)
-        .find((detail) => detail['key'] === 'Level')
-      const value = asNumber(asArray(level?.['valueInt32'])[0])
+    if (annotationHasType(annotation, AnnotationType.ClassLevel)) {
+      const value = annotationDetail(annotation, 'Level')?.valueInt32?.[0] ?? 0
       if (value > 0) {
         affected.forEach((id) => classLevels.set(id, value))
       }
     }
-    if (annotationHasType(annotation, 9, 'AddAbility')) {
-      const granted = asArray(annotation['details'])
-        .filter(isRecord)
-        .filter((detail) => detail['key'] === 'grpid')
-        .flatMap((detail) => [...asArray(detail['valueInt32']), ...asArray(detail['valueUint32'])])
-        .map(asNumber)
+    if (annotationHasType(annotation, AnnotationType.AddAbility)) {
+      const granted = annotationDetailInts(annotation, 'grpid')
         .map((id) => keywordNames.get(id))
         .filter((name) => name != null)
       for (const id of affected) {
@@ -120,25 +109,18 @@ export function permanentState(
   }
 }
 
-export function counterTotals(annotations: Iterable<ProtoObject>): Map<number, CardCounter[]> {
+export function counterTotals(annotations: Iterable<AnnotationInfo>): Map<number, CardCounter[]> {
   const counters = new Map<number, Map<number, CardCounter>>()
   for (const annotation of annotations) {
-    if (!annotationHasType(annotation, 14, 'Counter')) {
+    if (!annotationHasType(annotation, AnnotationType.Counter)) {
       continue
     }
-    const details = new Map(
-      asArray(annotation['details'])
-        .filter(isRecord)
-        .map((detail) => [detail['key'], asNumber(asArray(detail['valueInt32'])[0])]),
-    )
-    const type = details.get('counter_type') ?? 0
-    const count = details.get('count') ?? 0
+    const type = annotationDetail(annotation, 'counter_type')?.valueInt32?.[0] ?? 0
+    const count = annotationDetail(annotation, 'count')?.valueInt32?.[0] ?? 0
     if (type <= 0) {
       continue
     }
-    for (const id of asArray(annotation['affectedIds'])
-      .map(asNumber)
-      .filter((id) => id > 0)) {
+    for (const id of (annotation.affectedIds ?? []).filter((id) => id > 0)) {
       const rows = counters.get(id) ?? new Map<number, CardCounter>()
       if (count > 0) {
         rows.set(type, { type, name: counterName(type), count })

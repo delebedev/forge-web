@@ -2,7 +2,7 @@ import { viewFor } from '@engine/testing/prompt-test-harness'
 import type { CastingControls } from '@engine/runtime/prompts/family'
 import { expect, test } from 'bun:test'
 import type { CardView, LegalAction } from '@engine/state/gre-view-types'
-import { ActionType } from '@engine/generated/gre'
+import { ActionType, CastingTimeOptionType, type GREToClientMessage } from '@engine/generated/gre'
 
 Object.defineProperty(globalThis, 'location', {
   configurable: true,
@@ -133,7 +133,7 @@ test('casting debug actions stage locally, reject under-min submit, then wait fo
   const option = {
     interactionKey: 1,
     ctoId: 2,
-    optionType: 10,
+    optionType: CastingTimeOptionType.Modal,
     grpId: 90372,
     abilityGrpId: 173711,
     minSelect: 1,
@@ -697,7 +697,7 @@ test('combat shortcuts use current bound declarations including attack-all and r
       greStore.prompt = h.owner.prompt
     },
   })
-  const attackers = (msgId: number) => ({
+  const attackers = (msgId: number): GREToClientMessage => ({
     type: 26,
     msgId,
     gameStateId: msgId,

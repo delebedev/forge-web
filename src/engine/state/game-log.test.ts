@@ -1,9 +1,8 @@
 import { expect, test } from 'bun:test'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { GameLog, GAME_LOG_LIMIT } from './game-log'
-import type { ProtoObject } from './gre-records'
 import type { CardMeta } from './gre-view-types'
-import { ActionType, ZoneType } from '../generated/gre'
+import { ActionType, ZoneType, type AnnotationInfo, type GameObjectInfo } from '../generated/gre'
 import { EMPTY_ID_CHAIN, processIdChanges } from './gre-id-chain'
 
 const meta = new Map<number, CardMeta>([
@@ -20,7 +19,7 @@ const initial = applyGsm(EMPTY_GAME_STATE, {
   gameObjects: [{ instanceId: 100, grpId: 900, visibility: 1 }],
   turnInfo: { turnNumber: 1 },
 })
-const cast: ProtoObject = {
+const cast: AnnotationInfo = {
   id: 1,
   type: [73],
   affectorId: 1,
@@ -62,11 +61,12 @@ test('explains authoritative cast, damage, resolution, and life changes', () => 
 })
 
 test('never retains hidden or face-down identities even when metadata arrives later', () => {
-  for (const fields of [
+  const hiddenFields: Array<Pick<GameObjectInfo, 'visibility' | 'viewers' | 'isFacedown'>> = [
     { visibility: 0 },
     { visibility: 2, viewers: [2] },
     { visibility: 1, isFacedown: true },
-  ]) {
+  ]
+  for (const fields of hiddenFields) {
     const log = new GameLog()
     const next = applyGsm(initial, {
       gameStateId: 2,
@@ -154,7 +154,7 @@ test('damage retains an already visible source that retires in the same frame', 
 
 test('damage resolves a retired source through the existing identity chain without exposing a hidden replacement', () => {
   const log = new GameLog()
-  const annotations = [
+  const annotations: AnnotationInfo[] = [
     {
       type: [13],
       details: [

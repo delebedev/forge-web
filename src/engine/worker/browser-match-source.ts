@@ -5,7 +5,6 @@ import type {
   GreFrameSource,
 } from '../runtime/gre-frame-source'
 import { decodeMessage } from '@engine/wire/gre-proto'
-import { asArray, isRecord } from '@engine/state/gre-records'
 
 export type BrowserEngineEvent = { event: string; data?: unknown; at: number }
 
@@ -99,11 +98,10 @@ export class BrowserMatchSource implements GreFrameSource {
       const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0))
       batch.byteLength = bytes.byteLength
       const wrapper = await decodeMessage('MatchServiceToClientMessage', bytes)
-      const event = wrapper['greToClientEvent']
       batch = {
         byteLength: bytes.byteLength,
-        authenticated: isRecord(wrapper['authenticateResponse']),
-        messages: isRecord(event) ? asArray(event['greToClientMessages']).filter(isRecord) : [],
+        authenticated: wrapper.authenticateResponse != null,
+        messages: wrapper.greToClientEvent?.greToClientMessages ?? [],
       }
     } catch (error) {
       failure = { error, phase: 'decode' }

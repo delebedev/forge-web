@@ -14,23 +14,13 @@
  *   advancing it — a rollback resync is the usual cause — so there is no
  *   transition to show, and holding one would animate the change backwards.
  */
-import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
+import { annotationDetail, annotationHasType } from './gre-records'
 import { objectZoneType, type GreTables } from './gre-tables'
 import type { CardMeta, CardView } from './gre-view-types'
 import { cardsInZone } from './gre-zone-queries'
-import { ZoneType } from '../generated/gre'
+import { AnnotationType, ZoneType, type AnnotationInfo } from '../generated/gre'
 import type { GameState, Step } from './gre-accumulator'
 import { processIdChanges, resolveId, traceBack, type IdChain } from './gre-id-chain'
-
-/** `TappedUntappedPermanent`. Detail key `tapped`: 1 tapped, 0 untapped. */
-export const ANNOTATION_TAPPED_UNTAPPED = 4
-export const ANNOTATION_ZONE_TRANSFER = 1
-export const ANNOTATION_DAMAGE_DEALT = 3
-export const ANNOTATION_COUNTER = 14
-export const ANNOTATION_COUNTER_ADDED = 16
-export const ANNOTATION_COUNTER_REMOVED = 17
-export const ANNOTATION_RESOLUTION_START = 43
-export const ANNOTATION_RESOLUTION_COMPLETE = 44
 
 /**
  * Just over the card's own 260ms tap rotation, so the transition completes
@@ -108,7 +98,7 @@ export const HUMAN_DWELL: DwellPolicy = {
 
 export function hasNewStackAbility(step: Step): boolean {
   return step.annotations.some((annotation) =>
-    annotationHasType(annotation, 36, 'AbilityInstanceCreated'),
+    annotationHasType(annotation, AnnotationType.AbilityInstanceCreated),
   )
 }
 
@@ -123,7 +113,7 @@ function holdable(step: Step): boolean {
 
 export function tapCount(step: Step): number {
   return step.annotations.filter((annotation) =>
-    annotationHasType(annotation, ANNOTATION_TAPPED_UNTAPPED, 'TappedUntappedPermanent'),
+    annotationHasType(annotation, AnnotationType.TappedUntappedPermanent),
   ).length
 }
 
@@ -133,29 +123,25 @@ export function presentationHints(step: Step): PresentationHint[] {
     hints.push({ kind: 'turn', affectedIds: [] })
   }
   for (const annotation of step.annotations) {
-    const affectedIds = asArray(annotation['affectedIds'])
-      .map(asNumber)
-      .filter((id) => id > 0)
-    if (annotationHasType(annotation, ANNOTATION_ZONE_TRANSFER, 'ZoneTransfer')) {
+    const affectedIds = (annotation.affectedIds ?? []).filter((id) => id > 0)
+    if (annotationHasType(annotation, AnnotationType.ZoneTransfer)) {
       const category = detailString(annotation, 'category')
       const kind: PresentationMotionKind =
         category === 'CastSpell' ? 'cast' : category === 'Resolve' ? 'resolve' : 'zone'
       hints.push({ kind, affectedIds, category })
-    } else if (annotationHasType(annotation, ANNOTATION_DAMAGE_DEALT, 'DamageDealt')) {
+    } else if (annotationHasType(annotation, AnnotationType.DamageDealt)) {
       hints.push({ kind: 'damage', affectedIds })
-    } else if (
-      annotationHasType(annotation, ANNOTATION_TAPPED_UNTAPPED, 'TappedUntappedPermanent')
-    ) {
+    } else if (annotationHasType(annotation, AnnotationType.TappedUntappedPermanent)) {
       hints.push({ kind: 'tap', affectedIds })
     } else if (
-      annotationHasType(annotation, ANNOTATION_COUNTER, 'Counter') ||
-      annotationHasType(annotation, ANNOTATION_COUNTER_ADDED, 'CounterAdded') ||
-      annotationHasType(annotation, ANNOTATION_COUNTER_REMOVED, 'CounterRemoved')
+      annotationHasType(annotation, AnnotationType.Counter) ||
+      annotationHasType(annotation, AnnotationType.CounterAdded) ||
+      annotationHasType(annotation, AnnotationType.CounterRemoved)
     ) {
       hints.push({ kind: 'counter', affectedIds })
     } else if (
-      annotationHasType(annotation, ANNOTATION_RESOLUTION_START, 'ResolutionStart') ||
-      annotationHasType(annotation, ANNOTATION_RESOLUTION_COMPLETE, 'ResolutionComplete')
+      annotationHasType(annotation, AnnotationType.ResolutionStart) ||
+      annotationHasType(annotation, AnnotationType.ResolutionComplete)
     ) {
       hints.push({ kind: 'resolve', affectedIds })
     }
@@ -183,7 +169,7 @@ export function presentationMoves(
   const moves: PresentationMove[] = []
 
   for (const annotation of step.annotations) {
-    if (!annotationHasType(annotation, ANNOTATION_ZONE_TRANSFER, 'ZoneTransfer')) {
+    if (!annotationHasType(annotation, AnnotationType.ZoneTransfer)) {
       continue
     }
     const source = zoneForDetail(annotation, 'zone_src', previous.state.tables)
@@ -195,8 +181,7 @@ export function presentationMoves(
     if (category === 'PlayLand') {
       continue
     }
-    for (const rawId of asArray(annotation['affectedIds'])) {
-      const annotatedId = asNumber(rawId)
+    for (const annotatedId of annotation.affectedIds ?? []) {
       if (annotatedId <= 0) {
         continue
       }
@@ -280,7 +265,7 @@ function cardsById(state: GameState, cardMeta: Map<number, CardMeta>): Map<numbe
 type PresentationZoneRef = { zone: PresentationZone; ownerSeatId: number }
 
 function zoneForDetail(
-  annotation: ProtoObject,
+  annotation: AnnotationInfo,
   key: string,
   tables: GreTables,
 ): PresentationZoneRef | undefined {
@@ -343,21 +328,15 @@ function concealedForViewer(
   return (zone === 'library' || zone === 'hand') && ownerSeatId !== viewerSeatId
 }
 
-function detailNumber(annotation: ProtoObject, key: string): number {
-  const detail = asArray(annotation['details']).find(
-    (value) => isRecord(value) && value['key'] === key,
-  )
-  if (!isRecord(detail)) {
-    return 0
-  }
-  for (const field of ['valueInt32', 'valueUint32', 'valueInt64', 'valueUint64']) {
-    const value = asArray(detail[field])[0]
-    const number = asNumber(value)
-    if (number > 0) {
-      return number
-    }
-  }
-  return 0
+function detailNumber(annotation: AnnotationInfo, key: string): number {
+  const detail = annotationDetail(annotation, key)
+  const values = [
+    detail?.valueInt32?.[0],
+    detail?.valueUint32?.[0],
+    detail?.valueInt64?.[0],
+    detail?.valueUint64?.[0],
+  ]
+  return values.find((value) => value != null && value > 0) ?? 0
 }
 
 function dwellForHint(hint: PresentationHint): number {
@@ -384,15 +363,8 @@ export function presentationZoneDuration(category?: string): number {
   return ZONE_DWELL_MS[category ?? ''] ?? GENERIC_ZONE_DWELL_MS
 }
 
-function detailString(annotation: Record<string, unknown>, key: string): string {
-  const detail = asArray(annotation['details']).find(
-    (value) => isRecord(value) && value['key'] === key,
-  )
-  if (!isRecord(detail)) {
-    return ''
-  }
-  const value = asArray(detail['valueString'])[0]
-  return typeof value === 'string' ? value : ''
+function detailString(annotation: AnnotationInfo, key: string): string {
+  return annotationDetail(annotation, key)?.valueString?.[0] ?? ''
 }
 
 function prefersReducedMotion(): boolean {

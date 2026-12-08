@@ -7,7 +7,7 @@ import {
   applyGsm,
 } from './gre-accumulator'
 import { zoneCount } from './gre-zone-queries'
-import { GameStateType, ZoneType } from '../generated/gre'
+import { GameStateType, ZoneType, Phase, Step } from '../generated/gre'
 
 /**
  * Every fixture here types enums as NUMBERS, matching the wire: `gre-proto.ts`
@@ -177,8 +177,8 @@ test('turnInfo carries forward when a diff omits it', () => {
     gameStateId: 1,
     turnInfo: {
       turnNumber: 3,
-      phase: 'Phase_Main1',
-      step: 'Step_Main',
+      phase: Phase.Main1,
+      step: Step.Upkeep,
       activePlayer: 1,
       priorityPlayer: 1,
       decisionPlayer: 1,

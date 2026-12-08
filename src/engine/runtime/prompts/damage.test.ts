@@ -7,9 +7,13 @@ import {
   encodedPromptHarness,
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
-import type { ProtoObject } from '@engine/state/gre-records'
+import {
+  type ClientToGREMessage,
+  type GREToClientMessage,
+  type DamageAssignment,
+} from '@engine/generated/gre'
 test('damage assignment preserves ranges while allowing free creature splits', async () => {
-  const sent: ProtoObject[] = []
+  const sent: ClientToGREMessage[] = []
   const dispatch = new GreDispatch(
     dispatchHost({
       sendGreResponse: (_type, payload) => {
@@ -21,8 +25,8 @@ test('damage assignment preserves ranges while allowing free creature splits', a
   const request = (
     msgId: number,
     totalDamage: number,
-    assignments: ProtoObject[],
-  ): ProtoObject => ({
+    assignments: DamageAssignment[],
+  ): GREToClientMessage => ({
     type: 30,
     msgId,
     gameStateId: 40 + msgId,
@@ -114,7 +118,7 @@ test('damage assignment preserves ranges while allowing free creature splits', a
   ])
 })
 
-function damageRequest(msgId = 7): ProtoObject {
+function damageRequest(msgId = 7): GREToClientMessage {
   return {
     type: 30,
     msgId,

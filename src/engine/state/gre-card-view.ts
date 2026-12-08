@@ -7,11 +7,12 @@ import {
   CardType,
   GameObjectType,
   ZoneType,
+  type Action,
 } from '../generated/gre'
 import { displayEnumName } from './gre-candidates'
 import { objectZoneType } from './gre-tables'
-import type { Action, GameObject, GreTables } from './gre-tables'
-import type { CardFaceView, CardMeta, CardView } from './gre-view-types'
+import type { GameObject, GreTables } from './gre-tables'
+import type { CardFaceView, CardMeta, CardView, LegalActionIdentity } from './gre-view-types'
 
 export function cardView(
   object: GameObject | undefined,
@@ -123,7 +124,7 @@ export function isRoom(meta: CardMeta | undefined): boolean {
 }
 
 export function cardViewForAction(
-  action: Pick<Action, 'instanceId' | 'grpId' | 'actionType'>,
+  action: Pick<LegalActionIdentity, 'instanceId' | 'grpId' | 'actionType'>,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
 ): CardView | null {

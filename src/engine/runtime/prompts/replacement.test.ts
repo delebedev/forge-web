@@ -7,7 +7,11 @@ import {
   bindingFor,
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
-import type { ProtoObject } from '@engine/state/gre-records'
+import {
+  type ClientToGREMessage,
+  type GREToClientMessage,
+  type SelectReplacementReq,
+} from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import { replacementPrompt } from './replacement'
@@ -21,7 +25,7 @@ const rows = [101, 102].map((id) => ({
   conferringObjectZcid: id + 500,
 }))
 
-const request = (msgId = 7): ProtoObject => ({
+const request = (msgId = 7): GREToClientMessage => ({
   type: 39,
   msgId,
   gameStateId: 40,
@@ -29,7 +33,7 @@ const request = (msgId = 7): ProtoObject => ({
 })
 
 test('replacement choice echoes the complete selected descriptor', async () => {
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const tables: GreTables = {
     objects: new Map([
       [101, { instanceId: 101, grpId: 201 }],
@@ -181,15 +185,15 @@ test('replacement accepts only offered IDs and echoes the complete descriptor', 
 test('unsupported replacement shapes supersede controls; malformed requests retain the interaction', async () => {
   expect(replacementPrompt({})).toBeNull()
   expect(optionalActionPrompt({})).toBeNull()
-  for (const bad of [
+  const unsupported: SelectReplacementReq[] = [
     { isOptional: true },
     { replacementsType: 1 },
     { gameObjectSelections: [{}] },
     { replacements: [] },
     { replacements: [rows[0], rows[0]] },
     { replacements: [{ ...rows[0], uniqueAbilityId: 0 }] },
-    { replacements: [rows[0], null] },
-  ]) {
+  ]
+  for (const bad of unsupported) {
     const { owner, sent } = encodedPromptHarness()
     owner.applyFamilyRequest(request())
     const old = bindingFor(owner, 'replacement').controls

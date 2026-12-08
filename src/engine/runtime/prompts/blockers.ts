@@ -1,26 +1,26 @@
 import type { BlockersPromptView } from '@engine/state/gre-prompt-types'
 import { blockCandidateView } from '@engine/state/gre-candidates'
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import { BlockWarningType, type GREToClientMessage } from '@engine/generated/gre'
 import { objectIsPhasedOut } from '@engine/state/gre-tables'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
 
-const INSUFFICIENT_BLOCKERS = 1
+/** `DeclareBlockersReq` carries no prompt id; the key was always `0` and stays so. */
+const BLOCKERS_CONTINUATION_KEY = '0'
 
-export function blockersPrompt(message: ProtoObject): PromptFamily | null {
-  const req = message['declareBlockersReq']
-  if (!isRecord(req)) {
+export function blockersPrompt(message: GREToClientMessage): PromptFamily | null {
+  const req = message.declareBlockersReq
+  if (!req) {
     return null
   }
-  const rows = asArray(req['blockers']).filter(isRecord)
+  const rows = req.blockers ?? []
   const candidates = (context: PromptContext) =>
     rows.flatMap((row) => {
       const candidate = blockCandidateView(row, new Map(), context.tables, context.cardMeta)
       return candidate ? [candidate] : []
     })
-  const insufficientBlockers = asArray(req['blockWarnings'])
-    .filter(isRecord)
-    .filter((warning) => asNumber(warning['type']) === INSUFFICIENT_BLOCKERS)
-    .map((warning) => asNumber(warning['instanceId']))
+  const insufficientBlockers = (req.blockWarnings ?? [])
+    .filter((warning) => warning.type === BlockWarningType.InsufficientBlockers)
+    .map((warning) => warning.instanceId ?? 0)
   const warningInstruction = (context: PromptContext) =>
     insufficientBlockers
       .map((id) => {
@@ -45,7 +45,7 @@ export function blockersPrompt(message: ProtoObject): PromptFamily | null {
     legal(context) ? { type: 'SubmitBlockersReq', payload: {} } : null
   return {
     kind: 'blockers',
-    continuation: { key: String(asNumber(req['promptId'])), automaticResponse: () => null },
+    continuation: { key: BLOCKERS_CONTINUATION_KEY, automaticResponse: () => null },
     project(context, interactionKey) {
       const offered = candidates(context)
 
@@ -89,7 +89,7 @@ export function blockersPrompt(message: ProtoObject): PromptFamily | null {
                 (attacker) => attacker.attackerInstanceId === attackerInstanceId,
               )
               const row = rows.find(
-                (row) => asNumber(row['blockerInstanceId']) === candidate.blockerInstanceId,
+                (row) => (row.blockerInstanceId ?? 0) === candidate.blockerInstanceId,
               )
               if (
                 !offered ||

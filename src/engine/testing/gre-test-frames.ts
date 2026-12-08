@@ -7,36 +7,29 @@
  * fixture keeps the exact shape the test intends. Type values are the numeric
  * ones `gre-proto.ts` decodes, not protobuf enum names.
  */
-import type { Action, GameObject, Zone } from '@engine/state/gre-tables'
-import { GameStateType } from '@engine/generated/gre'
+import {
+  GameStateType,
+  GREMessageType,
+  type GameStateMessage,
+  type GREToClientMessage,
+  type Action,
+} from '@engine/generated/gre'
 
-const GRE_MESSAGE_GAME_STATE = 1
-const GRE_MESSAGE_ACTIONS_AVAILABLE = 2
-/** `GameStateType.Diff`, the non-Full tier that merges onto the fold. */
-const GAME_STATE_TYPE_DIFF = 2
-
-export type GameStateFrameFields = {
-  zones?: Zone[]
-  gameObjects?: GameObject[]
-  diffDeletedInstanceIds?: number[]
-  annotations?: unknown[]
-  persistentAnnotations?: unknown[]
-  update?: number
-}
+export type GameStateFrameFields = Omit<GameStateMessage, 'type' | 'gameStateId'>
 
 export type GreGameStateFrame<F extends GameStateFrameFields = GameStateFrameFields> = {
-  type: number
+  type: typeof GREMessageType.GameStateMessage
   gameStateId: number
-  gameStateMessage: { type: number; gameStateId: number } & F
+  gameStateMessage: { type: GameStateType; gameStateId: number } & F
 }
 
 function gameStateFrame<F extends GameStateFrameFields>(
   gameStateId: number,
-  gameStateType: number,
+  gameStateType: GameStateType,
   fields: F,
 ): GreGameStateFrame<F> {
   return {
-    type: GRE_MESSAGE_GAME_STATE,
+    type: GREMessageType.GameStateMessage,
     gameStateId,
     gameStateMessage: { type: gameStateType, gameStateId, ...fields },
   }
@@ -55,12 +48,16 @@ export function diffGameState<F extends GameStateFrameFields>(
   gameStateId: number,
   fields: F,
 ): GreGameStateFrame<F> {
-  return gameStateFrame(gameStateId, GAME_STATE_TYPE_DIFF, fields)
+  return gameStateFrame(gameStateId, GameStateType.Diff, fields)
 }
 
-export function availableActions(gameStateId: number, msgId: number, actions: Action[]) {
+export function availableActions(
+  gameStateId: number,
+  msgId: number,
+  actions: Action[],
+): GREToClientMessage {
   return {
-    type: GRE_MESSAGE_ACTIONS_AVAILABLE,
+    type: GREMessageType.ActionsAvailableReq,
     gameStateId,
     msgId,
     actionsAvailableReq: { actions },

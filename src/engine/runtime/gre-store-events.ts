@@ -1,5 +1,5 @@
 import type { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
-import type { ProtoObject } from '@engine/state/gre-records'
+import type { GREToClientMessage } from '@engine/generated/gre'
 import type { GameOutcome } from '@engine/state/gre-outcome'
 import type { BrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
 import type { CardMeta } from '@engine/state/gre-view-types'
@@ -21,7 +21,7 @@ export interface GreStoreObserver {
     recovered?: BrowserReplayCollector,
   ): void
   /** One arrival event was folded. `ready` is true when the board became playable. */
-  framesFolded?(messages: ProtoObject[], ready: boolean): void
+  framesFolded?(messages: GREToClientMessage[], ready: boolean): void
   /** Bytes the client sent to the source. */
   framesSent?(bytes: Uint8Array): void
   /** A game-state message was folded; `turn` is the turn now shown. */
@@ -48,7 +48,7 @@ export interface GreStoreObserver {
   traffic?(direction: 'in' | 'out', byteLength: number): void
   messageType?(type: string, direction: 'in' | 'out'): void
   /** The latest decoded GRE message, for the diagnostics panel. */
-  messageReceived?(messageType: string, message: ProtoObject): void
+  messageReceived?(messageType: string, message: GREToClientMessage): void
 }
 
 export class GreStoreEvents {

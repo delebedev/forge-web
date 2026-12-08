@@ -4,7 +4,12 @@ import { dispatchHost } from '../testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { GreDispatch } from './gre-dispatch'
 import { decodeMessage } from '@engine/wire/gre-proto'
-import type { ProtoObject } from '@engine/state/gre-records'
+import {
+  type ClientToGREMessage,
+  type DamageRecipient,
+  type SelectAction,
+  type GREToClientMessage,
+} from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 import { ZoneType } from '@engine/generated/gre'
 
@@ -52,8 +57,7 @@ test('a stale or reset target operation cannot send against a newer request', as
   expect(sent).toEqual([])
 
   const optional = targetRequest(42, 60, 7, 1, 0)
-  const optionalGroup = (optional['selectTargetsReq'] as ProtoObject)['targets'] as ProtoObject[]
-  optionalGroup[0]['minTargets'] = 0
+  optional.selectTargetsReq!.targets![0]!.minTargets = 0
   dispatch.applyFamilyRequest({ ...optional, type: 34 })
   const submit = bindingFor(dispatch, 'targets').controls.submit()
   dispatch.reset()
@@ -65,7 +69,7 @@ test('attacker responses reject stale recipients and cannot outlive reset', asyn
   const h = encodedPromptHarness()
   const dispatch = h.owner
   const sent = h.sent
-  const planeswalker = { type: 2, planeswalkerInstanceId: 200 }
+  const planeswalker: DamageRecipient = { type: 2, planeswalkerInstanceId: 200 }
   dispatch.applyFamilyRequest(attackerRequest(50, 60, [planeswalker]))
   const stale = bindingFor(dispatch, 'attackers')
   const staleCandidate = stale.view.attackers[0]!
@@ -91,9 +95,9 @@ function targetRequest(
   msgId: number,
   gameStateId: number,
   targetIdx: number,
-  legalAction: number,
+  legalAction: SelectAction,
   selectedTargets: number,
-): ProtoObject {
+): GREToClientMessage {
   return {
     msgId,
     gameStateId,
@@ -114,9 +118,9 @@ function targetRequest(
 function attackerRequest(
   msgId: number,
   gameStateId: number,
-  recipients: ProtoObject[],
-  selectedDamageRecipient?: ProtoObject,
-): ProtoObject {
+  recipients: DamageRecipient[],
+  selectedDamageRecipient?: DamageRecipient,
+): GREToClientMessage {
   return {
     msgId,
     gameStateId,
@@ -135,7 +139,7 @@ function attackerRequest(
   }
 }
 
-function blockerRequest(msgId: number, gameStateId: number, selected = false): ProtoObject {
+function blockerRequest(msgId: number, gameStateId: number, selected = false): GREToClientMessage {
   return {
     msgId,
     gameStateId,
@@ -152,9 +156,9 @@ function blockerRequest(msgId: number, gameStateId: number, selected = false): P
   }
 }
 
-async function decodeGre(bytes: Uint8Array | undefined): Promise<ProtoObject> {
+async function decodeGre(bytes: Uint8Array | undefined): Promise<ClientToGREMessage> {
   const wrapper = await decodeMessage('ClientToMatchServiceMessage', expectBytes(bytes))
-  return decodeMessage('ClientToGREMessage', expectBytes(wrapper['payload']))
+  return decodeMessage('ClientToGREMessage', expectBytes(wrapper.payload))
 }
 
 function expectBytes(value: unknown): Uint8Array {
@@ -198,8 +202,8 @@ test('stale phased-out target and combat candidates cannot write responses and r
   await bindingFor(dispatch, 'targets').controls.choose(target)
   expect(sent).toHaveLength(1)
 
-  const player = { type: 1, playerSystemSeatId: 2 }
-  const walker = { type: 2, planeswalkerInstanceId: 102 }
+  const player: DamageRecipient = { type: 1, playerSystemSeatId: 2 }
+  const walker: DamageRecipient = { type: 2, planeswalkerInstanceId: 102 }
   dispatch.applyFamilyRequest(attackerRequest(50, 60, [player, walker]))
   const [attacker, againstWalker] = viewFor(dispatch, 'attackers').attackers!
   phase(100, true)

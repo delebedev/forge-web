@@ -1,3 +1,4 @@
+import type { ClientToGREMessage, GREToClientMessage } from '@engine/generated/gre'
 import { buildBoardProjection } from '@engine/state/gre-projection'
 import {
   applyActions,
@@ -5,13 +6,13 @@ import {
   EMPTY_GAME_STATE,
   type GameState,
 } from '@engine/state/gre-accumulator'
-import { asNumber, isRecord } from '@engine/state/gre-records'
+import { isRecord } from '@engine/state/gre-records'
 import {
   ClientToMatchServiceMessageType,
   GameStateType,
   GREMessageType,
 } from '@engine/generated/gre'
-import { decodeMessage, type ProtoObject } from '@engine/wire/gre-proto'
+import { decodeMessage } from '@engine/wire/gre-proto'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
@@ -50,7 +51,7 @@ export async function replayBrowserMatch(
     )
   }
   const greType = ClientToMatchServiceMessageType.ClientToGremessage
-  const inputs: { seq: number; bytes: Uint8Array; gre: ProtoObject }[] = []
+  const inputs: { seq: number; bytes: Uint8Array; gre: ClientToGREMessage }[] = []
   for (const event of journal.events ?? []) {
     if (
       event.direction !== 'inbound' ||
@@ -67,17 +68,17 @@ export async function replayBrowserMatch(
     const gre = await decodeMessage('ClientToGREMessage', outer['payload'] as Uint8Array)
     inputs.push({ seq: event.seq, bytes, gre })
   }
-  const last = [...inputs].reverse().find((input) => asNumber(input.gre['respId']) > 0)
+  const last = [...inputs].reverse().find((input) => (input.gre.respId ?? 0) > 0)
   if (!last) {
     throw new BrowserRecoveryError('No saved decision is available to recover.', 'other')
   }
   const expected = (journal.events ?? [])
     .filter((event) => event.direction === 'outbound' && event.seq < last.seq)
     .flatMap((event) => journal.batches[event.batchIndex]?.messages ?? [])
-    .filter(isRecord)
+    .filter(isGreMessage)
   // msgId alone identifies the request. Journals from older clients can carry a response state
   // id taken from an update that followed the request.
-  const target = [...expected].reverse().find((message) => message['msgId'] === last.gre['respId'])
+  const target = [...expected].reverse().find((message) => message.msgId === last.gre.respId)
   if (!target) {
     throw new BrowserRecoveryError(
       'The saved decision request is missing.',
@@ -137,7 +138,7 @@ export async function replayBrowserMatch(
       break
     }
     if (event.direction === 'outbound') {
-      collector.incoming((journal.batches[event.batchIndex]?.messages ?? []).filter(isRecord))
+      collector.incoming((journal.batches[event.batchIndex]?.messages ?? []).filter(isGreMessage))
     } else if (event.direction === 'inbound') {
       const bytes = savedInputs.get(event.seq)
       if (bytes) {
@@ -154,17 +155,13 @@ export async function replayBrowserMatch(
   await match.source.flush()
   assertHealthy()
   const resyncIndex = batches.findIndex((batch) =>
-    batch.messages.some((message) => message['type'] === connectType),
+    batch.messages.some((message) => message.type === connectType),
   )
   const resync =
     resyncIndex < 0 ? [] : batches.slice(resyncIndex).flatMap((batch) => batch.messages)
-  const full = resync.find(
-    (message) =>
-      isRecord(message['gameStateMessage']) &&
-      message['gameStateMessage']['type'] === GameStateType.Full,
-  )
-  const request = resync.find((message) => message['type'] === target['type'])
-  const decision = (message: ProtoObject) =>
+  const full = resync.find((message) => message.gameStateMessage?.type === GameStateType.Full)
+  const request = resync.find((message) => message.type === target.type)
+  const decision = (message: GREToClientMessage) =>
     Object.fromEntries(
       Object.entries(message).filter(([field]) => field !== 'gameStateId' && field !== 'msgId'),
     )
@@ -172,10 +169,9 @@ export async function replayBrowserMatch(
   if (
     !request ||
     !full ||
-    full['gameStateId'] !== request['gameStateId'] ||
-    request['gameStateId'] !==
-      expected.reduce((latest, message) => Math.max(latest, asNumber(message['gameStateId'])), 0) +
-        1 ||
+    full.gameStateId !== request.gameStateId ||
+    request.gameStateId !==
+      expected.reduce((latest, message) => Math.max(latest, message.gameStateId ?? 0), 0) + 1 ||
     JSON.stringify(decision(request)) !== JSON.stringify(decision(target)) ||
     stateFingerprint(expected) !== stateFingerprint(batches.flatMap((batch) => batch.messages))
   ) {
@@ -187,15 +183,18 @@ export async function replayBrowserMatch(
   return { collector, batches, request }
 }
 
-function stateFingerprint(messages: ProtoObject[]): string {
+/** Journal messages are stored decoded GRE messages; the journal itself is untyped JSON. */
+function isGreMessage(value: unknown): value is GREToClientMessage {
+  return isRecord(value)
+}
+
+function stateFingerprint(messages: GREToClientMessage[]): string {
   const state = messages.reduce<GameState>((state, message) => {
-    const queued = message['queuedGameStateMessage']
-    const gsm =
-      message['gameStateMessage'] ?? (isRecord(queued) ? queued['gameStateMessage'] : undefined)
-    if (isRecord(gsm)) {
+    const gsm = message.gameStateMessage
+    if (gsm) {
       state = applyGsm(state, gsm)
     }
-    return isRecord(message['actionsAvailableReq']) ? applyActions(state, message) : state
+    return message.actionsAvailableReq ? applyActions(state, message) : state
   }, EMPTY_GAME_STATE)
   return JSON.stringify(
     {

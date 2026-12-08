@@ -1,39 +1,40 @@
 import type { PaymentPromptView } from '@engine/state/gre-prompt-types'
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import {
+  ActionType,
+  EffectCostType,
+  type Action,
+  type GREToClientMessage,
+} from '@engine/generated/gre'
 import { objectLabel } from '@engine/state/gre-tables'
 import type { PromptFamily, PromptResponse } from './family'
 
-export function paymentPrompt(message: ProtoObject): PromptFamily | null {
-  const req = message['payCostsReq']
-  if (!isRecord(req)) {
+export function paymentPrompt(message: GREToClientMessage): PromptFamily | null {
+  const req = message.payCostsReq
+  if (!req) {
     return null
   }
-  const effect = isRecord(req['effectCostReq']) ? req['effectCostReq'] : null
+  const effect = req.effectCostReq
   const gather =
-    asNumber(effect?.['effectCostType']) === 5 && isRecord(effect?.['gatherReq'])
-      ? effect['gatherReq']
-      : null
-  const payment = isRecord(req['paymentActions']) ? req['paymentActions'] : null
+    effect?.effectCostType === EffectCostType.GatherCounters ? effect.gatherReq : undefined
+  const payment = req.paymentActions
   if (!gather && !payment) {
     return null
   }
-  const actions = asArray(payment?.['actions'])
-  const sources = asArray(gather?.['sources'])
-    .filter(isRecord)
-    .flatMap((source) => {
-      const id = asNumber(source['sourceId'])
-      const min = Math.max(0, asNumber(source['minAmount']))
-      const max = asNumber(source['maxAmount'])
-      return id > 0 && max > 0 && max >= min ? [{ id, min, max }] : []
-    })
+  const actions = payment?.actions ?? []
+  const sources = (gather?.sources ?? []).flatMap((source) => {
+    const id = source.sourceId ?? 0
+    const min = Math.max(0, source.minAmount ?? 0)
+    const max = source.maxAmount ?? 0
+    return id > 0 && max > 0 && max >= min ? [{ id, min, max }] : []
+  })
   const amounts = new Map(sources.map(({ id, min }) => [id, min]))
-  const required = asNumber(gather?.['amountToGather'])
+  const required = gather?.amountToGather ?? 0
   const total = () => [...amounts.values()].reduce((sum, value) => sum + value, 0)
   const valid = () =>
     sources.length > 0 &&
     total() === required &&
     sources.every(({ id, min, max }) => amounts.get(id)! >= min && amounts.get(id)! <= max)
-  const actionResponse = (action: ProtoObject): PromptResponse => ({
+  const actionResponse = (action: Action): PromptResponse => ({
     type: 'PerformActionResp_097b',
     payload: { performActionResp: { actions: [action] } },
   })
@@ -70,18 +71,18 @@ export function paymentPrompt(message: ProtoObject): PromptFamily | null {
         message: waitingFor ? 'Confirming payment…' : 'Pay costs',
         canSubmit: true,
         payCostCandidates: actions.flatMap((action, actionIndex) => {
-          if (!isRecord(action) || asNumber(action['actionType']) !== 12) {
+          if (action.actionType !== ActionType.MakePayment) {
             return []
           }
-          const instanceId = asNumber(action['instanceId'])
+          const instanceId = action.instanceId ?? 0
           return [
             {
               interactionKey,
               actionIndex,
               instanceId,
-              actionType: 12,
-              grpId: asNumber(action['grpId']),
-              abilityGrpId: asNumber(action['abilityGrpId']),
+              actionType: ActionType.MakePayment,
+              grpId: action.grpId ?? 0,
+              abilityGrpId: action.abilityGrpId ?? 0,
               name: objectLabel(instanceId, tables, cardMeta, 'Payment source'),
             },
           ]
@@ -103,19 +104,22 @@ export function paymentPrompt(message: ProtoObject): PromptFamily | null {
               if (
                 gather ||
                 candidate.interactionKey !== view.interactionKey ||
-                !isRecord(action) ||
-                asNumber(action['actionType']) !== 12 ||
-                candidate.actionType !== 12 ||
-                asNumber(action['instanceId']) !== candidate.instanceId ||
-                asNumber(action['grpId']) !== candidate.grpId ||
-                asNumber(action['abilityGrpId']) !== candidate.abilityGrpId
+                !action ||
+                action.actionType !== ActionType.MakePayment ||
+                candidate.actionType !== ActionType.MakePayment ||
+                (action.instanceId ?? 0) !== candidate.instanceId ||
+                (action.grpId ?? 0) !== candidate.grpId ||
+                (action.abilityGrpId ?? 0) !== candidate.abilityGrpId
               ) {
                 return null
               }
               return actionResponse(action)
             }, 'state'),
           finish: () =>
-            scope.continue(() => (gather ? null : actionResponse({ actionType: 5 })), 'state'),
+            scope.continue(
+              () => (gather ? null : actionResponse({ actionType: ActionType.Pass })),
+              'state',
+            ),
           adjust: (candidate, delta) =>
             scope.edit(() => {
               const source = sources.find(({ id }) => id === candidate.instanceId)
@@ -148,7 +152,7 @@ export function paymentPrompt(message: ProtoObject): PromptFamily | null {
                       type: 'EffectCostResp_097b',
                       payload: {
                         effectCostResp: {
-                          effectCostType: asNumber(effect!['effectCostType']),
+                          effectCostType: effect!.effectCostType,
                           gatherResp: {
                             gatherings: sources
                               .filter(({ id }) => amounts.get(id)! > 0)

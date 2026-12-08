@@ -1,40 +1,32 @@
-export type ProtoObject = Record<string, unknown>
+import type { AnnotationInfo, AnnotationType, KeyValuePairInfo } from '../generated/gre'
 
-export function isRecord(value: unknown): value is ProtoObject {
-  return typeof value === 'object' && value != null && !Array.isArray(value)
+/** Untrusted JSON (worker events, journals, catalogue data), not a decoded GRE message. */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : []
+/** Whether a decoded annotation carries `type`; the decoder yields numeric enum values. */
+export function annotationHasType(annotation: AnnotationInfo, type: AnnotationType): boolean {
+  return annotation.type?.includes(type) ?? false
 }
 
-export function protoFieldArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : value == null ? [] : [value]
+/** First int32 (or uint32) detail value stored under `key`, or 0 when absent. */
+export function annotationDetailInt(annotation: AnnotationInfo, key: string): number {
+  const detail = annotation.details?.find((value) => value.key === key)
+  return detail?.valueInt32?.[0] || detail?.valueUint32?.[0] || 0
 }
 
-/**
- * Annotation type test, tolerant of both wire encodings. `gre-proto.ts` decodes
- * with `enums: Number`, so `type` is normally numeric — but fixtures and hand-
- * written test data carry the enum name, and `asNumber` yields 0 for a string,
- * so the numeric arm alone would silently never match those. Both arms are
- * required; a single shared predicate keeps that subtlety in one place.
- */
-export function annotationHasType(annotation: ProtoObject, type: number, name: string): boolean {
-  return protoFieldArray(annotation['type']).some(
-    (value) => asNumber(value) === type || value === name,
-  )
+/** The detail row stored under `key`, if the annotation carries one. */
+export function annotationDetail(
+  annotation: AnnotationInfo,
+  key: string,
+): KeyValuePairInfo | undefined {
+  return annotation.details?.find((value) => value.key === key)
 }
 
-export function asNumber(value: unknown): number {
-  return typeof value === 'number' ? value : 0
-}
-
-export function annotationDetailInt(annotation: ProtoObject, key: string): number {
-  const detail = asArray(annotation['details']).find(
-    (value) => isRecord(value) && value['key'] === key,
-  )
-  if (!isRecord(detail)) {
-    return 0
-  }
-  return asNumber(asArray(detail['valueInt32'])[0]) || asNumber(asArray(detail['valueUint32'])[0])
+/** Every int32 and uint32 value of every detail row stored under `key`. */
+export function annotationDetailInts(annotation: AnnotationInfo, key: string): number[] {
+  return (annotation.details ?? [])
+    .filter((detail) => detail.key === key)
+    .flatMap((detail) => [...(detail.valueInt32 ?? []), ...(detail.valueUint32 ?? [])])
 }

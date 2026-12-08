@@ -9,7 +9,6 @@ import type { GameState } from './gre-accumulator'
 import type { BoardArrow } from './arrow-view'
 import { cardViewForAction } from './gre-card-view'
 import { deriveLegalActions, passAction } from './gre-legal-actions'
-import type { Action } from './gre-tables'
 import type { CardMeta, CardView, LegalAction, PlayerView } from './gre-view-types'
 import {
   cardsInZone,
@@ -19,7 +18,7 @@ import {
   visibleLibraryTop,
   visibleHandCards,
 } from './gre-zone-queries'
-import { GameObjectType, ZoneType } from '../generated/gre'
+import { GameObjectType, ZoneType, type Action } from '../generated/gre'
 import { counterTotals, permanentState } from './permanent-state'
 import { targetSpecArrows } from './target-spec'
 import { emptyPlayer } from './gre-view'

@@ -42,7 +42,7 @@ export function lostKeywords(
   )
   const present = new Set(
     (object.uniqueAbilities ?? []).flatMap((ability) => {
-      const name = keywordNames.get(ability.grpId)
+      const name = keywordNames.get(ability.grpId ?? 0)
       return name ? [name.toLowerCase()] : []
     }),
   )

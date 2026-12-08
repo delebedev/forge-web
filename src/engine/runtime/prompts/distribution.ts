@@ -5,21 +5,21 @@
  * Viewer identity affects labels only; transport and lifetime remain outside.
  */
 import type { DistributionPromptView } from '@engine/state/gre-prompt-types'
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import type { GREToClientMessage } from '@engine/generated/gre'
 import type { PromptContext, PromptFamily } from './family'
 
-export function distributionPrompt(message: ProtoObject): PromptFamily | null {
-  const req = message['distributionReq']
-  if (!isRecord(req)) {
+export function distributionPrompt(message: GREToClientMessage): PromptFamily | null {
+  const req = message.distributionReq
+  if (!req) {
     return null
   }
-  const selected = new Set(asArray(req['validSelectedTargetIds']).map(asNumber))
-  const ids = asArray(req['targetIds'])
-    .map(asNumber)
-    .filter((id) => Number.isInteger(id) && id > 0 && selected.has(id))
-  const minimum = Math.max(0, asNumber(req['minPerTarget']))
-  const minTotal = Math.max(0, asNumber(req['minAmount']))
-  const maxTotal = Math.max(minTotal, asNumber(req['maxAmount']))
+  const selected = new Set(req.validSelectedTargetIds ?? [])
+  const ids = (req.targetIds ?? []).filter(
+    (id) => Number.isInteger(id) && id > 0 && selected.has(id),
+  )
+  const minimum = Math.max(0, req.minPerTarget ?? 0)
+  const minTotal = Math.max(0, req.minAmount ?? 0)
+  const maxTotal = Math.max(minTotal, req.maxAmount ?? 0)
   const amounts = new Map(ids.map((id) => [id, minimum]))
   const total = () => Array.from(amounts.values()).reduce((sum, amount) => sum + amount, 0)
   const valid = () =>

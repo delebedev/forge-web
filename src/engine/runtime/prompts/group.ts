@@ -5,17 +5,17 @@
  */
 import { groupCandidateView, groupSpecView } from '@engine/state/gre-candidates'
 import type { GroupPromptView } from '@engine/state/gre-prompt-types'
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import type { GREToClientMessage, GroupSpecification } from '@engine/generated/gre'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
 
-export function groupPrompt(message: ProtoObject): PromptFamily | null {
-  const raw = message['groupReq']
-  if (!isRecord(raw)) {
+export function groupPrompt(message: GREToClientMessage): PromptFamily | null {
+  const req = message.groupReq
+  if (!req) {
     return null
   }
-  const req: ProtoObject = raw
-  const ids = asArray(req['instanceIds']).map(asNumber)
-  const specs = asArray(req['groupSpecs']).filter(isRecord)
+  const ids = req.instanceIds ?? []
+  const groupType = req.groupType ?? 0
+  const specs: GroupSpecification[] = req.groupSpecs ?? []
   const offered = new Set(ids)
   const selected = new Map(ids.map((id) => [id, 0]))
   const validGroup = (index: number) =>
@@ -28,7 +28,7 @@ export function groupPrompt(message: ProtoObject): PromptFamily | null {
       selected.size === offered.size &&
       specs.every((spec, index) => {
         const count = ids.filter((id) => selected.get(id) === index).length
-        return count >= asNumber(spec['lowerBound']) && count <= asNumber(spec['upperBound'])
+        return count >= (spec.lowerBound ?? 0) && count <= (spec.upperBound ?? 0)
       })
     )
   }
@@ -56,15 +56,15 @@ export function groupPrompt(message: ProtoObject): PromptFamily | null {
       type: 'GroupResp_097b',
       payload: {
         groupResp: {
-          groupType: asNumber(req['groupType']),
+          groupType,
           groups: specs.map((spec, index) => ({
             ids: ids.filter((id) => selected.get(id) === index),
             groupId: index,
-            zoneType: asNumber(spec['zoneType']),
-            subZoneType: asNumber(spec['subZoneType']),
-            minSelect: asNumber(spec['lowerBound']),
-            maxSelect: asNumber(spec['upperBound']),
-            isFacedown: spec['isFacedown'] === true,
+            zoneType: spec.zoneType ?? 0,
+            subZoneType: spec.subZoneType ?? 0,
+            minSelect: spec.lowerBound ?? 0,
+            maxSelect: spec.upperBound ?? 0,
+            isFacedown: spec.isFacedown === true,
           })),
         },
       },

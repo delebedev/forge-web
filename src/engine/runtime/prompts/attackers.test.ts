@@ -1,14 +1,14 @@
 import { viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { bindingFor, encodedPromptHarness, decodeGre } from '../../testing/prompt-test-harness'
-import type { ProtoObject } from '@engine/state/gre-records'
+import { type GREToClientMessage, type DamageRecipient } from '@engine/generated/gre'
 
 test('attacker selection carries its recipient and submits only after the fresh echo', async () => {
   const h = encodedPromptHarness()
   const dispatch = h.owner
   const sent = h.sent
-  const player = { type: 1, playerSystemSeatId: 2 }
-  const planeswalker = { type: 2, planeswalkerInstanceId: 200 }
+  const player: DamageRecipient = { type: 1, playerSystemSeatId: 2 }
+  const planeswalker: DamageRecipient = { type: 2, planeswalkerInstanceId: 200 }
   dispatch.applyFamilyRequest(attackerRequest(50, 60, [player, planeswalker]))
 
   const candidate = viewFor(dispatch, 'attackers').attackers?.find(
@@ -54,8 +54,8 @@ test('attacker selection redirects and deselects the exact recipient', async () 
   const h = encodedPromptHarness()
   const dispatch = h.owner
   const sent = h.sent
-  const player = { type: 1, playerSystemSeatId: 2 }
-  const planeswalker = { type: 2, planeswalkerInstanceId: 200 }
+  const player: DamageRecipient = { type: 1, playerSystemSeatId: 2 }
+  const planeswalker: DamageRecipient = { type: 2, planeswalkerInstanceId: 200 }
   dispatch.applyFamilyRequest(attackerRequest(50, 60, [player, planeswalker], planeswalker))
 
   await bindingFor(dispatch, 'attackers').controls.choose(
@@ -72,13 +72,12 @@ test('attacker selection redirects and deselects the exact recipient', async () 
     viewFor(dispatch, 'attackers').attackers!.find((candidate) => candidate.selected)!,
   )
   const deselection = await decodeGre(sent[1])
-  expect(deselection['declareAttackersResp']).toMatchObject({
+  expect(deselection.declareAttackersResp).toMatchObject({
     selectedAttackers: [{ attackerInstanceId: 100 }],
   })
-  const deselected = (
-    (deselection['declareAttackersResp'] as ProtoObject)['selectedAttackers'] as ProtoObject[]
-  )[0]
-  expect(deselected['selectedDamageRecipient']).toBeUndefined()
+  expect(
+    deselection.declareAttackersResp!.selectedAttackers![0]!.selectedDamageRecipient,
+  ).toBeUndefined()
 })
 
 test('attacker submit obeys the server can-submit gate', async () => {
@@ -86,7 +85,7 @@ test('attacker submit obeys the server can-submit gate', async () => {
   const dispatch = h.owner
   const sent = h.sent
   const request = attackerRequest(50, 60, [{ type: 1, playerSystemSeatId: 2 }])
-  ;(request['declareAttackersReq'] as ProtoObject)['canSubmitAttackers'] = false
+  request.declareAttackersReq!.canSubmitAttackers = false
   dispatch.applyFamilyRequest(request)
 
   await bindingFor(dispatch, 'attackers').controls.submit()
@@ -96,7 +95,7 @@ test('attacker submit obeys the server can-submit gate', async () => {
 test('attacker submit stays closed when the encoded request omits a false can-submit gate', async () => {
   const h = encodedPromptHarness()
   const request = attackerRequest(51, 61, [{ type: 1, playerSystemSeatId: 2 }])
-  delete (request['declareAttackersReq'] as ProtoObject)['canSubmitAttackers']
+  delete request.declareAttackersReq!.canSubmitAttackers
   h.owner.applyFamilyRequest(request)
 
   const binding = bindingFor(h.owner, 'attackers')
@@ -108,9 +107,9 @@ test('attacker submit stays closed when the encoded request omits a false can-su
 function attackerRequest(
   msgId: number,
   gameStateId: number,
-  recipients: ProtoObject[],
-  selectedDamageRecipient?: ProtoObject,
-): ProtoObject {
+  recipients: DamageRecipient[],
+  selectedDamageRecipient?: DamageRecipient,
+): GREToClientMessage {
   return {
     msgId,
     gameStateId,
@@ -131,11 +130,11 @@ function attackerRequest(
 
 test('alternative rows preserve exact descriptors and projection payloads cannot replace them', async () => {
   const h = encodedPromptHarness()
-  const player = { type: 1, playerSystemSeatId: 2 }
+  const player: DamageRecipient = { type: 1, playerSystemSeatId: 2 }
   const req = attackerRequest(50, 60, [player])
-  const body = req['declareAttackersReq'] as ProtoObject
-  const normal = (body['attackers'] as ProtoObject[])[0]!
-  body['attackers'] = [normal, { ...normal, alternativeGrpId: 162 }]
+  const body = req.declareAttackersReq!
+  const normal = body.attackers![0]!
+  body.attackers = [normal, { ...normal, alternativeGrpId: 162 }]
   h.owner.applyFamilyRequest(req)
   const bound = bindingFor(h.owner, 'attackers')
   const exert = bound.view.attackers[1]!

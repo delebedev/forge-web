@@ -2,15 +2,21 @@ import { expect, test } from 'bun:test'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import { UNPAYABLE_COST_NOTICE, actionNoticeFor } from './action-notice'
 import { availableActions, fullGameState } from '../testing/gre-test-frames'
+import type {
+  Action,
+  ClientMessageType,
+  FailureReason,
+  GREToClientMessage,
+} from '@engine/generated/gre'
 
 const ILLEGAL_REQUEST = 12
-const UNPAYABLE_COST = 18
-const REQ_RESP_MISMATCH = 3
+const UNPAYABLE_COST = 18 as const
+const REQ_RESP_MISMATCH = 3 as const
 const ACTION_CAST = 1
 const ACTION_PASS = 5
 const ACTION_MANA = 4
-const PERFORM_ACTION_RESP = 15
-const SELECT_TARGETS_RESP = 30
+const PERFORM_ACTION_RESP = 15 as const
+const SELECT_TARGETS_RESP = 30 as const
 
 class FakeSource implements GreFrameSource {
   sink: GreFrameSink | null = null
@@ -28,7 +34,10 @@ class FakeSource implements GreFrameSource {
   }
 }
 
-function rejection(reason: number, invalidType = PERFORM_ACTION_RESP) {
+function rejection(
+  reason: FailureReason,
+  invalidType: ClientMessageType = PERFORM_ACTION_RESP,
+): GREToClientMessage {
   return {
     type: ILLEGAL_REQUEST,
     msgId: 9,
@@ -50,7 +59,7 @@ function turn(gameStateId: number, turnNumber: number) {
   }
 }
 
-const offered = [
+const offered: Action[] = [
   { actionType: ACTION_CAST, instanceId: 100, grpId: 900 },
   { actionType: ACTION_MANA, instanceId: 200, abilityGrpId: 1001 },
   { actionType: ACTION_PASS },

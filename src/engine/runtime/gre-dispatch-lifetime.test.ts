@@ -8,7 +8,11 @@ import {
   encodedPromptHarness,
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
-import type { ProtoObject } from '@engine/state/gre-records'
+import {
+  type ClientToGREMessage,
+  type GREToClientMessage,
+  type SelectAction,
+} from '@engine/generated/gre'
 test('decision horizon exposes the exact pending prompt identity without response access', () => {
   const dispatch = new GreDispatch(dispatchHost())
 
@@ -235,7 +239,7 @@ const delayedPromptResponses: Array<{
 for (const scenario of delayedPromptResponses) {
   test(`${scenario.name} response preserves the request game state`, async () => {
     let currentGameStateId = 41
-    let sent: ProtoObject | null = null
+    let sent: ClientToGREMessage | null = null
     const dispatch = new GreDispatch(
       dispatchHost({
         gameStateId: () => currentGameStateId,
@@ -289,7 +293,7 @@ for (const scenario of delayedPromptResponses) {
   })
 }
 
-const numeric = (msgId = 1) => ({
+const numeric = (msgId = 1): GREToClientMessage => ({
   type: 43,
   msgId,
   gameStateId: 10,
@@ -489,7 +493,7 @@ test('late successful host completion cannot retire a same-family replacement', 
   expect(owner.prompt).toBe(newer)
 })
 
-const abortableCasting = (msgId = 7) => ({
+const abortableCasting = (msgId = 7): GREToClientMessage => ({
   type: 46,
   msgId,
   gameStateId: 23,
@@ -524,7 +528,7 @@ test('family cancellation encodes no response id, waits for state, and rejection
 })
 
 for (const kind of ['castingOptions', 'selectN', 'targets', 'payCosts'] as const) {
-  const request = (msgId = 7): ProtoObject =>
+  const request = (msgId = 7): GREToClientMessage =>
     kind === 'payCosts'
       ? {
           type: 36,
@@ -657,7 +661,7 @@ for (const failure of ['rejected', 'exception'] as const) {
 
 test('rejected cancel cannot send or release a retry while its old encode finishes', async () => {
   const releases: Array<() => void> = []
-  const delivered: ProtoObject[] = []
+  const delivered: ClientToGREMessage[] = []
   const { owner } = harness({
     sendGreResponse: async (_type, payload, _generation, current) => {
       await new Promise<void>((resolve) => releases.push(resolve))
@@ -685,7 +689,7 @@ test('rejected cancel cannot send or release a retry while its old encode finish
 
 test('a target echo preserves interaction focus but expires request controls when IDs repeat', async () => {
   const h = encodedPromptHarness()
-  const request = (msgId: number, legalAction: number) => ({
+  const request = (msgId: number, legalAction: SelectAction): GREToClientMessage => ({
     type: 34,
     msgId,
     gameStateId: msgId + 10,
@@ -714,14 +718,14 @@ test('a target echo preserves interaction focus but expires request controls whe
   const echo = bindingFor(h.owner, 'targets')
   expect(await echo.controls.choose(echo.view.candidates[0]!)).toBe(true)
   const replacement = request(3, 1)
-  replacement.selectTargetsReq.sourceId = 107
+  replacement.selectTargetsReq!.sourceId = 107
   h.owner.applyFamilyRequest(replacement)
   expect(h.owner.prompt?.interactionKey).not.toBe(first.view.interactionKey)
   expect(await echo.controls.cancel()).toBe(false)
 })
 test('target confirmation only retires its current continuation and rejection restores its request', async () => {
   const h = encodedPromptHarness()
-  const request = {
+  const request: GREToClientMessage = {
     type: 34,
     msgId: 1,
     gameStateId: 4,
@@ -748,7 +752,7 @@ test('target confirmation only retires its current continuation and rejection re
 for (const retire of ['replacement', 'reset', 'source'] as const) {
   test(`delayed automatic target completion cannot send after ${retire}`, async () => {
     const h = encodedPromptHarness({}, { deferDelivery: 'SubmitTargetsReq' })
-    const request = (msgId: number, selected: boolean) => ({
+    const request = (msgId: number, selected: boolean): GREToClientMessage => ({
       type: 34,
       msgId,
       gameStateId: msgId + 10,
@@ -842,7 +846,7 @@ for (const failure of ['rejected', 'exception'] as const) {
 
 test('payment state retirement ignores unsent and replacement requests, rejection restores the same draft', async () => {
   const h = encodedPromptHarness()
-  const request = (msgId: number) => ({
+  const request = (msgId: number): GREToClientMessage => ({
     type: 36,
     msgId,
     gameStateId: 30,
@@ -868,7 +872,7 @@ test('payment state retirement ignores unsent and replacement requests, rejectio
 
 test('payment actions cannot send after delayed encoding and a newer request', async () => {
   let finishEncoding!: () => void
-  const sent: ProtoObject[] = []
+  const sent: ClientToGREMessage[] = []
   const dispatch = new GreDispatch(
     dispatchHost({
       sendGreResponse: async (_type, payload, _generation, isCurrent) => {
@@ -883,7 +887,7 @@ test('payment actions cannot send after delayed encoding and a newer request', a
       },
     }),
   )
-  const request = (msgId: number, instanceId: number): ProtoObject => ({
+  const request = (msgId: number, instanceId: number): GREToClientMessage => ({
     msgId,
     gameStateId: msgId + 10,
     payCostsReq: {
@@ -934,7 +938,7 @@ test('a rejected payment send restores the current request', async () => {
 })
 
 for (const kind of ['attackers', 'blockers'] as const) {
-  const request = (msgId = 7): ProtoObject => ({
+  const request = (msgId = 7): GREToClientMessage => ({
     type: kind === 'attackers' ? 26 : 28,
     msgId,
     gameStateId: 23,
@@ -1048,7 +1052,7 @@ for (const kind of ['attackers', 'blockers'] as const) {
 for (const retire of ['same-kind', 'reset', 'source', 'readonly'] as const) {
   test(`delayed damage codec cannot send or retire after ${retire}`, async () => {
     const h = encodedPromptHarness({}, { deferDelivery: true })
-    const request = (msgId: number) => ({
+    const request = (msgId: number): GREToClientMessage => ({
       type: 30,
       msgId,
       gameStateId: 23,

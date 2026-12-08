@@ -26,6 +26,7 @@
  * information a reader might want later.
  */
 import type protobuf from 'protobufjs'
+import type { GREToClientMessage } from '@engine/generated/gre'
 import { greRoot, type ProtoObject } from '@engine/wire/gre-proto'
 
 const PACKAGE = 'wotc.mtgo.gre.external.messaging'
@@ -37,7 +38,7 @@ export type NormalizeResult = { message: ProtoObject; misses: EnumMiss[] }
 
 export type GreNormalizer = {
   /** Normalize one `GREToClientMessage`-shaped value. */
-  normalize(json: unknown): NormalizeResult
+  normalize(json: unknown): { message: GREToClientMessage; misses: EnumMiss[] }
   /** Normalize as some other message type; used by tests and tooling. */
   normalizeAs(typeName: string, json: unknown): NormalizeResult
 }
@@ -53,7 +54,11 @@ export async function greNormalizer(): Promise<GreNormalizer> {
     return { message: isRecordValue(message) ? message : {}, misses }
   }
   return {
-    normalize: (json) => normalizeAs('GREToClientMessage', json),
+    normalize: (json) => {
+      const { message, misses } = normalizeAs('GREToClientMessage', json)
+      // The walker rebuilds a GREToClientMessage with numeric enums, the shape the decoder produces.
+      return { message: message as GREToClientMessage, misses }
+    },
     normalizeAs,
   }
 }

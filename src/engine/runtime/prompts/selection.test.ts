@@ -9,12 +9,18 @@ import {
   decodeGre,
   promptHarness,
 } from '@engine/testing/prompt-test-harness'
-import type { ProtoObject } from '@engine/state/gre-records'
+import {
+  type ClientToGREMessage,
+  type GREToClientMessage,
+  type GREMessageType,
+  EffectCostType,
+  GameObjectType,
+  ZoneType,
+} from '@engine/generated/gre'
 import type { GreTables, Zone } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
-import { GameObjectType, ZoneType } from '@engine/generated/gre'
 test('open static SelectN uses its domain and submits zero-valued choices', async () => {
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const dispatch = new GreDispatch(
     dispatchHost({
       sendGreResponse: (type, payload) => {
@@ -47,7 +53,7 @@ test('open static SelectN uses its domain and submits zero-valued choices', asyn
 })
 
 test('Venture chooses catalog dungeon and room IDs through the existing SelectN response', async () => {
-  const sent: ProtoObject[] = []
+  const sent: ClientToGREMessage[] = []
   const meta = new Map<number, CardMeta>([
     [
       78769,
@@ -112,8 +118,8 @@ test('Venture chooses catalog dungeon and room IDs through the existing SelectN 
 })
 
 test('a zone choice names each zone and its owner, and submits the chosen zone IDs', async () => {
-  const sent: ProtoObject[] = []
-  const zone = (zoneId: number, type: number, ownerSeatId: number): [number, Zone] => [
+  const sent: ClientToGREMessage[] = []
+  const zone = (zoneId: number, type: ZoneType, ownerSeatId: number): [number, Zone] => [
     zoneId,
     { zoneId, type, ownerSeatId, objectInstanceIds: [] },
   ]
@@ -136,7 +142,7 @@ test('a zone choice names each zone and its owner, and submits the chosen zone I
       },
     }),
   )
-  const request = (msgId: number, minSel: number) => ({
+  const request = (msgId: number, minSel: number): GREToClientMessage => ({
     type: 22,
     msgId,
     prompt: { promptId: 111, parameters: [{ parameterName: 'CardId', type: 5, numberValue: 400 }] },
@@ -175,7 +181,7 @@ test('a zone choice names each zone and its owner, and submits the chosen zone I
 })
 
 test('a trigger order names each pending ability by its source, sends one pick, or lets the game order them', async () => {
-  const sent: ProtoObject[] = []
+  const sent: ClientToGREMessage[] = []
   const tables: GreTables = {
     objects: new Map([
       [300, { instanceId: 300, type: 1, grpId: 900 }],
@@ -223,7 +229,7 @@ test('a trigger order names each pending ability by its source, sends one pick, 
       },
     }),
   )
-  const request = (msgId: number, ids: number[]) => ({
+  const request = (msgId: number, ids: number[]): GREToClientMessage => ({
     type: 22,
     msgId,
     prompt: { promptId: 23 },
@@ -302,7 +308,7 @@ test('explicit static SelectN ids keep their subtype and color domains', () => {
 })
 
 test('static SelectN rejects candidates retained from a replaced subset', async () => {
-  const sent: ProtoObject[] = []
+  const sent: ClientToGREMessage[] = []
   const dispatch = new GreDispatch(
     dispatchHost({
       sendGreResponse: (_type, payload) => {
@@ -334,7 +340,7 @@ test('static SelectN rejects candidates retained from a replaced subset', async 
 })
 
 test('weighted cost selection validates the aligned candidate total', async () => {
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const tables: GreTables = {
     objects: new Map([
       [101, { instanceId: 101, grpId: 201 }],
@@ -397,7 +403,7 @@ test('weighted cost selection validates the aligned candidate total', async () =
 })
 
 test('Collect Evidence validates cardinality separately from finite weight bounds', async () => {
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const tables: GreTables = {
     objects: new Map([
       [101, { instanceId: 101 }],
@@ -469,7 +475,7 @@ test('Collect Evidence validates cardinality separately from finite weight bound
 })
 
 test('abortable effect-cost selection cancels its action without accepting an empty payment', async () => {
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const dispatch = new GreDispatch(
     dispatchHost({
       sendGreResponse: (type, payload) => {
@@ -485,7 +491,10 @@ test('abortable effect-cost selection cancels its action without accepting an em
     allowCancel: 2,
     allowUndo: true,
     payCostsReq: {
-      effectCostReq: { effectCostType: 9, costSelection: { minSel: 1, maxSel: 1, ids: [101] } },
+      effectCostReq: {
+        effectCostType: EffectCostType.Select,
+        costSelection: { minSel: 1, maxSel: 1, ids: [101] },
+      },
     },
   })
 
@@ -508,7 +517,7 @@ test('abortable effect-cost selection cancels its action without accepting an em
 })
 
 test('non-abortable effect-cost selection has no cancel path', async () => {
-  const sent: ProtoObject[] = []
+  const sent: ClientToGREMessage[] = []
   const dispatch = new GreDispatch(
     dispatchHost({
       sendGreResponse: (_type, payload) => {
@@ -523,7 +532,10 @@ test('non-abortable effect-cost selection has no cancel path', async () => {
     gameStateId: 80,
     allowCancel: 3,
     payCostsReq: {
-      effectCostReq: { effectCostType: 9, costSelection: { minSel: 1, maxSel: 1, ids: [101] } },
+      effectCostReq: {
+        effectCostType: EffectCostType.Select,
+        costSelection: { minSel: 1, maxSel: 1, ids: [101] },
+      },
     },
   })
 
@@ -551,7 +563,10 @@ test('effect-cost selection cannot cancel while its response is in flight', asyn
     gameStateId: 81,
     allowCancel: 2,
     payCostsReq: {
-      effectCostReq: { effectCostType: 9, costSelection: { minSel: 1, maxSel: 1, ids: [101] } },
+      effectCostReq: {
+        effectCostType: EffectCostType.Select,
+        costSelection: { minSel: 1, maxSel: 1, ids: [101] },
+      },
     },
   })
   bindingFor(dispatch, 'selectN').controls.toggle(
@@ -567,7 +582,13 @@ test('effect-cost selection cannot cancel while its response is in flight', asyn
   await submitting
 })
 
-for (const scenario of [
+const selectionScenarios: {
+  name: string
+  type: GREMessageType
+  req: GREToClientMessage
+  picks: number[]
+  field: string
+}[] = [
   {
     name: 'plain dynamic IDs',
     type: 22,
@@ -617,7 +638,8 @@ for (const scenario of [
     picks: [101, 102],
     field: 'effectCostResp',
   },
-]) {
+]
+for (const scenario of selectionScenarios) {
   test(`${scenario.name} preserves exact encoded selection and correlation`, async () => {
     const host = encodedPromptHarness()
     host.owner.applyFamilyRequest({

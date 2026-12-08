@@ -4,11 +4,9 @@
  * GRE annotation data to board components.
  */
 import type { BoardArrow } from './arrow-view'
-import { annotationHasType, asArray, asNumber, type ProtoObject } from './gre-records'
+import { annotationHasType } from './gre-records'
 import type { GreTables } from './gre-tables'
-import { ZoneType } from '../generated/gre'
-
-export const ANNOTATION_TARGET_SPEC = 26
+import { AnnotationType, ZoneType, type AnnotationInfo } from '../generated/gre'
 
 type TargetSpec = {
   annotationId: number
@@ -16,14 +14,14 @@ type TargetSpec = {
   affectedIds: number[]
 }
 
-export function isLiveTargetSpec(annotation: ProtoObject, tables: GreTables): boolean {
+export function isLiveTargetSpec(annotation: AnnotationInfo, tables: GreTables): boolean {
   const spec = targetSpec(annotation)
   return spec != null && stackInstanceIds(tables).has(spec.affectorId)
 }
 
 /** Derive one relationship edge per selected target, preserving group order. */
 export function targetSpecArrows(
-  annotations: Iterable<ProtoObject>,
+  annotations: Iterable<AnnotationInfo>,
   tables: GreTables,
   viewerSeatId: number,
   opponentSeatId: number,
@@ -50,15 +48,13 @@ export function targetSpecArrows(
   return arrows
 }
 
-function targetSpec(annotation: ProtoObject): TargetSpec | null {
-  if (!annotationHasType(annotation, ANNOTATION_TARGET_SPEC, 'TargetSpec')) {
+function targetSpec(annotation: AnnotationInfo): TargetSpec | null {
+  if (!annotationHasType(annotation, AnnotationType.TargetSpec)) {
     return null
   }
-  const annotationId = asNumber(annotation['id'])
-  const affectorId = asNumber(annotation['affectorId'])
-  const affectedIds = asArray(annotation['affectedIds'])
-    .map(asNumber)
-    .filter((id) => id > 0)
+  const annotationId = annotation.id ?? 0
+  const affectorId = annotation.affectorId ?? 0
+  const affectedIds = (annotation.affectedIds ?? []).filter((id) => id > 0)
   if (annotationId <= 0 || affectorId <= 0 || affectedIds.length === 0) {
     return null
   }

@@ -13,9 +13,13 @@
 import { EMPTY_GAME_STATE, applyGsm } from '@engine/state/gre-accumulator'
 import type { GreNormalizer } from '@engine/replay/gre-enum-names'
 import type { TranscriptFrame } from '@engine/replay/gre-transcript'
-import { isRecord } from '@engine/state/gre-records'
 import { zoneCount } from '@engine/state/gre-zone-queries'
-import { GameObjectType, ZoneType } from '@engine/generated/gre'
+import {
+  GameObjectType,
+  GREMessageType,
+  ZoneType,
+  type GREToClientMessage,
+} from '@engine/generated/gre'
 
 /** Stack-occupied stretches, as transport positions (frames applied). */
 export type ReplayTimeline = {
@@ -23,8 +27,6 @@ export type ReplayTimeline = {
   occupied: boolean[]
   runs: { start: number; end: number }[]
 }
-
-const GSM_TYPES = new Set([1, 51])
 
 export function buildReplayTimeline(
   frames: TranscriptFrame[],
@@ -34,29 +36,24 @@ export function buildReplayTimeline(
   const occupied: boolean[] = []
 
   for (const frame of frames) {
-    const message = normalizer.normalize(frame.message).message
+    const message: GREToClientMessage = normalizer.normalize(frame.message).message
     let freshStackAbility = false
-    if (GSM_TYPES.has(Number(message['type']))) {
-      const payload =
-        message['gameStateMessage'] ??
-        (message['queuedGameStateMessage'] as Record<string, unknown> | undefined)?.[
-          'gameStateMessage'
-        ]
-      if (isRecord(payload)) {
+    if (
+      message.type === GREMessageType.GameStateMessage ||
+      message.type === GREMessageType.QueuedGameStateMessage
+    ) {
+      const payload = message.gameStateMessage
+      if (payload) {
         state = applyGsm(state, payload)
         const stackZoneIds = new Set(
           Array.from(state.tables.zones.values())
             .filter((zone) => zone.type === ZoneType.Stack)
             .map((zone) => zone.zoneId),
         )
-        freshStackAbility =
-          Array.isArray(payload['gameObjects']) &&
-          payload['gameObjects'].some(
-            (object) =>
-              isRecord(object) &&
-              Number(object['type']) === GameObjectType.Ability &&
-              stackZoneIds.has(Number(object['zoneId'])),
-          )
+        freshStackAbility = (payload.gameObjects ?? []).some(
+          (object) =>
+            object.type === GameObjectType.Ability && stackZoneIds.has(object.zoneId ?? 0),
+        )
       }
     }
     occupied.push(zoneCount(state.tables, ZoneType.Stack, 0) > 0 || freshStackAbility)

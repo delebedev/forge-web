@@ -1,5 +1,12 @@
 import type { CastingPromptView } from '@engine/state/gre-prompt-types'
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import {
+  AllowCancel,
+  ParameterType,
+  type CastingTimeOptionReq,
+  type CastingTimeOptionsResp,
+  type GREToClientMessage,
+  type ManaColor,
+} from '@engine/generated/gre'
 import type { CastingOptionCandidate, ModalOptionCandidate } from '@engine/state/gre-view-types'
 import {
   castingManaColors,
@@ -9,31 +16,24 @@ import {
 } from '@engine/state/gre-view'
 import type { PromptFamily, PromptResponse } from './family'
 
-const PARAMETER_TYPE_NONLOCALIZED_STRING = 1
-const ALLOW_CANCEL_ABORT = 2
-
-export function castingPrompt(message: ProtoObject): PromptFamily | null {
-  const req = message['castingTimeOptionsReq']
-  if (!isRecord(req)) {
+export function castingPrompt(message: GREToClientMessage): PromptFamily | null {
+  const req = message.castingTimeOptionsReq
+  if (!req) {
     return null
   }
-  const options = asArray(req['castingTimeOptionReq']).filter(isRecord)
-  const isVote =
-    isRecord(message['prompt']) &&
-    asArray(message['prompt']['parameters']).some(
-      (parameter) =>
-        isRecord(parameter) &&
-        parameter['parameterName'] === 'choiceKind' &&
-        parameter['type'] === PARAMETER_TYPE_NONLOCALIZED_STRING &&
-        parameter['stringValue'] === 'vote',
-    )
-  const canCancel = !isVote && asNumber(message['allowCancel']) === ALLOW_CANCEL_ABORT
+  const options = req.castingTimeOptionReq ?? []
+  const isVote = (message.prompt?.parameters ?? []).some(
+    (parameter) =>
+      parameter.parameterName === 'choiceKind' &&
+      parameter.type === ParameterType.NonLocalizedString &&
+      parameter.stringValue === 'vote',
+  )
+  const canCancel = !isVote && message.allowCancel === AllowCancel.Abort
   let selectedModes: number[] = []
-  const selectedMana = new Map<number, number>()
-  const modalReq = (raw: ProtoObject) => (isRecord(raw['modalReq']) ? raw['modalReq'] : null)
-  const selectIds = (raw: ProtoObject) =>
-    isRecord(raw['selectNReq']) ? asArray(raw['selectNReq']['ids']).map(asNumber) : []
-  const response = (value: ProtoObject): PromptResponse => ({
+  const selectedMana = new Map<number, ManaColor>()
+  const modalReq = (raw: CastingTimeOptionReq) => raw.modalReq ?? null
+  const selectIds = (raw: CastingTimeOptionReq) => raw.selectNReq?.ids ?? []
+  const response = (value: CastingTimeOptionsResp): PromptResponse => ({
     type: 'CastingTimeOptionsResp_097b',
     payload: { castingTimeOptionsResp: value },
   })
@@ -72,18 +72,18 @@ export function castingPrompt(message: ProtoObject): PromptFamily | null {
           ? options.find((raw) => {
               const modal = modalReq(raw)
               return (
-                asNumber(raw['ctoId']) === option.ctoId &&
-                asNumber(raw['castingTimeOptionType']) === option.optionType &&
-                asNumber(raw['grpId']) === option.grpId &&
-                (modal ? asNumber(modal['abilityGrpId']) : 0) === option.abilityGrpId &&
-                (modal ? Math.max(0, asNumber(modal['minSel'])) : 0) === option.minSelect &&
-                (modal ? asNumber(modal['maxSel']) || option.minSelect : 0) === option.maxSelect
+                (raw.ctoId ?? 0) === option.ctoId &&
+                (raw.castingTimeOptionType ?? 0) === option.optionType &&
+                (raw.grpId ?? 0) === option.grpId &&
+                (modal?.abilityGrpId ?? 0) === option.abilityGrpId &&
+                (modal ? Math.max(0, modal.minSel ?? 0) : 0) === option.minSelect &&
+                (modal ? modal.maxSel || option.minSelect : 0) === option.maxSelect
               )
             })
           : undefined
-      const matchMode = (raw: ProtoObject, modal: ModalOptionCandidate) => {
-        const offered = asArray(modalReq(raw)?.['modalOptions'])[modal.index]
-        return modal.available && isRecord(offered) && asNumber(offered['grpId']) === modal.grpId
+      const matchMode = (raw: CastingTimeOptionReq, modal: ModalOptionCandidate) => {
+        const offered = modalReq(raw)?.modalOptions?.[modal.index]
+        return modal.available && offered != null && (offered.grpId ?? 0) === modal.grpId
       }
       const modeResponse = (option: CastingOptionCandidate, grpIds: number[]) =>
         response({
@@ -116,7 +116,7 @@ export function castingPrompt(message: ProtoObject): PromptFamily | null {
           } else {
             if (
               modeSelectionSpend(request, [...selected, modal.grpId]) > option.maxSelect ||
-              (request['repeatedSelectAllowed'] !== true && selected.includes(modal.grpId))
+              (request.repeatedSelectAllowed !== true && selected.includes(modal.grpId))
             ) {
               return false
             }
@@ -172,17 +172,16 @@ export function castingPrompt(message: ProtoObject): PromptFamily | null {
               if (
                 !options.length ||
                 options.some(
-                  (raw) =>
-                    !castingManaColors(raw).includes(selectedMana.get(asNumber(raw['ctoId']))!),
+                  (raw) => !castingManaColors(raw).includes(selectedMana.get(raw.ctoId ?? 0)!),
                 )
               ) {
                 return null
               }
               return response({
                 castingTimeOptionResps: options.map((raw) => ({
-                  ctoId: asNumber(raw['ctoId']),
-                  castingTimeOptionType: asNumber(raw['castingTimeOptionType']),
-                  selectManaTypeResp: { manaColor: selectedMana.get(asNumber(raw['ctoId'])) },
+                  ctoId: raw.ctoId ?? 0,
+                  castingTimeOptionType: raw.castingTimeOptionType ?? 0,
+                  selectManaTypeResp: { manaColor: selectedMana.get(raw.ctoId ?? 0) },
                 })),
               })
             }),
@@ -209,11 +208,7 @@ export function castingPrompt(message: ProtoObject): PromptFamily | null {
               if (!request || (option.maxSelect <= 1 && !(isVote && option.minSelect === 0))) {
                 return null
               }
-              const offered = new Set(
-                asArray(request['modalOptions'])
-                  .filter(isRecord)
-                  .map((modal) => asNumber(modal['grpId'])),
-              )
+              const offered = new Set((request.modalOptions ?? []).map((modal) => modal.grpId ?? 0))
               if (
                 selectedModes.some((id) => !offered.has(id)) ||
                 selectedModes.length < option.minSelect ||

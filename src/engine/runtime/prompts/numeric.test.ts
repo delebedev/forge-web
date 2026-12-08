@@ -7,10 +7,10 @@ import {
   bindingFor,
   decodeGre,
 } from '../../testing/prompt-test-harness'
-import { ClientMessageType } from '@engine/generated/gre'
-import type { ProtoObject } from '@engine/state/gre-records'
+import { ClientMessageType, type GREToClientMessage } from '@engine/generated/gre'
+import { type ClientToGREMessage } from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
-const numeric = (msgId = 1) => ({
+const numeric = (msgId = 1): GREToClientMessage => ({
   type: 43,
   msgId,
   gameStateId: 10,
@@ -58,7 +58,7 @@ test('numeric edits use current draft, skip forbidden values, and publish only c
 })
 
 test('numeric input stages a bounded X choice and preserves response identity', async () => {
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const tables: GreTables = {
     objects: new Map([
       [100, { instanceId: 100, type: 1, grpId: 42 }],
@@ -129,7 +129,7 @@ test('numeric input encodes the nested protocol default body for X equals zero',
 })
 
 test('non-X numeric requests remain unsupported instead of being mislabeled', () => {
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const dispatch = new GreDispatch(
     dispatchHost({
       sendGreResponse: (type, payload) => {

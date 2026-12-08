@@ -3,6 +3,7 @@ import { expect, fn, screen, userEvent, within } from 'storybook/test'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { buildBoardProjection } from '@engine/state/gre-projection'
 import type { CardMeta } from '@engine/state/gre-view-types'
+import { GameObjectType, GameStateType, ZoneType, type GameObjectInfo } from '@engine/generated/gre'
 import { createFixture } from './fixture-builder'
 import { BoardStory } from './BoardStory'
 
@@ -31,10 +32,10 @@ function emblemBoard(stage: EmblemsArgs['stage']) {
       },
     ],
   ])
-  const emblems = [
+  const emblems: GameObjectInfo[] = [
     {
       instanceId: 131,
-      type: 4,
+      type: GameObjectType.Emblem,
       grpId: 2,
       objectSourceGrpId: sourceId,
       parentId: 103,
@@ -46,7 +47,7 @@ function emblemBoard(stage: EmblemsArgs['stage']) {
     },
     {
       instanceId: 132,
-      type: 4,
+      type: GameObjectType.Emblem,
       grpId: 2,
       objectSourceGrpId: sourceId,
       parentId: 104,
@@ -58,7 +59,7 @@ function emblemBoard(stage: EmblemsArgs['stage']) {
     },
     {
       instanceId: 133,
-      type: 4,
+      type: GameObjectType.Emblem,
       grpId: 2,
       objectSourceGrpId: sourceId,
       parentId: 105,
@@ -70,7 +71,7 @@ function emblemBoard(stage: EmblemsArgs['stage']) {
     },
   ]
   const state = applyGsm(EMPTY_GAME_STATE, {
-    type: 1,
+    type: GameStateType.Full,
     gameStateId: 12,
     players: [
       { systemSeatNumber: 1, lifeTotal: 25 },
@@ -80,11 +81,11 @@ function emblemBoard(stage: EmblemsArgs['stage']) {
     zones: [
       {
         zoneId: 26,
-        type: 7,
+        type: ZoneType.Command,
         ownerSeatId: 0,
-        objectInstanceIds: emblems.map((object) => object.instanceId),
+        objectInstanceIds: emblems.map((object) => object.instanceId ?? 0),
       },
-      { zoneId: 27, type: 4, objectInstanceIds: stage === 'trigger' ? [144] : [] },
+      { zoneId: 27, type: ZoneType.Stack, objectInstanceIds: stage === 'trigger' ? [144] : [] },
     ],
     gameObjects: [
       ...emblems,
@@ -92,7 +93,7 @@ function emblemBoard(stage: EmblemsArgs['stage']) {
         ? [
             {
               instanceId: 144,
-              type: 3,
+              type: GameObjectType.Ability,
               grpId: abilityId,
               objectSourceGrpId: 2,
               parentId: 131,

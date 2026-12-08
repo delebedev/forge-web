@@ -22,7 +22,7 @@ function card(partial: Partial<CardView>): CardView {
   }
 }
 
-function action(actionType: number, shouldStop = false): LegalAction {
+function action(actionType: ActionType, shouldStop = false): LegalAction {
   return {
     actionType,
     instanceId: 1,

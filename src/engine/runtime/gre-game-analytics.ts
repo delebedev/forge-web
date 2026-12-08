@@ -1,5 +1,5 @@
 import { ActionType, ResultReason } from '@engine/generated/gre'
-import type { ProtoObject } from '@engine/state/gre-records'
+import type { GREToClientMessage } from '@engine/generated/gre'
 import type { GameOutcome } from '@engine/state/gre-outcome'
 import {
   trackBrowserLifecycle,
@@ -187,7 +187,7 @@ export class GameAnalytics implements Required<
     trackTurnMilestone({ ...this.gameContext, matchId: this.matchId, turn })
   }
 
-  framesFolded(_messages: ProtoObject[], ready: boolean): void {
+  framesFolded(_messages: GREToClientMessage[], ready: boolean): void {
     if (
       ready &&
       !this.browserBoardReady &&

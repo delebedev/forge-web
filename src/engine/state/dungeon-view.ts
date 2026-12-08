@@ -1,5 +1,6 @@
 import { dungeonRoomName } from './gre-candidates'
-import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
+import { annotationDetail, annotationHasType } from './gre-records'
+import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 import type { CardMeta, CardView } from './gre-view-types'
 
 export type DungeonView = {
@@ -12,21 +13,17 @@ export type DungeonView = {
   completed: string[]
 }
 
-export function dungeonCardIds(annotations: Iterable<ProtoObject>): number[] {
+export function dungeonCardIds(annotations: Iterable<AnnotationInfo>): number[] {
   const ids = new Set<number>()
   for (const annotation of annotations) {
-    if (!annotationHasType(annotation, 86, 'DungeonStatus')) {
+    if (!annotationHasType(annotation, AnnotationType.DungeonStatus)) {
       continue
     }
-    for (const detail of asArray(annotation['details'])) {
-      if (
-        !isRecord(detail) ||
-        (detail['key'] !== 'CurrentDungeon' && detail['key'] !== 'AllDungeonsCompleted')
-      ) {
+    for (const detail of annotation.details ?? []) {
+      if (detail.key !== 'CurrentDungeon' && detail.key !== 'AllDungeonsCompleted') {
         continue
       }
-      for (const value of asArray(detail['valueInt32'])) {
-        const id = asNumber(value)
+      for (const id of detail.valueInt32 ?? []) {
         if (id > 0) {
           ids.add(id)
         }
@@ -37,29 +34,24 @@ export function dungeonCardIds(annotations: Iterable<ProtoObject>): number[] {
 }
 
 export function dungeonViews(
-  annotations: Iterable<ProtoObject>,
+  annotations: Iterable<AnnotationInfo>,
   cardMeta: ReadonlyMap<number, CardMeta>,
 ): Map<number, DungeonView> {
   const result = new Map<number, DungeonView>()
   for (const annotation of annotations) {
-    if (!annotationHasType(annotation, 86, 'DungeonStatus')) {
+    if (!annotationHasType(annotation, AnnotationType.DungeonStatus)) {
       continue
     }
-    const seat = asNumber(annotation['affectorId'])
+    const seat = annotation.affectorId ?? 0
     if (seat <= 0) {
       continue
     }
-    const details = new Map(
-      asArray(annotation['details'])
-        .filter(isRecord)
-        .map((detail) => [detail['key'], detail]),
-    )
-    const value = (key: string) => asNumber(asArray(details.get(key)?.['valueInt32'])[0])
+    const value = (key: string) => annotationDetail(annotation, key)?.valueInt32?.[0] ?? 0
     const dungeonId = value('CurrentDungeon')
     const roomId = value('CurrentRoom')
-    const completedIds = asArray(details.get('AllDungeonsCompleted')?.['valueInt32'])
-      .map(asNumber)
-      .filter((id) => id > 0)
+    const completedIds = (
+      annotationDetail(annotation, 'AllDungeonsCompleted')?.valueInt32 ?? []
+    ).filter((id) => id > 0)
     result.set(seat, {
       instanceId: value('CurrentDungeonZCID') || null,
       grpId: dungeonId || null,

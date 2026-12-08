@@ -3,6 +3,13 @@ import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
 import { objectLabel } from './gre-tables'
 import type { CardMeta } from './gre-view-types'
+import {
+  GameObjectType,
+  GameStateType,
+  ZoneType,
+  type GameObjectInfo,
+  type GameStateMessage,
+} from '../generated/gre'
 
 const metadata = new Map<number, CardMeta>([
   [
@@ -32,9 +39,9 @@ const metadata = new Map<number, CardMeta>([
     },
   ],
 ])
-const emblem = (id: number, source = 1000, seat = 1) => ({
+const emblem = (id: number, source = 1000, seat = 1): GameObjectInfo => ({
   instanceId: id,
-  type: 4,
+  type: GameObjectType.Emblem,
   grpId: 2,
   objectSourceGrpId: source,
   parentId: 103,
@@ -44,14 +51,21 @@ const emblem = (id: number, source = 1000, seat = 1) => ({
   zoneId: 26,
   uniqueAbilities: [{ id: 50, grpId: source === 1000 ? 9000 : 9001 }],
 })
-const frame = {
-  type: 1,
+const frame: GameStateMessage = {
+  type: GameStateType.Full,
   gameStateId: 1,
   players: [
     { systemSeatNumber: 1, lifeTotal: 25 },
     { systemSeatNumber: 2, lifeTotal: 1 },
   ],
-  zones: [{ zoneId: 26, type: 7, ownerSeatId: 0, objectInstanceIds: [131, 132, 133, 134, 135] }],
+  zones: [
+    {
+      zoneId: 26,
+      type: ZoneType.Command,
+      ownerSeatId: 0,
+      objectInstanceIds: [131, 132, 133, 134, 135],
+    },
+  ],
   gameObjects: [
     emblem(131),
     emblem(132, 2000),
@@ -83,14 +97,17 @@ test('emblems remain distinct and inspectable for both owners without creator ch
 test('full refresh without the creator preserves the emblem and later ability text and source', () => {
   const initial = applyGsm(EMPTY_GAME_STATE, {
     ...frame,
-    gameObjects: [...frame.gameObjects, { instanceId: 103, grpId: 1000, type: 1 }],
+    gameObjects: [
+      ...frame.gameObjects!,
+      { instanceId: 103, grpId: 1000, type: GameObjectType.Card },
+    ],
   })
   const refreshed = applyGsm(initial, {
     ...frame,
     gameStateId: 2,
-    zones: [...frame.zones, { zoneId: 27, type: 4, objectInstanceIds: [144] }],
+    zones: [...frame.zones!, { zoneId: 27, type: ZoneType.Stack, objectInstanceIds: [144] }],
     gameObjects: [
-      ...frame.gameObjects,
+      ...frame.gameObjects!,
       {
         instanceId: 144,
         type: 3,

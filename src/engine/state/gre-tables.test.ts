@@ -1,15 +1,16 @@
 import { expect, test } from 'bun:test'
 import type { GreTables } from './gre-tables'
-import {
-  applyGsmToTables,
-  objectGrpId,
-  objectLabel,
-  objectZoneType,
-  type Action,
-} from './gre-tables'
+import { applyGsmToTables, objectGrpId, objectLabel, objectZoneType } from './gre-tables'
 import { type CardMeta } from './gre-view-types'
 import { cardsInZone, playerViews, stackEntryCount } from './gre-zone-queries'
-import { ActionType, GameObjectType, ZoneType } from '../generated/gre'
+import {
+  ActionType,
+  GameObjectType,
+  ZoneType,
+  AnnotationType,
+  type Action,
+  type GameObjectInfo,
+} from '../generated/gre'
 
 function emptyTables(): GreTables {
   return { objects: new Map(), zones: new Map(), players: new Map() }
@@ -143,7 +144,7 @@ test('a face-down card carries its printed face only for the viewer it is privat
 })
 
 test('a face-down card private to another seat, or without metadata, has no hidden face', () => {
-  const faceDown = (instanceId: number, viewers: number[]) => ({
+  const faceDown = (instanceId: number, viewers: number[]): GameObjectInfo => ({
     instanceId,
     grpId: 10,
     zoneId: 28,
@@ -369,7 +370,7 @@ test('RevealedCardDeleted annotations remove stale revealed proxies', () => {
     ],
     annotations: [
       { type: [60], affectedIds: [135] },
-      { type: ['RevealedCardDeleted'], affectedIds: 136 },
+      { type: [AnnotationType.RevealedCardDeleted], affectedIds: [136] },
     ],
   })
 

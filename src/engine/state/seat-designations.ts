@@ -1,15 +1,7 @@
-import {
-  annotationDetailInt,
-  annotationHasType,
-  asArray,
-  asNumber,
-  isRecord,
-  type ProtoObject,
-} from './gre-records'
+import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
+import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 import type { CardView } from './gre-view-types'
 
-const ANNOTATION_ABILITY_WORD_ACTIVE = 39
-const ANNOTATION_DESIGNATION = 45
 /** Seat ids are 1 and 2; larger ids are object instances, as in `commanderObjectInstanceIds`. */
 const MAX_SEAT_ID = 2
 
@@ -61,25 +53,25 @@ const SEAT_DESIGNATION_KINDS: readonly SeatDesignationKind[] = [
 
 /** Reads seat-owned designation rows and the ability-word count rows that lead to them. */
 export function seatDesignations(
-  annotations: Iterable<ProtoObject>,
+  annotations: Iterable<AnnotationInfo>,
 ): Map<number, SeatDesignation[]> {
   const gained = new Map<number, Set<number>>()
   const progress = new Map<number, Map<number, SeatDesignation['progress']>>()
   for (const annotation of annotations) {
-    if (annotationHasType(annotation, ANNOTATION_DESIGNATION, 'Designation')) {
+    if (annotationHasType(annotation, AnnotationType.Designation)) {
       const kind = kindForType(annotationDetailInt(annotation, 'DesignationType'))
       if (!kind) {
         continue
       }
-      for (const seat of asArray(annotation['affectedIds']).map(asNumber)) {
+      for (const seat of annotation.affectedIds ?? []) {
         if (isSeatId(seat)) {
           gained.set(seat, (gained.get(seat) ?? new Set()).add(kind.designationType))
         }
       }
-    } else if (annotationHasType(annotation, ANNOTATION_ABILITY_WORD_ACTIVE, 'AbilityWordActive')) {
-      const name = asArray(detailRow(annotation, 'AbilityWordName')?.['valueString'])[0]
+    } else if (annotationHasType(annotation, AnnotationType.AbilityWordActive)) {
+      const name = annotationDetail(annotation, 'AbilityWordName')?.valueString?.[0]
       const kind = SEAT_DESIGNATION_KINDS.find((candidate) => candidate.abilityWord === name)
-      const seat = asNumber(annotation['affectorId'])
+      const seat = annotation.affectorId ?? 0
       if (!kind || !isSeatId(seat)) {
         continue
       }
@@ -120,12 +112,6 @@ export function seatDesignations(
 
 function kindForType(designationType: number): SeatDesignationKind | undefined {
   return SEAT_DESIGNATION_KINDS.find((kind) => kind.designationType === designationType)
-}
-
-function detailRow(annotation: ProtoObject, key: string): ProtoObject | undefined {
-  return asArray(annotation['details'])
-    .filter(isRecord)
-    .find((row) => row['key'] === key)
 }
 
 function designationCard(kind: SeatDesignationKind, seatId: number): CardView {

@@ -1,36 +1,41 @@
-import { asArray, asNumber, isRecord } from '@engine/state/gre-records'
-import type { ProtoObject } from '@engine/wire/gre-proto'
+import {
+  AutoPassOption,
+  SettingScope,
+  SettingStatus,
+  StopType,
+  type SettingsMessage,
+} from '@engine/generated/gre'
 
 export type StepKey = string
 export type StopScope = 'self' | 'opponent'
 
-export const STOP_TYPES: Record<string, string> = {
-  upkeep: 'UpkeepStep',
-  draw: 'DrawStep',
-  main1: 'PrecombatMainPhase',
-  begincombat: 'BeginCombatStep',
-  declareattack: 'DeclareAttackersStep',
-  declareblock: 'DeclareBlockersStep',
-  firststrike: 'FirstStrikeDamageStep',
-  combatdamage: 'CombatDamageStep',
-  endcombat: 'EndCombatStep',
-  main2: 'PostcombatMainPhase',
-  end: 'EndStep_ad1f',
+export const STOP_TYPES: Record<string, StopType> = {
+  upkeep: StopType.UpkeepStep,
+  draw: StopType.DrawStep,
+  main1: StopType.PrecombatMainPhase,
+  begincombat: StopType.BeginCombatStep,
+  declareattack: StopType.DeclareAttackersStep,
+  declareblock: StopType.DeclareBlockersStep,
+  firststrike: StopType.FirstStrikeDamageStep,
+  combatdamage: StopType.CombatDamageStep,
+  endcombat: StopType.EndCombatStep,
+  main2: StopType.PostcombatMainPhase,
+  end: StopType.EndStep,
 }
 
 // StopType values are protocol identities, independent of presentation order.
 const STOP_KEYS: Record<number, string> = {
-  1: 'upkeep',
-  2: 'draw',
-  3: 'main1',
-  4: 'begincombat',
-  5: 'declareattack',
-  6: 'declareblock',
-  7: 'combatdamage',
-  8: 'endcombat',
-  9: 'main2',
-  10: 'end',
-  11: 'firststrike',
+  [StopType.UpkeepStep]: 'upkeep',
+  [StopType.DrawStep]: 'draw',
+  [StopType.PrecombatMainPhase]: 'main1',
+  [StopType.BeginCombatStep]: 'begincombat',
+  [StopType.DeclareAttackersStep]: 'declareattack',
+  [StopType.DeclareBlockersStep]: 'declareblock',
+  [StopType.CombatDamageStep]: 'combatdamage',
+  [StopType.EndCombatStep]: 'endcombat',
+  [StopType.PostcombatMainPhase]: 'main2',
+  [StopType.EndStep]: 'end',
+  [StopType.FirstStrikeDamageStep]: 'firststrike',
 }
 
 export function stepKey(phaseName: string, stepName: string): StepKey {
@@ -38,34 +43,42 @@ export function stepKey(phaseName: string, stepName: string): StepKey {
 }
 
 /** Only explicit transient stops are highlighted as player commitments. */
-export function stopsOf(settings: ProtoObject): Set<StepKey> {
+export function stopsOf(settings: SettingsMessage): Set<StepKey> {
   const stops = new Set<StepKey>()
-  for (const raw of asArray(settings['transientStops'])) {
-    if (!isRecord(raw) || asNumber(raw['status']) !== 1) {
+  for (const raw of settings.transientStops ?? []) {
+    if (raw.status !== SettingStatus.Set) {
       continue
     }
-    const key = STOP_KEYS[asNumber(raw['stopType'])]
+    const key = STOP_KEYS[raw.stopType ?? 0]
     if (!key) {
       continue
     }
-    const scope = asNumber(raw['appliesTo'])
-    if (scope === 1 || scope === 3) {
+    const scope = raw.appliesTo
+    if (scope === SettingScope.AnyPlayer || scope === SettingScope.Team) {
       stops.add(`self:${key}`)
     }
-    if (scope === 1 || scope === 2) {
+    if (scope === SettingScope.AnyPlayer || scope === SettingScope.Opponents) {
       stops.add(`opponent:${key}`)
     }
   }
   return stops
 }
 
-export function fullControlOf(settings: ProtoObject): boolean {
-  return asNumber(settings['autoPassOption']) === 7
+export function fullControlOf(settings: SettingsMessage): boolean {
+  return settings.autoPassOption === AutoPassOption.FullControl
 }
 
-export function yieldingOf(settings: ProtoObject): boolean {
+const YIELDING_OPTIONS: readonly (AutoPassOption | undefined)[] = [
+  AutoPassOption.Turn,
+  AutoPassOption.UnlessAction,
+  AutoPassOption.EndStep,
+  AutoPassOption.UnlessOpponentAction,
+  AutoPassOption.ResolveAll,
+]
+
+export function yieldingOf(settings: SettingsMessage): boolean {
   return (
-    [1, 2, 3, 5, 9].includes(asNumber(settings['autoPassOption'])) ||
-    asNumber(settings['stackAutoPassOption']) === 9
+    YIELDING_OPTIONS.includes(settings.autoPassOption) ||
+    settings.stackAutoPassOption === AutoPassOption.ResolveAll
   )
 }

@@ -5,16 +5,16 @@
  */
 import { orderCandidateView, orderContextLabel } from '@engine/state/gre-candidates'
 import type { OrderPromptView } from '@engine/state/gre-prompt-types'
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import { OrderingType, type GREToClientMessage } from '@engine/generated/gre'
 import type { PromptContext, PromptFamily } from './family'
 
-export function orderPrompt(message: ProtoObject): PromptFamily | null {
-  const raw = message['orderReq']
-  if (!isRecord(raw)) {
+export function orderPrompt(message: GREToClientMessage): PromptFamily | null {
+  const req = message.orderReq
+  if (!req) {
     return null
   }
-  const req: ProtoObject = raw
-  const ids = asArray(req['ids']).map(asNumber)
+  const ids = req.ids ?? []
+  const orderingContext = req.orderingContext ?? 0
   const offered = new Set(ids)
   let selected: number[] = []
   const valid = () =>
@@ -33,7 +33,7 @@ export function orderPrompt(message: ProtoObject): PromptFamily | null {
         const candidate = orderCandidateView(id, selected, context.tables, context.cardMeta)
         return candidate ? [candidate] : []
       }),
-      orderContextLabel: orderContextLabel(asNumber(req['orderingContext'])),
+      orderContextLabel: orderContextLabel(orderingContext),
       canSubmit: valid(),
     }
     return { ...view, instruction: orderInstruction({ ...view, waiting: context.waiting }) }
@@ -64,7 +64,9 @@ export function orderPrompt(message: ProtoObject): PromptFamily | null {
               valid()
                 ? {
                     type: 'OrderResp_097b',
-                    payload: { orderResp: { ids: [...selected], ordering: 1 } },
+                    payload: {
+                      orderResp: { ids: [...selected], ordering: OrderingType.OrderAsIndicated },
+                    },
                   }
                 : null,
             ),

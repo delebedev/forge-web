@@ -1,11 +1,16 @@
 import protobuf from 'protobufjs'
-import { ClientToMatchServiceMessageType, type GreMessageTypes } from '../generated/gre'
+import {
+  ClientToMatchServiceMessageType,
+  type ClientToGREMessage,
+  type GreMessageTypes,
+} from '../generated/gre'
 import messagesDescriptor from '../generated/messages.json' with { type: 'json' }
 
 const PACKAGE = 'wotc.mtgo.gre.external.messaging'
 
 let root: protobuf.Root | null = null
 
+/** A decoded message of a type only known at runtime: replay, diagnostics and generic dumps. */
 export type ProtoObject = Record<string, unknown>
 
 export async function greRoot(): Promise<protobuf.Root> {
@@ -75,7 +80,10 @@ export async function buildMatchWrapper(
   })
 }
 
-export async function buildGreWrapper(value: ProtoObject): Promise<Uint8Array> {
-  const payload = await encodeMessage('ClientToGREMessage', value)
+/** `type` may come from a runtime wire-name lookup, so it is a plain number here. */
+export type ClientToGREWire = Omit<ClientToGREMessage, 'type'> & { type?: number }
+
+export async function buildGreWrapper(value: ClientToGREWire): Promise<Uint8Array> {
+  const payload = await encodeMessage('ClientToGREMessage', value as ClientToGREMessage)
   return buildMatchWrapper(ClientToMatchServiceMessageType.ClientToGremessage, payload)
 }

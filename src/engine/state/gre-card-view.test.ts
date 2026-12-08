@@ -48,7 +48,7 @@ test('Vehicle inspection keeps printed stats while battlefield stats follow crea
   expect(cardsInZone(tables, ZoneType.Hand, 1, [], meta)[0]?.powerToughness).toBe('3/3')
   expect(cardsInZone(tables, ZoneType.Stack, 1, [], meta)[0]?.powerToughness).toBe('3/3')
   expect(
-    cardViewForAction({ instanceId: 100, actionType: ActionType.Cast }, tables, meta)
+    cardViewForAction({ instanceId: 100, grpId: 10, actionType: ActionType.Cast }, tables, meta)
       ?.powerToughness,
   ).toBe('3/3')
   expect(
