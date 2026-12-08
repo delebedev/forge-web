@@ -117,7 +117,7 @@ rejection; the recovery itself is the `deck-import-unresolved` event. The
 | Event                                                                                                     | Event-specific properties                                                                                                                                                                                                                    |
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `login`                                                                                                   | `method`, `success`, optional bounded `reason`                                                                                                                                                                                               |
-| `game-start`                                                                                              | `mode`, `gameType`, `match_id`, optional `format`, `deck_id`                                                                                                                                                                                 |
+| `game-start`                                                                                              | `mode`, `gameType`, `match_id`, optional `format`, `deck_id`, `auto_retry`                                                                                                                                                                   |
 | `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`, `lossReason`                                                                                                                                                                                  |
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                   |
 | `turn-milestone`                                                                                          | start fields, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                 |
@@ -145,7 +145,7 @@ Browser-local lifecycle events use the ordinary `game-*` names with
 `attempt_id` and `match_id`, `frontend_build`, `engine_build`, game type,
 format, and seed. Its bounded stages are `attempt`, `worker-online`, `initializing`,
 `runtime-ready`, `engine-ready`, `catalog-ready`, `match-started`,
-`board-ready`, `cancelled`, `left`, `retry`, and `failed`. Failures carry a
+`board-ready`, `cancelled`, `left`, `retry`, `auto-retry`, and `failed`. Failures carry a
 bounded reason, operation, failure kind, and last successful stage. A command
 deadline also carries bounded command phase, queue duration, host-timer
 lateness, and heartbeat state. These distinguish a command that failed to
@@ -203,6 +203,20 @@ challenge link (`GrePlay`), or when Draft, Sealed or a deck check would start
 the engine (a deck check still shows its generic check error). `capability` names the first missing feature (`worker`, `wasm`,
 `wasm-gc`, `decompression-stream` or `subtle-crypto`); Umami's own fields give
 the browser, OS and device.
+
+A failed start restarts once on a fresh worker and module before the player
+sees the stopped panel; meanwhile the progress panel is headed "Starting again".
+A slow download does not restart: a `download-stalled` kind, a `ceiling`
+deadline, or an `idle` deadline before `runtime-ready` goes straight to the
+panel, since a restart downloads again from zero. The first failure sends
+`auto-retry` with the same failure fields as `failed`, not `failed`, and its own
+error report. The restart keeps the attempt and match ids; every
+`browser-lifecycle` event it sends, `board-ready` and `cancelled` included,
+carries `auto_retry=1`, and its own failure gets a second error report tagged
+`auto_retry=1`. The game it starts carries `auto_retry=1` too, on `game-start`
+and the events that take its fields. So `failed` means the player saw the panel,
+each attempt has one terminal event, and `match-started` with `auto_retry=1`
+counts starts that succeeded only on the restart.
 
 Same-tab recovery starts a fresh attempt with `retry` and `reason=recovery`,
 then reports the ordinary startup, match-started and board-ready stages.

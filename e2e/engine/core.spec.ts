@@ -366,6 +366,38 @@ for (const [fault, inject] of Object.entries(START_FAULTS)) {
   })
 }
 
+test('a start that fails once restarts on a fresh worker without a click', async ({ page }) => {
+  await authenticate(page)
+  const events = await recordAnalytics(page)
+  const worker = await releaseAsset(page, 'web/engine-wasm-worker.js')
+  let armed = false
+  let blocked = 0
+  await page.context().route(`**${worker.url}`, (route) => {
+    if (armed && blocked === 0) {
+      blocked++
+      return route.abort('blockedbyclient')
+    }
+    return route.fallback()
+  })
+  await page.goto('/play/game?traffic=smoke')
+  await page.waitForLoadState('networkidle')
+  armed = true
+  await startBrowserGame(page)
+  // The player sees the start begin again, never the stopped panel.
+  await expect(page.getByRole('status').filter({ hasText: 'Starting again' })).toBeVisible({
+    timeout: 60_000,
+  })
+  await waitForBoard(page)
+  expect(blocked).toBe(1)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  const stages = (await events(true))
+    .filter((event) => event.name === 'browser-lifecycle')
+    .map((event) => ({ stage: event.data?.['stage'], autoRetry: event.data?.['auto_retry'] }))
+  expect(stages.map((event) => event.stage)).toContain('auto-retry')
+  expect(stages.map((event) => event.stage)).not.toContain('failed')
+  expect(stages.find((event) => event.stage === 'match-started')?.autoRetry).toBe(1)
+})
+
 test('background suspension survives and refresh offers a fresh local match', async ({
   page,
   browserName,

@@ -667,7 +667,15 @@ async function greStart(
       ...config,
     }
     greSession.startBrowser({ ...cfg, gameType: cfg.gameType ?? 'constructed' }, false)
-    const start = greSession.connectBrowser(greSession.config!, abort.signal)
+    const first = greSession.config!
+    // A failed first try restarts on a fresh engine; with no match view mounted, launch it here.
+    const start = greSession.connectBrowser(first, abort.signal).catch((error: unknown) => {
+      const restart = abort.signal.aborted ? null : greSession.restartOf(first)
+      if (!restart) {
+        throw error
+      }
+      return greSession.connectBrowser(restart, abort.signal)
+    })
     let timer: ReturnType<typeof setTimeout> | undefined
     let completed: boolean
     try {

@@ -240,6 +240,24 @@ test('a failed recovery names why its replay failed', () => {
   })
 })
 
+test('browser lifecycle marks an attempt on its automatic restart', () => {
+  const { events } = captureAnalytics(true)
+  const context = {
+    execution: 'browser' as const,
+    attemptId: 'attempt-1',
+    matchId: 'browser-1',
+    gameType: 'constructed' as const,
+  }
+
+  trackBrowserLifecycle('attempt', context, {})
+  trackBrowserLifecycle('match-started', { ...context, autoRetry: true }, {})
+
+  expect(events.map((event) => event.data)).toEqual([
+    expect.not.objectContaining({ auto_retry: expect.anything() }),
+    expect.objectContaining({ stage: 'match-started', auto_retry: 1 }),
+  ])
+})
+
 test('browser lifecycle carries bounded failure provenance', () => {
   const { events } = captureAnalytics(true)
 

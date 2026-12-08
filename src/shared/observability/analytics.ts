@@ -49,6 +49,8 @@ export type BrowserAnalyticsContext = {
   engineBuild?: string
   engineRuntime?: EngineRuntimeName
   seed?: number
+  /** The attempt runs its automatic restart on a fresh engine. */
+  autoRetry?: boolean
 }
 
 /** The engine runtime that ran an attempt: the WasmGC build, the only one. */
@@ -138,6 +140,7 @@ export type BrowserFailureDiagnostic = {
 type ExecutionAnalyticsContext = {
   execution?: 'browser'
   attemptId?: string
+  autoRetry?: boolean
   frontendBuild?: string
   engineBuild?: string
   engineRuntime?: EngineRuntimeName
@@ -165,6 +168,7 @@ function browserContextData(
     ...(props.engineBuild ? { engine_build: props.engineBuild } : {}),
     ...(props.engineRuntime ? { engine_runtime: props.engineRuntime } : {}),
     ...(props.seed != null ? { seed: props.seed } : {}),
+    ...(props.autoRetry ? { auto_retry: 1 } : {}),
   }
 }
 
@@ -195,6 +199,7 @@ export function trackBrowserLifecycle(
     | 'cancelled'
     | 'left'
     | 'retry'
+    | 'auto-retry'
     | 'failed',
   context: BrowserAnalyticsContext,
   detail: {

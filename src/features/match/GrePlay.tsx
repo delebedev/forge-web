@@ -483,9 +483,11 @@ export function GrePlay({
             <strong>
               {browserPhase === 'recovering'
                 ? 'Recovering browser game'
-                : initialConfig?.challengeId
-                  ? 'Preparing challenge'
-                  : 'Preparing browser game'}
+                : initialConfig?.autoRetry
+                  ? 'Starting again'
+                  : initialConfig?.challengeId
+                    ? 'Preparing challenge'
+                    : 'Preparing browser game'}
             </strong>
             <p>{waitingForBrowserState ? 'Preparing your opening hand…' : browserStatus}</p>
             {initialConfig?.challengeId && (

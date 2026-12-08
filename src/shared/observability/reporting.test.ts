@@ -135,6 +135,12 @@ Caused by: java.lang.ArithmeticException
     )
     reportBrowserFailure(error, diagnostic, context, undefined, budget)
     expect(reports).toHaveLength(1)
+    // The attempt's automatic restart reports its own failure, once.
+    const restart = { ...context, autoRetry: true }
+    reportBrowserFailure(error, diagnostic, restart, undefined, budget)
+    reportBrowserFailure(error, diagnostic, restart, undefined, budget)
+    expect(reports).toHaveLength(2)
+    expect(reports[1]!.tags['auto_retry']).toBe(1)
     expect(reports[0]!.fingerprint).toContain('java.lang.ArithmeticException')
     expect(reports[0]!.tags['runtime_loader_version']).toBe('4.3')
     expect(reports[0]!.tags['engine_runtime']).toBe('wasm')
@@ -150,6 +156,7 @@ Caused by: java.lang.ArithmeticException
     expect(reports[0]!.contexts['browser_failure_cause']).toMatchObject({
       projection: { grpId: 42, field: 'colors', value: 1 },
     })
+    // The page budget of three is spent: the restart's report counts against it.
     for (const attemptId of ['second', 'third', 'fourth']) {
       reportBrowserFailure(error, diagnostic, { ...context, attemptId }, undefined, budget)
     }

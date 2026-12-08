@@ -35,6 +35,11 @@ function sessionStore(
   return new GreSessionStore(config, factory, { store: greStore, reportFailure })
 }
 
+/** Puts the attempt on its automatic restart, so a start failure ends it in the failed panel. */
+function onRestart(session: GreSessionStore): void {
+  session.config = { ...session.config!, autoRetry: true }
+}
+
 it('keeps public browser challenges off the replay upload path', async () => {
   const upload = spyOn(greStore, 'uploadBrowserReplay')
   const session = sessionStore({
@@ -293,6 +298,7 @@ it('routes native start rejection through browser failure recovery', async () =>
       seat2Deck: '60 Mountain',
       seed: 42,
     })
+    onRestart(session)
     const failure = await session.connectBrowser(session.config!).catch((error: unknown) => error)
     expect(failure).toBeInstanceOf(Error)
     expect((failure as Error).message).toBe('Native start rejected')
@@ -542,6 +548,7 @@ it('shows Wasm module progress and reports AI expiries only on their own match',
       at: 0,
     })
     internal.browserPhase = 'preparing'
+    onRestart(session)
     for (const decision of ['attack', 'block']) {
       internal.onBrowserEvent({
         event: 'ai-timeout',
@@ -642,10 +649,13 @@ it('ends an unsupported browser attempt as failed, never as a page-exit cancel',
       },
       false,
     )
+    const attemptId = session.config!.attemptId
     session.rejectUnsupportedBrowser()
     session.rejectUnsupportedBrowser()
     globalThis.dispatchEvent(new Event('pagehide'))
-    expect(lifecycle.mock.calls.map(([stage, , detail]) => [stage, detail?.reason])).toEqual([
+    // pagehide reaches every store an earlier test file left armed; judge only this attempt.
+    const own = lifecycle.mock.calls.filter(([, context]) => context.attemptId === attemptId)
+    expect(own.map(([stage, , detail]) => [stage, detail?.reason])).toEqual([
       ['attempt', undefined],
       ['failed', 'unsupported'],
     ])
@@ -852,6 +862,7 @@ it('routes synchronous worker construction failure through browser failure recov
       seat2Deck: '60 Mountain',
       seed: 42,
     })
+    onRestart(session)
 
     expect(session.connectBrowser(session.config!)).rejects.toThrow('Worker construction failed')
     expect(session.snapshot()).toMatchObject({
@@ -881,6 +892,7 @@ it('shows a player the first line of an engine failure, and reports it whole', a
       seat2Deck: '60 Mountain',
       seed: 42,
     })
+    onRestart(session)
 
     expect(session.connectBrowser(session.config!)).rejects.toThrow(failure)
     expect(session.snapshot().browserError).toBe(
@@ -1096,7 +1108,10 @@ it('course startup and refresh retry locally with the same receipt, while comple
       )
       const first = session.config!
       if (failure === 'startup') {
-        expect(await session.connectBrowser(first).catch((error: unknown) => error)).toMatchObject({
+        onRestart(session)
+        expect(
+          await session.connectBrowser(session.config!).catch((error: unknown) => error),
+        ).toMatchObject({
           message: 'Worker unavailable',
         })
         expect(session.snapshot().browserPhase).toBe('failed')
@@ -1260,12 +1275,16 @@ it('gives every launched match its own identity, so each replay journal has one 
       expect.anything(),
     )
 
-    // A failed relaunch is reported under its own attempt.
+    // A failed relaunch restarts once, then is reported under its own attempt.
     worker.rejectStarts = true
-    expect(await session.connectBrowser(relaunch).catch((error: unknown) => error)).toBeInstanceOf(
+    expect(await session.connectBrowser(relaunch).catch((error: unknown) => error)).toMatchObject({
+      name: 'AbortError',
+    })
+    expect(session.config).toMatchObject({ attemptId: relaunch.attemptId, autoRetry: true })
+    expect(await session.connectBrowser(session.config!).catch((e: unknown) => e)).toBeInstanceOf(
       Error,
     )
-    expect(worker.starts).toEqual([matchId, relaunch.matchId!])
+    expect(worker.starts).toEqual([matchId, relaunch.matchId!, relaunch.matchId!])
     expect(session.snapshot().browserPhase).toBe('failed')
     expect(lifecycle).toHaveBeenCalledWith(
       'failed',

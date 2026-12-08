@@ -71,6 +71,11 @@ const MODULE_STAGES = new Set<BrowserFailureStage>([
   'release-ready',
 ])
 
+/** Whether a failed start stopped before the worker's runtime was ready: still loading it. */
+export function beforeRuntimeReady(stage: BrowserFailureStage | undefined): boolean {
+  return stage !== undefined && MODULE_STAGES.has(stage)
+}
+
 /** Names the startup step a failed start reached, from the engine's failure diagnostic. */
 export function startStage(
   diagnostic: Pick<BrowserFailureDiagnostic, 'operation' | 'category' | 'lastStage'>,
@@ -81,7 +86,7 @@ export function startStage(
   if (diagnostic.operation === 'worker-create' || diagnostic.operation === 'worker-load') {
     return 'worker-load'
   }
-  return MODULE_STAGES.has(diagnostic.lastStage) ? 'module-compile' : 'catalog-init'
+  return beforeRuntimeReady(diagnostic.lastStage) ? 'module-compile' : 'catalog-init'
 }
 
 /** The release's Wasm entry, or null when it has none or a malformed one. */
