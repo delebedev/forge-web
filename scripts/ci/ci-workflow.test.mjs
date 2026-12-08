@@ -191,6 +191,7 @@ test('browser jobs install Playwright browsers through the cached, bounded actio
   assert.match(cache.with.key, /steps\.version\.outputs\.version/)
   const deps = steps.find((step) => step.name === 'Install OS dependencies')
   assert.equal(deps.if, undefined)
+  assert.match(deps.run, /playwright install-deps --dry-run \$BROWSERS/)
   const download = steps.find((step) => step.name === 'Download browsers')
   assert.equal(download.if, "steps.cache.outputs.cache-hit != 'true'")
   assert.match(download.run, /for attempt in 1 2/)
@@ -214,6 +215,52 @@ test('browser jobs install Playwright browsers through the cached, bounded actio
     job.steps.some((step) => step.uses === './.github/actions/playwright-browsers'),
   )
   assert.equal(installs.length, 3)
+})
+
+test('browser OS packages install only when the image lacks a library, never for fonts alone', () => {
+  const action = YAML.parse(readFileSync('.github/actions/playwright-browsers/action.yml', 'utf8'))
+  const command = action.runs.steps.find((step) => step.name === 'Install OS dependencies').run
+  const dir = mkdtempSync(join(tmpdir(), 'ci-browser-deps-'))
+  try {
+    const log = join(dir, 'log')
+    const stub = (name, body) => {
+      writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`)
+      chmodSync(join(dir, name), 0o755)
+    }
+    // Playwright 1.58's dry-run line on a non-root runner with sudo.
+    stub(
+      'bun',
+      `if [ "$5" = --dry-run ]; then echo 'sudo -- sh -c "apt-get update&& apt-get install -y --no-install-recommends libnss3 libgbm1 fonts-unifont xfonts-scalable"'; else echo "bun $*" >> "${log}"; fi`,
+    )
+    stub('dpkg-query', `case " $INSTALLED " in *" $3 "*) printf installed ;; *) exit 1 ;; esac`)
+    stub('sudo', `echo "sudo $*" >> "${log}"`)
+    const invoke = (installed) => {
+      rmSync(log, { force: true })
+      const result = spawnSync('bash', ['-eo', 'pipefail', '-c', command], {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: `${dir}:${process.env.PATH}`,
+          BROWSERS: 'chromium',
+          INSTALLED: installed,
+        },
+      })
+      assert.equal(result.status, 0, result.stderr)
+      return { stdout: result.stdout, calls: spawnSync('cat', [log], { encoding: 'utf8' }).stdout }
+    }
+    const full = invoke('libnss3 libgbm1 fonts-unifont xfonts-scalable')
+    assert.equal(full.calls, '')
+    assert.match(full.stdout, /skipped fonts: none/)
+    const fonts = invoke('libnss3 libgbm1')
+    assert.equal(fonts.calls, '')
+    assert.match(fonts.stdout, /skipped fonts: fonts-unifont xfonts-scalable/)
+    const library = invoke('libnss3 fonts-unifont xfonts-scalable')
+    assert.match(library.stdout, /Missing browser libraries, installing: libgbm1/)
+    assert.match(library.calls, /^sudo rm -f .*microsoft-prod/m)
+    assert.match(library.calls, /^bun x --bun playwright install-deps chromium$/m)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('runtime lanes start from the built artifact while JVM checks run beside them', () => {
