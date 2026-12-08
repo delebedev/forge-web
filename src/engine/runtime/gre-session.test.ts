@@ -659,7 +659,12 @@ it('a recovery whose replay diverges ends stopped, with a fresh start that works
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
   const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(() =>
-    Promise.reject(new Error('The recovered decision differs from the saved match.')),
+    Promise.reject(
+      new recovery.BrowserRecoveryError(
+        'The recovered decision differs from the saved match.',
+        'decision-differs',
+      ),
+    ),
   )
   let engines = 0
   const session = sessionStore(null, (onEvent) => {
@@ -706,7 +711,11 @@ it('a recovery whose replay diverges ends stopped, with a fresh start that works
     })
     // A failed replay, not a start stage.
     const failedCall = lifecycle.mock.calls.find(([phase]) => phase === 'failed')!
-    expect(failedCall[2]).toMatchObject({ operation: 'recovery', kind: 'replay-error' })
+    expect(failedCall[2]).toMatchObject({
+      operation: 'recovery',
+      kind: 'replay-error',
+      recoveryReason: 'decision-differs',
+    })
     expect(failedCall[2]).not.toHaveProperty('failedStage')
     expect(await session.recoverBrowser()).toBe(false)
     expect(await session.playAgain()).toBe(true)
@@ -727,14 +736,6 @@ for (const [thrown, reason, healthy] of [
     ),
     'decision-differs',
     false,
-  ],
-  [
-    new recovery.BrowserRecoveryError(
-      'The recovered decision differs from the saved match.',
-      'decision-differs',
-    ),
-    'decision-differs',
-    true,
   ],
   [new Error('Replay setup broke'), 'other', false],
 ] as const) {

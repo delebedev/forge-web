@@ -1433,6 +1433,16 @@ it("keeps the Wasm worker's shorter mark sequence and its module path", () => {
   )
 })
 
+it('keeps a failed recovery replay operation and kind through sanitization', () => {
+  const snapshot = sanitizeBrowserFailureSnapshot({
+    runtime: 'wasm',
+    failureOperation: 'recovery',
+    failureKind: 'replay-error',
+    commands: [],
+  })
+  expect(snapshot).toMatchObject({ failureOperation: 'recovery', failureKind: 'replay-error' })
+})
+
 it('bounds and sanitizes initialization resources through repeated reporting sanitization', () => {
   const snapshot = sanitizeBrowserFailureSnapshot({
     runtime: 'unavailable',

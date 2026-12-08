@@ -269,6 +269,7 @@ export function sanitizeBrowserFailureSnapshot(value: unknown): BrowserFailureSn
       'close',
       'heartbeat',
       'match',
+      'recovery',
     ])
   }
   if (typeof value['failureKind'] === 'string') {
@@ -281,6 +282,7 @@ export function sanitizeBrowserFailureSnapshot(value: unknown): BrowserFailureSn
       'download-stalled',
       'engine-error',
       'unexpected',
+      'replay-error',
     ])
   }
   const output = value['lastOutput']
