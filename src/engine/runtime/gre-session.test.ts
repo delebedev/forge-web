@@ -728,37 +728,26 @@ it('a recovery whose replay diverges ends stopped, with a fresh start that works
   }
 })
 
-for (const [thrown, reason, healthy] of [
+for (const [thrown, reason] of [
   [
     new recovery.BrowserRecoveryError(
       'The recovered decision differs from the saved match.',
       'decision-differs',
     ),
     'decision-differs',
-    false,
   ],
-  [new Error('Replay setup broke'), 'other', false],
+  [new Error('Replay setup broke'), 'other'],
 ] as const) {
-  it(`names a failed recovery replay as recovery, not a worker load (${reason}, ${healthy ? 'healthy' : 'failed'} engine)`, async () => {
+  it(`names a failed recovery replay as recovery, not a worker load (${reason}, failed engine)`, async () => {
     const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
     const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
     const recoveryEvents = spyOn(analytics, 'trackGameRecovery')
-    let failed = !healthy
-    let emit: (event: BrowserEngineEvent) => void = () => {}
     const engine = {
       createMatch: () => Promise.reject(thrown),
       dispose: () => {},
-      diagnostics: () => ({ failed, disposed: false }),
-      // A healthy engine wraps the diagnostic and reports it back as its own error event.
-      terminateWithFailure: async (error: Error, diagnostic: BrowserFailureDiagnostic) => {
-        failed = true
-        emit({ event: 'error', data: new BrowserEngineFailure(error.message, diagnostic), at: 0 })
-      },
+      diagnostics: () => ({ failed: true, disposed: false }),
     } as unknown as BrowserEngine
-    const session = sessionStore(null, (onEvent) => {
-      emit = onEvent
-      return engine
-    })
+    const session = sessionStore(null, () => engine)
     try {
       session.startBrowser({
         gameType: 'constructed',
