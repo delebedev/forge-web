@@ -176,7 +176,8 @@ An HTTP 502 with working Tailscale usually means the local upstream stopped.
 
 Managed Playwright commands accept `FORGE_WEB_PLAYWRIGHT_FRONTEND_PORT` and
 `FORGE_WEB_PLAYWRIGHT_BACKEND_PORT` for parallel worktrees. The product suite
-also accepts `FORGE_WEB_PLAYWRIGHT_PREVIEW_PORT` for its built frontend. Choose
+also accepts `FORGE_WEB_PLAYWRIGHT_PREVIEW_PORT` for its built frontend and
+`FORGE_WEB_PLAYWRIGHT_REPORTING_PORT` for its error-report recorder. Choose
 distinct ports per active stack. Values are validated before startup, listeners
 use strict ports, and each run starts its own servers and state directory.
 

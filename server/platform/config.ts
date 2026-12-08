@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { parseDsn } from '../browser-errors.ts'
 
 export const DEV_WEB_AUTH_SECRET = 'dev-web-auth-secret'
 
@@ -136,6 +137,10 @@ function validate(web: WebSettings, artifacts: string): void {
   if (web.replayOperatorToken.trim() !== '') {
     require(web.replayOperatorToken.length >=
       32, 'web.replay_operator_token must be at least 32 characters')
+  }
+  if (web.browserErrorsDsn.trim() !== '') {
+    require(parseDsn(web.browserErrorsDsn.trim()) !==
+      null, 'web.browser_errors_dsn must be a DSN like https://<key>@<host>/<project>')
   }
   require(web.authSecret.trim() !== '', 'web.auth_secret is required (set LEYLINE_WEB_AUTH_SECRET)')
   require(web.authSecret !== DEV_WEB_AUTH_SECRET, 'web.auth_secret must not use the dev default')

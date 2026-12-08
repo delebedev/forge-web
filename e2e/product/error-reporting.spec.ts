@@ -1,12 +1,17 @@
 import { expect, test } from '@playwright/test'
 import { createServer, type Server } from 'node:http'
 
-// The suite builds the frontend with this reporting address and has the server forward to it.
-const dsn = new URL(process.env['FORGE_WEB_E2E_REPORTING_DSN'] ?? 'http://unset@127.0.0.1:1/1')
 const received: { path: string; body: string }[] = []
 let ingest: Server
+let dsn: URL
 
 test.beforeAll(async () => {
+  // The suite builds the frontend with this reporting address and has the server forward to it.
+  const configured = test.info().config.metadata['reportingDsn']
+  if (typeof configured !== 'string' || !configured) {
+    throw new Error('The suite config sets no reporting address')
+  }
+  dsn = new URL(configured)
   ingest = createServer((req, res) => {
     let body = ''
     req.on('data', (chunk: Buffer) => (body += chunk.toString()))
@@ -23,7 +28,6 @@ test.afterAll(() => new Promise<void>((resolve) => ingest.close(() => resolve())
 test('an uncaught browser error reaches the error ingest through our own origin', async ({
   page,
 }) => {
-  test.skip(!process.env['FORGE_WEB_E2E_REPORTING_DSN'], 'Runs in the product suite')
   const thirdParty: string[] = []
   page.on('request', (request) => {
     if (new URL(request.url()).port === dsn.port) {
