@@ -342,6 +342,11 @@ export class BrowserEngine implements BrowserMatchHost {
     )
   }
 
+  /** The failure that stopped this engine, with its own diagnostic; null while it runs. */
+  failureCause(): BrowserEngineFailure | null {
+    return this.failure instanceof BrowserEngineFailure ? this.failure : null
+  }
+
   diagnostics() {
     return {
       runtime: this.selection?.runtime,

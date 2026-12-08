@@ -96,7 +96,9 @@ export async function replayBrowserMatch(
       failure = new BrowserRecoveryError('The replayed match closed.', 'replayed-match-closed')
     },
     onError: () => {
-      failure = new BrowserRecoveryError('The replayed match failed.', 'other')
+      // An engine that failed reports its own failure, not a replay error.
+      failure =
+        engine.failureCause() ?? new BrowserRecoveryError('The replayed match failed.', 'other')
     },
     onBatch: (batch) => {
       if (batch.authenticated) {

@@ -3,6 +3,7 @@ import { BROWSER_STATUS, GreSessionStore } from './gre-session'
 import { parseGreMatchConfig } from './gre-match'
 import { BrowserDeckRejected, BrowserEngine, BrowserEngineFailure } from '../worker/browser-engine'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
+import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
 import type { GreStore } from './gre-store'
 import { offlineGreStore } from '../testing/offline-match'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
@@ -626,26 +627,45 @@ it('preserves the recovery timeout reason and diagnostic after abort retires the
   }
 })
 
-for (const [thrown, reason] of [
+for (const [thrown, reason, healthy] of [
   [
     new BrowserRecoveryError(
       'The recovered decision differs from the saved match.',
       'decision-differs',
     ),
     'decision-differs',
+    false,
   ],
-  [new Error('Replay setup broke'), 'other'],
+  [
+    new BrowserRecoveryError(
+      'The recovered decision differs from the saved match.',
+      'decision-differs',
+    ),
+    'decision-differs',
+    true,
+  ],
+  [new Error('Replay setup broke'), 'other', false],
 ] as const) {
-  it(`names a failed recovery replay as recovery, not a worker load (${reason})`, async () => {
+  it(`names a failed recovery replay as recovery, not a worker load (${reason}, ${healthy ? 'healthy' : 'failed'} engine)`, async () => {
     const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
     const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
     const recoveryEvents = spyOn(analytics, 'trackGameRecovery')
+    let failed = !healthy
+    let emit: (event: BrowserEngineEvent) => void = () => {}
     const engine = {
       createMatch: () => Promise.reject(thrown),
       dispose: () => {},
-      diagnostics: () => ({ failed: true, disposed: false }),
+      diagnostics: () => ({ failed, disposed: false }),
+      // A healthy engine wraps the diagnostic and reports it back as its own error event.
+      terminateWithFailure: async (error: Error, diagnostic: BrowserFailureDiagnostic) => {
+        failed = true
+        emit({ event: 'error', data: new BrowserEngineFailure(error.message, diagnostic), at: 0 })
+      },
     } as unknown as BrowserEngine
-    const session = sessionStore(null, () => engine)
+    const session = sessionStore(null, (onEvent) => {
+      emit = onEvent
+      return engine
+    })
     try {
       session.startBrowser({
         gameType: 'constructed',
