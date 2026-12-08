@@ -108,10 +108,16 @@ browser and runtime through two environment variables:
 through the device override, and forcing Wasm without a `wasm` manifest entry
 fails before any browser starts. For example,
 `FORGE_WEB_ENGINE_BROWSER=firefox FORGE_WEB_ENGINE_RUNTIME=cheerpj bun run e2e engine`.
-Without `FORGE_WEB_ENGINE_BROWSER` the journeys keep running in Chrome.
+Without `FORGE_WEB_ENGINE_BROWSER` the journeys keep running in Chrome. The
+same variable moves the Chromium suites (`auth`, `deck-import`, `forge-catalog`,
+`gre`, `product`) to that browser.
+`FORGE_WEB_ENGINE_DEVICE` (`iphone` or `ipad`; `engine:bench --device` for the
+benchmark) plays the engine journeys with that device's viewport, touch and user agent; phones and tablets
+choose CheerpJ, so pair it with `FORGE_WEB_ENGINE_RUNTIME=wasm` to try Wasm there.
+Emulation proves layout and code paths, not a device's memory or speed.
 A journey fails when its page started a worker of the other runtime than the
-one expected: the forced runtime, or Wasm when nothing is forced, the build's
-share is 100 and the release ships it. A Wasm start that falls back would
+one expected: the forced runtime; CheerpJ under `FORGE_WEB_ENGINE_DEVICE`; or
+Wasm when nothing is forced, the build's share is 100 and the release ships it. A Wasm start that falls back would
 otherwise pass on CheerpJ. Journeys that choose their own runtime or provoke the
 fallback carry the `@own-runtime` tag (`e2e/support/engine-runtime.ts`). Each
 runtime's failure journeys force their runtime, so both keep that coverage

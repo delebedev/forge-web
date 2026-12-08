@@ -7,7 +7,7 @@ const stateDir = mkdtempSync(join(tmpdir(), 'forge-web-product-smoke-'))
 let code = 1
 try {
   const proc = Bun.spawn({
-    cmd: ['node', PLAYWRIGHT_CLI, 'test', '--project=chromium', ...Bun.argv.slice(2)],
+    cmd: ['node', PLAYWRIGHT_CLI, 'test', ...Bun.argv.slice(2)],
     cwd: import.meta.dir + '/../..',
     stdout: 'inherit',
     stderr: 'inherit',

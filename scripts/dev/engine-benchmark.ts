@@ -3,6 +3,7 @@
  * start, game and memory figures.
  *
  * Usage: `bun run engine:bench [--runtime cheerpj|wasm|auto] [--browser chromium|firefox|webkit]
+ * [--device iphone|ipad]
  * [--runs 3] [--seed 20261207] [--output path.json]`. Each run is a fresh browser profile; see
  * `e2e/engine/benchmark.bench.ts` for what one run measures.
  */
@@ -23,12 +24,17 @@ const { values } = parseArgs({
   options: {
     runtime: { type: 'string', default: 'auto' },
     browser: { type: 'string', default: 'chromium' },
+    device: { type: 'string' },
     runs: { type: 'string', default: '3' },
     seed: { type: 'string', default: '20261207' },
     output: { type: 'string' },
   },
 })
-const env = { FORGE_WEB_ENGINE_RUNTIME: values.runtime, FORGE_WEB_ENGINE_BROWSER: values.browser }
+const env = {
+  FORGE_WEB_ENGINE_RUNTIME: values.runtime,
+  FORGE_WEB_ENGINE_BROWSER: values.browser,
+  FORGE_WEB_ENGINE_DEVICE: values.device,
+}
 const runtime = requestedEngineRuntime(env) ?? 'auto'
 const browser = requestedEngineBrowser(env)
 const runs = Number(values.runs)
@@ -64,6 +70,7 @@ const report = {
   schemaVersion: 1,
   recordedAt: new Date().toISOString(),
   browser,
+  device: values.device ?? null,
   requestedRuntime: runtime,
   seed: Number(values.seed),
   runs: results,
@@ -74,7 +81,9 @@ writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`)
 
 const mb = (bytes: number | null) => (bytes == null ? 'n/a' : `${(bytes / 1_048_576).toFixed(1)}`)
 const s = (ms: number) => (ms / 1000).toFixed(1)
-console.log(`\nEngine benchmark: ${browser}, runtime ${runtime}, seed ${values.seed}`)
+console.log(
+  `\nEngine benchmark: ${browser}${values.device ? ` as ${values.device}` : ''}, runtime ${runtime}, seed ${values.seed}`,
+)
 console.log(
   'run  runtime  cold s  warm s  game s  outcome  turns  gsId  frames  heap peak MB  heap after GC MB  fallbacks',
 )

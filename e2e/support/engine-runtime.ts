@@ -22,13 +22,17 @@ export function releaseShipsWasm(): boolean {
 }
 
 /**
- * The runtime every engine worker of a journey must run: the forced one, or Wasm when the build
- * runs it for every desktop browser and the release ships it. Null when either may run.
+ * The runtime every engine worker of a journey must run: the forced one; CheerpJ on an emulated
+ * phone or tablet (`FORGE_WEB_ENGINE_DEVICE`), which the build keeps on CheerpJ; or Wasm when the
+ * build runs it for every desktop browser and the release ships it. Null when either may run.
  */
 export function expectedEngineRuntime(): EngineRuntime | null {
   const forced = requestedEngineRuntime()
   if (forced) {
     return forced
+  }
+  if (process.env['FORGE_WEB_ENGINE_DEVICE']) {
+    return 'cheerpj'
   }
   return ENGINE_WASM_SHARE === 100 && releaseShipsWasm() ? 'wasm' : null
 }

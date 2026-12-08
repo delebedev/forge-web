@@ -6,6 +6,8 @@
  *   benchmark use Playwright's Chromium, while the engine journeys keep running in Chrome
  *   (`engineProject` in `playwright.config.ts`).
  * - `FORGE_WEB_ENGINE_RUNTIME`: `cheerpj`, `wasm`, or `auto`/unset for the build's own choice.
+ * - `FORGE_WEB_ENGINE_DEVICE` (engine journeys only; `engine:bench --device` sets it):
+ *   `iphone` or `ipad` emulates that device (`engineDevice` in `playwright.config.ts`).
  *
  * A forced runtime goes through the product's device override, so a run exercises the same
  * selection path a tester's override does. Forcing a runtime the release does not ship fails
