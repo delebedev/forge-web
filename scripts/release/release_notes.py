@@ -381,7 +381,8 @@ def main():
     args = parser.parse_args()
     if args.command == 'draft':
         deployment = json.loads(args.deployment.read_text())
-        if set(deployment) != {'frontend', 'backend', 'run_id', 'deployed_at', 'kind'}:
+        required = {'frontend', 'backend', 'run_id', 'deployed_at', 'kind'}
+        if not required <= set(deployment) <= required | {'wasm_share'}:
             raise ValueError('Unexpected deployment fields')
         draft(deployment, args.output.resolve(), args.base, args.reuse_existing)
     elif args.command == 'feed':

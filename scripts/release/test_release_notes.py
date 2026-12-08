@@ -222,6 +222,22 @@ class ReleaseNotesTest(unittest.TestCase):
         with patch.object(notes, 'api', return_value={'object': {'sha': 'b' * 40}}), self.assertRaises(ValueError):
             notes.ensure_tag('deploy-9', sha)
 
+    def test_draft_accepts_the_published_wasm_share_and_rejects_unknown_fields(self):
+        deployment = {'frontend': 'a'*40, 'backend': 'a'*40, 'run_id': 60, 'kind': 'full',
+                      'deployed_at': '2026-12-07T15:04:00Z', 'wasm_share': 30}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'deployment.json'
+            for fields, accepted in ((deployment, True), ({**deployment, 'extra': 1}, False)):
+                path.write_text(notes.json.dumps(fields))
+                argv = ['release_notes.py', 'draft', '--deployment', str(path), '--output', tmp]
+                with patch('sys.argv', argv), patch.object(notes, 'draft') as draft:
+                    if accepted:
+                        notes.main()
+                        draft.assert_called_once()
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'Unexpected deployment fields'):
+                            notes.main()
+
 
 if __name__ == '__main__':
     unittest.main()
