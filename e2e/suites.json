@@ -9,11 +9,7 @@
     "e2e/product/limited-course.spec.ts",
     "e2e/product/product-smoke.spec.ts",
     "e2e/product/react-challenge.spec.ts",
-    "e2e/product/whats-new.spec.ts",
-    "e2e/engine/core.spec.ts",
-    "e2e/engine/demo.spec.ts",
-    "e2e/engine/diagnostics.spec.ts",
-    "e2e/engine/emblems.spec.ts"
+    "e2e/product/whats-new.spec.ts"
   ],
   "gre": [
     "e2e/match/gre-play.spec.ts",
@@ -56,5 +52,11 @@
     "e2e/match/gre-static-choice-transport.spec.ts",
     "e2e/match/match-route.spec.ts",
     "e2e/product/course-result.spec.ts"
+  ],
+  "engine": [
+    "e2e/engine/core.spec.ts",
+    "e2e/engine/demo.spec.ts",
+    "e2e/engine/diagnostics.spec.ts",
+    "e2e/engine/emblems.spec.ts"
   ]
 }

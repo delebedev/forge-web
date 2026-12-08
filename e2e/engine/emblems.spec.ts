@@ -2,9 +2,6 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { authenticateShell, expect, test } from '../support/gre-test'
 import { loadAcceptanceSuite, runGreAcceptanceSteps } from '../support/gre-acceptance'
 
-// Product-suite budget for one browser game start and play; the suite's default is 60 s.
-test.describe.configure({ timeout: 300_000 })
-
 const effect = 'Whenever a creature dies, target opponent loses 1 life and you gain 1 life.'
 
 test(`emblem persists, inspects and resolves after its creator dies`, async ({ page }, info) => {

@@ -81,7 +81,7 @@ same variable moves the Chromium suites (`auth`, `deck-import`, `forge-catalog`,
 `engine:bench --device` for the benchmark) plays the engine journeys with that
 device's viewport, touch and user agent.
 Emulation proves layout and code paths, not a device's memory or speed.
-In CI the engine journeys run in Chromium only, in the product suite (`docs/ci.md`);
+In CI the engine journeys run in Chromium only, in the `Engine` lanes (`docs/ci.md`);
 `docs/local-iteration.md` describes the benchmark.
 
 ### Wasm worker contract

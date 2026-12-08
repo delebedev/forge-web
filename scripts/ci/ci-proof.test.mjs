@@ -82,6 +82,7 @@ test('gate rejects failures and unintended skips including Browser Local', () =>
       'browser-runtime',
       'browser-runtime-test',
       'runtime',
+      'engine',
       'browser-local',
     ].map((job) => [job, { result: 'success' }]),
   )
@@ -110,18 +111,37 @@ test('gate fails a full-scope pull request without the parity label and names th
       { result: 'success' },
     ]),
   )
-  // The job runs the JVM checks on every push; only its parity step needs the label.
-  const unlabelled = { ...needs, 'browser-runtime-test': { result: 'success' } }
+  // The checks job runs on every push and only its parity step needs the label; the engine job skips.
+  const unlabelled = {
+    ...needs,
+    'browser-runtime-test': { result: 'success' },
+    engine: { result: 'skipped' },
+  }
+  const labelled = { ...unlabelled, engine: { result: 'success' } }
   assert.throws(
     () => assertGate(unlabelled, false, 'full', 'pr', false),
-    /^Error: Wasm parity gate not run: add the ci:extended label/,
+    /^Error: Wasm parity gate and engine journeys not run: add the ci:extended label/,
+  )
+  // A skipped engine job passes only without the label, and a failed one fails the labelled run.
+  assert.throws(
+    () => assertGate(unlabelled, false, 'full', 'pr', true),
+    /engine: expected success, got skipped/,
+  )
+  assert.throws(
+    () => assertGate({ ...labelled, engine: { result: 'failure' } }, false, 'full', 'pr', true),
+    /engine: expected success, got failure/,
+  )
+  // An engine job that ran without the label means the classifier and the job disagree.
+  assert.throws(
+    () => assertGate(labelled, false, 'full', 'pr', false),
+    /engine: expected skipped, got success/,
   )
   // A failed job is still reported before the missing label.
   assert.throws(
     () => assertGate({ ...unlabelled, runtime: { result: 'failure' } }, false, 'full', 'pr', false),
     /runtime: expected success, got failure/,
   )
-  assertGate(unlabelled, false, 'full', 'pr', true)
+  assertGate(labelled, false, 'full', 'pr', true)
   // Light scope never builds the runtime, so it needs no label.
   const light = Object.fromEntries(
     Object.keys(unlabelled).map((job) => [
