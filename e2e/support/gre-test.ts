@@ -4,6 +4,7 @@ import {
   type Browser,
   type BrowserContext,
   type BrowserContextOptions,
+  type ConsoleMessage,
   type Page,
   type TestInfo,
 } from '@playwright/test'
@@ -128,6 +129,17 @@ export const test = base.extend<{ gre: GreHarness }, WorkerFixtures>({
         }
       }, 'forgeweb:telemetry:test')
     }
+    // A document load the test did not ask for destroys the context its helpers evaluate
+    // in; the record names when it came and what the dev server told the page first.
+    const pageEvents: string[] = []
+    const onLoad = () => pageEvents.push(`${new Date().toISOString()} load ${shared.url()}`)
+    const onConsole = (message: ConsoleMessage) => {
+      if (message.text().startsWith('[vite]')) {
+        pageEvents.push(`${new Date().toISOString()} ${message.text()}`)
+      }
+    }
+    shared.on('load', onLoad)
+    shared.on('console', onConsole)
     const emitter = shared as unknown as Emitter
     const listeners = new Map(TEST_EVENTS.map((event) => [event, emitter.listeners(event)]))
     const addInitScript = shared.addInitScript.bind(shared)
@@ -141,6 +153,14 @@ export const test = base.extend<{ gre: GreHarness }, WorkerFixtures>({
     try {
       await use(shared)
     } finally {
+      shared.off('load', onLoad)
+      shared.off('console', onConsole)
+      if (testInfo.status !== testInfo.expectedStatus && pageEvents.length > 0) {
+        await testInfo.attach('page-loads', {
+          body: pageEvents.join('\n'),
+          contentType: 'text/plain',
+        })
+      }
       shared.addInitScript = addInitScript
       await shared.unrouteAll({ behavior: 'ignoreErrors' })
       for (const [event, before] of listeners) {
