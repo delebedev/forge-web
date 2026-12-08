@@ -244,7 +244,8 @@ preserve launcher permissions. Product/GRE jobs launch the server binary directl
 with isolated suite state, without Java, Gradle or Kotlin daemons.
 The product built-page checks reuse the tested UI bundle instead of rebuilding.
 
-Product browser tests wait for the Java 17 artifact but not for its JVM checks.
+Product browser tests wait for the Java 17 artifact and its JVM checks, not for
+the Wasm parity gate.
 The source and builder jobs run independently; failed source checks prevent all
 engine-backed browser work. Conservative path classification stays in place.
 
