@@ -318,10 +318,10 @@ test('a runtime fallback names both runtimes, the failed stage and bounded failu
   expect(events[1]!.data).not.toHaveProperty('attempt_id')
 })
 
-test('a runtime selection names the runtime, its reason and the share, never the bucket', () => {
+test('a runtime selection names the runtime, its reason, the share and the device class, never the bucket', () => {
   const { events } = captureAnalytics(true)
   trackEngineRuntimeSelected(
-    { runtime: 'cheerpj', reason: 'holdback', wasmShare: 30 },
+    { runtime: 'cheerpj', reason: 'holdback', wasmShare: 30, device: 'mobile' },
     {
       execution: 'browser',
       attemptId: 'attempt-1',
@@ -330,7 +330,12 @@ test('a runtime selection names the runtime, its reason and the share, never the
       engineRuntime: 'wasm',
     },
   )
-  trackEngineRuntimeSelected({ runtime: 'wasm', reason: 'rollout', wasmShare: 30 })
+  trackEngineRuntimeSelected({
+    runtime: 'wasm',
+    reason: 'rollout',
+    wasmShare: 30,
+    device: 'desktop',
+  })
 
   expect(events.map(({ name }) => name)).toEqual([
     'engine-runtime-selected',
@@ -343,11 +348,13 @@ test('a runtime selection names the runtime, its reason and the share, never the
     engine_runtime: 'cheerpj',
     reason: 'holdback',
     wasm_share: 30,
+    device_class: 'mobile',
   })
   expect(events[1]!.data).toMatchObject({
     engine_runtime: 'wasm',
     reason: 'rollout',
     wasm_share: 30,
+    device_class: 'desktop',
   })
   // An engine outside a game sends no attempt context.
   expect(events[1]!.data).not.toHaveProperty('attempt_id')

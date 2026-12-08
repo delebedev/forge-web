@@ -249,8 +249,9 @@ export function trackBrowserLifecycle(
 export function trackEngineRuntimeSelected(
   selected: {
     runtime: EngineRuntimeName
-    reason: 'forced' | 'rollout' | 'holdback' | 'mobile' | 'unsupported' | 'no-entry' | 'fallback'
+    reason: 'forced' | 'rollout' | 'holdback' | 'unsupported' | 'no-entry' | 'fallback'
     wasmShare: number
+    device: 'desktop' | 'mobile'
   },
   context?: BrowserAnalyticsContext | null,
 ): void {
@@ -259,6 +260,7 @@ export function trackEngineRuntimeSelected(
     engine_runtime: selected.runtime,
     reason: selected.reason,
     wasm_share: selected.wasmShare,
+    device_class: selected.device,
   })
 }
 

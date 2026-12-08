@@ -380,8 +380,7 @@ for (const [fault, inject] of Object.entries(WASM_FAULTS)) {
 
   test(`Wasm default: ${fault} falls back to CheerpJ`, { tag: OWN_RUNTIME }, async ({ page }) => {
     test.skip(!releaseShipsWasm(), 'The release has no Wasm runtime')
-    test.skip(ENGINE_WASM_SHARE !== 100, 'The build does not run Wasm for every desktop browser')
-    test.skip(!!process.env['FORGE_WEB_ENGINE_DEVICE'], 'Phones and tablets do not try Wasm')
+    test.skip(ENGINE_WASM_SHARE !== 100, 'The build does not run Wasm for every browser')
     await authenticate(page)
     await useDefaultEngineRuntime(page)
     const events = await recordAnalytics(page)

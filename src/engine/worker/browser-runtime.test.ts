@@ -105,6 +105,7 @@ describe('engine runtime selection', () => {
       forced: false,
       reason: 'no-entry',
       wasmShare: 100,
+      device: 'desktop',
       initializationTimeoutMs: 180_000,
       entry: { worker: 'web/engine-worker.js', startupAssets: release('none').startupAssets },
     })
@@ -166,16 +167,39 @@ describe('engine runtime selection', () => {
     expect(draws).toBe(1)
   })
 
-  it('runs CheerpJ on phones and tablets at any share and bucket', () => {
-    for (const share of [30, 100]) {
-      expect(policy({ share, desktop: false, bucket: () => 0 }).select(release())).toMatchObject({
+  it('phones and tablets follow the share', () => {
+    for (const desktop of [true, false]) {
+      const device = desktop ? 'desktop' : 'mobile'
+      expect(policy({ share: 30, desktop, bucket: () => 29 }).select(release())).toMatchObject({
+        runtime: 'wasm',
+        reason: 'rollout',
+        device,
+      })
+      expect(policy({ share: 30, desktop, bucket: () => 30 }).select(release())).toMatchObject({
         runtime: 'cheerpj',
-        reason: 'mobile',
+        reason: 'holdback',
+        device,
+      })
+      expect(policy({ share: 100, desktop }).select(release())).toMatchObject({
+        runtime: 'wasm',
+        device,
+      })
+      expect(policy({ share: 0, desktop, bucket: () => 0 }).select(release())).toMatchObject({
+        runtime: 'cheerpj',
+        reason: 'holdback',
+        device,
+      })
+      expect(policy({ share: 30, desktop, bucket: () => null }).select(release()).reason).toBe(
+        'holdback',
+      )
+      expect(policy({ desktop, capable: false }).select(release())).toMatchObject({
+        reason: 'unsupported',
+        device,
       })
     }
   })
 
-  it('lets a forced runtime beat the share and the device rule', () => {
+  it('lets a forced runtime beat the share and the capability check', () => {
     expect(policy({ share: 0, desktop: false, forced: 'wasm' }).select(release())).toMatchObject({
       runtime: 'wasm',
       forced: true,
@@ -475,9 +499,9 @@ describe('engine runtime fallback', () => {
     expect(
       events.filter((event) => event.event === 'runtime-selected').map((event) => event.data),
     ).toEqual([
-      { runtime: 'wasm', reason: 'rollout', wasmShare: 100 },
-      { runtime: 'wasm', reason: 'rollout', wasmShare: 100 },
-      { runtime: 'cheerpj', reason: 'fallback', wasmShare: 100 },
+      { runtime: 'wasm', reason: 'rollout', wasmShare: 100, device: 'desktop' },
+      { runtime: 'wasm', reason: 'rollout', wasmShare: 100, device: 'desktop' },
+      { runtime: 'cheerpj', reason: 'fallback', wasmShare: 100, device: 'desktop' },
     ])
     engine.dispose()
   })

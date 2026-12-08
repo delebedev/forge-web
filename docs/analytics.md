@@ -193,11 +193,16 @@ context.
 `engine-runtime-selected` is sent as each engine worker starts. It carries
 `engine_runtime`, `wasm_share` (the build's Wasm share) and `reason`: `forced`
 (the internal override), `rollout` (unforced Wasm), `holdback` (outside the Wasm
-share), `mobile` (a phone or tablet), `unsupported` (no WasmGC), `no-entry` (the
-release has no Wasm entry) or `fallback` (CheerpJ after a Wasm failure in this
-page session), with the attempt context when a game was starting. The rollout
-bucket is never sent. `rollout` against `holdback` within one release compares
-the Wasm and CheerpJ cohorts of desktop browsers.
+share), `unsupported` (no WasmGC), `no-entry` (the release has no Wasm entry)
+or `fallback` (CheerpJ after a Wasm failure in this page session), with the
+attempt context when a game was starting. `device_class` is `desktop` or
+`mobile` (a phone or tablet, by the rule in `browser-engine/README.md`); it is
+reported only, since phones and tablets follow the same share. Releases before
+that change sent `reason` `mobile` for every unforced phone or tablet that
+could run Wasm, and no `device_class`. The rollout bucket is never sent.
+`rollout` against `holdback` within one release compares the Wasm and CheerpJ
+cohorts; split them by `device_class` to compare phones and tablets with
+desktops.
 
 `engine-runtime-fallback` records that Wasm failed and the page session now
 runs CheerpJ. It carries `from_runtime`, `to_runtime`, bounded `failed_stage`

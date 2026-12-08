@@ -23,6 +23,7 @@ import {
   ENGINE_RUNTIMES,
   engineRuntimePolicy,
   fallbackStage,
+  type EngineDeviceClass,
   type EngineFallbackStage,
   type EngineRuntime,
   type EngineRuntimePolicy,
@@ -145,6 +146,7 @@ export type EngineRuntimeSelected = {
   runtime: EngineRuntime
   reason: EngineRuntimeReason
   wasmShare: number
+  device: EngineDeviceClass
 }
 
 /**
@@ -503,6 +505,7 @@ export class BrowserEngine implements BrowserMatchHost {
       runtime: selection.runtime,
       reason: selection.reason,
       wasmShare: selection.wasmShare,
+      device: selection.device,
     }
     this.onEvent({ event: 'runtime-selected', data: selected, at: performance.now() })
     this.workerReady = false

@@ -29,8 +29,9 @@ owned by the deployment runbook.
 
 ### Wasm share
 
-A published release runs the engine on Wasm for a share of desktop browsers and
-on CheerpJ for the rest (`browser-engine/README.md` explains the selection).
+A published release runs the engine on Wasm for a share of browsers, phones and
+tablets included, and on CheerpJ for the rest (`browser-engine/README.md`
+explains the selection).
 The publish job sets `VITE_ENGINE_WASM_SHARE` from the repository variable
 `FORGE_WEB_WASM_SHARE`, or 30 when the variable is unset. The **Check Wasm
 share** step fails the run before any build unless the value is an integer from
