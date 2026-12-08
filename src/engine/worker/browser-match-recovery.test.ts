@@ -44,7 +44,7 @@ async function frame(messages: ProtoObject[]) {
 async function fixture(
   diverge = false,
   wrongBoard = false,
-  resync: 'full' | 'diff' | 'no-connect' | 'split' = 'full',
+  resync: 'full' | 'diff' | 'no-connect' | 'split' | 'skipped-id' = 'full',
   trailing = false,
   pending: 'actions' | 'optional' = 'actions',
 ) {
@@ -80,7 +80,8 @@ async function fixture(
     { type: 1, gameStateId: 10, gameStateMessage: { type: 2, gameStateId: 10, update: 1 } },
   ])
   const answered = trailing ? 10 : 9
-  const next = answered + 1
+  // The resync's state id follows the saved match's, unless the fixture skips one.
+  const next = answered + (resync === 'skipped-id' ? 2 : 1)
   const response = await buildGreWrapper({
     type: 15,
     gameStateId: 3,
@@ -265,8 +266,8 @@ it('rejects a changed board even when legal choices match', async () => {
   }
 })
 
-it('requires a connection resync and full state before enabling choices', async () => {
-  for (const resync of ['diff', 'no-connect'] as const) {
+it('requires a connection resync, full state and the next state id before enabling choices', async () => {
+  for (const resync of ['diff', 'no-connect', 'skipped-id'] as const) {
     const f = await fixture(false, false, resync)
     await expectFailure(
       replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),

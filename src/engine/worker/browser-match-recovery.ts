@@ -181,23 +181,23 @@ export async function replayBrowserMatch(
       Object.entries(message).filter(([field]) => field !== 'gameStateId' && field !== 'msgId'),
     )
   // ponytail: the final decision verifies continuity; hidden state needs an engine checksum.
-  const reason: BrowserRecoveryReason | null = !full
-    ? 'resync-differs'
-    : !request || JSON.stringify(decision(request)) !== JSON.stringify(decision(target))
-      ? 'decision-differs'
-      : full.gameStateId !== request.gameStateId ||
-          request.gameStateId !==
-            expected.reduce((latest, message) => Math.max(latest, message.gameStateId ?? 0), 0) + 1
-        ? 'resync-differs'
-        : stateFingerprint(expected) !==
-            stateFingerprint(batches.flatMap((batch) => batch.messages))
-          ? 'state-differs'
-          : null
-  if (reason || !request) {
-    throw new BrowserRecoveryError(
-      'The recovered decision differs from the saved match.',
-      reason ?? 'decision-differs',
-    )
+  const differs = (reason: BrowserRecoveryReason) =>
+    new BrowserRecoveryError('The recovered decision differs from the saved match.', reason)
+  if (!full) {
+    throw differs('resync-differs')
+  }
+  if (!request || JSON.stringify(decision(request)) !== JSON.stringify(decision(target))) {
+    throw differs('decision-differs')
+  }
+  const savedState = expected.reduce(
+    (latest, message) => Math.max(latest, message.gameStateId ?? 0),
+    0,
+  )
+  if (full.gameStateId !== request.gameStateId || request.gameStateId !== savedState + 1) {
+    throw differs('resync-differs')
+  }
+  if (stateFingerprint(expected) !== stateFingerprint(batches.flatMap((batch) => batch.messages))) {
+    throw differs('state-differs')
   }
   return { collector, batches, request }
 }
