@@ -240,6 +240,8 @@ test('browser lifecycle carries bounded failure provenance', () => {
       kind: 'timeout',
       lastStage: 'catalog-ready',
       commandPhase: 'execution',
+      commandDeadline: 'ceiling',
+      downloadedBytes: 4096,
       queueDurationMs: 17,
       timerLatenessMs: 2,
       heartbeatState: 'responsive',
@@ -257,6 +259,8 @@ test('browser lifecycle carries bounded failure provenance', () => {
     kind: 'timeout',
     last_stage: 'catalog-ready',
     command_phase: 'execution',
+    command_deadline: 'ceiling',
+    downloaded_bytes: 4096,
     command_queue_ms: 17,
     command_timer_lateness_ms: 2,
     heartbeat_state: 'responsive',
@@ -275,6 +279,8 @@ test('a runtime fallback names both runtimes, the failed stage and bounded failu
       operation: 'initialize' as const,
       kind: 'command-error' as const,
       lastStage: 'worker-online' as const,
+      commandDeadline: 'idle' as const,
+      downloadedBytes: 0,
     },
   })
 
@@ -305,6 +311,8 @@ test('a runtime fallback names both runtimes, the failed stage and bounded failu
     kind: 'command-error',
     last_stage: 'worker-online',
     exception: 'TypeError',
+    command_deadline: 'idle',
+    downloaded_bytes: 0,
   })
   expect(JSON.stringify(events)).not.toContain('module failed')
   expect(events[1]!.data).not.toHaveProperty('attempt_id')

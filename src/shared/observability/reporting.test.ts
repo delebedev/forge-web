@@ -105,6 +105,8 @@ Caused by: java.lang.ArithmeticException
       operation: 'send',
       kind: 'engine-error',
       lastStage: 'match-started',
+      commandDeadline: 'idle',
+      downloadedBytes: 2048,
       snapshot: { runtime: 'available', runtimeVersion: '4.3', commands: [] },
     } satisfies BrowserFailureDiagnostic
     const context = {
@@ -140,6 +142,8 @@ Caused by: java.lang.ArithmeticException
       replay_ack_seq: 7,
       replay_failure: 'http',
       replay_http_status: 503,
+      command_deadline: 'idle',
+      downloaded_bytes: 2048,
     })
     expect(reports[0]!.contexts['browser_failure_cause']).toMatchObject({
       projection: { grpId: 42, field: 'colors', value: 1 },

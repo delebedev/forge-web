@@ -44,11 +44,16 @@ function errorText(error) {
 
 function noteDownloaded(byteLength) {
   downloadedBytes += byteLength
-  const now = performance.now()
-  if (now - progressReportedAt >= PROGRESS_INTERVAL_MS) {
-    progressReportedAt = now
-    postMessage({ event: 'download-progress', data: { bytes: downloadedBytes }, at: now })
+  if (performance.now() - progressReportedAt >= PROGRESS_INTERVAL_MS) {
+    reportDownloaded()
   }
+}
+
+/** Posts the byte total now, so a finished download's last bytes reach the host unthrottled. */
+function reportDownloaded() {
+  const now = performance.now()
+  progressReportedAt = now
+  postMessage({ event: 'download-progress', data: { bytes: downloadedBytes }, at: now })
 }
 
 /** Responses the Response constructor cannot rebuild pass through unchanged. */
@@ -93,6 +98,7 @@ async function countedFetch(input, init) {
       try {
         const { done, value } = await reader.read()
         if (done) {
+          reportDownloaded()
           finish()
           controller.close()
         } else {

@@ -792,9 +792,14 @@ describe('BrowserEngine', () => {
     let failure: unknown = null
     void launch.then((value) => (failure = value))
     let bytes = 0
+    let lastAccepted = 0
     while (!failure && Date.now() - startedAt < 300) {
       await new Promise((resolve) => setTimeout(resolve, 10))
+      if (failure || engine.diagnostics().failed) {
+        break
+      }
       bytes += 1000
+      lastAccepted = bytes
       worker.emit({ event: 'download-progress', data: { bytes }, at: 0 })
     }
     expect((failure as Error).message).toContain('timed out')
@@ -802,8 +807,27 @@ describe('BrowserEngine', () => {
     expect(Date.now() - startedAt).toBeGreaterThanOrEqual(80)
     const { diagnostic } = failure as BrowserEngineFailure
     expect(diagnostic.commandDeadline).toBe('ceiling')
-    expect(diagnostic.downloadedBytes).toBeGreaterThan(0)
-    expect(diagnostic.downloadedBytes! % 1000).toBe(0)
+    expect(lastAccepted).toBeGreaterThan(1000)
+    expect(diagnostic.downloadedBytes).toBe(lastAccepted)
+    engine.dispose()
+  })
+
+  it('reports a download that stops before the ceiling as an idle timeout with its bytes', async () => {
+    const worker = new FakeWorker()
+    worker.respond = false
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      { initializationTimeoutMs: 40 },
+    )
+    const launch = engine.createMatch('a', 'b', 42).catch((error: unknown) => error)
+    for (const bytes of [1000, 2000]) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      worker.emit({ event: 'download-progress', data: { bytes }, at: 0 })
+    }
+    const { diagnostic } = (await launch) as BrowserEngineFailure
+    expect(diagnostic.commandDeadline).toBe('idle')
+    expect(diagnostic.downloadedBytes).toBe(2000)
     engine.dispose()
   })
 
@@ -839,6 +863,25 @@ describe('BrowserEngine', () => {
     tracker.downloadProgress()
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(timeouts).toBe(0)
+    tracker.rejectAll(new Error('done'))
+  })
+
+  it('labels a send idle when game progress re-armed it after download progress', async () => {
+    const deadlines: string[] = []
+    const tracker = new BrowserCommandTracker({
+      timeoutFor: () => 30,
+      ceilingFor: () => 50,
+      onTimeout: ({ deadline }) => deadlines.push(deadline),
+    })
+    const { id, promise } = tracker.enqueue('send')
+    void promise.catch(() => undefined)
+    tracker.started(id, 0)
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    tracker.downloadProgress()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    tracker.progress()
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(deadlines).toEqual(['idle'])
     tracker.rejectAll(new Error('done'))
   })
 
