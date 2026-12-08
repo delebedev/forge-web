@@ -321,16 +321,18 @@ val wasmParity: SourceSet by sourceSets.creating {
 val wasmParityClassPath = wasmParity.output + sourceSets.main.get().output + leylineHarness + wasmProgram
 val wasmParityRoot = layout.buildDirectory.dir("wasm-parity")
 
-val wasmParityRecord by tasks.registering(JavaExec::class) {
-    description = "Plays the parity games on the JVM through BrowserRuntime and records frames and client messages."
+// Records the parity games on the JVM into wasm-parity/<dir>. Two recordings of one matrix are the wide run's
+// control: a game whose JVM recordings differ is the JVM's own nondeterminism, not a module fault.
+fun JavaExec.wasmParityRecording(dir: String) {
     classpath = wasmParityClassPath
     mainClass.set("forge.web.wasm.parity.WasmParityKt")
-    val out = wasmParityRoot.map { it.dir("jvm") }
+    val out = wasmParityRoot.map { it.dir(dir) }
     args(
         "record",
         repository.dir("public/browser-engine/catalog").asFile.absolutePath,
         repository.dir("leyline/data/decks").asFile.absolutePath,
-        // -PwasmParityGames=<file> runs another matrix, for iteration.
+        // -PwasmParityGames=<file> runs another matrix: for iteration, or a wide matrix
+        // (scripts/engine/wasm-parity-matrix.ts).
         providers
             .gradleProperty("wasmParityGames")
             .map { file(it).absolutePath }
@@ -342,10 +344,17 @@ val wasmParityRecord by tasks.registering(JavaExec::class) {
         repository.dir("public/challenges").asFile.absolutePath,
         repository.dir("leyline/data/puzzles").asFile.absolutePath,
     )
+    // -PwasmParityKeepGoing=true skips a game the JVM cannot start or finish instead of failing; for wide matrices.
+    systemProperty("wasmParity.keepGoing", providers.gradleProperty("wasmParityKeepGoing").getOrElse("false"))
     maxHeapSize = "2g"
     // It reads the catalog manifest's index and card-name entries, which catalogIndex writes when both run.
     mustRunAfter("catalogIndex")
     doFirst { out.get().asFile.deleteRecursively() }
+}
+
+val wasmParityRecord by tasks.registering(JavaExec::class) {
+    description = "Plays the parity games on the JVM through BrowserRuntime and records frames and client messages."
+    wasmParityRecording("jvm")
 }
 
 val wasmParityReplay by tasks.registering(Exec::class) {
@@ -371,5 +380,30 @@ tasks.register<JavaExec>("wasmParity") {
     dependsOn(wasmParityReplay)
     classpath = wasmParityClassPath
     mainClass.set("forge.web.wasm.parity.WasmParityKt")
-    args("compare", wasmParityRoot.get().dir("jvm").asFile.absolutePath, wasmParityRoot.get().dir("wasm").asFile.absolutePath)
+    args(
+        "compare",
+        wasmParityRoot.get().dir("jvm").asFile.absolutePath,
+        wasmParityRoot.get().dir("wasm").asFile.absolutePath,
+        wasmParityRoot.get().file("verdicts.tsv").asFile.absolutePath,
+    )
+}
+
+val wasmParityControlRecord by tasks.registering(JavaExec::class) {
+    description = "Records the parity games on the JVM a second time, for the JVM-to-JVM control."
+    wasmParityRecording("jvm-control")
+    mustRunAfter(wasmParityRecord)
+}
+
+tasks.register<JavaExec>("wasmParityControl") {
+    description = "Compares two JVM recordings of the parity matrix: games that differ are the JVM's own nondeterminism."
+    dependsOn(wasmParityRecord, wasmParityControlRecord)
+    mustRunAfter("wasmParity")
+    classpath = wasmParityClassPath
+    mainClass.set("forge.web.wasm.parity.WasmParityKt")
+    args(
+        "compare",
+        wasmParityRoot.get().dir("jvm").asFile.absolutePath,
+        wasmParityRoot.get().dir("jvm-control").asFile.absolutePath,
+        wasmParityRoot.get().file("control-verdicts.tsv").asFile.absolutePath,
+    )
 }

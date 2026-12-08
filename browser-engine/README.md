@@ -309,7 +309,22 @@ removing card rules.
 bun run engine:wasm                          # build/wasm/: module, gzip copy, loader
 bun run engine:wasm-play -- --ai-limit 600   # one AI-vs-AI game through the exports, in Node
 bun run engine:wasm-parity                   # the parity gate: the module must play as the JVM does
+bun run engine:wasm-parity-wide -- --seed 2  # the wide run: seeded games from every deck and puzzle, local or nightly
 ```
+
+The wide run widens the gate's games rather than its checks. Most module faults
+so far were a class-library or compiled path that only some game reaches, so it
+draws seeded AI-vs-AI and scripted-seat games over every deck, plus puzzles
+played to the end (`scripts/engine/wasm-parity-matrix.ts`; the same seed writes
+the same matrix), and runs the parity gate on them with
+`-PwasmParityKeepGoing=true`, which skips a game the JVM itself cannot start or
+finish (`jvm/skipped.tsv`). It also records the matrix on the JVM a second time
+(`wasmParityControl`): a game whose two JVM recordings differ is the JVM's own
+nondeterminism and proves nothing about the module. The report,
+`build/wasm-parity/wide.md`, sorts each game into `pass`, `module` (the JVM
+played it the same twice and the module did not) or `jvm-flaky`, and the run
+fails on any `module` game. To replay one game alone, copy its row into a file
+and pass `-PwasmParityGames=<file>` to the gate. It is not a per-PR check.
 
 The parity gate plays every game of `wasm-parity/games.tsv` on the JVM
 through `BrowserRuntime`, with Leyline's scripted seat answering seat 1 in

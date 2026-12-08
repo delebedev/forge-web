@@ -46,8 +46,8 @@ import kotlin.system.exitProcess
 fun main(args: Array<String>) {
     when (args.firstOrNull()) {
         "record" -> record(File(args[1]), File(args[2]), File(args[3]), File(args[4]), args.drop(5).map(::File))
-        "compare" -> if (!compare(File(args[1]), File(args[2]))) exitProcess(1)
-        else -> error("usage: record <catalog> <decks> <games.tsv> <out> | compare <jvm> <wasm>")
+        "compare" -> if (!compare(File(args[1]), File(args[2]), args.getOrNull(3)?.let(::File))) exitProcess(1)
+        else -> error("usage: record <catalog> <decks> <games.tsv> <out> | compare <jvm> <wasm> [verdicts.tsv]")
     }
     exitProcess(0)
 }
@@ -144,75 +144,25 @@ private fun record(
         }
     }
     val catalogVersion = initialize(catalog, File(out, "engine-root"))
+    val skipped = ArrayList<Pair<ParityGame, String>>()
     for (game in readGames(matrix)) {
-        val started = System.currentTimeMillis()
-        frames.reset()
-        val matchId = "parity-${game.name}"
-        // A puzzle row names its .pzl file (relative to the decks directory) in the first deck column.
-        val startOnly = game.gameType == PUZZLE_START
-        val aiLimit = game.gameType == AI_LIMIT
-        val puzzle = game.gameType == "puzzle" || game.gameType == LATE_AI || startOnly
-        val response =
-            BrowserRuntime.startWithAiLimit(
-                if (puzzle) "" else File(decks, game.deck1).readText(),
-                if (puzzle) "" else File(decks, game.deck2).readText(),
-                game.seed,
-                matchId,
-                if (startOnly || game.gameType == LATE_AI) {
-                    "puzzle"
-                } else if (aiLimit) {
-                    "ai-vs-ai"
-                } else {
-                    game.gameType
-                },
-                if (puzzle) game.name else "",
-                if (puzzle) File(decks, game.deck1).readText() else "",
-                if (aiLimit) LOW_AI_LIMIT_SECONDS else AI_LIMIT_SECONDS,
-            )
-        check(response.isNotEmpty() && "deckRejected" !in response) { "${game.name}: start failed: $response" }
-        val inputs = StringBuilder()
-
-        fun send(bytes: ByteArray) {
-            val payload = Base64.getEncoder().encodeToString(bytes)
-            inputs.append(frames.size()).append('\t').append(payload).append('\n')
-            check(BrowserRuntime.receive(payload) == "ok") { "${game.name}: receive failed" }
+        try {
+            recordGame(game, decks, out, frames)
+        } catch (error: Exception) {
+            if (!KEEP_GOING) throw error
+            // A wide matrix draws decks and puzzles the JVM itself may not finish or start (an illegal deck, a
+            // stall). Such a game says nothing about the module: leave it out of the replay and name it.
+            runCatching { BrowserRuntime.close() }
+            val reason = (error.message ?: error.toString()).lines().first()
+            println("jvm ${game.name}: SKIPPED: $reason")
+            skipped.add(game to reason)
         }
-        send(authenticate())
-        send(connect(matchId))
-        var outcome = "completed"
-        val seat = if (game.gameType != "ai-vs-ai" && !aiLimit) Seat() else null
-        var answers = 0
-        // A puzzle start keeps the frames up to its first prompt for seat 1; later ones may race the close.
-        var kept: Int? = null
-        while (true) {
-            var reply: ClientToGREMessage? = null
-            val progressed =
-                frames.await(if (startOnly) START_WAIT_MS else WAIT_MS) { list ->
-                    (
-                        completed(list) ||
-                            (aiLimit && frames.playedOnAfterAiTimeout(list.size)) ||
-                            (seat?.next(list)?.also { reply = it } != null)
-                    ).also { if (it) kept = list.size }
-                }
-            if (!progressed) {
-                outcome = "stalled after ${frames.size()} frames"
-                break
-            }
-            if (startOnly || aiLimit || completed(frames.bytes())) break
-            if (++answers > MAX_ANSWERS) {
-                // A deterministic end for a game the scripted seat cannot finish.
-                reply = ClientToGREMessage.newBuilder().setSystemSeatId(1).setType(ClientMessageType.ConcedeReq_097b).build()
-            }
-            send(gre(reply!!))
-        }
-        BrowserRuntime.close()
-        if (aiLimit && frames.aiTimeouts().isEmpty()) outcome = "no ai-timeout at a $LOW_AI_LIMIT_SECONDS s limit"
-        if (aiLimit) File(out, "${game.name}.timeouts").writeText(frames.aiTimeouts().joinToString("") { "$it\n" })
-        val recorded = frames.encoded().let { if (startOnly) it.take(kept ?: it.size) else it }
-        File(out, "${game.name}.frames").writeText(recorded.joinToString("\n"))
-        File(out, "${game.name}.inputs").writeText(inputs.toString())
-        println("jvm ${game.name}: $outcome, ${recorded.size} frames, ${System.currentTimeMillis() - started} ms")
-        check(outcome == "completed") { "${game.name}: $outcome" }
+    }
+    if (skipped.isNotEmpty()) {
+        val names = skipped.map { it.first.name }.toSet()
+        matrix.writeText(matrix.readLines().filter { it.substringBefore('\t') !in names }.joinToString("\n") + "\n")
+        File(out, "skipped.tsv").writeText(skipped.joinToString("") { (game, reason) -> "${game.name}\t$reason\n" })
+        println("jvm: ${skipped.size} games skipped, listed in skipped.tsv")
     }
     val started = System.currentTimeMillis()
     val puzzles = readGames(matrix).filter { it.gameType == "puzzle" }.map { File(decks, it.deck1).readText() }
@@ -221,6 +171,91 @@ private fun record(
     // After the games: the canary loads every card to fold their names.
     File(out, "canary.txt").writeText(SemanticsCanary.report())
     File(out, "monitor.txt").writeText(MonitorCanary.report())
+}
+
+/**
+ * Set by `-PwasmParityKeepGoing=true` for a wide matrix: a game the JVM cannot start or finish is skipped and
+ * listed in `skipped.tsv` instead of failing the recording. A JVM game stalled for [START_WAIT_MS] counts as one
+ * it cannot finish: a stall says nothing about the module, and the full [WAIT_MS] would cost each one 10 minutes.
+ */
+private val KEEP_GOING = System.getProperty("wasmParity.keepGoing") == "true"
+
+private fun recordGame(
+    game: ParityGame,
+    decks: File,
+    out: File,
+    frames: Frames,
+) {
+    val started = System.currentTimeMillis()
+    frames.reset()
+    val matchId = "parity-${game.name}"
+    // A puzzle row names its .pzl file (relative to the decks directory) in the first deck column.
+    val startOnly = game.gameType == PUZZLE_START
+    val aiLimit = game.gameType == AI_LIMIT
+    val puzzle = game.gameType == "puzzle" || game.gameType == LATE_AI || startOnly
+    val response =
+        BrowserRuntime.startWithAiLimit(
+            if (puzzle) "" else File(decks, game.deck1).readText(),
+            if (puzzle) "" else File(decks, game.deck2).readText(),
+            game.seed,
+            matchId,
+            if (startOnly || game.gameType == LATE_AI) {
+                "puzzle"
+            } else if (aiLimit) {
+                "ai-vs-ai"
+            } else {
+                game.gameType
+            },
+            if (puzzle) game.name else "",
+            if (puzzle) File(decks, game.deck1).readText() else "",
+            if (aiLimit) LOW_AI_LIMIT_SECONDS else AI_LIMIT_SECONDS,
+        )
+    check(response.isNotEmpty() && "deckRejected" !in response) { "${game.name}: start failed: $response" }
+    val inputs = StringBuilder()
+
+    fun send(bytes: ByteArray) {
+        val payload = Base64.getEncoder().encodeToString(bytes)
+        inputs.append(frames.size()).append('\t').append(payload).append('\n')
+        check(BrowserRuntime.receive(payload) == "ok") { "${game.name}: receive failed" }
+    }
+    send(authenticate())
+    send(connect(matchId))
+    var outcome = "completed"
+    val seat = if (game.gameType != "ai-vs-ai" && !aiLimit) Seat() else null
+    var answers = 0
+    // A puzzle start keeps the frames up to its first prompt for seat 1; later ones may race the close.
+    var kept: Int? = null
+    while (true) {
+        var reply: ClientToGREMessage? = null
+        val progressed =
+            frames.await(if (startOnly || KEEP_GOING) START_WAIT_MS else WAIT_MS) { list ->
+                (
+                    completed(list) ||
+                        (aiLimit && frames.playedOnAfterAiTimeout(list.size)) ||
+                        (seat?.next(list)?.also { reply = it } != null)
+                ).also { if (it) kept = list.size }
+            }
+        if (!progressed) {
+            outcome = "stalled after ${frames.size()} frames"
+            break
+        }
+        if (startOnly || aiLimit || completed(frames.bytes())) break
+        if (++answers > MAX_ANSWERS) {
+            // A deterministic end for a game the scripted seat cannot finish.
+            reply = ClientToGREMessage.newBuilder().setSystemSeatId(1).setType(ClientMessageType.ConcedeReq_097b).build()
+        }
+        send(gre(reply!!))
+    }
+    BrowserRuntime.close()
+    if (aiLimit && frames.aiTimeouts().isEmpty()) outcome = "no ai-timeout at a $LOW_AI_LIMIT_SECONDS s limit"
+    if (aiLimit) File(out, "${game.name}.timeouts").writeText(frames.aiTimeouts().joinToString("") { "$it\n" })
+    val recorded = frames.encoded().let { if (startOnly) it.take(kept ?: it.size) else it }
+    File(out, "${game.name}.frames").writeText(recorded.joinToString("\n"))
+    File(out, "${game.name}.inputs").writeText(inputs.toString())
+    println("jvm ${game.name}: $outcome, ${recorded.size} frames, ${System.currentTimeMillis() - started} ms")
+    // Lets `compare` take a second JVM recording as its other side: the wide run's JVM-to-JVM control.
+    File(out, "${game.name}.outcome").writeText("$outcome\n")
+    check(outcome == "completed") { "${game.name}: $outcome" }
 }
 
 // Must match wasm-parity.ts: each puzzle's validation, one sealed pool and one whole draft, picking each pack's first card.
@@ -399,11 +434,18 @@ private class Frames {
     }
 }
 
+/**
+ * Compares two recordings: the JVM's and the module's, or two JVM recordings (the control). With [verdicts], also
+ * writes one line per game: its name and `identical`, `bytes` (same up to annotation order and ids),
+ * `differs <frame>` or `failed <outcome>`, which the wide run (scripts/engine/wasm-parity-wide.ts) reads.
+ */
 private fun compare(
     jvm: File,
     wasm: File,
+    verdicts: File? = null,
 ): Boolean {
     var same = true
+    val verdict = StringBuilder()
     val jvmCanary = File(jvm, "canary.txt").readText()
     val wasmCanary = File(wasm, "canary.txt").readText()
     if (jvmCanary == wasmCanary) {
@@ -439,6 +481,7 @@ private fun compare(
         if (outcome != "completed") {
             same = false
             println("${game.name}: FAILED in Wasm: $outcome")
+            verdict.append("${game.name}\tfailed $outcome\n")
             continue
         }
         if (game.gameType == AI_LIMIT) {
@@ -448,12 +491,14 @@ private fun compare(
                 "${game.name}: cut off at $LOW_AI_LIMIT_SECONDS s and played on, ${jvmTimeouts.size} ai-timeout (jvm, first " +
                     "${jvmTimeouts.first()}) / ${wasmTimeouts.size} (wasm, first ${wasmTimeouts.first()})",
             )
+            verdict.append("${game.name}\tidentical\n")
             continue
         }
         val left = frames(File(jvm, "${game.name}.frames"))
         val right = frames(File(wasm, "${game.name}.frames"))
         if (left.size == right.size && left.indices.all { left[it].contentEquals(right[it]) }) {
             println("${game.name}: identical, ${left.size} frames")
+            verdict.append("${game.name}\tidentical\n")
             continue
         }
         val l = Normalizer()
@@ -476,14 +521,17 @@ private fun compare(
         if (first == null) {
             // The gate's contract is byte parity; this only says where the difference lies.
             println("${game.name}: DIFFERS in bytes, identical up to annotation order and ids, ${left.size} frames")
+            verdict.append("${game.name}\tbytes\n")
             continue
         }
+        verdict.append("${game.name}\tdiffers $first\n")
         println("${game.name}: DIFFERS at frame $first of ${left.size} (jvm) / ${right.size} (wasm), normalized")
         val line = (0 until maxOf(jvmLines.size, wasmLines.size)).firstOrNull { jvmLines.getOrNull(it) != wasmLines.getOrNull(it) } ?: 0
         val window = maxOf(0, line - 10) until line + 10
         println("--- jvm, from line ${window.first + 1}\n${window.mapNotNull(jvmLines::getOrNull).joinToString("\n")}")
         println("--- wasm, from line ${window.first + 1}\n${window.mapNotNull(wasmLines::getOrNull).joinToString("\n")}")
     }
+    verdicts?.writeText(verdict.toString())
     println(if (same) "wasm parity: PASS" else "wasm parity: FAIL")
     return same
 }
