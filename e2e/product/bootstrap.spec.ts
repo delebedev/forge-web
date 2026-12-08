@@ -22,10 +22,19 @@ test('a rendering crash shows a recovery screen that reloads the app', async ({
     }
   })
   await page.goto('/about')
-  const home = page.locator('a[href="/"]').first()
+  // The built page shows a static introduction with its own home link until the app
+  // mounts; only the mounted page's link proves React renders it.
+  const home = page.getByRole('link', { name: 'Back to the live table', exact: true })
   await expect(home).toBeVisible()
-  await page.evaluate(() => {
-    ;(window as { __failNextRemoval?: boolean }).__failNextRemoval = true
+  // Armed by the click itself, so no other removal takes the failure first.
+  await home.evaluate((link) => {
+    link.addEventListener(
+      'click',
+      () => {
+        ;(window as { __failNextRemoval?: boolean }).__failNextRemoval = true
+      },
+      { capture: true, once: true },
+    )
   })
   await home.click()
 
