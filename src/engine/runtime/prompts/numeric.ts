@@ -4,28 +4,32 @@ import type { NumericPromptView } from '@engine/state/gre-prompt-types'
  * Response encoding preserves protobuf's default-zero empty body; interaction
  * freshness and delivery remain with the shared family scope.
  */
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import {
+  NumericInputType,
+  type GREToClientMessage,
+  type NumericInputReq,
+} from '@engine/generated/gre'
 import { objectLabel } from '@engine/state/gre-tables'
 import type { PromptFamily } from './family'
 
-function allowed(req: ProtoObject, value: number): boolean {
+function allowed(req: NumericInputReq, value: number): boolean {
   return (
-    value >= asNumber(req['minValue']) &&
-    value <= asNumber(req['maxValue']) &&
-    !asArray(req['disallowedValues']).map(asNumber).includes(value) &&
-    !(req['disallowEven'] === true && value % 2 === 0) &&
-    !(req['disallowOdd'] === true && value % 2 !== 0)
+    value >= (req.minValue ?? 0) &&
+    value <= (req.maxValue ?? 0) &&
+    !(req.disallowedValues ?? []).includes(value) &&
+    !(req.disallowEven === true && value % 2 === 0) &&
+    !(req.disallowOdd === true && value % 2 !== 0)
   )
 }
 
-function next(req: ProtoObject, current: number, direction: -1 | 1): number | null {
-  if (req['disallowEven'] === true && req['disallowOdd'] === true) {
+function next(req: NumericInputReq, current: number, direction: -1 | 1): number | null {
+  if (req.disallowEven === true && req.disallowOdd === true) {
     return null
   }
-  const step = Math.max(1, asNumber(req['stepSize'])) * direction
+  const step = Math.max(1, req.stepSize ?? 0) * direction
   for (
     let value = current + step;
-    value >= asNumber(req['minValue']) && value <= asNumber(req['maxValue']);
+    value >= (req.minValue ?? 0) && value <= (req.maxValue ?? 0);
     value += step
   ) {
     if (allowed(req, value)) {
@@ -35,19 +39,19 @@ function next(req: ProtoObject, current: number, direction: -1 | 1): number | nu
   return null
 }
 
-export function numericPrompt(message: ProtoObject): PromptFamily | null {
-  const req = message['numericInputReq']
-  if (!isRecord(req) || asNumber(req['numericInputType']) !== 1) {
+export function numericPrompt(message: GREToClientMessage): PromptFamily | null {
+  const req = message.numericInputReq
+  if (!req || req.numericInputType !== NumericInputType.ChooseX) {
     return null
   }
-  const min = asNumber(req['minValue'])
+  const min = req.minValue ?? 0
   let value = allowed(req, min) ? min : (next(req, min, 1) ?? min)
   return {
     kind: 'numericInput',
     project(context, interactionKey) {
       const { tables, cardMeta } = context
 
-      const sourceId = asNumber(req['sourceId'])
+      const sourceId = req.sourceId ?? 0
       const source =
         sourceId > 0
           ? objectLabel(tables.objects.get(sourceId)?.parentId || sourceId, tables, cardMeta)
@@ -59,8 +63,8 @@ export function numericPrompt(message: ProtoObject): PromptFamily | null {
         message: source ? `Choose X for ${source}` : 'Choose X',
         numericValue: value,
         numericMin: min,
-        numericMax: asNumber(req['maxValue']),
-        numericStep: Math.max(1, asNumber(req['stepSize'])),
+        numericMax: req.maxValue ?? 0,
+        numericStep: Math.max(1, req.stepSize ?? 0),
         decrementEnabled: next(req, value, -1) != null,
         incrementEnabled: next(req, value, 1) != null,
         canSubmit: allowed(req, value),

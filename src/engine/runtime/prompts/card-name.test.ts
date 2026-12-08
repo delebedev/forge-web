@@ -6,9 +6,14 @@ import {
   promptHarness,
 } from '@engine/testing/prompt-test-harness'
 import { decodeMessage, encodeMessage, enumValue } from '@engine/wire/gre-proto'
-import { ClientMessageType } from '@engine/generated/gre'
+import {
+  ClientMessageType,
+  type GREToClientMessage,
+  GREMessageType,
+  ParameterType,
+} from '@engine/generated/gre'
 
-const request = (msgId = 7, error = '') => ({
+const request = (msgId = 7, error = ''): GREToClientMessage => ({
   type: 58,
   msgId,
   gameStateId: msgId + 10,
@@ -26,9 +31,9 @@ test('card name requires nonempty text and encodes one correlated explicit answe
   expect(await enumValue('ParameterType', 'NonLocalizedString')).toBe(1)
   const { owner, sent, observed } = encodedPromptHarness()
   const incoming = request()
-  incoming.type = await enumValue('GREMessageType', 'StringInputReq_695e')
-  for (const parameter of incoming.prompt.parameters) {
-    parameter.type = await enumValue('ParameterType', 'NonLocalizedString')
+  incoming.type = GREMessageType.StringInputReq
+  for (const parameter of incoming.prompt!.parameters!) {
+    parameter.type = ParameterType.NonLocalizedString
   }
   owner.applyFamilyRequest(
     await decodeMessage('GREToClientMessage', await encodeMessage('GREToClientMessage', incoming)),

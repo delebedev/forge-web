@@ -7,12 +7,16 @@ import {
   decodeGre,
   viewFor,
 } from '../../testing/prompt-test-harness'
-import type { ProtoObject } from '@engine/state/gre-records'
+import {
+  type ClientToGREMessage,
+  type GREToClientMessage,
+  type SelectAction,
+} from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 
 test('abortable target prompts cancel without a response id and wait for server state', async () => {
   let accepted = true
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const dispatch = new GreDispatch(
     dispatchHost({
       sendGreResponse: (type, payload) => {
@@ -55,7 +59,7 @@ test('abortable target prompts cancel without a response id and wait for server 
 })
 
 test('mandatory target prompts cannot cancel', async () => {
-  const sent: ProtoObject[] = []
+  const sent: ClientToGREMessage[] = []
   const dispatch = new GreDispatch(
     dispatchHost({
       sendGreResponse: (_type, payload) => {
@@ -114,9 +118,9 @@ function targetRequest(
   msgId: number,
   gameStateId: number,
   targetIdx: number,
-  legalAction: number,
+  legalAction: SelectAction,
   selectedTargets: number,
-): ProtoObject {
+): GREToClientMessage {
   return {
     msgId,
     gameStateId,
@@ -136,7 +140,7 @@ function targetRequest(
 
 test('group-scoped selection and deselection preserve the exact offered descriptor', async () => {
   const h = encodedPromptHarness()
-  const request: ProtoObject = {
+  const request: GREToClientMessage = {
     type: 34,
     msgId: 40,
     gameStateId: 58,
@@ -242,9 +246,9 @@ test('optional targets wait for explicit submit against the echoed envelope', as
   const dispatch = h.owner
   const sent = h.sent
   const initial = targetRequest(40, 58, 7, 1, 0)
-  const initialGroup = (initial['selectTargetsReq'] as ProtoObject)['targets'] as ProtoObject[]
-  initialGroup[0]['minTargets'] = 0
-  initialGroup[0]['maxTargets'] = 2
+  const initialGroup = initial.selectTargetsReq!.targets![0]!
+  initialGroup.minTargets = 0
+  initialGroup.maxTargets = 2
   dispatch.applyFamilyRequest({ ...initial, type: 34 })
 
   const selecting = bindingFor(dispatch, 'targets').controls.choose(
@@ -253,9 +257,9 @@ test('optional targets wait for explicit submit against the echoed envelope', as
   expect(dispatch.prompt).toMatchObject({ waiting: true, canSubmit: false })
   await selecting
   const echo = targetRequest(41, 59, 7, 1, 1)
-  const echoGroup = (echo['selectTargetsReq'] as ProtoObject)['targets'] as ProtoObject[]
-  echoGroup[0]['minTargets'] = 0
-  echoGroup[0]['maxTargets'] = 2
+  const echoGroup = echo.selectTargetsReq!.targets![0]!
+  echoGroup.minTargets = 0
+  echoGroup.maxTargets = 2
   dispatch.applyFamilyRequest({ ...echo, type: 34 })
 
   expect(sent).toHaveLength(1)

@@ -10,7 +10,7 @@
  * `onReset` exists so a source can rewind the fold. A source that seeks backwards replays from an empty state instead of trying
  * to invert a diff.
  */
-import type { ProtoObject } from '@engine/wire/gre-proto'
+import type { GREToClientMessage } from '@engine/generated/gre'
 
 export type GreCloseCategory = 'transient' | 'terminated' | 'completed'
 export type GreSourceClose = { code: number; reason: string; wasClean: boolean }
@@ -20,7 +20,7 @@ export type GreFrameBatch = {
   /** Wire bytes received. Zero for already decoded batches. */
   byteLength: number
   /** Decoded messages in arrival order. May be empty. */
-  messages: ProtoObject[]
+  messages: GREToClientMessage[]
   /** True when the batch was an authenticate response rather than game traffic. */
   authenticated?: boolean
 }

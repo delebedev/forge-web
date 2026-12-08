@@ -12,20 +12,28 @@
  */
 import { outcomeFromResults, type GameOutcome } from './gre-outcome'
 import { isLiveTargetSpec } from './target-spec'
-import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
+import { annotationHasType } from './gre-records'
 import { applyGsmToTables, type Action, type GreTables } from './gre-tables'
 import type { TurnView } from './gre-view-types'
 import { zoneCount } from './gre-zone-queries'
-import { GameStateType, ZoneType } from '../generated/gre'
+import {
+  AnnotationType,
+  GameStage,
+  GameStateType,
+  ZoneType,
+  type AnnotationInfo,
+  type GameStateMessage,
+  type GREToClientMessage,
+} from '../generated/gre'
 
 export type GameState = {
   gameStateId: number
   tables: GreTables
   turn: TurnView
   /** This frame's annotations only — replaced wholesale on every fold. */
-  annotations: ProtoObject[]
+  annotations: AnnotationInfo[]
   /** Accumulated across frames; pruned by explicit row or layered-effect retirement. */
-  persistentAnnotations: Map<number, ProtoObject>
+  persistentAnnotations: Map<number, AnnotationInfo>
   actions: Action[]
   pendingActionsMsgId: number
   /** A response repeats its request's state id, even after later state updates. */
@@ -71,12 +79,12 @@ const EMPTY_TABLES: GreTables = { objects: new Map(), zones: new Map(), players:
  * Exported so callers that need to react to a Full frame (resetting the id
  * chain, say) ask the same question one way instead of re-deriving it.
  */
-export function isFullFrame(state: GameState, gsm: ProtoObject): boolean {
-  return asNumber(gsm['type']) === GameStateType.Full || state.gameStateId === 0
+export function isFullFrame(state: GameState, gsm: GameStateMessage): boolean {
+  return gsm.type === GameStateType.Full || state.gameStateId === 0
 }
 
 /** Fold step for GSM payloads (message types 1 and 51). */
-export function applyGsm(state: GameState, gsm: ProtoObject): GameState {
+export function applyGsm(state: GameState, gsm: GameStateMessage): GameState {
   const isFull = isFullFrame(state, gsm)
 
   const tables = applyGsmToTables(isFull ? EMPTY_TABLES : state.tables, gsm)
@@ -87,17 +95,17 @@ export function applyGsm(state: GameState, gsm: ProtoObject): GameState {
     tables,
   )
   const turn = mergeTurn(state.turn, gsm)
-  const annotations = asArray(gsm['annotations']).filter(isRecord)
-  const gameStateId = asNumber(gsm['gameStateId']) || state.gameStateId
+  const annotations = gsm.annotations ?? []
+  const gameStateId = gsm.gameStateId || state.gameStateId
   const startingHandSeen =
     state.startingHandSeen || zoneCount(tables, ZoneType.Hand, state.viewerSeatId) >= 7
 
-  const gameInfo = gsm['gameInfo']
-  const gameOverNow = isRecord(gameInfo) && asNumber(gameInfo['stage']) === 3
+  const gameInfo = gsm.gameInfo
+  const gameOverNow = gameInfo?.stage === GameStage.GameOver
   const outcome =
     state.outcome ??
     (gameOverNow
-      ? outcomeFromResults(asArray(gameInfo['results']), viewerTeamId(tables, state.viewerSeatId))
+      ? outcomeFromResults(gameInfo.results, viewerTeamId(tables, state.viewerSeatId))
       : null)
 
   return {
@@ -114,14 +122,12 @@ export function applyGsm(state: GameState, gsm: ProtoObject): GameState {
 }
 
 /** Fold step for ActionsAvailableReq (message type 2). */
-export function applyActions(state: GameState, message: ProtoObject): GameState {
-  const req = message['actionsAvailableReq']
-  const actions = (isRecord(req) ? asArray(req['actions']) : []) as Action[]
+export function applyActions(state: GameState, message: GREToClientMessage): GameState {
   return {
     ...state,
-    actions,
-    pendingActionsMsgId: asNumber(message['msgId']),
-    pendingActionsGameStateId: asNumber(message['gameStateId']) || state.gameStateId,
+    actions: message.actionsAvailableReq?.actions ?? [],
+    pendingActionsMsgId: message.msgId ?? 0,
+    pendingActionsGameStateId: message.gameStateId || state.gameStateId,
   }
 }
 
@@ -129,18 +135,18 @@ export function viewerTeamId(tables: GreTables, viewerSeatId: number): number {
   return tables.players.get(viewerSeatId)?.teamId ?? viewerSeatId
 }
 
-function mergeTurn(current: TurnView, gsm: ProtoObject): TurnView {
-  const turnInfo = gsm['turnInfo']
-  if (!isRecord(turnInfo)) {
+function mergeTurn(current: TurnView, gsm: GameStateMessage): TurnView {
+  const turnInfo = gsm.turnInfo
+  if (!turnInfo) {
     return current
   }
   return {
-    phase: String(turnInfo['phase'] ?? ''),
-    step: String(turnInfo['step'] ?? ''),
-    turnNumber: asNumber(turnInfo['turnNumber']),
-    activeSeatId: asNumber(turnInfo['activePlayer']),
-    prioritySeatId: asNumber(turnInfo['priorityPlayer']),
-    decisionSeatId: asNumber(turnInfo['decisionPlayer']),
+    phase: String(turnInfo.phase ?? ''),
+    step: String(turnInfo.step ?? ''),
+    turnNumber: turnInfo.turnNumber ?? 0,
+    activeSeatId: turnInfo.activePlayer ?? 0,
+    prioritySeatId: turnInfo.priorityPlayer ?? 0,
+    decisionSeatId: turnInfo.decisionPlayer ?? 0,
   }
 }
 
@@ -160,50 +166,38 @@ function mergeTurn(current: TurnView, gsm: ProtoObject): TurnView {
  * test first.
  */
 function mergePersistentAnnotations(
-  current: Map<number, ProtoObject>,
-  gsm: ProtoObject,
+  current: Map<number, AnnotationInfo>,
+  gsm: GameStateMessage,
   isFull: boolean,
   tables: GreTables,
-): Map<number, ProtoObject> {
-  const next = isFull ? new Map<number, ProtoObject>() : new Map(current)
+): Map<number, AnnotationInfo> {
+  const next = isFull ? new Map<number, AnnotationInfo>() : new Map(current)
   if (!isFull) {
-    for (const id of asArray(gsm['diffDeletedPersistentAnnotationIds'])) {
-      const n = asNumber(id)
-      if (n > 0) {
-        next.delete(n)
+    for (const id of gsm.diffDeletedPersistentAnnotationIds ?? []) {
+      if (id > 0) {
+        next.delete(id)
       }
     }
     const destroyedEffects = new Set(
-      asArray(gsm['annotations'])
-        .filter(isRecord)
-        .filter((annotation) => annotationHasType(annotation, 19, 'LayeredEffectDestroyed'))
-        .flatMap((annotation) =>
-          asArray(annotation['affectedIds'])
-            .map(asNumber)
-            .filter((id) => id > 0),
-        ),
+      (gsm.annotations ?? [])
+        .filter((annotation) =>
+          annotationHasType(annotation, AnnotationType.LayeredEffectDestroyed),
+        )
+        .flatMap((annotation) => (annotation.affectedIds ?? []).filter((id) => id > 0)),
     )
     if (destroyedEffects.size > 0) {
       for (const [id, annotation] of next) {
-        const effectIds = asArray(annotation['details'])
-          .filter(isRecord)
-          .filter((detail) => detail['key'] === 'effect_id')
-          .flatMap((detail) => [
-            ...asArray(detail['valueInt32']),
-            ...asArray(detail['valueUint32']),
-          ])
-          .map(asNumber)
+        const effectIds = (annotation.details ?? [])
+          .filter((detail) => detail.key === 'effect_id')
+          .flatMap((detail) => [...(detail.valueInt32 ?? []), ...(detail.valueUint32 ?? [])])
         if (effectIds.some((effectId) => destroyedEffects.has(effectId))) {
           next.delete(id)
         }
       }
     }
   }
-  for (const annotation of asArray(gsm['persistentAnnotations'])) {
-    if (!isRecord(annotation)) {
-      continue
-    }
-    const id = asNumber(annotation['id'])
+  for (const annotation of gsm.persistentAnnotations ?? []) {
+    const id = annotation.id ?? 0
     if (id > 0) {
       next.set(id, annotation)
     }
@@ -226,7 +220,7 @@ function mergePersistentAnnotations(
 export type Step = {
   seq: number
   state: GameState
-  annotations: ProtoObject[]
+  annotations: AnnotationInfo[]
   /** The folded turn/phase/step changed from the previous presentation step. */
   turnChanged?: boolean
   /**
@@ -255,10 +249,10 @@ export type Step = {
 export type StepFacts = Pick<Step, 'updateType' | 'decisionPending' | 'full'>
 
 /** The presentation-relevant facts of a GSM payload, which the fold discards. */
-export function stepFacts(gsm: ProtoObject, full: boolean): StepFacts {
+export function stepFacts(gsm: GameStateMessage, full: boolean): StepFacts {
   return {
-    updateType: asNumber(gsm['update']),
-    decisionPending: asNumber(gsm['pendingMessageCount']) > 0,
+    updateType: gsm.update ?? 0,
+    decisionPending: (gsm.pendingMessageCount ?? 0) > 0,
     full,
   }
 }
@@ -270,7 +264,7 @@ export class StepRing {
   private nextSeq = 0
 
   /** Append one step per applied GSM. Evicts the oldest step past capacity. */
-  push(state: GameState, annotations: ProtoObject[], facts: StepFacts): Step {
+  push(state: GameState, annotations: AnnotationInfo[], facts: StepFacts): Step {
     const previous = this.steps[this.steps.length - 1]
     const turnChanged =
       previous != null &&

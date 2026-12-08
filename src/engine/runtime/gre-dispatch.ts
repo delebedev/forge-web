@@ -23,10 +23,13 @@ import type {
   PromptResponse,
 } from './prompts/family'
 import type { PromptView } from '@engine/state/gre-prompt-types'
-import { asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
 import type { GreTables } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
-import { GREMessageType } from '@engine/generated/gre'
+import {
+  GREMessageType,
+  type ClientToGREMessage,
+  type GREToClientMessage,
+} from '@engine/generated/gre'
 export interface GreDispatchHost {
   sessionGeneration(): number
   gameStateId(): number
@@ -37,7 +40,7 @@ export interface GreDispatchHost {
   canRespond(): boolean
   sendGreResponse(
     typeName: string,
-    payload: ProtoObject,
+    payload: ClientToGREMessage,
     generation: number,
     isCurrent?: () => boolean,
   ): Promise<boolean>
@@ -92,8 +95,8 @@ export class GreDispatch {
   }
 
   /** Fixed wire composition; each family owns its request-specific interpretation. */
-  applyFamilyRequest(message: ProtoObject): void {
-    const type = asNumber(message['type'])
+  applyFamilyRequest(message: GREToClientMessage): void {
+    const type = message.type
     let model: FamilyRequest
     switch (type) {
       case GREMessageType.MulliganReq:
@@ -150,9 +153,9 @@ export class GreDispatch {
         return
     }
     if (!model) {
-      if (type === 43 && isRecord(message['numericInputReq'])) {
+      if (type === GREMessageType.NumericInputReq && message.numericInputReq) {
         this.host.log(
-          `NumericInputReq unsupported type=${asNumber(message['numericInputReq']['numericInputType'])}`,
+          `NumericInputReq unsupported type=${message.numericInputReq.numericInputType ?? 0}`,
         )
       }
       return
@@ -176,7 +179,7 @@ export class GreDispatch {
       this.host.log(model.diagnostic)
       return
     }
-    const msgId = asNumber(message['msgId'])
+    const msgId = message.msgId ?? 0
     this.family = {
       model,
       source: this.host.sessionGeneration(),
@@ -184,7 +187,7 @@ export class GreDispatch {
       continuing: null,
       interactionKey,
       msgId,
-      gameStateId: asNumber(message['gameStateId']) || this.host.gameStateId(),
+      gameStateId: message.gameStateId || this.host.gameStateId(),
     }
     this.refreshFamily()
     const next = this.family
@@ -343,7 +346,7 @@ export class GreDispatch {
     waitForState = false,
     automaticKeep = false,
   ): {
-    send(typeName: string, payload: ProtoObject): Promise<boolean>
+    send(typeName: string, payload: ClientToGREMessage): Promise<boolean>
   } | null {
     const prompt = this.prompt
     const gameStateId = this.family?.gameStateId

@@ -10,12 +10,12 @@ import {
   encodedPromptHarness,
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
-import type { ProtoObject } from '@engine/state/gre-records'
+import { type Action, type ClientToGREMessage } from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 
 test('payment actions preserve the request envelope and exact server action', async () => {
-  const sent: Array<{ type: string; payload: ProtoObject; generation: number }> = []
-  const rawAction = {
+  const sent: Array<{ type: string; payload: ClientToGREMessage; generation: number }> = []
+  const rawAction: Action = {
     actionType: 12,
     instanceId: 101,
     grpId: 201,
@@ -93,7 +93,7 @@ test('payment actions preserve the request envelope and exact server action', as
 })
 
 test('GatherCounters stages bounded source amounts and sends the exact effect-cost response', async () => {
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const tables: GreTables = {
     objects: new Map([
       [101, { instanceId: 101, grpId: 201 }],
@@ -192,7 +192,7 @@ test('GatherCounters stages bounded source amounts and sends the exact effect-co
 
 test('GatherCounters cancel restores after rejection and keeps the exact request envelope', async () => {
   let accepted = false
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const dispatch = new GreDispatch(
     dispatchHost({
       sendGreResponse: (type, payload) => {
@@ -232,7 +232,7 @@ test('GatherCounters cancel restores after rejection and keeps the exact request
 
 test('real codec preserves offered payment descriptor and distinct gather abort correlation', async () => {
   const h = encodedPromptHarness()
-  const action = {
+  const action: Action = {
     actionType: 12,
     instanceId: 101,
     grpId: 201,

@@ -1,3 +1,4 @@
+import { ActionType } from '@engine/generated/gre'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { BoardArrow } from '@engine/state/arrow-view'
 import type { CardView, LegalAction, MechanicHelp, PlayerView } from '@engine/state/gre-view-types'
@@ -102,7 +103,7 @@ export function createFixture(startId = 100) {
     options: {
       card?: CardView
       stop?: boolean
-      actionType?: number
+      actionType?: ActionType
       zoneType?: number
       facetId?: number
       abilityGrpId?: number
@@ -115,7 +116,7 @@ export function createFixture(startId = 100) {
     const instanceId = options.card?.instanceId ?? ++nextId
     const alternativeGrpId = options.alternativeGrpId ?? 0
     return {
-      actionType: options.actionType ?? 1,
+      actionType: options.actionType ?? ActionType.Cast,
       instanceId,
       grpId: options.card?.grpId ?? 0,
       facetId: options.facetId ?? 0,

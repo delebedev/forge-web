@@ -1,21 +1,16 @@
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import { ParameterType, type GREToClientMessage, type PromptParameter } from '@engine/generated/gre'
 import type { FamilyRequest } from './family'
 
 export const CARD_NAME_INPUT_LIMIT = 512
-const NON_LOCALIZED_STRING = 1
 
 /** Web compatibility input. Forge validates the submitted name on its engine thread. */
-export function cardNamePrompt(message: ProtoObject): FamilyRequest {
-  const req = message['stringInputReq']
-  const prompt = isRecord(message['prompt']) ? message['prompt'] : {}
-  const parameters = asArray(prompt['parameters']).filter(isRecord)
-  const text = (name: string) => {
-    const parameter = parameters.find(
-      (p) => p['parameterName'] === name && asNumber(p['type']) === NON_LOCALIZED_STRING,
-    )
-    return typeof parameter?.['stringValue'] === 'string' ? parameter['stringValue'] : ''
-  }
-  if (!isRecord(req) || asNumber(req['sourceId']) <= 0 || text('choiceKind') !== 'cardName') {
+export function cardNamePrompt(message: GREToClientMessage): FamilyRequest {
+  const req = message.stringInputReq
+  const parameters: PromptParameter[] = message.prompt?.parameters ?? []
+  const text = (name: string) =>
+    parameters.find((p) => p.parameterName === name && p.type === ParameterType.NonLocalizedString)
+      ?.stringValue ?? ''
+  if (!req || (req.sourceId ?? 0) <= 0 || text('choiceKind') !== 'cardName') {
     return {
       kind: 'unsupported',
       message: 'Unsupported text choice',

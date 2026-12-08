@@ -2,14 +2,20 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, screen, within } from 'storybook/test'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { buildBoardProjection } from '@engine/state/gre-projection'
-import type { ProtoObject } from '@engine/state/gre-records'
+import { GameStateType, type AnnotationInfo, type GameStateMessage } from '@engine/generated/gre'
 import { createFixture } from './fixture-builder'
 import { BoardStory } from './BoardStory'
 
 type Stage = 'count' | 'designation' | 'neither'
 type SeatDesignationsArgs = { stage: Stage; onLegalAction: ReturnType<typeof fn> }
 
-function countRow(id: number, seat: number, word: string, value: number, threshold: number) {
+function countRow(
+  id: number,
+  seat: number,
+  word: string,
+  value: number,
+  threshold: number,
+): AnnotationInfo {
   return {
     id,
     type: [39],
@@ -20,10 +26,15 @@ function countRow(id: number, seat: number, word: string, value: number, thresho
       { key: 'threshold', valueInt32: [threshold] },
       { key: 'value', valueInt32: [value] },
     ],
-  } satisfies ProtoObject
+  }
 }
 
-function designationRow(id: number, seat: number, designationType: number, prompt: number) {
+function designationRow(
+  id: number,
+  seat: number,
+  designationType: number,
+  prompt: number,
+): AnnotationInfo {
   return {
     id,
     type: [45],
@@ -33,14 +44,14 @@ function designationRow(id: number, seat: number, designationType: number, promp
       { key: 'DesignationType', valueInt32: [designationType] },
       { key: 'PromptMessage', valueInt32: [prompt] },
     ],
-  } satisfies ProtoObject
+  }
 }
 
 /** You count toward the enduring story (Storied, 3); the opponent toward the city's blessing (Ascend, 10).
  *  `designation` gains both, then drops the count rows as the keyword permanents leave. */
 function seatDesignationBoard(stage: Stage) {
-  const base = {
-    type: 1,
+  const base: GameStateMessage = {
+    type: GameStateType.Full,
     gameStateId: 20,
     players: [
       { systemSeatNumber: 1, lifeTotal: 20 },
@@ -58,7 +69,7 @@ function seatDesignationBoard(stage: Stage) {
       ? applyGsm(
           applyGsm(counting, {
             ...base,
-            type: 2,
+            type: GameStateType.Diff,
             gameStateId: 21,
             persistentAnnotations: [
               countRow(1, 1, 'Storied', 3, 3),
@@ -67,7 +78,12 @@ function seatDesignationBoard(stage: Stage) {
               designationRow(4, 2, 6, 126),
             ],
           }),
-          { ...base, type: 2, gameStateId: 22, diffDeletedPersistentAnnotationIds: [1, 2] },
+          {
+            ...base,
+            type: GameStateType.Diff,
+            gameStateId: 22,
+            diffDeletedPersistentAnnotationIds: [1, 2],
+          },
         )
       : counting
   return { ...createFixture().board(), ...buildBoardProjection(state, new Map(), false) }

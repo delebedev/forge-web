@@ -4,34 +4,32 @@ import {
   attackOptionKey,
   damageRecipientIdentity,
 } from '@engine/state/gre-candidates'
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import type { GREToClientMessage } from '@engine/generated/gre'
 import { objectIsPhasedOut } from '@engine/state/gre-tables'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
 
-export function attackersPrompt(message: ProtoObject): PromptFamily | null {
-  const req = message['declareAttackersReq']
-  if (!isRecord(req)) {
+/** `DeclareAttackersReq` carries no prompt id; the key was always `0` and stays so. */
+const ATTACKERS_CONTINUATION_KEY = '0'
+
+export function attackersPrompt(message: GREToClientMessage): PromptFamily | null {
+  const req = message.declareAttackersReq
+  if (!req) {
     return null
   }
-  const rows = asArray(req['attackers'])
+  const rows = req.attackers ?? []
   const selected = new Set<string>()
   rows.forEach((row, index) => {
-    if (isRecord(row) && isRecord(row['selectedDamageRecipient'])) {
-      selected.add(
-        attackOptionKey(asNumber(row['attackerInstanceId']), index, row['selectedDamageRecipient']),
-      )
+    if (row.selectedDamageRecipient) {
+      selected.add(attackOptionKey(row.attackerInstanceId ?? 0, index, row.selectedDamageRecipient))
     }
   })
   const available = (id: number, context: PromptContext) => !objectIsPhasedOut(id, context.tables)
   const candidates = (context: PromptContext) =>
     rows.flatMap((row, index) => {
-      if (!isRecord(row)) {
-        return []
-      }
-      const recipients = asArray(row['legalDamageRecipients']).filter(isRecord)
-      const current = row['selectedDamageRecipient']
+      const recipients = [...(row.legalDamageRecipients ?? [])]
+      const current = row.selectedDamageRecipient
       if (
-        isRecord(current) &&
+        current &&
         !recipients.some(
           (recipient) => damageRecipientIdentity(recipient) === damageRecipientIdentity(current),
         )
@@ -52,18 +50,18 @@ export function attackersPrompt(message: ProtoObject): PromptFamily | null {
       })
     })
   const legal = (context: PromptContext) =>
-    req['canSubmitAttackers'] === true &&
+    req.canSubmitAttackers === true &&
     !candidates(context).some(
       (candidate) =>
         candidate.selected &&
         (!available(candidate.attackerInstanceId, context) ||
-          !available(asNumber(candidate.damageRecipient['planeswalkerInstanceId']), context)),
+          !available(candidate.damageRecipient.planeswalkerInstanceId ?? 0, context)),
     )
   const completion = (context: PromptContext): PromptResponse | null =>
     legal(context) ? { type: 'SubmitAttackersReq', payload: {} } : null
   return {
     kind: 'attackers',
-    continuation: { key: String(asNumber(req['promptId'])), automaticResponse: () => null },
+    continuation: { key: ATTACKERS_CONTINUATION_KEY, automaticResponse: () => null },
     project(context, interactionKey) {
       const view: AttackersPromptView = {
         kind: 'attackers',
@@ -74,7 +72,7 @@ export function attackersPrompt(message: ProtoObject): PromptFamily | null {
         attackers: candidates(context).filter(
           (candidate) =>
             available(candidate.attackerInstanceId, context) &&
-            available(asNumber(candidate.damageRecipient['planeswalkerInstanceId']), context),
+            available(candidate.damageRecipient.planeswalkerInstanceId ?? 0, context),
         ),
         canSubmit: legal(context),
       }
@@ -99,15 +97,12 @@ export function attackersPrompt(message: ProtoObject): PromptFamily | null {
               if (
                 !offered ||
                 !available(offered.attackerInstanceId, scope.context()) ||
-                !available(
-                  asNumber(offered.damageRecipient['planeswalkerInstanceId']),
-                  scope.context(),
-                )
+                !available(offered.damageRecipient.planeswalkerInstanceId ?? 0, scope.context())
               ) {
                 return null
               }
               const row = rows[offered.optionIndex]
-              if (!isRecord(row)) {
+              if (!row) {
                 return null
               }
               const { selectedDamageRecipient: _selected, ...descriptor } = row
@@ -132,7 +127,7 @@ export function attackersPrompt(message: ProtoObject): PromptFamily | null {
                   (candidate) =>
                     available(candidate.attackerInstanceId, scope.context()) &&
                     available(
-                      asNumber(candidate.damageRecipient['planeswalkerInstanceId']),
+                      candidate.damageRecipient.planeswalkerInstanceId ?? 0,
                       scope.context(),
                     ),
                 )

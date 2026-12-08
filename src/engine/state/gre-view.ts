@@ -1,6 +1,5 @@
 import { castingOptionLabel, costChoiceLabel } from './gre-labels'
 import { manaRequirementText } from './gre-labels'
-import { asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
 import { objectGrpId, objectLabel, type GreTables } from './gre-tables'
 import {
   abilityCard,
@@ -12,7 +11,19 @@ import {
   type ModalOptionCandidate,
   type TargetCandidate,
 } from './gre-view-types'
-import { GameObjectType } from '../generated/gre'
+import {
+  CastingTimeOptionType,
+  GameObjectType,
+  ParameterType,
+  SelectAction,
+  type CastingTimeOptionReq,
+  type ManaColor,
+  type GREToClientMessage,
+  type ModalOption,
+  type ModalReq,
+  type Target,
+  type Prompt,
+} from '../generated/gre'
 
 export type OptionalActionPresentation = {
   title: string
@@ -30,14 +41,12 @@ const CARD_MECHANIC_PUT_TOP_OR_BOTTOM = 52
 const OPTIONAL_SHUFFLE_PROMPT = 7221
 
 export function optionalActionPresentation(
-  message: ProtoObject,
+  message: GREToClientMessage,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
 ): OptionalActionPresentation {
-  const request = isRecord(message['optionalActionMessage'])
-    ? message['optionalActionMessage']
-    : message
-  const source = tables.objects.get(asNumber(request['sourceId']))
+  const request = message.optionalActionMessage ?? {}
+  const source = tables.objects.get(request.sourceId ?? 0)
   const card = source?.parentId ? tables.objects.get(source.parentId) : source
   const meta = cardMeta.get(card?.grpId ?? 0)
   const sourceName = meta?.name ?? ''
@@ -48,22 +57,20 @@ export function optionalActionPresentation(
       ? abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]
       : undefined
   const abilityText = ability?.text
-  const recipientName = asArray(request['recipientIds'])
-    .map(asNumber)
+  const recipientName = (request.recipientIds ?? [])
     .filter((id) => id > 0)
     .map((id) => objectLabel(id, tables, cardMeta, 'Card'))[0]
   const subject = optionalActionSubject(recipientName || sourceName)
-  const actionTypes = asArray(request['optionalActionTypes']).map(asNumber)
+  const actionTypes: number[] = request.optionalActionTypes ?? []
 
-  const prompt = isRecord(message['prompt']) ? message['prompt'] : null
-  if (asNumber(prompt?.['promptId']) === OPTIONAL_SHUFFLE_PROMPT) {
+  if (message.prompt?.promptId === OPTIONAL_SHUFFLE_PROMPT) {
     return {
       title: 'Shuffle the library?',
       detail: 'Accept to shuffle. Decline to keep the chosen order.',
     }
   }
 
-  const paymentCost = nonLocalizedCostText(message)
+  const paymentCost = nonLocalizedCostText(message.prompt)
   if (paymentCost) {
     return {
       title: `Pay ${paymentCost}?`,
@@ -139,16 +146,13 @@ function optionalActionSubject(label: string): string {
 }
 
 export function targetCandidateView(
-  value: unknown,
+  value: Target,
   targetIdx: number,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
   viewerSeatId = 1,
 ): TargetCandidate | null {
-  if (!isRecord(value)) {
-    return null
-  }
-  const targetInstanceId = asNumber(value['targetInstanceId'])
+  const targetInstanceId = value.targetInstanceId ?? 0
   if (targetInstanceId <= 0) {
     return null
   }
@@ -158,46 +162,43 @@ export function targetCandidateView(
     targetInstanceId,
     ...(player ? { isPlayer: true } : {}),
     targetIdx,
-    legalAction: asNumber(value['legalAction']),
+    legalAction: value.legalAction ?? 0,
     grpId,
     name: player
       ? targetInstanceId === viewerSeatId
         ? 'You'
         : 'Opponent'
       : objectLabel(targetInstanceId, tables, cardMeta, 'Card'),
-    selected: asNumber(value['legalAction']) === 2,
+    selected: value.legalAction === SelectAction.Unselect,
   }
 }
 
 export function castingOptionCandidateView(
-  value: unknown,
+  value: CastingTimeOptionReq,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
   selectedModalGrpIds: number[] = [],
-  selectedManaColors = new Map<number, number>(),
+  selectedManaColors = new Map<number, ManaColor>(),
   interactionKey = 0,
 ): CastingOptionCandidate | null {
-  if (!isRecord(value)) {
-    return null
-  }
-  const ctoId = asNumber(value['ctoId'])
-  const optionType = asNumber(value['castingTimeOptionType'])
-  const grpId = asNumber(value['grpId'])
-  const modalReq = value['modalReq']
-  const abilityGrpId = isRecord(modalReq) ? asNumber(modalReq['abilityGrpId']) : 0
-  const minSelect = isRecord(modalReq) ? Math.max(0, asNumber(modalReq['minSel'])) : 0
-  const maxSelect = isRecord(modalReq) ? asNumber(modalReq['maxSel']) || minSelect : 0
+  const ctoId = value.ctoId ?? 0
+  const optionType = value.castingTimeOptionType ?? 0
+  const grpId = value.grpId ?? 0
+  const modalReq = value.modalReq
+  const abilityGrpId = modalReq?.abilityGrpId ?? 0
+  const minSelect = Math.max(0, modalReq?.minSel ?? 0)
+  const maxSelect = modalReq ? modalReq.maxSel || minSelect : 0
   const { own, describe } = castingOptionAbility(value, tables, cardMeta)
   // A spell's option carries its card grpId, a trigger's its ability grpId; only an ability id
   // may be described by another card.
   const ability = grpId > 0 && grpId === abilityGrpId ? describe(grpId) : own(grpId)
-  const offeredModalOptions = isRecord(modalReq) ? asArray(modalReq['modalOptions']) : []
-  const projectedModalOptions = isRecord(modalReq)
+  const offeredModalOptions = modalReq?.modalOptions ?? []
+  const projectedModalOptions = modalReq
     ? [
         ...offeredModalOptions.map((option, index) =>
           modalOptionCandidate(option, index, describe, selectedModalGrpIds, true),
         ),
-        ...asArray(modalReq['excludedOptions']).map((option, index) =>
+        ...(modalReq.excludedOptions ?? []).map((option, index) =>
           modalOptionCandidate(option, index, describe, selectedModalGrpIds, false),
         ),
       ].filter((option): option is ModalOptionCandidate => option != null)
@@ -206,8 +207,8 @@ export function castingOptionCandidateView(
     projectedModalOptions.filter((option) => option.available).map((option) => option.grpId),
   )
   const selectedGrpIds = selectedModalGrpIds.filter((grpId) => availableGrpIds.has(grpId))
-  const repeatsAllowed = isRecord(modalReq) && modalReq['repeatedSelectAllowed'] === true
-  const weighted = isRecord(modalReq) && modalReq['isWeighted'] === true
+  const repeatsAllowed = modalReq?.repeatedSelectAllowed === true
+  const weighted = modalReq?.isWeighted === true
   const spent = modeSelectionSpend(modalReq, selectedGrpIds)
   const fits = (grpId: number) =>
     maxSelect <= 0 || modeSelectionSpend(modalReq, [...selectedGrpIds, grpId]) <= maxSelect
@@ -245,45 +246,26 @@ export function castingOptionCandidateView(
   }
 }
 
-function optionalCostText(value: ProtoObject, optionType: number): string {
-  if (![3, 5, 6].includes(optionType)) {
+function optionalCostText(value: CastingTimeOptionReq, optionType: number): string {
+  if (
+    optionType !== CastingTimeOptionType.Kicker &&
+    optionType !== CastingTimeOptionType.AdditionalCost &&
+    optionType !== CastingTimeOptionType.OptionalCost
+  ) {
     return ''
   }
-  return nonLocalizedCostText(value)
+  return nonLocalizedCostText(value.prompt)
 }
 
-function nonLocalizedCostText(value: ProtoObject): string {
-  const prompt = value['prompt']
-  const parameter = isRecord(prompt)
-    ? asArray(prompt['parameters']).find(
-        (entry) =>
-          isRecord(entry) && entry['parameterName'] === 'Cost' && asNumber(entry['type']) === 1,
-      )
-    : undefined
-  return isRecord(parameter) && typeof parameter['stringValue'] === 'string'
-    ? parameter['stringValue'].trim()
-    : ''
+function nonLocalizedCostText(prompt: Prompt | undefined): string {
+  const parameter = prompt?.parameters?.find(
+    (entry) => entry.parameterName === 'Cost' && entry.type === ParameterType.NonLocalizedString,
+  )
+  return parameter?.stringValue?.trim() ?? ''
 }
 
-export function castingManaColors(value: ProtoObject): number[] {
-  const request = value['selectManaTypeReq']
-  return isRecord(request) ? asArray(request['manaColors']).map(asNumber) : []
-}
-
-export function selectNListType(value: unknown): number {
-  if (typeof value === 'number') {
-    return value
-  }
-  if (value === 'Static') {
-    return 1
-  }
-  if (value === 'Dynamic') {
-    return 2
-  }
-  if (value === 'StaticSubset') {
-    return 3
-  }
-  return 0
+export function castingManaColors(value: CastingTimeOptionReq): ManaColor[] {
+  return value.selectManaTypeReq?.manaColors ?? []
 }
 
 export function emptyPlayer(seatId: number): PlayerView {
@@ -302,32 +284,22 @@ export function emptyPlayer(seatId: number): PlayerView {
   }
 }
 
-export function firstNumber(value: unknown): number {
-  return (
-    asArray(value)
-      .map(asNumber)
-      .find((n) => n > 0) ?? 0
-  )
-}
-
-function castingOptionSelectCandidates(value: ProtoObject): CastingOptionSelectCandidate[] {
-  const selectNReq = value['selectNReq']
-  if (!isRecord(selectNReq)) {
+function castingOptionSelectCandidates(
+  value: CastingTimeOptionReq,
+): CastingOptionSelectCandidate[] {
+  const selectNReq = value.selectNReq
+  if (!selectNReq) {
     return []
   }
-  const prompt = selectNReq['prompt']
-  const parameters = isRecord(prompt) ? asArray(prompt['parameters']) : []
-  return asArray(selectNReq['ids']).flatMap((value, index) => {
-    const id = asNumber(value)
+  const parameters = selectNReq.prompt?.parameters ?? []
+  return (selectNReq.ids ?? []).flatMap((id, index) => {
     if (id <= 0) {
       return []
     }
     const parameter = parameters[index]
     const text =
-      isRecord(parameter) &&
-      asNumber(parameter['type']) === 1 &&
-      typeof parameter['stringValue'] === 'string'
-        ? parameter['stringValue'].trim()
+      parameter?.type === ParameterType.NonLocalizedString
+        ? (parameter.stringValue?.trim() ?? '')
         : ''
     return [
       {
@@ -335,9 +307,7 @@ function castingOptionSelectCandidates(value: ProtoObject): CastingOptionSelectC
         label:
           text ||
           costChoiceLabel(
-            isRecord(parameter) && asNumber(parameter['type']) === 5
-              ? asNumber(parameter['promptId'])
-              : 0,
+            parameter?.type === ParameterType.PromptId ? (parameter.promptId ?? 0) : 0,
           ),
       },
     ]
@@ -345,16 +315,13 @@ function castingOptionSelectCandidates(value: ProtoObject): CastingOptionSelectC
 }
 
 function modalOptionCandidate(
-  value: unknown,
+  value: ModalOption,
   index: number,
   describe: (grpId: number) => AbilityMeta | undefined,
   selectedModalGrpIds: number[],
   available: boolean,
 ): ModalOptionCandidate | null {
-  if (!isRecord(value)) {
-    return null
-  }
-  const grpId = asNumber(value['grpId'])
+  const grpId = value.grpId ?? 0
   if (grpId <= 0) {
     return null
   }
@@ -367,7 +334,7 @@ function modalOptionCandidate(
     available,
     selectable: available,
     selected: available && selectedModalGrpIds.includes(grpId),
-    ...(asNumber(value['weight']) > 0 ? { weight: asNumber(value['weight']) } : {}),
+    ...((value.weight ?? 0) > 0 ? { weight: value.weight } : {}),
     selectedCount: available
       ? selectedModalGrpIds.filter((selectedGrpId) => selectedGrpId === grpId).length
       : 0,
@@ -379,33 +346,29 @@ function modalOptionCandidate(
  * (`isWeighted`, such as a season's paw points) the summed `weight` of the
  * chosen modes, otherwise their number.
  */
-export function modeSelectionSpend(modalReq: unknown, selectedGrpIds: number[]): number {
-  if (!isRecord(modalReq) || modalReq['isWeighted'] !== true) {
+export function modeSelectionSpend(
+  modalReq: ModalReq | undefined,
+  selectedGrpIds: number[],
+): number {
+  if (modalReq?.isWeighted !== true) {
     return selectedGrpIds.length
   }
   const weights = new Map(
-    asArray(modalReq['modalOptions'])
-      .filter(isRecord)
-      .map((option) => [asNumber(option['grpId']), asNumber(option['weight'])] as const),
+    (modalReq.modalOptions ?? []).map((option) => [option.grpId ?? 0, option.weight ?? 0] as const),
   )
   return selectedGrpIds.reduce((sum, grpId) => sum + (weights.get(grpId) ?? 0), 0)
 }
 
 export function modeSelectionAllowed(
-  modalReq: unknown,
+  modalReq: ModalReq | undefined,
   selectedGrpIds: number[],
   partial = false,
 ): boolean {
-  if (!isRecord(modalReq)) {
+  if (!modalReq) {
     return true
   }
-  const solutions = asArray(modalReq['modeCostSolutions'])
-    .filter(isRecord)
-    .map((solution) =>
-      asArray(solution['modeGrpIds'])
-        .map(asNumber)
-        .filter((grpId) => grpId > 0),
-    )
+  const solutions = (modalReq.modeCostSolutions ?? [])
+    .map((solution) => (solution.modeGrpIds ?? []).filter((grpId) => grpId > 0))
     .filter((grpIds) => grpIds.length > 0)
   if (solutions.length === 0 || selectedGrpIds.length === 0) {
     return true
@@ -424,28 +387,30 @@ export function modeSelectionAllowed(
   })
 }
 
-function modalAdditionalCost(value: ProtoObject): string | null {
-  const costs = asArray(value['modeCost']).filter(isRecord)
+function modalAdditionalCost(value: ModalOption): string | null {
+  const costs = value.modeCost ?? []
   if (costs.length === 0) {
     return null
   }
-  const text = costs.map((cost) => manaRequirementText(cost['manaCost'])).join('')
+  const text = costs
+    .map((cost) => (cost.manaCost ? manaRequirementText(cost.manaCost) : ''))
+    .join('')
   return text || 'Additional cost required'
 }
 
 function castingOptionAbility(
-  value: ProtoObject,
+  value: CastingTimeOptionReq,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
 ): {
   own: (grpId: number) => AbilityMeta | undefined
   describe: (grpId: number) => AbilityMeta | undefined
 } {
-  const object = tables.objects.get(asNumber(value['affectedId']))
+  const object = tables.objects.get(value.affectedId ?? 0)
   const cardObject = object?.parentId ? tables.objects.get(object.parentId) : object
   const card = cardMeta.get(cardObject?.grpId ?? 0)
   const own = (grpId: number) => card?.abilities?.[grpId]
-  if (!isRecord(value['modalReq'])) {
+  if (!value.modalReq) {
     return { own, describe: own }
   }
   // A copy that keeps its own name carries the copied card's modal abilities: the card that

@@ -1,7 +1,13 @@
 import { expect, test } from 'bun:test'
 import { applyActions, applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
-import { ActionType, GameObjectType, GameStateType, ZoneType } from '../generated/gre'
+import {
+  ActionType,
+  GameObjectType,
+  GameStateType,
+  ZoneType,
+  type GameObjectInfo,
+} from '../generated/gre'
 
 test('opponent hand requires current viewer permission even while presentation retains known identities', () => {
   const shown = applyGsm(EMPTY_GAME_STATE, {
@@ -631,7 +637,7 @@ test('a controlled opponent hand card with an offered action joins the non-hand 
     ],
     gameObjects: [
       { instanceId: 10, grpId: 600, type: GameObjectType.Card, zoneId: 31, ownerSeatId: 1 },
-      ...[20, 21].map((instanceId) => ({
+      ...[20, 21].map((instanceId): GameObjectInfo => ({
         instanceId,
         grpId: 600 + instanceId,
         type: GameObjectType.Card,

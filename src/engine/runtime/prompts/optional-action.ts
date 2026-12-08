@@ -4,13 +4,12 @@ import type { OptionalActionPromptView } from '@engine/state/gre-prompt-types'
  * come from the wire descriptor synchronously; asynchronous encoding, freshness,
  * waiting and retirement stay under the shared interaction owner.
  */
-import { isRecord, type ProtoObject } from '@engine/state/gre-records'
 import { optionalActionPresentation } from '@engine/state/gre-view'
 import type { PromptFamily } from './family'
-import { OptionResponse } from '@engine/generated/gre'
+import { OptionResponse, type GREToClientMessage } from '@engine/generated/gre'
 
-export function optionalActionPrompt(message: ProtoObject): PromptFamily | null {
-  if (!isRecord(message['optionalActionMessage'])) {
+export function optionalActionPrompt(message: GREToClientMessage): PromptFamily | null {
+  if (!message.optionalActionMessage) {
     return null
   }
   return {

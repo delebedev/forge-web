@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { dungeonViews } from './dungeon-view'
-import type { ProtoObject } from './gre-records'
+import type { AnnotationInfo } from '../generated/gre'
 import type { CardMeta } from './gre-view-types'
 
 const meta = new Map<number, CardMeta>([
@@ -21,7 +21,7 @@ function status(
   dungeon: number | null,
   room: number | null,
   completed: number[] = [],
-): ProtoObject {
+): AnnotationInfo {
   return {
     id: 609,
     type: [86],

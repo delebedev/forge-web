@@ -12,7 +12,16 @@ import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { deriveLegalActions } from '@engine/state/gre-legal-actions'
 import { applyGsmToTables, type Action } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
-import { ActionType, GameStateType, ZoneType } from '@engine/generated/gre'
+import {
+  ActionType,
+  AutoPassOption,
+  GameStage,
+  GameStateType,
+  MatchState,
+  ZoneType,
+  type GREToClientMessage,
+  type SettingsMessage,
+} from '@engine/generated/gre'
 import { hasPlayOf } from '@engine/priority/priority-derive'
 import type { GreStoreEvents } from './gre-store-events'
 
@@ -800,7 +809,12 @@ test('terminal replay completion includes the asynchronous checkpoint after the 
     await Bun.sleep(0)
     source.sink!.onBatch({
       byteLength: 1,
-      messages: [fullGameState(2, { zones: [], gameInfo: { stage: 3, matchState: 3 } })],
+      messages: [
+        fullGameState(2, {
+          zones: [],
+          gameInfo: { stage: GameStage.GameOver, matchState: MatchState.MatchComplete },
+        }),
+      ],
     })
     expect(store.gameOver).toBe(true)
     source.sink!.onBatch({
@@ -851,7 +865,12 @@ for (const fence of ['closed-checkpoint', 'source-close', 'disconnect'] as const
       })
       source.sink!.onBatch({
         byteLength: 1,
-        messages: [fullGameState(1, { zones: [], gameInfo: { stage: 3, matchState: 3 } })],
+        messages: [
+          fullGameState(1, {
+            zones: [],
+            gameInfo: { stage: GameStage.GameOver, matchState: MatchState.MatchComplete },
+          }),
+        ],
       })
       await Bun.sleep(0)
       expect(store.gameOver).toBe(true)
@@ -963,7 +982,10 @@ test('ConnectResp adopts runtime priority settings without overriding them', asy
   const source = new FakeSource()
   source.canSend = true
   store.attachSource(source)
-  const settings = { autoPassOption: 6, stackAutoPassOption: 4 }
+  const settings: SettingsMessage = {
+    autoPassOption: AutoPassOption.ResolveMyStackEffects,
+    stackAutoPassOption: AutoPassOption.Clear,
+  }
   source.sink!.onBatch({ byteLength: 0, messages: [{ type: 7, connectResp: { settings } }] })
   await Promise.resolve()
   expect(source.sent).toHaveLength(0)
@@ -1103,16 +1125,16 @@ test('onReset rewinds the fold to empty so a source can seek backwards', async (
  * A DeclareBlockersReq is the cheapest real request to raise: the dispatch path
  * needs only the attacker list to build a prompt.
  */
-function blockersRequest(gameStateId: number) {
+function blockersRequest(gameStateId: number): GREToClientMessage {
   return {
     type: 28,
     gameStateId,
     msgId: gameStateId,
-    declareBlockersReq: { attackers: [{ attackerInstanceId: 100, legalBlockers: [101] }] },
+    declareBlockersReq: { blockers: [{ blockerInstanceId: 101, attackerInstanceIds: [100] }] },
   }
 }
 
-function actionsRequest(gameStateId: number, action: Action = { actionType: 5 }) {
+function actionsRequest(gameStateId: number, action: Action = { actionType: ActionType.Pass }) {
   return availableActions(gameStateId, gameStateId + 1, [action])
 }
 
@@ -1450,7 +1472,12 @@ test('replacing the source during payment encoding drops the action and preserve
         payCostsReq: {
           paymentActions: {
             actions: [
-              { actionType: 12, instanceId: 101, grpId: 201, manaPaymentOptions: [{ manaId: 7 }] },
+              {
+                actionType: 12,
+                instanceId: 101,
+                grpId: 201,
+                manaPaymentOptions: [{ mana: [{ manaId: 7 }] }],
+              },
             ],
           },
           paymentSelection: { ids: [7] },
@@ -2168,8 +2195,8 @@ test('mana choice narrows the exact offered option and rejects a retired color',
   const source = new FakeSource()
   source.canSend = true
   store.attachSource(source)
-  const mana = {
-    actionType: 4,
+  const mana: Action = {
+    actionType: ActionType.ActivateMana,
     instanceId: 100,
     abilityGrpId: 401,
     manaPaymentOptions: [
@@ -2201,8 +2228,8 @@ test('mana choice narrows the exact offered option and rejects a retired color',
     actions: [
       {
         ...mana,
-        manaPaymentOptions: [mana.manaPaymentOptions[1]],
-        manaSelections: [{ ...mana.manaSelections[0], options: [{ selectedColor: 2 }] }],
+        manaPaymentOptions: [mana.manaPaymentOptions![1]],
+        manaSelections: [{ ...mana.manaSelections![0], options: [{ selectedColor: 2 }] }],
       },
     ],
   })
@@ -2212,8 +2239,8 @@ test('mana choice narrows the exact offered option and rejects a retired color',
       availableActions(1, 8, [
         {
           ...mana,
-          manaPaymentOptions: [mana.manaPaymentOptions[0]],
-          manaSelections: [{ ...mana.manaSelections[0], options: [{ selectedColor: 1 }] }],
+          manaPaymentOptions: [mana.manaPaymentOptions![0]],
+          manaSelections: [{ ...mana.manaSelections![0], options: [{ selectedColor: 1 }] }],
         },
       ]),
     ],
@@ -2227,8 +2254,8 @@ test('replacing a mana offer during encoding prevents the old color response', a
   const source = new FakeSource()
   source.canSend = true
   store.attachSource(source)
-  const mana = {
-    actionType: 4,
+  const mana: Action = {
+    actionType: ActionType.ActivateMana,
     instanceId: 100,
     manaPaymentOptions: [{ mana: [{ color: 1 }] }, { mana: [{ color: 2 }] }],
     manaSelections: [{ selectionCount: 1, options: [{ selectedColor: 1 }, { selectedColor: 2 }] }],

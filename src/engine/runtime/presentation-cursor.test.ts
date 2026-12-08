@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, jest, test } from 'bun:test'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
+import { AnnotationType, KeyValuePairValueType, type AnnotationInfo } from '@engine/generated/gre'
+import type { GameStateFrameFields } from '../testing/gre-test-frames'
 import { availableActions, diffGameState, fullGameState } from '../testing/gre-test-frames'
 import {
   COLLAPSE_AFTER_STEPS,
@@ -36,16 +38,16 @@ class FakeSource implements GreFrameSource {
 }
 
 const BATTLEFIELD = { zoneId: 28, type: ZoneType.Battlefield, ownerSeatId: 0 }
-const TAP_ANNOTATION = {
+const TAP_ANNOTATION: AnnotationInfo = {
   id: 1,
   affectedIds: [100],
-  type: [4],
-  details: [{ key: 'tapped', type: 2, valueInt32: [1] }],
+  type: [AnnotationType.TappedUntappedPermanent],
+  details: [{ key: 'tapped', type: KeyValuePairValueType.Int32, valueInt32: [1] }],
 }
 
 /** One creature on the battlefield, tapped or not, optionally with the annotation. */
-function frame(gameStateId: number, tapped: boolean, annotations: unknown[] = []) {
-  const fields = {
+function frame(gameStateId: number, tapped: boolean, annotations: AnnotationInfo[] = []) {
+  const fields: GameStateFrameFields = {
     update: 3,
     annotations,
     zones: [{ ...BATTLEFIELD, objectInstanceIds: [100] }],
@@ -265,7 +267,7 @@ test('a deep backlog collapses instead of playing out one hold at a time', async
   const newest = COLLAPSE_AFTER_STEPS + 13
   expect(store.gameStateId).toBe(newest)
   expect(tappedOnBoard(store)).toBe(
-    burst[burst.length - 1]!.gameStateMessage.gameObjects[0]!.isTapped,
+    burst[burst.length - 1]!.gameStateMessage.gameObjects![0]!.isTapped ?? false,
   )
 })
 
@@ -294,7 +296,9 @@ test('a live burst stays on the oldest retained step when it exceeds presentatio
 
   const oldestRetained = burst[burst.length - STEP_RING_CAPACITY]!
   expect(store.gameStateId).toBe(STEP_RING_CAPACITY + 8)
-  expect(tappedOnBoard(store)).toBe(oldestRetained.gameStateMessage.gameObjects[0]!.isTapped)
+  expect(tappedOnBoard(store)).toBe(
+    oldestRetained.gameStateMessage.gameObjects![0]!.isTapped ?? false,
+  )
   expect(store.snapshot().presentation?.lagging).toBe(true)
 })
 

@@ -1,8 +1,14 @@
 import { enumName } from '@engine/wire/gre-proto'
-import { OrderingContext } from '../generated/gre'
+import {
+  OrderingContext,
+  type Attacker,
+  type Blocker,
+  type DamageAssigner,
+  type DamageAssignment,
+  type DamageRecipient,
+  type GroupSpecification,
+} from '../generated/gre'
 import { subZoneTypeLabel, zoneTypeLabel } from './gre-labels'
-import { asArray, asNumber, isRecord } from './gre-records'
-import type { ProtoObject } from './gre-records'
 import { objectGrpId, objectLabel, objectZoneType } from './gre-tables'
 import type { GreTables } from './gre-tables'
 import type {
@@ -19,15 +25,15 @@ import type {
 } from './gre-view-types'
 
 export function attackCandidateView(
-  attacker: ProtoObject,
+  attacker: Attacker,
   optionIndex: number,
-  damageRecipient: ProtoObject,
+  damageRecipient: DamageRecipient,
   viewerSeatId: number,
   selectedKeys: Set<string>,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
 ): AttackCandidate | null {
-  const attackerInstanceId = asNumber(attacker['attackerInstanceId'])
+  const attackerInstanceId = attacker.attackerInstanceId ?? 0
   if (attackerInstanceId <= 0) {
     return null
   }
@@ -47,31 +53,31 @@ export function attackCandidateView(
 export function attackOptionKey(
   attackerInstanceId: number,
   optionIndex: number,
-  damageRecipient: ProtoObject,
+  damageRecipient: DamageRecipient,
 ): string {
   return `${attackerInstanceId}:${optionIndex}:${damageRecipientIdentity(damageRecipient)}`
 }
 
-export function damageRecipientIdentity(recipient: ProtoObject): string {
+export function damageRecipientIdentity(recipient: DamageRecipient): string {
   return [
-    asNumber(recipient['type']),
-    asNumber(recipient['teamId']),
-    asNumber(recipient['playerSystemSeatId']),
-    asNumber(recipient['planeswalkerInstanceId']),
+    recipient.type ?? 0,
+    recipient.teamId ?? 0,
+    recipient.playerSystemSeatId ?? 0,
+    recipient.planeswalkerInstanceId ?? 0,
   ].join(':')
 }
 
 function damageRecipientLabel(
-  recipient: ProtoObject,
+  recipient: DamageRecipient,
   viewerSeatId: number,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
 ): string {
-  const seatId = asNumber(recipient['playerSystemSeatId'])
+  const seatId = recipient.playerSystemSeatId ?? 0
   if (seatId > 0) {
     return playerLabel(seatId, viewerSeatId)
   }
-  const instanceId = asNumber(recipient['planeswalkerInstanceId'])
+  const instanceId = recipient.planeswalkerInstanceId ?? 0
   return instanceId > 0 ? objectLabel(instanceId, tables, cardMeta, 'Planeswalker') : 'Defender'
 }
 
@@ -80,29 +86,25 @@ function playerLabel(seatId: number, viewerSeatId: number): string {
 }
 
 export function blockCandidateView(
-  blocker: ProtoObject,
+  blocker: Blocker,
   selectedAssignments: Map<number, number>,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
 ): BlockCandidate | null {
-  const blockerInstanceId = asNumber(blocker['blockerInstanceId'])
+  const blockerInstanceId = blocker.blockerInstanceId ?? 0
   if (blockerInstanceId <= 0) {
     return null
   }
   const blockerGrpId = objectGrpId(blockerInstanceId, tables)
   const selectedAttackerIds = new Set(
-    asArray(blocker['selectedAttackerInstanceIds'])
-      .map(asNumber)
-      .filter((id) => id > 0),
+    (blocker.selectedAttackerInstanceIds ?? []).filter((id) => id > 0),
   )
   const assigned = selectedAssignments.get(blockerInstanceId)
   if (assigned != null) {
     selectedAttackerIds.add(assigned)
   }
   const attackerIds = new Set(
-    [...asArray(blocker['attackerInstanceIds']).map(asNumber), ...selectedAttackerIds].filter(
-      (id) => id > 0,
-    ),
+    [...(blocker.attackerInstanceIds ?? []), ...selectedAttackerIds].filter((id) => id > 0),
   )
   return {
     blockerInstanceId,
@@ -121,19 +123,19 @@ export function blockCandidateView(
 }
 
 export function damageAssignerCandidateView(
-  assigner: ProtoObject,
+  assigner: DamageAssigner,
   selectedDamage: Map<string, number>,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
   viewerSeatId: number,
   interactionKey: number,
 ): DamageAssignerCandidate | null {
-  const instanceId = asNumber(assigner['instanceId'])
+  const instanceId = assigner.instanceId ?? 0
   if (instanceId <= 0) {
     return null
   }
   const grpId = objectGrpId(instanceId, tables)
-  const assignments = asArray(assigner['assignments'])
+  const assignments = (assigner.assignments ?? [])
     .map((assignment) =>
       damageAssignmentCandidateView(
         instanceId,
@@ -152,7 +154,7 @@ export function damageAssignerCandidateView(
     instanceId,
     grpId,
     name: objectLabel(instanceId, tables, cardMeta, 'Attacker'),
-    totalDamage: asNumber(assigner['totalDamage']),
+    totalDamage: assigner.totalDamage ?? 0,
     assignedTotal,
     assignments,
   }
@@ -160,17 +162,14 @@ export function damageAssignerCandidateView(
 
 function damageAssignmentCandidateView(
   assignerId: number,
-  value: unknown,
+  value: DamageAssignment,
   selectedDamage: Map<string, number>,
   tables: GreTables,
   cardMeta: Map<number, CardMeta>,
   viewerSeatId: number,
   interactionKey: number,
 ): DamageAssignmentCandidate | null {
-  if (!isRecord(value)) {
-    return null
-  }
-  const instanceId = asNumber(value['instanceId'])
+  const instanceId = value.instanceId ?? 0
   if (instanceId <= 0) {
     return null
   }
@@ -188,9 +187,9 @@ function damageAssignmentCandidateView(
       cardMeta,
       isDefender ? playerLabel(instanceId, viewerSeatId) : 'Creature',
     ),
-    minDamage: asNumber(value['minDamage']),
-    maxDamage: asNumber(value['maxDamage']),
-    assignedDamage: selectedDamage.get(key) ?? asNumber(value['assignedDamage']),
+    minDamage: value.minDamage ?? 0,
+    maxDamage: value.maxDamage ?? 0,
+    assignedDamage: selectedDamage.get(key) ?? value.assignedDamage ?? 0,
     isDefender,
   }
 }
@@ -247,16 +246,20 @@ export function orderContextLabel(context: number): string {
   }
 }
 
-export function groupSpecView(spec: ProtoObject, index: number, count: number): GroupSpecCandidate {
-  const zoneType = asNumber(spec['zoneType'])
-  const subZoneType = asNumber(spec['subZoneType'])
+export function groupSpecView(
+  spec: GroupSpecification,
+  index: number,
+  count: number,
+): GroupSpecCandidate {
+  const zoneType = spec.zoneType ?? 0
+  const subZoneType = spec.subZoneType ?? 0
   return {
     index,
     label: groupSpecLabel(zoneType, subZoneType),
     zoneType,
     subZoneType,
-    lowerBound: asNumber(spec['lowerBound']),
-    upperBound: asNumber(spec['upperBound']),
+    lowerBound: spec.lowerBound ?? 0,
+    upperBound: spec.upperBound ?? 0,
     count,
   }
 }

@@ -1,8 +1,13 @@
-import { AnnotationType, GameObjectType, Visibility, ZoneType } from '../generated/gre'
+import {
+  AnnotationType,
+  GameObjectType,
+  Visibility,
+  ZoneType,
+  type AnnotationInfo,
+} from '../generated/gre'
 import { cardView, typeLine } from './gre-card-view'
 import { DESIGNATION_TYPE_COMMANDER } from './gre-constants'
-import { annotationDetailInt, annotationHasType, asArray, asNumber } from './gre-records'
-import type { ProtoObject } from './gre-records'
+import { annotationDetailInt, annotationHasType } from './gre-records'
 import { abilitySourceGrpId, objectIsPhasedOut, objectZoneType } from './gre-tables'
 import type { Action, GameObject, GreTables, Zone } from './gre-tables'
 import type { CardMeta, CardView, PlayerView, TurnView } from './gre-view-types'
@@ -132,13 +137,13 @@ export function commandZoneCards(
   viewerSeatId: number,
   actions: Action[],
   cardMeta: Map<number, CardMeta>,
-  annotations: Iterable<ProtoObject> = [],
+  annotations: Iterable<AnnotationInfo> = [],
 ): CardView[] {
   const cards = cardsInZone(tables, ZoneType.Command, viewerSeatId, actions, cardMeta)
   const rows = Array.from(annotations)
   const dungeonIds = new Set(
     rows
-      .filter((annotation) => annotationHasType(annotation, 86, 'DungeonStatus'))
+      .filter((annotation) => annotationHasType(annotation, AnnotationType.DungeonStatus))
       .map((annotation) => annotationDetailInt(annotation, 'CurrentDungeonZCID')),
   )
   const commanderIds = commanderObjectInstanceIds(rows)
@@ -152,16 +157,16 @@ export function commandZoneCards(
 /** Object-targeted Commander rows identify the card through affectedIds. The
  * engine emits player rows with the seat in affectedIds, so low seat ids are
  * excluded while object rows retain their card iid. */
-export function commanderObjectInstanceIds(annotations: Iterable<ProtoObject>): Set<number> {
+export function commanderObjectInstanceIds(annotations: Iterable<AnnotationInfo>): Set<number> {
   const ids = new Set<number>()
   for (const annotation of annotations) {
-    if (!annotationHasType(annotation, AnnotationType.Designation, 'Designation')) {
+    if (!annotationHasType(annotation, AnnotationType.Designation)) {
       continue
     }
     if (annotationDetailInt(annotation, 'DesignationType') !== DESIGNATION_TYPE_COMMANDER) {
       continue
     }
-    for (const id of asArray(annotation['affectedIds']).map(asNumber)) {
+    for (const id of annotation.affectedIds ?? []) {
       if (id > 2) {
         ids.add(id)
       }

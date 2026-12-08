@@ -9,9 +9,9 @@ import { encodedPromptHarness as harness } from '../../testing/prompt-test-harne
 import { expect, test } from 'bun:test'
 import { type GreDispatch } from '../gre-dispatch'
 import { decodeMessage, enumValue } from '@engine/wire/gre-proto'
-import type { ProtoObject } from '@engine/state/gre-records'
+import { type GREMessageType, type GREToClientMessage } from '@engine/generated/gre'
 
-const request = (msgId = 7, gameStateId = 40): ProtoObject => ({
+const request = (msgId = 7, gameStateId = 40): GREToClientMessage => ({
   type: 42,
   msgId,
   gameStateId,
@@ -196,7 +196,8 @@ test('fixed wire routing does not interpret an unknown type as a search request'
   owner.applyFamilyRequest(request())
   const before = owner.prompt
   owner.applyFamilyRequest({
-    type: 999,
+    // A message type outside the protocol: the family must ignore it.
+    type: 999 as GREMessageType,
     searchReq: { itemsToSearch: [101], itemsSought: [101], maxFind: 1 },
   })
   expect(owner.prompt).toBe(before)

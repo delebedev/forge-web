@@ -1,6 +1,6 @@
 import { GreDispatch, type GreDispatchHost } from '../runtime/gre-dispatch'
 import type { PromptView } from '@engine/state/gre-prompt-types'
-import type { ProtoObject } from '@engine/state/gre-records'
+import { type ClientToGREMessage } from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import type { PromptBinding } from '../runtime/prompts/family'
@@ -24,7 +24,7 @@ export function dispatchHost(overrides: Partial<GreDispatchHost> = {}): GreDispa
 
 /** Mechanical host observations; family fixtures and commands stay in each test. */
 export function promptHarness(overrides: Partial<GreDispatchHost> = {}) {
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const published: (PromptView | null)[] = []
   const tables: GreTables = {
     objects: new Map([
@@ -152,7 +152,7 @@ export async function decodeGre(bytes: unknown) {
     throw new Error('Expected encoded GRE bytes')
   }
   const wrapper = await decodeMessage('ClientToMatchServiceMessage', bytes)
-  return decodeMessage('ClientToGREMessage', wrapper['payload'] as Uint8Array)
+  return decodeMessage('ClientToGREMessage', wrapper.payload ?? new Uint8Array())
 }
 
 /** Assert the family before reading its serializable fields. */

@@ -1,5 +1,4 @@
 import { type GreStore, greStore } from '@engine/runtime/gre-store'
-import { enumValue } from '@engine/wire/gre-proto'
 import { fullControlOf, stopsOf, STOP_TYPES, yieldingOf, type StepKey } from './priority-policy'
 import { AutoPassOption, SettingScope, SettingStatus } from '@engine/generated/gre'
 
@@ -52,7 +51,7 @@ export class PriorityController {
       {
         transientStops: [
           {
-            stopType: await enumValue('StopType', stopType),
+            stopType,
             appliesTo: scope === 'self' ? SettingScope.Team : SettingScope.Opponents,
             status: stopsOf(this.store.prioritySettings).has(key)
               ? SettingStatus.Clear

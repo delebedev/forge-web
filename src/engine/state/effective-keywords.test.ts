@@ -4,6 +4,12 @@ import { permanentState } from './permanent-state'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
 import type { GameObject } from './gre-tables'
+import {
+  GameStateType,
+  ZoneType,
+  type AnnotationInfo,
+  type GameStateMessage,
+} from '../generated/gre'
 import type { CardMeta } from './gre-view-types'
 
 const meta: CardMeta = {
@@ -91,7 +97,7 @@ test('every printed keyword follows its ability row, and printed metadata stays 
 })
 
 test('absent grant rows defeat persistent grants and help, without mutating printed metadata', () => {
-  const grant = {
+  const grant: AnnotationInfo = {
     id: 1,
     type: [9, 51],
     affectedIds: [101],
@@ -128,7 +134,7 @@ test('an AddAbility grant named by source metadata follows its grant row', () =>
     keywords: ['Flanking'],
     abilities: { 300001: { keyword: 'Flanking', text: 'Flanking help' } },
   }
-  const grant = {
+  const grant: AnnotationInfo = {
     id: 1,
     type: [9, 51],
     affectedIds: [101],
@@ -160,14 +166,14 @@ test('an AddAbility grant named by source metadata follows its grant row', () =>
 })
 
 test('resync, suppression and restoration use current object authority', () => {
-  const full = {
-    type: 1,
+  const full: GameStateMessage = {
+    type: GameStateType.Full,
     gameStateId: 1,
     players: [
       { systemSeatNumber: 1, lifeTotal: 20 },
       { systemSeatNumber: 2, lifeTotal: 20 },
     ],
-    zones: [{ zoneId: 28, type: 3, objectInstanceIds: [101] }],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [101] }],
     gameObjects: [{ ...object, uniqueAbilities: [{ id: 50, grpId: 300123 }] }],
   }
   const cards = new Map([[100, meta]])

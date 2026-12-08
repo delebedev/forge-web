@@ -6,6 +6,12 @@ import {
   targetCandidateView,
 } from './gre-view'
 import type { GreTables } from './gre-tables'
+import {
+  CastingTimeOptionType,
+  type CastingTimeOptionReq,
+  type ParameterType,
+  type Prompt,
+} from '../generated/gre'
 import type { CardMeta } from './gre-view-types'
 
 const tables: GreTables = {
@@ -247,7 +253,7 @@ test('a granted Fabricate trigger names the counter and Servo outcomes', () => {
 })
 
 test('modal projection exposes additional costs, exclusions, and payable subsets', () => {
-  const request = {
+  const request: CastingTimeOptionReq = {
     ctoId: 9,
     castingTimeOptionType: 10,
     affectedId: 100,
@@ -358,8 +364,13 @@ test('cost choices project aligned Forge text and typed native fallbacks without
 })
 
 test('optional costs prefer typed Forge text while retaining catalog and type fallbacks', () => {
-  const option = { ctoId: 1, castingTimeOptionType: 3, affectedId: 100, grpId: 700 }
-  const prompt = (type: number, text: string, name = 'Cost') => ({
+  const option: CastingTimeOptionReq = {
+    ctoId: 1,
+    castingTimeOptionType: CastingTimeOptionType.Kicker,
+    affectedId: 100,
+    grpId: 700,
+  }
+  const prompt = (type: ParameterType, text: string, name = 'Cost'): Prompt => ({
     parameters: [{ parameterName: name, type, stringValue: text }],
   })
   expect(
@@ -391,7 +402,7 @@ test('optional costs prefer typed Forge text while retaining catalog and type fa
 })
 
 test('typed payment cost replaces optional-effect wording without inferring intent from source text', () => {
-  const payment = (type: number, stringValue: string) =>
+  const payment = (type: ParameterType, stringValue: string) =>
     optionalActionPresentation(
       {
         optionalActionMessage: { sourceId: 100 },
@@ -436,7 +447,7 @@ const jinSakai: CardMeta = {
     },
   },
 }
-const copiedTrigger = {
+const copiedTrigger: CastingTimeOptionReq = {
   ctoId: 2,
   castingTimeOptionType: 10,
   affectedId: 119,

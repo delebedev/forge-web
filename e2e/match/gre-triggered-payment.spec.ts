@@ -4,7 +4,8 @@ import { authenticateShell, expect } from '../support/gre-test'
 import { startScenario } from '../support/gre-scenario'
 import { runGreAcceptanceSteps } from '../support/gre-acceptance'
 import { readBrowserJournal } from '../support/gre-browser-observations'
-import { asArray, isRecord } from '../../src/engine/state/gre-records'
+import { isRecord } from '../../src/engine/state/gre-records'
+import { asArray } from '../support/untyped-reads'
 import { decodeMessage, enumValue } from '../../src/engine/wire/gre-proto'
 
 for (const accept of [true, false]) {

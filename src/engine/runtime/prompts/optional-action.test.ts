@@ -7,10 +7,10 @@ import {
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
 import { enumValue } from '@engine/wire/gre-proto'
-import type { ProtoObject } from '@engine/state/gre-records'
+import { type ClientToGREMessage, type GREToClientMessage } from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 
-const request = (msgId = 7): ProtoObject => ({
+const request = (msgId = 7): GREToClientMessage => ({
   type: 45,
   msgId,
   gameStateId: 40,
@@ -22,7 +22,7 @@ test('optional action presentation hydrates without changing response identity',
     number,
     { grpId: number; name?: string; abilities?: Record<number, { text: string }> }
   >()
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const tables: GreTables = {
     objects: new Map([
       [100, { instanceId: 100, type: 1, grpId: 42 }],

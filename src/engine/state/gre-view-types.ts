@@ -1,5 +1,10 @@
 import type { SeatDesignation } from './seat-designations'
-import type { ProtoObject } from './gre-records'
+import type {
+  ActionType,
+  CastingTimeOptionType,
+  DamageRecipient,
+  ManaColor,
+} from '../generated/gre'
 
 export type ObjectId = number
 
@@ -84,7 +89,7 @@ export type MechanicHelp = {
 export type CastingOptionCandidate = {
   interactionKey: number
   ctoId: number
-  optionType: number
+  optionType: CastingTimeOptionType
   grpId: number
   abilityGrpId: number
   minSelect: number
@@ -96,7 +101,7 @@ export type CastingOptionCandidate = {
   spent?: number
   selectionPayable: boolean
   label: string
-  manaColors: number[]
+  manaColors: ManaColor[]
   selectedManaColor: number | null
   modalOptions: ModalOptionCandidate[]
   selectNOptions: CastingOptionSelectCandidate[]
@@ -152,7 +157,7 @@ export type SearchGroupView = {
 export type AttackCandidate = {
   attackerInstanceId: number
   optionIndex: number
-  damageRecipient: ProtoObject
+  damageRecipient: DamageRecipient
   damageRecipientKey: string
   damageRecipientName: string
   name: string
@@ -219,7 +224,7 @@ export type OrderCandidate = {
 }
 
 export type LegalAction = {
-  actionType: number
+  actionType: ActionType
   instanceId: number
   grpId: number
   facetId: number

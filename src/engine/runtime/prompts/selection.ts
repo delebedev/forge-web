@@ -2,69 +2,77 @@ import { selectionCountInstruction, selectionCountRequirement } from '@engine/st
 import type { SelectionPromptView } from '@engine/state/gre-prompt-types'
 import { selectNCandidateView } from '@engine/state/gre-candidates'
 import { zoneTypeLabel } from '@engine/state/gre-labels'
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import {
+  AllowCancel,
+  EffectCostType,
+  IdType,
+  OptionContext,
+  OrderingType,
+  ParameterType,
+  SelectionContext,
+  SelectionListType,
+  StaticList,
+  type GREToClientMessage,
+  type PromptParameter,
+  type SelectNReq,
+} from '@engine/generated/gre'
 import { abilitySourceGrpId, type GreTables } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
-import { selectNListType } from '@engine/state/gre-view'
 import type { PromptFamily } from './family'
 
-const ID_TYPE_INSTANCE_ID = 1
-const ID_TYPE_PROMPT_PARAMETER_INDEX = 2
-const ID_TYPE_ZONE_INSTANCE_ID = 3
 const SELECT_ZONES_TO_SEARCH_PROMPT = 111
-const SELECTION_CONTEXT_TRIGGERED_ABILITY = 4
-const OPTION_CONTEXT_STACKING = 3
-const ORDER_ARBITRARY_ONCE = 2
-const PARAMETER_TYPE_NONLOCALIZED_STRING = 1
-const ALLOW_CANCEL_ABORT = 2
 const UNBOUNDED_MIN_WEIGHT = -2_147_483_648
 const UNBOUNDED_MAX_WEIGHT = 2_147_483_647
 
 function openStaticChoiceIds(staticList: number): number[] {
-  if (staticList === 6) {
+  if (staticList === StaticList.Colors) {
     return [1, 2, 3, 4, 5]
   }
-  if (staticList === 14) {
+  if (staticList === StaticList.Parities) {
     return [0, 1]
   }
   return []
 }
 
-export function selectionPrompt(message: ProtoObject): PromptFamily | null {
-  const payment = isRecord(message['payCostsReq']) ? message['payCostsReq'] : null
-  const cost = payment && isRecord(payment['effectCostReq']) ? payment['effectCostReq'] : null
-  const req = cost ? cost['costSelection'] : message['selectNReq']
-  if (!isRecord(req)) {
+export function selectionPrompt(message: GREToClientMessage): PromptFamily | null {
+  const cost = message.payCostsReq?.effectCostReq
+  const req = cost ? cost.costSelection : message.selectNReq
+  if (!req) {
     return null
   }
   const isCost = cost != null
-  const canCancel = isCost && asNumber(message['allowCancel']) === ALLOW_CANCEL_ABORT
+  const effectCostType = cost?.effectCostType ?? EffectCostType.None
+  const canCancel = isCost && message.allowCancel === AllowCancel.Abort
   // Ordering simultaneous triggers: one pick at a time, each going onto the stack next.
   const triggerOrder =
     !cost &&
-    asNumber(req['context']) === SELECTION_CONTEXT_TRIGGERED_ABILITY &&
-    asNumber(req['optionContext']) === OPTION_CONTEXT_STACKING &&
-    asNumber(req['idType']) === ID_TYPE_INSTANCE_ID
-  const limits = triggerOrder ? { ...req, minSel: 1, maxSel: 1 } : req
-  const minSel = Math.max(0, asNumber(limits['minSel']))
-  const maxSel = asNumber(limits['maxSel']) || minSel
-  const listType = selectNListType(req['listType'])
-  const staticList = asNumber(req['staticList'])
-  const named = listType === 2 && asNumber(req['idType']) === ID_TYPE_PROMPT_PARAMETER_INDEX
-  const zones = listType === 2 && asNumber(req['idType']) === ID_TYPE_ZONE_INSTANCE_ID
-  const outerPrompt = isRecord(message['prompt']) ? asNumber(message['prompt']['promptId']) : 0
-  const parameters = isRecord(req['prompt']) ? asArray(req['prompt']['parameters']) : []
-  const rawIds = asArray(req['ids'])
-  const weights = asArray(req['weights'])
+    req.context === SelectionContext.TriggeredAbility &&
+    req.optionContext === OptionContext.Stacking &&
+    req.idType === IdType.InstanceId
+  const limits: SelectNReq = triggerOrder ? { ...req, minSel: 1, maxSel: 1 } : req
+  const minSel = Math.max(0, limits.minSel ?? 0)
+  const maxSel = limits.maxSel || minSel
+  const listType = req.listType ?? SelectionListType.None
+  const staticList = req.staticList ?? StaticList.None
+  const named = listType === SelectionListType.Dynamic && req.idType === IdType.PromptParameterIndex
+  const zones = listType === SelectionListType.Dynamic && req.idType === IdType.ZoneInstanceId
+  const outerPrompt = message.prompt?.promptId ?? 0
+  const parameters: PromptParameter[] = req.prompt?.parameters ?? []
+  const rawIds = req.ids ?? []
+  const weights = req.weights ?? []
   const weighted = rawIds.length > 0 && weights.length === rawIds.length
   const entries = rawIds
     .map((id, index) => ({
-      id: asNumber(id),
-      weight: weighted ? asNumber(weights[index]) : undefined,
+      id,
+      weight: weighted ? (weights[index] ?? 0) : undefined,
     }))
-    .filter(({ id }) => (listType === 1 || listType === 3 ? id >= 0 : id > 0))
+    .filter(({ id }) =>
+      listType === SelectionListType.Static || listType === SelectionListType.StaticSubset
+        ? id >= 0
+        : id > 0,
+    )
   const domain =
-    entries.length || listType !== 1
+    entries.length || listType !== SelectionListType.Static
       ? entries
       : openStaticChoiceIds(staticList).map((id) => ({ id, weight: undefined }))
   const offered = new Set(domain.map(({ id }) => id))
@@ -103,10 +111,9 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
         selectNCandidates: domain.map(({ id, weight }) => {
           const parameter = parameters[id - 1]
           const label =
-            isRecord(parameter) &&
-            parameter['type'] === PARAMETER_TYPE_NONLOCALIZED_STRING &&
-            typeof parameter['stringValue'] === 'string'
-              ? parameter['stringValue']
+            parameter?.type === ParameterType.NonLocalizedString &&
+            parameter.stringValue !== undefined
+              ? parameter.stringValue
               : `Option ${id}`
           const candidate = triggerOrder
             ? {
@@ -136,7 +143,7 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
                   listType,
                   staticList,
                   interactionKey,
-                  asNumber(req['idType']),
+                  req.idType ?? 0,
                 )!
           return weight == null ? candidate : { ...candidate, weight }
         }),
@@ -185,7 +192,7 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
                     type: 'EffectCostResp_097b',
                     payload: {
                       effectCostResp: {
-                        effectCostType: asNumber(cost['effectCostType']),
+                        effectCostType,
                         costSelection: { ids },
                       },
                     },
@@ -197,7 +204,9 @@ export function selectionPrompt(message: ProtoObject): PromptFamily | null {
             automatic: () =>
               scope.submit(() => ({
                 type: 'SelectNresp',
-                payload: { selectNResp: { ids: [0], useArbitrary: ORDER_ARBITRARY_ONCE } },
+                payload: {
+                  selectNResp: { ids: [0], useArbitrary: OrderingType.OrderArbitraryOnce },
+                },
               })),
           }),
         },
@@ -228,15 +237,18 @@ function zoneLabel(zoneId: number, tables: GreTables, viewerSeatId: number): str
     : name
 }
 
-function selectionBounds(req: ProtoObject, weighted: boolean) {
-  const minSel = Math.max(0, asNumber(req['minSel']))
-  const maxSel = asNumber(req['maxSel']) || minSel
-  const minWeight = asNumber(req['minWeight'])
-  const maxWeight = asNumber(req['maxWeight'])
+function selectionBounds(
+  req: Pick<SelectNReq, 'minSel' | 'maxSel' | 'minWeight' | 'maxWeight'>,
+  weighted: boolean,
+) {
+  const minSel = Math.max(0, req.minSel ?? 0)
+  const maxSel = req.maxSel || minSel
+  const minWeight = req.minWeight ?? 0
+  const maxWeight = req.maxWeight ?? 0
   const explicitWeight =
     weighted &&
-    ((req['minWeight'] != null && minWeight !== UNBOUNDED_MIN_WEIGHT) ||
-      (req['maxWeight'] != null && maxWeight !== UNBOUNDED_MAX_WEIGHT))
+    ((req.minWeight != null && minWeight !== UNBOUNDED_MIN_WEIGHT) ||
+      (req.maxWeight != null && maxWeight !== UNBOUNDED_MAX_WEIGHT))
   // Legacy weighted costs use selection bounds as total thresholds.
   return {
     countMin: weighted && !explicitWeight ? 0 : minSel,
@@ -244,14 +256,14 @@ function selectionBounds(req: ProtoObject, weighted: boolean) {
     weightMin: !weighted
       ? null
       : explicitWeight
-        ? req['minWeight'] != null && minWeight !== UNBOUNDED_MIN_WEIGHT
+        ? req.minWeight != null && minWeight !== UNBOUNDED_MIN_WEIGHT
           ? minWeight
           : null
         : minSel,
     weightMax: !weighted
       ? null
       : explicitWeight
-        ? req['maxWeight'] != null && maxWeight !== UNBOUNDED_MAX_WEIGHT
+        ? req.maxWeight != null && maxWeight !== UNBOUNDED_MAX_WEIGHT
           ? maxWeight
           : null
         : maxSel > 0

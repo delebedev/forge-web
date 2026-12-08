@@ -1,7 +1,7 @@
 import { viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { bindingFor, encodedPromptHarness, decodeGre } from '../../testing/prompt-test-harness'
-import { asArray, type ProtoObject } from '@engine/state/gre-records'
+import { type GREToClientMessage } from '@engine/generated/gre'
 
 test('blocker selection waits for its echo before submitting the fresh envelope', async () => {
   const h = encodedPromptHarness()
@@ -42,7 +42,7 @@ test('blocker selection waits for its echo before submitting the fresh envelope'
   expect(dispatch.prompt).toMatchObject({ kind: 'blockers', waiting: true, canSubmit: false })
 })
 
-function blockerRequest(msgId: number, gameStateId: number, selected = false): ProtoObject {
+function blockerRequest(msgId: number, gameStateId: number, selected = false): GREToClientMessage {
   return {
     msgId,
     gameStateId,
@@ -62,7 +62,7 @@ function blockerRequest(msgId: number, gameStateId: number, selected = false): P
 test('block assignments redirect, remove, retain other echoed rows and reject unoffered ids', async () => {
   const h = encodedPromptHarness()
   const request = blockerRequest(50, 60, true)
-  ;(request['declareBlockersReq'] as ProtoObject)['blockers'] = [
+  request.declareBlockersReq!.blockers = [
     { blockerInstanceId: 101, attackerInstanceIds: [102], selectedAttackerInstanceIds: [100] },
     { blockerInstanceId: 103, attackerInstanceIds: [], selectedAttackerInstanceIds: [104] },
   ]
@@ -80,11 +80,9 @@ test('block assignments redirect, remove, retain other echoed rows and reject un
       ?.attackerInstanceId,
   ).toBe(100)
   const echoed = structuredClone(request)
-  echoed['msgId'] = 51
-  echoed['gameStateId'] = 61
-  ;((echoed['declareBlockersReq'] as ProtoObject)['blockers'] as ProtoObject[])[0]![
-    'selectedAttackerInstanceIds'
-  ] = [102]
+  echoed.msgId = 51
+  echoed.gameStateId = 61
+  echoed.declareBlockersReq!.blockers![0]!.selectedAttackerInstanceIds = [102]
   h.owner.applyFamilyRequest(echoed)
   const fresh = bindingFor(h.owner, 'blockers')
   expect(fresh.view.interactionKey).toBe(old.view.interactionKey)
@@ -97,10 +95,9 @@ test('block assignments redirect, remove, retain other echoed rows and reject un
     respId: 51,
     declareBlockersResp: { selectedBlockers: [{ blockerInstanceId: 101 }] },
   })
-  const row = asArray(
-    (removal['declareBlockersResp'] as ProtoObject)['selectedBlockers'],
-  )[0] as ProtoObject
-  expect(asArray(row['selectedAttackerInstanceIds'])).toEqual([])
+  expect(
+    removal.declareBlockersResp!.selectedBlockers![0]!.selectedAttackerInstanceIds ?? [],
+  ).toEqual([])
 })
 
 test('insufficient-blockers warnings explain the attacker and block only invalid submission', async () => {
@@ -108,9 +105,7 @@ test('insufficient-blockers warnings explain the attacker and block only invalid
   h.tables.objects.set(100, { instanceId: 100, grpId: 300 })
   h.cardMeta.set(300, { grpId: 300, name: 'Phyrexian Fleshgorger' })
   const warned = blockerRequest(70, 80, true)
-  ;(warned['declareBlockersReq'] as ProtoObject)['blockWarnings'] = [
-    { instanceId: 100, type: 1, warningPromptId: 117 },
-  ]
+  warned.declareBlockersReq!.blockWarnings = [{ instanceId: 100, type: 1, warningPromptId: 117 }]
   h.owner.applyFamilyRequest(warned)
   expect(viewFor(h.owner, 'blockers').instruction).toContain(
     'Phyrexian Fleshgorger needs more blockers',

@@ -1,7 +1,6 @@
-import { ActionType } from '../generated/gre'
+import { ActionType, type ManaPaymentOption, type ManaSelection } from '../generated/gre'
 import { actionLabel, actionTypeUsesAbilityRail, isRoom } from './gre-card-view'
 import { manaRequirementsText } from './gre-labels'
-import { asArray, asNumber, isRecord } from './gre-records'
 import { objectIsPhasedOut, objectLabel, objectZoneType } from './gre-tables'
 import type { Action, GreTables } from './gre-tables'
 import { abilityCard, legalActionIdentityKey } from './gre-view-types'
@@ -62,13 +61,9 @@ export function deriveLegalActions(
   })
 }
 
-function manaOptionColor(option: unknown, instanceId: number): number | null {
-  const mana = asArray(isRecord(option) ? option['mana'] : null)
-  const colors = mana.map((entry) =>
-    isRecord(entry) &&
-    (!asNumber(entry['srcInstanceId']) || asNumber(entry['srcInstanceId']) === instanceId)
-      ? asNumber(entry['color'])
-      : 0,
+function manaOptionColor(option: ManaPaymentOption, instanceId: number): number | null {
+  const colors: number[] = (option.mana ?? []).map((entry) =>
+    !entry.srcInstanceId || entry.srcInstanceId === instanceId ? (entry.color ?? 0) : 0,
   )
   return colors.length > 0 && colors[0]! > 0 && colors.every((color) => color === colors[0])
     ? colors[0]!
@@ -79,16 +74,16 @@ function manaActionColors(action: Action): number[] {
   if (action.actionType !== ActionType.ActivateMana) {
     return []
   }
-  const selections = asArray(action.manaSelections).filter(isRecord)
-  if (selections.length !== 1 || asNumber(selections[0]!['selectionCount']) !== 1) {
+  const selections = action.manaSelections ?? []
+  if (selections.length !== 1 || selections[0]!.selectionCount !== 1) {
     return []
   }
-  const selectedColors = asArray(selections[0]!['options'])
-    .filter(isRecord)
-    .map((option) => asNumber(option['selectedColor']))
+  const selectedColors: number[] = (selections[0]!.options ?? []).map(
+    (option) => option.selectedColor ?? 0,
+  )
   // Preserve simultaneous outputs instead of turning their components into alternatives.
   const colors: number[] = []
-  for (const option of asArray(action.manaPaymentOptions)) {
+  for (const option of action.manaPaymentOptions ?? []) {
     const color = manaOptionColor(option, action.instanceId ?? 0)
     if (color === null || !selectedColors.includes(color)) {
       return []
@@ -110,17 +105,13 @@ export function selectManaAction(action: Action, manaColor?: number): Action | n
   }
   return {
     ...action,
-    manaPaymentOptions: asArray(action.manaPaymentOptions).filter(
+    manaPaymentOptions: (action.manaPaymentOptions ?? []).filter(
       (option) => manaOptionColor(option, action.instanceId ?? 0) === manaColor,
     ),
-    manaSelections: asArray(action.manaSelections)
-      .filter(isRecord)
-      .map((selection) => ({
-        ...selection,
-        options: asArray(selection['options']).filter(
-          (option) => isRecord(option) && asNumber(option['selectedColor']) === manaColor,
-        ),
-      })),
+    manaSelections: (action.manaSelections ?? []).map((selection): ManaSelection => ({
+      ...selection,
+      options: (selection.options ?? []).filter((option) => option.selectedColor === manaColor),
+    })),
   }
 }
 

@@ -1,4 +1,3 @@
-import { isRecord } from '@engine/state/gre-records'
 import { clearGreMatchConfig, loadGreMatchConfig, saveGreMatchConfig } from './gre-match'
 import {
   BrowserDeckRejected,
@@ -414,7 +413,9 @@ export class GreSessionStore {
       // The worker names the match the engine was running, also while `start` runs. An expiry
       // from a match this attempt replaced, still running until its `close`, is not counted.
       // Recovery replays decisions already made, and their expiries were already counted.
-      const matchId = isRecord(event.data) ? event.data['matchId'] : undefined
+      const data: unknown = event.data
+      const matchId =
+        typeof data === 'object' && data !== null && 'matchId' in data ? data.matchId : undefined
       if (
         this.browserPhase !== 'recovering' &&
         typeof matchId === 'string' &&

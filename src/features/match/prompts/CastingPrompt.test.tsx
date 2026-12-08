@@ -5,6 +5,7 @@ import type { CastingOptionCandidate } from '@engine/state/gre-view-types'
 import type { CastingControls } from '@engine/runtime/prompts/family'
 import { CastingPrompt } from './CastingPrompt'
 import { buttons } from './prompt-renderer-test-helpers'
+import type { ManaColor } from '@engine/generated/gre'
 import { promptHarness, bindingFor } from '@engine/testing/prompt-test-harness'
 const controls: CastingControls = {
   chooseCastingOption: async () => true,
@@ -83,7 +84,7 @@ test('costed casting modes render unavailable state without repeating localized 
 })
 
 test('mana choices render semantic options and require one choice per cto', () => {
-  const option = (ctoId: number, selectedManaColor: number | null): CastingOptionCandidate => ({
+  const option = (ctoId: 2 | 4, selectedManaColor: ManaColor | null): CastingOptionCandidate => ({
     interactionKey: 1,
     ctoId,
     optionType: 9,

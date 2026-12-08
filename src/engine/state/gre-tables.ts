@@ -1,68 +1,29 @@
-import { AnnotationType, GameObjectType, GameStateType, ZoneType } from '../generated/gre'
+import {
+  AnnotationType,
+  GameObjectType,
+  GameStateType,
+  ZoneType,
+  type Action as WireAction,
+  type GameObjectInfo,
+  type GameStateMessage,
+  type PlayerInfo,
+} from '../generated/gre'
 import { PHASED_OUT_ZONE_ID } from './gre-constants'
-import { annotationHasType, asArray, asNumber, isRecord, protoFieldArray } from './gre-records'
-import type { ProtoObject } from './gre-records'
+import { annotationHasType } from './gre-records'
 import type { CardMeta, ObjectId } from './gre-view-types'
 
 export type Zone = {
   zoneId: number
-  type: number
+  type: ZoneType
   ownerSeatId: number
   objectInstanceIds: number[]
 }
 
-export type GameObject = {
-  instanceId: number
-  /**
-   * What kind of object this is — a card, a token, an ability on the stack, and
-   * so on. Present on every object the server sends; optional here only because
-   * synthetic fixtures predate it. See GAME_OBJECT_TYPE_* below.
-   */
-  type?: number
-  grpId?: number
-  parentId?: number
-  objectSourceGrpId?: number
-  uniqueAbilities?: Array<{ id: number; grpId: number }>
-  zoneId?: number
-  ownerSeatId?: number
-  controllerSeatId?: number
-  isTapped?: boolean
-  isFacedown?: boolean
-  isCopy?: boolean
-  cardTypes?: number[]
-  superTypes?: number[]
-  subtypes?: number[]
-  power?: { value?: number }
-  toughness?: { value?: number }
-  attackState?: number
-  blockState?: number
-  blockInfo?: { attackerIds?: number[] }
-  visibility?: number
-  viewers?: number[]
-}
+export type GameObject = GameObjectInfo & { instanceId: number }
 
-export type Player = {
-  lifeTotal?: number
-  systemSeatNumber?: number
-  startingLifeTotal?: number
-  teamId?: number
-}
+export type Player = PlayerInfo
 
-export type Action = {
-  actionType?: number
-  instanceId?: number
-  grpId?: number
-  facetId?: number
-  abilityGrpId?: number
-  uniqueAbilityId?: number
-  sourceId?: number
-  alternativeGrpId?: number
-  alternativeSourceZcid?: number
-  shouldStop?: boolean
-  manaCost?: unknown[]
-  manaPaymentOptions?: unknown[]
-  manaSelections?: unknown[]
-}
+export type Action = WireAction
 
 export type GreTables = {
   objects: Map<ObjectId, GameObject>
@@ -127,56 +88,40 @@ export function objectIsPhasedOut(instanceId: number, tables: GreTables): boolea
   )
 }
 
-export function applyGsmToTables(current: GreTables, gsm: ProtoObject): GreTables {
+export function applyGsmToTables(current: GreTables, gsm: GameStateMessage): GreTables {
   const objects = new Map(current.objects)
   const zones = new Map(current.zones)
   const players = new Map(current.players)
 
-  const deletedIds = new Set(
-    asArray(gsm['diffDeletedInstanceIds'])
-      .map(asNumber)
-      .filter((v) => v > 0),
-  )
+  const deletedIds = new Set((gsm.diffDeletedInstanceIds ?? []).filter((v) => v > 0))
   for (const id of deletedIds) {
     objects.delete(id)
   }
 
-  for (const obj of asArray(gsm['gameObjects'])) {
-    if (!isRecord(obj)) {
-      continue
-    }
-    const instanceId = asNumber(obj['instanceId'])
+  for (const obj of gsm.gameObjects ?? []) {
+    const instanceId = obj.instanceId ?? 0
     if (instanceId > 0) {
-      objects.set(instanceId, obj as GameObject)
+      objects.set(instanceId, { ...obj, instanceId })
     }
   }
-  for (const annotation of asArray(gsm['annotations'])) {
-    if (
-      !isRecord(annotation) ||
-      !annotationHasType(annotation, AnnotationType.RevealedCardDeleted, 'RevealedCardDeleted')
-    ) {
+  for (const annotation of gsm.annotations ?? []) {
+    if (!annotationHasType(annotation, AnnotationType.RevealedCardDeleted)) {
       continue
     }
-    for (const id of protoFieldArray(annotation['affectedIds'])) {
-      const n = asNumber(id)
-      if (n > 0) {
-        objects.delete(n)
+    for (const id of annotation.affectedIds ?? []) {
+      if (id > 0) {
+        objects.delete(id)
       }
     }
   }
-  for (const zone of asArray(gsm['zones'])) {
-    if (!isRecord(zone)) {
-      continue
-    }
-    const zoneId = asNumber(zone['zoneId'])
+  for (const zone of gsm.zones ?? []) {
+    const zoneId = zone.zoneId ?? 0
     if (zoneId > 0) {
       zones.set(zoneId, {
         zoneId,
-        type: asNumber(zone['type']),
-        ownerSeatId: asNumber(zone['ownerSeatId']),
-        objectInstanceIds: asArray(zone['objectInstanceIds'])
-          .map(asNumber)
-          .filter((v) => v > 0),
+        type: zone.type ?? 0,
+        ownerSeatId: zone.ownerSeatId ?? 0,
+        objectInstanceIds: (zone.objectInstanceIds ?? []).filter((v) => v > 0),
       })
     }
   }
@@ -193,13 +138,10 @@ export function applyGsmToTables(current: GreTables, gsm: ProtoObject): GreTable
       }
     }
   }
-  for (const player of asArray(gsm['players'])) {
-    if (!isRecord(player)) {
-      continue
-    }
-    const seatId = asNumber(player['systemSeatNumber'])
+  for (const player of gsm.players ?? []) {
+    const seatId = player.systemSeatNumber ?? 0
     if (seatId > 0) {
-      players.set(seatId, player as Player)
+      players.set(seatId, player)
     }
   }
 
@@ -229,11 +171,7 @@ export function applyGsmToTables(current: GreTables, gsm: ProtoObject): GreTable
   // The producer emits each ability batch top-first. New batches precede retained
   // abilities; object refreshes do not change their observed position.
   const introduced = Array.from(
-    new Set(
-      asArray(gsm['gameObjects'])
-        .filter(isRecord)
-        .map((object) => asNumber(object['instanceId'])),
-    ),
+    new Set((gsm.gameObjects ?? []).map((object) => object.instanceId ?? 0)),
   ).filter((id) => {
     const previous = current.objects.get(id)
     const object = objects.get(id)
@@ -245,7 +183,6 @@ export function applyGsmToTables(current: GreTables, gsm: ProtoObject): GreTable
     objects,
     zones,
     players,
-    stackAbilityOrder:
-      asNumber(gsm['type']) === GameStateType.Full ? [] : [...introduced, ...retained],
+    stackAbilityOrder: gsm.type === GameStateType.Full ? [] : [...introduced, ...retained],
   }
 }

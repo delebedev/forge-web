@@ -4,8 +4,8 @@
  * play under a new id). The presentation read-model uses it to keep a move
  * connected to its prior card when the protocol reallocates the id.
  */
-import { annotationHasType, asArray, asNumber, isRecord, type ProtoObject } from './gre-records'
-import { AnnotationType } from '../generated/gre'
+import { annotationHasType } from './gre-records'
+import { AnnotationType, type AnnotationInfo, type KeyValuePairInfo } from '../generated/gre'
 
 export type IdChain = {
   /** old instanceId -> new instanceId */
@@ -18,7 +18,7 @@ export const EMPTY_ID_CHAIN: IdChain = { forward: new Map(), backward: new Map()
 
 /** Fold ObjectIdChanged annotations from one GSM frame into the chain. Reset to
  *  EMPTY_ID_CHAIN on Full frames (caller's responsibility — mirrors applyGsm). */
-export function processIdChanges(chain: IdChain, annotations: ProtoObject[]): IdChain {
+export function processIdChanges(chain: IdChain, annotations: AnnotationInfo[]): IdChain {
   let forward = chain.forward
   let backward = chain.backward
   let changed = false
@@ -71,35 +71,27 @@ export function traceBack(chain: IdChain, instanceId: number): number[] {
   return trail
 }
 
-function isObjectIdChanged(annotation: ProtoObject): boolean {
-  return annotationHasType(annotation, AnnotationType.ObjectIdChanged, 'ObjectIdChanged')
+function isObjectIdChanged(annotation: AnnotationInfo): boolean {
+  return annotationHasType(annotation, AnnotationType.ObjectIdChanged)
 }
 
-function idChangeDetails(annotation: ProtoObject): { origId: number | null; newId: number | null } {
+function idChangeDetails(annotation: AnnotationInfo): {
+  origId: number | null
+  newId: number | null
+} {
   let origId: number | null = null
   let newId: number | null = null
-  for (const detail of asArray(annotation['details'])) {
-    if (!isRecord(detail)) {
-      continue
-    }
-    if (detail['key'] === 'orig_id') {
+  for (const detail of annotation.details ?? []) {
+    if (detail.key === 'orig_id') {
       origId = firstDetailValue(detail)
     }
-    if (detail['key'] === 'new_id') {
+    if (detail.key === 'new_id') {
       newId = firstDetailValue(detail)
     }
   }
   return { origId, newId }
 }
 
-function firstDetailValue(detail: ProtoObject): number | null {
-  const int32 = asArray(detail['valueInt32'])
-  if (int32.length > 0) {
-    return asNumber(int32[0])
-  }
-  const uint32 = asArray(detail['valueUint32'])
-  if (uint32.length > 0) {
-    return asNumber(uint32[0])
-  }
-  return null
+function firstDetailValue(detail: KeyValuePairInfo): number | null {
+  return detail.valueInt32?.[0] ?? detail.valueUint32?.[0] ?? null
 }

@@ -120,7 +120,7 @@ function gameState(zones: Zone[], objects: GameObject[]): GameState {
   return { ...EMPTY_GAME_STATE, tables }
 }
 
-function zone(zoneId: number, type: number, objectInstanceIds: number[], ownerSeatId = 1): Zone {
+function zone(zoneId: number, type: ZoneType, objectInstanceIds: number[], ownerSeatId = 1): Zone {
   return { zoneId, type, ownerSeatId, objectInstanceIds }
 }
 

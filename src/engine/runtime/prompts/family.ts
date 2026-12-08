@@ -24,7 +24,7 @@ import type {
   SearchPromptView,
   PromptView,
 } from '@engine/state/gre-prompt-types'
-import type { ProtoObject } from '@engine/state/gre-records'
+import type { ClientToGREMessage, ManaColor } from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 import type {
   DamageAssignerCandidate,
@@ -130,7 +130,7 @@ export type CastingControls = {
     option: CastingOptionCandidate,
     choice: CastingOptionSelectCandidate,
   ): Promise<boolean>
-  selectManaType(option: CastingOptionCandidate, color: number): boolean
+  selectManaType(option: CastingOptionCandidate, color: ManaColor): boolean
   submitManaTypes(): Promise<boolean>
   chooseModalOption(option: CastingOptionCandidate, modal: ModalOptionCandidate): Promise<boolean>
   toggleModalOption(option: CastingOptionCandidate, modal: ModalOptionCandidate): boolean
@@ -171,7 +171,11 @@ export type PromptContext = {
   cardMeta: Map<number, CardMeta>
   viewerSeatId: number
 }
-export type PromptResponse = { type: string; payload: ProtoObject }
+/** `type` is the wire descriptor's `ClientMessageType` name (hash-suffixed where the wire is); `payload` carries the body fields. */
+export type PromptResponse = {
+  type: string
+  payload: ClientToGREMessage
+}
 
 /** The lifetime owner validates identity before running a family's edit or response. */
 export type FamilyScope = {

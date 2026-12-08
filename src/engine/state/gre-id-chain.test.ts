@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { EMPTY_ID_CHAIN, processIdChanges, resolveId, traceBack } from './gre-id-chain'
-import { AnnotationType } from '../generated/gre'
+import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 
 /**
  * Annotation `type` is numeric on the wire (`gre-proto.ts` decodes with
@@ -11,8 +11,8 @@ import { AnnotationType } from '../generated/gre'
 function idChanged(
   origId: number,
   newId: number,
-  type: number | string = AnnotationType.ObjectIdChanged,
-) {
+  type: AnnotationType = AnnotationType.ObjectIdChanged,
+): AnnotationInfo {
   return {
     type: [type],
     details: [
@@ -27,12 +27,6 @@ test('a numerically-typed ObjectIdChanged annotation populates both directions',
 
   expect(chain.forward.get(100)).toBe(200)
   expect(chain.backward.get(200)).toBe(100)
-})
-
-test('the enum name is accepted too, for fixtures that carry it', () => {
-  const chain = processIdChanges(EMPTY_ID_CHAIN, [idChanged(100, 200, 'ObjectIdChanged')])
-
-  expect(chain.forward.get(100)).toBe(200)
 })
 
 test('unrelated annotations leave the chain untouched by identity', () => {

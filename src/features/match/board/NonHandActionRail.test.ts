@@ -26,7 +26,7 @@ function card(instanceId: number, name: string): CardView {
 function action(
   instanceId: number,
   zoneType: number,
-  actionType: number = ActionType.Cast,
+  actionType: ActionType = ActionType.Cast,
   alternativeGrpId = 0,
 ): LegalAction {
   return {
@@ -62,7 +62,7 @@ test('non-hand rail keeps only exact legal graveyard, exile, and command actions
     grpId: 30,
     facetId: 2,
   }
-  const unknownAction = action(4, ZoneType.Graveyard, 99)
+  const unknownAction = action(4, ZoneType.Graveyard, 99 as ActionType)
   const commanderAction = {
     ...action(5, ZoneType.Command),
     label: 'Cast Commander from command zone',

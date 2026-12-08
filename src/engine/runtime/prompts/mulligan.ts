@@ -1,7 +1,6 @@
 import type { MulliganPromptView } from '@engine/state/gre-prompt-types'
-import { asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
 import type { PromptFamily, PromptResponse } from './family'
-import { MulliganOption } from '@engine/generated/gre'
+import { MulliganOption, type GREToClientMessage } from '@engine/generated/gre'
 
 export function mulliganResponse(decision: 'AcceptHand' | 'Mulligan'): PromptResponse {
   return {
@@ -14,13 +13,13 @@ export function mulliganResponse(decision: 'AcceptHand' | 'Mulligan'): PromptRes
   }
 }
 
-export function mulliganPrompt(message: ProtoObject): PromptFamily | null {
-  const request = message['mulliganReq']
-  if (!isRecord(request)) {
+export function mulliganPrompt(message: GREToClientMessage): PromptFamily | null {
+  const request = message.mulliganReq
+  if (!request) {
     return null
   }
-  const count = asNumber(request['mulliganCount'])
-  const free = Math.max(asNumber(request['freeMulliganCount']) - count, 0)
+  const count = request.mulliganCount ?? 0
+  const free = Math.max((request.freeMulliganCount ?? 0) - count, 0)
   return {
     kind: 'mulligan',
     project(_context, interactionKey) {

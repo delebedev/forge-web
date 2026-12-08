@@ -1,5 +1,4 @@
-import { SubZoneType, ZoneType } from '../generated/gre'
-import { asArray, asNumber, isRecord } from './gre-records'
+import { ManaColor, SubZoneType, ZoneType, type ManaRequirement } from '../generated/gre'
 
 import { CastingTimeOptionType, GREMessageType, ResultReason } from '../generated/gre'
 
@@ -253,28 +252,21 @@ export function subZoneTypeLabel(subZoneType: number): string {
   }
 }
 
-export function manaRequirementsText(value: unknown): string {
-  return [...asArray(value)]
+export function manaRequirementsText(value: readonly ManaRequirement[] | undefined): string {
+  return [...(value ?? [])]
     .sort((left, right) => Number(isGenericRequirement(right)) - Number(isGenericRequirement(left)))
     .map(manaRequirementText)
     .join('')
 }
 
-function isGenericRequirement(value: unknown): boolean {
-  return (
-    isRecord(value) &&
-    asArray(value['color']).map(asNumber).length === 1 &&
-    asNumber(asArray(value['color'])[0]) === 7
-  )
+function isGenericRequirement(value: ManaRequirement): boolean {
+  return value.color?.length === 1 && value.color[0] === ManaColor.Generic
 }
 
-export function manaRequirementText(value: unknown): string {
-  if (!isRecord(value)) {
-    return ''
-  }
-  const colors = asArray(value['color']).map(asNumber)
-  const count = asNumber(value['count'])
-  if (colors.length === 1 && colors[0] === 7) {
+export function manaRequirementText(value: ManaRequirement): string {
+  const colors = value.color ?? []
+  const count = value.count ?? 0
+  if (colors.length === 1 && colors[0] === ManaColor.Generic) {
     return `{${count}}`
   }
   const token = colors

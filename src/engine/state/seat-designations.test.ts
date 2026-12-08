@@ -1,10 +1,16 @@
 import { expect, test } from 'bun:test'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
-import type { ProtoObject } from './gre-records'
+import type { AnnotationInfo, GameStateMessage } from '../generated/gre'
 import { seatDesignations } from './seat-designations'
 
-function count(id: number, seat: number, word: string, value: number, threshold: number) {
+function count(
+  id: number,
+  seat: number,
+  word: string,
+  value: number,
+  threshold: number,
+): AnnotationInfo {
   return {
     id,
     type: [39],
@@ -15,10 +21,15 @@ function count(id: number, seat: number, word: string, value: number, threshold:
       { key: 'threshold', valueInt32: [threshold] },
       { key: 'value', valueInt32: [value] },
     ],
-  } satisfies ProtoObject
+  }
 }
 
-function designation(id: number, seat: number, designationType: number, prompt: number) {
+function designation(
+  id: number,
+  seat: number,
+  designationType: number,
+  prompt: number,
+): AnnotationInfo {
   return {
     id,
     type: [45],
@@ -28,10 +39,10 @@ function designation(id: number, seat: number, designationType: number, prompt: 
       { key: 'DesignationType', valueInt32: [designationType] },
       { key: 'PromptMessage', valueInt32: [prompt] },
     ],
-  } satisfies ProtoObject
+  }
 }
 
-function gsm(gameStateId: number, extra: ProtoObject): ProtoObject {
+function gsm(gameStateId: number, extra: GameStateMessage): GameStateMessage {
   return {
     type: 2,
     gameStateId,
@@ -65,7 +76,7 @@ test('shows the Storied count, then the enduring story it gains, and keeps it af
         {
           ...count(7, 1, 'Storied', 3, 3),
           details: [
-            ...count(7, 1, 'Storied', 3, 3).details,
+            ...(count(7, 1, 'Storied', 3, 3).details ?? []),
             { key: 'Enduring Story', valueInt32: [1] },
           ],
         },

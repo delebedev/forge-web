@@ -8,9 +8,13 @@ import {
   decodeGre,
 } from '../../testing/prompt-test-harness'
 import { buildGreWrapper, enumValue } from '@engine/wire/gre-proto'
-import type { ProtoObject } from '@engine/state/gre-records'
+import {
+  type ClientToGREMessage,
+  type GREToClientMessage,
+  GREMessageType,
+} from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
-const search = (msgId = 1) => ({
+const search = (msgId = 1): GREToClientMessage => ({
   type: 49,
   msgId,
   gameStateId: 10,
@@ -152,7 +156,7 @@ test('grouped search preserves group identity in the correlated response', async
 })
 
 test('grouped search keeps unsupported and fail-to-find paths explicit', async () => {
-  const sent: { type: string; payload: ProtoObject }[] = []
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
   const dispatch = new GreDispatch(
     dispatchHost({
       sendGreResponse: (type, payload) => {
@@ -213,7 +217,7 @@ for (const [ownerSeatId, heading] of [
       tables.zones.set(22, { zoneId: 22, type: 1, ownerSeatId, objectInstanceIds: [101] })
     }
     owner.applyFamilyRequest({
-      type: await enumValue('GREMessageType', 'SearchReq_695e'),
+      type: GREMessageType.SearchReq,
       msgId: 1,
       gameStateId: 10,
       searchReq: { zonesToSearch: [22], itemsToSearch: [101], itemsSought: [101], maxFind: 1 },
@@ -239,7 +243,7 @@ for (const [ownerSeatId, ownerLabel] of [
         return zoneId
       })
       owner.applyFamilyRequest({
-        type: await enumValue('GREMessageType', 'SearchReq_695e'),
+        type: GREMessageType.SearchReq,
         msgId: 1,
         gameStateId: 10,
         searchReq: { zonesToSearch, itemsToSearch: [101], itemsSought: [101], maxFind: 1 },
@@ -256,7 +260,7 @@ test('a mixed-zone search selects a graveyard candidate and sends its exact iden
   tables.objects.set(101, { instanceId: 101, grpId: 201, zoneId: 22 })
   tables.objects.set(102, { instanceId: 102, grpId: 202, zoneId: 23 })
   owner.applyFamilyRequest({
-    type: await enumValue('GREMessageType', 'SearchReq_695e'),
+    type: GREMessageType.SearchReq,
     msgId: 17,
     gameStateId: 23,
     searchReq: {

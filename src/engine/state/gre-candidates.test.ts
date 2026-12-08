@@ -11,7 +11,7 @@ import {
 } from './gre-candidates'
 import { applyGsmToTables } from './gre-tables'
 import { cardsInZone } from './gre-zone-queries'
-import { AttackState, ZoneType } from '../generated/gre'
+import { AttackState, DamageRecType, ZoneType, type DamageRecipient } from '../generated/gre'
 
 function emptyTables(): GreTables {
   return { objects: new Map(), zones: new Map(), players: new Map() }
@@ -40,7 +40,7 @@ test('Attack candidate selector labels selectable attackers', () => {
     new Map([[75446, { grpId: 75446, name: 'Goblin' }]]),
   )[0]
   expect(card?.attacking).toBe(true)
-  const defender = { type: 1, playerSystemSeatId: 2 }
+  const defender: DamageRecipient = { type: DamageRecType.Team, playerSystemSeatId: 2 }
   expect(
     attackCandidateView(
       { attackerInstanceId: 300 },
@@ -122,7 +122,6 @@ test('Damage assignment selector labels blockers and defender slots', () => {
   expect(
     damageAssignerCandidateView(
       {
-        interactionKey: 7,
         instanceId: 300,
         totalDamage: 5,
         assignments: [

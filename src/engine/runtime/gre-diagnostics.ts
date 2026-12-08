@@ -1,4 +1,4 @@
-import type { ProtoObject } from '@engine/state/gre-records'
+import type { GREToClientMessage } from '@engine/generated/gre'
 import type { MessageTypeEntry, TrafficStats } from '@engine/state/gre-view-types'
 import type { GreStoreObserver } from './gre-store-events'
 
@@ -60,7 +60,7 @@ export class GreDiagnostics implements Required<
     }
   }
 
-  messageReceived(messageType: string, message: ProtoObject): void {
+  messageReceived(messageType: string, message: GREToClientMessage): void {
     this.lastMessage = JSON.stringify({ type: messageType, message }, null, 2)
   }
 

@@ -4,31 +4,32 @@ import type { ReplacementPromptView } from '@engine/state/gre-prompt-types'
  * offered descriptor. Optional or object-selection shapes remain visible but
  * cannot be answered here. Metadata changes presentation, never response identity.
  */
-import { asArray, asNumber, isRecord, type ProtoObject } from '@engine/state/gre-records'
+import {
+  SelectReplacementsType,
+  type GREToClientMessage,
+  type ReplacementEffect,
+} from '@engine/generated/gre'
 import { objectLabel } from '@engine/state/gre-tables'
 import type { FamilyRequest } from './family'
 
-export function replacementPrompt(message: ProtoObject): FamilyRequest {
-  const req = message['selectReplacementReq']
-  if (!isRecord(req)) {
+export function replacementPrompt(message: GREToClientMessage): FamilyRequest {
+  const req = message.selectReplacementReq
+  if (!req) {
     return null
   }
-  const raw = asArray(req['replacements'])
-  const replacements = raw.filter(isRecord)
-  const ids = replacements.map((row) => asNumber(row['replacementEffectId']))
+  const replacements: ReplacementEffect[] = req.replacements ?? []
+  const ids = replacements.map((row) => row.replacementEffectId ?? 0)
   const supported =
     replacements.length > 0 &&
-    replacements.length === raw.length &&
-    !req['isOptional'] &&
-    asNumber(req['replacementsType']) === 0 &&
-    asArray(req['gameObjectSelections']).length === 0 &&
+    !req.isOptional &&
+    (req.replacementsType ?? 0) === SelectReplacementsType.None &&
+    (req.gameObjectSelections ?? []).length === 0 &&
     ids.every((id) => Number.isInteger(id) && id > 0) &&
     new Set(ids).size === ids.length &&
     replacements.every((row) =>
-      ['objectInstance', 'uniqueAbilityId', 'abilityGrpId', 'affectedObject'].every((key) => {
-        const id = asNumber(row[key])
-        return Number.isInteger(id) && id > 0
-      }),
+      [row.objectInstance, row.uniqueAbilityId, row.abilityGrpId, row.affectedObject].every(
+        (id) => Number.isInteger(id ?? 0) && (id ?? 0) > 0,
+      ),
     )
   if (!supported) {
     return {
@@ -47,15 +48,15 @@ export function replacementPrompt(message: ProtoObject): FamilyRequest {
         interactionKey,
         message: 'SelectReplacementReq',
         replacementCandidates: replacements.map((row) => {
-          const sourceInstanceId = asNumber(row['objectInstance'])
+          const sourceInstanceId = row.objectInstance ?? 0
           const source = tables.objects.get(sourceInstanceId)
           const name = objectLabel(sourceInstanceId, tables, cardMeta, 'Replacement effect')
           return {
-            replacementEffectId: asNumber(row['replacementEffectId']),
+            replacementEffectId: row.replacementEffectId ?? 0,
             sourceInstanceId,
             name,
             detail:
-              cardMeta.get(source?.grpId ?? 0)?.abilities?.[asNumber(row['abilityGrpId'])]?.text ??
+              cardMeta.get(source?.grpId ?? 0)?.abilities?.[row.abilityGrpId ?? 0]?.text ??
               `Apply ${name}'s replacement effect first.`,
           }
         }),
@@ -75,9 +76,7 @@ export function replacementPrompt(message: ProtoObject): FamilyRequest {
         controls: scope && {
           choose: (id) =>
             scope.submit(() => {
-              const replacement = replacements.find(
-                (row) => asNumber(row['replacementEffectId']) === id,
-              )
+              const replacement = replacements.find((row) => row.replacementEffectId === id)
               return replacement
                 ? {
                     type: 'SelectReplacementResp_097b',
