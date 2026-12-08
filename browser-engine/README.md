@@ -320,8 +320,8 @@ The module writes Leyline's slf4j warnings to `console.log` and its slf4j
 errors to `console.error` (Forge's tinylog writes both to `console.log`); a warning on `console.error` fails the
 game it arrived in (`puzzle-phyrexian-tower` logs one).
 
-Web CI's `Browser runtime checks` job runs the gate on every full run
-(`docs/ci.md`). The negative control needs a second compile
+Web CI's `Wasm parity` job runs the gate on every full run of `main`, and on a
+pull request once it carries the `ci:extended` label (`docs/ci.md`). The negative control needs a second compile
 and is run by hand when the reflection list or the gate changes.
 
 Run `bun run browser:assets` first for the catalog; it compiles the module too.

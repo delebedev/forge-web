@@ -15,26 +15,31 @@ export function reusableProof(proof, tree, runId) {
   )
 }
 
-export function assertGate(needs, reused, scope, breadth) {
+export function assertGate(needs, reused, scope, breadth, parity = true) {
   if (!['pr', 'full'].includes(breadth) || (reused && breadth !== 'full')) {
     throw new Error(`Invalid proof breadth: ${breadth}`)
   }
   if (!['web', 'full'].includes(scope)) {
     throw new Error(`Unknown CI scope: ${scope}`)
   }
+  const built = !reused && scope === 'full'
   const expected = {
     changes: 'success',
     ui: reused ? 'skipped' : 'success',
-    server: !reused && scope === 'full' ? 'success' : 'skipped',
-    'browser-runtime': !reused && scope === 'full' ? 'success' : 'skipped',
-    'browser-runtime-test': !reused && scope === 'full' ? 'success' : 'skipped',
-    runtime: !reused && scope === 'full' ? 'success' : 'skipped',
-    'browser-local': !reused && scope === 'full' ? 'success' : 'skipped',
+    server: built ? 'success' : 'skipped',
+    'browser-runtime': built ? 'success' : 'skipped',
+    'wasm-parity': built && parity ? 'success' : 'skipped',
+    runtime: built ? 'success' : 'skipped',
+    'browser-local': built ? 'success' : 'skipped',
   }
   for (const [job, result] of Object.entries(expected)) {
     if (needs[job]?.result !== result) {
       throw new Error(`${job}: expected ${result}, got ${needs[job]?.result}`)
     }
+  }
+  // Checked last, so a failed job is reported first. Pull requests run the gate only with the label.
+  if (built && !parity) {
+    throw new Error('Wasm parity gate not run: add the ci:extended label to this pull request')
   }
 }
 
@@ -107,9 +112,19 @@ export async function findPrRun(github, context, sleep = setTimeout) {
         // The Leyline pin workflow dispatches Web CI on its pull request head.
         (run) => run.head_sha === candidate.head.sha && PR_EVENTS.includes(run.event),
       )
-      const run = runs.find((run) => run.status === 'completed' && run.conclusion === 'success')
-      if (run) {
-        return run.id
+      // A run for an unrelated label skips every job and succeeds without a proof.
+      for (const run of runs.filter(
+        (run) => run.status === 'completed' && run.conclusion === 'success',
+      )) {
+        const { data: artifacts } = await github.rest.actions.listWorkflowRunArtifacts({
+          owner,
+          repo,
+          run_id: run.id,
+          name: 'ci-proof',
+        })
+        if (artifacts.total_count > 0) {
+          return run.id
+        }
       }
       if (
         attempt === 24 ||
