@@ -174,6 +174,8 @@ export function reportBrowserFailure(
         failure_stage: diagnostic.lastStage,
         command_id: diagnostic.commandId ?? -1,
         command_phase: diagnostic.commandPhase ?? 'unknown',
+        command_deadline: diagnostic.commandDeadline,
+        downloaded_bytes: diagnostic.downloadedBytes,
         command_queue_ms: diagnostic.queueDurationMs ?? -1,
         command_timer_lateness_ms: diagnostic.timerLatenessMs ?? -1,
         heartbeat_state: diagnostic.heartbeatState ?? 'unknown',

@@ -791,13 +791,35 @@ describe('BrowserEngine', () => {
     const startedAt = Date.now()
     let failure: unknown = null
     void launch.then((value) => (failure = value))
+    let bytes = 0
     while (!failure && Date.now() - startedAt < 300) {
       await new Promise((resolve) => setTimeout(resolve, 10))
-      worker.emit({ event: 'download-progress', data: { bytes: 1 }, at: 0 })
+      bytes += 1000
+      worker.emit({ event: 'download-progress', data: { bytes }, at: 0 })
     }
     expect((failure as Error).message).toContain('timed out')
     expect(Date.now() - startedAt).toBeLessThan(150)
     expect(Date.now() - startedAt).toBeGreaterThanOrEqual(80)
+    const { diagnostic } = failure as BrowserEngineFailure
+    expect(diagnostic.commandDeadline).toBe('ceiling')
+    expect(diagnostic.downloadedBytes).toBeGreaterThan(0)
+    expect(diagnostic.downloadedBytes! % 1000).toBe(0)
+    engine.dispose()
+  })
+
+  it('reports an initialize with no download progress as an idle timeout of zero bytes', async () => {
+    const worker = new FakeWorker()
+    worker.respond = false
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      { initializationTimeoutMs: 10 },
+    )
+    const failure = (await engine
+      .createMatch('a', 'b', 42)
+      .catch((error: unknown) => error)) as BrowserEngineFailure
+    expect(failure.diagnostic.commandDeadline).toBe('idle')
+    expect(failure.diagnostic.downloadedBytes).toBe(0)
     engine.dispose()
   })
 

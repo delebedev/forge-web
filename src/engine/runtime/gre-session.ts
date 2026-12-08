@@ -777,6 +777,8 @@ export class GreSessionStore {
         kind: diagnostic.kind,
         lastStage: diagnostic.lastStage,
         commandPhase: diagnostic.commandPhase,
+        commandDeadline: diagnostic.commandDeadline,
+        downloadedBytes: diagnostic.downloadedBytes,
         queueDurationMs: diagnostic.queueDurationMs,
         timerLatenessMs: diagnostic.timerLatenessMs,
         heartbeatState: diagnostic.heartbeatState,

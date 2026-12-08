@@ -112,9 +112,13 @@ export type BrowserFailureDiagnostic = {
   lastStage: BrowserFailureStage
   commandId?: number
   commandPhase?: 'dispatch' | 'execution'
+  /** Which deadline a timeout hit: idle (no progress) or the ceiling download progress cannot pass. */
+  commandDeadline?: 'idle' | 'ceiling'
   queueDurationMs?: number
   timerLatenessMs?: number
   heartbeatState?: 'not-started' | 'pending' | 'responsive'
+  /** Bytes the worker had downloaded when a start failed. */
+  downloadedBytes?: number
   /** Hosted runtime path of a download that stopped sending bytes. */
   stalledPath?: string
   /** Hosted runtime path of the failed command's last failed request. */
@@ -193,9 +197,11 @@ export function trackBrowserLifecycle(
     kind?: BrowserFailureKind
     lastStage?: BrowserFailureStage
     commandPhase?: BrowserFailureDiagnostic['commandPhase']
+    commandDeadline?: BrowserFailureDiagnostic['commandDeadline']
     queueDurationMs?: number
     timerLatenessMs?: number
     heartbeatState?: BrowserFailureDiagnostic['heartbeatState']
+    downloadedBytes?: number
     exception?: string
     stalledPath?: string
     runtimeFetchPath?: string
@@ -216,6 +222,8 @@ export function trackBrowserLifecycle(
     ...(detail.kind ? { kind: detail.kind } : {}),
     ...(detail.lastStage ? { last_stage: detail.lastStage } : {}),
     ...(detail.commandPhase ? { command_phase: detail.commandPhase } : {}),
+    ...(detail.commandDeadline ? { command_deadline: detail.commandDeadline } : {}),
+    ...(detail.downloadedBytes != null ? { downloaded_bytes: detail.downloadedBytes } : {}),
     ...(detail.queueDurationMs != null ? { command_queue_ms: detail.queueDurationMs } : {}),
     ...(detail.timerLatenessMs != null
       ? { command_timer_lateness_ms: detail.timerLatenessMs }
@@ -278,6 +286,8 @@ export function trackEngineRuntimeFallback(
     kind: diagnostic.kind,
     last_stage: diagnostic.lastStage,
     ...(exception ? { exception } : {}),
+    ...(diagnostic.commandDeadline ? { command_deadline: diagnostic.commandDeadline } : {}),
+    ...(diagnostic.downloadedBytes != null ? { downloaded_bytes: diagnostic.downloadedBytes } : {}),
   })
 }
 

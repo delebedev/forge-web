@@ -14,6 +14,8 @@ type PendingCommand = {
   enqueuedAt: number
   startedAt: number | null
   deadlineAt: number
+  /** The latest deadline download progress may reach; set once progress arrives. */
+  ceilingAt: number | null
   started: boolean
   queueDurationMs: number | null
 }
@@ -22,6 +24,8 @@ export type BrowserCommandTimeout = {
   commandId: number
   operation: BrowserFailureOperation
   phase: 'dispatch' | 'execution'
+  /** Which deadline fired: the idle timeout, or the ceiling download progress cannot pass. */
+  deadline: 'idle' | 'ceiling'
   queueDurationMs: number
   timerLatenessMs: number
 }
@@ -64,6 +68,7 @@ export class BrowserCommandTracker {
       enqueuedAt: Date.now(),
       startedAt: null,
       deadlineAt: 0,
+      ceilingAt: null,
       started: false,
       queueDurationMs: null,
     }
@@ -114,11 +119,10 @@ export class BrowserCommandTracker {
     }
     const timeoutMs = this.timeoutFor(command.operation)
     const now = Date.now()
-    const deadlineAt = Math.min(
-      now + timeoutMs,
+    command.ceilingAt =
       command.startedAt +
-        (this.ceilingFor?.(command.operation) ?? timeoutMs * DOWNLOAD_PROGRESS_CEILING),
-    )
+      (this.ceilingFor?.(command.operation) ?? timeoutMs * DOWNLOAD_PROGRESS_CEILING)
+    const deadlineAt = Math.min(now + timeoutMs, command.ceilingAt)
     // Only ever extends: a send's game-state progress may already hold a later deadline.
     if (deadlineAt <= command.deadlineAt) {
       return
@@ -209,6 +213,8 @@ export class BrowserCommandTracker {
         commandId: id,
         operation: command.operation,
         phase,
+        deadline:
+          command.ceilingAt != null && command.deadlineAt >= command.ceilingAt ? 'ceiling' : 'idle',
         queueDurationMs:
           command.queueDurationMs ??
           Math.max(0, Math.min(Date.now() - command.enqueuedAt, timeoutMs)),
