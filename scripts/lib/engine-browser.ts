@@ -1,6 +1,6 @@
 /**
- * Browser selection for local engine runs in any browser: the engine journeys, the Browser Local
- * checks and the benchmark read the same environment variables.
+ * Browser selection for engine runs. CI runs Chromium; locally the engine journeys, the Browser
+ * Local checks and the benchmark run in any browser through the same environment variables.
  *
  * - `FORGE_WEB_ENGINE_BROWSER`: `chromium`, `firefox` or `webkit`. Unset, Browser Local and the
  *   benchmark use Playwright's Chromium, while the engine journeys keep running in Chrome
