@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { test } from '../support/demo-test'
 import { authenticateShell, expect, handZone } from '../support/gre-test'
+import { ENGINE_WORKER } from '../support/engine-worker'
 import { startScenario } from '../support/gre-scenario'
 
 type Point = { x: number; y: number }
@@ -166,6 +167,51 @@ for (const viewport of viewports) {
           `${scope} End step stop`,
         )
       }
+    })
+
+    test(`a stopped game's choices sit above the board${cold}`, async ({ page }) => {
+      test.setTimeout(180_000)
+      await startCommanderHand(page, `phone-stopped-${viewport.size.width}`)
+      if (viewport.phone) {
+        // A phone with browser bars open (iPhone 13 in Safari): the board's phase rail meets the panel.
+        await page.setViewportSize({ width: viewport.size.width, height: 664 })
+      }
+      const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))
+      expect(worker).toBeDefined()
+      await worker!.evaluate(() => {
+        setTimeout(() => {
+          throw new Error('Phone layout worker crash')
+        }, 0)
+      })
+      const panel = page.getByRole('alert').filter({ hasText: 'Browser game stopped' })
+      await expect(panel).toBeVisible()
+      // No board layer may draw over any part of the panel.
+      const area = await box(panel, 'stopped panel')
+      for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+        for (const fy of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+          await expectTopmostAt(
+            panel,
+            { x: area.x + area.width * fx, y: area.y + area.height * fy },
+            `stopped panel at ${fx},${fy}`,
+          )
+        }
+      }
+      const choices = panel.locator('button, a')
+      expect(await choices.count()).toBeGreaterThan(0)
+      for (let index = 0; index < (await choices.count()); index++) {
+        const choice = choices.nth(index)
+        await expectControlReachable(choice, (await choice.textContent()) ?? `choice ${index}`)
+      }
+      // The board's connection dialog opens over the panel, not under it.
+      await page.getByRole('button', { name: 'Connection details' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Connection details' })
+      await expect(dialog).toBeVisible()
+      const shown = await box(dialog, 'Connection details dialog')
+      await expectTopmostAt(
+        dialog,
+        { x: shown.x + shown.width / 2, y: shown.y + shown.height / 2 },
+        'Connection details dialog',
+      )
     })
 
     test(`a spell on the stack and a tapped land leave the hand reachable${cold}`, async ({
