@@ -107,7 +107,12 @@ export type BrowserFailureStage =
 
 /** Why a recovery's replay of the saved match could not continue it. */
 export type BrowserRecoveryReason =
-  'decision-differs' | 'decision-request-missing' | 'replayed-match-closed' | 'other'
+  | 'decision-differs'
+  | 'resync-differs'
+  | 'state-differs'
+  | 'decision-request-missing'
+  | 'replayed-match-closed'
+  | 'other'
 
 export type BrowserFailureDiagnostic = {
   snapshot?: BrowserFailureSnapshot

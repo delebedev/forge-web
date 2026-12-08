@@ -46,7 +46,23 @@ async function fixture(
   wrongBoard = false,
   resync: 'full' | 'diff' | 'no-connect' | 'split' = 'full',
   trailing = false,
+  pending: 'actions' | 'optional' = 'actions',
 ) {
+  // The pending decision: another actions request, or a prompt of another kind such as a land's
+  // pay-life entry choice.
+  const decision = (state: number, msg: number): ProtoObject =>
+    pending === 'actions'
+      ? request(state, msg)
+      : {
+          type: 45,
+          gameStateId: state,
+          msgId: msg,
+          prompt: {
+            promptId: 2233,
+            parameters: [{ parameterName: 'CardId', type: 2, numberValue: 302 }],
+          },
+          optionalActionMessage: { sourceId: 7005 },
+        }
   const board = (state: number, life = 20): ProtoObject => ({
     type: 1,
     gameStateId: state,
@@ -58,7 +74,7 @@ async function fixture(
     },
   })
   const first = await frame([board(3), request(3, 7)])
-  const second = await frame([board(9), request(9, 11)])
+  const second = await frame([board(9), decision(9, 11)])
   // Older clients answered with the state id of an update that followed the request.
   const update = await frame([
     { type: 1, gameStateId: 10, gameStateMessage: { type: 2, gameStateId: 10, update: 1 } },
@@ -71,12 +87,16 @@ async function fixture(
     respId: 7,
     performActionResp: { actions: [{ actionType: 5 }] },
   })
-  const final = await buildGreWrapper({
-    type: 15,
-    gameStateId: answered,
-    respId: 11,
-    performActionResp: { actions: [{ actionType: 5 }] },
-  })
+  const final = await buildGreWrapper(
+    pending === 'actions'
+      ? {
+          type: 15,
+          gameStateId: answered,
+          respId: 11,
+          performActionResp: { actions: [{ actionType: 5 }] },
+        }
+      : { type: 25, gameStateId: answered, respId: 11, optionalResp: { response: 1 } },
+  )
   const collector = new BrowserReplayCollector({ ...config, matchId: 'old-match' })
   for (const bytes of await buildBootstrapMessages('old-match', 1)) {
     collector.outgoing(bytes)
@@ -95,7 +115,7 @@ async function fixture(
     sendAndWait: async (_source: unknown, bytes: Uint8Array, silent: boolean) => {
       sent.push(bytes)
       if (!silent && sent.length === 5) {
-        const prompt = request(next, 14)
+        const prompt = decision(next, 14)
         if (diverge) {
           prompt['actionsAvailableReq'] = { actions: [{ actionType: 4 }] }
         }
@@ -194,6 +214,19 @@ it('accepts full state and a choice delivered after a separate connection respon
   expect(recovered.request['msgId']).toBe(14)
 })
 
+it('recovers a pending prompt that follows an answered actions request', async () => {
+  const f = await fixture(false, false, 'full', false, 'optional')
+  const recovered = await replayBrowserMatch(
+    f.engine,
+    f.match,
+    config,
+    f.journal,
+    AbortSignal.timeout(1000),
+  )
+  expect(recovered.request['msgId']).toBe(14)
+  expect(recovered.request['optionalActionMessage']).toEqual({ sourceId: 7005 })
+})
+
 it('rejects a different prompt instead of enabling stale decisions', async () => {
   const f = await fixture(true)
   await expectFailure(
@@ -222,12 +255,14 @@ it('refuses an incomplete prefix and an engine version change before sending', a
 })
 
 it('rejects a changed board even when legal choices match', async () => {
-  const f = await fixture(false, true)
-  await expectFailure(
-    replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
-    'differs',
-    'decision-differs',
-  )
+  for (const pending of ['actions', 'optional'] as const) {
+    const f = await fixture(false, true, 'full', false, pending)
+    await expectFailure(
+      replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
+      'differs',
+      'state-differs',
+    )
+  }
 })
 
 it('requires a connection resync and full state before enabling choices', async () => {
@@ -236,7 +271,7 @@ it('requires a connection resync and full state before enabling choices', async 
     await expectFailure(
       replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
       'differs',
-      'decision-differs',
+      'resync-differs',
     )
   }
 })

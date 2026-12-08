@@ -1,11 +1,6 @@
 import type { ClientToGREMessage, GREToClientMessage } from '@engine/generated/gre'
 import { buildBoardProjection } from '@engine/state/gre-projection'
-import {
-  applyActions,
-  applyGsm,
-  EMPTY_GAME_STATE,
-  type GameState,
-} from '@engine/state/gre-accumulator'
+import { applyGsm, EMPTY_GAME_STATE, type GameState } from '@engine/state/gre-accumulator'
 import { isRecord } from '@engine/state/gre-records'
 import {
   ClientToMatchServiceMessageType,
@@ -186,18 +181,22 @@ export async function replayBrowserMatch(
       Object.entries(message).filter(([field]) => field !== 'gameStateId' && field !== 'msgId'),
     )
   // ponytail: the final decision verifies continuity; hidden state needs an engine checksum.
-  if (
-    !request ||
-    !full ||
-    full.gameStateId !== request.gameStateId ||
-    request.gameStateId !==
-      expected.reduce((latest, message) => Math.max(latest, message.gameStateId ?? 0), 0) + 1 ||
-    JSON.stringify(decision(request)) !== JSON.stringify(decision(target)) ||
-    stateFingerprint(expected) !== stateFingerprint(batches.flatMap((batch) => batch.messages))
-  ) {
+  const reason: BrowserRecoveryReason | null = !full
+    ? 'resync-differs'
+    : !request || JSON.stringify(decision(request)) !== JSON.stringify(decision(target))
+      ? 'decision-differs'
+      : full.gameStateId !== request.gameStateId ||
+          request.gameStateId !==
+            expected.reduce((latest, message) => Math.max(latest, message.gameStateId ?? 0), 0) + 1
+        ? 'resync-differs'
+        : stateFingerprint(expected) !==
+            stateFingerprint(batches.flatMap((batch) => batch.messages))
+          ? 'state-differs'
+          : null
+  if (reason || !request) {
     throw new BrowserRecoveryError(
       'The recovered decision differs from the saved match.',
-      'decision-differs',
+      reason ?? 'decision-differs',
     )
   }
   return { collector, batches, request }
@@ -208,14 +207,17 @@ function isGreMessage(value: unknown): value is GREToClientMessage {
   return isRecord(value)
 }
 
+/**
+ * The board the messages leave, without any request's actions: the decision comparison covers the
+ * pending request, and the saved stream still holds an earlier, answered actions request whenever
+ * the pending decision is another kind of prompt.
+ */
 function stateFingerprint(messages: GREToClientMessage[]): string {
-  const state = messages.reduce<GameState>((state, message) => {
-    const gsm = message.gameStateMessage
-    if (gsm) {
-      state = applyGsm(state, gsm)
-    }
-    return message.actionsAvailableReq ? applyActions(state, message) : state
-  }, EMPTY_GAME_STATE)
+  const state = messages.reduce<GameState>(
+    (state, message) =>
+      message.gameStateMessage ? applyGsm(state, message.gameStateMessage) : state,
+    EMPTY_GAME_STATE,
+  )
   return JSON.stringify(
     {
       board: buildBoardProjection(state, new Map(), false),
