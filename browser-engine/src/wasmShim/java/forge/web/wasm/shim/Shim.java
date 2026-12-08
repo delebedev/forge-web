@@ -7,6 +7,8 @@ public final class Shim {
     public static String getImplementationVersion(Package p) { return null; }
     public static boolean isAnonymousClass(Class<?> c) { String n = c.getName(); int i = n.lastIndexOf('$'); return i >= 0 && i + 1 < n.length() && Character.isDigit(n.charAt(i + 1)); }
     public static void stop(Thread t) { }
+    /** A group a replacement string refers to: empty when it took no part in the match, as on the JDK. */
+    public static String replacementGroup(java.util.regex.Matcher m, int group) { String s = m.group(group); return s != null ? s : ""; }
 
     /**
      * Method.invoke as the JDK defines it. TeaVM's lets an exception thrown by the invoked method escape unwrapped,

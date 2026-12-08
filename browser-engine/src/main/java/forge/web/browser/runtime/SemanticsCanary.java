@@ -76,6 +76,9 @@ public final class SemanticsCanary {
             });
             line(out, NAMES[i] + " opaque", () -> OPAQUE[c].applyAsInt(1));
         }
+        // A replacement naming a group that took no part in the match appends nothing; Forge's X-amount keyword
+        // reminders rely on it. Three matches also cover the matcher's reuse of a parsed replacement.
+        out.append("replace-unmatched-group ").append("%d, %2$d, %d".replaceAll("\\%(\\d+\\$)?d", "%$1s")).append('\n');
         catalog(out);
         return out.toString();
     }

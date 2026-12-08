@@ -32,6 +32,43 @@ export class BrowserRecoveryError extends Error {
   }
 }
 
+interface JournalInput {
+  seq: number
+  bytes: Uint8Array
+  gre: ClientToGREMessage
+}
+
+/** The player's GRE messages in the journal, in order. */
+async function journalInputs(journal: TranscriptBundle): Promise<JournalInput[]> {
+  const greType = ClientToMatchServiceMessageType.ClientToGremessage
+  const inputs: JournalInput[] = []
+  for (const event of journal.events ?? []) {
+    if (
+      event.direction !== 'inbound' ||
+      !isRecord(event.message) ||
+      typeof event.message['payload'] !== 'string'
+    ) {
+      continue
+    }
+    const bytes = Uint8Array.from(atob(event.message['payload']), (c) => c.charCodeAt(0))
+    const outer = await decodeMessage('ClientToMatchServiceMessage', bytes)
+    if (outer['clientToMatchServiceMessageType'] !== greType) {
+      continue
+    }
+    const gre = await decodeMessage('ClientToGREMessage', outer['payload'] as Uint8Array)
+    inputs.push({ seq: event.seq, bytes, gre })
+  }
+  return inputs
+}
+
+const lastDecision = (inputs: JournalInput[]) =>
+  [...inputs].reverse().find((input) => (input.gre.respId ?? 0) > 0)
+
+/** True when the journal holds a submitted decision, the one thing recovery can rebuild up to. */
+export async function hasSavedDecision(journal: TranscriptBundle): Promise<boolean> {
+  return lastDecision(await journalInputs(journal)) != null
+}
+
 /** Rebuild only through the request preceding the final submitted response. */
 export async function replayBrowserMatch(
   engine: BrowserEngine,
@@ -50,25 +87,8 @@ export async function replayBrowserMatch(
       'other',
     )
   }
-  const greType = ClientToMatchServiceMessageType.ClientToGremessage
-  const inputs: { seq: number; bytes: Uint8Array; gre: ClientToGREMessage }[] = []
-  for (const event of journal.events ?? []) {
-    if (
-      event.direction !== 'inbound' ||
-      !isRecord(event.message) ||
-      typeof event.message['payload'] !== 'string'
-    ) {
-      continue
-    }
-    const bytes = Uint8Array.from(atob(event.message['payload']), (c) => c.charCodeAt(0))
-    const outer = await decodeMessage('ClientToMatchServiceMessage', bytes)
-    if (outer['clientToMatchServiceMessageType'] !== greType) {
-      continue
-    }
-    const gre = await decodeMessage('ClientToGREMessage', outer['payload'] as Uint8Array)
-    inputs.push({ seq: event.seq, bytes, gre })
-  }
-  const last = [...inputs].reverse().find((input) => (input.gre.respId ?? 0) > 0)
+  const inputs = await journalInputs(journal)
+  const last = lastDecision(inputs)
   if (!last) {
     throw new BrowserRecoveryError('No saved decision is available to recover.', 'other')
   }

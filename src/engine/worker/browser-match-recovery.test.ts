@@ -10,7 +10,11 @@ import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { BrowserMatchSource } from './browser-match-source'
 import { BrowserEngineFailure, type BrowserEngine } from './browser-engine'
 import type { BrowserRecoveryReason } from '@shared/observability/analytics'
-import { BrowserRecoveryError, replayBrowserMatch } from './browser-match-recovery'
+import {
+  BrowserRecoveryError,
+  hasSavedDecision,
+  replayBrowserMatch,
+} from './browser-match-recovery'
 
 const config = {
   execution: 'browser' as const,
@@ -124,6 +128,16 @@ async function fixture(
     final,
   }
 }
+
+it('offers recovery only once the player has submitted a decision', async () => {
+  expect(await hasSavedDecision((await fixture()).journal)).toBe(true)
+  // A match that failed at its start holds only the handshake.
+  const started = new BrowserReplayCollector({ ...config, matchId: 'old-match' })
+  for (const bytes of await buildBootstrapMessages('old-match', 1)) {
+    started.outgoing(bytes)
+  }
+  expect(await hasSavedDecision(started.snapshot('failure'))).toBe(false)
+})
 
 it('replays only through the previous decision and retains a complete continuation journal', async () => {
   const f = await fixture()
