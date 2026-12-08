@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
 
-// Changed specs run in full. These cases connect the unchanged layers on every PR.
+// Changed specs run in full. These cases connect the unchanged layers on every labelled PR.
 export const representatives = {
   product: {
     'e2e/product/auth-passwordless.spec.ts': ['email code login persists after reload'],
