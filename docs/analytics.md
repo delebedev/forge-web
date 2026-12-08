@@ -121,7 +121,7 @@ rejection; the recovery itself is the `deck-import-unresolved` event. The
 | `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`, `lossReason`                                                                                                                                                                                  |
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                   |
 | `turn-milestone`                                                                                          | start fields, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                 |
-| `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`                                                                                 |
+| `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`, `reason` on a failed replay                                                    |
 | `engine-runtime-selected`                                                                                 | `engine_runtime`, bounded `reason`, `wasm_share` (0 to 100), `device_class` (`desktop` or `mobile`), browser context when a game is starting                                                                                                 |
 | `engine-runtime-fallback`                                                                                 | `from_runtime`, `to_runtime`, bounded `failed_stage`, failure `operation`, `kind`, `last_stage`, `exception`, `command_deadline`, `downloaded_bytes`, browser context when a game is starting                                                |
 | `deck-paste`                                                                                              | `cardCount`, `inputLength`, `lineCount`, optional `suggestionsAccepted` and `namesLeftOut` counts from unresolved-name recovery                                                                                                              |
@@ -154,7 +154,13 @@ which one fired in `command_deadline`: `idle` (no progress for the command's
 timeout) or `ceiling` (download progress kept it alive up to the limit progress
 cannot pass). An `initialize` or `worker-load` failure carries
 `downloaded_bytes`, the bytes the worker had downloaded by then. Error reports
-carry both as tags. A hosted runtime
+carry both as tags. A recovery whose replay cannot continue the saved match,
+without an engine failure, fails with operation `recovery`, kind `replay-error`
+and `recovery_reason`: `decision-differs` (the replayed decision or state is not
+the saved one), `decision-request-missing` (the journal lacks the request the
+last saved answer replied to), `replayed-match-closed`, or `other`. The
+`game-recovery` `failed` event carries the same value as `reason`, and error
+reports tag it as `failure_recovery_reason`. A hosted runtime
 download that keeps receiving no bytes while a command waits fails with kind
 `download-stalled`; its error report names the runtime path in `stalled_path`.
 A stall with no command waiting is kept as `stalled_path` on a later failure.

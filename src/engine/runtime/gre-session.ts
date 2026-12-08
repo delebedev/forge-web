@@ -7,7 +7,7 @@ import {
   type EngineRuntimeFallback,
   type EngineRuntimeSelected,
 } from '@engine/worker/browser-engine'
-import { replayBrowserMatch } from '../worker/browser-match-recovery'
+import { BrowserRecoveryError, replayBrowserMatch } from '../worker/browser-match-recovery'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import { browserWarmupState } from '../worker/browser-release'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
@@ -550,6 +550,10 @@ export class GreSessionStore {
       this.notify()
       return true
     } catch (error) {
+      if (error instanceof BrowserEngineFailure && error === this.browserEngine?.failureCause()) {
+        // Report the engine's failure only once its runtime diagnostic is attached.
+        await this.browserEngine.failureCaptured()
+      }
       if (generation === this.browserLaunchGeneration && this.config === config) {
         await this.failBrowser(
           controller.signal.aborted ? controller.signal.reason : error,
@@ -560,7 +564,14 @@ export class GreSessionStore {
                 kind: 'timeout',
                 lastStage: this.browserLastStage,
               }
-            : undefined,
+            : {
+                // An engine failure keeps its own diagnostic; anything else failed the replay.
+                category: 'runtime',
+                operation: 'recovery',
+                kind: 'replay-error',
+                lastStage: this.browserLastStage,
+                recoveryReason: error instanceof BrowserRecoveryError ? error.reason : 'other',
+              },
         )
       }
       return false
@@ -769,7 +780,12 @@ export class GreSessionStore {
     this.store.disconnect()
     if (context && this.markBrowserTerminal(context)) {
       if (this.browserPhase === 'recovering') {
-        trackGameRecovery('failed', context, performance.now() - this.browserStartedAt)
+        trackGameRecovery(
+          'failed',
+          context,
+          performance.now() - this.browserStartedAt,
+          diagnostic.recoveryReason,
+        )
       }
       trackBrowserLifecycle('failed', context, {
         reason: diagnostic.category,
@@ -787,6 +803,7 @@ export class GreSessionStore {
         runtimeFetchPath: diagnostic.runtimeFetchPath,
         runtimeFetchStatus: diagnostic.runtimeFetchStatus,
         aiTimeouts: diagnostic.aiTimeouts,
+        recoveryReason: diagnostic.recoveryReason,
       })
       if (diagnostic.snapshot) {
         this.store.retainBrowserFailure(diagnostic.snapshot)

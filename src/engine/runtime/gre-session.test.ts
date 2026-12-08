@@ -3,6 +3,7 @@ import { BROWSER_STATUS, GreSessionStore } from './gre-session'
 import { parseGreMatchConfig } from './gre-match'
 import { BrowserDeckRejected, BrowserEngine, BrowserEngineFailure } from '../worker/browser-engine'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
+import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
 import type { GreStore } from './gre-store'
 import { offlineGreStore } from '../testing/offline-match'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
@@ -13,6 +14,7 @@ import * as router from '@shared/router'
 import * as analytics from '@shared/observability/analytics'
 import type * as reporting from '@shared/observability/reporting'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
+import { BrowserRecoveryError } from '../worker/browser-match-recovery'
 
 let greStore: GreStore
 let reportFailure: ReturnType<typeof mock<typeof reporting.reportBrowserFailure>>
@@ -618,6 +620,136 @@ it('preserves the recovery timeout reason and diagnostic after abort retires the
     })
     expect(session.config).toMatchObject({ seat1Deck: '60 Forest', seat2Deck: '60 Mountain' })
     expect(session.config!.matchId).not.toBe(failed.matchId)
+  } finally {
+    session.clear()
+    lifecycle.mockRestore()
+    navigate.mockRestore()
+  }
+})
+
+for (const [thrown, reason, healthy] of [
+  [
+    new BrowserRecoveryError(
+      'The recovered decision differs from the saved match.',
+      'decision-differs',
+    ),
+    'decision-differs',
+    false,
+  ],
+  [
+    new BrowserRecoveryError(
+      'The recovered decision differs from the saved match.',
+      'decision-differs',
+    ),
+    'decision-differs',
+    true,
+  ],
+  [new Error('Replay setup broke'), 'other', false],
+] as const) {
+  it(`names a failed recovery replay as recovery, not a worker load (${reason}, ${healthy ? 'healthy' : 'failed'} engine)`, async () => {
+    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+    const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
+    const recoveryEvents = spyOn(analytics, 'trackGameRecovery')
+    let failed = !healthy
+    let emit: (event: BrowserEngineEvent) => void = () => {}
+    const engine = {
+      createMatch: () => Promise.reject(thrown),
+      dispose: () => {},
+      diagnostics: () => ({ failed, disposed: false }),
+      // A healthy engine wraps the diagnostic and reports it back as its own error event.
+      terminateWithFailure: async (error: Error, diagnostic: BrowserFailureDiagnostic) => {
+        failed = true
+        emit({ event: 'error', data: new BrowserEngineFailure(error.message, diagnostic), at: 0 })
+      },
+    } as unknown as BrowserEngine
+    const session = sessionStore(null, (onEvent) => {
+      emit = onEvent
+      return engine
+    })
+    try {
+      session.startBrowser({
+        gameType: 'constructed',
+        seat1Deck: '60 Forest',
+        seat2Deck: '60 Mountain',
+        seed: 42,
+      })
+      const pending = session as unknown as {
+        browserPhase: string
+        browserRecovery: ReturnType<BrowserReplayCollector['snapshot']>
+      }
+      pending.browserPhase = 'failed'
+      pending.browserRecovery = new BrowserReplayCollector(session.config!).snapshot('failure')
+      expect(await session.recoverBrowser()).toBe(false)
+      expect(lifecycle).toHaveBeenCalledWith(
+        'failed',
+        expect.anything(),
+        expect.objectContaining({
+          reason: 'runtime',
+          operation: 'recovery',
+          kind: 'replay-error',
+          recoveryReason: reason,
+        }),
+      )
+      expect(recoveryEvents).toHaveBeenCalledWith(
+        'failed',
+        expect.anything(),
+        expect.any(Number),
+        reason,
+      )
+    } finally {
+      session.clear()
+      recoveryEvents.mockRestore()
+      lifecycle.mockRestore()
+      navigate.mockRestore()
+    }
+  })
+}
+
+it('reports an engine failure during recovery only after its diagnostic is captured', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
+  const failure = new BrowserEngineFailure('Forge threw', {
+    category: 'runtime',
+    operation: 'match',
+    kind: 'engine-error',
+    lastStage: 'match-started',
+  })
+  let capture: () => void = () => {}
+  const captured = new Promise<void>((resolve) => {
+    capture = resolve
+  })
+  const engine = {
+    createMatch: () => Promise.reject(failure),
+    dispose: () => {},
+    diagnostics: () => ({ failed: true, disposed: false }),
+    failureCause: () => failure,
+    failureCaptured: () => captured,
+  } as unknown as BrowserEngine
+  const session = sessionStore(null, () => engine)
+  try {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Mountain',
+      seed: 42,
+    })
+    const pending = session as unknown as {
+      browserPhase: string
+      browserRecovery: ReturnType<BrowserReplayCollector['snapshot']>
+    }
+    pending.browserPhase = 'failed'
+    pending.browserRecovery = new BrowserReplayCollector(session.config!).snapshot('failure')
+    const recovery = session.recoverBrowser()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(lifecycle).not.toHaveBeenCalledWith('failed', expect.anything(), expect.anything())
+    capture()
+    expect(await recovery).toBe(false)
+    expect(lifecycle).toHaveBeenCalledWith(
+      'failed',
+      expect.anything(),
+      expect.objectContaining({ operation: 'match', kind: 'engine-error' }),
+    )
   } finally {
     session.clear()
     lifecycle.mockRestore()
