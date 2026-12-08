@@ -4,6 +4,7 @@ import {
   syncAnalyticsIdentity,
   trackGameStart,
   trackBrowserLifecycle,
+  trackGameRecovery,
   trackEngineRuntimeFallback,
   trackEngineRuntimeSelected,
   trackJourney,
@@ -223,6 +224,22 @@ test('browser lifecycle joins attempt, match, account, format, and build identit
   ])
 })
 
+test('a failed recovery names why its replay failed', () => {
+  const { events } = captureAnalytics(true)
+
+  trackGameRecovery(
+    'failed',
+    { execution: 'browser', attemptId: 'attempt-2', matchId: 'browser-2', gameType: 'commander' },
+    1234.4,
+    'decision-differs',
+  )
+
+  expect(events[0]).toMatchObject({
+    name: 'game-recovery',
+    data: { outcome: 'failed', duration_ms: 1234, reason: 'decision-differs' },
+  })
+})
+
 test('browser lifecycle carries bounded failure provenance', () => {
   const { events } = captureAnalytics(true)
 
@@ -249,6 +266,7 @@ test('browser lifecycle carries bounded failure provenance', () => {
       stalledPath: '/4.3/jdk/rt.jar',
       runtimeFetchPath: '/4.3/jdk/lib.jar',
       runtimeFetchStatus: 0,
+      recoveryReason: 'decision-differs',
     },
   )
 
@@ -268,6 +286,7 @@ test('browser lifecycle carries bounded failure provenance', () => {
     stalled_path: '/4.3/jdk/rt.jar',
     runtime_fetch_path: '/4.3/jdk/lib.jar',
     runtime_fetch_status: 0,
+    recovery_reason: 'decision-differs',
   })
 })
 

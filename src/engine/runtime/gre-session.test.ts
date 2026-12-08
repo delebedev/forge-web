@@ -13,6 +13,7 @@ import * as router from '@shared/router'
 import * as analytics from '@shared/observability/analytics'
 import type * as reporting from '@shared/observability/reporting'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
+import { BrowserRecoveryError } from '../worker/browser-match-recovery'
 
 let greStore: GreStore
 let reportFailure: ReturnType<typeof mock<typeof reporting.reportBrowserFailure>>
@@ -624,6 +625,65 @@ it('preserves the recovery timeout reason and diagnostic after abort retires the
     navigate.mockRestore()
   }
 })
+
+for (const [thrown, reason] of [
+  [
+    new BrowserRecoveryError(
+      'The recovered decision differs from the saved match.',
+      'decision-differs',
+    ),
+    'decision-differs',
+  ],
+  [new Error('Replay setup broke'), 'other'],
+] as const) {
+  it(`names a failed recovery replay as recovery, not a worker load (${reason})`, async () => {
+    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+    const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
+    const recoveryEvents = spyOn(analytics, 'trackGameRecovery')
+    const engine = {
+      createMatch: () => Promise.reject(thrown),
+      dispose: () => {},
+      diagnostics: () => ({ failed: true, disposed: false }),
+    } as unknown as BrowserEngine
+    const session = sessionStore(null, () => engine)
+    try {
+      session.startBrowser({
+        gameType: 'constructed',
+        seat1Deck: '60 Forest',
+        seat2Deck: '60 Mountain',
+        seed: 42,
+      })
+      const pending = session as unknown as {
+        browserPhase: string
+        browserRecovery: ReturnType<BrowserReplayCollector['snapshot']>
+      }
+      pending.browserPhase = 'failed'
+      pending.browserRecovery = new BrowserReplayCollector(session.config!).snapshot('failure')
+      expect(await session.recoverBrowser()).toBe(false)
+      expect(lifecycle).toHaveBeenCalledWith(
+        'failed',
+        expect.anything(),
+        expect.objectContaining({
+          reason: 'runtime',
+          operation: 'recovery',
+          kind: 'replay-error',
+          recoveryReason: reason,
+        }),
+      )
+      expect(recoveryEvents).toHaveBeenCalledWith(
+        'failed',
+        expect.anything(),
+        expect.any(Number),
+        reason,
+      )
+    } finally {
+      session.clear()
+      recoveryEvents.mockRestore()
+      lifecycle.mockRestore()
+      navigate.mockRestore()
+    }
+  })
+}
 
 it('routes synchronous worker construction failure through browser failure recovery', async () => {
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})

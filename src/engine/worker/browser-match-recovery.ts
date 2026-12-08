@@ -18,6 +18,18 @@ import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import type { BrowserEngine, BrowserMatch } from './browser-engine'
 import type { GreFrameBatch } from '../runtime/gre-frame-source'
 import type { GreStartConfig } from '../runtime/start'
+import type { BrowserRecoveryReason } from '@shared/observability/analytics'
+
+/** A recovery replay that cannot continue the saved match, with why. */
+export class BrowserRecoveryError extends Error {
+  readonly reason: BrowserRecoveryReason
+
+  constructor(message: string, reason: BrowserRecoveryReason) {
+    super(message)
+    this.name = 'BrowserRecoveryError'
+    this.reason = reason
+  }
+}
 
 /** Rebuild only through the request preceding the final submitted response. */
 export async function replayBrowserMatch(
@@ -32,7 +44,10 @@ export async function replayBrowserMatch(
     !journal.context?.engineBuild ||
     engine.releaseId !== journal.context.engineBuild
   ) {
-    throw new Error('The saved match is incomplete or uses a different engine version.')
+    throw new BrowserRecoveryError(
+      'The saved match is incomplete or uses a different engine version.',
+      'other',
+    )
   }
   const greType = ClientToMatchServiceMessageType.ClientToGremessage
   const inputs: { seq: number; bytes: Uint8Array; gre: ProtoObject }[] = []
@@ -54,7 +69,7 @@ export async function replayBrowserMatch(
   }
   const last = [...inputs].reverse().find((input) => asNumber(input.gre['respId']) > 0)
   if (!last) {
-    throw new Error('No saved decision is available to recover.')
+    throw new BrowserRecoveryError('No saved decision is available to recover.', 'other')
   }
   const expected = (journal.events ?? [])
     .filter((event) => event.direction === 'outbound' && event.seq < last.seq)
@@ -64,7 +79,10 @@ export async function replayBrowserMatch(
   // id taken from an update that followed the request.
   const target = [...expected].reverse().find((message) => message['msgId'] === last.gre['respId'])
   if (!target) {
-    throw new Error('The saved decision request is missing.')
+    throw new BrowserRecoveryError(
+      'The saved decision request is missing.',
+      'decision-request-missing',
+    )
   }
   const connectType = GREMessageType.ConnectResp
   const collector = new BrowserReplayCollector(config)
@@ -75,17 +93,17 @@ export async function replayBrowserMatch(
     onOpen() {},
     onReset() {},
     onClose: () => {
-      failure = new Error('The replayed match closed.')
+      failure = new BrowserRecoveryError('The replayed match closed.', 'replayed-match-closed')
     },
     onError: () => {
-      failure = new Error('The replayed match failed.')
+      failure = new BrowserRecoveryError('The replayed match failed.', 'other')
     },
     onBatch: (batch) => {
       if (batch.authenticated) {
         return
       }
       if (!hydrating) {
-        failure = new Error('Replay delivered an intermediate update.')
+        failure = new BrowserRecoveryError('Replay delivered an intermediate update.', 'other')
         return
       }
       batches.push(batch)
@@ -159,7 +177,10 @@ export async function replayBrowserMatch(
     JSON.stringify(decision(request)) !== JSON.stringify(decision(target)) ||
     stateFingerprint(expected) !== stateFingerprint(batches.flatMap((batch) => batch.messages))
   ) {
-    throw new Error('The recovered decision differs from the saved match.')
+    throw new BrowserRecoveryError(
+      'The recovered decision differs from the saved match.',
+      'decision-differs',
+    )
   }
   return { collector, batches, request }
 }
