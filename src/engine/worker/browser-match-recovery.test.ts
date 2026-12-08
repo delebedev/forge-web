@@ -8,8 +8,9 @@ import {
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { BrowserMatchSource } from './browser-match-source'
-import type { BrowserEngine } from './browser-engine'
-import { replayBrowserMatch } from './browser-match-recovery'
+import { BrowserEngineFailure, type BrowserEngine } from './browser-engine'
+import type { BrowserRecoveryReason } from '@shared/observability/analytics'
+import { BrowserRecoveryError, replayBrowserMatch } from './browser-match-recovery'
 
 const config = {
   execution: 'browser' as const,
@@ -184,6 +185,7 @@ it('rejects a different prompt instead of enabling stale decisions', async () =>
   await expectFailure(
     replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
     'differs',
+    'decision-differs',
   )
 })
 
@@ -193,12 +195,14 @@ it('refuses an incomplete prefix and an engine version change before sending', a
   await expectFailure(
     replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
     'incomplete',
+    'other',
   )
   f.journal.status!.truncated = false
   f.journal.context!.engineBuild = 'other-engine'
   await expectFailure(
     replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
     'different engine',
+    'other',
   )
   expect(f.sent).toHaveLength(0)
 })
@@ -208,6 +212,7 @@ it('rejects a changed board even when legal choices match', async () => {
   await expectFailure(
     replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
     'differs',
+    'decision-differs',
   )
 })
 
@@ -217,8 +222,70 @@ it('requires a connection resync and full state before enabling choices', async 
     await expectFailure(
       replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
       'differs',
+      'decision-differs',
     )
   }
+})
+
+it('names a journal without the answered request', async () => {
+  const f = await fixture()
+  for (const batch of f.journal.batches) {
+    for (const message of batch.messages ?? []) {
+      if ((message as ProtoObject)['msgId'] === 11) {
+        ;(message as ProtoObject)['msgId'] = 99
+      }
+    }
+  }
+  await expectFailure(
+    replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
+    'request is missing',
+    'decision-request-missing',
+  )
+  expect(f.sent).toHaveLength(0)
+})
+
+it('names a replayed match that closes mid-replay', async () => {
+  const f = await fixture()
+  const send = f.engine.sendAndWait.bind(f.engine)
+  f.engine.sendAndWait = async (...args: Parameters<BrowserEngine['sendAndWait']>) => {
+    await send(...args)
+    f.match.source.receiveClose()
+    await f.match.source.flush()
+  }
+  await expectFailure(
+    replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
+    'closed',
+    'replayed-match-closed',
+  )
+})
+
+it('reports the engine failure when the replayed match errors', async () => {
+  const f = await fixture()
+  const engineFailure = new BrowserEngineFailure('Forge threw', {
+    category: 'runtime',
+    operation: 'match',
+    kind: 'engine-error',
+    lastStage: 'match-started',
+  })
+  const send = f.engine.sendAndWait.bind(f.engine)
+  Object.assign(f.engine, {
+    failureCause: () => engineFailure,
+    sendAndWait: async (...args: Parameters<BrowserEngine['sendAndWait']>) => {
+      await send(...args)
+      f.match.source.receiveError()
+    },
+  })
+  const error = await replayBrowserMatch(
+    f.engine,
+    f.match,
+    config,
+    f.journal,
+    AbortSignal.timeout(1000),
+  ).then(
+    () => null,
+    (error: unknown) => error,
+  )
+  expect(error).toBe(engineFailure)
 })
 
 it('aborts before advancing saved input', async () => {
@@ -232,11 +299,19 @@ it('aborts before advancing saved input', async () => {
   expect(f.sent).toHaveLength(0)
 })
 
-async function expectFailure(promise: Promise<unknown>, text: string) {
+async function expectFailure(
+  promise: Promise<unknown>,
+  text: string,
+  reason?: BrowserRecoveryReason,
+) {
   const error: unknown = await promise.then(
     () => null,
     (error: unknown) => error,
   )
   expect(error).toBeInstanceOf(Error)
   expect((error as Error).message).toContain(text)
+  if (reason) {
+    expect(error).toBeInstanceOf(BrowserRecoveryError)
+    expect((error as BrowserRecoveryError).reason).toBe(reason)
+  }
 }

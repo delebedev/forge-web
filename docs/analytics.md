@@ -121,7 +121,7 @@ rejection; the recovery itself is the `deck-import-unresolved` event. The
 | `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`, `lossReason`                                                                                                                                                                                  |
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                   |
 | `turn-milestone`                                                                                          | start fields, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                 |
-| `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`                                                                                 |
+| `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`, `reason` on a failed replay                                                    |
 | `engine-runtime-selected`                                                                                 | `engine_runtime`, `device_class`, browser context when a game is starting                                                                                                                                                                    |
 | `engine-unsupported`                                                                                      | `capability` (the first missing browser feature), `device_class`                                                                                                                                                                             |
 | `deck-paste`                                                                                              | `cardCount`, `inputLength`, `lineCount`, optional `suggestionsAccepted` and `namesLeftOut` counts from unresolved-name recovery                                                                                                              |
@@ -156,7 +156,13 @@ received nothing for its budget, `ceiling` when download progress had stretched
 it to its limit) and `downloaded_bytes`, the bytes the attempt received. Error
 reports tag `command_deadline` and `downloaded_bytes`. A launch that a browser
 without the engine's features never starts ends its attempt with `failed` and
-`reason=unsupported`, so it does not read as a player who left.
+`reason=unsupported`, so it does not read as a player who left. A recovery whose replay cannot continue the saved match,
+without an engine failure, fails with operation `recovery`, kind `replay-error`
+and `recovery_reason`: `decision-differs` (the replayed decision or state is not
+the saved one), `decision-request-missing` (the journal lacks the request the
+last saved answer replied to), `replayed-match-closed`, or `other`. The
+`game-recovery` `failed` event carries the same value as `reason`, and error
+reports tag it as `failure_recovery_reason`.
 A failure also carries `exception`, the thrown class name only (the innermost Java
 exception, or the JavaScript error name of a worker failure).
 The engine's AI decision limit (15 s) counts the decisions its engine

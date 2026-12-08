@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { priority } from '@engine/priority/priority'
 import { canRespondOf } from '@engine/priority/priority-derive'
 import { recordCourseResult } from '@shared/api/course-records'
-import { BrowserDeckRejected } from '@engine/worker/browser-engine'
 import {
   currentBrowserPreflight,
   reportUnsupportedBrowser,
@@ -10,6 +9,7 @@ import {
   UPDATE_BROWSER_STEPS,
 } from '@engine/worker/browser-support'
 import { greSession } from '@engine/runtime/gre-session'
+import { launchFailure, type LaunchError } from './launch-failure'
 import { greStore } from '@engine/runtime/gre-store'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
 import type { GreStartConfig } from '@engine/runtime/start'
@@ -36,14 +36,6 @@ function isAbortError(error: unknown): boolean {
   return (
     typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError'
   )
-}
-
-type LaunchError = { message: string; deckRejected: boolean }
-function launchFailure(error: unknown, fallback: string): LaunchError {
-  return {
-    message: error instanceof Error ? error.message : fallback,
-    deckRejected: error instanceof BrowserDeckRejected,
-  }
 }
 
 export function GrePlay({

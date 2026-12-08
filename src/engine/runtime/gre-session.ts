@@ -7,7 +7,7 @@ import {
   type EngineRuntimeSelected,
 } from '@engine/worker/browser-engine'
 import { startStage } from '@engine/worker/browser-runtime'
-import { replayBrowserMatch } from '../worker/browser-match-recovery'
+import { BrowserRecoveryError, replayBrowserMatch } from '../worker/browser-match-recovery'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import { browserWarmupState } from '../worker/browser-release'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
@@ -71,6 +71,20 @@ function browserIdentity({
     seed: config.seed ?? randomBrowserSeed(),
     frontendBuild: config.frontendBuild ?? ANALYTICS_RELEASE,
   }
+}
+
+/**
+ * The part of an engine failure a player reads: its first line, without a bare `Error: ` prefix.
+ * Worker failures carry their stack for reports; on a stopped panel it is noise, and in Firefox
+ * it is long enough to push the panel's buttons off screen.
+ */
+export function playerFailureText(message: string): string {
+  return (
+    message
+      .split('\n', 1)[0]!
+      .replace(/^Error: /, '')
+      .trim() || message
+  )
 }
 
 /** A failure in these operations ended the engine's start; the `failed` event names its stage. */
@@ -553,14 +567,29 @@ export class GreSessionStore {
       this.notify()
       return true
     } catch (error) {
+      if (error instanceof BrowserEngineFailure && error === this.browserEngine?.failureCause()) {
+        // Report the engine's failure only once its runtime diagnostic is attached.
+        await this.browserEngine.failureCaptured()
+      }
       if (generation === this.browserLaunchGeneration && this.config === config) {
-        // A replay that fails after the engine started is a match failure, never a start stage.
-        await this.failBrowser(controller.signal.aborted ? controller.signal.reason : error, {
-          category: 'runtime',
-          operation: 'match',
-          kind: controller.signal.aborted ? 'timeout' : 'unexpected',
-          lastStage: this.browserLastStage,
-        })
+        await this.failBrowser(
+          controller.signal.aborted ? controller.signal.reason : error,
+          controller.signal.aborted
+            ? {
+                category: 'runtime',
+                operation: 'match',
+                kind: 'timeout',
+                lastStage: this.browserLastStage,
+              }
+            : {
+                // An engine failure keeps its own diagnostic; anything else failed the replay.
+                category: 'runtime',
+                operation: 'recovery',
+                kind: 'replay-error',
+                lastStage: this.browserLastStage,
+                recoveryReason: error instanceof BrowserRecoveryError ? error.reason : 'other',
+              },
+        )
       }
       return false
     } finally {
@@ -768,7 +797,12 @@ export class GreSessionStore {
     this.store.disconnect()
     if (context && this.markBrowserTerminal(context)) {
       if (this.browserPhase === 'recovering') {
-        trackGameRecovery('failed', context, performance.now() - this.browserStartedAt)
+        trackGameRecovery(
+          'failed',
+          context,
+          performance.now() - this.browserStartedAt,
+          diagnostic.recoveryReason,
+        )
       }
       trackBrowserLifecycle('failed', context, {
         reason: diagnostic.category,
@@ -789,6 +823,7 @@ export class GreSessionStore {
         ...(START_OPERATIONS.has(diagnostic.operation)
           ? { failedStage: startStage(diagnostic) }
           : {}),
+        recoveryReason: diagnostic.recoveryReason,
       })
       if (diagnostic.snapshot) {
         this.store.retainBrowserFailure(diagnostic.snapshot)
@@ -802,7 +837,7 @@ export class GreSessionStore {
       void this.uploadBrowserReplay(diagnostic.category)
     }
     this.browserPhase = 'failed'
-    this.browserError = message
+    this.browserError = playerFailureText(message)
     this.browserStatus = ''
     this.disposeBrowserEngine()
     this.notify()

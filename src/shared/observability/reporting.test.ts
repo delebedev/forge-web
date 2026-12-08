@@ -105,6 +105,7 @@ Caused by: java.lang.ArithmeticException
       operation: 'send',
       kind: 'engine-error',
       lastStage: 'match-started',
+      recoveryReason: 'decision-request-missing',
       commandDeadline: 'idle',
       downloadedBytes: 2048,
       snapshot: { runtime: 'available', runtimeVersion: '4.3', commands: [] },
@@ -144,6 +145,7 @@ Caused by: java.lang.ArithmeticException
       replay_http_status: 503,
       command_deadline: 'idle',
       downloaded_bytes: 2048,
+      failure_recovery_reason: 'decision-request-missing',
     })
     expect(reports[0]!.contexts['browser_failure_cause']).toMatchObject({
       projection: { grpId: 42, field: 'colors', value: 1 },

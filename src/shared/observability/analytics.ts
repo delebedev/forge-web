@@ -75,6 +75,7 @@ export type BrowserFailureOperation =
   | 'progress'
   | 'match'
   | 'send'
+  | 'recovery'
 
 export type BrowserFailureKind =
   | 'construction'
@@ -86,6 +87,7 @@ export type BrowserFailureKind =
   | 'post-message'
   | 'download-stalled'
   | 'closed'
+  | 'replay-error'
   | 'unexpected'
 
 export type BrowserFailureStage =
@@ -101,6 +103,10 @@ export type BrowserFailureStage =
   | 'catalog-assets-ready'
   | 'catalog-ready'
   | 'match-started'
+
+/** Why a recovery's replay of the saved match could not continue it. */
+export type BrowserRecoveryReason =
+  'decision-differs' | 'decision-request-missing' | 'replayed-match-closed' | 'other'
 
 export type BrowserFailureDiagnostic = {
   snapshot?: BrowserFailureSnapshot
@@ -125,6 +131,8 @@ export type BrowserFailureDiagnostic = {
   runtimeFetchStatus?: number
   /** AI decisions the engine cut off at its time limit in the failed match. */
   aiTimeouts?: number
+  /** Why a recovery replay failed, for `operation: 'recovery'`. */
+  recoveryReason?: BrowserRecoveryReason
 }
 
 type ExecutionAnalyticsContext = {
@@ -164,11 +172,13 @@ export function trackGameRecovery(
   outcome: 'started' | 'succeeded' | 'failed' | 'cancelled',
   context: BrowserAnalyticsContext,
   durationMs?: number,
+  reason?: BrowserRecoveryReason,
 ): void {
   track(EVENTS.GAME_RECOVERY, {
     ...browserContextData(context),
     outcome,
     ...(durationMs != null ? { duration_ms: Math.max(0, Math.round(durationMs)) } : {}),
+    ...(reason ? { reason } : {}),
   })
 }
 
@@ -207,6 +217,7 @@ export function trackBrowserLifecycle(
     aiTimeouts?: number
     /** The startup step a failed start reached; absent when the failure came after the start. */
     failedStage?: 'worker-load' | 'manifest' | 'module-compile' | 'catalog-init'
+    recoveryReason?: BrowserRecoveryReason
     warmup?: 'none' | 'partial' | 'complete' | 'failed'
     warmupBytes?: number
     warmupDurationMs?: number
@@ -237,6 +248,7 @@ export function trackBrowserLifecycle(
       : {}),
     ...(detail.aiTimeouts != null ? { ai_timeouts: detail.aiTimeouts } : {}),
     ...(detail.failedStage ? { failed_stage: detail.failedStage } : {}),
+    ...(detail.recoveryReason ? { recovery_reason: detail.recoveryReason } : {}),
     ...(detail.warmup ? { warmup: detail.warmup } : {}),
     ...(detail.warmupBytes != null ? { warmup_bytes: detail.warmupBytes } : {}),
     ...(detail.warmupDurationMs != null ? { warmup_duration_ms: detail.warmupDurationMs } : {}),
