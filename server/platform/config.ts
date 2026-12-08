@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { parseDsn } from '../browser-errors.ts'
 
 export const DEV_WEB_AUTH_SECRET = 'dev-web-auth-secret'
 
@@ -27,6 +28,7 @@ const SCHEMA: Record<'web' | 'paths', Record<string, [Kind, Value]>> = {
     replay_pinned_retention_days: ['int', 30],
     replay_max_bytes: ['long', 512 * 1024 * 1024],
     replay_max_match_bytes: ['long', 32 * 1024 * 1024],
+    browser_errors_dsn: ['string', ''],
   },
   paths: {
     state: ['string', ''],
@@ -57,6 +59,7 @@ export interface WebSettings {
   replayPinnedRetentionDays: number
   replayMaxBytes: number
   replayMaxMatchBytes: number
+  browserErrorsDsn: string
 }
 
 export interface ServerConfig {
@@ -135,6 +138,10 @@ function validate(web: WebSettings, artifacts: string): void {
     require(web.replayOperatorToken.length >=
       32, 'web.replay_operator_token must be at least 32 characters')
   }
+  if (web.browserErrorsDsn.trim() !== '') {
+    require(parseDsn(web.browserErrorsDsn.trim()) !==
+      null, 'web.browser_errors_dsn must be a DSN like https://<key>@<host>/<project>')
+  }
   require(web.authSecret.trim() !== '', 'web.auth_secret is required (set LEYLINE_WEB_AUTH_SECRET)')
   require(web.authSecret !== DEV_WEB_AUTH_SECRET, 'web.auth_secret must not use the dev default')
   require(web.authSecret.length >= 32, 'web.auth_secret must be at least 32 characters')
@@ -192,6 +199,7 @@ export function resolveServerConfig(
     replayPinnedRetentionDays: get('web.replay_pinned_retention_days'),
     replayMaxBytes: get('web.replay_max_bytes'),
     replayMaxMatchBytes: get('web.replay_max_match_bytes'),
+    browserErrorsDsn: get('web.browser_errors_dsn'),
   }
   const state = get<string>('paths.state')
   const artifacts = get<string>('paths.artifacts')

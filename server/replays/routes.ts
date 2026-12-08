@@ -6,6 +6,7 @@ import {
   ResponseError,
   empty,
   json,
+  readBounded,
   readJson,
   text,
   type Context,
@@ -18,25 +19,6 @@ import { ReplayStorageCapacityExceeded } from './quota.ts'
 import { ReplayJournalRetired, ReplayStorageBusy, type MatchReplayStore } from './store.ts'
 
 export const MAX_BROWSER_REPLAY_CHUNK_BYTES = 4 * 1024 * 1024
-
-/** The body, or null once it passes `limit` bytes; a declared length is not trusted. */
-async function readBounded(req: Request, limit: number): Promise<Uint8Array | null> {
-  const parts: Uint8Array[] = []
-  let total = 0
-  const reader = req.body?.getReader()
-  if (reader === undefined) {
-    return new Uint8Array()
-  }
-  for (let next = await reader.read(); !next.done; next = await reader.read()) {
-    total += next.value.length
-    if (total > limit) {
-      await reader.cancel()
-      return null
-    }
-    parts.push(next.value)
-  }
-  return Buffer.concat(parts)
-}
 
 /** Storage outcomes with fixed responses; anything else follows the shared error mapping. */
 async function storage<T>(action: () => Promise<T>): Promise<T> {
@@ -111,10 +93,6 @@ export function replayRoutes(
           if (!validSeq) {
             rejected('Invalid X-Replay-After-Seq')
             return empty(400)
-          }
-          const declared = Number(ctx.req.headers.get('Content-Length') ?? 0)
-          if (declared > MAX_BROWSER_REPLAY_CHUNK_BYTES) {
-            return empty(413)
           }
           const body = await readBounded(ctx.req, MAX_BROWSER_REPLAY_CHUNK_BYTES)
           if (body === null) {

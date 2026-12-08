@@ -2,6 +2,7 @@ const portVariables = {
   frontend: 'FORGE_WEB_PLAYWRIGHT_FRONTEND_PORT',
   backend: 'FORGE_WEB_PLAYWRIGHT_BACKEND_PORT',
   preview: 'FORGE_WEB_PLAYWRIGHT_PREVIEW_PORT',
+  reporting: 'FORGE_WEB_PLAYWRIGHT_REPORTING_PORT',
 } as const
 
 export function managedPorts<T extends Partial<Record<keyof typeof portVariables, number>>>(

@@ -91,6 +91,18 @@ describe('resolveServerConfig', () => {
 
   test('malformed environment values identify the override', () => {
     expect(() => resolve(root(), { LEYLINE_WEB_PORT: 'abc' })).toThrow('LEYLINE_WEB_PORT')
+    for (const dsn of [
+      'https://key@ingest.example.test/42/',
+      '"https://key@ingest.example.test/42"',
+    ]) {
+      expect(() => resolve(root(), { LEYLINE_WEB_BROWSER_ERRORS_DSN: dsn })).toThrow(
+        'web.browser_errors_dsn',
+      )
+    }
+    expect(
+      resolve(root(), { LEYLINE_WEB_BROWSER_ERRORS_DSN: 'https://key@ingest.example.test/42' }).web
+        .browserErrorsDsn,
+    ).toBe('https://key@ingest.example.test/42')
     expect(() => resolve(root(), { LEYLINE_WEB_RATE_LIMIT_ENABLED: 'yes' })).toThrow(
       'LEYLINE_WEB_RATE_LIMIT_ENABLED',
     )

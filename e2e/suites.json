@@ -5,6 +5,7 @@
     "e2e/product/deck-import.spec.ts",
     "e2e/product/decks.spec.ts",
     "e2e/product/draft.spec.ts",
+    "e2e/product/error-reporting.spec.ts",
     "e2e/product/limited-course.spec.ts",
     "e2e/product/product-smoke.spec.ts",
     "e2e/product/react-challenge.spec.ts",

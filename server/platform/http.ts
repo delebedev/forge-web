@@ -178,3 +178,28 @@ export function serveRoutes(routes: Routes, options: HttpOptions) {
     fetch: (req: Request, server: Server<undefined>) => run(notFound, req as BunRequest, server),
   }
 }
+
+/** The body, or null when its declared or streamed length passes `limit` bytes. */
+export async function readBounded(
+  req: Request,
+  limit: number,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  if (Number(req.headers.get('Content-Length') ?? 0) > limit) {
+    return null
+  }
+  const parts: Uint8Array[] = []
+  let total = 0
+  const reader = req.body?.getReader()
+  if (reader === undefined) {
+    return new Uint8Array()
+  }
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    total += next.value.length
+    if (total > limit) {
+      await reader.cancel()
+      return null
+    }
+    parts.push(next.value)
+  }
+  return Buffer.concat(parts)
+}

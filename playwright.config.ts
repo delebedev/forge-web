@@ -64,6 +64,7 @@ function makeSmokeConfig({
   frontendPort,
   webPort,
   builtFrontendPort,
+  reportingIngestPort,
   warmEngine = false,
 }: {
   name: string
@@ -72,6 +73,8 @@ function makeSmokeConfig({
   frontendPort: number
   webPort: number
   builtFrontendPort?: number
+  /** Browser error reporting on, through `/api/errors` to a recorder the specs start here. */
+  reportingIngestPort?: number
   /** One page and booted engine per worker; see `e2e/support/gre-test.ts`. */
   warmEngine?: boolean
 }): PlaywrightTestConfig {
@@ -80,10 +83,12 @@ function makeSmokeConfig({
       frontend: frontendPort,
       backend: webPort,
       ...(builtFrontendPort ? { preview: builtFrontendPort } : {}),
+      ...(reportingIngestPort ? { reporting: reportingIngestPort } : {}),
     })
     frontendPort = ports.frontend
     webPort = ports.backend
     builtFrontendPort = ports.preview
+    reportingIngestPort = ports.reporting
   }
   // Env names are ServerConfigResolver's mechanical section.field -> LEYLINE_SECTION_FIELD
   // mapping (e.g. web.port -> LEYLINE_WEB_PORT). paths.state isolates each suite's
@@ -103,10 +108,14 @@ function makeSmokeConfig({
   const origins = [frontendPort, builtFrontendPort]
     .filter((port) => port != null)
     .map((port) => `http://127.0.0.1:${port}`)
-  const webCommand = `bash -lc 'set -o pipefail; LEYLINE_WEB_PORT=${webPort} LEYLINE_WEB_LOGIN_CODE=123456 LEYLINE_WEB_ALLOW_FIXED_LOGIN_CODE=true LEYLINE_WEB_RATE_LIMIT_ENABLED=false LEYLINE_WEB_AUTH_SECRET=forge-web-${name}-test-secret-1234567890 LEYLINE_WEB_REPLAY_OPERATOR_TOKEN=forge-web-${name}-operator-secret-1234567890 LEYLINE_PATHS_STATE="${stateDir}" ${serverCommand} 2>&1 | tee ${serverLog} >&2'`
+  // A recorder the product specs start, or the live reporting address the build was given.
+  const reportingDsn = reportingIngestPort
+    ? `http://e2epublickey@127.0.0.1:${reportingIngestPort}/1`
+    : (process.env['VITE_SENTRY_DSN']?.trim() ?? '')
+  const webCommand = `bash -lc 'set -o pipefail; LEYLINE_WEB_BROWSER_ERRORS_DSN=${reportingDsn} LEYLINE_WEB_PORT=${webPort} LEYLINE_WEB_LOGIN_CODE=123456 LEYLINE_WEB_ALLOW_FIXED_LOGIN_CODE=true LEYLINE_WEB_RATE_LIMIT_ENABLED=false LEYLINE_WEB_AUTH_SECRET=forge-web-${name}-test-secret-1234567890 LEYLINE_WEB_REPLAY_OPERATOR_TOKEN=forge-web-${name}-operator-secret-1234567890 LEYLINE_PATHS_STATE="${stateDir}" ${serverCommand} 2>&1 | tee ${serverLog} >&2'`
 
   return defineConfig({
-    metadata: { serverLog },
+    metadata: { serverLog, reportingDsn },
     testDir: './e2e',
     testMatch,
     timeout,
@@ -145,7 +154,7 @@ function makeSmokeConfig({
         reuseExistingServer: false,
       },
       {
-        command: `LEYLINE_WEBDOOR_URL=http://127.0.0.1:${webPort} node node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${frontendPort} --strictPort`,
+        command: `${reportingIngestPort ? `VITE_SENTRY_DSN=${reportingDsn} ` : ''}LEYLINE_WEBDOOR_URL=http://127.0.0.1:${webPort} node node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${frontendPort} --strictPort`,
         // Vite logs why it reloads pages, which explains a test's lost page context.
         stdout: 'pipe',
         url: `http://127.0.0.1:${frontendPort}`,
@@ -333,6 +342,7 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
     frontendPort: 15174,
     webPort: 15184,
     builtFrontendPort: 15164,
+    reportingIngestPort: 15154,
   }),
   'react-challenge': defineConfig({
     ...reactChallengeBase,

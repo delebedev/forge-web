@@ -9,9 +9,11 @@ guardEngineRuntime(test)
 test('browser failure reaches actual Umami and Better Stack sinks', async ({ page }, info) => {
   test.skip(process.env['BROWSER_ENGINE_LIVE_TELEMETRY'] !== '1')
   test.setTimeout(360_000)
+  // The page reports through `/api/errors`, which forwards only with the build's DSN configured.
+  expect(info.config.metadata['reportingDsn'], 'Set VITE_SENTRY_DSN for the live run').toBeTruthy()
   const browserLifecycleStages: string[] = []
   const umamiStatuses: number[] = []
-  let betterStackStatus: number | null = null
+  let errorReportStatus: number | null = null
   page.on('request', (request) => {
     if (request.url().startsWith('https://a.forgeweb.app/api/send')) {
       try {
@@ -30,11 +32,9 @@ test('browser failure reaches actual Umami and Better Stack sinks', async ({ pag
     if (response.url().startsWith('https://a.forgeweb.app/api/send')) {
       umamiStatuses.push(response.status())
     }
-    if (
-      response.url().includes('.betterstackdata.com/api/') &&
-      response.url().includes('/envelope/')
-    ) {
-      betterStackStatus = response.status()
+    // 200 only once the server has forwarded the report to the ingest.
+    if (new URL(response.url()).pathname === '/api/errors') {
+      errorReportStatus = response.status()
     }
   })
 
@@ -105,12 +105,12 @@ test('browser failure reaches actual Umami and Better Stack sinks', async ({ pag
     umamiRequestCount: umamiStatuses.length,
     umamiStatuses,
     browserLifecycleStages,
-    betterStackStatus,
+    errorReportStatus,
   }
   const path = info.outputPath('live-telemetry.json')
   await writeFile(path, JSON.stringify(evidence, null, 2))
   await info.attach('live-telemetry', { path, contentType: 'application/json' })
   await page.close()
-  expect(betterStackStatus).toBe(200)
+  expect(errorReportStatus).toBe(200)
   expect(umamiStatuses.every((status) => status >= 200 && status < 300)).toBe(true)
 })

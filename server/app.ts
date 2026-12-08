@@ -1,5 +1,6 @@
 import type { Database } from 'bun:sqlite'
 import { authRoutes, sessionPlayer } from './auth/routes.ts'
+import { browserErrorRoutes } from './browser-errors.ts'
 import { type WebAuth } from './auth/web-auth.ts'
 import { cardImageRoutes, type CardImageIndex } from './card-images.ts'
 import { courseRecordRoutes, type CourseRecordStore } from './course-records.ts'
@@ -20,6 +21,8 @@ export interface WebServices {
   replays: MatchReplayStore
   replayAdmission?: ReplayAdmission
   operatorToken: string
+  /** The browser bundle's reporting DSN, which `/api/errors` forwards to; blank turns it off. */
+  browserErrorsDsn?: string
 }
 
 export function productRoutes(services: WebServices): Routes {
@@ -31,6 +34,7 @@ export function productRoutes(services: WebServices): Routes {
     ...puzzleRoutes(services.auth, services.db),
     ...courseRecordRoutes(services.auth, services.courseRecords),
     ...deckRoutes(services.auth, services.decks),
+    ...browserErrorRoutes({ dsn: services.browserErrorsDsn ?? '' }),
     ...replayRoutes(
       services.auth,
       services.replays,

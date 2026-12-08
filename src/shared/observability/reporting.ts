@@ -218,6 +218,8 @@ export function initReporting(): void {
       dsn,
       environment,
       release,
+      // Our own origin forwards reports, so blockers of the third-party ingest do not drop them.
+      tunnel: '/api/errors',
       sendDefaultPii: false,
       integrations: (integrations) => integrations.filter(({ name }) => name !== 'BrowserSession'),
       maxBreadcrumbs: 20,
