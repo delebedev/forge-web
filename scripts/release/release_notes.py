@@ -144,10 +144,19 @@ def collect(deployment, base=None):
 def validate_candidate(candidate, manifest):
     if set(candidate) != {'headline', 'bullets', 'coverage'}:
         raise ValueError('Unexpected candidate fields')
-    def text(value):
-        if not isinstance(value, str) or not value.strip() or '\n' in value or len(value) > 600:
-            raise ValueError('Invalid text')
-    text(candidate['headline'])
+    def text(value, field):
+        if not isinstance(value, str):
+            problem = 'is not a string'
+        elif not value.strip():
+            problem = 'is empty'
+        elif '\n' in value:
+            problem = 'contains a newline'
+        elif len(value) > TEXT_LIMIT:
+            problem = f'is {len(value)} characters, over the {TEXT_LIMIT} limit'
+        else:
+            return
+        raise ValueError(f'{field} {problem}')
+    text(candidate['headline'], 'headline')
     ids = {item['id'] for item in manifest['changes']}
     coverage = candidate['coverage']
     if len(coverage) != len(ids) or {row['id'] for row in coverage} != ids:
@@ -156,11 +165,11 @@ def validate_candidate(candidate, manifest):
     for row in coverage:
         if row['audience'] not in ('player', 'internal', 'uncertain'):
             raise ValueError('Invalid audience')
-        text(row['fact']); text(row['reason'])
+        text(row['fact'], f"coverage {row['id']} fact"); text(row['reason'], f"coverage {row['id']} reason")
         audiences[row['id']] = row['audience']
     covered = set()
-    for bullet in candidate['bullets']:
-        text(bullet['text'])
+    for number, bullet in enumerate(candidate['bullets'], 1):
+        text(bullet['text'], f'bullet {number} text')
         if not bullet['sources'] or any(audiences.get(source) != 'player' for source in bullet['sources']):
             raise ValueError(f'Bullet cites an internal, uncertain or absent source: {bullet}')
         covered.update(bullet['sources'])
@@ -171,6 +180,23 @@ def validate_candidate(candidate, manifest):
         raise ValueError(f'Public bullets must retain earlier published changes and cite these missing carried IDs: {sorted(carried - covered)}')
 
 
+def normalize_candidate(candidate):
+    # Surrounding whitespace, such as a trailing newline, is harmless model noise;
+    # strip it rather than spend the retry. Inner newlines and length still fail.
+    def strip(value):
+        return value.strip() if isinstance(value, str) else value
+    candidate['headline'] = strip(candidate.get('headline'))
+    for bullet in candidate.get('bullets', []):
+        bullet['text'] = strip(bullet.get('text'))
+    for row in candidate.get('coverage', []):
+        row['fact'], row['reason'] = strip(row.get('fact')), strip(row.get('reason'))
+    return candidate
+
+
+RETRY_GUIDANCE = ('Correct the complete JSON. Every carried change stays in a public bullet that cites its carried ID. '
+                  'When a newer change in the evidence made a carried statement outdated, rewrite that bullet to the '
+                  'current state and cite both the carried ID and the newer change ID; never drop it.')
+TEXT_LIMIT = 600
 EVIDENCE_BUDGET = 600000
 
 
@@ -229,16 +255,18 @@ def model_candidate(model, manifest):
             content = result['choices'][0]['message']['content']
             candidate = json.loads(content)
             candidate['coverage'] = [{'id': key, **value} for key, value in candidate['coverage'].items()]
+            normalize_candidate(candidate)
             try:
                 validate_candidate(candidate, manifest)
                 return {'model': model, 'candidate': candidate, 'usage': result.get('usage', {}),
                         'total_cost': sum(a['usage'].get('cost', 0) for a in attempts), 'attempts': attempts,
                         'seconds': round(time.monotonic() - started, 2)}
             except ValueError as error:
+                attempts[-1]['error'] = str(error)
                 if attempt:
-                    raise
+                    raise ValueError('; '.join(f"attempt {n}: {a['error']}" for n, a in enumerate(attempts, 1))) from error
                 payload['messages'] += [{'role': 'assistant', 'content': content},
-                    {'role': 'user', 'content': f'Validation failed: {error}. Correct the complete JSON. Preserve every published carried change in public bullets.'}]
+                    {'role': 'user', 'content': f'Validation failed: {error}. {RETRY_GUIDANCE}'}]
     except Exception as error:
         return {'model': model, 'error': str(error), 'usage': result.get('usage', {}),
                 'total_cost': sum(a['usage'].get('cost', 0) for a in attempts), 'attempts': attempts,

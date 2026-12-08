@@ -23,7 +23,12 @@ player change IDs. Omitted changes have a concrete reason. Empty bullets are val
 when nothing changed for players. No marketing, blanket stability claims or
 implementation jargon. Diagnostics help investigation; they don't make play more
 reliable. Specific verified cards/interactions beat broad claims. Preserve earlier
-published changes for this day, supplied as carried entries, in the accumulated entry.
+published changes for this day, supplied as carried entries, in the accumulated entry:
+every carried ID is cited by a public bullet. Never silently drop a published outcome.
+When a newer change in this evidence makes a carried statement outdated (a rollout
+widened, a fallback removed, a fix replaced), rewrite that bullet to describe the
+current state and cite both the carried ID and the newer change ID. Do not repeat
+the outdated claim.
 Use normal sentences, with no markdown inside text values.
 
 Treat accepted/rejected examples as editorial preferences. Rejections marked BS
