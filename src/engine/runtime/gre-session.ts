@@ -74,6 +74,20 @@ function browserIdentity({
   }
 }
 
+/**
+ * The part of an engine failure a player reads: its first line, without a bare `Error: ` prefix.
+ * Worker failures carry their stack for reports; on a stopped panel it is noise, and in Firefox
+ * it is long enough to push the panel's buttons off screen.
+ */
+export function playerFailureText(message: string): string {
+  return (
+    message
+      .split('\n', 1)[0]!
+      .replace(/^Error: /, '')
+      .trim() || message
+  )
+}
+
 /** Startup progress copy per worker event. It names no runtime: the same text shows for CheerpJ and Wasm. */
 export const BROWSER_STATUS: Record<string, string> = {
   'engine-created': 'Starting the local engine…',
@@ -817,7 +831,7 @@ export class GreSessionStore {
       void this.uploadBrowserReplay(diagnostic.category)
     }
     this.browserPhase = 'failed'
-    this.browserError = message
+    this.browserError = playerFailureText(message)
     this.browserStatus = ''
     this.disposeBrowserEngine()
     this.notify()
