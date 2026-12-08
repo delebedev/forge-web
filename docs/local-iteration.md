@@ -15,11 +15,10 @@ that checkout's `AGENTS.md`, not another branch's copy. Run commands from its ro
 
 ### Prerequisites
 
-Git, Node.js 24, Bun 1.3+, JDK 21, JDK 17, Maven 3.9+, Python 3, and
-[just](https://just.systems/). The product server needs only Bun. The JDKs build
-the browser engine: Leyline's build scripts compile with JDK 21 and the browser
-runtime targets Java 17. Ensure both Java installations are discoverable by
-Gradle. macOS and Linux are the current development targets.
+Git, Node.js 24, Bun 1.3+, JDK 21, Maven 3.9+, Python 3, and
+[just](https://just.systems/). The product server needs only Bun. JDK 21 builds
+Leyline and the browser engine. macOS and Linux are the current development
+targets.
 
 ### Bootstrap
 

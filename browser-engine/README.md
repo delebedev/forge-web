@@ -239,12 +239,12 @@ its end.
 
 ## Build
 
-Bootstrap normally with `bun run bootstrap`, then install Java 17 alongside the
-normal Java 21 toolchain. `bun run browser:assets` builds the catalog, the Wasm
+Bootstrap normally with `bun run bootstrap`; Leyline and this build both use
+Java 21. `bun run browser:assets` builds the catalog, the Wasm
 module and the release manifest under `public/browser-engine/`.
 This directory is a standalone Gradle build over the Leyline composite build;
 run its tasks with `./leyline/gradlew -p browser-engine <task>`. JVM tests run
-with `./leyline/gradlew -p browser-engine check -PruntimeJavaVersion=17`.
+with `./leyline/gradlew -p browser-engine check`.
 
 | Package                     | Owns                                                          |
 | --------------------------- | ------------------------------------------------------------- |
@@ -257,10 +257,10 @@ Revalidate HTML and `release.json`. Serve `/browser-engine/objects/` as public,
 long-lived, immutable content. Retain objects from the current and immediately previous manifest so stale tabs
 remain usable through one deployment. Serve `.wasm` as `application/wasm`.
 
-Generated catalog and module files are ignored by Git. `browserPrune=true`
-removes server and database dependencies, Forge persistence and download
-helpers, and compile-time annotations from the engine's class path without
-removing card rules. The JVM build of `BrowserRuntime` stays: the parity gate
+Generated catalog and module files are ignored by Git. Every class path of this
+build, tests included, leaves out server and database dependencies, Forge
+persistence and download helpers, and compile-time annotations
+(`pruneForBrowser` in `build.gradle.kts`), without removing card rules. The JVM build of `BrowserRuntime` stays: the parity gate
 records every game on it.
 
 ### Wasm build

@@ -66,8 +66,6 @@ if (!values['report-only']) {
     'wasmParity',
     'wasmParityControl',
     '--continue',
-    '-PruntimeJavaVersion=17',
-    '-PbrowserPrune=true',
     `-PwasmParityGames=${matrix}`,
     '-PwasmParityKeepGoing=true',
   ])
