@@ -125,7 +125,6 @@ test('Damage assignment selector labels blockers and defender slots', () => {
         interactionKey: 7,
         instanceId: 300,
         totalDamage: 5,
-        canIgnoreBlockers: true,
         assignments: [
           { instanceId: 400, minDamage: 2, assignedDamage: 2 },
           { instanceId: 2, maxDamage: 3, assignedDamage: 3 },
@@ -144,7 +143,6 @@ test('Damage assignment selector labels blockers and defender slots', () => {
     name: 'Charging Monstrosaur',
     totalDamage: 5,
     assignedTotal: 3,
-    canIgnoreBlockers: true,
     assignments: [
       {
         interactionKey: 7,

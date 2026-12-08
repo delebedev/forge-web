@@ -154,7 +154,6 @@ export function damageAssignerCandidateView(
     name: objectLabel(instanceId, tables, cardMeta, 'Attacker'),
     totalDamage: asNumber(assigner['totalDamage']),
     assignedTotal,
-    canIgnoreBlockers: assigner['canIgnoreBlockers'] === true,
     assignments,
   }
 }

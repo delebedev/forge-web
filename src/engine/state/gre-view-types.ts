@@ -190,7 +190,6 @@ export type DamageAssignerCandidate = {
   grpId: number
   totalDamage: number
   assignedTotal: number
-  canIgnoreBlockers: boolean
   assignments: DamageAssignmentCandidate[]
 }
 

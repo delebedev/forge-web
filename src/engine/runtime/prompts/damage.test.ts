@@ -124,7 +124,6 @@ function damageRequest(msgId = 7): ProtoObject {
         {
           instanceId: 101,
           totalDamage: 5,
-          canIgnoreBlockers: true,
           assignments: [
             { instanceId: 102, minDamage: 2, maxDamage: 3, assignedDamage: 2 },
             { instanceId: 2, minDamage: 0, assignedDamage: 3 },
@@ -204,7 +203,6 @@ for (const { lethal, split, valid } of [
           {
             instanceId: 101,
             totalDamage: 5,
-            canIgnoreBlockers: true,
             assignments: [
               { instanceId: 200, minDamage: lethal, assignedDamage: split[0] },
               { instanceId: 201, minDamage: lethal, assignedDamage: split[1] },
@@ -247,7 +245,6 @@ test('retained damage candidates edit the latest pair draft with authoritative b
   expect(b.controls.adjust(assigner, defender, NaN)).toBe(false)
   expect(b.controls.adjust(assigner, defender, 0.5)).toBe(false)
   expect(b.view.damageAssigners[0]?.assignments[0]?.assignedDamage).toBe(2)
-  expect(viewFor(h.owner, 'assignDamage').damageAssigners?.[0]?.canIgnoreBlockers).toBe(true)
   expect(viewFor(h.owner, 'assignDamage').damageAssigners?.[0]?.assignments[1]?.isDefender).toBe(
     true,
   )
