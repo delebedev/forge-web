@@ -144,7 +144,8 @@ export function reportBrowserFailure(
   replayContext?: ReportingMatchContext,
   budget: ReportBudget = pageBudget,
 ): void {
-  if (!budget.takeBrowserFailure(context.attemptId)) {
+  // An automatic restart keeps its attempt, and its failures get their own report.
+  if (!budget.takeBrowserFailure(`${context.attemptId}${context.autoRetry ? ':restart' : ''}`)) {
     return
   }
   try {
@@ -191,6 +192,7 @@ export function reportBrowserFailure(
         frontend_build: context.frontendBuild ?? 'unknown',
         engine_build: context.engineBuild ?? 'unknown',
         engine_runtime: context.engineRuntime ?? 'unknown',
+        auto_retry: context.autoRetry ? 1 : undefined,
       })
       scope.setContext('browser_failure_cause', details)
       if (diagnostic.snapshot) {

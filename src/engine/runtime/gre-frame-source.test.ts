@@ -1688,6 +1688,44 @@ test('browser GRE reports board-ready once when the first playable frames fold',
   }
 })
 
+test('browser GRE marks board-ready from an automatic restart', async () => {
+  const store = await freshStore()
+  const analytics = captureAnalytics()
+  const originalAttach = store.attachSource
+  store.attachSource = () => {}
+
+  try {
+    store.connectSource(new FakeSource(), {
+      gameType: 'constructed',
+      deckId: 'deck-1',
+      execution: 'browser',
+      attemptId: 'attempt-1',
+      matchId: 'ready-match',
+      autoRetry: true,
+      fetchCardMeta: async () => new Map(),
+    })
+    store.attachSource = originalAttach
+    const source = new FakeSource()
+    source.canSend = true
+    store.attachSource(source)
+    expect(store.isBrowserBoardReady).toBe(false)
+    const playable = {
+      byteLength: 0,
+      messages: [fullGameState(1, {}), availableActions(1, 1, [{ actionType: ActionType.Pass }])],
+    }
+    source.sink!.onBatch(playable)
+
+    const ready = analytics.events.filter(
+      ({ name, data }) => name === 'browser-lifecycle' && data?.['stage'] === 'board-ready',
+    )
+    expect(ready).toHaveLength(1)
+    expect(ready[0]?.data?.['auto_retry']).toBe(1)
+  } finally {
+    store.attachSource = originalAttach
+    analytics.restore()
+  }
+})
+
 test('local GRE records bounded turn milestones once across repeated frames', async () => {
   const store = await freshStore()
   const analytics = captureAnalytics()

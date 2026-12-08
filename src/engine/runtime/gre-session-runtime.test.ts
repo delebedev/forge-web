@@ -93,6 +93,24 @@ it('restarts a failed start once on a fresh worker before the player sees it', a
   }
 })
 
+it('records a page exit during the restart as cancelling the restart', async () => {
+  const lifecycle = track(spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {}))
+  const { store } = session(1)
+  try {
+    const first = store.config!
+    expect(store.connectBrowser(first)).rejects.toMatchObject({ name: 'AbortError' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    globalThis.dispatchEvent(new Event('pagehide'))
+
+    const cancelled = lifecycle.mock.calls.filter(([stage]) => stage === 'cancelled')
+    expect(cancelled).toHaveLength(1)
+    expect(cancelled[0]?.[1]).toMatchObject({ attemptId: first.attemptId, autoRetry: true })
+  } finally {
+    store.clear()
+  }
+})
+
 it('ends a start whose restart also fails in the failed event, and Retry plays on a fresh worker', async () => {
   const selected = track(
     spyOn(analytics, 'trackEngineRuntimeSelected').mockImplementation(() => {}),

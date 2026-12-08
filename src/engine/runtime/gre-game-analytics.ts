@@ -27,6 +27,7 @@ export type GameAnalyticsContext = {
   engineBuild?: string
   engineRuntime?: EngineRuntimeName
   seed?: number
+  autoRetry?: boolean
 }
 
 function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
@@ -43,6 +44,7 @@ function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
     engineBuild: config.engineBuild,
     engineRuntime: config.engineRuntime,
     seed: config.seed,
+    ...(config.autoRetry ? { autoRetry: true } : {}),
   }
 }
 
@@ -204,6 +206,7 @@ export class GameAnalytics implements Required<
         engineBuild: this.gameContext.engineBuild,
         engineRuntime: this.gameContext.engineRuntime,
         seed: this.gameContext.seed,
+        ...(this.gameContext.autoRetry ? { autoRetry: true } : {}),
       })
     }
   }

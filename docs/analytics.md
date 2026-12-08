@@ -205,12 +205,14 @@ the engine (a deck check still shows its generic check error). `capability` name
 the browser, OS and device.
 
 A failed start restarts once on a fresh worker and module before the player
-sees the stopped panel, unless it was a slow download: `failed_stage` aside, a
-`download-stalled` kind, a `ceiling` deadline, or an `idle` deadline before
-`runtime-ready` go straight to the panel, since a restart downloads again from
-zero. The first failure sends `auto-retry` with the same failure fields as
-`failed` (and its own error report), not `failed`. The restart keeps the
-attempt and match ids, and every `browser-lifecycle` event it sends carries
+sees the stopped panel; meanwhile the progress panel is headed "Starting again".
+A slow download does not restart: a `download-stalled` kind, a `ceiling`
+deadline, or an `idle` deadline before `runtime-ready` goes straight to the
+panel, since a restart downloads again from zero. The first failure sends
+`auto-retry` with the same failure fields as `failed`, not `failed`, and its own
+error report. The restart keeps the attempt and match ids; every
+`browser-lifecycle` event it sends, `board-ready` and `cancelled` included,
+carries `auto_retry=1`, and its own failure gets a second error report tagged
 `auto_retry=1`. So `failed` means the player saw the panel, each attempt has one
 terminal event, and `match-started` with `auto_retry=1` counts starts that
 succeeded only on the restart.

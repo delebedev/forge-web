@@ -6,7 +6,7 @@ import {
   BrowserEngineFailure,
   type EngineRuntimeSelected,
 } from '@engine/worker/browser-engine'
-import { startStage } from '@engine/worker/browser-runtime'
+import { beforeRuntimeReady, startStage } from '@engine/worker/browser-runtime'
 import { BrowserRecoveryError, replayBrowserMatch } from '../worker/browser-match-recovery'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import { browserWarmupState } from '../worker/browser-release'
@@ -111,15 +111,6 @@ export const BROWSER_STATUS: Record<string, string> = {
 const BROWSER_RECOVERY_TIMEOUT_MS = 240_000
 const BROWSER_AUTO_RETRY_STATUS = 'Starting again with a fresh engine…'
 
-const DOWNLOAD_STAGES = new Set<BrowserFailureDiagnostic['lastStage']>([
-  'attempt',
-  'worker-create',
-  'worker-created',
-  'worker-online',
-  'initializing',
-  'release-ready',
-])
-
 /**
  * A failed start earns one automatic restart on a fresh worker and module, unless the failure was
  * a slow download: a restart downloads again from zero. That is a stalled download, a deadline
@@ -129,7 +120,7 @@ export function startAutoRetryable(diagnostic: BrowserFailureDiagnostic): boolea
   return !(
     diagnostic.kind === 'download-stalled' ||
     diagnostic.commandDeadline === 'ceiling' ||
-    (diagnostic.commandDeadline === 'idle' && DOWNLOAD_STAGES.has(diagnostic.lastStage))
+    (diagnostic.commandDeadline === 'idle' && beforeRuntimeReady(diagnostic.lastStage))
   )
 }
 
@@ -404,11 +395,7 @@ export class GreSessionStore {
           lastStage: this.browserLastStage,
         })
       }
-      if (
-        !config.autoRetry &&
-        this.config?.autoRetry &&
-        this.config.attemptId === config.attemptId
-      ) {
+      if (this.restartOf(config)) {
         // The attempt restarts on a fresh engine; that launch owns the match view now.
         throw new DOMException('Browser match start is retrying', 'AbortError')
       }
@@ -891,6 +878,16 @@ export class GreSessionStore {
   }
 
   /**
+   * The automatic restart that replaced this start, once its first try failed; the caller that
+   * launched the start launches it. Null when the start was not replaced.
+   */
+  restartOf(config: GreStartConfig): GreStartConfig | null {
+    return !config.autoRetry && this.config?.autoRetry && this.config.attemptId === config.attemptId
+      ? this.config
+      : null
+  }
+
+  /**
    * Restarts a failed start once on a fresh worker and module before the player sees it. The
    * first failure is reported as `auto-retry`, not `failed`; the restart keeps the attempt.
    */
@@ -916,6 +913,11 @@ export class GreSessionStore {
     this.browserLastStage = 'attempt'
     this.browserEngineBuild = ''
     this.browserStatus = BROWSER_AUTO_RETRY_STATUS
+    const restart = this.browserContext()
+    if (restart) {
+      // Leaving the page during the restart cancels the restart, under its own context.
+      this.armBrowserExit(restart)
+    }
     this.launchKey++
     this.notify()
   }

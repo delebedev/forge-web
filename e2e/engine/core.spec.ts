@@ -368,15 +368,7 @@ for (const [fault, inject] of Object.entries(START_FAULTS)) {
 
 test('a start that fails once restarts on a fresh worker without a click', async ({ page }) => {
   await authenticate(page)
-  await page.addInitScript(() => {
-    const events: { name: string; data?: Record<string, unknown> }[] = []
-    Object.assign(window, { __lifecycle: events })
-    const umami = {
-      track: (name: string, data?: Record<string, unknown>) => void events.push({ name, data }),
-      identify: () => undefined,
-    }
-    Object.defineProperty(window, 'umami', { configurable: false, get: () => umami, set: () => {} })
-  })
+  const events = await recordAnalytics(page)
   const worker = await releaseAsset(page, 'web/engine-wasm-worker.js')
   let armed = false
   let blocked = 0
@@ -391,16 +383,16 @@ test('a start that fails once restarts on a fresh worker without a click', async
   await page.waitForLoadState('networkidle')
   armed = true
   await startBrowserGame(page)
+  // The player sees the start begin again, never the stopped panel.
+  await expect(page.getByRole('status').filter({ hasText: 'Starting again' })).toBeVisible({
+    timeout: 60_000,
+  })
   await waitForBoard(page)
   expect(blocked).toBe(1)
   await expect(page.getByRole('alert')).toHaveCount(0)
-  const stages = await page.evaluate(() =>
-    (
-      window as unknown as { __lifecycle: { name: string; data?: Record<string, unknown> }[] }
-    ).__lifecycle
-      .filter((event) => event.name === 'browser-lifecycle')
-      .map((event) => ({ stage: event.data?.['stage'], autoRetry: event.data?.['auto_retry'] })),
-  )
+  const stages = (await events(true))
+    .filter((event) => event.name === 'browser-lifecycle')
+    .map((event) => ({ stage: event.data?.['stage'], autoRetry: event.data?.['auto_retry'] }))
   expect(stages.map((event) => event.stage)).toContain('auto-retry')
   expect(stages.map((event) => event.stage)).not.toContain('failed')
   expect(stages.find((event) => event.stage === 'match-started')?.autoRetry).toBe(1)
