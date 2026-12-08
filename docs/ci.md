@@ -82,7 +82,8 @@ Firefox or WebKit), an engine runtime (CheerpJ, Wasm or the build's choice) and
 a lane: the `e2e/engine/` journeys, the Browser Local checks, or three
 benchmark runs. It builds the engine assets itself and uploads the Playwright
 output, logs and benchmark JSON. Locally the same lanes read
-`FORGE_WEB_ENGINE_BROWSER`, `FORGE_WEB_ENGINE_RUNTIME` and `FORGE_WEB_ENGINE_DEVICE`; see
+`FORGE_WEB_ENGINE_BROWSER` and `FORGE_WEB_ENGINE_RUNTIME`; the engine journeys also
+read `FORGE_WEB_ENGINE_DEVICE`, and `engine:bench` takes `--device`. See
 `browser-engine/README.md`.
 
 Screenshot and video authoring, live telemetry delivery and additional device

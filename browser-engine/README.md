@@ -111,8 +111,8 @@ fails before any browser starts. For example,
 Without `FORGE_WEB_ENGINE_BROWSER` the journeys keep running in Chrome. The
 same variable moves the Chromium suites (`auth`, `deck-import`, `forge-catalog`,
 `gre`, `product`) to that browser.
-`FORGE_WEB_ENGINE_DEVICE` (`iphone` or `ipad`) plays the engine journeys and the
-benchmark with that device's viewport, touch and user agent; phones and tablets
+`FORGE_WEB_ENGINE_DEVICE` (`iphone` or `ipad`; `engine:bench --device` for the
+benchmark) plays the engine journeys with that device's viewport, touch and user agent; phones and tablets
 choose CheerpJ, so pair it with `FORGE_WEB_ENGINE_RUNTIME=wasm` to try Wasm there.
 Emulation proves layout and code paths, not a device's memory or speed.
 A journey fails when its page started a worker of the other runtime than the
