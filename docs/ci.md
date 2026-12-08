@@ -6,16 +6,28 @@ dispatch always runs the full suite.
 
 ## The `ci:extended` label
 
-A full-scope pull request runs the Wasm parity gate and the engine journeys only
-while it carries the `ci:extended` label; add it once review is done. Review fixes push in quick
-succession and each push cancels the run before it, and the gate is the longest
-step (about 11 minutes, against about 7 for the slowest runtime lane), so it no
-longer runs on every push; the JVM checks in the same job still do. The engine
-journeys add about 9 runner minutes in three `Engine` lanes, which start with the
-runtime lanes and finish before the gate. Without the label, the required `CI gate` fails with
-"add the ci:extended label"; light-scope pull requests never run the gate and
-need no label. Every other job still runs on every push. Pushes to `main`,
-manual dispatches and the Leyline pin's dispatched runs always run both.
+A full-scope pull request runs the Wasm parity gate, the ten runtime lanes and the
+engine journeys only while it carries the `ci:extended` label; add it once review is done.
+Review fixes push in quick succession and each push cancels the run before it. The gate is
+the longest step (about 11 minutes), the runtime lanes take about 39 runner minutes and
+set the wait at 5-7 minutes after the build, and the engine journeys add about 9 runner
+minutes in three `Engine` lanes. The JVM checks in the parity gate's job still run on every push.
+
+Without the label, one `Runtime (smoke)` lane runs in place of the runtime and engine
+lanes, in about 3 minutes: real login that persists across a reload, a deck imported into
+the library and launched to the board, and one short real game (the lethal-burn puzzle)
+played through the page to its outcome and back to the lobby. The cases are `smoke` in
+`scripts/ci/ci-browser-selection.mjs`; a case that moves fails the lane instead of
+widening it. They are the cheapest cases on the paths where the lanes caught real defects
+(the engine failing to start a game, lobby to game). Without the label the required
+`CI gate` fails with "add the ci:extended label".
+
+With the label the runtime lanes run the changed specs and the representative cases, and
+every case runs on `main`; the gate fails a labelled run whose runtime or engine lane
+failed or skipped. Light-scope pull
+requests never run the gate and need no label. Every other job still runs on every push.
+Pushes to `main`, manual dispatches and the Leyline pin's dispatched runs always run the
+full set, never the smoke lane.
 
 Adding the label starts a run on the current head without a push; later pushes
 keep running the gate. A label added within a second of a push can be cancelled
@@ -121,7 +133,8 @@ Release starts by merging the latest green pin pull request.
 ## PR browser proof
 
 `scripts/ci/ci_scope.py` decides from the changed paths which jobs run and the
-breadth of each browser suite. Docs, styles, stories, unit tests, release-notes
+breadth of each browser suite; the breadth applies to the runtime lanes, which a pull
+request runs with `ci:extended`. Docs, styles, stories, unit tests, release-notes
 tooling, CODEOWNERS and workflows other than Web CI run only the UI and
 script checks. Any other change runs the source checks, the Bun server build and
 the Java 17 browser build. Frontend source, browser-engine changes, listed specs
@@ -185,7 +198,7 @@ returns to the setup route and starts the next match in place. A test that needs
 fresh page, such as one that patches browser APIs before the app loads, carries the
 `@cold` tag. A failed test closes the shared page.
 
-All ten runtime jobs verify the same sealed server, frontend and Browser assets.
+All ten runtime jobs, and the smoke lane, verify the same sealed server, frontend and Browser assets.
 Representative and changed-spec selection happens before sharding. A changed
 spec still contributes every regular case. The required gate waits for the complete runtime matrix. Artifact
 names include the unique lane, and unknown or inconsistent lane entries fail.
@@ -232,7 +245,8 @@ repository when the job succeeds.
 Bun installs enforce `bun.lock` and use no persistent cache.
 
 After UI and builder success, hosted runners execute three product shards,
-catalog, six GRE shards and Browser Local independently. Runtime jobs check out
+catalog, six GRE shards (on a pull request without `ci:extended`, the smoke lane instead)
+and Browser Local independently. Runtime jobs check out
 Leyline for its puzzles but not its nested Forge checkout, which the sealed
 artifact replaces. Browser Local waits only for the browser runtime builder. Their distributions are sealed with the tested Git
 tree, Leyline pin, artifact variant, producer run/attempt and every file's SHA-256.
@@ -254,7 +268,7 @@ engine-backed browser work. Conservative path classification stays in place.
 | HTTP contracts, persistence, product composition, packaging                              | Bun server tests, parity suite on the compiled binary                              |
 | Java 17 engine adapter and shipped dependency graph                                      | Java 17 tests with browser pruning                                                 |
 | Authored replacement descriptor, pointer input and retirement                            | Vite-only transport integration; no engine or real login                           |
-| Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry | Product browser lane                                                               |
+| Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry | Product browser lane (pull requests without `ci:extended`: the smoke lane)         |
 | Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE browser lane                                                                   |
 | Catalog identity and representative mechanics                                            | Isolated catalog browser lane                                                      |
 | Browser Local startup and one generated/bundled puzzle action                            | Browser Local smoke                                                                |

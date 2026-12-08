@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
 
-// Changed specs run in full. These cases connect the unchanged layers on every PR.
+// Changed specs run in full. These cases connect the unchanged layers on every labelled PR.
 export const representatives = {
   product: {
     'e2e/product/auth-passwordless.spec.ts': ['email code login persists after reload'],
@@ -28,6 +28,22 @@ export const representatives = {
     'e2e/engine/forge-catalog.spec.ts': [
       'casts Jungle Lion from the catalog and deals combat damage',
     ],
+  },
+}
+
+// The smoke lane: an unlabelled pull request runs these cases instead of the runtime matrix (docs/ci.md).
+// Real login, deck import into the library and a launched local board, and one short real game
+// through the page to its outcome and back to the lobby. The cheapest cases on the paths whose real
+// defects the lanes have caught (engine start, lobby to game); everything else waits for ci:extended.
+export const smoke = {
+  product: {
+    'e2e/product/auth-passwordless.spec.ts': ['email code login persists after reload'],
+    'e2e/product/product-smoke.spec.ts': [
+      'lobby imports a playable deck into the library and launches it',
+    ],
+  },
+  gre: {
+    'e2e/match/gre-play.spec.ts': ['handles game over after lethal burn puzzle'],
   },
 }
 
@@ -76,11 +92,19 @@ export function representativeLocations(file, source, titles) {
 }
 
 export function selection(suite, breadth, changed, read = (file) => readFileSync(file, 'utf8')) {
-  if (!suites[suite] || !['pr', 'full'].includes(breadth)) {
+  if (!suites[suite] || !['pr', 'full', 'smoke'].includes(breadth)) {
     throw new Error('Unknown browser selection')
   }
   if (breadth === 'full') {
     return []
+  }
+  if (breadth === 'smoke') {
+    if (!smoke[suite]) {
+      throw new Error(`No smoke cases for ${suite}`)
+    }
+    return Object.entries(smoke[suite]).flatMap(([file, titles]) =>
+      representativeLocations(file, read(file), titles),
+    )
   }
   const files = changed.filter((file) => suites[suite].includes(file))
   for (const file of files) {
@@ -125,6 +149,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   try {
     selectors = selection(suite, breadth, breadth === 'pr' ? changedPaths(base) : [])
   } catch (error) {
+    // A smoke case that moved must fail the lane, not widen it into the whole suite.
+    if (breadth === 'smoke') {
+      throw error
+    }
     // Missing history or a stale representative must expand coverage rather than certify no tests.
     console.warn(`Full ${suite} fallback: ${error.message}`)
     selectors = []

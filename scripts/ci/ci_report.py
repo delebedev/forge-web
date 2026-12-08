@@ -89,6 +89,9 @@ def render(root, metadata):
     scope = {'full': 'Runtime builds', 'web': 'UI-only'}.get(metadata['scope'], metadata['scope'])
     breadth = {'pr': 'representative + changed specs', 'full': 'full regressions'}.get(
         metadata.get('breadth'), 'breadth unavailable')
+    # A pull request without ci:extended runs the smoke lane in place of the runtime lanes.
+    if metadata['scope'] == 'full' and metadata.get('extended') is False:
+        breadth = 'smoke lane only'
     lines = ['## Forge Web CI', '',
              f"Validation: **{cell(scope)}** · browser proof: **{cell(breadth)}** · "
              f"attempt **{run['run_attempt']}**",
