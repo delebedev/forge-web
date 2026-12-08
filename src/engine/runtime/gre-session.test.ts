@@ -892,6 +892,7 @@ it('shows a player the first line of an engine failure, and reports it whole', a
       seat2Deck: '60 Mountain',
       seed: 42,
     })
+    onRestart(session)
 
     expect(session.connectBrowser(session.config!)).rejects.toThrow(failure)
     expect(session.snapshot().browserError).toBe(
