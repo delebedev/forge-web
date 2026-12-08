@@ -11,7 +11,7 @@ const IPAD_VIEWPORT = { width: 1024, height: 1366 }
 // e2e/suites.json lists the specs of each CI suite; CI selection reads the same file.
 const suiteSpecs = JSON.parse(
   readFileSync(new URL('./e2e/suites.json', import.meta.url), 'utf8'),
-) as Record<'product' | 'gre' | 'catalog' | 'transport', string[]>
+) as Record<'product' | 'gre' | 'catalog' | 'transport' | 'engine', string[]>
 
 function suiteMatch(name: keyof typeof suiteSpecs): RegExp {
   const files = suiteSpecs[name].map((file) => file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
@@ -211,7 +211,8 @@ const forgeCatalogBase = makeSmokeConfig({
 
 const engineBase = makeSmokeConfig({
   name: 'engine',
-  testMatch: /engine\/(?:core|commander|demo|diagnostics|emblems|telemetry)\.spec\.ts/,
+  // The CI journeys, plus the live telemetry check, which runs only locally.
+  testMatch: [suiteMatch('engine'), /\/e2e\/engine\/telemetry\.spec\.ts$/],
   timeout: 300_000,
   frontendPort: 15183,
   webPort: 15193,
