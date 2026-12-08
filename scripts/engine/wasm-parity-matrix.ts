@@ -53,8 +53,9 @@ const slug = (file: string) =>
     .toLowerCase()
     .replace(/^\d\d-\d\d-\d\d-/, '')
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
     .slice(0, 24)
+    // A puzzle id must not start or end with '-' (BrowserRuntime), and the cut above can leave one.
+    .replace(/^-+|-+$/g, '')
 
 const decksDir = values.decks!
 // Commander decks are left out: the parity games start constructed matches, which reject a Commander section.
