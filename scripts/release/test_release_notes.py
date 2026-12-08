@@ -1,9 +1,10 @@
 import copy
 import importlib.util
+import io
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 spec = importlib.util.spec_from_file_location('notes', Path(__file__).with_name('release_notes.py'))
 notes = importlib.util.module_from_spec(spec)
@@ -22,6 +23,60 @@ class ReleaseNotesTest(unittest.TestCase):
             invalid = copy.deepcopy(candidate); mutate(invalid)
             with self.assertRaises(ValueError):
                 notes.validate_candidate(invalid, manifest)
+
+    SUPERSEDED = {'changes': [{'id': 'web:b', 'title': 'Wasm engine for every device'},
+                              {'id': 'carried:0', 'title': 'The Wasm engine runs for a share of desktop browsers.'}]}
+
+    def superseding_candidate(self, sources):
+        return {'headline': 'Faster engine everywhere',
+                'bullets': [{'text': 'The Wasm engine now runs on every device.', 'sources': sources}],
+                'coverage': [{'id': 'web:b', 'audience': 'player', 'fact': 'Wasm for all.', 'reason': 'Visible.'},
+                             {'id': 'carried:0', 'audience': 'player', 'fact': 'Partial rollout.', 'reason': 'Superseded by web:b.'}]}
+
+    def test_superseded_carried_bullet_may_be_rewritten_when_it_cites_the_carried_id(self):
+        notes.validate_candidate(self.superseding_candidate(['carried:0', 'web:b']), self.SUPERSEDED)
+        with self.assertRaisesRegex(ValueError, r"missing carried IDs: \['carried:0'\]"):
+            notes.validate_candidate(self.superseding_candidate(['web:b']), self.SUPERSEDED)
+
+    def test_text_errors_name_the_field_and_the_rule(self):
+        base = self.superseding_candidate(['carried:0', 'web:b'])
+        cases = ((lambda c: c['bullets'].append({'text': 'One\ntwo', 'sources': ['web:b']}), 'bullet 2 text contains a newline'),
+                 (lambda c: c.update(headline=' '), 'headline is empty'),
+                 (lambda c: c['coverage'][1].update(fact='x' * 601), 'coverage carried:0 fact is 601 characters, over the 600 limit'),
+                 (lambda c: c['coverage'][0].update(reason=None), 'coverage web:b reason is not a string'))
+        for mutate, message in cases:
+            invalid = copy.deepcopy(base); mutate(invalid)
+            with self.subTest(message), self.assertRaisesRegex(ValueError, f'^{message}$'):
+                notes.validate_candidate(invalid, self.SUPERSEDED)
+
+    def test_surrounding_whitespace_is_stripped_before_validation(self):
+        candidate = self.superseding_candidate(['carried:0', 'web:b'])
+        candidate['headline'] += '\n'
+        candidate['bullets'][0]['text'] = '  ' + candidate['bullets'][0]['text'] + '\n'
+        notes.validate_candidate(notes.normalize_candidate(candidate), self.SUPERSEDED)
+        self.assertEqual(candidate['bullets'][0]['text'], 'The Wasm engine now runs on every device.')
+
+    def test_retry_explains_rewriting_a_superseded_carried_bullet_and_failure_names_each_attempt(self):
+        def reply(candidate):
+            content = {**candidate, 'coverage': {row['id']: {k: v for k, v in row.items() if k != 'id'} for row in candidate['coverage']}}
+            response = MagicMock()
+            response.__enter__.return_value = io.BytesIO(notes.json.dumps({'choices': [{'message': {'content': notes.json.dumps(content)}}]}).encode())
+            return response
+        def draft(*replies):
+            with patch.dict(notes.os.environ, {'OPEN_ROUTER_API_KEY': 'test'}), patch.object(notes, 'model_evidence', return_value={}), \
+                    patch.object(notes.urllib.request, 'urlopen', side_effect=replies) as urlopen:
+                return notes.model_candidate('model', self.SUPERSEDED), urlopen
+        dropped, cited = self.superseding_candidate(['web:b']), self.superseding_candidate(['carried:0', 'web:b'])
+        padded = copy.deepcopy(cited)
+        padded['bullets'][0]['text'] += '\n'
+        result, urlopen = draft(reply(dropped), reply(padded))
+        self.assertEqual(result['candidate']['bullets'], cited['bullets'])
+        retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
+        self.assertIn('cite both the carried ID and the newer change ID', retry)
+        result, _ = draft(reply(dropped), reply(dropped))
+        self.assertRegex(result['error'], r"^attempt 1: .*carried:0.*; attempt 2: .*carried:0[^;]*$")
+        result, _ = draft(reply(dropped), OSError('connection reset'))
+        self.assertRegex(result['error'], r"^attempt 1: .*carried:0.*; attempt 2: connection reset$")
 
     def test_patch_equivalent_merge_is_not_announced_twice(self):
         with tempfile.TemporaryDirectory() as directory:
