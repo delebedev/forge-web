@@ -321,7 +321,8 @@ the same matrix), and runs the parity gate on them with
 finish (`jvm/skipped.tsv`). It also records the matrix on the JVM a second time
 (`wasmParityControl`): a game whose two JVM recordings differ is the JVM's own
 nondeterminism and proves nothing about the module. The report,
-`build/wasm-parity/wide.md`, sorts each game into `pass`, `module` (the JVM
+`build/wasm-parity/wide.md`, sorts each game, and the canary, monitor and
+limited reports, into `pass`, `module` (the JVM
 played it the same twice and the module did not) or `jvm-flaky`, and the run
 fails on any `module` game; `--report-only` re-sorts the last run's verdicts
 without playing. To replay one game alone, copy its row into a file

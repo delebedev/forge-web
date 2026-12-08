@@ -6,7 +6,7 @@
 // node scripts/engine/wasm-parity-wide.ts [--seed 1] [--ai-vs-ai 20] [--constructed 20] [--puzzles 40]
 // Run through `bun run engine:wasm-parity-wide`. The report goes to browser-engine/build/wasm-parity/wide.md.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
@@ -55,6 +55,10 @@ if (
 // Both compares exit non-zero when a game differs; --continue runs the control anyway, and the verdict
 // files, not Gradle's exit status, decide the outcome.
 if (!values['report-only']) {
+  // A step that fails before its compare must not leave the last run's verdicts to be read as this run's.
+  for (const file of ['verdicts.tsv', 'control-verdicts.tsv', 'wide.md']) {
+    rmSync(path.join(root, file), { force: true })
+  }
   run('./leyline/gradlew', [
     '-p',
     'browser-engine',
@@ -85,6 +89,10 @@ const read = (file: string) => {
 const wasm = read('verdicts.tsv')
 const control = read('control-verdicts.tsv')
 const wide = (name: string) => name.startsWith('wide-')
+// The canary, monitor and limited reports: one verdict line each, judged like a game.
+const CHECKS = new Set(['canary', 'monitor', 'limited'])
+const check = (name: string) => CHECKS.has(name)
+const start = (name: string) => !wide(name) && !check(name)
 
 type Verdict = 'pass' | 'module' | 'jvm-flaky'
 const rows: { name: string; verdict: Verdict; wasm: string; control: string }[] = []
@@ -104,15 +112,15 @@ const count = (verdict: Verdict, filter: (name: string) => boolean = () => true)
 const lines = [
   `# Wide Wasm parity run, seed ${values.seed}`,
   '',
-  `${rows.filter((row) => wide(row.name)).length} wide games and ${rows.filter((row) => !wide(row.name)).length} puzzle starts compared.`,
+  `${rows.filter((row) => wide(row.name)).length} wide games, ${rows.filter((row) => start(row.name)).length} puzzle starts and ${rows.filter((row) => check(row.name)).length} reports compared.`,
   '',
-  '| | wide games | puzzle starts |',
-  '|---|---|---|',
+  '| | wide games | puzzle starts | reports |',
+  '|---|---|---|---|',
   ...(['pass', 'module', 'jvm-flaky'] as const).map(
     (verdict) =>
-      `| ${verdict} | ${count(verdict, wide)} | ${count(verdict, (name) => !wide(name))} |`,
+      `| ${verdict} | ${count(verdict, wide)} | ${count(verdict, start)} | ${count(verdict, check)} |`,
   ),
-  `| skipped (the JVM could not play it) | ${skipped.length} | |`,
+  `| skipped (the JVM could not play it) | ${skipped.length} | | |`,
   '',
   '## Module faults',
   '',

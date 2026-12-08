@@ -35,11 +35,12 @@ import kotlin.system.exitProcess
  *
  * ```
  * record <catalog dir> <decks dir> <games.tsv> <out dir> [puzzle dir...]
- * compare <jvm dir> <wasm dir>
+ * compare <jvm dir> <wasm dir> [verdicts.tsv]
  * ```
  *
  * Files per game: `<name>.frames` (one base64 frame per line) and `<name>.inputs` (`afterFrames<TAB>base64`).
- * The Wasm side adds `<name>.outcome` (`completed`, or what went wrong, then any `ai-timeout` events).
+ * Both sides write `<name>.outcome` (`completed`, or what went wrong; the module's adds any `ai-timeout` events).
+ * The JVM's lets `compare` take a second JVM recording as its other side, the wide run's control.
  * For an [AI_LIMIT] row both sides also write `<name>.timeouts`, one `ai-timeout` payload per line.
  * Both sides also write `canary.txt` ([SemanticsCanary]), `monitor.txt` ([MonitorCanary]) and `limited.txt`.
  */
@@ -175,8 +176,9 @@ private fun record(
 
 /**
  * Set by `-PwasmParityKeepGoing=true` for a wide matrix: a game the JVM cannot start or finish is skipped and
- * listed in `skipped.tsv` instead of failing the recording. A JVM game stalled for [START_WAIT_MS] counts as one
- * it cannot finish: a stall says nothing about the module, and the full [WAIT_MS] would cost each one 10 minutes.
+ * listed in `skipped.tsv` instead of failing the recording. A JVM game with no new frame for [START_WAIT_MS]
+ * counts as one it cannot finish: a stall says nothing about the module, and the full [WAIT_MS] would cost each
+ * one 10 minutes.
  */
 private val KEEP_GOING = System.getProperty("wasmParity.keepGoing") == "true"
 
@@ -227,13 +229,26 @@ private fun recordGame(
     var kept: Int? = null
     while (true) {
         var reply: ClientToGREMessage? = null
+        val ready = { list: List<ByteArray> ->
+            (
+                completed(list) ||
+                    (aiLimit && frames.playedOnAfterAiTimeout(list.size)) ||
+                    (seat?.next(list)?.also { reply = it } != null)
+            ).also { if (it) kept = list.size }
+        }
         val progressed =
-            frames.await(if (startOnly || KEEP_GOING) START_WAIT_MS else WAIT_MS) { list ->
-                (
-                    completed(list) ||
-                        (aiLimit && frames.playedOnAfterAiTimeout(list.size)) ||
-                        (seat?.next(list)?.also { reply = it } != null)
-                ).also { if (it) kept = list.size }
+            if (KEEP_GOING && !startOnly) {
+                // A stall is START_WAIT_MS without a new frame, not a long AI-vs-AI game.
+                val until = System.currentTimeMillis() + WAIT_MS
+                var done = false
+                while (!done && System.currentTimeMillis() < until) {
+                    val seen = frames.size()
+                    done = frames.await(START_WAIT_MS, ready)
+                    if (!done && frames.size() == seen) break
+                }
+                done
+            } else {
+                frames.await(if (startOnly) START_WAIT_MS else WAIT_MS, ready)
             }
         if (!progressed) {
             outcome = "stalled after ${frames.size()} frames"
@@ -253,7 +268,6 @@ private fun recordGame(
     File(out, "${game.name}.frames").writeText(recorded.joinToString("\n"))
     File(out, "${game.name}.inputs").writeText(inputs.toString())
     println("jvm ${game.name}: $outcome, ${recorded.size} frames, ${System.currentTimeMillis() - started} ms")
-    // Lets `compare` take a second JVM recording as its other side: the wide run's JVM-to-JVM control.
     File(out, "${game.name}.outcome").writeText("$outcome\n")
     check(outcome == "completed") { "${game.name}: $outcome" }
 }
@@ -437,7 +451,8 @@ private class Frames {
 /**
  * Compares two recordings: the JVM's and the module's, or two JVM recordings (the control). With [verdicts], also
  * writes one line per game: its name and `identical`, `bytes` (same up to annotation order and ids),
- * `differs <frame>` or `failed <outcome>`, which the wide run (scripts/engine/wasm-parity-wide.ts) reads.
+ * `differs <frame>` or `failed <outcome>`, and one each for `canary`, `monitor` and `limited` (`identical` or
+ * `differs`), which the wide run (scripts/engine/wasm-parity-wide.ts) reads.
  */
 private fun compare(
     jvm: File,
@@ -451,24 +466,30 @@ private fun compare(
     if (jvmCanary == wasmCanary) {
         val folds = jvmCanary.lines().count { it.startsWith("fold ") }
         println("canary: identical, ${jvmCanary.lines().count { it.isNotBlank() }} lines ($folds folded card names)")
+        verdict.append("canary\tidentical\n")
     } else {
         same = false
+        verdict.append("canary\tdiffers\n")
         println("canary: differs\n--- jvm\n$jvmCanary--- wasm\n$wasmCanary")
     }
     val jvmMonitor = File(jvm, "monitor.txt").readText()
     val wasmMonitor = File(wasm, "monitor.txt").takeIf { it.exists() }?.readText() ?: ""
     if (jvmMonitor == wasmMonitor) {
         println("monitor: identical\n${jvmMonitor.trimEnd()}")
+        verdict.append("monitor\tidentical\n")
     } else {
         same = false
+        verdict.append("monitor\tdiffers\n")
         println("monitor: differs\n--- jvm\n$jvmMonitor--- wasm\n$wasmMonitor")
     }
     val jvmLimited = File(jvm, "limited.txt").readText()
     val wasmLimited = File(wasm, "limited.txt").takeIf { it.exists() }?.readText() ?: ""
     if (jvmLimited == wasmLimited) {
         println("limited: identical, ${jvmLimited.lines().count { it.isNotBlank() }} answers (puzzle validations, sealed pool, draft)")
+        verdict.append("limited\tidentical\n")
     } else {
         same = false
+        verdict.append("limited\tdiffers\n")
         val first = jvmLimited.lines().zip(wasmLimited.lines()).indexOfFirst { (a, b) -> a != b }
         println(
             "limited: DIFFERS at answer ${first + 1}\n--- jvm\n${jvmLimited.lines().getOrNull(
