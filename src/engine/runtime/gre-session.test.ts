@@ -649,10 +649,13 @@ it('ends an unsupported browser attempt as failed, never as a page-exit cancel',
       },
       false,
     )
+    const attemptId = session.config!.attemptId
     session.rejectUnsupportedBrowser()
     session.rejectUnsupportedBrowser()
     globalThis.dispatchEvent(new Event('pagehide'))
-    expect(lifecycle.mock.calls.map(([stage, , detail]) => [stage, detail?.reason])).toEqual([
+    // pagehide reaches every store an earlier test file left armed; judge only this attempt.
+    const own = lifecycle.mock.calls.filter(([, context]) => context.attemptId === attemptId)
+    expect(own.map(([stage, , detail]) => [stage, detail?.reason])).toEqual([
       ['attempt', undefined],
       ['failed', 'unsupported'],
     ])
