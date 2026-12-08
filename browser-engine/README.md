@@ -86,8 +86,12 @@ In CI the engine journeys run in Chromium only, in the `Engine` lanes (`docs/ci.
 
 ### Wasm worker contract
 
-The Wasm worker is a classic Web Worker script at `web/engine-wasm-worker.js`
-that speaks the protocol in `worker/engine-worker-common.js`:
+The Wasm worker is a classic Web Worker script at `web/engine-wasm-worker.js`,
+compiled from `src/engine/worker/wasm-worker/engine-worker.ts` and what it
+imports (`scripts/build/browser-worker-source.mjs`). Its commands, with each
+one's message, module export and answer, are the table in
+`src/engine/worker/engine-commands.ts`, which the page's `BrowserEngine` is
+typed from:
 
 - Commands arrive as `{ type, id, ...args }` and run one at a time in order.
   Each command first posts `command-start` `{ id, type, queueDurationMs }`, then
@@ -116,12 +120,10 @@ that speaks the protocol in `worker/engine-worker-common.js`:
   and drops the compressed bytes before loading it, so it holds at most the
   compressed module and one uncompressed copy. The catalog files are handed to
   the module with `addFile` and removed after initialization.
-- `engine-wasm-adapter.js` is the one place that knows the module's own
-  interface (summarized in its header), and maps it onto the facade
-  `BrowserRuntime` exposes. After a module trap every later command fails with
-  the same cause. `failure-diagnostic` calls the module's synchronous
-  `failureDiagnostic()` outside the queue. The worker script joins
-  `engine-worker-common.js` and its own parts into one classic script (`scripts/build/browser-worker-source.mjs`).
+- `wasm-worker/engine-module.ts` is the one place that knows the module's own
+  interface (summarized in its header). After a module trap every later
+  command fails with the same cause. `failure-diagnostic` calls the module's
+  synchronous `failureDiagnostic()` outside the queue.
 - `start` carries the AI decision limit, `aiTimeoutSeconds` (15). Each time the
   engine cuts a decision off, the worker posts `ai-timeout`
   `{ decision, seconds, matchId }`, where `matchId` is the match `start` is
@@ -158,15 +160,15 @@ check) and `engine-wasm-runtime.js`, TeaVM's loader. The module is
 Loading, once per worker:
 
 ```js
-importScripts(runtimeUrl)                        // defines globalThis.TeaVM
+importScripts(runtimeUrl) // defines globalThis.TeaVM
 const { exports: engine } = await TeaVM.wasmGC.load(moduleBytes) // Uint8Array; no URL fetch
-engine.main([])                                  // starts the runtime; returns at once
+engine.main([]) // starts the runtime; returns at once
 engine.setListener((event, data) => { ... }, (matchId, bytes) => { ... })
 ```
 
 Call `main` first. The listeners may be set at any time before the first
 command, because the engine emits events only while a command runs, so the
-adapter's order is correct and the reverse would be too.
+worker's order is correct and the reverse would be too.
 
 `load` rejects when the browser cannot compile the module (no WasmGC, exnref
 or string builtins), which is a module failure before `runtime-ready`.
@@ -175,20 +177,17 @@ Files: `engine.addFile(path, bytes)` writes a file into the module's in-memory
 file system and returns nothing. `bytes` is a string of one char per byte (0 to
 255), not a `Uint8Array`: the module copies a string in one go through the JS
 string builtins, but reads a typed array one element at a time, which took
-3.6 s per 16 MB in Firefox. The adapter converts. `engine.removeFile(path)`
+3.6 s per 16 MB in Firefox. `engine-module.ts` converts. `engine.removeFile(path)`
 deletes one. The worker adds the catalog archive, the index and the card-name list
 under `/str/` and removes them after
 `initialize`. The engine reads no other file and makes no network request.
 
 Commands. Each returns a `Promise<string>` and takes the `BrowserRuntime`
-method's arguments in the same order: `initialize(archive, destination, index,
-sha256, lazy, cardNames)`, `start(deck1, deck2, seed, matchId, gameType,
-puzzleId, puzzleText, aiTimeoutSeconds)`, `receive(payload)` and
-`receiveSilently(payload)` with the client message as an `Int8Array` (any
-other typed array is copied one element at a time), `metadata(ids)`, `decklist(text, gameType, import)`,
-`validatePuzzle(text)`, `draft(request)`, `draftComplete(request)`,
-`sealed(request)`, `advice()`, `close()` and `memory()`. `initialize` builds an
-index itself when its `index` or `cardNames` path is empty. `aiTimeoutSeconds`
+method's arguments in the same order; `engine-commands.ts` lists them with the
+arguments the worker passes. `initialize(archive, destination, index, sha256,
+lazy, cardNames)` builds an index itself when its `index` or `cardNames` path
+is empty. `receive` and `receiveSilently` take the client message as an
+`Int8Array` (any other typed array is copied one element at a time). `aiTimeoutSeconds`
 is a whole number, with 0 meaning Forge's default. No export
 answers a JS boolean: `receive` and `receiveSilently` answer `"ok"` and `close`
 answers `"closed"`, as `BrowserRuntime` does, and each answers `""` on failure. `start` also accepts
@@ -253,8 +252,6 @@ with `./leyline/gradlew -p browser-engine check -PruntimeJavaVersion=17`.
 | `forge.web.browser.cards`   | Card projection, Web decklists and deck validation            |
 | `forge.web.browser.limited` | Draft, sealed and print sheets                                |
 | `forge.web.browser.catalog` | Build-time catalog and card index generators                  |
-
-`worker/` holds the Web Worker script parts that the release joins into `web/`.
 
 Revalidate HTML and `release.json`. Serve `/browser-engine/objects/` as public,
 long-lived, immutable content. Retain objects from the current and immediately previous manifest so stale tabs

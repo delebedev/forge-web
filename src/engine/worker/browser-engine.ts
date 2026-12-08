@@ -11,6 +11,11 @@ import { BrowserDiagnostics } from './browser-diagnostics'
 import { currentBrowserPreflight, reportUnsupportedBrowser } from './browser-support'
 import { parseGreCardMeta } from '../runtime/gre-card-meta'
 import { BrowserCommandTracker } from './browser-command-tracker'
+import {
+  WORKER_PROTOCOL,
+  type EngineCommandMessages,
+  type EngineCommandType,
+} from './engine-commands'
 import { browserWarmupState, getBrowserRelease, type BrowserRelease } from './browser-release'
 import {
   ENGINE_RUNTIME,
@@ -24,13 +29,6 @@ import {
   type BrowserEngineEvent,
   type BrowserMatchHost,
 } from './browser-match-source'
-
-/**
- * The page-worker message format. A page loaded before a release keeps its code but fetches the
- * new release's worker, which refuses a page of another format instead of misreading it. 2: match
- * messages travel as bytes.
- */
-const WORKER_PROTOCOL = 2
 
 export class BrowserEngineFailure extends Error {
   readonly diagnostic: BrowserFailureDiagnostic
@@ -272,10 +270,10 @@ export class BrowserEngine implements BrowserMatchHost {
     return this.loadedCatalogVersion
   }
   async advice(): Promise<unknown> {
-    return this.request('advice')
+    return this.request('advice', {})
   }
   async memory(): Promise<unknown> {
-    return this.request('memory')
+    return this.request('memory', {})
   }
   /** The runtime of the current or last worker. */
   get engineRuntime(): EngineRuntime | undefined {
@@ -365,7 +363,7 @@ export class BrowserEngine implements BrowserMatchHost {
     this.currentSource = null
     this.stopHeartbeat()
     if (this.hasMatchHandle) {
-      await this.request('close')
+      await this.request('close', {})
       this.hasMatchHandle = false
     }
 
@@ -830,9 +828,9 @@ export class BrowserEngine implements BrowserMatchHost {
     this.heartbeatResponsive = true
   }
 
-  private request(
-    type: BrowserFailureOperation,
-    args: Record<string, unknown> = {},
+  private request<K extends EngineCommandType>(
+    type: K,
+    args: EngineCommandMessages[K],
     input?: Uint8Array,
   ): Promise<unknown> {
     try {

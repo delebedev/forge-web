@@ -1,22 +1,30 @@
-import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
 
-const directory = fileURLToPath(new URL('../../browser-engine/worker/', import.meta.url))
+const root = fileURLToPath(new URL('../../', import.meta.url))
 
-/** The files each released worker script is made of, in order. */
-export const WORKER_PARTS = {
-  'engine-wasm-worker.js': [
-    'engine-worker-common.js',
-    'engine-wasm-adapter.js',
-    'engine-wasm-worker.js',
-  ],
-}
-
-/** A worker script as released: its parts joined, so it stays one classic script. */
-export function workerSource(name) {
-  const parts = WORKER_PARTS[name]
-  if (!parts) {
-    throw new Error(`Unknown worker: ${name}`)
-  }
-  return parts.map((part) => readFileSync(directory + part, 'utf8')).join('\n')
+/**
+ * The engine worker as released: `src/engine/worker/wasm-worker/engine-worker.ts` and what it
+ * imports, compiled into one classic script, since a worker started from a release URL cannot
+ * be a module everywhere.
+ */
+export async function workerSource() {
+  const result = await build({
+    configFile: false,
+    root,
+    logLevel: 'warn',
+    resolve: { alias: { '@engine': `${root}src/engine`, '@shared': `${root}src/shared` } },
+    build: {
+      write: false,
+      minify: false,
+      target: 'es2022',
+      lib: {
+        entry: `${root}src/engine/worker/wasm-worker/engine-worker.ts`,
+        formats: ['iife'],
+        name: 'engineWorker',
+      },
+    },
+  })
+  const [output] = Array.isArray(result) ? result : [result]
+  return output.output[0].code
 }

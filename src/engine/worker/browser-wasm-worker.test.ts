@@ -10,6 +10,9 @@ import { browserFailureDetails } from '@shared/observability/browser-failure-det
 type WorkerEvent = { event: string; data?: unknown }
 type FakeEngine = Record<string, (...args: never[]) => unknown>
 
+// The worker as released, compiled once for every test.
+const WORKER_SOURCE = workerSource()
+
 const WASM_MAGIC = [0x00, 0x61, 0x73, 0x6d]
 const RAW_MODULE = new Uint8Array([...WASM_MAGIC, 1, 0, 0, 0, ...new Array<number>(4096).fill(7)])
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
@@ -162,7 +165,7 @@ async function wasmWorker(options: Fixture = {}) {
     },
   })
   context['importScripts'] = () => runInContext(FAKE_LOADER, context)
-  runInContext(workerSource('engine-wasm-worker.js'), context)
+  runInContext(await WORKER_SOURCE, context)
   const send = (command: Record<string, unknown>) => {
     context['command'] = command
     runInContext('onmessage({ data: command })', context)
@@ -456,7 +459,7 @@ test('a module that cannot answer a diagnostic reports it unavailable', async ()
   })
 })
 
-test('a command answering false, null or nothing has failed', async () => {
+test('a command answering an empty string or nothing has failed', async () => {
   let answer: unknown = false
   const worker = await wasmWorker({ engine: { receive: async () => answer } })
   await worker.initialize()
@@ -465,13 +468,13 @@ test('a command answering false, null or nothing has failed', async () => {
     [2, false],
     [3, null],
     [4, undefined],
-    [5, 'false'],
+    [5, ''],
   ] as const) {
     answer = value
     worker.send({ type: 'send', id, payload: new Uint8Array([1]) })
     expect((await worker.settled(id))?.error).toContain('Game action failed')
   }
-  answer = 'true'
+  answer = 'ok'
   worker.send({ type: 'send', id: 6, payload: new Uint8Array([1]) })
   expect((await worker.settled(6))?.error).toBeUndefined()
 })
