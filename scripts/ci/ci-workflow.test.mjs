@@ -41,7 +41,7 @@ test('the Server job fails on a GRE descriptor that differs from the pinned Leyl
 })
 
 test('report and gate remain eligible after failure but stop on workflow cancellation', () => {
-  assert.equal(workflow.jobs.gate.if, '${{ !cancelled() }}')
+  assert.equal(workflow.jobs.gate.if, "${{ !cancelled() && needs.changes.result != 'skipped' }}")
   assert.equal(
     workflow.jobs.report.if,
     "${{ !cancelled() && needs.changes.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}",
@@ -163,7 +163,7 @@ test('runtime dispatch executes every declared lane and rejects unknown or incon
 })
 
 test('untrusted checks use hosted runners with no workflow write permission and always trigger', () => {
-  assert.equal(workflow.on.pull_request, null)
+  assert.deepEqual(workflow.on.pull_request.types, ['opened', 'synchronize', 'reopened', 'labeled'])
   assert.deepEqual(workflow.permissions, { actions: 'read', contents: 'read' })
   for (const [name, job] of Object.entries(workflow.jobs)) {
     const browserJob = ['ui', 'browser-local', 'runtime'].includes(name)
@@ -286,6 +286,11 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
   assert.ok(!workflow.jobs.runtime.needs.includes('browser-runtime-test'))
   assert.ok(workflow.jobs.gate.needs.includes('browser-runtime-test'))
   assert.ok(workflow.jobs.report.needs.includes('browser-runtime-test'))
+  // The Kotlin check's JUnit results reach the report.
+  const upload = checks.steps.find(
+    (step) => step.with?.name === 'test-results-browser-runtime-test',
+  )
+  assert.match(upload.with.path, /^browser-engine\/build\/test-results\/$/m)
   for (const job of ['browser-runtime', 'browser-runtime-test']) {
     const gradle = workflow.jobs[job].steps.find(
       (step) => step.uses === 'gradle/actions/setup-gradle@v4',
@@ -309,6 +314,44 @@ test('the Wasm parity gate runs beside the runtime lanes and gates the run', () 
   assert.ok(steps.indexOf(nodes[0]) < steps.findIndex((step) => /gradlew/.test(step.run ?? '')))
   // Browser Local never waits for the gate either (the runtime lanes and the CI gate are checked above).
   assert.ok(!workflow.jobs['browser-local'].needs.includes('browser-runtime-test'))
+})
+
+test('pull requests run the parity gate only with ci:extended, and other labels touch nothing', () => {
+  const other = "(github.event.action == 'labeled' && github.event.label.name != 'ci:extended')"
+  // Another label's run gets a group of its own, so it cannot cancel a real run.
+  assert.equal(
+    workflow.concurrency.group,
+    `web-ci-\${{ github.ref }}\${{ ${other} && format('-label-{0}', github.run_id) || '' }}`,
+  )
+  assert.equal(workflow.concurrency['cancel-in-progress'], true)
+  assert.equal(workflow.jobs.changes.if, `\${{ !${other} }}`)
+  // Every other job needs Classify, so that run skips them all.
+  for (const [name, job] of Object.entries(workflow.jobs)) {
+    if (name !== 'changes') {
+      assert.ok([job.needs].flat().includes('changes') || name === 'pin-chain', name)
+    }
+  }
+  // A skipped job reports its name unevaluated, so the skipped gate never reports as `CI gate`.
+  assert.equal(
+    workflow.jobs.gate.name,
+    `\${{ ${other} && 'CI gate (skipped for this label)' || 'CI gate' }}`,
+  )
+  assert.equal(
+    workflow.jobs.changes.outputs['run-parity'],
+    "${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:extended') }}",
+  )
+  // The job and its JVM checks run on every push; only the parity step needs the label.
+  const parity = workflow.jobs['browser-runtime-test'].steps.find(
+    (step) => step.name === 'Wasm parity gate',
+  )
+  assert.equal(parity.if, "needs.changes.outputs.run-parity == 'true'")
+  assert.equal(
+    workflow.jobs['browser-runtime-test'].if,
+    "needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full'",
+  )
+  const verify = workflow.jobs.gate.steps.find((step) => step.id === 'verify')
+  assert.equal(verify.env.RUN_PARITY, '${{ needs.changes.outputs.run-parity }}')
+  assert.match(verify.with.script, /process\.env\.RUN_PARITY === 'true'\)/)
 })
 
 test('dispatched Web CI on the Leyline pin branch reports its gate as a commit status', () => {

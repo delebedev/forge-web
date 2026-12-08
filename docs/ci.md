@@ -4,6 +4,25 @@ Web CI runs for every push to `main`. Main requires every regular gate. PRs sele
 breadth independently from their changed paths. A manual Web CI
 dispatch always runs the full suite.
 
+## The `ci:extended` label
+
+A full-scope pull request runs the Wasm parity gate only while it carries the
+`ci:extended` label; add it once review is done. Review fixes push in quick
+succession and each push cancels the run before it, and the gate is the longest
+step (about 11 minutes, against about 7 for the slowest runtime lane), so it no
+longer runs on every push; the JVM checks in the same job still do. Without the label, the required `CI gate` fails with
+"add the ci:extended label"; light-scope pull requests never run the gate and
+need no label. Every other job still runs on every push. Pushes to `main`,
+manual dispatches and the Leyline pin's dispatched runs always run the gate.
+
+Adding the label starts a run on the current head without a push; later pushes
+keep running the gate. A label added within a second of a push can be cancelled
+by that push's run: add it again. Adding any other label starts a run whose jobs
+all skip, in its own concurrency group, so it cancels nothing; its gate job is
+named by an expression, and a skipped job reports that expression, so it never
+reports a passing `CI gate`. Main's proof reuse ignores a successful run without
+a `ci-proof` artifact, such as that one.
+
 After a squash or native stack merge, main can reuse a successful internal PR run when its
 `ci-proof` artifact names the same Git tree and all regular gates. Only full-breadth proof can be reused. Representative PR proof never bypasses
 main regression checks.
@@ -197,7 +216,7 @@ without the Wasm module, and `--require-wasm` also refuses a
 time, so runtime lanes start as soon as the artifact is sealed. After the checks,
 that job runs the Wasm parity gate (`wasmParity`, see `browser-engine/README.md`)
 on Node 26, against a module compiled from the same tree (usually from the
-Gradle cache). The gate's negative control needs a second module compile and
+Gradle cache); on pull requests only with the `ci:extended` label. The gate's negative control needs a second module compile and
 stays a manual check. The required gate waits for both jobs. Gradle itself runs on Java 21.
 Gradle caches task outputs using its tracked input fingerprints. Browser tests use the same
 pruning setting as the shipped distribution. Configuration
@@ -228,17 +247,17 @@ Product browser tests wait for the Java 17 artifact but not for its JVM checks.
 The source and builder jobs run independently; failed source checks prevent all
 engine-backed browser work. Conservative path classification stays in place.
 
-| Required claim                                                                           | Owner / proof layer                                      |
-| ---------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Formatting, lint, types, reducers, stores, prompt rules, bootstrap helpers               | UI deterministic checks                                  |
-| HTTP contracts, persistence, product composition, packaging                              | Bun server tests, parity suite on the compiled binary    |
-| Java 17 engine adapter and shipped dependency graph                                      | Java 17 tests with browser pruning                       |
-| Authored replacement descriptor, pointer input and retirement                            | Vite-only transport integration; no engine or real login |
-| Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry | Product browser lane                                     |
-| Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE browser lane                                         |
-| Catalog identity and representative mechanics                                            | Isolated catalog browser lane                            |
-| Browser Local startup and one generated/bundled puzzle action                            | Browser Local smoke                                      |
-| The Wasm module plays the JVM's games, sealed pool, draft and canary identically         | Wasm parity gate in the browser runtime checks           |
+| Required claim                                                                           | Owner / proof layer                                                                |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Formatting, lint, types, reducers, stores, prompt rules, bootstrap helpers               | UI deterministic checks                                                            |
+| HTTP contracts, persistence, product composition, packaging                              | Bun server tests, parity suite on the compiled binary                              |
+| Java 17 engine adapter and shipped dependency graph                                      | Java 17 tests with browser pruning                                                 |
+| Authored replacement descriptor, pointer input and retirement                            | Vite-only transport integration; no engine or real login                           |
+| Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry | Product browser lane                                                               |
+| Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE browser lane                                                                   |
+| Catalog identity and representative mechanics                                            | Isolated catalog browser lane                                                      |
+| Browser Local startup and one generated/bundled puzzle action                            | Browser Local smoke                                                                |
+| The Wasm module plays the JVM's games, sealed pool, draft and canary identically         | Wasm parity gate in the browser runtime checks (pull requests: with `ci:extended`) |
 
 Bounded lethal-burn and concession scenarios prove terminal outcomes and retired
 controls. Normal deck launch, opening, first action and restart remain browser journeys.

@@ -103,6 +103,42 @@ test('gate rejects failures and unintended skips including Browser Local', () =>
   assertGate({ ...reused, ui: { result: 'success' } }, false, 'web', 'pr')
 })
 
+test('gate fails a full-scope pull request without the parity label and names the label', () => {
+  const needs = Object.fromEntries(
+    ['changes', 'ui', 'server', 'browser-runtime', 'runtime', 'browser-local'].map((job) => [
+      job,
+      { result: 'success' },
+    ]),
+  )
+  // The job runs the JVM checks on every push; only its parity step needs the label.
+  const unlabelled = { ...needs, 'browser-runtime-test': { result: 'success' } }
+  assert.throws(
+    () => assertGate(unlabelled, false, 'full', 'pr', false),
+    /^Error: Wasm parity gate not run: add the ci:extended label/,
+  )
+  // A failed job is still reported before the missing label.
+  assert.throws(
+    () => assertGate({ ...unlabelled, runtime: { result: 'failure' } }, false, 'full', 'pr', false),
+    /runtime: expected success, got failure/,
+  )
+  assertGate(unlabelled, false, 'full', 'pr', true)
+  // Light scope never builds the runtime, so it needs no label.
+  const light = Object.fromEntries(
+    Object.keys(unlabelled).map((job) => [
+      job,
+      { result: ['changes', 'ui'].includes(job) ? 'success' : 'skipped' },
+    ]),
+  )
+  assertGate(light, false, 'web', 'pr', false)
+  const reused = Object.fromEntries(
+    Object.keys(unlabelled).map((job) => [
+      job,
+      { result: job === 'changes' ? 'success' : 'skipped' },
+    ]),
+  )
+  assertGate(reused, true, 'full', 'full', false)
+})
+
 test('reuse lookup accepts only successful runs of the merged internal PR head', async () => {
   const pull = {
     merged_at: 'today',
@@ -124,6 +160,7 @@ test('reuse lookup accepts only successful runs of the merged internal PR head',
         }),
       },
       actions: {
+        listWorkflowRunArtifacts: async () => ({ data: { total_count: 1 } }),
         listWorkflowRuns: async (query) => {
           queries++
           assert.equal(query.head_sha, tree)
@@ -183,6 +220,28 @@ test('reuse lookup accepts a dispatched run of the merged PR head but not a push
   }
 })
 
+test('reuse lookup passes over a successful run without a proof, such as an unrelated label', async () => {
+  const { github } = stackLookup()
+  const runs = [9, 8, 7].map((id) => ({
+    id,
+    head_sha: 'c'.repeat(40),
+    event: 'pull_request',
+    status: 'completed',
+    conclusion: id === 8 ? 'failure' : 'success',
+  }))
+  github.rest.actions.listWorkflowRuns = async () => ({ data: { workflow_runs: runs } })
+  const asked = []
+  github.rest.actions.listWorkflowRunArtifacts = async (query) => {
+    asked.push(query.run_id)
+    assert.equal(query.name, 'ci-proof')
+    return { data: { total_count: query.run_id === 7 ? 1 : 0 } }
+  }
+  assert.equal(await findPrRun(github, context), 7)
+  assert.deepEqual(asked, [9, 7])
+  runs.pop()
+  assert.equal(await findPrRun(github, context), null)
+})
+
 function stackLookup(overrides = {}) {
   const bottom = {
     number: 314,
@@ -229,6 +288,7 @@ function stackLookup(overrides = {}) {
         },
       },
       actions: {
+        listWorkflowRunArtifacts: async () => ({ data: { total_count: 1 } }),
         listWorkflowRuns: async (query) => {
           queriedHeads.push(query.head_sha)
           return {
