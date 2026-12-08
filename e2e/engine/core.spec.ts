@@ -220,10 +220,14 @@ test('a browser without WasmGC is told to update, in Play and in a challenge', a
   await expect(
     page.getByRole('button', { name: 'Browser unavailable', exact: true }),
   ).toBeDisabled()
-  await expect(page.getByRole('status').filter({ hasText: "can't run the game" })).toContainText(
-    'Update it',
-  )
-  await page.screenshot({ path: info.outputPath('unsupported-play.png') })
+  const notice = page.getByRole('status').filter({ hasText: "can't run the game" })
+  await expect(notice).toContainText('Update it')
+  // On a phone the notice sits below the deck list; deck tiles carry card art, masked here.
+  await notice.scrollIntoViewIfNeeded()
+  await page.screenshot({
+    path: info.outputPath('unsupported-play.png'),
+    mask: [page.locator('img')],
+  })
   expect(await events()).toEqual(['engine-unsupported'])
 
   // A challenge opens straight into the match view, which must not start an engine either.
