@@ -53,6 +53,8 @@ export function ConnectionPopup({
       title="Connection"
       ariaLabel="Connection details"
       maxWidth="380px"
+      // Above the game's start and stop panels (GrePlay `.launchError`), which it opens over.
+      zIndex={500}
     >
       <div className={styles.connPopup}>
         <div className={styles.connHeader}>
