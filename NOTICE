@@ -57,7 +57,7 @@ OpenJDK: https://openjdk.org
   its API documentation specifies it, is used for the same reason. See
   browser-engine/src/wasmShim/java/forge/web/wasm/shim/openjdk/NOTICE.md.
   TeaVM also compiles the few JDK classes its class library lacks from the
-  building JDK (OpenJDK 17; Eclipse Temurin in CI): java.time's Clock,
+  building JDK (OpenJDK 21; Eclipse Temurin in CI): java.time's Clock,
   Instant, ZoneId, ZoneOffset and the interfaces they implement.
 Libraries compiled into the module with the engine, besides Leyline, Forge,
 TeaVM and the OpenJDK sources above:
