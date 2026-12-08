@@ -41,7 +41,7 @@ async function coldWorker() {
     const ms = performance.now() - request.started
     data.data.error ? request.reject(new Error(data.data.error)) : request.resolve({ ms, result: data.data.result })
   }
-  return command('initialize', { release, generation: 1 })
+  return command('initialize', { release, generation: 1, protocol: 2 })
 }
 async function limitedTiming(set, seed) {
   const init = await coldWorker()
