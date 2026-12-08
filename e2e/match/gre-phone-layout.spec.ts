@@ -7,6 +7,8 @@ import { startScenario } from '../support/gre-scenario'
 type Point = { x: number; y: number }
 type Box = { x: number; y: number; width: number; height: number }
 
+// Both phones sit below the board's 600 px breakpoint, but cards size by board height: the taller one
+// caps its creature cards. Checks that fix the height or the sizes run on the first phone only.
 const phones = [
   { name: 'phone 390x844', size: { width: 390, height: 844 }, phone: true },
   { name: 'phone 412x915', size: { width: 412, height: 915 }, phone: true },
@@ -169,50 +171,53 @@ for (const viewport of viewports) {
       }
     })
 
-    test(`a stopped game's choices sit above the board${cold}`, async ({ page }) => {
-      test.setTimeout(180_000)
-      await startCommanderHand(page, `phone-stopped-${viewport.size.width}`)
-      if (viewport.phone) {
-        // A phone with browser bars open (iPhone 13 in Safari): the board's phase rail meets the panel.
-        await page.setViewportSize({ width: viewport.size.width, height: 664 })
-      }
-      const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))
-      expect(worker).toBeDefined()
-      await worker!.evaluate(() => {
-        setTimeout(() => {
-          throw new Error('Phone layout worker crash')
-        }, 0)
-      })
-      const panel = page.getByRole('alert').filter({ hasText: 'Browser game stopped' })
-      await expect(panel).toBeVisible()
-      // No board layer may draw over any part of the panel.
-      const area = await box(panel, 'stopped panel')
-      for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9]) {
-        for (const fy of [0.1, 0.3, 0.5, 0.7, 0.9]) {
-          await expectTopmostAt(
-            panel,
-            { x: area.x + area.width * fx, y: area.y + area.height * fy },
-            `stopped panel at ${fx},${fy}`,
-          )
+    // Both phones run at 664 px tall here, so the second adds nothing.
+    if (viewport !== phones[1]) {
+      test(`a stopped game's choices sit above the board${cold}`, async ({ page }) => {
+        test.setTimeout(180_000)
+        await startCommanderHand(page, `phone-stopped-${viewport.size.width}`)
+        if (viewport.phone) {
+          // A phone with browser bars open (iPhone 13 in Safari): the board's phase rail meets the panel.
+          await page.setViewportSize({ width: viewport.size.width, height: 664 })
         }
-      }
-      const choices = panel.locator('button, a')
-      expect(await choices.count()).toBeGreaterThan(0)
-      for (let index = 0; index < (await choices.count()); index++) {
-        const choice = choices.nth(index)
-        await expectControlReachable(choice, (await choice.textContent()) ?? `choice ${index}`)
-      }
-      // The board's connection dialog opens over the panel, not under it.
-      await page.getByRole('button', { name: 'Connection details' }).click()
-      const dialog = page.getByRole('dialog', { name: 'Connection details' })
-      await expect(dialog).toBeVisible()
-      const shown = await box(dialog, 'Connection details dialog')
-      await expectTopmostAt(
-        dialog,
-        { x: shown.x + shown.width / 2, y: shown.y + shown.height / 2 },
-        'Connection details dialog',
-      )
-    })
+        const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))
+        expect(worker).toBeDefined()
+        await worker!.evaluate(() => {
+          setTimeout(() => {
+            throw new Error('Phone layout worker crash')
+          }, 0)
+        })
+        const panel = page.getByRole('alert').filter({ hasText: 'Browser game stopped' })
+        await expect(panel).toBeVisible()
+        // No board layer may draw over any part of the panel.
+        const area = await box(panel, 'stopped panel')
+        for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+          for (const fy of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+            await expectTopmostAt(
+              panel,
+              { x: area.x + area.width * fx, y: area.y + area.height * fy },
+              `stopped panel at ${fx},${fy}`,
+            )
+          }
+        }
+        const choices = panel.locator('button, a')
+        expect(await choices.count()).toBeGreaterThan(0)
+        for (let index = 0; index < (await choices.count()); index++) {
+          const choice = choices.nth(index)
+          await expectControlReachable(choice, (await choice.textContent()) ?? `choice ${index}`)
+        }
+        // The board's connection dialog opens over the panel, not under it.
+        await page.getByRole('button', { name: 'Connection details' }).click()
+        const dialog = page.getByRole('dialog', { name: 'Connection details' })
+        await expect(dialog).toBeVisible()
+        const shown = await box(dialog, 'Connection details dialog')
+        await expectTopmostAt(
+          dialog,
+          { x: shown.x + shown.width / 2, y: shown.y + shown.height / 2 },
+          'Connection details dialog',
+        )
+      })
+    }
 
     test(`a spell on the stack and a tapped land leave the hand reachable${cold}`, async ({
       page,
@@ -239,7 +244,8 @@ for (const viewport of viewports) {
   })
 }
 
-for (const viewport of phones) {
+// The challenge layout is fixed-size: both phones gave the same numbers.
+for (const viewport of phones.slice(0, 1)) {
   test.describe(`challenge ${viewport.name}`, () => {
     test.use({ viewport: viewport.size, isMobile: true, hasTouch: true })
 
