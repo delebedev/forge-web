@@ -550,6 +550,10 @@ export class GreSessionStore {
       this.notify()
       return true
     } catch (error) {
+      if (error instanceof BrowserEngineFailure && error === this.browserEngine?.failureCause()) {
+        // Report the engine's failure only once its runtime diagnostic is attached.
+        await this.browserEngine.failureCaptured()
+      }
       if (generation === this.browserLaunchGeneration && this.config === config) {
         await this.failBrowser(
           controller.signal.aborted ? controller.signal.reason : error,

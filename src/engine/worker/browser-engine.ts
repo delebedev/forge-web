@@ -347,6 +347,11 @@ export class BrowserEngine implements BrowserMatchHost {
     return this.failure instanceof BrowserEngineFailure ? this.failure : null
   }
 
+  /** Settles once the runtime diagnostic of this engine's failure is attached to it. */
+  failureCaptured(): Promise<void> {
+    return this.failureCapture ?? Promise.resolve()
+  }
+
   diagnostics() {
     return {
       runtime: this.selection?.runtime,

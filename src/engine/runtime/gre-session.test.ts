@@ -705,6 +705,58 @@ for (const [thrown, reason, healthy] of [
   })
 }
 
+it('reports an engine failure during recovery only after its diagnostic is captured', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
+  const failure = new BrowserEngineFailure('Forge threw', {
+    category: 'runtime',
+    operation: 'match',
+    kind: 'engine-error',
+    lastStage: 'match-started',
+  })
+  let capture: () => void = () => {}
+  const captured = new Promise<void>((resolve) => {
+    capture = resolve
+  })
+  const engine = {
+    createMatch: () => Promise.reject(failure),
+    dispose: () => {},
+    diagnostics: () => ({ failed: true, disposed: false }),
+    failureCause: () => failure,
+    failureCaptured: () => captured,
+  } as unknown as BrowserEngine
+  const session = sessionStore(null, () => engine)
+  try {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Mountain',
+      seed: 42,
+    })
+    const pending = session as unknown as {
+      browserPhase: string
+      browserRecovery: ReturnType<BrowserReplayCollector['snapshot']>
+    }
+    pending.browserPhase = 'failed'
+    pending.browserRecovery = new BrowserReplayCollector(session.config!).snapshot('failure')
+    const recovery = session.recoverBrowser()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(lifecycle).not.toHaveBeenCalledWith('failed', expect.anything(), expect.anything())
+    capture()
+    expect(await recovery).toBe(false)
+    expect(lifecycle).toHaveBeenCalledWith(
+      'failed',
+      expect.anything(),
+      expect.objectContaining({ operation: 'match', kind: 'engine-error' }),
+    )
+  } finally {
+    session.clear()
+    lifecycle.mockRestore()
+    navigate.mockRestore()
+  }
+})
+
 it('routes synchronous worker construction failure through browser failure recovery', async () => {
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const session = sessionStore(null, () => {
