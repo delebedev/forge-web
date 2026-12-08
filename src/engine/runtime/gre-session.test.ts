@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, mock, spyOn } from 'bun:test'
-import { BROWSER_STATUS, GreSessionStore } from './gre-session'
+import { BROWSER_STATUS, GreSessionStore, playerFailureText } from './gre-session'
 import { parseGreMatchConfig } from './gre-match'
 import { BrowserDeckRejected, BrowserEngine, BrowserEngineFailure } from '../worker/browser-engine'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
@@ -648,6 +648,44 @@ it('routes synchronous worker construction failure through browser failure recov
     session.clear()
     navigate.mockRestore()
   }
+})
+
+it('shows a player the first line of an engine failure, and reports it whole', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  // A worker command error as Firefox words it: the error line, then frames without a header.
+  const failure =
+    'Error: Release asset mismatch: wasm/engine-wasm.wasm.gz. Refresh and retry.\n' +
+    'loadReleaseAsset@https://forge.example/browser-engine/web/engine-wasm-worker.js:234:11\n' +
+    'async*releaseAsset@https://forge.example/browser-engine/web/engine-wasm-worker.js:176:25'
+  const session = sessionStore(null, () => {
+    throw new Error(failure)
+  })
+  try {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Mountain',
+      seed: 42,
+    })
+
+    expect(session.connectBrowser(session.config!)).rejects.toThrow(failure)
+    expect(session.snapshot().browserError).toBe(
+      'Release asset mismatch: wasm/engine-wasm.wasm.gz. Refresh and retry.',
+    )
+    expect(reportFailure.mock.calls.at(-1)?.[0]).toMatchObject({ message: failure })
+  } finally {
+    session.clear()
+    navigate.mockRestore()
+  }
+})
+
+it('keeps a one-line failure, and an exception class that names the failure', () => {
+  expect(playerFailureText('The local engine stopped unexpectedly.')).toBe(
+    'The local engine stopped unexpectedly.',
+  )
+  expect(playerFailureText('java.lang.IllegalStateException: no deck\n\tat x')).toBe(
+    'java.lang.IllegalStateException: no deck',
+  )
 })
 
 it('cancels a pending browser launch and ignores its late reply', async () => {

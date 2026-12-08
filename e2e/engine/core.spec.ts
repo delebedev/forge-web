@@ -247,6 +247,10 @@ async function expectRetry(page: Page): Promise<void> {
     timeout: 240_000,
   })
   await expect(page.getByRole('alert')).toContainText('could not start')
+  // The player can reach it: no failure text pushes it off screen.
+  await page
+    .getByRole('button', { name: 'Retry in browser', exact: true })
+    .click({ trial: true, timeout: 5_000 })
 }
 
 async function releaseAsset(page: Page, path: string) {
