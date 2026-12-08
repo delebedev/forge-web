@@ -306,7 +306,6 @@ val leylineHarness =
 val wasmParity: SourceSet by sourceSets.creating {
     compileClasspath += sourceSets.main.get().output + configurations.runtimeClasspath.get() + leylineHarness
 }
-// The recorder's BrowserCallbacks comes before main's.
 val wasmParityClassPath = wasmParity.output + sourceSets.main.get().output + leylineHarness + wasmProgram
 val wasmParityRoot = layout.buildDirectory.dir("wasm-parity")
 

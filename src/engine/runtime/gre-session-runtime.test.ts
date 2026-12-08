@@ -202,5 +202,4 @@ it('restarts any failed start except a slow download', () => {
     false,
   )
   expect(startAutoRetryable(failure({ commandDeadline: 'ceiling' }))).toBe(false)
-  expect(startAutoRetryable(failure({ kind: 'download-stalled' }))).toBe(false)
 })

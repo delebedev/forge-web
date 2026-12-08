@@ -196,7 +196,7 @@ private fun recordGame(
     val aiLimit = game.gameType == AI_LIMIT
     val puzzle = game.gameType == "puzzle" || game.gameType == LATE_AI || startOnly
     val response =
-        BrowserRuntime.startWithAiLimit(
+        BrowserRuntime.start(
             if (puzzle) "" else File(decks, game.deck1).readText(),
             if (puzzle) "" else File(decks, game.deck2).readText(),
             game.seed,
@@ -325,7 +325,7 @@ private fun initialize(
     }
     val sha = entry("archive").getValue("sha256").jsonPrimitive.content
     val version =
-        BrowserRuntime.initializeWithCardNames(
+        BrowserRuntime.initialize(
             file("archive"),
             File(root, "files").absolutePath,
             file("index"),

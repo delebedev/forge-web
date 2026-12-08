@@ -21,8 +21,6 @@
 const WASM_BOOLEAN_COMMANDS = new Set(['receive', 'receiveSilently', 'close'])
 const WASM_COMMANDS = [
   'initialize',
-  'initializeIndexed',
-  'initializeWithCardNames',
   'start',
   'receive',
   'receiveSilently',
@@ -81,8 +79,5 @@ async function instantiateEngine(moduleBytes, emit) {
         : result
     }
   }
-  // `start` always takes the AI limit; 0 keeps Forge's default.
-  const start = facade.start
-  facade.start = (...args) => start(...args.slice(0, 7), args[7] ?? 0)
   return facade
 }

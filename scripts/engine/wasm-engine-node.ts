@@ -23,7 +23,7 @@ export interface WasmEngine {
   semanticsCanary(): string
   monitorCanary(): Promise<string>
   stallNextAiCheck(ms: number): void
-  initializeWithCardNames(
+  initialize(
     archive: string,
     destination: string,
     index: string,
@@ -120,7 +120,7 @@ export class NodeEngine {
       }
     }
     const initializeStarted = performance.now()
-    node.catalogVersion = await exports.initializeWithCardNames(
+    node.catalogVersion = await exports.initialize(
       files.archive[0],
       `/files/browser-engine/${manifest.archive.sha256}`,
       files.index[0],

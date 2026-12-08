@@ -1443,60 +1443,44 @@ it('keeps a failed recovery replay operation and kind through sanitization', () 
   expect(snapshot).toMatchObject({ failureOperation: 'recovery', failureKind: 'replay-error' })
 })
 
-it('bounds and sanitizes initialization resources through repeated reporting sanitization', () => {
-  const snapshot = sanitizeBrowserFailureSnapshot({
-    runtime: 'unavailable',
-    initialization: {
-      commandId: 7,
-      generation: 3,
-      releaseId: 'test-release',
-      budgetMs: 180000,
-      marks: [],
-      resources: {
-        started: 5,
-        completed: 4,
-        firstFailure: {
-          path: '/lib/test.jar?token=secret#private',
-          kind: 'http',
-          status: 503,
-          workerElapsedMs: 1,
+it('keeps only release asset paths in initialization resources, through repeated sanitization', () => {
+  const resources = (firstFailure: Record<string, unknown>) =>
+    sanitizeBrowserFailureSnapshot({
+      runtime: 'unavailable',
+      initialization: {
+        commandId: 7,
+        generation: 3,
+        releaseId: 'test-release',
+        budgetMs: 180000,
+        marks: [],
+        resources: {
+          started: 5,
+          completed: 4,
+          firstFailure: { kind: 'http', status: 503, workerElapsedMs: 1, ...firstFailure },
+          arbitrary: 'private payload',
         },
-        completedHosted: Array.from({ length: 10 }, () => ({
-          path: 'https://user:secret@cjrtnc.leaningtech.com/4.3/runtime.wasm?token=private#secret',
-          status: 0,
-          workerStartMs: 100,
-          durationMs: 5,
-        })),
-        arbitrary: 'private payload',
       },
+    })!
+  const snapshot = resources({ path: '/catalog/catalog.zip.gz' })
+  expect(snapshot.initialization!.resources).toEqual({
+    started: 5,
+    completed: 4,
+    firstFailure: {
+      path: '/catalog/catalog.zip.gz',
+      kind: 'http',
+      status: 503,
+      workerElapsedMs: 1,
     },
-  })!
-  expect(snapshot.initialization!.resources!.completedHosted).toHaveLength(8)
-  expect(snapshot.initialization!.resources!.truncated).toBe(true)
-  expect(snapshot.initialization!.resources!.firstFailure).toMatchObject({
-    path: '/lib/test.jar',
-    kind: 'http',
-    status: 503,
   })
-  expect(snapshot.initialization!.resources!.completedHosted[0]).toMatchObject({
-    path: '/4.3/runtime.wasm',
-    status: undefined,
-  })
-  expect(JSON.stringify(snapshot)).not.toMatch(/secret|private|user|token|arbitrary/)
   expect(sanitizeBrowserFailureSnapshot(snapshot)).toEqual(snapshot)
-  expect(JSON.stringify(snapshot).length).toBeLessThan(5000)
-  const invalid = sanitizeBrowserFailureSnapshot({
-    initialization: {
-      ...snapshot.initialization,
-      resources: {
-        completedHosted: [
-          { path: 'https://evil.invalid/4.3/x', workerStartMs: 1, durationMs: 1 },
-          { path: '/%FF', workerStartMs: 1, durationMs: 1 },
-        ],
-      },
-    },
-  })!
-  expect(invalid.initialization!.resources!.completedHosted).toEqual([])
+  for (const path of [
+    '/catalog/x.zip?token=secret',
+    'https://user:secret@evil.invalid/catalog/x',
+    '/catalog/../private',
+    '/lib/test.jar',
+  ]) {
+    expect(resources({ path }).initialization!.resources!.firstFailure).toBeUndefined()
+  }
 })
 
 for (const facadeReady of [false, true]) {

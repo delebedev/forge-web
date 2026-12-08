@@ -177,15 +177,14 @@ under `/str/` and removes them after
 `initialize`. The engine reads no other file and makes no network request.
 
 Commands. Each returns a `Promise<string>` and takes the `BrowserRuntime`
-method's arguments in the same order: `initialize(archive, destination)`,
-`initializeIndexed(archive, destination, index, sha256, lazy)`,
-`initializeWithCardNames(archive, destination, index, sha256, lazy, cardNames)`,
-`start(deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText,
-aiTimeoutSeconds)`, `receive(payload)`, `receiveSilently(payload)`,
-`metadata(ids)`, `decklist(text, gameType, import)`, `validatePuzzle(text)`,
-`draft(request)`, `draftComplete(request)`, `sealed(request)`, `advice()`,
-`close()` and `memory()`. Only `start` has the extra argument:
-`aiTimeoutSeconds`, a whole number, with 0 meaning Forge's default. No export
+method's arguments in the same order: `initialize(archive, destination, index,
+sha256, lazy, cardNames)`, `start(deck1, deck2, seed, matchId, gameType,
+puzzleId, puzzleText, aiTimeoutSeconds)`, `receive(payload)`,
+`receiveSilently(payload)`, `metadata(ids)`, `decklist(text, gameType, import)`,
+`validatePuzzle(text)`, `draft(request)`, `draftComplete(request)`,
+`sealed(request)`, `advice()`, `close()` and `memory()`. `initialize` builds an
+index itself when its `index` or `cardNames` path is empty. `aiTimeoutSeconds`
+is a whole number, with 0 meaning Forge's default. No export
 answers a JS boolean: `receive` and `receiveSilently` answer `"ok"` and `close`
 answers `"closed"`, as `BrowserRuntime` does, and each answers `""` on failure. `start` also accepts
 the game type `ai-vs-ai`, in which both seats are AI players and the connected
@@ -206,8 +205,8 @@ does not); it loads every card. The gate also calls `monitorCanary()`, a
 promise of the monitor hand-off report, and `stallNextAiCheck(ms)`, which makes
 the AI's next deadline check sleep that long, once.
 
-Events go through the one listener, with the same names and data as the JVM's
-`BrowserCallbacks.emit`: `resources-installed`, `card-database-ready`,
+Events go through the one listener, with the same names and data as
+`BrowserCallbacks` on the JVM: `resources-installed`, `card-database-ready`,
 `catalog-ready`, `materialized-cards`, `frame` (JSON `[matchId, base64]`),
 `replay-step`, `closed`, `result`, `match-error` and `error`. One is new:
 `ai-timeout` (JSON `{ "decision": kind, "seconds": limit }`), once per

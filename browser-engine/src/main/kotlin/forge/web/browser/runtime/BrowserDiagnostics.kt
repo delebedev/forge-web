@@ -19,24 +19,6 @@ internal object BrowserDiagnostics {
         }
     }
 
-    private var armed = false
-
-    fun arm() {
-        if (armed) return
-        armed = true
-        Thread({
-            try {
-                BrowserCallbacks.awaitFailureDiagnostic()
-                BrowserCallbacks.emit("failure-diagnostic", snapshot())
-            } catch (_: LinkageError) {
-                // UnsatisfiedLinkError on hosts without the browser natives. The Wasm class library has only its superclass.
-                // Non-browser hosts have no native diagnostic channel.
-            } catch (_: Throwable) {
-                BrowserCallbacks.emit("failure-diagnostic", "{\"runtime\":\"unavailable\"}")
-            }
-        }, "browser-failure-diagnostics").apply { isDaemon = true }.start()
-    }
-
     fun snapshot(): String {
         val phase = BrowserRuntime.receiveDiagnostic()
         val runtime = Runtime.getRuntime()

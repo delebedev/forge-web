@@ -341,26 +341,15 @@ async function installCatalog(addFile, removeFile) {
     }
   }
   report('catalog-assets-ready', { indexed: Boolean(index) })
-  const destination = `/files/browser-engine/${manifest.archive.sha256}`
-  const version =
-    index && cardNames
-      ? await runtime.initializeWithCardNames(
-          archive.path,
-          destination,
-          index.path,
-          manifest.archive.sha256,
-          true,
-          cardNames.path,
-        )
-      : index
-        ? await runtime.initializeIndexed(
-            archive.path,
-            destination,
-            index.path,
-            manifest.archive.sha256,
-            true,
-          )
-        : await runtime.initialize(archive.path, destination)
+  // An empty path: the engine builds that index itself.
+  const version = await runtime.initialize(
+    archive.path,
+    `/files/browser-engine/${manifest.archive.sha256}`,
+    index?.path ?? '',
+    manifest.archive.sha256,
+    true,
+    cardNames?.path ?? '',
+  )
   if (!version) {
     throw new Error('Catalog initialization failed; see engine error')
   }
@@ -425,23 +414,20 @@ async function dispatch(data, enqueuedAt) {
         break
       }
       case 'start': {
-        const args = [
-          data.deck1,
-          data.deck2,
-          data.seed ?? 42,
-          data.matchId ?? '',
-          data.gameType ?? 'constructed',
-          data.puzzleId ?? '',
-          data.puzzleText ?? '',
-        ]
-        // Only a runtime with an AI decision limit receives one.
-        if (data.aiTimeoutSeconds != null) {
-          args.push(data.aiTimeoutSeconds)
-        }
         startingMatchId = data.matchId ?? null
         let response
         try {
-          response = await runtime.start(...args)
+          response = await runtime.start(
+            data.deck1,
+            data.deck2,
+            data.seed ?? 42,
+            data.matchId ?? '',
+            data.gameType ?? 'constructed',
+            data.puzzleId ?? '',
+            data.puzzleText ?? '',
+            // 0 keeps Forge's default.
+            data.aiTimeoutSeconds ?? 0,
+          )
         } finally {
           startingMatchId = null
         }

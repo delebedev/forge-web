@@ -96,8 +96,8 @@ async function wasmWorker(options: Fixture = {}) {
       },
       removeFile: (path: string) => calls.push(['removeFile', path]),
       failureDiagnostic: () => JSON.stringify({ runtime: 'available', heapUsed: 42 }),
-      initializeWithCardNames: async (...args: unknown[]) => {
-        calls.push(['initializeWithCardNames', ...args])
+      initialize: async (...args: unknown[]) => {
+        calls.push(['initialize', ...args])
         return 'catalog-1'
       },
       start: async (...args: unknown[]) => {
@@ -248,7 +248,7 @@ test('the Wasm worker announces itself and initializes in the contract order', a
     ['addFile', '/str/card-index.bin', 5],
     ['addFile', '/str/card-names.bin', 5],
     [
-      'initializeWithCardNames',
+      'initialize',
       '/str/cards.bin',
       expect.stringMatching(/^\/files\/browser-engine\//),
       '/str/card-index.bin',

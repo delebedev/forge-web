@@ -113,12 +113,11 @@ const BROWSER_AUTO_RETRY_STATUS = 'Starting again with a fresh engine…'
 
 /**
  * A failed start earns one automatic restart on a fresh worker and module, unless the failure was
- * a slow download: a restart downloads again from zero. That is a stalled download, a deadline
- * that download progress held up to its ceiling, or an idle deadline before the runtime was ready.
+ * a slow download: a restart downloads again from zero. That is a deadline that download progress
+ * held up to its ceiling, or an idle deadline before the runtime was ready.
  */
 export function startAutoRetryable(diagnostic: BrowserFailureDiagnostic): boolean {
   return !(
-    diagnostic.kind === 'download-stalled' ||
     diagnostic.commandDeadline === 'ceiling' ||
     (diagnostic.commandDeadline === 'idle' && beforeRuntimeReady(diagnostic.lastStage))
   )
@@ -866,9 +865,6 @@ export class GreSessionStore {
       timerLatenessMs: diagnostic.timerLatenessMs,
       heartbeatState: diagnostic.heartbeatState,
       exception: browserFailureDetails(error).exceptionClass,
-      stalledPath: diagnostic.stalledPath,
-      runtimeFetchPath: diagnostic.runtimeFetchPath,
-      runtimeFetchStatus: diagnostic.runtimeFetchStatus,
       aiTimeouts: diagnostic.aiTimeouts,
       ...(START_OPERATIONS.has(diagnostic.operation)
         ? { failedStage: startStage(diagnostic) }

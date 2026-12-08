@@ -1,6 +1,10 @@
 import type { BrowserFailureOperation } from '@shared/observability/analytics'
 
-const MAX_HOST_TIMER_LATENESS_MS = 30_000
+/**
+ * A deadline timer that fires this much later than due ran in a suspended host (a background tab,
+ * a sleeping laptop): the deadline starts again instead of failing.
+ */
+export const MAX_HOST_TIMER_LATENESS_MS = 30_000
 // Download progress can extend a command to this multiple of its own timeout, measured from
 // the start of execution, so a trickling connection cannot hold a command open forever.
 const DOWNLOAD_PROGRESS_CEILING = 3
