@@ -93,6 +93,9 @@ that speaks the protocol in `worker/engine-worker-common.js`:
   Each command first posts `command-start` `{ id, type, queueDurationMs }`, then
   exactly one `reply` `{ id, result }` or `{ id, error }`. `heartbeat`
   `{ nonce }` and `failure-diagnostic` bypass the queue.
+- `initialize` carries `protocol`, the page's message format (2: match
+  messages as bytes). The worker refuses any other with a refresh error, so a
+  page loaded before a release never misreads the new worker.
 - Lifecycle events, in order: `worker-online` `{ runtimeReady, runtimeVersion }`
   as soon as the script runs; during `initialize`, `initializing`,
   `release-ready` `{ releaseId }`, `runtime-ready` once the module is compiled
@@ -158,10 +161,10 @@ Loading, once per worker:
 importScripts(runtimeUrl)                        // defines globalThis.TeaVM
 const { exports: engine } = await TeaVM.wasmGC.load(moduleBytes) // Uint8Array; no URL fetch
 engine.main([])                                  // starts the runtime; returns at once
-engine.setListener((event, data) => { ... })     // both strings
+engine.setListener((event, data) => { ... }, (matchId, bytes) => { ... })
 ```
 
-Call `main` first. The listener may be set at any time before the first
+Call `main` first. The listeners may be set at any time before the first
 command, because the engine emits events only while a command runs, so the
 adapter's order is correct and the reverse would be too.
 

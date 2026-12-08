@@ -77,9 +77,13 @@ function catalogFile(dir: string, name: string, expected: string): Uint8Array {
   return bytes
 }
 
-/** One loaded module with its catalog installed. Events go to `onEvent` until replaced. */
+/**
+ * One loaded module with its catalog installed. Events go to `onEvent` and frames to `onFrame`
+ * until replaced; a frame's payload is base64, the form the journals and digests use.
+ */
 export class NodeEngine {
   onEvent: Listener = () => {}
+  onFrame: (matchId: string, payload: string) => void = () => {}
   catalogVersion = ''
   timings = { loadMs: 0, initializeMs: 0 }
 
@@ -96,16 +100,12 @@ export class NodeEngine {
     const { exports } = await (globalThis as unknown as TeaVMGlobal).TeaVM.wasmGC.load(bytes)
     exports.main([])
     const node = new NodeEngine(exports)
-    // Frames reach `onEvent` as the JSON `[matchId, base64]` the journals and digests use.
     exports.setListener(
       (event, data) => node.onEvent(event, data),
       (matchId, bytes) =>
-        node.onEvent(
-          'frame',
-          JSON.stringify([
-            matchId,
-            Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64'),
-          ]),
+        node.onFrame(
+          matchId,
+          Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64'),
         ),
     )
     node.timings.loadMs = performance.now() - loadStarted
@@ -153,7 +153,7 @@ export class NodeEngine {
 export interface GameInput {
   /** Send once this many frames have been emitted. */
   afterFrames: number
-  /** Base64 client message, as the worker passes to `receive`. */
+  /** The client message in base64, as the parity recorder's inputs file holds it. */
   payload: string
 }
 
@@ -274,34 +274,32 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
   let lastFrameAt = performance.now()
   let firstAiTimeoutAt: number | undefined
   let completed = false
+  node.onFrame = (matchId, payload) => {
+    if (matchId === spec.matchId) {
+      if (spec.untilFrames !== undefined && run.frames.length >= spec.untilFrames) {
+        return
+      }
+      run.frames.push(payload)
+      lastFrameAt = performance.now()
+      if (
+        run.frames.length === spec.untilFrames ||
+        (spec.framesAfterAiTimeout !== undefined &&
+          firstAiTimeoutAt !== undefined &&
+          run.frames.length >= firstAiTimeoutAt + spec.framesAfterAiTimeout)
+      ) {
+        completed = true
+        settle()
+      } else if (isMatchCompleted(payload)) {
+        // A watched AI-vs-AI match sends no `result`; its last frame is the outcome.
+        completed = true
+        settle()
+      } else {
+        feed()
+      }
+    }
+  }
   node.onEvent = (event, data) => {
     switch (event) {
-      case 'frame': {
-        const [matchId, payload] = JSON.parse(data) as [string, string]
-        if (matchId === spec.matchId) {
-          if (spec.untilFrames !== undefined && run.frames.length >= spec.untilFrames) {
-            break
-          }
-          run.frames.push(payload)
-          lastFrameAt = performance.now()
-          if (
-            run.frames.length === spec.untilFrames ||
-            (spec.framesAfterAiTimeout !== undefined &&
-              firstAiTimeoutAt !== undefined &&
-              run.frames.length >= firstAiTimeoutAt + spec.framesAfterAiTimeout)
-          ) {
-            completed = true
-            settle()
-          } else if (isMatchCompleted(payload)) {
-            // A watched AI-vs-AI match sends no `result`; its last frame is the outcome.
-            completed = true
-            settle()
-          } else {
-            feed()
-          }
-        }
-        break
-      }
       case 'ai-timeout':
         run.aiTimeouts.push(data)
         firstAiTimeoutAt ??= run.frames.length

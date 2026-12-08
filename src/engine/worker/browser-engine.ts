@@ -25,6 +25,13 @@ import {
   type BrowserMatchHost,
 } from './browser-match-source'
 
+/**
+ * The page-worker message format. A page loaded before a release keeps its code but fetches the
+ * new release's worker, which refuses a page of another format instead of misreading it. 2: match
+ * messages travel as bytes.
+ */
+const WORKER_PROTOCOL = 2
+
 export class BrowserEngineFailure extends Error {
   readonly diagnostic: BrowserFailureDiagnostic
 
@@ -435,7 +442,11 @@ export class BrowserEngine implements BrowserMatchHost {
         if (!this.worker) {
           this.createWorker(this.recycleReason, release)
         }
-        return this.request('initialize', { release, generation: this.generation })
+        return this.request('initialize', {
+          release,
+          generation: this.generation,
+          protocol: WORKER_PROTOCOL,
+        })
       })
       .then((version) => {
         this.loadedCatalogVersion = String(version)

@@ -191,7 +191,7 @@ async function wasmWorker(options: Fixture = {}) {
     },
   }
   const initialize = async () => {
-    send({ type: 'initialize', id: 1, generation: 1, release })
+    send({ type: 'initialize', id: 1, generation: 1, release, protocol: 2 })
     return settled(1)
   }
   const names = () => events.map((e) => e.event)
@@ -222,6 +222,7 @@ async function wasmWorker(options: Fixture = {}) {
     fallback,
     emit,
     served: () => served,
+    release,
   }
 }
 
@@ -279,6 +280,14 @@ test('the Wasm worker announces itself and initializes in the contract order', a
     ['removeFile', '/str/card-names.bin'],
   ])
   expect(worker.fake['/str/cards.bin']).toEqual(Array.from(ARCHIVE))
+})
+
+test('a page of an older message format is refused before any download', async () => {
+  const worker = await wasmWorker()
+  worker.send({ type: 'initialize', id: 1, generation: 1, release: worker.release })
+
+  expect((await worker.settled(1))?.error).toContain('Refresh and retry')
+  expect(worker.served()).toBe(0)
 })
 
 test('a card-name index that fails its check leaves the engine to build it', async () => {
