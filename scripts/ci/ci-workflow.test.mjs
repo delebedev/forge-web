@@ -286,6 +286,11 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
   assert.ok(!workflow.jobs.runtime.needs.includes('browser-runtime-test'))
   assert.ok(workflow.jobs.gate.needs.includes('browser-runtime-test'))
   assert.ok(workflow.jobs.report.needs.includes('browser-runtime-test'))
+  // The Kotlin check's JUnit results reach the report.
+  const upload = checks.steps.find(
+    (step) => step.with?.name === 'test-results-browser-runtime-test',
+  )
+  assert.match(upload.with.path, /^browser-engine\/build\/test-results\/$/m)
   for (const job of ['browser-runtime', 'browser-runtime-test']) {
     const gradle = workflow.jobs[job].steps.find(
       (step) => step.uses === 'gradle/actions/setup-gradle@v4',
