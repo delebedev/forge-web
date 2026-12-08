@@ -19,9 +19,12 @@ the library and launched to the board, and one short real game (the lethal-burn 
 played through the page to its outcome and back to the lobby. The cases are `smoke` in
 `scripts/ci/ci-browser-selection.mjs`; a case that moves fails the lane instead of
 widening it. They are the cheapest cases on the paths where the lanes caught real defects
-(the engine failing to start a game, lobby to game). With the label the runtime lanes run
-the changed specs and the representative cases; every case runs on `main`. The required `CI gate` then fails with "add the ci:extended label",
-and fails a labelled run whose runtime or engine lane failed or skipped. Light-scope pull
+(the engine failing to start a game, lobby to game). Without the label the required
+`CI gate` fails with "add the ci:extended label".
+
+With the label the runtime lanes run the changed specs and the representative cases, and
+every case runs on `main`; the gate fails a labelled run whose runtime or engine lane
+failed or skipped. Light-scope pull
 requests never run the gate and need no label. Every other job still runs on every push.
 Pushes to `main`, manual dispatches and the Leyline pin's dispatched runs always run the
 full set, never the smoke lane.
