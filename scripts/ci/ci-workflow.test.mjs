@@ -461,8 +461,6 @@ test('the nightly wide Wasm parity run takes a dated or given seed, reports, and
   const { steps } = nightly.jobs.wide
   const seed = steps.find((step) => step.id === 'seed').run
   assert.match(seed, /\$\{INPUT_SEED:-\$\(\( \$\(date -u \+%s\) \/ 86400 \)\)\}/)
-  // The matrix's game seeds (seed * 10000 + index) must fit a Java int.
-  assert.match(seed, /seed <= 214747/)
   const run = steps.find((step) => step.name === 'Run wide Wasm parity')
   // The script exits 1 on any `module` verdict; nothing may swallow it.
   assert.match(run.run, /^bun run engine:wasm-parity-wide -- --seed "\$SEED" /)

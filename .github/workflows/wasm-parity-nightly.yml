@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       seed:
-        description: Matrix seed, 0-214747 (default the UTC day number since 1970)
+        description: Matrix seed (default the UTC day number since 1970)
         required: false
         default: ''
 concurrency:
@@ -20,7 +20,8 @@ jobs:
   wide:
     name: Wide Wasm parity
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # The first run took 29 minutes; twice that is a hang.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,9 +57,10 @@ jobs:
         env:
           INPUT_SEED: ${{ inputs.seed }}
         run: |
-          # Game seeds are seed * 10000 + index, read as a Java int; the day number keeps each night new.
+          # A new matrix each night; scripts/engine/wasm-parity-matrix.ts checks the seed's range.
+          # The whole-number check keeps a dispatch input from writing other step outputs.
           seed="${INPUT_SEED:-$(( $(date -u +%s) / 86400 ))}"
-          [[ "$seed" =~ ^[0-9]+$ ]] && (( seed <= 214747 )) || { echo "Seed must be 0-214747: $seed" >&2; exit 1; }
+          [[ "$seed" =~ ^[0-9]+$ ]] || { echo "Seed must be a whole number: $seed" >&2; exit 1; }
           echo "seed=$seed" >> "$GITHUB_OUTPUT"
       # Sizes: see docs/ci.md (Nightly wide Wasm parity).
       - name: Run wide Wasm parity
