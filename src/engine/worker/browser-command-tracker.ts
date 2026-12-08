@@ -14,6 +14,8 @@ type PendingCommand = {
   enqueuedAt: number
   startedAt: number | null
   deadlineAt: number
+  /** Whether the armed deadline is the ceiling download progress cannot pass. */
+  capped: boolean
   started: boolean
   queueDurationMs: number | null
 }
@@ -22,6 +24,8 @@ export type BrowserCommandTimeout = {
   commandId: number
   operation: BrowserFailureOperation
   phase: 'dispatch' | 'execution'
+  /** Which deadline fired: the idle timeout, or the ceiling download progress cannot pass. */
+  deadline: 'idle' | 'ceiling'
   queueDurationMs: number
   timerLatenessMs: number
 }
@@ -64,6 +68,7 @@ export class BrowserCommandTracker {
       enqueuedAt: Date.now(),
       startedAt: null,
       deadlineAt: 0,
+      capped: false,
       started: false,
       queueDurationMs: null,
     }
@@ -114,17 +119,16 @@ export class BrowserCommandTracker {
     }
     const timeoutMs = this.timeoutFor(command.operation)
     const now = Date.now()
-    const deadlineAt = Math.min(
-      now + timeoutMs,
+    const ceilingAt =
       command.startedAt +
-        (this.ceilingFor?.(command.operation) ?? timeoutMs * DOWNLOAD_PROGRESS_CEILING),
-    )
+      (this.ceilingFor?.(command.operation) ?? timeoutMs * DOWNLOAD_PROGRESS_CEILING)
+    const deadlineAt = Math.min(now + timeoutMs, ceilingAt)
     // Only ever extends: a send's game-state progress may already hold a later deadline.
     if (deadlineAt <= command.deadlineAt) {
       return
     }
     this.clearTimer(command)
-    this.arm(id, command, 'execution', deadlineAt - now)
+    this.arm(id, command, 'execution', deadlineAt - now, deadlineAt === ceilingAt)
   }
 
   reject(id: number, error: Error): void {
@@ -192,9 +196,11 @@ export class BrowserCommandTracker {
     command: PendingCommand,
     phase: 'dispatch' | 'execution',
     timeoutMs = this.timeoutFor(command.operation),
+    capped = false,
   ): void {
     const armedAt = Date.now()
     command.deadlineAt = armedAt + timeoutMs
+    command.capped = capped
     command.timer = setTimeout(() => {
       if (this.pending.get(id) !== command) {
         return
@@ -202,13 +208,14 @@ export class BrowserCommandTracker {
       const lateness = Date.now() - armedAt - timeoutMs
       if (lateness > MAX_HOST_TIMER_LATENESS_MS) {
         command.timer = null
-        this.arm(id, command, phase)
+        this.arm(id, command, phase, undefined, command.capped)
         return
       }
       this.onTimeout({
         commandId: id,
         operation: command.operation,
         phase,
+        deadline: command.capped ? 'ceiling' : 'idle',
         queueDurationMs:
           command.queueDurationMs ??
           Math.max(0, Math.min(Date.now() - command.enqueuedAt, timeoutMs)),

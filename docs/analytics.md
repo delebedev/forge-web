@@ -123,7 +123,7 @@ rejection; the recovery itself is the `deck-import-unresolved` event. The
 | `turn-milestone`                                                                                          | start fields, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                 |
 | `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`                                                                                 |
 | `engine-runtime-selected`                                                                                 | `engine_runtime`, bounded `reason`, `wasm_share` (0 to 100), browser context when a game is starting                                                                                                                                         |
-| `engine-runtime-fallback`                                                                                 | `from_runtime`, `to_runtime`, bounded `failed_stage`, failure `operation`, `kind`, `last_stage`, `exception`, browser context when a game is starting                                                                                        |
+| `engine-runtime-fallback`                                                                                 | `from_runtime`, `to_runtime`, bounded `failed_stage`, failure `operation`, `kind`, `last_stage`, `exception`, `command_deadline`, `downloaded_bytes`, browser context when a game is starting                                                |
 | `deck-paste`                                                                                              | `cardCount`, `inputLength`, `lineCount`, optional `suggestionsAccepted` and `namesLeftOut` counts from unresolved-name recovery                                                                                                              |
 | `deck-import-rejected`                                                                                    | `stage` (`parse`, `prepare`, or `validate`), `errorCount`, `inputLength`, `lineCount`, `cause` (the most frequent cause), one `cause_<category>` count per cause present, and one `unresolved_<kind>` count per unresolved-name kind present |
 | `deck-import-unresolved`                                                                                  | `action` (`suggestion`, `all_suggestions`, or `without`), `count` of names affected, and one `kind_<kind>` count per unresolved-name kind                                                                                                    |
@@ -149,7 +149,12 @@ format, and seed. Its bounded stages are `attempt`, `worker-online`, `initializi
 bounded reason, operation, failure kind, and last successful stage. A command
 deadline also carries bounded command phase, queue duration, host-timer
 lateness, and heartbeat state. These distinguish a command that failed to
-dispatch from one that started and stopped progressing. A hosted runtime
+dispatch from one that started and stopped progressing. A deadline also names
+which one fired in `command_deadline`: `idle` (no progress for the command's
+timeout) or `ceiling` (download progress kept it alive up to the limit progress
+cannot pass). An `initialize` or `worker-load` failure carries
+`downloaded_bytes`, the bytes the worker had downloaded by then. Error reports
+carry both as tags. A hosted runtime
 download that keeps receiving no bytes while a command waits fails with kind
 `download-stalled`; its error report names the runtime path in `stalled_path`.
 A stall with no command waiting is kept as `stalled_path` on a later failure.
@@ -198,7 +203,8 @@ the Wasm and CheerpJ cohorts of desktop browsers.
 runs CheerpJ. It carries `from_runtime`, `to_runtime`, bounded `failed_stage`
 (`worker-load`, `manifest`, `module-compile`, `catalog-init`, or `match` when a
 second failure after start switched later workers), the failure's `operation`,
-`kind`, `last_stage` and `exception` class, and the attempt context when a game
+`kind`, `last_stage` and `exception` class, `command_deadline` and
+`downloaded_bytes` when the failure has them, and the attempt context when a game
 was starting. A startup fallback sends no `failed` lifecycle event and no
 error report, since the attempt continues on CheerpJ; a `match` fallback
 accompanies that failure's own `failed` event and report. Count fallbacks by distinct `device_id` and

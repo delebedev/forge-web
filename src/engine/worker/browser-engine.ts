@@ -192,6 +192,7 @@ export class BrowserEngine implements BrowserMatchHost {
   private runtimeLoaderReady = false
   private recycleReason = 'initial'
   private lastStalledPath: string | undefined
+  private downloadedBytes = 0
   private readonly releaseProvider: () => Promise<BrowserRelease>
   private readonly warmupInProgress: () => Promise<unknown> | null
   private readonly runtimes: EngineRuntimePolicy
@@ -237,7 +238,7 @@ export class BrowserEngine implements BrowserMatchHost {
         operation === 'initialize' ? this.initializationTimeoutMs() : this.policy.commandTimeoutMs,
       ceilingFor: (operation) =>
         operation === 'initialize' ? this.initializationCeilingMs() : undefined,
-      onTimeout: ({ commandId, operation, phase, queueDurationMs, timerLatenessMs }) => {
+      onTimeout: ({ commandId, operation, phase, deadline, queueDurationMs, timerLatenessMs }) => {
         this.fail(
           this.failureFor(
             phase === 'dispatch'
@@ -250,6 +251,7 @@ export class BrowserEngine implements BrowserMatchHost {
             {
               commandId,
               commandPhase: phase,
+              commandDeadline: deadline,
               queueDurationMs,
               timerLatenessMs,
               heartbeatState: this.heartbeatPending
@@ -532,6 +534,7 @@ export class BrowserEngine implements BrowserMatchHost {
     this.heartbeatResponsive = false
     this.history.reset()
     this.lastStalledPath = undefined
+    this.downloadedBytes = 0
     this.worker = worker
     this.failure = null
     this.matches = 0
@@ -739,6 +742,10 @@ export class BrowserEngine implements BrowserMatchHost {
     }
     if (data.event === 'download-progress') {
       // A slow download that keeps receiving bytes is not a stalled command.
+      const bytes = isRecord(data.data) ? Number(data.data['bytes']) : NaN
+      if (Number.isSafeInteger(bytes) && bytes > this.downloadedBytes) {
+        this.downloadedBytes = bytes
+      }
       this.commands.downloadProgress()
       return
     }
@@ -997,6 +1004,9 @@ export class BrowserEngine implements BrowserMatchHost {
         kind,
         lastStage: this.lastStage,
         ...(this.lastStalledPath ? { stalledPath: this.lastStalledPath } : {}),
+        ...(operation === 'initialize' || operation === 'worker-load'
+          ? { downloadedBytes: this.downloadedBytes }
+          : {}),
         snapshot: this.history.snapshot(
           undefined,
           operation === 'initialize' || operation === 'worker-load',
