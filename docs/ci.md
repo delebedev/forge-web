@@ -60,16 +60,14 @@ Browser Local combines the validated Java 17 assets with the UI job's tested
 frontend distribution for the generated
 saved-puzzle read/play/rating journey and one bundled combat puzzle, on Wasm,
 the only engine runtime. The complete bundled challenge
-sweep and the browser-engine specs under `e2e/engine/` are local helpers.
+sweep is a local helper.
 
-Engine qualification (`.github/workflows/engine-qualification.yml`) is a manual
-workflow and never a required check. Dispatch it with a browser (Chromium,
-Firefox or WebKit) and a lane: the `e2e/engine/` journeys, the Browser Local checks, or three
-benchmark runs. It builds the engine assets itself and uploads the Playwright
-output, logs and benchmark JSON. Locally the same lanes read
-`FORGE_WEB_ENGINE_BROWSER`; the engine journeys also
-read `FORGE_WEB_ENGINE_DEVICE`, and `engine:bench` takes `--device`. See
-`browser-engine/README.md`.
+The browser-engine journeys under `e2e/engine/` (start, failure and retry paths,
+recovery diagnostics, the demo and emblems) run in the product suite; the live
+telemetry check stays local. Locally, `bun run e2e engine` runs the same journeys
+in any browser (`FORGE_WEB_ENGINE_BROWSER`) or emulated device
+(`FORGE_WEB_ENGINE_DEVICE`), and `engine:bench` takes `--browser` and `--device`.
+No CI workflow runs Firefox or WebKit. See `browser-engine/README.md`.
 
 Screenshot and video authoring, live telemetry delivery and additional device
 viewports remain explicit local helpers. The live telemetry check sends real events to

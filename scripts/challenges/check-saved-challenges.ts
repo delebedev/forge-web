@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
-import { launchEngineBrowser } from '../lib/engine-qualification'
+import { launchEngineBrowser } from '../lib/engine-browser'
 import { preview } from 'vite'
 import type { GeneratedPuzzle } from '../../server/contract/wire-schemas'
 

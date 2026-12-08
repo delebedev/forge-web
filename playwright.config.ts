@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test'
 
 import { managedPorts } from './scripts/lib/playwright-ports'
-import { assertReleaseShipsWasm, requestedEngineBrowser } from './scripts/lib/engine-qualification'
+import { assertReleaseShipsWasm, requestedEngineBrowser } from './scripts/lib/engine-browser'
 
 const suite = process.env['FORGE_WEB_PLAYWRIGHT_SUITE']
 

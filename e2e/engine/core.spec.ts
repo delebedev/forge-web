@@ -9,6 +9,9 @@ import type { BrowserRelease } from '../../src/engine/worker/browser-release'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { recordAnalytics } from '../support/engine-runtime'
 
+// Product-suite budget for one browser game start and play; the suite's default is 60 s.
+test.describe.configure({ timeout: 300_000 })
+
 async function authenticate(page: Page): Promise<void> {
   const email = `browser-engine-${Date.now()}@example.test`
   await page.request.post('/api/auth/request-code', { data: { email } })

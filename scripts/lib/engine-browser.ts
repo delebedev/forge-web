@@ -1,5 +1,5 @@
 /**
- * Browser selection for engine qualification runs: the engine journeys, the Browser Local
+ * Browser selection for local engine runs in any browser: the engine journeys, the Browser Local
  * checks and the benchmark read the same environment variables.
  *
  * - `FORGE_WEB_ENGINE_BROWSER`: `chromium`, `firefox` or `webkit`. Unset, Browser Local and the

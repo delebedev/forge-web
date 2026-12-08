@@ -15,7 +15,7 @@ import {
   completedRun,
   requestedEngineBrowser,
   type EngineBenchmarkRun,
-} from '../lib/engine-qualification'
+} from '../lib/engine-browser'
 
 const { values } = parseArgs({
   args: Bun.argv.slice(2),

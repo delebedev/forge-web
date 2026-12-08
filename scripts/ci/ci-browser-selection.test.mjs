@@ -94,10 +94,6 @@ test('every spec belongs to one manifest suite or a dedicated config', () => {
     'e2e/product/curated-replays.spec.ts',
     'e2e/product/mobile-challenge-video.spec.ts',
     'e2e/product/screenshots.spec.ts',
-    'e2e/engine/core.spec.ts',
-    'e2e/engine/demo.spec.ts',
-    'e2e/engine/diagnostics.spec.ts',
-    'e2e/engine/emblems.spec.ts',
     'e2e/engine/telemetry.spec.ts',
   ])
   const specs = ['match', 'product', 'engine'].flatMap((folder) =>

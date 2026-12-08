@@ -394,7 +394,7 @@ test('dispatched Web CI on the Leyline pin branch starts the pin workflow after 
 })
 
 test('no lane or published release chooses an engine runtime: every browser runs Wasm', () => {
-  const workflows = ['web-ci.yml', 'engine-qualification.yml', 'publish-web.yml'].map((name) =>
+  const workflows = ['web-ci.yml', 'publish-web.yml'].map((name) =>
     readFileSync(`.github/workflows/${name}`, 'utf8'),
   )
   for (const text of workflows) {

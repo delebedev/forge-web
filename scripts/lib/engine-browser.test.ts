@@ -2,17 +2,13 @@ import { afterEach, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  assertReleaseShipsWasm,
-  completedRun,
-  requestedEngineBrowser,
-} from './engine-qualification'
+import { assertReleaseShipsWasm, completedRun, requestedEngineBrowser } from './engine-browser'
 
 const dirs: string[] = []
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })))
 
 function release(manifest: unknown): string {
-  const dir = mkdtempSync(join(tmpdir(), 'engine-qualification-'))
+  const dir = mkdtempSync(join(tmpdir(), 'engine-browser-'))
   dirs.push(dir)
   const path = join(dir, 'release.json')
   writeFileSync(path, JSON.stringify(manifest))
