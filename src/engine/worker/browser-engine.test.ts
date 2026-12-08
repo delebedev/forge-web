@@ -234,7 +234,7 @@ async function stateFrame(worker: Pick<FakeWorker, 'emit'>, matchId: string, gam
   })
   worker.emit({
     event: 'frame',
-    data: { matchId, payload: btoa(String.fromCharCode(...bytes)) },
+    data: { matchId, payload: bytes },
     at: 0,
   })
 }
@@ -326,8 +326,8 @@ describe('BrowserEngine', () => {
     await engine.sendAndWait(first.source, new Uint8Array([1]), true)
     await engine.sendAndWait(first.source, new Uint8Array([2]))
     expect(worker.commands.filter((command) => command.type === 'send')).toEqual([
-      expect.objectContaining({ payload: 'AQ==', silent: true }),
-      expect.objectContaining({ payload: 'Ag==' }),
+      expect.objectContaining({ payload: new Uint8Array([1]), silent: true }),
+      expect.objectContaining({ payload: new Uint8Array([2]) }),
     ])
     expect(worker.commands.at(-1)?.['silent']).toBeUndefined()
     await engine.createMatch('deck 1', 'deck 2', 42)
@@ -431,10 +431,9 @@ describe('BrowserEngine', () => {
     const second = await engine.createMatch('deck 3', 'deck 4', 43)
     const secondSink = sink()
     second.source.start(secondSink.value)
-    const payload = btoa(String.fromCharCode(...bytes))
-    worker.emit({ event: 'frame', data: { matchId: first.matchId, payload }, at: 0 })
+    worker.emit({ event: 'frame', data: { matchId: first.matchId, payload: bytes }, at: 0 })
     worker.emit({ event: 'closed', data: first.matchId, at: 0 })
-    worker.emit({ event: 'frame', data: { matchId: second.matchId, payload }, at: 0 })
+    worker.emit({ event: 'frame', data: { matchId: second.matchId, payload: bytes }, at: 0 })
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(firstSink.batches).toHaveLength(0)
@@ -529,7 +528,7 @@ describe('BrowserEngine', () => {
       onError() {},
     })
     const bytes = await encodeMessage('MatchServiceToClientMessage', {})
-    source.receiveFrame(btoa(String.fromCharCode(...bytes)))
+    source.receiveFrame(bytes)
     source.receiveClose()
     await new Promise((resolve) => setTimeout(resolve, 0))
 

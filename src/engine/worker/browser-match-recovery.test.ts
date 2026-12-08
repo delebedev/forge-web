@@ -35,7 +35,7 @@ async function frame(messages: ProtoObject[]) {
   const normalized = (decoded['greToClientEvent'] as ProtoObject)[
     'greToClientMessages'
   ] as ProtoObject[]
-  return { payload: btoa(String.fromCharCode(...bytes)), messages: normalized }
+  return { payload: bytes, messages: normalized }
 }
 async function fixture(
   diverge = false,

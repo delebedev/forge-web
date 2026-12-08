@@ -143,8 +143,8 @@ function runtimeEvent(event, value) {
     // The match the engine was running, so the host never counts it for another one.
     report(event, { ...JSON.parse(value), matchId: startingMatchId ?? activeMatchId })
   } else if (event === 'frame') {
-    const [matchId, payload] = JSON.parse(value)
-    report(event, { matchId, payload })
+    // The module copies each frame into a buffer of its own, so the worker hands it over.
+    postMessage({ event, data: value, at: performance.now() }, [value.payload.buffer])
   } else {
     report(event, value)
   }
@@ -397,6 +397,10 @@ async function dispatch(data, enqueuedAt) {
     let result
     switch (data.type) {
       case 'initialize': {
+        // The page's message format; see WORKER_PROTOCOL in browser-engine.ts.
+        if (data.protocol !== 2) {
+          throw new Error('This page is older than the game engine. Refresh and retry.')
+        }
         initializationObservation = {
           commandId: data.id,
           generation: data.generation,

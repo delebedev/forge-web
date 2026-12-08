@@ -84,12 +84,16 @@ async function wasmWorker(options: Fixture = {}) {
         : {}),
   }))
   const events: WorkerEvent[] = []
+  const transfers: unknown[][] = []
   const calls: unknown[][] = []
   let served = 0
   const fake: Record<string, unknown> = {
     engine: {
       main: (args: unknown[]) => calls.push(['main', args]),
-      setListener: (listener: unknown) => (fake['listener'] = listener),
+      setListener: (listener: unknown, frames: unknown) => {
+        fake['listener'] = listener
+        fake['frames'] = frames
+      },
       // The module takes a file as a string of one char per byte.
       addFile: (path: string, bytes: string) => {
         fake[path] = Array.from(bytes, (char) => char.charCodeAt(0))
@@ -105,7 +109,10 @@ async function wasmWorker(options: Fixture = {}) {
         calls.push(['start', ...args])
         return JSON.stringify({ matchId: args[3] })
       },
-      receive: async () => 'true',
+      receive: async (payload: unknown) => {
+        calls.push(['receive', payload])
+        return 'true'
+      },
       ...options.engine,
     },
   }
@@ -116,6 +123,7 @@ async function wasmWorker(options: Fixture = {}) {
     TextEncoder,
     TextDecoder,
     Uint8Array,
+    Int8Array,
     Blob,
     Response,
     ReadableStream,
@@ -124,7 +132,10 @@ async function wasmWorker(options: Fixture = {}) {
     performance,
     setTimeout,
     clearTimeout,
-    postMessage: (event: WorkerEvent) => events.push(event),
+    postMessage: (event: WorkerEvent, transfer?: unknown[]) => {
+      events.push(event)
+      transfers.push(transfer ?? [])
+    },
     fetch: async (url: string) => {
       const asset = assets.find((entry) => entry.url === url)
       if (!asset) {
@@ -152,8 +163,10 @@ async function wasmWorker(options: Fixture = {}) {
   })
   context['importScripts'] = () => runInContext(FAKE_LOADER, context)
   runInContext(workerSource('engine-wasm-worker.js'), context)
-  const send = (command: Record<string, unknown>) =>
-    runInContext(`onmessage({ data: ${JSON.stringify(command)} })`, context)
+  const send = (command: Record<string, unknown>) => {
+    context['command'] = command
+    runInContext('onmessage({ data: command })', context)
+  }
   const reply = (id: number) =>
     events.find((e) => e.event === 'reply' && (e.data as { id: number }).id === id)?.data as
       { id: number; result?: unknown; error?: string } | undefined
@@ -178,7 +191,7 @@ async function wasmWorker(options: Fixture = {}) {
     },
   }
   const initialize = async () => {
-    send({ type: 'initialize', id: 1, generation: 1, release })
+    send({ type: 'initialize', id: 1, generation: 1, release, protocol: 2 })
     return settled(1)
   }
   const names = () => events.map((e) => e.event)
@@ -194,8 +207,12 @@ async function wasmWorker(options: Fixture = {}) {
     startStage({ operation: 'initialize', category: 'runtime', lastStage: lastStage() })
   const emit = (event: string, data: string) =>
     (fake['listener'] as (event: string, data: string) => void)(event, data)
+  const frame = (matchId: string, bytes: Int8Array) =>
+    (fake['frames'] as (matchId: string, bytes: Int8Array) => void)(matchId, bytes)
   return {
     events,
+    transfers,
+    frame,
     calls,
     fake,
     send,
@@ -205,6 +222,7 @@ async function wasmWorker(options: Fixture = {}) {
     fallback,
     emit,
     served: () => served,
+    release,
   }
 }
 
@@ -262,6 +280,14 @@ test('the Wasm worker announces itself and initializes in the contract order', a
     ['removeFile', '/str/card-names.bin'],
   ])
   expect(worker.fake['/str/cards.bin']).toEqual(Array.from(ARCHIVE))
+})
+
+test('a page of an older message format is refused before any download', async () => {
+  const worker = await wasmWorker()
+  worker.send({ type: 'initialize', id: 1, generation: 1, release: worker.release })
+
+  expect((await worker.settled(1))?.error).toContain('Refresh and retry')
+  expect(worker.served()).toBe(0)
 })
 
 test('a card-name index that fails its check leaves the engine to build it', async () => {
@@ -336,11 +362,26 @@ test('start passes the AI limit, 0 without one, and the engine reports AI expiri
     event: 'ai-timeout',
     data: { decision: 'attack', seconds: 15 },
   })
-  worker.emit('frame', JSON.stringify(['n', 'AAEC']))
-  expect(worker.events.at(-1)).toMatchObject({
-    event: 'frame',
-    data: { matchId: 'n', payload: 'AAEC' },
-  })
+})
+
+test('frames leave as transferred bytes and a send reaches the module as an Int8Array', async () => {
+  const worker = await wasmWorker()
+  await worker.initialize()
+  const frame = new Int8Array([0, 1, -1])
+  worker.frame('n', frame)
+  expect(worker.events.at(-1)).toMatchObject({ event: 'frame', data: { matchId: 'n' } })
+  const payload = (worker.events.at(-1)!.data as { payload: Uint8Array }).payload
+  expect(payload).toBeInstanceOf(Uint8Array)
+  expect([...payload]).toEqual([0, 1, 255])
+  expect(worker.transfers.at(-1)).toEqual([frame.buffer])
+
+  const bytes = new Uint8Array([9, 8, 7, 200]).subarray(1)
+  worker.send({ type: 'send', id: 2, payload: bytes })
+  expect((await worker.settled(2))?.error).toBeUndefined()
+  const received = worker.calls.find((call) => call[0] === 'receive')![1] as Int8Array
+  expect(received).toBeInstanceOf(Int8Array)
+  expect([...received]).toEqual([8, 7, -56])
+  expect(received.buffer).toBe(bytes.buffer)
 })
 
 test('a failed command reports the engine error; a trap fails every later command', async () => {
@@ -358,10 +399,10 @@ test('a failed command reports the engine error; a trap fails every later comman
   })
   await worker.initialize()
 
-  worker.send({ type: 'send', id: 2, payload: 'action' })
+  worker.send({ type: 'send', id: 2, payload: new Uint8Array([1]) })
   expect((await worker.settled(2))?.error).toBe('java.lang.IllegalStateException: bad action')
   outcome = 'trap'
-  worker.send({ type: 'send', id: 3, payload: 'action' })
+  worker.send({ type: 'send', id: 3, payload: new Uint8Array([1]) })
   expect((await worker.settled(3))?.error).toContain('RuntimeError: unreachable')
   worker.send({ type: 'start', id: 4, deck1: 'a', deck2: 'b', matchId: 'm' })
   expect((await worker.settled(4))?.error).toContain('RuntimeError: unreachable')
@@ -381,7 +422,7 @@ test('heartbeats and failure diagnostics bypass a long engine call', async () =>
   })
   await worker.initialize()
 
-  worker.send({ type: 'send', id: 3, payload: 'action' })
+  worker.send({ type: 'send', id: 3, payload: new Uint8Array([1]) })
   await new Promise((resolve) => setTimeout(resolve, 5))
   worker.send({ type: 'heartbeat', nonce: 41 })
   worker.send({ type: 'failure-diagnostic' })
@@ -427,11 +468,11 @@ test('a command answering false, null or nothing has failed', async () => {
     [5, 'false'],
   ] as const) {
     answer = value
-    worker.send({ type: 'send', id, payload: 'action' })
+    worker.send({ type: 'send', id, payload: new Uint8Array([1]) })
     expect((await worker.settled(id))?.error).toContain('Game action failed')
   }
   answer = 'true'
-  worker.send({ type: 'send', id: 6, payload: 'action' })
+  worker.send({ type: 'send', id: 6, payload: new Uint8Array([1]) })
   expect((await worker.settled(6))?.error).toBeUndefined()
 })
 

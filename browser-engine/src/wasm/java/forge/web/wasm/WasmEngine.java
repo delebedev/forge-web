@@ -21,34 +21,47 @@ import org.teavm.jso.core.JSString;
 public final class WasmEngine {
     private WasmEngine() {}
 
-    /** Receives every engine event; both arguments are strings. */
+    /** Receives every engine event but frames; both arguments are strings. */
     @JSFunctor
     public interface Listener extends JSObject {
         void accept(String event, String data);
     }
 
+    /** Receives each frame: its match id and its bytes, a fresh Int8Array. */
+    @JSFunctor
+    public interface FrameListener extends JSObject {
+        void accept(String matchId, byte[] bytes);
+    }
+
     private static Listener listener;
+    private static FrameListener frameListener;
 
     public static void main(String[] args) {
         // The JS engine owns the heap; TeaVM's Runtime figures are constants.
         BrowserRuntime.heapMeasurable = false;
-        BrowserCallbacks.listen(WasmEngine::emit);
+        BrowserCallbacks.listen(WasmEngine::emit, WasmEngine::frame);
     }
 
-    /** Every engine event. Frames yield (Shim.yieldToEventLoop) so the worker answers heartbeats. */
     private static void emit(String event, String data) {
         Listener target = listener;
         if (target != null) {
             target.accept(event, data);
         }
-        if ("frame".equals(event)) {
-            Thread.yield();
+    }
+
+    /** Each frame yields (Shim.yieldToEventLoop) so the worker answers heartbeats. */
+    private static void frame(String matchId, byte[] bytes) {
+        FrameListener target = frameListener;
+        if (target != null) {
+            target.accept(matchId, bytes);
         }
+        Thread.yield();
     }
 
     @JSExport
-    public static void setListener(Listener value) {
-        listener = value;
+    public static void setListener(Listener events, FrameListener frames) {
+        listener = events;
+        frameListener = frames;
     }
 
     /**
@@ -122,13 +135,14 @@ public final class WasmEngine {
         return async(() -> BrowserRuntime.start(deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText, aiTimeoutSeconds));
     }
 
+    /** The payload arrives as an Int8Array; TeaVM copies any other typed array one element at a time. */
     @JSExport
-    public static JSPromise<JSString> receive(String payload) {
+    public static JSPromise<JSString> receive(byte[] payload) {
         return async(() -> BrowserRuntime.receive(payload));
     }
 
     @JSExport
-    public static JSPromise<JSString> receiveSilently(String payload) {
+    public static JSPromise<JSString> receiveSilently(byte[] payload) {
         return async(() -> BrowserRuntime.receiveSilently(payload));
     }
 

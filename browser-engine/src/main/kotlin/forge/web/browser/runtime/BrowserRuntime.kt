@@ -22,7 +22,6 @@ import leyline.match.InProcessMatchRuntime
 import leyline.match.MatchRuntimeHandle
 import leyline.match.MatchRuntimeLaunch
 import java.io.File
-import java.util.Base64
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
 
@@ -184,7 +183,7 @@ object BrowserRuntime {
                             if (replaying) {
                                 emit("replay-step", "")
                             } else {
-                                emit("frame", json.encodeToString(listOf(config.matchId, Base64.getEncoder().encodeToString(frame))))
+                                BrowserCallbacks.frame(config.matchId, frame)
                             }
                         },
                         onClosed = { emit("closed", config.matchId) },
@@ -228,15 +227,15 @@ object BrowserRuntime {
     private const val AI_VS_AI = "ai-vs-ai"
 
     @JvmStatic
-    fun receive(payload: String): String =
+    fun receive(payload: ByteArray): String =
         guarded {
-            BrowserDiagnostics.receive { checkNotNull(handle).receive(Base64.getDecoder().decode(payload)) }
+            BrowserDiagnostics.receive { checkNotNull(handle).receive(payload) }
             "ok"
         }
 
     /** Yield to the browser runtime without transporting intermediate updates. */
     @JvmStatic
-    fun receiveSilently(payload: String): String =
+    fun receiveSilently(payload: ByteArray): String =
         guarded {
             check(!replaying) { "Replay is already running" }
             replaying = true

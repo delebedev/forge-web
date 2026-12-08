@@ -93,6 +93,9 @@ that speaks the protocol in `worker/engine-worker-common.js`:
   Each command first posts `command-start` `{ id, type, queueDurationMs }`, then
   exactly one `reply` `{ id, result }` or `{ id, error }`. `heartbeat`
   `{ nonce }` and `failure-diagnostic` bypass the queue.
+- `initialize` carries `protocol`, the page's message format (2: match
+  messages as bytes). The worker refuses any other with a refresh error, so a
+  page loaded before a release never misreads the new worker.
 - Lifecycle events, in order: `worker-online` `{ runtimeReady, runtimeVersion }`
   as soon as the script runs; during `initialize`, `initializing`,
   `release-ready` `{ releaseId }`, `runtime-ready` once the module is compiled
@@ -101,7 +104,8 @@ that speaks the protocol in `worker/engine-worker-common.js`:
   also the reply's result. A failure before `runtime-ready` is reported as a
   module failure and after it as a catalog failure. `start` posts `started`
   with the launch result, or replies with `deckRejected` for an unplayable deck.
-  Match traffic arrives as `frame` `{ matchId, payload }`, `closed`, and
+  Match traffic arrives as `frame` `{ matchId, payload }`, the payload a
+  transferred `Uint8Array`, `closed`, and
   `match-error` for a failure outside a command.
 - Files come only from the release manifest passed to `initialize`, each
   checked for size and SHA-256. The Wasm startup set lists the worker, the
@@ -157,10 +161,10 @@ Loading, once per worker:
 importScripts(runtimeUrl)                        // defines globalThis.TeaVM
 const { exports: engine } = await TeaVM.wasmGC.load(moduleBytes) // Uint8Array; no URL fetch
 engine.main([])                                  // starts the runtime; returns at once
-engine.setListener((event, data) => { ... })     // both strings
+engine.setListener((event, data) => { ... }, (matchId, bytes) => { ... })
 ```
 
-Call `main` first. The listener may be set at any time before the first
+Call `main` first. The listeners may be set at any time before the first
 command, because the engine emits events only while a command runs, so the
 adapter's order is correct and the reverse would be too.
 
@@ -179,8 +183,9 @@ under `/str/` and removes them after
 Commands. Each returns a `Promise<string>` and takes the `BrowserRuntime`
 method's arguments in the same order: `initialize(archive, destination, index,
 sha256, lazy, cardNames)`, `start(deck1, deck2, seed, matchId, gameType,
-puzzleId, puzzleText, aiTimeoutSeconds)`, `receive(payload)`,
-`receiveSilently(payload)`, `metadata(ids)`, `decklist(text, gameType, import)`,
+puzzleId, puzzleText, aiTimeoutSeconds)`, `receive(payload)` and
+`receiveSilently(payload)` with the client message as an `Int8Array` (any
+other typed array is copied one element at a time), `metadata(ids)`, `decklist(text, gameType, import)`,
 `validatePuzzle(text)`, `draft(request)`, `draftComplete(request)`,
 `sealed(request)`, `advice()`, `close()` and `memory()`. `initialize` builds an
 index itself when its `index` or `cardNames` path is empty. `aiTimeoutSeconds`
@@ -205,10 +210,10 @@ does not); it loads every card. The gate also calls `monitorCanary()`, a
 promise of the monitor hand-off report, and `stallNextAiCheck(ms)`, which makes
 the AI's next deadline check sleep that long, once.
 
-Events go through the one listener, with the same names and data as
-`BrowserCallbacks` on the JVM: `resources-installed`, `card-database-ready`,
-`catalog-ready`, `materialized-cards`, `frame` (JSON `[matchId, base64]`),
-`replay-step`, `closed`, `result`, `match-error` and `error`. One is new:
+`setListener(events, frames)` takes two listeners, as `BrowserCallbacks` on the
+JVM does. `frames(matchId, bytes)` receives each frame as a fresh `Int8Array`;
+`events(event, data)` receives the rest, both strings: `resources-installed`,
+`card-database-ready`, `catalog-ready`, `materialized-cards`, `replay-step`, `closed`, `result`, `match-error` and `error`. One is new:
 `ai-timeout` (JSON `{ "decision": kind, "seconds": limit }`), once per
 expired AI decision; see the AI limit below.
 

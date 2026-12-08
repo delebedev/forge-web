@@ -58,11 +58,11 @@ export class BrowserMatchSource implements GreFrameSource {
     this.host.send(this, bytes)
   }
 
-  receiveFrame(encoded: string): void {
+  receiveFrame(bytes: Uint8Array): void {
     if (this.retired || this.closed) {
       return
     }
-    this.delivery = this.delivery.then(() => this.deliver(encoded))
+    this.delivery = this.delivery.then(() => this.deliver(bytes))
   }
 
   flush(): Promise<void> {
@@ -88,14 +88,13 @@ export class BrowserMatchSource implements GreFrameSource {
     })
   }
 
-  private async deliver(encoded: string): Promise<void> {
+  private async deliver(bytes: Uint8Array): Promise<void> {
     if (this.retired) {
       return
     }
     let batch: GreFrameBatch = { byteLength: 0, messages: [] }
     let failure: { error: unknown; phase: GreFailurePhase } | undefined
     try {
-      const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0))
       batch.byteLength = bytes.byteLength
       const wrapper = await decodeMessage('MatchServiceToClientMessage', bytes)
       batch = {
