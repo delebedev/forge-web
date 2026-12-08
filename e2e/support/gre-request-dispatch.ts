@@ -12,7 +12,12 @@ export type ControlDispatch = (control: Locator) => Promise<boolean>
  */
 export async function clickControl(control: Locator): Promise<boolean> {
   for (;;) {
-    const element = await control.elementHandle({ timeout: 1_000 })
+    const element = await control.elementHandle({ timeout: 1_000 }).catch((error: unknown) => {
+      if (error instanceof errors.TimeoutError) {
+        return null
+      }
+      throw error
+    })
     if (!element) {
       return false
     }

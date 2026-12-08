@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import type { Locator, Page } from '@playwright/test'
+import { errors, type Locator, type Page } from '@playwright/test'
 import { passUntil } from './gre-acceptance'
 import { clickControl, requestDispatch } from './gre-request-dispatch'
 import type { ActionCompletionState } from './action-completion'
@@ -176,15 +176,18 @@ for (const retirement of [
   })
 }
 
-function fakeControl(clicks: Array<'detached' | 'ok'>) {
-  const calls = { resolved: 0, clicked: 0, disposed: 0, options: [] as unknown[] }
+function fakeControl(clicks: Array<'detached' | 'ok'>, found = Infinity) {
+  const calls = { resolved: 0, disposed: 0, options: [] as unknown[], clicks: [] as unknown[] }
   const control = {
     elementHandle: async (options: unknown) => {
       calls.resolved += 1
       calls.options.push(options)
+      if (calls.resolved > found) {
+        throw new errors.TimeoutError('locator.elementHandle: Timeout 1000ms exceeded.')
+      }
       return {
-        click: async () => {
-          calls.clicked += 1
+        click: async (clickOptions: unknown) => {
+          calls.clicks.push(clickOptions)
           if (clicks.shift() === 'detached') {
             throw new Error('elementHandle.click: Element is not attached to the DOM')
           }
@@ -203,8 +206,15 @@ test('a prompt click bounds only finding its control and finds a replaced contro
   expect(await clickControl(control)).toBe(true)
   expect(calls).toEqual({
     resolved: 2,
-    clicked: 2,
     disposed: 2,
     options: [{ timeout: 1_000 }, { timeout: 1_000 }],
+    clicks: [{ noWaitAfter: true }, { noWaitAfter: true }],
   })
+})
+
+test('a prompt control answered before its click reports the click as not handled', async () => {
+  const { control, calls } = fakeControl(['detached'], 1)
+  expect(await clickControl(control)).toBe(false)
+  expect(calls.resolved).toBe(2)
+  expect(calls.disposed).toBe(1)
 })
