@@ -97,6 +97,7 @@ function makeSmokeConfig({
   const serverLog = `/tmp/forge-web-${name}-${webPort}-${process.pid}-web.log`
   // A forced runtime never falls back, so a journey that passes ran on it (`docs/ci.md`).
   const runtime = journeyEngineRuntime()
+  const journeyBrowser = requestedEngineBrowser()
   if (suite === name) {
     assertEngineRuntimeShipped('public/browser-engine/release.json', runtime)
   }
@@ -129,10 +130,13 @@ function makeSmokeConfig({
     },
     projects: [
       {
-        name: 'chromium',
+        // `FORGE_WEB_ENGINE_BROWSER` runs the journeys in Firefox or WebKit instead; CI stays on
+        // Chromium.
+        name: journeyBrowser,
         use: {
-          browserName: 'chromium',
-          channel: 'chromium',
+          ...(journeyBrowser === 'chromium'
+            ? { browserName: 'chromium' as const, channel: 'chromium' }
+            : { browserName: journeyBrowser }),
           ...(runtime ? { storageState: engineRuntimeStorageState(origins, runtime) } : {}),
         },
       },
@@ -253,9 +257,31 @@ function engineProject(base: PlaywrightTestConfig) {
         : {}),
       viewport: { width: 1280, height: 720 },
       deviceScaleFactor: 1,
+      ...engineDevice(),
       video: process.env['BROWSER_ENGINE_VIDEO'] === '1' ? ('on' as const) : ('off' as const),
     },
   }
+}
+
+/**
+ * `FORGE_WEB_ENGINE_DEVICE=iphone|ipad` plays the engine journeys as that device: its viewport,
+ * touch and user agent, in whichever browser runs them. Phones and tablets run CheerpJ unless the
+ * runtime is forced, so pair it with `FORGE_WEB_ENGINE_RUNTIME=wasm` to try Wasm there.
+ */
+function engineDevice() {
+  const device = process.env['FORGE_WEB_ENGINE_DEVICE']
+  if (!device) {
+    return {}
+  }
+  const descriptor = { iphone: devices['iPhone 13'], ipad: devices['iPad Pro 11'] }[device]
+  if (!descriptor) {
+    throw new Error('FORGE_WEB_ENGINE_DEVICE must be iphone or ipad')
+  }
+  const { defaultBrowserType: _browser, ...use } = descriptor
+  // Firefox has no mobile emulation.
+  return process.env['FORGE_WEB_ENGINE_BROWSER'] === 'firefox'
+    ? { ...use, isMobile: undefined }
+    : use
 }
 
 const transportPort = managedPorts(
