@@ -4,7 +4,7 @@ on:
     branches:
       - main
   workflow_dispatch: null
-  # `labeled` starts a run when the lead adds ci:extended after review (see the parity job).
+  # `labeled` starts a run when the lead adds ci:extended after review (see the parity step).
   # Any other label starts a run whose jobs all skip, in its own concurrency group so it
   # cancels nothing; its gate's name is an expression, and a skipped job reports it
   # unevaluated, so that run never reports a passing `CI gate`.
@@ -253,6 +253,7 @@ jobs:
       - uses: ./.github/actions/forge-maven
       - name: Prepare pinned Forge dependencies
         run: python3 scripts/ci/ci-measure.py prepare bash -eo pipefail -c 'node scripts/dev/bootstrap.mjs --prepare-only'
+      # JVM checks run in browser-runtime-test so runtime lanes start as soon as the artifact exists.
       # The build fails without the Wasm module; `--require-wasm` also refuses a module from elsewhere.
       - name: Build browser runtime
         run: python3 scripts/ci/ci-measure.py browser-17 bash -eo pipefail -c 'bun run challenge:manifest && python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine catalogIndex cardIndex wasmModule -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process && node scripts/build/build-browser-release.mjs --require-wasm'
@@ -268,10 +269,6 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           overwrite: true
-      # The runtime lanes wait for this whole job, checks included; the build's Gradle daemon and
-      # outputs make the checks cheaper here than in a job of their own.
-      - name: Check browser runtime
-        run: python3 scripts/ci/ci-measure.py browser-17-check bash -eo pipefail -c './leyline/gradlew -p browser-engine check -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process'
       - name: Stop build JVMs
         if: always()
         timeout-minutes: 1
@@ -282,7 +279,6 @@ jobs:
         with:
           name: test-results-browser-runtime
           path: |-
-            browser-engine/build/test-results/
             test-results/ci/
           if-no-files-found: ignore
           retention-days: 1
@@ -290,13 +286,10 @@ jobs:
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
     timeout-minutes: 30
-  # On pull requests only with the ci:extended label: it takes about 11 minutes, longer than any
-  # other job, and has not yet caught a difference on a pull request. The CI gate fails a full-scope
-  # pull request without the label, so none merges without one labelled run.
-  wasm-parity:
-    name: Wasm parity (Java 17)
+  browser-runtime-test:
+    name: Browser runtime checks (Java 17)
     needs: changes
-    if: needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full' && needs.changes.outputs.run-parity == 'true'
+    if: needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -328,9 +321,15 @@ jobs:
       - uses: ./.github/actions/forge-maven
       - name: Prepare pinned Forge dependencies
         run: python3 scripts/ci/ci-measure.py prepare-test bash -eo pipefail -c 'node scripts/dev/bootstrap.mjs --prepare-only'
+      - name: Check browser runtime
+        run: python3 scripts/ci/ci-measure.py browser-17-check bash -eo pipefail -c './leyline/gradlew -p browser-engine check -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process'
       # Runtime lanes do not need this job, so they never wait for the gate; the CI gate does.
       # The gate compiles its own module (the Gradle cache usually has it) and reads the indexed catalog.
+      # On pull requests only with the ci:extended label: it takes about 11 minutes, longer than any
+      # other job, and has not yet caught a difference on a pull request. The CI gate fails a
+      # full-scope pull request without the label, so none merges without one labelled run.
       - name: Wasm parity gate
+        if: needs.changes.outputs.run-parity == 'true'
         run: python3 scripts/ci/ci-measure.py wasm-parity bash -eo pipefail -c 'python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine catalogIndex wasmParity -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process'
       - name: Stop build JVMs
         if: always()
@@ -340,15 +339,17 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-wasm-parity
+          name: test-results-browser-runtime-test
           path: |-
+            browser-engine/build/test-results/
             test-results/ci/
           if-no-files-found: ignore
           retention-days: 1
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-    timeout-minutes: 40
+    # The JVM checks, then the Wasm parity gate.
+    timeout-minutes: 50
   browser-local:
     name: Browser Local (Chromium)
     needs:
@@ -556,7 +557,7 @@ jobs:
       - ui
       - server
       - browser-runtime
-      - wasm-parity
+      - browser-runtime-test
       - runtime
       - browser-local
       - gate
@@ -620,7 +621,7 @@ jobs:
       - ui
       - server
       - browser-runtime
-      - wasm-parity
+      - browser-runtime-test
       - runtime
       - browser-local
     if: ${{ !cancelled() && needs.changes.result != 'skipped' }}

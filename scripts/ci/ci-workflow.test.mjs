@@ -263,9 +263,10 @@ test('browser OS packages install only when the image lacks a library, never for
   }
 })
 
-test('runtime lanes start from the built artifact, after the JVM checks in the same job', () => {
-  const steps = workflow.jobs['browser-runtime'].steps
-  const build = steps.find((step) => step.name === 'Build browser runtime').run
+test('runtime lanes start from the built artifact while JVM checks run beside them', () => {
+  const build = workflow.jobs['browser-runtime'].steps.find(
+    (step) => step.name === 'Build browser runtime',
+  ).run
   assert.doesNotMatch(build, /gradlew[^&]* check /)
   assert.match(build, /catalogIndex cardIndex wasmModule /)
   assert.doesNotMatch(build, /browserDistribution/)
@@ -276,17 +277,16 @@ test('runtime lanes start from the built artifact, after the JVM checks in the s
   assert.match(scripts['release:build'], /^bun run browser:inputs && bun run engine:wasm && /)
   assert.match(scripts['release:build'], /build-browser-release\.mjs --require-wasm/)
   assert.match(scripts['engine:wasm'], /gradlew -p browser-engine wasmModule /)
-  const check = steps.findIndex((step) => step.name === 'Check browser runtime')
-  assert.match(steps[check].run, /gradlew -p browser-engine check /)
+  const checks = workflow.jobs['browser-runtime-test']
+  const run = checks.steps.find((step) => step.name === 'Check browser runtime').run
+  assert.match(run, /gradlew -p browser-engine check /)
   // Browser tests use the shipped distribution's pruned classpath.
-  assert.match(steps[check].run, /-PbrowserPrune=true/)
+  assert.match(run, /-PbrowserPrune=true/)
   assert.match(build, /-PbrowserPrune=true/)
-  const results = steps.find((step) => step.with?.name === 'test-results-browser-runtime')
-  assert.ok(results.with.path.split('\n').includes('browser-engine/build/test-results/'))
-  assert.ok(!workflow.jobs.runtime.needs.includes('wasm-parity'))
-  for (const job of ['browser-runtime', 'wasm-parity']) {
-    assert.ok(workflow.jobs.gate.needs.includes(job))
-    assert.ok(workflow.jobs.report.needs.includes(job))
+  assert.ok(!workflow.jobs.runtime.needs.includes('browser-runtime-test'))
+  assert.ok(workflow.jobs.gate.needs.includes('browser-runtime-test'))
+  assert.ok(workflow.jobs.report.needs.includes('browser-runtime-test'))
+  for (const job of ['browser-runtime', 'browser-runtime-test']) {
     const gradle = workflow.jobs[job].steps.find(
       (step) => step.uses === 'gradle/actions/setup-gradle@v4',
     )
@@ -295,12 +295,11 @@ test('runtime lanes start from the built artifact, after the JVM checks in the s
 })
 
 test('the Wasm parity gate runs beside the runtime lanes and gates the run', () => {
-  const steps = workflow.jobs['wasm-parity'].steps
+  const steps = workflow.jobs['browser-runtime-test'].steps
   const gate = steps.findIndex((step) => step.name === 'Wasm parity gate')
   // The gate reads the indexed catalog, as the release does.
   assert.match(steps[gate].run, /gradlew -p browser-engine catalogIndex wasmParity /)
   assert.match(steps[gate].run, /-PbrowserPrune=true/)
-  assert.ok(steps.every((step) => step.name !== 'Check browser runtime'))
   // The module needs a Node that validates WasmGC with exnref, on the PATH before the first Gradle daemon starts.
   const nodes = steps.filter((step) => step.uses === 'actions/setup-node@v4')
   assert.deepEqual(
@@ -309,7 +308,7 @@ test('the Wasm parity gate runs beside the runtime lanes and gates the run', () 
   )
   assert.ok(steps.indexOf(nodes[0]) < steps.findIndex((step) => /gradlew/.test(step.run ?? '')))
   // Browser Local never waits for the gate either (the runtime lanes and the CI gate are checked above).
-  assert.ok(!workflow.jobs['browser-local'].needs.includes('wasm-parity'))
+  assert.ok(!workflow.jobs['browser-local'].needs.includes('browser-runtime-test'))
 })
 
 test('pull requests run the parity gate only with ci:extended, and other labels touch nothing', () => {
@@ -336,7 +335,15 @@ test('pull requests run the parity gate only with ci:extended, and other labels 
     workflow.jobs.changes.outputs['run-parity'],
     "${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:extended') }}",
   )
-  assert.match(workflow.jobs['wasm-parity'].if, /needs\.changes\.outputs\.run-parity == 'true'$/)
+  // The job and its JVM checks run on every push; only the parity step needs the label.
+  const parity = workflow.jobs['browser-runtime-test'].steps.find(
+    (step) => step.name === 'Wasm parity gate',
+  )
+  assert.equal(parity.if, "needs.changes.outputs.run-parity == 'true'")
+  assert.equal(
+    workflow.jobs['browser-runtime-test'].if,
+    "needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full'",
+  )
   const verify = workflow.jobs.gate.steps.find((step) => step.id === 'verify')
   assert.equal(verify.env.RUN_PARITY, '${{ needs.changes.outputs.run-parity }}')
   assert.match(verify.with.script, /process\.env\.RUN_PARITY === 'true'\)/)

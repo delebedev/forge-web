@@ -28,7 +28,7 @@ export function assertGate(needs, reused, scope, breadth, parity = true) {
     ui: reused ? 'skipped' : 'success',
     server: built ? 'success' : 'skipped',
     'browser-runtime': built ? 'success' : 'skipped',
-    'wasm-parity': built && parity ? 'success' : 'skipped',
+    'browser-runtime-test': built ? 'success' : 'skipped',
     runtime: built ? 'success' : 'skipped',
     'browser-local': built ? 'success' : 'skipped',
   }

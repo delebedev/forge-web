@@ -75,9 +75,15 @@ test('partial, stale, missing and foreign receipts cannot authorize reuse', () =
 
 test('gate rejects failures and unintended skips including Browser Local', () => {
   const needs = Object.fromEntries(
-    ['changes', 'ui', 'server', 'browser-runtime', 'wasm-parity', 'runtime', 'browser-local'].map(
-      (job) => [job, { result: 'success' }],
-    ),
+    [
+      'changes',
+      'ui',
+      'server',
+      'browser-runtime',
+      'browser-runtime-test',
+      'runtime',
+      'browser-local',
+    ].map((job) => [job, { result: 'success' }]),
   )
   assertGate(needs, false, 'full', 'full')
   assertGate(needs, false, 'full', 'pr')
@@ -104,7 +110,8 @@ test('gate fails a full-scope pull request without the parity label and names th
       { result: 'success' },
     ]),
   )
-  const unlabelled = { ...needs, 'wasm-parity': { result: 'skipped' } }
+  // The job runs the JVM checks on every push; only its parity step needs the label.
+  const unlabelled = { ...needs, 'browser-runtime-test': { result: 'success' } }
   assert.throws(
     () => assertGate(unlabelled, false, 'full', 'pr', false),
     /^Error: Wasm parity gate not run: add the ci:extended label/,
@@ -114,13 +121,7 @@ test('gate fails a full-scope pull request without the parity label and names th
     () => assertGate({ ...unlabelled, runtime: { result: 'failure' } }, false, 'full', 'pr', false),
     /runtime: expected success, got failure/,
   )
-  // A parity job that ran without the label means the classifier and the job disagree.
-  assert.throws(
-    () =>
-      assertGate({ ...needs, 'wasm-parity': { result: 'success' } }, false, 'full', 'pr', false),
-    /wasm-parity: expected skipped/,
-  )
-  assertGate({ ...needs, 'wasm-parity': { result: 'success' } }, false, 'full', 'pr', true)
+  assertGate(unlabelled, false, 'full', 'pr', true)
   // Light scope never builds the runtime, so it needs no label.
   const light = Object.fromEntries(
     Object.keys(unlabelled).map((job) => [
