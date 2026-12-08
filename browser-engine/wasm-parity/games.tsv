@@ -12,6 +12,8 @@
 # puzzle-crowded-attack: the AI decides one attack over two crowded boards. The module yields inside that decision
 # only at Forge's AI deadline checks (Shim.aiCheck), so the row holds it to 2000 ms without yielding, its sixth
 # column; it holds the loop 0.1 to 0.4 s with that yield and about 4 s without it.
+# late-ai: a puzzle the module replays with its first AI decision held 16 s, past Leyline's 15 s priority wait, so
+# the AI answers after the player's receive has returned; its updates must still reach the page, frame for frame.
 # An optional sixth column sets a row's event-loop limit in ms (default 10000).
 # Games run in this order in one engine on each side, so a game may depend on the ones before it.
 allies-vs-lifegain	1000	25-12-20-5-color-allies-jacob-goudie-793478.txt	ANB Lifegain.txt	ai-vs-ai
@@ -44,3 +46,4 @@ ai-limit-grizzly-bears	7	../../../browser-engine/wasm-parity/grizzly-bears.txt	.
 puzzle-phyrexian-tower	3003	../puzzles/phyrexian-tower-sacrifice-mana.pzl	-	puzzle
 puzzle-leeches	3004	../../../browser-engine/wasm-parity/leeches-poison.pzl	-	puzzle
 puzzle-crowded-attack	3005	../../../browser-engine/wasm-parity/crowded-attack.pzl	-	puzzle	2000
+late-ai-attack	3006	../../../browser-engine/wasm-parity/late-ai.pzl	-	late-ai

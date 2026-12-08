@@ -21,6 +21,8 @@ export interface WasmEngine {
   removeFile(path: string): void
   failureDiagnostic(): string
   semanticsCanary(): string
+  monitorCanary(): Promise<string>
+  stallNextAiCheck(ms: number): void
   initializeWithCardNames(
     archive: string,
     destination: string,

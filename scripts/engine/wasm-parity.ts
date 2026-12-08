@@ -25,6 +25,8 @@ mkdirSync(out, { recursive: true })
 const AI_LIMIT_SECONDS = 600
 const LOW_AI_LIMIT_SECONDS = 1
 const FRAMES_AFTER_AI_TIMEOUT = 20
+// A late-ai row holds its first AI decision this long: past Leyline's 15 s priority wait (WasmParity.kt, LATE_AI).
+const LATE_AI_MS = 16_000
 // The host fails a match after 60 s without a heartbeat answer (HEARTBEAT_TIMEOUT_MS in browser-engine.ts) and
 // sends one every 10 s; the gate holds the module to one heartbeat interval, a margin under that timeout.
 const MAX_BUSY_MS = 10_000
@@ -102,7 +104,11 @@ for (const game of games) {
     // An ai-limit row is an AI-vs-AI game at a one-second limit, played on its own: it must report an
     // ai-timeout and play on.
     const aiLimit = game.gameType === 'ai-limit'
-    const puzzle = game.gameType === 'puzzle' || startOnly
+    const lateAi = game.gameType === 'late-ai'
+    const puzzle = game.gameType === 'puzzle' || lateAi || startOnly
+    if (lateAi) {
+      node.engine.stallNextAiCheck(LATE_AI_MS)
+    }
     const run = await playGame(node, {
       deck1: puzzle ? '' : readFileSync(path.join(values.decks!, game.deck1), 'utf8'),
       deck2: puzzle ? '' : readFileSync(path.join(values.decks!, game.deck2), 'utf8'),
@@ -110,17 +116,21 @@ for (const game of games) {
       puzzleText: puzzle ? readFileSync(path.join(values.decks!, game.deck1), 'utf8') : '',
       seed: game.seed,
       matchId: `parity-${game.name}`,
-      gameType: startOnly
-        ? 'puzzle'
-        : aiLimit
-          ? 'ai-vs-ai'
-          : (game.gameType as 'ai-vs-ai' | 'constructed' | 'puzzle'),
+      gameType:
+        startOnly || lateAi
+          ? 'puzzle'
+          : aiLimit
+            ? 'ai-vs-ai'
+            : (game.gameType as 'ai-vs-ai' | 'constructed' | 'puzzle'),
       ...(startOnly ? { untilFrames: jvmFrames(game.name) } : {}),
       ...(aiLimit ? { framesAfterAiTimeout: FRAMES_AFTER_AI_TIMEOUT } : {}),
       inputs,
       aiTimeoutSeconds: aiLimit ? LOW_AI_LIMIT_SECONDS : AI_LIMIT_SECONDS,
-      stallMs: startOnly ? 30_000 : 600_000,
+      stallMs: startOnly ? 30_000 : lateAi ? LATE_AI_MS + 30_000 : 600_000,
     })
+    if (lateAi) {
+      node.engine.stallNextAiCheck(0)
+    }
     frames = run.frames
     totalMs += run.ms
     if (aiLimit) {
@@ -200,6 +210,7 @@ console.log(`wasm limited: ${(performance.now() - limitedStarted).toFixed(0)} ms
 
 // After the games: the canary loads every card to fold their names.
 writeFileSync(path.join(out, 'canary.txt'), node.engine.semanticsCanary())
+writeFileSync(path.join(out, 'monitor.txt'), await node.engine.monitorCanary())
 console.log(`wasm: ${games.length} games in ${(totalMs / 1000).toFixed(1)} s of play`)
 console.log(
   `wasm: longest stretch without yielding ${longestBusy.ms.toFixed(0)} ms, in ${longestBusy.game}`,

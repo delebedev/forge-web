@@ -14,7 +14,8 @@ import org.teavm.jso.core.JSString;
 
 /**
  * The WasmGC module's exports: the CheerpJ facade's methods, each returning a promise, plus file and listener
- * plumbing, and the parity gate's {@code semanticsCanary}. See browser-engine/README.md, "Wasm module interface".
+ * plumbing, and the parity gate's {@code semanticsCanary}, {@code monitorCanary} and {@code stallNextAiCheck}.
+ * See browser-engine/README.md, "Wasm module interface".
  */
 public final class WasmEngine {
     private WasmEngine() {}
@@ -83,6 +84,18 @@ public final class WasmEngine {
     @JSExport
     public static String semanticsCanary() {
         return forge.web.browser.runtime.SemanticsCanary.report();
+    }
+
+    /** Monitor hand-off between threads as this module implements it; the parity gate compares it with the JVM's. */
+    @JSExport
+    public static JSPromise<JSString> monitorCanary() {
+        return async(forge.web.browser.runtime.MonitorCanary::report);
+    }
+
+    /** For the parity gate's late-ai row: the AI's next deadline check sleeps this long, once. */
+    @JSExport
+    public static void stallNextAiCheck(int ms) {
+        forge.web.wasm.shim.Shim.stallNextAiCheck(ms);
     }
 
     @JSExport

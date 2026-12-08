@@ -2,6 +2,7 @@ package forge.web.wasm.parity
 
 import forge.web.browser.runtime.BrowserCallbacks
 import forge.web.browser.runtime.BrowserRuntime
+import forge.web.browser.runtime.MonitorCanary
 import forge.web.browser.runtime.SemanticsCanary
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -40,6 +41,7 @@ import kotlin.system.exitProcess
  * Files per game: `<name>.frames` (one base64 frame per line) and `<name>.inputs` (`afterFrames<TAB>base64`).
  * The Wasm side adds `<name>.outcome` (`completed`, or what went wrong, then any `ai-timeout` events).
  * For an [AI_LIMIT] row both sides also write `<name>.timeouts`, one `ai-timeout` payload per line.
+ * Both sides also write `canary.txt` ([SemanticsCanary]), `monitor.txt` ([MonitorCanary]) and `limited.txt`.
  */
 fun main(args: Array<String>) {
     when (args.firstOrNull()) {
@@ -66,7 +68,7 @@ fun readGames(file: File): List<ParityGame> =
         .filter { it.isNotEmpty() && !it.startsWith("#") }
         .map { line ->
             val (name, seed, deck1, deck2, type) = line.split('\t')
-            require(type in setOf("ai-vs-ai", "constructed", "puzzle", PUZZLE_START, AI_LIMIT)) { "unknown game type in $line" }
+            require(type in setOf("ai-vs-ai", "constructed", "puzzle", PUZZLE_START, AI_LIMIT, LATE_AI)) { "unknown game type in $line" }
             ParityGame(name, seed.toInt(), deck1, deck2, type)
         }
 
@@ -92,6 +94,13 @@ private val UNORDERED_PUZZLES = setOf("room-surgical-suite.pzl")
  */
 const val AI_LIMIT = "ai-limit"
 const val LOW_AI_LIMIT_SECONDS = 1
+
+/**
+ * A puzzle the JVM records as usual. The module replays it with its first AI decision held longer than Leyline's
+ * 15 s priority wait, so the player's receive returns before the AI has answered and every later update reaches
+ * the page from Leyline's delivery thread. The frames must still match.
+ */
+const val LATE_AI = "late-ai"
 
 /** How many frames a side must play after its first `ai-timeout` in an [AI_LIMIT] game. */
 const val FRAMES_AFTER_AI_TIMEOUT = 20
@@ -142,14 +151,14 @@ private fun record(
         // A puzzle row names its .pzl file (relative to the decks directory) in the first deck column.
         val startOnly = game.gameType == PUZZLE_START
         val aiLimit = game.gameType == AI_LIMIT
-        val puzzle = game.gameType == "puzzle" || startOnly
+        val puzzle = game.gameType == "puzzle" || game.gameType == LATE_AI || startOnly
         val response =
             BrowserRuntime.startWithAiLimit(
                 if (puzzle) "" else File(decks, game.deck1).readText(),
                 if (puzzle) "" else File(decks, game.deck2).readText(),
                 game.seed,
                 matchId,
-                if (startOnly) {
+                if (startOnly || game.gameType == LATE_AI) {
                     "puzzle"
                 } else if (aiLimit) {
                     "ai-vs-ai"
@@ -211,6 +220,7 @@ private fun record(
     println("jvm limited: ${System.currentTimeMillis() - started} ms")
     // After the games: the canary loads every card to fold their names.
     File(out, "canary.txt").writeText(SemanticsCanary.report())
+    File(out, "monitor.txt").writeText(MonitorCanary.report())
 }
 
 // Must match wasm-parity.ts: each puzzle's validation, one sealed pool and one whole draft, picking each pack's first card.
@@ -402,6 +412,14 @@ private fun compare(
     } else {
         same = false
         println("canary: differs\n--- jvm\n$jvmCanary--- wasm\n$wasmCanary")
+    }
+    val jvmMonitor = File(jvm, "monitor.txt").readText()
+    val wasmMonitor = File(wasm, "monitor.txt").takeIf { it.exists() }?.readText() ?: ""
+    if (jvmMonitor == wasmMonitor) {
+        println("monitor: identical\n${jvmMonitor.trimEnd()}")
+    } else {
+        same = false
+        println("monitor: differs\n--- jvm\n$jvmMonitor--- wasm\n$wasmMonitor")
     }
     val jvmLimited = File(jvm, "limited.txt").readText()
     val wasmLimited = File(wasm, "limited.txt").takeIf { it.exists() }?.readText() ?: ""
