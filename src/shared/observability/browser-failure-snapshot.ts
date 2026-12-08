@@ -43,43 +43,20 @@ export type InitializationObservation = {
     started: number
     completed: number
     firstFailure?: { path: string; kind: string; status?: number; workerElapsedMs: number }
-    completedHosted: { path: string; status?: number; workerStartMs: number; durationMs: number }[]
-    truncated: boolean
   }
 }
 
 /** Initialization marks in order. */
 export const INITIALIZATION_STAGES = ['initializing', 'facade-ready']
-const MAX_HOSTED_RESOURCES = 8
 
-/** Only product asset paths and the selected hosted runtime, never arbitrary URLs. */
-function resourcePath(value: unknown, hosted: boolean): string | undefined {
-  if (typeof value !== 'string' || value.length > 2048) {
-    return
-  }
-  try {
-    const url = new URL(
-      value,
-      hosted ? 'https://cjrtnc.leaningtech.com/' : 'https://assets.invalid/',
-    )
-    if (
-      hosted
-        ? url.origin !== 'https://cjrtnc.leaningtech.com'
-        : url.origin !== 'https://assets.invalid'
-    ) {
-      return
-    }
-    const path = url.pathname
-    if (path.length > 240 || !/^\/[a-zA-Z0-9_./-]+$/.test(path)) {
-      return
-    }
-    if (hosted ? !path.startsWith('/4.3/') : !/^\/(web|lib|catalog|wasm)\//.test(path)) {
-      return
-    }
-    return path
-  } catch {
-    return
-  }
+/** Only release asset paths, never arbitrary URLs. */
+function resourcePath(value: unknown): string | undefined {
+  return typeof value === 'string' &&
+    value.length <= 240 &&
+    /^\/(web|catalog|wasm)\/[a-zA-Z0-9_./-]+$/.test(value) &&
+    !value.split('/').includes('..')
+    ? value
+    : undefined
 }
 
 function initializationObservation(value: unknown): InitializationObservation | undefined {
@@ -125,37 +102,13 @@ function initializationObservation(value: unknown): InitializationObservation | 
   }
   const resources = value['resources']
   if (record(resources)) {
-    const rows = Array.isArray(resources['completedHosted']) ? resources['completedHosted'] : []
     result.resources = {
       started: integer(resources['started']) ?? 0,
       completed: integer(resources['completed']) ?? 0,
-      completedHosted: rows
-        .slice(0, MAX_HOSTED_RESOURCES)
-        .filter(record)
-        .flatMap((row) => {
-          const path = resourcePath(row['path'], true)
-          if (
-            !path ||
-            integer(row['workerStartMs']) === undefined ||
-            integer(row['durationMs']) === undefined
-          ) {
-            return []
-          }
-          const status = integer(row['status'])
-          return [
-            {
-              path,
-              status: status && status >= 100 && status <= 599 ? status : undefined,
-              workerStartMs: row['workerStartMs'] as number,
-              durationMs: row['durationMs'] as number,
-            },
-          ]
-        }),
-      truncated: resources['truncated'] === true || rows.length > MAX_HOSTED_RESOURCES,
     }
     const failure = resources['firstFailure']
     if (record(failure)) {
-      const path = resourcePath(failure['path'], false)
+      const path = resourcePath(failure['path'])
       if (path && integer(failure['workerElapsedMs']) !== undefined) {
         const status = integer(failure['status'])
         result.resources.firstFailure = {
@@ -279,7 +232,6 @@ export function sanitizeBrowserFailureSnapshot(value: unknown): BrowserFailureSn
       'worker-error',
       'message-error',
       'post-message',
-      'download-stalled',
       'engine-error',
       'unexpected',
       'replay-error',

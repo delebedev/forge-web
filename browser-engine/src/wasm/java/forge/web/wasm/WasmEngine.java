@@ -1,5 +1,6 @@
 package forge.web.wasm;
 
+import forge.web.browser.runtime.BrowserCallbacks;
 import forge.web.browser.runtime.BrowserRuntime;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -31,10 +32,11 @@ public final class WasmEngine {
     public static void main(String[] args) {
         // The JS engine owns the heap; TeaVM's Runtime figures are constants.
         BrowserRuntime.heapMeasurable = false;
+        BrowserCallbacks.listen(WasmEngine::emit);
     }
 
-    /** Called by the Wasm build's BrowserCallbacks. Frames yield (Shim.yieldToEventLoop) so the worker answers heartbeats. */
-    public static void emit(String event, String data) {
+    /** Every engine event. Frames yield (Shim.yieldToEventLoop) so the worker answers heartbeats. */
+    private static void emit(String event, String data) {
         Listener target = listener;
         if (target != null) {
             target.accept(event, data);
@@ -108,26 +110,16 @@ public final class WasmEngine {
     }
 
     @JSExport
-    public static JSPromise<JSString> initialize(String archive, String destination) {
-        return async(() -> BrowserRuntime.initialize(archive, destination));
-    }
-
-    @JSExport
-    public static JSPromise<JSString> initializeIndexed(String archive, String destination, String index, String sha256, boolean lazy) {
-        return async(() -> BrowserRuntime.initializeIndexed(archive, destination, index, sha256, lazy));
-    }
-
-    @JSExport
-    public static JSPromise<JSString> initializeWithCardNames(
+    public static JSPromise<JSString> initialize(
             String archive, String destination, String index, String sha256, boolean lazy, String cardNames) {
-        return async(() -> BrowserRuntime.initializeWithCardNames(archive, destination, index, sha256, lazy, cardNames));
+        return async(() -> BrowserRuntime.initialize(archive, destination, index, sha256, lazy, cardNames));
     }
 
     @JSExport
     public static JSPromise<JSString> start(
             String deck1, String deck2, int seed, String matchId, String gameType, String puzzleId, String puzzleText,
             int aiTimeoutSeconds) {
-        return async(() -> BrowserRuntime.startWithAiLimit(deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText, aiTimeoutSeconds));
+        return async(() -> BrowserRuntime.start(deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText, aiTimeoutSeconds));
     }
 
     @JSExport

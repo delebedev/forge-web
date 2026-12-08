@@ -417,7 +417,7 @@ it('retires streaming before failure upload when the engine is already disposed'
   }
 })
 
-it('names the failed command, its exception and hosted runtime request on the failure event', async () => {
+it('names the failed command and its exception on the failure event', async () => {
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
   const session = sessionStore(null)
@@ -442,8 +442,6 @@ it('names the failed command, its exception and hosted runtime request on the fa
         operation: 'initialize',
         kind: 'command-error',
         lastStage: 'engine-ready',
-        runtimeFetchPath: '/4.3/jdk/rt.jar',
-        runtimeFetchStatus: 0,
       }),
     )
 
@@ -456,13 +454,11 @@ it('names the failed command, its exception and hosted runtime request on the fa
         kind: 'command-error',
         lastStage: 'engine-ready',
         exception: 'TypeError',
-        runtimeFetchPath: '/4.3/jdk/rt.jar',
-        runtimeFetchStatus: 0,
       }),
     )
     expect(reportFailure.mock.calls[0]?.[1]).toMatchObject({
       operation: 'initialize',
-      runtimeFetchPath: '/4.3/jdk/rt.jar',
+      kind: 'command-error',
     })
   } finally {
     session.clear()

@@ -206,9 +206,9 @@ the browser, OS and device.
 
 A failed start restarts once on a fresh worker and module before the player
 sees the stopped panel; meanwhile the progress panel is headed "Starting again".
-A slow download does not restart: a `download-stalled` kind, a `ceiling`
-deadline, or an `idle` deadline before `runtime-ready` goes straight to the
-panel, since a restart downloads again from zero. The first failure sends
+A slow download does not restart: a `ceiling` deadline, or an `idle` deadline
+before `runtime-ready`, goes straight to the panel, since a restart downloads
+again from zero. The first failure sends
 `auto-retry` with the same failure fields as `failed`, not `failed`, and its own
 error report. The restart keeps the attempt and match ids; every
 `browser-lifecycle` event it sends, `board-ready` and `cancelled` included,
@@ -322,8 +322,9 @@ worker-relative time and numeric input type/state/response IDs. The latest deliv
 keeps numeric type/state/message IDs and arrival time. No diagnostic events are
 uploaded during healthy play.
 
-Before retiring a failed worker, the host requests one JVM snapshot through a parked native-promise listener outside the
-serialized command queue and waits at most one second. It includes receive
+Before retiring a failed worker, the host asks the worker for one engine snapshot, which it
+reads from the module's synchronous `failureDiagnostic()` outside the serialized command
+queue, and waits at most one second. It includes receive
 elapsed time, explicit lock/action/horizon/coordinator/delivery phase markers,
 time in the current phase and JVM heap totals. Thread introspection is not used
 because the browser runtime cannot provide reliable stacks or thread states.

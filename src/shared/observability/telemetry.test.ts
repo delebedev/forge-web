@@ -279,9 +279,6 @@ test('browser lifecycle carries bounded failure provenance', () => {
       timerLatenessMs: 2,
       heartbeatState: 'responsive',
       exception: 'TypeError',
-      stalledPath: '/4.3/jdk/rt.jar',
-      runtimeFetchPath: '/4.3/jdk/lib.jar',
-      runtimeFetchStatus: 0,
       recoveryReason: 'decision-differs',
     },
   )
@@ -297,9 +294,6 @@ test('browser lifecycle carries bounded failure provenance', () => {
     command_timer_lateness_ms: 2,
     heartbeat_state: 'responsive',
     exception: 'TypeError',
-    stalled_path: '/4.3/jdk/rt.jar',
-    runtime_fetch_path: '/4.3/jdk/lib.jar',
-    runtime_fetch_status: 0,
     recovery_reason: 'decision-differs',
   })
 })

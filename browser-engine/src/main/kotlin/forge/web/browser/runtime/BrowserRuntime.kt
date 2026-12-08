@@ -64,14 +64,7 @@ object BrowserRuntime {
     private fun emit(
         event: String,
         data: String,
-    ) {
-        try {
-            BrowserCallbacks.emit(event, data)
-        } catch (_: LinkageError) {
-            // UnsatisfiedLinkError on hosts without the browser natives. The Wasm class library has only its superclass.
-            println("$event $data")
-        }
-    }
+    ) = BrowserCallbacks.emit(event, data)
 
     private inline fun guarded(block: () -> String): String =
         try {
@@ -81,35 +74,18 @@ object BrowserRuntime {
             ""
         }
 
+    /**
+     * Installs the catalog archive into [destination] and opens the card repository. [index] is the identity index
+     * checked against [resourceSha256] and [cardNames] the card-name index; an empty path builds the one without it.
+     */
     @JvmStatic
     fun initialize(
         archive: String,
         destination: String,
-    ): String =
-        guarded {
-            initializeCatalog(archive, destination, null, "", false)
-        }
-
-    @JvmStatic
-    fun initializeIndexed(
-        archive: String,
-        destination: String,
-        index: String,
-        resourceSha256: String,
-        lazy: Boolean,
-    ): String =
-        guarded {
-            initializeCatalog(archive, destination, index, resourceSha256, lazy)
-        }
-
-    @JvmStatic
-    fun initializeWithCardNames(
-        archive: String,
-        destination: String,
-        index: String,
-        resourceSha256: String,
-        lazy: Boolean,
-        cardNames: String,
+        index: String = "",
+        resourceSha256: String = "",
+        lazy: Boolean = false,
+        cardNames: String = "",
     ): String =
         guarded {
             initializeCatalog(archive, destination, index, resourceSha256, lazy, cardNames)
@@ -118,10 +94,10 @@ object BrowserRuntime {
     private fun initializeCatalog(
         archive: String,
         destination: String,
-        index: String?,
+        index: String,
         resourceSha256: String,
         lazy: Boolean,
-        cardNames: String? = null,
+        cardNames: String,
     ): String {
         root = File(destination)
         val base = root.toPath().toAbsolutePath().normalize()
@@ -141,36 +117,21 @@ object BrowserRuntime {
                 }
             }
         }
-        if (cardNames != null) {
+        if (cardNames.isNotEmpty()) {
             File(cardNames).copyTo(File(root, "res/cardsfolder/cardsfolder.index"), overwrite = true)
         }
         emit("resources-installed", files.toString())
         System.setProperty("leyline.res.dir", File(root, "res").absolutePath)
         CatalogLoad.load(lazy)
         emit("card-database-ready", StaticData.instance().commonCards.uniqueCards.size.toString())
-        cards = if (index == null) ForgeCardRepository.open() else ForgeCardRepository.open(File(index).toPath(), resourceSha256)
+        cards = if (index.isEmpty()) ForgeCardRepository.open() else ForgeCardRepository.open(File(index).toPath(), resourceSha256)
         emit("catalog-ready", cards!!.findAllGrpIds().size.toString())
-        BrowserDiagnostics.arm()
         return cards!!.catalogVersion
     }
 
+    /** Launches a match; [aiTimeoutSeconds] is the AI's time limit per decision, 0 for Forge's default. */
     @JvmStatic
     fun start(
-        deck1: String,
-        deck2: String,
-        seed: Int,
-        matchId: String,
-        gameType: String,
-        puzzleId: String,
-        puzzleText: String,
-    ): String = startWithAiLimit(deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText, 0)
-
-    /**
-     * As [start], with the AI's time limit per decision in seconds; 0 keeps Forge's default.
-     * A separate name, so the module's export names stay one per method.
-     */
-    @JvmStatic
-    fun startWithAiLimit(
         deck1: String,
         deck2: String,
         seed: Int,

@@ -1,5 +1,6 @@
+import { MAX_HOST_TIMER_LATENESS_MS } from './browser-command-tracker'
+
 const DEFAULT_TIMEOUT_MS = 180_000
-const MAX_HOST_TIMER_LATENESS_MS = 30_000
 
 export type BrowserProgressSnapshot = {
   matchId: string

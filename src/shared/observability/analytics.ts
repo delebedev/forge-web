@@ -87,7 +87,6 @@ export type BrowserFailureKind =
   | 'engine-error'
   | 'timeout'
   | 'post-message'
-  | 'download-stalled'
   | 'closed'
   | 'replay-error'
   | 'unexpected'
@@ -125,12 +124,6 @@ export type BrowserFailureDiagnostic = {
   heartbeatState?: 'not-started' | 'pending' | 'responsive'
   /** Bytes the worker had downloaded when a start failed. */
   downloadedBytes?: number
-  /** Hosted runtime path of a download that stopped sending bytes. */
-  stalledPath?: string
-  /** Hosted runtime path of the failed command's last failed request. */
-  runtimeFetchPath?: string
-  /** HTTP status of that request; 0 when it produced no response. */
-  runtimeFetchStatus?: number
   /** AI decisions the engine cut off at its time limit in the failed match. */
   aiTimeouts?: number
   /** Why a recovery replay failed, for `operation: 'recovery'`. */
@@ -216,9 +209,6 @@ export function trackBrowserLifecycle(
     heartbeatState?: BrowserFailureDiagnostic['heartbeatState']
     downloadedBytes?: number
     exception?: string
-    stalledPath?: string
-    runtimeFetchPath?: string
-    runtimeFetchStatus?: number
     aiTimeouts?: number
     /** The startup step a failed start reached; absent when the failure came after the start. */
     failedStage?: 'worker-load' | 'manifest' | 'module-compile' | 'catalog-init'
@@ -246,11 +236,6 @@ export function trackBrowserLifecycle(
       : {}),
     ...(detail.heartbeatState ? { heartbeat_state: detail.heartbeatState } : {}),
     ...(detail.exception ? { exception: detail.exception } : {}),
-    ...(detail.stalledPath ? { stalled_path: detail.stalledPath } : {}),
-    ...(detail.runtimeFetchPath ? { runtime_fetch_path: detail.runtimeFetchPath } : {}),
-    ...(detail.runtimeFetchStatus != null
-      ? { runtime_fetch_status: detail.runtimeFetchStatus }
-      : {}),
     ...(detail.aiTimeouts != null ? { ai_timeouts: detail.aiTimeouts } : {}),
     ...(detail.failedStage ? { failed_stage: detail.failedStage } : {}),
     ...(detail.recoveryReason ? { recovery_reason: detail.recoveryReason } : {}),

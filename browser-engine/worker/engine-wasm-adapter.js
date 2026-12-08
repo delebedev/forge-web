@@ -5,7 +5,7 @@
 // `TeaVM.wasmGC.load(bytes)` loads the module from its uncompressed bytes, rejecting a module
 // the browser cannot compile. Its exports: `main([])`, called once to start the runtime;
 // `setListener((event, data) => ...)`, both strings, with the engine's event names
-// (`error`, `frame`, `closed`, `failure-diagnostic`, `ai-timeout`, ...); synchronous `addFile(path, bytes)`, with the bytes as a string of one char per
+// (`error`, `frame`, `closed`, `ai-timeout`, ...); synchronous `addFile(path, bytes)`, with the bytes as a string of one char per
 // byte, `removeFile(path)` and `failureDiagnostic()`, which answers the snapshot JSON; and one
 // export per facade command, with the facade's arguments, answering a promise of a string: `""`
 // for a failure it has reported as `error`. `start` takes a trailing `aiTimeoutSeconds`, 0 for
@@ -21,8 +21,6 @@
 const WASM_BOOLEAN_COMMANDS = new Set(['receive', 'receiveSilently', 'close'])
 const WASM_COMMANDS = [
   'initialize',
-  'initializeIndexed',
-  'initializeWithCardNames',
   'start',
   'receive',
   'receiveSilently',
@@ -81,8 +79,5 @@ async function instantiateEngine(moduleBytes, emit) {
         : result
     }
   }
-  // `start` always takes the AI limit; 0 keeps Forge's default.
-  const start = facade.start
-  facade.start = (...args) => start(...args.slice(0, 7), args[7] ?? 0)
   return facade
 }
