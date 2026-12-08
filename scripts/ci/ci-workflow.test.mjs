@@ -345,7 +345,7 @@ test('a published release builds with the Wasm share from the repository variabl
     for (const share of ['', '101', '-1', '30%', '030', 'all', '3 0']) {
       assert.notEqual(run(share), 0, share)
     }
-    assert.match(readFileSync(summary, 'utf8'), /Wasm share: 30% of desktop browsers/)
+    assert.match(readFileSync(summary, 'utf8'), /Wasm share: 30% of browsers/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

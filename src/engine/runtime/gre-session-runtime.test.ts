@@ -92,8 +92,8 @@ it('starts the match on CheerpJ after a Wasm start failure and reports only the 
     })
     // Each worker start reports its runtime and why, with the attempt's context.
     expect(selected.mock.calls.map(([data]) => data)).toEqual([
-      { runtime: 'wasm', reason: 'rollout', wasmShare: 100 },
-      { runtime: 'cheerpj', reason: 'fallback', wasmShare: 100 },
+      { runtime: 'wasm', reason: 'rollout', wasmShare: 100, device: 'desktop' },
+      { runtime: 'cheerpj', reason: 'fallback', wasmShare: 100, device: 'desktop' },
     ])
     expect(selected.mock.calls[0]![1]).toMatchObject({ attemptId: store.config!.attemptId })
     expect(lifecycle.mock.calls.map(([stage]) => stage)).not.toContain('failed')

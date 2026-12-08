@@ -122,7 +122,7 @@ rejection; the recovery itself is the `deck-import-unresolved` event. The
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                   |
 | `turn-milestone`                                                                                          | start fields, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                 |
 | `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`                                                                                 |
-| `engine-runtime-selected`                                                                                 | `engine_runtime`, bounded `reason`, `wasm_share` (0 to 100), browser context when a game is starting                                                                                                                                         |
+| `engine-runtime-selected`                                                                                 | `engine_runtime`, bounded `reason`, `wasm_share` (0 to 100), `device_class` (`desktop` or `mobile`), browser context when a game is starting                                                                                                 |
 | `engine-runtime-fallback`                                                                                 | `from_runtime`, `to_runtime`, bounded `failed_stage`, failure `operation`, `kind`, `last_stage`, `exception`, `command_deadline`, `downloaded_bytes`, browser context when a game is starting                                                |
 | `deck-paste`                                                                                              | `cardCount`, `inputLength`, `lineCount`, optional `suggestionsAccepted` and `namesLeftOut` counts from unresolved-name recovery                                                                                                              |
 | `deck-import-rejected`                                                                                    | `stage` (`parse`, `prepare`, or `validate`), `errorCount`, `inputLength`, `lineCount`, `cause` (the most frequent cause), one `cause_<category>` count per cause present, and one `unresolved_<kind>` count per unresolved-name kind present |
@@ -193,11 +193,16 @@ context.
 `engine-runtime-selected` is sent as each engine worker starts. It carries
 `engine_runtime`, `wasm_share` (the build's Wasm share) and `reason`: `forced`
 (the internal override), `rollout` (unforced Wasm), `holdback` (outside the Wasm
-share), `mobile` (a phone or tablet), `unsupported` (no WasmGC), `no-entry` (the
-release has no Wasm entry) or `fallback` (CheerpJ after a Wasm failure in this
-page session), with the attempt context when a game was starting. The rollout
-bucket is never sent. `rollout` against `holdback` within one release compares
-the Wasm and CheerpJ cohorts of desktop browsers.
+share), `unsupported` (no WasmGC), `no-entry` (the release has no Wasm entry)
+or `fallback` (CheerpJ after a Wasm failure in this page session), with the
+attempt context when a game was starting. `device_class` is `desktop` or
+`mobile` (a phone or tablet, by the rule in `browser-engine/README.md`); it is
+reported only, since phones and tablets follow the same share. Releases before
+that change sent `reason` `mobile` for every unforced phone or tablet that
+could run Wasm, and no `device_class`. The rollout bucket is never sent.
+`rollout` against `holdback` within one release compares the Wasm and CheerpJ
+cohorts; split them by `device_class` to compare phones and tablets with
+desktops.
 
 `engine-runtime-fallback` records that Wasm failed and the page session now
 runs CheerpJ. It carries `from_runtime`, `to_runtime`, bounded `failed_stage`

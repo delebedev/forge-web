@@ -36,7 +36,7 @@ jobs:
     env:
       DEPLOY_HOST: ${{ secrets.FORGE_WEB_DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.FORGE_WEB_DEPLOY_USER }}
-      # Percentage of desktop browsers that run the engine on Wasm; the rest run CheerpJ.
+      # Percentage of browsers that run the engine on Wasm; the rest run CheerpJ.
       # Change it by setting the repository variable and publishing again (docs/ci.md).
       VITE_ENGINE_WASM_SHARE: ${{ vars.FORGE_WEB_WASM_SHARE || '30' }}
     timeout-minutes: 90
@@ -49,7 +49,7 @@ jobs:
             echo "::error::FORGE_WEB_WASM_SHARE must be an integer from 0 to 100, got '$VITE_ENGINE_WASM_SHARE'"
             exit 1
           }
-          printf 'Wasm share: %s%% of desktop browsers\n' "$VITE_ENGINE_WASM_SHARE" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Wasm share: %s%% of browsers\n' "$VITE_ENGINE_WASM_SHARE" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

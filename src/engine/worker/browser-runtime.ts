@@ -9,7 +9,7 @@ import { parseWasmShare, WASM_SHARE_ENV } from './wasm-share'
 export type EngineRuntime = EngineRuntimeName
 
 /**
- * The percentage of desktop browsers that run Wasm, fixed when the frontend is built
+ * The percentage of browsers that run Wasm, fixed when the frontend is built
  * (`VITE_ENGINE_WASM_SHARE`, validated by the build; unset is 100). The rest run CheerpJ.
  */
 export const ENGINE_WASM_SHARE = parseWasmShare(import.meta.env?.[WASM_SHARE_ENV])
@@ -23,11 +23,14 @@ export const ENGINE_ROLLOUT_BUCKET_KEY = 'forgeweb:engine-rollout-bucket'
 
 /**
  * Why a worker runs its runtime: `forced` by the override, `rollout` (unforced Wasm), `holdback`
- * (outside the Wasm share), `mobile` (a phone or tablet), `unsupported` (no WasmGC),
- * `no-entry` (the release has no Wasm entry) or `fallback` (Wasm failed in this page session).
+ * (outside the Wasm share), `unsupported` (no WasmGC), `no-entry` (the release has no Wasm
+ * entry) or `fallback` (Wasm failed in this page session).
  */
 export type EngineRuntimeReason =
-  'forced' | 'rollout' | 'holdback' | 'mobile' | 'unsupported' | 'no-entry' | 'fallback'
+  'forced' | 'rollout' | 'holdback' | 'unsupported' | 'no-entry' | 'fallback'
+
+/** The device class a selection reports, so telemetry can split phones and tablets from desktops. */
+export type EngineDeviceClass = 'desktop' | 'mobile'
 
 /**
  * Wasm failures in one page session after which new engines run on CheerpJ. The first failure
@@ -81,6 +84,8 @@ export type EngineRuntimeSelection = EngineRuntimeDescriptor & {
   reason: EngineRuntimeReason
   /** The build's Wasm share, reported with the selection. */
   wasmShare: number
+  /** Whether a desktop or a phone or tablet chose; reported only, it does not decide the runtime. */
+  device: EngineDeviceClass
 }
 
 /** The stage a Wasm start failed at, as the fallback event reports it. */
@@ -165,8 +170,8 @@ function coarsePrimaryPointer(): boolean {
 }
 
 /**
- * Whether this is a desktop browser. Phones and tablets run CheerpJ unless forced: Wasm has not
- * been checked there. A tablet asking for desktop sites sends a desktop user agent: iPadOS a
+ * Whether this is a desktop browser, for the device class telemetry reports; phones and tablets
+ * follow the same Wasm share as desktops. A tablet asking for desktop sites sends a desktop user agent: iPadOS a
  * Macintosh one, told apart by its touch points, and Android a Linux one, told apart by a touch
  * screen as its primary pointer. A touch laptop's primary pointer stays fine.
  */
@@ -267,7 +272,7 @@ export function engineRuntimeOverride(
 }
 
 type EngineRuntimePolicyOptions = {
-  /** Percentage of desktop browsers that run Wasm; the build's share by default. */
+  /** Percentage of browsers that run Wasm; the build's share by default. */
   wasmShare?: number
   descriptors?: Record<EngineRuntime, EngineRuntimeDescriptor>
   override?: () => EngineRuntime | null
@@ -285,6 +290,7 @@ export class EngineRuntimePolicy {
   private readonly bucket: () => number | null
   private readonly descriptors: Record<EngineRuntime, EngineRuntimeDescriptor>
   private supported: boolean | null = null
+  private deviceClass: EngineDeviceClass | null = null
   private drawnBucket: number | null | undefined
   private wasmFailures = 0
   private fellBack = false
@@ -308,7 +314,7 @@ export class EngineRuntimePolicy {
   /**
    * A forced runtime skips every other rule, so a tester can run either on any device and sees
    * its failure. Unforced Wasm needs a manifest entry, no fallback in this page session, a
-   * browser that validates WasmGC, a desktop browser and a bucket inside the share; otherwise
+   * browser that validates WasmGC and a bucket inside the share, on any device; otherwise
    * CheerpJ runs silently.
    */
   select(release: EngineRuntimeRelease): EngineRuntimeSelection {
@@ -325,6 +331,7 @@ export class EngineRuntimePolicy {
       forced: reason === 'forced',
       reason,
       wasmShare: this.wasmShare,
+      device: this.device(),
     })
     const cheerpj = (reason: EngineRuntimeReason) =>
       choose('cheerpj', runtimeEntry(release, 'cheerpj')!, reason)
@@ -342,9 +349,6 @@ export class EngineRuntimePolicy {
     }
     if (!this.capable()) {
       return cheerpj('unsupported')
-    }
-    if (!this.desktop()) {
-      return cheerpj('mobile')
     }
     return this.inShare() ? choose('wasm', wasm, 'rollout') : cheerpj('holdback')
   }
@@ -378,6 +382,11 @@ export class EngineRuntimePolicy {
   private capable(): boolean {
     this.supported ??= this.wasmSupported()
     return this.supported
+  }
+
+  private device(): EngineDeviceClass {
+    this.deviceClass ??= this.desktop() ? 'desktop' : 'mobile'
+    return this.deviceClass
   }
 
   /** Share 100 needs no bucket and share 0 admits nobody; a browser without a bucket is out. */

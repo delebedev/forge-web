@@ -274,8 +274,8 @@ function engineProject(base: PlaywrightTestConfig) {
 
 /**
  * `FORGE_WEB_ENGINE_DEVICE=iphone|ipad` plays the engine journeys as that device: its viewport,
- * touch and user agent, in whichever browser runs them. Phones and tablets run CheerpJ unless the
- * runtime is forced, so pair it with `FORGE_WEB_ENGINE_RUNTIME=wasm` to try Wasm there.
+ * touch and user agent, in whichever browser runs them. The build's Wasm share selects the runtime
+ * there as on a desktop.
  */
 function engineDevice() {
   const device = process.env['FORGE_WEB_ENGINE_DEVICE']

@@ -52,7 +52,7 @@ until its full qualification matrix has been run.
 
 ## Engine runtimes
 
-Wasm runs for a share of desktop browsers fixed when the frontend is built, and
+Wasm runs for a share of browsers fixed when the frontend is built, and
 CheerpJ for the rest and as Wasm's fallback (`EngineRuntimePolicy` in
 `src/engine/worker/browser-runtime.ts`). `VITE_ENGINE_WASM_SHARE` is an integer
 from 0 to 100; unset means 100, so development and CI builds run Wasm wherever
@@ -66,13 +66,7 @@ the first that fails names the CheerpJ `reason` in telemetry:
 2. Wasm has not fallen back in this page session (`fallback`);
 3. the browser validates a probe module using WasmGC and exnref exception
    handling (`try_table`) (`unsupported`);
-4. the browser is on a desktop (`mobile`): phones and tablets run CheerpJ at any
-   share, since Wasm has not been checked there. `navigator.userAgentData.mobile`,
-   an Android, iPhone, iPad or iPod user agent, or more than one touch point
-   with a Macintosh user agent (iPadOS) or a coarse primary pointer (an Android
-   tablet asking for desktop sites) marks a phone or tablet. A touch laptop
-   keeps a fine primary pointer and stays a desktop;
-5. the browser's bucket is below the share (`holdback`). The bucket is an
+4. the browser's bucket is below the share (`holdback`). The bucket is an
    integer from 0 to 99 drawn once with `crypto.getRandomValues` and kept in the
    `forgeweb:engine-rollout-bucket` `localStorage` key, so a browser does not
    switch runtimes between visits and lowering the share from 30 to 10 keeps
@@ -80,13 +74,19 @@ the first that fails names the CheerpJ `reason` in telemetry:
    without storage the browser runs CheerpJ.
 
 Otherwise it runs Wasm (`rollout`). The player is not told which runtime runs.
+Phones and tablets follow the same rules as desktops. Telemetry still reports
+the device class (`device_class`, `desktop` or `mobile`):
+`navigator.userAgentData.mobile`, an Android, iPhone, iPad or iPod user agent,
+or more than one touch point with a Macintosh user agent (iPadOS) or a coarse
+primary pointer (an Android tablet asking for desktop sites) marks a phone or
+tablet. A touch laptop keeps a fine primary pointer and stays a desktop.
 
 An internal override, not shown in the UI, forces either runtime:
 `?engine-runtime=wasm|cheerpj` holds for the tab (`auto` clears it), and the
 `forgeweb:engine-runtime` `localStorage` key holds for the device. A forced
-runtime skips the capability check, the device rule and the share, on any
-device, and never falls back (`reason` `forced`). A manifest without a
-`wasm` entry still runs CheerpJ.
+runtime skips the capability check and the share, on any device, and never
+falls back (`reason` `forced`). A manifest without a `wasm` entry still runs
+CheerpJ.
 
 When Wasm fails before its worker answers `initialize` (the worker script does
 not load, its manifest entry names a missing file, the module does not compile,
@@ -112,12 +112,11 @@ Without `FORGE_WEB_ENGINE_BROWSER` the journeys keep running in Chrome. The
 same variable moves the Chromium suites (`auth`, `deck-import`, `forge-catalog`,
 `gre`, `product`) to that browser.
 `FORGE_WEB_ENGINE_DEVICE` (`iphone` or `ipad`; `engine:bench --device` for the
-benchmark) plays the engine journeys with that device's viewport, touch and user agent; phones and tablets
-choose CheerpJ, so pair it with `FORGE_WEB_ENGINE_RUNTIME=wasm` to try Wasm there.
+benchmark) plays the engine journeys with that device's viewport, touch and user agent, and the
+build's share selects the runtime there as on a desktop.
 Emulation proves layout and code paths, not a device's memory or speed.
 A journey fails when its page started a worker of the other runtime than the
-one expected: the forced runtime; CheerpJ under `FORGE_WEB_ENGINE_DEVICE`; or
-Wasm when nothing is forced, the build's share is 100 and the release ships it. A Wasm start that falls back would
+one expected: the forced runtime, or Wasm when nothing is forced, the build's share is 100 and the release ships it. A Wasm start that falls back would
 otherwise pass on CheerpJ. Journeys that choose their own runtime or provoke the
 fallback carry the `@own-runtime` tag (`e2e/support/engine-runtime.ts`). Each
 runtime's failure journeys force their runtime, so both keep that coverage
