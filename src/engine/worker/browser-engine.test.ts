@@ -869,18 +869,20 @@ describe('BrowserEngine', () => {
   it('labels a send idle when game progress re-armed it after download progress', async () => {
     const deadlines: string[] = []
     const tracker = new BrowserCommandTracker({
-      timeoutFor: () => 30,
-      ceilingFor: () => 50,
+      timeoutFor: () => 80,
+      ceilingFor: () => 120,
       onTimeout: ({ deadline }) => deadlines.push(deadline),
     })
     const { id, promise } = tracker.enqueue('send')
     void promise.catch(() => undefined)
     tracker.started(id, 0)
-    await new Promise((resolve) => setTimeout(resolve, 25))
+    // Progress at 60 ms caps the deadline at the 120 ms ceiling; game progress at 80 ms
+    // re-arms it uncapped to 160 ms, leaving 40 ms of slack before the capped timer.
+    await new Promise((resolve) => setTimeout(resolve, 60))
     tracker.downloadProgress()
     await new Promise((resolve) => setTimeout(resolve, 20))
     tracker.progress()
-    await new Promise((resolve) => setTimeout(resolve, 60))
+    await new Promise((resolve) => setTimeout(resolve, 130))
     expect(deadlines).toEqual(['idle'])
     tracker.rejectAll(new Error('done'))
   })

@@ -83,6 +83,7 @@ async function wasmWorker(options: Fixture = {}) {
   }))
   const events: WorkerEvent[] = []
   const calls: unknown[][] = []
+  let served = 0
   const fake: Record<string, unknown> = {
     engine: {
       main: (args: unknown[]) => calls.push(['main', args]),
@@ -132,6 +133,7 @@ async function wasmWorker(options: Fixture = {}) {
           ? RAW_MODULE
           : files[asset.path]!
       const size = options.chunkBytes ?? bytes.byteLength
+      served += bytes.byteLength
       return new Response(
         new ReadableStream({
           start(controller) {
@@ -190,7 +192,18 @@ async function wasmWorker(options: Fixture = {}) {
     fallbackStage({ operation: 'initialize', category: 'runtime', lastStage: lastStage() })
   const emit = (event: string, data: string) =>
     (fake['listener'] as (event: string, data: string) => void)(event, data)
-  return { events, calls, fake, send, settled, initialize, names, fallback, emit }
+  return {
+    events,
+    calls,
+    fake,
+    send,
+    settled,
+    initialize,
+    names,
+    fallback,
+    emit,
+    served: () => served,
+  }
 }
 
 test('the Wasm worker announces itself and initializes in the contract order', async () => {
@@ -225,6 +238,9 @@ test('the Wasm worker announces itself and initializes in the contract order', a
     worker.names().indexOf('runtime-ready'),
   )
   expect(worker.fake['moduleBytes']).toBe(RAW_MODULE.byteLength)
+  // Every finished body reports the total at once, so the host's count is never short.
+  const downloaded = worker.events.filter((e) => e.event === 'download-progress')
+  expect((downloaded.at(-1)!.data as { bytes: number }).bytes).toBe(worker.served())
   expect(worker.calls).toEqual([
     ['main', []],
     ['addFile', '/str/cards.bin', 7],
