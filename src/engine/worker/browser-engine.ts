@@ -75,19 +75,7 @@ const COMMAND_TIMEOUT_MS = 60_000
 const DIAGNOSTIC_TIMEOUT_MS = 1_000
 const HEARTBEAT_INTERVAL_MS = 10_000
 const HEARTBEAT_TIMEOUT_MS = 60_000
-/**
- * The real worker. A browser that cannot run the engine is told to update instead, for every
- * engine user (a match, a deck check, Draft and Sealed), before it downloads a module it cannot
- * compile.
- */
-const createBrowserWorker = (url: string) => {
-  const unsupported = currentBrowserPreflight()
-  if (unsupported) {
-    reportUnsupportedBrowser(unsupported)
-    throw new Error(unsupported.message)
-  }
-  return new Worker(url)
-}
+const createBrowserWorker = (url: string) => new Worker(url)
 const injectedWorkerRelease: BrowserRelease = {
   schemaVersion: 2,
   releaseId: 'injected-worker',
@@ -459,6 +447,13 @@ export class BrowserEngine implements BrowserMatchHost {
 
   private createWorker(reason: string, release: BrowserRelease): void {
     this.lastStage = 'worker-create'
+    // A browser that cannot run the engine starts no worker and selects no runtime, for every
+    // engine user (a match, Draft, Sealed, a deck check). Injected test workers skip the check.
+    const unsupported = this.workerFactory === createBrowserWorker && currentBrowserPreflight()
+    if (unsupported) {
+      reportUnsupportedBrowser(unsupported)
+      throw this.failureFor(unsupported.message, 'worker-create', 'construction', 'worker')
+    }
     const selection = this.select(release)
     if (!selection) {
       throw this.failureFor(

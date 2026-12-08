@@ -194,7 +194,7 @@ was starting. Earlier releases also sent `reason` and `wasm_share`, and
 `engine-unsupported` is sent once per page when a browser that cannot run the
 engine is told to update: on Play (`GameSetupRoute`), in a match view such as a
 challenge link (`GrePlay`), or when Draft, Sealed or a deck check would start
-the engine. `capability` names the first missing feature (`worker`, `wasm`,
+the engine (a deck check still shows its generic check error). `capability` names the first missing feature (`worker`, `wasm`,
 `wasm-gc`, `decompression-stream` or `subtle-crypto`); Umami's own fields give
 the browser, OS and device.
 
