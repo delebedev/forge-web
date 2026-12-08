@@ -108,7 +108,6 @@ const prompts: PromptView[] = [
         grpId: 205,
         totalDamage: 2,
         assignedTotal: 1,
-        canIgnoreBlockers: false,
         assignments: [
           {
             interactionKey: 4,

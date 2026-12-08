@@ -32,7 +32,6 @@ export function DamagePrompt({
               </strong>{' '}
               <small>
                 {assigner.assignedTotal}/{assigner.totalDamage} damage assigned
-                {assigner.canIgnoreBlockers ? ' · trample' : ''}
               </small>
               {assigner.assignments.map((assignment) => {
                 const card = choiceCard(cards, assignment.instanceId, {
