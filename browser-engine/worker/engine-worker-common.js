@@ -143,8 +143,8 @@ function runtimeEvent(event, value) {
     // The match the engine was running, so the host never counts it for another one.
     report(event, { ...JSON.parse(value), matchId: startingMatchId ?? activeMatchId })
   } else if (event === 'frame') {
-    const [matchId, payload] = JSON.parse(value)
-    report(event, { matchId, payload })
+    // The module copies each frame into a buffer of its own, so the worker hands it over.
+    postMessage({ event, data: value, at: performance.now() }, [value.payload.buffer])
   } else {
     report(event, value)
   }

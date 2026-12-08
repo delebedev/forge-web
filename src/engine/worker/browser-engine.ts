@@ -326,15 +326,7 @@ export class BrowserEngine implements BrowserMatchHost {
 
   async sendAndWait(source: BrowserMatchSource, bytes: Uint8Array, silent = false): Promise<void> {
     this.assertCurrentSource(source)
-    let binary = ''
-    for (const byte of bytes) {
-      binary += String.fromCharCode(byte)
-    }
-    await this.request(
-      'send',
-      { payload: btoa(binary), ...(silent ? { silent: true } : {}) },
-      bytes,
-    )
+    await this.request('send', { payload: bytes, ...(silent ? { silent: true } : {}) }, bytes)
   }
 
   private assertCurrentSource(source: BrowserMatchSource): void {
@@ -700,7 +692,7 @@ export class BrowserEngine implements BrowserMatchHost {
       const payload = data.data['payload']
       if (
         typeof matchId === 'string' &&
-        typeof payload === 'string' &&
+        payload instanceof Uint8Array &&
         this.currentSource?.matchId === matchId
       ) {
         this.currentSource.receiveFrame(payload)

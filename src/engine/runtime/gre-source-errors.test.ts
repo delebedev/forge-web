@@ -29,7 +29,7 @@ for (const execution of ['browser'] as const) {
             errors,
             stop: () => source.stop(),
             receive: (bytes) => {
-              source.receiveFrame(btoa(String.fromCharCode(...bytes)))
+              source.receiveFrame(bytes)
               return source.flush()
             },
           })

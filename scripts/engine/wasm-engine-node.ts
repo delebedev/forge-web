@@ -15,7 +15,7 @@ export type EngineEvent = { event: string; data: string }
 type Listener = (event: string, data: string) => void
 
 export interface WasmEngine {
-  setListener(listener: Listener): void
+  setListener(listener: Listener, frames: (matchId: string, bytes: Int8Array) => void): void
   /** `bytes`: one char per byte, as the browser adapter passes them. */
   addFile(path: string, bytes: string): void
   removeFile(path: string): void
@@ -41,7 +41,7 @@ export interface WasmEngine {
     puzzleText: string,
     aiTimeoutSeconds: number,
   ): Promise<string>
-  receive(payload: string): Promise<string>
+  receive(payload: Int8Array): Promise<string>
   close(): Promise<string>
   memory(): Promise<string>
   draft(request: string): Promise<string>
@@ -96,7 +96,18 @@ export class NodeEngine {
     const { exports } = await (globalThis as unknown as TeaVMGlobal).TeaVM.wasmGC.load(bytes)
     exports.main([])
     const node = new NodeEngine(exports)
-    exports.setListener((event, data) => node.onEvent(event, data))
+    // Frames reach `onEvent` as the JSON `[matchId, base64]` the journals and digests use.
+    exports.setListener(
+      (event, data) => node.onEvent(event, data),
+      (matchId, bytes) =>
+        node.onEvent(
+          'frame',
+          JSON.stringify([
+            matchId,
+            Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64'),
+          ]),
+        ),
+    )
     node.timings.loadMs = performance.now() - loadStarted
 
     const manifest = JSON.parse(
@@ -251,7 +262,8 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
   let pending = Promise.resolve()
   const send = (payload: string) => {
     pending = pending.then(async () => {
-      await engine.receive(payload)
+      const bytes = Buffer.from(payload, 'base64')
+      await engine.receive(new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength))
     })
   }
   const feed = () => {

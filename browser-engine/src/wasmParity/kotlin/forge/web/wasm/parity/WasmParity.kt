@@ -137,13 +137,12 @@ private fun record(
     val matrix = File(out, "games.tsv")
     matrix.writeText(gamesFile.readText().trimEnd() + "\n" + starts)
     val frames = Frames()
-    BrowserCallbacks.listen { event, data ->
+    BrowserCallbacks.listen({ event, data ->
         when (event) {
-            "frame" -> frames.add(Json.parseToJsonElement(data).jsonArray[1].jsonPrimitive.content)
             "ai-timeout" -> frames.aiTimeout(data)
             "error", "match-error" -> System.err.println("$event: $data")
         }
-    }
+    }) { _, frame -> frames.add(frame) }
     val catalogVersion = initialize(catalog, File(out, "engine-root"))
     val skipped = ArrayList<Pair<ParityGame, String>>()
     for (game in readGames(matrix)) {
@@ -216,9 +215,8 @@ private fun recordGame(
     val inputs = StringBuilder()
 
     fun send(bytes: ByteArray) {
-        val payload = Base64.getEncoder().encodeToString(bytes)
-        inputs.append(frames.size()).append('\t').append(payload).append('\n')
-        check(BrowserRuntime.receive(payload) == "ok") { "${game.name}: receive failed" }
+        inputs.append(frames.size()).append('\t').append(Base64.getEncoder().encodeToString(bytes)).append('\n')
+        check(BrowserRuntime.receive(bytes) == "ok") { "${game.name}: receive failed" }
     }
     send(authenticate())
     send(connect(matchId))
@@ -419,10 +417,10 @@ private class Frames {
     /** Called under the lock, from [await]. */
     fun playedOnAfterAiTimeout(size: Int): Boolean = firstTimeoutAt?.let { size >= it + FRAMES_AFTER_AI_TIMEOUT } == true
 
-    fun add(frame: String) =
+    fun add(frame: ByteArray) =
         synchronized(lock) {
-            encoded.add(frame)
-            bytes.add(Base64.getDecoder().decode(frame))
+            encoded.add(Base64.getEncoder().encodeToString(frame))
+            bytes.add(frame)
             lock.notifyAll()
         }
 

@@ -4,15 +4,19 @@
 // The module's interface: its loader script, run with `importScripts`, defines `TeaVM`, and
 // `TeaVM.wasmGC.load(bytes)` loads the module from its uncompressed bytes, rejecting a module
 // the browser cannot compile. Its exports: `main([])`, called once to start the runtime;
-// `setListener((event, data) => ...)`, both strings, with the engine's event names
-// (`error`, `frame`, `closed`, `ai-timeout`, ...); synchronous `addFile(path, bytes)`, with the bytes as a string of one char per
+// `setListener((event, data) => ..., (matchId, bytes) => ...)`: the first takes every event but
+// frames, both strings, with the engine's event names (`error`, `closed`,
+// `ai-timeout`, ...), the second each frame as a fresh Int8Array; synchronous
+// `addFile(path, bytes)`, with the bytes as a string of one char per
 // byte, `removeFile(path)` and `failureDiagnostic()`, which answers the snapshot JSON; and one
 // export per facade command, with the facade's arguments, answering a promise of a string: `""`
-// for a failure it has reported as `error`. `start` takes a trailing `aiTimeoutSeconds`, 0 for
+// for a failure it has reported as `error`. `receive` and `receiveSilently` take an Int8Array, which
+// the module copies in bulk (any other typed array goes one element at a time). `start` takes a trailing `aiTimeoutSeconds`, 0 for
 // Forge's default. A command promise rejects only when the module itself fails (a trap).
 //
 // `instantiateEngine(moduleBytes, emit)` loads and starts the module, routes its events to
-// `emit(event, data)`, and answers the engine facade described in `engine-worker-common.js`,
+// `emit(event, data)`, a frame as `emit('frame', { matchId, payload })` with a Uint8Array payload
+// that owns its buffer, and answers the engine facade described in `engine-worker-common.js`,
 // plus `addFile`, `removeFile` and `failureDiagnostic`.
 /* exported instantiateEngine */
 
@@ -53,7 +57,15 @@ async function instantiateEngine(moduleBytes, emit) {
   }
   const { exports: engine } = await globalThis.TeaVM.wasmGC.load(moduleBytes)
   engine.main([])
-  engine.setListener((event, data) => emit(event, data))
+  engine.setListener(
+    (event, data) => emit(event, data),
+    (matchId, bytes) =>
+      emit('frame', {
+        matchId,
+        payload: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+      }),
+  )
+  const int8 = (bytes) => new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   // A command rejects only when the module itself failed (a trap). Nothing can run after that,
   // so every later command fails with the same cause instead of entering a broken module.
   let trap = null
@@ -69,7 +81,9 @@ async function instantiateEngine(moduleBytes, emit) {
       }
       let result
       try {
-        result = await engine[name](...args)
+        result = await (name === 'receive' || name === 'receiveSilently'
+          ? engine[name](int8(args[0]))
+          : engine[name](...args))
       } catch (error) {
         trap = error
         throw error
