@@ -1,8 +1,9 @@
 name: Install Playwright browsers
 description: >-
   Restore Playwright browser binaries from the cache keyed on the installed
-  Playwright version, download them only on a miss, and install the OS packages
-  they need on every run. Requires dependencies installed with bun.
+  Playwright version, download them only on a miss, and install OS packages only
+  when the runner image lacks a library the browsers load. Requires dependencies
+  installed with bun.
 inputs:
   browsers:
     description: Space-separated Playwright browser names stored in ~/.cache/ms-playwright.
@@ -20,13 +21,29 @@ runs:
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.version.outputs.version }}-${{ inputs.browsers }}
+    # The hosted Ubuntu image already carries every library Chromium loads; `install-deps`
+    # only added optional fallback fonts, after an `apt-get update` that sometimes waits
+    # minutes on a slow mirror. Playwright's own package list decides: any missing package
+    # other than a font runs the full install.
     - name: Install OS dependencies
       shell: bash
       env:
         BROWSERS: ${{ inputs.browsers }}
-      # The runner image's packages.microsoft.com source intermittently fails apt
-      # with 403 / "no longer signed"; Playwright needs nothing from it.
       run: |
+        packages=$(bun x --bun playwright install-deps --dry-run $BROWSERS | sed -n 's/.*--no-install-recommends //p' | tr -d "\"'")
+        [[ -n "$packages" ]] || { echo "::error::No package list from playwright install-deps --dry-run"; exit 1; }
+        missing=()
+        for package in $packages; do
+          [[ "$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null)" == installed ]] || missing+=("$package")
+        done
+        libraries=$(printf '%s\n' "${missing[@]}" | grep -Ev '^(x?fonts-|$)' || true)
+        if [[ -z "$libraries" ]]; then
+          echo "The runner image has every library; skipped fonts: ${missing[*]:-none}"
+          exit 0
+        fi
+        echo "::notice::Missing browser libraries, installing: $(echo $libraries)"
+        # The runner image's packages.microsoft.com source intermittently fails apt
+        # with 403 / "no longer signed"; Playwright needs nothing from it.
         sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
         bun x --bun playwright install-deps $BROWSERS
     - name: Download browsers
