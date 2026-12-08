@@ -15,7 +15,7 @@ export function reusableProof(proof, tree, runId) {
   )
 }
 
-export function assertGate(needs, reused, scope, breadth, parity = true) {
+export function assertGate(needs, reused, scope, breadth, extended = true) {
   if (!['pr', 'full'].includes(breadth) || (reused && breadth !== 'full')) {
     throw new Error(`Invalid proof breadth: ${breadth}`)
   }
@@ -29,8 +29,10 @@ export function assertGate(needs, reused, scope, breadth, parity = true) {
     server: built ? 'success' : 'skipped',
     'browser-runtime': built ? 'success' : 'skipped',
     'browser-runtime-test': built ? 'success' : 'skipped',
-    runtime: built ? 'success' : 'skipped',
-    engine: built && parity ? 'success' : 'skipped',
+    // Without ci:extended a pull request runs the smoke lane instead of the runtime and engine lanes.
+    runtime: built && extended ? 'success' : 'skipped',
+    smoke: built && !extended ? 'success' : 'skipped',
+    engine: built && extended ? 'success' : 'skipped',
     'browser-local': built ? 'success' : 'skipped',
   }
   for (const [job, result] of Object.entries(expected)) {
@@ -39,9 +41,9 @@ export function assertGate(needs, reused, scope, breadth, parity = true) {
     }
   }
   // Checked last, so a failed job is reported first. Pull requests run the gate only with the label.
-  if (built && !parity) {
+  if (built && !extended) {
     throw new Error(
-      'Wasm parity gate and engine journeys not run: add the ci:extended label to this pull request',
+      'Wasm parity gate, runtime lanes and engine journeys not run: add the ci:extended label to this pull request',
     )
   }
 }

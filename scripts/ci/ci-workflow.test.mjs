@@ -108,7 +108,7 @@ test('runtime jobs run three product shards, catalog and six single-worker GRE s
   assert.ok(workflow.jobs.gate.needs.includes('runtime'))
 })
 
-test('engine journeys run in three shards on the runtime lane steps, only when parity runs', () => {
+test('engine journeys run in three shards on the runtime lane steps, only with the full matrix', () => {
   const engine = workflow.jobs.engine
   assert.deepEqual(
     engine.strategy.matrix.include,
@@ -117,10 +117,7 @@ test('engine journeys run in three shards on the runtime lane steps, only when p
   // The same steps as the runtime lanes (a YAML anchor), so the two cannot drift.
   assert.deepEqual(engine.steps, workflow.jobs.runtime.steps)
   assert.deepEqual(engine.needs, workflow.jobs.runtime.needs)
-  assert.equal(
-    engine.if,
-    `${workflow.jobs.runtime.if} && needs.changes.outputs.run-parity == 'true'`,
-  )
+  assert.equal(engine.if, workflow.jobs.runtime.if)
   assert.equal(engine.env.PROOF_BREADTH, 'full')
   assert.equal(engine.env.FORGE_WEB_ENGINE_BROWSER, 'chromium')
   assert.equal(engine.strategy['fail-fast'], false)
@@ -154,11 +151,20 @@ test('runtime dispatch executes every declared lane and rejects unknown or incon
     for (const entry of [
       ...runtime.strategy.matrix.include,
       ...workflow.jobs.engine.strategy.matrix.include,
+      ...workflow.jobs.smoke.strategy.matrix.include,
     ]) {
       const result = invoke(entry)
       assert.equal(result.status, 0, result.stderr)
       assert.match(result.stdout, /--workers=1/)
       assert.match(result.stdout, /--max-failures=2/)
+      if (entry.lane === 'smoke') {
+        // Product then one real game, each with its own fixed cases and output directory.
+        assert.match(
+          result.stdout,
+          /\nsmoke-product\n[^]*\nproduct\nsmoke\n[^]*--output=test-results\/smoke-product\n[^]*\nsmoke-gre\n[^]*\ngre\nsmoke\n[^]*--output=test-results\/smoke-gre\n$/,
+        )
+        continue
+      }
       assert.ok(result.stdout.includes(`--output=test-results/${entry.lane}`))
       if (entry.shard) {
         assert.ok(result.stdout.includes(`--shard=${entry.shard}`))
@@ -179,6 +185,8 @@ test('runtime dispatch executes every declared lane and rejects unknown or incon
       { lane: 'catalog', suite: 'catalog', shard: '1/1' },
       { lane: 'engine-4', suite: 'engine', shard: '4/3' },
       { lane: 'engine-1', suite: 'product', shard: '1/3' },
+      { lane: 'smoke', suite: 'gre' },
+      { lane: 'smoke', suite: 'smoke', shard: '1/2' },
     ]) {
       const result = invoke(entry)
       assert.notEqual(result.status, 0, JSON.stringify(entry) + result.stdout)
@@ -193,7 +201,7 @@ test('untrusted checks use hosted runners with no workflow write permission and 
   assert.deepEqual(workflow.on.pull_request.types, ['opened', 'synchronize', 'reopened', 'labeled'])
   assert.deepEqual(workflow.permissions, { actions: 'read', contents: 'read' })
   for (const [name, job] of Object.entries(workflow.jobs)) {
-    const browserJob = ['ui', 'browser-local', 'runtime', 'engine'].includes(name)
+    const browserJob = ['ui', 'browser-local', 'runtime', 'smoke', 'engine'].includes(name)
     assert.equal(job['runs-on'], browserJob ? 'ubuntu-24.04' : 'ubuntu-latest')
   }
   assert.match(workflow.jobs.report.if, /head.repo.full_name == github.repository/)
@@ -241,7 +249,7 @@ test('browser jobs install Playwright browsers through the cached, bounded actio
   const installs = Object.values(workflow.jobs).filter((job) =>
     job.steps.some((step) => step.uses === './.github/actions/playwright-browsers'),
   )
-  assert.equal(installs.length, 4)
+  assert.equal(installs.length, 5)
 })
 
 test('browser OS packages install only when the image lacks a library, never for fonts alone', () => {
@@ -343,7 +351,7 @@ test('the Wasm parity gate runs beside the runtime lanes and gates the run', () 
   assert.ok(!workflow.jobs['browser-local'].needs.includes('browser-runtime-test'))
 })
 
-test('pull requests run the parity gate only with ci:extended, and other labels touch nothing', () => {
+test('pull requests run the parity gate and lanes only with ci:extended, and other labels touch nothing', () => {
   const other = "(github.event.action == 'labeled' && github.event.label.name != 'ci:extended')"
   // Another label's run gets a group of its own, so it cannot cancel a real run.
   assert.equal(
@@ -364,21 +372,32 @@ test('pull requests run the parity gate only with ci:extended, and other labels 
     `\${{ ${other} && 'CI gate (skipped for this label)' || 'CI gate' }}`,
   )
   assert.equal(
-    workflow.jobs.changes.outputs['run-parity'],
+    workflow.jobs.changes.outputs.extended,
     "${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:extended') }}",
   )
   // The job and its JVM checks run on every push; only the parity step needs the label.
   const parity = workflow.jobs['browser-runtime-test'].steps.find(
     (step) => step.name === 'Wasm parity gate',
   )
-  assert.equal(parity.if, "needs.changes.outputs.run-parity == 'true'")
+  assert.equal(parity.if, "needs.changes.outputs.extended == 'true'")
   assert.equal(
     workflow.jobs['browser-runtime-test'].if,
     "needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full'",
   )
   const verify = workflow.jobs.gate.steps.find((step) => step.id === 'verify')
-  assert.equal(verify.env.RUN_PARITY, '${{ needs.changes.outputs.run-parity }}')
-  assert.match(verify.with.script, /process\.env\.RUN_PARITY === 'true'\)/)
+  assert.equal(verify.env.EXTENDED, '${{ needs.changes.outputs.extended }}')
+  assert.match(verify.with.script, /process\.env\.EXTENDED === 'true'\)/)
+  // Without the label the smoke lane replaces the runtime matrix on the same steps and inputs.
+  const built = "needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full'"
+  assert.equal(workflow.jobs.runtime.if, `${built} && needs.changes.outputs.extended == 'true'`)
+  const smoke = workflow.jobs.smoke
+  assert.equal(smoke.if, `${built} && needs.changes.outputs.extended == 'false'`)
+  assert.deepEqual(smoke.steps, workflow.jobs.runtime.steps)
+  assert.deepEqual(smoke.needs, workflow.jobs.runtime.needs)
+  assert.deepEqual(smoke.strategy.matrix.include, [{ lane: 'smoke', suite: 'smoke' }])
+  for (const job of ['gate', 'report']) {
+    assert.ok(workflow.jobs[job].needs.includes('smoke'))
+  }
 })
 
 test('dispatched Web CI on the Leyline pin branch reports its gate as a commit status', () => {
