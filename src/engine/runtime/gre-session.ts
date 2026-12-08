@@ -61,6 +61,7 @@ function randomBrowserSeed(): number {
 /** A new attempt's identity; its runtime is unknown until its engine selects one. */
 function browserIdentity({
   engineRuntime: _engineRuntime,
+  autoRetry: _autoRetry,
   ...config
 }: GreStartConfig): GreStartConfig {
   return {
@@ -108,6 +109,29 @@ export const BROWSER_STATUS: Record<string, string> = {
   started: 'Opening the battlefield…',
 }
 const BROWSER_RECOVERY_TIMEOUT_MS = 240_000
+const BROWSER_AUTO_RETRY_STATUS = 'Starting again with a fresh engine…'
+
+const DOWNLOAD_STAGES = new Set<BrowserFailureDiagnostic['lastStage']>([
+  'attempt',
+  'worker-create',
+  'worker-created',
+  'worker-online',
+  'initializing',
+  'release-ready',
+])
+
+/**
+ * A failed start earns one automatic restart on a fresh worker and module, unless the failure was
+ * a slow download: a restart downloads again from zero. That is a stalled download, a deadline
+ * that download progress held up to its ceiling, or an idle deadline before the runtime was ready.
+ */
+export function startAutoRetryable(diagnostic: BrowserFailureDiagnostic): boolean {
+  return !(
+    diagnostic.kind === 'download-stalled' ||
+    diagnostic.commandDeadline === 'ceiling' ||
+    (diagnostic.commandDeadline === 'idle' && DOWNLOAD_STAGES.has(diagnostic.lastStage))
+  )
+}
 
 export class GreSessionStore {
   config: GreStartConfig | null
@@ -281,7 +305,9 @@ export class GreSessionStore {
     const generation = ++this.browserLaunchGeneration
     this.browserPhase = 'preparing'
     this.browserStartedAt = performance.now()
-    this.browserStatus = 'Preparing the local engine…'
+    this.browserStatus = config.autoRetry
+      ? BROWSER_AUTO_RETRY_STATUS
+      : 'Preparing the local engine…'
     this.browserError = ''
     this.notify()
     let engine: BrowserEngine | null = null
@@ -377,6 +403,14 @@ export class GreSessionStore {
           kind: 'unexpected',
           lastStage: this.browserLastStage,
         })
+      }
+      if (
+        !config.autoRetry &&
+        this.config?.autoRetry &&
+        this.config.attemptId === config.attemptId
+      ) {
+        // The attempt restarts on a fresh engine; that launch owns the match view now.
+        throw new DOMException('Browser match start is retrying', 'AbortError')
       }
       throw error
     } finally {
@@ -792,6 +826,15 @@ export class GreSessionStore {
       return
     }
     const context = this.browserContext()
+    if (
+      this.browserPhase === 'preparing' &&
+      this.config?.execution === 'browser' &&
+      !this.config.autoRetry &&
+      startAutoRetryable(diagnostic)
+    ) {
+      this.autoRetryStart(error, diagnostic, context)
+      return
+    }
     const replayContext = this.store.reportingContext()
     // Retire streaming before its final failure upload so teardown cannot replace the reason.
     this.store.disconnect()
@@ -804,27 +847,7 @@ export class GreSessionStore {
           diagnostic.recoveryReason,
         )
       }
-      trackBrowserLifecycle('failed', context, {
-        reason: diagnostic.category,
-        operation: diagnostic.operation,
-        kind: diagnostic.kind,
-        lastStage: diagnostic.lastStage,
-        commandPhase: diagnostic.commandPhase,
-        commandDeadline: diagnostic.commandDeadline,
-        downloadedBytes: diagnostic.downloadedBytes,
-        queueDurationMs: diagnostic.queueDurationMs,
-        timerLatenessMs: diagnostic.timerLatenessMs,
-        heartbeatState: diagnostic.heartbeatState,
-        exception: browserFailureDetails(error).exceptionClass,
-        stalledPath: diagnostic.stalledPath,
-        runtimeFetchPath: diagnostic.runtimeFetchPath,
-        runtimeFetchStatus: diagnostic.runtimeFetchStatus,
-        aiTimeouts: diagnostic.aiTimeouts,
-        ...(START_OPERATIONS.has(diagnostic.operation)
-          ? { failedStage: startStage(diagnostic) }
-          : {}),
-        recoveryReason: diagnostic.recoveryReason,
-      })
+      trackBrowserLifecycle('failed', context, this.failureLifecycleDetail(error, diagnostic))
       if (diagnostic.snapshot) {
         this.store.retainBrowserFailure(diagnostic.snapshot)
       }
@@ -840,6 +863,60 @@ export class GreSessionStore {
     this.browserError = playerFailureText(message)
     this.browserStatus = ''
     this.disposeBrowserEngine()
+    this.notify()
+  }
+
+  private failureLifecycleDetail(error: unknown, diagnostic: BrowserFailureDiagnostic) {
+    return {
+      reason: diagnostic.category,
+      operation: diagnostic.operation,
+      kind: diagnostic.kind,
+      lastStage: diagnostic.lastStage,
+      commandPhase: diagnostic.commandPhase,
+      commandDeadline: diagnostic.commandDeadline,
+      downloadedBytes: diagnostic.downloadedBytes,
+      queueDurationMs: diagnostic.queueDurationMs,
+      timerLatenessMs: diagnostic.timerLatenessMs,
+      heartbeatState: diagnostic.heartbeatState,
+      exception: browserFailureDetails(error).exceptionClass,
+      stalledPath: diagnostic.stalledPath,
+      runtimeFetchPath: diagnostic.runtimeFetchPath,
+      runtimeFetchStatus: diagnostic.runtimeFetchStatus,
+      aiTimeouts: diagnostic.aiTimeouts,
+      ...(START_OPERATIONS.has(diagnostic.operation)
+        ? { failedStage: startStage(diagnostic) }
+        : {}),
+      recoveryReason: diagnostic.recoveryReason,
+    }
+  }
+
+  /**
+   * Restarts a failed start once on a fresh worker and module before the player sees it. The
+   * first failure is reported as `auto-retry`, not `failed`; the restart keeps the attempt.
+   */
+  private autoRetryStart(
+    error: unknown,
+    diagnostic: BrowserFailureDiagnostic,
+    context: BrowserAnalyticsContext | null,
+  ): void {
+    if (context) {
+      trackBrowserLifecycle('auto-retry', context, this.failureLifecycleDetail(error, diagnostic))
+      this.reportFailure(
+        error instanceof Error ? error : new Error(String(error)),
+        diagnostic,
+        context,
+        this.store.reportingContext(),
+      )
+    }
+    this.store.disconnect()
+    this.disposeBrowserEngine()
+    const config = { ...this.config!, autoRetry: true }
+    this.config = config
+    saveGreMatchConfig(config)
+    this.browserLastStage = 'attempt'
+    this.browserEngineBuild = ''
+    this.browserStatus = BROWSER_AUTO_RETRY_STATUS
+    this.launchKey++
     this.notify()
   }
 
@@ -870,6 +947,7 @@ export class GreSessionStore {
       engineBuild: this.browserEngineBuild || config.engineBuild,
       engineRuntime: this.browserEngine?.engineRuntime ?? config.engineRuntime,
       seed: config.seed,
+      ...(config.autoRetry ? { autoRetry: true } : {}),
     }
   }
 

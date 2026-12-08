@@ -366,6 +366,46 @@ for (const [fault, inject] of Object.entries(START_FAULTS)) {
   })
 }
 
+test('a start that fails once restarts on a fresh worker without a click', async ({ page }) => {
+  await authenticate(page)
+  await page.addInitScript(() => {
+    const events: { name: string; data?: Record<string, unknown> }[] = []
+    Object.assign(window, { __lifecycle: events })
+    const umami = {
+      track: (name: string, data?: Record<string, unknown>) => void events.push({ name, data }),
+      identify: () => undefined,
+    }
+    Object.defineProperty(window, 'umami', { configurable: false, get: () => umami, set: () => {} })
+  })
+  const worker = await releaseAsset(page, 'web/engine-wasm-worker.js')
+  let armed = false
+  let blocked = 0
+  await page.context().route(`**${worker.url}`, (route) => {
+    if (armed && blocked === 0) {
+      blocked++
+      return route.abort('blockedbyclient')
+    }
+    return route.fallback()
+  })
+  await page.goto('/play/game?traffic=smoke')
+  await page.waitForLoadState('networkidle')
+  armed = true
+  await startBrowserGame(page)
+  await waitForBoard(page)
+  expect(blocked).toBe(1)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  const stages = await page.evaluate(() =>
+    (
+      window as unknown as { __lifecycle: { name: string; data?: Record<string, unknown> }[] }
+    ).__lifecycle
+      .filter((event) => event.name === 'browser-lifecycle')
+      .map((event) => ({ stage: event.data?.['stage'], autoRetry: event.data?.['auto_retry'] })),
+  )
+  expect(stages.map((event) => event.stage)).toContain('auto-retry')
+  expect(stages.map((event) => event.stage)).not.toContain('failed')
+  expect(stages.find((event) => event.stage === 'match-started')?.autoRetry).toBe(1)
+})
+
 test('background suspension survives and refresh offers a fresh local match', async ({
   page,
   browserName,

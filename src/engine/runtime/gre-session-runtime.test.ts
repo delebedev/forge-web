@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, mock, spyOn } from 'bun:test'
-import { GreSessionStore } from './gre-session'
+import { GreSessionStore, startAutoRetryable } from './gre-session'
+import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
 import type { GreStore } from './gre-store'
 import { offlineGreStore } from '../testing/offline-match'
 import { BrowserEngine } from '../worker/browser-engine'
@@ -29,8 +30,9 @@ function track<T>(tracked: T & { mockRestore(): void }): T {
   return tracked
 }
 
-/** A session whose engines run fake workers; the first worker fails before the catalog. */
-function session(failFirstWasm: boolean) {
+/** A session whose engines run fake workers; the first `failures` workers fail before the catalog. */
+function session(failures: number | boolean) {
+  const failing = Number(failures)
   const workers: FakeRuntimeWorker[] = []
   const store = new GreSessionStore(
     null,
@@ -39,7 +41,7 @@ function session(failFirstWasm: boolean) {
         onEvent,
         (url) => {
           const worker = new FakeRuntimeWorker(url)
-          if (failFirstWasm && workers.length === 0) {
+          if (workers.length < failing) {
             worker.initializeFailure = { stages: [] }
           }
           workers.push(worker)
@@ -54,33 +56,77 @@ function session(failFirstWasm: boolean) {
   return { store, workers }
 }
 
-it('ends a failed start in the failed event with its stage, and the retry plays on a fresh worker', async () => {
-  const selected = track(
-    spyOn(analytics, 'trackEngineRuntimeSelected').mockImplementation(() => {}),
-  )
+it('restarts a failed start once on a fresh worker before the player sees it', async () => {
   const lifecycle = track(spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {}))
-  const { store, workers } = session(true)
+  const { store, workers } = session(1)
   try {
-    expect(store.connectBrowser(store.config!)).rejects.toThrow('start failed')
+    const first = store.config!
+    expect(store.connectBrowser(first)).rejects.toMatchObject({ name: 'AbortError' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
 
-    expect(store.snapshot().browserPhase).toBe('failed')
+    // The player still sees a start in progress, saying it starts again.
+    expect(store.snapshot().browserPhase).toBe('preparing')
+    expect(store.snapshot().browserStatus).toBe('Starting again with a fresh engine…')
     expect(workers[0]!.terminated).toBe(true)
-    const failed = lifecycle.mock.calls.find(([stage]) => stage === 'failed')
-    expect(failed?.[2]).toMatchObject({ operation: 'initialize', failedStage: 'module-compile' })
+    expect(store.config).toMatchObject({
+      attemptId: first.attemptId,
+      matchId: first.matchId,
+      autoRetry: true,
+    })
+    const stages = () => lifecycle.mock.calls.map(([stage]) => stage)
+    expect(stages()).toContain('auto-retry')
+    expect(stages()).not.toContain('failed')
+    const retried = lifecycle.mock.calls.find(([stage]) => stage === 'auto-retry')
+    expect(retried?.[1]).not.toHaveProperty('autoRetry')
+    expect(retried?.[2]).toMatchObject({ operation: 'initialize', failedStage: 'module-compile' })
     expect(reportFailure).toHaveBeenCalledTimes(1)
 
-    expect(await store.playAgain()).toBe(true)
     await store.connectBrowser(store.config!)
 
     expect(store.snapshot().browserPhase).toBe('active')
     expect(workers.map((worker) => worker.url)).toEqual([WASM_URL, WASM_URL])
+    const started = lifecycle.mock.calls.find(([stage]) => stage === 'match-started')
+    expect(started?.[1]).toMatchObject({ attemptId: first.attemptId, autoRetry: true })
+    expect(stages()).not.toContain('failed')
+  } finally {
+    store.clear()
+  }
+})
+
+it('ends a start whose restart also fails in the failed event, and Retry plays on a fresh worker', async () => {
+  const selected = track(
+    spyOn(analytics, 'trackEngineRuntimeSelected').mockImplementation(() => {}),
+  )
+  const lifecycle = track(spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {}))
+  const { store, workers } = session(2)
+  try {
+    expect(store.connectBrowser(store.config!)).rejects.toMatchObject({ name: 'AbortError' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(store.connectBrowser(store.config!)).rejects.toThrow('start failed')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(store.snapshot().browserPhase).toBe('failed')
+    expect(workers.map((worker) => worker.terminated)).toEqual([true, true])
+    const failed = lifecycle.mock.calls.filter(([stage]) => stage === 'failed')
+    expect(failed).toHaveLength(1)
+    expect(failed[0]?.[1]).toMatchObject({ autoRetry: true })
+    expect(failed[0]?.[2]).toMatchObject({ operation: 'initialize', failedStage: 'module-compile' })
+    expect(reportFailure).toHaveBeenCalledTimes(2)
+
+    expect(await store.playAgain()).toBe(true)
+    expect(store.config?.autoRetry).toBeUndefined()
+    await store.connectBrowser(store.config!)
+
+    expect(store.snapshot().browserPhase).toBe('active')
+    expect(workers.map((worker) => worker.url)).toEqual([WASM_URL, WASM_URL, WASM_URL])
     expect(store.config?.engineRuntime).toBe('wasm')
     // Each worker start reports its runtime and device, with its attempt's context.
     expect(selected.mock.calls.map(([data]) => data)).toEqual([
       { runtime: 'wasm', device: 'desktop' },
       { runtime: 'wasm', device: 'desktop' },
+      { runtime: 'wasm', device: 'desktop' },
     ])
-    expect(selected.mock.calls[1]![1]).toMatchObject({ attemptId: store.config!.attemptId })
+    expect(selected.mock.calls[2]![1]).toMatchObject({ attemptId: store.config!.attemptId })
   } finally {
     store.clear()
   }
@@ -121,4 +167,22 @@ it('starts a new attempt without the previous attempt runtime', async () => {
   } finally {
     store.clear()
   }
+})
+
+it('restarts any failed start except a slow download', () => {
+  const failure = (detail: Partial<BrowserFailureDiagnostic>): BrowserFailureDiagnostic => ({
+    category: 'runtime',
+    operation: 'initialize',
+    kind: 'timeout',
+    lastStage: 'runtime-ready',
+    ...detail,
+  })
+  expect(startAutoRetryable(failure({ kind: 'engine-error' }))).toBe(true)
+  // A stall after the runtime loaded is the engine's, and a fresh module can clear it.
+  expect(startAutoRetryable(failure({ commandDeadline: 'idle' }))).toBe(true)
+  expect(startAutoRetryable(failure({ commandDeadline: 'idle', lastStage: 'initializing' }))).toBe(
+    false,
+  )
+  expect(startAutoRetryable(failure({ commandDeadline: 'ceiling' }))).toBe(false)
+  expect(startAutoRetryable(failure({ kind: 'download-stalled' }))).toBe(false)
 })

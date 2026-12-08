@@ -10,6 +10,8 @@ export type GreStartConfig = {
   courseSeed?: number | null
   courseGame?: number
   attemptId?: string
+  /** The attempt's one automatic restart on a fresh engine after its first start failed. */
+  autoRetry?: boolean
   seed?: number
   frontendBuild?: string
   engineBuild?: string

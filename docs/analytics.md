@@ -145,7 +145,7 @@ Browser-local lifecycle events use the ordinary `game-*` names with
 `attempt_id` and `match_id`, `frontend_build`, `engine_build`, game type,
 format, and seed. Its bounded stages are `attempt`, `worker-online`, `initializing`,
 `runtime-ready`, `engine-ready`, `catalog-ready`, `match-started`,
-`board-ready`, `cancelled`, `left`, `retry`, and `failed`. Failures carry a
+`board-ready`, `cancelled`, `left`, `retry`, `auto-retry`, and `failed`. Failures carry a
 bounded reason, operation, failure kind, and last successful stage. A command
 deadline also carries bounded command phase, queue duration, host-timer
 lateness, and heartbeat state. These distinguish a command that failed to
@@ -203,6 +203,17 @@ challenge link (`GrePlay`), or when Draft, Sealed or a deck check would start
 the engine (a deck check still shows its generic check error). `capability` names the first missing feature (`worker`, `wasm`,
 `wasm-gc`, `decompression-stream` or `subtle-crypto`); Umami's own fields give
 the browser, OS and device.
+
+A failed start restarts once on a fresh worker and module before the player
+sees the stopped panel, unless it was a slow download: `failed_stage` aside, a
+`download-stalled` kind, a `ceiling` deadline, or an `idle` deadline before
+`runtime-ready` go straight to the panel, since a restart downloads again from
+zero. The first failure sends `auto-retry` with the same failure fields as
+`failed` (and its own error report), not `failed`. The restart keeps the
+attempt and match ids, and every `browser-lifecycle` event it sends carries
+`auto_retry=1`. So `failed` means the player saw the panel, each attempt has one
+terminal event, and `match-started` with `auto_retry=1` counts starts that
+succeeded only on the restart.
 
 Same-tab recovery starts a fresh attempt with `retry` and `reason=recovery`,
 then reports the ordinary startup, match-started and board-ready stages.
