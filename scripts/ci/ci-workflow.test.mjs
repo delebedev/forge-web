@@ -468,7 +468,8 @@ test('the parity matrix rejects a seed whose game seeds overflow a Java int', ()
         ],
         { encoding: 'utf8' },
       )
-    assert.equal(run(214747).status, 0)
+    // The largest seed passes the check; the script then reads the Leyline decks, absent in the UI job.
+    assert.doesNotMatch(run(214747).stderr, /--seed must be/)
     for (const seed of [214748, -1, 1.5]) {
       const result = run(seed)
       assert.notEqual(result.status, 0)
