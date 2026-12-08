@@ -1,11 +1,13 @@
 /**
  * Browser and engine runtime selection for engine qualification runs: the engine journeys,
- * the Browser Local checks and the benchmark read the same two environment variables.
+ * the Browser Local checks and the benchmark read the same environment variables.
  *
  * - `FORGE_WEB_ENGINE_BROWSER`: `chromium`, `firefox` or `webkit`. Unset, Browser Local and the
  *   benchmark use Playwright's Chromium, while the engine journeys keep running in Chrome
  *   (`engineProject` in `playwright.config.ts`).
  * - `FORGE_WEB_ENGINE_RUNTIME`: `cheerpj`, `wasm`, or `auto`/unset for the build's own choice.
+ * - `FORGE_WEB_ENGINE_DEVICE`: `iphone` or `ipad` emulates that device in the engine journeys and
+ *   the benchmark (`engineDevice` in `playwright.config.ts`).
  *
  * A forced runtime goes through the product's device override, so a run exercises the same
  * selection path a tester's override does. Forcing a runtime the release does not ship fails

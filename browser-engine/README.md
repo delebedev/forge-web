@@ -109,7 +109,8 @@ through the device override, and forcing Wasm without a `wasm` manifest entry
 fails before any browser starts. For example,
 `FORGE_WEB_ENGINE_BROWSER=firefox FORGE_WEB_ENGINE_RUNTIME=cheerpj bun run e2e engine`.
 Without `FORGE_WEB_ENGINE_BROWSER` the journeys keep running in Chrome. The
-same variable moves the `gre` and `product` journeys off Chromium.
+same variable moves the Chromium suites (`auth`, `deck-import`, `forge-catalog`,
+`gre`, `product`) to that browser.
 `FORGE_WEB_ENGINE_DEVICE` (`iphone` or `ipad`) plays the engine journeys and the
 benchmark with that device's viewport, touch and user agent; phones and tablets
 choose CheerpJ, so pair it with `FORGE_WEB_ENGINE_RUNTIME=wasm` to try Wasm there.
