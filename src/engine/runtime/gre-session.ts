@@ -7,7 +7,11 @@ import {
   type EngineRuntimeSelected,
 } from '@engine/worker/browser-engine'
 import { beforeRuntimeReady, startStage } from '@engine/worker/browser-runtime'
-import { BrowserRecoveryError, replayBrowserMatch } from '../worker/browser-match-recovery'
+import {
+  BrowserRecoveryError,
+  hasSavedDecision,
+  replayBrowserMatch,
+} from '../worker/browser-match-recovery'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import { browserWarmupState } from '../worker/browser-release'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
@@ -785,8 +789,13 @@ export class GreSessionStore {
       (this.config?.gameType === 'constructed' || this.config?.gameType === 'commander')
     ) {
       const journal = this.store.browserReplaySnapshot()
+      // A match that failed before the player's first decision has nothing to recover: start it again instead.
       this.browserRecovery =
-        journal?.context?.engineBuild && !journal.status?.truncated ? journal : null
+        journal?.context?.engineBuild &&
+        !journal.status?.truncated &&
+        (await hasSavedDecision(journal).catch(() => false))
+          ? journal
+          : null
     }
     const message = error instanceof Error ? error.message : String(error)
     const failure =

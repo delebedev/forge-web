@@ -10,7 +10,8 @@ import java.util.function.IntUnaryOperator;
  * Java exception semantics that Forge relies on, checked the same way on every runtime. Forge catches
  * {@link NullPointerException} and other runtime exceptions in many places; a compiler that turns one of them
  * into a trap, or loses it, changes the game. Each case runs once through a small static method an optimizer can
- * inline and once through a call it cannot resolve statically. Once the catalog is installed, the report also
+ * inline and once through a call it cannot resolve statically. One line checks a regex replacement that names a
+ * group outside the match, as Forge's X-amount keyword reminders do. Once the catalog is installed, the report also
  * folds every card name with a non-ASCII character as Forge and Leyline do, and checks decklist lines typed without
  * accents. The Wasm parity gate compares this report from the JVM with the module's.
  */
@@ -58,7 +59,10 @@ public final class SemanticsCanary {
 
     private static final String[] NAMES = {"null-receiver", "null-field", "array-index", "class-cast", "divide-by-zero"};
 
-    /** One line per case and path: `name path: ExceptionSimpleName`, or `name path: none <result>`. */
+    /**
+     * One line per case and path: `name path: ExceptionSimpleName`, or `name path: none <result>`; then the
+     * replacement line, `replace-unmatched-group <result>`, and the catalog lines.
+     */
     public static String report() {
         Holder none = null;
         Object number = Integer.valueOf(3);
@@ -76,6 +80,9 @@ public final class SemanticsCanary {
             });
             line(out, NAMES[i] + " opaque", () -> OPAQUE[c].applyAsInt(1));
         }
+        // A replacement naming a group that took no part in the match appends nothing; Forge's X-amount keyword
+        // reminders rely on it. Three matches also cover the matcher's reuse of a parsed replacement.
+        out.append("replace-unmatched-group ").append("%d, %2$d, %d".replaceAll("\\%(\\d+\\$)?d", "%$1s")).append('\n');
         catalog(out);
         return out.toString();
     }

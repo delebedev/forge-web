@@ -124,6 +124,30 @@ public class ShimTransformer implements ResourceTransformer {
             return fw.toByteArray();
         }
         if (name.equals("org/teavm/classlib/java/util/TArrays.class")) return patchArraysSort(res);
+        if (name.startsWith("org/teavm/classlib/java/util/regex/TMatcher")) {
+            // A replacement's `$n` for a group that took no part in the match: the JDK appends nothing, TeaVM throws
+            // IllegalArgumentException (first use) or appends "null" (the cached parts, TMatcher$1). Forge's X-amount
+            // keyword reminders replace with "%$1s" over an optional group, so a game with Annihilator X could not start.
+            String matcher = "org/teavm/classlib/java/util/regex/TMatcher";
+            ClassReader mr = new ClassReader(res); ClassWriter mw = new ClassWriter(0);
+            mr.accept(new ClassVisitor(Opcodes.ASM9, mw) {
+                @Override public MethodVisitor visitMethod(int a, String n, String d, String s, String[] e) {
+                    MethodVisitor mv = super.visitMethod(a, n, d, s, e);
+                    if (!n.equals("processReplacement") && !(n.equals("toString") && !name.equals(matcher + ".class"))) return mv;
+                    return new MethodVisitor(Opcodes.ASM9, mv) {
+                        @Override public void visitMethodInsn(int op, String owner, String mn, String md, boolean itf) {
+                            if (owner.equals(matcher) && mn.equals("group") && md.equals("(I)Ljava/lang/String;")) {
+                                hits++;
+                                super.visitMethodInsn(Opcodes.INVOKESTATIC, "forge/web/wasm/shim/Shim", "replacementGroup", "(Ljava/util/regex/Matcher;I)Ljava/lang/String;", false);
+                                return;
+                            }
+                            super.visitMethodInsn(op, owner, mn, md, itf);
+                        }
+                    };
+                }
+            }, 0);
+            return mw.toByteArray();
+        }
         if (name.equals("org/teavm/classlib/java/util/zip/TZipFile.class")) {
             // A raw inflater reports the end of a deflated entry only after one more input byte, which the JDK
             // supplies as a dummy byte. TeaVM limits the entry stream to the compressed size, so every deflated
