@@ -74,7 +74,6 @@ function browserIdentity({
   }
 }
 
-/** Startup progress copy per worker event. It names no runtime: the same text shows for CheerpJ and Wasm. */
 /**
  * The part of an engine failure a player reads: its first line, without a bare `Error: ` prefix.
  * Worker failures carry their stack for reports; on a stopped panel it is noise, and in Firefox
@@ -89,6 +88,7 @@ export function playerFailureText(message: string): string {
   )
 }
 
+/** Startup progress copy per worker event. It names no runtime: the same text shows for CheerpJ and Wasm. */
 export const BROWSER_STATUS: Record<string, string> = {
   'engine-created': 'Starting the local engine…',
   'engine-recycled': 'Restarting the local engine…',
