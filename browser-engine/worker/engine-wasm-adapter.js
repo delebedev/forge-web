@@ -5,7 +5,7 @@
 // `TeaVM.wasmGC.load(bytes)` loads the module from its uncompressed bytes, rejecting a module
 // the browser cannot compile. Its exports: `main([])`, called once to start the runtime;
 // `setListener((event, data) => ...)`, both strings, with the engine's event names
-// (`error`, `frame`, `closed`, `failure-diagnostic`, `ai-timeout`, ...); synchronous `addFile(path, bytes)`, with the bytes as a string of one char per
+// (`error`, `frame`, `closed`, `ai-timeout`, ...); synchronous `addFile(path, bytes)`, with the bytes as a string of one char per
 // byte, `removeFile(path)` and `failureDiagnostic()`, which answers the snapshot JSON; and one
 // export per facade command, with the facade's arguments, answering a promise of a string: `""`
 // for a failure it has reported as `error`. `start` takes a trailing `aiTimeoutSeconds`, 0 for

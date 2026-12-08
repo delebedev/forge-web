@@ -242,12 +242,12 @@ This directory is a standalone Gradle build over the Leyline composite build;
 run its tasks with `./leyline/gradlew -p browser-engine <task>`. JVM tests run
 with `./leyline/gradlew -p browser-engine check -PruntimeJavaVersion=17`.
 
-| Package                     | Owns                                                           |
-| --------------------------- | -------------------------------------------------------------- |
-| `forge.web.browser.runtime` | Worker facade, native callbacks, diagnostics and card metadata |
-| `forge.web.browser.cards`   | Card projection, Web decklists and deck validation             |
-| `forge.web.browser.limited` | Draft, sealed and print sheets                                 |
-| `forge.web.browser.catalog` | Build-time catalog and card index generators                   |
+| Package                     | Owns                                                          |
+| --------------------------- | ------------------------------------------------------------- |
+| `forge.web.browser.runtime` | Worker facade, event callbacks, diagnostics and card metadata |
+| `forge.web.browser.cards`   | Card projection, Web decklists and deck validation            |
+| `forge.web.browser.limited` | Draft, sealed and print sheets                                |
+| `forge.web.browser.catalog` | Build-time catalog and card index generators                  |
 
 `worker/` holds the Web Worker script parts that the release joins into `web/`.
 

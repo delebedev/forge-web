@@ -37,6 +37,7 @@ type Fixture = {
   module?: Uint8Array
   moduleSha?: string
   archiveSha?: string
+  cardNamesSha?: string
   engine?: FakeEngine
   /** Deliver each asset in chunks of this size. */
   chunkBytes?: number
@@ -65,7 +66,7 @@ async function wasmWorker(options: Fixture = {}) {
       index: { file: 'card-index.bin', sha256: sha256(files['catalog/card-index.bin']!), bytes: 5 },
       cardNames: {
         file: 'card-names.bin',
-        sha256: sha256(files['catalog/card-names.bin']!),
+        sha256: options.cardNamesSha ?? sha256(files['catalog/card-names.bin']!),
         bytes: 5,
       },
     }),
@@ -261,6 +262,14 @@ test('the Wasm worker announces itself and initializes in the contract order', a
     ['removeFile', '/str/card-names.bin'],
   ])
   expect(worker.fake['/str/cards.bin']).toEqual(Array.from(ARCHIVE))
+})
+
+test('a card-name index that fails its check leaves the engine to build it', async () => {
+  const worker = await wasmWorker({ cardNamesSha: '0'.repeat(64) })
+
+  expect((await worker.initialize())?.result).toBe('catalog-1')
+  expect(worker.names()).toContain('card-name-index-unavailable')
+  expect(worker.calls.find((call) => call[0] === 'initialize')?.[6]).toBe('')
 })
 
 test('a module that fails its hash never reaches the compiler', async () => {

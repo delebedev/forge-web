@@ -322,8 +322,9 @@ worker-relative time and numeric input type/state/response IDs. The latest deliv
 keeps numeric type/state/message IDs and arrival time. No diagnostic events are
 uploaded during healthy play.
 
-Before retiring a failed worker, the host requests one JVM snapshot through a parked native-promise listener outside the
-serialized command queue and waits at most one second. It includes receive
+Before retiring a failed worker, the host asks the worker for one engine snapshot, which it
+reads from the module's synchronous `failureDiagnostic()` outside the serialized command
+queue, and waits at most one second. It includes receive
 elapsed time, explicit lock/action/horizon/coordinator/delivery phase markers,
 time in the current phase and JVM heap totals. Thread introspection is not used
 because the browser runtime cannot provide reliable stacks or thread states.

@@ -139,8 +139,6 @@ function runtimeEvent(event, value) {
   }
   if (event === 'error') {
     commandError = value
-  } else if (event === 'failure-diagnostic') {
-    report(event, JSON.parse(value))
   } else if (event === 'ai-timeout') {
     // The match the engine was running, so the host never counts it for another one.
     report(event, { ...JSON.parse(value), matchId: startingMatchId ?? activeMatchId })
