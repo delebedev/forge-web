@@ -1,4 +1,4 @@
-/** Build-time variable naming the percentage of desktop browsers that run the engine on Wasm. */
+/** Build-time variable naming the percentage of browsers that run the engine on Wasm. */
 export const WASM_SHARE_ENV = 'VITE_ENGINE_WASM_SHARE'
 
 /**
