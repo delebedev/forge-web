@@ -16,6 +16,8 @@ const { values } = parseArgs({
     'ai-vs-ai': { type: 'string', default: '20' },
     constructed: { type: 'string', default: '20' },
     puzzles: { type: 'string', default: '40' },
+    // Re-sorts the last run's verdict files without playing anything.
+    'report-only': { type: 'boolean', default: false },
   },
 })
 
@@ -25,6 +27,7 @@ const run = (command: string, args: string[]) =>
   spawnSync(command, args, { stdio: 'inherit' }).status ?? 1
 
 if (
+  !values['report-only'] &&
   run('node', [
     'scripts/engine/wasm-parity-matrix.ts',
     '--out',
@@ -43,6 +46,7 @@ if (
 }
 // The catalog both sides read, as CI's parity job builds it.
 if (
+  !values['report-only'] &&
   !existsSync('public/browser-engine/catalog/manifest.json') &&
   run('python3', ['scripts/build/build-browser-catalog.py']) !== 0
 ) {
@@ -50,18 +54,20 @@ if (
 }
 // Both compares exit non-zero when a game differs; --continue runs the control anyway, and the verdict
 // files, not Gradle's exit status, decide the outcome.
-run('./leyline/gradlew', [
-  '-p',
-  'browser-engine',
-  'catalogIndex',
-  'wasmParity',
-  'wasmParityControl',
-  '--continue',
-  '-PruntimeJavaVersion=17',
-  '-PbrowserPrune=true',
-  `-PwasmParityGames=${matrix}`,
-  '-PwasmParityKeepGoing=true',
-])
+if (!values['report-only']) {
+  run('./leyline/gradlew', [
+    '-p',
+    'browser-engine',
+    'catalogIndex',
+    'wasmParity',
+    'wasmParityControl',
+    '--continue',
+    '-PruntimeJavaVersion=17',
+    '-PbrowserPrune=true',
+    `-PwasmParityGames=${matrix}`,
+    '-PwasmParityKeepGoing=true',
+  ])
+}
 
 const read = (file: string) => {
   const full = path.join(root, file)
