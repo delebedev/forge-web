@@ -407,8 +407,7 @@ async function run<K extends Exclude<EngineCommandType, 'initialize'>>(
   message: EngineCommandMessages[K],
 ): Promise<unknown> {
   const command = ENGINE_COMMANDS[type] as EngineCommand<EngineCommandMessages[K]>
-  const [name, ...args] = command.call(message)
-  const answer = await engine!.call(name, ...args)
+  const answer = await engine!.call(...command.call(message))
   if (!answer) {
     throw new Error(command.failure ?? `Engine ${type} failed; see engine error`)
   }

@@ -1,3 +1,5 @@
+import type { EngineCall } from './wasm-worker/engine-module'
+
 /**
  * The engine worker's commands. The page posts `{ type, id, ...message }`; the worker runs each
  * command below on the engine module, one at a time, and replies with its answer. `initialize`
@@ -44,7 +46,7 @@ export const WORKER_PROTOCOL = 2
  * reported none.
  */
 export type EngineCommand<M> = {
-  call: (message: M) => [string, ...unknown[]]
+  call: (message: M) => EngineCall
   answer: 'json' | 'ok'
   failure?: string
 }

@@ -10,7 +10,8 @@
 // promise of a string, `""` for a failure it has reported as `error`. A command promise rejects
 // only when the module itself fails (a trap).
 
-type ModuleExports = {
+/** The module's exports the worker calls, as `WasmEngine.java` declares them. */
+export type EngineExports = {
   main(args: string[]): void
   setListener(
     events: (event: string, data: string) => void,
@@ -19,18 +20,58 @@ type ModuleExports = {
   addFile(path: string, bytes: string): void
   removeFile(path: string): void
   failureDiagnostic(): string
-} & Record<string, (...args: unknown[]) => Promise<string>>
+  initialize(
+    archive: string,
+    destination: string,
+    index: string,
+    sha256: string,
+    lazy: boolean,
+    cardNames: string,
+  ): Promise<string>
+  start(
+    deck1: string,
+    deck2: string,
+    seed: number,
+    matchId: string,
+    gameType: string,
+    puzzleId: string,
+    puzzleText: string,
+    aiTimeoutSeconds: number,
+  ): Promise<string>
+  receive(payload: Int8Array): Promise<string>
+  receiveSilently(payload: Int8Array): Promise<string>
+  metadata(ids: string): Promise<string>
+  decklist(text: string, gameType: string, importing: boolean): Promise<string>
+  validatePuzzle(text: string): Promise<string>
+  draft(request: string): Promise<string>
+  draftComplete(request: string): Promise<string>
+  sealed(request: string): Promise<string>
+  advice(): Promise<string>
+  close(): Promise<string>
+  memory(): Promise<string>
+}
+
+type CommandExport = {
+  [N in keyof EngineExports]: EngineExports[N] extends (...args: never[]) => Promise<string>
+    ? N
+    : never
+}[keyof EngineExports]
+
+/** One call of a command export: its name, then its arguments. */
+export type EngineCall = {
+  [N in CommandExport]: [N, ...Parameters<EngineExports[N]>]
+}[CommandExport]
 
 declare global {
   var TeaVM:
-    { wasmGC: { load(bytes: Uint8Array): Promise<{ exports: ModuleExports }> } } | undefined
+    { wasmGC: { load(bytes: Uint8Array): Promise<{ exports: EngineExports }> } } | undefined
 }
 
 export type EngineFrame = { matchId: string; payload: Uint8Array }
 
 export type EngineModule = {
   /** Runs one export; after a trap every call fails with the trap. */
-  call(name: string, ...args: unknown[]): Promise<string>
+  call(...call: EngineCall): Promise<string>
   addFile(path: string, bytes: Uint8Array): void
   removeFile(path: string): void
   failureDiagnostic(): string
@@ -75,11 +116,12 @@ export async function instantiateEngine(
   let trap: { error: unknown } | null = null
   return {
     async call(name, ...args) {
+      const run = engine[name] as (...values: unknown[]) => Promise<string>
       if (trap) {
         throw trap.error
       }
       try {
-        return await engine[name]!(...args)
+        return await run(...args)
       } catch (error) {
         trap = { error }
         throw error

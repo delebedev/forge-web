@@ -9,51 +9,23 @@ import { gunzipSync } from 'node:zlib'
 import protobuf from 'protobufjs'
 
 import messagesDescriptor from '../../src/engine/generated/messages.json' with { type: 'json' }
+import type { EngineExports } from '../../src/engine/worker/wasm-worker/engine-module'
 
 export type EngineEvent = { event: string; data: string }
 
 type Listener = (event: string, data: string) => void
 
-export interface WasmEngine {
-  setListener(listener: Listener, frames: (matchId: string, bytes: Int8Array) => void): void
-  /** `bytes`: one char per byte, as the browser adapter passes them. */
-  addFile(path: string, bytes: string): void
-  removeFile(path: string): void
-  failureDiagnostic(): string
+/** The worker's exports, and the canaries only the parity gate calls. */
+export type WasmEngine = EngineExports & {
   semanticsCanary(): string
   monitorCanary(): Promise<string>
   stallNextAiCheck(ms: number): void
-  initialize(
-    archive: string,
-    destination: string,
-    index: string,
-    sha256: string,
-    lazy: boolean,
-    cardNames: string,
-  ): Promise<string>
-  start(
-    deck1: string,
-    deck2: string,
-    seed: number,
-    matchId: string,
-    gameType: string,
-    puzzleId: string,
-    puzzleText: string,
-    aiTimeoutSeconds: number,
-  ): Promise<string>
-  receive(payload: Int8Array): Promise<string>
-  close(): Promise<string>
-  memory(): Promise<string>
-  draft(request: string): Promise<string>
-  draftComplete(request: string): Promise<string>
-  sealed(request: string): Promise<string>
-  validatePuzzle(text: string): Promise<string>
 }
 
 type TeaVMGlobal = {
   TeaVM: {
     wasmGC: {
-      load(src: Uint8Array): Promise<{ exports: WasmEngine & { main(args: string[]): void } }>
+      load(src: Uint8Array): Promise<{ exports: WasmEngine }>
     }
   }
 }

@@ -387,6 +387,80 @@ test('frames leave as transferred bytes and a send reaches the module as an Int8
   expect(received.buffer).toBe(bytes.buffer)
 })
 
+test('each command calls its module export with its arguments and reads its answer', async () => {
+  // Every export records its call and answers per the table: JSON, or "ok".
+  const answers: Record<string, string> = {
+    receive: 'ok',
+    receiveSilently: 'ok',
+    metadata: JSON.stringify({
+      7: { name: 'Island', isToken: false },
+      8: { name: 'Elf Token', isToken: true },
+    }),
+    decklist: '{"cards":1}',
+    validatePuzzle: '{"valid":true}',
+    advice: '{"hint":"attack"}',
+    draft: '{"pack":1}',
+    draftComplete: '{"deck":1}',
+    sealed: '{"pool":1}',
+    memory: '{"heapUsed":5}',
+    close: 'ok',
+  }
+  const calls: unknown[][] = []
+  const engine = Object.fromEntries(
+    Object.entries(answers).map(([name, answer]) => [
+      name,
+      async (...args: unknown[]) => {
+        calls.push([name, ...args.map((arg) => (arg instanceof Int8Array ? [...arg] : arg))])
+        return answer
+      },
+    ]),
+  )
+  const worker = await wasmWorker({ engine })
+  await worker.initialize()
+  const cases: [Record<string, unknown>, unknown[], unknown][] = [
+    [{ type: 'send', payload: new Uint8Array([1, 2]) }, ['receive', [1, 2]], undefined],
+    [
+      { type: 'send', payload: new Uint8Array([3]), silent: true },
+      ['receiveSilently', [3]],
+      undefined,
+    ],
+    [
+      { type: 'metadata', ids: [7, 8] },
+      ['metadata', '7,8'],
+      {
+        7: { name: 'Island', imageUrl: 'island.jpg' },
+        8: { name: 'Elf Token', imageUrl: null },
+      },
+    ],
+    [
+      { type: 'decklist', text: '1 Island', gameType: 'limited', import: true },
+      ['decklist', '1 Island', 'limited', true],
+      { cards: 1 },
+    ],
+    [
+      { type: 'decklist', text: '1 Island', import: false },
+      ['decklist', '1 Island', '', false],
+      { cards: 1 },
+    ],
+    [{ type: 'validate-puzzle', text: 'p' }, ['validatePuzzle', 'p'], { valid: true }],
+    [{ type: 'advice' }, ['advice'], { hint: 'attack' }],
+    [{ type: 'draft', request: { a: 1 } }, ['draft', '{"a":1}'], { pack: 1 }],
+    [{ type: 'draft-complete', request: { b: 2 } }, ['draftComplete', '{"b":2}'], { deck: 1 }],
+    [{ type: 'sealed', request: { c: 3 } }, ['sealed', '{"c":3}'], { pool: 1 }],
+    [{ type: 'memory' }, ['memory'], { heapUsed: 5, memoryMeasurementAvailable: true }],
+    [{ type: 'close' }, ['close'], undefined],
+  ]
+  let id = 2
+  for (const [message, call, result] of cases) {
+    worker.send({ ...message, id })
+    const reply = await worker.settled(id++)
+    expect(reply?.error).toBeUndefined()
+    expect(reply?.result).toEqual(result)
+    expect(calls.at(-1)).toEqual(call)
+  }
+  expect(worker.names()).toContain('memory')
+})
+
 test('a failed command reports the engine error; a trap fails every later command', async () => {
   let outcome: 'reported' | 'trap' = 'reported'
   const worker = await wasmWorker({
