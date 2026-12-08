@@ -264,11 +264,16 @@ def model_candidate(model, manifest):
             except ValueError as error:
                 attempts[-1]['error'] = str(error)
                 if attempt:
-                    raise ValueError('; '.join(f"attempt {n}: {a['error']}" for n, a in enumerate(attempts, 1))) from error
+                    raise
                 payload['messages'] += [{'role': 'assistant', 'content': content},
                     {'role': 'user', 'content': f'Validation failed: {error}. {RETRY_GUIDANCE}'}]
     except Exception as error:
-        return {'model': model, 'error': str(error), 'usage': result.get('usage', {}),
+        # Name every attempt's failure: the log is all that survives the runner.
+        if not attempts or 'error' in attempts[-1] and attempts[-1]['error'] != str(error):
+            attempts.append({'usage': {}})  # The request itself failed.
+        attempts[-1].setdefault('error', str(error))
+        reasons = [f"attempt {n}: {a['error']}" for n, a in enumerate(attempts, 1) if 'error' in a]
+        return {'model': model, 'error': '; '.join(reasons), 'usage': result.get('usage', {}),
                 'total_cost': sum(a['usage'].get('cost', 0) for a in attempts), 'attempts': attempts,
                 'raw_candidate': candidate, 'seconds': round(time.monotonic() - started, 2)}
 

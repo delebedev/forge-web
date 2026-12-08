@@ -62,17 +62,21 @@ class ReleaseNotesTest(unittest.TestCase):
             response = MagicMock()
             response.__enter__.return_value = io.BytesIO(notes.json.dumps({'choices': [{'message': {'content': notes.json.dumps(content)}}]}).encode())
             return response
+        def draft(*replies):
+            with patch.dict(notes.os.environ, {'OPEN_ROUTER_API_KEY': 'test'}), patch.object(notes, 'model_evidence', return_value={}), \
+                    patch.object(notes.urllib.request, 'urlopen', side_effect=replies) as urlopen:
+                return notes.model_candidate('model', self.SUPERSEDED), urlopen
         dropped, cited = self.superseding_candidate(['web:b']), self.superseding_candidate(['carried:0', 'web:b'])
-        with patch.dict(notes.os.environ, {'OPEN_ROUTER_API_KEY': 'test'}), patch.object(notes, 'model_evidence', return_value={}), \
-                patch.object(notes.urllib.request, 'urlopen', side_effect=[reply(dropped), reply(cited)]) as urlopen:
-            result = notes.model_candidate('model', self.SUPERSEDED)
+        padded = copy.deepcopy(cited)
+        padded['bullets'][0]['text'] += '\n'
+        result, urlopen = draft(reply(dropped), reply(padded))
         self.assertEqual(result['candidate']['bullets'], cited['bullets'])
         retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
         self.assertIn('cite both the carried ID and the newer change ID', retry)
-        with patch.dict(notes.os.environ, {'OPEN_ROUTER_API_KEY': 'test'}), patch.object(notes, 'model_evidence', return_value={}), \
-                patch.object(notes.urllib.request, 'urlopen', side_effect=[reply(dropped), reply(dropped)]):
-            result = notes.model_candidate('model', self.SUPERSEDED)
-        self.assertRegex(result['error'], r"^attempt 1: .*carried:0.*; attempt 2: .*carried:0")
+        result, _ = draft(reply(dropped), reply(dropped))
+        self.assertRegex(result['error'], r"^attempt 1: .*carried:0.*; attempt 2: .*carried:0[^;]*$")
+        result, _ = draft(reply(dropped), OSError('connection reset'))
+        self.assertRegex(result['error'], r"^attempt 1: .*carried:0.*; attempt 2: connection reset$")
 
     def test_patch_equivalent_merge_is_not_announced_twice(self):
         with tempfile.TemporaryDirectory() as directory:

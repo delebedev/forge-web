@@ -9,8 +9,9 @@ Forge upstream history is not included. No agent-session changelog is required.
 Public entries are grouped by the London calendar day when production verification
 completed. Later deployments regenerate that day's accumulated entry, retaining
 previously published outcomes. When a later change makes a published statement
-outdated, its bullet is rewritten to the current state and cites both the earlier
-entry and the newer change; it is never dropped. Several deploys produce one daily entry. Same-day
+outdated, the prompt asks for its bullet to be rewritten to the current state,
+citing both the earlier entry and the newer change. Validation enforces only that
+every earlier entry stays cited, so none is dropped. Several deploys produce one daily entry. Same-day
 updates do not retrigger the popup for players who have already read that date.
 The UI fetches the feed when the app loads. Already-open tabs need a reload.
 
