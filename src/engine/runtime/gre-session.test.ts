@@ -15,6 +15,8 @@ import * as analytics from '@shared/observability/analytics'
 import type * as reporting from '@shared/observability/reporting'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import * as recovery from '../worker/browser-match-recovery'
+import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
+import { buildGreWrapper } from '@engine/wire/gre-proto'
 
 let greStore: GreStore
 let reportFailure: ReturnType<typeof mock<typeof reporting.reportBrowserFailure>>
@@ -1303,4 +1305,46 @@ it('startup copy names no engine runtime', () => {
   expect(
     Object.values(BROWSER_STATUS).filter((copy) => /java|jvm|cheerpj|wasm/i.test(copy)),
   ).toEqual([])
+})
+
+it('offers recovery after a failure only when the journal holds a decision', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const config = { execution: 'browser' as const, gameType: 'commander' as const, matchId: 'm' }
+  const handshake = new BrowserReplayCollector({ ...config, engineBuild: 'engine' })
+  for (const bytes of await buildBootstrapMessages('m', 1)) {
+    handshake.outgoing(bytes)
+  }
+  const decided = new BrowserReplayCollector({ ...config, engineBuild: 'engine' })
+  for (const bytes of await buildBootstrapMessages('m', 1)) {
+    decided.outgoing(bytes)
+  }
+  decided.outgoing(await buildGreWrapper({ type: 15, gameStateId: 3, respId: 7 }))
+  const snapshot = spyOn(greStore, 'browserReplaySnapshot')
+  try {
+    for (const [journal, available] of [
+      [handshake, false],
+      [decided, true],
+    ] as const) {
+      snapshot.mockReturnValue(journal.snapshot('failure'))
+      const session = sessionStore(config)
+      const internal = session as unknown as {
+        browserEngine: BrowserEngine
+        browserPhase: string
+        failBrowser(error: Error): Promise<void>
+      }
+      const engine = new BrowserEngine(() => {})
+      engine.dispose()
+      internal.browserEngine = engine
+      internal.browserPhase = 'active'
+      await internal.failBrowser(new Error('Playback projection terminated'))
+      expect(session.snapshot()).toMatchObject({
+        browserPhase: 'failed',
+        browserRecoveryAvailable: available,
+      })
+      session.clear()
+    }
+  } finally {
+    snapshot.mockRestore()
+    navigate.mockRestore()
+  }
 })
