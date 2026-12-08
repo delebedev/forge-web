@@ -452,3 +452,31 @@ test('no lane or published release chooses an engine runtime: every browser runs
   }
   assert.doesNotMatch(readFileSync('scripts/lib/playwright-env.ts', 'utf8'), /ENGINE_RUNTIME/)
 })
+
+test('the nightly wide Wasm parity run takes a dated or given seed, reports, and fails on a module fault', () => {
+  const nightly = YAML.parse(readFileSync('.github/workflows/wasm-parity-nightly.yml', 'utf8'))
+  assert.equal(nightly.on.schedule.length, 1)
+  assert.equal(nightly.on.workflow_dispatch.inputs.seed.required, false)
+  assert.deepEqual(nightly.permissions, { contents: 'read' })
+  const { steps } = nightly.jobs.wide
+  const seed = steps.find((step) => step.id === 'seed').run
+  assert.match(seed, /\$\{INPUT_SEED:-\$\(\( \$\(date -u \+%s\) \/ 86400 \)\)\}/)
+  // The matrix's game seeds (seed * 10000 + index) must fit a Java int.
+  assert.match(seed, /seed <= 214747/)
+  const run = steps.find((step) => step.name === 'Run wide Wasm parity')
+  // The script exits 1 on any `module` verdict; nothing may swallow it.
+  assert.match(run.run, /^bun run engine:wasm-parity-wide -- --seed "\$SEED" /)
+  assert.equal(run['continue-on-error'], undefined)
+  const summary = steps.find((step) => step.name === 'Write the report to the job summary')
+  assert.match(summary.run, /wide\.md/)
+  assert.match(summary.run, /GITHUB_STEP_SUMMARY/)
+  const upload = steps.find((step) => step.uses === 'actions/upload-artifact@v4')
+  for (const file of ['wide.md', 'verdicts.tsv', 'control-verdicts.tsv']) {
+    assert.ok(upload.with.path.includes(`wasm-parity/${file}`), file)
+  }
+  for (const step of [summary, upload]) {
+    assert.equal(step.if, '${{ !cancelled() }}')
+  }
+  // Never part of Web CI's required gate.
+  assert.ok(!readFileSync('.github/workflows/web-ci.yml', 'utf8').includes('wasm-parity-wide'))
+})
