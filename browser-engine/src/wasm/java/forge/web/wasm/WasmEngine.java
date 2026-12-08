@@ -85,6 +85,18 @@ public final class WasmEngine {
         return forge.web.browser.runtime.SemanticsCanary.report();
     }
 
+    /** Monitor hand-off between threads as this module implements it; the parity gate compares it with the JVM's. */
+    @JSExport
+    public static JSPromise<JSString> monitorCanary() {
+        return async(forge.web.browser.runtime.MonitorCanary::report);
+    }
+
+    /** For the parity gate's late-ai row: the AI's next deadline check sleeps this long, once. */
+    @JSExport
+    public static void stallNextAiCheck(int ms) {
+        forge.web.wasm.shim.Shim.stallNextAiCheck(ms);
+    }
+
     @JSExport
     public static String failureDiagnostic() {
         return BrowserRuntime.failureDiagnostic();

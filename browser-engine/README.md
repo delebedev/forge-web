@@ -243,7 +243,9 @@ runtime failure. Send one command at a time; the worker's queue already does.
 CheerpJ runtime emits as `failure-diagnostic`. The worker calls it from the
 `failure-diagnostic` handler, outside the queue. The module also exports a
 synchronous `semanticsCanary()`, which only the parity gate calls (the worker
-does not); it loads every card.
+does not); it loads every card. The gate also calls `monitorCanary()`, a
+promise of the monitor hand-off report, and `stallNextAiCheck(ms)`, which makes
+the AI's next deadline check sleep that long, once.
 
 Events go through the one listener, with the same names and data as CheerpJ's
 `BrowserCallbacks.emit`: `resources-installed`, `card-database-ready`,
@@ -318,10 +320,16 @@ gate prints the first frame that still differs after Leyline's
 frames differ only in what that normalization hides still fails. Both sides also generate one sealed pool and one whole draft,
 which must match answer for answer, and a canary report (Java exceptions as
 the module implements them, card names folded without accents, a decklist
-typed without accents), which must match line for line. The gate also starts every puzzle in `e2e/fixtures`, `public/challenges` and `leyline/data/puzzles`, the ones the browser journeys and the bundled challenges start, and plays each up to its first prompt for seat 1; those frames must match too. `room-surgical-suite.pzl` is left out: the JVM orders its Room's two door casts differently from run to run. The AI limit is
+typed without accents), which must match line for line, and a monitor report
+(a thread blocked on a held `synchronized` monitor enters it once released, with
+an interrupt it received meanwhile still pending), which must match too. The gate also starts every puzzle in `e2e/fixtures`, `public/challenges` and `leyline/data/puzzles`, the ones the browser journeys and the bundled challenges start, and plays each up to its first prompt for seat 1; those frames must match too. `room-surgical-suite.pzl` is left out: the JVM orders its Room's two door casts differently from run to run. The AI limit is
 600 s on both sides, far past any decision, and any `ai-timeout` fails the game.
 One `ai-limit` row instead plays an AI-vs-AI game at a 1 s limit on each side
-on its own; each side must report an `ai-timeout` and play 20 more frames. The
+on its own; each side must report an `ai-timeout` and play 20 more frames. A
+`late-ai` row is a puzzle the JVM records as usual; the module replays it with
+its first AI decision held 16 s, past Leyline's 15 s priority wait, so the AI
+answers after the player's receive has returned and its updates reach the page
+only from Leyline's delivery thread. The frames must still match. The
 replay prints, per game, the longest time the module held the event loop
 without yielding, and fails a game over 10 s, or over the limit in the row's
 optional sixth column. `puzzle-crowded-attack` uses one to cover the yield at the

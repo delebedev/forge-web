@@ -115,7 +115,7 @@ val wasmShim: SourceSet by sourceSets.creating {
 }
 val wasmUnsafe: SourceSet by sourceSets.creating
 val wasm: SourceSet by sourceSets.creating {
-    compileClasspath += sourceSets.main.get().output + configurations.runtimeClasspath.get() + teavmCompiler
+    compileClasspath += sourceSets.main.get().output + configurations.runtimeClasspath.get() + teavmCompiler + wasmShim.output
 }
 val wasmBuild: SourceSet by sourceSets.creating {
     compileClasspath += teavmCompiler

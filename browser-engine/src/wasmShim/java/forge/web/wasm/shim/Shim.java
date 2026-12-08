@@ -46,8 +46,26 @@ public final class Shim {
         lastYield = System.nanoTime();
     }
 
+    /** Set by {@link #stallNextAiCheck}: how long the next AI deadline check sleeps, once. */
+    private static long aiStallMs;
+
+    /**
+     * Makes the AI's next deadline check sleep this long, once. The parity gate's late-ai row uses it to make an
+     * AI decision outlast Leyline's priority wait, so its updates arrive after the player's receive has returned.
+     */
+    public static void stallNextAiCheck(long ms) { aiStallMs = ms; }
+
     /** Forge's AI deadline check, which the AI calls often while it thinks: a yield point as well. */
     public static void aiCheck() {
+        if (aiStallMs > 0) {
+            long ms = aiStallMs;
+            aiStallMs = 0;
+            try {
+                Thread.sleep(ms);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
         yieldToEventLoop();
         forge.util.AITimeoutTracker.check();
     }
