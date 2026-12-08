@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import YAML from 'yaml'
+import { smoke } from './ci-browser-selection.mjs'
 
 const workflow = YAML.parse(readFileSync('.github/workflows/web-ci.yml', 'utf8'))
 
@@ -163,6 +164,9 @@ test('runtime dispatch executes every declared lane and rejects unknown or incon
           result.stdout,
           /\nsmoke-product\n[^]*\nproduct\nsmoke\n[^]*--output=test-results\/smoke-product\n[^]*\nsmoke-gre\n[^]*\ngre\nsmoke\n[^]*--output=test-results\/smoke-gre\n$/,
         )
+        // Every suite with smoke cases, and no other, runs in the lane.
+        const suites = result.stdout.match(/^smoke-([a-z]+)$/gm).map((line) => line.slice(6))
+        assert.deepEqual(suites, Object.keys(smoke))
         continue
       }
       assert.ok(result.stdout.includes(`--output=test-results/${entry.lane}`))

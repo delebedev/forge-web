@@ -94,6 +94,7 @@ jobs:
         id: scope
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EXTENDED: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:extended') }}
         run: |
           suites=(product gre catalog)
           declare -A suite_breadth
@@ -113,8 +114,12 @@ jobs:
           for suite in "${suites[@]}"; do
             printf 'breadth-%s=%s\n' "$suite" "${suite_breadth[$suite]}" >> "$GITHUB_OUTPUT"
           done
-          printf 'CI scope: %s, browser proof: product %s, gre %s, catalog %s\n' "$kind" \
-            "${suite_breadth[product]}" "${suite_breadth[gre]}" "${suite_breadth[catalog]}" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$kind" == full && "$EXTENDED" != true ]]; then
+            printf 'CI scope: %s, browser proof: smoke lane only (add ci:extended for the runtime lanes)\n' "$kind" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'CI scope: %s, browser proof: product %s, gre %s, catalog %s\n' "$kind" \
+              "${suite_breadth[product]}" "${suite_breadth[gre]}" "${suite_breadth[catalog]}" >> "$GITHUB_STEP_SUMMARY"
+          fi
   ui:
     name: UI (TypeScript)
     needs: changes
@@ -657,6 +662,7 @@ jobs:
         env:
           SCOPE: ${{ needs.changes.outputs.kind }}
           BREADTH: ${{ needs.changes.outputs.breadth }}
+          EXTENDED: ${{ needs.changes.outputs.extended }}
           SOURCE_RUN: ${{ needs.changes.outputs.run-tests == 'false' && needs.changes.outputs.source-run || '' }}
         uses: actions/github-script@v7
         with:
@@ -675,6 +681,7 @@ jobs:
                 ({ name, status, conclusion, created_at, started_at, completed_at, runner_name, html_url })),
               scope: process.env.SCOPE,
               breadth: process.env.BREADTH,
+              extended: process.env.EXTENDED === 'true',
               sourceRun: process.env.SOURCE_RUN || null,
               checkout: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
               leyline: execFileSync('git', ['rev-parse', 'HEAD:leyline'], { encoding: 'utf8' }).trim(),
