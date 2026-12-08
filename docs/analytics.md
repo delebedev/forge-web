@@ -117,7 +117,7 @@ rejection; the recovery itself is the `deck-import-unresolved` event. The
 | Event                                                                                                     | Event-specific properties                                                                                                                                                                                                                    |
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `login`                                                                                                   | `method`, `success`, optional bounded `reason`                                                                                                                                                                                               |
-| `game-start`                                                                                              | `mode`, `gameType`, `match_id`, optional `format`, `deck_id`                                                                                                                                                                                 |
+| `game-start`                                                                                              | `mode`, `gameType`, `match_id`, optional `format`, `deck_id`, `auto_retry`                                                                                                                                                                   |
 | `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`, `lossReason`                                                                                                                                                                                  |
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                   |
 | `turn-milestone`                                                                                          | start fields, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                 |
@@ -213,9 +213,10 @@ panel, since a restart downloads again from zero. The first failure sends
 error report. The restart keeps the attempt and match ids; every
 `browser-lifecycle` event it sends, `board-ready` and `cancelled` included,
 carries `auto_retry=1`, and its own failure gets a second error report tagged
-`auto_retry=1`. So `failed` means the player saw the panel, each attempt has one
-terminal event, and `match-started` with `auto_retry=1` counts starts that
-succeeded only on the restart.
+`auto_retry=1`. The game it starts carries `auto_retry=1` too, on `game-start`
+and the events that take its fields. So `failed` means the player saw the panel,
+each attempt has one terminal event, and `match-started` with `auto_retry=1`
+counts starts that succeeded only on the restart.
 
 Same-tab recovery starts a fresh attempt with `retry` and `reason=recovery`,
 then reports the ordinary startup, match-started and board-ready stages.
