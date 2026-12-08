@@ -71,6 +71,7 @@ const server = startHttpServer(
     courseRecords: new CourseRecordStore(db),
     replays,
     operatorToken: web.replayOperatorToken,
+    browserErrorsDsn: web.browserErrorsDsn,
   },
   {
     hostname: web.host,

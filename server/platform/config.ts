@@ -27,6 +27,7 @@ const SCHEMA: Record<'web' | 'paths', Record<string, [Kind, Value]>> = {
     replay_pinned_retention_days: ['int', 30],
     replay_max_bytes: ['long', 512 * 1024 * 1024],
     replay_max_match_bytes: ['long', 32 * 1024 * 1024],
+    browser_errors_dsn: ['string', ''],
   },
   paths: {
     state: ['string', ''],
@@ -57,6 +58,7 @@ export interface WebSettings {
   replayPinnedRetentionDays: number
   replayMaxBytes: number
   replayMaxMatchBytes: number
+  browserErrorsDsn: string
 }
 
 export interface ServerConfig {
@@ -192,6 +194,7 @@ export function resolveServerConfig(
     replayPinnedRetentionDays: get('web.replay_pinned_retention_days'),
     replayMaxBytes: get('web.replay_max_bytes'),
     replayMaxMatchBytes: get('web.replay_max_match_bytes'),
+    browserErrorsDsn: get('web.browser_errors_dsn'),
   }
   const state = get<string>('paths.state')
   const artifacts = get<string>('paths.artifacts')
