@@ -307,7 +307,10 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
     (step) => step.name === 'Build browser runtime',
   ).run
   // CI builds what the published release ships (publish-web.yml runs `release:build`) with one command.
-  assert.match(build, /'bun run browser:assets -P[^']*'$/)
+  assert.match(
+    build,
+    / 'bun run browser:assets -Pkotlin\.compiler\.execution\.strategy=in-process'$/,
+  )
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
   assert.equal(scripts['browser:assets'], './leyline/gradlew -p browser-engine browserAssets')
   assert.equal(scripts['release:build'], 'bun run browser:assets && bun run build')
