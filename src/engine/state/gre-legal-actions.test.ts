@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test'
 import type { GreTables } from './gre-tables'
 import { deriveLegalActions, passAction, selectManaAction } from './gre-legal-actions'
-import { applyGsmToTables, objectLabel, objectZoneType, type Action } from './gre-tables'
+import { applyGsmToTables, objectLabel, objectZoneType } from './gre-tables'
 import { legalActionKey, type CardMeta } from './gre-view-types'
 import { cardsInZone, zoneCount } from './gre-zone-queries'
-import { ActionType, ZoneType } from '../generated/gre'
+import { ActionType, ZoneType, type Action } from '../generated/gre'
 
 function emptyTables(): GreTables {
   return { objects: new Map(), zones: new Map(), players: new Map() }

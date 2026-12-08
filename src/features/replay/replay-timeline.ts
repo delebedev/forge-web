@@ -38,7 +38,10 @@ export function buildReplayTimeline(
   for (const frame of frames) {
     const message: GREToClientMessage = normalizer.normalize(frame.message).message
     let freshStackAbility = false
-    if (message.type === GREMessageType.GameStateMessage) {
+    if (
+      message.type === GREMessageType.GameStateMessage ||
+      message.type === GREMessageType.QueuedGameStateMessage
+    ) {
       const payload = message.gameStateMessage
       if (payload) {
         state = applyGsm(state, payload)

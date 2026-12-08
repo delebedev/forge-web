@@ -1,8 +1,13 @@
-import { ActionType, type ManaPaymentOption, type ManaSelection } from '../generated/gre'
+import {
+  ActionType,
+  type ManaPaymentOption,
+  type ManaSelection,
+  type Action,
+} from '../generated/gre'
 import { actionLabel, actionTypeUsesAbilityRail, isRoom } from './gre-card-view'
 import { manaRequirementsText } from './gre-labels'
 import { objectIsPhasedOut, objectLabel, objectZoneType } from './gre-tables'
-import type { Action, GreTables } from './gre-tables'
+import type { GreTables } from './gre-tables'
 import { abilityCard, legalActionIdentityKey } from './gre-view-types'
 import type { CardMeta, LegalAction, LegalActionIdentity } from './gre-view-types'
 import { manaColorLabel } from './gre-labels'

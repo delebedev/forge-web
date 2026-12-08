@@ -492,7 +492,7 @@ test('abortable effect-cost selection cancels its action without accepting an em
     allowUndo: true,
     payCostsReq: {
       effectCostReq: {
-        effectCostType: EffectCostType.GatherCounters,
+        effectCostType: EffectCostType.Select,
         costSelection: { minSel: 1, maxSel: 1, ids: [101] },
       },
     },
@@ -533,7 +533,7 @@ test('non-abortable effect-cost selection has no cancel path', async () => {
     allowCancel: 3,
     payCostsReq: {
       effectCostReq: {
-        effectCostType: EffectCostType.GatherCounters,
+        effectCostType: EffectCostType.Select,
         costSelection: { minSel: 1, maxSel: 1, ids: [101] },
       },
     },
@@ -564,7 +564,7 @@ test('effect-cost selection cannot cancel while its response is in flight', asyn
     allowCancel: 2,
     payCostsReq: {
       effectCostReq: {
-        effectCostType: EffectCostType.GatherCounters,
+        effectCostType: EffectCostType.Select,
         costSelection: { minSel: 1, maxSel: 1, ids: [101] },
       },
     },

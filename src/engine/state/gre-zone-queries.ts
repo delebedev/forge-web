@@ -4,12 +4,13 @@ import {
   Visibility,
   ZoneType,
   type AnnotationInfo,
+  type Action,
 } from '../generated/gre'
 import { cardView, typeLine } from './gre-card-view'
 import { DESIGNATION_TYPE_COMMANDER } from './gre-constants'
 import { annotationDetailInt, annotationHasType } from './gre-records'
 import { abilitySourceGrpId, objectIsPhasedOut, objectZoneType } from './gre-tables'
-import type { Action, GameObject, GreTables, Zone } from './gre-tables'
+import type { GameObject, GreTables, Zone } from './gre-tables'
 import type { CardMeta, CardView, PlayerView, TurnView } from './gre-view-types'
 
 /**

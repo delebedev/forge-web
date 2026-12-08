@@ -7,10 +7,11 @@ import {
   CardType,
   GameObjectType,
   ZoneType,
+  type Action,
 } from '../generated/gre'
 import { displayEnumName } from './gre-candidates'
 import { objectZoneType } from './gre-tables'
-import type { Action, GameObject, GreTables } from './gre-tables'
+import type { GameObject, GreTables } from './gre-tables'
 import type { CardFaceView, CardMeta, CardView, LegalActionIdentity } from './gre-view-types'
 
 export function cardView(

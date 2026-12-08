@@ -10,7 +10,7 @@ import { availableActions, fullGameState, diffGameState } from '../testing/gre-t
 import { decodeMessage } from '@engine/wire/gre-proto'
 import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { deriveLegalActions } from '@engine/state/gre-legal-actions'
-import { applyGsmToTables, type Action } from '@engine/state/gre-tables'
+import { applyGsmToTables } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import {
   ActionType,
@@ -21,6 +21,7 @@ import {
   ZoneType,
   type GREToClientMessage,
   type SettingsMessage,
+  type Action,
 } from '@engine/generated/gre'
 import { hasPlayOf } from '@engine/priority/priority-derive'
 import type { GreStoreEvents } from './gre-store-events'

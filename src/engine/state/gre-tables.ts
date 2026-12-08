@@ -3,7 +3,6 @@ import {
   GameObjectType,
   GameStateType,
   ZoneType,
-  type Action as WireAction,
   type GameObjectInfo,
   type GameStateMessage,
   type PlayerInfo,
@@ -21,14 +20,10 @@ export type Zone = {
 
 export type GameObject = GameObjectInfo & { instanceId: number }
 
-export type Player = PlayerInfo
-
-export type Action = WireAction
-
 export type GreTables = {
   objects: Map<ObjectId, GameObject>
   zones: Map<number, Zone>
-  players: Map<number, Player>
+  players: Map<number, PlayerInfo>
   /** Pending unlisted stack abilities in observed top-first batch order. */
   stackAbilityOrder?: number[]
 }

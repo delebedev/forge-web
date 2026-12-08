@@ -1,12 +1,6 @@
 import { expect, test } from 'bun:test'
 import type { GreTables } from './gre-tables'
-import {
-  applyGsmToTables,
-  objectGrpId,
-  objectLabel,
-  objectZoneType,
-  type Action,
-} from './gre-tables'
+import { applyGsmToTables, objectGrpId, objectLabel, objectZoneType } from './gre-tables'
 import { type CardMeta } from './gre-view-types'
 import { cardsInZone, playerViews, stackEntryCount } from './gre-zone-queries'
 import {
@@ -14,6 +8,7 @@ import {
   GameObjectType,
   ZoneType,
   AnnotationType,
+  type Action,
   type GameObjectInfo,
 } from '../generated/gre'
 

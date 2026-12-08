@@ -13,7 +13,7 @@
 import { outcomeFromResults, type GameOutcome } from './gre-outcome'
 import { isLiveTargetSpec } from './target-spec'
 import { annotationHasType } from './gre-records'
-import { applyGsmToTables, type Action, type GreTables } from './gre-tables'
+import { applyGsmToTables, type GreTables } from './gre-tables'
 import type { TurnView } from './gre-view-types'
 import { zoneCount } from './gre-zone-queries'
 import {
@@ -24,6 +24,7 @@ import {
   type AnnotationInfo,
   type GameStateMessage,
   type GREToClientMessage,
+  type Action,
 } from '../generated/gre'
 
 export type GameState = {

@@ -4,7 +4,7 @@ import { buildGreWrapper, enumValue } from '@engine/wire/gre-proto'
 import { phaseLabel, stepLabel } from '@engine/state/gre-labels'
 import { matchesLegalAction, selectManaAction, passAction } from '@engine/state/gre-legal-actions'
 import type { PromptView } from '@engine/state/gre-prompt-types'
-import { objectIsPhasedOut, type Action } from '@engine/state/gre-tables'
+import { objectIsPhasedOut } from '@engine/state/gre-tables'
 import type {
   CardMeta,
   LegalAction,
@@ -22,6 +22,7 @@ import {
   type ClientToGREMessage,
   type GREToClientMessage,
   type SettingsMessage,
+  type Action,
 } from '@engine/generated/gre'
 import {
   EMPTY_GAME_STATE,
