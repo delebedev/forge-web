@@ -48,12 +48,6 @@ export default [
     files: ['public/**/*.js'],
     languageOptions: { globals: globals.browser },
   },
-  {
-    files: ['browser-engine/worker/**/*.js'],
-    languageOptions: {
-      globals: globals.worker,
-    },
-  },
   js.configs.recommended,
   ...tsPlugin.configs['flat/recommended'],
   {
@@ -138,17 +132,6 @@ export default [
           ],
         },
       ],
-    },
-  },
-  {
-    // Classic worker scripts. The release joins each worker's parts into one script, so a part
-    // names what it takes from another in a `global` comment and what it gives in `exported`,
-    // which only the base unused-variable rule reads, and only in scripts.
-    files: ['browser-engine/worker/**/*.js'],
-    languageOptions: { sourceType: 'script' },
-    rules: {
-      '@typescript-eslint/no-unused-vars': 'off',
-      'no-unused-vars': ['error', unusedVarsOptions],
     },
   },
 ]

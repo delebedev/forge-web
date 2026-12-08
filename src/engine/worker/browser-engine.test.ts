@@ -1442,6 +1442,18 @@ it('keeps a failed recovery replay operation and kind through sanitization', () 
   expect(snapshot).toMatchObject({ failureOperation: 'recovery', failureKind: 'replay-error' })
 })
 
+it('keeps limited command names through sanitization', () => {
+  for (const operation of ['draft', 'draft-complete', 'sealed']) {
+    const snapshot = sanitizeBrowserFailureSnapshot({
+      runtime: 'wasm',
+      failureOperation: operation,
+      commands: [{ id: 1, operation, event: 'error', atMs: 2 }],
+    })!
+    expect(snapshot.failureOperation).toBe(operation)
+    expect(snapshot.commands[0]!.operation).toBe(operation)
+  }
+})
+
 it('keeps only release asset paths in initialization resources, through repeated sanitization', () => {
   const resources = (firstFailure: Record<string, unknown>) =>
     sanitizeBrowserFailureSnapshot({

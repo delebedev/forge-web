@@ -1,3 +1,5 @@
+import { ENGINE_COMMANDS } from '@engine/worker/engine-commands'
+
 /** Payload-free context retained locally and exported only after an engine failure. */
 export type BrowserFailureSnapshot = {
   commandId?: number
@@ -128,6 +130,14 @@ const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 const integer = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined
+// The engine's commands, and the host's own steps around them.
+const OPERATIONS = [
+  'worker-load',
+  'initialize',
+  ...Object.keys(ENGINE_COMMANDS),
+  'heartbeat',
+  'match',
+]
 const allowed = (value: unknown, choices: string[]): string =>
   typeof value === 'string' && choices.includes(value) ? value : 'unknown'
 
@@ -150,20 +160,7 @@ export function sanitizeBrowserFailureSnapshot(value: unknown): BrowserFailureSn
           .slice(-MAX_COMMANDS)
           .map((c) => ({
             id: integer(c['id']) ?? 0,
-            operation: allowed(c['operation'], [
-              'worker-load',
-              'initialize',
-              'start',
-              'send',
-              'metadata',
-              'advice',
-              'validate-puzzle',
-              'decklist',
-              'memory',
-              'close',
-              'heartbeat',
-              'match',
-            ]),
+            operation: allowed(c['operation'], OPERATIONS),
             event: allowed(c['event'], ['enqueue', 'start', 'reply', 'error']),
             atMs: integer(c['atMs']) ?? 0,
             type: integer(c['type']),
@@ -209,21 +206,7 @@ export function sanitizeBrowserFailureSnapshot(value: unknown): BrowserFailureSn
     result.commandPhase = value['commandPhase']
   }
   if (typeof value['failureOperation'] === 'string') {
-    result.failureOperation = allowed(value['failureOperation'], [
-      'worker-load',
-      'initialize',
-      'start',
-      'send',
-      'metadata',
-      'advice',
-      'validate-puzzle',
-      'decklist',
-      'memory',
-      'close',
-      'heartbeat',
-      'match',
-      'recovery',
-    ])
+    result.failureOperation = allowed(value['failureOperation'], [...OPERATIONS, 'recovery'])
   }
   if (typeof value['failureKind'] === 'string') {
     result.failureKind = allowed(value['failureKind'], [

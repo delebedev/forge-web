@@ -56,7 +56,7 @@ writeFileSync(
   wasmModule.endsWith('.gz') ? module : gzipSync(module, { level: constants.Z_BEST_COMPRESSION }),
 )
 cpSync(wasmLoader, join(output, WASM_LOADER))
-writeFileSync(join(output, 'web/engine-wasm-worker.js'), workerSource('engine-wasm-worker.js'))
+writeFileSync(join(output, 'web/engine-wasm-worker.js'), await workerSource())
 
 function files(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

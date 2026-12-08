@@ -1,0 +1,110 @@
+import type { EngineCall } from './wasm-worker/engine-module'
+
+/**
+ * The engine worker's commands. The page posts `{ type, id, ...message }`; the worker runs each
+ * command below on the engine module, one at a time, and replies with its answer. `initialize`
+ * is the worker's own: it loads the module and installs the catalog.
+ */
+export type EngineCommandMessages = {
+  initialize: { release: unknown; generation: number; protocol: number }
+  start: {
+    deck1: string
+    deck2: string
+    seed?: number
+    matchId?: string
+    gameType?: string
+    puzzleId?: string
+    puzzleText?: string
+    /** Whole seconds; absent keeps Forge's default. */
+    aiTimeoutSeconds?: number
+  }
+  send: { payload: Uint8Array; silent?: true }
+  metadata: { ids: number[] }
+  decklist: { text: string; gameType?: string; import: boolean }
+  'validate-puzzle': { text: string }
+  advice: Record<string, never>
+  draft: { request: Record<string, unknown> }
+  'draft-complete': { request: Record<string, unknown> }
+  sealed: { request: Record<string, unknown> }
+  memory: Record<string, never>
+  close: Record<string, never>
+}
+
+export type EngineCommandType = keyof EngineCommandMessages
+
+/**
+ * The page-worker message format. A page loaded before a release keeps its code but fetches the
+ * new release's worker, which refuses a page of another format instead of misreading it. 2: match
+ * messages travel as bytes.
+ */
+export const WORKER_PROTOCOL = 2
+
+/**
+ * How the worker runs a command: the module export and its arguments, and how the module's
+ * answer reads. Every export answers a string, `""` for a failure it has reported as `error`:
+ * `json` parses the rest, `ok` needs it non-empty. `failure` is the error when the module
+ * reported none.
+ */
+export type EngineCommand<M> = {
+  call: (message: M) => EngineCall
+  answer: 'json' | 'ok'
+  failure?: string
+}
+
+const int8 = (bytes: Uint8Array) => new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+
+export const ENGINE_COMMANDS: {
+  [K in Exclude<EngineCommandType, 'initialize'>]: EngineCommand<EngineCommandMessages[K]>
+} = {
+  start: {
+    call: (m) => [
+      'start',
+      m.deck1,
+      m.deck2,
+      m.seed ?? 42,
+      m.matchId ?? '',
+      m.gameType ?? 'constructed',
+      m.puzzleId ?? '',
+      m.puzzleText ?? '',
+      // 0 keeps Forge's default.
+      m.aiTimeoutSeconds ?? 0,
+    ],
+    answer: 'json',
+    failure: 'Match launch failed; see engine error',
+  },
+  // The module copies an Int8Array in bulk and any other typed array one element at a time.
+  send: {
+    call: (m) => [m.silent ? 'receiveSilently' : 'receive', int8(m.payload)],
+    answer: 'ok',
+    failure: 'Game action failed',
+  },
+  metadata: { call: (m) => ['metadata', m.ids.join(',')], answer: 'json' },
+  decklist: {
+    call: (m) => ['decklist', m.text, m.gameType ?? '', m.import === true],
+    answer: 'json',
+    failure: 'Decklist check failed; see engine error',
+  },
+  'validate-puzzle': { call: (m) => ['validatePuzzle', m.text], answer: 'json' },
+  advice: { call: () => ['advice'], answer: 'json' },
+  draft: {
+    call: (m) => ['draft', JSON.stringify(m.request)],
+    answer: 'json',
+    failure: 'Limited request failed; see engine error',
+  },
+  'draft-complete': {
+    call: (m) => ['draftComplete', JSON.stringify(m.request)],
+    answer: 'json',
+    failure: 'Limited request failed; see engine error',
+  },
+  sealed: {
+    call: (m) => ['sealed', JSON.stringify(m.request)],
+    answer: 'json',
+    failure: 'Limited request failed; see engine error',
+  },
+  memory: { call: () => ['memory'], answer: 'json' },
+  close: {
+    call: () => ['close'],
+    answer: 'ok',
+    failure: 'Match close failed; see engine error',
+  },
+}

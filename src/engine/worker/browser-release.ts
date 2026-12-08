@@ -4,6 +4,7 @@ import {
   type EngineRuntimeEntry,
   type EngineRuntimeSelection,
 } from './browser-runtime'
+import { assetForm, inflate } from './release-asset'
 
 export type BrowserReleaseAsset = {
   path: string
@@ -104,35 +105,13 @@ export function getBrowserRelease(): Promise<BrowserRelease> {
   return releasePromise
 }
 
-async function digest(bytes: ArrayBuffer): Promise<string> {
-  const value = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
-  return Array.from(value, (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
-/**
- * Which form of the asset `bytes` is: as stored, or inflated by a server that sent a `.gz`
- * asset with `Content-Encoding: gzip`; null when it is neither.
- */
-async function matchedForm(
-  asset: BrowserReleaseAsset,
-  bytes: ArrayBuffer,
-): Promise<'stored' | 'inflated' | null> {
-  const actual = await digest(bytes)
-  if (bytes.byteLength === asset.bytes && actual === asset.sha256) {
-    return 'stored'
-  }
-  return bytes.byteLength === asset.contentBytes && actual === asset.contentSha256
-    ? 'inflated'
-    : null
-}
-
 async function fetchVerified(asset: BrowserReleaseAsset, signal: AbortSignal): Promise<number> {
   const response = await fetch(asset.url, { signal })
   if (!response.ok) {
     throw new Error(`Asset download failed: ${asset.path} (${response.status})`)
   }
   const bytes = await response.arrayBuffer()
-  if (!(await matchedForm(asset, bytes))) {
+  if (!(await assetForm(asset, bytes))) {
     throw new Error(`Release asset mismatch: ${asset.path}`)
   }
   return bytes.byteLength
@@ -153,10 +132,9 @@ export async function releaseAssetBytes(path: string): Promise<Uint8Array> {
     throw new Error(`Asset download failed: ${path} (${response.status})`)
   }
   const bytes = await response.arrayBuffer()
-  const form = await matchedForm(asset, bytes)
+  const form = await assetForm(asset, bytes)
   if (form === 'stored' && path.endsWith('.gz')) {
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-    return new Uint8Array(await new Response(stream).arrayBuffer())
+    return inflate(bytes, asset.contentBytes!)
   }
   if (form) {
     return new Uint8Array(bytes)
