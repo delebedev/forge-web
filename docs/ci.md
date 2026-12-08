@@ -242,18 +242,18 @@ UI validation and the two runtime builders use separate `ubuntu-latest` hosted r
 The server builder validates and packages the compiled Bun server and
 cross-compiles the linux-arm64 release binary. It needs neither Java nor Forge,
 so it checks out Leyline without its nested submodules.
-The browser runtime builder prepares pinned Forge dependencies, then builds
-Leyline once, compiles the Wasm module (`wasmModule`, about 2–4
-minutes; it ends with the license inventory check `wasmLicenses`, see
-`browser-engine/README.md`) and packages the Browser Local distribution; the release build always fails
-without the Wasm module, and `--require-wasm` also refuses a
-`FORGE_WEB_WASM_ENGINE_DIR` override, so the release ships the module
-`engine:wasm` compiled. A separate
+The browser runtime builder prepares pinned Forge dependencies, then runs
+`bun run browser:assets`, the command `release:build` runs for a published
+release: one Gradle task, `browserAssets`, builds Leyline once, the catalog and
+its indexes, compiles the Wasm module (`wasmModule`, about 2–4 minutes; it
+ends with the license inventory check `wasmLicenses`, see
+`browser-engine/README.md`) and writes the worker and `release.json`. The
+release ships the module this build compiled and fails without it. A separate
 `Browser runtime checks` job runs the browser-engine Gradle checks at the same
 time, so runtime lanes start as soon as the artifact is sealed. After the checks,
 that job runs the Wasm parity gate (`wasmParity`, see `browser-engine/README.md`)
-on Node 26, against a module compiled from the same tree (usually from the
-Gradle cache); on pull requests only with the `ci:extended` label. The gate's negative control needs a second module compile and
+on Node 26, against a module it compiles from the same tree (TeaVM's compile
+is not cached); on pull requests only with the `ci:extended` label. The gate's negative control needs a second module compile and
 stays a manual check. The required gate waits for both jobs. Gradle and the engine build run on Java 21.
 Gradle caches task outputs using its tracked input fingerprints. Every browser-engine class path,
 tests included, leaves out the libraries the shipped engine never reaches. Configuration
