@@ -189,8 +189,10 @@ so it checks out Leyline without its nested submodules.
 The browser runtime builder prepares pinned Forge dependencies, then builds
 Leyline once for Java 17, compiles the Wasm module (`wasmModule`, about 2–4
 minutes; it ends with the license inventory check `wasmLicenses`, see
-`browser-engine/README.md`) and packages the Browser Local distribution; the release build fails
-without `runtimes.wasm` (`--require-wasm`). A separate
+`browser-engine/README.md`) and packages the Browser Local distribution; the release build always fails
+without the Wasm module, and `--require-wasm` also refuses a
+`FORGE_WEB_WASM_ENGINE_DIR` override, so the release ships the module
+`engine:wasm` compiled. A separate
 `Browser runtime checks` job runs the browser-engine Gradle checks at the same
 time, so runtime lanes start as soon as the artifact is sealed. After the checks,
 that job runs the Wasm parity gate (`wasmParity`, see `browser-engine/README.md`)

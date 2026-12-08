@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import type { BrowserEngineEvent } from './browser-match-source'
 import { BrowserDeckRejected, BrowserEngine, BrowserEngineFailure } from './browser-engine'
 import type { BrowserRelease } from './browser-release'
+import { resetUnsupportedReportForTest, UPDATE_BROWSER } from './browser-support'
 import {
   FakeRuntimeWorker as FakeWorker,
   runtimeRelease as release,
@@ -281,5 +282,53 @@ describe('engine limits', () => {
     expect(elapsed).toBeGreaterThanOrEqual(1_990)
     expect(diagnostic.commandDeadline).toBe('ceiling')
     expect(diagnostic.downloadedBytes).toBeGreaterThan(0)
+  })
+})
+
+describe('unsupported browsers', () => {
+  it('tells every engine user to update, before any worker starts', async () => {
+    const workers: string[] = []
+    const stubs: Record<string, unknown> = {
+      window: { isSecureContext: true },
+      location: { hostname: 'forge.example' },
+      Worker: class {
+        constructor(url: string) {
+          workers.push(url)
+        }
+      },
+    }
+    // Other suites may have defined these read-only; redefine and restore each descriptor.
+    const saved = Object.keys(stubs).map(
+      (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+    )
+    for (const [name, value] of Object.entries(stubs)) {
+      Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
+    }
+    const validate = WebAssembly.validate
+    WebAssembly.validate = () => false
+    // The real worker factory, as Draft, Sealed and deck checks use it.
+    const engine = new BrowserEngine(
+      () => {},
+      undefined,
+      {},
+      () => Promise.resolve(release()),
+    )
+    try {
+      expect(engine.checkDecklist('60 Forest', 'constructed', false)).rejects.toThrow(
+        UPDATE_BROWSER,
+      )
+      expect(workers).toEqual([])
+    } finally {
+      engine.dispose()
+      WebAssembly.validate = validate
+      for (const [name, descriptor] of saved) {
+        if (descriptor) {
+          Object.defineProperty(globalThis, name, descriptor)
+        } else {
+          Reflect.deleteProperty(globalThis, name)
+        }
+      }
+      resetUnsupportedReportForTest()
+    }
   })
 })

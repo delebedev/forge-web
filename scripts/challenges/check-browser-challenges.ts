@@ -23,7 +23,9 @@ const base = server.resolvedUrls!.local[0]!
 const releaseResponse = await fetch(new URL('/browser-engine/release.json', base))
 assert.equal(releaseResponse.status, 200)
 assert.doesNotMatch(releaseResponse.headers.get('cache-control') ?? '', /immutable/)
-const workerResponse = await fetch(new URL('/browser-engine/web/engine-worker.js?v=abcdef1', base))
+const workerResponse = await fetch(
+  new URL('/browser-engine/web/engine-wasm-worker.js?v=abcdef1', base),
+)
 assert.equal(workerResponse.status, 200)
 assert.match(workerResponse.headers.get('cache-control') ?? '', /max-age=300/)
 for (const challenge of BROWSER_CHALLENGES) {

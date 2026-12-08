@@ -19,9 +19,11 @@ export type BrowserPreflightFailure = {
   message: string
 }
 
-/** What a player whose browser cannot run the engine reads, in Play and in a match view. */
-export const UPDATE_BROWSER =
-  "This browser can't run the game. Update it to the latest version, or open Forge Web in a current Chrome, Edge, Firefox or Safari."
+/** What to do about it; the match view's panel already says the browser can't run the game. */
+export const UPDATE_BROWSER_STEPS =
+  'Update it to the latest version, or open Forge Web in a current Chrome, Edge, Firefox or Safari.'
+/** What a player whose browser cannot run the engine reads on Play. */
+export const UPDATE_BROWSER = `This browser can't run the game. ${UPDATE_BROWSER_STEPS}`
 
 export function browserPreflight(
   capabilities: BrowserCapabilities,

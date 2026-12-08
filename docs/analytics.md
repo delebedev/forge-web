@@ -154,7 +154,9 @@ carries `failed_stage` (`worker-load`, `manifest`, `module-compile` or
 `catalog-init`); a command deadline carries `command_deadline` (`idle` when it
 received nothing for its budget, `ceiling` when download progress had stretched
 it to its limit) and `downloaded_bytes`, the bytes the attempt received. Error
-reports tag the same fields.
+reports tag `command_deadline` and `downloaded_bytes`. A launch that a browser
+without the engine's features never starts ends its attempt with `failed` and
+`reason=unsupported`, so it does not read as a player who left.
 A failure also carries `exception`, the thrown class name only (the innermost Java
 exception, or the JavaScript error name of a worker failure).
 The engine's AI decision limit (15 s) counts the decisions its engine
@@ -189,9 +191,12 @@ by the rule in `browser-engine/README.md`), with the attempt context when a game
 was starting. Earlier releases also sent `reason` and `wasm_share`, and
 `engine-runtime-fallback` when a Wasm start moved to the other runtime.
 
-`engine-unsupported` is sent once per page when a browser that lacks WasmGC or
-exception handling opens Play and sees the update screen. `capability` names
-the first missing feature; Umami's own fields give the browser, OS and device.
+`engine-unsupported` is sent once per page when a browser that cannot run the
+engine is told to update: on Play (`GameSetupRoute`), in a match view such as a
+challenge link (`GrePlay`), or when Draft, Sealed or a deck check would start
+the engine. `capability` names the first missing feature (`worker`, `wasm`,
+`wasm-gc`, `decompression-stream` or `subtle-crypto`); Umami's own fields give
+the browser, OS and device.
 
 Same-tab recovery starts a fresh attempt with `retry` and `reason=recovery`,
 then reports the ordinary startup, match-started and board-ready stages.
@@ -228,7 +233,7 @@ zero count in the current release.
 | `game-start`                | Keep                             | `GameAnalytics.gameStarted` after match creation                                        | Which player matches launch?                             |
 | `game-start-failed`         | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                         | Why does local startup fail?                             |
 | `engine-runtime-selected`   | New                              | `BrowserEngine` per new worker, reported by `GreSession`, limited and puzzle validation | Which device class starts each worker?                   |
-| `engine-unsupported`        | New                              | `GameSetupRoute` when the browser cannot run the engine                                 | How many players need a newer browser?                   |
+| `engine-unsupported`        | New                              | `GameSetupRoute`, `GrePlay` or an engine start when the browser cannot run the engine   | How many players need a newer browser?                   |
 | `game-complete`             | Keep                             | `GameAnalytics.gameEnded` on terminal state                                             | Which player matches finish, and how?                    |
 | `game-concede`, `game-left` | Remove                           | Local lifecycle reports explicit leave                                                  | Where do players leave active matches?                   |
 | `prompt-response`           | Replace with `game-first-action` | `GameAnalytics.actionSent` after the first sent non-pass action                         | Does a player progress from connection to actual play?   |

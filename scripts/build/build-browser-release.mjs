@@ -19,7 +19,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url))
 const output = join(root, 'public/browser-engine')
 const objects = join(output, 'objects')
 
-// The Wasm engine module and its loader script, when this build has them.
+// The Wasm engine module and its loader script; the build fails without them.
 const wasmInput = process.env['FORGE_WEB_WASM_ENGINE_DIR'] ?? join(root, 'browser-engine/build/wasm')
 const WASM_MODULE = 'wasm/engine-wasm.wasm.gz'
 const WASM_LOADER = 'wasm/engine-wasm-runtime.js'

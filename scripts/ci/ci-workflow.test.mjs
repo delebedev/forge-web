@@ -223,9 +223,9 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
   assert.doesNotMatch(build, /gradlew[^&]* check /)
   assert.match(build, /catalogIndex cardIndex wasmModule /)
   assert.doesNotMatch(build, /browserDistribution/)
-  // A release without `runtimes.wasm` fails the build.
+  // The release ships the module this build compiled, never an override directory.
   assert.match(build, /build-browser-release\.mjs --require-wasm/)
-  // The published release (publish-web.yml runs `release:build`) compiles and requires it too.
+  // The published release (publish-web.yml runs `release:build`) compiles and pins it too.
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
   assert.match(scripts['release:build'], /^bun run browser:inputs && bun run engine:wasm && /)
   assert.match(scripts['release:build'], /build-browser-release\.mjs --require-wasm/)

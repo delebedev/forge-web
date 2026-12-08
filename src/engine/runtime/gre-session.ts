@@ -73,7 +73,6 @@ function browserIdentity({
   }
 }
 
-/** Startup progress copy per worker event. */
 /** A failure in these operations ended the engine's start; the `failed` event names its stage. */
 const START_OPERATIONS = new Set<BrowserFailureDiagnostic['operation']>([
   'worker-create',
@@ -81,6 +80,7 @@ const START_OPERATIONS = new Set<BrowserFailureDiagnostic['operation']>([
   'initialize',
 ])
 
+/** Startup progress copy per worker event. */
 export const BROWSER_STATUS: Record<string, string> = {
   'engine-created': 'Starting the local engine…',
   'engine-recycled': 'Restarting the local engine…',
@@ -554,17 +554,13 @@ export class GreSessionStore {
       return true
     } catch (error) {
       if (generation === this.browserLaunchGeneration && this.config === config) {
-        await this.failBrowser(
-          controller.signal.aborted ? controller.signal.reason : error,
-          controller.signal.aborted
-            ? {
-                category: 'runtime',
-                operation: 'match',
-                kind: 'timeout',
-                lastStage: this.browserLastStage,
-              }
-            : undefined,
-        )
+        // A replay that fails after the engine started is a match failure, never a start stage.
+        await this.failBrowser(controller.signal.aborted ? controller.signal.reason : error, {
+          category: 'runtime',
+          operation: 'match',
+          kind: controller.signal.aborted ? 'timeout' : 'unexpected',
+          lastStage: this.browserLastStage,
+        })
       }
       return false
     } finally {
@@ -839,6 +835,17 @@ export class GreSessionStore {
       engineBuild: this.browserEngineBuild || config.engineBuild,
       engineRuntime: this.browserEngine?.engineRuntime ?? config.engineRuntime,
       seed: config.seed,
+    }
+  }
+
+  /**
+   * Ends the pending attempt of a browser that cannot run the engine, which never starts one, so
+   * the funnel does not read it as a player who left during the download.
+   */
+  rejectUnsupportedBrowser(): void {
+    const context = this.browserContext()
+    if (context && this.markBrowserTerminal(context)) {
+      trackBrowserLifecycle('failed', context, { reason: 'unsupported' })
     }
   }
 

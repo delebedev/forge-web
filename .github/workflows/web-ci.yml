@@ -242,7 +242,7 @@ jobs:
       - name: Prepare pinned Forge dependencies
         run: python3 scripts/ci/ci-measure.py prepare bash -eo pipefail -c 'node scripts/dev/bootstrap.mjs --prepare-only'
       # JVM checks run in browser-runtime-test so runtime lanes start as soon as the artifact exists.
-      # The release must carry the Wasm module; `--require-wasm` fails it otherwise.
+      # The build fails without the Wasm module; `--require-wasm` also refuses a module from elsewhere.
       - name: Build browser runtime
         run: python3 scripts/ci/ci-measure.py browser-17 bash -eo pipefail -c 'bun run challenge:manifest && python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine catalogIndex cardIndex wasmModule -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process && node scripts/build/build-browser-release.mjs --require-wasm'
       - name: Seal browser runtime

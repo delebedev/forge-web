@@ -8,6 +8,7 @@ import type {
   BrowserFailureStage,
 } from '@shared/observability/analytics'
 import { BrowserDiagnostics } from './browser-diagnostics'
+import { currentBrowserPreflight, reportUnsupportedBrowser } from './browser-support'
 import { parseGreCardMeta } from '../runtime/gre-card-meta'
 import { BrowserCommandTracker } from './browser-command-tracker'
 import { browserWarmupState, getBrowserRelease, type BrowserRelease } from './browser-release'
@@ -74,7 +75,19 @@ const COMMAND_TIMEOUT_MS = 60_000
 const DIAGNOSTIC_TIMEOUT_MS = 1_000
 const HEARTBEAT_INTERVAL_MS = 10_000
 const HEARTBEAT_TIMEOUT_MS = 60_000
-const createBrowserWorker = (url: string) => new Worker(url)
+/**
+ * The real worker. A browser that cannot run the engine is told to update instead, for every
+ * engine user (a match, a deck check, Draft and Sealed), before it downloads a module it cannot
+ * compile.
+ */
+const createBrowserWorker = (url: string) => {
+  const unsupported = currentBrowserPreflight()
+  if (unsupported) {
+    reportUnsupportedBrowser(unsupported)
+    throw new Error(unsupported.message)
+  }
+  return new Worker(url)
+}
 const injectedWorkerRelease: BrowserRelease = {
   schemaVersion: 2,
   releaseId: 'injected-worker',

@@ -3,7 +3,12 @@ import { priority } from '@engine/priority/priority'
 import { canRespondOf } from '@engine/priority/priority-derive'
 import { recordCourseResult } from '@shared/api/course-records'
 import { BrowserDeckRejected } from '@engine/worker/browser-engine'
-import { currentBrowserPreflight, reportUnsupportedBrowser } from '@engine/worker/browser-support'
+import {
+  currentBrowserPreflight,
+  reportUnsupportedBrowser,
+  UPDATE_BROWSER,
+  UPDATE_BROWSER_STEPS,
+} from '@engine/worker/browser-support'
 import { greSession } from '@engine/runtime/gre-session'
 import { greStore } from '@engine/runtime/gre-store'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
@@ -117,8 +122,10 @@ export function GrePlay({
   const [hoveredCard, setHoveredCard] = useState<CardView | null>(null)
   const priorKnownHandIds = useRef<Set<number>>(new Set())
   const [launchError, setLaunchError] = useState<LaunchError | null>(null)
-  // A browser that cannot run the engine never starts one; the panel below says why.
-  const [unsupported] = useState(() => (autoStart ? currentBrowserPreflight() : null))
+  // A browser that cannot run the engine never starts one, also when a stopped match restarts;
+  // the panel below says why.
+  const [preflight] = useState(currentBrowserPreflight)
+  const unsupported = autoStart ? preflight : null
   const [leaveError, setLeaveError] = useState<string | null>(null)
   const [courseResult, setCourseResult] = useState<{ wins: number; losses: number } | null>(null)
   const [courseError, setCourseError] = useState('')
@@ -237,6 +244,7 @@ export function GrePlay({
   useEffect(() => {
     if (unsupported) {
       reportUnsupportedBrowser(unsupported)
+      greSession.rejectUnsupportedBrowser()
       return
     }
     if (!autoStart || autoStartSent.current === launchKey || !initialConfig) {
@@ -518,7 +526,9 @@ export function GrePlay({
         {unsupported && (
           <section className={styles.launchError} role="alert">
             <strong>This browser can't run the game</strong>
-            <p>{unsupported.message}</p>
+            <p>
+              {unsupported.message === UPDATE_BROWSER ? UPDATE_BROWSER_STEPS : unsupported.message}
+            </p>
             {onBackToPlay && (
               <div>
                 <button type="button" onClick={leaveGame}>
