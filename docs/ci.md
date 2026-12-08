@@ -212,9 +212,9 @@ minutes; it ends with the license inventory check `wasmLicenses`, see
 without the Wasm module, and `--require-wasm` also refuses a
 `FORGE_WEB_WASM_ENGINE_DIR` override, so the release ships the module
 `engine:wasm` compiled. The same job
-then runs the browser-engine Gradle checks, after the artifact upload, so runtime
-lanes start as soon as the artifact is sealed and the checks reuse the build's
-Gradle daemon and outputs. A separate `Wasm parity` job runs the Wasm parity gate
+then runs the browser-engine Gradle checks, reusing the build's Gradle daemon and
+outputs; the runtime lanes wait for them, since a job starts only once every job
+it needs has finished. A separate `Wasm parity` job runs the Wasm parity gate
 (`wasmParity`, see `browser-engine/README.md`) on Node 26, against a module
 compiled from the same tree (usually from the Gradle cache); on pull requests only
 with the `ci:extended` label. The gate's negative control needs a second module compile and

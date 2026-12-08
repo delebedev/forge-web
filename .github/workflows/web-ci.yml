@@ -268,8 +268,8 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           overwrite: true
-      # After the upload, so runtime lanes start as soon as the artifact exists; the Gradle
-      # daemon and build outputs of the step above make the checks cheaper here than in a job of their own.
+      # The runtime lanes wait for this whole job, checks included; the build's Gradle daemon and
+      # outputs make the checks cheaper here than in a job of their own.
       - name: Check browser runtime
         run: python3 scripts/ci/ci-measure.py browser-17-check bash -eo pipefail -c './leyline/gradlew -p browser-engine check -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process'
       - name: Stop build JVMs

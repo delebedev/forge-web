@@ -263,7 +263,7 @@ test('browser OS packages install only when the image lacks a library, never for
   }
 })
 
-test('runtime lanes start from the built artifact while JVM checks run after its upload', () => {
+test('runtime lanes start from the built artifact, after the JVM checks in the same job', () => {
   const steps = workflow.jobs['browser-runtime'].steps
   const build = steps.find((step) => step.name === 'Build browser runtime').run
   assert.doesNotMatch(build, /gradlew[^&]* check /)
@@ -277,8 +277,6 @@ test('runtime lanes start from the built artifact while JVM checks run after its
   assert.match(scripts['release:build'], /build-browser-release\.mjs --require-wasm/)
   assert.match(scripts['engine:wasm'], /gradlew -p browser-engine wasmModule /)
   const check = steps.findIndex((step) => step.name === 'Check browser runtime')
-  const upload = steps.findIndex((step) => step.with?.name === 'runtime-browser-17')
-  assert.ok(upload >= 0 && upload < check, 'the lanes must not wait for the JVM checks')
   assert.match(steps[check].run, /gradlew -p browser-engine check /)
   // Browser tests use the shipped distribution's pruned classpath.
   assert.match(steps[check].run, /-PbrowserPrune=true/)
