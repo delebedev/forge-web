@@ -2,6 +2,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { priority } from '@engine/priority/priority'
 import { canRespondOf } from '@engine/priority/priority-derive'
 import { recordCourseResult } from '@shared/api/course-records'
+import {
+  currentBrowserPreflight,
+  reportUnsupportedBrowser,
+  UPDATE_BROWSER,
+  UPDATE_BROWSER_STEPS,
+} from '@engine/worker/browser-support'
 import { greSession } from '@engine/runtime/gre-session'
 import { launchFailure, type LaunchError } from './launch-failure'
 import { greStore } from '@engine/runtime/gre-store'
@@ -108,6 +114,10 @@ export function GrePlay({
   const [hoveredCard, setHoveredCard] = useState<CardView | null>(null)
   const priorKnownHandIds = useRef<Set<number>>(new Set())
   const [launchError, setLaunchError] = useState<LaunchError | null>(null)
+  // A browser that cannot run the engine never starts one, also when a stopped match restarts;
+  // the panel below says why.
+  const [preflight] = useState(currentBrowserPreflight)
+  const unsupported = autoStart ? preflight : null
   const [leaveError, setLeaveError] = useState<string | null>(null)
   const [courseResult, setCourseResult] = useState<{ wins: number; losses: number } | null>(null)
   const [courseError, setCourseError] = useState('')
@@ -224,6 +234,11 @@ export function GrePlay({
   }
 
   useEffect(() => {
+    if (unsupported) {
+      reportUnsupportedBrowser(unsupported)
+      greSession.rejectUnsupportedBrowser()
+      return
+    }
     if (!autoStart || autoStartSent.current === launchKey || !initialConfig) {
       return
     }
@@ -463,7 +478,7 @@ export function GrePlay({
           </section>
         )}
 
-        {(preparingBrowser || browserPhase === 'recovering') && browserStatus && (
+        {(preparingBrowser || browserPhase === 'recovering') && browserStatus && !unsupported && (
           <section className={styles.launchError} role="status">
             <strong>
               {browserPhase === 'recovering'
@@ -498,6 +513,22 @@ export function GrePlay({
             reportUrl={bugReport.url}
             onReportOpen={bugReport.onOpen}
           />
+        )}
+
+        {unsupported && (
+          <section className={styles.launchError} role="alert">
+            <strong>This browser can't run the game</strong>
+            <p>
+              {unsupported.message === UPDATE_BROWSER ? UPDATE_BROWSER_STEPS : unsupported.message}
+            </p>
+            {onBackToPlay && (
+              <div>
+                <button type="button" onClick={leaveGame}>
+                  {backLabel ?? 'Back to Play'}
+                </button>
+              </div>
+            )}
+          </section>
         )}
 
         {launchError && (

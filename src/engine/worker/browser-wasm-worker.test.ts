@@ -3,8 +3,9 @@ import { createHash } from 'node:crypto'
 import { createContext, runInContext } from 'node:vm'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { workerSource } from '../../../scripts/build/browser-worker-source.mjs'
-import { fallbackStage } from './browser-runtime'
+import { startStage } from './browser-runtime'
 import type { BrowserFailureStage } from '@shared/observability/analytics'
+import { browserFailureDetails } from '@shared/observability/browser-failure-details'
 
 type WorkerEvent = { event: string; data?: unknown }
 type FakeEngine = Record<string, (...args: never[]) => unknown>
@@ -189,7 +190,7 @@ async function wasmWorker(options: Fixture = {}) {
   }
   const lastStage = () => stages[[...names()].reverse().find((name) => name in stages)!]!
   const fallback = () =>
-    fallbackStage({ operation: 'initialize', category: 'runtime', lastStage: lastStage() })
+    startStage({ operation: 'initialize', category: 'runtime', lastStage: lastStage() })
   const emit = (event: string, data: string) =>
     (fake['listener'] as (event: string, data: string) => void)(event, data)
   return {
@@ -475,4 +476,52 @@ test('an AI expiry names the match the engine was running, also during start', a
     { decision: 'mulligan', seconds: 15, matchId: 'm' },
     { decision: 'attack', seconds: 15, matchId: 'm' },
   ])
+})
+
+test('release downloads count as download progress', async () => {
+  const worker = await wasmWorker({ chunkBytes: 512 })
+  await worker.initialize()
+  const progress = worker.events.filter((e) => e.event === 'download-progress')
+  expect(progress.length).toBeGreaterThan(0)
+  expect((progress[0]!.data as { bytes: number }).bytes).toBeGreaterThan(0)
+})
+
+test("a failed start's diagnostic names its first failed asset and nothing private", async () => {
+  const worker = await wasmWorker({ moduleSha: '0'.repeat(64) })
+  expect((await worker.initialize())?.error).toContain('Release asset mismatch')
+  worker.send({ type: 'failure-diagnostic' })
+  const diagnostic = worker.events.at(-1)!.data as Record<string, unknown>
+  expect(diagnostic['initializationResources']).toMatchObject({
+    started: 4,
+    completed: 3,
+    firstFailure: { path: '/wasm/engine-wasm.wasm.gz', kind: 'integrity' },
+  })
+})
+
+test('a failed command names the thrown class whether or not the stack repeats it', async () => {
+  const stacks = {
+    chromium: 'TypeError: Failed to fetch\n    at advice (worker.js:1:2)',
+    gecko: 'advice@worker.js:1:2\n',
+    empty: '',
+  }
+  for (const [engine, stack] of Object.entries(stacks)) {
+    const worker = await wasmWorker({
+      engine: {
+        advice: async () => {
+          throw Object.assign(new TypeError('Failed to fetch'), { stack })
+        },
+      },
+    })
+    await worker.initialize()
+    worker.send({ type: 'advice', id: 2 })
+    const error = String((await worker.settled(2))?.error)
+    expect({ engine, line: error.split('\n', 1)[0] }).toEqual({
+      engine,
+      line: 'TypeError: Failed to fetch',
+    })
+    expect(
+      browserFailureDetails(Object.assign(new Error(error), { name: 'BrowserEngineFailure' }))
+        .exceptionClass,
+    ).toBe('TypeError')
+  }
 })

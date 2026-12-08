@@ -1,17 +1,29 @@
+import { trackEngineUnsupported } from '@shared/observability/analytics'
+import { engineDeviceClass, wasmEngineSupported } from './browser-runtime'
+
 export type BrowserCapabilities = {
   secureContext: boolean
   hostname: string
   worker: boolean
   wasm: boolean
+  /** WebAssembly with garbage collection and exception handling, which the engine is built for. */
+  wasmEngine: boolean
   decompressionStream: boolean
   subtleCrypto: boolean
 }
 
 export type BrowserPreflightFailure = {
   reason: 'insecure-context' | 'missing-engine-apis' | 'missing-required-apis'
-  capability: 'secure-context' | 'worker' | 'wasm' | 'decompression-stream' | 'subtle-crypto'
+  capability:
+    'secure-context' | 'worker' | 'wasm' | 'wasm-gc' | 'decompression-stream' | 'subtle-crypto'
   message: string
 }
+
+/** What to do about it; the match view's panel already says the browser can't run the game. */
+export const UPDATE_BROWSER_STEPS =
+  'Update it to the latest version, or open Forge Web in a current Chrome, Edge, Firefox or Safari.'
+/** What a player whose browser cannot run the engine reads on Play. */
+export const UPDATE_BROWSER = `This browser can't run the game. ${UPDATE_BROWSER_STEPS}`
 
 export function browserPreflight(
   capabilities: BrowserCapabilities,
@@ -34,11 +46,10 @@ export function browserPreflight(
     }
   }
   if (!capabilities.wasm) {
-    return {
-      reason: 'missing-engine-apis',
-      capability: 'wasm',
-      message: 'This browser cannot run the local engine because WebAssembly is unavailable.',
-    }
+    return { reason: 'missing-engine-apis', capability: 'wasm', message: UPDATE_BROWSER }
+  }
+  if (!capabilities.wasmEngine) {
+    return { reason: 'missing-engine-apis', capability: 'wasm-gc', message: UPDATE_BROWSER }
   }
   if (!capabilities.decompressionStream) {
     return {
@@ -67,9 +78,28 @@ export function currentBrowserPreflight(): BrowserPreflightFailure | null {
     hostname: location.hostname,
     worker: typeof Worker !== 'undefined',
     wasm: typeof WebAssembly !== 'undefined',
+    wasmEngine: wasmEngineSupported(),
     decompressionStream: typeof DecompressionStream !== 'undefined',
     subtleCrypto: typeof crypto !== 'undefined' && crypto.subtle != null,
   })
+}
+
+let unsupportedReported = false
+
+/**
+ * Sends `engine-unsupported` once per page for a browser that lacks what the engine needs. An
+ * insecure context is a deployment fault, not the player's browser, so it is not counted.
+ */
+export function reportUnsupportedBrowser(failure: BrowserPreflightFailure | null): void {
+  if (!failure || failure.reason === 'insecure-context' || unsupportedReported) {
+    return
+  }
+  unsupportedReported = true
+  trackEngineUnsupported({ capability: failure.capability, device: engineDeviceClass() })
+}
+
+export function resetUnsupportedReportForTest(): void {
+  unsupportedReported = false
 }
 
 export function currentBrowserPreflightFailure(): string | null {

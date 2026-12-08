@@ -242,9 +242,9 @@ jobs:
       - name: Prepare pinned Forge dependencies
         run: python3 scripts/ci/ci-measure.py prepare bash -eo pipefail -c 'node scripts/dev/bootstrap.mjs --prepare-only'
       # JVM checks run in browser-runtime-test so runtime lanes start as soon as the artifact exists.
-      # The release must carry the Wasm module; `--require-wasm` fails it otherwise.
+      # The build fails without the Wasm module; `--require-wasm` also refuses a module from elsewhere.
       - name: Build browser runtime
-        run: python3 scripts/ci/ci-measure.py browser-17 bash -eo pipefail -c 'bun run challenge:manifest && python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine browserDistribution catalogIndex cardIndex wasmModule -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process && node scripts/build/build-browser-release.mjs --require-wasm'
+        run: python3 scripts/ci/ci-measure.py browser-17 bash -eo pipefail -c 'bun run challenge:manifest && python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine catalogIndex cardIndex wasmModule -PruntimeJavaVersion=17 -PbrowserPrune=true -Pkotlin.compiler.execution.strategy=in-process && node scripts/build/build-browser-release.mjs --require-wasm'
       - name: Seal browser runtime
         run: |-
           node scripts/ci/runtime-artifact.mjs seal browser-17 public/browser-engine
@@ -341,8 +341,8 @@ jobs:
       - ui
       - browser-runtime
     runs-on: ubuntu-24.04
-    # Two smoke passes, CheerpJ and Wasm, each up to 12 minutes, plus setup.
-    timeout-minutes: 40
+    # One smoke pass of up to 12 minutes, plus setup.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -370,19 +370,8 @@ jobs:
           cp -a ci-runtime/browser-engine dist/browser-engine
       - name: Install browser
         uses: ./.github/actions/playwright-browsers
-      # Wasm is the build default, but an unforced Wasm start that fails falls back to CheerpJ without an error.
-      # Forcing it here disables the fallback, so a broken Wasm start fails this step.
       - name: Run Browser Local smoke
-        env:
-          FORGE_WEB_ENGINE_RUNTIME: wasm
         run: python3 scripts/ci/ci-measure.py browser-local bash -eo pipefail -c 'set -o pipefail; mkdir -p browser-smoke-output; timeout 8m bun run challenge:saved:check 2>&1 | tee browser-smoke-output/smoke.log; timeout 4m bun run challenge:browser:check --smoke 2>&1 | tee browser-smoke-output/curated.log'
-      # The same smoke once more on CheerpJ, the fallback runtime, forced through the device override.
-      - name: Run Browser Local smoke on CheerpJ
-        # Runs after a Wasm failure too, so one run shows both runtimes.
-        if: ${{ !cancelled() }}
-        env:
-          FORGE_WEB_ENGINE_RUNTIME: cheerpj
-        run: python3 scripts/ci/ci-measure.py browser-local-cheerpj bash -eo pipefail -c 'set -o pipefail; mkdir -p browser-smoke-output/cheerpj; timeout 8m bun run challenge:saved:check 2>&1 | tee browser-smoke-output/cheerpj/smoke.log; timeout 4m bun run challenge:browser:check --smoke 2>&1 | tee browser-smoke-output/cheerpj/curated.log'
       - name: Collect runner memory
         if: ${{ !cancelled() }}
         run: |
@@ -536,8 +525,6 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-      # Forced Wasm never falls back, so a green lane proves its journeys ran on Wasm.
-      FORGE_WEB_ENGINE_RUNTIME: wasm
       PROOF_BREADTH: ${{ needs.changes.outputs[format('breadth-{0}', matrix.suite)] }}
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       FORGE_WEB_SERVER_DIST: ci-runtime/server
@@ -609,7 +596,7 @@ jobs:
             ci-results/**/TEST-*.xml
             ci-results/**/junit.xml
           check_name: Web Test Results
-          comment_mode: "off"
+          comment_mode: 'off'
           deduplicate_classes_by_file_name: true
   gate:
     name: CI gate

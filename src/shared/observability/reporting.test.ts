@@ -219,7 +219,7 @@ test('late reports for a retired match cannot borrow replacement match versions'
     match_id: 'new',
     execution: 'browser',
     engine_build: 'new-engine',
-    engine_runtime: 'cheerpj',
+    engine_runtime: 'wasm',
     replay_state: 'acknowledged',
     replay_ack_seq: 99,
   })

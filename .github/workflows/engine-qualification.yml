@@ -1,6 +1,6 @@
 name: Engine qualification
 # Manual only, and never a required check: runs the browser-engine journeys, the Browser Local
-# checks or the benchmark on one browser and engine runtime. See docs/ci.md.
+# checks or the benchmark on one browser. See docs/ci.md.
 on:
   workflow_dispatch:
     inputs:
@@ -9,11 +9,6 @@ on:
         type: choice
         options: [chromium, firefox, webkit]
         default: firefox
-      runtime:
-        description: Engine runtime (auto lets the build choose)
-        type: choice
-        options: [cheerpj, wasm, auto]
-        default: cheerpj
       lane:
         description: What to run
         type: choice
@@ -22,16 +17,15 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: engine-qualification-${{ github.ref }}-${{ inputs.browser }}-${{ inputs.runtime }}-${{ inputs.lane }}
+  group: engine-qualification-${{ github.ref }}-${{ inputs.browser }}-${{ inputs.lane }}
   cancel-in-progress: true
 jobs:
   qualify:
-    name: ${{ inputs.lane }} (${{ inputs.browser }}, ${{ inputs.runtime }})
+    name: ${{ inputs.lane }} (${{ inputs.browser }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
       FORGE_WEB_ENGINE_BROWSER: ${{ inputs.browser }}
-      FORGE_WEB_ENGINE_RUNTIME: ${{ inputs.runtime }}
       BROWSER_ENGINE_OUTPUT_DIR: qualification-output/playwright
     steps:
       - uses: actions/checkout@v4
@@ -61,10 +55,7 @@ jobs:
       - name: Prepare pinned Forge dependencies
         run: node scripts/dev/bootstrap.mjs --prepare-only
       - name: Build browser engine
-        # The Wasm module first, so the release carries `runtimes.wasm` for a Wasm or auto run.
-        run: |-
-          if [ "$FORGE_WEB_ENGINE_RUNTIME" != cheerpj ]; then bun run engine:wasm; fi
-          bun run browser:assets
+        run: bun run browser:assets
         env:
           # As in Web CI, Kotlin compiles inside the Gradle process.
           ORG_GRADLE_PROJECT_kotlin.compiler.execution.strategy: in-process
@@ -89,12 +80,12 @@ jobs:
           bun run challenge:browser:check --smoke 2>&1 | tee qualification-output/curated.log
       - name: Run benchmark
         if: inputs.lane == 'benchmark'
-        run: bun run engine:bench --browser "$FORGE_WEB_ENGINE_BROWSER" --runtime "$FORGE_WEB_ENGINE_RUNTIME" --runs 3 --output qualification-output/benchmark.json
+        run: bun run engine:bench --browser "$FORGE_WEB_ENGINE_BROWSER" --runs 3 --output qualification-output/benchmark.json
       - name: Upload output
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: engine-qualification-${{ inputs.lane }}-${{ inputs.browser }}-${{ inputs.runtime }}
+          name: engine-qualification-${{ inputs.lane }}-${{ inputs.browser }}
           path: |-
             qualification-output/
             browser-smoke-output/

@@ -27,34 +27,6 @@ the live backend. Candidate-image preflight, backups, cutover and public health
 verification remain deployment responsibilities. Their operating procedure is
 owned by the deployment runbook.
 
-### Wasm share
-
-A published release runs the engine on Wasm for a share of browsers, phones and
-tablets included, and on CheerpJ for the rest (`browser-engine/README.md`
-explains the selection).
-The publish job sets `VITE_ENGINE_WASM_SHARE` from the repository variable
-`FORGE_WEB_WASM_SHARE`, or 30 when the variable is unset. The **Check Wasm
-share** step fails the run before any build unless the value is an integer from
-0 to 100, and the frontend build rejects one too. The run summary shows the
-share, and the `deployed-release` artifact's `deployment.json` records it as
-`wasm_share`.
-
-To change the share to N:
-
-1. In the repository's **Settings → Secrets and variables → Actions →
-   Variables**, set `FORGE_WEB_WASM_SHARE` to N (0 turns Wasm off for every
-   unforced browser; delete the variable to return to 30).
-2. Run **Publish Forge Web** on `main`. Publishing the commit that is already
-   live is allowed: the job waits for that commit's green Web CI, rebuilds the
-   whole release (`bun run release:build`, engine assets and frontend) with the
-   new share and cuts over to it. When the live backend is that commit too, the
-   classifier finds no changed paths and publishes a web release, which replaces
-   only the static files.
-3. Check the run summary's **Wasm share** line, then the
-   `engine-runtime-selected` events (`docs/analytics.md`). A browser picks the
-   new share up when it next loads the page; its bucket stays the same, so a
-   lower share moves only the browsers above it to CheerpJ.
-
 Full-breadth Web CI runs all Bun unit tests, Python script tests, native Node
 checks, server tests, Java 17 browser-engine tests,
 SEO and distribution checks. Product and local gameplay journeys
@@ -67,23 +39,16 @@ catalog-only configuration.
 
 Browser Local combines the validated Java 17 assets with the UI job's tested
 frontend distribution for the generated
-saved-puzzle read/play/rating journey and one bundled combat puzzle, then runs
-the same smoke again with CheerpJ, the fallback runtime, forced (`FORGE_WEB_ENGINE_RUNTIME=cheerpj`). The first pass forces Wasm, the build default: unforced, a Wasm start that fails falls back to CheerpJ without an error and the smoke would pass. The complete bundled challenge
+saved-puzzle read/play/rating journey and one bundled combat puzzle, on Wasm,
+the only engine runtime. The complete bundled challenge
 sweep and the browser-engine specs under `e2e/engine/` are local helpers.
-
-The Runtime journey lanes (product, catalog and GRE) force Wasm
-(`FORGE_WEB_ENGINE_RUNTIME=wasm`) in every page they open, warm engines and
-pages that clear storage included. A forced runtime never falls back, so a
-green lane proves its journeys ran on Wasm; unforced, a failed Wasm start would
-continue on CheerpJ and pass.
 
 Engine qualification (`.github/workflows/engine-qualification.yml`) is a manual
 workflow and never a required check. Dispatch it with a browser (Chromium,
-Firefox or WebKit), an engine runtime (CheerpJ, Wasm or the build's choice) and
-a lane: the `e2e/engine/` journeys, the Browser Local checks, or three
+Firefox or WebKit) and a lane: the `e2e/engine/` journeys, the Browser Local checks, or three
 benchmark runs. It builds the engine assets itself and uploads the Playwright
 output, logs and benchmark JSON. Locally the same lanes read
-`FORGE_WEB_ENGINE_BROWSER` and `FORGE_WEB_ENGINE_RUNTIME`; the engine journeys also
+`FORGE_WEB_ENGINE_BROWSER`; the engine journeys also
 read `FORGE_WEB_ENGINE_DEVICE`, and `engine:bench` takes `--device`. See
 `browser-engine/README.md`.
 
@@ -224,8 +189,10 @@ so it checks out Leyline without its nested submodules.
 The browser runtime builder prepares pinned Forge dependencies, then builds
 Leyline once for Java 17, compiles the Wasm module (`wasmModule`, about 2–4
 minutes; it ends with the license inventory check `wasmLicenses`, see
-`browser-engine/README.md`) and packages the Browser Local distribution; the release build fails
-without `runtimes.wasm` (`--require-wasm`). A separate
+`browser-engine/README.md`) and packages the Browser Local distribution; the release build always fails
+without the Wasm module, and `--require-wasm` also refuses a
+`FORGE_WEB_WASM_ENGINE_DIR` override, so the release ships the module
+`engine:wasm` compiled. A separate
 `Browser runtime checks` job runs the browser-engine Gradle checks at the same
 time, so runtime lanes start as soon as the artifact is sealed. After the checks,
 that job runs the Wasm parity gate (`wasmParity`, see `browser-engine/README.md`)
@@ -270,7 +237,7 @@ engine-backed browser work. Conservative path classification stays in place.
 | Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry | Product browser lane                                     |
 | Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE browser lane                                         |
 | Catalog identity and representative mechanics                                            | Isolated catalog browser lane                            |
-| Browser Local startup and one generated/bundled puzzle action, on CheerpJ and Wasm       | Browser Local smoke                                      |
+| Browser Local startup and one generated/bundled puzzle action                            | Browser Local smoke                                      |
 | The Wasm module plays the JVM's games, sealed pool, draft and canary identically         | Wasm parity gate in the browser runtime checks           |
 
 Bounded lethal-burn and concession scenarios prove terminal outcomes and retired

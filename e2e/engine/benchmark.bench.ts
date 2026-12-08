@@ -11,17 +11,12 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
-import {
-  completedRun,
-  requestedEngineRuntime,
-  type EngineBenchmarkRun,
-} from '../../scripts/lib/engine-qualification'
+import { completedRun, type EngineBenchmarkRun } from '../../scripts/lib/engine-qualification'
 import { WorkerHeapProbe } from '../support/worker-heap'
 
 declare global {
   interface Window {
     __benchFrames: number
-    __benchEvents: { name: string; data: Record<string, unknown> }[]
   }
 }
 
@@ -31,15 +26,10 @@ const began = performance.now()
 const step = (name: string) =>
   console.log(`[bench +${((performance.now() - began) / 1000).toFixed(1)}s] ${name}`)
 
-/** Counts the engine's GRE frames and keeps analytics events in the page instead of sending them. */
+/** Counts the engine's GRE frames and drops analytics events instead of sending them. */
 function instrument() {
   window.__benchFrames = 0
-  window.__benchEvents = []
-  const events = window.__benchEvents
-  const umami = {
-    track: (name: string, data: Record<string, unknown>) => void events.push({ name, data }),
-    identify: () => undefined,
-  }
+  const umami = { track: () => undefined, identify: () => undefined }
   Object.defineProperty(window, 'umami', { configurable: false, get: () => umami, set: () => {} })
   const NativeWorker = window.Worker
   window.Worker = class extends NativeWorker {
@@ -131,23 +121,17 @@ test('engine benchmark', async ({ page, context, browserName }, info) => {
   const workerHeapPeak = heap?.attached ? (await heap.sample(), heap.peakBytes) : null
   const workerHeapAfterGc = heap?.attached ? await heap.afterGc() : null
   await heap?.stop()
-  const coldEvents = await page.evaluate(() => window.__benchEvents)
 
   step('warm start')
   const warm = await context.newPage()
   const warmReadyMs = await startMatch(warm)
   const warmDiagnostics = await engineDiagnostics(warm)
-  const warmEvents = await warm.evaluate(() => window.__benchEvents)
   await warm.evaluate(() => window.__greAct('concede')).catch(() => undefined)
 
   step('done')
-  const fallbacks = [...coldEvents, ...warmEvents]
-    .filter((event) => event.name === 'engine-runtime-fallback')
-    .map((event) => event.data)
   const result: EngineBenchmarkRun = {
     browser: browserName,
     browserVersion: context.browser()?.version() ?? null,
-    requestedRuntime: requestedEngineRuntime() ?? 'auto',
     runtime: coldDiagnostics?.worker?.runtime ?? null,
     warmRuntime: warmDiagnostics?.worker?.runtime ?? null,
     seed: SEED,
@@ -165,7 +149,6 @@ test('engine benchmark', async ({ page, context, browserName }, info) => {
     workerHeapPeakBytes: workerHeapPeak,
     workerHeapAfterGcBytes: workerHeapAfterGc,
     engineHeapUsedBytes: engineHeap,
-    fallbacks,
   }
   const outputDir = process.env['FORGE_WEB_ENGINE_BENCH_DIR'] ?? info.outputDir
   mkdirSync(outputDir, { recursive: true })

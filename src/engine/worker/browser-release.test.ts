@@ -5,7 +5,6 @@ import {
   resetBrowserReleaseForTest,
   warmBrowserRelease,
 } from './browser-release'
-import { EngineRuntimePolicy } from './browser-runtime'
 
 const originalFetch = globalThis.fetch
 afterEach(() => {
@@ -26,11 +25,17 @@ it('retries a failed manifest before sharing a verified startup warmup', async (
       ? Response.json({
           schemaVersion: 2,
           releaseId: 'release',
-          startupAssets: ['lib/runtime.jar'],
+          startupAssets: ['web/engine-wasm-worker.js'],
+          runtimes: {
+            wasm: {
+              worker: 'web/engine-wasm-worker.js',
+              startupAssets: ['web/engine-wasm-worker.js'],
+            },
+          },
           assets: [
             {
-              path: 'lib/runtime.jar',
-              url: `/browser-engine/objects/${sha256}/runtime.jar`,
+              path: 'web/engine-wasm-worker.js',
+              url: `/browser-engine/objects/${sha256}/engine-wasm-worker.js`,
               bytes: content.byteLength,
               sha256,
             },
@@ -78,36 +83,20 @@ it('warms only the startup set of the runtime the next engine selects, counting 
       return Response.json({
         schemaVersion: 2,
         releaseId: 'release',
-        startupAssets: ['web/engine-worker.js', 'lib/runtime.jar'],
+        startupAssets: ['web/engine-wasm-worker.js', 'wasm/engine.wasm'],
         runtimes: {
-          cheerpj: {
-            worker: 'web/engine-worker.js',
-            startupAssets: ['web/engine-worker.js', 'lib/runtime.jar'],
-          },
           wasm: {
             worker: 'web/engine-wasm-worker.js',
             startupAssets: ['web/engine-wasm-worker.js', 'wasm/engine.wasm'],
           },
           future: { worker: 'web/other.js', startupAssets: [] },
         },
-        assets: [
-          'web/engine-worker.js',
-          'lib/runtime.jar',
-          'web/engine-wasm-worker.js',
-          'wasm/engine.wasm',
-        ].map(asset),
+        assets: ['web/engine-wasm-worker.js', 'wasm/engine.wasm'].map(asset),
       })
     }
     return new Response(files.get(url.split('/').at(-1)!)!.content)
   }) as typeof fetch
-  const runtimes = new EngineRuntimePolicy({
-    wasmShare: 100,
-    desktop: () => true,
-    override: () => null,
-    wasmSupported: () => true,
-  })
-
-  const warmup = await warmBrowserRelease(new AbortController().signal, runtimes)
+  const warmup = await warmBrowserRelease(new AbortController().signal)
 
   // Both files download at once; the reported total must count each of them.
   expect(warmup).toMatchObject({
@@ -125,7 +114,7 @@ it('warms only the startup set of the runtime the next engine selects, counting 
   resetBrowserReleaseForTest()
 })
 
-it('ignores malformed and unknown runtime entries and warms the CheerpJ set', async () => {
+it('ignores malformed and unknown runtime entries and downloads nothing without a Wasm entry', async () => {
   resetBrowserReleaseForTest()
   const content = new TextEncoder().encode('runtime')
   const sha256 = createHash('sha256').update(content).digest('hex')
@@ -139,7 +128,7 @@ it('ignores malformed and unknown runtime entries and warms the CheerpJ set', as
           releaseId: 'release',
           startupAssets: ['lib/runtime.jar'],
           runtimes: {
-            cheerpj: 'web/engine-worker.js',
+            cheerpj: { worker: 'web/engine-worker.js', startupAssets: ['lib/runtime.jar'] },
             wasm: { worker: 'web/engine-wasm-worker.js' },
             future: { worker: 'web/other.js', startupAssets: [] },
           },
@@ -154,21 +143,17 @@ it('ignores malformed and unknown runtime entries and warms the CheerpJ set', as
         })
       : new Response(content)
   }) as typeof fetch
-  const runtimes = new EngineRuntimePolicy({
-    wasmShare: 100,
-    desktop: () => true,
-    override: () => null,
-    wasmSupported: () => true,
-  })
-
   expect((await getBrowserRelease()).runtimes).toEqual({})
-  await warmBrowserRelease(new AbortController().signal, runtimes)
+  expect(
+    await warmBrowserRelease(new AbortController().signal).catch((error: unknown) => error),
+  ).toMatchObject({ message: 'Release has no Wasm runtime' })
 
-  expect(requests.slice(1)).toEqual([`/browser-engine/objects/${sha256}/runtime.jar`])
+  expect(requests.slice(1)).toEqual([])
   resetBrowserReleaseForTest()
 })
 
 it('accepts a gzip startup asset that the server delivered inflated', async () => {
+  resetBrowserReleaseForTest()
   const content = new TextEncoder().encode('{"card":"image"}')
   const stored = new Uint8Array(Bun.gzipSync(content))
   const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
@@ -178,6 +163,12 @@ it('accepts a gzip startup asset that the server delivered inflated', async () =
           schemaVersion: 2,
           releaseId: 'release',
           startupAssets: ['catalog/card-images.json.gz'],
+          runtimes: {
+            wasm: {
+              worker: 'web/engine-wasm-worker.js',
+              startupAssets: ['catalog/card-images.json.gz'],
+            },
+          },
           assets: [
             {
               path: 'catalog/card-images.json.gz',

@@ -51,14 +51,7 @@ export default [
   {
     files: ['browser-engine/worker/**/*.js'],
     languageOptions: {
-      globals: {
-        ...globals.worker,
-        // Injected by the CheerpJ loader script.
-        cheerpjInit: 'readonly',
-        cheerpjRunLibrary: 'readonly',
-        cheerpOSAddStringFile: 'readonly',
-        cheerpOSRemoveStringFile: 'readonly',
-      },
+      globals: globals.worker,
     },
   },
   js.configs.recommended,

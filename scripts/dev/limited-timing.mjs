@@ -33,7 +33,7 @@ function command(type, args = {}) {
 async function coldWorker() {
   const release = await (await fetch('/browser-engine/release.json', { cache: 'no-store' })).json()
   worker?.terminate()
-  worker = new Worker(release.assets.find((asset) => asset.path === 'web/engine-worker.js').url)
+  worker = new Worker(release.assets.find((asset) => asset.path === 'web/engine-wasm-worker.js').url)
   worker.onmessage = ({ data }) => {
     if (data.event !== 'reply') return
     const request = pending.get(data.data.id)

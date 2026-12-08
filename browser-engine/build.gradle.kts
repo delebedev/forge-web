@@ -76,17 +76,6 @@ tasks.register<JavaExec>("cardIndex") {
     maxHeapSize = "1g"
 }
 
-tasks.register<Sync>("browserDistribution") {
-    dependsOn(tasks.jar)
-    from(tasks.jar)
-    from(configurations.runtimeClasspath)
-    into(repository.dir("public/browser-engine/lib"))
-    doLast {
-        val jars = destinationDir.listFiles().orEmpty().filter { it.extension == "jar" }.sortedBy { it.name }
-        destinationDir.resolve("classpath.json").writeText(jars.joinToString(",", "[", "]") { "\"${it.name}\"" })
-    }
-}
-
 // WasmGC runtime: the same engine compiled ahead of time with TeaVM. See README.md, "Wasm module interface".
 //
 // Source sets:

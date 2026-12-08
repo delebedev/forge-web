@@ -48,13 +48,8 @@ export type InitializationObservation = {
   }
 }
 
-/** Initialization marks in order. Wasm has no library to load, so it skips the middle two. */
-export const INITIALIZATION_STAGES = [
-  'initializing',
-  'jars-ready',
-  'library-return',
-  'facade-ready',
-]
+/** Initialization marks in order. */
+export const INITIALIZATION_STAGES = ['initializing', 'facade-ready']
 const MAX_HOSTED_RESOURCES = 8
 
 /** Only product asset paths and the selected hosted runtime, never arbitrary URLs. */
@@ -274,6 +269,7 @@ export function sanitizeBrowserFailureSnapshot(value: unknown): BrowserFailureSn
       'close',
       'heartbeat',
       'match',
+      'recovery',
     ])
   }
   if (typeof value['failureKind'] === 'string') {
@@ -286,6 +282,7 @@ export function sanitizeBrowserFailureSnapshot(value: unknown): BrowserFailureSn
       'download-stalled',
       'engine-error',
       'unexpected',
+      'replay-error',
     ])
   }
   const output = value['lastOutput']

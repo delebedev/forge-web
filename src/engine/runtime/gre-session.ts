@@ -4,9 +4,9 @@ import {
   BrowserDeckRejected,
   BrowserEngine,
   BrowserEngineFailure,
-  type EngineRuntimeFallback,
   type EngineRuntimeSelected,
 } from '@engine/worker/browser-engine'
+import { startStage } from '@engine/worker/browser-runtime'
 import { BrowserRecoveryError, replayBrowserMatch } from '../worker/browser-match-recovery'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import { browserWarmupState } from '../worker/browser-release'
@@ -17,7 +17,6 @@ import { reactNavigate } from '@shared/router'
 import {
   ANALYTICS_RELEASE,
   trackBrowserLifecycle,
-  trackEngineRuntimeFallback,
   trackEngineRuntimeSelected,
   trackGameRecovery,
   type BrowserAnalyticsContext,
@@ -88,14 +87,20 @@ export function playerFailureText(message: string): string {
   )
 }
 
-/** Startup progress copy per worker event. It names no runtime: the same text shows for CheerpJ and Wasm. */
+/** A failure in these operations ended the engine's start; the `failed` event names its stage. */
+const START_OPERATIONS = new Set<BrowserFailureDiagnostic['operation']>([
+  'worker-create',
+  'worker-load',
+  'initialize',
+])
+
+/** Startup progress copy per worker event. */
 export const BROWSER_STATUS: Record<string, string> = {
   'engine-created': 'Starting the local engine…',
   'engine-recycled': 'Restarting the local engine…',
   initializing: 'Downloading the rules engine…',
   'release-ready': 'Release files verified',
   'runtime-ready': 'Loading game rules…',
-  'jars-ready': 'Starting the rules engine…',
   'facade-ready': 'Rules engine ready',
   'catalog-download-start': 'Downloading card data…',
   'catalog-assets-ready': 'Installing the card catalog…',
@@ -398,16 +403,14 @@ export class GreSessionStore {
       }
       return
     }
-    if (event.event === 'runtime-selected' || event.event === 'runtime-fallback') {
-      // A deck check between games starts or falls back outside any attempt; the last game's
-      // identity stays off it.
+    if (event.event === 'runtime-selected') {
+      // A deck check between games starts a worker outside any attempt; the last game's identity
+      // stays off it.
       const inGame = ['preparing', 'active', 'recovering'].includes(this.browserPhase)
-      const context = inGame ? this.browserContext() : null
-      if (event.event === 'runtime-selected') {
-        trackEngineRuntimeSelected(event.data as EngineRuntimeSelected, context)
-      } else {
-        trackEngineRuntimeFallback(event.data as EngineRuntimeFallback, context)
-      }
+      trackEngineRuntimeSelected(
+        event.data as EngineRuntimeSelected,
+        inGame ? this.browserContext() : null,
+      )
     }
     if (event.event === 'closed' && this.browserPhase === 'active' && !this.store.gameOver) {
       void this.failBrowser('The local engine stopped unexpectedly.', {
@@ -420,7 +423,7 @@ export class GreSessionStore {
     } else if (this.browserPhase === 'preparing' || this.browserPhase === 'recovering') {
       this.browserStatus = BROWSER_STATUS[event.event] ?? this.browserStatus
       if (
-        (event.event === 'jars-progress' || event.event === 'module-progress') &&
+        event.event === 'module-progress' &&
         typeof event.data === 'object' &&
         event.data !== null &&
         'loadedBytes' in event.data &&
@@ -817,6 +820,9 @@ export class GreSessionStore {
         runtimeFetchPath: diagnostic.runtimeFetchPath,
         runtimeFetchStatus: diagnostic.runtimeFetchStatus,
         aiTimeouts: diagnostic.aiTimeouts,
+        ...(START_OPERATIONS.has(diagnostic.operation)
+          ? { failedStage: startStage(diagnostic) }
+          : {}),
         recoveryReason: diagnostic.recoveryReason,
       })
       if (diagnostic.snapshot) {
@@ -864,6 +870,17 @@ export class GreSessionStore {
       engineBuild: this.browserEngineBuild || config.engineBuild,
       engineRuntime: this.browserEngine?.engineRuntime ?? config.engineRuntime,
       seed: config.seed,
+    }
+  }
+
+  /**
+   * Ends the pending attempt of a browser that cannot run the engine, which never starts one, so
+   * the funnel does not read it as a player who left during the download.
+   */
+  rejectUnsupportedBrowser(): void {
+    const context = this.browserContext()
+    if (context && this.markBrowserTerminal(context)) {
+      trackBrowserLifecycle('failed', context, { reason: 'unsupported' })
     }
   }
 

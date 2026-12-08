@@ -2,9 +2,6 @@ import { expect, test, type Page } from '@playwright/test'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import { ENGINE_WORKER } from '../support/engine-worker'
-import { guardEngineRuntime } from '../support/engine-runtime'
-
-guardEngineRuntime(test)
 
 async function authenticate(page: Page): Promise<void> {
   const email = `browser-engine-demo-${Date.now()}@example.test`

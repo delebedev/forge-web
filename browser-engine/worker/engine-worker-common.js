@@ -1,36 +1,21 @@
-// The worker protocol both engine runtimes speak: the command queue, `command-start` and one
-// `reply` per command, heartbeat, failure diagnostics, release asset downloads checked against
-// the manifest, the catalog install and card metadata. The release build puts this file in
-// front of each runtime's worker script (`engine-worker.js` for CheerpJ,
-// `engine-wasm-worker.js` for Wasm). That script loads its runtime and calls `startWorker`.
+// The engine worker protocol: the command queue, `command-start` and one `reply` per command,
+// heartbeat, failure diagnostics, release asset downloads checked against the manifest, the
+// catalog install and card metadata. The release build puts this file in front of the runtime's
+// worker script (`engine-wasm-worker.js`), which loads the runtime and calls `startWorker`.
 //
-// `runtime` is the engine facade both runtimes expose: `initialize*`, `start`, `receive`,
+// `runtime` is the engine facade the runtime exposes: `initialize*`, `start`, `receive`,
 // `receiveSilently`, `metadata`, `decklist`, `validatePuzzle`, `advice`, `draft`,
 // `draftComplete`, `sealed`, `memory` and `close`, each answering a string or a boolean.
 //
 // The release joins the parts into one classic script, so each part lists in a `global`
 // comment the names it takes from another and in an `exported` comment the names it gives.
-/* exported releaseRequests, warmupRunning, noteHostedFailure, countedFetch, runtimeEvent,
-   awaitFailureDiagnostic, acceptRelease, releaseJson, initializeMark, startWorker */
+/* exported countedFetch, runtimeEvent, acceptRelease, releaseJson, initializeMark, startWorker */
 
 const PROGRESS_INTERVAL_MS = 1_000
 const NULL_BODY_STATUSES = [204, 205, 304]
 const nativeFetch = globalThis.fetch?.bind(globalThis)
 let downloadedBytes = 0
-let releaseRequests = 0
-let warmupRunning = false
 let progressReportedAt = -Infinity
-// The current command's first hosted runtime request that produced no response, else its first
-// one that returned an HTTP error or failed reading the body of its response. A missing response
-// outranks an HTTP error, which the runtime may expect for an optional file. The runtime may
-// recover from either, so it is reported only when the command fails.
-let hostedFailure = null
-
-function noteHostedFailure(path, status) {
-  if (!hostedFailure || (status === 0 && hostedFailure.status !== 0)) {
-    hostedFailure = { path, status }
-  }
-}
 
 /** Failure text whose first line names the error class, also where stacks hold only frames. */
 function errorText(error) {
@@ -71,25 +56,10 @@ function rebuilt(response, body) {
   return result
 }
 
-/** Streams a release asset unchanged, counting it as activity until its body ends. */
+/** Streams a release asset unchanged, counting its bytes as download progress. */
 async function countedFetch(input, init) {
-  releaseRequests++
-  let open = true
-  const finish = () => {
-    if (open) {
-      open = false
-      releaseRequests--
-    }
-  }
-  let response
-  try {
-    response = await nativeFetch(input, init)
-  } catch (error) {
-    finish()
-    throw error
-  }
+  const response = await nativeFetch(input, init)
   if (!response.body || !rebuildable(response)) {
-    finish()
     return response
   }
   const reader = response.body.getReader()
@@ -99,19 +69,16 @@ async function countedFetch(input, init) {
         const { done, value } = await reader.read()
         if (done) {
           reportDownloaded()
-          finish()
           controller.close()
         } else {
           noteDownloaded(value.byteLength)
           controller.enqueue(value)
         }
       } catch (error) {
-        finish()
         controller.error(error)
       }
     },
     cancel(reason) {
-      finish()
       return reader.cancel(reason)
     },
   })
@@ -119,7 +86,6 @@ async function countedFetch(input, init) {
 }
 
 let runtime
-let diagnosticWake = null
 let commandQueue = Promise.resolve()
 let activeMatchId = null
 // The match `start` is launching, before it answers and becomes the active match.
@@ -128,8 +94,8 @@ let commandError = null
 let release
 let cardImages
 let initializationObservation
-// A runtime that can answer a failure diagnostic at once, while a command runs: a function
-// answering the snapshot JSON. CheerpJ answers through `awaitFailureDiagnostic` instead.
+// The runtime's failure diagnostic, answering the snapshot JSON at once, also while a command
+// runs.
 let runtimeFailureDiagnostic = null
 // What the runtime's worker script passed to `startWorker`.
 let engineWorker
@@ -146,7 +112,6 @@ function initializationResources() {
     started,
     completed,
     firstFailure,
-    ...engineWorker.resources?.(),
   }
 }
 const report = (event, data) =>
@@ -187,12 +152,6 @@ function runtimeEvent(event, value) {
   }
 }
 
-/** Resolves when the host asks for a failure diagnostic, so a blocked engine can answer it. */
-const awaitFailureDiagnostic = () =>
-  new Promise((resolve) => {
-    diagnosticWake = resolve
-  })
-
 async function digest(bytes) {
   const value = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
   return Array.from(value, (byte) => byte.toString(16).padStart(2, '0')).join('')
@@ -213,7 +172,7 @@ async function releaseAsset(path, decompressGzip = false, onBytes) {
   const failure = {
     path:
       diagnosticPath.length <= 240 &&
-      /^\/(web|lib|catalog|wasm)\/[a-zA-Z0-9_./-]+$/.test(diagnosticPath)
+      /^\/(web|catalog|wasm)\/[a-zA-Z0-9_./-]+$/.test(diagnosticPath)
         ? diagnosticPath
         : undefined,
     kind: 'manifest',
@@ -411,36 +370,26 @@ async function installCatalog(addFile, removeFile) {
 }
 
 /**
- * Announces the worker and starts taking commands. `version` names the runtime; `loadError` is
- * the message for an `initialize` that cannot run at all; `resources()` adds the runtime's own
- * diagnostic resources to a failed initialization; and `load(data)` loads the runtime for
- * `initialize`, answering `{ runtime, addFile, removeFile, failureDiagnostic? }`.
+ * Announces the worker and starts taking commands. `version` names the runtime and `load(data)`
+ * loads it for `initialize`, answering `{ runtime, addFile, removeFile, failureDiagnostic? }`.
  */
 function startWorker(worker) {
   engineWorker = worker
-  report('worker-online', { runtimeReady: !worker.loadError, runtimeVersion: worker.version })
+  report('worker-online', { runtimeReady: true, runtimeVersion: worker.version })
   onmessage = ({ data }) => {
-    if (data?.type === 'warmup') {
-      warmupRunning = data.running === true
-      return
-    }
     if (data?.type === 'heartbeat') {
       postMessage({ event: 'heartbeat', data: { nonce: data.nonce }, at: performance.now() })
       return
     }
     if (data?.type === 'failure-diagnostic') {
       // Bypass the queue: the active receive may never return.
-      if (diagnosticWake) {
-        diagnosticWake()
-      } else {
-        let snapshot = { runtime: 'unavailable' }
-        try {
-          snapshot = runtimeFailureDiagnostic ? JSON.parse(runtimeFailureDiagnostic()) : snapshot
-        } catch {
-          /* A module that has trapped may not answer; report it as unavailable. */
-        }
-        report('failure-diagnostic', snapshot)
+      let snapshot = { runtime: 'unavailable' }
+      try {
+        snapshot = runtimeFailureDiagnostic ? JSON.parse(runtimeFailureDiagnostic()) : snapshot
+      } catch {
+        /* A module that has trapped may not answer; report it as unavailable. */
       }
+      report('failure-diagnostic', snapshot)
       return
     }
     const enqueuedAt = performance.now()
@@ -457,7 +406,6 @@ async function dispatch(data, enqueuedAt) {
     })
   }
   commandError = null
-  hostedFailure = null
   try {
     let result
     switch (data.type) {
@@ -470,9 +418,6 @@ async function dispatch(data, enqueuedAt) {
           completed: 0,
         }
         initializeMark('initializing')
-        if (engineWorker.loadError) {
-          throw new Error(engineWorker.loadError)
-        }
         const engine = await engineWorker.load(data)
         runtime = engine.runtime
         runtimeFailureDiagnostic = engine.failureDiagnostic ?? null
@@ -584,13 +529,10 @@ async function dispatch(data, enqueuedAt) {
       report('reply', { id: data.id, result })
     }
   } catch (error) {
-    const message =
-      engineWorker.loadError && data.type === 'initialize'
-        ? engineWorker.loadError
-        : String(commandError ?? errorText(error))
+    const message = String(commandError ?? errorText(error))
     if (data.id != null) {
       report('command-error', { type: data.type, message })
-      report('reply', { id: data.id, error: message, ...(hostedFailure ? { hostedFailure } : {}) })
+      report('reply', { id: data.id, error: message })
     } else if (activeMatchId) {
       report('match-error', JSON.stringify([activeMatchId, message]))
     } else {

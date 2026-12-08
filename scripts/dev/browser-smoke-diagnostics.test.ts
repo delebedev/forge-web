@@ -201,21 +201,3 @@ for (const [name, count, text] of [
     }
   })
 }
-
-test('a forced runtime names the diagnostics directory', () => {
-  const root = mkdtempSync(join(tmpdir(), 'browser-smoke-diagnostics-'))
-  const previous = process.env['FORGE_WEB_ENGINE_RUNTIME']
-  process.env['FORGE_WEB_ENGINE_RUNTIME'] = 'wasm'
-  try {
-    const diagnostics = browserSmokeDiagnostics(root)
-    expect(diagnostics.directory).toMatch(/\/curated-wasm-\d+-\d+$/)
-    diagnostics.close()
-  } finally {
-    if (previous === undefined) {
-      delete process.env['FORGE_WEB_ENGINE_RUNTIME']
-    } else {
-      process.env['FORGE_WEB_ENGINE_RUNTIME'] = previous
-    }
-    rmSync(root, { recursive: true, force: true })
-  }
-})

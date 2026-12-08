@@ -73,17 +73,13 @@ TeaVM and the OpenJDK sources above:
   builds select versions; preserve each library's license and copyright
   notices when redistributing the module.
 
-Other dependencies and hosted runtime
--------------------------------------
+Other dependencies
+------------------
 React, React DOM, Base UI, Sentry, and Zod: MIT.
 protobufjs: BSD 3-Clause.
   Preserve the installed packages' license and copyright notices when
   redistributing their code. The package lockfile selects dependency versions;
   this notice is not a complete license manifest for compiled distributions.
-CheerpJ: https://cheerpj.com/docs/licensing
-  Loaded from the vendor's hosted runtime under its terms and credited in the
-  browser launcher. The Forge Web source license grants no rights to
-  redistribute the CheerpJ runtime.
 
 Magic: The Gathering names, card text, artwork, and symbols remain subject to
 Wizards of the Coast's rights. Software licenses here grant no trademark

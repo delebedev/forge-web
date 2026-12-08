@@ -5,7 +5,6 @@ const directory = fileURLToPath(new URL('../../browser-engine/worker/', import.m
 
 /** The files each released worker script is made of, in order. */
 export const WORKER_PARTS = {
-  'engine-worker.js': ['engine-worker-common.js', 'engine-worker.js'],
   'engine-wasm-worker.js': [
     'engine-worker-common.js',
     'engine-wasm-adapter.js',

@@ -36,20 +36,10 @@ jobs:
     env:
       DEPLOY_HOST: ${{ secrets.FORGE_WEB_DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.FORGE_WEB_DEPLOY_USER }}
-      # Percentage of browsers that run the engine on Wasm; the rest run CheerpJ.
-      # Change it by setting the repository variable and publishing again (docs/ci.md).
-      VITE_ENGINE_WASM_SHARE: ${{ vars.FORGE_WEB_WASM_SHARE || '30' }}
     timeout-minutes: 90
     steps:
       - name: Verify deployment configuration
         run: test -n "$DEPLOY_HOST" && test -n "$DEPLOY_USER"
-      - name: Check Wasm share
-        run: |
-          [[ "$VITE_ENGINE_WASM_SHARE" =~ ^(100|[1-9]?[0-9])$ ]] || {
-            echo "::error::FORGE_WEB_WASM_SHARE must be an integer from 0 to 100, got '$VITE_ENGINE_WASM_SHARE'"
-            exit 1
-          }
-          printf 'Wasm share: %s%% of browsers\n' "$VITE_ENGINE_WASM_SHARE" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -207,7 +197,6 @@ jobs:
           live = json.loads((pathlib.Path(os.environ['RUNNER_TEMP']) / 'forge-web-published.json').read_text())
           deployment = {key: live[key] for key in ('frontend', 'backend')}
           deployment.update(run_id=int(os.environ['GITHUB_RUN_ID']), kind=os.environ['KIND'],
-                            wasm_share=int(os.environ['VITE_ENGINE_WASM_SHARE']),
                             deployed_at=datetime.now(timezone.utc).isoformat())
           (pathlib.Path(os.environ['RUNNER_TEMP']) / 'deployment.json').write_text(json.dumps(deployment))
           PYTHON

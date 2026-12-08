@@ -11,21 +11,8 @@ const workflow = YAML.parse(readFileSync('.github/workflows/web-ci.yml', 'utf8')
 test('curated smoke retains observations after a timeout without changing its workload budget', () => {
   const steps = workflow.jobs['browser-local'].steps
   const run = steps.find((step) => step.name === 'Run Browser Local smoke').run
-  assert.match(run, /timeout 4m bun run challenge:browser:check --smoke/)
-  // The first pass forces Wasm, the build default: unforced, a failed Wasm start would fall back
-  // to CheerpJ and pass.
-  assert.equal(
-    steps.find((step) => step.name === 'Run Browser Local smoke').env.FORGE_WEB_ENGINE_RUNTIME,
-    'wasm',
-  )
-  // The same smoke runs once more on CheerpJ, the fallback runtime.
-  const cheerpj = steps.find((step) => step.name === 'Run Browser Local smoke on CheerpJ')
-  assert.equal(cheerpj.env.FORGE_WEB_ENGINE_RUNTIME, 'cheerpj')
-  // It runs after a Wasm failure too, and the job has room for both passes.
-  assert.equal(cheerpj.if, '${{ !cancelled() }}')
-  assert.ok(workflow.jobs['browser-local']['timeout-minutes'] >= 40)
   assert.match(
-    cheerpj.run,
+    run,
     /challenge:saved:check[^;]*; timeout 4m bun run challenge:browser:check --smoke/,
   )
   const upload = steps.find((step) => step.name === 'Upload Browser Local output')
@@ -234,10 +221,11 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
     (step) => step.name === 'Build browser runtime',
   ).run
   assert.doesNotMatch(build, /gradlew[^&]* check /)
-  assert.match(build, /browserDistribution catalogIndex cardIndex wasmModule /)
-  // A release without `runtimes.wasm` fails the build.
+  assert.match(build, /catalogIndex cardIndex wasmModule /)
+  assert.doesNotMatch(build, /browserDistribution/)
+  // The release ships the module this build compiled, never an override directory.
   assert.match(build, /build-browser-release\.mjs --require-wasm/)
-  // The published release (publish-web.yml runs `release:build`) compiles and requires it too.
+  // The published release (publish-web.yml runs `release:build`) compiles and pins it too.
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
   assert.match(scripts['release:build'], /^bun run browser:inputs && bun run engine:wasm && /)
   assert.match(scripts['release:build'], /build-browser-release\.mjs --require-wasm/)
@@ -315,41 +303,12 @@ test('dispatched Web CI on the Leyline pin branch starts the pin workflow after 
   assert.equal(pin.on.workflow_dispatch, null)
 })
 
-test('runtime journey lanes force Wasm, so a silent fallback to CheerpJ fails them', () => {
-  assert.equal(workflow.jobs.runtime.env.FORGE_WEB_ENGINE_RUNTIME, 'wasm')
-  // The suites those lanes run pass the variable to Playwright and apply it to every page.
-  const env = readFileSync('scripts/lib/playwright-env.ts', 'utf8')
-  assert.match(env, /FORGE_WEB_ENGINE_RUNTIME: process\.env\['FORGE_WEB_ENGINE_RUNTIME'\]/)
-  const config = readFileSync('playwright.config.ts', 'utf8')
-  assert.match(config, /const runtime = journeyEngineRuntime\(\)/)
-  assert.match(readFileSync('e2e/support/gre-test.ts', 'utf8'), /journeyEngineRuntime\(\)/)
-})
-
-test('a published release builds with the Wasm share from the repository variable, 30 by default', () => {
-  const publish = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8')).jobs.publish
-  assert.equal(publish.env.VITE_ENGINE_WASM_SHARE, "${{ vars.FORGE_WEB_WASM_SHARE || '30' }}")
-  const names = publish.steps.map((step) => step.name)
-  const check = publish.steps.find((step) => step.name === 'Check Wasm share')
-  assert.ok(names.indexOf('Check Wasm share') < names.indexOf('Build production web'))
-  assert.match(check.run, /GITHUB_STEP_SUMMARY/)
-  const dir = mkdtempSync(join(tmpdir(), 'wasm-share-'))
-  try {
-    const summary = join(dir, 'summary.md')
-    const run = (share) =>
-      spawnSync('bash', ['-c', check.run], {
-        env: { ...process.env, VITE_ENGINE_WASM_SHARE: share, GITHUB_STEP_SUMMARY: summary },
-      }).status
-    for (const share of ['0', '10', '30', '100']) {
-      assert.equal(run(share), 0, share)
-    }
-    for (const share of ['', '101', '-1', '30%', '030', 'all', '3 0']) {
-      assert.notEqual(run(share), 0, share)
-    }
-    assert.match(readFileSync(summary, 'utf8'), /Wasm share: 30% of browsers/)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
+test('no lane or published release chooses an engine runtime: every browser runs Wasm', () => {
+  const workflows = ['web-ci.yml', 'engine-qualification.yml', 'publish-web.yml'].map((name) =>
+    readFileSync(`.github/workflows/${name}`, 'utf8'),
+  )
+  for (const text of workflows) {
+    assert.doesNotMatch(text, /FORGE_WEB_ENGINE_RUNTIME|WASM_SHARE|cheerpj/i)
   }
-  // The deployment receipt names the share the release was built with.
-  const record = publish.steps.find((step) => step.name === 'Record deployed revisions')
-  assert.match(record.run, /wasm_share=int\(os\.environ\['VITE_ENGINE_WASM_SHARE'\]\)/)
+  assert.doesNotMatch(readFileSync('scripts/lib/playwright-env.ts', 'utf8'), /ENGINE_RUNTIME/)
 })

@@ -8,9 +8,6 @@ import {
   type TestInfo,
 } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
-import { forceEngineRuntime, journeyEngineRuntime } from '../../scripts/lib/engine-qualification'
-import { ENGINE_RUNTIME_STORAGE_KEY } from '../../src/engine/worker/browser-runtime'
-import { assertEngineWorkers, OWN_RUNTIME } from './engine-runtime'
 import type { GreDebugResult, GreDebugWindow } from '../../src/engine/debug/gre-debug-contract'
 
 type GreHarness = {
@@ -42,9 +39,6 @@ const TEST_EVENTS = [
 
 const TEST_COOKIE = 'forge-e2e-test'
 
-/** The runtime this suite forces in every page, so a Wasm start cannot fall back unnoticed. */
-const FORCED_RUNTIME = journeyEngineRuntime()
-
 // Page is an event emitter at runtime; its typings list only the typed overloads.
 type Emitter = {
   listeners(event: string): unknown[]
@@ -60,7 +54,6 @@ async function openWarmPage(browser: Browser, testInfo: TestInfo): Promise<WarmP
     colorScheme: use.colorScheme,
   }
   const context = await browser.newContext(options)
-  await forceEngineRuntime(context, FORCED_RUNTIME)
   return { context, page: await context.newPage() }
 }
 
@@ -76,32 +69,6 @@ function scopedInitScript(testId: string, script: unknown, arg: unknown): string
     throw new Error('Warm pages accept init scripts as functions or source text')
   }
   return `if (document.cookie.split('; ').includes(${JSON.stringify(`${TEST_COOKIE}=${testId}`)})) { ${source} }`
-}
-
-/**
- * Runs the test on `page` and, when the suite forces a runtime, fails a passing test whose page
- * started a worker of the other runtime: forcing was lost on some page and Wasm fell back.
- */
-async function useGuarded(
-  page: Page,
-  use: (page: Page) => Promise<void>,
-  testInfo: TestInfo,
-): Promise<void> {
-  if (!FORCED_RUNTIME || testInfo.tags.includes(OWN_RUNTIME)) {
-    await use(page)
-    return
-  }
-  const workers: string[] = []
-  const record = (worker: { url(): string }) => void workers.push(worker.url())
-  page.on('worker', record)
-  try {
-    await use(page)
-  } finally {
-    page.off('worker', record)
-  }
-  if (testInfo.status === 'passed') {
-    assertEngineWorkers(FORCED_RUNTIME, workers)
-  }
 }
 
 /** Whether the page already runs the app, so a match can start without reloading it. */
@@ -120,10 +87,6 @@ export async function appLoaded(page: Page): Promise<boolean> {
 }
 
 export const test = base.extend<{ gre: GreHarness }, WorkerFixtures>({
-  context: async ({ context }, use) => {
-    await forceEngineRuntime(context, FORCED_RUNTIME)
-    await use(context)
-  },
   warmEngine: [false, { option: true, scope: 'worker' }],
   warmPage: [
     // eslint-disable-next-line no-empty-pattern
@@ -139,7 +102,7 @@ export const test = base.extend<{ gre: GreHarness }, WorkerFixtures>({
   // Tests tagged @cold keep their own page, so the first boot stays covered.
   page: async ({ page, browser, warmEngine, warmPage }, use, testInfo) => {
     if (!warmEngine || testInfo.tags.includes('@cold')) {
-      await useGuarded(page, use, testInfo)
+      await use(page)
       return
     }
     warmPage.current ??= await openWarmPage(browser, testInfo)
@@ -156,24 +119,14 @@ export const test = base.extend<{ gre: GreHarness }, WorkerFixtures>({
     await context.clearCookies()
     await context.addCookies([{ name: TEST_COOKIE, value: testInfo.testId, url: baseURL }])
     if (await appLoaded(shared)) {
-      await shared.evaluate(
-        ({ keep, runtimeKey, runtime }) => {
-          const kept = sessionStorage.getItem(keep)
-          localStorage.clear()
-          sessionStorage.clear()
-          if (kept !== null) {
-            sessionStorage.setItem(keep, kept)
-          }
-          if (runtime) {
-            localStorage.setItem(runtimeKey, runtime)
-          }
-        },
-        {
-          keep: 'forgeweb:telemetry:test',
-          runtimeKey: ENGINE_RUNTIME_STORAGE_KEY,
-          runtime: FORCED_RUNTIME,
-        },
-      )
+      await shared.evaluate((keep) => {
+        const kept = sessionStorage.getItem(keep)
+        localStorage.clear()
+        sessionStorage.clear()
+        if (kept !== null) {
+          sessionStorage.setItem(keep, kept)
+        }
+      }, 'forgeweb:telemetry:test')
     }
     const emitter = shared as unknown as Emitter
     const listeners = new Map(TEST_EVENTS.map((event) => [event, emitter.listeners(event)]))
@@ -186,7 +139,7 @@ export const test = base.extend<{ gre: GreHarness }, WorkerFixtures>({
       }
     }) as Page['addInitScript']
     try {
-      await useGuarded(shared, use, testInfo)
+      await use(shared)
     } finally {
       shared.addInitScript = addInitScript
       await shared.unrouteAll({ behavior: 'ignoreErrors' })
