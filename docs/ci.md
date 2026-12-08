@@ -86,10 +86,33 @@ No CI workflow runs Firefox or WebKit. See `browser-engine/README.md`.
 
 Screenshot and video authoring, live telemetry delivery and additional device
 viewports remain explicit local helpers. The live telemetry check sends real events to
-external sinks. Worker recycling is covered by deterministic lifecycle tests. Full-game and
-long-soak CI checks are absent; run exploratory gameplay when investigating a specific issue.
+external sinks. Worker recycling is covered by deterministic lifecycle tests. The Wasm
+parity gate plays a fixed game matrix on `main` and on full-scope pull requests labelled
+`ci:extended`; the nightly wide Wasm parity run below is the only check that draws new
+seeded games each night. There is no long-soak check. Run exploratory gameplay when
+investigating a specific issue.
 Draft runs in the product browser suite; Sealed remains
 parked without an active browser journey.
+
+## Nightly wide Wasm parity
+
+`.github/workflows/wasm-parity-nightly.yml` runs `bun run engine:wasm-parity-wide` at
+02:17 UTC every night and on `workflow_dispatch`. Each game plays on the JVM twice and in
+the Wasm module, and the run sorts each into `pass`, `module` (the module disagrees with
+both JVM runs) or `jvm-flaky`. The job fails on any `module` verdict.
+
+The seed is the UTC day number since 1970, so each night draws a new matrix; a dispatch
+can pass `seed` to replay one night. `wasm-parity-matrix.ts` rejects seeds above 214747,
+because game seeds are `seed * 10000 + index` and the engine reads them as a Java int.
+
+Sizes are the script's defaults (`--ai-vs-ai 20 --constructed 20 --puzzles 40`): 80 wide
+games, plus 340 puzzle starts in the first run. The first run on the GitHub
+runner took 29 minutes, 28 of them in the parity step, so nothing was cut; the job's
+timeout is 60 minutes. Larger sizes are one line in the workflow.
+
+The report (`wide.md`) goes to the job summary, and the report with its verdict files
+uploads as the `wasm-parity-wide-<seed>` artifact, kept 14 days. The workflow is never a
+required check: a red night is a lead to reproduce with its seed, not a merge block.
 
 ## Leyline pin
 

@@ -21,6 +21,11 @@ if (!values.out) {
   throw new Error('--out <file> is required')
 }
 const seed = Number(values.seed)
+// Game seeds are seed * 10000 + index and the engine reads them as a Java int.
+const MAX_SEED = Math.floor((2 ** 31 - 1 - 9_999) / 10_000)
+if (!Number.isInteger(seed) || seed < 0 || seed > MAX_SEED) {
+  throw new Error(`--seed must be a whole number from 0 to ${MAX_SEED}`)
+}
 const count = (name: 'ai-vs-ai' | 'constructed' | 'puzzles') => {
   const value = Number(values[name])
   if (!Number.isInteger(value) || value < 0) {

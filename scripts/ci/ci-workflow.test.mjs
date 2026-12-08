@@ -452,3 +452,56 @@ test('no lane or published release chooses an engine runtime: every browser runs
   }
   assert.doesNotMatch(readFileSync('scripts/lib/playwright-env.ts', 'utf8'), /ENGINE_RUNTIME/)
 })
+
+test('the parity matrix rejects a seed whose game seeds overflow a Java int', () => {
+  // Game seeds are seed * 10000 + index; 214747 is the largest seed whose 10000 games fit.
+  const directory = mkdtempSync(join(tmpdir(), 'parity-seed-'))
+  try {
+    const run = (seed) =>
+      spawnSync(
+        'node',
+        [
+          'scripts/engine/wasm-parity-matrix.ts',
+          '--out',
+          join(directory, 'm.tsv'),
+          `--seed=${seed}`,
+        ],
+        { encoding: 'utf8' },
+      )
+    // The largest seed passes the check; the script then reads the Leyline decks, absent in the UI job.
+    assert.doesNotMatch(run(214747).stderr, /--seed must be/)
+    for (const seed of [214748, -1, 1.5]) {
+      const result = run(seed)
+      assert.notEqual(result.status, 0)
+      assert.match(result.stderr, /--seed must be a whole number from 0 to 214747/)
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('the nightly wide Wasm parity run takes a dated or given seed, reports, and fails on a module fault', () => {
+  const nightly = YAML.parse(readFileSync('.github/workflows/wasm-parity-nightly.yml', 'utf8'))
+  assert.equal(nightly.on.schedule.length, 1)
+  assert.equal(nightly.on.workflow_dispatch.inputs.seed.required, false)
+  assert.deepEqual(nightly.permissions, { contents: 'read' })
+  const { steps } = nightly.jobs.wide
+  const seed = steps.find((step) => step.id === 'seed').run
+  assert.match(seed, /\$\{INPUT_SEED:-\$\(\( \$\(date -u \+%s\) \/ 86400 \)\)\}/)
+  const run = steps.find((step) => step.name === 'Run wide Wasm parity')
+  // The script exits 1 on any `module` verdict; nothing may swallow it.
+  assert.match(run.run, /^bun run engine:wasm-parity-wide -- --seed "\$SEED" /)
+  assert.equal(run['continue-on-error'], undefined)
+  const summary = steps.find((step) => step.name === 'Write the report to the job summary')
+  assert.match(summary.run, /wide\.md/)
+  assert.match(summary.run, /GITHUB_STEP_SUMMARY/)
+  const upload = steps.find((step) => step.uses === 'actions/upload-artifact@v4')
+  for (const file of ['wide.md', 'verdicts.tsv', 'control-verdicts.tsv']) {
+    assert.ok(upload.with.path.includes(`wasm-parity/${file}`), file)
+  }
+  for (const step of [summary, upload]) {
+    assert.equal(step.if, '${{ !cancelled() }}')
+  }
+  // Never part of Web CI's required gate.
+  assert.ok(!readFileSync('.github/workflows/web-ci.yml', 'utf8').includes('wasm-parity-wide'))
+})
