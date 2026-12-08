@@ -1,9 +1,8 @@
 /**
- * Plays the same seeded browser game repeatedly on one browser and engine runtime and reports
- * start, game and memory figures.
+ * Plays the same seeded browser game repeatedly in one browser and reports start, game and
+ * memory figures.
  *
- * Usage: `bun run engine:bench [--runtime cheerpj|wasm|auto] [--browser chromium|firefox|webkit]
- * [--device iphone|ipad]
+ * Usage: `bun run engine:bench [--browser chromium|firefox|webkit] [--device iphone|ipad|android]
  * [--runs 3] [--seed 20261207] [--output path.json]`. Each run is a fresh browser profile; see
  * `e2e/engine/benchmark.bench.ts` for what one run measures.
  */
@@ -15,14 +14,12 @@ import { PLAYWRIGHT_CLI, playwrightEnv } from '../lib/playwright-env'
 import {
   completedRun,
   requestedEngineBrowser,
-  requestedEngineRuntime,
   type EngineBenchmarkRun,
 } from '../lib/engine-qualification'
 
 const { values } = parseArgs({
   args: Bun.argv.slice(2),
   options: {
-    runtime: { type: 'string', default: 'auto' },
     browser: { type: 'string', default: 'chromium' },
     device: { type: 'string' },
     runs: { type: 'string', default: '3' },
@@ -31,11 +28,9 @@ const { values } = parseArgs({
   },
 })
 const env = {
-  FORGE_WEB_ENGINE_RUNTIME: values.runtime,
   FORGE_WEB_ENGINE_BROWSER: values.browser,
   FORGE_WEB_ENGINE_DEVICE: values.device,
 }
-const runtime = requestedEngineRuntime(env) ?? 'auto'
 const browser = requestedEngineBrowser(env)
 const runs = Number(values.runs)
 if (!Number.isSafeInteger(runs) || runs < 1) {
@@ -71,7 +66,6 @@ const report = {
   recordedAt: new Date().toISOString(),
   browser,
   device: values.device ?? null,
-  requestedRuntime: runtime,
   seed: Number(values.seed),
   runs: results,
   sameGame: completed.length > 1 ? fingerprints.size === 1 : null,
@@ -82,10 +76,10 @@ writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`)
 const mb = (bytes: number | null) => (bytes == null ? 'n/a' : `${(bytes / 1_048_576).toFixed(1)}`)
 const s = (ms: number) => (ms / 1000).toFixed(1)
 console.log(
-  `\nEngine benchmark: ${browser}${values.device ? ` as ${values.device}` : ''}, runtime ${runtime}, seed ${values.seed}`,
+  `\nEngine benchmark: ${browser}${values.device ? ` as ${values.device}` : ''}, seed ${values.seed}`,
 )
 console.log(
-  'run  runtime  cold s  warm s  game s  outcome  turns  gsId  frames  heap peak MB  heap after GC MB  fallbacks',
+  'run  runtime  cold s  warm s  game s  outcome  turns  gsId  frames  heap peak MB  heap after GC MB',
 )
 results.forEach((run, index) => {
   console.log(
@@ -101,7 +95,6 @@ results.forEach((run, index) => {
       String(run.fingerprint.frames).padStart(6),
       mb(run.workerHeapPeakBytes).padStart(12),
       mb(run.workerHeapAfterGcBytes).padStart(16),
-      String(run.fallbacks.length).padStart(9),
     ].join('  '),
   )
 })

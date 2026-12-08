@@ -2,9 +2,6 @@ import { managedPorts } from '../../scripts/lib/playwright-ports'
 import { expect, test, type Route } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { ENGINE_WORKER } from '../support/engine-worker'
-import { guardEngineRuntime } from '../support/engine-runtime'
-
-guardEngineRuntime(test)
 
 test('browser failure reaches actual Umami and Better Stack sinks', async ({ page }, info) => {
   test.skip(process.env['BROWSER_ENGINE_LIVE_TELEMETRY'] !== '1')

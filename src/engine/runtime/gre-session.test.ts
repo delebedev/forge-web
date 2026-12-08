@@ -115,7 +115,7 @@ it('owns browser launches, retries, and disposal without server match requests',
         queueMicrotask(() =>
           this.onmessage?.({
             data: {
-              event: 'jars-progress',
+              event: 'module-progress',
               data: { loadedBytes: 2_097_152, totalBytes: 31_457_280 },
               at: 0,
             },
@@ -433,7 +433,7 @@ it('names the failed command, its exception and hosted runtime request on the fa
         category: 'runtime',
         operation: 'initialize',
         kind: 'command-error',
-        lastStage: 'jars-ready',
+        lastStage: 'engine-ready',
         runtimeFetchPath: '/4.3/jdk/rt.jar',
         runtimeFetchStatus: 0,
       }),
@@ -446,7 +446,7 @@ it('names the failed command, its exception and hosted runtime request on the fa
         reason: 'runtime',
         operation: 'initialize',
         kind: 'command-error',
-        lastStage: 'jars-ready',
+        lastStage: 'engine-ready',
         exception: 'TypeError',
         runtimeFetchPath: '/4.3/jdk/rt.jar',
         runtimeFetchStatus: 0,
@@ -621,6 +621,48 @@ it('preserves the recovery timeout reason and diagnostic after abort retires the
   } finally {
     session.clear()
     lifecycle.mockRestore()
+    navigate.mockRestore()
+  }
+})
+
+it('a recovery whose replay diverges ends stopped, with a fresh start that works', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const engines: string[] = []
+  const session = sessionStore(null, () => {
+    engines.push('engine')
+    return {
+      createMatch: () => Promise.reject(new Error('recovered decision differs')),
+      dispose: () => {},
+      diagnostics: () => ({ failed: true, disposed: false }),
+    } as unknown as BrowserEngine
+  })
+  try {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Mountain',
+      seed: 42,
+    })
+    const pending = session as unknown as {
+      browserPhase: string
+      browserRecovery: ReturnType<BrowserReplayCollector['snapshot']>
+    }
+    pending.browserPhase = 'failed'
+    pending.browserRecovery = new BrowserReplayCollector(session.config!).snapshot('failure')
+    expect(await session.recoverBrowser()).toBe(false)
+    // Recovery ran on its own fresh engine, and its failure is the ordinary stopped state.
+    expect(engines).toHaveLength(1)
+    expect(session.snapshot()).toMatchObject({
+      browserPhase: 'failed',
+      browserError: 'recovered decision differs',
+      browserRecoveryAvailable: false,
+      browserRecoveryFailed: true,
+    })
+    expect(await session.recoverBrowser()).toBe(false)
+    expect(await session.playAgain()).toBe(true)
+    expect(session.snapshot()).toMatchObject({ browserPhase: 'idle', browserRecoveryFailed: false })
+  } finally {
+    session.clear()
     navigate.mockRestore()
   }
 })
@@ -1027,7 +1069,7 @@ it('gives every launched match its own identity, so each replay journal has one 
   }
 })
 
-it('startup copy names no engine runtime, so it reads the same on CheerpJ and Wasm', () => {
+it('startup copy names no engine runtime', () => {
   expect(BROWSER_STATUS['initializing']).toBe('Downloading the rules engine…')
   expect(
     Object.values(BROWSER_STATUS).filter((copy) => /java|jvm|cheerpj|wasm/i.test(copy)),

@@ -106,11 +106,11 @@ preserve it.
 
 ## Engine benchmark
 
-`bun run engine:bench --runtime cheerpj --browser chromium --runs 3 --output bench.json`
+`bun run engine:bench --browser chromium --runs 3 --output bench.json`
 plays the same seeded Constructed mirror match from the lobby to its result,
 once per run, with the copilot choosing every decision. It needs the engine
 assets (`bun run browser:assets`) and starts its own product server and Vite.
-`--runtime` is `cheerpj`, `wasm` or `auto`; `--browser` is `chromium`,
+`--browser` is `chromium`,
 `firefox` or `webkit`; `--seed` changes the game.
 
 Each run uses a fresh browser profile and reports:
@@ -122,8 +122,7 @@ Each run uses a fresh browser profile and reports:
   and decisions; equal fingerprints show the runs played the same game;
 - the engine worker's JavaScript heap, sampled every second for the peak and
   read again after a forced collection (Chromium only; other browsers report
-  none), plus the engine's own heap figure;
-- any `engine-runtime-fallback` event.
+  none), plus the engine's own heap figure.
 
 The table prints at the end and the JSON goes to `--output`. One unmeasured
 match first warms the dev server's module transforms, so the first run's cold

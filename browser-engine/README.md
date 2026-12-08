@@ -1,10 +1,8 @@
 # Browser-local engine
 
 The signed-in product can run the pinned Forge engine in one Web Worker through
-the existing React game board. The engine has two runtimes: `cheerpj`, where
-CheerpJ 4.3 supplies a Java 17 runtime, and `wasm`, the same engine compiled
-ahead of time to WasmGC. Both workers speak one message protocol, so everything
-above the worker is shared. See [Engine runtimes](#engine-runtimes).
+the existing React game board. The engine is compiled ahead of time to WasmGC
+(the `wasm` runtime); see [Engine runtime](#engine-runtime).
 Browser-local gameplay needs no server match slot, gameplay API request, or
 WebSocket; the product shell, release assets, and card art still load over HTTP.
 
@@ -19,108 +17,70 @@ A start whose deck is rejected does not count.
 
 `bun run release:build` writes schema-2 `dist/browser-engine/release.json`.
 It maps each logical file to a content-addressed URL and generates the exact
-same-origin startup set from the worker metadata, classpath, and selected
-catalog files. The lobby and worker consume that one manifest. Every file is
+same-origin startup set from the worker, the Wasm module and its loader, and
+the selected catalog files. The lobby and worker consume that one manifest. Every file is
 checked for size and SHA-256 before use.
 
-`runtimes` names each runtime's worker script and startup set:
-`{ "cheerpj": { "worker": "web/engine-worker.js", "startupAssets": [...] },
-"wasm": { "worker": "web/engine-wasm-worker.js", "startupAssets": [...],
-"module": "wasm/engine-wasm.wasm.gz", "loader": "wasm/engine-wasm-runtime.js" } }`. The
-build writes the `wasm` entry only when the module and its loader script exist
-(`browser-engine/build/wasm/` or `FORGE_WEB_WASM_ENGINE_DIR`). `release:build`
-passes `--require-wasm`, which ships only `browser-engine/build/wasm/` and fails
-when `FORGE_WEB_WASM_ENGINE_DIR` names another directory; that variable is for
-`browser:assets` alone.
-The field is additive within schema 2. The top-level `startupAssets` stays the
-CheerpJ set, so a tab from the previous deployment ignores `runtimes` and keeps
-working; a manifest without `runtimes` is read as CheerpJ only. A malformed or
-unknown entry is ignored. `wasm` is optional.
+`runtimes` names the runtime's worker script and startup set:
+`{ "wasm": { "worker": "web/engine-wasm-worker.js", "startupAssets": [...],
+"module": "wasm/engine-wasm.wasm.gz", "loader": "wasm/engine-wasm-runtime.js" } }`;
+the top-level `startupAssets` is the same set. The module and its loader script
+come from `browser-engine/build/wasm/` (or `FORGE_WEB_WASM_ENGINE_DIR` for
+`browser:assets`), and the build fails without them. A malformed or unknown
+`runtimes` entry is ignored; a manifest without a `wasm` entry fails the start
+with a retryable error.
 
 On supported browsers, the signed-in play lobby downloads the selected
 runtime's startup set at bounded concurrency. Save-Data suppresses automatic warmup. Failures remain non-fatal and Play retries through ordinary
-HTTP caching. Hosted CheerpJ files stay lazy.
+HTTP caching.
 Reloading or leaving a game ends it.
 
 All play runs in the browser engine; there is no server engine to fall back to.
-A Wasm start falls back to CheerpJ in the same page; see below.
-Unsupported browsers and failed engine startups show a retryable error. Roll
+A browser that cannot run the engine is told to update before Play starts;
+a failed engine startup shows a retryable error. Roll
 back by atomically restoring the preceding application root.
 
 Current desktop Chrome is the qualification target. Edge remains best-effort
 until its full qualification matrix has been run.
 
-## Engine runtimes
+## Engine runtime
 
-Wasm runs for a share of browsers fixed when the frontend is built, and
-CheerpJ for the rest and as Wasm's fallback (`EngineRuntimePolicy` in
-`src/engine/worker/browser-runtime.ts`). `VITE_ENGINE_WASM_SHARE` is an integer
-from 0 to 100; unset means 100, so development and CI builds run Wasm wherever
-it is supported. Any other value fails the build. A published release takes its
-share from the publish workflow (`docs/ci.md`).
+Every browser runs the engine on Wasm (`selectEngineRuntime` in
+`src/engine/worker/browser-runtime.ts`). Before Play starts, the page validates a
+probe module using WasmGC and exnref exception handling (`try_table`); a browser
+that fails it sees an "update your browser" screen and sends
+`engine-unsupported` (`docs/analytics.md`). Phones and tablets run the same
+engine as desktops. Telemetry still reports the device class (`device_class`,
+`desktop` or `mobile`): `navigator.userAgentData.mobile`, an Android, iPhone,
+iPad or iPod user agent, or more than one touch point with a Macintosh user
+agent (iPadOS) or a coarse primary pointer (an Android tablet asking for
+desktop sites) marks a phone or tablet. A touch laptop keeps a fine primary
+pointer and stays a desktop.
 
-Unforced, a new worker runs Wasm only when all of these hold, in this order;
-the first that fails names the CheerpJ `reason` in telemetry:
+Earlier releases let a tab or device choose another runtime through the
+`forgeweb:engine-runtime` key and kept a rollout bucket in
+`forgeweb:engine-rollout-bucket`; the page removes both keys at start.
 
-1. the manifest has a `wasm` entry (`no-entry`);
-2. Wasm has not fallen back in this page session (`fallback`);
-3. the browser validates a probe module using WasmGC and exnref exception
-   handling (`try_table`) (`unsupported`);
-4. the browser's bucket is below the share (`holdback`). The bucket is an
-   integer from 0 to 99 drawn once with `crypto.getRandomValues` and kept in the
-   `forgeweb:engine-rollout-bucket` `localStorage` key, so a browser does not
-   switch runtimes between visits and lowering the share from 30 to 10 keeps
-   buckets 0 to 9 on Wasm. Share 100 draws no bucket and share 0 admits nobody;
-   without storage the browser runs CheerpJ.
-
-Otherwise it runs Wasm (`rollout`). The player is not told which runtime runs.
-Phones and tablets follow the same rules as desktops. Telemetry still reports
-the device class (`device_class`, `desktop` or `mobile`):
-`navigator.userAgentData.mobile`, an Android, iPhone, iPad or iPod user agent,
-or more than one touch point with a Macintosh user agent (iPadOS) or a coarse
-primary pointer (an Android tablet asking for desktop sites) marks a phone or
-tablet. A touch laptop keeps a fine primary pointer and stays a desktop.
-
-An internal override, not shown in the UI, forces either runtime:
-`?engine-runtime=wasm|cheerpj` holds for the tab (`auto` clears it), and the
-`forgeweb:engine-runtime` `localStorage` key holds for the device. A forced
-runtime skips the capability check and the share, on any device, and never
-falls back (`reason` `forced`). A manifest without a `wasm` entry still runs
-CheerpJ.
-
-When Wasm fails before its worker answers `initialize` (the worker script does
-not load, its manifest entry names a missing file, the module does not compile,
-or the catalog does not install), the engine retries once on CheerpJ, and every
-later worker in that page session is CheerpJ. The player sees the ordinary
-startup status. A deck rejection is not a failure. A failure after Wasm started
-keeps the usual failure and recovery flow; the second such failure in a page
-session also switches later workers to CheerpJ, so one fault still recovers on
-the runtime that ran the game and a repeated one stops costing games.
-Telemetry is described in `docs/analytics.md`. Startup status copy names no
-runtime, so the player reads the same text on either.
+A failed start (the worker script does not load, its manifest entry names a
+missing file, the module does not compile, or the catalog does not install)
+ends in the ordinary "Browser game stopped" flow. Retry starts a fresh worker
+and module. A failure after the game started keeps the usual recovery flow,
+which replays the game's journal into a new worker. Telemetry is described in
+`docs/analytics.md`. Startup status copy names no runtime.
 
 ### Qualification
 
 The engine journeys, the Browser Local checks and the benchmark run on any
-browser and runtime through two environment variables:
-`FORGE_WEB_ENGINE_BROWSER` (`chromium`, `firefox` or `webkit`) and
-`FORGE_WEB_ENGINE_RUNTIME` (`cheerpj`, `wasm` or `auto`). A forced runtime is set
-through the device override, and forcing Wasm without a `wasm` manifest entry
-fails before any browser starts. For example,
-`FORGE_WEB_ENGINE_BROWSER=firefox FORGE_WEB_ENGINE_RUNTIME=cheerpj bun run e2e engine`.
+browser through `FORGE_WEB_ENGINE_BROWSER` (`chromium`, `firefox` or `webkit`).
+A release without a `wasm` entry fails before any browser starts. For example,
+`FORGE_WEB_ENGINE_BROWSER=firefox bun run e2e engine`.
 Without `FORGE_WEB_ENGINE_BROWSER` the journeys keep running in Chrome. The
 same variable moves the Chromium suites (`auth`, `deck-import`, `forge-catalog`,
 `gre`, `product`) to that browser.
-`FORGE_WEB_ENGINE_DEVICE` (`iphone` or `ipad`; `engine:bench --device` for the
-benchmark) plays the engine journeys with that device's viewport, touch and user agent, and the
-build's share selects the runtime there as on a desktop.
+`FORGE_WEB_ENGINE_DEVICE` (`iphone` or `ipad` in WebKit, `android` in Chromium;
+`engine:bench --device` for the benchmark) plays the engine journeys with that
+device's viewport, touch and user agent.
 Emulation proves layout and code paths, not a device's memory or speed.
-A journey fails when its page started a worker of the other runtime than the
-one expected: the forced runtime, or Wasm when nothing is forced, the build's share is 100 and the release ships it. A Wasm start that falls back would
-otherwise pass on CheerpJ. Journeys that choose their own runtime or provoke the
-fallback carry the `@own-runtime` tag (`e2e/support/engine-runtime.ts`). Each
-runtime's failure journeys force their runtime, so both keep that coverage
-whatever the default is.
 `docs/ci.md` describes the manual CI workflow and `docs/local-iteration.md` the
 benchmark.
 
@@ -132,7 +92,7 @@ that speaks the protocol in `worker/engine-worker-common.js`:
 - Commands arrive as `{ type, id, ...args }` and run one at a time in order.
   Each command first posts `command-start` `{ id, type, queueDurationMs }`, then
   exactly one `reply` `{ id, result }` or `{ id, error }`. `heartbeat`
-  `{ nonce }`, `failure-diagnostic` and `warmup` bypass the queue.
+  `{ nonce }` and `failure-diagnostic` bypass the queue.
 - Lifecycle events, in order: `worker-online` `{ runtimeReady, runtimeVersion }`
   as soon as the script runs; during `initialize`, `initializing`,
   `release-ready` `{ releaseId }`, `runtime-ready` once the module is compiled
@@ -151,28 +111,23 @@ that speaks the protocol in `worker/engine-worker-common.js`:
   it with `DecompressionStream` into one buffer of the manifest's content size,
   and drops the compressed bytes before loading it, so it holds at most the
   compressed module and one uncompressed copy. The catalog files are handed to
-  the module with `addFile` and removed after initialization, as CheerpJ does
-  with its string files.
+  the module with `addFile` and removed after initialization.
 - `engine-wasm-adapter.js` is the one place that knows the module's own
-  interface (summarized in its header), and maps it onto the facade CheerpJ's
+  interface (summarized in its header), and maps it onto the facade
   `BrowserRuntime` exposes. After a module trap every later command fails with
   the same cause. `failure-diagnostic` calls the module's synchronous
-  `failureDiagnostic()` outside the queue. The worker scripts share
-  `engine-worker-common.js`; the release joins each worker's parts into one
-  classic script (`scripts/build/browser-worker-source.mjs`).
-- `start` carries the runtime's AI decision limit, `aiTimeoutSeconds` (15 for
-  Wasm, absent for CheerpJ). Each time the engine cuts a decision off, the
-  worker posts `ai-timeout` `{ decision, seconds, matchId }`, where `matchId` is
-  the match `start` is launching, else the active one. The host counts only the
-  expiries of its current attempt's match. A match started without a limit (CheerpJ)
-  runs at Forge's default and reports no expiries (see "AI limit" under the module
-  interface).
-- Timeouts: `initialize` has the runtime's own deadline (`ENGINE_RUNTIMES` in
-  `src/engine/worker/browser-runtime.ts`): 180 s for CheerpJ and, provisionally,
-  60 s for Wasm, so a hung Wasm start falls back quickly. The Wasm figure will be
-  tuned from measured start times. Every downloaded byte restarts the deadline,
-  and Wasm downloads may stretch `initialize` to 540 s, CheerpJ's ceiling, so the
-  60 s effectively counts from the end of the module download. Other commands
+  `failureDiagnostic()` outside the queue. The worker script joins
+  `engine-worker-common.js` and its own parts into one classic script (`scripts/build/browser-worker-source.mjs`).
+- `start` carries the AI decision limit, `aiTimeoutSeconds` (15). Each time the
+  engine cuts a decision off, the worker posts `ai-timeout`
+  `{ decision, seconds, matchId }`, where `matchId` is the match `start` is
+  launching, else the active one. The host counts only the expiries of its
+  current attempt's match (see "AI limit" under the module interface).
+- Timeouts: `initialize` has a 60 s deadline (`ENGINE_RUNTIME` in
+  `src/engine/worker/browser-runtime.ts`). Every downloaded byte restarts it,
+  and downloads may stretch `initialize` to 540 s, so the 60 s effectively
+  counts from the end of the module download. A start that fails reports which
+  deadline fired (`idle` or `ceiling`) and the bytes it received. Other commands
   have 60 s; `download-progress` events extend a command up to three times its
   budget, and each newer game
   state a `send` emits restarts its 60 s. Heartbeats go out every 10 s during a
@@ -193,8 +148,8 @@ that speaks the protocol in `worker/engine-worker-common.js`:
 The `wasm` runtime ships two files: `engine-wasm.wasm` (served as
 `engine-wasm.wasm.gz`, so the worker decompresses it after the size and SHA-256
 check) and `engine-wasm-runtime.js`, TeaVM's loader. The module is
-`BrowserRuntime` compiled with TeaVM in strict mode; its exports mirror the
-CheerpJ facade, so the worker's `dispatch` stays the same apart from loading.
+`BrowserRuntime` compiled with TeaVM in strict mode; its exports mirror
+`BrowserRuntime`'s facade methods.
 
 Loading, once per worker:
 
@@ -218,11 +173,11 @@ file system and returns nothing. `bytes` is a string of one char per byte (0 to
 string builtins, but reads a typed array one element at a time, which took
 3.6 s per 16 MB in Firefox. The adapter converts. `engine.removeFile(path)`
 deletes one. The worker adds the catalog archive, the index and the card-name list
-under `/str/`, as the CheerpJ worker does, and removes them after
+under `/str/` and removes them after
 `initialize`. The engine reads no other file and makes no network request.
 
-Commands. Each returns a `Promise<string>` and takes the CheerpJ method's
-arguments in the same order: `initialize(archive, destination)`,
+Commands. Each returns a `Promise<string>` and takes the `BrowserRuntime`
+method's arguments in the same order: `initialize(archive, destination)`,
 `initializeIndexed(archive, destination, index, sha256, lazy)`,
 `initializeWithCardNames(archive, destination, index, sha256, lazy, cardNames)`,
 `start(deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText,
@@ -240,19 +195,18 @@ client only watches. The product does not offer it; the Node harness
 `heapUsed`, `heapTotal` and `heapMax` as `null`: the JS engine owns the
 module's heap and the module cannot measure it, so the host measures memory
 itself. `loadedCards` is real. Results
-and failures match CheerpJ: a failed command emits `error` with the stack
+and failures match the JVM: a failed command emits `error` with the stack
 trace and resolves to `""`. A promise rejects only when the module itself
 fails (a trap such as `RuntimeError`), and the worker treats that as a
 runtime failure. Send one command at a time; the worker's queue already does.
-`failureDiagnostic()` is synchronous and returns the snapshot JSON that the
-CheerpJ runtime emits as `failure-diagnostic`. The worker calls it from the
+`failureDiagnostic()` is synchronous and returns the snapshot JSON the worker posts as `failure-diagnostic`. The worker calls it from the
 `failure-diagnostic` handler, outside the queue. The module also exports a
 synchronous `semanticsCanary()`, which only the parity gate calls (the worker
 does not); it loads every card. The gate also calls `monitorCanary()`, a
 promise of the monitor hand-off report, and `stallNextAiCheck(ms)`, which makes
 the AI's next deadline check sleep that long, once.
 
-Events go through the one listener, with the same names and data as CheerpJ's
+Events go through the one listener, with the same names and data as the JVM's
 `BrowserCallbacks.emit`: `resources-installed`, `card-database-ready`,
 `catalog-ready`, `materialized-cards`, `frame` (JSON `[matchId, base64]`),
 `replay-step`, `closed`, `result`, `match-error` and `error`. One is new:
@@ -283,8 +237,8 @@ its end.
 ## Build
 
 Bootstrap normally with `bun run bootstrap`, then install Java 17 alongside the
-normal Java 21 toolchain. `bun run browser:assets` builds the catalog, the
-pruned JVM distribution and the release manifest under `public/browser-engine/`.
+normal Java 21 toolchain. `bun run browser:assets` builds the catalog, the Wasm
+module and the release manifest under `public/browser-engine/`.
 This directory is a standalone Gradle build over the Leyline composite build;
 run its tasks with `./leyline/gradlew -p browser-engine <task>`. JVM tests run
 with `./leyline/gradlew -p browser-engine check -PruntimeJavaVersion=17`.
@@ -296,17 +250,17 @@ with `./leyline/gradlew -p browser-engine check -PruntimeJavaVersion=17`.
 | `forge.web.browser.limited` | Draft, sealed and print sheets                                 |
 | `forge.web.browser.catalog` | Build-time catalog and card index generators                   |
 
-`worker/` holds the Web Worker scripts and CheerpJ preload list that the release
-puts into `web/`.
+`worker/` holds the Web Worker script parts that the release joins into `web/`.
 
 Revalidate HTML and `release.json`. Serve `/browser-engine/objects/` as public,
 long-lived, immutable content. Retain objects from the current and immediately previous manifest so stale tabs
 remain usable through one deployment. Serve `.wasm` as `application/wasm`.
 
-Generated catalog and library files are ignored by Git. `browserPrune=true`
+Generated catalog and module files are ignored by Git. `browserPrune=true`
 removes server and database dependencies, Forge persistence and download
-helpers, and compile-time annotations from the browser distribution without
-removing card rules.
+helpers, and compile-time annotations from the engine's class path without
+removing card rules. The JVM build of `BrowserRuntime` stays: the parity gate
+records every game on it.
 
 ### Wasm build
 
@@ -370,10 +324,7 @@ Web CI's `Browser runtime checks` job runs the gate on every full run
 (`docs/ci.md`). The negative control needs a second compile
 and is run by hand when the reflection list or the gate changes.
 
-Run `bun run browser:assets` first for the catalog. `browser:assets` ships the
-module when `build/wasm/` holds one and stays CheerpJ-only otherwise.
-`release:build` and Web CI's browser runtime build compile the module and pass
-`--require-wasm`, so a release without `runtimes.wasm` fails to build.
+Run `bun run browser:assets` first for the catalog; it compiles the module too.
 
 `wasmModule` compiles `forge.web.wasm.WasmEngine` (`src/wasm`) and everything
 it reaches with TeaVM 0.17.1 from Maven Central into `build/wasm/`:
@@ -430,19 +381,14 @@ offline guarantee or multiplayer authority. Worker recycling limits accumulation
 between games but is not a hard tab-memory cap. Only current desktop Chrome is
 qualified.
 
-CheerpJ is loaded from its hosted runtime and credited on the About page. Hosted
-use and any self-hosted or offline distribution must comply with the vendor's
-[licensing terms](https://cheerpj.com/docs/licensing).
-
 ## Failure diagnostics
 
 The host retains bounded command correlation and the latest output IDs locally.
-Terminal worker failures request a parked JVM diagnostic thread through a native promise outside the
-command queue before retirement, with a one-second host deadline. It reads
-explicit receive phase and elapsed time without acquiring the match lock, plus
-receive elapsed time and JVM heap totals. The snapshot travels only with a
+Terminal worker failures call the module's synchronous `failureDiagnostic()`
+outside the command queue before retirement, with a one-second host deadline.
+It reads explicit receive phase and elapsed time without acquiring the match
+lock. The snapshot travels only with a
 failure report and authenticated replay journal. An unresponsive runtime
-preserves host context with an explicit unavailable/timed-out result. CheerpJ
-thread inspection cannot provide reliable stacks or thread states, so the probe
-uses the pinned runtime's phase markers. No polling or normal diagnostic logs
+preserves host context with an explicit unavailable/timed-out result. The probe
+uses the runtime's phase markers. No polling or normal diagnostic logs
 are added.

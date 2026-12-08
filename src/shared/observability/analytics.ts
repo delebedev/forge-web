@@ -5,7 +5,6 @@ import {
 } from '@shared/cards/decklist-rejection'
 import { UNRESOLVED_NAME_KINDS, type UnresolvedNameKind } from '@shared/cards/unresolved-card-names'
 import { deviceId } from '../device-id'
-import { browserFailureDetails } from './browser-failure-details'
 /**
  * Umami custom event tracking.
  * Self-hosted at a.forgeweb.app; script loaded in index.html.
@@ -23,7 +22,7 @@ const EVENTS = {
   TURN_MILESTONE: 'turn-milestone',
   BROWSER_LIFECYCLE: 'browser-lifecycle',
   ENGINE_RUNTIME_SELECTED: 'engine-runtime-selected',
-  ENGINE_RUNTIME_FALLBACK: 'engine-runtime-fallback',
+  ENGINE_UNSUPPORTED: 'engine-unsupported',
   GAME_RECOVERY: 'game-recovery',
   LOGIN: 'login',
   DECK_PASTE: 'deck-paste',
@@ -52,8 +51,8 @@ export type BrowserAnalyticsContext = {
   seed?: number
 }
 
-/** The engine runtime that ran an attempt: the JVM in the browser, or the WasmGC build. */
-export type EngineRuntimeName = 'cheerpj' | 'wasm'
+/** The engine runtime that ran an attempt: the WasmGC build, the only one. */
+export type EngineRuntimeName = 'wasm'
 
 export type BrowserFailureCategory =
   'asset' | 'heartbeat' | 'progress' | 'catalog' | 'runtime' | 'worker'
@@ -97,7 +96,6 @@ export type BrowserFailureStage =
   | 'initializing'
   | 'release-ready'
   | 'runtime-ready'
-  | 'jars-ready'
   | 'engine-ready'
   | 'catalog-download'
   | 'catalog-assets-ready'
@@ -207,6 +205,8 @@ export function trackBrowserLifecycle(
     runtimeFetchPath?: string
     runtimeFetchStatus?: number
     aiTimeouts?: number
+    /** The startup step a failed start reached; absent when the failure came after the start. */
+    failedStage?: 'worker-load' | 'manifest' | 'module-compile' | 'catalog-init'
     warmup?: 'none' | 'partial' | 'complete' | 'failed'
     warmupBytes?: number
     warmupDurationMs?: number
@@ -236,6 +236,7 @@ export function trackBrowserLifecycle(
       ? { runtime_fetch_status: detail.runtimeFetchStatus }
       : {}),
     ...(detail.aiTimeouts != null ? { ai_timeouts: detail.aiTimeouts } : {}),
+    ...(detail.failedStage ? { failed_stage: detail.failedStage } : {}),
     ...(detail.warmup ? { warmup: detail.warmup } : {}),
     ...(detail.warmupBytes != null ? { warmup_bytes: detail.warmupBytes } : {}),
     ...(detail.warmupDurationMs != null ? { warmup_duration_ms: detail.warmupDurationMs } : {}),
@@ -243,53 +244,31 @@ export function trackBrowserLifecycle(
 }
 
 /**
- * The runtime a new engine worker runs and why, with the build's Wasm share, so the Wasm and
- * CheerpJ cohorts of one release can be compared. Engines outside a game send no context.
+ * A new engine worker starts, with the device class, so phones and tablets can be split from
+ * desktops. Engines outside a game send no context.
  */
 export function trackEngineRuntimeSelected(
-  selected: {
-    runtime: EngineRuntimeName
-    reason: 'forced' | 'rollout' | 'holdback' | 'unsupported' | 'no-entry' | 'fallback'
-    wasmShare: number
-    device: 'desktop' | 'mobile'
-  },
+  selected: { runtime: EngineRuntimeName; device: 'desktop' | 'mobile' },
   context?: BrowserAnalyticsContext | null,
 ): void {
   track(EVENTS.ENGINE_RUNTIME_SELECTED, {
     ...(context ? browserContextData(context) : {}),
     engine_runtime: selected.runtime,
-    reason: selected.reason,
-    wasm_share: selected.wasmShare,
     device_class: selected.device,
   })
 }
 
 /**
- * Wasm failed and the page session now runs CheerpJ. `stage` is the startup step that failed, or
- * `match` when repeated failures after a start switched it. Engines outside a game send no context.
+ * This browser cannot run the engine, so Play shows the update screen instead of starting one.
+ * `capability` names the first missing piece; Umami adds the browser, OS and device.
  */
-export function trackEngineRuntimeFallback(
-  fallback: {
-    from: EngineRuntimeName
-    to: EngineRuntimeName
-    stage: 'worker-load' | 'manifest' | 'module-compile' | 'catalog-init' | 'match'
-    failure: Error & { diagnostic: BrowserFailureDiagnostic }
-  },
-  context?: BrowserAnalyticsContext | null,
-): void {
-  const { diagnostic } = fallback.failure
-  const exception = browserFailureDetails(fallback.failure).exceptionClass
-  track(EVENTS.ENGINE_RUNTIME_FALLBACK, {
-    ...(context ? browserContextData(context) : {}),
-    from_runtime: fallback.from,
-    to_runtime: fallback.to,
-    failed_stage: fallback.stage,
-    operation: diagnostic.operation,
-    kind: diagnostic.kind,
-    last_stage: diagnostic.lastStage,
-    ...(exception ? { exception } : {}),
-    ...(diagnostic.commandDeadline ? { command_deadline: diagnostic.commandDeadline } : {}),
-    ...(diagnostic.downloadedBytes != null ? { downloaded_bytes: diagnostic.downloadedBytes } : {}),
+export function trackEngineUnsupported(detail: {
+  capability: string
+  device: 'desktop' | 'mobile'
+}): void {
+  track(EVENTS.ENGINE_UNSUPPORTED, {
+    capability: detail.capability,
+    device_class: detail.device,
   })
 }
 

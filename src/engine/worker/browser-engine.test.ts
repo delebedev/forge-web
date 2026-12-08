@@ -15,13 +15,6 @@ import { sanitizeBrowserFailureSnapshot } from '@shared/observability/browser-fa
 
 type WorkerCommand = { type: string; id?: number; [key: string]: unknown }
 
-const injectedRelease: BrowserRelease = {
-  schemaVersion: 2,
-  releaseId: 'injected-test',
-  assets: [{ path: 'web/engine-worker.js', url: '/worker.js', bytes: 0, sha256: '' }],
-  startupAssets: [],
-}
-
 class FakeWorker {
   onmessage: ((event: MessageEvent<BrowserEngineEvent>) => void) | null = null
   onerror: ((event: ErrorEvent) => void) | null = null
@@ -374,13 +367,14 @@ describe('BrowserEngine', () => {
       releaseId: 'test-release',
       assets: [
         {
-          path: 'web/engine-worker.js',
-          url: '/browser-engine/objects/test/engine-worker.js',
+          path: 'web/engine-wasm-worker.js',
+          url: '/browser-engine/objects/test/engine-wasm-worker.js',
           bytes: 1,
           sha256: 'test',
         },
       ],
       startupAssets: [],
+      runtimes: { wasm: { worker: 'web/engine-wasm-worker.js', startupAssets: [] } },
     }
     const createWorker = () => {
       const worker = new FakeWorker()
@@ -660,45 +654,6 @@ describe('BrowserEngine', () => {
     engine.dispose()
   })
 
-  it("keeps the failed command's last hosted runtime request as a bounded path and status", async () => {
-    for (const [hostedFailure, expected] of [
-      [
-        { path: '/4.3/jdk/rt.jar', status: 0 },
-        { runtimeFetchPath: '/4.3/jdk/rt.jar', runtimeFetchStatus: 0 },
-      ],
-      [
-        { path: '/4.3/jdk/rt.jar', status: 503 },
-        { runtimeFetchPath: '/4.3/jdk/rt.jar', runtimeFetchStatus: 503 },
-      ],
-      [
-        { path: '/4.3/jdk?token=private', status: 0 },
-        { runtimeFetchPath: undefined, runtimeFetchStatus: undefined },
-      ],
-      [
-        { path: '/4.3/jdk/rt.jar', status: 'offline' },
-        { runtimeFetchPath: undefined, runtimeFetchStatus: undefined },
-      ],
-    ] as const) {
-      const worker = new FakeWorker()
-      worker.failNextInitialize = true
-      worker.initializeFailure = { hostedFailure }
-      const engine = new BrowserEngine(
-        () => {},
-        () => worker as unknown as Worker,
-      )
-      const failure = await engine.createMatch('a', 'b', 42).catch((error: unknown) => error)
-
-      expect(failure).toBeInstanceOf(BrowserEngineFailure)
-      const diagnostic = (failure as BrowserEngineFailure).diagnostic
-      expect(diagnostic).toMatchObject({ operation: 'initialize', kind: 'command-error' })
-      expect({
-        runtimeFetchPath: diagnostic.runtimeFetchPath,
-        runtimeFetchStatus: diagnostic.runtimeFetchStatus,
-      }).toEqual(expected)
-      engine.dispose()
-    }
-  })
-
   it('retries initialization in a fresh worker after a download failure', async () => {
     const first = new FakeWorker()
     first.failNextInitialize = true
@@ -885,101 +840,6 @@ describe('BrowserEngine', () => {
     await new Promise((resolve) => setTimeout(resolve, 130))
     expect(deadlines).toEqual(['idle'])
     tracker.rejectAll(new Error('done'))
-  })
-
-  it('records a background download stall without ending a match that waits on nothing', async () => {
-    const worker = new FakeWorker()
-    worker.respondHeartbeat = true
-    const engine = new BrowserEngine(
-      () => {},
-      () => worker as unknown as Worker,
-      { commandTimeoutMs: 20 },
-    )
-    await engine.createMatch('a', 'b', 42)
-    worker.emit({
-      event: 'download-stalled',
-      data: { path: '/4.3/17/lib/modules', attempts: 3 },
-      at: 0,
-    })
-    expect(engine.diagnostics().failed).toBe(false)
-    worker.respond = false
-    const failure = await engine.fetchCardMeta([1]).catch((error: unknown) => error)
-    expect((failure as BrowserEngineFailure).diagnostic).toMatchObject({
-      kind: 'timeout',
-      stalledPath: '/4.3/17/lib/modules',
-    })
-    engine.dispose()
-  })
-
-  it('drops a stalled path longer than an error report tag', async () => {
-    const worker = new FakeWorker()
-    worker.respond = false
-    const engine = new BrowserEngine(
-      () => {},
-      () => worker as unknown as Worker,
-    )
-    const launch = engine.createMatch('a', 'b', 42).catch((error: unknown) => error)
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    worker.emit({ event: 'download-stalled', data: { path: `/${'a'.repeat(200)}` }, at: 0 })
-    const failure = (await launch) as BrowserEngineFailure
-    expect(failure.diagnostic.kind).toBe('download-stalled')
-    expect(failure.diagnostic.stalledPath).toBeUndefined()
-    engine.dispose()
-  })
-
-  it('tells a new worker while the lobby warmup is still downloading', async () => {
-    let finishWarmup!: () => void
-    const warmup = new Promise<void>((resolve) => (finishWarmup = resolve))
-    let running: Promise<unknown> | null = warmup
-    const worker = new FakeWorker()
-    const engine = new BrowserEngine(
-      () => {},
-      () => worker as unknown as Worker,
-      {},
-      () => Promise.resolve(injectedRelease),
-      () => running,
-    )
-    await engine.createMatch('a', 'b', 42)
-    running = null
-    finishWarmup()
-    await warmup
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(
-      worker.commands.filter((command) => command.type === 'warmup').map((c) => c['running']),
-    ).toEqual([true, false])
-    engine.dispose()
-  })
-
-  it('fails initialization at once with the stalled download and starts fresh on retry', async () => {
-    const first = new FakeWorker()
-    first.respond = false
-    const second = new FakeWorker()
-    const workers = [first, second]
-    const engine = new BrowserEngine(
-      () => {},
-      () => workers.shift() as unknown as Worker,
-    )
-    const launch = engine.createMatch('a', 'b', 42).catch((error: unknown) => error)
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    first.emit({
-      event: 'download-stalled',
-      data: { path: '/4.3/17/lib/modules', attempts: 3 },
-      at: 0,
-    })
-    const failure = await launch
-
-    expect(failure).toBeInstanceOf(BrowserEngineFailure)
-    expect((failure as BrowserEngineFailure).message).toContain('download stopped responding')
-    expect((failure as BrowserEngineFailure).diagnostic).toMatchObject({
-      category: 'asset',
-      operation: 'initialize',
-      kind: 'download-stalled',
-      stalledPath: '/4.3/17/lib/modules',
-    })
-    expect(first.terminated).toBe(true)
-    await engine.createMatch('a', 'b', 42)
-    expect(engine.diagnostics()).toMatchObject({ failed: false, generation: 2 })
-    engine.dispose()
   })
 
   it('attributes metadata timeouts to the catalog operation and last successful stage', async () => {
@@ -1513,16 +1373,11 @@ it('keeps initialization clocks separate, rejects stale attribution and resets c
   mark('initializing', 0, 7, 2)
   expect(history.snapshot(undefined, true).initialization!.marks).toHaveLength(0)
   mark('initializing', 0)
-  mark('jars-ready', 90000)
-  mark('jars-ready', 90001)
-  mark('library-return', 80000)
-  mark('library-return', 90001)
-  mark('facade-ready', 90002)
+  mark('facade-ready', 90000)
+  mark('facade-ready', 90001)
   const snapshot = history.snapshot({ runtime: 'timed-out' }, true)
   expect(snapshot.initialization!.marks.map((m) => m.stage)).toEqual([
     'initializing',
-    'jars-ready',
-    'library-return',
     'facade-ready',
   ])
   expect(snapshot.initialization!.marks[1].hostElapsedMs).toBeLessThan(90000)
@@ -1634,8 +1489,8 @@ it('bounds and sanitizes initialization resources through repeated reporting san
   expect(invalid.initialization!.resources!.completedHosted).toEqual([])
 })
 
-for (const libraryReturned of [false, true]) {
-  it(`falls back to cached initialization marks ${libraryReturned ? 'after' : 'before'} library return with the unchanged one-second diagnostic wait`, async () => {
+for (const facadeReady of [false, true]) {
+  it(`falls back to cached initialization marks ${facadeReady ? 'after' : 'before'} the engine is ready with the unchanged one-second diagnostic wait`, async () => {
     jest.useFakeTimers()
     try {
       const settle = async (milliseconds: number) => {
@@ -1660,10 +1515,9 @@ for (const libraryReturned of [false, true]) {
       const command = worker.commands.find((c) => c.type === 'initialize')!
       for (const [stage, elapsed] of [
         ['initializing', 0],
-        ['jars-ready', 10],
-        ['library-return', 11],
+        ['facade-ready', 11],
       ] as const) {
-        if (stage === 'library-return' && !libraryReturned) {
+        if (stage === 'facade-ready' && !facadeReady) {
           continue
         }
         worker.emit({
@@ -1692,8 +1546,7 @@ for (const libraryReturned of [false, true]) {
       })
       expect(error.diagnostic.snapshot!.initialization!.marks.map((m) => m.stage)).toEqual([
         'initializing',
-        'jars-ready',
-        ...(libraryReturned ? ['library-return'] : []),
+        ...(facadeReady ? ['facade-ready'] : []),
       ])
       expect(error.diagnostic.snapshot!.initialization!.hostElapsedMs).toBeGreaterThanOrEqual(1000)
       expect(error.diagnostic.snapshot!.initialization!.resources).toBeUndefined()

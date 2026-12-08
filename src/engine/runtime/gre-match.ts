@@ -91,7 +91,7 @@ export function parseGreMatchConfig(raw: string): GreStartConfig | null {
     if (typeof parsed['engineBuild'] === 'string') {
       config.engineBuild = parsed['engineBuild']
     }
-    if (parsed['engineRuntime'] === 'cheerpj' || parsed['engineRuntime'] === 'wasm') {
+    if (parsed['engineRuntime'] === 'wasm') {
       config.engineRuntime = parsed['engineRuntime']
     }
     if (typeof parsed['seat1Deck'] === 'string') {

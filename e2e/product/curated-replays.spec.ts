@@ -21,7 +21,6 @@ for (const sample of CURATED_REPLAYS) {
       const url = new URL(request.url())
       if (
         url.pathname.startsWith('/browser-engine/') ||
-        url.hostname.includes('leaningtech.com') ||
         (url.pathname.startsWith('/api/') && url.pathname !== '/api/auth/me')
       ) {
         forbidden.push(request.url())

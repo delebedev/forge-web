@@ -3,6 +3,7 @@ import { priority } from '@engine/priority/priority'
 import { canRespondOf } from '@engine/priority/priority-derive'
 import { recordCourseResult } from '@shared/api/course-records'
 import { BrowserDeckRejected } from '@engine/worker/browser-engine'
+import { currentBrowserPreflight, reportUnsupportedBrowser } from '@engine/worker/browser-support'
 import { greSession } from '@engine/runtime/gre-session'
 import { greStore } from '@engine/runtime/gre-store'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
@@ -116,6 +117,8 @@ export function GrePlay({
   const [hoveredCard, setHoveredCard] = useState<CardView | null>(null)
   const priorKnownHandIds = useRef<Set<number>>(new Set())
   const [launchError, setLaunchError] = useState<LaunchError | null>(null)
+  // A browser that cannot run the engine never starts one; the panel below says why.
+  const [unsupported] = useState(() => (autoStart ? currentBrowserPreflight() : null))
   const [leaveError, setLeaveError] = useState<string | null>(null)
   const [courseResult, setCourseResult] = useState<{ wins: number; losses: number } | null>(null)
   const [courseError, setCourseError] = useState('')
@@ -232,6 +235,10 @@ export function GrePlay({
   }
 
   useEffect(() => {
+    if (unsupported) {
+      reportUnsupportedBrowser(unsupported)
+      return
+    }
     if (!autoStart || autoStartSent.current === launchKey || !initialConfig) {
       return
     }
@@ -471,7 +478,7 @@ export function GrePlay({
           </section>
         )}
 
-        {(preparingBrowser || browserPhase === 'recovering') && browserStatus && (
+        {(preparingBrowser || browserPhase === 'recovering') && browserStatus && !unsupported && (
           <section className={styles.launchError} role="status">
             <strong>
               {browserPhase === 'recovering'
@@ -506,6 +513,20 @@ export function GrePlay({
             reportUrl={bugReport.url}
             onReportOpen={bugReport.onOpen}
           />
+        )}
+
+        {unsupported && (
+          <section className={styles.launchError} role="alert">
+            <strong>This browser can't run the game</strong>
+            <p>{unsupported.message}</p>
+            {onBackToPlay && (
+              <div>
+                <button type="button" onClick={leaveGame}>
+                  {backLabel ?? 'Back to Play'}
+                </button>
+              </div>
+            )}
+          </section>
         )}
 
         {launchError && (

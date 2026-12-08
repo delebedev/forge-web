@@ -1,8 +1,8 @@
 import {
-  engineRuntimePolicy,
+  selectEngineRuntime,
   type EngineRuntime,
   type EngineRuntimeEntry,
-  type EngineRuntimePolicy,
+  type EngineRuntimeSelection,
 } from './browser-runtime'
 
 export type BrowserReleaseAsset = {
@@ -15,8 +15,8 @@ export type BrowserReleaseAsset = {
 }
 
 /**
- * Schema 2. `startupAssets` is the CheerpJ startup set, which tabs predating `runtimes` still read;
- * `runtimes` names each runtime's worker and startup set and may omit `wasm`.
+ * Schema 2. `runtimes.wasm` names the worker and its startup set; the top-level `startupAssets`
+ * repeats that set, which the schema requires.
  */
 export type BrowserRelease = {
   schemaVersion: 2
@@ -51,7 +51,7 @@ function knownRuntimes(value: unknown): BrowserRelease['runtimes'] {
   }
   const entries = value as Record<string, unknown>
   const runtimes: NonNullable<BrowserRelease['runtimes']> = {}
-  for (const runtime of ['cheerpj', 'wasm'] as const) {
+  for (const runtime of ['wasm'] as const) {
     if (validRuntimeEntry(entries[runtime])) {
       runtimes[runtime] = entries[runtime]
     }
@@ -164,19 +164,14 @@ export async function releaseAssetBytes(path: string): Promise<Uint8Array> {
   throw new Error(`Release asset mismatch: ${path}. Refresh and retry.`)
 }
 
-/** The lobby warmup while it is still downloading, so the worker can count it as activity. */
-export function browserWarmupInProgress(): Promise<unknown> | null {
-  return warmupPromise && warmup.status === 'none' ? warmupPromise : null
-}
-
 export function browserWarmupState(): BrowserWarmup {
   return warmup
 }
 
-/** Downloads the startup set of the runtime the next engine would select. */
+/** Downloads the startup set the next engine needs. */
 export function warmBrowserRelease(
   signal: AbortSignal,
-  runtimes: Pick<EngineRuntimePolicy, 'select'> = engineRuntimePolicy,
+  select: (release: BrowserRelease) => EngineRuntimeSelection | null = selectEngineRuntime,
 ): Promise<BrowserWarmup> {
   if (warmupPromise) {
     return warmupPromise
@@ -186,7 +181,11 @@ export function warmBrowserRelease(
   warmupPromise = getBrowserRelease()
     .then(async (release) => {
       const byPath = new Map(release.assets.map((asset) => [asset.path, asset]))
-      const pending = runtimes.select(release).entry.startupAssets.map((path) => {
+      const selection = select(release)
+      if (!selection) {
+        throw new Error('Release has no Wasm runtime')
+      }
+      const pending = selection.entry.startupAssets.map((path) => {
         const asset = byPath.get(path)
         if (!asset) {
           throw new Error(`Release asset is missing: ${path}`)

@@ -4,8 +4,8 @@ import {
   syncAnalyticsIdentity,
   trackGameStart,
   trackBrowserLifecycle,
-  trackEngineRuntimeFallback,
   trackEngineRuntimeSelected,
+  trackEngineUnsupported,
   trackJourney,
 } from './analytics'
 import { telemetry, UmamiTelemetrySink, type TelemetrySink } from './telemetry'
@@ -240,8 +240,6 @@ test('browser lifecycle carries bounded failure provenance', () => {
       kind: 'timeout',
       lastStage: 'catalog-ready',
       commandPhase: 'execution',
-      commandDeadline: 'ceiling',
-      downloadedBytes: 4096,
       queueDurationMs: 17,
       timerLatenessMs: 2,
       heartbeatState: 'responsive',
@@ -259,8 +257,6 @@ test('browser lifecycle carries bounded failure provenance', () => {
     kind: 'timeout',
     last_stage: 'catalog-ready',
     command_phase: 'execution',
-    command_deadline: 'ceiling',
-    downloaded_bytes: 4096,
     command_queue_ms: 17,
     command_timer_lateness_ms: 2,
     heartbeat_state: 'responsive',
@@ -271,21 +267,10 @@ test('browser lifecycle carries bounded failure provenance', () => {
   })
 })
 
-test('a runtime fallback names both runtimes, the failed stage and bounded failure provenance', () => {
+test('a worker start names the runtime and the device class', () => {
   const { events } = captureAnalytics(true)
-  const failure = Object.assign(new TypeError('module failed\n    at engine.wasm'), {
-    diagnostic: {
-      category: 'runtime' as const,
-      operation: 'initialize' as const,
-      kind: 'command-error' as const,
-      lastStage: 'worker-online' as const,
-      commandDeadline: 'idle' as const,
-      downloadedBytes: 0,
-    },
-  })
-
-  trackEngineRuntimeFallback(
-    { from: 'wasm', to: 'cheerpj', stage: 'module-compile', failure },
+  trackEngineRuntimeSelected(
+    { runtime: 'wasm', device: 'mobile' },
     {
       execution: 'browser',
       attemptId: 'attempt-1',
@@ -294,34 +279,37 @@ test('a runtime fallback names both runtimes, the failed stage and bounded failu
       engineRuntime: 'wasm',
     },
   )
-  trackEngineRuntimeFallback({ from: 'wasm', to: 'cheerpj', stage: 'catalog-init', failure })
+  trackEngineRuntimeSelected({ runtime: 'wasm', device: 'desktop' })
 
   expect(events.map(({ name }) => name)).toEqual([
-    'engine-runtime-fallback',
-    'engine-runtime-fallback',
+    'engine-runtime-selected',
+    'engine-runtime-selected',
   ])
   expect(events[0]!.data).toMatchObject({
     attempt_id: 'attempt-1',
     match_id: 'browser-1',
     engine_runtime: 'wasm',
-    from_runtime: 'wasm',
-    to_runtime: 'cheerpj',
-    failed_stage: 'module-compile',
-    operation: 'initialize',
-    kind: 'command-error',
-    last_stage: 'worker-online',
-    exception: 'TypeError',
-    command_deadline: 'idle',
-    downloaded_bytes: 0,
+    device_class: 'mobile',
   })
-  expect(JSON.stringify(events)).not.toContain('module failed')
+  expect(events[1]!.data).toMatchObject({ engine_runtime: 'wasm', device_class: 'desktop' })
   expect(events[1]!.data).not.toHaveProperty('attempt_id')
 })
 
-test('a runtime selection names the runtime, its reason, the share and the device class, never the bucket', () => {
+test('an unsupported browser names the missing capability and the device class', () => {
   const { events } = captureAnalytics(true)
-  trackEngineRuntimeSelected(
-    { runtime: 'cheerpj', reason: 'holdback', wasmShare: 30, device: 'mobile' },
+  trackEngineUnsupported({ capability: 'wasm-gc', device: 'desktop' })
+  expect(events).toEqual([
+    {
+      name: 'engine-unsupported',
+      data: expect.objectContaining({ capability: 'wasm-gc', device_class: 'desktop' }),
+    },
+  ])
+})
+
+test('a failed start names its stage, the deadline that fired and the bytes received', () => {
+  const { events } = captureAnalytics(true)
+  trackBrowserLifecycle(
+    'failed',
     {
       execution: 'browser',
       attemptId: 'attempt-1',
@@ -329,34 +317,19 @@ test('a runtime selection names the runtime, its reason, the share and the devic
       gameType: 'constructed',
       engineRuntime: 'wasm',
     },
+    {
+      reason: 'runtime',
+      operation: 'initialize',
+      kind: 'timeout',
+      failedStage: 'module-compile',
+      commandDeadline: 'ceiling',
+      downloadedBytes: 12_345,
+    },
   )
-  trackEngineRuntimeSelected({
-    runtime: 'wasm',
-    reason: 'rollout',
-    wasmShare: 30,
-    device: 'desktop',
-  })
-
-  expect(events.map(({ name }) => name)).toEqual([
-    'engine-runtime-selected',
-    'engine-runtime-selected',
-  ])
-  // The selected runtime wins over the context's previous one.
   expect(events[0]!.data).toMatchObject({
-    attempt_id: 'attempt-1',
-    match_id: 'browser-1',
-    engine_runtime: 'cheerpj',
-    reason: 'holdback',
-    wasm_share: 30,
-    device_class: 'mobile',
+    stage: 'failed',
+    failed_stage: 'module-compile',
+    command_deadline: 'ceiling',
+    downloaded_bytes: 12_345,
   })
-  expect(events[1]!.data).toMatchObject({
-    engine_runtime: 'wasm',
-    reason: 'rollout',
-    wasm_share: 30,
-    device_class: 'desktop',
-  })
-  // An engine outside a game sends no attempt context.
-  expect(events[1]!.data).not.toHaveProperty('attempt_id')
-  expect(JSON.stringify(events)).not.toContain('bucket')
 })

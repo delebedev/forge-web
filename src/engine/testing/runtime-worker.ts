@@ -5,10 +5,9 @@ export type WorkerCommand = { type: string; id?: number; [key: string]: unknown 
 /** How a fake start fails: at given stages, by a script error, or by never answering `initialize`. */
 export type InitializeFailure = { stages: readonly string[] } | 'worker-error' | 'hang'
 
-export const CHEERPJ_URL = '/browser-engine/objects/c/engine-worker.js'
 export const WASM_URL = '/browser-engine/objects/w/engine-wasm-worker.js'
 
-/** A release with CheerpJ and, unless omitted, Wasm runtime entries. */
+/** A release with a Wasm runtime entry unless omitted, or naming a worker it does not ship. */
 export function runtimeRelease(
   wasm: 'entry' | 'none' | 'missing-worker' = 'entry',
 ): BrowserRelease {
@@ -16,20 +15,15 @@ export function runtimeRelease(
     schemaVersion: 2,
     releaseId: 'release-1',
     assets: [
-      { path: 'web/engine-worker.js', url: CHEERPJ_URL, bytes: 1, sha256: 'c' },
       ...(wasm === 'missing-worker'
         ? []
         : [{ path: 'web/engine-wasm-worker.js', url: WASM_URL, bytes: 1, sha256: 'w' }]),
     ],
-    startupAssets: ['web/engine-worker.js', 'lib/runtime.jar'],
+    startupAssets: ['web/engine-wasm-worker.js', 'wasm/engine.wasm'],
     ...(wasm === 'none'
       ? {}
       : {
           runtimes: {
-            cheerpj: {
-              worker: 'web/engine-worker.js',
-              startupAssets: ['web/engine-worker.js', 'lib/runtime.jar'],
-            },
             wasm: {
               worker: 'web/engine-wasm-worker.js',
               startupAssets: ['web/engine-wasm-worker.js', 'wasm/engine.wasm'],

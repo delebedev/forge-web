@@ -3,7 +3,7 @@ package forge.web.browser.runtime;
 import java.util.function.BiConsumer;
 
 /**
- * The parity recorder's replacement for the CheerpJ natives of the same name: events go to one listener, as the
+ * The parity recorder's replacement for the main source set's natives of the same name: events go to one listener, as the
  * Wasm module's do. It comes before the main source set on the recorder's class path.
  */
 public final class BrowserCallbacks {

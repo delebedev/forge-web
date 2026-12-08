@@ -33,7 +33,11 @@ import {
 } from './recent-decks'
 import { createGameSetupStarter } from './setup-game-start'
 import { deckSizeError, deckSizeProblem } from './deck-size'
-import { currentBrowserPreflight } from '@engine/worker/browser-support'
+import {
+  currentBrowserPreflight,
+  reportUnsupportedBrowser,
+  type BrowserPreflightFailure,
+} from '@engine/worker/browser-support'
 import { warmBrowserRelease } from '@engine/worker/browser-release'
 
 migrateStoredDeckKey('forge:constructed:playerDeck', STORAGE_KEY_GAME_PLAYER)
@@ -43,7 +47,8 @@ function isPlayableRecentDeck(deck: RecentUserDeck): boolean {
   return !deckSizeProblem(deck) && !/\b(test|sample|demo|debug)\b/i.test(deck.name)
 }
 
-type BrowserAvailability = { status: 'available' } | { status: 'unavailable'; message: string }
+type BrowserAvailability =
+  { status: 'available' } | ({ status: 'unavailable' } & BrowserPreflightFailure)
 
 export function GameSetupRoute() {
   const auth = useAuthSnapshot()
@@ -83,6 +88,12 @@ export function GameSetupRoute() {
       onStarting: setStarting,
     }),
   )
+
+  useEffect(() => {
+    if (browserAvailability.status === 'unavailable') {
+      reportUnsupportedBrowser(browserAvailability)
+    }
+  }, [browserAvailability])
 
   useEffect(() => {
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection

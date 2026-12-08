@@ -13,7 +13,7 @@ import org.teavm.jso.core.JSPromise;
 import org.teavm.jso.core.JSString;
 
 /**
- * The WasmGC module's exports: the CheerpJ facade's methods, each returning a promise, plus file and listener
+ * The WasmGC module's exports: {@code BrowserRuntime}'s facade methods, each returning a promise, plus file and listener
  * plumbing, and the parity gate's {@code semanticsCanary}, {@code monitorCanary} and {@code stallNextAiCheck}.
  * See browser-engine/README.md, "Wasm module interface".
  */

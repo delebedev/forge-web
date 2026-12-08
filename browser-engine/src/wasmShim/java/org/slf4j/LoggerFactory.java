@@ -4,8 +4,7 @@ import org.slf4j.helpers.LegacyAbstractLogger;
 import org.slf4j.helpers.MessageFormatter;
 /**
  * Shadow of slf4j's LoggerFactory for Wasm: no provider discovery. ERROR goes to stderr (console.error), WARN to
- * stdout (console.log), the rest is dropped. A warning is not an error: the page counts console.error as one, and
- * CheerpJ's logback writes every level to stdout.
+ * stdout (console.log), the rest is dropped. A warning is not an error: the page counts console.error as one.
  */
 public final class LoggerFactory {
     private LoggerFactory() { }

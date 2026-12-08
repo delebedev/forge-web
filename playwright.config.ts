@@ -2,13 +2,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test'
 
 import { managedPorts } from './scripts/lib/playwright-ports'
-import {
-  assertEngineRuntimeShipped,
-  engineRuntimeStorageState,
-  journeyEngineRuntime,
-  requestedEngineBrowser,
-  requestedEngineRuntime,
-} from './scripts/lib/engine-qualification'
+import { assertReleaseShipsWasm, requestedEngineBrowser } from './scripts/lib/engine-qualification'
 
 const suite = process.env['FORGE_WEB_PLAYWRIGHT_SUITE']
 
@@ -100,15 +94,7 @@ function makeSmokeConfig({
     ? 'bash scripts/ci/run-ci-server.sh'
     : 'bun server/main.ts'
   const serverLog = `/tmp/forge-web-${name}-${webPort}-${process.pid}-web.log`
-  // A forced runtime never falls back, so a journey that passes ran on it (`docs/ci.md`).
-  const runtime = journeyEngineRuntime()
   const journeyBrowser = requestedEngineBrowser()
-  if (suite === name) {
-    assertEngineRuntimeShipped('public/browser-engine/release.json', runtime)
-  }
-  const origins = [frontendPort, builtFrontendPort]
-    .filter((port) => port != null)
-    .map((port) => `http://127.0.0.1:${port}`)
   // A recorder the product specs start, or the live reporting address the build was given.
   const reportingDsn = reportingIngestPort
     ? `http://e2epublickey@127.0.0.1:${reportingIngestPort}/1`
@@ -146,7 +132,6 @@ function makeSmokeConfig({
           ...(journeyBrowser === 'chromium'
             ? { browserName: 'chromium' as const, channel: 'chromium' }
             : { browserName: journeyBrowser }),
-          ...(runtime ? { storageState: engineRuntimeStorageState(origins, runtime) } : {}),
         },
       },
     ],
@@ -241,12 +226,11 @@ const engineBenchBase = makeSmokeConfig({
 
 /**
  * The engine journeys run in Chrome unless `FORGE_WEB_ENGINE_BROWSER` names Chromium, Firefox or
- * WebKit; `FORGE_WEB_ENGINE_RUNTIME` forces the runtime through the device override.
+ * WebKit. They need a release with the Wasm engine.
  */
-function engineProject(base: PlaywrightTestConfig) {
-  const runtime = requestedEngineRuntime()
+function engineProject() {
   if (suite === 'engine' || suite === 'engine-bench') {
-    assertEngineRuntimeShipped('public/browser-engine/release.json', runtime)
+    assertReleaseShipsWasm('public/browser-engine/release.json')
   }
   const browser = process.env['FORGE_WEB_ENGINE_BROWSER'] ? requestedEngineBrowser() : 'chrome'
   return {
@@ -261,9 +245,6 @@ function engineProject(base: PlaywrightTestConfig) {
             },
           }
         : { browserName: browser }),
-      ...(runtime
-        ? { storageState: engineRuntimeStorageState(String(base.use!.baseURL), runtime) }
-        : {}),
       viewport: { width: 1280, height: 720 },
       deviceScaleFactor: 1,
       ...engineDevice(),
@@ -273,18 +254,21 @@ function engineProject(base: PlaywrightTestConfig) {
 }
 
 /**
- * `FORGE_WEB_ENGINE_DEVICE=iphone|ipad` plays the engine journeys as that device: its viewport,
- * touch and user agent, in whichever browser runs them. The build's Wasm share selects the runtime
- * there as on a desktop.
+ * `FORGE_WEB_ENGINE_DEVICE=iphone|ipad|android` plays the engine journeys as that device: its
+ * viewport, touch and user agent, in whichever browser runs them.
  */
 function engineDevice() {
   const device = process.env['FORGE_WEB_ENGINE_DEVICE']
   if (!device) {
     return {}
   }
-  const descriptor = { iphone: devices['iPhone 13'], ipad: devices['iPad Pro 11'] }[device]
+  const descriptor = {
+    iphone: devices['iPhone 13'],
+    ipad: devices['iPad Pro 11'],
+    android: devices['Pixel 7'],
+  }[device]
   if (!descriptor) {
-    throw new Error('FORGE_WEB_ENGINE_DEVICE must be iphone or ipad')
+    throw new Error('FORGE_WEB_ENGINE_DEVICE must be iphone, ipad or android')
   }
   const { defaultBrowserType: _browser, ...use } = descriptor
   // Firefox has no mobile emulation.
@@ -413,13 +397,13 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
     ...engineBase,
     outputDir: process.env['BROWSER_ENGINE_OUTPUT_DIR'],
     preserveOutput: 'always',
-    projects: [engineProject(engineBase)],
+    projects: [engineProject()],
   }),
   'engine-bench': defineConfig({
     ...engineBenchBase,
     workers: 1,
     outputDir: process.env['BROWSER_ENGINE_OUTPUT_DIR'],
-    projects: [engineProject(engineBenchBase)],
+    projects: [engineProject()],
   }),
 }
 

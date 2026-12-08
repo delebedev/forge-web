@@ -1,8 +1,5 @@
 import { isRecord } from '@engine/state/gre-records'
-import {
-  trackEngineRuntimeFallback,
-  trackEngineRuntimeSelected,
-} from '@shared/observability/analytics'
+import { trackEngineRuntimeSelected } from '@shared/observability/analytics'
 import type {
   BrowserFailureCategory,
   BrowserFailureDiagnostic,
@@ -13,21 +10,12 @@ import type {
 import { BrowserDiagnostics } from './browser-diagnostics'
 import { parseGreCardMeta } from '../runtime/gre-card-meta'
 import { BrowserCommandTracker } from './browser-command-tracker'
+import { browserWarmupState, getBrowserRelease, type BrowserRelease } from './browser-release'
 import {
-  browserWarmupInProgress,
-  browserWarmupState,
-  getBrowserRelease,
-  type BrowserRelease,
-} from './browser-release'
-import {
-  ENGINE_RUNTIMES,
-  engineRuntimePolicy,
-  fallbackStage,
+  ENGINE_RUNTIME,
+  selectEngineRuntime,
   type EngineDeviceClass,
-  type EngineFallbackStage,
   type EngineRuntime,
-  type EngineRuntimePolicy,
-  type EngineRuntimeReason,
   type EngineRuntimeSelection,
 } from './browser-runtime'
 import {
@@ -81,26 +69,6 @@ function deckRejectionOf(launch: Record<string, unknown>): BrowserDeckRejected |
   return new BrowserDeckRejected(seat, problem, String(rejected['detail'] ?? ''))
 }
 
-function hostedRuntimePath(path: unknown): string | undefined {
-  return typeof path === 'string' && /^\/[a-zA-Z0-9_./-]{1,199}$/.test(path) ? path : undefined
-}
-
-/** The worker's last failed hosted runtime request, kept only as a bounded path and HTTP status. */
-function hostedFetchFailure(value: unknown): Partial<BrowserFailureDiagnostic> {
-  if (!isRecord(value)) {
-    return {}
-  }
-  const path = hostedRuntimePath(value['path'])
-  const status = value['status']
-  return path &&
-    typeof status === 'number' &&
-    Number.isInteger(status) &&
-    status >= 0 &&
-    status <= 599
-    ? { runtimeFetchPath: path, runtimeFetchStatus: status }
-    : {}
-}
-
 const MAX_MATCHES_PER_WORKER = 5
 const COMMAND_TIMEOUT_MS = 60_000
 const DIAGNOSTIC_TIMEOUT_MS = 1_000
@@ -112,13 +80,14 @@ const injectedWorkerRelease: BrowserRelease = {
   releaseId: 'injected-worker',
   assets: [
     {
-      path: 'web/engine-worker.js',
-      url: '/browser-engine/web/engine-worker.js',
+      path: 'web/engine-wasm-worker.js',
+      url: '/browser-engine/web/engine-wasm-worker.js',
       bytes: 0,
       sha256: '',
     },
   ],
   startupAssets: [],
+  runtimes: { wasm: { worker: 'web/engine-wasm-worker.js', startupAssets: [] } },
 }
 
 type BrowserEnginePolicy = {
@@ -133,37 +102,25 @@ type BrowserEnginePolicy = {
 
 export type BrowserMatch = { matchId: string; source: BrowserMatchSource }
 
-/** Data of the `runtime-fallback` event: Wasm failed and the next worker runs on CheerpJ. */
-export type EngineRuntimeFallback = {
-  from: EngineRuntime
-  to: EngineRuntime
-  stage: EngineFallbackStage
-  failure: BrowserEngineFailure
-}
-
 /** Data of the `runtime-selected` event, sent as each worker is created. */
 export type EngineRuntimeSelected = {
   runtime: EngineRuntime
-  reason: EngineRuntimeReason
-  wasmShare: number
   device: EngineDeviceClass
 }
 
 /**
- * Reports the runtime selection and any Wasm fallback for an engine that runs outside a game,
- * such as limited or puzzle validation, and ignores its other events.
+ * Reports the worker start of an engine that runs outside a game, such as limited or puzzle
+ * validation, and ignores its other events.
  */
 export function trackRuntimeEvents(event: BrowserEngineEvent): void {
   if (event.event === 'runtime-selected') {
     trackEngineRuntimeSelected(event.data as EngineRuntimeSelected)
-  } else if (event.event === 'runtime-fallback') {
-    trackEngineRuntimeFallback(event.data as EngineRuntimeFallback)
   }
 }
 
 /**
- * Owns one engine worker at a time, on the runtime `EngineRuntimePolicy` selects, and bounds its
- * lifetime at match boundaries.
+ * Owns one engine worker at a time and bounds its lifetime at match boundaries. A failed worker
+ * is never reused: the next start terminates it and starts a fresh one, module included.
  */
 export class BrowserEngine implements BrowserMatchHost {
   private worker: Worker | null = null
@@ -193,15 +150,10 @@ export class BrowserEngine implements BrowserMatchHost {
   private runtimeVersion: string | undefined
   private runtimeLoaderReady = false
   private recycleReason = 'initial'
-  private lastStalledPath: string | undefined
   private downloadedBytes = 0
   private readonly releaseProvider: () => Promise<BrowserRelease>
-  private readonly warmupInProgress: () => Promise<unknown> | null
-  private readonly runtimes: EngineRuntimePolicy
+  private readonly select: (release: BrowserRelease) => EngineRuntimeSelection | null
   private selection: EngineRuntimeSelection | null = null
-  /** The current worker answered `initialize`; until then a Wasm failure may fall back. */
-  private workerReady = false
-  private fallingBack = false
   private readonly initializationOverrideMs: number | undefined
   releaseId = ''
 
@@ -210,11 +162,9 @@ export class BrowserEngine implements BrowserMatchHost {
     workerFactory: (url: string) => Worker = createBrowserWorker,
     policy: BrowserEnginePolicy = {},
     releaseProvider?: () => Promise<BrowserRelease>,
-    warmupInProgress: () => Promise<unknown> | null = browserWarmupInProgress,
-    runtimes: EngineRuntimePolicy = engineRuntimePolicy,
+    select: (release: BrowserRelease) => EngineRuntimeSelection | null = selectEngineRuntime,
   ) {
-    this.runtimes = runtimes
-    this.warmupInProgress = warmupInProgress
+    this.select = select
     this.onEvent = onEvent
     this.workerFactory = workerFactory
     this.releaseProvider =
@@ -293,13 +243,11 @@ export class BrowserEngine implements BrowserMatchHost {
     return parseGreCardMeta(await this.request('metadata', { ids }))
   }
   async validatePuzzle(text: string): Promise<unknown> {
-    await this.initialize()
-    this.assertAvailable()
+    await this.ready()
     return this.request('validate-puzzle', { text })
   }
   async checkDecklist(text: string, gameType: string | undefined, isImport: boolean) {
-    await this.initialize()
-    this.assertAvailable()
+    await this.ready()
     return this.request('decklist', { text, gameType, import: isImport })
   }
   /** Runs a draft or sealed command; the worker replays it from the request alone. */
@@ -307,13 +255,12 @@ export class BrowserEngine implements BrowserMatchHost {
     type: 'draft' | 'draft-complete' | 'sealed',
     request: Record<string, unknown>,
   ): Promise<unknown> {
-    await this.initialize()
-    this.assertAvailable()
+    await this.ready()
     return this.request(type, { request })
   }
   /** The worker catalog's version, which limited requests must name. */
   async catalogVersion(): Promise<string> {
-    await this.initialize()
+    await this.ready()
     return this.loadedCatalogVersion
   }
   async advice(): Promise<unknown> {
@@ -338,7 +285,7 @@ export class BrowserEngine implements BrowserMatchHost {
     return (
       this.initializationOverrideMs ??
       this.selection?.initializationTimeoutMs ??
-      ENGINE_RUNTIMES.cheerpj.initializationTimeoutMs
+      ENGINE_RUNTIME.initializationTimeoutMs
     )
   }
 
@@ -402,22 +349,7 @@ export class BrowserEngine implements BrowserMatchHost {
     matchId?: string,
     puzzle?: { id: string; text: string },
   ): Promise<BrowserMatch> {
-    if (this.disposed) {
-      throw new Error('Browser engine disposed')
-    }
-    await this.failureCapture
-    if (this.disposed) {
-      throw new Error('Browser engine disposed')
-    }
-    if (this.failure || this.matches >= this.policy.maxMatchesPerWorker) {
-      const reason = this.failure ? 'recovery' : 'match-limit'
-      this.destroyWorker(new Error('Browser engine restarted'))
-      this.initialization = null
-      this.failure = null
-      this.recycleReason = reason
-    }
-    await this.initialize()
-    this.assertAvailable()
+    await this.ready(this.matches >= this.policy.maxMatchesPerWorker)
 
     this.currentSource?.stop()
     this.currentSource = null
@@ -438,7 +370,6 @@ export class BrowserEngine implements BrowserMatchHost {
       gameType,
       ...(puzzle ? { puzzleId: puzzle.id, puzzleText: puzzle.text } : {}),
       ...(matchId ? { matchId } : {}),
-      // Only a runtime with its own AI limit sends one; CheerpJ keeps Forge's default.
       ...(this.selection?.aiTimeoutSeconds != null
         ? { aiTimeoutSeconds: this.selection.aiTimeoutSeconds }
         : {}),
@@ -463,12 +394,34 @@ export class BrowserEngine implements BrowserMatchHost {
     return { matchId: launch['matchId'], source }
   }
 
+  /**
+   * Starts the runtime unless it is running. A failed worker, its start included, is replaced by
+   * a fresh one: a Wasm module that trapped stays trapped, so nothing of it is reused.
+   */
+  private async ready(recycle = false): Promise<void> {
+    if (this.disposed) {
+      throw new Error('Browser engine disposed')
+    }
+    await this.failureCapture
+    if (this.disposed) {
+      throw new Error('Browser engine disposed')
+    }
+    if (this.failure || recycle) {
+      this.recycleReason = this.failure ? 'recovery' : 'match-limit'
+      this.destroyWorker(new Error('Browser engine restarted'))
+      this.initialization = null
+      this.failure = null
+    }
+    await this.initialize()
+    this.assertAvailable()
+  }
+
   private initialize(): Promise<void> {
     this.initialization ??= this.startRuntime()
     return this.initialization
   }
 
-  /** Starts a worker on the selected runtime; a Wasm start that fails retries once on CheerpJ. */
+  /** Starts a worker; a failed start ends in the engine's failure, which the next start replaces. */
   private startRuntime(): Promise<void> {
     return this.releaseProvider()
       .then((release) => {
@@ -483,33 +436,31 @@ export class BrowserEngine implements BrowserMatchHost {
       })
       .then((version) => {
         this.loadedCatalogVersion = String(version)
-        this.workerReady = true
       })
       .catch(async (error: unknown) => {
         this.fail(error instanceof Error ? error : new Error(String(error)))
         await this.failureCapture
-        if (this.fallingBack && !this.disposed) {
-          this.fallingBack = false
-          this.failure = null
-          this.recycleReason = 'fallback'
-          return this.startRuntime()
-        }
         throw this.failure ?? error
       })
   }
 
   private createWorker(reason: string, release: BrowserRelease): void {
-    const selection = this.runtimes.select(release)
+    this.lastStage = 'worker-create'
+    const selection = this.select(release)
+    if (!selection) {
+      throw this.failureFor(
+        'The game release has no engine. Refresh and retry.',
+        'worker-create',
+        'construction',
+        'asset',
+      )
+    }
     this.selection = selection
     const selected: EngineRuntimeSelected = {
       runtime: selection.runtime,
-      reason: selection.reason,
-      wasmShare: selection.wasmShare,
       device: selection.device,
     }
     this.onEvent({ event: 'runtime-selected', data: selected, at: performance.now() })
-    this.workerReady = false
-    this.lastStage = 'worker-create'
     const workerAsset = release.assets.find((asset) => asset.path === selection.entry.worker)
     if (!workerAsset) {
       throw this.failureFor(
@@ -536,7 +487,6 @@ export class BrowserEngine implements BrowserMatchHost {
     this.runtimeLoaderReady = false
     this.heartbeatResponsive = false
     this.history.reset()
-    this.lastStalledPath = undefined
     this.downloadedBytes = 0
     this.worker = worker
     this.failure = null
@@ -566,34 +516,11 @@ export class BrowserEngine implements BrowserMatchHost {
         )
       }
     }
-    this.reportWarmup(worker)
     this.onEvent({
       event: reason === 'initial' ? 'engine-created' : 'engine-recycled',
       data: { ...this.diagnostics(), reason },
       at: performance.now(),
     })
-  }
-
-  /** The lobby warmup shares the link with worker downloads; the worker counts it as activity. */
-  private reportWarmup(worker: Worker): void {
-    const warmup = this.warmupInProgress()
-    if (!warmup) {
-      return
-    }
-    const post = (running: boolean) => {
-      if (this.worker === worker) {
-        try {
-          worker.postMessage({ type: 'warmup', running })
-        } catch {
-          /* The worker failure path reports a closed worker. */
-        }
-      }
-    }
-    post(true)
-    void warmup.then(
-      () => post(false),
-      () => post(false),
-    )
   }
 
   private destroyWorker(error: Error): void {
@@ -695,29 +622,7 @@ export class BrowserEngine implements BrowserMatchHost {
       return
     }
     this.destroyWorker(error)
-    const selection = this.selection
-    if (selection && error instanceof BrowserEngineFailure) {
-      if (!this.workerReady && this.runtimes.canFallBack(selection)) {
-        // The pending start retries on CheerpJ; no match exists, so nothing has failed for the player.
-        this.runtimes.fallBack()
-        this.fallingBack = true
-        this.reportFallback(selection, fallbackStage(error.diagnostic), error)
-        return
-      }
-      if (this.workerReady && this.runtimes.noteFailure(selection)) {
-        this.reportFallback(selection, 'match', error)
-      }
-    }
     this.onEvent({ event: 'error', data: error, at: performance.now() })
-  }
-
-  private reportFallback(
-    selection: EngineRuntimeSelection,
-    stage: EngineFallbackStage,
-    failure: BrowserEngineFailure,
-  ): void {
-    const data: EngineRuntimeFallback = { from: selection.runtime, to: 'cheerpj', stage, failure }
-    this.onEvent({ event: 'runtime-fallback', data, at: performance.now() })
   }
 
   private receive(data: BrowserEngineEvent): void {
@@ -752,10 +657,6 @@ export class BrowserEngine implements BrowserMatchHost {
       this.commands.downloadProgress()
       return
     }
-    if (data.event === 'download-stalled') {
-      this.receiveDownloadStalled(data)
-      return
-    }
     this.history.initializeMark(data.event, data.data)
     this.recordStage(data)
     this.onEvent(data)
@@ -771,14 +672,7 @@ export class BrowserEngine implements BrowserMatchHost {
       if (data.data['error']) {
         this.commands.reject(
           id,
-          this.failureFor(
-            String(data.data['error']),
-            operation,
-            'command-error',
-            undefined,
-            undefined,
-            hostedFetchFailure(data.data['hostedFailure']),
-          ),
+          this.failureFor(String(data.data['error']), operation, 'command-error'),
         )
       } else {
         this.commands.resolve(id, data.data['result'])
@@ -821,26 +715,6 @@ export class BrowserEngine implements BrowserMatchHost {
     } catch {
       // Ignore malformed native callbacks; command failures arrive through replies.
     }
-  }
-
-  private receiveDownloadStalled(data: BrowserEngineEvent): void {
-    const stalledPath = hostedRuntimePath(isRecord(data.data) ? data.data['path'] : undefined)
-    const operation = this.commands.activeOperation()
-    if (!operation) {
-      // Nothing waits on a background fetch; keep the path for a later failure report.
-      this.lastStalledPath = stalledPath
-      return
-    }
-    this.fail(
-      this.failureFor(
-        'The game download stopped responding. Check your connection, then start a new game to retry.',
-        operation,
-        'download-stalled',
-        'asset',
-        undefined,
-        stalledPath ? { stalledPath } : {},
-      ),
-    )
   }
 
   private startHeartbeat(worker: Worker): void {
@@ -976,7 +850,6 @@ export class BrowserEngine implements BrowserMatchHost {
       initializing: 'initializing',
       'release-ready': 'release-ready',
       'runtime-ready': 'runtime-ready',
-      'jars-ready': 'jars-ready',
       'facade-ready': 'engine-ready',
       'catalog-download-start': 'catalog-download',
       'catalog-assets-ready': 'catalog-assets-ready',
@@ -1006,7 +879,6 @@ export class BrowserEngine implements BrowserMatchHost {
         operation,
         kind,
         lastStage: this.lastStage,
-        ...(this.lastStalledPath ? { stalledPath: this.lastStalledPath } : {}),
         ...(operation === 'initialize' || operation === 'worker-load'
           ? { downloadedBytes: this.downloadedBytes }
           : {}),
@@ -1036,7 +908,7 @@ export class BrowserEngine implements BrowserMatchHost {
     if (this.lastStage.startsWith('catalog')) {
       return 'catalog'
     }
-    if (this.lastStage === 'jars-ready' || this.lastStage === 'engine-ready') {
+    if (this.lastStage === 'engine-ready') {
       return 'runtime'
     }
     return 'asset'

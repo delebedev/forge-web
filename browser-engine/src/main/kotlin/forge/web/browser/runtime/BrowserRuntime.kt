@@ -167,7 +167,7 @@ object BrowserRuntime {
 
     /**
      * As [start], with the AI's time limit per decision in seconds; 0 keeps Forge's default.
-     * A separate name, because CheerpJ's library mode does not choose between overloads.
+     * A separate name, so the module's export names stay one per method.
      */
     @JvmStatic
     fun startWithAiLimit(

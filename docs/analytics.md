@@ -122,8 +122,8 @@ rejection; the recovery itself is the `deck-import-unresolved` event. The
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                   |
 | `turn-milestone`                                                                                          | start fields, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                 |
 | `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`                                                                                 |
-| `engine-runtime-selected`                                                                                 | `engine_runtime`, bounded `reason`, `wasm_share` (0 to 100), `device_class` (`desktop` or `mobile`), browser context when a game is starting                                                                                                 |
-| `engine-runtime-fallback`                                                                                 | `from_runtime`, `to_runtime`, bounded `failed_stage`, failure `operation`, `kind`, `last_stage`, `exception`, `command_deadline`, `downloaded_bytes`, browser context when a game is starting                                                |
+| `engine-runtime-selected`                                                                                 | `engine_runtime`, `device_class`, browser context when a game is starting                                                                                                                                                                    |
+| `engine-unsupported`                                                                                      | `capability` (the first missing browser feature), `device_class`                                                                                                                                                                             |
 | `deck-paste`                                                                                              | `cardCount`, `inputLength`, `lineCount`, optional `suggestionsAccepted` and `namesLeftOut` counts from unresolved-name recovery                                                                                                              |
 | `deck-import-rejected`                                                                                    | `stage` (`parse`, `prepare`, or `validate`), `errorCount`, `inputLength`, `lineCount`, `cause` (the most frequent cause), one `cause_<category>` count per cause present, and one `unresolved_<kind>` count per unresolved-name kind present |
 | `deck-import-unresolved`                                                                                  | `action` (`suggestion`, `all_suggestions`, or `without`), `count` of names affected, and one `kind_<kind>` count per unresolved-name kind                                                                                                    |
@@ -149,22 +149,15 @@ format, and seed. Its bounded stages are `attempt`, `worker-online`, `initializi
 bounded reason, operation, failure kind, and last successful stage. A command
 deadline also carries bounded command phase, queue duration, host-timer
 lateness, and heartbeat state. These distinguish a command that failed to
-dispatch from one that started and stopped progressing. A deadline also names
-which one fired in `command_deadline`: `idle` (no progress for the command's
-timeout) or `ceiling` (download progress kept it alive up to the limit progress
-cannot pass). An `initialize` or `worker-load` failure carries
-`downloaded_bytes`, the bytes the worker had downloaded by then. Error reports
-carry both as tags. A hosted runtime
-download that keeps receiving no bytes while a command waits fails with kind
-`download-stalled`; its error report names the runtime path in `stalled_path`.
-A stall with no command waiting is kept as `stalled_path` on a later failure.
+dispatch from one that started and stopped progressing. A failed start also
+carries `failed_stage` (`worker-load`, `manifest`, `module-compile` or
+`catalog-init`); a command deadline carries `command_deadline` (`idle` when it
+received nothing for its budget, `ceiling` when download progress had stretched
+it to its limit) and `downloaded_bytes`, the bytes the attempt received. Error
+reports tag the same fields.
 A failure also carries `exception`, the thrown class name only (the innermost Java
-exception, or the JavaScript error name of a worker failure). A failed command
-whose hosted runtime requests failed names one in `runtime_fetch_path` and its
-HTTP status in `runtime_fetch_status`: the first request that produced no
-response (`0`), otherwise the first that returned an HTTP error or whose body
-failed after its response arrived, with that response's status. Error reports carry the same two fields as tags.
-A runtime with an AI decision limit (Wasm, 15 s) counts the decisions its engine
+exception, or the JavaScript error name of a worker failure).
+The engine's AI decision limit (15 s) counts the decisions its engine
 cut off at that limit in the current match: `game-complete` carries the count as
 `ai_timeouts` for every browser game, and a failed match carries it as
 `ai_timeouts` on `browser-lifecycle` and as an error-report tag when it is not
@@ -182,8 +175,8 @@ local and explicit. Events never include a decklist, card name, GRE payload,
 or browser error text.
 
 Browser-local `game-*`, `turn-milestone`, `browser-lifecycle` and
-`game-recovery` events also carry `engine_runtime` (`cheerpj` or `wasm`), the
-runtime of the worker that ran the attempt. An event sent before a worker
+`game-recovery` events also carry `engine_runtime` (`wasm`; releases before
+Wasm reached every browser could send `cheerpj`), the runtime of the worker that ran the attempt. An event sent before a worker
 exists for the attempt has none, because the runtime is chosen when the worker
 starts: a cold `attempt`, and recovery's `retry` and `game-recovery`
 `started`. Error reports tag
@@ -191,29 +184,14 @@ starts: a cold `attempt`, and recovery's `retry` and `game-recovery`
 context.
 
 `engine-runtime-selected` is sent as each engine worker starts. It carries
-`engine_runtime`, `wasm_share` (the build's Wasm share) and `reason`: `forced`
-(the internal override), `rollout` (unforced Wasm), `holdback` (outside the Wasm
-share), `unsupported` (no WasmGC), `no-entry` (the release has no Wasm entry)
-or `fallback` (CheerpJ after a Wasm failure in this page session), with the
-attempt context when a game was starting. `device_class` is `desktop` or
-`mobile` (a phone or tablet, by the rule in `browser-engine/README.md`); it is
-reported only, since phones and tablets follow the same share. Releases before
-that change sent `reason` `mobile` for every unforced phone or tablet that
-could run Wasm, and no `device_class`. The rollout bucket is never sent.
-`rollout` against `holdback` within one release compares the Wasm and CheerpJ
-cohorts; split them by `device_class` to compare phones and tablets with
-desktops.
+`engine_runtime` and `device_class` (`desktop` or `mobile`, a phone or tablet
+by the rule in `browser-engine/README.md`), with the attempt context when a game
+was starting. Earlier releases also sent `reason` and `wasm_share`, and
+`engine-runtime-fallback` when a Wasm start moved to the other runtime.
 
-`engine-runtime-fallback` records that Wasm failed and the page session now
-runs CheerpJ. It carries `from_runtime`, `to_runtime`, bounded `failed_stage`
-(`worker-load`, `manifest`, `module-compile`, `catalog-init`, or `match` when a
-second failure after start switched later workers), the failure's `operation`,
-`kind`, `last_stage` and `exception` class, `command_deadline` and
-`downloaded_bytes` when the failure has them, and the attempt context when a game
-was starting. A startup fallback sends no `failed` lifecycle event and no
-error report, since the attempt continues on CheerpJ; a `match` fallback
-accompanies that failure's own `failed` event and report. Count fallbacks by distinct `device_id` and
-compare `engine_runtime` cohorts only within one release.
+`engine-unsupported` is sent once per page when a browser that lacks WasmGC or
+exception handling opens Play and sees the update screen. `capability` names
+the first missing feature; Umami's own fields give the browser, OS and device.
 
 Same-tab recovery starts a fresh attempt with `retry` and `reason=recovery`,
 then reports the ordinary startup, match-started and board-ready stages.
@@ -241,26 +219,26 @@ The event names below are the contract for comparing dashboards across client
 revisions. A removed event has no live caller and must not be interpreted as a
 zero count in the current release.
 
-| Historical event            | Disposition                      | Current caller                                                                           | Product question                                         |
-| --------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `deck-paste`                | Keep                             | `DeckImportDialog` after a valid parse                                                   | Does pasted-deck import reach a usable deck?             |
-| `deck-import-rejected`      | New                              | `DeckImportDialog` when parsing, the dialog's deck checks, or validation refuse a paste  | Why does pasted-deck import fail?                        |
-| `deck-import-unresolved`    | New                              | `DeckImportDialog` when the player accepts a suggestion or leaves unresolved names out   | Which unresolved names do players recover, and how?      |
-| `format-select`             | Remove                           | Format remains on `game-start` and `deck-saved`                                          | Which formats produce saved decks and launched games?    |
-| `game-start`                | Keep                             | `GameAnalytics.gameStarted` after match creation                                         | Which player matches launch?                             |
-| `game-start-failed`         | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                          | Why does local startup fail?                             |
-| `engine-runtime-selected`   | New                              | `BrowserEngine` per new worker, reported by `GreSession`, limited and puzzle validation  | Which runtime does each cohort run, and why?             |
-| `engine-runtime-fallback`   | New                              | `BrowserEngine` when Wasm fails, reported by `GreSession`, limited and puzzle validation | How often does Wasm fail, and at which stage?            |
-| `game-complete`             | Keep                             | `GameAnalytics.gameEnded` on terminal state                                              | Which player matches finish, and how?                    |
-| `game-concede`, `game-left` | Remove                           | Local lifecycle reports explicit leave                                                   | Where do players leave active matches?                   |
-| `prompt-response`           | Replace with `game-first-action` | `GameAnalytics.actionSent` after the first sent non-pass action                          | Does a player progress from connection to actual play?   |
-| `turn-milestone`            | Keep, bounded                    | `GameAnalytics.turnReached` at turns 1, 5, 10, and 20                                    | How deep do unfinished player matches progress?          |
-| `login`                     | Keep                             | `LoginPage` after code verification                                                      | Does passwordless login succeed, and why does it fail?   |
-| `challenge-opened`          | Restore for browser links        | `BrowserChallenge` on opening a curated link                                             | Which challenge attempts open?                           |
-| `challenge-first-action`    | Restore for browser links        | `GameAnalytics.actionSent` after the first non-pass action                               | Which opened challenges reach interaction?               |
-| `challenge-stack-opened`    | Remove                           | The duplicate challenge action seam was removed                                          | Which challenge attempts exercise the stack interaction? |
-| `spectator-start`           | Remove                           | Public watch reads saved games                                                           | Historical live spectator launches                       |
-| `spectator-complete`        | Remove                           | Public watch reads saved games                                                           | Historical live spectator outcomes                       |
+| Historical event            | Disposition                      | Current caller                                                                          | Product question                                         |
+| --------------------------- | -------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `deck-paste`                | Keep                             | `DeckImportDialog` after a valid parse                                                  | Does pasted-deck import reach a usable deck?             |
+| `deck-import-rejected`      | New                              | `DeckImportDialog` when parsing, the dialog's deck checks, or validation refuse a paste | Why does pasted-deck import fail?                        |
+| `deck-import-unresolved`    | New                              | `DeckImportDialog` when the player accepts a suggestion or leaves unresolved names out  | Which unresolved names do players recover, and how?      |
+| `format-select`             | Remove                           | Format remains on `game-start` and `deck-saved`                                         | Which formats produce saved decks and launched games?    |
+| `game-start`                | Keep                             | `GameAnalytics.gameStarted` after match creation                                        | Which player matches launch?                             |
+| `game-start-failed`         | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                         | Why does local startup fail?                             |
+| `engine-runtime-selected`   | New                              | `BrowserEngine` per new worker, reported by `GreSession`, limited and puzzle validation | Which device class starts each worker?                   |
+| `engine-unsupported`        | New                              | `GameSetupRoute` when the browser cannot run the engine                                 | How many players need a newer browser?                   |
+| `game-complete`             | Keep                             | `GameAnalytics.gameEnded` on terminal state                                             | Which player matches finish, and how?                    |
+| `game-concede`, `game-left` | Remove                           | Local lifecycle reports explicit leave                                                  | Where do players leave active matches?                   |
+| `prompt-response`           | Replace with `game-first-action` | `GameAnalytics.actionSent` after the first sent non-pass action                         | Does a player progress from connection to actual play?   |
+| `turn-milestone`            | Keep, bounded                    | `GameAnalytics.turnReached` at turns 1, 5, 10, and 20                                   | How deep do unfinished player matches progress?          |
+| `login`                     | Keep                             | `LoginPage` after code verification                                                     | Does passwordless login succeed, and why does it fail?   |
+| `challenge-opened`          | Restore for browser links        | `BrowserChallenge` on opening a curated link                                            | Which challenge attempts open?                           |
+| `challenge-first-action`    | Restore for browser links        | `GameAnalytics.actionSent` after the first non-pass action                              | Which opened challenges reach interaction?               |
+| `challenge-stack-opened`    | Remove                           | The duplicate challenge action seam was removed                                         | Which challenge attempts exercise the stack interaction? |
+| `spectator-start`           | Remove                           | Public watch reads saved games                                                          | Historical live spectator launches                       |
+| `spectator-complete`        | Remove                           | Public watch reads saved games                                                          | Historical live spectator outcomes                       |
 
 `game-first-action` excludes pass-priority actions, spectators, and puzzles.
 Turn milestones exclude spectators and puzzles, emit once per current match, and
