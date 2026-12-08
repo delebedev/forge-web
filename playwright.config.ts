@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test'
 
 import { managedPorts } from './scripts/lib/playwright-ports'
-import { assertReleaseShipsWasm, requestedEngineBrowser } from './scripts/lib/engine-qualification'
+import { assertReleaseShipsWasm, requestedEngineBrowser } from './scripts/lib/engine-browser'
 
 const suite = process.env['FORGE_WEB_PLAYWRIGHT_SUITE']
 
@@ -11,7 +11,7 @@ const IPAD_VIEWPORT = { width: 1024, height: 1366 }
 // e2e/suites.json lists the specs of each CI suite; CI selection reads the same file.
 const suiteSpecs = JSON.parse(
   readFileSync(new URL('./e2e/suites.json', import.meta.url), 'utf8'),
-) as Record<'product' | 'gre' | 'catalog' | 'transport', string[]>
+) as Record<'product' | 'gre' | 'catalog' | 'transport' | 'engine', string[]>
 
 function suiteMatch(name: keyof typeof suiteSpecs): RegExp {
   const files = suiteSpecs[name].map((file) => file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
@@ -99,10 +99,11 @@ function makeSmokeConfig({
   const reportingDsn = reportingIngestPort
     ? `http://e2epublickey@127.0.0.1:${reportingIngestPort}/1`
     : (process.env['VITE_SENTRY_DSN']?.trim() ?? '')
-  const webCommand = `bash -lc 'set -o pipefail; LEYLINE_WEB_BROWSER_ERRORS_DSN=${reportingDsn} LEYLINE_WEB_PORT=${webPort} LEYLINE_WEB_LOGIN_CODE=123456 LEYLINE_WEB_ALLOW_FIXED_LOGIN_CODE=true LEYLINE_WEB_RATE_LIMIT_ENABLED=false LEYLINE_WEB_AUTH_SECRET=forge-web-${name}-test-secret-1234567890 LEYLINE_WEB_REPLAY_OPERATOR_TOKEN=forge-web-${name}-operator-secret-1234567890 LEYLINE_PATHS_STATE="${stateDir}" ${serverCommand} 2>&1 | tee ${serverLog} >&2'`
+  const operatorToken = `forge-web-${name}-operator-secret-1234567890`
+  const webCommand = `bash -lc 'set -o pipefail; LEYLINE_WEB_BROWSER_ERRORS_DSN=${reportingDsn} LEYLINE_WEB_PORT=${webPort} LEYLINE_WEB_LOGIN_CODE=123456 LEYLINE_WEB_ALLOW_FIXED_LOGIN_CODE=true LEYLINE_WEB_RATE_LIMIT_ENABLED=false LEYLINE_WEB_AUTH_SECRET=forge-web-${name}-test-secret-1234567890 LEYLINE_WEB_REPLAY_OPERATOR_TOKEN=${operatorToken} LEYLINE_PATHS_STATE="${stateDir}" ${serverCommand} 2>&1 | tee ${serverLog} >&2'`
 
   return defineConfig({
-    metadata: { serverLog, reportingDsn },
+    metadata: { serverLog, reportingDsn, operatorToken },
     testDir: './e2e',
     testMatch,
     timeout,
@@ -210,7 +211,8 @@ const forgeCatalogBase = makeSmokeConfig({
 
 const engineBase = makeSmokeConfig({
   name: 'engine',
-  testMatch: /engine\/(?:core|commander|demo|diagnostics|emblems|telemetry)\.spec\.ts/,
+  // The CI journeys, plus the live telemetry check, which runs only locally.
+  testMatch: [suiteMatch('engine'), /\/e2e\/engine\/telemetry\.spec\.ts$/],
   timeout: 300_000,
   frontendPort: 15183,
   webPort: 15193,

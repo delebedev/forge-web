@@ -5,7 +5,10 @@ import type { TranscriptBundle } from '../../src/engine/replay/gre-transcript'
 import { decodeMessage } from '../../src/engine/wire/gre-proto'
 import { ENGINE_WORKER } from '../support/engine-worker'
 
-const OPERATOR_TOKEN = 'forge-web-engine-operator-secret-1234567890'
+// The token of whichever suite's server runs this spec (`makeSmokeConfig`).
+function operatorAuth(): { Authorization: string } {
+  return { Authorization: `Bearer ${test.info().config.metadata['operatorToken'] as string}` }
+}
 
 async function authenticate(page: Page): Promise<string> {
   const email = `browser-engine-diagnostics-${Date.now()}@example.test`
@@ -34,7 +37,7 @@ async function startBrowserGame(page: Page): Promise<string> {
 
 async function exportReplay(page: Page, matchId: string): Promise<unknown> {
   const response = await page.request.get(`/api/operator/replays/${encodeURIComponent(matchId)}`, {
-    headers: { Authorization: `Bearer ${OPERATOR_TOKEN}` },
+    headers: operatorAuth(),
   })
   expect(response.ok()).toBe(true)
   return response.json()
@@ -58,7 +61,7 @@ test('feedback and an injected worker failure retain replayable diagnostics', as
     .poll(
       async () => {
         const response = await page.request.get(`/api/operator/replays/${feedbackMatchId}`, {
-          headers: { Authorization: `Bearer ${OPERATOR_TOKEN}` },
+          headers: operatorAuth(),
         })
         return response.ok() ? ((await response.json()) as { events: unknown[] }).events.length : 0
       },
@@ -284,7 +287,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
       .poll(
         async () => {
           const response = await page.request.get(`/api/operator/replays/${after.matchId}`, {
-            headers: { Authorization: `Bearer ${OPERATOR_TOKEN}` },
+            headers: operatorAuth(),
           })
           if (!response.ok()) {
             return false

@@ -6,14 +6,16 @@ dispatch always runs the full suite.
 
 ## The `ci:extended` label
 
-A full-scope pull request runs the Wasm parity gate only while it carries the
-`ci:extended` label; add it once review is done. Review fixes push in quick
+A full-scope pull request runs the Wasm parity gate and the engine journeys only
+while it carries the `ci:extended` label; add it once review is done. Review fixes push in quick
 succession and each push cancels the run before it, and the gate is the longest
 step (about 11 minutes, against about 7 for the slowest runtime lane), so it no
-longer runs on every push; the JVM checks in the same job still do. Without the label, the required `CI gate` fails with
+longer runs on every push; the JVM checks in the same job still do. The engine
+journeys add about 9 runner minutes in three `Engine` lanes, which start with the
+runtime lanes and finish before the gate. Without the label, the required `CI gate` fails with
 "add the ci:extended label"; light-scope pull requests never run the gate and
 need no label. Every other job still runs on every push. Pushes to `main`,
-manual dispatches and the Leyline pin's dispatched runs always run the gate.
+manual dispatches and the Leyline pin's dispatched runs always run both.
 
 Adding the label starts a run on the current head without a push; later pushes
 keep running the gate. A label added within a second of a push can be cancelled
@@ -60,16 +62,15 @@ Browser Local combines the validated Java 17 assets with the UI job's tested
 frontend distribution for the generated
 saved-puzzle read/play/rating journey and one bundled combat puzzle, on Wasm,
 the only engine runtime. The complete bundled challenge
-sweep and the browser-engine specs under `e2e/engine/` are local helpers.
+sweep is a local helper.
 
-Engine qualification (`.github/workflows/engine-qualification.yml`) is a manual
-workflow and never a required check. Dispatch it with a browser (Chromium,
-Firefox or WebKit) and a lane: the `e2e/engine/` journeys, the Browser Local checks, or three
-benchmark runs. It builds the engine assets itself and uploads the Playwright
-output, logs and benchmark JSON. Locally the same lanes read
-`FORGE_WEB_ENGINE_BROWSER`; the engine journeys also
-read `FORGE_WEB_ENGINE_DEVICE`, and `engine:bench` takes `--device`. See
-`browser-engine/README.md`.
+The browser-engine journeys under `e2e/engine/` (start, failure and retry paths,
+recovery diagnostics, the demo and emblems) are the `engine` suite in
+`e2e/suites.json`, run in full by the `Engine` lanes with `ci:extended` (see
+above); the live telemetry check stays local. Locally, `bun run e2e engine` runs the same journeys
+in any browser (`FORGE_WEB_ENGINE_BROWSER`) or emulated device
+(`FORGE_WEB_ENGINE_DEVICE`), and `engine:bench` takes `--browser` and `--device`.
+No CI workflow runs Firefox or WebKit. See `browser-engine/README.md`.
 
 Screenshot and video authoring, live telemetry delivery and additional device
 viewports remain explicit local helpers. The live telemetry check sends real events to
@@ -257,6 +258,7 @@ engine-backed browser work. Conservative path classification stays in place.
 | Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE browser lane                                                                   |
 | Catalog identity and representative mechanics                                            | Isolated catalog browser lane                                                      |
 | Browser Local startup and one generated/bundled puzzle action                            | Browser Local smoke                                                                |
+| Browser-engine start, failure, retry and recovery paths, the demo and emblems            | Engine browser lanes (pull requests: with `ci:extended`)                           |
 | The Wasm module plays the JVM's games, sealed pool, draft and canary identically         | Wasm parity gate in the browser runtime checks (pull requests: with `ci:extended`) |
 
 Bounded lethal-burn and concession scenarios prove terminal outcomes and retired

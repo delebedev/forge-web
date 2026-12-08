@@ -37,6 +37,8 @@ export const suites = {
   product: manifest.product,
   gre: manifest.gre,
   catalog: manifest.catalog,
+  // Runs only in full (the engine job), so it has no representatives.
+  engine: manifest.engine,
 }
 
 export function representativeLocations(file, source, titles) {
@@ -110,6 +112,8 @@ const commands = {
   product: ['product:smoke'],
   gre: ['gre'],
   catalog: ['forge-catalog:smoke'],
+  // The engine config also matches the local live telemetry check; CI runs the manifest's specs.
+  engine: ['e2e', 'engine', ...manifest.engine],
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

@@ -11,7 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
-import { completedRun, type EngineBenchmarkRun } from '../../scripts/lib/engine-qualification'
+import { completedRun, type EngineBenchmarkRun } from '../../scripts/lib/engine-browser'
 import { WorkerHeapProbe } from '../support/worker-heap'
 
 declare global {

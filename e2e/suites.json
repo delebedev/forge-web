@@ -52,5 +52,11 @@
     "e2e/match/gre-static-choice-transport.spec.ts",
     "e2e/match/match-route.spec.ts",
     "e2e/product/course-result.spec.ts"
+  ],
+  "engine": [
+    "e2e/engine/core.spec.ts",
+    "e2e/engine/demo.spec.ts",
+    "e2e/engine/diagnostics.spec.ts",
+    "e2e/engine/emblems.spec.ts"
   ]
 }

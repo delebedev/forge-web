@@ -7,6 +7,9 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 
+# JUnit labels of the Playwright suites; anything else is a unit or server test.
+BROWSER_SUITES = ['product', 'gre', 'forge-catalog', 'transport', 'engine']
+
 def cell(value):
     return str(value).replace('|', '\\|').replace('\n', ' ')
 
@@ -143,7 +146,7 @@ def render(root, metadata):
         lines += ['<details><summary>Slowest reported unit/server tests and browser journeys</summary>', '']
         for browser in [False, True]:
             rows = [row for row in slow if (row[1] in
-                    ['product', 'gre', 'forge-catalog', 'transport']) == browser][:5]
+                    BROWSER_SUITES) == browser][:5]
             if rows:
                 lines += [('Browser journeys' if browser else 'Unit/server tests') + ':', '']
                 lines += [f'- {cell(label)}: {cell(name)} ({duration(elapsed)})'

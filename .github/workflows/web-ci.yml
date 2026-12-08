@@ -4,7 +4,7 @@ on:
     branches:
       - main
   workflow_dispatch: null
-  # `labeled` starts a run when the lead adds ci:extended after review (see the parity step).
+  # `labeled` starts a run when the lead adds ci:extended after review (the parity step, the engine job).
   # Any other label starts a run whose jobs all skip, in its own concurrency group so it
   # cancels nothing; its gate's name is an expression, and a skipped job reports it
   # unevaluated, so that run never reports a passing `CI gate`.
@@ -463,7 +463,7 @@ jobs:
           - lane: gre-6
             suite: gre
             shard: 6/6
-    steps:
+    steps: &runtime-lane-steps
       - uses: actions/checkout@v4
         with:
           # Journeys read Leyline puzzles; the tested runtime artifact replaces its nested Forge checkout.
@@ -518,6 +518,10 @@ jobs:
               [[ "$SUITE" == gre && "$SHARD" == "${LANE#gre-}/6" ]] || exit 1
               args+=(--fully-parallel "--shard=$SHARD")
               ;;
+            engine-[1-3])
+              [[ "$SUITE" == engine && "$SHARD" == "${LANE#engine-}/3" ]] || exit 1
+              args+=(--fully-parallel "--shard=$SHARD")
+              ;;
             *) echo "Unknown runtime lane: $LANE" >&2; exit 1 ;;
           esac
           python3 scripts/ci/ci-measure.py "$LANE" node scripts/ci/ci-browser-selection.mjs "$SUITE" "$PROOF_BREADTH" "$BASE_SHA" --workers=1 --max-failures=2 "--output=test-results/$LANE" "${args[@]}"
@@ -545,6 +549,43 @@ jobs:
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       FORGE_WEB_SERVER_DIST: ci-runtime/server
       FORGE_WEB_FRONTEND_DIST: dist
+  # The browser-engine journeys (e2e/engine, suite `engine` in e2e/suites.json): start, failure,
+  # retry and recovery paths, the demo and emblems. About 9 runner minutes, so like the Wasm parity
+  # gate they run on a pull request only with the ci:extended label, and always on main and dispatch.
+  # The CI gate fails a full-scope pull request without the label. Always full breadth: the label
+  # marks the run before merge, so there is no changed-spec selection.
+  engine:
+    name: Engine (${{ matrix.lane }})
+    needs:
+      - changes
+      - ui
+      - server
+      - browser-runtime
+    if: needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full' && needs.changes.outputs.run-parity == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: engine-1
+            suite: engine
+            shard: 1/3
+          - lane: engine-2
+            suite: engine
+            shard: 2/3
+          - lane: engine-3
+            suite: engine
+            shard: 3/3
+    steps: *runtime-lane-steps
+    env:
+      FORGE_CI_REPORT_DIR: test-results/ci
+      PROOF_BREADTH: full
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+      FORGE_WEB_SERVER_DIST: ci-runtime/server
+      FORGE_WEB_FRONTEND_DIST: dist
+      # The engine config defaults to installed Chrome; the lanes install Playwright's Chromium.
+      FORGE_WEB_ENGINE_BROWSER: chromium
   report:
     permissions:
       actions: read
@@ -559,6 +600,7 @@ jobs:
       - browser-runtime
       - browser-runtime-test
       - runtime
+      - engine
       - browser-local
       - gate
     if: ${{ !cancelled() && needs.changes.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -623,6 +665,7 @@ jobs:
       - browser-runtime
       - browser-runtime-test
       - runtime
+      - engine
       - browser-local
     if: ${{ !cancelled() && needs.changes.result != 'skipped' }}
     runs-on: ubuntu-latest

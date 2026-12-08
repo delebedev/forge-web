@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { devices, expect, type Page } from '@playwright/test'
-import { launchEngineBrowser } from '../lib/engine-qualification'
+import { launchEngineBrowser } from '../lib/engine-browser'
 import { preview } from 'vite'
 import { browserSmokeDiagnostics } from '../dev/browser-smoke-diagnostics'
 import {
