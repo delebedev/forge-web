@@ -10,10 +10,10 @@ export function NotFoundPage() {
         </nav>
       </SiteHeader>
       <main className="public-not-found-content">
-        <h1>This page doesn’t exist.</h1>
-        <p>The link may be out of date. Return to the live table to watch a game or take a seat.</p>
+        <h1>Page not found</h1>
+        <p>The link may be broken or out of date.</p>
         <a className="public-primary" href="/">
-          Back to table
+          Go to the home page
         </a>
         <p className="public-not-found-code">Error 404</p>
       </main>

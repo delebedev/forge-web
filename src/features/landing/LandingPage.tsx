@@ -50,7 +50,7 @@ export function LandingPage({
             Watch
           </a>
           <a className="nav-link-with-badge" href={dailyBrowserChallengePath()} onClick={follow}>
-            Daily Puzzle
+            Daily puzzle
             <span className="nav-badge" data-complete={dailyComplete}>
               {dailyComplete ? 'Done' : 'New'}
             </span>
@@ -74,7 +74,7 @@ export function LandingPage({
             Roadmap
           </a>
           <a href={showingAbout ? '/' : '/about'} onClick={follow}>
-            {showingAbout ? 'Back to table' : 'About'}
+            {showingAbout ? 'Home' : 'About'}
           </a>
           {!signingIn && auth.ready && !auth.isAuthenticated && (
             <a className="site-optional" href="/login" onClick={follow}>
@@ -121,9 +121,9 @@ export function LandingPage({
             </>
           ) : (
             <>
-              <h1 id="entry-title">Play your next game.</h1>
+              <h1 id="entry-title">Play Magic in your browser</h1>
               <p className={styles.description}>
-                Pick a ready-made deck or bring your own. Free in your browser, no account needed.
+                Pick a ready-made deck or paste your own. Free, and no account needed.
               </p>
               <a className="public-primary" href="/play/game" onClick={follow}>
                 Play a game
@@ -143,7 +143,7 @@ export function LandingPage({
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >
-            {expanded ? 'Back to landing' : 'Expand game'}
+            {expanded ? 'Shrink game' : 'Expand game'}
           </button>
         </div>
       </main>

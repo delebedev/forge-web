@@ -120,18 +120,18 @@ test('public navigation preserves the replay through sign-in, About and expansio
   )
   expect(await table!.evaluate((node) => node.isConnected)).toBe(true)
   await page.getByRole('link', { name: 'About', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'A seat at the table. Any time.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'About Forge Web' })).toBeVisible()
   await expect(page.getByTitle('Contact Forge Web')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Forge Web’s contact page' })).toHaveAttribute(
     'href',
     'https://forgeweb.app/about',
   )
   expect(await table!.evaluate((node) => node.isConnected)).toBe(true)
-  await page.getByRole('link', { name: 'Back to table', exact: true }).click()
+  await page.getByRole('link', { name: 'Home', exact: true }).click()
   await page.getByRole('button', { name: 'Expand game', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Play your next game.' })).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Play Magic in your browser' })).toBeHidden()
   expect(await table!.evaluate((node) => node.isConnected)).toBe(true)
-  await page.getByRole('button', { name: 'Back to landing', exact: true }).click()
+  await page.getByRole('button', { name: 'Shrink game', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Play a game', exact: true })).toBeVisible()
 })
 

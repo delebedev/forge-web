@@ -81,7 +81,7 @@ export function RoadmapPage() {
       <SiteHeader onNavigate={follow}>
         <nav className="site-header-links" aria-label="Main navigation">
           <a href="/" onClick={follow}>
-            Live table
+            Home
           </a>
           <a href="/roadmap" aria-current="page" onClick={follow}>
             Roadmap
@@ -96,7 +96,7 @@ export function RoadmapPage() {
       </SiteHeader>
       <main className={styles.main}>
         <header className={styles.intro}>
-          <h1>What’s next at the table.</h1>
+          <h1>Roadmap</h1>
           <div className={styles.introActions}>
             {!canVote && auth.ready && (
               <a className={styles.signIn} href="/login?returnTo=/roadmap" onClick={follow}>
@@ -182,7 +182,7 @@ export function RoadmapPage() {
             )
           })}
         <footer className={styles.footer}>
-          <p>Votes help guide us. They don’t decide what gets built.</p>
+          <p>We read every vote, but votes alone don’t decide what gets built.</p>
         </footer>
       </main>
     </div>

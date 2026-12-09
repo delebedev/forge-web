@@ -24,7 +24,7 @@ test('a rendering crash shows a recovery screen that reloads the app', async ({
   await page.goto('/about')
   // The built page shows a static introduction with its own home link until the app
   // mounts; only the mounted page's link proves React renders it.
-  const home = page.getByRole('link', { name: 'Back to the live table', exact: true })
+  const home = page.getByRole('link', { name: 'Watch a game', exact: true })
   await expect(home).toBeVisible()
   // Armed by the click itself, so no other removal takes the failure first.
   await home.evaluate((link) => {
@@ -42,7 +42,7 @@ test('a rendering crash shows a recovery screen that reloads the app', async ({
   await page.screenshot({ path: testInfo.outputPath('app-crash-recovery.png') })
   await page.getByRole('button', { name: 'Reload page', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Something went wrong' })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Play your next game.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Play Magic in your browser' })).toBeVisible()
 })
 
 test('first paint with JavaScript shows neither the static introduction nor a skip link', async ({
@@ -68,7 +68,7 @@ test('first paint with JavaScript shows neither the static introduction nor a sk
   }
   // The not-found page is what the app shows there too, so it stays readable.
   await page.goto('/no-such-page', { waitUntil: 'commit' })
-  await expect(page.getByRole('heading', { name: 'This page doesn’t exist.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await Promise.all(held.map((route) => route.abort().catch(() => undefined)))
   // Crawlers, visitors without JavaScript and browsers that cannot load the app read it.
@@ -111,7 +111,7 @@ for (const extension of ['js', 'css']) {
     await page.unroute(asset)
     await page.getByRole('button', { name: 'Refresh page' }).click()
     await expect(page.getByRole('alert')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: /A seat at the table/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'About Forge Web' })).toBeVisible()
     expect(navigations).toBe(2)
   })
 }

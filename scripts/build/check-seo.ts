@@ -69,11 +69,11 @@ try {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0)
     if (status === 404) {
-      await expect(page.getByRole('heading', { name: 'This page doesn’t exist.' })).toHaveCSS(
+      await expect(page.getByRole('heading', { name: 'Page not found' })).toHaveCSS(
         'font-family',
         /DM Sans/,
       )
-      await expect(page.getByRole('link', { name: 'Back to table', exact: true })).toHaveCSS(
+      await expect(page.getByRole('link', { name: 'Go to the home page', exact: true })).toHaveCSS(
         'background-color',
         'rgb(235, 148, 124)',
       )
@@ -123,7 +123,7 @@ try {
   app.on('pageerror', (error) => errors.push(error.message))
   await app.goto(base)
   await expect(
-    app.getByRole('heading', { name: 'Play your next game.', exact: true }),
+    app.getByRole('heading', { name: 'Play Magic in your browser', exact: true }),
   ).toBeVisible()
   await app.getByRole('link', { name: 'About', exact: true }).click()
   await expect(app.locator('link[rel="canonical"]')).toHaveAttribute(
@@ -154,14 +154,14 @@ try {
   for (const path of ['/challenges', '/challenges/random', '/challenges/bolt-face']) {
     const response = await app.goto(new URL(path, base).href)
     assert.equal(response?.status(), 404)
-    await expect(app.getByRole('heading', { name: 'This page doesn’t exist.' })).toBeVisible()
+    await expect(app.getByRole('heading', { name: 'Page not found' })).toBeVisible()
   }
   const missing = await app.goto(new URL('/missing', base).href)
   assert.equal(missing?.status(), 404)
-  await expect(app.getByRole('heading', { name: 'This page doesn’t exist.' })).toBeVisible()
-  await app.getByRole('link', { name: 'Back to table', exact: true }).click()
+  await expect(app.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+  await app.getByRole('link', { name: 'Go to the home page', exact: true }).click()
   await expect(
-    app.getByRole('heading', { name: 'Play your next game.', exact: true }),
+    app.getByRole('heading', { name: 'Play Magic in your browser', exact: true }),
   ).toBeVisible()
   assert.deepEqual(errors, [])
   console.log(

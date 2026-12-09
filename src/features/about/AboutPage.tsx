@@ -16,55 +16,51 @@ export function AboutPage() {
   }
   return (
     <article className={styles.article}>
-      <h1>
-        A seat at the table.
-        <br />
-        Any time.
-      </h1>
+      <h1>About Forge Web</h1>
       <p className={styles.lede}>
-        Forge Web brings your favourite card game to the browser. A place to try a deck, find a new
-        line, or simply watch a game unfold.
+        Forge Web lets you play Magic: The Gathering in your browser for free. Pick a deck and play,
+        or watch a game first.
       </p>
       <div className={styles.columns}>
         <section>
-          <h2>Play at your own pace</h2>
+          <h2>Play</h2>
           <p>
-            Choose a deck and play against the computer. No download required. Sign in with an email
-            code when you’re ready to play.
+            Pick a deck and play against the computer. There’s nothing to install and you don’t need
+            an account.
           </p>
-          <h2>Watch before you play</h2>
+          <h2>Watch</h2>
           <p>
-            The live table is open to everyone, without an account. AI opponents play continuously,
-            with a new game following each result.
+            The home page plays complete games between two computer players, one after another.
+            Anyone can watch.
           </p>
           <a href="/" onClick={follow}>
-            Back to the live table
+            Watch a game
           </a>
         </section>
         <section>
-          <h2>Bring your own deck</h2>
+          <h2>Your decks</h2>
           <p>
-            Import a deck list, keep it in your library, and take it into a game. We’re focusing on
-            Standard and Commander play while the other modes take a break.
+            Paste a decklist and play it. Sign in to save decks to your library. Constructed play
+            covers Standard and Commander for now.
           </p>
           <h2>Built on Forge</h2>
           <p>
-            Powered by the community’s open-source{' '}
+            Games run on{' '}
             <a href="https://github.com/Card-Forge/forge" target="_blank" rel="noopener noreferrer">
               Card-Forge
-            </a>{' '}
-            rules engine, with a browser interface for casual play and experimentation.
+            </a>
+            , the community’s open-source rules engine, right in your browser.
           </p>
           <p>
-            Want to build something with it?{' '}
+            Forge Web’s{' '}
             <a
               href="https://github.com/delebedev/forge-web"
               target="_blank"
               rel="noopener noreferrer"
             >
-              Explore the source and contribute
-            </a>{' '}
-            code, puzzles, documentation, or your own agents.
+              source is on GitHub
+            </a>
+            . Code, puzzles and fixes to the docs are welcome.
           </p>
           <p className={styles.affiliation}>
             An independent project, not affiliated with the Card-Forge team.
@@ -76,7 +72,7 @@ export function AboutPage() {
           <h2 id="contact-title">Get in touch</h2>
           {productionFeedback ? (
             <>
-              <p>Feedback, questions, or ideas for the next game? Leave a note.</p>
+              <p>Found a bug, or have an idea? Tell us here.</p>
               <a href="https://tally.so/r/obMXDX" target="_blank" rel="noopener noreferrer">
                 Open form separately
               </a>
@@ -102,23 +98,23 @@ export function AboutPage() {
         )}
       </section>
       <section className={styles.faq} aria-label="Common questions">
-        <h2>Before you take a seat</h2>
+        <h2>Questions</h2>
         <details>
           <summary>Is it free?</summary>
-          <p>Yes. You can watch and play for free.</p>
+          <p>Yes. Watching and playing are free.</p>
         </details>
         <details>
           <summary>Do I need an account?</summary>
           <p>
-            You can watch without signing in. To play and keep your decks, sign in with your email.
-            There’s no password to remember.
+            No. You can watch and play without one. Sign in with your email to save decks, draft and
+            vote on the roadmap. There’s no password: we email you a code.
           </p>
         </details>
         <details>
           <summary>Can I use my phone?</summary>
           <p>
-            Desktop is the best experience right now. The mobile layout and game board still need
-            refinement.
+            It works, but Forge Web is built for a desktop screen. On a phone the game board is
+            cramped.
           </p>
         </details>
       </section>

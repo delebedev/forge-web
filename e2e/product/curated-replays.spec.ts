@@ -145,7 +145,7 @@ test('landing plays without controls and suspends its hidden table on About', as
   const frozen = await board.innerHTML()
   await page.clock.runFor(20_000)
   expect(await board.innerHTML()).toBe(frozen)
-  await page.getByRole('link', { name: 'Back to table' }).click()
+  await page.getByRole('link', { name: 'Home', exact: true }).click()
   await page.clock.runFor(4_000)
   expect(await board.innerHTML()).not.toBe(frozen)
   expect((await page.goto('/watch/missing'))?.status()).toBe(404)
