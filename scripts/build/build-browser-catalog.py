@@ -44,13 +44,15 @@ def sha256(data: bytes) -> str:
 
 
 def zip_bytes(entries: list[tuple[str, bytes]]) -> bytes:
+    """A deterministic zip with stored entries: the release brotli-encodes the whole archive, which
+    compresses across entries far better than per-entry deflate (see browser-release-objects.mjs)."""
     output = io.BytesIO()
-    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as archive:
         for name, data in sorted(entries):
             info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
+            info.compress_type = zipfile.ZIP_STORED
             info.external_attr = 0o100644 << 16
-            archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            archive.writestr(info, data)
     return output.getvalue()
 
 
@@ -154,7 +156,7 @@ def main() -> None:
         "archive": {
             "file": "catalog.zip",
             "sha256": sha256(archive),
-            "compressedBytes": len(archive),
+            "bytes": len(archive),
             "entryCount": len(entries),
         },
     }

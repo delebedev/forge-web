@@ -74,7 +74,7 @@ async function wasmWorker(options: Fixture = {}) {
       archive: {
         file: 'cards.bin',
         sha256: options.archiveSha ?? sha256(files['catalog/cards.bin']!),
-        compressedBytes: 7,
+        bytes: 7,
       },
       index: { file: 'card-index.bin', sha256: sha256(files['catalog/card-index.bin']!), bytes: 5 },
       cardNames: {
@@ -111,9 +111,10 @@ async function wasmWorker(options: Fixture = {}) {
         fake['listener'] = listener
         fake['frames'] = frames
       },
-      // The module takes a file as a string of one char per byte.
-      addFile: (path: string, bytes: string) => {
-        fake[path] = Array.from(bytes, (char) => char.charCodeAt(0))
+      // The module takes a file as an Int8Array.
+      addFile: (path: string, bytes: Int8Array) => {
+        expect(bytes).toBeInstanceOf(Int8Array)
+        fake[path] = Array.from(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength))
         calls.push(['addFile', path, bytes.length])
       },
       removeFile: (path: string) => calls.push(['removeFile', path]),

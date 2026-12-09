@@ -7,12 +7,12 @@ import { releaseAsset, releaseFiles, sha256 } from './browser-release-objects.mj
 
 const text = (value: string) => Buffer.from(value)
 
-test('every gzip file ships as a brotli file of the same content, named in the catalog manifest', async () => {
-  const archive = text('zip')
+test('every gzip file and the catalog archive ship as brotli files of the same content, named in the catalog manifest', async () => {
+  const archive = text('stored zip '.repeat(100))
   const index = text('{"cards":[]}'.repeat(100))
   const names = text('Island\n'.repeat(100))
   const manifest = {
-    archive: { file: 'catalog.zip', sha256: sha256(archive), compressedBytes: 1, entryCount: 1 },
+    archive: { file: 'catalog.zip', sha256: sha256(archive), bytes: 1, entryCount: 1 },
     index: { file: 'catalog-index.json.gz', sha256: sha256(index), bytes: 1 },
     cardNames: { file: 'cardsfolder.index.gz', sha256: sha256(names), bytes: 1, aliases: 2 },
   }
@@ -32,14 +32,19 @@ test('every gzip file ships as a brotli file of the same content, named in the c
   expect(Object.keys(byPath).sort()).toEqual([
     'catalog/cardsfolder.index.br',
     'catalog/catalog-index.json.br',
-    'catalog/catalog.zip',
+    'catalog/catalog.zip.br',
     'catalog/manifest.json',
     'wasm/engine-wasm.wasm.br',
   ])
   const encodedIndex = byPath['catalog/catalog-index.json.br']!.bytes
   expect(brotliDecompressSync(encodedIndex)).toEqual(index)
   expect(JSON.parse(byPath['catalog/manifest.json']!.bytes.toString())).toEqual({
-    archive: manifest.archive,
+    archive: {
+      ...manifest.archive,
+      file: 'catalog.zip.br',
+      bytes: byPath['catalog/catalog.zip.br']!.bytes.byteLength,
+      compressedSha256: sha256(byPath['catalog/catalog.zip.br']!.bytes),
+    },
     index: {
       file: 'catalog-index.json.br',
       sha256: sha256(index),
@@ -55,7 +60,7 @@ test('every gzip file ships as a brotli file of the same content, named in the c
   })
   // Kept by content, so the next release reuses them.
   expect(readdirSync(cache).sort()).toEqual(
-    [index, names, text('module')].map((content) => `${sha256(content)}-q11-w24.br`).sort(),
+    [archive, index, names, text('module')].map((content) => `${sha256(content)}-q11-w24.br`).sort(),
   )
 
   // The release entry describes the stored file and the content the browser decodes.
@@ -68,5 +73,6 @@ test('every gzip file ships as a brotli file of the same content, named in the c
     contentBytes: 6,
     contentSha256: sha256(text('module')),
   })
+  expect(brotliDecompressSync(byPath['catalog/catalog.zip.br']!.bytes)).toEqual(archive)
   expect(releaseAsset(byPath['catalog/manifest.json']!)).not.toHaveProperty('contentBytes')
 })

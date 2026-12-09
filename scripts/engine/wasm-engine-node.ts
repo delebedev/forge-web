@@ -91,10 +91,8 @@ export class NodeEngine {
       cardNames: ['/str/cardsfolder.index', manifest.cardNames],
     } as const
     for (const [virtual, entry] of Object.values(files)) {
-      exports.addFile(
-        virtual,
-        Buffer.from(catalogFile(catalogDir, entry.file, entry.sha256)).toString('latin1'),
-      )
+      const bytes = catalogFile(catalogDir, entry.file, entry.sha256)
+      exports.addFile(virtual, new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength))
     }
     let failure = ''
     node.onEvent = (event, data) => {

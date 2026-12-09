@@ -79,7 +79,7 @@ console.log(
   `\nEngine benchmark: ${browser}${values.device ? ` as ${values.device}` : ''}, seed ${values.seed}`,
 )
 console.log(
-  'run  runtime  cold s  warm s  game s  outcome  turns  gsId  frames  heap peak MB  heap after GC MB',
+  'run  runtime  cold s  catalog s  warm s  game s  outcome  turns  gsId  frames  start peak MB  heap peak MB  heap after GC MB',
 )
 results.forEach((run, index) => {
   console.log(
@@ -87,12 +87,14 @@ results.forEach((run, index) => {
       String(index + 1).padEnd(4),
       String(run.runtime).padEnd(7),
       s(run.coldReadyMs).padStart(6),
+      (run.catalogMs == null ? 'n/a' : s(run.catalogMs)).padStart(9),
       s(run.warmReadyMs).padStart(6),
       s(run.gameMs).padStart(6),
       run.outcome.padEnd(7),
       String(run.fingerprint.turns).padStart(5),
       String(run.fingerprint.gameStateId).padStart(5),
       String(run.fingerprint.frames).padStart(6),
+      mb(run.workerHeapStartupPeakBytes).padStart(13),
       mb(run.workerHeapPeakBytes).padStart(12),
       mb(run.workerHeapAfterGcBytes).padStart(16),
     ].join('  '),

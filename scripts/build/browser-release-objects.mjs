@@ -1,7 +1,8 @@
 // The release objects that ship brotli-encoded. The production origin does not compress, so these are stored
 // as brotli (`.br`) and served with `Content-Encoding: br` (deploy/nginx.conf); the browser decodes them before
 // the page or worker sees the bytes. The build writes them gzip-compressed (`.gz`), and the release re-encodes
-// the content of every such file.
+// the content of every such file. The catalog archive is written with stored entries, so one brotli stream over
+// it finds the redundancy across card scripts that per-entry deflate cannot.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -9,6 +10,9 @@ import { promisify } from 'node:util'
 import { brotliCompress, constants, gunzipSync } from 'node:zlib'
 
 const compress = promisify(brotliCompress)
+
+// Files the build writes uncompressed that ship brotli-encoded too.
+const ENCODED_AS_STORED = new Set(['catalog/catalog.zip'])
 
 export function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex')
@@ -39,19 +43,21 @@ export async function brotli(content, cache) {
 }
 
 /**
- * The release's files: `files` ({ path, bytes }) with each `.gz` file replaced by a `.br` file of the same
- * content, and the catalog manifest's entries renamed to match. A manifest entry keeps `sha256` (the
- * content's) and gets `bytes` and `compressedSha256` of the file it now names.
+ * The release's files: `files` ({ path, bytes }) with each `.gz` file, and the catalog archive, replaced by
+ * a `.br` file of the same content, and the catalog manifest's entries renamed to match. A manifest entry
+ * keeps `sha256` (the content's) and gets the size (`bytes`) and
+ * `compressedSha256` of the file it now names.
  */
 export async function releaseFiles(files, cache) {
   const byPath = new Map(files.map((file) => [file.path, file]))
   const renamed = new Map()
   await Promise.all(
     files
-      .filter(({ path }) => path.endsWith('.gz'))
+      .filter(({ path }) => path.endsWith('.gz') || ENCODED_AS_STORED.has(path))
       .map(async ({ path, bytes }) => {
-        const content = gunzipSync(bytes)
-        const target = `${path.slice(0, -'.gz'.length)}.br`
+        const gzip = path.endsWith('.gz')
+        const content = gzip ? gunzipSync(bytes) : bytes
+        const target = `${gzip ? path.slice(0, -'.gz'.length) : path}.br`
         byPath.delete(path)
         byPath.set(target, { path: target, bytes: await brotli(content, cache), content })
         renamed.set(path, target)

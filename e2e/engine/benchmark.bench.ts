@@ -17,6 +17,7 @@ import { WorkerHeapProbe } from '../support/worker-heap'
 declare global {
   interface Window {
     __benchFrames: number
+    __benchEvents: Record<string, number>
   }
 }
 
@@ -26,9 +27,13 @@ const began = performance.now()
 const step = (name: string) =>
   console.log(`[bench +${((performance.now() - began) / 1000).toFixed(1)}s] ${name}`)
 
-/** Counts the engine's GRE frames and drops analytics events instead of sending them. */
+/**
+ * Counts the engine's GRE frames, notes when each worker event first arrives, and drops analytics
+ * events instead of sending them.
+ */
 function instrument() {
   window.__benchFrames = 0
+  window.__benchEvents = {}
   const umami = { track: () => undefined, identify: () => undefined }
   Object.defineProperty(window, 'umami', { configurable: false, get: () => umami, set: () => {} })
   const NativeWorker = window.Worker
@@ -36,8 +41,11 @@ function instrument() {
     constructor(url: string | URL, options?: WorkerOptions) {
       super(url, options)
       this.addEventListener('message', (event: MessageEvent<{ event?: string }>) => {
-        if (event.data?.event === 'frame') {
+        const name = event.data?.event
+        if (name === 'frame') {
           window.__benchFrames += 1
+        } else if (name && !(name in window.__benchEvents)) {
+          window.__benchEvents[name] = performance.now()
         }
       })
     }
@@ -100,12 +108,32 @@ test('engine benchmark', async ({ page, context, browserName }, info) => {
   await context.addInitScript(instrument)
   await context.route(/^https:\/\/a\.forgeweb\.app\//, (route) => route.abort())
   await authenticate(page)
-  const heap = await WorkerHeapProbe.start(page, /engine(?:-wasm)?-worker\.js/)
+  // Sampled often enough to see the catalog install, which takes about a second.
+  const heap = await WorkerHeapProbe.start(page, /engine(?:-wasm)?-worker\.js/, 100)
 
   step('cold start')
   const coldReadyMs = await startMatch(page)
+  const workerHeapStartupPeak = heap?.attached ? (await heap.sample(), heap.peakBytes) : null
   step('playing')
   const coldDiagnostics = await engineDiagnostics(page)
+  // The catalog's download and install in the worker: from its first request to `initialized`,
+  // and when each step after the request ended.
+  const catalogStages = await page.evaluate(() => {
+    const start = window.__benchEvents['catalog-download-start']
+    const steps = [
+      'catalog-assets-ready',
+      'resources-installed',
+      'card-database-ready',
+      'initialized',
+    ]
+    return Object.fromEntries(
+      steps.map((step) => {
+        const at = window.__benchEvents[step]
+        return [step, start == null || at == null ? null : Math.round(at - start)]
+      }),
+    )
+  })
+  const catalogMs = catalogStages['initialized'] ?? null
   const gameStarted = performance.now()
   const played = await driveMatch(page, {
     maxActions: 2_000,
@@ -136,6 +164,8 @@ test('engine benchmark', async ({ page, context, browserName }, info) => {
     warmRuntime: warmDiagnostics?.worker?.runtime ?? null,
     seed: SEED,
     coldReadyMs,
+    catalogMs,
+    catalogStages,
     warmReadyMs,
     gameMs,
     outcome: played.terminal.kind,
@@ -146,6 +176,7 @@ test('engine benchmark', async ({ page, context, browserName }, info) => {
       frames,
       decisions: played.decisions.length,
     },
+    workerHeapStartupPeakBytes: workerHeapStartupPeak,
     workerHeapPeakBytes: workerHeapPeak,
     workerHeapAfterGcBytes: workerHeapAfterGc,
     engineHeapUsedBytes: engineHeap,

@@ -4,8 +4,8 @@
 // loads the module from its uncompressed bytes, rejecting a module the browser cannot compile.
 // Its exports: `main([])`, called once to start the runtime; `setListener(events, frames)`, where
 // `events(event, data)` takes every event but frames, both strings, and `frames(matchId, bytes)`
-// each frame as a fresh Int8Array; synchronous `addFile(path, bytes)`, with the bytes as a string
-// of one char per byte, `removeFile(path)` and `failureDiagnostic()`, which answers the snapshot
+// each frame as a fresh Int8Array; synchronous `addFile(path, bytes)`, with the bytes as an
+// Int8Array, `removeFile(path)` and `failureDiagnostic()`, which answers the snapshot
 // JSON; and one export per command in `engine-commands.ts` plus `initialize`, each answering a
 // promise of a string, `""` for a failure it has reported as `error`. A command promise rejects
 // only when the module itself fails (a trap).
@@ -17,7 +17,7 @@ export type EngineExports = {
     events: (event: string, data: string) => void,
     frames: (matchId: string, bytes: Int8Array) => void,
   ): void
-  addFile(path: string, bytes: string): void
+  addFile(path: string, bytes: Int8Array): void
   removeFile(path: string): void
   failureDiagnostic(): string
   initialize(
@@ -78,18 +78,6 @@ export type EngineModule = {
 }
 
 /**
- * `addFile` takes a file's bytes as a string of one char per byte: the module copies a string in
- * bulk, but reads a typed array other than Int8Array one element at a time.
- */
-function binaryString(bytes: Uint8Array): string {
-  const parts = []
-  for (let offset = 0; offset < bytes.length; offset += 32768) {
-    parts.push(String.fromCharCode(...bytes.subarray(offset, offset + 32768)))
-  }
-  return parts.join('')
-}
-
-/**
  * Loads and starts the module. Events go to `onEvent`; each frame to `onFrame`, its payload a
  * Uint8Array that owns its buffer.
  */
@@ -127,7 +115,10 @@ export async function instantiateEngine(
         throw error
       }
     },
-    addFile: (path, bytes) => engine.addFile(path, binaryString(bytes)),
+    // An Int8Array view of the same bytes: the module copies an Int8Array in bulk, any other typed
+    // array one element at a time.
+    addFile: (path, bytes) =>
+      engine.addFile(path, new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)),
     removeFile: (path) => engine.removeFile(path),
     failureDiagnostic: () => engine.failureDiagnostic(),
   }
