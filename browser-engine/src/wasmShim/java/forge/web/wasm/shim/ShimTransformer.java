@@ -86,6 +86,66 @@ public class ShimTransformer implements ResourceTransformer {
             Objects.requireNonNull(System.getProperty("forge.wasm.shimClasses"), "forge.wasm.shimClasses"));
 
     @Override public byte[] transform(ResourceTransformerEnvironment env, String name, byte[] res) {
+        byte[] out = shim(name, res);
+        return name.endsWith(".class") ? nullLiteralCompares(out) : out;
+    }
+
+    /**
+     * TeaVM's nullness analysis (ADVANCED and FULL) pairs the operands of every reference comparison, and once one
+     * operand is the null literal it marks the other non-null in the whole method, not only where the comparison
+     * failed. Constant-condition elimination then removes that variable's {@code x == null} checks in other
+     * branches: Forge's {@code null == combat} next to {@code combat == null} let a null Combat reach
+     * {@code isBlocking}. javac compiles {@code null == x} (literal first) to {@code aconst_null; <x>; if_acmp*}, with
+     * any expression for {@code x}. The frames tell where an operand is the null constant (ASM's
+     * {@link org.objectweb.asm.commons.AnalyzerAdapter} tracks it as {@link Opcodes#NULL}); every such comparison
+     * drops the null ({@code pop}, or {@code swap; pop} when it is the first operand) and becomes
+     * {@code ifnull}/{@code ifnonnull}, which the analysis reads per branch. Same values, same branch.
+     */
+    static byte[] nullLiteralCompares(byte[] res) {
+        ClassReader reader = new ClassReader(res);
+        ClassWriter w = new ClassWriter(0);
+        boolean[] changed = {false};
+        try {
+            reader.accept(new ClassVisitor(Opcodes.ASM9, w) {
+                String owner;
+
+                @Override public void visit(int version, int access, String name, String sig, String sup, String[] itf) {
+                    owner = name;
+                    super.visit(version, access, name, sig, sup, itf);
+                }
+
+                @Override public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
+                    MethodVisitor out = super.visitMethod(access, name, desc, sig, ex);
+                    org.objectweb.asm.commons.AnalyzerAdapter[] frames = {null};
+                    frames[0] = new org.objectweb.asm.commons.AnalyzerAdapter(owner, access, name, desc,
+                            new MethodVisitor(Opcodes.ASM9, out) {
+                        @Override public void visitJumpInsn(int op, Label label) {
+                            // The adapter hands an instruction on before it applies it: this is the stack before the jump.
+                            List<Object> stack = frames[0].stack;
+                            if ((op == Opcodes.IF_ACMPEQ || op == Opcodes.IF_ACMPNE) && stack != null && stack.size() >= 2) {
+                                boolean second = stack.get(stack.size() - 1) == Opcodes.NULL;
+                                if (second || stack.get(stack.size() - 2) == Opcodes.NULL) {
+                                    if (!second) super.visitInsn(Opcodes.SWAP);
+                                    super.visitInsn(Opcodes.POP);
+                                    super.visitJumpInsn(op == Opcodes.IF_ACMPEQ ? Opcodes.IFNULL : Opcodes.IFNONNULL, label);
+                                    changed[0] = true;
+                                    hits++;
+                                    return;
+                                }
+                            }
+                            super.visitJumpInsn(op, label);
+                        }
+                    });
+                    return frames[0];
+                }
+            }, ClassReader.EXPAND_FRAMES);
+        } catch (IllegalArgumentException e) {
+            return res; // JSR/RET (pre-Java 6 class files), which the adapter does not follow and javac no longer emits
+        }
+        return changed[0] ? w.toByteArray() : res;
+    }
+
+    private static byte[] shim(String name, byte[] res) {
         if (name.startsWith("org/teavm/classlib/")) {
             java.nio.file.Path replacement = REPLACEMENTS.resolve(name);
             if (java.nio.file.Files.exists(replacement)) {

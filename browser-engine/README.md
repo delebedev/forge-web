@@ -333,15 +333,20 @@ dependency bump that brings a new library into the module fails here until the
 library has a row. The check reads only `wasm-licenses.tsv`; keeping the root
 `NOTICE` in step with it is a manual step of the same change.
 
-The optimization level is SIMPLE, because it keeps Java's exceptions: at FULL
-a null receiver inside an inlined call traps (`RuntimeError: dereferencing a
-null pointer`) instead of throwing a `NullPointerException` that Forge
-catches. `-PwasmOptimization=FULL` builds it for measurement only.
-SIMPLE: 35.4 MB, 10.5 MB gzipped, about 2–5 minutes on 3 cores with
-`-Xmx4g`. The release has no name section, which saves 18 MB raw and 3 MB
-gzipped; `-PwasmNames=true` keeps function names for debugging. FULL, measured on an earlier entry point over the same engine:
-66.9 MB, 18.0 MB gzipped, about 10.5 minutes, 4.3 GB peak resident at
-`-Xmx4g`. Both fit a 16 GB runner.
+The optimization level is FULL: the engine runs in about 60% of SIMPLE's time
+(the parity matrix replayed in Node: 126 s of play against 206 s). It costs
+download size: 57.8 MB, 16.6 MB gzipped, against SIMPLE's 36.2 MB, 10.7 MB
+gzipped, and about 2.5 minutes to compile against 1 (`-Xmx4g`, 4.5 GB peak
+resident; it fits a 16 GB runner). `-PwasmOptimization=SIMPLE` builds the
+smaller, slower module. At ADVANCED and FULL, TeaVM 0.17.1's nullness analysis
+takes `null == x` (the null literal first) to mean `x` is never null anywhere
+in the method, and drops `x == null` checks in other branches: Forge's
+`CardProperty` then passed a null `Combat` to `isBlocking` and the module
+trapped. `ShimTransformer.nullLiteralCompares` rewrites those comparisons to
+`ifnull`/`ifnonnull`, which the analysis reads per branch; the canary's
+`null-literal-first` line fails on a module built without it. The release has
+no name section, which saves 18 MB raw and 3 MB gzipped; `-PwasmNames=true`
+keeps function names for debugging.
 
 The harness is checked on Node 26. Bun 1.3 cannot validate the module.
 

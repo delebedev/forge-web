@@ -10,10 +10,11 @@ import java.util.function.IntUnaryOperator;
  * Java exception semantics that Forge relies on, checked the same way on every runtime. Forge catches
  * {@link NullPointerException} and other runtime exceptions in many places; a compiler that turns one of them
  * into a trap, or loses it, changes the game. Each case runs once through a small static method an optimizer can
- * inline and once through a call it cannot resolve statically. One line checks a regex replacement that names a
- * group outside the match, as Forge's X-amount keyword reminders do. Once the catalog is installed, the report also
- * folds every card name with a non-ASCII character as Forge and Leyline do, and checks decklist lines typed without
- * accents. The Wasm parity gate compares this report from the JVM with the module's.
+ * inline and once through a call it cannot resolve statically. One line checks a null check that follows a comparison
+ * with the null literal written first ({@code null == x}), which TeaVM's ADVANCED and FULL levels dropped until the
+ * shim transformer rewrote such comparisons. One line checks a regex replacement that names a group outside the
+ * match, as Forge's X-amount keyword reminders do. Once the catalog is installed, the report also folds every card
+ * name with a non-ASCII character as Forge and Leyline do, and checks decklist lines typed without accents. The Wasm parity gate compares this report from the JVM with the module's.
  */
 public final class SemanticsCanary {
     private SemanticsCanary() {}
@@ -48,6 +49,43 @@ public final class SemanticsCanary {
         return dividend / divisor;
     }
 
+    /**
+     * A null check in one branch after a comparison with the null literal written first in another, as Forge's
+     * {@code null == combat} and {@code combat == null} checks sit in one property method. An optimizer that takes
+     * the first comparison to mean "never null" everywhere drops the second check and dereferences null.
+     */
+    private static int nullLiteralFirst(Holder holder, int mode) {
+        if (mode == 1) {
+            if (null == holder) {
+                return -2;
+            }
+            return holder.value;
+        } else if (mode == 2) {
+            if (holder == null) {
+                return -1;
+            }
+            return holder.value();
+        }
+        return 0;
+    }
+
+    /** The same with an operand that is not a plain load: {@code null == (seen = holder)} compiles to {@code dup; astore}. */
+    private static int nullLiteralAssigned(Holder holder, int mode) {
+        Holder seen;
+        if (mode == 1) {
+            if (null == (seen = holder)) {
+                return -2;
+            }
+            return seen.value;
+        } else if (mode == 2) {
+            if (holder == null) {
+                return -1;
+            }
+            return holder.value();
+        }
+        return 0;
+    }
+
     /** One per case; the array element is chosen at run time, so the call is not resolved statically. */
     private static final IntUnaryOperator[] OPAQUE = {
         n -> receiver(n < 0 ? new Holder() : null),
@@ -60,8 +98,9 @@ public final class SemanticsCanary {
     private static final String[] NAMES = {"null-receiver", "null-field", "array-index", "class-cast", "divide-by-zero"};
 
     /**
-     * One line per case and path: `name path: ExceptionSimpleName`, or `name path: none <result>`; then the
-     * replacement line, `replace-unmatched-group <result>`, and the catalog lines.
+     * One line per case and path: `name path: ExceptionSimpleName`, or `name path: none <result>`; then
+     * `null-literal-first` and `null-literal-assigned` in the same form, the replacement line, `replace-unmatched-group <result>`, and the catalog
+     * lines.
      */
     public static String report() {
         Holder none = null;
@@ -80,6 +119,8 @@ public final class SemanticsCanary {
             });
             line(out, NAMES[i] + " opaque", () -> OPAQUE[c].applyAsInt(1));
         }
+        line(out, "null-literal-first", () -> nullLiteralFirst(none, zero + 2));
+        line(out, "null-literal-assigned", () -> nullLiteralAssigned(none, zero + 2));
         // A replacement naming a group that took no part in the match appends nothing; Forge's X-amount keyword
         // reminders rely on it. Three matches also cover the matcher's reuse of a parsed replacement.
         out.append("replace-unmatched-group ").append("%d, %2$d, %d".replaceAll("\\%(\\d+\\$)?d", "%$1s")).append('\n');
