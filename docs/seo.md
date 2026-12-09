@@ -4,7 +4,9 @@
 constructed and limited setup, plus `private.html`, `404.html`, `sitemap.xml` and
 `seo-routes.conf`. `src/app/seo.ts` owns metadata for both initial HTML and
 client navigation. The introduction inside `#app` is readable without
-JavaScript; React replaces it when the interactive interface mounts. The 404
+JavaScript. An inline script in `<head>` marks the document before first paint,
+so a visitor running JavaScript sees the plain background, not the introduction,
+until React replaces it. The 404
 document renders `NotFoundPage` itself at build time. Its scoped stylesheet
 loads in the initial HTML so the public theme also works without JavaScript.
 

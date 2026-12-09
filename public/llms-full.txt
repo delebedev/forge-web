@@ -1,8 +1,8 @@
 # Forge Web
 
-Forge Web (https://forgeweb.app) is a free browser interface for Magic: The
-Gathering playtesting against AI, powered by the open-source Card-Forge rules
-engine. No game download is required.
+Forge Web (https://forgeweb.app) lets you play Magic: The Gathering against AI
+for free in the browser. It runs the open-source Card-Forge rules engine.
+There is nothing to install.
 
 ## What you can do
 
@@ -24,7 +24,7 @@ availability does not guarantee that every interaction works in browser play.
 - Sealed and the general puzzle browser are parked.
 - Match replay is a development tool, not a public product feature.
 - Play is against AI. Human multiplayer is not currently offered.
-- Desktop is the best experience. Mobile layout and board interaction are still being refined.
+- Built for desktop. Phone and tablet layouts are rougher.
 - Availability of a card does not imply every interaction has been verified in browser play.
 
 ## Technology

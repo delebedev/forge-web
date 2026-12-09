@@ -45,6 +45,38 @@ test('a rendering crash shows a recovery screen that reloads the app', async ({
   await expect(page.getByRole('heading', { name: 'Play your next game.' })).toBeVisible()
 })
 
+test('first paint with JavaScript shows neither the static introduction nor a skip link', async ({
+  page,
+  browser,
+}, testInfo) => {
+  // Blocked app scripts freeze the page at the paint before the app mounts.
+  await page.route(/\/assets\/.+\.js$/, (route) => route.abort())
+  for (const [path, heading] of [
+    ['/', 'Play Magic: The Gathering in your browser'],
+    ['/play/game', 'New game'],
+  ] as const) {
+    await page.goto(path, { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('html')).toHaveClass(/\bjs\b/)
+    await expect(page.locator('.public-static h1')).toHaveText(heading)
+    await expect(page.locator('.public-static')).toBeHidden()
+    await expect(page.getByText(heading)).toBeHidden()
+    await expect(page.getByRole('link')).toHaveCount(0)
+    await page.keyboard.press('Tab')
+    await expect(page.getByText('Skip to content')).toHaveCount(0)
+    await page.screenshot({
+      path: testInfo.outputPath(`first-paint${path.replaceAll('/', '-')}.png`),
+    })
+  }
+  const noScript = await browser.newContext({ javaScriptEnabled: false })
+  const reader = await noScript.newPage()
+  await reader.goto(new URL('/', page.url()).href)
+  await expect(
+    reader.getByRole('heading', { name: 'Play Magic: The Gathering in your browser' }),
+  ).toBeVisible()
+  await expect(reader.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
+  await noScript.close()
+})
+
 for (const extension of ['js', 'css']) {
   test(`built application recovers from failed ${extension} preload on explicit refresh`, async ({
     page,
