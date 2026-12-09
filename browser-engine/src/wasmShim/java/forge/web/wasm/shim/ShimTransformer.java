@@ -95,49 +95,54 @@ public class ShimTransformer implements ResourceTransformer {
      * operand is the null literal it marks the other non-null in the whole method, not only where the comparison
      * failed. Constant-condition elimination then removes that variable's {@code x == null} checks in other
      * branches: Forge's {@code null == combat} next to {@code combat == null} let a null Combat reach
-     * {@code isBlocking}. javac compiles {@code null == x} (literal first) to {@code aconst_null; aload; if_acmp*};
-     * this rewrites every comparison with an adjacent null literal to {@code ifnull}/{@code ifnonnull}, which the
-     * analysis reads per branch. Same values, same branch, one stack slot less.
+     * {@code isBlocking}. javac compiles {@code null == x} (literal first) to {@code aconst_null; <x>; if_acmp*}, with
+     * any expression for {@code x}. The frames tell where an operand is the null constant (ASM's
+     * {@link org.objectweb.asm.commons.AnalyzerAdapter} tracks it as {@link Opcodes#NULL}); every such comparison
+     * drops the null ({@code pop}, or {@code swap; pop} when it is the first operand) and becomes
+     * {@code ifnull}/{@code ifnonnull}, which the analysis reads per branch. Same values, same branch.
      */
     static byte[] nullLiteralCompares(byte[] res) {
-        org.objectweb.asm.tree.ClassNode cn = new org.objectweb.asm.tree.ClassNode();
-        new ClassReader(res).accept(cn, 0);
-        boolean changed = false;
-        for (org.objectweb.asm.tree.MethodNode m : cn.methods) {
-            for (org.objectweb.asm.tree.AbstractInsnNode i = m.instructions.getFirst(); i != null; i = i.getNext()) {
-                int op = i.getOpcode();
-                if (op != Opcodes.IF_ACMPEQ && op != Opcodes.IF_ACMPNE) continue;
-                org.objectweb.asm.tree.AbstractInsnNode literal = nullOperand(i);
-                if (literal == null) continue;
-                org.objectweb.asm.tree.JumpInsnNode replacement = new org.objectweb.asm.tree.JumpInsnNode(
-                        op == Opcodes.IF_ACMPEQ ? Opcodes.IFNULL : Opcodes.IFNONNULL, ((org.objectweb.asm.tree.JumpInsnNode) i).label);
-                m.instructions.remove(literal);
-                m.instructions.set(i, replacement);
-                i = replacement;
-                changed = true;
-                hits++;
-            }
-        }
-        if (!changed) return res;
+        ClassReader reader = new ClassReader(res);
         ClassWriter w = new ClassWriter(0);
-        cn.accept(w);
-        return w.toByteArray();
-    }
+        boolean[] changed = {false};
+        try {
+            reader.accept(new ClassVisitor(Opcodes.ASM9, w) {
+                String owner;
 
-    /** The comparison's null literal when it is the second operand, or the first with one plain load after it. */
-    private static org.objectweb.asm.tree.AbstractInsnNode nullOperand(org.objectweb.asm.tree.AbstractInsnNode compare) {
-        org.objectweb.asm.tree.AbstractInsnNode last = compare.getPrevious();
-        if (last == null) return null;
-        if (last.getOpcode() == Opcodes.ACONST_NULL) return last; // x == null
-        // null == x, x a local or static (aload, getstatic) or a field of a local (aload; getfield)
-        org.objectweb.asm.tree.AbstractInsnNode before = last.getPrevious();
-        if (last.getOpcode() == Opcodes.GETFIELD) {
-            if (before == null || before.getOpcode() != Opcodes.ALOAD) return null;
-            before = before.getPrevious();
-        } else if (last.getOpcode() != Opcodes.ALOAD && last.getOpcode() != Opcodes.GETSTATIC) {
-            return null;
+                @Override public void visit(int version, int access, String name, String sig, String sup, String[] itf) {
+                    owner = name;
+                    super.visit(version, access, name, sig, sup, itf);
+                }
+
+                @Override public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
+                    MethodVisitor out = super.visitMethod(access, name, desc, sig, ex);
+                    org.objectweb.asm.commons.AnalyzerAdapter[] frames = {null};
+                    frames[0] = new org.objectweb.asm.commons.AnalyzerAdapter(owner, access, name, desc,
+                            new MethodVisitor(Opcodes.ASM9, out) {
+                        @Override public void visitJumpInsn(int op, Label label) {
+                            // The adapter hands an instruction on before it applies it: this is the stack before the jump.
+                            List<Object> stack = frames[0].stack;
+                            if ((op == Opcodes.IF_ACMPEQ || op == Opcodes.IF_ACMPNE) && stack != null && stack.size() >= 2) {
+                                boolean second = stack.get(stack.size() - 1) == Opcodes.NULL;
+                                if (second || stack.get(stack.size() - 2) == Opcodes.NULL) {
+                                    if (!second) super.visitInsn(Opcodes.SWAP);
+                                    super.visitInsn(Opcodes.POP);
+                                    super.visitJumpInsn(op == Opcodes.IF_ACMPEQ ? Opcodes.IFNULL : Opcodes.IFNONNULL, label);
+                                    changed[0] = true;
+                                    hits++;
+                                    return;
+                                }
+                            }
+                            super.visitJumpInsn(op, label);
+                        }
+                    });
+                    return frames[0];
+                }
+            }, ClassReader.EXPAND_FRAMES);
+        } catch (IllegalArgumentException e) {
+            return res; // JSR/RET (pre-Java 6 class files), which the adapter does not follow and javac no longer emits
         }
-        return before != null && before.getOpcode() == Opcodes.ACONST_NULL ? before : null;
+        return changed[0] ? w.toByteArray() : res;
     }
 
     private static byte[] shim(String name, byte[] res) {
