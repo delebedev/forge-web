@@ -322,7 +322,7 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
   return module
 }
 
-type CatalogEntry = { file: string; sha256: string; bytes?: number; compressedBytes?: number }
+type CatalogEntry = { file: string; sha256: string; bytes: number }
 type CatalogManifest = { archive: CatalogEntry; index?: CatalogEntry; cardNames?: CatalogEntry }
 
 /**
@@ -333,10 +333,7 @@ type CatalogManifest = { archive: CatalogEntry; index?: CatalogEntry; cardNames?
 async function installCatalog(module: EngineModule): Promise<string> {
   const manifest = await releaseJson<CatalogManifest>('catalog/manifest.json')
   report('catalog-download-start', {
-    bytes:
-      manifest.archive.compressedBytes! +
-      (manifest.index?.bytes ?? 0) +
-      (manifest.cardNames?.bytes ?? 0),
+    bytes: manifest.archive.bytes + (manifest.index?.bytes ?? 0) + (manifest.cardNames?.bytes ?? 0),
   })
   const resource = async ({ file: name, sha256 }: CatalogEntry) => {
     const path = `catalog/${name}`

@@ -74,7 +74,7 @@ async function wasmWorker(options: Fixture = {}) {
       archive: {
         file: 'cards.bin',
         sha256: options.archiveSha ?? sha256(files['catalog/cards.bin']!),
-        compressedBytes: 7,
+        bytes: 7,
       },
       index: { file: 'card-index.bin', sha256: sha256(files['catalog/card-index.bin']!), bytes: 5 },
       cardNames: {

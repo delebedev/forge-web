@@ -156,7 +156,7 @@ def main() -> None:
         "archive": {
             "file": "catalog.zip",
             "sha256": sha256(archive),
-            "compressedBytes": len(archive),
+            "bytes": len(archive),
             "entryCount": len(entries),
         },
     }

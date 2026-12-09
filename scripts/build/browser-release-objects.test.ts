@@ -12,7 +12,7 @@ test('every gzip file and the catalog archive ship as brotli files of the same c
   const index = text('{"cards":[]}'.repeat(100))
   const names = text('Island\n'.repeat(100))
   const manifest = {
-    archive: { file: 'catalog.zip', sha256: sha256(archive), compressedBytes: 1, entryCount: 1 },
+    archive: { file: 'catalog.zip', sha256: sha256(archive), bytes: 1, entryCount: 1 },
     index: { file: 'catalog-index.json.gz', sha256: sha256(index), bytes: 1 },
     cardNames: { file: 'cardsfolder.index.gz', sha256: sha256(names), bytes: 1, aliases: 2 },
   }
@@ -42,7 +42,7 @@ test('every gzip file and the catalog archive ship as brotli files of the same c
     archive: {
       ...manifest.archive,
       file: 'catalog.zip.br',
-      compressedBytes: byPath['catalog/catalog.zip.br']!.bytes.byteLength,
+      bytes: byPath['catalog/catalog.zip.br']!.bytes.byteLength,
       compressedSha256: sha256(byPath['catalog/catalog.zip.br']!.bytes),
     },
     index: {

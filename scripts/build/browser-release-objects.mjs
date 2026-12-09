@@ -45,7 +45,7 @@ export async function brotli(content, cache) {
 /**
  * The release's files: `files` ({ path, bytes }) with each `.gz` file, and the catalog archive, replaced by
  * a `.br` file of the same content, and the catalog manifest's entries renamed to match. A manifest entry
- * keeps `sha256` (the content's) and gets the size (`compressedBytes` where it has one, else `bytes`) and
+ * keeps `sha256` (the content's) and gets the size (`bytes`) and
  * `compressedSha256` of the file it now names.
  */
 export async function releaseFiles(files, cache) {
@@ -73,7 +73,7 @@ export async function releaseFiles(files, cache) {
         catalog[key] = {
           ...catalog[key],
           file: target.slice('catalog/'.length),
-          [catalog[key].compressedBytes == null ? 'bytes' : 'compressedBytes']: bytes.byteLength,
+          bytes: bytes.byteLength,
           compressedSha256: sha256(bytes),
         }
       }

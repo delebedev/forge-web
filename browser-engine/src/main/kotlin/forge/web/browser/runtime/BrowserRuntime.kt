@@ -112,8 +112,7 @@ object BrowserRuntime {
                 if (entry.isDirectory) {
                     target.toFile().mkdirs()
                 } else {
-                    target.parent.toFile().mkdirs()
-                    writeEntry(target.toFile(), entry.size, zip)
+                    writeFile(target.toFile(), entry.size, zip)
                     files++
                 }
             }
@@ -131,16 +130,18 @@ object BrowserRuntime {
     }
 
     /**
-     * Writes one archive entry. TeaVM's in-memory file grows to 1.5 times the size a write needs, so a file
-     * written in pieces ends up to half again its size; sized to two thirds of a known [size] first, it ends at
-     * exactly [size]. On the JVM the early length is overwritten. TeaVM's RandomAccessFile opens only an
-     * existing file, so the file is created first.
+     * Writes [input] to [target], creating its directory. TeaVM's in-memory file grows to 1.5 times the size a
+     * write needs, so a file written in pieces ends up to half again its size; sized to two thirds of a known
+     * [size] first, it ends at exactly [size]. On the JVM the early length is overwritten. TeaVM's
+     * RandomAccessFile opens only an existing file, so the file is created first.
      */
-    private fun writeEntry(
+    @JvmStatic
+    fun writeFile(
         target: File,
         size: Long,
         input: InputStream,
     ) {
+        target.parentFile?.mkdirs()
         target.outputStream().close()
         RandomAccessFile(target, "rw").use { file ->
             if (size > 0) {

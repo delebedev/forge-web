@@ -2,10 +2,8 @@ package forge.web.wasm;
 
 import forge.web.browser.runtime.BrowserCallbacks;
 import forge.web.browser.runtime.BrowserRuntime;
+import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.concurrent.Callable;
 import org.teavm.jso.JSExport;
 import org.teavm.jso.JSFunctor;
@@ -68,23 +66,12 @@ public final class WasmEngine {
 
     /**
      * Writes a file. The bytes arrive as an Int8Array, which TeaVM copies into the array in bulk; any other
-     * typed array is copied one element at a time, which cost about 3.6 s per 16 MB in Firefox. The in-memory
-     * file grows to 1.5 times the size a write needs; a first write of two thirds sizes it to exactly the file.
+     * typed array is copied one element at a time, which cost about 3.6 s per 16 MB in Firefox.
+     * {@link BrowserRuntime#writeFile} sizes the file exactly.
      */
     @JSExport
     public static void addFile(String path, byte[] bytes) {
-        File file = new File(path);
-        File parent = file.getParentFile();
-        if (parent != null) {
-            parent.mkdirs();
-        }
-        try (FileOutputStream out = new FileOutputStream(file)) {
-            int first = (int) ((bytes.length * 2L + 2) / 3);
-            out.write(bytes, 0, first);
-            out.write(bytes, first, bytes.length - first);
-        } catch (IOException error) {
-            throw new UncheckedIOException(error);
-        }
+        BrowserRuntime.writeFile(new File(path), bytes.length, new ByteArrayInputStream(bytes));
     }
 
     @JSExport
