@@ -6,14 +6,14 @@ dispatch always runs the full suite.
 
 ## The `ci:extended` label
 
-A full-scope pull request runs the Wasm parity gate, the ten runtime lanes and the
-engine journeys only while it carries the `ci:extended` label; add it once review is done.
-Review fixes push in quick succession and each push cancels the run before it. The gate is
-the longest step (about 11 minutes), the runtime lanes take about 39 runner minutes and
-set the wait at 5-7 minutes after the build, and the engine journeys add about 9 runner
-minutes in three `Engine` lanes. The JVM checks in the parity gate's job still run on every push.
+A full-scope pull request runs the Wasm parity gate and the six runtime lanes (product,
+GRE, catalog and engine journeys) only while it carries the `ci:extended` label; add it once
+review is done. Review fixes push in quick succession and each push cancels the run before it.
+The gate is the longest step (about 11 minutes); the runtime lanes hold about 36 minutes of
+journeys at full breadth, about 6 per lane. The JVM checks in the parity gate's job still run
+on every push.
 
-Without the label, one `Runtime (smoke)` lane runs in place of the runtime and engine
+Without the label, one `Runtime (smoke)` lane runs in place of the runtime
 lanes, in about 3 minutes: real login that persists across a reload, a deck imported into
 the library and launched to the board, and one short real game (the lethal-burn puzzle)
 played through the page to its outcome and back to the lobby. The cases are `smoke` in
@@ -23,7 +23,7 @@ widening it. They are the cheapest cases on the paths where the lanes caught rea
 `CI gate` fails with "add the ci:extended label".
 
 With the label the runtime lanes run the changed specs and the representative cases, and
-every case runs on `main`; the gate fails a labelled run whose runtime or engine lane
+every case runs on `main`; the gate fails a labelled run whose runtime lane
 failed or skipped. Light-scope pull
 requests never run the gate and need no label. Every other job still runs on every push.
 Pushes to `main`, manual dispatches and the Leyline pin's dispatched runs always run the
@@ -78,7 +78,7 @@ sweep is a local helper.
 
 The browser-engine journeys under `e2e/engine/` (start, failure and retry paths,
 recovery diagnostics, the demo and emblems) are the `engine` suite in
-`e2e/suites.json`, run in full by the `Engine` lanes with `ci:extended` (see
+`e2e/suites.json`, run in full by the runtime lanes with `ci:extended` (see
 above); the live telemetry check stays local. No CI workflow runs Firefox or WebKit;
 [local iteration](local-iteration.md#engine-journeys-in-other-browsers) runs the
 journeys in other browsers and emulated devices.
@@ -202,15 +202,22 @@ PR workloads; no measured latency saving is claimed before a current burst sampl
 
 ### Runtime scheduling and cancellation
 
-Catalog journeys run in one job. Three product jobs and six GRE jobs use native
-Playwright sharding with `--fully-parallel` to distribute individual selected
-tests across runners. Native shards split by test count, not duration. The
-counts keep every shard of a recent full run under about 13 minutes of tests.
-Each product shard starts its own server and state directory. The curated replay
-journeys run once, on the first product shard, with their own output directory
-so they do not clear that shard's results. Each job retains `--workers=1`, so browser engines do not
-compete within a runner. Product tests have isolated browser contexts and accounts and
-do not require another case to run first.
+Six `Runtime (journeys-N)` jobs share every spec of the product, GRE, catalog and engine
+suites and the curated replay journeys. `scripts/ci/ci-lanes.mjs` bins whole spec files by
+their measured seconds (`scripts/ci/journey-seconds.json`, from one full run's Playwright
+reports): longest first, into the lightest lane that already runs that suite while it stays
+within an even share, else into the lightest lane. A spec with no measurement counts 30
+seconds. Refresh the file with `node scripts/ci/ci-lanes.mjs measure <run> <timings.json>...`
+when the lanes drift apart. Fewer, fuller lanes pay the per-job setup (checkout, install,
+artifact download, browser) six times instead of thirteen, and each lane still ends before
+the parity gate.
+
+Within a lane each suite runs in turn with its own server, state directory and output
+directory; a failed suite does not stop the next, and the lane fails at the end. Engine
+specs and the curated replays always run in full; product, GRE and catalog specs follow
+their suite's breadth, and a suite with nothing selected in a lane is left out of it. Each
+job retains `--workers=1`, so browser engines do not compete within a runner. Product tests
+have isolated browser contexts and accounts and do not require another case to run first.
 
 GRE and catalog tests share one page per Playwright worker, so the booted Browser
 engine serves every match on that worker. Before each test the fixture in
@@ -220,11 +227,11 @@ returns to the setup route and starts the next match in place. A test that needs
 fresh page, such as one that patches browser APIs before the app loads, carries the
 `@cold` tag. A failed test closes the shared page.
 
-All ten runtime jobs, and the smoke lane, verify the same sealed server, frontend and Browser assets.
-Representative and changed-spec selection happens before sharding. A changed
+All six runtime jobs, and the smoke lane, verify the same sealed server, frontend and Browser assets.
+Representative and changed-spec selection happens before a lane runs its own files. A changed
 spec still contributes every regular case. The required gate waits for the complete runtime matrix. Artifact
 names include the unique lane, and unknown or inconsistent lane entries fail.
-Each runtime job stops after two failed tests and remains failed. Other matrix
+Each suite in a runtime job stops after two failed tests, and the job remains failed. Other matrix
 jobs continue, and successful runs execute every selected test.
 
 Reporting and the required gate use `!cancelled()` rather than job-level
@@ -263,8 +270,8 @@ Maven Central. A miss installs Forge with up to three attempts and saves the
 repository when the job succeeds.
 Bun installs enforce `bun.lock` and use no persistent cache.
 
-After UI and builder success, hosted runners execute three product shards,
-catalog, six GRE shards (on a pull request without `ci:extended`, the smoke lane instead)
+After UI and builder success, hosted runners execute the six runtime lanes
+(on a pull request without `ci:extended`, the smoke lane instead)
 and Browser Local independently. Runtime jobs check out
 Leyline for its puzzles but not its nested Forge checkout, which the sealed
 artifact replaces. Browser Local waits only for the browser runtime builder. Their distributions are sealed with the tested Git
@@ -281,18 +288,18 @@ Product browser tests wait for the browser runtime artifact but not for its JVM 
 The source and builder jobs run independently; failed source checks prevent all
 engine-backed browser work. Conservative path classification stays in place.
 
-| Required claim                                                                           | Owner / proof layer                                                                |
-| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Formatting, lint, types, reducers, stores, prompt rules, bootstrap helpers               | UI deterministic checks                                                            |
-| HTTP contracts, persistence, product composition, packaging                              | Bun server tests, parity suite on the compiled binary                              |
-| JVM engine adapter and shipped dependency graph                                          | browser-engine JVM tests on the pruned class path                                  |
-| Authored replacement descriptor, pointer input and retirement                            | Vite-only transport integration; no engine or real login                           |
-| Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry | Product browser lane (pull requests without `ci:extended`: the smoke lane)         |
-| Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE browser lane                                                                   |
-| Catalog identity and representative mechanics                                            | Isolated catalog browser lane                                                      |
-| Browser Local startup and one generated/bundled puzzle action                            | Browser Local smoke                                                                |
-| Browser-engine start, failure, retry and recovery paths, the demo and emblems            | Engine browser lanes (pull requests: with `ci:extended`)                           |
-| The Wasm module plays the JVM's games, sealed pool, draft and canary identically         | Wasm parity gate in the browser runtime checks (pull requests: with `ci:extended`) |
+| Required claim                                                                           | Owner / proof layer                                                                      |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Formatting, lint, types, reducers, stores, prompt rules, bootstrap helpers               | UI deterministic checks                                                                  |
+| HTTP contracts, persistence, product composition, packaging                              | Bun server tests, parity suite on the compiled binary                                    |
+| JVM engine adapter and shipped dependency graph                                          | browser-engine JVM tests on the pruned class path                                        |
+| Authored replacement descriptor, pointer input and retirement                            | Vite-only transport integration; no engine or real login                                 |
+| Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry | Product suite in the runtime lanes (pull requests without `ci:extended`: the smoke lane) |
+| Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE suite in the runtime lanes                                                           |
+| Catalog identity and representative mechanics                                            | Catalog suite in the runtime lanes, with its own configuration                           |
+| Browser Local startup and one generated/bundled puzzle action                            | Browser Local smoke                                                                      |
+| Browser-engine start, failure, retry and recovery paths, the demo and emblems            | Engine suite in the runtime lanes (pull requests: with `ci:extended`)                    |
+| The Wasm module plays the JVM's games, sealed pool, draft and canary identically         | Wasm parity gate in the browser runtime checks (pull requests: with `ci:extended`)       |
 
 Bounded lethal-burn and concession scenarios prove terminal outcomes and retired
 controls. Normal deck launch, opening, first action and restart remain browser journeys.

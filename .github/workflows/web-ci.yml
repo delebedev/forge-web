@@ -4,8 +4,8 @@ on:
     branches:
       - main
   workflow_dispatch: null
-  # `labeled` starts a run when the lead adds ci:extended after review (the parity step, the runtime
-  # and engine lanes).
+  # `labeled` starts a run when the lead adds ci:extended after review (the parity step and the
+  # runtime lanes).
   # Any other label starts a run whose jobs all skip, in its own concurrency group so it
   # cancels nothing; its gate's name is an expression, and a skipped job reports it
   # unevaluated, so that run never reports a passing `CI gate`.
@@ -27,8 +27,8 @@ jobs:
     if: ${{ !(github.event.action == 'labeled' && github.event.label.name != 'ci:extended') }}
     runs-on: ubuntu-latest
     outputs:
-      # Pull requests run the Wasm parity gate, the runtime lanes and the engine lanes only with the
-      # ci:extended label; without it they run the smoke lane.
+      # Pull requests run the Wasm parity gate and the runtime lanes only with the ci:extended label;
+      # without it they run the smoke lane.
       extended: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:extended') }}
       kind: ${{ steps.scope.outputs.kind }}
       breadth: ${{ steps.scope.outputs.breadth }}
@@ -138,7 +138,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Check
-        run: python3 scripts/ci/ci-measure.py ui-check bash -eo pipefail -c 'bun run check && node --test scripts/ci/ci-browser-selection.test.mjs scripts/ci/ci-workflow.test.mjs'
+        run: python3 scripts/ci/ci-measure.py ui-check bash -eo pipefail -c 'bun run check && node --test scripts/ci/ci-browser-selection.test.mjs scripts/ci/ci-lanes.test.mjs scripts/ci/ci-workflow.test.mjs'
       - name: Build
         run: python3 scripts/ci/ci-measure.py ui-build bash -eo pipefail -c 'bun run build:ci'
       - name: Install browser
@@ -421,7 +421,9 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-  # The full lane matrix: with ci:extended on a pull request, always on main and dispatch.
+  # The runtime lanes: with ci:extended on a pull request, always on main and dispatch. Six lanes
+  # share every product, GRE, catalog and engine spec and the curated replays, binned by measured
+  # seconds (scripts/ci/ci-lanes.mjs); engine specs and the curated replays always run in full.
   runtime:
     name: Runtime (${{ matrix.lane }})
     needs:
@@ -436,34 +438,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - lane: product-1
-            suite: product
-            shard: 1/3
-          - lane: product-2
-            suite: product
-            shard: 2/3
-          - lane: product-3
-            suite: product
-            shard: 3/3
-          - lane: catalog
-            suite: catalog
-          - lane: gre-1
-            suite: gre
+          - lane: journeys-1
+            suite: journeys
             shard: 1/6
-          - lane: gre-2
-            suite: gre
+          - lane: journeys-2
+            suite: journeys
             shard: 2/6
-          - lane: gre-3
-            suite: gre
+          - lane: journeys-3
+            suite: journeys
             shard: 3/6
-          - lane: gre-4
-            suite: gre
+          - lane: journeys-4
+            suite: journeys
             shard: 4/6
-          - lane: gre-5
-            suite: gre
+          - lane: journeys-5
+            suite: journeys
             shard: 5/6
-          - lane: gre-6
-            suite: gre
+          - lane: journeys-6
+            suite: journeys
             shard: 6/6
     steps: &runtime-lane-steps
       - uses: actions/checkout@v4
@@ -507,22 +498,9 @@ jobs:
           SHARD: ${{ matrix.shard }}
           LANE: ${{ matrix.lane }}
         run: |
-          args=()
           case "$LANE" in
-            catalog)
-              [[ "$SUITE" == "$LANE" && -z "$SHARD" ]] || exit 1
-              ;;
-            product-[1-3])
-              [[ "$SUITE" == product && "$SHARD" == "${LANE#product-}/3" ]] || exit 1
-              args+=(--fully-parallel "--shard=$SHARD")
-              ;;
-            gre-[1-6])
-              [[ "$SUITE" == gre && "$SHARD" == "${LANE#gre-}/6" ]] || exit 1
-              args+=(--fully-parallel "--shard=$SHARD")
-              ;;
-            engine-[1-3])
-              [[ "$SUITE" == engine && "$SHARD" == "${LANE#engine-}/3" ]] || exit 1
-              args+=(--fully-parallel "--shard=$SHARD")
+            journeys-[1-6])
+              [[ "$SUITE" == journeys && "$SHARD" == "${LANE#journeys-}/6" ]] || exit 1
               ;;
             smoke)
               # Two suites, each with its own server and output directory (Playwright clears it).
@@ -534,11 +512,8 @@ jobs:
               ;;
             *) echo "Unknown runtime lane: $LANE" >&2; exit 1 ;;
           esac
-          python3 scripts/ci/ci-measure.py "$LANE" node scripts/ci/ci-browser-selection.mjs "$SUITE" "$PROOF_BREADTH" "$BASE_SHA" --workers=1 --max-failures=2 "--output=test-results/$LANE" "${args[@]}"
-      # Playwright clears its output directory, so curated replays keep their own.
-      - name: Run curated replay journeys
-        if: matrix.lane == 'product-1'
-        run: bun x playwright test -c e2e/product/curated-replays.config.ts --max-failures=2 --output=test-results/curated-replays
+          # Each suite in the lane writes its own output directory (Playwright clears it).
+          python3 scripts/ci/ci-measure.py "$LANE" node scripts/ci/ci-lanes.mjs run "$SHARD" "$BASE_SHA" --workers=1 --max-failures=2
       - name: Upload Playwright output
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -555,10 +530,14 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-      PROOF_BREADTH: ${{ needs.changes.outputs[format('breadth-{0}', matrix.suite)] }}
+      BREADTH_PRODUCT: ${{ needs.changes.outputs.breadth-product }}
+      BREADTH_GRE: ${{ needs.changes.outputs.breadth-gre }}
+      BREADTH_CATALOG: ${{ needs.changes.outputs.breadth-catalog }}
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       FORGE_WEB_SERVER_DIST: ci-runtime/server
       FORGE_WEB_FRONTEND_DIST: dist
+      # The engine config defaults to installed Chrome; the lanes install Playwright's Chromium.
+      FORGE_WEB_ENGINE_BROWSER: chromium
   # An unlabelled pull request's one runtime lane, in place of the matrix: real login, a deck import
   # launched to the board and one short real game to its outcome (`smoke` in
   # scripts/ci/ci-browser-selection.mjs), about 3 minutes. The CI gate still fails without the label.
@@ -583,43 +562,6 @@ jobs:
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       FORGE_WEB_SERVER_DIST: ci-runtime/server
       FORGE_WEB_FRONTEND_DIST: dist
-  # The browser-engine journeys (e2e/engine, suite `engine` in e2e/suites.json): start, failure,
-  # retry and recovery paths, the demo and emblems. About 9 runner minutes, so like the Wasm parity
-  # gate they run on a pull request only with the ci:extended label, and always on main and dispatch.
-  # The CI gate fails a full-scope pull request without the label. Always full breadth: the label
-  # marks the run before merge, so there is no changed-spec selection.
-  engine:
-    name: Engine (${{ matrix.lane }})
-    needs:
-      - changes
-      - ui
-      - server
-      - browser-runtime
-    if: needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full' && needs.changes.outputs.extended == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - lane: engine-1
-            suite: engine
-            shard: 1/3
-          - lane: engine-2
-            suite: engine
-            shard: 2/3
-          - lane: engine-3
-            suite: engine
-            shard: 3/3
-    steps: *runtime-lane-steps
-    env:
-      FORGE_CI_REPORT_DIR: test-results/ci
-      PROOF_BREADTH: full
-      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-      FORGE_WEB_SERVER_DIST: ci-runtime/server
-      FORGE_WEB_FRONTEND_DIST: dist
-      # The engine config defaults to installed Chrome; the lanes install Playwright's Chromium.
-      FORGE_WEB_ENGINE_BROWSER: chromium
   report:
     permissions:
       actions: read
@@ -635,7 +577,6 @@ jobs:
       - browser-runtime-test
       - runtime
       - smoke
-      - engine
       - browser-local
       - gate
     if: ${{ !cancelled() && needs.changes.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -703,7 +644,6 @@ jobs:
       - browser-runtime-test
       - runtime
       - smoke
-      - engine
       - browser-local
     if: ${{ !cancelled() && needs.changes.result != 'skipped' }}
     runs-on: ubuntu-latest
