@@ -82,3 +82,6 @@ The development journey selects a launcher entry, reaches the standard board,
 uses normal prompt controls, reaches an outcome, restarts to the exact initial
 position, and returns to the launcher. Production requests for the catalog,
 fixture metadata, and arbitrary puzzle starts remain unavailable.
+
+`bun run challenge:video [selector]` records a challenge on an emulated iPhone
+only; use it when a mobile recording is asked for.

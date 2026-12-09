@@ -1,7 +1,7 @@
 # Public roadmap
 
 `/roadmap` reads curated items and account votes from the product `player.db`.
-Flyway V5 seeds the first set once; changing that migration later would break
+Migration V5 seeds the first set once; changing that migration later would break
 existing databases. An operator can add or edit `roadmap_items` rows directly.
 The page reads them on every visit. `visible = 0` hides an item without erasing
 its votes.

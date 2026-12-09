@@ -79,10 +79,9 @@ sweep is a local helper.
 The browser-engine journeys under `e2e/engine/` (start, failure and retry paths,
 recovery diagnostics, the demo and emblems) are the `engine` suite in
 `e2e/suites.json`, run in full by the `Engine` lanes with `ci:extended` (see
-above); the live telemetry check stays local. Locally, `bun run e2e engine` runs the same journeys
-in any browser (`FORGE_WEB_ENGINE_BROWSER`) or emulated device
-(`FORGE_WEB_ENGINE_DEVICE`), and `engine:bench` takes `--browser` and `--device`.
-No CI workflow runs Firefox or WebKit. See `browser-engine/README.md`.
+above); the live telemetry check stays local. No CI workflow runs Firefox or WebKit;
+[local iteration](local-iteration.md#engine-journeys-in-other-browsers) runs the
+journeys in other browsers and emulated devices.
 
 Screenshot and video authoring, live telemetry delivery and additional device
 viewports remain explicit local helpers. The live telemetry check sends real events to
@@ -244,11 +243,8 @@ cross-compiles the linux-arm64 release binary. It needs neither Java nor Forge,
 so it checks out Leyline without its nested submodules.
 The browser runtime builder prepares pinned Forge dependencies, then runs
 `bun run browser:assets`, the command `release:build` runs for a published
-release: one Gradle task, `browserAssets`, builds Leyline once, the catalog and
-its indexes, compiles the Wasm module (`wasmModule`, about 2–4 minutes; it
-ends with the license inventory check `wasmLicenses`, see
-`browser-engine/README.md`) and writes the worker and `release.json`. The
-release ships the module this build compiled and fails without it. A separate
+release; what it builds, the Wasm module and its license check included, is in
+`browser-engine/README.md`. A separate
 `Browser runtime checks` job runs the browser-engine Gradle checks at the same
 time, so runtime lanes start as soon as the artifact is sealed. After the checks,
 that job runs the Wasm parity gate (`wasmParity`, see `browser-engine/README.md`)

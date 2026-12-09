@@ -7,7 +7,10 @@ for the route/store map.
 ## Constraints
 
 ### C1. File Budget: 500 LOC
-Same rule as backend. Split when approaching.
+A production file in `src/` or `server/` stays under 500 lines; split it when
+approaching. No lint enforces this, and about a dozen files are already over it
+(`gre-store.ts`, `gre-session.ts`, `browser-engine.ts` among them): a change does
+not grow one of them, and puts what it adds in a new module.
 
 ### C2. One Writer per Signal
 Each store field has exactly one module that writes to it. Multiple readers OK.
@@ -28,7 +31,9 @@ or interaction-bound prompt controls; encoding and delivery remain centralized.
 Serializable board snapshots contain no executable controls. Controls must bind
 to the displayed prompt and revalidate current interaction identity and offered
 choices before acting. React submits exact `LegalAction` values rather than
-reconstructing legality from card fields or identifiers. Draft/sealed use REST.
+reconstructing legality from card fields or identifiers. Draft and sealed run as
+`draft`, `draft-complete` and `sealed` worker commands; only the course document
+travels over HTTP (`/api/course-records`).
 
 ### C5. Derived State Stays Compact
 A computed value needing >3 lines → extract to a named function or a
@@ -91,5 +96,5 @@ prompt state visible until the route implements it.
 ## Established Patterns
 
 - **One Store ↔ One Frame Source** — `greStore` consumes the browser worker or a
-  read-only replay. `draftStore`/`sealedStore` own product course REST state.
+  read-only replay. `draftStore`/`sealedStore` own limited course state.
 - **Card ID as Identity** — selection sets are `number[]` of card/object IDs.

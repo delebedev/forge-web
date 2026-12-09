@@ -1,57 +1,44 @@
 # forge-web
 
-React 19 browser UI over the pinned Leyline runtime, and a Bun product server
-(`server/`) for accounts, decks, courses and replays that builds without Leyline.
+React 19 browser UI over the pinned Leyline runtime, which runs in a Web Worker
+compiled to WasmGC (`browser-engine/`), and a Bun product server (`server/`) for
+accounts, decks, courses and replays that builds without Leyline.
 Bootstrap fresh clones with `bun run bootstrap`. From the desired base
 checkout, create ready sibling worktrees with `just ws <branch>`.
 
 ## Routing
 
-- **Product language:** read `CONTEXT.md` before naming product concepts or
-  writing player-facing copy.
-- **UI composition:** read `DESIGN.md` before changing a public journey or
-  visual structure.
-- **Public controls:** before adding or styling a form control or dialog, check
-  `src/shared/ui/` and `DESIGN.md`'s Actions and fields section. Keep gameplay
+Read only the rows your change touches; a link with a section names the part to read.
+
+- **Product language or player-facing copy:** `CONTEXT.md`.
+- **Public journey, visual structure, form controls or dialogs:** `DESIGN.md`;
+  reuse `src/shared/ui/` controls (Actions and fields section) and keep gameplay
   controls feature-local.
-- **Scope:** check `docs/catalog.yaml` before planning product work.
-- **Frontend code:** read `docs/architecture-constraints.md` before editing
-  components, stores, generated types, or imports.
-- **Data flow:** read `docs/architecture.md` and `docs/frontend-routes.md` before
-  changing routes, state ownership, navigation, or transports.
-- **Prompt families:** before adding a prompt or changing its lifetime, read
-  [ADR-006](docs/adr/006-family-owned-prompt-controls.md). Keep request rules and
-  drafts in the family; prove shared lifetime changes through central expiry,
-  source, rejection, and publication tests.
-- **Local feedback:** follow `docs/local-iteration.md` when starting servers,
-  selecting a worktree, seeding decks, or sharing a browser preview.
-- **Coupled Leyline fixes:** follow `docs/local-iteration.md#coupled-leyline-fixes`
-  for changes spanning this repo and its Leyline submodule.
-- **Storybook:** read `docs/storybook.md` before adding or changing stories,
-  interaction checks, or visual coverage.
-- **Browser tests:** read `docs/e2e-selectors.md` before adding selectors or
-  journeys. For scripted debug-bridge tests, consult
-  `src/engine/debug/gre-debug-bridge.ts`.
-- **Browser driver:** read `tools/browser-driver/AGENTS.md` before running
-  autonomous gameplay, evaluating puzzle candidates, or changing the driver.
-- **Code review:** before reviewing any change, read `REVIEW.md`. It defines
-  what blocks a merge, what not to report, and how to check the PR
-  description's claims. The author self-reviews against it before opening the
-  pull request; then the lead runs Andon, which posts as `andon-review[bot]`:
-  one thread per finding, a summary comment and the check `andon / review`.
-- **Analytics:** read `docs/analytics.md` before changing tracking, replay, or
-  privacy behavior.
-- **SEO:** read `docs/seo.md` before changing public HTML, metadata, or routes.
-- **Challenges:** read `docs/challenges.md` before changing the
-  challenge product.
-- **Card images:** read `docs/card-images.md` before changing the image index,
-  artwork resolution, or browser image assets.
-- **CI and publication:** read `docs/ci.md` before changing workflows, browser
-  proof selection, or the publish path.
-- **Release notes:** read `docs/release-notes.md` before changing the daily
-  release notes pipeline or the What's new feed.
-- **Card art loading:** read [ADR-005](docs/adr/005-load-visible-card-art-eagerly.md)
-  before changing card image loading priority or preconnects.
+- **Product scope:** `docs/catalog.yaml`.
+- **Components, stores, generated types or imports:** `docs/architecture-constraints.md`.
+- **Routes, state ownership, navigation or transports:** `docs/architecture.md`, and
+  `docs/frontend-routes.md` for the route and store map.
+- **Prompts:** [ADR-006](docs/adr/006-family-owned-prompt-controls.md). Keep request
+  rules and drafts in the family; prove shared lifetime changes through central
+  expiry, source, rejection and publication tests.
+- **The engine, its worker, the release manifest or the parity gate** (`browser-engine/`,
+  `src/engine/worker/`): `browser-engine/README.md`.
+- **Starting servers, worktrees, seeding decks:**
+  [local iteration](docs/local-iteration.md#select-and-start); sharing a preview:
+  [remote feedback](docs/local-iteration.md#remote-browser-feedback). Changes spanning
+  this repo and its Leyline submodule: [coupled fixes](docs/local-iteration.md#coupled-leyline-fixes).
+- **Stories, interaction checks or visual coverage:** `docs/storybook.md`.
+- **Browser tests:** `e2e/AGENTS.md` and `docs/e2e-selectors.md`; scripted debug-bridge
+  tests: `src/engine/debug/gre-debug-bridge.ts`.
+- **Autonomous gameplay or puzzle candidates:** `tools/browser-driver/AGENTS.md`.
+- **Workflows, proof selection or publication:** `docs/ci.md`.
+- **Reviewing a change:** `REVIEW.md` (what blocks a merge, what not to report). Authors
+  self-review against it before opening the pull request; Andon then posts one thread
+  per finding as `andon-review[bot]` and the check `andon / review`.
+- **Tracking, replay or privacy:** `docs/analytics.md`.
+- **One area each:** `docs/seo.md` (public HTML, metadata), `docs/challenges.md`,
+  `docs/card-images.md`, `docs/release-notes.md` (daily notes, What's new),
+  [ADR-005](docs/adr/005-load-visible-card-art-eagerly.md) (card image priority).
 
 ## Delivery authority
 
@@ -72,36 +59,9 @@ bun run runtime:check
 bun run server:parity
 ```
 
-UI changes require visual verification at the affected viewport. Use
-`bun run product:smoke` for product-path coverage. Record acceptance evidence
-with a desktop browser by default. Mobile and tablet checks are on demand only.
-Story `play` checks run in the UI CI job; run them locally after changing a story
-or its component (`docs/storybook.md`). The Chromatic workflow posts a visual
-build on each PR that touches the catalogue.
-Inspect Chromatic diffs against the PR scope and rendered UI. Fix unintended
-regressions and continue when changes are expected. Escalate only when you cannot
-confidently judge a visual change. Pending Chromatic UI Tests or UI Review
-approval alone does not block PR completion; rendering errors still require a fix.
-The legacy `challenge:video` command hardcodes iPhone; use it only for an
-explicitly requested mobile recording. Work on a feature branch
-and merge through a PR; keep `main` releasable.
-
-## PR evidence
-
-Attach a useful desktop screenshot or short video when it shows a
-player-visible result that the diff and CI cannot show. Use an authored local
-scenario with synthetic account and deck data. Inspect the media before upload;
-attach only media free of customer identifiers, credentials, private hostnames,
-and internal diagnostics. Enable **Hide card art** before capturing game-board
-media.
-
-Present screenshots in a two-column table: a short description of the state and
-visible result on the left, the screenshot on the right. Use **Before** and
-**After** rows when comparison clarifies the change, with the same scenario and
-viewport. Otherwise show only new states, one annotated row per screenshot.
-
-Keep original customer submissions, production replays, and logs in the private
-issue. A locally recreated report scenario that meets the checks above may
-appear in both the private issue and the public PR. Attach media with
-`gh pr create --attach` or `gh pr edit --attach`; an attachment is optional when
-tests and the diff already explain the outcome.
+UI changes require visual verification at the affected viewport, on desktop
+unless mobile or tablet is asked for; `bun run product:smoke` covers the product
+path. After changing a story or its component, run its `play` checks and judge
+its Chromatic diffs ([storybook.md](docs/storybook.md#visual-review-with-chromatic)).
+Work on a feature branch and merge through a PR; keep `main` releasable. Media in
+a pull request follows [PR evidence](CONTRIBUTING.md#pr-evidence).
