@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { gunzipSync } from 'node:zlib'
+import { brotliDecompressSync, gunzipSync } from 'node:zlib'
 
 import protobuf from 'protobufjs'
 
@@ -40,8 +40,11 @@ const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest(
 
 function catalogFile(dir: string, name: string, expected: string): Uint8Array {
   let bytes: Uint8Array = readFileSync(path.join(dir, name))
+  // After a release build the catalog manifest names the release's brotli files.
   if (name.endsWith('.gz')) {
     bytes = gunzipSync(bytes)
+  } else if (name.endsWith('.br')) {
+    bytes = brotliDecompressSync(bytes)
   }
   if (sha256(bytes) !== expected) {
     throw new Error(`Catalog checksum mismatch: ${name}`)
