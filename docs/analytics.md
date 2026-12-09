@@ -158,8 +158,10 @@ reports tag `command_deadline` and `downloaded_bytes`. A launch that a browser
 without the engine's features never starts ends its attempt with `failed` and
 `reason=unsupported`, so it does not read as a player who left. A recovery whose replay cannot continue the saved match,
 without an engine failure, fails with operation `recovery`, kind `replay-error`
-and `recovery_reason`: `decision-differs` (the replayed decision or state is not
-the saved one), `decision-request-missing` (the journal lacks the request the
+and `recovery_reason`: `decision-differs` (the replayed decision is not the saved
+one), `resync-differs` (the replay's resync lacks full state, or its state id does
+not follow the saved match's), `state-differs` (the replayed board is not the saved
+one), `decision-request-missing` (the journal lacks the request the
 last saved answer replied to), `replayed-match-closed`, or `other`. The
 `game-recovery` `failed` event carries the same value as `reason`, and error
 reports tag it as `failure_recovery_reason`.
