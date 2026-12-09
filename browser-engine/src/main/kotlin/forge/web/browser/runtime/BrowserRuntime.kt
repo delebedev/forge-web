@@ -133,9 +133,11 @@ object BrowserRuntime {
     /**
      * Writes one archive entry. TeaVM's in-memory file grows to 1.5 times the size a write needs, so a file
      * written in pieces ends up to half again its size; sized to two thirds of a known [size] first, it ends at
-     * exactly [size]. On the JVM the early length is overwritten.
+     * exactly [size]. On the JVM the early length is overwritten. TeaVM's RandomAccessFile opens only an
+     * existing file, so the file is created first.
      */
     private fun writeEntry(target: File, size: Long, input: InputStream) {
+        target.outputStream().close()
         RandomAccessFile(target, "rw").use { file ->
             if (size > 0) {
                 file.setLength((size * 2 + 2) / 3)
