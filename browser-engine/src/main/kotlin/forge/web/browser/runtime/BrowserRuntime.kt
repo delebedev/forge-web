@@ -136,7 +136,11 @@ object BrowserRuntime {
      * exactly [size]. On the JVM the early length is overwritten. TeaVM's RandomAccessFile opens only an
      * existing file, so the file is created first.
      */
-    private fun writeEntry(target: File, size: Long, input: InputStream) {
+    private fun writeEntry(
+        target: File,
+        size: Long,
+        input: InputStream,
+    ) {
         target.outputStream().close()
         RandomAccessFile(target, "rw").use { file ->
             if (size > 0) {
