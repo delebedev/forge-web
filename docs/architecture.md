@@ -63,7 +63,7 @@ graph TB
     upload admission and routes. Storage imports nothing from the HTTP layer.
   - Feature modules at the root: decks, course records, puzzles, roadmap and card images.
   - `test/`: shared test support and fixtures.
-- `browser-engine/` is one Java 17 Gradle build. Its `forge.web.browser.cards` package owns the card presentation DTOs, Forge projection and Web decklist rules used by the browser worker and its card index build.
+- `browser-engine/` is one Gradle build. Its `forge.web.browser.cards` package owns the card presentation DTOs, Forge projection and Web decklist rules used by the browser worker and its card index build.
 - The browser reads cards from the static card index in the
   browser release (`shared/cards/card-index.ts`). `browser-engine`'s
   `cardIndex` task projects every card with that package, adds Commander

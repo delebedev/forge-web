@@ -61,7 +61,7 @@ verification remain deployment responsibilities. Their operating procedure is
 owned by the deployment runbook.
 
 Full-breadth Web CI runs all Bun unit tests, Python script tests, native Node
-checks, server tests, Java 17 browser-engine tests,
+checks, server tests, browser-engine JVM tests,
 SEO and distribution checks. Product and local gameplay journeys
 run in parallel lanes. They cover login, deck import and editing, match setup,
 challenges, catalog mechanics, priority and recovery. Login,
@@ -70,7 +70,7 @@ isolated product server and Vite instance. Each test gets a fresh browser
 context; gameplay tests retire their local workers. Catalog checks retain their
 catalog-only configuration.
 
-Browser Local combines the validated Java 17 assets with the UI job's tested
+Browser Local combines the validated browser runtime assets with the UI job's tested
 frontend distribution for the generated
 saved-puzzle read/play/rating journey and one bundled combat puzzle, on Wasm,
 the only engine runtime. The complete bundled challenge
@@ -160,7 +160,7 @@ breadth of each browser suite; the breadth applies to the runtime lanes, which a
 request runs with `ci:extended`. Docs, styles, stories, unit tests, release-notes
 tooling, CODEOWNERS and workflows other than Web CI run only the UI and
 script checks. Any other change runs the source checks, the Bun server build and
-the Java 17 browser build. Frontend source, browser-engine changes, listed specs
+the browser runtime build. Frontend source, browser-engine changes, listed specs
 and Leyline pin updates run representative proof in every suite. Server changes
 run the product suite in full and representative GRE and catalog proof. Main and
 manual runs retain the complete product, catalog and GRE suites. Browser Local
@@ -243,7 +243,7 @@ The server builder validates and packages the compiled Bun server and
 cross-compiles the linux-arm64 release binary. It needs neither Java nor Forge,
 so it checks out Leyline without its nested submodules.
 The browser runtime builder prepares pinned Forge dependencies, then builds
-Leyline once for Java 17, compiles the Wasm module (`wasmModule`, about 2–4
+Leyline once, compiles the Wasm module (`wasmModule`, about 2–4
 minutes; it ends with the license inventory check `wasmLicenses`, see
 `browser-engine/README.md`) and packages the Browser Local distribution; the release build always fails
 without the Wasm module, and `--require-wasm` also refuses a
@@ -254,9 +254,9 @@ time, so runtime lanes start as soon as the artifact is sealed. After the checks
 that job runs the Wasm parity gate (`wasmParity`, see `browser-engine/README.md`)
 on Node 26, against a module compiled from the same tree (usually from the
 Gradle cache); on pull requests only with the `ci:extended` label. The gate's negative control needs a second module compile and
-stays a manual check. The required gate waits for both jobs. Gradle itself runs on Java 21.
-Gradle caches task outputs using its tracked input fingerprints. Browser tests use the same
-pruning setting as the shipped distribution. Configuration
+stays a manual check. The required gate waits for both jobs. Gradle and the engine build run on Java 21.
+Gradle caches task outputs using its tracked input fingerprints. Every browser-engine class path,
+tests included, leaves out the libraries the shipped engine never reaches. Configuration
 caching is enabled.
 CI uses the compiler inside the Gradle process and stops Gradle after assembly.
 `gradle/actions/setup-gradle` restores Gradle caches in both Java jobs. Only
@@ -281,7 +281,7 @@ preserve launcher permissions. Product/GRE jobs launch the server binary directl
 with isolated suite state, without Java, Gradle or Kotlin daemons.
 The product built-page checks reuse the tested UI bundle instead of rebuilding.
 
-Product browser tests wait for the Java 17 artifact but not for its JVM checks.
+Product browser tests wait for the browser runtime artifact but not for its JVM checks.
 The source and builder jobs run independently; failed source checks prevent all
 engine-backed browser work. Conservative path classification stays in place.
 
@@ -289,7 +289,7 @@ engine-backed browser work. Conservative path classification stays in place.
 | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Formatting, lint, types, reducers, stores, prompt rules, bootstrap helpers               | UI deterministic checks                                                            |
 | HTTP contracts, persistence, product composition, packaging                              | Bun server tests, parity suite on the compiled binary                              |
-| Java 17 engine adapter and shipped dependency graph                                      | Java 17 tests with browser pruning                                                 |
+| JVM engine adapter and shipped dependency graph                                          | browser-engine JVM tests on the pruned class path                                  |
 | Authored replacement descriptor, pointer input and retirement                            | Vite-only transport integration; no engine or real login                           |
 | Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry | Product browser lane (pull requests without `ci:extended`: the smoke lane)         |
 | Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE browser lane                                                                   |

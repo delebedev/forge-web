@@ -8,7 +8,7 @@ forge-web:wasm	GPL-3.0-only	This repository. Stand-ins for two Forge classes (FM
 forge-web:wasm-shim	GPL-3.0-only AND Apache-2.0	This repository. Class-library files derived from TeaVM keep TeaVM's Apache-2.0 headers.
 forge-web:wasm-unsafe	GPL-3.0-only	This repository: an empty sun.misc.Unsafe.
 openjdk:sources	GPL-2.0-only WITH Classpath-exception-2.0	TimSort and ComparableTimSort from OpenJDK 17. The Random.nextInt(int) body the shim patches into TeaVM's Random counts under org.teavm:teavm-classlib's classes. See browser-engine/src/wasmShim/java/forge/web/wasm/shim/openjdk/NOTICE.md.
-openjdk:java.base	GPL-2.0-only WITH Classpath-exception-2.0	JDK classes TeaVM's class library lacks (java.time's Clock, Instant, ZoneId and their supertypes), compiled from the build's JDK 17.
+openjdk:java.base	GPL-2.0-only WITH Classpath-exception-2.0	JDK classes TeaVM's class library lacks (java.time's Clock, Instant, ZoneId and their supertypes), compiled from the build's JDK 21.
 leyline:engine	GPL-3.0	Leyline, which states GPL-3.0 without "only" or "or later". See leyline/LICENSE and leyline/NOTICE.
 leyline:domain	GPL-3.0	Leyline.
 leyline:gre-proto	GPL-3.0	Leyline's classes generated from MtgaProto's protocol definitions; upstream MtgaProto specifies no license (see NOTICE).

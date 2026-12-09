@@ -83,7 +83,7 @@ test('runtime jobs run three product shards, catalog and six single-worker GRE s
     })),
   ])
   const verify = runtime.steps.find((step) => step.name === 'Verify tested distributions').run
-  for (const variant of ['server', 'frontend', 'browser-17']) {
+  for (const variant of ['server', 'frontend', 'browser']) {
     assert.match(verify, new RegExp(`verify ${variant}`))
   }
   assert.doesNotMatch(verify, /matrix.lane/)
@@ -315,13 +315,10 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
   assert.match(scripts['release:build'], /^bun run browser:inputs && bun run engine:wasm && /)
   assert.match(scripts['release:build'], /build-browser-release\.mjs --require-wasm/)
-  assert.match(scripts['engine:wasm'], /gradlew -p browser-engine wasmModule /)
+  assert.match(scripts['engine:wasm'], /gradlew -p browser-engine wasmModule$/)
   const checks = workflow.jobs['browser-runtime-test']
   const run = checks.steps.find((step) => step.name === 'Check browser runtime').run
   assert.match(run, /gradlew -p browser-engine check /)
-  // Browser tests use the shipped distribution's pruned classpath.
-  assert.match(run, /-PbrowserPrune=true/)
-  assert.match(build, /-PbrowserPrune=true/)
   assert.ok(!workflow.jobs.runtime.needs.includes('browser-runtime-test'))
   assert.ok(workflow.jobs.gate.needs.includes('browser-runtime-test'))
   assert.ok(workflow.jobs.report.needs.includes('browser-runtime-test'))
@@ -343,7 +340,6 @@ test('the Wasm parity gate runs beside the runtime lanes and gates the run', () 
   const gate = steps.findIndex((step) => step.name === 'Wasm parity gate')
   // The gate reads the indexed catalog, as the release does.
   assert.match(steps[gate].run, /gradlew -p browser-engine catalogIndex wasmParity /)
-  assert.match(steps[gate].run, /-PbrowserPrune=true/)
   // The module needs a Node that validates WasmGC with exnref, on the PATH before the first Gradle daemon starts.
   const nodes = steps.filter((step) => step.uses === 'actions/setup-node@v4')
   assert.deepEqual(

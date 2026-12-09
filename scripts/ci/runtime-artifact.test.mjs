@@ -30,7 +30,7 @@ test('downloaded runtime must match the tree, variant, attempt and every file', 
     // Failed-job reruns can use a successful artifact from the same run and tree.
     verify(sealed, receipt(root, directory, 'server', { ...producer, GITHUB_RUN_ATTEMPT: '2' }))
     for (const patch of [
-      { variant: 'browser-17' },
+      { variant: 'browser' },
       { tree: 'other' },
       { leyline: 'other' },
       { run: '43' },

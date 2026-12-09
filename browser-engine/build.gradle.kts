@@ -13,7 +13,7 @@ repositories {
     mavenCentral()
 }
 
-kotlin { jvmToolchain(17) }
+kotlin { jvmToolchain(21) }
 
 /** Libraries the browser engine never reaches. Browser Local runs only matches, Limited and puzzles. */
 fun Configuration.pruneForBrowser() {
@@ -40,9 +40,8 @@ fun Configuration.pruneForBrowser() {
     exclude(group = "org.checkerframework", module = "checker-qual")
 }
 
-if (providers.gradleProperty("browserPrune").orElse("false").get().toBoolean()) {
-    configurations.configureEach { pruneForBrowser() }
-}
+// Every class path, tests and build-time indexes included, is the shipped engine's.
+configurations.configureEach { pruneForBrowser() }
 
 dependencies {
     implementation("leyline:engine:0")
@@ -62,7 +61,6 @@ tasks.register<JavaExec>("catalogIndex") {
     dependsOn(tasks.classes)
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("forge.web.browser.catalog.BrowserCatalogIndex")
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
     args(repository.dir("public/browser-engine/catalog").asFile.absolutePath)
     maxHeapSize = "512m"
 }
@@ -71,7 +69,6 @@ tasks.register<JavaExec>("cardIndex") {
     dependsOn(tasks.classes)
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("forge.web.browser.catalog.BrowserCardIndex")
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
     args(repository.dir("public/browser-engine/catalog").asFile.absolutePath)
     maxHeapSize = "1g"
 }
@@ -87,7 +84,6 @@ tasks.register<JavaExec>("cardIndex") {
 val teavmCompiler: Configuration by configurations.creating
 val wasmProgram: Configuration by configurations.creating {
     extendsFrom(configurations.runtimeClasspath.get())
-    pruneForBrowser()
 }
 
 dependencies {
@@ -113,8 +109,6 @@ val wasmBuild: SourceSet by sourceSets.creating {
 tasks.named<JavaCompile>(wasmUnsafe.compileJavaTaskName) {
     // A class in a JDK module compiles with --patch-module, which --release forbids.
     options.release.set(null as Int?)
-    sourceCompatibility = "17"
-    targetCompatibility = "17"
     options.compilerArgs.addAll(listOf("--patch-module", "jdk.unsupported=${wasmUnsafe.java.srcDirs.single()}"))
 }
 
