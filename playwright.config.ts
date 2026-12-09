@@ -300,8 +300,9 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
       navigationTimeout: 60_000,
       viewport: { width: 1280, height: 800 },
       colorScheme: 'dark',
-      // A trace would hold every engine object body (about 100 MB) and take minutes to write.
-      screenshot: 'only-on-failure',
+      // A trace would hold every engine object body (about 100 MB) and take minutes to write, and
+      // the spec keeps its own failure screenshot with card art masked.
+      screenshot: 'off',
     },
     projects: [{ name: 'chromium', use: { browserName: 'chromium', channel: 'chromium' } }],
   }),

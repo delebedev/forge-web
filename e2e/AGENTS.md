@@ -9,6 +9,7 @@ For gameplay action completion, read the module headers in [gre-actions.ts](supp
 - `match/` — GRE gameplay and match-route specs.
 - `engine/` — browser-engine and catalog specs.
 - `product/` — account, deck, course, challenge, replay and screenshot journeys.
+- `production/` — the smoke Publish Forge Web plays against the deployed site, and its release-object checks (dedicated `production` config).
 - `support/` — shared helpers and their unit tests.
 - `fixtures/` — puzzles and other scenario inputs.
 - `server-parity/` — the HTTP contract suite against the product server.

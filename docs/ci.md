@@ -59,9 +59,10 @@ to Web CI.
 After publishing and recording a release, Publish Forge Web plays the production smoke
 (`e2e/production/production-smoke.spec.ts`) against https://forgeweb.app through its public
 edge, as players reach it. In desktop Chromium it downloads the engine's startup objects from
-the release manifest and checks each one as the loader would: HTTP 200, and a body that,
-after the browser's content decoding, has the manifest's size and SHA-256 (a `.br` object
-must arrive decoded, a `.gz` one stored or inflated). It then starts a guest game against
+the release manifest and checks each one with the loader's own rule (`bodyForm`): HTTP 200,
+and a body that, after the browser's content decoding, is a form of the object the loader
+accepts; a brotli object that arrives as its stored bytes names the missing
+`Content-Encoding: br`. It then starts a guest game against
 the AI with a ready-made 60-card deck, waits for the opening hand, keeps it and passes
 priority once, and fails unless the board changes. Failures name their stage:
 `[release objects]`, `[engine start]` or `[board]`. Only network failures are retried, once.

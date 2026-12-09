@@ -11,13 +11,13 @@
  * `board`. Only network failures are retried, once.
  */
 import { expect, test, type Page } from '@playwright/test'
+import type { BrowserReleaseAsset } from '../../src/engine/worker/browser-release'
 import {
   objectProblem,
   startupObjects,
   TRANSIENT_STATUSES,
   type ObservedObject,
   type ReleaseManifest,
-  type ReleaseObject,
 } from './release-objects'
 
 const START_TIMEOUT_MS = 150_000
@@ -61,19 +61,47 @@ async function isolate(page: Page, reports: string[], objectLog: string[]): Prom
   })
 }
 
+/** Loads a page, once more after a network error or an edge or gateway status. */
 async function open(page: Page, path: string): Promise<void> {
-  try {
-    await page.goto(path)
-  } catch (error) {
+  const response = await page.goto(path).catch((error: unknown) => {
     if (!/net::ERR_/.test(String(error))) {
       throw error
     }
+    return null
+  })
+  if (!response || TRANSIENT_STATUSES.includes(response.status())) {
     await page.goto(path)
   }
 }
 
+/** Reads the release manifest past any cache, once more after a transient failure. */
+type ReleaseAnswer = (ReleaseManifest & { status?: undefined }) | { status: number }
+
+async function readRelease(page: Page): Promise<ReleaseAnswer> {
+  return page.evaluate(async (transient) => {
+    async function read(retry: boolean): Promise<ReleaseAnswer> {
+      try {
+        const response = await fetch('/browser-engine/release.json', { cache: 'no-store' })
+        if (retry && transient.includes(response.status)) {
+          return read(false)
+        }
+        return response.ok ? response.json() : { status: response.status }
+      } catch (error) {
+        if (retry) {
+          return read(false)
+        }
+        throw error
+      }
+    }
+    return read(true)
+  }, TRANSIENT_STATUSES)
+}
+
 /** Downloads each object in the page, as the loader does, and reports what the browser got. */
-async function observeObjects(page: Page, objects: ReleaseObject[]): Promise<ObservedObject[]> {
+async function observeObjects(
+  page: Page,
+  objects: BrowserReleaseAsset[],
+): Promise<ObservedObject[]> {
   return page.evaluate(
     async ({ urls, transient }) => {
       const hex = (buffer: ArrayBuffer) =>
@@ -137,11 +165,8 @@ test('a guest starts a real game against the AI and the engine answers', async (
 
   await stage('release objects', async () => {
     await open(page, '/play/game?traffic=smoke')
-    const release = (await page.evaluate(async () => {
-      const response = await fetch('/browser-engine/release.json', { cache: 'no-store' })
-      return response.ok ? response.json() : { status: response.status }
-    })) as ReleaseManifest & { status?: number }
-    if (release.status) {
+    const release = await readRelease(page)
+    if (release.status !== undefined) {
       fail('release objects', `release.json answered HTTP ${release.status}`)
     }
     const expected = process.env['FORGE_WEB_EXPECT_RELEASE']
@@ -151,7 +176,7 @@ test('a guest starts a real game against the AI and the engine answers', async (
         `release.json is ${release.frontendCommit ?? 'unversioned'}, expected ${expected}`,
       )
     }
-    let objects: ReleaseObject[] = []
+    let objects: BrowserReleaseAsset[] = []
     try {
       objects = startupObjects(release)
     } catch (error) {
@@ -240,6 +265,13 @@ test('a guest starts a real game against the AI and the engine answers', async (
     )
     console.log(`passed priority once: ${before} -> ${await boardState(page)}`)
   })
+})
 
-  await page.screenshot({ path: testInfo.outputPath('board.png') })
+// Card art stays out of uploaded media: only a masked screenshot of a failed run is kept.
+test.afterEach(async ({ page }, testInfo) => {
+  if (testInfo.status !== testInfo.expectedStatus) {
+    await page
+      .screenshot({ path: testInfo.outputPath('failure.png'), mask: [page.locator('img')] })
+      .catch(() => undefined)
+  }
 })

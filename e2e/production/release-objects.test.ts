@@ -21,24 +21,19 @@ describe('objectProblem', () => {
     ).toBeNull()
   })
 
-  test('a .br object passes only when the browser decoded it', () => {
-    expect(
-      objectProblem(br, { ...ok, contentEncoding: 'br', bytes: 40, sha256: 'content' }),
-    ).toBeNull()
+  test('a .br object served as stored bytes names the missing header', () => {
     expect(objectProblem(br, { ...ok, bytes: 10, sha256: 'stored' })).toContain(
       'without Content-Encoding: br',
     )
   })
 
-  test('a wrong body names both hashes it was checked against', () => {
-    const problem = objectProblem(gz, { ...ok, bytes: 10, sha256: 'other' })
-    expect(problem).toContain('sha256 stored or contentSha256 content')
-    expect(
-      objectProblem(br, { ...ok, contentEncoding: 'br', bytes: 40, sha256: 'other' }),
-    ).toContain("decoded body does not match the manifest's contentSha256 content")
-    expect(objectProblem(plain, { ...ok, bytes: 40, sha256: 'content' })).toContain(
-      'sha256 plain (',
+  test('a body the loader would refuse names what it was checked against', () => {
+    expect(objectProblem(gz, { ...ok, bytes: 10, sha256: 'other' })).toContain(
+      'neither this body nor its stored form (10 bytes, sha256 stored) nor its content (40 bytes, sha256 content)',
     )
+    expect(
+      objectProblem(plain, { ...ok, contentEncoding: 'zstd', bytes: 40, sha256: 'content' }),
+    ).toContain('got 40 bytes, sha256 content, content-encoding zstd')
   })
 
   test('a non-200 answer names the status and URL', () => {

@@ -1,33 +1,13 @@
 /**
- * The edge contract a release's engine objects must meet for the browser loader to start a game,
- * checked against what a real browser received from the deployed site.
- *
- * The loader reads each object with `fetch`, so it sees the body after HTTP content decoding.
- * - A `.br` object must arrive with `Content-Encoding` that the browser decodes into the
- *   manifest's `contentBytes`/`contentSha256`; the stored brotli bytes mean the edge sent it
- *   without the header, and the worker refuses them.
- * - A `.gz` object may arrive as stored (`bytes`/`sha256`, the worker inflates it) or already
- *   inflated by HTTP (`contentBytes`/`contentSha256`).
- * - Any other object must arrive as stored.
+ * Checks a release's engine objects as a real browser received them from the deployed site,
+ * with the loader's own rule (`bodyForm`): the body after HTTP content decoding must be a form
+ * of the object the loader accepts. A brotli object is usable only decoded, so its stored bytes
+ * mean the edge sent it without `Content-Encoding: br`.
  */
+import type { BrowserRelease, BrowserReleaseAsset } from '../../src/engine/worker/browser-release'
+import { bodyForm } from '../../src/engine/worker/release-asset'
 
-export type ReleaseObject = {
-  path: string
-  url: string
-  bytes: number
-  sha256: string
-  contentBytes?: number
-  contentSha256?: string
-}
-
-export type ReleaseManifest = {
-  schemaVersion: number
-  releaseId: string
-  frontendCommit?: string
-  assets: ReleaseObject[]
-  startupAssets: string[]
-  runtimes?: { wasm?: { worker: string; startupAssets: string[]; module?: string } }
-}
+export type ReleaseManifest = BrowserRelease & { frontendCommit?: string }
 
 /** One object as the browser received it: status, headers, and the decoded body's size and hash. */
 export type ObservedObject = {
@@ -38,7 +18,7 @@ export type ObservedObject = {
 }
 
 /** The objects the browser loader downloads before the board: the Wasm runtime's startup set. */
-export function startupObjects(release: ReleaseManifest): ReleaseObject[] {
+export function startupObjects(release: ReleaseManifest): BrowserReleaseAsset[] {
   if (release.schemaVersion !== 2) {
     throw new Error(`release.json has schemaVersion ${release.schemaVersion}, expected 2`)
   }
@@ -61,27 +41,18 @@ function describe(observed: ObservedObject): string {
 }
 
 /** Why the loader would refuse `observed` for `asset`, or null when it accepts it. */
-export function objectProblem(asset: ReleaseObject, observed: ObservedObject): string | null {
+export function objectProblem(asset: BrowserReleaseAsset, observed: ObservedObject): string | null {
   if (observed.status !== 200) {
     return `${asset.path}: HTTP ${observed.status} from ${asset.url}`
   }
-  const stored = observed.bytes === asset.bytes && observed.sha256 === asset.sha256
-  const decoded =
-    asset.contentSha256 !== undefined &&
-    observed.bytes === asset.contentBytes &&
-    observed.sha256 === asset.contentSha256
-  if (asset.path.endsWith('.br')) {
-    if (decoded) {
-      return null
-    }
-    return stored
-      ? `${asset.path}: the edge served the stored brotli bytes without Content-Encoding: br (${describe(observed)}); the loader needs the browser to decode it`
-      : `${asset.path}: decoded body does not match the manifest's contentSha256 ${asset.contentSha256} (${describe(observed)})`
+  const form = bodyForm(asset, observed.bytes, observed.sha256)
+  if (form === 'stored' && asset.path.endsWith('.br')) {
+    return `${asset.path}: the edge served the stored brotli bytes without Content-Encoding: br (${describe(observed)}); the loader needs the browser to decode it`
   }
-  if (stored || (asset.path.endsWith('.gz') && decoded)) {
+  if (form) {
     return null
   }
-  return `${asset.path}: body does not match the manifest's sha256 ${asset.sha256}${asset.contentSha256 ? ` or contentSha256 ${asset.contentSha256}` : ''} (${describe(observed)})`
+  return `${asset.path}: the loader accepts neither this body nor its stored form (${asset.bytes} bytes, sha256 ${asset.sha256})${asset.contentSha256 ? ` nor its content (${asset.contentBytes} bytes, sha256 ${asset.contentSha256})` : ''}; got ${describe(observed)}`
 }
 
 /** Statuses worth one more try: an edge or origin that was briefly unreachable. */
