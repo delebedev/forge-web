@@ -1,90 +1,51 @@
-# Browser-local engine
+# Browser engine
 
-The signed-in product can run the pinned Forge engine in one Web Worker through
-the existing React game board. The engine is compiled ahead of time to WasmGC
-(the `wasm` runtime); see [Engine runtime](#engine-runtime).
+This directory builds the pinned Forge engine, with Leyline's protocol layer, for
+the browser: a WasmGC module compiled with TeaVM that the page runs in one Web
+Worker, the card catalog and its indexes, and the release manifest. The page's
+side (worker host, recycling, recovery) is `src/engine/worker/`; where it sits in
+the data flow is [`docs/architecture.md`](../docs/architecture.md). There is one
+runtime; a browser without WasmGC and exnref exception handling (`try_table`) is
+told to update before Play starts (`browserPreflight` in
+`src/engine/worker/browser-support.ts`).
+
 Browser-local gameplay needs no server match slot, gameplay API request, or
 WebSocket; the product shell, release assets, and card art still load over HTTP.
-
 The build contains the complete Forge card-script catalog, tokens and editions.
 Decks arrive as Forge decklists with main and sideboard entries. The catalog is
 installed once per worker and card definitions are loaded on demand. A worker
 serves at most five game starts; the next start, or the first start after a
-runtime failure, replaces it so repeated games do not accumulate indefinitely.
-A start whose deck is rejected does not count.
+runtime failure, replaces it, so repeated games do not accumulate. A start
+whose deck is rejected does not count. Current desktop Chrome is the
+qualification target; Edge is best-effort.
 
-## Integrated alpha release
+## Release manifest
 
-`bun run release:build` writes schema-2 `dist/browser-engine/release.json`.
-It maps each logical file to a content-addressed URL and generates the exact
-same-origin startup set from the worker, the Wasm module and its loader, and
-the selected catalog files. The lobby and worker consume that one manifest. Every file is
-checked for size and SHA-256 before use.
+`bun run browser:assets` writes schema-2 `public/browser-engine/release.json`, which
+`release:build` ships. It maps each logical file to a content-addressed URL and
+lists the same-origin startup set: the worker, the Wasm module and its loader,
+and the selected catalog files. The lobby and worker read only this manifest,
+and every file is checked for size and SHA-256 before use.
 
-`runtimes` names the runtime's worker script and startup set:
+`runtimes.wasm` names the worker script and startup set:
 `{ "wasm": { "worker": "web/engine-wasm-worker.js", "startupAssets": [...],
 "module": "wasm/engine-wasm.wasm.gz", "loader": "wasm/engine-wasm-runtime.js" } }`;
-the top-level `startupAssets` is the same set. The module and its loader script
-come from `browser-engine/build/wasm/`, as the same build compiled them, and
-the build fails without them. A malformed or unknown
-`runtimes` entry is ignored; a manifest without a `wasm` entry fails the start
+the top-level `startupAssets` is the same set. The module and its loader come
+from `browser-engine/build/wasm/`, as the same build compiled them, and the
+build fails without them. A manifest without a `wasm` entry fails the start
 with a retryable error.
 
-On supported browsers, the signed-in play lobby downloads the selected
-runtime's startup set at bounded concurrency. Save-Data suppresses automatic warmup. Failures remain non-fatal and Play retries through ordinary
-HTTP caching.
-Reloading or leaving a game ends it.
+On supported browsers the signed-in play lobby downloads the startup set at
+bounded concurrency. Save-Data suppresses this warmup; its failures are
+non-fatal and Play retries through ordinary HTTP caching.
 
-All play runs in the browser engine; there is no server engine to fall back to.
-A browser that cannot run the engine is told to update before Play starts;
-a failed engine startup shows a retryable error. Roll
-back by atomically restoring the preceding application root.
+Hosting: revalidate HTML and `release.json`; serve `/browser-engine/objects/` as
+public, long-lived, immutable content, and `.wasm` as `application/wasm`. Keep
+the objects of the current and the previous manifest, so stale tabs work
+through one deployment. Roll back by atomically restoring the preceding
+application root.
 
-Current desktop Chrome is the qualification target. Edge remains best-effort
-until its full qualification matrix has been run.
-
-## Engine runtime
-
-Every browser runs the engine on Wasm (`selectEngineRuntime` in
-`src/engine/worker/browser-runtime.ts`). Before Play starts, the page validates a
-probe module using WasmGC and exnref exception handling (`try_table`); a browser
-that fails it sees an "update your browser" screen and sends
-`engine-unsupported` (`docs/analytics.md`). Phones and tablets run the same
-engine as desktops. Telemetry still reports the device class (`device_class`,
-`desktop` or `mobile`): `navigator.userAgentData.mobile`, an Android, iPhone,
-iPad or iPod user agent, or more than one touch point with a Macintosh user
-agent (iPadOS) or a coarse primary pointer (an Android tablet asking for
-desktop sites) marks a phone or tablet. A touch laptop keeps a fine primary
-pointer and stays a desktop.
-
-Earlier releases let a tab or device choose another runtime through the
-`forgeweb:engine-runtime` key and kept a rollout bucket in
-`forgeweb:engine-rollout-bucket`; the page removes both keys at start.
-
-A failed start (the worker script does not load, its manifest entry names a
-missing file, the module does not compile, or the catalog does not install)
-ends in the ordinary "Browser game stopped" flow. Retry starts a fresh worker
-and module. A failure after the game started keeps the usual recovery flow,
-which replays the game's journal into a new worker. Telemetry is described in
-`docs/analytics.md`. Startup status copy names no runtime.
-
-### Qualification
-
-The engine journeys, the Browser Local checks and the benchmark run on any
-browser through `FORGE_WEB_ENGINE_BROWSER` (`chromium`, `firefox` or `webkit`).
-A release without a `wasm` entry fails before any browser starts. For example,
-`FORGE_WEB_ENGINE_BROWSER=firefox bun run e2e engine`.
-Without `FORGE_WEB_ENGINE_BROWSER` the journeys keep running in Chrome. The
-same variable moves the Chromium suites (`auth`, `deck-import`, `forge-catalog`,
-`gre`, `product`) to that browser.
-`FORGE_WEB_ENGINE_DEVICE` (`iphone` or `ipad` in WebKit, `android` in Chromium;
-`engine:bench --device` for the benchmark) plays the engine journeys with that
-device's viewport, touch and user agent.
-Emulation proves layout and code paths, not a device's memory or speed.
-In CI the engine journeys run in Chromium only, in the `Engine` lanes (`docs/ci.md`);
-`docs/local-iteration.md` describes the benchmark.
-
-### Wasm worker contract
+## Wasm worker contract
 
 The Wasm worker is a classic Web Worker script at `web/engine-wasm-worker.js`,
 compiled from `src/engine/worker/wasm-worker/engine-worker.ts` and what it
@@ -148,8 +109,17 @@ typed from:
   timed out. The parity gate fails a game that holds the event loop for more
   than 10 s.
   `failure-diagnostic` must answer within 1 s or is recorded as timed out.
+- A failed start, its one automatic restart and the recovery of a running game
+  are the page's (`docs/architecture.md`, telemetry in `docs/analytics.md`).
+  Before retiring a failed worker, the host asks for `failure-diagnostic`; the
+  snapshot (receive phase and elapsed time, read without the match lock), or
+  "unavailable" or "timed out" from a runtime that does not answer, travels
+  only with a failure report and the replay journal.
+- Worker recycling limits what accumulates between games; it is not a hard cap
+  on the tab's memory. The engine has no offline guarantee or multiplayer
+  authority.
 
-### Wasm module interface
+## Wasm module interface
 
 The `wasm` runtime ships two files: `engine-wasm.wasm` (served as
 `engine-wasm.wasm.gz`, so the worker decompresses it after the size and SHA-256
@@ -255,17 +225,13 @@ with `./leyline/gradlew -p browser-engine check`.
 | `forge.web.browser.limited` | Draft, sealed and print sheets                                |
 | `forge.web.browser.catalog` | Build-time catalog and card index generators                  |
 
-Revalidate HTML and `release.json`. Serve `/browser-engine/objects/` as public,
-long-lived, immutable content. Retain objects from the current and immediately previous manifest so stale tabs
-remain usable through one deployment. Serve `.wasm` as `application/wasm`.
-
 Generated catalog and module files are ignored by Git. Every class path of this
 build, tests included, leaves out server and database dependencies, Forge
 persistence and download helpers, and compile-time annotations
 (`pruneForBrowser` in `build.gradle.kts`), without removing card rules. The JVM build of `BrowserRuntime` stays: the parity gate
 records every game on it.
 
-### Wasm build
+### Module build and parity gate
 
 ```sh
 bun run engine:wasm                          # build/wasm/: module, gzip copy, loader
@@ -371,28 +337,3 @@ under a seeded Forge random generator, so a recycled or reloaded worker resumes
 it with the same packs, bot picks and bot decks. The catalog carries draft
 rankings for the offered sets. Boosters build each edition's print sheets on
 demand instead of loading every card script.
-
-`node scripts/dev/limited-timing.mjs --runs 3` times a full FDN draft, its bot decks
-and a sealed pool on cold workers in desktop Chrome after `bun run browser:assets`.
-
-## Boundaries
-
-The engine validates decklist size and sections, retires unresponsive workers,
-and lets a player download a local diagnostic report after a failure.
-
-Refreshing ends the current game. The engine has no saved-match recovery,
-offline guarantee or multiplayer authority. Worker recycling limits accumulation
-between games but is not a hard tab-memory cap. Only current desktop Chrome is
-qualified.
-
-## Failure diagnostics
-
-The host retains bounded command correlation and the latest output IDs locally.
-Terminal worker failures call the module's synchronous `failureDiagnostic()`
-outside the command queue before retirement, with a one-second host deadline.
-It reads explicit receive phase and elapsed time without acquiring the match
-lock. The snapshot travels only with a
-failure report and authenticated replay journal. An unresponsive runtime
-preserves host context with an explicit unavailable/timed-out result. The probe
-uses the runtime's phase markers. No polling or normal diagnostic logs
-are added.

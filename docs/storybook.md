@@ -94,8 +94,11 @@ Storybook build emits dependency statistics for that option. Visual differences
 do not fail the workflow; rendering errors still fail, and the workflow
 annotates each errored story by name. Builds on `main`
 automatically accept changes to keep the baseline current after merge. PR branch
-changes remain available for agent review under the completion policy in
-`AGENTS.md`.
+changes stay open for review: inspect each diff against the pull request's
+scope and the rendered UI, fix unintended regressions, and continue when a
+change is expected. Escalate only a visual change you cannot judge. A pending
+UI Tests or UI Review approval alone does not block a pull request; a rendering
+error does.
 
 Keep component interaction checks in story `play` functions, visual baselines
 in Chromatic, and engine-backed product journeys in Playwright. Each check has

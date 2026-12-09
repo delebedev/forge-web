@@ -194,9 +194,13 @@ starts: a cold `attempt`, and recovery's `retry` and `game-recovery`
 context.
 
 `engine-runtime-selected` is sent as each engine worker starts. It carries
-`engine_runtime` and `device_class` (`desktop` or `mobile`, a phone or tablet
-by the rule in `browser-engine/README.md`), with the attempt context when a game
-was starting. Earlier releases also sent `reason` and `wasm_share`, and
+`engine_runtime` and `device_class`, with the attempt context when a game
+was starting. Phones and tablets run the same engine as desktops; `device_class`
+only splits them (`desktopBrowser` in `src/engine/worker/browser-runtime.ts`):
+`mobile` for `navigator.userAgentData.mobile`, an Android, iPhone, iPad or iPod
+user agent, or more than one touch point with a Macintosh user agent (iPadOS) or
+a coarse primary pointer (an Android tablet asking for desktop sites); otherwise
+`desktop`, including a touch laptop, whose primary pointer is fine. Earlier releases also sent `reason` and `wasm_share`, and
 `engine-runtime-fallback` when a Wasm start moved to the other runtime.
 
 `engine-unsupported` is sent once per page when a browser that cannot run the
@@ -254,7 +258,7 @@ zero count in the current release.
 | `format-select`             | Remove                           | Format remains on `game-start` and `deck-saved`                                         | Which formats produce saved decks and launched games?    |
 | `game-start`                | Keep                             | `GameAnalytics.gameStarted` after match creation                                        | Which player matches launch?                             |
 | `game-start-failed`         | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                         | Why does local startup fail?                             |
-| `engine-runtime-selected`   | New                              | `BrowserEngine` per new worker, reported by `GreSession`, limited and puzzle validation | Which device class starts each worker?                   |
+| `engine-runtime-selected`   | New                              | `BrowserEngine` per new worker, reported by `greSession`, limited and puzzle validation | Which device class starts each worker?                   |
 | `engine-unsupported`        | New                              | `GameSetupRoute`, `GrePlay` or an engine start when the browser cannot run the engine   | How many players need a newer browser?                   |
 | `game-complete`             | Keep                             | `GameAnalytics.gameEnded` on terminal state                                             | Which player matches finish, and how?                    |
 | `game-concede`, `game-left` | Remove                           | Local lifecycle reports explicit leave                                                  | Where do players leave active matches?                   |

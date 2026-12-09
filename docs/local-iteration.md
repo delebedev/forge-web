@@ -41,7 +41,8 @@ browser release from Vite.
 
 ### Start
 
-The backend serves product APIs and catalog data. It does not run games. `bun run server` runs
+The backend serves product APIs and card image lookups; it serves no card data and runs
+no games. `bun run server` runs
 `server/main.ts` from source; `bun run server:build` compiles the binary that releases ship.
 Start these in durable terminals or a process supervisor:
 
@@ -103,6 +104,20 @@ and tested candidate, then run the affected Web checks on that final pin. Do not
 publish an intermediate local merge SHA or change repository merge settings to
 preserve it.
 
+## Engine journeys in other browsers
+
+`bun run e2e engine` plays the engine journeys in Chrome. `FORGE_WEB_ENGINE_BROWSER`
+(`chromium`, `firefox` or `webkit`) runs them, and the Chromium suites (`auth`,
+`deck-import`, `forge-catalog`, `gre`, `product`), in another browser:
+`FORGE_WEB_ENGINE_BROWSER=firefox bun run e2e engine`. `FORGE_WEB_ENGINE_DEVICE`
+(`iphone` or `ipad` in WebKit, `android` in Chromium) plays the engine journeys with
+that device's viewport, touch and user agent. Emulation proves layout and code
+paths, not a device's memory or speed. CI runs the engine journeys in Chromium
+only (`docs/ci.md`).
+
+`node scripts/dev/limited-timing.mjs --runs 3` times a full FDN draft, its bot decks
+and a sealed pool on cold workers in desktop Chrome after `bun run browser:assets`.
+
 ## Engine benchmark
 
 `bun run engine:bench --browser chromium --runs 3 --output bench.json`
@@ -110,7 +125,7 @@ plays the same seeded Constructed mirror match from the lobby to its result,
 once per run, with the copilot choosing every decision. It needs the engine
 assets (`bun run browser:assets`) and starts its own product server and Vite.
 `--browser` is `chromium`,
-`firefox` or `webkit`; `--seed` changes the game.
+`firefox` or `webkit`, `--device` emulates a device as above, and `--seed` changes the game.
 
 Each run uses a fresh browser profile and reports:
 
@@ -169,8 +184,8 @@ An HTTP 502 with working Tailscale usually means the local upstream stopped.
 - Connection details beside the cog exposes traffic, errors, and logs.
 - Verify pointer hit targets with actual pointer clicks. Accessibility actions
   can activate controls even when an invisible overlay intercepts mouse input.
-- Use focused tests while iterating, then `bun run check`, `bun run build`,
-  `bun run server:check`, `bun run runtime:check` and `bun run server:parity` at the merge boundary.
+- Use focused tests while iterating, then the checks under Completion in
+  [AGENTS.md](../AGENTS.md#completion) at the merge boundary.
 
 Managed Playwright commands accept `FORGE_WEB_PLAYWRIGHT_FRONTEND_PORT` and
 `FORGE_WEB_PLAYWRIGHT_BACKEND_PORT` for parallel worktrees. The product suite

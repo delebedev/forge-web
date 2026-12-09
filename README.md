@@ -2,8 +2,9 @@
 
 Forge Web is a browser workbench for solo play against Forge AI, deck testing,
 puzzles, and limited practice. The pinned Leyline rules and AI run locally in
-a browser worker. A Bun product server supplies accounts, saved decks, catalog
-queries, validation, draft generation and course progress. It is an independent,
+a browser worker, which also checks decks and builds draft and sealed pools. A
+Bun product server supplies accounts, saved decks, course progress, puzzles,
+replays and card image lookups. It is an independent,
 unofficial project with no human-versus-human matchmaking.
 
 ## Quick start
@@ -59,14 +60,8 @@ production feedback forms. Report vulnerabilities using [SECURITY.md](SECURITY.m
 
 ## Verification
 
-```bash
-bun run check
-bun run build
-bun run server:check
-bun run runtime:check
-```
-
-`bun run check` includes every unit test through `bun run test`. The replay
+The checks a change runs before review are listed under Completion in
+[AGENTS.md](AGENTS.md#completion). `bun run check` includes every unit test through `bun run test`. The replay
 lifecycle file runs exactly once in a separate Bun process with
 `BUN_JSC_useConcurrentJIT=false`; its strict weak-reference assertions are unchanged.
 Bun 1.3.11 reproduces extra native-rooted collectors with concurrent JIT enabled,

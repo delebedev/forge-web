@@ -17,7 +17,7 @@ commit it ran on. No commands, pass counts or CI receipts.
 Claim and Not verified are required. Repeat Claim for each load-bearing
 guarantee. When the issue lists Done when, write one Claim per item this
 pull request finishes. Anything without a handle belongs under Not verified.
-Present player-visible media as described under "PR evidence" in AGENTS.md.
+Present player-visible media as described under "PR evidence" in CONTRIBUTING.md.
 -->
 
 - Claim:

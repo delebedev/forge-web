@@ -4,7 +4,9 @@ All gameplay runs in a browser worker through the pinned Leyline runtime.
 The product server in `server/` owns accounts, saved decks, course records,
 the frozen generated puzzle pool and its ratings, roadmap votes and replay uploads. It builds without Leyline, Forge
 or `browser-engine`, constructs no games, and exposes no card or gameplay routes.
-Unsupported browsers show a retryable error instead of switching execution hosts.
+The engine is compiled to WasmGC and has one runtime; a browser that cannot run it
+is told to update, and a failed start shows a retryable error. The worker, its
+module and the release manifest are described in `browser-engine/README.md`.
 
 ```mermaid
 graph TB
@@ -15,9 +17,9 @@ graph TB
         CHALLENGES["ChallengesView.tsx<br/><small>development puzzle launcher</small>"]
     end
 
-    subgraph "Limited Course REST"
-        DRAFT["draft-store.ts<br/><small>draft pool/deck build over REST</small>"]
-        SEALED["sealed-store.ts<br/><small>sealed pool/deck build over REST</small>"]
+    subgraph "Limited Course"
+        DRAFT["draft-store.ts<br/><small>draft commands in the worker, course saved over HTTP</small>"]
+        SEALED["sealed-store.ts<br/><small>sealed command in the worker, course saved over HTTP</small>"]
     end
 
     subgraph "Shell"
@@ -44,7 +46,7 @@ graph TB
 | `src/shared/api`, `auth`, `cards`, `ui`, `router.tsx` | HTTP contracts/client, cross-feature authentication, card utilities and visuals, generic UI, and the router store |
 | `src/shared/observability` | Analytics, error reporting, telemetry, session replay and failure snapshots |
 | `src/engine/wire`, `state`, `runtime`, `priority`, `replay` | GRE wire codec, projected state, match lifecycle, priority policy, and replay formatting |
-| `src/engine/worker` | Browser worker host: release assets, engine runtime selection and fallback, worker lifecycle, recovery and diagnostics |
+| `src/engine/worker` | Browser worker host: release assets, the worker and its command table, worker lifecycle and recycling, recovery and diagnostics |
 | `src/engine/debug`, `testing` | The GRE debug bridge, and test-only frame and prompt helpers |
 | `src/engine/generated` | Generated GRE message descriptor |
 
@@ -97,7 +99,7 @@ graph TB
   contents. Migration V9 copied existing draft and sealed courses with a pool,
   and their completed draft's bot decks, into documents without a seed.
 - `runtime/gre-launch.ts` builds GRE start payloads for constructed, puzzle, and saved-deck entries.
-- `worker/browser-match-recovery.ts` reuses the Browser Local seed and in-page journal after an active worker failure. `GreSession` permits one four-minute attempt for constructed and Commander games. Replay uses a fresh worker, on the runtime the page session now selects, and a new match identity, advances saved decisions without transporting intermediate frames, and resyncs through the existing connection handshake. Engine version, recovered board, pending choice and boundary state must match before `GreStore` installs the full state and rebound prompt. The final submitted response and all later progress are undone, with an acknowledgement before input resumes. This checks decision continuity, not complete hidden engine state. Reloads and browser crashes lose the in-page journal.
+- `worker/browser-match-recovery.ts` reuses the Browser Local seed and in-page journal after an active worker failure. `greSession` permits one four-minute attempt for constructed and Commander games. Replay uses a fresh worker and a new match identity, advances saved decisions without transporting intermediate frames, and resyncs through the existing connection handshake. Engine version, recovered board, pending choice and boundary state must match before `GreStore` installs the full state and rebound prompt. The final submitted response and all later progress are undone, with an acknowledgement before input resumes. This checks decision continuity, not complete hidden engine state. Reloads and browser crashes lose the in-page journal.
 - Browser match journals contain local decisions and frames. Players may upload
   them through the authenticated replay API. Existing operator replay reads remain available.
 - `runtime/gre-store.ts` owns frame-source attachment, state projection, actions,
@@ -127,6 +129,6 @@ graph TB
 1. Draft or sealed starts in the browser engine (`draft`, `sealed` worker commands). Each command replays the course from `{set, seed, picks, catalogVersion}` alone, so no engine state outlives a command.
 2. The course document is saved under `/api/course-records/{eventName}` after every pick, the completed draft's pool and bot decks, the submitted deck, and every game result. A save names the revision it read; a 409 reloads the saved document. A reload or another browser on the same account resumes from the document.
 3. A draft whose catalog version differs from the loaded worker cannot replay its picks; the player discards it and starts again. Courses copied from the old schema have no seed and open at deck building or games.
-4. The deck_build phase builds a deck client-side in `LimitedDeckBuilder.tsx`. `GreSession.startBrowser` launches the course's next game locally: draft opponents take the pod's bot decks in seat order, and a sealed opponent plays a copy of the player's deck. Limited games use the constructed rules runtime while retaining draft/sealed product context.
+4. The deck_build phase builds a deck client-side in `LimitedDeckBuilder.tsx`. `greSession.startBrowser` launches the course's next game locally: draft opponents take the pod's bot decks in seat order, and a sealed opponent plays a copy of the player's deck. Limited games use the constructed rules runtime while retaining draft/sealed product context.
 5. A terminal local outcome adds the win or loss to the course document. The launch names the number of games already recorded, so a repeated report saves nothing. Seven wins or three losses finish the course. This solo progression trusts the browser outcome.
 6. The next game is unavailable until the result is saved. A failed save stays visible with retry. Leaving before saving requires confirmation. Reload does not restore a live local game.
