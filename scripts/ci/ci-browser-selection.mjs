@@ -132,12 +132,11 @@ export function changedPaths(base, cwd = '.') {
     .filter(Boolean)
 }
 
-const commands = {
+export const commands = {
   product: ['product:smoke'],
   gre: ['gre'],
   catalog: ['forge-catalog:smoke'],
-  // The engine config also matches the local live telemetry check; CI runs the manifest's specs.
-  engine: ['e2e', 'engine', ...manifest.engine],
+  engine: ['e2e', 'engine'],
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -158,7 +157,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     selectors = []
   }
   console.log(`${suite} selection: ${selectors.length ? selectors.join(', ') : 'full suite'}`)
-  const args = ['run', ...commands[suite], ...selectors, ...extra]
+  // The engine config also matches the local live telemetry check; CI runs the manifest's specs.
+  const full = suite === 'engine' ? manifest.engine : []
+  const args = ['run', ...commands[suite], ...(selectors.length ? selectors : full), ...extra]
   const result = spawnSync('bun', args, { stdio: 'inherit', env: process.env })
   if (result.error) {
     throw result.error

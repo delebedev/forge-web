@@ -67,21 +67,16 @@ test('only bounded build cleanup remains cancellation resistant', () => {
   }
 })
 
-test('runtime jobs run three product shards, catalog and six single-worker GRE shards', () => {
+test('six runtime lanes run every journey through the lane plan, one worker each', () => {
   const runtime = workflow.jobs.runtime
-  assert.deepEqual(runtime.strategy.matrix.include, [
-    ...[1, 2, 3].map((shard) => ({
-      lane: `product-${shard}`,
-      suite: 'product',
-      shard: `${shard}/3`,
+  assert.deepEqual(
+    runtime.strategy.matrix.include,
+    [1, 2, 3, 4, 5, 6].map((lane) => ({
+      lane: `journeys-${lane}`,
+      suite: 'journeys',
+      shard: `${lane}/6`,
     })),
-    { lane: 'catalog', suite: 'catalog' },
-    ...[1, 2, 3, 4, 5, 6].map((shard) => ({
-      lane: `gre-${shard}`,
-      suite: 'gre',
-      shard: `${shard}/6`,
-    })),
-  ])
+  )
   const verify = runtime.steps.find((step) => step.name === 'Verify tested distributions').run
   for (const variant of ['server', 'frontend', 'browser']) {
     assert.match(verify, new RegExp(`verify ${variant}`))
@@ -93,39 +88,24 @@ test('runtime jobs run three product shards, catalog and six single-worker GRE s
     SHARD: '${{ matrix.shard }}',
     LANE: '${{ matrix.lane }}',
   })
-  assert.match(journeys.run, /--fully-parallel "--shard=\$SHARD"/)
-  assert.match(journeys.run, /--workers=1/)
-  assert.match(journeys.run, /"\$PROOF_BREADTH" "\$BASE_SHA"/)
-  assert.doesNotMatch(journeys.run, /ci-partition/)
-  assert.equal(new Set(runtime.strategy.matrix.include.map(({ lane }) => lane)).size, 10)
+  assert.match(
+    journeys.run,
+    /ci-lanes\.mjs run "\$SHARD" "\$BASE_SHA" --workers=1 --max-failures=2\n$/,
+  )
+  // Each suite's breadth reaches the lane plan; engine specs always run in full.
+  for (const suite of ['product', 'gre', 'catalog']) {
+    assert.equal(
+      runtime.env[`BREADTH_${suite.toUpperCase()}`],
+      `\${{ needs.changes.outputs.breadth-${suite} }}`,
+    )
+  }
+  assert.equal(runtime.env.FORGE_WEB_ENGINE_BROWSER, 'chromium')
+  assert.ok(!runtime.steps.some((step) => /curated-replays/.test(step.run ?? '')))
   const upload = runtime.steps.find((step) => step.name === 'Upload Playwright output')
   assert.equal(upload.with.name, 'test-results-runtime-${{ matrix.lane }}')
-  const curated = runtime.steps.find((step) => step.name === 'Run curated replay journeys')
-  assert.match(curated.run, /--max-failures=2/)
-  assert.equal(curated.if, "matrix.lane == 'product-1'")
-  // Playwright clears its output directory; the default would delete the shard's results.
-  assert.match(curated.run, /--output=test-results\/curated-replays/)
   assert.equal(runtime.strategy['fail-fast'], false)
   assert.ok(workflow.jobs.gate.needs.includes('runtime'))
-})
-
-test('engine journeys run in three shards on the runtime lane steps, only with the full matrix', () => {
-  const engine = workflow.jobs.engine
-  assert.deepEqual(
-    engine.strategy.matrix.include,
-    [1, 2, 3].map((shard) => ({ lane: `engine-${shard}`, suite: 'engine', shard: `${shard}/3` })),
-  )
-  // The same steps as the runtime lanes (a YAML anchor), so the two cannot drift.
-  assert.deepEqual(engine.steps, workflow.jobs.runtime.steps)
-  assert.deepEqual(engine.needs, workflow.jobs.runtime.needs)
-  assert.equal(engine.if, workflow.jobs.runtime.if)
-  assert.equal(engine.env.PROOF_BREADTH, 'full')
-  assert.equal(engine.env.FORGE_WEB_ENGINE_BROWSER, 'chromium')
-  assert.equal(engine.strategy['fail-fast'], false)
-  for (const job of ['gate', 'report']) {
-    assert.ok(workflow.jobs[job].needs.includes('engine'))
-  }
-  assert.ok(!workflow.jobs['browser-local'].needs.includes('engine'))
+  assert.equal(workflow.jobs.engine, undefined)
 })
 
 test('runtime dispatch executes every declared lane and rejects unknown or inconsistent entries', () => {
@@ -145,13 +125,11 @@ test('runtime dispatch executes every declared lane and rejects unknown or incon
           LANE: lane,
           SUITE: suite,
           SHARD: shard,
-          PROOF_BREADTH: 'pr',
           BASE_SHA: 'a'.repeat(40),
         },
       })
     for (const entry of [
       ...runtime.strategy.matrix.include,
-      ...workflow.jobs.engine.strategy.matrix.include,
       ...workflow.jobs.smoke.strategy.matrix.include,
     ]) {
       const result = invoke(entry)
@@ -169,26 +147,20 @@ test('runtime dispatch executes every declared lane and rejects unknown or incon
         assert.deepEqual(suites, Object.keys(smoke))
         continue
       }
-      assert.ok(result.stdout.includes(`--output=test-results/${entry.lane}`))
-      if (entry.shard) {
-        assert.ok(result.stdout.includes(`--shard=${entry.shard}`))
-        assert.match(result.stdout, /--fully-parallel/)
-      } else {
-        assert.doesNotMatch(result.stdout, /--fully-parallel|--shard/)
-      }
+      assert.equal(
+        result.stdout,
+        `scripts/ci/ci-measure.py\n${entry.lane}\nnode\nscripts/ci/ci-lanes.mjs\nrun\n${entry.shard}\n${'a'.repeat(40)}\n--workers=1\n--max-failures=2\n`,
+      )
     }
     for (const entry of [
-      { lane: 'unknown', suite: 'gre' },
-      { lane: 'gre-7', suite: 'gre', shard: '7/6' },
-      { lane: 'gre-1', suite: 'gre', shard: '2/6' },
-      { lane: 'gre-1', suite: 'gre', shard: '1/4' },
-      { lane: 'gre-1', suite: 'gre' },
-      { lane: 'product', suite: 'product' },
-      { lane: 'product-1', suite: 'product', shard: '2/3' },
-      { lane: 'product-1', suite: 'catalog', shard: '1/3' },
-      { lane: 'catalog', suite: 'catalog', shard: '1/1' },
-      { lane: 'engine-4', suite: 'engine', shard: '4/3' },
-      { lane: 'engine-1', suite: 'product', shard: '1/3' },
+      { lane: 'unknown', suite: 'journeys' },
+      { lane: 'journeys-7', suite: 'journeys', shard: '7/6' },
+      { lane: 'journeys-1', suite: 'journeys', shard: '2/6' },
+      { lane: 'journeys-1', suite: 'journeys', shard: '1/4' },
+      { lane: 'journeys-1', suite: 'journeys' },
+      { lane: 'journeys-1', suite: 'gre', shard: '1/6' },
+      { lane: 'gre-1', suite: 'gre', shard: '1/6' },
+      { lane: 'engine-1', suite: 'engine', shard: '1/3' },
       { lane: 'smoke', suite: 'gre' },
       { lane: 'smoke', suite: 'smoke', shard: '1/2' },
     ]) {
@@ -205,7 +177,7 @@ test('untrusted checks use hosted runners with no workflow write permission and 
   assert.deepEqual(workflow.on.pull_request.types, ['opened', 'synchronize', 'reopened', 'labeled'])
   assert.deepEqual(workflow.permissions, { actions: 'read', contents: 'read' })
   for (const [name, job] of Object.entries(workflow.jobs)) {
-    const browserJob = ['ui', 'browser-local', 'runtime', 'smoke', 'engine'].includes(name)
+    const browserJob = ['ui', 'browser-local', 'runtime', 'smoke'].includes(name)
     assert.equal(job['runs-on'], browserJob ? 'ubuntu-24.04' : 'ubuntu-latest')
   }
   assert.match(workflow.jobs.report.if, /head.repo.full_name == github.repository/)
@@ -253,7 +225,7 @@ test('browser jobs install Playwright browsers through the cached, bounded actio
   const installs = Object.values(workflow.jobs).filter((job) =>
     job.steps.some((step) => step.uses === './.github/actions/playwright-browsers'),
   )
-  assert.equal(installs.length, 5)
+  assert.equal(installs.length, 4)
 })
 
 test('browser OS packages install only when the image lacks a library, never for fonts alone', () => {

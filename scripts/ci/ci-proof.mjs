@@ -29,10 +29,9 @@ export function assertGate(needs, reused, scope, breadth, extended = true) {
     server: built ? 'success' : 'skipped',
     'browser-runtime': built ? 'success' : 'skipped',
     'browser-runtime-test': built ? 'success' : 'skipped',
-    // Without ci:extended a pull request runs the smoke lane instead of the runtime and engine lanes.
+    // Without ci:extended a pull request runs the smoke lane instead of the runtime lanes.
     runtime: built && extended ? 'success' : 'skipped',
     smoke: built && !extended ? 'success' : 'skipped',
-    engine: built && extended ? 'success' : 'skipped',
     'browser-local': built ? 'success' : 'skipped',
   }
   for (const [job, result] of Object.entries(expected)) {
@@ -43,7 +42,7 @@ export function assertGate(needs, reused, scope, breadth, extended = true) {
   // Checked last, so a failed job is reported first. Pull requests run the gate only with the label.
   if (built && !extended) {
     throw new Error(
-      'Wasm parity gate, runtime lanes and engine journeys not run: add the ci:extended label to this pull request',
+      'Wasm parity gate and runtime lanes not run: add the ci:extended label to this pull request',
     )
   }
 }
