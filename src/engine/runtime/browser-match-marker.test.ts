@@ -1,4 +1,4 @@
-import { afterEach, expect, it, spyOn } from 'bun:test'
+import { afterAll, afterEach, expect, it, spyOn } from 'bun:test'
 import * as analytics from '@shared/observability/analytics'
 import { LiveMatchMarkers, lostCause, type LiveMatchMarker } from './browser-match-marker'
 import { fakeOrigin } from '../testing/live-match-origin'
@@ -14,6 +14,7 @@ const engineA = async () => 'engine-a'
 const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
 
 afterEach(() => lifecycle.mockClear())
+afterAll(() => lifecycle.mockRestore())
 
 /** A tab on `origin` that started `marker`'s match. */
 function playing(origin: ReturnType<typeof fakeOrigin>) {
