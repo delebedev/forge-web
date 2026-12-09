@@ -70,7 +70,7 @@ export function lanePlan(lane, breadths, changed, read) {
       try {
         picked = selection(suite, breadth, changed, read)
       } catch (error) {
-        // Missing history or a stale representative widens to full coverage, as the selection CLI does.
+        // A stale representative or an unreadable changed spec widens this lane's suite to its own files.
         console.warn(`Full ${suite} fallback: ${error.message}`)
         picked = []
       }

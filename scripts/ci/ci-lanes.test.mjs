@@ -6,7 +6,15 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { representatives, suites } from './ci-browser-selection.mjs'
-import { CURATED, LANES, laneCommand, lanePlan, lanes, specSeconds } from './ci-lanes.mjs'
+import {
+  CURATED,
+  LANES,
+  laneCommand,
+  lanePlan,
+  lanes,
+  measuredSeconds,
+  specSeconds,
+} from './ci-lanes.mjs'
 
 // Each spec holds its representative cases, one per line.
 const read = (file) =>
@@ -34,7 +42,9 @@ test('measured lanes stay within a short test of each other', () => {
   const plan = lanes()
   const loads = plan.map((lane) => lane.seconds)
   // A spec added since the last refresh counts 30 seconds, so it may tip one lane by that much.
-  assert.ok(Math.max(...loads) - Math.min(...loads) <= 60, loads.join(' '))
+  const seconds = measuredSeconds()
+  const measured = allFiles(plan).every((file) => file in seconds)
+  assert.ok(Math.max(...loads) - Math.min(...loads) <= (measured ? 30 : 60), loads.join(' '))
   // Suites stay together: no more suite starts than the old count shards had (13 and the replays).
   const starts = plan.reduce((sum, lane) => sum + Object.keys(lane.suites).length, 0)
   assert.ok(starts <= 14, String(starts))
