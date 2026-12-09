@@ -2,8 +2,8 @@
 
 What to flag on a Forge Web pull request, and what to leave alone. It applies
 to every reviewer, human or tool. [AGENTS.md](AGENTS.md) routes each owner to
-its rules and owns the completion and PR-evidence policy; this file says how to
-judge a change against them.
+its rules and owns the completion policy, [CONTRIBUTING.md](CONTRIBUTING.md#pr-evidence)
+owns PR evidence, and this file says how to judge a change against them.
 
 Forge Web is the React browser client and Bun product server in front of the
 pinned Leyline runtime. The engine owns game rules and legal actions; the

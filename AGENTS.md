@@ -23,9 +23,10 @@ Read only the rows your change touches; a link with a section names the part to 
   expiry, source, rejection and publication tests.
 - **The engine, its worker, the release manifest or the parity gate** (`browser-engine/`,
   `src/engine/worker/`): `browser-engine/README.md`.
-- **Starting servers, worktrees, seeding decks, sharing a preview:**
-  [local iteration](docs/local-iteration.md#select-and-start). Changes spanning this
-  repo and its Leyline submodule: [coupled fixes](docs/local-iteration.md#coupled-leyline-fixes).
+- **Starting servers, worktrees, seeding decks:**
+  [local iteration](docs/local-iteration.md#select-and-start); sharing a preview:
+  [remote feedback](docs/local-iteration.md#remote-browser-feedback). Changes spanning
+  this repo and its Leyline submodule: [coupled fixes](docs/local-iteration.md#coupled-leyline-fixes).
 - **Stories, interaction checks or visual coverage:** `docs/storybook.md`.
 - **Browser tests:** `e2e/AGENTS.md` and `docs/e2e-selectors.md`; scripted debug-bridge
   tests: `src/engine/debug/gre-debug-bridge.ts`.
