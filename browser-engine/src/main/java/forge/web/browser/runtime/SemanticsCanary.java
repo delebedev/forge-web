@@ -48,6 +48,26 @@ public final class SemanticsCanary {
         return dividend / divisor;
     }
 
+    /**
+     * A null check in one branch after a comparison with the null literal written first in another, as Forge's
+     * {@code null == combat} and {@code combat == null} checks sit in one property method. An optimizer that takes
+     * the first comparison to mean "never null" everywhere drops the second check and dereferences null.
+     */
+    private static int nullLiteralFirst(Holder holder, int mode) {
+        if (mode == 1) {
+            if (null == holder) {
+                return -2;
+            }
+            return holder.value;
+        } else if (mode == 2) {
+            if (holder == null) {
+                return -1;
+            }
+            return holder.value();
+        }
+        return 0;
+    }
+
     /** One per case; the array element is chosen at run time, so the call is not resolved statically. */
     private static final IntUnaryOperator[] OPAQUE = {
         n -> receiver(n < 0 ? new Holder() : null),
@@ -80,6 +100,7 @@ public final class SemanticsCanary {
             });
             line(out, NAMES[i] + " opaque", () -> OPAQUE[c].applyAsInt(1));
         }
+        line(out, "null-literal-first", () -> nullLiteralFirst(none, zero + 2));
         // A replacement naming a group that took no part in the match appends nothing; Forge's X-amount keyword
         // reminders rely on it. Three matches also cover the matcher's reuse of a parsed replacement.
         out.append("replace-unmatched-group ").append("%d, %2$d, %d".replaceAll("\\%(\\d+\\$)?d", "%$1s")).append('\n');

@@ -86,6 +86,61 @@ public class ShimTransformer implements ResourceTransformer {
             Objects.requireNonNull(System.getProperty("forge.wasm.shimClasses"), "forge.wasm.shimClasses"));
 
     @Override public byte[] transform(ResourceTransformerEnvironment env, String name, byte[] res) {
+        byte[] out = shim(name, res);
+        return name.endsWith(".class") ? nullLiteralCompares(out) : out;
+    }
+
+    /**
+     * TeaVM's nullness analysis (ADVANCED and FULL) pairs the operands of every reference comparison, and once one
+     * operand is the null literal it marks the other non-null in the whole method, not only where the comparison
+     * failed. Constant-condition elimination then removes that variable's {@code x == null} checks in other
+     * branches: Forge's {@code null == combat} next to {@code combat == null} let a null Combat reach
+     * {@code isBlocking}. javac compiles {@code null == x} (literal first) to {@code aconst_null; aload; if_acmp*};
+     * this rewrites every comparison with an adjacent null literal to {@code ifnull}/{@code ifnonnull}, which the
+     * analysis reads per branch. Same values, same branch, one stack slot less.
+     */
+    static byte[] nullLiteralCompares(byte[] res) {
+        org.objectweb.asm.tree.ClassNode cn = new org.objectweb.asm.tree.ClassNode();
+        new ClassReader(res).accept(cn, 0);
+        boolean changed = false;
+        for (org.objectweb.asm.tree.MethodNode m : cn.methods) {
+            for (org.objectweb.asm.tree.AbstractInsnNode i = m.instructions.getFirst(); i != null; i = i.getNext()) {
+                int op = i.getOpcode();
+                if (op != Opcodes.IF_ACMPEQ && op != Opcodes.IF_ACMPNE) continue;
+                org.objectweb.asm.tree.AbstractInsnNode literal = nullOperand(i);
+                if (literal == null) continue;
+                org.objectweb.asm.tree.JumpInsnNode replacement = new org.objectweb.asm.tree.JumpInsnNode(
+                        op == Opcodes.IF_ACMPEQ ? Opcodes.IFNULL : Opcodes.IFNONNULL, ((org.objectweb.asm.tree.JumpInsnNode) i).label);
+                m.instructions.remove(literal);
+                m.instructions.set(i, replacement);
+                i = replacement;
+                changed = true;
+                hits++;
+            }
+        }
+        if (!changed) return res;
+        ClassWriter w = new ClassWriter(0);
+        cn.accept(w);
+        return w.toByteArray();
+    }
+
+    /** The comparison's null literal when it is the second operand, or the first with one plain load after it. */
+    private static org.objectweb.asm.tree.AbstractInsnNode nullOperand(org.objectweb.asm.tree.AbstractInsnNode compare) {
+        org.objectweb.asm.tree.AbstractInsnNode last = compare.getPrevious();
+        if (last == null) return null;
+        if (last.getOpcode() == Opcodes.ACONST_NULL) return last; // x == null
+        // null == x, x a local or static (aload, getstatic) or a field of a local (aload; getfield)
+        org.objectweb.asm.tree.AbstractInsnNode before = last.getPrevious();
+        if (last.getOpcode() == Opcodes.GETFIELD) {
+            if (before == null || before.getOpcode() != Opcodes.ALOAD) return null;
+            before = before.getPrevious();
+        } else if (last.getOpcode() != Opcodes.ALOAD && last.getOpcode() != Opcodes.GETSTATIC) {
+            return null;
+        }
+        return before != null && before.getOpcode() == Opcodes.ACONST_NULL ? before : null;
+    }
+
+    private static byte[] shim(String name, byte[] res) {
         if (name.startsWith("org/teavm/classlib/")) {
             java.nio.file.Path replacement = REPLACEMENTS.resolve(name);
             if (java.nio.file.Files.exists(replacement)) {

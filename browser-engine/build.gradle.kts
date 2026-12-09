@@ -120,7 +120,7 @@ tasks.named<JavaCompile>(wasmUnsafe.compileJavaTaskName) {
     options.compilerArgs.addAll(listOf("--patch-module", "jdk.unsupported=${wasmUnsafe.java.srcDirs.single()}"))
 }
 
-val wasmOptimization = providers.gradleProperty("wasmOptimization").orElse("SIMPLE")
+val wasmOptimization = providers.gradleProperty("wasmOptimization").orElse("FULL")
 // -PwasmReflectionExclude=<class>: leave one class out of the reflection list, for the parity gate's negative
 // control. That module goes to build/wasm-control, so the release, which ships build/wasm, never picks it up.
 val wasmReflectionExclude = providers.gradleProperty("wasmReflectionExclude").orElse("")
