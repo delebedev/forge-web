@@ -2,6 +2,8 @@ name: Production smoke
 
 # The publish run plays the same smoke after each release; this runs it on demand.
 on:
+  push:
+    branches: [production-smoke]
   workflow_dispatch:
     inputs:
       release:
