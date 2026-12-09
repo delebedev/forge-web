@@ -58,6 +58,3 @@ node_modules/
 # Generated design review evidence
 .impeccable/review/
 
-# Chromatic diagnostics
-chromatic-diagnostics.json
-chromatic-build-*.xml

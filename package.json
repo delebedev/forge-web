@@ -51,7 +51,6 @@
     "challenge:browser:check": "bun scripts/challenges/check-browser-challenges.ts",
     "challenge:video": "bun scripts/challenges/record-mobile-challenge.ts",
     "seo:check": "bun scripts/build/check-seo.ts",
-    "chromatic": "chromatic",
     "build:ci": "bun run challenge:manifest:check && bun run css:types:check && vite build",
     "challenge:saved:check": "bun scripts/challenges/check-saved-challenges.ts",
     "cards:index": "bun scripts/build/build-card-image-index.ts"
@@ -71,7 +70,6 @@
     "@vitejs/plugin-react": "^5.2.0",
     "@vitest/browser": "4.1.12",
     "@vitest/browser-playwright": "4.1.12",
-    "chromatic": "18.10.2",
     "eslint": "^9.39.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-storybook": "^10.5.4",

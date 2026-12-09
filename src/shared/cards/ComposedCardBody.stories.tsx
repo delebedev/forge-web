@@ -60,12 +60,9 @@ export const LayoutFamilies: Story = {
     <Gallery views={layoutViews} size={(globals['cardFaceSize'] as FaceSize | undefined) ?? size} />
   ),
   parameters: {
-    chromatic: {
-      modes: {
-        desktop: { viewport: { width: 1440, height: 900 }, cardFaceSize: 'inspection' },
-        hand: { viewport: { width: 1440, height: 900 }, cardFaceSize: 'hand' },
-        thumbnail: { viewport: { width: 1440, height: 900 }, cardFaceSize: 'thumbnail' },
-      },
+    modes: {
+      hand: { cardFaceSize: 'hand' },
+      thumbnail: { cardFaceSize: 'thumbnail' },
     },
     docs: {
       description: {
@@ -161,12 +158,9 @@ export const TextFit: Story = {
     />
   ),
   parameters: {
-    chromatic: {
-      modes: {
-        desktop: { viewport: { width: 1440, height: 900 }, cardFaceSize: 'inspection' },
-        hand: { viewport: { width: 1440, height: 900 }, cardFaceSize: 'hand' },
-        thumbnail: { viewport: { width: 1440, height: 900 }, cardFaceSize: 'thumbnail' },
-      },
+    modes: {
+      hand: { cardFaceSize: 'hand' },
+      thumbnail: { cardFaceSize: 'thumbnail' },
     },
     docs: {
       description: {

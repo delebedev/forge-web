@@ -78,6 +78,7 @@ test('gate rejects failures and unintended skips including Browser Local', () =>
     [
       'changes',
       'ui',
+      'storybook',
       'server',
       'browser-runtime',
       'browser-runtime-test',
@@ -103,14 +104,25 @@ test('gate rejects failures and unintended skips including Browser Local', () =>
   )
   assertGate(reused, true, 'full', 'full')
   assert.throws(() => assertGate(reused, false, 'full', 'full'))
-  assertGate({ ...reused, ui: { result: 'success' } }, false, 'web', 'pr')
+  assertGate(
+    { ...reused, ui: { result: 'success' }, storybook: { result: 'success' } },
+    false,
+    'web',
+    'pr',
+  )
 })
 
 test('gate fails a full-scope pull request without ci:extended and names the label', () => {
   const needs = Object.fromEntries(
-    ['changes', 'ui', 'server', 'browser-runtime', 'browser-runtime-test', 'browser-local'].map(
-      (job) => [job, { result: 'success' }],
-    ),
+    [
+      'changes',
+      'ui',
+      'storybook',
+      'server',
+      'browser-runtime',
+      'browser-runtime-test',
+      'browser-local',
+    ].map((job) => [job, { result: 'success' }]),
   )
   // Without the label the smoke lane runs in place of the runtime lanes.
   const unlabelled = {
@@ -159,7 +171,7 @@ test('gate fails a full-scope pull request without ci:extended and names the lab
   const light = Object.fromEntries(
     Object.keys(unlabelled).map((job) => [
       job,
-      { result: ['changes', 'ui'].includes(job) ? 'success' : 'skipped' },
+      { result: ['changes', 'ui', 'storybook'].includes(job) ? 'success' : 'skipped' },
     ]),
   )
   assertGate(light, false, 'web', 'pr', false)

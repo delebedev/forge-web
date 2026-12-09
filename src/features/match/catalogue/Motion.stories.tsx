@@ -55,6 +55,6 @@ export const ReducedMotion: Story = {
   name: 'Reduced motion',
   parameters: {
     ...CardTravel.parameters,
-    chromatic: { prefersReducedMotion: 'reduce' },
+    modes: { 'reduced motion': { prefersReducedMotion: 'reduce' } },
   },
 }

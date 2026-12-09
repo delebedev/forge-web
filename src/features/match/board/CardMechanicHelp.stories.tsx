@@ -223,12 +223,9 @@ export const Panel: Story = {
     help.scrollTop = 0
   },
   parameters: {
-    chromatic: {
-      modes: {
-        desktop: { viewport: { width: 1440, height: 900 }, mechanicHelpDensity: 'single' },
-        dense: { viewport: { width: 1440, height: 900 }, mechanicHelpDensity: 'dense' },
-        repeated: { viewport: { width: 1440, height: 900 }, mechanicHelpDensity: 'repeated' },
-      },
+    modes: {
+      dense: { mechanicHelpDensity: 'dense' },
+      repeated: { mechanicHelpDensity: 'repeated' },
     },
     docs: {
       description: {

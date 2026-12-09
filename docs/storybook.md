@@ -33,8 +33,8 @@ Use the Card art toolbar toggle to inspect card layouts without images.
 Phone views expose current constraints; they do not establish mobile support.
 
 Prefer configuration over duplication: use bounded args and Controls for
-variants of the same layout or interaction contract, and Chromatic modes for
-variants requiring visual coverage. Add a story only for a distinct contract
+variants of the same layout or interaction contract, and modes for
+variants that must also render in CI. Add a story only for a distinct contract
 that an existing story cannot express clearly. Prefer an ordinary state and
 one deliberate stress case. Keep protocol fields, callbacks, and raw snapshots
 out of Controls. Storybook Actions reports fixture callbacks; those
@@ -50,7 +50,7 @@ test-only cases in focused tests when they add no useful visual example.
 
 Story `play` functions run as Vitest browser tests in headless Chromium through
 `@storybook/addon-vitest`. Every story renders, runs its `play` function and
-must make no product request. The UI job of Web CI runs them, and a failing check
+must make no product request. The Storybook job of Web CI runs them, and a failing check
 fails CI. Run them locally with Node, not `bun run`, because `bunfig.toml` forces
 the Bun runtime for package scripts:
 
@@ -59,50 +59,46 @@ node node_modules/vitest/vitest.mjs run --config .storybook/vitest.config.ts
 ```
 
 Keep each `play` function well inside 15 seconds on a slow runner: Vitest's test
-timeout and Chromatic's interaction window both stop there. In loops over many
+timeout stops there. In loops over many
 elements, collect failures and assert once instead of awaiting an instrumented
 assertion per element.
 
-The checks use the default globals. Chromatic modes add visual coverage only.
-A `play` branch that runs only under a mode or a non-default arg is not checked
-in CI.
+The Vitest checks use the default globals; the built-catalogue render in CI also
+runs each `play` function under each of its story's modes. A `play` branch that
+runs only under a non-default arg is not checked in CI.
 
-## Visual review with Chromatic
+## Storybook in CI
 
-The Chromatic workflow runs when the repository variable `CHROMATIC_ENABLED` is
-`true`. The project token lives in the `CHROMATIC_PROJECT_TOKEN` GitHub Actions
-secret; to run Chromatic manually, export it locally. Never put the token in
-source or command history.
+The `Storybook` job of Web CI runs beside the UI job on every revision that
+runs tests, and the CI gate requires it. It runs the `play` checks above, builds
+the static catalogue, then renders every story of the built catalogue in
+Chromium at 1440 by 900 with card art hidden, once with default globals and once
+per mode. A story fails when its render or `play` function throws, its `play`
+reports a failure, or the page raises an uncaught error. Run it locally after a
+build:
 
 ```sh
 bun run build-storybook
-bun run chromatic --storybook-build-dir storybook-static
+bun x playwright test -c e2e/storybook/storybook.config.ts
 ```
 
-The Chromatic workflow runs on pull requests and pushes to `main` that touch the
-catalogue's inputs, or manually. Pull requests from forks skip it because they
-cannot read the token. It captures desktop views at 1440px with card art hidden. Layout families
-and text fit also cover hand and thumbnail sizes. Midgame also captures phone
-portrait and landscape views; mechanic help covers single and dense
+Modes are a story's `parameters.modes`: named sets of globals, an optional
+`viewport` (1440 by 900 when omitted) and an optional
+`prefersReducedMotion: 'reduce'`. The default render already covers the
+default args at desktop size, so a mode names only a variant. Layout families and
+text fit also cover hand and thumbnail sizes. Midgame also renders phone
+portrait and landscape views; mechanic help covers single, dense and repeated
 configurations. Casting, selection, and X payment modes cover their distinct
-interaction branches. These modes do not add entries to the sidebar. The Motion
+interaction branches. Modes do not add entries to the sidebar. The Motion
 group checks ordinary and reduced-motion playback.
 
-Full visual runs are the default. Chromatic unlocks TurboSnap after ten
-successful CI builds; then `onlyChanged` can be enabled in the config file. The
-Storybook build emits dependency statistics for that option. Visual differences
-do not fail the workflow; rendering errors still fail, and the workflow
-annotates each errored story by name. Builds on `main`
-automatically accept changes to keep the baseline current after merge. PR branch
-changes stay open for review: inspect each diff against the pull request's
-scope and the rendered UI, fix unintended regressions, and continue when a
-change is expected. Escalate only a visual change you cannot judge. A pending
-UI Tests or UI Review approval alone does not block a pull request; a rendering
-error does.
+There are no pixel baselines: CI catches a story that breaks, not one that
+looks different. Judge visual changes in Storybook or with screenshots attached
+to the pull request.
 
-Keep component interaction checks in story `play` functions, visual baselines
-in Chromatic, and engine-backed product journeys in Playwright. Each check has
-one owner; there is no separate Storybook browser or screenshot suite.
+Keep component interaction checks in story `play` functions and engine-backed
+product journeys in Playwright. Each check has one owner; the built-catalogue
+render is a smoke over the same stories, not a separate suite.
 
 ## Navigation
 
@@ -121,14 +117,14 @@ surface worth finding independently.
 
 `Cards / Rendering` keeps six distinct checks:
 
-| Story | Question | Control |
-| --- | --- | --- |
-| Ordinary types | Frame materials, colors, stats, and token treatment | Size |
-| Layout families | Each structural recipe, including linked faces | Size |
-| Dynamic states | Current stats, progression, gained keywords, and hidden identity | Size |
-| Gameplay chrome | Playable and selected highlights in the production wrapper | Fixed production variants |
-| Production sizes | Compare the five size roles side by side | Specimen: short, dense, mana-heavy |
-| Text fit | Rules inset, density, title fitting, and six-pip costs | Size |
+| Story            | Question                                                         | Control                            |
+| ---------------- | ---------------------------------------------------------------- | ---------------------------------- |
+| Ordinary types   | Frame materials, colors, stats, and token treatment              | Size                               |
+| Layout families  | Each structural recipe, including linked faces                   | Size                               |
+| Dynamic states   | Current stats, progression, gained keywords, and hidden identity | Size                               |
+| Gameplay chrome  | Playable and selected highlights in the production wrapper       | Fixed production variants          |
+| Production sizes | Compare the five size roles side by side                         | Specimen: short, dense, mana-heavy |
+| Text fit         | Rules inset, density, title fitting, and six-pip costs           | Size                               |
 
 Use the shared production size roles rather than adding another size-specific
 story. Typography uses the chosen production fonts; font auditions are temporary

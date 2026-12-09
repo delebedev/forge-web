@@ -225,13 +225,9 @@ export const Casting: Story = {
   args: { case: 'casting' },
   parameters: {
     controls: { include: ['castingVariant'] },
-    chromatic: {
-      modes: {
-        desktop: { viewport: { width: 1440, height: 900 }, castingVariant: 'single mode' },
-        'multiple modes': {
-          viewport: { width: 1440, height: 900 },
-          castingVariant: 'multiple modes',
-        },
+    modes: {
+      'multiple modes': {
+        castingVariant: 'multiple modes',
       },
     },
     docs: {
@@ -287,20 +283,12 @@ export const Selection: Story = {
   args: { case: 'selection' },
   parameters: {
     controls: { include: ['selectionVariant'] },
-    chromatic: {
-      modes: {
-        desktop: {
-          viewport: { width: 1440, height: 900 },
-          selectionVariant: 'text choices',
-        },
-        'card choices': {
-          viewport: { width: 1440, height: 900 },
-          selectionVariant: 'card choices',
-        },
-        'legend rule': {
-          viewport: { width: 1440, height: 900 },
-          selectionVariant: 'legend rule',
-        },
+    modes: {
+      'card choices': {
+        selectionVariant: 'card choices',
+      },
+      'legend rule': {
+        selectionVariant: 'legend rule',
       },
     },
     docs: {
@@ -349,12 +337,9 @@ export const PayForX: Story = {
   args: { case: 'pay for X' },
   parameters: {
     controls: { include: ['numericInputVariant'] },
-    chromatic: {
-      modes: {
-        desktop: { viewport: { width: 1440, height: 900 }, numericInputVariant: 'minimum' },
-        maximum: { viewport: { width: 1440, height: 900 }, numericInputVariant: 'maximum' },
-        waiting: { viewport: { width: 1440, height: 900 }, numericInputVariant: 'waiting' },
-      },
+    modes: {
+      maximum: { numericInputVariant: 'maximum' },
+      waiting: { numericInputVariant: 'waiting' },
     },
     docs: {
       description: {

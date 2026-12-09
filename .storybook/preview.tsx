@@ -1,5 +1,4 @@
 import type { Preview } from '@storybook/react-vite'
-import isChromatic from 'chromatic/isChromatic'
 import { expect } from 'storybook/test'
 import '../src/app/app.css'
 import '../src/shared/cards/mana.css'
@@ -29,8 +28,8 @@ const preview: Preview = {
     castingVariant: {},
     selectionVariant: {},
     numericInputVariant: {},
-    cardFaceSize: { description: 'Card size used by Chromatic modes' },
-    mechanicHelpDensity: { description: 'Mechanic help density used by Chromatic modes' },
+    cardFaceSize: { description: 'Card size used by story modes' },
+    mechanicHelpDensity: { description: 'Mechanic help density used by story modes' },
     cardArt: {
       toolbar: {
         icon: 'image',
@@ -44,13 +43,12 @@ const preview: Preview = {
   },
   decorators: [
     (Story, context) => (
-      <div data-card-art={isChromatic() ? 'off' : context.globals['cardArt']}>
+      <div data-card-art={context.globals['cardArt']}>
         <Story />
       </div>
     ),
   ],
   parameters: {
-    chromatic: { modes: { desktop: { viewport: { width: 1440, height: 900 } } } },
     options: {
       storySort: {
         order: [
