@@ -25,9 +25,10 @@ public class ShimTransformer implements ResourceTransformer {
     }
     /**
      * Engine methods that start with a call to Shim.busy (every overload): a long synchronous step, such as one
-     * resolution creating 150 tokens or a mana check over a large board, keeps calling one of them.
+     * resolution creating 150 tokens or a mana check over a large board, keeps calling one of them. The transformer
+     * fails on a probed class that lacks the method; the compiler driver fails when a probed class is not compiled.
      */
-    static final Set<String> BUSY_PROBES = Set.of(
+    public static final Set<String> BUSY_PROBES = Set.of(
         "forge/game/GameAction.changeZone",
         "forge/game/GameAction.checkStaticAbilities",
         "forge/game/replacement/ReplacementHandler.getReplacementList");

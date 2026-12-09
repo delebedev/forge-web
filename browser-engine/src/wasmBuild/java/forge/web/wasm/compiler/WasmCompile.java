@@ -68,6 +68,14 @@ public final class WasmCompile {
         if (tool.getClasses() != null) {
             Files.write(new File(out, args[3] + ".classes.txt").toPath(), tool.getClasses().stream().sorted().toList());
         }
+        // A probed class that moved or left the module would drop its busy marks silently.
+        for (String probe : forge.web.wasm.shim.ShimTransformer.BUSY_PROBES) {
+            String owner = probe.substring(0, probe.lastIndexOf('.')).replace('/', '.');
+            if (tool.getClasses() == null || !tool.getClasses().contains(owner)) {
+                System.err.println("busy probe " + probe + ": class " + owner + " is not in the module");
+                System.exit(1);
+            }
+        }
         System.out.printf("teavm: %d classes, %d diagnostics, %d s, heap limit %d MB%n",
                 tool.getClasses() == null ? 0 : tool.getClasses().size(), problems.size(),
                 (System.currentTimeMillis() - started) / 1000, Runtime.getRuntime().maxMemory() >> 20);

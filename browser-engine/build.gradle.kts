@@ -111,7 +111,7 @@ val wasm: SourceSet by sourceSets.creating {
     compileClasspath += sourceSets.main.get().output + configurations.runtimeClasspath.get() + teavmCompiler + wasmShim.output
 }
 val wasmBuild: SourceSet by sourceSets.creating {
-    compileClasspath += teavmCompiler
+    compileClasspath += teavmCompiler + wasmShim.output
 }
 
 tasks.named<JavaCompile>(wasmUnsafe.compileJavaTaskName) {
