@@ -1070,7 +1070,31 @@ describe('BrowserEngine', () => {
     await send
     const waits = events.filter((event) => event.event === 'busy-wait')
     expect(waits).toHaveLength(1)
-    expect((waits[0]!.data as { durationMs: number }).durationMs).toBeGreaterThanOrEqual(150)
+    expect((waits[0]!.data as { durationMs: number }).durationMs).toBeGreaterThanOrEqual(140)
+    engine.dispose()
+  })
+
+  it('one busy mark after a long answered stretch is not reported as a busy wait', async () => {
+    const worker = new FakeWorker()
+    const events: BrowserEngineEvent[] = []
+    const engine = new BrowserEngine(
+      (event) => events.push(event),
+      () => worker as unknown as Worker,
+      { heartbeatIntervalMs: 2, heartbeatTimeoutMs: 40, busyReportMs: 100 },
+    )
+    const match = await engine.createMatch('a', 'b', 42)
+    match.source.start(sink().value)
+    worker.respond = false
+    const send = engine.sendAndWait(match.source, new Uint8Array([1]))
+    // An AI turn that answers heartbeats but sends no frame, then one mark just before the frame.
+    await wait(150)
+    worker.emit({ event: 'busy', at: 0 })
+    await stateFrame(worker, match.matchId, 1)
+    await match.source.flush()
+    const id = worker.commands.find((command) => command.type === 'send')!.id
+    worker.emit({ event: 'reply', data: { id }, at: 0 })
+    await send
+    expect(events.some((event) => event.event === 'busy-wait')).toBe(false)
     engine.dispose()
   })
 

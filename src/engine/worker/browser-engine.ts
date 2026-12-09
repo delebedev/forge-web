@@ -83,8 +83,8 @@ const HEARTBEAT_TIMEOUT_MS = 60_000
 // Busy marks keep a silent engine alive for at most this long without a frame or reply, so an
 // engine stuck in a loop that keeps marking still fails, on the ordinary deadlines after it.
 const BUSY_CAP_MS = 300_000
-// A busy stretch at least this long is reported as `busy-wait` when it ends.
-const BUSY_REPORT_MS = 20_000
+// Busy marks spanning at least this long are reported as `busy-wait` when the stretch ends.
+const BUSY_REPORT_MS = 15_000
 const createBrowserWorker = (url: string) => new Worker(url)
 const injectedWorkerRelease: BrowserRelease = {
   schemaVersion: 2,
@@ -161,7 +161,8 @@ export class BrowserEngine implements BrowserMatchHost {
   private heartbeatResponsive = false
   /** When the worker last sent a frame or a command answer, by Date.now(). */
   private quietSince = 0
-  private busyMarked = false
+  /** The first counted busy mark since then, by Date.now(). */
+  private busySince: number | null = null
   private lastStage: BrowserFailureStage = 'worker-create'
   private runtimeVersion: string | undefined
   private runtimeLoaderReady = false
@@ -518,7 +519,7 @@ export class BrowserEngine implements BrowserMatchHost {
     this.runtimeLoaderReady = false
     this.heartbeatResponsive = false
     this.quietSince = Date.now()
-    this.busyMarked = false
+    this.busySince = null
     this.history.reset()
     this.downloadedBytes = 0
     this.worker = worker
@@ -831,7 +832,7 @@ export class BrowserEngine implements BrowserMatchHost {
     if (Date.now() - this.quietSince > this.policy.busyCapMs) {
       return
     }
-    this.busyMarked = true
+    this.busySince ??= Date.now()
     if (this.heartbeatPending?.worker === this.worker) {
       if (this.heartbeatDeadline) {
         clearTimeout(this.heartbeatDeadline)
@@ -843,14 +844,17 @@ export class BrowserEngine implements BrowserMatchHost {
     this.onEvent({ event: 'busy', at: performance.now() })
   }
 
-  /** A frame or answer ends a busy stretch; a long one is reported with its duration. */
+  /**
+   * A frame or answer ends a busy stretch. One whose marks span the report threshold is reported
+   * with the time from its first mark, so one stray mark after a quiet AI turn is not a busy wait.
+   */
   private endQuiet(): void {
     const now = Date.now()
-    const durationMs = now - this.quietSince
-    if (this.busyMarked && durationMs >= this.policy.busyReportMs) {
+    const durationMs = this.busySince === null ? 0 : now - this.busySince
+    if (durationMs >= this.policy.busyReportMs) {
       this.onEvent({ event: 'busy-wait', data: { durationMs }, at: performance.now() })
     }
-    this.busyMarked = false
+    this.busySince = null
     this.quietSince = now
   }
 

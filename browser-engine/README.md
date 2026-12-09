@@ -107,7 +107,8 @@ typed from:
   "Yielding" under the module interface); a stretch with neither still runs to
   its end, and a `failure-diagnostic` that arrives during it may be recorded as
   timed out. The parity gate fails a game that holds the event loop for more
-  than 10 s.
+  than 10 s. `failure-diagnostic` must answer within 1 s or is recorded as
+  timed out.
 - Busy marks: one resolution can run 15 to 60 s without a frame (a spell that
   makes 150 tokens). The module cannot yield inside it, but at most every 5 s it
   posts `busy` from probes at the start of `GameAction.changeZone`,
@@ -116,10 +117,10 @@ typed from:
   heartbeat's answer and restarts the executing command's 60 s (not
   `initialize`'s) and the board's 180 s, until 300 s pass without a frame or
   reply; after that the marks stop counting, so an engine looping through a
-  probe still fails on the ordinary deadlines. A marked stretch of 20 s or more
-  is reported, when its frame arrives, as `browser-lifecycle` stage `busy-wait`
-  with its duration.
-  `failure-diagnostic` must answer within 1 s or is recorded as timed out.
+  probe still fails on the ordinary deadlines. Marks spanning 15 s or more are
+  reported, when the frame arrives, as `browser-lifecycle` stage `busy-wait`
+  with the time from the first mark. The module build fails if a probe matches
+  no method, so a Forge rename cannot drop one silently.
 - A failed start, its one automatic restart and the recovery of a running game
   are the page's (`docs/architecture.md`, telemetry in `docs/analytics.md`).
   Before retiring a failed worker, the host asks for `failure-diagnostic`; the
@@ -193,9 +194,10 @@ the AI's next deadline check sleep that long, once.
 `setListener(events, frames)` takes two listeners, as `BrowserCallbacks` on the
 JVM does. `frames(matchId, bytes)` receives each frame as a fresh `Int8Array`;
 `events(event, data)` receives the rest, both strings: `resources-installed`,
-`card-database-ready`, `catalog-ready`, `materialized-cards`, `replay-step`, `closed`, `result`, `match-error` and `error`. One is new:
+`card-database-ready`, `catalog-ready`, `materialized-cards`, `replay-step`, `closed`, `result`, `match-error` and `error`. Two are new:
 `ai-timeout` (JSON `{ "decision": kind, "seconds": limit }`), once per
-expired AI decision; see the AI limit below.
+expired AI decision, see the AI limit below; and `busy` (empty), at most every
+5 s while a long step runs, also in the middle of a command (Busy marks above).
 
 Yielding. Every command runs on its own cooperative engine thread, and its
 promise resolves in a later task. A thread returns to the event loop whenever
