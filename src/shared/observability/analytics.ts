@@ -194,6 +194,8 @@ export function trackBrowserLifecycle(
     | 'catalog-ready'
     | 'match-started'
     | 'board-ready'
+    /** A long engine step its busy marks kept alive ended; `durationMs` from its first mark. */
+    | 'busy-wait'
     | 'cancelled'
     | 'left'
     | 'retry'

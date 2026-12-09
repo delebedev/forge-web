@@ -37,3 +37,32 @@ it('expires only while the browser engine owns an unresolved progress gap', asyn
   watchdog.stop()
   expect(listeners).toHaveLength(0)
 })
+
+it('waits for an engine that reports itself busy', async () => {
+  const snapshot: BrowserProgressSnapshot = {
+    matchId: 'browser-match',
+    gameStateId: 1,
+    gameOver: false,
+    prompt: false,
+    canPass: false,
+    legalActionCount: 0,
+  }
+  let expirations = 0
+  const watchdog = new BrowserProgressWatchdog(
+    () => snapshot,
+    () => () => {},
+    () => {
+      expirations += 1
+    },
+    30,
+  )
+  watchdog.start()
+  for (let i = 0; i < 6; i++) {
+    await wait(10)
+    watchdog.busy()
+  }
+  expect(expirations).toBe(0)
+  await wait(50)
+  expect(expirations).toBe(1)
+  watchdog.stop()
+})

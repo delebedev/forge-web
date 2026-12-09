@@ -469,6 +469,39 @@ it('names the failed command and its exception on the failure event', async () =
   }
 })
 
+it('busy marks hold the board deadline and a long busy wait is tracked', () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  const session = sessionStore(null)
+  const internal = session as unknown as {
+    browserWatchdog: { busy(): void; stop(): void } | null
+    onBrowserEvent(event: BrowserEngineEvent): void
+  }
+  try {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Island',
+      seat2Deck: '60 Mountain',
+      seed: 42,
+    })
+    let marks = 0
+    internal.browserWatchdog = { busy: () => (marks += 1), stop: () => {} }
+    internal.onBrowserEvent({ event: 'busy', at: 0 })
+    expect(marks).toBe(1)
+
+    internal.onBrowserEvent({ event: 'busy-wait', data: { durationMs: 25_000 }, at: 0 })
+    internal.onBrowserEvent({ event: 'busy-wait', data: { durationMs: 'long' }, at: 0 })
+    const waits = lifecycle.mock.calls.filter(([stage]) => stage === 'busy-wait')
+    expect(waits).toHaveLength(1)
+    expect(waits[0]![2]).toEqual({ durationMs: 25_000 })
+  } finally {
+    internal.browserWatchdog = null
+    session.clear()
+    lifecycle.mockRestore()
+    navigate.mockRestore()
+  }
+})
+
 it('shows Wasm module progress and reports AI expiries only on their own match', async () => {
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})

@@ -48,6 +48,28 @@ public final class Shim {
         lastYield = System.nanoTime();
     }
 
+    /** How often {@link #busy} may report: well inside the page's 60 s deadlines. */
+    private static final long BUSY_EVERY_NANOS = 5_000_000_000L;
+    private static long lastBusy = System.nanoTime();
+    private static Runnable busyListener = () -> {};
+
+    /** Receives the busy marks; the module's entry point sets it. */
+    public static void onBusy(Runnable listener) { busyListener = listener; }
+
+    /**
+     * A probe the transformer puts at the start of the engine methods a long synchronous step keeps calling
+     * (moving a card, the static-ability pass, the replacement scan). At most every 5 s it tells the host the
+     * engine is busy, not hung: the worker cannot answer a heartbeat until the step ends, but it can post.
+     */
+    public static void busy() {
+        long now = System.nanoTime();
+        if (now - lastBusy < BUSY_EVERY_NANOS) {
+            return;
+        }
+        lastBusy = now;
+        busyListener.run();
+    }
+
     /** Set by {@link #stallNextAiCheck}: how long the next AI deadline check sleeps, once. */
     private static long aiStallMs;
 

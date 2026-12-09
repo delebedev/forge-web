@@ -145,7 +145,10 @@ Browser-local lifecycle events use the ordinary `game-*` names with
 `attempt_id` and `match_id`, `frontend_build`, `engine_build`, game type,
 format, and seed. Its bounded stages are `attempt`, `worker-online`, `initializing`,
 `runtime-ready`, `engine-ready`, `catalog-ready`, `match-started`,
-`board-ready`, `cancelled`, `left`, `retry`, `auto-retry`, and `failed`. Failures carry a
+`board-ready`, `busy-wait`, `cancelled`, `left`, `retry`, `auto-retry`, and `failed`.
+`busy-wait` carries `duration_ms`, the time from a long engine step's first busy
+mark to its frame, while the marks kept the game's deadlines open (sent for 15 s
+or more). Failures carry a
 bounded reason, operation, failure kind, and last successful stage. A command
 deadline also carries bounded command phase, queue duration, host-timer
 lateness, and heartbeat state. These distinguish a command that failed to

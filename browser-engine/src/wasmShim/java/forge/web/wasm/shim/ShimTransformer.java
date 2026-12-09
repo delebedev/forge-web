@@ -23,6 +23,15 @@ public class ShimTransformer implements ResourceTransformer {
         MAP.put("java/lang/Character$UnicodeBlock.of(C)Ljava/lang/Character$UnicodeBlock;", new String[]{"unicodeBlockOf", "(C)Ljava/lang/Object;"});
         MAP.put("java/lang/Character$UnicodeBlock.of(I)Ljava/lang/Character$UnicodeBlock;", new String[]{"unicodeBlockOfCp", "(I)Ljava/lang/Object;"});
     }
+    /**
+     * Engine methods that start with a call to Shim.busy (every overload): a long synchronous step, such as one
+     * resolution creating 150 tokens or a mana check over a large board, keeps calling one of them. The transformer
+     * fails on a probed class that lacks the method; the compiler driver fails when a probed class is not compiled.
+     */
+    public static final Set<String> BUSY_PROBES = Set.of(
+        "forge/game/GameAction.changeZone",
+        "forge/game/GameAction.checkStaticAbilities",
+        "forge/game/replacement/ReplacementHandler.getReplacementList");
     public static int hits;
     static final String TC = "org/teavm/classlib/java/util/TComparator";
     /** Replaces TeaVM's merge sort for Object[] with the JDK's TimSort so ties/inconsistent comparators order identically. */
@@ -177,9 +186,16 @@ public class ShimTransformer implements ResourceTransformer {
         // ConcurrentHashMap.KeySetView is absent in TeaVM: retype it as java.util.Set everywhere (fields, casts, calls).
         boolean ksv = new String(res, java.nio.charset.StandardCharsets.ISO_8859_1).contains("ConcurrentHashMap$KeySetView");
         if (ksv) changed[0] = true;
+        String className = name.substring(0, name.length() - ".class".length());
+        Set<String> probed = new HashSet<>();
         ClassVisitor inner = new ClassVisitor(Opcodes.ASM9, w) {
             @Override public MethodVisitor visitMethod(int a, String n, String d, String s, String[] e) {
+                boolean probe = BUSY_PROBES.contains(className + "." + n);
                 return new MethodVisitor(Opcodes.ASM9, super.visitMethod(a, n, d, s, e)) {
+                    @Override public void visitCode() {
+                        super.visitCode();
+                        if (probe) { changed[0] = true; hits++; probed.add(className + "." + n); super.visitMethodInsn(Opcodes.INVOKESTATIC, "forge/web/wasm/shim/Shim", "busy", "()V", false); }
+                    }
                     @Override public void visitMethodInsn(int op, String owner, String mn, String md, boolean itf) {
                         if (owner.equals("java/util/concurrent/ConcurrentHashMap") && mn.equals("newKeySet")) { changed[0] = true; hits++; super.visitMethodInsn(Opcodes.INVOKESTATIC, "forge/web/wasm/shim/Shim", "newKeySet", "()Ljava/util/Set;", false); return; }
                         if (ksv && owner.equals("java/util/Set") && op == Opcodes.INVOKEVIRTUAL) { op = Opcodes.INVOKEINTERFACE; itf = true; }
@@ -200,6 +216,9 @@ public class ShimTransformer implements ResourceTransformer {
             }
         };
         r.accept(ksv ? new org.objectweb.asm.commons.ClassRemapper(inner, new org.objectweb.asm.commons.SimpleRemapper("java/util/concurrent/ConcurrentHashMap$KeySetView", "java/util/Set")) : inner, 0);
+        // A Forge rename at a pin bump would drop a probe silently and bring back the deadline failures: fail the build.
+        for (String p : BUSY_PROBES)
+            if (p.startsWith(className + ".") && !probed.contains(p)) throw new IllegalStateException("busy probe " + p + " matches no method");
         return changed[0] ? w.toByteArray() : res;
     }
 }

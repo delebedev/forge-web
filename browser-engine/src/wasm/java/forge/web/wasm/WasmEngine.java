@@ -40,6 +40,8 @@ public final class WasmEngine {
         // The JS engine owns the heap; TeaVM's Runtime figures are constants.
         BrowserRuntime.heapMeasurable = false;
         BrowserCallbacks.listen(WasmEngine::emit, WasmEngine::frame);
+        // Posted at once, also in the middle of a long step, so the page tells a busy engine from a hung one.
+        forge.web.wasm.shim.Shim.onBusy(() -> emit("busy", ""));
     }
 
     private static void emit(String event, String data) {

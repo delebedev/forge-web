@@ -112,6 +112,24 @@ export class BrowserCommandTracker {
   }
 
   /**
+   * A busy mark from an engine still working inside the executing command restarts its idle
+   * deadline. `initialize` keeps its download ceiling instead. Only ever extends.
+   */
+  busy(): void {
+    const id = this.activeId
+    const command = id == null ? undefined : this.pending.get(id)
+    if (id == null || !command?.started || command.operation === 'initialize') {
+      return
+    }
+    const timeoutMs = this.timeoutFor(command.operation)
+    if (Date.now() + timeoutMs <= command.deadlineAt) {
+      return
+    }
+    this.clearTimer(command)
+    this.arm(id, command, 'execution')
+  }
+
+  /**
    * Worker download bytes restart the executing command's deadline, never past its ceiling
    * (by default DOWNLOAD_PROGRESS_CEILING times its timeout) from the start of execution.
    */

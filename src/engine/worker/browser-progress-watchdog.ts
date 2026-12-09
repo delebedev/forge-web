@@ -53,6 +53,13 @@ export class BrowserProgressWatchdog {
     this.deadline = 0
   }
 
+  /** The engine is still working: a deadline it is counting restarts from now. */
+  busy(): void {
+    if (this.key) {
+      this.deadline = Math.max(this.deadline, performance.now() + this.timeoutMs)
+    }
+  }
+
   private update(): void {
     const snapshot = this.read()
     if (!browserProgressWatchdogNeeded(snapshot)) {
