@@ -80,6 +80,11 @@ const COMMAND_TIMEOUT_MS = 60_000
 const DIAGNOSTIC_TIMEOUT_MS = 1_000
 const HEARTBEAT_INTERVAL_MS = 10_000
 const HEARTBEAT_TIMEOUT_MS = 60_000
+// Busy marks keep a silent engine alive for at most this long without a frame or reply, so an
+// engine stuck in a loop that keeps marking still fails, on the ordinary deadlines after it.
+const BUSY_CAP_MS = 300_000
+// A busy stretch at least this long is reported as `busy-wait` when it ends.
+const BUSY_REPORT_MS = 20_000
 const createBrowserWorker = (url: string) => new Worker(url)
 const injectedWorkerRelease: BrowserRelease = {
   schemaVersion: 2,
@@ -104,6 +109,8 @@ type BrowserEnginePolicy = {
   heartbeatIntervalMs?: number
   diagnosticTimeoutMs?: number
   heartbeatTimeoutMs?: number
+  busyCapMs?: number
+  busyReportMs?: number
 }
 
 export type BrowserMatch = { matchId: string; source: BrowserMatchSource }
@@ -152,6 +159,9 @@ export class BrowserEngine implements BrowserMatchHost {
   private heartbeatPending: { worker: Worker; nonce: number; sentAt: number } | null = null
   private heartbeatNonce = 0
   private heartbeatResponsive = false
+  /** When the worker last sent a frame or a command answer, by Date.now(). */
+  private quietSince = 0
+  private busyMarked = false
   private lastStage: BrowserFailureStage = 'worker-create'
   private runtimeVersion: string | undefined
   private runtimeLoaderReady = false
@@ -184,6 +194,8 @@ export class BrowserEngine implements BrowserMatchHost {
       commandTimeoutMs: policy.commandTimeoutMs ?? COMMAND_TIMEOUT_MS,
       heartbeatIntervalMs: policy.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS,
       heartbeatTimeoutMs: policy.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS,
+      busyCapMs: policy.busyCapMs ?? BUSY_CAP_MS,
+      busyReportMs: policy.busyReportMs ?? BUSY_REPORT_MS,
     }
     this.initializationOverrideMs = policy.initializationTimeoutMs
     for (const value of [...Object.values(this.policy), this.initializationOverrideMs ?? 1]) {
@@ -505,6 +517,8 @@ export class BrowserEngine implements BrowserMatchHost {
     this.runtimeVersion = undefined
     this.runtimeLoaderReady = false
     this.heartbeatResponsive = false
+    this.quietSince = Date.now()
+    this.busyMarked = false
     this.history.reset()
     this.downloadedBytes = 0
     this.worker = worker
@@ -659,6 +673,13 @@ export class BrowserEngine implements BrowserMatchHost {
       this.receiveHeartbeat(data)
       return
     }
+    if (data.event === 'busy') {
+      this.receiveBusy()
+      return
+    }
+    if (data.event === 'reply' || data.event === 'frame' || data.event === 'command-start') {
+      this.endQuiet()
+    }
     if (data.event === 'command-start') {
       this.receiveCommandStart(data)
       return
@@ -798,6 +819,39 @@ export class BrowserEngine implements BrowserMatchHost {
     this.heartbeatTimer = null
     this.heartbeatDeadline = null
     this.heartbeatPending = null
+  }
+
+  /**
+   * The engine is inside a long synchronous step: it cannot answer a heartbeat until the step
+   * ends, but it posts a busy mark every few seconds. A mark counts as the heartbeat's answer and
+   * restarts the executing command's deadline, until the stretch without a frame or reply passes
+   * the busy cap. Counted marks go on to the host (`busy`) for its own progress deadline.
+   */
+  private receiveBusy(): void {
+    if (Date.now() - this.quietSince > this.policy.busyCapMs) {
+      return
+    }
+    this.busyMarked = true
+    if (this.heartbeatPending?.worker === this.worker) {
+      if (this.heartbeatDeadline) {
+        clearTimeout(this.heartbeatDeadline)
+      }
+      this.heartbeatDeadline = null
+      this.heartbeatPending = null
+    }
+    this.commands.busy()
+    this.onEvent({ event: 'busy', at: performance.now() })
+  }
+
+  /** A frame or answer ends a busy stretch; a long one is reported with its duration. */
+  private endQuiet(): void {
+    const now = Date.now()
+    const durationMs = now - this.quietSince
+    if (this.busyMarked && durationMs >= this.policy.busyReportMs) {
+      this.onEvent({ event: 'busy-wait', data: { durationMs }, at: performance.now() })
+    }
+    this.busyMarked = false
+    this.quietSince = now
   }
 
   private receiveCommandStart(data: BrowserEngineEvent): void {

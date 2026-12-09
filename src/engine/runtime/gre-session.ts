@@ -427,6 +427,19 @@ export class GreSessionStore {
       }
       return
     }
+    if (event.event === 'busy') {
+      // The engine is inside a long step; the board waits for it like the engine host does.
+      this.browserWatchdog?.busy()
+      return
+    }
+    if (event.event === 'busy-wait') {
+      const durationMs = isRecord(event.data) ? Number(event.data['durationMs']) : NaN
+      const context = this.browserContext()
+      if (context && Number.isSafeInteger(durationMs)) {
+        trackBrowserLifecycle('busy-wait', context, { durationMs })
+      }
+      return
+    }
     if (event.event === 'runtime-selected') {
       // A deck check between games starts a worker outside any attempt; the last game's identity
       // stays off it.

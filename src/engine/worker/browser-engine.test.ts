@@ -1037,6 +1037,79 @@ describe('BrowserEngine', () => {
     engine.dispose()
   })
 
+  it('busy marks keep a silent send and its heartbeat alive, then report the wait', async () => {
+    const worker = new FakeWorker()
+    const events: BrowserEngineEvent[] = []
+    const engine = new BrowserEngine(
+      (event) => events.push(event),
+      () => worker as unknown as Worker,
+      {
+        commandTimeoutMs: 40,
+        heartbeatIntervalMs: 2,
+        heartbeatTimeoutMs: 40,
+        busyCapMs: 1_000,
+        busyReportMs: 100,
+      },
+    )
+    const match = await engine.createMatch('a', 'b', 42)
+    match.source.start(sink().value)
+    worker.respond = false
+    worker.respondHeartbeat = false
+    const send = engine.sendAndWait(match.source, new Uint8Array([1]))
+    // Four times both deadlines, one mark every 10 ms and no frame.
+    for (let i = 0; i < 16; i++) {
+      await wait(10)
+      worker.emit({ event: 'busy', at: 0 })
+    }
+    expect(engine.diagnostics().failed).toBe(false)
+    expect(events.filter((event) => event.event === 'busy').length).toBe(16)
+    await stateFrame(worker, match.matchId, 1)
+    await match.source.flush()
+    const id = worker.commands.find((command) => command.type === 'send')!.id
+    worker.emit({ event: 'reply', data: { id }, at: 0 })
+    await send
+    const waits = events.filter((event) => event.event === 'busy-wait')
+    expect(waits).toHaveLength(1)
+    expect((waits[0]!.data as { durationMs: number }).durationMs).toBeGreaterThanOrEqual(150)
+    engine.dispose()
+  })
+
+  it('an engine that keeps marking busy past the busy cap still fails', async () => {
+    const worker = new FakeWorker()
+    const events: BrowserEngineEvent[] = []
+    const engine = new BrowserEngine(
+      (event) => events.push(event),
+      () => worker as unknown as Worker,
+      {
+        commandTimeoutMs: 40,
+        heartbeatIntervalMs: 2,
+        heartbeatTimeoutMs: 40,
+        busyCapMs: 100,
+      },
+    )
+    const match = await engine.createMatch('a', 'b', 42)
+    match.source.start(sink().value)
+    worker.respond = false
+    worker.respondHeartbeat = false
+    const send = engine
+      .sendAndWait(match.source, new Uint8Array([1]))
+      .catch((error: unknown) => error)
+    const startedAt = Date.now()
+    let failure: unknown
+    void send.then((value) => (failure = value))
+    while (failure === undefined && Date.now() - startedAt < 1_000) {
+      await wait(5)
+      worker.emit({ event: 'busy', at: 0 })
+    }
+    expect(failure).toBeInstanceOf(BrowserEngineFailure)
+    expect((failure as BrowserEngineFailure).diagnostic).toMatchObject({ kind: 'timeout' })
+    // Not before the cap, and within one deadline after it.
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(100)
+    expect(Date.now() - startedAt).toBeLessThan(400)
+    expect(events.some((event) => event.event === 'busy-wait')).toBe(false)
+    engine.dispose()
+  })
+
   it('distinguishes a command that never starts from an execution stall', async () => {
     const worker = new FakeWorker()
     const engine = new BrowserEngine(

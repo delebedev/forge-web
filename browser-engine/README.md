@@ -108,6 +108,17 @@ typed from:
   its end, and a `failure-diagnostic` that arrives during it may be recorded as
   timed out. The parity gate fails a game that holds the event loop for more
   than 10 s.
+- Busy marks: one resolution can run 15 to 60 s without a frame (a spell that
+  makes 150 tokens). The module cannot yield inside it, but at most every 5 s it
+  posts `busy` from probes at the start of `GameAction.changeZone`,
+  `GameAction.checkStaticAbilities` and `ReplacementHandler.getReplacementList`
+  (`src/wasmShim/README.md`). The page counts a mark as the pending
+  heartbeat's answer and restarts the executing command's 60 s (not
+  `initialize`'s) and the board's 180 s, until 300 s pass without a frame or
+  reply; after that the marks stop counting, so an engine looping through a
+  probe still fails on the ordinary deadlines. A marked stretch of 20 s or more
+  is reported, when its frame arrives, as `browser-lifecycle` stage `busy-wait`
+  with its duration.
   `failure-diagnostic` must answer within 1 s or is recorded as timed out.
 - A failed start, its one automatic restart and the recovery of a running game
   are the page's (`docs/architecture.md`, telemetry in `docs/analytics.md`).
