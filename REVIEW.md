@@ -143,8 +143,6 @@ simpler or harder to change if the next hundred changes followed this pattern.
   extensibility, or a design-smell label without a concrete cost.
 - Issues the change neither introduces nor exposes.
 - Mobile or tablet layout, unless the PR targets it.
-- Chromatic diffs awaiting approval, unless they show a rendering error or an
-  unintended change.
 - Generated or third-party content: `src/engine/generated/`,
   `*.module.css.d.ts`, and `leyline/` submodule internals (review only the pin
   change and its stated reason). Review `bun.lock` only for dependency changes

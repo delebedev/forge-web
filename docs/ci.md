@@ -293,6 +293,7 @@ engine-backed browser work. Conservative path classification stays in place.
 | Formatting, lint, types, reducers, stores, prompt rules, bootstrap helpers               | UI deterministic checks                                                                  |
 | HTTP contracts, persistence, product composition, packaging                              | Bun server tests, parity suite on the compiled binary                                    |
 | JVM engine adapter and shipped dependency graph                                          | browser-engine JVM tests on the pruned class path                                        |
+| Every Storybook story renders, plays and builds, in each of its modes                    | Storybook job ([storybook.md](storybook.md#storybook-in-ci))                             |
 | Authored replacement descriptor, pointer input and retirement                            | Vite-only transport integration; no engine or real login                                 |
 | Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry | Product suite in the runtime lanes (pull requests without `ci:extended`: the smoke lane) |
 | Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE suite in the runtime lanes                                                           |

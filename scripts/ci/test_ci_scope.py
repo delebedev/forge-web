@@ -14,7 +14,8 @@ class CiScopeTest(unittest.TestCase):
                      '.storybook/preview.ts', 'README.md', 'e2e/AGENTS.md',
                      '.github/pull_request_template.md', 'scripts/release/notes/history.md',
                      'scripts/release/release_notes.py', '.github/CODEOWNERS',
-                     '.github/workflows/release-notes.yml', '.github/workflows/chromatic.yml']:
+                     '.github/workflows/release-notes.yml', '.github/workflows/leyline-pin.yml',
+                     'e2e/storybook/stories.spec.ts']:
             with self.subTest(path=path):
                 self.assertEqual('web', ci_scope.classify_paths([path]))
         for path in ['src/engine/runtime/gre-store.ts',

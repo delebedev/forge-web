@@ -145,8 +145,6 @@ jobs:
         uses: ./.github/actions/playwright-browsers
       - name: Check browser driver
         run: python3 scripts/ci/ci-measure.py ui-driver bash -eo pipefail -c 'node --test --experimental-strip-types tools/browser-driver/executor.browser.test.ts && bun x tsc -p tools/browser-driver/tsconfig.json'
-      - name: Check Storybook interactions
-        run: python3 scripts/ci/ci-measure.py ui-storybook bash -eo pipefail -c 'node node_modules/vitest/vitest.mjs run --config .storybook/vitest.config.ts'
       - name: Check public SEO
         run: python3 scripts/ci/ci-measure.py ui-seo bash -eo pipefail -c 'bun run seo:check'
       - name: Check authored transport without an engine
@@ -175,6 +173,43 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
+  # The Storybook catalogue (docs/storybook.md): every story's play function from source, then the
+  # built catalogue renders every story in each of its modes. Beside the UI job, so it adds no wait
+  # before the runtime lanes.
+  storybook:
+    name: Storybook
+    needs: changes
+    if: needs.changes.outputs.run-tests == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Install browser
+        uses: ./.github/actions/playwright-browsers
+      - name: Check Storybook interactions
+        run: python3 scripts/ci/ci-measure.py storybook-interactions bash -eo pipefail -c 'node node_modules/vitest/vitest.mjs run --config .storybook/vitest.config.ts'
+      - name: Build Storybook
+        run: python3 scripts/ci/ci-measure.py storybook-build bash -eo pipefail -c 'bun run build-storybook'
+      - name: Render built stories
+        run: python3 scripts/ci/ci-measure.py storybook-render bash -eo pipefail -c 'bun x playwright test -c e2e/storybook/storybook.config.ts --output=test-results/storybook'
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-storybook
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 1
+          overwrite: true
   server:
     name: Server (Bun)
     needs: changes
@@ -572,6 +607,7 @@ jobs:
     needs:
       - changes
       - ui
+      - storybook
       - server
       - browser-runtime
       - browser-runtime-test
@@ -639,6 +675,7 @@ jobs:
     needs:
       - changes
       - ui
+      - storybook
       - server
       - browser-runtime
       - browser-runtime-test

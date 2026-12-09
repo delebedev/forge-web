@@ -61,7 +61,7 @@ bun run server:parity
 
 UI changes require visual verification at the affected viewport, on desktop
 unless mobile or tablet is asked for; `bun run product:smoke` covers the product
-path. After changing a story or its component, run its `play` checks and judge
-its Chromatic diffs ([storybook.md](docs/storybook.md#visual-review-with-chromatic)).
+path. After changing a story or its component, run its `play` checks and the
+built-catalogue render ([storybook.md](docs/storybook.md#storybook-in-ci)).
 Work on a feature branch and merge through a PR; keep `main` releasable. Media in
 a pull request follows [PR evidence](CONTRIBUTING.md#pr-evidence).

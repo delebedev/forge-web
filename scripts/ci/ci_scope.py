@@ -29,7 +29,7 @@ SUITE_SPECS = {spec for specs in MANIFEST.values() for spec in specs}
 
 
 def ui_only(path):
-    if path.startswith(('docs/', '.storybook/')):
+    if path.startswith(('docs/', '.storybook/', 'e2e/storybook/')):
         return True
     if path.endswith('.md') and not path.startswith(MARKDOWN_INPUTS):
         return True

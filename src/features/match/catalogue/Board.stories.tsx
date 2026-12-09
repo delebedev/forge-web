@@ -76,12 +76,10 @@ export const Midgame: Story = {
   },
   args: { board: midgameBoard() },
   parameters: {
-    chromatic: {
-      modes: {
-        desktop: { viewport: { width: 1440, height: 900 } },
-        phonePortrait: { viewport: { width: 390, height: 844 } },
-        phoneLandscape: { viewport: { width: 844, height: 390 } },
-      },
+    modes: {
+      desktop: { viewport: { width: 1440, height: 900 } },
+      phonePortrait: { viewport: { width: 390, height: 844 } },
+      phoneLandscape: { viewport: { width: 844, height: 390 } },
     },
     controls: { disable: true },
     docs: {
@@ -189,7 +187,7 @@ export const DenseCreatures: Story = {
       // The focus handler scrolls synchronously, so bounds are final once focus() returns.
       // The sweep collects misses and asserts once. An instrumented assertion costs
       // several milliseconds, and one per card would push this story past the 15 s
-      // Vitest and Chromatic limits on a slow runner.
+      // test limit on a slow runner.
       const missed = cards.flatMap((card, index) => {
         card.focus()
         const bounds = card.getBoundingClientRect()

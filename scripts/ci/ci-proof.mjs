@@ -26,6 +26,7 @@ export function assertGate(needs, reused, scope, breadth, extended = true) {
   const expected = {
     changes: 'success',
     ui: reused ? 'skipped' : 'success',
+    storybook: reused ? 'skipped' : 'success',
     server: built ? 'success' : 'skipped',
     'browser-runtime': built ? 'success' : 'skipped',
     'browser-runtime-test': built ? 'success' : 'skipped',

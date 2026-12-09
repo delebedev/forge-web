@@ -177,7 +177,7 @@ test('untrusted checks use hosted runners with no workflow write permission and 
   assert.deepEqual(workflow.on.pull_request.types, ['opened', 'synchronize', 'reopened', 'labeled'])
   assert.deepEqual(workflow.permissions, { actions: 'read', contents: 'read' })
   for (const [name, job] of Object.entries(workflow.jobs)) {
-    const browserJob = ['ui', 'browser-local', 'runtime', 'smoke'].includes(name)
+    const browserJob = ['ui', 'storybook', 'browser-local', 'runtime', 'smoke'].includes(name)
     assert.equal(job['runs-on'], browserJob ? 'ubuntu-24.04' : 'ubuntu-latest')
   }
   assert.match(workflow.jobs.report.if, /head.repo.full_name == github.repository/)
@@ -225,7 +225,7 @@ test('browser jobs install Playwright browsers through the cached, bounded actio
   const installs = Object.values(workflow.jobs).filter((job) =>
     job.steps.some((step) => step.uses === './.github/actions/playwright-browsers'),
   )
-  assert.equal(installs.length, 4)
+  assert.equal(installs.length, 5)
 })
 
 test('browser OS packages install only when the image lacks a library, never for fonts alone', () => {
@@ -474,4 +474,19 @@ test('the nightly wide Wasm parity run takes a dated or given seed, reports, and
   }
   // Never part of Web CI's required gate.
   assert.ok(!readFileSync('.github/workflows/web-ci.yml', 'utf8').includes('wasm-parity-wide'))
+})
+
+test('Storybook renders every story beside the UI job and gates the run', () => {
+  const storybook = workflow.jobs.storybook
+  assert.equal(storybook.needs, 'changes')
+  const runs = storybook.steps.map((step) => step.run ?? '').join('\n')
+  assert.match(runs, /vitest\.mjs run --config \.storybook\/vitest\.config\.ts/)
+  assert.match(runs, /bun run build-storybook/)
+  assert.match(runs, /playwright test -c e2e\/storybook\/storybook\.config\.ts/)
+  // The runtime lanes do not wait for it; the gate and the report do.
+  for (const job of ['runtime', 'smoke', 'browser-local']) {
+    assert.ok(![workflow.jobs[job].needs].flat().includes('storybook'), job)
+  }
+  assert.ok(workflow.jobs.gate.needs.includes('storybook'))
+  assert.ok(workflow.jobs.report.needs.includes('storybook'))
 })
