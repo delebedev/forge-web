@@ -103,6 +103,7 @@ jobs:
         run: |
           test -n "$VITE_SENTRY_DSN"
           bun run release:build
+          node scripts/release/check-release-assets.mjs dist
 
       - name: Upload private source maps
         env:

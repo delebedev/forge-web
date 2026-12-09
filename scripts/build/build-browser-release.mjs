@@ -47,19 +47,23 @@ function revision(directory) {
 }
 
 // Every gzip file ships brotli-encoded (browser-release-objects.mjs). Encodings are kept in the build directory
-// by content, so an unchanged file is not encoded again.
+// by content, so an unchanged file is not encoded again. A `.br` file in the tree is an earlier build's output.
 const releaseObjects = await releaseFiles(
   files(output)
-    .filter((path) => !path.endsWith('/release.json'))
+    .filter((path) => !path.endsWith('/release.json') && !path.endsWith('.br'))
     .map((path) => ({ path: relative(output, path), bytes: readFileSync(path) })),
   join(root, 'browser-engine/build/release-brotli'),
 )
 const assets = releaseObjects
   .map((file) => {
     const asset = releaseAsset(file)
-    const target = join(output, asset.url.replace('/browser-engine/', ''))
-    mkdirSync(join(target, '..'), { recursive: true })
-    writeFileSync(target, file.bytes)
+    // The site serves the object path; the publishers check each asset at its plain path
+    // (scripts/release/check-release-assets.mjs), so the release carries both.
+    for (const path of [asset.url.replace('/browser-engine/', ''), asset.path]) {
+      const target = join(output, path)
+      mkdirSync(join(target, '..'), { recursive: true })
+      writeFileSync(target, file.bytes)
+    }
     return asset
   })
   .sort((left, right) => left.path.localeCompare(right.path))

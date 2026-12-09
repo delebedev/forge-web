@@ -353,6 +353,9 @@ jobs:
       - name: Assemble browser runtime from the cached engine
         if: steps.engine-cache.outputs.hit == 'true'
         run: python3 scripts/ci/ci-measure.py browser-release bash -eo pipefail -c 'node scripts/build/build-browser-release.mjs'
+      # The publishers' check (scripts/release/check-release-assets.mjs): each asset at its plain path.
+      - name: Check release assets
+        run: node scripts/release/check-release-assets.mjs public
       - name: Seal browser runtime
         run: |-
           node scripts/ci/runtime-artifact.mjs seal browser public/browser-engine
