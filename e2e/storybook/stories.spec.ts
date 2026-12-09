@@ -45,7 +45,11 @@ test.beforeEach(async ({ page }) => {
 async function render(page: Page, id: string, mode: Mode = {}) {
   const { viewport, prefersReducedMotion, ...globals } = mode
   // A mode without a viewport renders at the configured desktop size.
-  await page.setViewportSize(viewport ?? { width: 1440, height: 900 })
+  const desktop = test.info().project.use.viewport
+  if (!desktop) {
+    throw new Error('storybook.config.ts sets no viewport')
+  }
+  await page.setViewportSize(viewport ?? desktop)
   await page.emulateMedia({ reducedMotion: prefersReducedMotion ?? 'no-preference' })
   const pageErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
