@@ -22,6 +22,8 @@ import leyline.match.InProcessMatchRuntime
 import leyline.match.MatchRuntimeHandle
 import leyline.match.MatchRuntimeLaunch
 import java.io.File
+import java.io.InputStream
+import java.io.RandomAccessFile
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
 
@@ -111,7 +113,7 @@ object BrowserRuntime {
                     target.toFile().mkdirs()
                 } else {
                     target.parent.toFile().mkdirs()
-                    target.toFile().outputStream().buffered().use { zip.copyTo(it) }
+                    writeEntry(target.toFile(), entry.size, zip)
                     files++
                 }
             }
@@ -126,6 +128,26 @@ object BrowserRuntime {
         cards = if (index.isEmpty()) ForgeCardRepository.open() else ForgeCardRepository.open(File(index).toPath(), resourceSha256)
         emit("catalog-ready", cards!!.findAllGrpIds().size.toString())
         return cards!!.catalogVersion
+    }
+
+    /**
+     * Writes one archive entry. TeaVM's in-memory file grows to 1.5 times the size a write needs, so a file
+     * written in pieces ends up to half again its size; sized to two thirds of a known [size] first, it ends at
+     * exactly [size]. On the JVM the early length is overwritten.
+     */
+    private fun writeEntry(target: File, size: Long, input: InputStream) {
+        RandomAccessFile(target, "rw").use { file ->
+            if (size > 0) {
+                file.setLength((size * 2 + 2) / 3)
+            }
+            val buffer = ByteArray(65536)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                file.write(buffer, 0, read)
+            }
+            file.setLength(file.filePointer)
+        }
     }
 
     /** Launches a match; [aiTimeoutSeconds] is the AI's time limit per decision, 0 for Forge's default. */

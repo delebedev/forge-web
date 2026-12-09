@@ -168,10 +168,10 @@ worker's order is correct and the reverse would be too.
 or string builtins), which is a module failure before `runtime-ready`.
 
 Files: `engine.addFile(path, bytes)` writes a file into the module's in-memory
-file system and returns nothing. `bytes` is a string of one char per byte (0 to
-255), not a `Uint8Array`: the module copies a string in one go through the JS
-string builtins, but reads a typed array one element at a time, which took
-3.6 s per 16 MB in Firefox. `engine-module.ts` converts. `engine.removeFile(path)`
+file system and returns nothing. `bytes` is an `Int8Array`, which the module
+copies in bulk; any other typed array crosses one element at a time, which took
+3.6 s per 16 MB in Firefox. `engine-module.ts` passes an `Int8Array` view of the
+downloaded bytes. `engine.removeFile(path)`
 deletes one. The worker adds the catalog archive, the index and the card-name list
 under `/str/` and removes them after
 `initialize`. The engine reads no other file and makes no network request.

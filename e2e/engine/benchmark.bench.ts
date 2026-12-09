@@ -108,10 +108,12 @@ test('engine benchmark', async ({ page, context, browserName }, info) => {
   await context.addInitScript(instrument)
   await context.route(/^https:\/\/a\.forgeweb\.app\//, (route) => route.abort())
   await authenticate(page)
-  const heap = await WorkerHeapProbe.start(page, /engine(?:-wasm)?-worker\.js/)
+  // Sampled often enough to see the catalog install, which takes about a second.
+  const heap = await WorkerHeapProbe.start(page, /engine(?:-wasm)?-worker\.js/, 100)
 
   step('cold start')
   const coldReadyMs = await startMatch(page)
+  const workerHeapStartupPeak = heap?.attached ? (await heap.sample(), heap.peakBytes) : null
   step('playing')
   const coldDiagnostics = await engineDiagnostics(page)
   // The catalog's download and install in the worker: from its first request to `initialized`,
@@ -174,6 +176,7 @@ test('engine benchmark', async ({ page, context, browserName }, info) => {
       frames,
       decisions: played.decisions.length,
     },
+    workerHeapStartupPeakBytes: workerHeapStartupPeak,
     workerHeapPeakBytes: workerHeapPeak,
     workerHeapAfterGcBytes: workerHeapAfterGc,
     engineHeapUsedBytes: engineHeap,

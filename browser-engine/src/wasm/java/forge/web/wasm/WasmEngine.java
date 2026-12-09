@@ -67,26 +67,21 @@ public final class WasmEngine {
     }
 
     /**
-     * Writes a file whose bytes arrive as a string of one char per byte (0 to 255). A string enters the
-     * module in one bulk copy through the JS string builtins; a typed array crosses one element at a time,
-     * which cost about 3.6 s per 16 MB in Firefox.
+     * Writes a file. The bytes arrive as an Int8Array, which TeaVM copies into the array in bulk; any other
+     * typed array is copied one element at a time, which cost about 3.6 s per 16 MB in Firefox. The in-memory
+     * file grows to 1.5 times the size a write needs; a first write of two thirds sizes it to exactly the file.
      */
     @JSExport
-    public static void addFile(String path, String bytes) {
+    public static void addFile(String path, byte[] bytes) {
         File file = new File(path);
         File parent = file.getParentFile();
         if (parent != null) {
             parent.mkdirs();
         }
-        byte[] chunk = new byte[65536];
         try (FileOutputStream out = new FileOutputStream(file)) {
-            for (int offset = 0; offset < bytes.length(); offset += chunk.length) {
-                int length = Math.min(chunk.length, bytes.length() - offset);
-                for (int i = 0; i < length; i++) {
-                    chunk[i] = (byte) bytes.charAt(offset + i);
-                }
-                out.write(chunk, 0, length);
-            }
+            int first = (int) ((bytes.length * 2L + 2) / 3);
+            out.write(bytes, 0, first);
+            out.write(bytes, first, bytes.length - first);
         } catch (IOException error) {
             throw new UncheckedIOException(error);
         }

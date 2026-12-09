@@ -82,6 +82,8 @@ export type EngineBenchmarkRun = {
     frames: number
     decisions: number
   }
+  /** The worker heap's peak up to the first match: module load and catalog install. */
+  workerHeapStartupPeakBytes: number | null
   workerHeapPeakBytes: number | null
   workerHeapAfterGcBytes: number | null
   engineHeapUsedBytes: number | null
