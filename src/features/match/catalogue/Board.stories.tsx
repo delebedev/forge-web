@@ -77,7 +77,6 @@ export const Midgame: Story = {
   args: { board: midgameBoard() },
   parameters: {
     modes: {
-      desktop: { viewport: { width: 1440, height: 900 } },
       phonePortrait: { viewport: { width: 390, height: 844 } },
       phoneLandscape: { viewport: { width: 844, height: 390 } },
     },

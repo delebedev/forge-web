@@ -226,9 +226,7 @@ export const Casting: Story = {
   parameters: {
     controls: { include: ['castingVariant'] },
     modes: {
-      desktop: { viewport: { width: 1440, height: 900 }, castingVariant: 'single mode' },
       'multiple modes': {
-        viewport: { width: 1440, height: 900 },
         castingVariant: 'multiple modes',
       },
     },
@@ -286,16 +284,10 @@ export const Selection: Story = {
   parameters: {
     controls: { include: ['selectionVariant'] },
     modes: {
-      desktop: {
-        viewport: { width: 1440, height: 900 },
-        selectionVariant: 'text choices',
-      },
       'card choices': {
-        viewport: { width: 1440, height: 900 },
         selectionVariant: 'card choices',
       },
       'legend rule': {
-        viewport: { width: 1440, height: 900 },
         selectionVariant: 'legend rule',
       },
     },
@@ -346,9 +338,8 @@ export const PayForX: Story = {
   parameters: {
     controls: { include: ['numericInputVariant'] },
     modes: {
-      desktop: { viewport: { width: 1440, height: 900 }, numericInputVariant: 'minimum' },
-      maximum: { viewport: { width: 1440, height: 900 }, numericInputVariant: 'maximum' },
-      waiting: { viewport: { width: 1440, height: 900 }, numericInputVariant: 'waiting' },
+      maximum: { numericInputVariant: 'maximum' },
+      waiting: { numericInputVariant: 'waiting' },
     },
     docs: {
       description: {

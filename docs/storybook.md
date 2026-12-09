@@ -83,7 +83,9 @@ bun x playwright test -c e2e/storybook/storybook.config.ts
 ```
 
 Modes are a story's `parameters.modes`: named sets of globals, an optional
-`viewport` and an optional `prefersReducedMotion: 'reduce'`. Layout families and
+`viewport` (1440 by 900 when omitted) and an optional
+`prefersReducedMotion: 'reduce'`. The default render already covers the
+default args at desktop size, so a mode names only a variant. Layout families and
 text fit also cover hand and thumbnail sizes. Midgame also renders phone
 portrait and landscape views; mechanic help covers single, dense and repeated
 configurations. Casting, selection, and X payment modes cover their distinct

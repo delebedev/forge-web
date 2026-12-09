@@ -44,9 +44,8 @@ test.beforeEach(async ({ page }) => {
 
 async function render(page: Page, id: string, mode: Mode = {}) {
   const { viewport, prefersReducedMotion, ...globals } = mode
-  if (viewport) {
-    await page.setViewportSize(viewport)
-  }
+  // A mode without a viewport renders at the configured desktop size.
+  await page.setViewportSize(viewport ?? { width: 1440, height: 900 })
   await page.emulateMedia({ reducedMotion: prefersReducedMotion ?? 'no-preference' })
   const pageErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))

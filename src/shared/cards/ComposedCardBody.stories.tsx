@@ -61,9 +61,8 @@ export const LayoutFamilies: Story = {
   ),
   parameters: {
     modes: {
-      desktop: { viewport: { width: 1440, height: 900 }, cardFaceSize: 'inspection' },
-      hand: { viewport: { width: 1440, height: 900 }, cardFaceSize: 'hand' },
-      thumbnail: { viewport: { width: 1440, height: 900 }, cardFaceSize: 'thumbnail' },
+      hand: { cardFaceSize: 'hand' },
+      thumbnail: { cardFaceSize: 'thumbnail' },
     },
     docs: {
       description: {
@@ -160,9 +159,8 @@ export const TextFit: Story = {
   ),
   parameters: {
     modes: {
-      desktop: { viewport: { width: 1440, height: 900 }, cardFaceSize: 'inspection' },
-      hand: { viewport: { width: 1440, height: 900 }, cardFaceSize: 'hand' },
-      thumbnail: { viewport: { width: 1440, height: 900 }, cardFaceSize: 'thumbnail' },
+      hand: { cardFaceSize: 'hand' },
+      thumbnail: { cardFaceSize: 'thumbnail' },
     },
     docs: {
       description: {

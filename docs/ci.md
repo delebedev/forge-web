@@ -157,7 +157,7 @@ Release starts by merging the latest green pin pull request.
 `scripts/ci/ci_scope.py` decides from the changed paths which jobs run and the
 breadth of each browser suite; the breadth applies to the runtime lanes, which a pull
 request runs with `ci:extended`. Docs, styles, stories, unit tests, release-notes
-tooling, CODEOWNERS and workflows other than Web CI run only the UI and
+tooling, CODEOWNERS and workflows other than Web CI run only the UI, Storybook and
 script checks. Any other change runs the source checks, the Bun server build and
 the browser runtime build. Frontend source, browser-engine changes, listed specs
 and Leyline pin updates run representative proof in every suite. Server changes
