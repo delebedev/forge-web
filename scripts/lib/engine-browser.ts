@@ -68,6 +68,10 @@ export type EngineBenchmarkRun = {
   warmRuntime: string | null
   seed: number
   coldReadyMs: number
+  /** Cold start's catalog download and install, `catalog-download-start` to `initialized`. */
+  catalogMs: number | null
+  /** When each catalog step ended, in ms after `catalog-download-start`. */
+  catalogStages: Record<string, number | null>
   warmReadyMs: number
   gameMs: number
   outcome: 'win' | 'loss' | 'draw' | 'budget' | 'interrupted' | 'failure'

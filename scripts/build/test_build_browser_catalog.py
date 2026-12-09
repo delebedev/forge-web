@@ -1,15 +1,18 @@
 import gzip
+import io
 import json
 import runpy
 import sqlite3
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 
 catalog = runpy.run_path(str(Path(__file__).with_name("build-browser-catalog.py")))
 write_image_index = catalog["write_image_index"]
 rebalanced_card_names = catalog["rebalanced_card_names"]
+zip_bytes = catalog["zip_bytes"]
 
 
 def write_images(directory, statements):
@@ -23,6 +26,18 @@ def write_images(directory, statements):
             + statements
         )
     return source, output
+
+
+class BrowserArchiveTest(unittest.TestCase):
+    def test_stores_entries_sorted_and_deterministically(self):
+        entries = [("b.txt", b"second"), ("a.txt", b"first")]
+        archive = zip_bytes(entries)
+        self.assertEqual(archive, zip_bytes(list(reversed(entries))))
+        with zipfile.ZipFile(io.BytesIO(archive)) as opened:
+            infos = opened.infolist()
+            self.assertEqual([info.filename for info in infos], ["a.txt", "b.txt"])
+            self.assertEqual({info.compress_type for info in infos}, {zipfile.ZIP_STORED})
+            self.assertEqual(opened.read("b.txt"), b"second")
 
 
 class BrowserImageIndexTest(unittest.TestCase):

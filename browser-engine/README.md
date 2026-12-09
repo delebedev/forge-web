@@ -42,7 +42,10 @@ non-fatal and Play retries through ordinary HTTP caching.
 The release ships every gzip file the build writes (the module, the image map
 and the catalog's indexes) brotli-encoded instead, as `.br` at quality 11 with a
 16 MB window (`scripts/build/browser-release-objects.mjs`), and points the
-catalog manifest's entries at them. A `.br` entry's `bytes` and `sha256`
+catalog manifest's entries at them. The catalog archive and its inner
+`cardsfolder.zip` are written with stored entries and ship the same way as
+`catalog.zip.br`: one brotli stream over the stored archive is about a quarter
+the size of per-entry deflate. A `.br` entry's `bytes` and `sha256`
 describe the stored file, `contentBytes` and `contentSha256` the content.
 
 Hosting: revalidate HTML and `release.json`; serve `/browser-engine/objects/` as
