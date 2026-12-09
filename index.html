@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
 
+    <!-- Visitors running JavaScript see the app, never the static introduction for crawlers.
+         The introduction comes back when the browser cannot load the app's entry module. -->
+    <script>
+      document.documentElement.classList.add('js')
+      addEventListener('error', function (event) {
+        if (event.target instanceof HTMLScriptElement && event.target.type === 'module') {
+          document.documentElement.classList.remove('js')
+        }
+      }, true)
+    </script>
+    <script nomodule>document.documentElement.classList.remove('js')</script>
     <link rel="stylesheet" href="/src/features/not-found/NotFoundPage.css" />
 
     <!-- seo:head --><!-- /seo:head -->
@@ -46,7 +57,6 @@
     <script defer src="https://a.forgeweb.app/script.js?v=3.3.1" data-website-id="6848b600-243c-4cda-aca4-efdd3ea9ec1e" data-domains="forgeweb.app" data-exclude-search="true" data-exclude-hash="true" data-before-send="forgeWebBeforeAnalytics" data-performance="true"></script>
   </head>
   <body>
-    <a href="#app" class="skip-to-content" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;z-index:9999;padding:0.5rem 1rem;background:#ffb347;color:#0a0c10;font-weight:700;text-decoration:none;border-radius:0 0 8px 0;" onfocus="this.style.position='fixed';this.style.left='0';this.style.top='0';this.style.width='auto';this.style.height='auto';this.style.overflow='visible'" onblur="this.style.position='absolute';this.style.left='-9999px';this.style.width='1px';this.style.height='1px';this.style.overflow='hidden'">Skip to content</a>
     <div id="app"><!-- seo:content --><!-- /seo:content --></div>
     <script type="module" src="/src/app/main.ts"></script>
 

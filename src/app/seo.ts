@@ -6,6 +6,7 @@ export const SITE_URL = 'https://forgeweb.app'
 export const INDEX_ROBOTS = 'index, follow, max-image-preview:large'
 export const NOINDEX_ROBOTS = 'noindex, follow'
 const OG_IMAGE = `${SITE_URL}/og-image.png`
+const OG_IMAGE_ALT = 'The Forge Web mark beside abstract card backs on a dark table'
 
 export interface PageMeta {
   title: string
@@ -17,68 +18,69 @@ export interface PageMeta {
 /** Shared by the static build and client-side navigation. */
 export const ROUTE_META: Record<string, PageMeta> = {
   landing: {
-    title: `${SITE_NAME} — Play Magic: The Gathering Against AI`,
+    // Search titles may say "against AI"; text shown on a page does not.
+    title: `Play Magic: The Gathering against AI | ${SITE_NAME}`,
     description:
-      'Play Magic: The Gathering against AI in your browser for free. Import a Standard or Commander deck, or watch complete AI games.',
+      'Free, with nothing to install. Play a Standard or Commander deck against the computer, or watch a full game first.',
     canonical: `${SITE_URL}/`,
   },
   about: {
-    title: `About ${SITE_NAME} — Browser MTG Playtesting`,
+    title: `About | ${SITE_NAME}`,
     description:
-      'Learn about Forge Web: free browser-based Magic: The Gathering playtesting, deck import, and complete AI games, powered by the Card-Forge rules engine.',
+      'Forge Web runs the open-source Forge rules engine in your browser, so you can play and watch Magic: The Gathering games for free.',
     canonical: `${SITE_URL}/about`,
   },
   watch: {
-    title: `Watch Games — ${SITE_NAME}`,
+    title: `Watch a game | ${SITE_NAME}`,
     description:
-      'Watch three full Magic: The Gathering games from opening hands to the final turn, with card inspection.',
+      'Three complete Magic: The Gathering games, from opening hands to the last turn. Read any card as you watch.',
     canonical: `${SITE_URL}/watch`,
   },
   roadmap: {
-    title: `Roadmap — ${SITE_NAME}`,
+    title: `Roadmap | ${SITE_NAME}`,
     description:
-      'See what Forge Web is building, considering and shipping. Sign in to vote for the ideas you would like to see.',
+      'What we’re building now, what we might build next, and what shipped. Sign in to vote.',
     canonical: `${SITE_URL}/roadmap`,
   },
   challenges: {
-    title: `Development Challenges — ${SITE_NAME}`,
-    description: 'Open a pinned puzzle on the development gameplay board.',
+    title: `Development challenges | ${SITE_NAME}`,
+    description: 'Open a pinned puzzle on the development board.',
     robots: NOINDEX_ROBOTS,
   },
   login: {
-    title: `Sign In — ${SITE_NAME}`,
-    description: 'Sign in with an email code to save decks and play against AI.',
+    title: `Sign in | ${SITE_NAME}`,
+    description:
+      'Sign in with a code sent to your email to save decks, draft and vote on the roadmap.',
     robots: NOINDEX_ROBOTS,
   },
   game: {
-    title: `Play Against AI — ${SITE_NAME}`,
-    description: 'Choose a Standard or Commander deck and an AI opponent.',
+    title: `New game | ${SITE_NAME}`,
+    description: 'Pick a Standard or Commander deck and start a game.',
     robots: NOINDEX_ROBOTS,
   },
   limited: {
-    title: `Draft and Sealed — ${SITE_NAME}`,
-    description: 'Draft or open booster packs, build a 40-card deck, and play against AI.',
+    title: `Draft and sealed | ${SITE_NAME}`,
+    description: 'Open packs, build a 40-card deck and play it.',
     robots: NOINDEX_ROBOTS,
   },
   decks: {
-    title: `Your Decks — ${SITE_NAME}`,
-    description: 'Import, edit and save decks using the pinned Forge card catalog.',
+    title: `Your decks | ${SITE_NAME}`,
+    description: 'Paste a decklist, then edit it and save it to your account.',
     robots: NOINDEX_ROBOTS,
   },
   match: {
-    title: `Match in Progress — ${SITE_NAME}`,
-    description: 'Your live Magic: The Gathering game against AI.',
+    title: `Game in progress | ${SITE_NAME}`,
+    description: 'Your current Magic: The Gathering game.',
     robots: NOINDEX_ROBOTS,
   },
   private: {
-    title: `${SITE_NAME} — Your Table`,
-    description: 'Sign in to open your decks and games.',
+    title: SITE_NAME,
+    description: 'Sign in to see your decks and games.',
     robots: NOINDEX_ROBOTS,
   },
   'not-found': {
-    title: `Page Not Found — ${SITE_NAME}`,
-    description:
-      'This page does not exist. Visit Forge Web to watch AI games or play in your browser.',
+    title: `Page not found | ${SITE_NAME}`,
+    description: 'Nothing lives at this address. Go back to Forge Web to play or watch a game.',
     robots: NOINDEX_ROBOTS,
   },
 }
@@ -93,7 +95,7 @@ export const PUBLIC_META: Record<string, PageMeta> = Object.fromEntries([
   ...CURATED_REPLAYS.map((sample) => [
     `/watch/${sample.id}`,
     {
-      title: `${sample.title} — Forge Web Game`,
+      title: `${sample.title} | ${SITE_NAME}`,
       description: sample.description,
       canonical: `${SITE_URL}/watch/${sample.id}`,
     },
@@ -110,14 +112,14 @@ export function pageMeta(routeName: string, params: Record<string, string> = {})
     const challenge = browserChallenge(params['challengeId'] ?? '')
     if (challenge) {
       return {
-        title: `${challenge.name} — Forge Web Challenge`,
-        description: `${challenge.objective} Play this short puzzle in your browser.`,
+        title: `${challenge.name} | ${SITE_NAME}`,
+        description: `${challenge.objective} A short puzzle you play in your browser.`,
         robots: NOINDEX_ROBOTS,
       }
     }
     return {
-      title: `Puzzle Challenge — ${SITE_NAME}`,
-      description: 'Play a short Magic: The Gathering puzzle in your browser.',
+      title: `Puzzle | ${SITE_NAME}`,
+      description: 'A short Magic: The Gathering puzzle you play in your browser.',
       robots: NOINDEX_ROBOTS,
     }
   }
@@ -135,7 +137,7 @@ export function metaTags(meta: PageMeta): Record<string, string> {
     'og:site_name': SITE_NAME,
     ...(meta.canonical ? { 'og:url': meta.canonical } : {}),
     'og:image': OG_IMAGE,
-    'og:image:alt': 'Forge Web — solo play, deck testing and puzzles with abstract card backs',
+    'og:image:alt': OG_IMAGE_ALT,
     'og:image:width': '1730',
     'og:image:height': '909',
     'og:locale': 'en_US',
@@ -143,7 +145,7 @@ export function metaTags(meta: PageMeta): Record<string, string> {
     'twitter:title': meta.title,
     'twitter:description': meta.description,
     'twitter:image': OG_IMAGE,
-    'twitter:image:alt': 'Forge Web — solo play, deck testing and puzzles with abstract card backs',
+    'twitter:image:alt': OG_IMAGE_ALT,
   }
 }
 

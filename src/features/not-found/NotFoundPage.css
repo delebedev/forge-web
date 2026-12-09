@@ -27,8 +27,10 @@ body { margin: 0; }
 .public-not-found-content .public-not-found-code { margin: 48px 0 0; font-size: 13px; }
 .public-not-found ::selection { background: var(--public-accent); color: var(--public-bg); }
 
-/* The same typography is visible while JavaScript loads or is unavailable. */
+/* Crawlers and visitors without JavaScript read the introduction; with JavaScript the
+   page keeps its plain background until the app mounts. */
 .public-static { min-height: 100svh; }
+.js .public-static { visibility: hidden; }
 .public-static-content { max-width: 960px; margin: 0 auto; padding: clamp(48px, 10vh, 96px) 6%; }
 .public-static-content h1 { margin: 0 0 24px; font: 400 clamp(40px, 5vw, 64px)/1.1 var(--public-display); text-wrap: balance; }
 .public-static-content p { max-width: 65ch; color: var(--public-muted); }

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { metaTags, pageMeta, PUBLIC_META } from './seo'
-import { initialPageMeta, renderHtml, sitemap } from '../../scripts/build/seo'
+import { initialPageMeta, renderHtml, sitemap, STATIC_META } from '../../scripts/build/seo'
 
 test('public HTML and sitemap agree on canonical URLs without stale metadata', () => {
   const template = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
@@ -16,8 +16,6 @@ test('public HTML and sitemap agree on canonical URLs without stale metadata', (
   expect(sitemap()).not.toContain('lastmod')
   expect(sitemap()).not.toContain('/challenges')
   expect(about).not.toContain('/challenges')
-  expect(about).toContain('Imports use the pinned Forge card catalog.')
-  expect(pageMeta('decks').description).toContain('pinned Forge card catalog')
   expect(about).not.toContain('Arena card catalog')
   expect(pageMeta('decks').description).not.toContain('Arena card catalog')
 })
@@ -77,10 +75,35 @@ test('valid initial routes never flash a not-found page before JavaScript mounts
     expect(html).toContain('public-static')
   }
   expect(initialPageMeta('/index.html')).toBe(pageMeta('landing'))
-  expect(initialPageMeta('/play/limited').title).toBe('Draft and Sealed — Forge Web')
-  expect(pageMeta('limited').title).toBe('Draft and Sealed — Forge Web')
+  expect(initialPageMeta('/play/limited').title).toBe('Draft and sealed | Forge Web')
+  expect(pageMeta('limited').title).toBe('Draft and sealed | Forge Web')
   for (const path of ['/missing', '/dev/board', '/challenges', '/play/replay', '/toString']) {
     expect(initialPageMeta(path)).toBe(pageMeta('not-found'))
+  }
+})
+
+test('built pages keep the introduction for crawlers and carry no skip link', () => {
+  const template = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+  const html = renderHtml(template, pageMeta('game'))
+  expect(html).toContain('<div class="public-theme public-static">')
+  expect(html).toContain('<h1>New game</h1>')
+  expect(html).not.toContain('Skip to content')
+})
+
+test('text a visitor can read never says "against AI"', () => {
+  const template = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+  for (const meta of [
+    ...Object.values(STATIC_META),
+    pageMeta('private'),
+    pageMeta('not-found'),
+    pageMeta('match'),
+    pageMeta('browser-challenge'),
+  ]) {
+    const body = renderHtml(template, meta).split('<body>')[1]!
+    expect(body.toLowerCase()).not.toContain('against ai')
+    expect(meta.title).not.toContain('—')
+    expect(meta.title.length).toBeLessThanOrEqual(60)
+    expect(meta.description.length).toBeLessThanOrEqual(160)
   }
 })
 

@@ -13,11 +13,12 @@ import {
   pageMeta,
   PUBLIC_META,
   ROUTE_META,
+  SITE_NAME,
   SITE_URL,
   type PageMeta,
 } from '../../src/app/seo'
 
-const STATIC_META: Record<string, PageMeta> = {
+export const STATIC_META: Record<string, PageMeta> = {
   ...PUBLIC_META,
   '/login': pageMeta('login'),
   '/play/game': pageMeta('game'),
@@ -76,23 +77,19 @@ export function renderHtml(template: string, meta: PageMeta): string {
   ].join('\n    ')
   const path = meta.canonical ? new URL(meta.canonical).pathname : ''
   const heading =
-    path === '/about'
-      ? 'A seat at the table. Any time.'
-      : path === '/roadmap'
-        ? 'What’s next at the table.'
-        : path === '/'
-          ? 'Your favourite card game, ready when you are.'
-          : meta.title
-  // React replaces this introduction when the interactive app mounts.
+    path === '/'
+      ? 'Play Magic: The Gathering in your browser'
+      : meta.title.replace(` | ${SITE_NAME}`, '')
+  // Hidden when JavaScript runs (see index.html); React replaces it when the app mounts.
   const content =
     meta === pageMeta('not-found')
       ? renderToStaticMarkup(createElement(NotFoundPage))
       : `<div class="public-theme public-static"><main class="public-static-content">
     <h1>${escapeHtml(heading)}</h1>
     <p>${escapeHtml(meta.description)}</p>
-    ${path === '/' || path === '/about' ? '<p>Sign in with an email code to save your decks. Imports use the pinned Forge card catalog. Desktop is the best experience while mobile layouts are refined.</p>' : ''}
-    <nav aria-label="Site navigation"><a href="/">Live table</a> · <a href="/roadmap">Roadmap</a> · <a href="/about">About</a> · <a href="/login">Sign in to play</a></nav>
-    <noscript><p>Enable JavaScript to watch games and play.</p></noscript>
+    ${path === '/' || path === '/about' ? '<p>No account needed to play. Sign in with your email to save decks and draft.</p>' : ''}
+    <nav aria-label="Site navigation"><a href="/">Home</a> · <a href="/watch">Watch</a> · <a href="/roadmap">Roadmap</a> · <a href="/about">About</a> · <a href="/login">Sign in</a></nav>
+    <noscript><p>Forge Web needs JavaScript to play and watch games.</p></noscript>
   </main></div>`
   return template
     .replace(
