@@ -60,7 +60,7 @@ async function startMatch(page: Page): Promise<number> {
   if ((await constructed.getAttribute('aria-pressed')) !== 'true') {
     await constructed.click()
   }
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+  await page.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption('mirror')
   const start = page.getByRole('button', { name: 'Start game', exact: true })
   await expect(start).toBeEnabled()
   const clicked = performance.now()

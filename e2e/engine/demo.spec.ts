@@ -24,7 +24,7 @@ async function startGame(page: Page, format: 'Constructed' | 'Commander'): Promi
   await page.getByRole('button', { name: format, exact: true }).click()
   if (format === 'Constructed') {
     await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
-    await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+    await page.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption('mirror')
   }
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   await page.waitForURL(new RegExp(`/match/${format.toLowerCase()}`))

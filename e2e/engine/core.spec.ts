@@ -114,7 +114,7 @@ test('browser bootstrap stays visible and a second local game keeps its card cat
   await authenticate(page)
   const workerReady = page.waitForEvent('worker')
   await page.goto('/play/game?traffic=smoke')
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+  await page.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption('mirror')
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   const worker = await workerReady
   await worker.evaluate(() => {

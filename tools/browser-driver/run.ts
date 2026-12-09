@@ -310,7 +310,7 @@ export async function launchInput(
   }
   if (input.opponentDeck) {
     boundStartup(page, deadline)
-    const opponentMode = page.getByLabel('AI opponent')
+    const opponentMode = page.getByLabel('Opponent', { exact: true })
     await opponentMode.selectOption('pick')
     await opponentMode.locator('xpath=../following-sibling::button[1]').click()
     await page.getByRole('heading', { name: 'Choose a Deck', exact: true }).waitFor()

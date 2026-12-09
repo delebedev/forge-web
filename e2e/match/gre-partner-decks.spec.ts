@@ -50,7 +50,7 @@ async function importSavedPair(page: Page, name: string) {
   await page.goto('/play/game')
   await page.getByRole('button', { name: 'Commander', exact: true }).click()
   await page.getByRole('button', { name: `${name} 100 cards`, exact: true }).click()
-  await page.getByRole('combobox', { name: 'AI opponent', exact: true }).selectOption('mirror')
+  await page.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption('mirror')
 }
 
 test(`Partner deck saves, reopens and casts both commanders`, async ({ page }, info) => {
