@@ -199,8 +199,8 @@ async function releaseJson(path: string): Promise<unknown> {
 /** Loads the index once per page; a failed load is retried by the next caller. */
 export function loadCardIndex(): Promise<CardIndex> {
   loading ??= Promise.all([
-    releaseJson('catalog/card-index.json.gz'),
-    releaseJson('catalog/card-images.json.gz'),
+    releaseJson('catalog/card-index.json.br'),
+    releaseJson('catalog/card-images.json.br'),
   ])
     .then(([index, images]) => (loaded = new CardIndex(index, images)))
     .catch((error: unknown) => {

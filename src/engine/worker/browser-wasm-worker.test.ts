@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { createContext, runInContext } from 'node:vm'
-import { gunzipSync, gzipSync } from 'node:zlib'
+import { brotliCompressSync } from 'node:zlib'
 import { workerSource } from '../../../scripts/build/browser-worker-source.mjs'
 import { startStage } from './browser-runtime'
 import type { BrowserFailureStage } from '@shared/observability/analytics'
@@ -37,24 +37,34 @@ globalThis.TeaVM = {
 }`
 
 type Fixture = {
+  /** The module's content; it is stored brotli-encoded. */
   module?: Uint8Array
+  /** The stored module's hash, else its own. */
   moduleSha?: string
   archiveSha?: string
   cardNamesSha?: string
   engine?: FakeEngine
   /** Deliver each asset in chunks of this size. */
   chunkBytes?: number
-  /** Deliver the module already inflated, as a server that decompresses `.gz` does. */
-  inflatedDelivery?: boolean
+  /** Deliver `.br` assets as stored, as a server that sends no `Content-Encoding: br` does. */
+  undecodedDelivery?: boolean
 }
 
 async function wasmWorker(options: Fixture = {}) {
-  const module = options.module ?? gzipSync(RAW_MODULE)
+  // The content of each `.br` asset; `files` holds what is stored.
+  const contents: Record<string, Uint8Array> = {
+    'catalog/card-images.json.br': text('{"0:island":["island.jpg"]}'),
+    'wasm/engine-wasm.wasm.br': options.module ?? RAW_MODULE,
+  }
   const files: Record<string, Uint8Array> = {
     'web/engine-wasm-worker.js': text('worker'),
-    'catalog/card-images.json.gz': gzipSync(text('{"0:island":["island.jpg"]}')),
     'wasm/engine-wasm-runtime.js': text(FAKE_LOADER),
-    'wasm/engine-wasm.wasm.gz': module,
+    ...Object.fromEntries(
+      Object.entries(contents).map(([path, content]) => [
+        path,
+        new Uint8Array(brotliCompressSync(content)),
+      ]),
+    ),
     'catalog/cards.bin': ARCHIVE,
     'catalog/card-index.bin': text('index'),
     'catalog/card-names.bin': text('names'),
@@ -79,12 +89,16 @@ async function wasmWorker(options: Fixture = {}) {
     url: `/browser-engine/objects/${path}`,
     bytes: bytes.byteLength,
     sha256:
-      path === 'wasm/engine-wasm.wasm.gz' ? (options.moduleSha ?? sha256(bytes)) : sha256(bytes),
-    ...(path === 'wasm/engine-wasm.wasm.gz'
-      ? { contentBytes: RAW_MODULE.byteLength, contentSha256: sha256(RAW_MODULE) }
-      : path.endsWith('.gz')
-        ? { contentBytes: gunzipSync(bytes).byteLength }
-        : {}),
+      path === 'wasm/engine-wasm.wasm.br' ? (options.moduleSha ?? sha256(bytes)) : sha256(bytes),
+    ...(contents[path]
+      ? {
+          contentBytes: contents[path].byteLength,
+          contentSha256:
+            path === 'wasm/engine-wasm.wasm.br' && options.moduleSha
+              ? options.moduleSha
+              : sha256(contents[path]),
+        }
+      : {}),
   }))
   const events: WorkerEvent[] = []
   const transfers: unknown[][] = []
@@ -130,7 +144,6 @@ async function wasmWorker(options: Fixture = {}) {
     Blob,
     Response,
     ReadableStream,
-    DecompressionStream,
     WebAssembly,
     performance,
     setTimeout,
@@ -144,10 +157,9 @@ async function wasmWorker(options: Fixture = {}) {
       if (!asset) {
         return new Response('', { status: 404 })
       }
-      const bytes =
-        options.inflatedDelivery && asset.path === 'wasm/engine-wasm.wasm.gz'
-          ? RAW_MODULE
-          : files[asset.path]!
+      // The browser decodes a `.br` asset sent with `Content-Encoding: br`.
+      const decoded = !options.undecodedDelivery && contents[asset.path]
+      const bytes = decoded || files[asset.path]!
       const size = options.chunkBytes ?? bytes.byteLength
       served += bytes.byteLength
       return new Response(
@@ -159,8 +171,7 @@ async function wasmWorker(options: Fixture = {}) {
             controller.close()
           },
         }),
-        // A server that decodes the `.gz` names the encoding, as browsers then see it.
-        bytes === RAW_MODULE ? { headers: { 'Content-Encoding': 'gzip' } } : undefined,
+        decoded ? { headers: { 'Content-Encoding': 'br' } } : undefined,
       )
     },
   })
@@ -188,7 +199,7 @@ async function wasmWorker(options: Fixture = {}) {
       wasm: {
         worker: 'web/engine-wasm-worker.js',
         startupAssets: [],
-        module: 'wasm/engine-wasm.wasm.gz',
+        module: 'wasm/engine-wasm.wasm.br',
         loader: 'wasm/engine-wasm-runtime.js',
       },
     },
@@ -305,26 +316,30 @@ test('a module that fails its hash never reaches the compiler', async () => {
   const worker = await wasmWorker({ moduleSha: '0'.repeat(64) })
 
   expect((await worker.initialize())?.error).toContain(
-    'Release asset mismatch: wasm/engine-wasm.wasm.gz',
+    'Release asset mismatch: wasm/engine-wasm.wasm.br',
   )
   expect(worker.fake['moduleBytes']).toBeUndefined()
   expect(worker.names()).not.toContain('runtime-ready')
   expect(worker.fallback()).toBe('module-compile')
 })
 
-test('a module that does not inflate names the decompression failure', async () => {
-  const gzipHeaderThenGarbage = new Uint8Array([0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0, 3, 9, 9, 9, 9])
-  const worker = await wasmWorker({ module: gzipHeaderThenGarbage })
+test('a brotli asset served without its content encoding names the missing header', async () => {
+  const worker = await wasmWorker({ undecodedDelivery: true })
 
-  expect((await worker.initialize())?.error).toContain('could not be decompressed')
-  expect(worker.fake['moduleBytes']).toBeUndefined()
+  expect((await worker.initialize())?.error).toContain(
+    'arrived without Content-Encoding: br: catalog/card-images.json.br',
+  )
   expect(worker.names()).not.toContain('runtime-ready')
-  expect(worker.fallback()).toBe('module-compile')
+  worker.send({ type: 'failure-diagnostic' })
+  const diagnostic = worker.events.at(-1)!.data as Record<string, unknown>
+  expect(diagnostic['initializationResources']).toMatchObject({
+    firstFailure: { path: '/catalog/card-images.json.br', kind: 'decode' },
+  })
 })
 
 test('a module that does not compile fails before runtime-ready, a module failure', async () => {
   const notWasm = new Uint8Array(RAW_MODULE.byteLength).fill(1)
-  const worker = await wasmWorker({ module: gzipSync(notWasm) })
+  const worker = await wasmWorker({ module: notWasm })
 
   expect((await worker.initialize())?.error).toContain('CompileError')
   expect(worker.names()).not.toContain('runtime-ready')
@@ -555,23 +570,24 @@ test('a command answering an empty string or nothing has failed', async () => {
 
 test('module progress is throttled and ends with the whole module', async () => {
   // Many small chunks, as a slow connection delivers them.
-  const module = gzipSync(RAW_MODULE)
-  const worker = await wasmWorker({ module, chunkBytes: 2 })
+  const worker = await wasmWorker({ chunkBytes: 2 })
   await worker.initialize()
 
   const progress = worker.events.filter((e) => e.event === 'module-progress')
-  expect(module.byteLength / 2).toBeGreaterThan(10)
+  expect(RAW_MODULE.byteLength / 2).toBeGreaterThan(10)
   expect(progress.length).toBeLessThanOrEqual(2)
   expect(progress.at(-1)!.data).toEqual({
-    loadedBytes: module.byteLength,
-    totalBytes: module.byteLength,
+    loadedBytes: RAW_MODULE.byteLength,
+    totalBytes: RAW_MODULE.byteLength,
   })
 })
 
-test('a module the server delivered inflated reports the inflated size as its total', async () => {
+test('module progress counts decoded bytes against the decoded size, not the encoded one', async () => {
   // Chunks smaller than the stored size, so the first report comes before loading passes it.
-  expect(gzipSync(RAW_MODULE).byteLength).toBeGreaterThan(8)
-  const worker = await wasmWorker({ inflatedDelivery: true, chunkBytes: 8 })
+  const stored = brotliCompressSync(RAW_MODULE).byteLength
+  expect(stored).toBeGreaterThan(8)
+  expect(stored).toBeLessThan(RAW_MODULE.byteLength)
+  const worker = await wasmWorker({ chunkBytes: 8 })
 
   expect((await worker.initialize())?.result).toBe('catalog-1')
   const progress = worker.events.filter((e) => e.event === 'module-progress')
@@ -579,7 +595,7 @@ test('a module the server delivered inflated reports the inflated size as its to
     loadedBytes: RAW_MODULE.byteLength,
     totalBytes: RAW_MODULE.byteLength,
   })
-  // The total is the inflated size from the first event, so the share never goes backwards.
+  // The total is the decoded size from the first event, so the share never goes backwards.
   for (const { data } of progress) {
     expect((data as Record<string, number>)['totalBytes']).toBe(RAW_MODULE.byteLength)
   }
@@ -621,7 +637,7 @@ test("a failed start's diagnostic names its first failed asset and nothing priva
   expect(diagnostic['initializationResources']).toMatchObject({
     started: 4,
     completed: 3,
-    firstFailure: { path: '/wasm/engine-wasm.wasm.gz', kind: 'integrity' },
+    firstFailure: { path: '/wasm/engine-wasm.wasm.br', kind: 'integrity' },
   })
 })
 

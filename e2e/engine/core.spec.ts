@@ -303,7 +303,7 @@ test('worker, loader and module bypass stale cached URLs', async ({ page, contex
   const paths = [
     'web/engine-wasm-worker.js',
     'wasm/engine-wasm-runtime.js',
-    'wasm/engine-wasm.wasm.gz',
+    'wasm/engine-wasm.wasm.br',
   ]
   const assets = paths.map((path) => manifest.assets.find((asset) => asset.path === path)!)
   await page.goto('/play/game?traffic=smoke')
@@ -323,7 +323,7 @@ test('worker, loader and module bypass stale cached URLs', async ({ page, contex
 const START_FAULTS = {
   // The module's bytes do not match the release.
   'a corrupt module': async (page: Page) => {
-    const module = await releaseAsset(page, 'wasm/engine-wasm.wasm.gz')
+    const module = await releaseAsset(page, 'wasm/engine-wasm.wasm.br')
     let broken = true
     await page
       .context()

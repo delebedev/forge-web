@@ -308,6 +308,7 @@ jobs:
           path: &engine-cache-paths |-
             browser-engine/build/wasm/engine-wasm.wasm.gz
             browser-engine/build/wasm/engine-wasm-runtime.js
+            browser-engine/build/release-brotli
             browser-engine/build/engine-cache.json
             public/browser-engine/catalog
           key: ${{ steps.engine-key.outputs.key }}

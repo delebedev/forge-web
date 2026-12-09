@@ -1,6 +1,6 @@
 import type { BrowserReleaseAsset } from './browser-release'
 
-/** Release asset checks shared by the page and the engine worker. */
+/** Release asset checks shared by the page, the engine worker and the production smoke. */
 
 export async function sha256Hex(bytes: BufferSource): Promise<string> {
   const value = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
@@ -8,53 +8,37 @@ export async function sha256Hex(bytes: BufferSource): Promise<string> {
 }
 
 /**
- * Which form of the asset `bytes` is: as stored, or inflated by a server that sent a `.gz`
- * asset with `Content-Encoding: gzip`; null when it is neither.
+ * Whether `bytes` are the asset the manifest describes: as stored or, for a `.br` asset, as its
+ * content, which the browser decoded from `Content-Encoding: br`. A `.br` asset is usable only
+ * decoded, so its stored form throws.
  */
-export async function assetForm(
+export async function assetMatches(
   asset: BrowserReleaseAsset,
   bytes: BufferSource,
-): Promise<'stored' | 'inflated' | null> {
-  return bodyForm(asset, bytes.byteLength, await sha256Hex(bytes))
+): Promise<boolean> {
+  const form = bodyForm(asset, bytes.byteLength, await sha256Hex(bytes))
+  if (form === 'undecoded') {
+    throw new Error(`Release asset arrived without Content-Encoding: br: ${asset.path}`)
+  }
+  return form !== null
 }
 
-/** `assetForm` for a body known by its size and hash; the production smoke judges objects with it. */
+/**
+ * Which form of the asset a body known by its size and hash is: as stored, the content the
+ * browser decoded from a `.br` asset, or a `.br` asset's stored bytes the browser did not decode
+ * (`undecoded`, unusable); null when it is none of them. The production smoke judges objects
+ * with it.
+ */
 export function bodyForm(
   asset: BrowserReleaseAsset,
   byteLength: number,
   sha256: string,
-): 'stored' | 'inflated' | null {
+): 'stored' | 'decoded' | 'undecoded' | null {
+  const brotli = asset.path.endsWith('.br')
   if (byteLength === asset.bytes && sha256 === asset.sha256) {
-    return 'stored'
+    return brotli ? 'undecoded' : 'stored'
   }
-  return asset.path.endsWith('.gz') &&
-    byteLength === asset.contentBytes &&
-    sha256 === asset.contentSha256
-    ? 'inflated'
+  return brotli && byteLength === asset.contentBytes && sha256 === asset.contentSha256
+    ? 'decoded'
     : null
-}
-
-/**
- * Inflates gzip bytes into one buffer of the manifest's inflated size, so a large asset never
- * exists as a list of chunks and a second whole copy at once.
- */
-export async function inflate(bytes: BufferSource, size: number): Promise<Uint8Array<ArrayBuffer>> {
-  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()
-  const inflated = new Uint8Array(size)
-  let offset = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) {
-      break
-    }
-    if (offset + value.byteLength > size) {
-      throw new Error('larger than the release says')
-    }
-    inflated.set(value, offset)
-    offset += value.byteLength
-  }
-  if (offset !== size) {
-    throw new Error('smaller than the release says')
-  }
-  return inflated
 }

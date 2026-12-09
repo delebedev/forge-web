@@ -956,7 +956,7 @@ it('shows a player the first line of an engine failure, and reports it whole', a
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   // A worker command error as Firefox words it: the error line, then frames without a header.
   const failure =
-    'Error: Release asset mismatch: wasm/engine-wasm.wasm.gz. Refresh and retry.\n' +
+    'Error: Release asset mismatch: wasm/engine-wasm.wasm.br. Refresh and retry.\n' +
     'loadReleaseAsset@https://forge.example/browser-engine/web/engine-wasm-worker.js:234:11\n' +
     'async*releaseAsset@https://forge.example/browser-engine/web/engine-wasm-worker.js:176:25'
   const session = sessionStore(null, () => {
@@ -973,7 +973,7 @@ it('shows a player the first line of an engine failure, and reports it whole', a
 
     expect(session.connectBrowser(session.config!)).rejects.toThrow(failure)
     expect(session.snapshot().browserError).toBe(
-      'Release asset mismatch: wasm/engine-wasm.wasm.gz. Refresh and retry.',
+      'Release asset mismatch: wasm/engine-wasm.wasm.br. Refresh and retry.',
     )
     expect(reportFailure.mock.calls.at(-1)?.[0]).toMatchObject({ message: failure })
   } finally {

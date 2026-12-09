@@ -1,7 +1,9 @@
 import { afterEach, expect, it } from 'bun:test'
 import { createHash } from 'node:crypto'
+import { brotliCompressSync } from 'node:zlib'
 import {
   getBrowserRelease,
+  releaseAssetBytes,
   resetBrowserReleaseForTest,
   warmBrowserRelease,
 } from './browser-release'
@@ -152,39 +154,52 @@ it('ignores malformed and unknown runtime entries and downloads nothing without 
   resetBrowserReleaseForTest()
 })
 
-it('accepts a gzip startup asset that the server delivered inflated', async () => {
-  resetBrowserReleaseForTest()
+it('checks a brotli startup asset as the content the browser decoded', async () => {
   const content = new TextEncoder().encode('{"card":"image"}')
-  const stored = new Uint8Array(Bun.gzipSync(content))
+  const stored = new Uint8Array(brotliCompressSync(content))
   const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
-  globalThis.fetch = (async (input: string | URL | Request) =>
-    String(input).endsWith('release.json')
-      ? Response.json({
-          schemaVersion: 2,
-          releaseId: 'release',
-          startupAssets: ['catalog/card-images.json.gz'],
-          runtimes: {
-            wasm: {
-              worker: 'web/engine-wasm-worker.js',
-              startupAssets: ['catalog/card-images.json.gz'],
+  const release = (served: Uint8Array<ArrayBuffer>) => {
+    resetBrowserReleaseForTest()
+    globalThis.fetch = (async (input: string | URL | Request) =>
+      String(input).endsWith('release.json')
+        ? Response.json({
+            schemaVersion: 2,
+            releaseId: 'release',
+            startupAssets: ['catalog/card-images.json.br'],
+            runtimes: {
+              wasm: {
+                worker: 'web/engine-wasm-worker.js',
+                startupAssets: ['catalog/card-images.json.br'],
+              },
             },
-          },
-          assets: [
-            {
-              path: 'catalog/card-images.json.gz',
-              url: `/browser-engine/objects/${hash(stored)}/card-images.json.gz`,
-              bytes: stored.byteLength,
-              sha256: hash(stored),
-              contentBytes: content.byteLength,
-              contentSha256: hash(content),
-            },
-          ],
-        })
-      : // As with `Content-Encoding: gzip`: the browser hands over the inflated bytes.
-        new Response(content)) as typeof fetch
+            assets: [
+              {
+                path: 'catalog/card-images.json.br',
+                url: `/browser-engine/objects/${hash(stored)}/card-images.json.br`,
+                bytes: stored.byteLength,
+                sha256: hash(stored),
+                contentBytes: content.byteLength,
+                contentSha256: hash(content),
+              },
+            ],
+          })
+        : new Response(served)) as typeof fetch
+  }
 
+  // As with `Content-Encoding: br`: the browser hands over the decoded bytes.
+  release(content)
   expect(await warmBrowserRelease(new AbortController().signal)).toMatchObject({
     status: 'complete',
     bytes: content.byteLength,
   })
+  expect(await releaseAssetBytes('catalog/card-images.json.br')).toEqual(content)
+
+  // Without it the stored encoding arrives, which names the missing header.
+  release(stored)
+  expect(
+    await warmBrowserRelease(new AbortController().signal).catch((error: unknown) => error),
+  ).toMatchObject({
+    message: 'Release asset arrived without Content-Encoding: br: catalog/card-images.json.br',
+  })
+  resetBrowserReleaseForTest()
 })

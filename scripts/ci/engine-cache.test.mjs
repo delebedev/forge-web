@@ -26,6 +26,7 @@ function engineOutput() {
   }
   write('browser-engine/build/wasm/engine-wasm.wasm.gz', 'module')
   write('browser-engine/build/wasm/engine-wasm-runtime.js', 'loader')
+  write('browser-engine/build/release-brotli/0.br', 'encoded')
   write('public/browser-engine/catalog/manifest.json', '{}')
   write('public/browser-engine/catalog/catalog.zip', 'zip')
   return { root, write }
