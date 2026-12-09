@@ -2,8 +2,6 @@ name: Production smoke
 
 # Publish Forge Web calls this after each release; dispatch it to smoke production on demand.
 on:
-  push:
-    branches: [production-smoke]
   workflow_call:
     inputs:
       release:
