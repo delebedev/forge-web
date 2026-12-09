@@ -340,9 +340,9 @@ export function GameSetup({
             </details>
           )}
           <label className={styles.opponent}>
-            AI opponent
+            Opponent
             <select value={aiMode} onChange={(e) => setAiMode(e.target.value as AiMode)}>
-              <option value="random">Surprise me with a ready-made deck</option>
+              <option value="random">A random ready-made deck</option>
               <option value="mirror">Play against the same deck</option>
               <option value="pick">Choose an opponent deck</option>
             </select>

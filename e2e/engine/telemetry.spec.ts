@@ -82,7 +82,7 @@ test('browser failure reaches actual Umami and Better Stack sinks', async ({ pag
   await expect.poll(() => page.evaluate(() => Boolean(window.umami))).toBe(true)
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
   await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+  await page.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption('mirror')
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   await expect
     .poll(() => page.evaluate(() => window.__greState?.()?.horizon?.promptKey), {

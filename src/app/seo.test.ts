@@ -71,7 +71,7 @@ test('valid initial routes never flash a not-found page before JavaScript mounts
     const meta = initialPageMeta(path)
     expect(meta).not.toBe(pageMeta('not-found'))
     const html = renderHtml('<!-- seo:content --><!-- /seo:content -->', meta)
-    expect(html).not.toContain('This page doesn’t exist.')
+    expect(html).not.toContain('Page not found')
     expect(html).toContain('public-static')
   }
   expect(initialPageMeta('/index.html')).toBe(pageMeta('landing'))

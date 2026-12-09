@@ -18,7 +18,7 @@ protects account data. The sitemap contains only public canonical pages;
 
 The eight singular `/challenge/<versioned-id>` links, `/challenge/random`, and
 UUID `/challenge/<id>` links serve initial HTML with `noindex`. The public
-Daily Puzzle navigation opens the current UTC day's bundled position; these
+Daily puzzle navigation opens the current UTC day's bundled position; these
 links stay out of the sitemap. Unknown non-UUID IDs return 404; a UUID not in
 the pool shows a recovery state in the app. The older plural
 `/challenges` launcher and detail URLs remain

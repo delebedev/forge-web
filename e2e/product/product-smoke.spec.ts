@@ -120,18 +120,18 @@ test('public navigation preserves the replay through sign-in, About and expansio
   )
   expect(await table!.evaluate((node) => node.isConnected)).toBe(true)
   await page.getByRole('link', { name: 'About', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'A seat at the table. Any time.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'About Forge Web' })).toBeVisible()
   await expect(page.getByTitle('Contact Forge Web')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Forge Web’s contact page' })).toHaveAttribute(
     'href',
     'https://forgeweb.app/about',
   )
   expect(await table!.evaluate((node) => node.isConnected)).toBe(true)
-  await page.getByRole('link', { name: 'Back to table', exact: true }).click()
+  await page.getByRole('link', { name: 'Home', exact: true }).click()
   await page.getByRole('button', { name: 'Expand game', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Play your next game.' })).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Play Magic in your browser' })).toBeHidden()
   expect(await table!.evaluate((node) => node.isConnected)).toBe(true)
-  await page.getByRole('button', { name: 'Back to landing', exact: true }).click()
+  await page.getByRole('button', { name: 'Shrink game', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Play a game', exact: true })).toBeVisible()
 })
 
@@ -212,7 +212,7 @@ test('watching hands the current decks to a local game without an account', asyn
   await page.getByRole('link', { name: 'Play these decks', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible()
   await expect(page).toHaveURL(`/play/game?replay=${sample.id}`)
-  await expect(page.getByRole('combobox', { name: 'AI opponent' })).toHaveValue('pick')
+  await expect(page.getByRole('combobox', { name: 'Opponent', exact: true })).toHaveValue('pick')
   await localStart(page).click()
   await page.waitForURL(/\/match\/commander$/)
   expect(await savedConfig(page)).toMatchObject({
@@ -230,7 +230,7 @@ test('lobby selects a ready-made deck and starts a mirrored game', async ({ page
   await page.goto('/play/game')
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
   await page.getByRole('button', { name: 'Green Stompy 60 cards' }).click()
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+  await page.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption('mirror')
   await localStart(page).click()
   await page.waitForURL(/\/match\/(?:commander|constructed)$/)
   const body = await savedConfig(page)
@@ -448,7 +448,7 @@ test('Commander selection waits for detail before launching the saved deck', asy
   await page.getByRole('button', { name: `${name} 100 cards`, exact: true }).click()
   await expect(browserStart).toBeDisabled()
   releaseDeckDetail()
-  await expect(page.getByRole('combobox', { name: 'AI opponent' })).toHaveValue('random')
+  await expect(page.getByRole('combobox', { name: 'Opponent', exact: true })).toHaveValue('random')
   await localStart(page).click()
   await page.waitForURL(/\/match\/(?:commander|constructed)$/)
   expect((await savedConfig(page)).seat2Deck).toContain('[Commander]')
@@ -482,7 +482,7 @@ test('lobby fits a laptop viewport and imports through a card dialog', async ({ 
     page.getByRole('button', { name: 'Atraxa - Counter Growth 100 cards', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: /100 cards$/ })).toHaveCount(5)
-  await expect(page.getByRole('combobox', { name: 'AI opponent' })).toHaveValue('random')
+  await expect(page.getByRole('combobox', { name: 'Opponent', exact: true })).toHaveValue('random')
   await expect(page.getByText('Choose a deck or bring your own.', { exact: true })).toBeVisible()
   await expect(page.getByText(/take a seat|private game against/i)).toHaveCount(0)
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()

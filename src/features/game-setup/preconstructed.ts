@@ -8,7 +8,7 @@ import white from '../../../content/decks/Pauper White Lifegain.txt?raw'
 import black from '../../../content/decks/Pauper Black Sacrifice.txt?raw'
 
 export const PRECONSTRUCTED_DECKS: DeckDetail[] = [
-  ['Green Stompy', 'G', 'Llanowar Elves', 'Build your mana. Send in the creatures.', green],
+  ['Green Stompy', 'G', 'Llanowar Elves', 'Mana elves and big creatures.', green],
   ['Red Burn', 'R', 'Lightning Bolt', 'Fast threats and direct damage.', red],
   ['Blue Tempo', 'U', 'Delver of Secrets', 'Stay ahead with evasive threats and answers.', blue],
   ['White Lifegain', 'W', 'Soul Warden', 'Grow your board and your life total.', white],

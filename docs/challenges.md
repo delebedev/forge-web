@@ -2,7 +2,7 @@
 
 ## Public puzzle experience
 
-The public header labels the entry **Daily Puzzle** and links to one bundled
+The public header labels the entry **Daily puzzle** and links to one bundled
 challenge selected by UTC day. A small New badge becomes Done after the player
 wins that day's puzzle. Completion is browser-local and best-effort; blocked
 storage keeps the state for the current page. Victory returns to the public

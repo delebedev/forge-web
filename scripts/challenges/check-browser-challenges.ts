@@ -156,7 +156,7 @@ async function qualify(): Promise<void> {
   await page.goto(base)
   const dailyLink = page
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Daily Puzzle New' })
+    .getByRole('link', { name: 'Daily puzzle New' })
   await expect(dailyLink).toHaveAttribute('href', dailyBrowserChallengePath())
   await page.screenshot({ path: 'test-results/daily-puzzle-new.png', fullPage: true })
 
@@ -169,7 +169,7 @@ async function qualify(): Promise<void> {
   await expect(
     page
       .getByRole('navigation', { name: 'Main navigation' })
-      .getByRole('link', { name: 'Daily Puzzle Done' }),
+      .getByRole('link', { name: 'Daily puzzle Done' }),
   ).toHaveAttribute('href', dailyBrowserChallengePath())
   await page.screenshot({ path: 'test-results/daily-puzzle-complete.png', fullPage: true })
 
@@ -211,7 +211,7 @@ async function qualify(): Promise<void> {
   await touchPage.goto(base)
   const puzzleLink = touchPage
     .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Daily Puzzle New' })
+    .getByRole('link', { name: 'Daily puzzle New' })
   await expect(puzzleLink).toHaveAttribute('href', dailyBrowserChallengePath())
   assert.ok(
     (await touchPage.evaluate(() => document.documentElement.scrollWidth)) <=
