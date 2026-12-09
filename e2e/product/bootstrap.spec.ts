@@ -66,6 +66,9 @@ test('first paint with JavaScript shows neither the static introduction nor a sk
       path: testInfo.outputPath(`first-paint${path.replaceAll('/', '-')}.png`),
     })
   }
+  // The not-found page is what the app shows there too, so it stays readable.
+  await page.goto('/no-such-page', { waitUntil: 'commit' })
+  await expect(page.getByRole('heading', { name: 'This page doesn’t exist.' })).toBeVisible()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await Promise.all(held.map((route) => route.abort().catch(() => undefined)))
   // Crawlers, visitors without JavaScript and browsers that cannot load the app read it.
