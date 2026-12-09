@@ -1,0 +1,245 @@
+/**
+ * Production smoke: a real game against the AI on the deployed site, through the same edge players
+ * reach. It checks the engine's startup objects against the release manifest, starts a guest game
+ * with a ready-made deck, waits for the opening hand, keeps it and passes priority once.
+ *
+ * Isolation from player traffic: the tab enters with `?traffic=smoke` (no session replay, events
+ * tagged smoke), and the analytics host, browser error reports and replay uploads are blocked, so
+ * the run leaves nothing beyond what an unsaved guest game holds in its own tab.
+ *
+ * Each failure message starts with the stage that failed: `release objects`, `engine start` or
+ * `board`. Only network failures are retried, once.
+ */
+import { expect, test, type Page } from '@playwright/test'
+import {
+  objectProblem,
+  startupObjects,
+  TRANSIENT_STATUSES,
+  type ObservedObject,
+  type ReleaseManifest,
+  type ReleaseObject,
+} from './release-objects'
+
+const START_TIMEOUT_MS = 150_000
+const ANSWER_TIMEOUT_MS = 60_000
+
+test.use({ serviceWorkers: 'block' })
+
+type Stage = 'release objects' | 'engine start' | 'board'
+
+/** Fails the test with the stage that broke, so a red publish says where to look. */
+function fail(stage: Stage, detail: string): never {
+  throw new Error(`[${stage}] ${detail}`)
+}
+
+/** Runs one stage; any error it throws, such as an action timeout, names the stage. */
+function stage(name: Stage, body: () => Promise<void>): Promise<void> {
+  return test.step(name, async () => {
+    try {
+      await body()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      throw message.startsWith(`[${name}]`) ? error : new Error(`[${name}] ${message}`)
+    }
+  })
+}
+
+async function isolate(page: Page, reports: string[], objectLog: string[]): Promise<void> {
+  await page.route(/^https:\/\/a\.forgeweb\.app\//, (route) => route.abort('blockedbyclient'))
+  await page.route('**/api/errors', async (route) => {
+    reports.push(route.request().postData()?.slice(0, 500) ?? '')
+    await route.abort('blockedbyclient')
+  })
+  await page.route('**/api/browser-replays/**', (route) => route.abort('blockedbyclient'))
+  // Requests of the engine worker reach the page's response events in Chromium.
+  page.context().on('response', (response) => {
+    const url = new URL(response.url())
+    if (url.pathname.startsWith('/browser-engine/')) {
+      const encoding = response.headers()['content-encoding'] ?? 'none'
+      objectLog.push(`${response.status()} ${encoding} ${url.pathname}`)
+    }
+  })
+}
+
+async function open(page: Page, path: string): Promise<void> {
+  try {
+    await page.goto(path)
+  } catch (error) {
+    if (!/net::ERR_/.test(String(error))) {
+      throw error
+    }
+    await page.goto(path)
+  }
+}
+
+/** Downloads each object in the page, as the loader does, and reports what the browser got. */
+async function observeObjects(page: Page, objects: ReleaseObject[]): Promise<ObservedObject[]> {
+  return page.evaluate(
+    async ({ urls, transient }) => {
+      const hex = (buffer: ArrayBuffer) =>
+        Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('')
+      async function observe(url: string, retry: boolean): Promise<ObservedObject> {
+        try {
+          const response = await fetch(url)
+          if (retry && transient.includes(response.status)) {
+            return observe(url, false)
+          }
+          const body = await response.arrayBuffer()
+          return {
+            status: response.status,
+            contentEncoding: response.headers.get('content-encoding'),
+            bytes: body.byteLength,
+            sha256: hex(await crypto.subtle.digest('SHA-256', body)),
+          }
+        } catch (error) {
+          if (retry) {
+            return observe(url, false)
+          }
+          return {
+            status: 0,
+            contentEncoding: `network error: ${String(error)}`,
+            bytes: 0,
+            sha256: '',
+          }
+        }
+      }
+      const observed: ObservedObject[] = []
+      for (const url of urls) {
+        observed.push(await observe(url, true))
+      }
+      return observed
+    },
+    {
+      urls: objects.map((object) => object.url),
+      transient: TRANSIENT_STATUSES,
+    },
+  )
+}
+
+/** What changes when the engine answers: turn, active player and step, and the hand size. */
+async function boardState(page: Page): Promise<string> {
+  const status = await page
+    .getByRole('status', { name: 'Match status' })
+    .innerText({ timeout: 1000 })
+  const hand = await page.locator('[data-zone="hand"][data-owner="self"] [data-card]').count()
+  return `${status.replace(/\s+/g, ' ')}, ${hand} cards in hand`
+}
+
+test('a guest starts a real game against the AI and the engine answers', async ({
+  page,
+}, testInfo) => {
+  const reports: string[] = []
+  const objectLog: string[] = []
+  await isolate(page, reports, objectLog)
+  const recent = () => objectLog.slice(-12).join('\n  ') || 'none'
+  const alertText = async () =>
+    (await page.getByRole('alert').allInnerTexts()).join(' | ').replace(/\s+/g, ' ')
+
+  await stage('release objects', async () => {
+    await open(page, '/play/game?traffic=smoke')
+    const release = (await page.evaluate(async () => {
+      const response = await fetch('/browser-engine/release.json', { cache: 'no-store' })
+      return response.ok ? response.json() : { status: response.status }
+    })) as ReleaseManifest & { status?: number }
+    if (release.status) {
+      fail('release objects', `release.json answered HTTP ${release.status}`)
+    }
+    const expected = process.env['FORGE_WEB_EXPECT_RELEASE']
+    if (expected && release.frontendCommit !== expected) {
+      fail(
+        'release objects',
+        `release.json is ${release.frontendCommit ?? 'unversioned'}, expected ${expected}`,
+      )
+    }
+    let objects: ReleaseObject[] = []
+    try {
+      objects = startupObjects(release)
+    } catch (error) {
+      fail('release objects', (error as Error).message)
+    }
+    const observed = await observeObjects(page, objects)
+    const lines = objects.map(
+      (object, index) =>
+        `${object.path}: ${observed[index]!.status} ${observed[index]!.contentEncoding ?? 'none'} ${observed[index]!.bytes} bytes`,
+    )
+    await testInfo.attach('release-objects.txt', {
+      body: lines.join('\n'),
+      contentType: 'text/plain',
+    })
+    const problems = objects.flatMap(
+      (object, index) => objectProblem(object, observed[index]!) ?? [],
+    )
+    if (problems.length > 0) {
+      fail('release objects', problems.join('; '))
+    }
+    console.log(`release ${release.frontendCommit ?? release.releaseId}\n  ${lines.join('\n  ')}`)
+  })
+
+  await stage('engine start', async () => {
+    await page.getByRole('button', { name: 'Constructed', exact: true }).click()
+    await page
+      .getByRole('button', { name: /\b60 cards$/ })
+      .first()
+      .click()
+    await page.getByRole('button', { name: 'Start game', exact: true }).click()
+    await page.waitForURL(/\/match\/constructed$/)
+    const keep = page.getByRole('button', { name: 'Keep hand', exact: true })
+    const alert = page.getByRole('alert')
+    const started = Date.now()
+    try {
+      await expect(keep.or(alert).first()).toBeVisible({ timeout: START_TIMEOUT_MS })
+    } catch {
+      fail(
+        'engine start',
+        `no opening hand ${START_TIMEOUT_MS / 1000}s after Start game; engine requests:\n  ${recent()}`,
+      )
+    }
+    if (await alert.count()) {
+      fail(
+        'engine start',
+        `${await alertText()}; error reports: ${reports.length}; engine requests:\n  ${recent()}`,
+      )
+    }
+    const hand = page.locator('[data-zone="hand"][data-owner="self"] [data-card]')
+    if ((await hand.count()) === 0) {
+      fail('engine start', 'the opening hand prompt shows no cards in hand')
+    }
+    console.log(`opening hand after ${Math.round((Date.now() - started) / 1000)}s`)
+  })
+
+  await stage('board', async () => {
+    const answered = async (what: string, until: () => Promise<boolean>) => {
+      try {
+        await expect.poll(until, { timeout: ANSWER_TIMEOUT_MS }).toBe(true)
+      } catch {
+        fail('board', `the engine did not answer ${what} within ${ANSWER_TIMEOUT_MS / 1000}s`)
+      }
+      if (await page.getByRole('alert').count()) {
+        fail('board', `${await alertText()} after ${what}`)
+      }
+    }
+    await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
+    // The action bar's Pass, as the GRE journeys press it (e2e/support/gre-acceptance.ts).
+    const pass = page
+      .locator('[data-board]')
+      .getByRole('button', { name: 'Pass', exact: true })
+      .filter({ visible: true })
+      .first()
+    await answered(
+      'Keep hand',
+      async () =>
+        (await page.getByRole('alert').count()) > 0 ||
+        pass.isEnabled({ timeout: 500 }).catch(() => false),
+    )
+    const before = await boardState(page)
+    await pass.click()
+    await answered(
+      'Pass',
+      async () =>
+        (await page.getByRole('alert').count()) > 0 || (await boardState(page)) !== before,
+    )
+    console.log(`passed priority once: ${before} -> ${await boardState(page)}`)
+  })
+
+  await page.screenshot({ path: testInfo.outputPath('board.png') })
+})
