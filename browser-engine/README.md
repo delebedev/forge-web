@@ -25,8 +25,8 @@ checked for size and SHA-256 before use.
 `{ "wasm": { "worker": "web/engine-wasm-worker.js", "startupAssets": [...],
 "module": "wasm/engine-wasm.wasm.gz", "loader": "wasm/engine-wasm-runtime.js" } }`;
 the top-level `startupAssets` is the same set. The module and its loader script
-come from `browser-engine/build/wasm/` (or `FORGE_WEB_WASM_ENGINE_DIR` for
-`browser:assets`), and the build fails without them. A malformed or unknown
+come from `browser-engine/build/wasm/`, as the same build compiled them, and
+the build fails without them. A malformed or unknown
 `runtimes` entry is ignored; a manifest without a `wasm` entry fails the start
 with a retryable error.
 
@@ -240,8 +240,10 @@ its end.
 ## Build
 
 Bootstrap normally with `bun run bootstrap`; Leyline and this build both use
-Java 21. `bun run browser:assets` builds the catalog, the Wasm
-module and the release manifest under `public/browser-engine/`.
+Java 21. `bun run browser:assets` (Gradle's `browserAssets`) builds everything
+the browser loads under `public/browser-engine/`: the catalog and its indexes,
+the Wasm module, the worker and the release manifest. `release:build` and Web
+CI run the same command.
 This directory is a standalone Gradle build over the Leyline composite build;
 run its tasks with `./leyline/gradlew -p browser-engine <task>`. JVM tests run
 with `./leyline/gradlew -p browser-engine check`.
@@ -326,7 +328,7 @@ Web CI's `Browser runtime checks` job runs the gate on every full run of
 (`docs/ci.md`). The negative control needs a second compile
 and is run by hand when the reflection list or the gate changes.
 
-Run `bun run browser:assets` first for the catalog; it compiles the module too.
+The gate builds and indexes the catalog itself and compiles the module.
 
 `wasmModule` compiles `forge.web.wasm.WasmEngine` (`src/wasm`) and everything
 it reaches with TeaVM 0.17.1 from Maven Central into `build/wasm/`:

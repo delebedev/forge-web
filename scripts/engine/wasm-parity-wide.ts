@@ -44,14 +44,6 @@ if (
 ) {
   process.exit(1)
 }
-// The catalog both sides read, as CI's parity job builds it.
-if (
-  !values['report-only'] &&
-  !existsSync('public/browser-engine/catalog/manifest.json') &&
-  run('python3', ['scripts/build/build-browser-catalog.py']) !== 0
-) {
-  process.exit(1)
-}
 // Both compares exit non-zero when a game differs; --continue runs the control anyway, and the verdict
 // files, not Gradle's exit status, decide the outcome.
 if (!values['report-only']) {
@@ -62,7 +54,6 @@ if (!values['report-only']) {
   run('./leyline/gradlew', [
     '-p',
     'browser-engine',
-    'catalogIndex',
     'wasmParity',
     'wasmParityControl',
     '--continue',

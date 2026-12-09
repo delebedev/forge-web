@@ -258,9 +258,9 @@ jobs:
       - name: Prepare pinned Forge dependencies
         run: python3 scripts/ci/ci-measure.py prepare bash -eo pipefail -c 'node scripts/dev/bootstrap.mjs --prepare-only'
       # JVM checks run in browser-runtime-test so runtime lanes start as soon as the artifact exists.
-      # The build fails without the Wasm module; `--require-wasm` also refuses a module from elsewhere.
+      # The same command as the published release (`release:build`); it fails without the Wasm module.
       - name: Build browser runtime
-        run: python3 scripts/ci/ci-measure.py browser bash -eo pipefail -c 'bun run challenge:manifest && python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine catalogIndex cardIndex wasmModule -Pkotlin.compiler.execution.strategy=in-process && node scripts/build/build-browser-release.mjs --require-wasm'
+        run: python3 scripts/ci/ci-measure.py browser bash -eo pipefail -c 'bun run browser:assets -Pkotlin.compiler.execution.strategy=in-process'
       - name: Seal browser runtime
         run: |-
           node scripts/ci/runtime-artifact.mjs seal browser public/browser-engine
@@ -325,13 +325,13 @@ jobs:
       - name: Check browser runtime
         run: python3 scripts/ci/ci-measure.py browser-check bash -eo pipefail -c './leyline/gradlew -p browser-engine check -Pkotlin.compiler.execution.strategy=in-process'
       # Runtime lanes do not need this job, so they never wait for the gate; the CI gate does.
-      # The gate compiles its own module (the Gradle cache usually has it) and reads the indexed catalog.
+      # The gate compiles its own module (TeaVM's compile is not cached) and indexes the catalog first.
       # On pull requests only with the ci:extended label: it takes about 11 minutes, longer than any
       # other job, and has not yet caught a difference on a pull request. The CI gate fails a
       # full-scope pull request without the label, so none merges without one labelled run.
       - name: Wasm parity gate
         if: needs.changes.outputs.extended == 'true'
-        run: python3 scripts/ci/ci-measure.py wasm-parity bash -eo pipefail -c 'python3 scripts/build/build-browser-catalog.py && ./leyline/gradlew -p browser-engine catalogIndex wasmParity -Pkotlin.compiler.execution.strategy=in-process'
+        run: python3 scripts/ci/ci-measure.py wasm-parity bash -eo pipefail -c './leyline/gradlew -p browser-engine wasmParity -Pkotlin.compiler.execution.strategy=in-process'
       - name: Stop build JVMs
         if: always()
         timeout-minutes: 1

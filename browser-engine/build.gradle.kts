@@ -57,8 +57,16 @@ tasks.test {
     systemProperty("forge.web.test.root", repository.asFile.absolutePath)
 }
 
+// The card catalog archive, its manifest and the image map, from the pinned Forge resources. The index tasks
+// read the archive and add their entries to the manifest.
+val browserCatalog by tasks.registering(Exec::class) {
+    description = "Writes the catalog archive, its manifest and the card image map to public/browser-engine/catalog."
+    workingDir(repository)
+    commandLine("python3", "scripts/build/build-browser-catalog.py")
+}
+
 tasks.register<JavaExec>("catalogIndex") {
-    dependsOn(tasks.classes)
+    dependsOn(tasks.classes, browserCatalog)
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("forge.web.browser.catalog.BrowserCatalogIndex")
     args(repository.dir("public/browser-engine/catalog").asFile.absolutePath)
@@ -66,7 +74,7 @@ tasks.register<JavaExec>("catalogIndex") {
 }
 
 tasks.register<JavaExec>("cardIndex") {
-    dependsOn(tasks.classes)
+    dependsOn(tasks.classes, browserCatalog)
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("forge.web.browser.catalog.BrowserCardIndex")
     args(repository.dir("public/browser-engine/catalog").asFile.absolutePath)
@@ -290,6 +298,16 @@ val wasmModule by tasks.registering(JavaExec::class) {
     finalizedBy(wasmLicenses)
 }
 
+// Everything the browser loads, in public/browser-engine: `bun run browser:assets`, which `release:build` and
+// Web CI run. The release script adds the worker and writes release.json over the catalog, the indexes and
+// the module this build compiled.
+tasks.register<Exec>("browserAssets") {
+    description = "Builds the catalog, its indexes, the Wasm module, the worker and release.json."
+    dependsOn("catalogIndex", "cardIndex", wasmModule, wasmLicenses)
+    workingDir(repository)
+    commandLine("node", "scripts/build/build-browser-release.mjs")
+}
+
 // Wasm parity gate: `bun run engine:wasm-parity`. The JVM recorder plays wasm-parity/games.tsv through
 // BrowserRuntime with Leyline's scripted seat; the Node script replays its client messages through the module;
 // `compare` checks the frames. Leyline's scripted seat lives in its engine's harness classes.
@@ -329,8 +347,8 @@ fun JavaExec.wasmParityRecording(dir: String) {
     // -PwasmParityKeepGoing=true skips a game the JVM cannot start or finish instead of failing; for wide matrices.
     systemProperty("wasmParity.keepGoing", providers.gradleProperty("wasmParityKeepGoing").getOrElse("false"))
     maxHeapSize = "2g"
-    // It reads the catalog manifest's index and card-name entries, which catalogIndex writes when both run.
-    mustRunAfter("catalogIndex")
+    // It reads the catalog manifest's index and card-name entries, which catalogIndex writes.
+    dependsOn("catalogIndex")
     doFirst { out.get().asFile.deleteRecursively() }
 }
 

@@ -306,16 +306,18 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
   const build = workflow.jobs['browser-runtime'].steps.find(
     (step) => step.name === 'Build browser runtime',
   ).run
-  assert.doesNotMatch(build, /gradlew[^&]* check /)
-  assert.match(build, /catalogIndex cardIndex wasmModule /)
-  assert.doesNotMatch(build, /browserDistribution/)
-  // The release ships the module this build compiled, never an override directory.
-  assert.match(build, /build-browser-release\.mjs --require-wasm/)
-  // The published release (publish-web.yml runs `release:build`) compiles and pins it too.
+  // CI builds what the published release ships (publish-web.yml runs `release:build`) with one command.
+  assert.match(
+    build,
+    / 'bun run browser:assets -Pkotlin\.compiler\.execution\.strategy=in-process'$/,
+  )
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
-  assert.match(scripts['release:build'], /^bun run browser:inputs && bun run engine:wasm && /)
-  assert.match(scripts['release:build'], /build-browser-release\.mjs --require-wasm/)
-  assert.match(scripts['engine:wasm'], /gradlew -p browser-engine wasmModule$/)
+  assert.equal(scripts['browser:assets'], './leyline/gradlew -p browser-engine browserAssets')
+  assert.equal(scripts['release:build'], 'bun run browser:assets && bun run build')
+  const publish = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8'))
+  assert.ok(
+    publish.jobs.publish.steps.some((step) => /^\s*bun run release:build$/m.test(step.run ?? '')),
+  )
   const checks = workflow.jobs['browser-runtime-test']
   const run = checks.steps.find((step) => step.name === 'Check browser runtime').run
   assert.match(run, /gradlew -p browser-engine check /)
@@ -338,8 +340,8 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
 test('the Wasm parity gate runs beside the runtime lanes and gates the run', () => {
   const steps = workflow.jobs['browser-runtime-test'].steps
   const gate = steps.findIndex((step) => step.name === 'Wasm parity gate')
-  // The gate reads the indexed catalog, as the release does.
-  assert.match(steps[gate].run, /gradlew -p browser-engine catalogIndex wasmParity /)
+  // The gate's recording depends on catalogIndex, so it reads the indexed catalog as the release does.
+  assert.match(steps[gate].run, /gradlew -p browser-engine wasmParity /)
   // The module needs a Node that validates WasmGC with exnref, on the PATH before the first Gradle daemon starts.
   const nodes = steps.filter((step) => step.uses === 'actions/setup-node@v4')
   assert.deepEqual(
