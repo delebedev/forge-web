@@ -1,17 +1,12 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 
 import { representatives, suites } from './ci-browser-selection.mjs'
-import {
-  CURATED,
-  LANES,
-  laneCommand,
-  lanePlan,
-  lanes,
-  measuredSeconds,
-  specSeconds,
-} from './ci-lanes.mjs'
+import { CURATED, LANES, laneCommand, lanePlan, lanes, specSeconds } from './ci-lanes.mjs'
 
 // Each spec holds its representative cases, one per line.
 const read = (file) =>
@@ -36,14 +31,10 @@ test('the lanes run every journey spec and the curated replays exactly once', ()
 })
 
 test('measured lanes stay within a short test of each other', () => {
-  const seconds = measuredSeconds()
   const plan = lanes()
   const loads = plan.map((lane) => lane.seconds)
-  // Every listed spec has a measurement; a new one counts 30 seconds until the next refresh.
-  for (const file of allFiles(plan)) {
-    assert.ok(file in seconds, `${file} unmeasured`)
-  }
-  assert.ok(Math.max(...loads) - Math.min(...loads) <= 30, loads.join(' '))
+  // A spec added since the last refresh counts 30 seconds, so it may tip one lane by that much.
+  assert.ok(Math.max(...loads) - Math.min(...loads) <= 60, loads.join(' '))
   // Suites stay together: no more suite starts than the old count shards had (13 and the replays).
   const starts = plan.reduce((sum, lane) => sum + Object.keys(lane.suites).length, 0)
   assert.ok(starts <= 14, String(starts))
@@ -132,4 +123,57 @@ test('measured seconds sum every test attempt per spec file', () => {
   }
   assert.deepEqual(specSeconds([report]), { 'e2e/match/a.spec.ts': 3 })
   assert.match(JSON.parse(readFileSync('scripts/ci/journey-seconds.json', 'utf8')).source, /full/)
+})
+
+test('a lane runs every suite after one fails, fails at the end and widens on missing history', () => {
+  const index = lanes().findIndex((lane) => Object.keys(lane.suites).length >= 2) + 1
+  assert.ok(index > 0)
+  const plan = lanes()[index - 1]
+  const [first, ...rest] = Object.keys(plan.suites)
+  const dir = mkdtempSync(join(tmpdir(), 'ci-lanes-'))
+  try {
+    // A fake bun prints its arguments and fails the suite named in CI_FAIL_OUTPUT.
+    const bun = join(dir, 'bun')
+    writeFileSync(
+      bun,
+      '#!/bin/sh\nprintf "%s\\n" "$@"\nfor a in "$@"; do [ "$a" = "$CI_FAIL_OUTPUT" ] && exit 3; done\nexit 0\n',
+    )
+    chmodSync(bun, 0o755)
+    const run = (env) =>
+      spawnSync(
+        process.execPath,
+        ['scripts/ci/ci-lanes.mjs', 'run', `${index}/${LANES}`, '0'.repeat(40), '--workers=1'],
+        {
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            PATH: `${dir}:${process.env.PATH}`,
+            BREADTH_PRODUCT: 'full',
+            BREADTH_GRE: 'full',
+            BREADTH_CATALOG: 'full',
+            ...env,
+          },
+        },
+      )
+    const output = (suite) => `--output=test-results/journeys-${index}-${suite}`
+    const failed = run({ CI_FAIL_OUTPUT: output(first) })
+    assert.equal(failed.status, 1)
+    for (const suite of [first, ...rest]) {
+      assert.ok(failed.stdout.includes(output(suite)), suite)
+    }
+    assert.equal(run({}).status, 0)
+    // The all-zero base is not in history: pr breadth widens to this lane's own files.
+    const widened = run({ BREADTH_PRODUCT: 'pr', BREADTH_GRE: 'pr', BREADTH_CATALOG: 'pr' })
+    assert.equal(widened.status, 0)
+    assert.match(widened.stderr, /Full fallback/)
+    for (const files of Object.values(plan.suites)) {
+      for (const file of files) {
+        if (file !== CURATED) {
+          assert.ok(widened.stdout.includes(`${file}\n`), file)
+        }
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

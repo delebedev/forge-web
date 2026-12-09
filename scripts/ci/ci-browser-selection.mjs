@@ -53,7 +53,7 @@ export const suites = {
   product: manifest.product,
   gre: manifest.gre,
   catalog: manifest.catalog,
-  // Runs only in full (the engine job), so it has no representatives.
+  // The runtime lanes always run it in full (lanePlan in ci-lanes.mjs), so it has no representatives.
   engine: manifest.engine,
 }
 
@@ -139,27 +139,16 @@ export const commands = {
   engine: ['e2e', 'engine'],
 }
 
+// The smoke lane's runner: `<suite> smoke <base> [playwright args]`. The runtime lanes run through
+// ci-lanes.mjs. A smoke case that moved fails the lane rather than widening it to the whole suite.
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [suite, breadth, base, ...extra] = process.argv.slice(2)
-  if (!commands[suite]) {
-    throw new Error(`Unknown suite ${suite}`)
+  const [suite, breadth, , ...extra] = process.argv.slice(2)
+  if (!commands[suite] || breadth !== 'smoke') {
+    throw new Error(`Unknown smoke selection ${suite} ${breadth}`)
   }
-  let selectors
-  try {
-    selectors = selection(suite, breadth, breadth === 'pr' ? changedPaths(base) : [])
-  } catch (error) {
-    // A smoke case that moved must fail the lane, not widen it into the whole suite.
-    if (breadth === 'smoke') {
-      throw error
-    }
-    // Missing history or a stale representative must expand coverage rather than certify no tests.
-    console.warn(`Full ${suite} fallback: ${error.message}`)
-    selectors = []
-  }
-  console.log(`${suite} selection: ${selectors.length ? selectors.join(', ') : 'full suite'}`)
-  // The engine config also matches the local live telemetry check; CI runs the manifest's specs.
-  const full = suite === 'engine' ? manifest.engine : []
-  const args = ['run', ...commands[suite], ...(selectors.length ? selectors : full), ...extra]
+  const selectors = selection(suite, 'smoke', [])
+  console.log(`${suite} selection: ${selectors.join(', ')}`)
+  const args = ['run', ...commands[suite], ...selectors, ...extra]
   const result = spawnSync('bun', args, { stdio: 'inherit', env: process.env })
   if (result.error) {
     throw result.error

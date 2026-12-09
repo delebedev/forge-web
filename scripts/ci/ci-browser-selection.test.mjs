@@ -76,7 +76,7 @@ test('smoke cases exist once in current source and never widen to a whole suite'
   assert.throws(() => selection('gre', 'smoke', [], () => source), /matched 0/)
 })
 
-test('CLI expands missing history for catalog and preserves child failure', () => {
+test('CLI runs only smoke selections and preserves child failure', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ci-selection-'))
   try {
     const bun = join(dir, 'bun')
@@ -88,17 +88,10 @@ test('CLI expands missing history for catalog and preserves child failure', () =
         encoding: 'utf8',
         env: { ...env, CI_FAKE_STATUS: status },
       })
-    const fallback = invoke(['catalog', 'pr', '0'.repeat(40), '--list'])
-    assert.equal(fallback.status, 0)
-    assert.match(fallback.stderr, /Full catalog fallback/)
-    assert.match(fallback.stdout, /forge-catalog/)
-    assert.doesNotMatch(fallback.stdout, /remains in main/)
-    assert.equal(invoke(['catalog', 'full', '', '--list'], '7').status, 7)
-    const sharded = invoke(['gre', 'full', '', '--fully-parallel', '--shard=2/4', '--workers=1'])
-    assert.equal(sharded.status, 0)
-    assert.match(sharded.stdout, /--fully-parallel\n--shard=2\/4\n--workers=1/)
-    assert.doesNotMatch(sharded.stdout, /--grep-invert/)
-    assert.equal(invoke(['gre', 'full', '', '--shard=1/4'], '8').status, 8)
+    for (const breadth of ['pr', 'full']) {
+      assert.notEqual(invoke(['gre', breadth, '0'.repeat(40)]).status, 0)
+    }
+    assert.equal(invoke(['gre', 'smoke', '', '--workers=1'], '8').status, 8)
     const smokeRun = invoke(['gre', 'smoke', '', '--workers=1'])
     assert.equal(smokeRun.status, 0)
     assert.match(smokeRun.stdout, /\nrun\ngre\ne2e\/match\/gre-play\.spec\.ts:\d+\n--workers=1\n$/)
