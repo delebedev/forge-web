@@ -1,12 +1,8 @@
 # The Wasm parity gate's game matrix: name, seed, deck 1, deck 2 (files in leyline/data/decks), game type.
 # ai-vs-ai: Forge AI on both seats. constructed: Leyline's scripted seat plays seat 1 through receive.
 # puzzle: the first deck column names a .pzl file (relative to the decks directory); the scripted seat plays seat 1.
-# Forge keeps a Room card's locked doors in a HashSet, so when a scripted seat is offered both door casts the
-# JVM orders them differently from run to run. Seeds here avoid that; a game that differs only there is that bug.
 # ai-limit: an AI-vs-AI game at a one-second AI limit that each side plays on its own; each must report an
 # ai-timeout and play on (the Grizzly Bears mirror's crowded boards make attack decisions slow).
-# puzzle-phyrexian-tower makes Leyline log a warning (an annotation-order cycle), which must reach console.log,
-# not console.error, in the module.
 # puzzle-leeches: Forge's game log throws on a poison counter removed without a source, inside an EventBus
 # subscriber; the bus must log it and play on, as on the JVM.
 # puzzle-crowded-attack: the AI decides one attack over two crowded boards. The module yields inside that decision
