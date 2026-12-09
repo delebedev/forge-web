@@ -210,7 +210,7 @@ a coarse primary pointer (an Android tablet asking for desktop sites); otherwise
 engine is told to update: on Play (`GameSetupRoute`), in a match view such as a
 challenge link (`GrePlay`), or when Draft, Sealed or a deck check would start
 the engine (a deck check still shows its generic check error). `capability` names the first missing feature (`worker`, `wasm`,
-`wasm-gc`, `decompression-stream` or `subtle-crypto`); Umami's own fields give
+`wasm-gc` or `subtle-crypto`); Umami's own fields give
 the browser, OS and device.
 
 A failed start restarts once on a fresh worker and module before the player

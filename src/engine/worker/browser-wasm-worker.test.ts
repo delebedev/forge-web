@@ -144,7 +144,6 @@ async function wasmWorker(options: Fixture = {}) {
     Blob,
     Response,
     ReadableStream,
-    DecompressionStream,
     WebAssembly,
     performance,
     setTimeout,

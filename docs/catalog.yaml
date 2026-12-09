@@ -72,7 +72,7 @@ game-modes:
     status: works
     notes: >
       Constructed and Commander run in the browser when the secure context,
-      Worker, WebAssembly with GC and exception handling, decompression, and cryptography capabilities are
+      Worker, WebAssembly with GC and exception handling, and cryptography capabilities are
       available. Browser identity and device class do not decide eligibility.
       A startup failure stays visible with a browser retry.
 

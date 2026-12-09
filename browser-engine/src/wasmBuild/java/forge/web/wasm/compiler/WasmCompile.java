@@ -19,7 +19,8 @@ import org.teavm.vm.TeaVMOptimizationLevel;
  * Compiles the browser engine to a WasmGC module with TeaVM.
  * Arguments: main class, class-path file (one entry per line), output directory, file name, optimization level.
  * Strict mode and cooperative threads are always on. Any diagnostic fails the build; the full report is written
- * next to the module. Next to the module it also writes the gzip copy the release ships and TeaVM's loader.
+ * next to the module. Next to the module it also writes a gzip copy, which the release step re-encodes as brotli
+ * (scripts/build/browser-release-objects.mjs), and TeaVM's loader.
  */
 public final class WasmCompile {
     private WasmCompile() {}

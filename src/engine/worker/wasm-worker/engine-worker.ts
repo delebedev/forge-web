@@ -187,13 +187,12 @@ function runtimeFrame(frame: EngineFrame) {
 
 /**
  * The release asset's bytes after the manifest's size and hash check. A `.br` asset arrives
- * decoded (`Content-Encoding: br`) and is checked as its content. `onBytes(loaded, total)` sees
- * the download progress against the size that arrives, which for a `.br` asset is the content's,
- * not the encoded `Content-Length`.
+ * decoded (`Content-Encoding: br`) and is checked as its content. `onBytes(loaded)` sees the
+ * download progress in bytes that arrive, which for a `.br` asset are decoded bytes.
  */
 async function releaseAsset(
   path: string,
-  onBytes?: (loaded: number, total: number) => void,
+  onBytes?: (loaded: number) => void,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const observation = initializationObservation
   if (observation) {
@@ -222,11 +221,8 @@ async function releaseAsset(
       failure.status = response.status
       throw new Error(`Asset download failed: ${path} (${response.status})`)
     }
-    const total = expected.contentBytes ?? expected.bytes
     const bytes = new Uint8Array(
-      onBytes
-        ? await readCounted(response, (loaded) => onBytes(loaded, total))
-        : await response.arrayBuffer(),
+      onBytes ? await readCounted(response, onBytes) : await response.arrayBuffer(),
     )
     failure.kind = 'integrity'
     let matches: boolean
@@ -306,7 +302,7 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
   // Once per PROGRESS_INTERVAL_MS, then the final count, against the decoded module's size.
   let reportedAt = -Infinity
   let loaded = 0
-  let total = asset?.contentBytes ?? asset?.bytes ?? 0
+  const total = asset?.contentBytes ?? asset?.bytes ?? 0
   const progress = (final = false) => {
     const now = performance.now()
     if (final || now - reportedAt >= PROGRESS_INTERVAL_MS) {
@@ -314,14 +310,10 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
       report('module-progress', { loadedBytes: loaded, totalBytes: Math.max(total, loaded) })
     }
   }
-  let moduleBytes: Uint8Array | null = await releaseAsset(
-    entry.module,
-    (loadedBytes, totalBytes) => {
-      loaded = loadedBytes
-      total = totalBytes
-      progress()
-    },
-  )
+  let moduleBytes: Uint8Array | null = await releaseAsset(entry.module, (loadedBytes) => {
+    loaded = loadedBytes
+    progress()
+  })
   progress(true)
   const module = await instantiateEngine(moduleBytes, runtimeEvent, runtimeFrame)
   moduleBytes = null

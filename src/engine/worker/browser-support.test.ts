@@ -13,7 +13,6 @@ const capable: BrowserCapabilities = {
   worker: true,
   wasm: true,
   wasmEngine: true,
-  decompressionStream: true,
   subtleCrypto: true,
 }
 

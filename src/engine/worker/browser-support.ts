@@ -8,14 +8,12 @@ export type BrowserCapabilities = {
   wasm: boolean
   /** WebAssembly with garbage collection and exception handling, which the engine is built for. */
   wasmEngine: boolean
-  decompressionStream: boolean
   subtleCrypto: boolean
 }
 
 export type BrowserPreflightFailure = {
   reason: 'insecure-context' | 'missing-engine-apis' | 'missing-required-apis'
-  capability:
-    'secure-context' | 'worker' | 'wasm' | 'wasm-gc' | 'decompression-stream' | 'subtle-crypto'
+  capability: 'secure-context' | 'worker' | 'wasm' | 'wasm-gc' | 'subtle-crypto'
   message: string
 }
 
@@ -51,13 +49,6 @@ export function browserPreflight(
   if (!capabilities.wasmEngine) {
     return { reason: 'missing-engine-apis', capability: 'wasm-gc', message: UPDATE_BROWSER }
   }
-  if (!capabilities.decompressionStream) {
-    return {
-      reason: 'missing-required-apis',
-      capability: 'decompression-stream',
-      message: 'This browser is missing the decompression API required by the local engine.',
-    }
-  }
   if (!capabilities.subtleCrypto) {
     return {
       reason: 'missing-required-apis',
@@ -79,7 +70,6 @@ export function currentBrowserPreflight(): BrowserPreflightFailure | null {
     worker: typeof Worker !== 'undefined',
     wasm: typeof WebAssembly !== 'undefined',
     wasmEngine: wasmEngineSupported(),
-    decompressionStream: typeof DecompressionStream !== 'undefined',
     subtleCrypto: typeof crypto !== 'undefined' && crypto.subtle != null,
   })
 }
