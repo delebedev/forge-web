@@ -105,6 +105,24 @@ it('reports a match whose page died without pagehide once no open tab claims it'
   )
 })
 
+it('a restored page clearing the match its config names leaves it to be reported lost', async () => {
+  const origin = fakeOrigin()
+  playing(origin).close(false)
+  const restored = new LiveMatchMarkers(origin.page().marker)
+  const report = restored.reportLost(
+    { sessionAttemptId: 'attempt-1', navigation: 'reload' },
+    engineA,
+  )
+  // The restored page starts another game before the claim window ends.
+  restored.clear(marker.attemptId)
+  await report
+  expect(lifecycle).toHaveBeenCalledWith(
+    'lost',
+    expect.anything(),
+    expect.objectContaining({ cause: 'reload' }),
+  )
+})
+
 it('ignores a corrupt marker store', async () => {
   const origin = fakeOrigin()
   origin.items.set('forge:gre:liveMatches', '{not json')

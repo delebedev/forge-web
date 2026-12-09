@@ -168,12 +168,17 @@ export class LiveMatchMarkers {
     this.live.add(marker.attemptId)
   }
 
-  /** The match ended on this page: completed, left, cancelled or failed. */
+  /**
+   * The match ended on this page: completed, left, cancelled or failed. Only a marker this page set
+   * clears: a restored page's config names the match an earlier page ran, which is reported lost.
+   */
   clear(attemptId: string | undefined): void {
-    if (!attemptId) {
-      return
+    if (attemptId && this.live.delete(attemptId)) {
+      this.remove(attemptId)
     }
-    this.live.delete(attemptId)
+  }
+
+  private remove(attemptId: string): void {
     const markers = this.read()
     const rest = markers.filter((entry) => entry.attemptId !== attemptId)
     if (rest.length !== markers.length) {
@@ -212,7 +217,7 @@ export class LiveMatchMarkers {
     if (lost.length === 0) {
       return
     }
-    lost.forEach((marker) => this.clear(marker.attemptId))
+    lost.forEach((marker) => this.remove(marker.attemptId))
     const engineBuild = await currentEngineBuild().catch(() => undefined)
     for (const marker of lost) {
       const context: BrowserAnalyticsContext = {
