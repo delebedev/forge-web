@@ -69,6 +69,23 @@ public final class SemanticsCanary {
         return 0;
     }
 
+    /** The same with an operand that is not a plain load: {@code null == (seen = holder)} compiles to {@code dup; astore}. */
+    private static int nullLiteralAssigned(Holder holder, int mode) {
+        Holder seen;
+        if (mode == 1) {
+            if (null == (seen = holder)) {
+                return -2;
+            }
+            return seen.value;
+        } else if (mode == 2) {
+            if (holder == null) {
+                return -1;
+            }
+            return holder.value();
+        }
+        return 0;
+    }
+
     /** One per case; the array element is chosen at run time, so the call is not resolved statically. */
     private static final IntUnaryOperator[] OPAQUE = {
         n -> receiver(n < 0 ? new Holder() : null),
@@ -82,7 +99,7 @@ public final class SemanticsCanary {
 
     /**
      * One line per case and path: `name path: ExceptionSimpleName`, or `name path: none <result>`; then
-     * `null-literal-first` in the same form, the replacement line, `replace-unmatched-group <result>`, and the catalog
+     * `null-literal-first` and `null-literal-assigned` in the same form, the replacement line, `replace-unmatched-group <result>`, and the catalog
      * lines.
      */
     public static String report() {
@@ -103,6 +120,7 @@ public final class SemanticsCanary {
             line(out, NAMES[i] + " opaque", () -> OPAQUE[c].applyAsInt(1));
         }
         line(out, "null-literal-first", () -> nullLiteralFirst(none, zero + 2));
+        line(out, "null-literal-assigned", () -> nullLiteralAssigned(none, zero + 2));
         // A replacement naming a group that took no part in the match appends nothing; Forge's X-amount keyword
         // reminders rely on it. Three matches also cover the matcher's reuse of a parsed replacement.
         out.append("replace-unmatched-group ").append("%d, %2$d, %d".replaceAll("\\%(\\d+\\$)?d", "%$1s")).append('\n');
