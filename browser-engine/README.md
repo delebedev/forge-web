@@ -48,6 +48,11 @@ catalog manifest's entries at them. The catalog archive and its inner
 the size of per-entry deflate. A `.br` entry's `bytes` and `sha256`
 describe the stored file, `contentBytes` and `contentSha256` the content.
 
+Each asset is written twice: at its object URL, which the site serves, and at
+`browser-engine/<path>`, where the publishers verify it before cutover.
+`scripts/release/check-release-assets.mjs` applies that verification to the
+build in CI and before publishing.
+
 Hosting: revalidate HTML and `release.json`; serve `/browser-engine/objects/` as
 public, long-lived, immutable content, and `.wasm` as `application/wasm`. Serve
 a `.br` object as stored, with `Content-Encoding: br`, `Vary: Accept-Encoding`

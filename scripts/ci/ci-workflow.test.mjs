@@ -306,7 +306,11 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
   assert.equal(scripts['release:build'], 'bun run browser:assets && bun run build')
   const publish = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8'))
   assert.ok(
-    publish.jobs.publish.steps.some((step) => /^\s*bun run release:build$/m.test(step.run ?? '')),
+    publish.jobs.publish.steps.some((step) =>
+      /^\s*bun run release:build\n\s*node scripts\/release\/check-release-assets\.mjs dist$/m.test(
+        step.run ?? '',
+      ),
+    ),
   )
   const checks = workflow.jobs['browser-runtime-test']
   const run = checks.steps.find((step) => step.name === 'Check browser runtime').run
@@ -555,6 +559,14 @@ test('a verified engine cache entry replaces the Gradle build, never the release
   }
   assert.ok(at('Compute engine cache key') < at('Install build dependencies'))
   assert.ok(at('Seal browser runtime') > at('Assemble browser runtime from the cached engine'))
+  // The publishers' asset check runs on the release both build paths produce, before it is sealed.
+  assert.equal(named('Check release assets').if, undefined)
+  assert.match(
+    named('Check release assets').run,
+    /node scripts\/release\/check-release-assets\.mjs public/,
+  )
+  assert.ok(at('Check release assets') > at('Assemble browser runtime from the cached engine'))
+  assert.ok(at('Seal browser runtime') > at('Check release assets'))
 })
 
 test('the parity gate reuses only a stored pass and stores only a fresh pass', () => {
