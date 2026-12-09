@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { metaTags, pageMeta, PUBLIC_META } from './seo'
-import { initialPageMeta, renderHtml, sitemap } from '../../scripts/build/seo'
+import { initialPageMeta, renderHtml, sitemap, STATIC_META } from '../../scripts/build/seo'
 
 test('public HTML and sitemap agree on canonical URLs without stale metadata', () => {
   const template = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
@@ -82,30 +82,23 @@ test('valid initial routes never flash a not-found page before JavaScript mounts
   }
 })
 
-test('visitors running JavaScript never see the static introduction or a skip link', () => {
+test('built pages keep the introduction for crawlers and carry no skip link', () => {
   const template = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
   const html = renderHtml(template, pageMeta('game'))
-  // Crawlers and no-JavaScript visitors still read the introduction.
   expect(html).toContain('<div class="public-theme public-static">')
-  expect(html).not.toContain('skip-to-content')
+  expect(html).toContain('<h1>New game</h1>')
   expect(html).not.toContain('Skip to content')
-  const mark = html.indexOf(`<script>document.documentElement.classList.add('js')</script>`)
-  expect(mark).toBeGreaterThan(-1)
-  expect(mark).toBeLessThan(html.indexOf('<link rel="stylesheet"'))
-  expect(mark).toBeLessThan(html.indexOf('</head>'))
-  const css = readFileSync(
-    new URL('../features/not-found/NotFoundPage.css', import.meta.url),
-    'utf8',
-  )
-  expect(css).toContain('.js .public-static { visibility: hidden; }')
-  // The not-found document is what the app shows there too, so it stays visible.
-  expect(css).not.toMatch(/\.js \.public-not-found/)
 })
 
 test('text a visitor can read never says "against AI"', () => {
   const template = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
-  for (const path of ['/', '/about', '/watch', '/roadmap', '/login', '/play/game', '/decks']) {
-    const meta = initialPageMeta(path)
+  for (const meta of [
+    ...Object.values(STATIC_META),
+    pageMeta('private'),
+    pageMeta('not-found'),
+    pageMeta('match'),
+    pageMeta('browser-challenge'),
+  ]) {
     const body = renderHtml(template, meta).split('<body>')[1]!
     expect(body.toLowerCase()).not.toContain('against ai')
     expect(meta.title).not.toContain('—')

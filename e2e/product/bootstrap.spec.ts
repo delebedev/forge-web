@@ -1,5 +1,5 @@
 import { managedPorts } from '../../scripts/lib/playwright-ports'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Route } from '@playwright/test'
 
 test.use({ baseURL: `http://127.0.0.1:${managedPorts({ preview: 15164 }).preview}` })
 
@@ -49,17 +49,16 @@ test('first paint with JavaScript shows neither the static introduction nor a sk
   page,
   browser,
 }, testInfo) => {
-  // Blocked app scripts freeze the page at the paint before the app mounts.
-  await page.route(/\/assets\/.+\.js$/, (route) => route.abort())
+  // App scripts held unanswered keep the page at the paint before the app mounts.
+  const held: Route[] = []
+  await page.route(/\/assets\/.+\.js$/, (route) => void held.push(route))
   for (const [path, heading] of [
     ['/', 'Play Magic: The Gathering in your browser'],
     ['/play/game', 'New game'],
   ] as const) {
-    await page.goto(path, { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('html')).toHaveClass(/\bjs\b/)
+    await page.goto(path, { waitUntil: 'commit' })
     await expect(page.locator('.public-static h1')).toHaveText(heading)
     await expect(page.locator('.public-static')).toBeHidden()
-    await expect(page.getByText(heading)).toBeHidden()
     await expect(page.getByRole('link')).toHaveCount(0)
     await page.keyboard.press('Tab')
     await expect(page.getByText('Skip to content')).toHaveCount(0)
@@ -67,14 +66,20 @@ test('first paint with JavaScript shows neither the static introduction nor a sk
       path: testInfo.outputPath(`first-paint${path.replaceAll('/', '-')}.png`),
     })
   }
-  const noScript = await browser.newContext({ javaScriptEnabled: false })
-  const reader = await noScript.newPage()
-  await reader.goto(new URL('/', page.url()).href)
-  await expect(
-    reader.getByRole('heading', { name: 'Play Magic: The Gathering in your browser' }),
-  ).toBeVisible()
-  await expect(reader.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
-  await noScript.close()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await Promise.all(held.map((route) => route.abort().catch(() => undefined)))
+  // Crawlers, visitors without JavaScript and browsers that cannot load the app read it.
+  for (const options of [{ javaScriptEnabled: false }, { javaScriptEnabled: true }]) {
+    const context = await browser.newContext(options)
+    const reader = await context.newPage()
+    await reader.route(/\/assets\/.+\.js$/, (route) => route.abort())
+    await reader.goto(new URL('/', page.url()).href)
+    await expect(
+      reader.getByRole('heading', { name: 'Play Magic: The Gathering in your browser' }),
+    ).toBeVisible()
+    await expect(reader.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
+    await context.close()
+  }
 })
 
 for (const extension of ['js', 'css']) {

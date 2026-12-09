@@ -4,8 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
 
-    <!-- Visitors running JavaScript see the app, never the static introduction for crawlers. -->
-    <script>document.documentElement.classList.add('js')</script>
+    <!-- Visitors running JavaScript see the app, never the static introduction for crawlers.
+         The introduction comes back when the browser cannot load the app's entry module. -->
+    <script>
+      document.documentElement.classList.add('js')
+      addEventListener('error', function (event) {
+        if (event.target instanceof HTMLScriptElement && event.target.type === 'module') {
+          document.documentElement.classList.remove('js')
+        }
+      }, true)
+    </script>
+    <script nomodule>document.documentElement.classList.remove('js')</script>
     <link rel="stylesheet" href="/src/features/not-found/NotFoundPage.css" />
 
     <!-- seo:head --><!-- /seo:head -->

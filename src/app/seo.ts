@@ -19,7 +19,7 @@ export interface PageMeta {
 export const ROUTE_META: Record<string, PageMeta> = {
   landing: {
     // Search titles may say "against AI"; text shown on a page does not.
-    title: 'Play Magic: The Gathering against AI | Forge Web',
+    title: `Play Magic: The Gathering against AI | ${SITE_NAME}`,
     description:
       'Free, with nothing to install. Play a Standard or Commander deck against the computer, or watch a full game first.',
     canonical: `${SITE_URL}/`,

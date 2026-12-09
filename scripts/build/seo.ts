@@ -13,11 +13,12 @@ import {
   pageMeta,
   PUBLIC_META,
   ROUTE_META,
+  SITE_NAME,
   SITE_URL,
   type PageMeta,
 } from '../../src/app/seo'
 
-const STATIC_META: Record<string, PageMeta> = {
+export const STATIC_META: Record<string, PageMeta> = {
   ...PUBLIC_META,
   '/login': pageMeta('login'),
   '/play/game': pageMeta('game'),
@@ -78,7 +79,7 @@ export function renderHtml(template: string, meta: PageMeta): string {
   const heading =
     path === '/'
       ? 'Play Magic: The Gathering in your browser'
-      : meta.title.replace(/ \| Forge Web$/, '')
+      : meta.title.replace(` | ${SITE_NAME}`, '')
   // Hidden when JavaScript runs (see index.html); React replaces it when the app mounts.
   const content =
     meta === pageMeta('not-found')
