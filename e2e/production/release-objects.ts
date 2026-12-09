@@ -46,10 +46,10 @@ export function objectProblem(asset: BrowserReleaseAsset, observed: ObservedObje
     return `${asset.path}: HTTP ${observed.status} from ${asset.url}`
   }
   const form = bodyForm(asset, observed.bytes, observed.sha256)
-  if (form === 'stored' && asset.path.endsWith('.br')) {
+  if (form === 'undecoded') {
     return `${asset.path}: the edge served the stored brotli bytes without Content-Encoding: br (${describe(observed)}); the loader needs the browser to decode it`
   }
-  if (form) {
+  if (form === 'stored' || form === 'decoded') {
     return null
   }
   return `${asset.path}: the loader accepts neither this body nor its stored form (${asset.bytes} bytes, sha256 ${asset.sha256})${asset.contentSha256 ? ` nor its content (${asset.contentBytes} bytes, sha256 ${asset.contentSha256})` : ''}; got ${describe(observed)}`

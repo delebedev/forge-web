@@ -16,7 +16,12 @@ const { values } = parseArgs({
   },
 })
 const root = fileURLToPath(new URL('../../public', import.meta.url))
-const types = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html' }
+const types = {
+  '.js': 'text/javascript',
+  '.json': 'application/json',
+  '.html': 'text/html',
+  '.wasm': 'application/wasm',
+}
 
 // The page owns the worker; every command is timed from postMessage to reply.
 const page = `<!doctype html><script>
@@ -94,8 +99,11 @@ const server = createServer(async (request, response) => {
   }
   try {
     const body = await readFile(file)
+    // Brotli release objects are served encoded, as the edge serves them.
+    const encoded = file.endsWith('.br')
+    const type = types[extname(encoded ? file.slice(0, -3) : file)] ?? 'application/octet-stream'
     response
-      .writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' })
+      .writeHead(200, { 'content-type': type, ...(encoded ? { 'content-encoding': 'br' } : {}) })
       .end(body)
   } catch {
     response.writeHead(404).end()

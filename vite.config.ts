@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { seo } from './scripts/build/seo'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Connect, type Plugin } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
 import { execSync } from 'node:child_process'
 import { createReadStream, existsSync } from 'node:fs'
@@ -47,11 +47,39 @@ function devPuzzles(): Plugin {
   }
 }
 
+/**
+ * Serves the brotli-encoded release objects as the edge does (deploy/nginx.conf): encoded as
+ * stored, with `Content-Encoding: br` and their content's type.
+ */
+function brotliReleaseObjects(): Plugin {
+  const headers: Connect.NextHandleFunction = (req, res, next) => {
+    const path = (req.url ?? '').split('?')[0] ?? ''
+    if (/^\/browser-engine\/objects\/.+\.br$/.test(path)) {
+      res.setHeader('Content-Encoding', 'br')
+      res.setHeader('Vary', 'Accept-Encoding')
+      res.setHeader(
+        'Content-Type',
+        path.endsWith('.wasm.br')
+          ? 'application/wasm'
+          : path.endsWith('.json.br')
+            ? 'application/json'
+            : 'application/octet-stream',
+      )
+    }
+    next()
+  }
+  return {
+    name: 'forge-web-brotli-release-objects',
+    configureServer: (server) => void server.middlewares.use(headers),
+    configurePreviewServer: (server) => void server.middlewares.use(headers),
+  }
+}
+
 export default defineConfig({
   define: {
     __GIT_SHA__: JSON.stringify(gitSha()),
   },
-  plugins: [react(), devPuzzles(), seo()],
+  plugins: [react(), devPuzzles(), brotliReleaseObjects(), seo()],
   resolve: {
     alias: {
       '@app': fileURLToPath(new URL('./src/app', import.meta.url)),

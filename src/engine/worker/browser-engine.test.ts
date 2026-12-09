@@ -1515,7 +1515,7 @@ it("keeps the Wasm worker's shorter mark sequence and its module path", () => {
         generation: 3,
         started: 3,
         completed: 2,
-        firstFailure: { path: '/wasm/engine-wasm.wasm.gz', kind: 'decode', workerElapsedMs: 30 },
+        firstFailure: { path: '/wasm/engine-wasm.wasm.br', kind: 'decode', workerElapsedMs: 30 },
       },
     },
     true,
@@ -1525,7 +1525,7 @@ it("keeps the Wasm worker's shorter mark sequence and its module path", () => {
     'facade-ready',
   ])
   expect(sanitizeBrowserFailureSnapshot(snapshot)!.initialization!.resources!.firstFailure).toEqual(
-    { path: '/wasm/engine-wasm.wasm.gz', kind: 'decode', workerElapsedMs: 30 },
+    { path: '/wasm/engine-wasm.wasm.br', kind: 'decode', workerElapsedMs: 30 },
   )
 })
 
@@ -1569,12 +1569,12 @@ it('keeps only release asset paths in initialization resources, through repeated
         },
       },
     })!
-  const snapshot = resources({ path: '/catalog/catalog.zip.gz' })
+  const snapshot = resources({ path: '/catalog/catalog.zip.br' })
   expect(snapshot.initialization!.resources).toEqual({
     started: 5,
     completed: 4,
     firstFailure: {
-      path: '/catalog/catalog.zip.gz',
+      path: '/catalog/catalog.zip.br',
       kind: 'http',
       status: 503,
       workerElapsedMs: 1,

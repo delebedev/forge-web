@@ -26,10 +26,12 @@ export const PARITY_PATHS = [
   'public/challenges',
   'bun.lock',
 ]
-// The cached output: what the release step reads from the engine build.
+// The cached output: what the release step reads from the engine build, and the brotli encodings the release
+// step made of it, kept by content so a restored engine is not encoded again.
 export const CACHED_PATHS = [
   'browser-engine/build/wasm/engine-wasm.wasm.gz',
   'browser-engine/build/wasm/engine-wasm-runtime.js',
+  'browser-engine/build/release-brotli',
   'public/browser-engine/catalog',
 ]
 export const MANIFEST = 'browser-engine/build/engine-cache.json'

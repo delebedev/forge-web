@@ -140,8 +140,9 @@ step, read from the checkout after Java is set up (the TeaVM version comes with 
 A committed input that differs from `HEAD`, a Leyline checkout off its pin or a missing tool
 fails the key step, and the job builds fresh.
 
-The entry holds `browser-engine/build/wasm/engine-wasm.wasm.gz`, its loader and
-`public/browser-engine/catalog/`, with a manifest of each file's size and SHA-256 and the key.
+The entry holds `browser-engine/build/wasm/engine-wasm.wasm.gz`, its loader,
+`public/browser-engine/catalog/` and the release step's brotli encodings of them
+(`browser-engine/build/release-brotli/`, kept by content), with a manifest of each file's size and SHA-256 and the key.
 `Verify restored engine` rejects an entry whose key, files or hashes differ from the manifest,
 deletes what it restored and lets the full build run. On a verified hit the `Browser runtime`
 job skips Gradle, the Forge preparation and the build, and runs only the release step

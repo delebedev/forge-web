@@ -29,7 +29,7 @@ and every file is checked for size and SHA-256 before use.
 
 `runtimes.wasm` names the worker script and startup set:
 `{ "wasm": { "worker": "web/engine-wasm-worker.js", "startupAssets": [...],
-"module": "wasm/engine-wasm.wasm.gz", "loader": "wasm/engine-wasm-runtime.js" } }`;
+"module": "wasm/engine-wasm.wasm.br", "loader": "wasm/engine-wasm-runtime.js" } }`;
 the top-level `startupAssets` is the same set. The module and its loader come
 from `browser-engine/build/wasm/`, as the same build compiled them, and the
 build fails without them. A manifest without a `wasm` entry fails the start
@@ -39,8 +39,17 @@ On supported browsers the signed-in play lobby downloads the startup set at
 bounded concurrency. Save-Data suppresses this warmup; its failures are
 non-fatal and Play retries through ordinary HTTP caching.
 
+The release ships every gzip file the build writes (the module, the image map
+and the catalog's indexes) brotli-encoded instead, as `.br` at quality 11 with a
+16 MB window (`scripts/build/browser-release-objects.mjs`), and points the
+catalog manifest's entries at them. A `.br` entry's `bytes` and `sha256`
+describe the stored file, `contentBytes` and `contentSha256` the content.
+
 Hosting: revalidate HTML and `release.json`; serve `/browser-engine/objects/` as
-public, long-lived, immutable content, and `.wasm` as `application/wasm`. Keep
+public, long-lived, immutable content, and `.wasm` as `application/wasm`. Serve
+a `.br` object as stored, with `Content-Encoding: br`, `Vary: Accept-Encoding`
+and its content's type (`deploy/nginx.conf`; Vite does the same in development
+and preview), so the browser decodes it before the page or worker sees it. Keep
 the objects of the current and the previous manifest, so stale tabs work
 through one deployment. Roll back by atomically restoring the preceding
 application root.
@@ -74,13 +83,13 @@ typed from:
   `match-error` for a failure outside a command.
 - Files come only from the release manifest passed to `initialize`, each
   checked for size and SHA-256. The Wasm startup set lists the worker, the
-  loader script, the module and every file needed before `initialized`. The
-  module ships gzip-compressed: the worker checks the stored bytes, posts
-  `module-progress` `{ loadedBytes, totalBytes }` while it downloads, inflates
-  it with `DecompressionStream` into one buffer of the manifest's content size,
-  and drops the compressed bytes before loading it, so it holds at most the
-  compressed module and one uncompressed copy. The catalog files are handed to
-  the module with `addFile` and removed after initialization.
+  loader script, the module and every file needed before `initialized`. A
+  `.br` file arrives decoded and is checked against the manifest's content size
+  and hash; one that arrives still encoded fails, naming the missing
+  `Content-Encoding: br`. The worker posts `module-progress`
+  `{ loadedBytes, totalBytes }` in decoded bytes while the module downloads,
+  and drops its reference to the module once it is loaded. The catalog files
+  are handed to the module with `addFile` and removed after initialization.
 - `wasm-worker/engine-module.ts` is the one place that knows the module's own
   interface (summarized in its header). After a module trap every later
   command fails with the same cause. `failure-diagnostic` calls the module's
@@ -134,8 +143,8 @@ typed from:
 ## Wasm module interface
 
 The `wasm` runtime ships two files: `engine-wasm.wasm` (served as
-`engine-wasm.wasm.gz`, so the worker decompresses it after the size and SHA-256
-check) and `engine-wasm-runtime.js`, TeaVM's loader. The module is
+`engine-wasm.wasm.br` with `Content-Encoding: br`) and `engine-wasm-runtime.js`,
+TeaVM's loader. The module is
 `BrowserRuntime` compiled with TeaVM in strict mode; its exports mirror
 `BrowserRuntime`'s facade methods.
 
@@ -314,7 +323,7 @@ reads a new input adds it to `scripts/ci/engine-cache.mjs`.
 
 `wasmModule` compiles `forge.web.wasm.WasmEngine` (`src/wasm`) and everything
 it reaches with TeaVM 0.17.1 from Maven Central into `build/wasm/`:
-`engine-wasm.wasm`, `engine-wasm.wasm.gz` (what the release ships) and
+`engine-wasm.wasm`, `engine-wasm.wasm.gz` (which the release re-encodes) and
 `engine-wasm-runtime.js`. The release build picks them up from there. The
 build is strict, with cooperative threads, and any compiler diagnostic fails
 it. `src/wasmShim/README.md` lists every class-library replacement with its

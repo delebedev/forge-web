@@ -4,11 +4,10 @@
 // card metadata; the commands themselves are in `engine-commands.ts`. See
 // `browser-engine/README.md` for the contract.
 //
-// The manifest's `runtimes.wasm` entry names the module (`module`, gzip-compressed) and its
+// The manifest's `runtimes.wasm` entry names the module (`module`, brotli-encoded) and its
 // loader script (`loader`). Both are checked against the manifest like every release asset.
-// `releaseAsset` inflates the module into one buffer of the manifest's size and lets go of the
-// compressed bytes, so the worker holds at most the compressed module and one uncompressed copy,
-// and it drops its reference to that copy once the module is loaded.
+// The module is served with `Content-Encoding: br`, so it arrives decoded and is checked against
+// the manifest's content size and hash; the worker drops its reference to it once it is loaded.
 
 import type { BrowserRelease } from '../browser-release'
 import {
@@ -18,7 +17,7 @@ import {
   type EngineCommandMessages,
   type EngineCommandType,
 } from '../engine-commands'
-import { assetForm, inflate, sha256Hex } from '../release-asset'
+import { assetMatches, sha256Hex } from '../release-asset'
 import { instantiateEngine, type EngineFrame, type EngineModule } from './engine-module'
 
 type CommandMessage = { type: EngineCommandType; id?: number } & Record<string, unknown>
@@ -187,14 +186,13 @@ function runtimeFrame(frame: EngineFrame) {
 }
 
 /**
- * The release asset's bytes after the manifest's size and hash check. A `.gz` asset is checked
- * as stored and, when `decompressGzip` is set, inflated; a server that already inflated it is
- * checked against the manifest's content size and hash. `onBytes(loaded, total)` sees the
- * download progress; `total` is decided once, from the response, as the size that will arrive.
+ * The release asset's bytes after the manifest's size and hash check. A `.br` asset arrives
+ * decoded (`Content-Encoding: br`) and is checked as its content. `onBytes(loaded, total)` sees
+ * the download progress against the size that arrives, which for a `.br` asset is the content's,
+ * not the encoded `Content-Length`.
  */
 async function releaseAsset(
   path: string,
-  decompressGzip = false,
   onBytes?: (loaded: number, total: number) => void,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const observation = initializationObservation
@@ -224,31 +222,23 @@ async function releaseAsset(
       failure.status = response.status
       throw new Error(`Asset download failed: ${path} (${response.status})`)
     }
-    // A server that sends a `.gz` asset with `Content-Encoding: gzip` delivers it inflated.
-    const encoding = response.headers.get('content-encoding') ?? ''
-    const length = Number(response.headers.get('content-length'))
-    const arrivesInflated =
-      path.endsWith('.gz') &&
-      expected.contentBytes != null &&
-      (/gzip/i.test(encoding) || length === expected.contentBytes)
-    const total = (arrivesInflated ? expected.contentBytes : expected.bytes)!
-    let bytes = new Uint8Array(
+    const total = expected.contentBytes ?? expected.bytes
+    const bytes = new Uint8Array(
       onBytes
         ? await readCounted(response, (loaded) => onBytes(loaded, total))
         : await response.arrayBuffer(),
     )
     failure.kind = 'integrity'
-    const form = await assetForm(expected, bytes)
-    if (!form) {
-      throw new Error(`Release asset mismatch: ${path}. Refresh and retry.`)
-    }
-    if (decompressGzip && form === 'stored' && path.endsWith('.gz')) {
+    let matches: boolean
+    try {
+      matches = await assetMatches(expected, bytes)
+    } catch (error) {
+      // A `.br` asset that arrived still encoded: the server sent no `Content-Encoding: br`.
       failure.kind = 'decode'
-      try {
-        bytes = await inflate(bytes, expected.contentBytes!)
-      } catch (error) {
-        throw new Error(`Release asset could not be decompressed: ${path} (${errorText(error)})`)
-      }
+      throw error
+    }
+    if (!matches) {
+      throw new Error(`Release asset mismatch: ${path}. Refresh and retry.`)
     }
     if (observation) {
       observation.completed++
@@ -285,8 +275,8 @@ async function readCounted(response: Response, onBytes: (received: number) => vo
   return bytes.buffer
 }
 
-async function releaseJson<T>(path: string, decompressGzip = false): Promise<T> {
-  return JSON.parse(new TextDecoder().decode(await releaseAsset(path, decompressGzip))) as T
+async function releaseJson<T>(path: string): Promise<T> {
+  return JSON.parse(new TextDecoder().decode(await releaseAsset(path))) as T
 }
 
 /** Checks the release the host passed to `initialize`, loads the module and announces it. */
@@ -297,7 +287,7 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
   }
   await releaseAsset(WORKER_PATH)
   report('release-ready', { releaseId: release.releaseId })
-  cardImages = await releaseJson('catalog/card-images.json.gz', true)
+  cardImages = await releaseJson('catalog/card-images.json.br')
 
   const entry = release.runtimes?.wasm as { module?: unknown; loader?: unknown } | undefined
   if (typeof entry?.module !== 'string' || typeof entry?.loader !== 'string') {
@@ -313,11 +303,10 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
   }
 
   const asset = release.assets.find((candidate) => candidate.path === entry.module)
-  // Once per PROGRESS_INTERVAL_MS, then the final count. The total is the size that arrives,
-  // inflated when the server decoded the `.gz`, chosen once so the share never goes backwards.
+  // Once per PROGRESS_INTERVAL_MS, then the final count, against the decoded module's size.
   let reportedAt = -Infinity
   let loaded = 0
-  let total = asset?.bytes ?? 0
+  let total = asset?.contentBytes ?? asset?.bytes ?? 0
   const progress = (final = false) => {
     const now = performance.now()
     if (final || now - reportedAt >= PROGRESS_INTERVAL_MS) {
@@ -327,7 +316,6 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
   }
   let moduleBytes: Uint8Array | null = await releaseAsset(
     entry.module,
-    true,
     (loadedBytes, totalBytes) => {
       loaded = loadedBytes
       total = totalBytes
@@ -359,8 +347,8 @@ async function installCatalog(module: EngineModule): Promise<string> {
       (manifest.cardNames?.bytes ?? 0),
   })
   const resource = async ({ file: name, sha256 }: CatalogEntry) => {
-    const bytes = await releaseAsset(`catalog/${name}`, name.endsWith('.gz'))
-    const file = name.endsWith('.gz') ? name.slice(0, -3) : name
+    const bytes = await releaseAsset(`catalog/${name}`)
+    const file = name.replace(/\.br$/, '')
     if ((await sha256Hex(bytes)) !== sha256) {
       throw new Error(`Catalog checksum mismatch: ${file}`)
     }

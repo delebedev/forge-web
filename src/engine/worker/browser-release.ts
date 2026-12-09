@@ -4,7 +4,7 @@ import {
   type EngineRuntimeEntry,
   type EngineRuntimeSelection,
 } from './browser-runtime'
-import { assetForm, inflate } from './release-asset'
+import { assetMatches } from './release-asset'
 
 export type BrowserReleaseAsset = {
   path: string
@@ -111,16 +111,15 @@ async function fetchVerified(asset: BrowserReleaseAsset, signal: AbortSignal): P
     throw new Error(`Asset download failed: ${asset.path} (${response.status})`)
   }
   const bytes = await response.arrayBuffer()
-  if (!(await assetForm(asset, bytes))) {
+  if (!(await assetMatches(asset, bytes))) {
     throw new Error(`Release asset mismatch: ${asset.path}`)
   }
   return bytes.byteLength
 }
 
 /**
- * Downloads one release file and checks it against the manifest. A gzip asset may
- * arrive as stored or already decoded by HTTP; both forms are checked and the
- * decoded bytes are returned.
+ * Downloads one release file and checks it against the manifest; a `.br` asset
+ * arrives decoded by HTTP and is checked as its content.
  */
 export async function releaseAssetBytes(path: string): Promise<Uint8Array> {
   const asset = (await getBrowserRelease()).assets.find((candidate) => candidate.path === path)
@@ -132,14 +131,10 @@ export async function releaseAssetBytes(path: string): Promise<Uint8Array> {
     throw new Error(`Asset download failed: ${path} (${response.status})`)
   }
   const bytes = await response.arrayBuffer()
-  const form = await assetForm(asset, bytes)
-  if (form === 'stored' && path.endsWith('.gz')) {
-    return inflate(bytes, asset.contentBytes!)
+  if (!(await assetMatches(asset, bytes))) {
+    throw new Error(`Release asset mismatch: ${path}. Refresh and retry.`)
   }
-  if (form) {
-    return new Uint8Array(bytes)
-  }
-  throw new Error(`Release asset mismatch: ${path}. Refresh and retry.`)
+  return new Uint8Array(bytes)
 }
 
 export function browserWarmupState(): BrowserWarmup {

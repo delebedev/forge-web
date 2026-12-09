@@ -32,14 +32,15 @@ gets a combined-name row pointing at its first face.
   publish; only the artwork is borrowed, and the rebalanced face keeps its own
   name, mana cost and rules.
 - **Browser engine:** `scripts/build/build-browser-catalog.py` projects the same
-  database into `card-images.json.gz` during `bun run browser:assets`, adds the
+  database into `card-images.json.gz` during `bun run browser:assets` (released
+  brotli-encoded as `card-images.json.br`), adds the
   same `A-` aliases, and the browser release manifest hashes the result. The
   worker verifies and loads it at initialization, then fills each card's
   `imageUrl` from the local map. Forge card identity and rules metadata remain
   authoritative — image lookup never substitutes a different gameplay card.
 
-- **Product UI:** card surfaces outside gameplay load `card-images.json.gz`
-  with the static card index (`card-index.json.gz`, built by the
+- **Product UI:** card surfaces outside gameplay load `card-images.json.br`
+  with the static card index (`card-index.json.br`, built by the
   `browser-engine` `cardIndex` task) and verify both against the release
   manifest. Once loaded, `scryfallUrl` resolves artwork from this map; a surface
   that renders before the index loads still uses the server image route.
