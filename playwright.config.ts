@@ -285,6 +285,27 @@ const transportPort = managedPorts(
 ).frontend
 
 const managedConfigs: Record<string, PlaywrightTestConfig> = {
+  // The deployed site through its public edge (`bun run production:smoke`); starts no server.
+  production: defineConfig({
+    testDir: './e2e/production',
+    testMatch: /production-smoke\.spec\.ts/,
+    timeout: 300_000,
+    globalTimeout: 360_000,
+    retries: 0,
+    outputDir: process.env['FORGE_WEB_PRODUCTION_OUTPUT_DIR'],
+    reporter: process.env['CI'] ? [['github'], ['list']] : [['list']],
+    use: {
+      baseURL: process.env['FORGE_WEB_PRODUCTION_URL'] ?? 'https://forgeweb.app',
+      actionTimeout: 30_000,
+      navigationTimeout: 60_000,
+      viewport: { width: 1280, height: 800 },
+      colorScheme: 'dark',
+      // A trace would hold every engine object body (about 100 MB) and take minutes to write, and
+      // the spec keeps its own failure screenshot with card art masked.
+      screenshot: 'off',
+    },
+    projects: [{ name: 'chromium', use: { browserName: 'chromium', channel: 'chromium' } }],
+  }),
   transport: defineConfig({
     testDir: './e2e',
     testMatch: suiteMatch('transport'),

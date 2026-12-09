@@ -56,6 +56,26 @@ validates the new server distribution and packages the release. Source tests,
 curated autoplay games, release-classifier tests and packaging tests belong
 to Web CI.
 
+After publishing and recording a release, Publish Forge Web plays the production smoke
+(`e2e/production/production-smoke.spec.ts`) against https://forgeweb.app through its public
+edge, as players reach it. In desktop Chromium it downloads the engine's startup objects from
+the release manifest and checks each one with the loader's own rule (`bodyForm`): HTTP 200,
+and a body that, after the browser's content decoding, is a form of the object the loader
+accepts; a brotli object that arrives as its stored bytes names the missing
+`Content-Encoding: br`. It then starts a guest game against
+the AI with a ready-made 60-card deck, waits for the opening hand, keeps it and passes
+priority once, and fails unless the board changes. Failures name their stage:
+`[release objects]`, `[engine start]` or `[board]`. Only network failures are retried, once.
+The smoke is its own job (the reusable `Production smoke` workflow, on the same Ubuntu
+24.04 image as the CI browser jobs), so a failure turns the publish run red after the
+deployed revisions are recorded; release notes then wait for a manual dispatch. The
+smoke enters with `?traffic=smoke` and blocks the analytics host, browser error reports
+and replay uploads, so it adds nothing to player metrics or replay storage.
+
+Run it on demand with the `Production smoke` workflow (optional `release` input: the
+commit the site must serve) or locally with `bun run production:smoke [--release <sha>]
+[--url <origin>]`.
+
 The production release classifier still compares the cumulative diff against
 the live backend. Candidate-image preflight, backups, cutover and public health
 verification remain deployment responsibilities. Their operating procedure is

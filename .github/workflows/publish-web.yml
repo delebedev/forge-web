@@ -204,3 +204,11 @@ jobs:
           name: deployed-release
           path: ${{ runner.temp }}/deployment.json
           retention-days: 90
+
+  # A real guest game through the public edge, as players reach it (docs/ci.md). It runs as its
+  # own job after the release is recorded, so a failure turns the run red without losing the record.
+  smoke:
+    needs: publish
+    uses: ./.github/workflows/production-smoke.yml
+    with:
+      release: ${{ github.sha }}

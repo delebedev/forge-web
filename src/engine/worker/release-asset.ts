@@ -15,13 +15,21 @@ export async function assetForm(
   asset: BrowserReleaseAsset,
   bytes: BufferSource,
 ): Promise<'stored' | 'inflated' | null> {
-  const actual = await sha256Hex(bytes)
-  if (bytes.byteLength === asset.bytes && actual === asset.sha256) {
+  return bodyForm(asset, bytes.byteLength, await sha256Hex(bytes))
+}
+
+/** `assetForm` for a body known by its size and hash; the production smoke judges objects with it. */
+export function bodyForm(
+  asset: BrowserReleaseAsset,
+  byteLength: number,
+  sha256: string,
+): 'stored' | 'inflated' | null {
+  if (byteLength === asset.bytes && sha256 === asset.sha256) {
     return 'stored'
   }
   return asset.path.endsWith('.gz') &&
-    bytes.byteLength === asset.contentBytes &&
-    actual === asset.contentSha256
+    byteLength === asset.contentBytes &&
+    sha256 === asset.contentSha256
     ? 'inflated'
     : null
 }
