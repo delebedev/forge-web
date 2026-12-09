@@ -17,7 +17,7 @@ import {
   type EngineCommandMessages,
   type EngineCommandType,
 } from '../engine-commands'
-import { assetMatches, sha256Hex } from '../release-asset'
+import { assetMatches } from '../release-asset'
 import { instantiateEngine, type EngineFrame, type EngineModule } from './engine-module'
 
 type CommandMessage = { type: EngineCommandType; id?: number } & Record<string, unknown>
@@ -339,14 +339,17 @@ async function installCatalog(module: EngineModule): Promise<string> {
       (manifest.cardNames?.bytes ?? 0),
   })
   const resource = async ({ file: name, sha256 }: CatalogEntry) => {
-    const bytes = await releaseAsset(`catalog/${name}`)
+    const path = `catalog/${name}`
+    const bytes = await releaseAsset(path)
     const file = name.replace(/\.br$/, '')
-    if ((await sha256Hex(bytes)) !== sha256) {
+    // `releaseAsset` checked the bytes' hash against the release; the catalog must name the same
+    // content, which spares hashing the 35 MB archive twice.
+    const asset = release.assets.find((candidate) => candidate.path === path)!
+    if ((asset.contentSha256 ?? asset.sha256) !== sha256) {
       throw new Error(`Catalog checksum mismatch: ${file}`)
     }
-    const path = `/str/${file}`
-    module.addFile(path, bytes)
-    return { path, bytes: bytes.byteLength }
+    module.addFile(`/str/${file}`, bytes)
+    return { path: `/str/${file}`, bytes: bytes.byteLength }
   }
   const archive = await resource(manifest.archive)
   const index = manifest.index && (await resource(manifest.index))

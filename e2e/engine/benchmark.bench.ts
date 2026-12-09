@@ -118,7 +118,12 @@ test('engine benchmark', async ({ page, context, browserName }, info) => {
   // and when each step after the request ended.
   const catalogStages = await page.evaluate(() => {
     const start = window.__benchEvents['catalog-download-start']
-    const steps = ['catalog-assets-ready', 'resources-installed', 'card-database-ready', 'initialized']
+    const steps = [
+      'catalog-assets-ready',
+      'resources-installed',
+      'card-database-ready',
+      'initialized',
+    ]
     return Object.fromEntries(
       steps.map((step) => {
         const at = window.__benchEvents[step]
