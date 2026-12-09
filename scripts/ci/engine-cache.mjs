@@ -9,10 +9,11 @@ import { fileURLToPath } from 'node:url'
 
 // Committed paths whose content shapes the engine build (`browserAssets` without its release step, which
 // always runs fresh): the browser-engine Gradle build (sources, build files, version catalog with TeaVM and
-// Kotlin, license inventory), the catalog script and the Forge preparation.
+// Kotlin, license inventory), the catalog script and the image database it reads, and the Forge preparation.
 export const ENGINE_PATHS = [
   'browser-engine',
   'scripts/build/build-browser-catalog.py',
+  'server/assets/card-images.sqlite',
   'scripts/dev/bootstrap.mjs',
 ]
 // What the parity gate reads beyond the engine build: the replay script and what it imports, the puzzles the
@@ -50,7 +51,6 @@ function gitInputs(root, paths, clean) {
  * when a committed input differs from HEAD.
  */
 export function engineInputs(root, env = process.env, { clean = true } = {}) {
-  const catalog = readFileSync(join(root, 'browser-engine/gradle/libs.versions.toml'), 'utf8')
   // The Forge pin is read from the Leyline checkout, which must be the pinned commit.
   const leyline = run('git', ['rev-parse', 'HEAD:leyline'], root).trim()
   if (run('git', ['rev-parse', 'HEAD'], join(root, 'leyline')).trim() !== leyline) {
@@ -60,7 +60,6 @@ export function engineInputs(root, env = process.env, { clean = true } = {}) {
     ['leyline', leyline],
     ['forge', run('git', ['rev-parse', 'HEAD:forge'], join(root, 'leyline')).trim()],
     ...gitInputs(root, ENGINE_PATHS, clean),
-    ['teavm', /^teavm = "([^"]+)"$/m.exec(catalog)[1]],
     ['jdk', jdk()],
     ['python', run('python3', ['--version'], root).trim()],
     ['platform', `${process.platform}-${process.arch}`],

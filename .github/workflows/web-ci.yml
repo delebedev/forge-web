@@ -292,6 +292,9 @@ jobs:
       # The engine cache (docs/ci.md, "Engine cache"): a verified entry under the key of every engine
       # input replaces the Gradle build; the release step still runs. A key that cannot be computed, a
       # missing entry or one that fails its manifest builds fresh, as does a dispatch with fresh-engine.
+      # The key-coverage test needs this job's recursive checkout and Java; the other checks run in Classify changes.
+      - name: Check engine cache key
+        run: node --test scripts/ci/engine-cache.test.mjs
       - name: Compute engine cache key
         id: engine-key
         if: github.event_name != 'workflow_dispatch' || !inputs.fresh-engine
@@ -442,7 +445,8 @@ jobs:
         env:
           KEY: ${{ steps.parity-key.outputs.key }}
         run: |-
-          if [[ -n "$KEY" ]] && node scripts/ci/engine-cache.mjs verdict-check "$KEY" | tee -a "$GITHUB_STEP_SUMMARY"; then
+          if [[ -n "$KEY" ]] && reused=$(node scripts/ci/engine-cache.mjs verdict-check "$KEY"); then
+            echo "$reused" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           python3 scripts/ci/ci-measure.py wasm-parity bash -eo pipefail -c "$PARITY_COMMAND"

@@ -65,7 +65,7 @@ test(
       'leyline',
       'forge',
       'browser-engine',
-      'teavm',
+      'server/assets/card-images.sqlite',
       'jdk',
       'python',
       'command',

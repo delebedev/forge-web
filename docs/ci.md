@@ -102,7 +102,7 @@ change that still runs the browser jobs, a re-run and the push after such a pull
 skip TeaVM, the catalog and, where it runs, the gate.
 
 **Engine key** (`browser-engine-v1-<hash>`), every input of `browserAssets` before its release
-step, read from the checkout after Java is set up:
+step, read from the checkout after Java is set up (the TeaVM version comes with the version catalog):
 
 | input                                                    | why                                                                                                                                                                           |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -110,8 +110,8 @@ step, read from the checkout after Java is set up:
 | Forge pin (`leyline` `HEAD:forge`)                       | card scripts and resources for the catalog, the Forge jars                                                                                                                    |
 | `browser-engine/` (Git tree)                             | sources of every source set, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, the version catalog (TeaVM, Kotlin, ASM), `wasm-licenses.tsv`, the parity matrix |
 | `scripts/build/build-browser-catalog.py`                 | `browserCatalog`                                                                                                                                                              |
+| `server/assets/card-images.sqlite`                       | the catalog's card image map                                                                                                                                                  |
 | `scripts/dev/bootstrap.mjs`                              | prepares the Forge jars the build resolves                                                                                                                                    |
-| TeaVM version                                            | from the version catalog, listed on its own                                                                                                                                   |
 | JDK vendor and runtime version                           | the build JDK; TeaVM compiles JDK classes its class library lacks from it                                                                                                     |
 | Python version                                           | the catalog script's zip and gzip output                                                                                                                                      |
 | OS and architecture                                      | the runner                                                                                                                                                                    |

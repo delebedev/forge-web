@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import YAML from 'yaml'
 import { smoke } from './ci-browser-selection.mjs'
+import { CACHED_PATHS, MANIFEST, VERDICT } from './engine-cache.mjs'
 
 const workflow = YAML.parse(readFileSync('.github/workflows/web-ci.yml', 'utf8'))
 
@@ -532,12 +533,10 @@ test('a verified engine cache entry replaces the Gradle build, never the release
   assert.equal(named('Save built engine').if, `${hit} && steps.engine-key.outputs.key`)
   assert.ok(at('Record built engine for the cache') > at('Build browser runtime'))
   assert.ok(at('Save built engine') > at('Record built engine for the cache'))
-  assert.deepEqual(named('Save built engine').with.path, named('Restore built engine').with.path)
-  assert.ok(
-    named('Save built engine')
-      .with.path.split('\n')
-      .includes('browser-engine/build/engine-cache.json'),
-  )
+  // The entry is exactly what the manifest verifies.
+  for (const step of ['Restore built engine', 'Save built engine']) {
+    assert.deepEqual(named(step).with.path.split('\n').sort(), [...CACHED_PATHS, MANIFEST].sort())
+  }
   assert.ok(at('Compute engine cache key') < at('Install build dependencies'))
   assert.ok(at('Seal browser runtime') > at('Assemble browser runtime from the cached engine'))
 })
@@ -551,14 +550,18 @@ test('the parity gate reuses only a stored pass and stores only a fresh pass', (
   )
   assert.equal(named('Compute Wasm parity key')['continue-on-error'], true)
   const gate = named('Wasm parity gate').run
+  // Captured, not piped: the default shell has no pipefail, so a pipe would hide a missing verdict.
   assert.match(
     gate,
-    /^if \[\[ -n "\$KEY" \]\] && node scripts\/ci\/engine-cache\.mjs verdict-check "\$KEY"/,
+    /^if \[\[ -n "\$KEY" \]\] && reused=\$\(node scripts\/ci\/engine-cache\.mjs verdict-check "\$KEY"\); then\n/,
   )
   // The verdict is written after the gate command, which fails the step (bash -e) on a difference.
   assert.ok(gate.indexOf('$PARITY_COMMAND') < gate.indexOf('verdict-write'))
   assert.equal(named('Save Wasm parity verdict').if, "steps.parity.outputs.passed == 'true'")
   assert.equal(named('Save Wasm parity verdict').with.key, '${{ steps.parity-key.outputs.key }}')
+  for (const step of ['Restore Wasm parity verdict', 'Save Wasm parity verdict']) {
+    assert.equal(named(step).with.path, VERDICT)
+  }
   assert.ok(
     steps.indexOf(named('Compute Wasm parity key')) <
       steps.indexOf(named('Install build dependencies')),
