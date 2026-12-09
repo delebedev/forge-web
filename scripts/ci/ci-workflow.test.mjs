@@ -279,9 +279,10 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
     (step) => step.name === 'Build browser runtime',
   ).run
   // CI builds what the published release ships (publish-web.yml runs `release:build`) with one command.
-  assert.match(
-    build,
-    / 'bun run browser:assets -Pkotlin\.compiler\.execution\.strategy=in-process'$/,
+  assert.match(build, / -c "\$ENGINE_BUILD"$/)
+  assert.equal(
+    workflow.env.ENGINE_BUILD,
+    'bun run browser:assets -Pkotlin.compiler.execution.strategy=in-process',
   )
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'))
   assert.equal(scripts['browser:assets'], './leyline/gradlew -p browser-engine browserAssets')
@@ -313,7 +314,8 @@ test('the Wasm parity gate runs beside the runtime lanes and gates the run', () 
   const steps = workflow.jobs['browser-runtime-test'].steps
   const gate = steps.findIndex((step) => step.name === 'Wasm parity gate')
   // The gate's recording depends on catalogIndex, so it reads the indexed catalog as the release does.
-  assert.match(steps[gate].run, /gradlew -p browser-engine wasmParity /)
+  assert.match(steps[gate].run, / -c "\$PARITY_COMMAND"\n/)
+  assert.match(workflow.env.PARITY_COMMAND, /^\.\/leyline\/gradlew -p browser-engine wasmParity /)
   // The module needs a Node that validates WasmGC with exnref, on the PATH before the first Gradle daemon starts.
   const nodes = steps.filter((step) => step.uses === 'actions/setup-node@v4')
   assert.deepEqual(
@@ -489,4 +491,76 @@ test('Storybook renders every story beside the UI job and gates the run', () => 
   }
   assert.ok(workflow.jobs.gate.needs.includes('storybook'))
   assert.ok(workflow.jobs.report.needs.includes('storybook'))
+})
+
+test('a verified engine cache entry replaces the Gradle build, never the release step', () => {
+  const steps = workflow.jobs['browser-runtime'].steps
+  const named = (name) => steps.find((step) => step.name === name)
+  const at = (name) => steps.indexOf(named(name))
+  const hit = "steps.engine-cache.outputs.hit != 'true'"
+  // A dispatch builds fresh by default; the pin's dispatch passes no inputs.
+  const fresh = workflow.on.workflow_dispatch.inputs['fresh-engine']
+  assert.equal(fresh.default, true)
+  assert.equal(
+    named('Compute engine cache key').if,
+    "github.event_name != 'workflow_dispatch' || !inputs.fresh-engine",
+  )
+  // A key that cannot be computed means no restore, so a fresh build.
+  assert.equal(named('Compute engine cache key')['continue-on-error'], true)
+  assert.equal(named('Restore built engine').if, 'steps.engine-key.outputs.key')
+  assert.equal(
+    named('Verify restored engine').if,
+    "steps.engine-restore.outputs.cache-hit == 'true'",
+  )
+  assert.match(
+    named('Verify restored engine').run,
+    /^if node scripts\/ci\/engine-cache\.mjs verify "\$KEY"; then\n {2}echo hit=true/,
+  )
+  for (const name of ['Prepare pinned Forge dependencies', 'Build browser runtime']) {
+    assert.equal(named(name).if, hit)
+  }
+  assert.equal(steps.find((step) => step.uses === './.github/actions/forge-maven').if, hit)
+  assert.equal(
+    named('Assemble browser runtime from the cached engine').if,
+    "steps.engine-cache.outputs.hit == 'true'",
+  )
+  assert.match(
+    named('Assemble browser runtime from the cached engine').run,
+    /node scripts\/build\/build-browser-release\.mjs/,
+  )
+  // Saved only from a fresh build, with the manifest that the restore verifies.
+  assert.equal(named('Save built engine').if, `${hit} && steps.engine-key.outputs.key`)
+  assert.ok(at('Record built engine for the cache') > at('Build browser runtime'))
+  assert.ok(at('Save built engine') > at('Record built engine for the cache'))
+  assert.deepEqual(named('Save built engine').with.path, named('Restore built engine').with.path)
+  assert.ok(
+    named('Save built engine')
+      .with.path.split('\n')
+      .includes('browser-engine/build/engine-cache.json'),
+  )
+  assert.ok(at('Compute engine cache key') < at('Install build dependencies'))
+  assert.ok(at('Seal browser runtime') > at('Assemble browser runtime from the cached engine'))
+})
+
+test('the parity gate reuses only a stored pass and stores only a fresh pass', () => {
+  const steps = workflow.jobs['browser-runtime-test'].steps
+  const named = (name) => steps.find((step) => step.name === name)
+  assert.match(
+    named('Compute Wasm parity key').if,
+    /^needs\.changes\.outputs\.extended == 'true' && \(github\.event_name != 'workflow_dispatch' \|\| !inputs\.fresh-engine\)$/,
+  )
+  assert.equal(named('Compute Wasm parity key')['continue-on-error'], true)
+  const gate = named('Wasm parity gate').run
+  assert.match(
+    gate,
+    /^if \[\[ -n "\$KEY" \]\] && node scripts\/ci\/engine-cache\.mjs verdict-check "\$KEY"/,
+  )
+  // The verdict is written after the gate command, which fails the step (bash -e) on a difference.
+  assert.ok(gate.indexOf('$PARITY_COMMAND') < gate.indexOf('verdict-write'))
+  assert.equal(named('Save Wasm parity verdict').if, "steps.parity.outputs.passed == 'true'")
+  assert.equal(named('Save Wasm parity verdict').with.key, '${{ steps.parity-key.outputs.key }}')
+  assert.ok(
+    steps.indexOf(named('Compute Wasm parity key')) <
+      steps.indexOf(named('Install build dependencies')),
+  )
 })

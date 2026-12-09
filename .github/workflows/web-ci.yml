@@ -3,7 +3,13 @@ on:
   push:
     branches:
       - main
-  workflow_dispatch: null
+  workflow_dispatch:
+    inputs:
+      fresh-engine:
+        # The Leyline pin's dispatch passes no inputs, so it builds fresh too.
+        description: Build the engine and run the Wasm parity gate fresh instead of reusing the engine cache
+        type: boolean
+        default: true
   # `labeled` starts a run when the lead adds ci:extended after review (the parity step and the
   # runtime lanes).
   # Any other label starts a run whose jobs all skip, in its own concurrency group so it
@@ -21,6 +27,10 @@ concurrency:
 permissions:
   actions: read
   contents: read
+# The engine build and the Wasm parity gate; both commands are part of the engine cache keys.
+env:
+  ENGINE_BUILD: bun run browser:assets -Pkotlin.compiler.execution.strategy=in-process
+  PARITY_COMMAND: ./leyline/gradlew -p browser-engine wasmParity -Pkotlin.compiler.execution.strategy=in-process
 jobs:
   changes:
     name: Classify changes
@@ -46,7 +56,7 @@ jobs:
           node-version: 24
       - name: Check CI and release selection
         run: |-
-          node --test scripts/ci/ci-proof.test.mjs scripts/ci/leyline-pin.test.mjs scripts/ci/runtime-artifact.test.mjs
+          node --test scripts/ci/ci-proof.test.mjs scripts/ci/leyline-pin.test.mjs scripts/ci/runtime-artifact.test.mjs scripts/ci/engine-cache.test.mjs
           for group in build ci release; do python3 -m unittest discover -s "scripts/$group" -p "test_*.py"; done
       - name: Find successful merged PR run
         id: candidate
@@ -279,9 +289,40 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: ''
+      # The engine cache (docs/ci.md, "Engine cache"): a verified entry under the key of every engine
+      # input replaces the Gradle build; the release step still runs. A key that cannot be computed, a
+      # missing entry or one that fails its manifest builds fresh, as does a dispatch with fresh-engine.
+      - name: Compute engine cache key
+        id: engine-key
+        if: github.event_name != 'workflow_dispatch' || !inputs.fresh-engine
+        continue-on-error: true
+        run: node scripts/ci/engine-cache.mjs key engine >> "$GITHUB_OUTPUT"
+      - name: Restore built engine
+        id: engine-restore
+        if: steps.engine-key.outputs.key
+        uses: actions/cache/restore@v4
+        with:
+          path: &engine-cache-paths |-
+            browser-engine/build/wasm/engine-wasm.wasm.gz
+            browser-engine/build/wasm/engine-wasm-runtime.js
+            browser-engine/build/engine-cache.json
+            public/browser-engine/catalog
+          key: ${{ steps.engine-key.outputs.key }}
+      - name: Verify restored engine
+        id: engine-cache
+        if: steps.engine-restore.outputs.cache-hit == 'true'
+        env:
+          KEY: ${{ steps.engine-key.outputs.key }}
+        run: |-
+          if node scripts/ci/engine-cache.mjs verify "$KEY"; then
+            echo hit=true >> "$GITHUB_OUTPUT"
+            echo "Engine restored from $KEY" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: extractions/setup-just@v2
+        if: steps.engine-cache.outputs.hit != 'true'
       # Pull requests read the Gradle cache; only main writes it.
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.engine-cache.outputs.hit != 'true'
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - uses: oven-sh/setup-bun@v2
@@ -290,12 +331,24 @@ jobs:
       - name: Install build dependencies
         run: bun install --frozen-lockfile
       - uses: ./.github/actions/forge-maven
+        if: steps.engine-cache.outputs.hit != 'true'
       - name: Prepare pinned Forge dependencies
+        if: steps.engine-cache.outputs.hit != 'true'
         run: python3 scripts/ci/ci-measure.py prepare bash -eo pipefail -c 'node scripts/dev/bootstrap.mjs --prepare-only'
       # JVM checks run in browser-runtime-test so runtime lanes start as soon as the artifact exists.
       # The same command as the published release (`release:build`); it fails without the Wasm module.
       - name: Build browser runtime
-        run: python3 scripts/ci/ci-measure.py browser bash -eo pipefail -c 'bun run browser:assets -Pkotlin.compiler.execution.strategy=in-process'
+        if: steps.engine-cache.outputs.hit != 'true'
+        run: python3 scripts/ci/ci-measure.py browser bash -eo pipefail -c "$ENGINE_BUILD"
+      - name: Record built engine for the cache
+        if: steps.engine-cache.outputs.hit != 'true' && steps.engine-key.outputs.key
+        env:
+          KEY: ${{ steps.engine-key.outputs.key }}
+        run: node scripts/ci/engine-cache.mjs seal "$KEY"
+      # The release step of `browser:assets`: the worker from this tree's sources and release.json.
+      - name: Assemble browser runtime from the cached engine
+        if: steps.engine-cache.outputs.hit == 'true'
+        run: python3 scripts/ci/ci-measure.py browser-release bash -eo pipefail -c 'node scripts/build/build-browser-release.mjs'
       - name: Seal browser runtime
         run: |-
           node scripts/ci/runtime-artifact.mjs seal browser public/browser-engine
@@ -308,8 +361,14 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           overwrite: true
+      - name: Save built engine
+        if: steps.engine-cache.outputs.hit != 'true' && steps.engine-key.outputs.key
+        uses: actions/cache/save@v4
+        with:
+          path: *engine-cache-paths
+          key: ${{ steps.engine-key.outputs.key }}
       - name: Stop build JVMs
-        if: always()
+        if: always() && steps.engine-cache.outputs.hit != 'true'
         timeout-minutes: 1
         run: ./leyline/gradlew -p browser-engine --stop
       - name: Upload test results
@@ -345,6 +404,19 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: ''
+      # A passing verdict stored under the engine key and the game matrix's inputs (docs/ci.md, "Engine
+      # cache"); a failure is never stored. Computed before any build step can touch the tree.
+      - name: Compute Wasm parity key
+        id: parity-key
+        if: needs.changes.outputs.extended == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.fresh-engine)
+        continue-on-error: true
+        run: node scripts/ci/engine-cache.mjs key parity >> "$GITHUB_OUTPUT"
+      - name: Restore Wasm parity verdict
+        if: steps.parity-key.outputs.key
+        uses: actions/cache/restore@v4
+        with:
+          path: browser-engine/build/wasm-parity-verdict.json
+          key: ${{ steps.parity-key.outputs.key }}
       - uses: extractions/setup-just@v2
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -360,13 +432,30 @@ jobs:
       - name: Check browser runtime
         run: python3 scripts/ci/ci-measure.py browser-check bash -eo pipefail -c './leyline/gradlew -p browser-engine check -Pkotlin.compiler.execution.strategy=in-process'
       # Runtime lanes do not need this job, so they never wait for the gate; the CI gate does.
-      # The gate compiles its own module (TeaVM's compile is not cached) and indexes the catalog first.
+      # The gate compiles its own module and indexes the catalog first, unless it reuses a stored pass.
       # On pull requests only with the ci:extended label: it takes about 11 minutes, longer than any
       # other job, and has not yet caught a difference on a pull request. The CI gate fails a
       # full-scope pull request without the label, so none merges without one labelled run.
       - name: Wasm parity gate
+        id: parity
         if: needs.changes.outputs.extended == 'true'
-        run: python3 scripts/ci/ci-measure.py wasm-parity bash -eo pipefail -c './leyline/gradlew -p browser-engine wasmParity -Pkotlin.compiler.execution.strategy=in-process'
+        env:
+          KEY: ${{ steps.parity-key.outputs.key }}
+        run: |-
+          if [[ -n "$KEY" ]] && node scripts/ci/engine-cache.mjs verdict-check "$KEY" | tee -a "$GITHUB_STEP_SUMMARY"; then
+            exit 0
+          fi
+          python3 scripts/ci/ci-measure.py wasm-parity bash -eo pipefail -c "$PARITY_COMMAND"
+          if [[ -n "$KEY" ]]; then
+            node scripts/ci/engine-cache.mjs verdict-write "$KEY"
+            echo passed=true >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save Wasm parity verdict
+        if: steps.parity.outputs.passed == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: browser-engine/build/wasm-parity-verdict.json
+          key: ${{ steps.parity-key.outputs.key }}
       - name: Stop build JVMs
         if: always()
         timeout-minutes: 1

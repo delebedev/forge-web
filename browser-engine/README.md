@@ -294,7 +294,10 @@ Web CI's `Browser runtime checks` job runs the gate on every full run of
 (`docs/ci.md`). The negative control needs a second compile
 and is run by hand when the reflection list or the gate changes.
 
-The gate builds and indexes the catalog itself and compiles the module.
+The gate builds and indexes the catalog itself and compiles the module. Web CI
+reuses a stored pass, and the build's module and catalog, when none of their
+inputs changed (`docs/ci.md`, "Engine cache"); a change to this build that
+reads a new input adds it to `scripts/ci/engine-cache.mjs`.
 
 `wasmModule` compiles `forge.web.wasm.WasmEngine` (`src/wasm`) and everything
 it reaches with TeaVM 0.17.1 from Maven Central into `build/wasm/`:

@@ -2,7 +2,8 @@
 
 Web CI runs for every push to `main`. Main requires every regular gate. PRs select build scope and browser proof
 breadth independently from their changed paths. A manual Web CI
-dispatch always runs the full suite.
+dispatch always runs the full suite, and by default builds the engine and runs the Wasm parity
+gate fresh (see "Engine cache").
 
 ## The `ci:extended` label
 
@@ -92,6 +93,52 @@ seeded games each night. There is no long-soak check. Run exploratory gameplay w
 investigating a specific issue.
 Draft runs in the product browser suite; Sealed remains
 parked without an active browser journey.
+
+## Engine cache
+
+The engine build and the Wasm parity gate depend only on the engine's inputs, so Web CI keeps
+their results in the Actions cache (`scripts/ci/engine-cache.mjs`). A frontend or tooling
+change that still runs the browser jobs, a re-run and the push after such a pull request
+skip TeaVM, the catalog and, where it runs, the gate.
+
+**Engine key** (`browser-engine-v1-<hash>`), every input of `browserAssets` before its release
+step, read from the checkout after Java is set up:
+
+| input                                                    | why                                                                                                                                                                           |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Leyline pin (`HEAD:leyline`), checked out at that commit | the engine, its harness, decks, puzzles, Gradle wrapper and Leyline's library versions                                                                                        |
+| Forge pin (`leyline` `HEAD:forge`)                       | card scripts and resources for the catalog, the Forge jars                                                                                                                    |
+| `browser-engine/` (Git tree)                             | sources of every source set, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, the version catalog (TeaVM, Kotlin, ASM), `wasm-licenses.tsv`, the parity matrix |
+| `scripts/build/build-browser-catalog.py`                 | `browserCatalog`                                                                                                                                                              |
+| `scripts/dev/bootstrap.mjs`                              | prepares the Forge jars the build resolves                                                                                                                                    |
+| TeaVM version                                            | from the version catalog, listed on its own                                                                                                                                   |
+| JDK vendor and runtime version                           | the build JDK; TeaVM compiles JDK classes its class library lacks from it                                                                                                     |
+| Python version                                           | the catalog script's zip and gzip output                                                                                                                                      |
+| OS and architecture                                      | the runner                                                                                                                                                                    |
+| `ENGINE_BUILD` (the workflow's build command)            | Gradle properties such as `-PwasmOptimization` shape the module                                                                                                               |
+
+A committed input that differs from `HEAD`, a Leyline checkout off its pin or a missing tool
+fails the key step, and the job builds fresh.
+
+The entry holds `browser-engine/build/wasm/engine-wasm.wasm.gz`, its loader and
+`public/browser-engine/catalog/`, with a manifest of each file's size and SHA-256 and the key.
+`Verify restored engine` rejects an entry whose key, files or hashes differ from the manifest,
+deletes what it restored and lets the full build run. On a verified hit the `Browser runtime`
+job skips Gradle, the Forge preparation and the build, and runs only the release step
+(`scripts/build/build-browser-release.mjs`): the worker from this tree's sources and
+`release.json` with this commit. A fresh build saves its entry after the upload.
+
+**Parity key** (`<engine key>-parity-<hash>`): the engine key plus `scripts/engine/wasm-parity.ts`,
+`scripts/engine/wasm-engine-node.ts`, `src/engine/generated/messages.json`, `e2e/fixtures/`,
+`public/challenges/`, `bun.lock` (protobufjs), the Node version and `PARITY_COMMAND`. A gate
+that passed stores `{key, verdict: pass, run}`; a failed gate stores nothing. With a stored pass
+the `Wasm parity gate` step prints `reused verdict from <key>` and ends.
+
+Always fresh: the nightly wide parity (its own workflow, no cache), a `workflow_dispatch`
+of Web CI unless `fresh-engine` is unset (the Leyline pin's dispatch passes no inputs, so it
+builds fresh), and any run whose key step failed. Pull requests and `main` pushes use the cache.
+Entries written by a pull request are visible only to that pull request; `main`'s are visible
+to every branch. An entry is immutable: to drop a bad one, `gh cache delete <key>`.
 
 ## Nightly wide Wasm parity
 
@@ -255,8 +302,8 @@ release; what it builds, the Wasm module and its license check included, is in
 `Browser runtime checks` job runs the browser-engine Gradle checks at the same
 time, so runtime lanes start as soon as the artifact is sealed. After the checks,
 that job runs the Wasm parity gate (`wasmParity`, see `browser-engine/README.md`)
-on Node 26, against a module it compiles from the same tree (TeaVM's compile
-is not cached); on pull requests only with the `ci:extended` label. The gate's negative control needs a second module compile and
+on Node 26, against a module it compiles from the same tree, unless the engine
+cache holds a pass for the same inputs; on pull requests only with the `ci:extended` label. The gate's negative control needs a second module compile and
 stays a manual check. The required gate waits for both jobs. Gradle and the engine build run on Java 21.
 Gradle caches task outputs using its tracked input fingerprints. Every browser-engine class path,
 tests included, leaves out the libraries the shipped engine never reaches. Configuration
