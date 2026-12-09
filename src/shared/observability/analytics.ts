@@ -200,10 +200,21 @@ export function trackBrowserLifecycle(
     | 'left'
     | 'retry'
     | 'auto-retry'
-    | 'failed',
+    | 'failed'
+    /** A page load found the marker of a match whose page went away mid-game. */
+    | 'lost',
   context: BrowserAnalyticsContext,
   detail: {
     durationMs?: number
+    /** Total time the page was hidden during the attempt. */
+    hiddenMs?: number
+    /** The page was hidden when the event was sent. */
+    hidden?: boolean
+    cause?: 'reload' | 'discarded' | 'restored' | 'closed'
+    /** Time since the lost match started. */
+    ageMs?: number
+    /** The lost match's engine build is the current release's. */
+    sameBuild?: boolean
     reason?: string
     cold?: boolean
     operation?: BrowserFailureOperation
@@ -249,6 +260,11 @@ export function trackBrowserLifecycle(
     ...(detail.warmup ? { warmup: detail.warmup } : {}),
     ...(detail.warmupBytes != null ? { warmup_bytes: detail.warmupBytes } : {}),
     ...(detail.warmupDurationMs != null ? { warmup_duration_ms: detail.warmupDurationMs } : {}),
+    ...(detail.hiddenMs != null ? { hidden_ms: detail.hiddenMs } : {}),
+    ...(detail.hidden != null ? { hidden: detail.hidden } : {}),
+    ...(detail.cause ? { cause: detail.cause } : {}),
+    ...(detail.ageMs != null ? { age_ms: detail.ageMs } : {}),
+    ...(detail.sameBuild != null ? { same_build: detail.sameBuild } : {}),
   })
 }
 
@@ -427,6 +443,10 @@ export function trackGameComplete(
     deckId?: string
     /** AI decisions the browser engine cut off at its time limit in this match. */
     aiTimeouts?: number
+    /** Total time the page was hidden during the browser attempt. */
+    hiddenMs?: number
+    /** The page was hidden when the game ended. */
+    hidden?: boolean
   } & ExecutionAnalyticsContext,
 ): void {
   const data: AnalyticsProps = {
@@ -453,6 +473,12 @@ export function trackGameComplete(
   }
   if (props.aiTimeouts != null) {
     data['ai_timeouts'] = props.aiTimeouts
+  }
+  if (props.hiddenMs != null) {
+    data['hidden_ms'] = props.hiddenMs
+  }
+  if (props.hidden != null) {
+    data['hidden'] = props.hidden
   }
   Object.assign(data, browserContextData(props))
   track(EVENTS.GAME_COMPLETE, data)

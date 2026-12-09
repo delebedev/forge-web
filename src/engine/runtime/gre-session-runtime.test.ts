@@ -5,6 +5,8 @@ import type { GreStore } from './gre-store'
 import { offlineGreStore } from '../testing/offline-match'
 import { BrowserEngine } from '../worker/browser-engine'
 import { FakeRuntimeWorker, runtimeRelease, WASM_URL } from '../testing/runtime-worker'
+import { LiveMatchMarkers } from './browser-match-marker'
+import { fakeOrigin } from '../testing/live-match-origin'
 import * as router from '@shared/router'
 import * as analytics from '@shared/observability/analytics'
 import type * as reporting from '@shared/observability/reporting'
@@ -31,7 +33,10 @@ function track<T>(tracked: T & { mockRestore(): void }): T {
 }
 
 /** A session whose engines run fake workers; the first `failures` workers fail before the catalog. */
-function session(failures: number | boolean) {
+function session(
+  failures: number | boolean,
+  markers = new LiveMatchMarkers(fakeOrigin().page().marker),
+) {
   const failing = Number(failures)
   const workers: FakeRuntimeWorker[] = []
   const store = new GreSessionStore(
@@ -50,7 +55,7 @@ function session(failures: number | boolean) {
         { heartbeatIntervalMs: 60_000 },
         () => Promise.resolve(runtimeRelease()),
       ),
-    { store: greStore, reportFailure },
+    { store: greStore, reportFailure, markers },
   )
   store.startBrowser({ gameType: 'constructed', seat1Deck: '60 Forest', seat2Deck: '60 Mountain' })
   return { store, workers }
@@ -202,4 +207,38 @@ it('restarts any failed start except a slow download', () => {
     false,
   )
   expect(startAutoRetryable(failure({ commandDeadline: 'ceiling' }))).toBe(false)
+})
+
+it('marks a started match live until it fails, is left, or the next game replaces it', async () => {
+  const lifecycle = track(spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {}))
+  const markers = new LiveMatchMarkers(fakeOrigin().page().marker)
+  const { store, workers } = session(false, markers)
+  try {
+    expect(markers.read()).toEqual([])
+    const matchId = await store.connectBrowser(store.config!)
+    expect(markers.read()).toEqual([
+      expect.objectContaining({
+        attemptId: store.config!.attemptId,
+        matchId,
+        gameType: 'constructed',
+        engineBuild: store.config!.engineBuild,
+      }),
+    ])
+
+    workers[0]!.emit('match-error', JSON.stringify([matchId, 'engine fault']))
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(store.snapshot().browserPhase).toBe('failed')
+    expect(markers.read()).toEqual([])
+    // A failure says whether the page was hidden, and for how long during the attempt.
+    const failed = lifecycle.mock.calls.find(([stage]) => stage === 'failed')
+    expect(failed?.[2]).toMatchObject({ hidden: false, hiddenMs: 0 })
+
+    expect(await store.playAgain()).toBe(true)
+    await store.connectBrowser(store.config!)
+    expect(markers.read().map((entry) => entry.attemptId)).toEqual([store.config!.attemptId!])
+    expect(await store.leave()).toBe(true)
+    expect(markers.read()).toEqual([])
+  } finally {
+    store.clear()
+  }
 })

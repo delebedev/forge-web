@@ -11,7 +11,9 @@ import {
   type GameMode,
 } from '@shared/observability/analytics'
 import { telemetry } from '@shared/observability/telemetry'
+import { liveMatchMarkers } from './browser-match-marker'
 import type { GreStoreObserver } from './gre-store-events'
+import { attemptVisibility } from './page-visibility'
 import type { GreGameType, GreStartConfig } from './start'
 
 const TURN_MILESTONES = new Set([1, 5, 10, 20])
@@ -142,9 +144,10 @@ export class GameAnalytics implements Required<
       puzzle: this.gameContext.gameType === 'puzzle',
       lossReason: outcome ? gameEndReason(outcome.reason) : undefined,
       ...(this.gameContext.execution === 'browser'
-        ? { aiTimeouts: this.aiTimeoutsIn(this.matchId) }
+        ? { aiTimeouts: this.aiTimeoutsIn(this.matchId), ...attemptVisibility.snapshot() }
         : {}),
     })
+    liveMatchMarkers.clear(this.gameContext.attemptId)
     if (this.challengeId) {
       telemetry.track(
         outcome?.viewerResult === 'win' ? 'challenge_solved' : 'challenge_failed',

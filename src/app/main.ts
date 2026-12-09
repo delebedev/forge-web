@@ -4,6 +4,7 @@ import '@shell/public-theme.css'
 import { initReporting, reportBootstrapFailure } from '@shared/observability/reporting'
 import { initSessionReplay } from '@shared/observability/session-replay'
 import { clearRetiredRuntimeChoice } from '@engine/worker/browser-runtime'
+import { liveMatchMarkers, pageArrival } from '@engine/runtime/browser-match-marker'
 import { guardTranslatedDom } from '@shared/react/translated-dom-guard'
 import type { mountApp as MountApp } from './mount'
 
@@ -12,6 +13,23 @@ initSessionReplay()
 guardTranslatedDom()
 // Earlier releases could store a CheerpJ choice; it no longer applies.
 clearRetiredRuntimeChoice()
+reportLostMatchesAfterLoad()
+
+/** Reports matches a reload, discard or closed tab ended, once the tracker has loaded. */
+function reportLostMatchesAfterLoad(): void {
+  const arrival = pageArrival()
+  const report = () =>
+    void liveMatchMarkers.reportLost(arrival, () =>
+      import('@engine/worker/browser-release')
+        .then(({ getBrowserRelease }) => getBrowserRelease())
+        .then((release) => release.releaseId),
+    )
+  if (document.readyState === 'complete') {
+    report()
+  } else {
+    window.addEventListener('load', report, { once: true })
+  }
+}
 
 async function bootstrap(): Promise<void> {
   const target = document.getElementById('app')

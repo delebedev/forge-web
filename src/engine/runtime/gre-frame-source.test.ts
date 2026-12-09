@@ -4,7 +4,8 @@ import { httpCardMeta } from '@shared/api/http-test-fixtures'
 import { parseGreCardMeta } from './gre-card-meta'
 import type { GreStore, GreStoreDependencies } from './gre-store'
 import type { ReplacementControls, OptionalActionControls, PaymentControls } from './prompts/family'
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
+import { liveMatchMarkers } from './browser-match-marker'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import { availableActions, fullGameState, diffGameState } from '../testing/gre-test-frames'
 import { decodeMessage } from '@engine/wire/gre-proto'
@@ -1903,6 +1904,7 @@ test('a browser game reports the AI decisions its engine cut off, also while it 
   const analytics = captureAnalytics()
   const originalAttach = store.attachSource
   store.attachSource = () => {}
+  const clearMarker = spyOn(liveMatchMarkers, 'clear')
 
   try {
     // An earlier match's expiry, then one while this match's `start` runs, before it connects.
@@ -1912,6 +1914,7 @@ test('a browser game reports the AI decisions its engine cut off, also while it 
     store.connectSource(new FakeSource(), {
       gameType: 'constructed',
       execution: 'browser',
+      attemptId: 'ai-timeout-attempt',
       matchId: 'ai-timeout-match',
       fetchCardMeta: async () => new Map(),
     })
@@ -1929,8 +1932,11 @@ test('a browser game reports the AI decisions its engine cut off, also while it 
 
     const results = analytics.events.filter(({ name }) => name === 'game-complete')
     expect(results).toHaveLength(1)
-    expect(results[0]?.data).toMatchObject({ ai_timeouts: 2 })
+    expect(results[0]?.data).toMatchObject({ ai_timeouts: 2, hidden: false, hidden_ms: 0 })
+    // The finished match is no longer live, so the next page load does not report it lost.
+    expect(clearMarker).toHaveBeenCalledWith('ai-timeout-attempt')
   } finally {
+    clearMarker.mockRestore()
     store.attachSource = originalAttach
     analytics.restore()
   }
