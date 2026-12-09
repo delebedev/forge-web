@@ -161,7 +161,6 @@ jobs:
             "publish $GITHUB_SHA $BASE_RELEASE" < "$RUNNER_TEMP/forge-web-full/full.tar.gz"
 
       - name: Verify production release
-        id: verify
         env:
           PUBLISH_KEY: ${{ secrets.FORGE_WEB_STATIC_SSH_KEY }}
           PUBLISH_KNOWN_HOST: ${{ secrets.FORGE_WEB_KNOWN_HOST }}
@@ -186,25 +185,7 @@ jobs:
           PY
           curl --fail --silent --show-error --resolve "forgeweb.app:443:$DEPLOY_HOST" https://forgeweb.app/api/health
 
-      # A real guest game through the public edge, as players reach it: the engine's startup
-      # objects against the manifest, the opening hand, and one engine answer (docs/ci.md).
-      - name: Install browser
-        uses: ./.github/actions/playwright-browsers
-      - name: Smoke production through the edge
-        env:
-          FORGE_WEB_PRODUCTION_OUTPUT_DIR: ${{ runner.temp }}/production-smoke
-        run: bun run production:smoke --release "$GITHUB_SHA"
-      - name: Upload production smoke failure
-        if: failure() && steps.verify.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: production-smoke
-          path: ${{ runner.temp }}/production-smoke
-          retention-days: 14
-
-      # The release is live once verified; record it even when the smoke fails.
       - name: Record deployed revisions
-        if: ${{ !cancelled() && steps.verify.outcome == 'success' }}
         env:
           KIND: ${{ steps.scope.outputs.kind }}
         run: |
@@ -219,8 +200,15 @@ jobs:
           PYTHON
 
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.verify.outcome == 'success' }}
         with:
           name: deployed-release
           path: ${{ runner.temp }}/deployment.json
           retention-days: 90
+
+  # A real guest game through the public edge, as players reach it (docs/ci.md). It runs as its
+  # own job after the release is recorded, so a failure turns the run red without losing the record.
+  smoke:
+    needs: publish
+    uses: ./.github/workflows/production-smoke.yml
+    with:
+      release: ${{ github.sha }}

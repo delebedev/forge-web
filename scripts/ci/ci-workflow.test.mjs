@@ -187,7 +187,8 @@ test('untrusted checks use hosted runners with no workflow write permission and 
 test('release workflows stay hosted and omit diagnostic artifact publishing', () => {
   for (const name of ['publish-web', 'release-notes']) {
     const release = YAML.parse(readFileSync(`.github/workflows/${name}.yml`, 'utf8'))
-    for (const job of Object.values(release.jobs)) {
+    // A job that calls a reusable workflow (the production smoke) takes that workflow's runner.
+    for (const job of Object.values(release.jobs).filter((job) => !job.uses)) {
       assert.equal(job['runs-on'], 'ubuntu-latest')
     }
   }
@@ -195,25 +196,19 @@ test('release workflows stay hosted and omit diagnostic artifact publishing', ()
   assert.ok(notes.jobs.notes.steps.every((step) => step.uses !== 'actions/upload-artifact@v4'))
 })
 
-test('publication plays the production smoke on the published commit and still records the release', () => {
-  const steps = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8')).jobs.publish
-    .steps
-  const at = (name) => steps.findIndex((step) => step.name === name)
-  const verify = at('Verify production release')
-  assert.equal(steps[verify].id, 'verify')
-  assert.equal(steps[verify + 1].uses, './.github/actions/playwright-browsers')
-  assert.equal(at('Smoke production through the edge'), verify + 2)
-  assert.equal(steps[verify + 2].run, 'bun run production:smoke --release "$GITHUB_SHA"')
-  const record = steps.slice(at('Record deployed revisions'))
-  assert.equal(record.length, 2)
-  for (const step of record) {
-    assert.equal(step.if, "${{ !cancelled() && steps.verify.outcome == 'success' }}")
-  }
-  const dispatch = YAML.parse(readFileSync('.github/workflows/production-smoke.yml', 'utf8'))
-  assert.deepEqual(Object.keys(dispatch.on), ['workflow_dispatch'])
-  assert.ok(
-    dispatch.jobs.smoke.steps.some((step) => /bun run production:smoke/.test(step.run ?? '')),
-  )
+test('publication then smokes the published commit in its own browser job', () => {
+  const publish = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8'))
+  assert.deepEqual(publish.jobs.smoke, {
+    needs: 'publish',
+    uses: './.github/workflows/production-smoke.yml',
+    with: { release: '${{ github.sha }}' },
+  })
+  const smoke = YAML.parse(readFileSync('.github/workflows/production-smoke.yml', 'utf8'))
+  assert.deepEqual(Object.keys(smoke.on), ['workflow_call', 'workflow_dispatch'])
+  assert.equal(smoke.jobs.smoke['runs-on'], 'ubuntu-24.04')
+  const steps = smoke.jobs.smoke.steps
+  const install = steps.findIndex((step) => step.uses === './.github/actions/playwright-browsers')
+  assert.match(steps[install + 1].run, /^bun run production:smoke /)
 })
 
 test('browser jobs install Playwright browsers through the cached, bounded action', () => {

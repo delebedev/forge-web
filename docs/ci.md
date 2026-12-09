@@ -56,7 +56,7 @@ validates the new server distribution and packages the release. Source tests,
 curated autoplay games, release-classifier tests and packaging tests belong
 to Web CI.
 
-After verifying the published revisions, Publish Forge Web plays the production smoke
+After publishing and recording a release, Publish Forge Web plays the production smoke
 (`e2e/production/production-smoke.spec.ts`) against https://forgeweb.app through its public
 edge, as players reach it. In desktop Chromium it downloads the engine's startup objects from
 the release manifest and checks each one as the loader would: HTTP 200, and a body that,
@@ -65,8 +65,9 @@ must arrive decoded, a `.gz` one stored or inflated). It then starts a guest gam
 the AI with a ready-made 60-card deck, waits for the opening hand, keeps it and passes
 priority once, and fails unless the board changes. Failures name their stage:
 `[release objects]`, `[engine start]` or `[board]`. Only network failures are retried, once.
-A failed smoke turns the publish run red, but the deployed revisions are still recorded,
-since the release is already live; release notes then wait for a manual dispatch. The
+The smoke is its own job (the reusable `Production smoke` workflow, on the same Ubuntu
+24.04 image as the CI browser jobs), so a failure turns the publish run red after the
+deployed revisions are recorded; release notes then wait for a manual dispatch. The
 smoke enters with `?traffic=smoke` and blocks the analytics host, browser error reports
 and replay uploads, so it adds nothing to player metrics or replay storage.
 

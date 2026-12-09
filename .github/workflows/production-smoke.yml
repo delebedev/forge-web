@@ -1,9 +1,15 @@
 name: Production smoke
 
-# The publish run plays the same smoke after each release; this runs it on demand.
+# Publish Forge Web calls this after each release; dispatch it to smoke production on demand.
 on:
   push:
     branches: [production-smoke]
+  workflow_call:
+    inputs:
+      release:
+        description: Commit the site must serve
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       release:
@@ -17,7 +23,8 @@ permissions:
 jobs:
   smoke:
     name: Smoke production through the edge
-    runs-on: ubuntu-latest
+    # Pinned like the CI browser jobs: the cached Playwright build supports this image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
