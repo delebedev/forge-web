@@ -1,0 +1,272 @@
+import {
+  trackBrowserLifecycle,
+  type BrowserAnalyticsContext,
+} from '@shared/observability/analytics'
+import { loadGreMatchConfig } from './gre-match'
+
+/**
+ * Browser Local matches in progress, in localStorage so a match outlives its tab's
+ * sessionStorage. A page load that finds a marker its page no longer holds reports the match
+ * `lost`. Liveness uses `pagehide` and a BroadcastChannel ping, not a held Web Lock: a held lock
+ * keeps Chrome from freezing a hidden tab, which would change what the hidden-time fields measure.
+ */
+const STORAGE_KEY = 'forge:gre:liveMatches'
+const CHANNEL = 'forge:gre:liveMatches'
+/** How long a page load waits for an open tab to claim a marker before reporting it lost. */
+const PING_MS = 1_500
+
+export type LiveMatchMarker = {
+  attemptId: string
+  matchId: string
+  gameType: string
+  engineBuild?: string
+  frontendBuild?: string
+  deckId?: string
+  /** Epoch milliseconds when the match started. */
+  startedAt: number
+  /** The page that ran the match hid for good (closed, reloaded or navigated away). */
+  gone?: boolean
+}
+
+/** Why a live match's page went away: what the page load that found its marker knows. */
+export type LostCause = 'reload' | 'discarded' | 'restored' | 'closed'
+
+type MarkerStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+type MarkerMessage = { type: 'ping' | 'alive'; attemptIds: string[] }
+
+/** The page facts the marker reads and writes; the browser window by default. */
+export type MarkerPage = {
+  storage: MarkerStorage | null
+  /** Messages to and from the origin's other open pages. */
+  channel: {
+    post(message: MarkerMessage): void
+    listen(listener: (message: MarkerMessage) => void): void
+  } | null
+  /** `pagehide` (`persisted` when the page may come back from the back/forward cache) and `pageshow`. */
+  onPageHide(listener: (persisted: boolean) => void): void
+  onPageShow(listener: (persisted: boolean) => void): void
+  now(): number
+  wait(ms: number): Promise<void>
+}
+
+/** How this page load began, read once at startup. */
+export type PageArrival = {
+  /** The attempt the tab's saved match config names, if any. */
+  sessionAttemptId?: string
+  navigation?: string
+  wasDiscarded?: boolean
+}
+
+function windowPage(): MarkerPage {
+  let storage: MarkerStorage | null = null
+  try {
+    storage = typeof localStorage === 'undefined' ? null : localStorage
+  } catch {
+    // Storage blocked by the browser: no marker.
+  }
+  const broadcast = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL)
+  return {
+    storage,
+    channel: broadcast && {
+      post: (message) => broadcast.postMessage(message),
+      listen: (listener) =>
+        broadcast.addEventListener('message', (event: MessageEvent<MarkerMessage>) =>
+          listener(event.data),
+        ),
+    },
+    onPageHide: (listener) =>
+      globalThis.addEventListener?.('pagehide', (event) =>
+        listener((event as PageTransitionEvent).persisted),
+      ),
+    onPageShow: (listener) =>
+      globalThis.addEventListener?.('pageshow', (event) =>
+        listener((event as PageTransitionEvent).persisted),
+      ),
+    now: () => Date.now(),
+    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  }
+}
+
+function validMarker(value: unknown): value is LiveMatchMarker {
+  if (!value || typeof value !== 'object') {
+    return false
+  }
+  const marker = value as Partial<LiveMatchMarker>
+  return (
+    typeof marker.attemptId === 'string' &&
+    typeof marker.matchId === 'string' &&
+    typeof marker.gameType === 'string' &&
+    Number.isFinite(marker.startedAt)
+  )
+}
+
+export class LiveMatchMarkers {
+  /** Attempts whose match runs on this page. */
+  private readonly live = new Set<string>()
+  private readonly page: MarkerPage
+
+  constructor(page: MarkerPage = windowPage()) {
+    this.page = page
+    page.channel?.listen((message) => {
+      const alive =
+        message.type === 'ping' ? message.attemptIds.filter((id) => this.live.has(id)) : []
+      if (alive.length > 0) {
+        page.channel?.post({ type: 'alive', attemptIds: alive })
+      }
+    })
+    // A page that may return from the back/forward cache is gone until it shows again.
+    page.onPageHide(() => this.markGone(true))
+    page.onPageShow((persisted) => persisted && this.markGone(false))
+  }
+
+  read(): LiveMatchMarker[] {
+    try {
+      const parsed: unknown = JSON.parse(this.page.storage?.getItem(STORAGE_KEY) ?? '[]')
+      return Array.isArray(parsed) ? parsed.filter(validMarker) : []
+    } catch {
+      return []
+    }
+  }
+
+  private write(markers: LiveMatchMarker[]): void {
+    try {
+      if (markers.length > 0) {
+        this.page.storage?.setItem(STORAGE_KEY, JSON.stringify(markers))
+      } else {
+        this.page.storage?.removeItem(STORAGE_KEY)
+      }
+    } catch {
+      // A full or blocked storage loses the marker, not the game.
+    }
+  }
+
+  private markGone(gone: boolean): void {
+    if (this.live.size === 0) {
+      return
+    }
+    this.write(
+      this.read().map((marker) => {
+        if (!this.live.has(marker.attemptId)) {
+          return marker
+        }
+        const { gone: _gone, ...rest } = marker
+        return gone ? { ...rest, gone } : rest
+      }),
+    )
+  }
+
+  /** A browser match started on this page; its marker stays until the match ends here. */
+  set(marker: Omit<LiveMatchMarker, 'startedAt' | 'gone'>): void {
+    // This page runs one match at a time; a newer one ends any earlier marker it still holds.
+    for (const held of [...this.live]) {
+      if (held !== marker.attemptId) {
+        this.clear(held)
+      }
+    }
+    const markers = this.read().filter((entry) => entry.attemptId !== marker.attemptId)
+    this.write([...markers, { ...marker, startedAt: this.page.now() }])
+    this.live.add(marker.attemptId)
+  }
+
+  /**
+   * The match ended on this page: completed, left, cancelled or failed. Only a marker this page set
+   * clears: a restored page's config names the match an earlier page ran, which is reported lost.
+   */
+  clear(attemptId: string | undefined): void {
+    if (attemptId && this.live.delete(attemptId)) {
+      this.remove(attemptId)
+    }
+  }
+
+  private remove(attemptId: string): void {
+    const markers = this.read()
+    const rest = markers.filter((entry) => entry.attemptId !== attemptId)
+    if (rest.length !== markers.length) {
+      this.write(rest)
+    }
+  }
+
+  /**
+   * Reports each marker whose page is gone as `browser-lifecycle` stage `lost`, then removes it.
+   * A marker its page did not mark gone (a discard, a crash, a killed mobile tab, or a match still
+   * running in another tab) is reported only when no open page claims it within the ping window.
+   */
+  async reportLost(
+    arrival: PageArrival,
+    currentEngineBuild: () => Promise<string | undefined>,
+  ): Promise<void> {
+    const found = this.read().filter((marker) => !this.live.has(marker.attemptId))
+    const unclaimed = found.filter((marker) => !marker.gone).map((marker) => marker.attemptId)
+    const claimed = new Set<string>()
+    if (unclaimed.length > 0 && this.page.channel) {
+      this.page.channel.listen((message) => {
+        if (message.type === 'alive') {
+          message.attemptIds.forEach((id) => claimed.add(id))
+        }
+      })
+      this.page.channel.post({ type: 'ping', attemptIds: unclaimed })
+      await this.page.wait(PING_MS)
+    }
+    const stored = new Set(this.read().map((marker) => marker.attemptId))
+    const lost = found.filter(
+      (marker) =>
+        stored.has(marker.attemptId) &&
+        !claimed.has(marker.attemptId) &&
+        !this.live.has(marker.attemptId),
+    )
+    if (lost.length === 0) {
+      return
+    }
+    lost.forEach((marker) => this.remove(marker.attemptId))
+    const engineBuild = await currentEngineBuild().catch(() => undefined)
+    for (const marker of lost) {
+      const context: BrowserAnalyticsContext = {
+        execution: 'browser',
+        attemptId: marker.attemptId,
+        matchId: marker.matchId,
+        gameType: marker.gameType,
+        ...(marker.deckId ? { deckId: marker.deckId } : {}),
+        ...(marker.frontendBuild ? { frontendBuild: marker.frontendBuild } : {}),
+        ...(marker.engineBuild ? { engineBuild: marker.engineBuild } : {}),
+      }
+      trackBrowserLifecycle('lost', context, {
+        cause: lostCause(marker, arrival),
+        ageMs: Math.max(0, Math.round(this.page.now() - marker.startedAt)),
+        ...(engineBuild && marker.engineBuild
+          ? { sameBuild: engineBuild === marker.engineBuild }
+          : {}),
+      })
+    }
+  }
+}
+
+export function lostCause(marker: LiveMatchMarker, arrival: PageArrival): LostCause {
+  if (arrival.sessionAttemptId !== marker.attemptId) {
+    // The tab that ran the match kept its config in sessionStorage; this one did not.
+    return 'closed'
+  }
+  if (arrival.wasDiscarded) {
+    return 'discarded'
+  }
+  return arrival.navigation === 'reload' ? 'reload' : 'restored'
+}
+
+/** How the current page load began, from its saved config and the Navigation Timing entry. */
+export function pageArrival(): PageArrival {
+  const navigation = globalThis.performance?.getEntriesByType?.('navigation')[0] as
+    PerformanceNavigationTiming | undefined
+  const discarded = (globalThis.document as { wasDiscarded?: boolean } | undefined)?.wasDiscarded
+  let sessionAttemptId: string | undefined
+  try {
+    sessionAttemptId = loadGreMatchConfig()?.attemptId
+  } catch {
+    // Storage blocked by the browser.
+  }
+  return {
+    ...(sessionAttemptId ? { sessionAttemptId } : {}),
+    ...(navigation?.type ? { navigation: navigation.type } : {}),
+    ...(discarded ? { wasDiscarded: true } : {}),
+  }
+}
+
+export const liveMatchMarkers = new LiveMatchMarkers()

@@ -17,6 +17,8 @@ import { browserWarmupState } from '../worker/browser-release'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import { BrowserProgressWatchdog } from '../worker/browser-progress-watchdog'
 import { greStore, type GreStore } from './gre-store'
+import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
+import { attemptVisibility } from './page-visibility'
 import { reactNavigate } from '@shared/router'
 import {
   ANALYTICS_RELEASE,
@@ -153,6 +155,7 @@ export class GreSessionStore {
   private readonly browserEngineFactory: BrowserEngineFactory
   private readonly store: GreStore
   private readonly reportFailure: typeof reportBrowserFailure
+  private readonly markers: LiveMatchMarkers
 
   constructor(
     config: GreStartConfig | null | undefined = undefined,
@@ -160,10 +163,16 @@ export class GreSessionStore {
     {
       store = greStore,
       reportFailure = reportBrowserFailure,
-    }: { store?: GreStore; reportFailure?: typeof reportBrowserFailure } = {},
+      markers = liveMatchMarkers,
+    }: {
+      store?: GreStore
+      reportFailure?: typeof reportBrowserFailure
+      markers?: LiveMatchMarkers
+    } = {},
   ) {
     this.store = store
     this.reportFailure = reportFailure
+    this.markers = markers
     const restored = config === undefined
     this.config = restored ? loadGreMatchConfig() : config
     this.browserEngineFactory = browserEngineFactory
@@ -202,6 +211,8 @@ export class GreSessionStore {
     if (this.browserRecoveryController) {
       this.disposeBrowserEngine()
     }
+    // A new game replaces the match this page held; that one is not lost.
+    this.markers.clear(this.config?.attemptId)
     this.config = config
     this.browserRecovery = null
     this.browserRecoveryAttempted = false
@@ -211,6 +222,7 @@ export class GreSessionStore {
     this.browserError = ''
     this.browserEngineBuild = ''
     this.browserLastStage = 'attempt'
+    attemptVisibility.reset()
     this.launchKey++
     saveGreMatchConfig(config)
     this.store.clearSession()
@@ -311,6 +323,8 @@ export class GreSessionStore {
         if (context && (this.browserPhase !== 'active' || !this.store.isBrowserBoardReady)) {
           this.trackBrowserCancellation(context, 'route-unmount')
         }
+        // The match ends with the route; the next page load does not report it lost.
+        this.markers.clear(config.attemptId)
         this.disposeBrowserEngine()
         this.browserPhase = 'lost'
         this.browserStatus = ''
@@ -380,6 +394,7 @@ export class GreSessionStore {
           durationMs: Math.max(0, Math.round(performance.now() - this.browserStartedAt)),
           ...browserWarmupAnalytics(),
         })
+        this.markLiveMatch(context)
       }
       this.notify()
       return match.matchId
@@ -544,6 +559,7 @@ export class GreSessionStore {
     this.browserStatus = 'Replaying your decisions…'
     this.browserStartedAt = performance.now()
     this.browserLastStage = 'attempt'
+    attemptVisibility.reset()
     const context = this.browserContext()
     if (context) {
       this.browserTerminalAttemptId = ''
@@ -582,6 +598,7 @@ export class GreSessionStore {
         trackBrowserLifecycle('match-started', context, {
           durationMs: Math.max(0, Math.round(performance.now() - this.browserStartedAt)),
         })
+        this.markLiveMatch(context)
       }
       this.store.connectSource(
         match.source,
@@ -709,6 +726,7 @@ export class GreSessionStore {
       this.browserPhase = 'idle'
       this.browserStatus = ''
       this.browserError = ''
+      attemptVisibility.reset()
       this.launchKey++
       saveGreMatchConfig(config)
       if (config.execution === 'browser') {
@@ -738,6 +756,7 @@ export class GreSessionStore {
   }
 
   clear(): void {
+    this.markers.clear(this.config?.attemptId)
     this.disarmBrowserExit()
     this.disposeBrowserEngine()
     this.store.clearSession()
@@ -753,6 +772,7 @@ export class GreSessionStore {
   }
 
   private async retireCurrentMatch(config: GreStartConfig, trackLeave = false): Promise<void> {
+    this.markers.clear(config.attemptId)
     if (config.execution === 'browser') {
       const context = this.browserContext(config)
       if (context && trackLeave) {
@@ -888,6 +908,7 @@ export class GreSessionStore {
       heartbeatState: diagnostic.heartbeatState,
       exception: browserFailureDetails(error).exceptionClass,
       aiTimeouts: diagnostic.aiTimeouts,
+      ...attemptVisibility.snapshot(),
       ...(START_OPERATIONS.has(diagnostic.operation)
         ? { failedStage: startStage(diagnostic) }
         : {}),
@@ -1004,12 +1025,25 @@ export class GreSessionStore {
   }
 
   private markBrowserTerminal(context: BrowserAnalyticsContext): boolean {
+    this.markers.clear(context.attemptId)
     if (this.browserTerminalAttemptId === context.attemptId) {
       return false
     }
     this.browserTerminalAttemptId = context.attemptId
     this.disarmBrowserExit()
     return true
+  }
+
+  /** The attempt's match is live: a page load that finds its marker reports it `lost`. */
+  private markLiveMatch(context: BrowserAnalyticsContext): void {
+    this.markers.set({
+      attemptId: context.attemptId,
+      matchId: context.matchId,
+      gameType: context.gameType,
+      ...(context.engineBuild ? { engineBuild: context.engineBuild } : {}),
+      ...(context.frontendBuild ? { frontendBuild: context.frontendBuild } : {}),
+      ...(context.deckId ? { deckId: context.deckId } : {}),
+    })
   }
 
   private trackBrowserCancellation(context: BrowserAnalyticsContext, reason: string): void {

@@ -118,7 +118,7 @@ rejection; the recovery itself is the `deck-import-unresolved` event. The
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `login`                                                                                                   | `method`, `success`, optional bounded `reason`                                                                                                                                                                                               |
 | `game-start`                                                                                              | `mode`, `gameType`, `match_id`, optional `format`, `deck_id`, `auto_retry`                                                                                                                                                                   |
-| `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`, `lossReason`                                                                                                                                                                                  |
+| `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`, `lossReason`; browser games also `hidden_ms`, `hidden`                                                                                                                                        |
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                   |
 | `turn-milestone`                                                                                          | start fields, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                 |
 | `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`, `reason` on a failed replay                                                    |
@@ -145,7 +145,7 @@ Browser-local lifecycle events use the ordinary `game-*` names with
 `attempt_id` and `match_id`, `frontend_build`, `engine_build`, game type,
 format, and seed. Its bounded stages are `attempt`, `worker-online`, `initializing`,
 `runtime-ready`, `engine-ready`, `catalog-ready`, `match-started`,
-`board-ready`, `busy-wait`, `cancelled`, `left`, `retry`, `auto-retry`, and `failed`.
+`board-ready`, `busy-wait`, `cancelled`, `left`, `retry`, `auto-retry`, `failed`, and `lost`.
 `busy-wait` carries `duration_ms`, the time from a long engine step's first busy
 mark to its frame, while the marks kept the game's deadlines open (sent for 15 s
 or more). Failures carry a
@@ -227,16 +227,42 @@ and the events that take its fields. So `failed` means the player saw the panel,
 each attempt has one terminal event, and `match-started` with `auto_retry=1`
 counts starts that succeeded only on the restart.
 
+`failed`, `auto-retry` and `game-complete` carry `hidden_ms`, the total time the
+page was hidden since the attempt began (a recovery or Play again begins a new
+one), and `hidden`, whether it is hidden as the event is sent. A deadline that fired
+in a hidden or frozen tab then reads apart from a stall in a visible one.
+
+A browser match that starts (`match-started`) writes a marker to localStorage
+with its attempt and match ids, game type, builds and start time.
+`game-complete`, `left`, `cancelled` and `failed` clear it, as do starting
+another game and leaving the match view before the match starts; `pagehide` marks
+it gone. A started match the player navigates away from in the app keeps running
+(the lobby offers to return to it), so its marker stays. A page load that finds a marker no open
+page holds sends `lost` with that match's ids, `engine_build`, `age_ms` since the
+match started, `same_build` (its engine build is the current release's; absent
+when the release manifest cannot be read), and `cause`:
+`discarded` (`document.wasDiscarded`) or `reload` (navigation type `reload`) when
+the tab's saved match config names the same attempt, `restored` for that config
+under any other navigation, and `closed` when the tab has no such config, so a
+new tab or window: the tab that ran the match closed. A marker its page did not
+mark gone (a discard, a crash, a killed mobile tab, or a match still running in
+another tab) is reported only if no open tab claims it on a BroadcastChannel
+within 1.5 s. A frozen tab cannot answer, so its match can read `closed` and
+later end with its own terminal event; count a match once by `match_id`.
+Liveness uses no Web Lock: a held lock keeps Chrome from freezing a hidden tab.
+A start interrupted before its board is ready ends with `cancelled` instead.
+
 Same-tab recovery starts a fresh attempt with `retry` and `reason=recovery`,
 then reports the ordinary startup, match-started and board-ready stages.
 Cancelling recovery reports `cancelled`; the failed attempt keeps its own terminal event.
 
 Count distinct `attempt_id` values for the browser launch funnel and distinct
 `match_id` values for game outcomes. Keep known cancellation, startup failure,
-runtime failure, and completion separate. A page close, tracker block, or loss
-of connectivity can still leave a launch without a terminal event despite the
-best-effort page-exit signal; report that as an unknown interruption rather than
-inferring failure. Compare cohorts only after separating mode, format, release,
+runtime failure, and completion separate. A match whose page goes away mid-game is
+reported `lost` on the next page load of the same browser, so a page close the
+player never returns from, a tracker block, or loss of connectivity can still
+leave a launch without a terminal event; report that as an unknown interruption
+rather than inferring failure. Compare cohorts only after separating mode, format, release,
 and browser support status.
 
 A prepared bug form has one UUID `report_id`, which may be reused while its

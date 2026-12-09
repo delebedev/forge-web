@@ -5,6 +5,8 @@ import { parseGreCardMeta } from './gre-card-meta'
 import type { GreStore, GreStoreDependencies } from './gre-store'
 import type { ReplacementControls, OptionalActionControls, PaymentControls } from './prompts/family'
 import { expect, test } from 'bun:test'
+import { LiveMatchMarkers } from './browser-match-marker'
+import { fakeOrigin } from '../testing/live-match-origin'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import { availableActions, fullGameState, diffGameState } from '../testing/gre-test-frames'
 import { decodeMessage } from '@engine/wire/gre-proto'
@@ -1899,7 +1901,13 @@ test('GRE completion emits one result when normal game-over frames repeat', asyn
 })
 
 test('a browser game reports the AI decisions its engine cut off, also while it started', async () => {
-  const store = await freshStore()
+  const liveMatches = new LiveMatchMarkers(fakeOrigin().page().marker)
+  liveMatches.set({
+    attemptId: 'ai-timeout-attempt',
+    matchId: 'ai-timeout-match',
+    gameType: 'constructed',
+  })
+  const store = await freshStore({ liveMatches })
   const analytics = captureAnalytics()
   const originalAttach = store.attachSource
   store.attachSource = () => {}
@@ -1912,6 +1920,7 @@ test('a browser game reports the AI decisions its engine cut off, also while it 
     store.connectSource(new FakeSource(), {
       gameType: 'constructed',
       execution: 'browser',
+      attemptId: 'ai-timeout-attempt',
       matchId: 'ai-timeout-match',
       fetchCardMeta: async () => new Map(),
     })
@@ -1929,7 +1938,9 @@ test('a browser game reports the AI decisions its engine cut off, also while it 
 
     const results = analytics.events.filter(({ name }) => name === 'game-complete')
     expect(results).toHaveLength(1)
-    expect(results[0]?.data).toMatchObject({ ai_timeouts: 2 })
+    expect(results[0]?.data).toMatchObject({ ai_timeouts: 2, hidden: false, hidden_ms: 0 })
+    // The finished match is no longer live, so the next page load does not report it lost.
+    expect(liveMatches.read()).toEqual([])
   } finally {
     store.attachSource = originalAttach
     analytics.restore()

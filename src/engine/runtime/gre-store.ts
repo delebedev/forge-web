@@ -1,4 +1,5 @@
 import { noCardMeta } from './gre-card-meta'
+import type { LiveMatchMarkers } from './browser-match-marker'
 import type { BrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
 import { buildGreWrapper, enumValue } from '@engine/wire/gre-proto'
 import { phaseLabel, stepLabel } from '@engine/state/gre-labels'
@@ -132,6 +133,8 @@ export interface GreStoreDependencies {
   replayUpload?: typeof fetch
   report: typeof reportDiagnostic
   retiredReplays: RetiredReplayDeliveries
+  /** Live browser matches a finished game ends; the page's localStorage when absent. */
+  liveMatches?: LiveMatchMarkers
 }
 
 const pageDependencies: GreStoreDependencies = {
@@ -145,6 +148,7 @@ export class GreStore {
 
   constructor(dependencies: GreStoreDependencies = pageDependencies) {
     this.dependencies = dependencies
+    this.analytics = new GameAnalytics(dependencies.liveMatches)
     this.replay = new GreReplayRecorder(dependencies, () => this.publish())
     this.events = new GreStoreEvents([this.diagnostics, this.analytics, this.replay])
   }
@@ -231,7 +235,7 @@ export class GreStore {
   }
 
   private readonly diagnostics = new GreDiagnostics()
-  private readonly analytics = new GameAnalytics()
+  private readonly analytics: GameAnalytics
   private readonly replay: GreReplayRecorder
   private readonly events: GreStoreEvents
   private dispatch = new GreDispatch({
