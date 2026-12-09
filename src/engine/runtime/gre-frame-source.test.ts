@@ -4,8 +4,9 @@ import { httpCardMeta } from '@shared/api/http-test-fixtures'
 import { parseGreCardMeta } from './gre-card-meta'
 import type { GreStore, GreStoreDependencies } from './gre-store'
 import type { ReplacementControls, OptionalActionControls, PaymentControls } from './prompts/family'
-import { expect, spyOn, test } from 'bun:test'
-import { liveMatchMarkers } from './browser-match-marker'
+import { expect, test } from 'bun:test'
+import { LiveMatchMarkers } from './browser-match-marker'
+import { fakeOrigin } from '../testing/live-match-origin'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import { availableActions, fullGameState, diffGameState } from '../testing/gre-test-frames'
 import { decodeMessage } from '@engine/wire/gre-proto'
@@ -1900,11 +1901,16 @@ test('GRE completion emits one result when normal game-over frames repeat', asyn
 })
 
 test('a browser game reports the AI decisions its engine cut off, also while it started', async () => {
-  const store = await freshStore()
+  const liveMatches = new LiveMatchMarkers(fakeOrigin().page().marker)
+  liveMatches.set({
+    attemptId: 'ai-timeout-attempt',
+    matchId: 'ai-timeout-match',
+    gameType: 'constructed',
+  })
+  const store = await freshStore({ liveMatches })
   const analytics = captureAnalytics()
   const originalAttach = store.attachSource
   store.attachSource = () => {}
-  const clearMarker = spyOn(liveMatchMarkers, 'clear')
 
   try {
     // An earlier match's expiry, then one while this match's `start` runs, before it connects.
@@ -1934,9 +1940,8 @@ test('a browser game reports the AI decisions its engine cut off, also while it 
     expect(results).toHaveLength(1)
     expect(results[0]?.data).toMatchObject({ ai_timeouts: 2, hidden: false, hidden_ms: 0 })
     // The finished match is no longer live, so the next page load does not report it lost.
-    expect(clearMarker).toHaveBeenCalledWith('ai-timeout-attempt')
+    expect(liveMatches.read()).toEqual([])
   } finally {
-    clearMarker.mockRestore()
     store.attachSource = originalAttach
     analytics.restore()
   }

@@ -11,7 +11,7 @@ import {
   type GameMode,
 } from '@shared/observability/analytics'
 import { telemetry } from '@shared/observability/telemetry'
-import { liveMatchMarkers } from './browser-match-marker'
+import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
 import type { GreStoreObserver } from './gre-store-events'
 import { attemptVisibility } from './page-visibility'
 import type { GreGameType, GreStartConfig } from './start'
@@ -86,6 +86,11 @@ export class GameAnalytics implements Required<
   private aiTimeoutMatchId = ''
   private aiTimeoutCount = 0
   private browserBoardReady = false
+  private readonly liveMatches: LiveMatchMarkers
+
+  constructor(liveMatches: LiveMatchMarkers = liveMatchMarkers) {
+    this.liveMatches = liveMatches
+  }
 
   get context(): GameAnalyticsContext | null {
     return this.gameContext
@@ -147,7 +152,7 @@ export class GameAnalytics implements Required<
         ? { aiTimeouts: this.aiTimeoutsIn(this.matchId), ...attemptVisibility.snapshot() }
         : {}),
     })
-    liveMatchMarkers.clear(this.gameContext.attemptId)
+    this.liveMatches.clear(this.gameContext.attemptId)
     if (this.challengeId) {
       telemetry.track(
         outcome?.viewerResult === 'win' ? 'challenge_solved' : 'challenge_failed',

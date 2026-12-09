@@ -236,6 +236,15 @@ it('marks a started match live until it fails, is left, or the next game replace
     expect(await store.playAgain()).toBe(true)
     await store.connectBrowser(store.config!)
     expect(markers.read().map((entry) => entry.attemptId)).toEqual([store.config!.attemptId!])
+    // Starting another game replaces the match: it is not lost, even if the new start never runs.
+    store.startBrowser(
+      { gameType: 'constructed', seat1Deck: '60 Forest', seat2Deck: '60 Mountain', seed: 7 },
+      false,
+    )
+    expect(markers.read()).toEqual([])
+
+    await store.connectBrowser(store.config!)
+    expect(markers.read()).toHaveLength(1)
     expect(await store.leave()).toBe(true)
     expect(markers.read()).toEqual([])
   } finally {

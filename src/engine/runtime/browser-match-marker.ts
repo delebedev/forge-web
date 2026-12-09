@@ -189,7 +189,6 @@ export class LiveMatchMarkers {
   async reportLost(
     arrival: PageArrival,
     currentEngineBuild: () => Promise<string | undefined>,
-    pingMs = PING_MS,
   ): Promise<void> {
     const found = this.read().filter((marker) => !this.live.has(marker.attemptId))
     const unclaimed = found.filter((marker) => !marker.gone).map((marker) => marker.attemptId)
@@ -201,7 +200,7 @@ export class LiveMatchMarkers {
         }
       })
       this.page.channel.post({ type: 'ping', attemptIds: unclaimed })
-      await this.page.wait(pingMs)
+      await this.page.wait(PING_MS)
     }
     const stored = new Set(this.read().map((marker) => marker.attemptId))
     const lost = found.filter(

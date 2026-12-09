@@ -211,6 +211,8 @@ export class GreSessionStore {
     if (this.browserRecoveryController) {
       this.disposeBrowserEngine()
     }
+    // A new game replaces the match this page held; that one is not lost.
+    this.markers.clear(this.config?.attemptId)
     this.config = config
     this.browserRecovery = null
     this.browserRecoveryAttempted = false

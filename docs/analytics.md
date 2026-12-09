@@ -234,8 +234,10 @@ in a hidden or frozen tab then reads apart from a stall in a visible one.
 
 A browser match that starts (`match-started`) writes a marker to localStorage
 with its attempt and match ids, game type, builds and start time.
-`game-complete`, `left`, `cancelled` and `failed` clear it, as does leaving the
-match view; `pagehide` marks it gone. A page load that finds a marker no open
+`game-complete`, `left`, `cancelled` and `failed` clear it, as do starting
+another game and leaving the match view before the match starts; `pagehide` marks
+it gone. A started match the player navigates away from in the app keeps running
+(the lobby offers to return to it), so its marker stays. A page load that finds a marker no open
 page holds sends `lost` with that match's ids, `engine_build`, `age_ms` since the
 match started, `same_build` (its engine build is the current release's; absent
 when the release manifest cannot be read), and `cause`:

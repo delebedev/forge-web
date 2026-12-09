@@ -6,6 +6,8 @@ import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
 import type { GreStore } from './gre-store'
 import { offlineGreStore } from '../testing/offline-match'
+import { LiveMatchMarkers } from './browser-match-marker'
+import { fakeOrigin } from '../testing/live-match-origin'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import { fullGameState } from '../testing/gre-test-frames'
 import { ZoneType } from '@engine/generated/gre'
@@ -693,6 +695,50 @@ it('ends an unsupported browser attempt as failed, never as a page-exit cancel',
   } finally {
     session.clear()
     lifecycle.mockRestore()
+  }
+})
+
+it('marks a recovered match live under its new attempt', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(() =>
+    Promise.resolve(undefined as never),
+  )
+  const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+  const markers = new LiveMatchMarkers(fakeOrigin().page().marker)
+  const engine = {
+    createMatch: () => Promise.resolve({ matchId: 'browser-recovered' }),
+    dispose: () => {},
+    diagnostics: () => ({ failed: false, disposed: false }),
+  } as unknown as BrowserEngine
+  const session = new GreSessionStore(null, () => engine, {
+    store: greStore,
+    reportFailure,
+    markers,
+  })
+  try {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Mountain',
+      seed: 42,
+    })
+    const failed = session.config!.attemptId
+    const pending = session as unknown as {
+      browserPhase: string
+      browserRecovery: ReturnType<BrowserReplayCollector['snapshot']>
+    }
+    pending.browserPhase = 'failed'
+    pending.browserRecovery = new BrowserReplayCollector(session.config!).snapshot('failure')
+    expect(await session.recoverBrowser()).toBe(true)
+    expect(session.config!.attemptId).not.toBe(failed)
+    expect(markers.read()).toEqual([
+      expect.objectContaining({ attemptId: session.config!.attemptId, gameType: 'constructed' }),
+    ])
+  } finally {
+    session.clear()
+    connect.mockRestore()
+    replay.mockRestore()
+    navigate.mockRestore()
   }
 })
 
