@@ -305,6 +305,7 @@ export function GameSetup({
           {importOpen && (
             <DeckImportDialog
               key={importScope}
+              source="setup"
               format={commander ? 'Commander' : 'Timeless'}
               destination="play"
               onClose={() => setImportOpen(false)}
