@@ -64,6 +64,9 @@ test.each([
 })
 
 test('share 100 shows the deck box on every desktop and draws nobody', () => {
+  const fresh = inputs({ share: 100 })
+  expect(decideEntry(fresh)).toEqual({ shown: 'deck-box', reported: null })
+  expect(fresh.store.size).toBe(0)
   const old = inputs({ share: 100, newDevice: RETURNING })
   expect(decideEntry(old)).toEqual({ shown: 'deck-box', reported: null })
   expect(old.store.size).toBe(0)

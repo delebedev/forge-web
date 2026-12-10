@@ -1,6 +1,6 @@
 import { desktopBrowser } from '@engine/worker/browser-runtime'
 import { deviceIdOrigin } from './device-id'
-import { analyticsTraffic } from './observability/analytics'
+import { analyticsTraffic, productionAudience } from './observability/analytics'
 
 export type EntryVariant = 'deck-box' | 'control'
 
@@ -9,7 +9,6 @@ export const DECK_BOX_SHARE_PERCENT: 0 | 50 | 100 = 50
 
 const DRAW_KEY = 'forgeweb:entry-variant'
 const OVERRIDE_KEY = 'forgeweb:entry-variant:override'
-const PRODUCTION_HOST = 'forgeweb.app'
 
 /** The page facts the split reads; the browser page by default. */
 export type EntryVariantInputs = {
@@ -52,9 +51,7 @@ export function decideEntry(inputs: EntryVariantInputs): EntryDecision {
       inputs.newDevice.created &&
       inputs.newDevice.storage === 'persistent' &&
       inputs.desktop &&
-      inputs.production &&
-      inputs.hostname === PRODUCTION_HOST &&
-      !inputs.smoke
+      productionAudience(inputs)
     ) {
       stored = inputs.random() < share / 100 ? 'deck-box' : 'control'
       storage.setItem(DRAW_KEY, stored)

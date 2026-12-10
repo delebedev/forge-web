@@ -326,7 +326,8 @@ honoured on every later visit, so the device keeps its arm. Phones, tablets,
 returning devices, storage-less browsers, previews and local runs are not drawn
 and see `control`.
 
-`DECK_BOX_SHARE_PERCENT` is the one switch: `50` draws new eligible devices,
+Until the deck-box screen reads the arm, the split only records it and nothing a
+player sees changes. `DECK_BOX_SHARE_PERCENT` is the one switch: `50` draws new eligible devices,
 `100` shows the deck box on every desktop device and `0` shows `control` to
 everyone; neither makes new draws. A stored draw is still reported on later
 `visit-start` events. `visit-start` carries `entry_variant` for a drawn device

@@ -1,5 +1,5 @@
 import { firstDeviceSession } from '../device-id'
-import { analyticsTraffic, type TrafficPage } from './analytics'
+import { analyticsTraffic, productionAudience, type TrafficPage } from './analytics'
 
 const SAMPLE_KEY = 'forgeweb:replay:sampled'
 const RECORDER_ID = 'forgeweb-session-recorder'
@@ -38,9 +38,7 @@ export function shouldLoadSessionReplay(input: {
   sampled: boolean
 }): boolean {
   if (
-    !input.production ||
-    input.hostname !== 'forgeweb.app' ||
-    input.smoke ||
+    !productionAudience(input) ||
     input.pathname === '/dev' ||
     input.pathname.startsWith('/dev/')
   ) {

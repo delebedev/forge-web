@@ -356,6 +356,15 @@ export type TrafficPage = {
   sessionStorage: Pick<Storage, 'getItem' | 'setItem'>
 }
 
+/** Whether a page is real production traffic: a production build on the live host, not smoke. */
+export function productionAudience(page: {
+  production: boolean
+  hostname: string
+  smoke: boolean
+}): boolean {
+  return page.production && page.hostname === 'forgeweb.app' && !page.smoke
+}
+
 export function analyticsTraffic(page?: TrafficPage): 'smoke' | 'production' {
   try {
     const { location, sessionStorage } = page ?? window
