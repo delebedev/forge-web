@@ -38,6 +38,7 @@ describe('pasted link host', () => {
     ['https://manabox.app/decks/abc', 'manabox'],
     ['moxfield.com/decks/abc123', 'moxfield'],
     ['https://example.com/my-deck', 'other'],
+    ['https://moxfield.com/decks/a\nhttps://archidekt.com/decks/1', 'moxfield'],
   ] as const)('%s is %s', (text, host) => {
     expect(pastedLinkHost(text)).toBe(host)
   })
@@ -45,6 +46,8 @@ describe('pasted link host', () => {
   it('is null for a deck list, even one that mentions a link', () => {
     expect(pastedLinkHost('4 Lightning Bolt\n20 Mountain')).toBeNull()
     expect(pastedLinkHost('https://moxfield.com/decks/abc\n4 Lightning Bolt')).toBeNull()
+    expect(pastedLinkHost('https://moxfield.com/decks/abc\nSol Ring\nArcane Signet')).toBeNull()
+    expect(pastedLinkHost('https://moxfield.com/decks/abc\n1,Sol Ring')).toBeNull()
     expect(pastedLinkHost('example.com')).toBeNull()
     expect(pastedLinkHost('')).toBeNull()
   })

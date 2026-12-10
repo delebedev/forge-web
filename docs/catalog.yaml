@@ -50,8 +50,9 @@ decks:
       decksStore (src/features/decks/decks-store.ts) lists precons + user-owned
       decks. DecksView (src/features/decks/) shows list + detail pane;
       DeckEditor.tsx builds/edits constructed decks (card search, land
-      controls, stats bar); DeckImportDialog.tsx parses Arena/MTGO/.dck
-      text in the browser engine.
+      controls, stats bar); DeckImportDialog.tsx is a view over the shared
+      pasted-deck check (src/shared/cards/decklist-check.ts), which parses
+      Arena/MTGO/.dck text in the browser engine.
 
   draft-sealed-pools:
     status: works

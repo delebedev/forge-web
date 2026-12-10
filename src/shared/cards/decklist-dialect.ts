@@ -56,25 +56,25 @@ const KNOWN_HOSTS: Record<string, Exclude<DeckLinkHost, 'other'>> = {
 
 const URL_START = /^https?:\/\/([^/\s?#]+)/i
 const BARE_HOST = /^(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?:[/?#]|$)/i
-const CARD_LINE = /^\s*\d+\s*x?\s+\S/i
-
-/**
- * The deck site a pasted link points to, or null when the text is not a link: its
- * first non-blank line is a URL or starts with a known deck host, and no line is a card.
- */
-export function pastedLinkHost(text: string): DeckLinkHost | null {
-  const lines = text.split('\n').filter((line) => line.trim())
-  const first = lines[0]?.trim()
-  if (!first || lines.some((line) => CARD_LINE.test(line))) {
-    return null
-  }
-  const url = URL_START.exec(first)?.[1]
-  const host = (url ?? BARE_HOST.exec(first)?.[1] ?? '').toLowerCase().replace(/^www\./, '')
+/** The deck site one line links to, or null when the line is not a link. */
+function lineLinkHost(line: string): DeckLinkHost | null {
+  const url = URL_START.exec(line)?.[1]
+  const host = (url ?? BARE_HOST.exec(line)?.[1] ?? '').toLowerCase().replace(/^www\./, '')
   const known = Object.entries(KNOWN_HOSTS).find(
     ([domain]) => host === domain || host.endsWith(`.${domain}`),
   )?.[1]
-  if (known) {
-    return known
-  }
-  return url ? 'other' : null
+  return known ?? (url ? 'other' : null)
+}
+
+/**
+ * The deck site a pasted link points to, or null when the text is not only links:
+ * every non-blank line must be a URL or start with a known deck host. The first
+ * line names the site.
+ */
+export function pastedLinkHost(text: string): DeckLinkHost | null {
+  const hosts = text
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => lineLinkHost(line.trim()))
+  return hosts.length && hosts.every((host) => host != null) ? hosts[0]! : null
 }
