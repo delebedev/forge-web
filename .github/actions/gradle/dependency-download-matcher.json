@@ -1,0 +1,13 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "gradle-dependency-download",
+      "pattern": [
+        {
+          "regexp": "^[\\s>]*(Could not (?:GET|HEAD) '[^']+'\\. Received status code \\d+ from server:.*)$",
+          "message": 1
+        }
+      ]
+    }
+  ]
+}

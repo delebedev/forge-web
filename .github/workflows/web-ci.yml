@@ -325,7 +325,7 @@ jobs:
       - uses: extractions/setup-just@v2
         if: steps.engine-cache.outputs.hit != 'true'
       # Pull requests read the Gradle cache; only main writes it.
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: ./.github/actions/gradle
         if: steps.engine-cache.outputs.hit != 'true'
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
@@ -425,7 +425,7 @@ jobs:
           path: browser-engine/build/wasm-parity-verdict.json
           key: ${{ steps.parity-key.outputs.key }}
       - uses: extractions/setup-just@v2
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: ./.github/actions/gradle
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - uses: oven-sh/setup-bun@v2

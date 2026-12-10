@@ -324,11 +324,14 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
   )
   assert.match(upload.with.path, /^browser-engine\/build\/test-results\/$/m)
   for (const job of ['browser-runtime', 'browser-runtime-test']) {
-    const gradle = workflow.jobs[job].steps.find(
-      (step) => step.uses === 'gradle/actions/setup-gradle@v4',
-    )
+    const gradle = workflow.jobs[job].steps.find((step) => step.uses === './.github/actions/gradle')
     assert.equal(gradle.with['cache-read-only'], "${{ github.ref != 'refs/heads/main' }}")
   }
+  // Publication builds through the same Gradle setup (cache and Maven Central mirror) before its build.
+  const release = YAML.parse(readFileSync('.github/workflows/publish-web.yml', 'utf8')).jobs.publish
+  const setup = release.steps.findIndex((step) => step.uses === './.github/actions/gradle')
+  assert.equal(release.steps[setup].with['cache-read-only'], true)
+  assert.ok(setup < release.steps.findIndex((step) => step.name === 'Build production web'))
 })
 
 test('the Wasm parity gate runs beside the runtime lanes and gates the run', () => {
