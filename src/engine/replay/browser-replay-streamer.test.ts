@@ -865,14 +865,29 @@ test('a journal the server retired is an expected refusal, not a report', async 
   expect(reportFailure).not.toHaveBeenCalled()
 })
 
-test('retiring an unfinished journal is counted but not reported', async () => {
+test('retiring a journal lost to the network is counted but not reported', async () => {
   const time = new Clock()
-  for (const matchId of ['old-match', 'older-match', 'newest-match']) {
+  for (const matchId of ['first-match', 'second-match', 'third-match']) {
     finalDelivery(matchId, time, async () => {
       throw new TypeError('Failed to fetch')
     })
+    await drainDeliveries()
   }
-  await drainDeliveries()
   expect(retired.diagnostics()).toMatchObject({ matches: 2, abandoned: 1 })
   expect(reportFailure).not.toHaveBeenCalled()
+})
+
+test('retiring a journal whose last attempt hit a server error reports that cause', async () => {
+  const time = new Clock()
+  for (const matchId of ['first-match', 'second-match', 'third-match']) {
+    finalDelivery(matchId, time, async () => new Response(null, { status: 503 }))
+    await drainDeliveries()
+  }
+  expect(retired.diagnostics()).toMatchObject({ matches: 2, abandoned: 1 })
+  expect(reportFailure).toHaveBeenCalledTimes(1)
+  expect(reportFailure.mock.calls[0]![2]).toMatchObject({
+    match_id: 'first-match',
+    replay_failure: 'http',
+    replay_http_status: 503,
+  })
 })

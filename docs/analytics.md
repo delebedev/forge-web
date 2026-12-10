@@ -396,8 +396,9 @@ reports share a ten-report page budget and deduplicate owned exception objects.
 Browser replay delivery reports only a match journal it gives up on, and only
 when the last cause is one the product can fix: a collection, payload or
 acknowledgement failure, or a server error or unexpected refusal. A failure a
-later retry recovers, a loss to the network, and dropping or expiring a retired
-journal in a long-lived tab are not reported; the tab only counts them. Each
+later retry recovers and a loss to the network are not reported. A long-lived
+tab counts each retired journal it drops or lets expire; that journal reports
+only when its last attempt failed for one of the causes above. Each
 cause reports once per page load, not once per match. Delivery never blocks
 play. Later gameplay reports can include the latest upload state and
 acknowledged sequence. Busy uploads are not failures; a successful retry clears
