@@ -2,14 +2,14 @@
 
 import { useState } from 'react'
 import { parseManaSymbols } from '@shared/cards/mana'
-import { commanderCandidates } from '@shared/cards/parse-decklist'
 import { type ParseDecklistResponse } from '@shared/api/contracts'
 import { type DeckListSource } from '@shared/observability/analytics-deck-import'
 import { Button } from '@shared/ui/Button'
-import { SelectField, TextArea, TextField } from '@shared/ui/Field'
+import { TextArea, TextField } from '@shared/ui/Field'
 import { Modal } from '@shared/ui/Modal'
 import { useDecklistCheck } from './decklist-check'
 import { UnresolvedNames } from './UnresolvedNames'
+import { CommanderChoice } from './CommanderChoice'
 import styles from './DeckImportDialog.module.css'
 
 export interface ImportedDeck {
@@ -34,11 +34,9 @@ export function DeckImportDialog({
   const [state, check] = useDecklistCheck(source)
   const [deckName, setDeckName] = useState('')
   const { text: deckText, checking: parsing, saving, deck, errors, unresolved, leftOut } = state
-  const { commanderIndex, partnerIndex } = state
   const mainboard = deck?.mainboard ?? []
   const sideboard = deck?.sideboard ?? []
   const commandZone = deck?.commandZone ?? []
-  const commanderOptions = commanderCandidates(mainboard)
 
   function reset(): void {
     check.reset()
@@ -151,41 +149,11 @@ export function DeckImportDialog({
               <p>Commander: {commandZone.map((c) => c.card.name).join(' / ')}</p>
             )}
             {commandZone.length === 0 && format !== 'Timeless' && (
-              <label>
-                {format === 'Commander' ? 'Choose commander' : 'Commander (optional)'}
-                <SelectField
-                  disabled={parsing}
-                  value={commanderIndex}
-                  onChange={(e) => check.setCommander(e.target.value)}
-                >
-                  <option value="">No commander</option>
-                  {commanderOptions.map(({ card, index }) => (
-                    <option key={`${card.grpId}-${index}`} value={index}>
-                      {card.card.name}
-                    </option>
-                  ))}
-                </SelectField>
-              </label>
-            )}
-            {commandZone.length === 0 && format !== 'Timeless' && commanderIndex !== '' && (
-              <label>
-                Second commander (optional)
-                <SelectField
-                  disabled={parsing}
-                  value={partnerIndex}
-                  onChange={(e) => check.setPartner(e.target.value)}
-                >
-                  <option value="">No second commander</option>
-                  {commanderOptions.map(({ card, index }) =>
-                    index === Number(commanderIndex) ? null : (
-                      <option key={`${card.grpId}-${index}`} value={index}>
-                        {card.card.name}
-                      </option>
-                    ),
-                  )}
-                </SelectField>
-                Choose a compatible Partner, Background, or Doctor's companion.
-              </label>
+              <CommanderChoice
+                label={format === 'Commander' ? 'Choose commander' : 'Commander (optional)'}
+                state={state}
+                check={check}
+              />
             )}
             {errors.length > 0 && (
               <div className={styles.importErrors} role="alert">

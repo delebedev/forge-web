@@ -90,6 +90,14 @@ Single-writer pattern — one store owns each signal.
   → browser worker starts the match → GRE projection → hydrate
 ```
 
+### Deck box
+
+In the `deck-box` first screen (`src/shared/entry-variant.ts`), the home page and
+`/play/game` (for a visitor with no remembered deck, without a replay prefill) show
+`DeckBox`: paste a list, the shared check fixes it in place, then
+`deck-box-start.ts` remembers it as the setup deck and starts it against a random
+ready-made deck of its type. "No deck?" starts a ready-made Constructed game.
+
 ### Development challenge
 ```
 /challenges/:challengeId → read /dev/puzzles/{id}.pzl from the Vite dev server
@@ -223,6 +231,9 @@ color identity of both commanders across the mainboard and sideboard. The server
 checks only a save's shape, including at most two commanders and a commander
 for Commander decks (see `docs/architecture.md`). The parser returns
 mainboard, sideboard and commandZone independently; companions remain rejected.
+A 100-card list without a commander section whose one or two sideboard cards can
+be commanders reads them as its commanders (`commandersFromSideboard` in
+`src/shared/cards/parse-decklist.ts`), the layout many exports use.
 POST /api/decks creates an account deck, PUT /api/decks/{deckId} updates it in
 place. Reads return commandZone. The editor preserves and displays commanders
 while editing the mainboard. Copy Decklist includes every persisted section.

@@ -38,8 +38,10 @@ import {
   reportUnsupportedBrowser,
   type BrowserPreflightFailure,
 } from '@engine/worker/browser-support'
-import { warmBrowserRelease } from '@engine/worker/browser-release'
+import { warmEngine } from './warm-engine'
 import { trackSetupDeckSelected } from '@shared/observability/analytics'
+import { entryVariant } from '@shared/entry-variant'
+import { SetupDeckBox } from './DeckBox'
 
 migrateStoredDeckKey('forge:constructed:playerDeck', STORAGE_KEY_GAME_PLAYER)
 migrateStoredDeckKey('forge:constructed:aiDeck', STORAGE_KEY_GAME_OPPONENT)
@@ -60,6 +62,11 @@ export function GameSetupRoute() {
     sessionStorage.removeItem('forge:gre:unavailable')
   }, [])
   const [replay] = useState(() => replaySetup(location.search))
+  // Decided from storage before the Commander fallback below fills an empty pick.
+  const [showDeckBox] = useState(
+    () =>
+      !replay && entryVariant() === 'deck-box' && loadStoredDeck(STORAGE_KEY_GAME_PLAYER) == null,
+  )
   const [playerDeck, setPlayerDeck] = useState<DeckDetail | null>(() => {
     if (replay) {
       return replay.playerDeck
@@ -107,13 +114,8 @@ export function GameSetupRoute() {
   }, [browserAvailability])
 
   useEffect(() => {
-    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
-      ?.saveData
-    if (currentBrowserPreflight() || saveData === true) {
-      return
-    }
     const controller = new AbortController()
-    void warmBrowserRelease(controller.signal).catch(() => undefined)
+    warmEngine(controller.signal)
     return () => controller.abort()
   }, [])
 
@@ -240,6 +242,7 @@ export function GameSetupRoute() {
           Your previous game is no longer available. Start a new local game below.
         </p>
       )}
+      {showDeckBox && <SetupDeckBox />}
       <GameSetup
         initialGameType={replay?.gameType ?? 'commander'}
         initialAiMode={replay ? 'pick' : 'random'}
