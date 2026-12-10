@@ -9,9 +9,7 @@
   padding-bottom: 64px;
 }
 
-.continuous {
-  padding-bottom: 0;
-}
+.continuous { padding-bottom: 0; }
 
 /* Pre-roll. Covers the board so the first thing you see is what you are about
    to watch, not a half-folded first frame. */
@@ -23,6 +21,7 @@
   place-items: center;
   padding: 1.5rem;
   background: #1b1a19e8;
+
 }
 
 .card {
@@ -112,13 +111,8 @@
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
 }
 
-.dim {
-  opacity: 0.55;
-}
-.dim:hover,
-.dim:focus-within {
-  opacity: 1;
-}
+.dim { opacity: .55; }
+.dim:hover, .dim:focus-within { opacity: 1; }
 
 @media (prefers-reduced-motion: no-preference) {
   .transport {
@@ -138,13 +132,8 @@
   cursor: pointer;
 }
 
-.transport button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-.transport button:not(:disabled):hover {
-  border-color: var(--public-text);
-}
+.transport button:disabled { opacity: .35; cursor: default; }
+.transport button:not(:disabled):hover { border-color: var(--public-text); }
 
 .primary {
   background: var(--public-accent) !important;
@@ -247,28 +236,11 @@
   text-align: left;
 }
 
-.responses summary {
-  cursor: pointer;
-  text-align: center;
-}
-.responses ol {
-  max-height: 8rem;
-  margin: 0.5rem 0 0;
-  overflow: auto;
-}
-.responses li + li {
-  margin-top: 0.45rem;
-}
-.responses li > button {
-  width: 100%;
-  text-align: left;
-}
-.responses pre {
-  max-height: 8rem;
-  overflow: auto;
-  white-space: pre-wrap;
-  font-size: 0.68rem;
-}
+.responses summary { cursor: pointer; text-align: center; }
+.responses ol { max-height: 8rem; margin: 0.5rem 0 0; overflow: auto; }
+.responses li + li { margin-top: 0.45rem; }
+.responses li > button { width: 100%; text-align: left; }
+.responses pre { max-height: 8rem; overflow: auto; white-space: pre-wrap; font-size: 0.68rem; }
 
 .choiceInspector {
   position: fixed;
@@ -286,19 +258,9 @@
   box-shadow: 0 1rem 3rem rgb(0 0 0 / 45%);
 }
 
-.choiceInspector > button {
-  float: right;
-}
-.choiceInspector summary {
-  margin-top: 0.6rem;
-  cursor: pointer;
-}
-.choiceInspector pre {
-  max-height: 18rem;
-  overflow: auto;
-  white-space: pre-wrap;
-  font-size: 0.72rem;
-}
+.choiceInspector > button { float: right; }
+.choiceInspector summary { margin-top: 0.6rem; cursor: pointer; }
+.choiceInspector pre { max-height: 18rem; overflow: auto; white-space: pre-wrap; font-size: 0.72rem; }
 
 .completeBanner {
   position: absolute;
@@ -324,11 +286,4 @@
   color: rgba(255, 205, 140, 0.95);
 }
 
-.loading {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: var(--public-bg);
-  color: var(--public-muted);
-}
+.loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--public-bg); color: var(--public-muted); }

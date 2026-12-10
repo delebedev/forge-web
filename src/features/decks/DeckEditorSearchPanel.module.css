@@ -32,14 +32,9 @@
   width: 100%;
 }
 
-.searchResult:hover {
-  background: rgb(201 173 112 / 0.1);
-}
+.searchResult:hover { background: rgb(201 173 112 / 0.1); }
 
-.resultName {
-  font-size: 13px;
-  flex: 1;
-}
+.resultName { font-size: 13px; flex: 1; }
 
 .resultMana {
   display: flex;
@@ -57,8 +52,7 @@
   white-space: nowrap;
 }
 
-.searchLoading,
-.searchEmpty {
+.searchLoading, .searchEmpty {
   padding: 1rem;
   text-align: center;
   font-size: 13px;
@@ -71,12 +65,5 @@
   }
 }
 
-.searchTitle {
-  margin: 0;
-  font: 25px/1.2 var(--public-display);
-}
-.searchHint {
-  margin: 0;
-  color: var(--public-muted);
-  font-size: 13px;
-}
+.searchTitle { margin: 0; font: 25px/1.2 var(--public-display); }
+.searchHint { margin: 0; color: var(--public-muted); font-size: 13px; }

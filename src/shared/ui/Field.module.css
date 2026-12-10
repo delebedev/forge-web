@@ -10,14 +10,6 @@
   font: 14px/1.5 var(--public-body);
 }
 
-.control::placeholder {
-  color: var(--public-muted);
-  opacity: 1;
-}
-.control:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.textarea {
-  resize: vertical;
-}
+.control::placeholder { color: var(--public-muted); opacity: 1; }
+.control:disabled { opacity: .55; cursor: not-allowed; }
+.textarea { resize: vertical; }

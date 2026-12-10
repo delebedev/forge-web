@@ -75,14 +75,7 @@
 }
 
 @media (max-width: 560px) {
-  .body {
-    max-height: calc(100dvh - 132px);
-    padding: 10px 18px 24px;
-  }
-  .entry h3 {
-    font-size: 21px;
-  }
-  .entry li {
-    font-size: 13px;
-  }
+  .body { max-height: calc(100dvh - 132px); padding: 10px 18px 24px; }
+  .entry h3 { font-size: 21px; }
+  .entry li { font-size: 13px; }
 }

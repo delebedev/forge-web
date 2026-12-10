@@ -31,6 +31,17 @@ const CAST_ACTIONS = new Set<number>([
 ])
 const PLAY_ACTIONS = new Set<number>([ActionType.Play, ActionType.PlayMdfc])
 
+/** The player's verb for an action: every cast mode is a cast, every play a play. */
+export function actionVerb(actionType: number): 'Cast' | 'Play' | 'Activate' | null {
+  return CAST_ACTIONS.has(actionType)
+    ? 'Cast'
+    : PLAY_ACTIONS.has(actionType)
+      ? 'Play'
+      : actionType === ActionType.Activate
+        ? 'Activate'
+        : null
+}
+
 const TRANSFER_TEXT: Readonly<Record<string, string>> = {
   Resolve: ' resolves.',
   Destroy: ' is destroyed.',

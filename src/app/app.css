@@ -55,8 +55,7 @@ html {
   font-size: 18px;
 }
 
-html,
-body {
+html, body {
   overscroll-behavior: none;
 }
 
@@ -66,7 +65,8 @@ body {
   min-height: 100dvh;
   touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
-  background: #191a19;
+  background:
+    #191a19;
   color: var(--ink);
 }
 
@@ -78,9 +78,7 @@ body {
 }
 
 /* Public pages and the lobby own their spacing inside the shared header. */
-#app:has(> .public-theme) {
-  padding: 0;
-}
+#app:has(> .public-theme) { padding: 0; }
 
 /* Tablet+ (iPad, desktop): lock viewport to prevent scroll/bounce */
 @media (min-width: 768px) {
@@ -128,10 +126,5 @@ body.match-route #app {
   padding: clamp(24px, 8vw, 120px);
 }
 
-.bootstrap-recovery h1 {
-  font-size: 24px;
-  font-weight: 500;
-}
-.bootstrap-recovery p {
-  color: var(--public-muted);
-}
+.bootstrap-recovery h1 { font-size: 24px; font-weight: 500; }
+.bootstrap-recovery p { color: var(--public-muted); }

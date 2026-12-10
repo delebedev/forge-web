@@ -14,11 +14,10 @@
   border-radius: 14px;
   background:
     linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px), var(--canvas);
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    var(--canvas);
   background-size: 44px 44px;
-  box-shadow:
-    inset 0 0 30px rgba(0, 0, 0, 0.3),
-    0 24px 80px rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.3), 0 24px 80px rgba(0, 0, 0, 0.28);
   overflow: hidden;
 }
 
@@ -32,11 +31,7 @@
   border-bottom: 1px solid var(--panel-border);
 }
 
-.topbar h1 {
-  margin: 0;
-  font-size: clamp(1.6rem, 3vw, 3.5rem);
-  line-height: 0.9;
-}
+.topbar h1 { margin: 0; font-size: clamp(1.6rem, 3vw, 3.5rem); line-height: 0.9; }
 
 .eyebrow {
   margin: 0 0 8px;
@@ -46,10 +41,7 @@
   font-size: 0.78rem;
 }
 
-.actions {
-  display: flex;
-  gap: 10px;
-}
+.actions { display: flex; gap: 10px; }
 .actions button {
   border: 1px solid var(--accent-border);
   border-radius: 10px;
@@ -59,14 +51,8 @@
   font-weight: 700;
   cursor: pointer;
 }
-.actions button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.ghost {
-  background: rgba(18, 21, 27, 0.8);
-  color: var(--ink);
-}
+.actions button:disabled { opacity: 0.45; cursor: default; }
+.ghost { background: rgba(18, 21, 27, 0.8); color: var(--ink); }
 .danger {
   background: rgba(255, 132, 142, 0.16);
   color: #ffb7bd;
@@ -81,14 +67,8 @@
   background: var(--bg-inset);
   border-bottom: 1px solid var(--panel-border);
 }
-.deckConfig label,
-.deckConfig span {
-  display: block;
-}
-.deckConfig span {
-  color: var(--accent);
-  margin-bottom: 8px;
-}
+.deckConfig label, .deckConfig span { display: block; }
+.deckConfig span { color: var(--accent); margin-bottom: 8px; }
 .puzzleChip {
   grid-column: 1 / -1;
   border: 1px solid var(--selected-border);
@@ -106,11 +86,7 @@
   padding: 10px;
   background: rgba(10, 12, 16, 0.8);
   color: var(--ink);
-  font:
-    0.9rem ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
+  font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .launchError {
@@ -130,51 +106,15 @@
   text-align: center;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
 }
-.launchError strong {
-  font: 400 32px/1.2 var(--public-display);
-}
-.launchError p {
-  color: var(--public-muted);
-  line-height: 1.6;
-}
-.launchError div {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.launchError button,
-.launchError a {
-  min-height: 44px;
-  padding: 10px 18px;
-  border: 1px solid var(--public-line);
-  border-radius: var(--public-radius);
-  background: transparent;
-  color: var(--public-text);
-  font: 500 14px/1.4 var(--public-body);
-  cursor: pointer;
-}
-.launchError a {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
-.launchError button:first-child {
-  background: var(--public-accent);
-  color: var(--public-bg);
-  border-color: var(--public-accent);
-}
-.launchError button:hover,
-.launchError a:hover {
-  border-color: var(--public-accent);
-}
-.launchError button:first-child:hover {
-  background: var(--public-accent-hover);
-}
-.launchError button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
+.launchError strong { font: 400 32px/1.2 var(--public-display); }
+.launchError p { color: var(--public-muted); line-height: 1.6; }
+.launchError div { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+.launchError button, .launchError a { min-height: 44px; padding: 10px 18px; border: 1px solid var(--public-line); border-radius: var(--public-radius); background: transparent; color: var(--public-text); font: 500 14px/1.4 var(--public-body); cursor: pointer; }
+.launchError a { display: inline-flex; align-items: center; text-decoration: none; }
+.launchError button:first-child { background: var(--public-accent); color: var(--public-bg); border-color: var(--public-accent); }
+.launchError button:hover, .launchError a:hover { border-color: var(--public-accent); }
+.launchError button:first-child:hover { background: var(--public-accent-hover); }
+.launchError button:disabled { opacity: 0.5; cursor: default; }
 
 .grePage.embedded {
   height: 100%;
@@ -204,20 +144,9 @@
 }
 
 @media (max-width: 760px) {
-  .grePage {
-    padding: 8px;
-  }
-  .topbar {
-    display: block;
-  }
-  .actions {
-    margin-top: 18px;
-    flex-wrap: wrap;
-  }
-  .deckConfig {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .tabletopShell {
-    border-radius: 18px;
-  }
+  .grePage { padding: 8px; }
+  .topbar { display: block; }
+  .actions { margin-top: 18px; flex-wrap: wrap; }
+  .deckConfig { grid-template-columns: minmax(0, 1fr); }
+  .tabletopShell { border-radius: 18px; }
 }

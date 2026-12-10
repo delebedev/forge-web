@@ -41,9 +41,7 @@
   text-underline-offset: 4px;
   white-space: nowrap;
 }
-.report:hover {
-  color: var(--public-accent);
-}
+.report:hover { color: var(--public-accent); }
 .section {
   display: grid;
   grid-template-columns: 220px 1fr;
