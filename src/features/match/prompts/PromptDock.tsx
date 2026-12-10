@@ -26,11 +26,14 @@ export function PromptDock({
   binding = null,
   cards = [],
   onHover,
+  notice = null,
 }: {
   prompt: PromptView | null
   binding?: PromptBinding | null
   cards?: CardView[]
   onHover?: (card: CardView | null) => void
+  /** Why the last answer did not happen. The status region stays mounted so its text is announced. */
+  notice?: string | null
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const headingId = useId()
@@ -80,6 +83,9 @@ export function PromptDock({
         </h2>
         <p id={instructionId} aria-live="polite">
           {promptInstruction(prompt)}
+        </p>
+        <p className={styles.notice} role="status">
+          {notice}
         </p>
       </div>
 

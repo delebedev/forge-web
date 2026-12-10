@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
-import { UNPAYABLE_COST_NOTICE, actionNoticeFor } from './action-notice'
+import {
+  UNPAYABLE_COST_NOTICE,
+  UNPAYABLE_MANA_CHOICE_NOTICE,
+  actionNoticeFor,
+} from './action-notice'
 import { availableActions, fullGameState } from '../testing/gre-test-frames'
 import type {
   Action,
@@ -17,6 +21,7 @@ const ACTION_PASS = 5
 const ACTION_MANA = 4
 const PERFORM_ACTION_RESP = 15 as const
 const SELECT_TARGETS_RESP = 30 as const
+const CASTING_TIME_OPTIONS_RESP = 46 as const
 
 class FakeSource implements GreFrameSource {
   sink: GreFrameSink | null = null
@@ -85,6 +90,21 @@ test('only an unpaid cost of a chosen action explains a rejection to the player'
   expect(actionNoticeFor(rejection(UNPAYABLE_COST, SELECT_TARGETS_RESP))).toBeNull()
   expect(actionNoticeFor(rejection(REQ_RESP_MISMATCH))).toBeNull()
   expect(actionNoticeFor({ type: ILLEGAL_REQUEST })).toBeNull()
+})
+
+test('refused mana choices ask for another answer', () => {
+  expect(actionNoticeFor(rejection(UNPAYABLE_COST, CASTING_TIME_OPTIONS_RESP))).toBe(
+    UNPAYABLE_MANA_CHOICE_NOTICE,
+  )
+  expect(actionNoticeFor(rejection(REQ_RESP_MISMATCH, CASTING_TIME_OPTIONS_RESP))).toBeNull()
+})
+
+test('refused mana choices show the notice instead of counting an error', async () => {
+  const { store, deliver } = await harness()
+  deliver(rejection(UNPAYABLE_COST, CASTING_TIME_OPTIONS_RESP))
+  expect(store.snapshot().actionNotice).toBe(UNPAYABLE_MANA_CHOICE_NOTICE)
+  expect(store.snapshot().errorCount).toBe(0)
+  expect(store.rejectionCount).toBe(1)
 })
 
 test('a rolled-back cast publishes the notice and keeps it over the same offer', async () => {

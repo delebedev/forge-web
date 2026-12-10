@@ -357,6 +357,15 @@ test('supported prompt chrome keeps protocol identity data-only', () => {
   expect(html).toContain('<label>Filter choices<input')
 })
 
+test('the dock announces why the last answer did not happen', () => {
+  const casting = prompts.find((prompt) => prompt.kind === 'castingOptions')!
+  const notice = "Couldn't pay with those choices."
+  expect(renderToStaticMarkup(<PromptDock prompt={casting} notice={notice} />)).toMatch(
+    new RegExp(`role="status">${notice.replace("'", '&#x27;')}</p>`),
+  )
+  expect(renderToStaticMarkup(<PromptDock prompt={casting} />)).toMatch(/role="status"><\/p>/)
+})
+
 test('waiting generic prompts disable every choice and submit control', () => {
   const kinds = new Set<PromptView['kind']>([
     'assignDamage',

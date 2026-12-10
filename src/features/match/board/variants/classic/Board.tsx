@@ -910,6 +910,7 @@ export function Board({
               ...board.exile,
             ]}
             onHover={onHover}
+            notice={board.actionNotice}
           />
         )}
       </div>

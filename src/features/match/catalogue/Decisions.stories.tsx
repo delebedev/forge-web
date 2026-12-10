@@ -75,7 +75,7 @@ const meta = {
     case: { control: false, table: { disable: true } },
     castingVariant: {
       control: { type: 'inline-radio' },
-      options: ['single mode', 'multiple modes'],
+      options: ['single mode', 'multiple modes', 'refused mana choices'],
     },
     numericInputVariant: {
       control: { type: 'inline-radio' },
@@ -201,7 +201,12 @@ export const Targeting: Story = {
 export const Casting: Story = {
   play: async ({ canvasElement, args, globals }) => {
     const canvas = within(canvasElement)
-    if ((globals['castingVariant'] ?? args.castingVariant) === 'multiple modes') {
+    const variant = globals['castingVariant'] ?? args.castingVariant
+    if (variant === 'refused mana choices') {
+      await expect(canvas.getAllByRole('status').map((status) => status.textContent)).toContain(
+        "Couldn't pay with those choices. Choose another way to pay.",
+      )
+    } else if (variant === 'multiple modes') {
       await expect(
         canvas.getByRole('button', { name: '+ {1} — Destroy target enchantment. Unavailable' }),
       ).toBeDisabled()
@@ -228,6 +233,9 @@ export const Casting: Story = {
     modes: {
       'multiple modes': {
         castingVariant: 'multiple modes',
+      },
+      'refused mana choices': {
+        castingVariant: 'refused mana choices',
       },
     },
     docs: {
