@@ -6,6 +6,34 @@ try {
 } catch {
   // Session storage may be unavailable.
 }
+// The production routes of src/app/routes.ts; a `:param` segment reports as its name.
+const ROUTE_PATTERNS = [
+  '/',
+  '/about',
+  '/roadmap',
+  '/watch',
+  '/watch/:replayId',
+  '/login',
+  '/challenge/:challengeId',
+  '/play/game',
+  '/play/limited',
+  '/play/replay',
+  '/decks/:deckId',
+  '/decks',
+  '/match/:matchId',
+].map((pattern) => pattern.split('/').filter(Boolean))
+
+/** The route pattern a pathname resolves to, matched like the app router; else `/not-found`. */
+window.forgeWebAnalyticsPath = function (pathname) {
+  const parts = pathname.split('/').filter(Boolean)
+  const route = ROUTE_PATTERNS.find(
+    (pattern) =>
+      pattern.length === parts.length &&
+      pattern.every((segment, index) => segment.startsWith(':') || segment === parts[index]),
+  )
+  return route ? '/' + route.join('/') : '/not-found'
+}
+
 // Runs before the external tracker so the first pageview follows the same policy.
 window.forgeWebBeforeAnalytics = function (_type, payload) {
   if (window.location.hostname !== 'forgeweb.app') {
@@ -16,26 +44,7 @@ window.forgeWebBeforeAnalytics = function (_type, payload) {
     if (path === '/dev' || path.startsWith('/dev/')) {
       return false
     }
-    if (path.startsWith('/decks/')) {
-      path = '/decks/:deckId'
-    } else if (path.startsWith('/match/')) {
-      path = '/match/:matchId'
-    } else if (path.startsWith('/challenges/')) {
-      path = '/challenges/:challengeId'
-    } else if (
-      ![
-        '/',
-        '/about',
-        '/login',
-        '/decks',
-        '/challenges',
-        '/play/game',
-        '/play/limited',
-        '/play/replay',
-      ].includes(path)
-    ) {
-      path = '/not-found'
-    }
+    path = window.forgeWebAnalyticsPath(path)
 
     let smoke = false
     try {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import {
   setAnalyticsAccountId,
+  trackDeckImportException,
   trackDeckImportRejected,
   trackDeckImportUnresolved,
   trackDeckPaste,
@@ -84,6 +85,37 @@ describe('deck import rejection analytics', () => {
       unresolved_alchemy_prefix: 1,
     })
     expect(events[0]?.data).not.toHaveProperty('unresolved_other')
+  })
+
+  it('reports an import that threw by its size alone', () => {
+    const events = capture()
+    trackDeckImportException({ inputLength: 64, lineCount: 3 })
+
+    expect(events).toEqual([
+      {
+        name: 'deck-import-rejected',
+        data: expect.objectContaining({
+          stage: 'exception',
+          cause: 'exception',
+          errorCount: 1,
+          inputLength: 64,
+          lineCount: 3,
+        }),
+      },
+    ])
+    expect(Object.keys(events[0]?.data ?? {}).sort()).toEqual(
+      [
+        'cause',
+        'device_id',
+        'errorCount',
+        'inputLength',
+        'lineCount',
+        'release',
+        'rollout',
+        'stage',
+        'traffic',
+      ].sort(),
+    )
   })
 
   it('reports how unresolved names were recovered without naming them', () => {

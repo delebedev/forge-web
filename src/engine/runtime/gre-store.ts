@@ -63,11 +63,9 @@ import {
   type GreFrameSink,
   type GreFrameSource,
 } from './gre-frame-source'
-import { JourneyHealth } from './journey-health'
 import type { GreGameType, GreStartConfig } from './start'
 import type { BoardSnapshot } from './snapshot'
 import type { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
-import { trackJourney } from '@shared/observability/analytics'
 import {
   reportDiagnostic,
   reportGreFailure,
@@ -79,6 +77,8 @@ import {
 } from '@engine/replay/retired-replay-deliveries'
 
 const META_FETCH_DELAY_MS = 50
+/** GRE message types that request a player decision. */
+const DECISION_REQUEST_TYPES = new Set([2, 11, 15, 17, 22, 26, 28, 30, 34, 36, 42, 44, 45, 46])
 
 export type GreAnnotationEvidence = {
   seq: number
@@ -143,7 +143,6 @@ const pageDependencies: GreStoreDependencies = {
 }
 
 export class GreStore {
-  private readonly journey = new JourneyHealth()
   private readonly dependencies: GreStoreDependencies
 
   constructor(dependencies: GreStoreDependencies = pageDependencies) {
@@ -311,7 +310,6 @@ export class GreStore {
   private authToken = ''
   private sourceGeneration = 0
   private subscribers = new Set<() => void>()
-  private disconnectIncidentId = ''
 
   /**
    * The request on screen, and the game state it was asked at.
@@ -609,10 +607,7 @@ export class GreStore {
         if (ready) {
           const publishRecovery = this.connectionClose != null || recovering
           this.connectionClose = null
-          if (recovering) {
-            this.disconnectIncidentId = ''
-            recovering = false
-          }
+          recovering = false
           if (publishRecovery) {
             this.publish()
           }
@@ -632,18 +627,6 @@ export class GreStore {
         }
         const category = this.state.gameOver ? 'completed' : 'terminated'
         this.connectionClose = { category, code: close?.code ?? 0 }
-        if (!this.state.gameOver && !recovering) {
-          this.disconnectIncidentId = crypto.randomUUID()
-          trackJourney('journey-disconnected', {
-            ...(this.analytics.context ?? {}),
-            match_id: this.matchId,
-            disconnect_id: this.disconnectIncidentId,
-            close_category: category,
-            close_code: close?.code ?? 0,
-            connection_status: 'closed',
-          })
-        }
-        this.journey.end(category === 'completed' ? 'success' : 'failure', category)
         this.submittingActionOwner = null
         this.connected = false
         this.status = 'closed'
@@ -665,7 +648,6 @@ export class GreStore {
             this.dependencies.report,
           )
         }
-        this.journey.end('failure', phase)
         this.status =
           phase === 'decode'
             ? 'frame decode error'
@@ -748,7 +730,6 @@ export class GreStore {
 
   disconnect(): void {
     this.events.emit('sessionFinished', this.state.gameOver ? 'completed' : 'left')
-    this.journey.end('cancelled', 'left')
     this.sourceGeneration++
     this.source?.stop()
     this.source = null
@@ -775,7 +756,6 @@ export class GreStore {
     this.wireMatchId = ''
     this.authToken = ''
     this.connectionClose = null
-    this.disconnectIncidentId = ''
     this.resetGameState()
     this.status = 'idle'
     this.connected = false
@@ -839,7 +819,7 @@ export class GreStore {
         this.releaseSubmittingAction(owner)
         return
       }
-      if (this.sendActionBytes(bytes, expectedGeneration)) {
+      if (this.send(bytes, expectedGeneration)) {
         this.events.emit('actionSent', action.actionType ?? 0)
         if (clearsActionNotice(action.actionType ?? 0)) {
           this.actionNotice = null
@@ -849,9 +829,6 @@ export class GreStore {
         this.releaseSubmittingAction(owner)
       }
     } catch (error) {
-      if (this.sourceGeneration === expectedGeneration) {
-        this.journey.finish('action-response', 'failure', 'send')
-      }
       this.releaseSubmittingAction(owner)
       throw error
     }
@@ -983,42 +960,16 @@ export class GreStore {
     if (isCurrent && !isCurrent()) {
       return false
     }
-    const sent = this.sendActionBytes(bytes, generation)
+    const sent = this.send(bytes, generation)
     if (sent) {
       this.actionNotice = null
     }
     return sent
   }
 
-  private sendActionBytes(bytes: Uint8Array, generation: number): boolean {
-    if (generation !== this.sourceGeneration) {
-      return false
-    }
-    this.beginActionJourney()
-    try {
-      const sent = this.send(bytes, generation)
-      if (!sent) {
-        this.journey.finish('action-response', 'failure', 'disconnected')
-      }
-      return sent
-    } catch (error) {
-      this.journey.finish('action-response', 'failure', 'send')
-      throw error
-    }
-  }
-
-  private beginActionJourney(): void {
-    if (!this.source?.canSend || this.spectatorMode) {
-      return
-    }
-    this.journey.begin(
-      'action-response',
-      {
-        ...(this.analytics.context ?? {}),
-        match_id: this.matchId,
-      },
-      this.gameStateId,
-    )
+  /** A message that asks the player for a decision, or a spectator's first state: the board is ready. */
+  private isReadyMessage(type: number): boolean {
+    return DECISION_REQUEST_TYPES.has(type) || (this.spectatorMode && type === 1)
   }
 
   /** One arrival event: fold every message it carried, then publish once. */
@@ -1034,8 +985,7 @@ export class GreStore {
       }
       for (const message of batch.messages) {
         this.applyGreMessage(message)
-        ready =
-          this.journey.message(message.type ?? 0, this.gameStateId, this.spectatorMode) || ready
+        ready = this.isReadyMessage(message.type ?? 0) || ready
       }
       if (batch.messages.length > 0) {
         this.events.emit('framesFolded', batch.messages, ready)

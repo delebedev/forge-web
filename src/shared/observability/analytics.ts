@@ -300,12 +300,9 @@ export function trackEngineUnsupported(detail: {
 export type ChallengeAnalyticsEvent =
   | 'challenge-opened'
   | 'challenge-first-action'
-  | 'challenge-zone-opened'
   | 'challenge-restart'
   | 'challenge-solved'
   | 'challenge-failed'
-  | 'challenge-abandoned'
-  | 'challenge-share-clicked'
 
 const CHALLENGE_PROP_KEYS = new Set(['actionType', 'result'])
 
@@ -533,7 +530,7 @@ export function trackTurnMilestone(
 }
 
 export function trackLogin(props: {
-  method: 'login' | 'signup' | 'email-code'
+  method: 'email-code'
   success: boolean
   reason?: string
 }): void {
@@ -609,6 +606,20 @@ export function trackDeckImportRejected(props: {
     }
   }
   track(EVENTS.DECK_IMPORT_REJECTED, data)
+}
+
+/**
+ * Importing a deck the dialog accepted threw. Carries the paste's size only, never the error
+ * text, which can quote card names.
+ */
+export function trackDeckImportException(props: { inputLength: number; lineCount: number }): void {
+  track(EVENTS.DECK_IMPORT_REJECTED, {
+    stage: 'exception',
+    cause: 'exception',
+    errorCount: 1,
+    inputLength: props.inputLength,
+    lineCount: props.lineCount,
+  })
 }
 
 /**
@@ -726,14 +737,4 @@ export function trackChallengeEvent(props: {
     data['challengeId'] = props.challengeId
   }
   track(props.event, data)
-}
-
-export function trackJourney(
-  event: 'journey-attempt' | 'journey-result' | 'journey-disconnected',
-  props: AnalyticsProps,
-): void {
-  if (props['boundary'] === 'action-response' && event !== 'journey-disconnected') {
-    return
-  }
-  track(event, props)
 }
