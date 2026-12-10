@@ -319,7 +319,7 @@ test('browser AI pays for Arena with three lands and resolves its upkeep', async
   }
 })
 
-test('a cast whose automatic payment fails tells the player why nothing happened', async ({
+test('a cast no source can pay is not offered and leaves the board unchanged', async ({
   page,
 }, info) => {
   test.setTimeout(180_000)
@@ -335,13 +335,12 @@ test('a cast whose automatic payment fails tells the player why nothing happened
     .locator('[data-board]')
     .getByRole('status')
     .filter({ hasText: 'mana sources' })
-  await expect(notice).toHaveCount(0)
+  const before = await page.evaluate(() => window.__greState()!)
+  expect(before.actions.some((action) => action.includes('Savannah Lions'))).toBe(false)
   readyForVideo.add(page)
   await lions.click()
-  await expect(notice).toHaveText(
-    "Couldn't pay that automatically. Tap your mana sources, then try again.",
-  )
   await expect(lions).toBeVisible()
+  await expect(notice).toHaveCount(0)
   const orchard = page.locator(
     '[data-zone="battlefield"][data-owner="self"] [data-card="Exotic Orchard"]',
   )
@@ -350,10 +349,8 @@ test('a cast whose automatic payment fails tells the player why nothing happened
   const state = await page.evaluate(() => window.__greState()!)
   expect(state.diagnostics.errorCount).toBe(0)
   await page.mouse.move(640, 200)
-  await page.screenshot({ path: info.outputPath('unpayable-notice.png'), scale: 'css' })
+  await page.screenshot({ path: info.outputPath('unpayable-not-offered.png'), scale: 'css' })
   if (recordDemos) {
     await page.waitForTimeout(2500)
   }
-  await page.getByRole('button', { name: 'Pass', exact: true }).click()
-  await expect(notice).toHaveCount(0)
 })
