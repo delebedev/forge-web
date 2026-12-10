@@ -2,7 +2,13 @@ import { afterEach, expect, test } from 'bun:test'
 import type { ParseDecklistResponse } from '@shared/api/contracts'
 import { installCardIndexForTest } from './card-index'
 import { testCardIndex } from './card-index-test-fixtures'
-import { formatDecklist, parseDecklist, selectCommanders, validateDecklist } from './parse-decklist'
+import {
+  commandersFromSideboard,
+  formatDecklist,
+  parseDecklist,
+  selectCommanders,
+  validateDecklist,
+} from './parse-decklist'
 
 afterEach(() => installCardIndexForTest(null))
 
@@ -131,5 +137,45 @@ test('two selections preserve ordered commanders and consume exactly one copy fr
   )
   for (const indices of [[], [1, 1], [0, 1, 2], [7]]) {
     expect(() => selectCommanders(deck, indices)).toThrow()
+  }
+})
+
+test('a lone commander-capable sideboard of a 100-card list becomes the command zone', () => {
+  const row = (name: string, quantity: number) => ({
+    grpId: name.length,
+    quantity,
+    card: {
+      grpId: name.length,
+      name,
+      colors: [],
+      manaCost: null,
+      typeLine: null,
+      rarity: null,
+      setCode: null,
+      collectorNumber: null,
+      score: null,
+    },
+  })
+  const leaders = (name: string) => name.startsWith('Krenko') || name.startsWith('Isamaru')
+  const deck = (main: number, sideboard: ReturnType<typeof row>[]) => ({
+    mainboard: [row('Mountain', main)],
+    sideboard,
+    commandZone: [],
+  })
+
+  expect(commandersFromSideboard(deck(99, [row('Krenko, Mob Boss', 1)]), leaders)).toEqual({
+    mainboard: [row('Mountain', 99)],
+    sideboard: [],
+    commandZone: [row('Krenko, Mob Boss', 1)],
+  })
+  const partners = [row('Krenko, Mob Boss', 1), row('Isamaru, Hound of Konda', 1)]
+  expect(commandersFromSideboard(deck(98, partners), leaders).commandZone).toEqual(partners)
+  for (const unchanged of [
+    deck(99, [row('Lightning Bolt', 1)]),
+    deck(60, [row('Krenko, Mob Boss', 1)]),
+    deck(60, [row('Mountain', 40)]),
+    deck(100, []),
+  ]) {
+    expect(commandersFromSideboard(unchanged, leaders)).toBe(unchanged)
   }
 })

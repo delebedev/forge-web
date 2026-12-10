@@ -15,6 +15,9 @@ import { deckBoxFormat, deckBoxGameType } from './deck-box-game'
 import styles from './DeckBox.module.css'
 
 const loadStart = () => import('./deck-box-start')
+type StartModule = Awaited<ReturnType<typeof loadStart>>
+
+const START_LOAD_FAILED = 'Could not start the game. Reload the page and try again.'
 
 const PLACEHOLDER = '4 Lightning Bolt\n4 Monastery Swiftspear\n20 Mountain\n…'
 
@@ -29,8 +32,27 @@ export function DeckBox({ source }: { source: 'home' | 'setup' }) {
   function warm(): void {
     if (!warmed.current) {
       warmed.current = true
-      void loadStart().then((start) => start.warmEngine(new AbortController().signal))
+      void loadStart()
+        .then((start) => start.warmEngine(new AbortController().signal))
+        .catch(() => undefined)
     }
+  }
+
+  /** The start module when it loads and the browser can run a game; otherwise says why not. */
+  async function startModule(): Promise<StartModule | null> {
+    let start: StartModule
+    try {
+      start = await loadStart()
+    } catch {
+      setStartError(START_LOAD_FAILED)
+      return null
+    }
+    const unavailable = start.unavailableMessage()
+    if (unavailable) {
+      setStartError(unavailable)
+      return null
+    }
+    return start
   }
 
   /** Plays a clean list, or asks which game a 100-card list without a commander is. */
@@ -47,10 +69,8 @@ export function DeckBox({ source }: { source: 'home' | 'setup' }) {
       return
     }
     const gameType = chosen ?? (detected === 'choose' ? 'constructed' : detected)
-    const start = await loadStart()
-    const unavailable = start.unavailableMessage()
-    if (unavailable) {
-      setStartError(unavailable)
+    const start = await startModule()
+    if (!start) {
       return
     }
     await check.submit(deckBoxFormat(gameType), (checked) => {
@@ -63,6 +83,10 @@ export function DeckBox({ source }: { source: 'home' | 'setup' }) {
 
   async function playThisDeck(): Promise<void> {
     setStartError(null)
+    // A browser that cannot run the engine cannot check the list either: say so first.
+    if (!(await startModule())) {
+      return
+    }
     const deck = state.deck ?? (await check.check())
     await play(deck, choosingType ? 'commander' : undefined)
   }
@@ -74,8 +98,9 @@ export function DeckBox({ source }: { source: 'home' | 'setup' }) {
 
   async function playReadyMade(): Promise<void> {
     setStartError(null)
-    const result = (await loadStart()).playReadyMadeDeck(source)
-    if (!result.ok) {
+    const start = await startModule()
+    const result = start?.playReadyMadeDeck(source)
+    if (result && !result.ok) {
       setStartError(result.error)
     }
   }

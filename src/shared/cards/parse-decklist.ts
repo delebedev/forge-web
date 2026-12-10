@@ -32,6 +32,31 @@ export function selectCommanders(
   return { ...deck, mainboard, commandZone: commanders }
 }
 
+const COMMANDER_DECK_SIZE = 100
+
+/**
+ * A Commander export without a commander section often lists the commander as its only
+ * sideboard: 99 or 98 main-deck cards and one or two sideboard cards that can lead a deck.
+ * Those become the command zone; any other list is returned unchanged.
+ */
+export function commandersFromSideboard(
+  deck: ParseDecklistResponse,
+  canBeCommander: (name: string) => boolean,
+): ParseDecklistResponse {
+  const count = (rows: DecklistCard[]) => rows.reduce((total, row) => total + row.quantity, 0)
+  const side = count(deck.sideboard)
+  if (
+    deck.commandZone.length ||
+    side < 1 ||
+    side > 2 ||
+    count(deck.mainboard) + side !== COMMANDER_DECK_SIZE ||
+    !deck.sideboard.every((row) => row.quantity === 1 && canBeCommander(row.card.name))
+  ) {
+    return deck
+  }
+  return { ...deck, sideboard: [], commandZone: deck.sideboard }
+}
+
 /** Main-deck rows the card index marks as able to be a commander, with their row index. */
 export function commanderCandidates(
   mainboard: DecklistCard[],
@@ -137,7 +162,10 @@ export async function parseDecklist(
   }
   return missing.length
     ? { ok: false, errors: missing.map((name) => `Card details are unavailable: ${name}`) }
-    : { ok: true, deck }
+    : {
+        ok: true,
+        deck: commandersFromSideboard(deck, (name) => !!index.card(name)?.canBeCommander),
+      }
 }
 
 /** Validates a decklist for a game type with the engine's rules. */

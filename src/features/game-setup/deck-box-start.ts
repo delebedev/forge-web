@@ -39,10 +39,6 @@ export function playPastedDeck(
 
 /** Plays a random ready-made Constructed deck against another. */
 export function playReadyMadeDeck(source: 'home' | 'setup'): DeckBoxStart {
-  const unavailable = unavailableMessage()
-  if (unavailable) {
-    return { ok: false, error: unavailable }
-  }
   trackDeckBoxReadyMade(source)
   return play(readyMadeGame(PRECONSTRUCTED_DECKS, Math.random))
 }

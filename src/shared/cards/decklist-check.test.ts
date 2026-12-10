@@ -220,4 +220,15 @@ describe('decklist check', () => {
     expect(await pending).toBeNull()
     expect(check.getState()).toMatchObject({ deck: null, checking: false, text: '59 Mountain' })
   })
+
+  it('drops the checked deck when the text changes', async () => {
+    indexCards()
+    const check = new DecklistCheck('home', engine())
+    check.setText('20 Mountain')
+    expect(await check.check()).not.toBeNull()
+    expect(check.getState().deck).not.toBeNull()
+
+    check.setText('60 Mountain')
+    expect(check.getState().deck).toBeNull()
+  })
 })

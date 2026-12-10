@@ -192,6 +192,7 @@ test('a player without an account plays a pasted decklist without saving it', as
 })
 
 test('the home deck box fixes a misspelled name and plays the pasted list', async ({ page }) => {
+  const journeyEvents = await captureJourneyEvents(page)
   await page.goto('/?entry=deck-box')
   await expect(page.getByRole('link', { name: 'Play a game', exact: true })).toHaveCount(0)
   await page
@@ -203,6 +204,27 @@ test('the home deck box fixes a misspelled name and plays the pasted list', asyn
   await page.waitForURL(/\/match\/constructed$/, { timeout: 120_000 })
   expect((await savedConfig(page)).seat1Deck).toBe('[Deck]\n4 Lightning Bolt\n56 Mountain')
   await waitForLocalBoard(page)
+  const deckEvents = (await journeyEvents()).filter(({ event }) => event.startsWith('deck-'))
+  expect(deckEvents.map(({ event }) => event)).toEqual([
+    'deck-import-rejected',
+    'deck-import-unresolved',
+    'deck-paste',
+  ])
+  expect(deckEvents.every(({ props }) => props['source'] === 'home')).toBe(true)
+  expect(deckEvents[2]?.props).toMatchObject({ cardCount: 60, suggestionsAccepted: 1 })
+  const remembered = await page.evaluate(() => localStorage.getItem('forge:game:playerDeck'))
+  expect(remembered).toContain('4 Lightning Bolt')
+})
+
+test('the home deck box plays a ready-made deck without a list', async ({ page }) => {
+  const journeyEvents = await captureJourneyEvents(page)
+  await page.goto('/?entry=deck-box')
+  await page.getByRole('button', { name: 'No deck? Play a ready-made one', exact: true }).click()
+  await page.waitForURL(/\/match\/constructed$/, { timeout: 120_000 })
+  await waitForLocalBoard(page)
+  const boxEvents = (await journeyEvents()).filter(({ event }) => event.startsWith('deck-'))
+  expect(boxEvents.map(({ event }) => event)).toEqual(['deck-box-ready-made'])
+  expect(boxEvents[0]?.props['source']).toBe('home')
 })
 
 test('account routes ask for sign-in and return the player there', async ({ page }) => {
