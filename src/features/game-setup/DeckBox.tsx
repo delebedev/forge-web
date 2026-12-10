@@ -140,7 +140,7 @@ export function DeckBox({ source }: { source: 'home' | 'setup' }) {
           <p>This list has 100 cards. Choose its commander to play Commander.</p>
           <CommanderChoice label="Commander" state={state} check={check} />
           <Button variant="secondary" size="compact" disabled={busy} onClick={playAsConstructed}>
-            Play as a 60-card deck
+            Play as Constructed
           </Button>
         </div>
       )}
