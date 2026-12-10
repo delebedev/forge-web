@@ -1,10 +1,10 @@
 # Design Narrative
-# Mechanic: An offered cast whose automatic payment fails returns to the same choices.
+# Mechanic: A cast that no source can pay is not offered.
 # Forcing: Exotic Orchard is the only mana source, and the opponent controls no lands, so it produces no mana.
 # AI behavior: An empty hand and battlefield leave no competing actions.
-# Failure modes: A silent rollback, a cast that resolves, or a notice on an ordinary pass fails the browser assertions.
-# Card roles: Savannah Lions is the offered cast. Exotic Orchard is the source that cannot pay. Library lands prevent decking.
-# Protocol path: Real legal actions, the engine's unpaid-cost rejection and the republished action window.
+# Failure modes: an offered cast, a tapped Orchard or a payment notice fails the browser assertions.
+# Card roles: Savannah Lions is the unpayable cast. Exotic Orchard is the source that cannot pay. Library lands prevent decking.
+# Protocol path: Real legal actions; the offer follows Forge's affordability estimate.
 [metadata]
 Name:Unpayable Orchard cast
 Goal:Win
