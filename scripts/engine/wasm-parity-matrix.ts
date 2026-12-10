@@ -68,13 +68,11 @@ const decks = readdirSync(decksDir)
   .filter((file) => file.endsWith('.txt'))
   .filter((file) => !/^commander\s*$/im.test(readFileSync(path.join(decksDir, file), 'utf8')))
   .sort()
-// Puzzle rows name their file relative to the decks directory, as the fixed matrix does. Puzzles the JVM plays
-// differently from run to run are left out; this list must match UNORDERED_PUZZLES in WasmParity.kt.
-const UNORDERED_PUZZLES = new Set(['room-surgical-suite.pzl'])
+// Puzzle rows name their file relative to the decks directory, as the fixed matrix does.
 const puzzleDirs = ['e2e/fixtures', 'public/challenges', 'leyline/data/puzzles']
 const puzzles = puzzleDirs.flatMap((dir) =>
   readdirSync(dir)
-    .filter((file) => file.endsWith('.pzl') && !UNORDERED_PUZZLES.has(file))
+    .filter((file) => file.endsWith('.pzl'))
     .sort()
     .map((file) => path.relative(decksDir, path.join(dir, file))),
 )

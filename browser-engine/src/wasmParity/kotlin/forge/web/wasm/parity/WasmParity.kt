@@ -83,12 +83,6 @@ const val PUZZLE_START = "puzzle-start"
 private const val PUZZLE_START_SEED = 1
 
 /**
- * Puzzles whose first prompt the JVM itself orders differently from run to run, so no start can match: a Room
- * card's two door casts come from a HashSet (see wasm-parity/games.tsv).
- */
-private val UNORDERED_PUZZLES = setOf("room-surgical-suite.pzl")
-
-/**
  * An AI-vs-AI game at a one-second AI limit, which each side plays on its own: where a decision is cut off depends
  * on the clock, so the frames are not compared. Each side must report an `ai-timeout` and then play on, which
  * shows that the cut-off decision's fallback is a legal answer.
@@ -124,7 +118,7 @@ private fun record(
         puzzleDirs
             .flatMap { dir ->
                 dir
-                    .listFiles { file -> file.extension == "pzl" && file.name !in UNORDERED_PUZZLES }
+                    .listFiles { file -> file.extension == "pzl" }
                     .orEmpty()
                     .sortedBy { it.name }
                     .map { dir to it }

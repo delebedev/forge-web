@@ -297,7 +297,7 @@ which must match answer for answer, and a canary report (Java exceptions as
 the module implements them, card names folded without accents, a decklist
 typed without accents), which must match line for line, and a monitor report
 (a thread blocked on a held `synchronized` monitor enters it once released, with
-an interrupt it received meanwhile still pending), which must match too. The gate also starts every puzzle in `e2e/fixtures`, `public/challenges` and `leyline/data/puzzles`, the ones the browser journeys and the bundled challenges start, and plays each up to its first prompt for seat 1; those frames must match too. `room-surgical-suite.pzl` is left out: the JVM orders its Room's two door casts differently from run to run. The AI limit is
+an interrupt it received meanwhile still pending), which must match too. The gate also starts every puzzle in `e2e/fixtures`, `public/challenges` and `leyline/data/puzzles`, the ones the browser journeys and the bundled challenges start, and plays each up to its first prompt for seat 1; those frames must match too. The AI limit is
 600 s on both sides, far past any decision, and any `ai-timeout` fails the game.
 One `ai-limit` row instead plays an AI-vs-AI game at a 1 s limit on each side
 on its own; each side must report an `ai-timeout` and play 20 more frames. A
@@ -317,7 +317,7 @@ every puzzle. Leaving out `forge.game.keyword.SimpleKeyword` is no control: the 
 still passed, so the module keeps that constructor by another route.
 The module writes Leyline's slf4j warnings to `console.log` and its slf4j
 errors to `console.error` (Forge's tinylog writes both to `console.log`); a warning on `console.error` fails the
-game it arrived in (`puzzle-phyrexian-tower` logs one).
+game it arrived in.
 
 Web CI's `Browser runtime checks` job runs the gate on every full run of
 `main`, and on a pull request once it carries the `ci:extended` label
