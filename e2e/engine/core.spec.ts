@@ -228,7 +228,7 @@ test('a browser without WasmGC is told to update, in Play and in a challenge', a
     path: info.outputPath('unsupported-play.png'),
     mask: [page.locator('img')],
   })
-  expect(await events()).toEqual(['engine-unsupported'])
+  expect(await events()).toEqual(['visit-start', 'engine-unsupported'])
 
   // A challenge opens straight into the match view, which must not start an engine either.
   await page.goto('/challenge/growth-curve-v1')
