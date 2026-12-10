@@ -208,7 +208,7 @@ test('deck library import, editing and selection retain their controls at laptop
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.goto('/play/game', { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption('pick')
+  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
   await page.getByRole('button', { name: 'Choose opponent deck', exact: true }).click()
   const picker = page.getByRole('dialog', { name: 'Choose a Deck' })
   await picker.getByRole('button', { name: 'Forest library renamed 60 cards', exact: true }).click()
@@ -265,7 +265,7 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
     ['Commander', decks[1], decks[0]],
   ] as const) {
     await page.getByRole('button', { name: format, exact: true }).click()
-    await page.getByRole('combobox', { name: 'Opponent', exact: true }).selectOption('pick')
+    await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
     await page.getByRole('button', { name: 'Choose opponent deck', exact: true }).click()
     const picker = page.getByRole('dialog', { name: 'Choose a Deck' })
     const compatibleRow = picker.getByRole('button', { name: new RegExp(`^${compatible.name} `) })
