@@ -191,6 +191,20 @@ test('a player without an account plays a pasted decklist without saving it', as
   await waitForLocalBoard(page)
 })
 
+test('the home deck box fixes a misspelled name and plays the pasted list', async ({ page }) => {
+  await page.goto('/?entry=deck-box')
+  await expect(page.getByRole('link', { name: 'Play a game', exact: true })).toHaveCount(0)
+  await page
+    .getByRole('textbox', { name: 'Paste your deck list', exact: true })
+    .fill('4 Lightnig Bolt\n56 Mountain')
+  await page.getByRole('button', { name: 'Play this deck', exact: true }).click()
+  await expect(page.getByText('Did you mean Lightning Bolt?')).toBeVisible({ timeout: 120_000 })
+  await page.getByRole('button', { name: 'Use Lightning Bolt', exact: true }).click()
+  await page.waitForURL(/\/match\/constructed$/, { timeout: 120_000 })
+  expect((await savedConfig(page)).seat1Deck).toBe('[Deck]\n4 Lightning Bolt\n56 Mountain')
+  await waitForLocalBoard(page)
+})
+
 test('account routes ask for sign-in and return the player there', async ({ page }) => {
   await page.goto('/play/limited?mode=draft')
   await expect(

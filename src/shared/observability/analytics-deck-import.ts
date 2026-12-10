@@ -1,4 +1,7 @@
-/** Pasted-decklist events: a clean paste, a refusal, and how unresolved names were recovered. */
+/**
+ * Pasted-decklist events: a clean paste, a refusal, how unresolved names were recovered,
+ * and the deck box's ready-made game.
+ */
 
 import {
   DECKLIST_REJECTION_CAUSES,
@@ -131,4 +134,9 @@ export function trackDeckImportUnresolved(props: {
     }
   }
   track(EVENTS.DECK_IMPORT_UNRESOLVED, data)
+}
+
+/** The deck box's "No deck?" link started a ready-made game, from home or `/play/game`. */
+export function trackDeckBoxReadyMade(source: 'home' | 'setup'): void {
+  track(EVENTS.DECK_BOX_READY_MADE, { source })
 }

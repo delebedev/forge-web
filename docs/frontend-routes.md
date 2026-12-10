@@ -90,6 +90,14 @@ Single-writer pattern — one store owns each signal.
   → browser worker starts the match → GRE projection → hydrate
 ```
 
+### Deck box
+
+In the `deck-box` first screen (`src/shared/entry-variant.ts`), the home page and
+`/play/game` (for a visitor with no remembered deck, without a replay prefill) show
+`DeckBox`: paste a list, the shared check fixes it in place, then
+`deck-box-start.ts` remembers it as the setup deck and starts it against a random
+ready-made deck of its type. "No deck?" starts a ready-made Constructed game.
+
 ### Development challenge
 ```
 /challenges/:challengeId → read /dev/puzzles/{id}.pzl from the Vite dev server

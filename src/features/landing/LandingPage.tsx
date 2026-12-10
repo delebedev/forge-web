@@ -11,6 +11,8 @@ import { dailyBrowserChallengePath } from '@features/challenges/browser-challeng
 import { productionFeedbackEnabled } from '@shared/feedback'
 import { hasCompletedDailyPuzzle } from '@features/challenges/daily-progress'
 import { trackPlayWithoutAccount } from '@shared/observability/analytics'
+import { entryVariant } from '@shared/entry-variant'
+import { DeckBox } from '@features/game-setup/DeckBox'
 
 /** One public shell keeps the replay mounted through landing, login and About. */
 export function LandingPage({
@@ -33,6 +35,7 @@ export function LandingPage({
   )
   const showingAbout = screen === 'about'
   const dailyComplete = hasCompletedDailyPuzzle()
+  const deckBox = entryVariant() === 'deck-box'
   function follow(event: MouseEvent<HTMLAnchorElement>): void {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return
@@ -122,12 +125,21 @@ export function LandingPage({
           ) : (
             <>
               <h1 id="entry-title">Play Magic in your browser</h1>
-              <p className={styles.description}>
-                Pick a ready-made deck or paste your own. Free, and no account needed.
-              </p>
-              <a className="public-primary" href="/play/game" onClick={follow}>
-                Play a game
-              </a>
+              {deckBox ? (
+                <>
+                  <p className={styles.free}>Free, and no account needed.</p>
+                  <DeckBox source="home" />
+                </>
+              ) : (
+                <>
+                  <p className={styles.description}>
+                    Pick a ready-made deck or paste your own. Free, and no account needed.
+                  </p>
+                  <a className="public-primary" href="/play/game" onClick={follow}>
+                    Play a game
+                  </a>
+                </>
+              )}
             </>
           )}
           <p className={styles.disclaimer}>

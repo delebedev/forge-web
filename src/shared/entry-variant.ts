@@ -5,7 +5,7 @@ import { analyticsTraffic, productionAudience } from './observability/analytics'
 export type EntryVariant = 'deck-box' | 'control'
 
 /** Share of new eligible desktop devices that see the deck box. 100 and 0 stop new draws. */
-export const DECK_BOX_SHARE_PERCENT: 0 | 50 | 100 = 0
+export const DECK_BOX_SHARE_PERCENT: 0 | 50 | 100 = 50
 
 const DRAW_KEY = 'forgeweb:entry-variant'
 const OVERRIDE_KEY = 'forgeweb:entry-variant:override'

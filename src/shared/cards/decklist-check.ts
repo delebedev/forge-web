@@ -98,8 +98,9 @@ export class DecklistCheck {
     this.restart()
   }
 
+  /** New text drops the deck checked from the old text. */
   setText(text: string): void {
-    this.restart({ text })
+    this.restart({ text, deck: null })
   }
 
   setCommander(index: string): void {

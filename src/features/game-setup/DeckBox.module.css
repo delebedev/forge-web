@@ -1,0 +1,15 @@
+.box { display: grid; gap: 12px; max-width: 420px; }
+.field { display: grid; gap: 8px; color: var(--public-text); font: 600 14px var(--public-body); }
+.list { min-height: 132px; max-height: 40vh; font-size: 14px; }
+.choice { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--public-line); border-radius: var(--public-radius); background: var(--public-field); }
+.choice p { margin: 0; color: var(--public-text); font-size: 14px; }
+.choice label { display: grid; gap: 8px; color: var(--public-text); font-size: 13px; }
+.choice button { justify-self: start; }
+.errors { padding: 8px 12px; border: 1px solid rgba(255, 90, 90, 0.25); border-radius: 4px; background: rgba(255, 90, 90, 0.1); }
+.errors p { margin: 0; padding: 2px 0; color: #ff9aa0; font-size: 13px; line-height: 1.5; }
+.readyMade { justify-self: start; padding: 4px 0; border: 0; background: none; color: var(--public-text); font: 600 15px var(--public-body); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.readyMade:hover { color: var(--public-accent); }
+.readyMade:disabled { opacity: 0.5; cursor: default; }
+.readyMade:focus-visible { outline: 2px solid var(--public-text); outline-offset: 4px; }
+.setup { max-width: 1440px; margin: 0 auto; padding: 24px 4% 8px; box-sizing: border-box; }
+.setup h2 { margin: 0 0 14px; font: 400 clamp(26px, 2.2vw, 32px)/1.1 var(--public-display); letter-spacing: -.02em; }
