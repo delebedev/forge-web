@@ -1,0 +1,24 @@
+name: Set up Gradle
+description: >-
+  Set up Gradle with its dependency cache, resolve Maven Central artifacts from
+  Google's Central mirror first (maven-central-mirror.init.gradle), and report a
+  failed dependency download as an error annotation that names the URL and
+  status, which Gradle can print under an unrelated heading such as a
+  configuration cache error.
+inputs:
+  cache-read-only:
+    description: Restore the Gradle cache without saving it.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        cache-read-only: ${{ inputs.cache-read-only }}
+    - name: Route Maven Central through its mirror
+      shell: bash
+      run: |
+        init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+        mkdir -p "$init_dir"
+        cp "$GITHUB_ACTION_PATH/maven-central-mirror.init.gradle" "$init_dir/"
+        echo "::add-matcher::$GITHUB_ACTION_PATH/dependency-download-matcher.json"

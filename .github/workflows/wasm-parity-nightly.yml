@@ -39,7 +39,7 @@ jobs:
       # Leyline's install-forge, which the Forge preparation runs.
       - uses: extractions/setup-just@v2
       # Reads the Gradle cache Web CI's main runs write; never writes it.
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: ./.github/actions/gradle
         with:
           cache-read-only: true
       - uses: oven-sh/setup-bun@v2

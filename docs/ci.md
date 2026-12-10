@@ -330,8 +330,14 @@ Gradle caches task outputs using its tracked input fingerprints. Every browser-e
 tests included, leaves out the libraries the shipped engine never reaches. Configuration
 caching is enabled.
 CI uses the compiler inside the Gradle process and stops Gradle after assembly.
-`gradle/actions/setup-gradle` restores Gradle caches in both Java jobs. Only
-`main` writes them, so a pull request cannot seed the cache that later runs read.
+`.github/actions/gradle` restores Gradle caches in both Java jobs, the Wasm parity
+nightly and publication. Only Web CI on `main` writes them, so a pull request cannot
+seed the cache that later runs read. The same action makes Gradle resolve Maven
+Central artifacts from Google's Central mirror first: Central rate-limits runners
+(HTTP 429), and Gradle fails on that error rather than trying the next repository.
+Central and the Gradle Plugin Portal still serve what the mirror lacks. A failed
+download becomes an error annotation naming the URL and status, since Gradle can
+print it under an unrelated heading such as a configuration cache error.
 Both Java jobs and publication restore the pinned Forge commit's Maven repository
 from the Actions cache. A hit skips Maven, so Forge preparation does not depend on
 Maven Central. A miss installs Forge with up to three attempts and saves the

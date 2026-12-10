@@ -1,0 +1,41 @@
+// Resolves Maven Central artifacts from Google's Central mirror, a separate host, before Maven
+// Central itself. Central rate-limits busy runner addresses (HTTP 429), and Gradle fails the build
+// on such an error instead of trying the next repository; it moves on only when a repository lacks
+// a module. The mirror goes in front of the first Maven Central or Gradle Plugin Portal repository
+// of each repository list, because the portal redirects to Central for the libraries it does not
+// host. Those repositories then serve only what the mirror lacks, and repositories declared before
+// them, such as Leyline's local Forge repository, keep their place.
+def mirrorName = 'GoogleMavenCentralMirror'
+def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def mirrored = ['https://repo.maven.apache.org/maven2', 'https://plugins.gradle.org/m2']
+
+def routeThroughMirror = { RepositoryHandler repositories ->
+    repositories.all { repository ->
+        if (!(repository instanceof MavenArtifactRepository) || repositories.findByName(mirrorName) != null) return
+        def url = repository.url.toString()
+        if (!mirrored.any { url.startsWith(it) }) return
+        def mirror = repositories.maven { MavenArtifactRepository it ->
+            it.name = mirrorName
+            it.url = mirrorUrl
+        }
+        repositories.remove(mirror)
+        repositories.add(repositories.indexOf(repository), mirror)
+    }
+}
+
+beforeSettings { settings ->
+    routeThroughMirror(settings.pluginManagement.repositories)
+    routeThroughMirror(settings.buildscript.repositories)
+    routeThroughMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+// No plugin repository means Gradle's default, the portal; declared, it gets the mirror in front.
+settingsEvaluated { settings ->
+    if (settings.pluginManagement.repositories.isEmpty()) settings.pluginManagement.repositories.gradlePluginPortal()
+}
+
+// Before any build script runs, since a root project can declare its subprojects' repositories.
+allprojects { project ->
+    routeThroughMirror(project.buildscript.repositories)
+    routeThroughMirror(project.repositories)
+}
