@@ -12,7 +12,7 @@ function policy(overrides: Partial<Parameters<typeof shouldLoadSessionReplay>[0]
     hostname: 'forgeweb.app',
     pathname: '/',
     smoke: false,
-    authenticated: false,
+    firstDeviceSession: false,
     sampled: false,
     ...overrides,
   })
@@ -32,29 +32,24 @@ describe('session replay policy', () => {
     expect(sampledForReplay(storage, () => 0.1)).toBe(false)
   })
 
-  it('loads for sampled landings and authenticated deck or play entry', () => {
-    expect(policy()).toBe(false)
-    expect(policy({ sampled: true })).toBe(true)
-    expect(policy({ authenticated: true, pathname: '/' })).toBe(false)
-    for (const pathname of [
-      '/decks',
-      '/decks/deck-1',
-      '/play/game',
-      '/play/limited',
-      '/match/match-1',
-    ]) {
-      expect(policy({ authenticated: true, pathname })).toBe(true)
+  it("records a new browser's first session and a sample of the rest", () => {
+    expect(policy({ firstDeviceSession: true })).toBe(true)
+    expect(policy({ firstDeviceSession: true, pathname: '/play/game' })).toBe(true)
+    // A returning browser outside the sample is not recorded anywhere, signed in or not.
+    for (const pathname of ['/', '/decks', '/decks/deck-1', '/play/game', '/match/match-1']) {
+      expect(policy({ pathname })).toBe(false)
     }
-    expect(policy({ authenticated: true, pathname: '/decks-private' })).toBe(false)
+    expect(policy({ sampled: true })).toBe(true)
+    expect(policy({ sampled: true, pathname: '/play/game' })).toBe(true)
   })
 
-  it('excludes previews, development routes, and operator smoke', () => {
-    expect(policy({ hostname: '127.0.0.1', sampled: true })).toBe(false)
-    expect(policy({ production: false, sampled: true })).toBe(false)
-    expect(policy({ pathname: '/dev/game', sampled: true })).toBe(false)
-    expect(
-      policy({ smoke: true, authenticated: true, pathname: '/play/game', sampled: true }),
-    ).toBe(false)
+  it('excludes previews, development routes, and operator smoke, even for a new browser', () => {
+    for (const eligible of [{ sampled: true }, { firstDeviceSession: true }]) {
+      expect(policy({ hostname: '127.0.0.1', ...eligible })).toBe(false)
+      expect(policy({ production: false, ...eligible })).toBe(false)
+      expect(policy({ pathname: '/dev/game', ...eligible })).toBe(false)
+      expect(policy({ smoke: true, pathname: '/play/game', ...eligible })).toBe(false)
+    }
   })
 
   it('appends the existing recorder once with its website identity', () => {

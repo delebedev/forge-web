@@ -4,7 +4,7 @@ import {
   type DecklistRejectionCause,
 } from '@shared/cards/decklist-rejection'
 import { UNRESOLVED_NAME_KINDS, type UnresolvedNameKind } from '@shared/cards/unresolved-card-names'
-import { deviceId } from '../device-id'
+import { deviceId, deviceIdOrigin } from '../device-id'
 /**
  * Umami custom event tracking.
  * Self-hosted at a.forgeweb.app; script loaded in index.html.
@@ -36,6 +36,9 @@ const EVENTS = {
   WHATS_NEW_CLOSED: 'whats-new-closed',
   DISCORD_CLICK: 'discord-click',
   PLAY_WITHOUT_ACCOUNT: 'play-without-account',
+  VISIT_START: 'visit-start',
+  SETUP_DECK_SELECTED: 'setup-deck-selected',
+  DECK_IMPORT_OPENED: 'deck-import-opened',
 } as const
 
 export type BrowserAnalyticsContext = {
@@ -202,7 +205,9 @@ export function trackBrowserLifecycle(
     | 'auto-retry'
     | 'failed'
     /** A page load found the marker of a match whose page went away mid-game. */
-    | 'lost',
+    | 'lost'
+    /** A match past board-ready and unfinished: its page closed or was hidden; not terminal. */
+    | 'page-exit',
   context: BrowserAnalyticsContext,
   detail: {
     durationMs?: number
@@ -215,6 +220,18 @@ export function trackBrowserLifecycle(
     ageMs?: number
     /** The lost match's engine build is the current release's. */
     sameBuild?: boolean
+    /** `page-exit`: the page closed (`pagehide`) or was hidden (`hidden`). */
+    via?: 'pagehide' | 'hidden'
+    /** `page-exit` and `left`: the match's turn. */
+    turn?: number
+    /** `page-exit` and `left`: the match had sent its first non-pass action. */
+    hadFirstAction?: boolean
+    /** `page-exit` and `left`: a decision is the player's, the AI acts, or a response is unanswered. */
+    waitingOn?: 'player' | 'opponent' | 'engine'
+    /** `page-exit` and `left`: since the last response or board-ready; whole seconds, capped. */
+    idleMs?: number
+    /** `page-exit` and `left`: the prompt family facing the player, `priority`, or `none`. */
+    prompt?: string
     reason?: string
     cold?: boolean
     operation?: BrowserFailureOperation
@@ -265,6 +282,12 @@ export function trackBrowserLifecycle(
     ...(detail.cause ? { cause: detail.cause } : {}),
     ...(detail.ageMs != null ? { age_ms: detail.ageMs } : {}),
     ...(detail.sameBuild != null ? { same_build: detail.sameBuild } : {}),
+    ...(detail.via ? { via: detail.via } : {}),
+    ...(detail.turn != null ? { turn: detail.turn } : {}),
+    ...(detail.hadFirstAction != null ? { had_first_action: detail.hadFirstAction } : {}),
+    ...(detail.waitingOn ? { waiting_on: detail.waitingOn } : {}),
+    ...(detail.idleMs != null ? { idle_ms: detail.idleMs } : {}),
+    ...(detail.prompt ? { prompt: detail.prompt } : {}),
   })
 }
 
@@ -533,6 +556,8 @@ export function trackLogin(props: {
   method: 'email-code'
   success: boolean
   reason?: string
+  /** A successful login created the account. */
+  newAccount?: boolean
 }): void {
   const data: AnalyticsProps = {
     method: props.method,
@@ -540,6 +565,9 @@ export function trackLogin(props: {
   }
   if (props.reason) {
     data['reason'] = props.reason
+  }
+  if (props.newAccount != null) {
+    data['new_account'] = props.newAccount
   }
   track(EVENTS.LOGIN, data)
 }
@@ -720,6 +748,50 @@ export type DiscordPlacement = 'post-game' | 'whats-new' | 'bug-report'
 
 export function trackDiscordClick(placement: DiscordPlacement): void {
   track(EVENTS.DISCORD_CLICK, { placement })
+}
+
+/**
+ * A document loaded: once per page load, not per in-app navigation. `entry_path` is the route
+ * pattern the analytics filter reports for the landing path.
+ */
+export function trackVisitStart(): void {
+  try {
+    const origin = deviceIdOrigin()
+    track(EVENTS.VISIT_START, {
+      new_device: origin.created,
+      device_storage: origin.storage,
+      entry_path: window.forgeWebAnalyticsPath?.(window.location.pathname) ?? '/not-found',
+    })
+  } catch {
+    // Analytics is optional.
+  }
+}
+
+export type SetupDeckSource = 'starter' | 'saved' | 'imported' | 'replay-prefill'
+
+let lastSetupDeck = ''
+
+/**
+ * The player's deck for the next game on `/play/game`. Picking the same saved or starter deck
+ * again sends nothing, but every import is a new pick; the deck's name and list never leave the
+ * page.
+ */
+export function trackSetupDeckSelected(props: {
+  source: SetupDeckSource
+  format: string
+  deckId: string
+}): void {
+  const key = `${props.source}\u0000${props.format}\u0000${props.deckId}`
+  if (key === lastSetupDeck && props.source !== 'imported') {
+    return
+  }
+  lastSetupDeck = key
+  track(EVENTS.SETUP_DECK_SELECTED, { source: props.source, format: props.format })
+}
+
+/** The deck import dialog opened, from game setup or the Decks page. */
+export function trackDeckImportOpened(source: 'setup' | 'decks'): void {
+  track(EVENTS.DECK_IMPORT_OPENED, { source })
 }
 
 /** A visitor on the sign-in screen chose to play without an account. */

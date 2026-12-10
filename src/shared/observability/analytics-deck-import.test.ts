@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import {
   setAnalyticsAccountId,
   trackDeckImportException,
+  trackDeckImportOpened,
   trackDeckImportRejected,
   trackDeckImportUnresolved,
   trackDeckPaste,
+  trackSetupDeckSelected,
 } from './analytics'
 
 let restoreWindow: (() => void) | null = null
@@ -132,5 +134,32 @@ describe('deck import rejection analytics', () => {
     })
     expect(events[1]?.data).toMatchObject({ cardCount: 59, namesLeftOut: 2 })
     expect(events[1]?.data).not.toHaveProperty('suggestionsAccepted')
+  })
+})
+
+describe('game setup deck choice', () => {
+  it('sends where the deck came from and its format, once per pick, without the deck', () => {
+    const events = capture()
+
+    trackSetupDeckSelected({ source: 'saved', format: 'constructed', deckId: 'deck-secret-1' })
+    trackSetupDeckSelected({ source: 'saved', format: 'constructed', deckId: 'deck-secret-1' })
+    trackSetupDeckSelected({ source: 'starter', format: 'commander', deckId: 'starter-1' })
+    trackSetupDeckSelected({ source: 'saved', format: 'constructed', deckId: 'deck-secret-1' })
+    // Two unnamed imports share an id, but each is a new pick.
+    trackSetupDeckSelected({ source: 'imported', format: 'constructed', deckId: 'pasted:x' })
+    trackSetupDeckSelected({ source: 'imported', format: 'constructed', deckId: 'pasted:x' })
+    trackDeckImportOpened('setup')
+    trackDeckImportOpened('decks')
+
+    expect(events.map(({ name, data }) => [name, data?.['source'], data?.['format']])).toEqual([
+      ['setup-deck-selected', 'saved', 'constructed'],
+      ['setup-deck-selected', 'starter', 'commander'],
+      ['setup-deck-selected', 'saved', 'constructed'],
+      ['setup-deck-selected', 'imported', 'constructed'],
+      ['setup-deck-selected', 'imported', 'constructed'],
+      ['deck-import-opened', 'setup', undefined],
+      ['deck-import-opened', 'decks', undefined],
+    ])
+    expect(JSON.stringify(events)).not.toContain('secret')
   })
 })

@@ -21,6 +21,7 @@ function documentPage(): VisibilityPage {
 export class AttemptVisibility {
   private hiddenMs = 0
   private hiddenSince: number | null = null
+  private readonly hiddenListeners = new Set<() => void>()
   private readonly page: VisibilityPage
 
   constructor(page: VisibilityPage = documentPage()) {
@@ -42,10 +43,20 @@ export class AttemptVisibility {
     return { hiddenMs: Math.max(0, Math.round(this.hiddenMs + open)), hidden }
   }
 
+  /** Calls `listener` each time the page becomes hidden, until the returned function runs. */
+  onHidden(listener: () => void): () => void {
+    this.hiddenListeners.add(listener)
+    return () => this.hiddenListeners.delete(listener)
+  }
+
   private changed(): void {
     const now = this.page.now()
     if (this.page.hidden()) {
+      const becameHidden = this.hiddenSince == null
       this.hiddenSince ??= now
+      if (becameHidden) {
+        this.hiddenListeners.forEach((listener) => listener())
+      }
     } else if (this.hiddenSince != null) {
       this.hiddenMs += now - this.hiddenSince
       this.hiddenSince = null

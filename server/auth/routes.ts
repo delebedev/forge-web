@@ -107,6 +107,7 @@ export function authRoutes(auth: WebAuth, operatorToken: string): Routes {
         const login: LoginResponse = {
           playerId: result.player.playerId,
           email: result.player.email,
+          newAccount: result.created,
         }
         return json(login, 200, { 'Set-Cookie': sessionCookie(result.token) })
       },

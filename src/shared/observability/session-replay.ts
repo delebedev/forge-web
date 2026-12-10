@@ -1,13 +1,11 @@
+import { firstDeviceSession } from '../device-id'
 import { analyticsTraffic, type TrafficPage } from './analytics'
 
 const SAMPLE_KEY = 'forgeweb:replay:sampled'
 const RECORDER_ID = 'forgeweb-session-recorder'
 const RECORDER_SRC = 'https://a.forgeweb.app/recorder.js?v=3.3.1'
 const WEBSITE_ID = '6848b600-243c-4cda-aca4-efdd3ea9ec1e'
-const INTENTIONAL_PATHS = ['/play/game', '/play/limited']
-const INTENTIONAL_PATH_PREFIXES = ['/decks/', '/match/']
 
-let authenticated = false
 let requested = false
 
 export function sampledForReplay(
@@ -27,12 +25,16 @@ export function sampledForReplay(
   }
 }
 
+/**
+ * Records a new browser's first session in full and a stable 10% sample of every other session,
+ * signed in or not, outside previews, development routes and operator smoke.
+ */
 export function shouldLoadSessionReplay(input: {
   production: boolean
   hostname: string
   pathname: string
   smoke: boolean
-  authenticated: boolean
+  firstDeviceSession: boolean
   sampled: boolean
 }): boolean {
   if (
@@ -44,11 +46,7 @@ export function shouldLoadSessionReplay(input: {
   ) {
     return false
   }
-  const intentionalPath =
-    INTENTIONAL_PATHS.includes(input.pathname) ||
-    input.pathname === '/decks' ||
-    INTENTIONAL_PATH_PREFIXES.some((path) => input.pathname.startsWith(path))
-  return input.sampled || (input.authenticated && intentionalPath)
+  return input.firstDeviceSession || input.sampled
 }
 
 export function appendSessionReplayScript(target: Document): boolean {
@@ -84,11 +82,12 @@ export function sessionReplayInputs(
     hostname: current.location.hostname,
     pathname: current.location.pathname,
     smoke: analyticsTraffic(current) === 'smoke',
-    authenticated,
+    firstDeviceSession: firstDeviceSession(current.sessionStorage),
     sampled: sampledForReplay(current.sessionStorage),
   }
 }
 
+/** Loads the recorder once per page as soon as the page is eligible; navigation asks again. */
 export function considerSessionReplay(): void {
   if (requested || typeof window === 'undefined' || typeof document === 'undefined') {
     return
@@ -105,11 +104,6 @@ export function considerSessionReplay(): void {
   }
   appendSessionReplayScript(document)
   requested = true
-}
-
-export function setSessionReplayAuthenticated(value: boolean): void {
-  authenticated = value
-  considerSessionReplay()
 }
 
 export function initSessionReplay(): void {

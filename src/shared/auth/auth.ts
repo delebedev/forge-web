@@ -2,7 +2,6 @@ import { AuthViewSchema } from '@contract/wire-schemas'
 import { reactNavigate } from '@shared/router'
 import { setAnalyticsAccountId } from '@shared/observability/analytics'
 import { setReportingUser } from '@shared/observability/reporting'
-import { setSessionReplayAuthenticated } from '@shared/observability/session-replay'
 
 export interface AuthPlayer {
   id: string
@@ -65,7 +64,6 @@ class AuthStore {
     this.ready = true
     setAnalyticsAccountId(player.id)
     setReportingUser(player.id)
-    setSessionReplayAuthenticated(true)
     this.notify()
   }
 
@@ -80,7 +78,6 @@ class AuthStore {
     this.ready = true
     setAnalyticsAccountId(player?.id ?? null)
     setReportingUser(player?.id ?? null)
-    setSessionReplayAuthenticated(player != null)
     this.notify()
   }
 

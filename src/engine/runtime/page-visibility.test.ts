@@ -44,3 +44,17 @@ it('counts a page hidden when measuring began', () => {
   state.now = 300
   expect(visibility.snapshot()).toEqual({ hiddenMs: 300, hidden: true })
 })
+
+it('tells listeners each time the page becomes hidden, until they stop listening', () => {
+  const { set, visibility } = fakePage()
+  let hides = 0
+  const stop = visibility.onHidden(() => (hides += 1))
+  set(true, 1_000)
+  set(true, 1_500)
+  set(false, 2_000)
+  set(true, 3_000)
+  stop()
+  set(false, 4_000)
+  set(true, 5_000)
+  expect(hides).toBe(2)
+})

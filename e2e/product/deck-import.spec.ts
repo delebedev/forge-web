@@ -113,15 +113,16 @@ test('a mistyped card takes its suggestion and an unknown card is left out', asy
   const events = (await analyticsEvents(page)).filter(({ name }) => name.startsWith('deck-'))
   // The panel's rechecks are not new rejections; each recovery is its own event.
   expect(events.map(({ name }) => name)).toEqual([
+    'deck-import-opened',
     'deck-import-rejected',
     'deck-import-unresolved',
     'deck-import-unresolved',
     'deck-paste',
   ])
-  expect(events[0]?.data).toMatchObject({ unresolved_close_match: 1, unresolved_other: 1 })
-  expect(events[1]?.data).toMatchObject({ action: 'suggestion', kind_close_match: 1 })
-  expect(events[2]?.data).toMatchObject({ action: 'without', kind_other: 1 })
-  expect(events[3]?.data).toMatchObject({ suggestionsAccepted: 1, namesLeftOut: 1 })
+  expect(events[1]?.data).toMatchObject({ unresolved_close_match: 1, unresolved_other: 1 })
+  expect(events[2]?.data).toMatchObject({ action: 'suggestion', kind_close_match: 1 })
+  expect(events[3]?.data).toMatchObject({ action: 'without', kind_other: 1 })
+  expect(events[4]?.data).toMatchObject({ suggestionsAccepted: 1, namesLeftOut: 1 })
   // Telemetry never carries card names.
   expect(JSON.stringify(events)).not.toMatch(/Lightn|Real Card/)
 })

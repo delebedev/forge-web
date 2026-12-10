@@ -3,6 +3,8 @@
 import { loginReturnPath } from './login-return'
 import { useEffect, useState, type FormEvent } from 'react'
 import { trackLogin } from '@shared/observability/analytics'
+import { readJson } from '@shared/api/decoding'
+import { LoginResponseSchema } from '@contract/wire-schemas'
 import { authStore } from '@shared/auth/auth'
 import { useRouter } from '@shared/router'
 import { useAuthSnapshot } from '@shared/auth/hooks'
@@ -89,8 +91,14 @@ export function LoginPage({ preview = false }: { preview?: boolean }) {
         setError(verifyLoginMessage(res.status))
         return
       }
+      // Only analytics reads the body; a body it cannot read never blocks the login.
+      const login = await readJson(res, LoginResponseSchema).catch(() => null)
       await authStore.refresh()
-      trackLogin({ method: 'email-code', success: true })
+      trackLogin({
+        method: 'email-code',
+        success: true,
+        ...(login ? { newAccount: login.newAccount } : {}),
+      })
       router.navigate(afterLogin, true)
     } catch {
       trackLogin({ method: 'email-code', success: false, reason: 'network-error' })
