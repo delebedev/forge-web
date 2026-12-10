@@ -107,6 +107,39 @@ test('refused mana choices show the notice instead of counting an error', async 
   expect(store.rejectionCount).toBe(1)
 })
 
+test('the notice stays over the re-asked mana choices until they are answered', async () => {
+  const { store, source, deliver } = await harness()
+  const manaChoices = (msgId: number, gameStateId: number) => ({
+    type: 46,
+    msgId,
+    gameStateId,
+    castingTimeOptionsReq: {
+      castingTimeOptionReq: [
+        { ctoId: 1, castingTimeOptionType: 9, selectManaTypeReq: { manaColors: [3, 6] } },
+        { ctoId: 2, castingTimeOptionType: 9, selectManaTypeReq: { manaColors: [3, 6] } },
+      ],
+    },
+  })
+  const answerBlack = async () => {
+    const bound = store.bindPrompt(store.prompt)
+    if (bound?.kind !== 'castingOptions' || !bound.controls) {
+      throw new Error('Expected casting controls')
+    }
+    for (const option of bound.view.castingOptions) {
+      bound.controls.selectManaType(option, 3)
+    }
+    expect(await bound.controls.submitManaTypes()).toBe(true)
+  }
+  deliver(manaChoices(5, 2))
+  await answerBlack()
+  deliver(rejection(UNPAYABLE_COST, CASTING_TIME_OPTIONS_RESP), manaChoices(6, 2))
+  expect(store.snapshot().prompt?.kind).toBe('castingOptions')
+  expect(store.snapshot().actionNotice).toBe(UNPAYABLE_MANA_CHOICE_NOTICE)
+  await answerBlack()
+  expect(source.sent.length).toBe(2)
+  expect(store.snapshot().actionNotice).toBeNull()
+})
+
 test('a rolled-back cast publishes the notice and keeps it over the same offer', async () => {
   const { store, deliver } = await harness()
   let published: string | null | undefined

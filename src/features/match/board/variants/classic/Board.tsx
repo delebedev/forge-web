@@ -910,7 +910,7 @@ export function Board({
               ...board.exile,
             ]}
             onHover={onHover}
-            notice={board.actionNotice}
+            notice={inputEnabled ? board.actionNotice : null}
           />
         )}
       </div>
