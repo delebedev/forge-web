@@ -12,7 +12,11 @@ import { decksStore } from '@features/decks/decks-store'
 import type { DeckSummary, DeckCard, DeckDetail } from '@shared/api/contracts'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { useAccountScope } from '@features/decks/account-scope'
-import { trackDeckDeleted, trackDeckSaved } from '@shared/observability/analytics'
+import {
+  trackDeckDeleted,
+  trackDeckImportOpened,
+  trackDeckSaved,
+} from '@shared/observability/analytics'
 import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
 import { Button } from '@shared/ui/Button'
 import { DeckList } from './DeckList'
@@ -173,7 +177,14 @@ export function DecksView({
                   <Button variant="secondary" size="compact" onClick={handleNewDeck}>
                     New
                   </Button>
-                  <Button variant="secondary" size="compact" onClick={() => setImportOpen(true)}>
+                  <Button
+                    variant="secondary"
+                    size="compact"
+                    onClick={() => {
+                      setImportOpen(true)
+                      trackDeckImportOpened('decks')
+                    }}
+                  >
                     Import
                   </Button>
                 </div>

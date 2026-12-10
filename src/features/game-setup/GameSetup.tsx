@@ -12,6 +12,11 @@ import { PRECONSTRUCTED_DECKS, COMMANDER_DECKS, pastedDeck } from './preconstruc
 import { deckFitsGameType, pickedDeckPlayable } from './setup-game-start'
 import { partitionByDeckSize } from './deck-size'
 import { useRouter } from '@shared/router'
+import {
+  trackDeckImportOpened,
+  trackSetupDeckSelected,
+  type SetupDeckSource,
+} from '@shared/observability/analytics'
 import styles from './GameSetup.module.css'
 
 export interface GameStartConfig {
@@ -109,8 +114,9 @@ export function GameSetup({
     }
   }
 
-  function choose(deck: DeckDetail) {
+  function choose(deck: DeckDetail, source: SetupDeckSource) {
     formatSelections.current[gameType] = deck
+    trackSetupDeckSelected({ source, format: gameType, deckId: deck.id })
     onChooseDeck(deck)
     setError(null)
     setNotice(null)
@@ -119,7 +125,7 @@ export function GameSetup({
   async function chooseDeckDetail(deckId: string): Promise<void> {
     const deck = await decksStore.fetchDeckDetail(deckId)
     if (deck) {
-      choose(deck)
+      choose(deck, 'saved')
     }
   }
 
@@ -141,7 +147,7 @@ export function GameSetup({
 
   async function importDeck({ name, deck }: ImportedDeck): Promise<void> {
     if (!library.accountId) {
-      choose(pastedDeck(name, deck))
+      choose(pastedDeck(name, deck), 'imported')
       setImportOpen(false)
       setNotice('Ready for this game. Sign in to save decks to your library.')
       return
@@ -152,7 +158,7 @@ export function GameSetup({
     if (!saved) {
       throw new Error('Your account changed. Import this deck again.')
     }
-    choose(saved)
+    choose(saved, 'imported')
     setImportOpen(false)
     setNotice('Imported and saved to your library.')
   }
@@ -270,7 +276,7 @@ export function GameSetup({
                   className={styles.deckTile}
                   aria-label={`${deck.name} ${deck.stats.totalCards} cards`}
                   aria-pressed={playerDeck?.id === deck.id}
-                  onClick={() => choose(deck)}
+                  onClick={() => choose(deck, 'starter')}
                 >
                   <img
                     src={artCropUrl(scryfallUrl(deck.commandZone?.[0] ?? deck.cards[0]!))}
@@ -288,6 +294,7 @@ export function GameSetup({
                 onClick={() => {
                   setError(null)
                   setImportOpen(true)
+                  trackDeckImportOpened('setup')
                 }}
                 aria-label="Import a deck"
               >

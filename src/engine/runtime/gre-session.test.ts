@@ -7,6 +7,7 @@ import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
 import type { GreStore } from './gre-store'
 import { offlineGreStore } from '../testing/offline-match'
 import { LiveMatchMarkers } from './browser-match-marker'
+import { attemptVisibility } from './page-visibility'
 import { fakeOrigin } from '../testing/live-match-origin'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import { fullGameState } from '../testing/gre-test-frames'
@@ -695,6 +696,110 @@ it('ends an unsupported browser attempt as failed, never as a page-exit cancel',
   } finally {
     session.clear()
     lifecycle.mockRestore()
+  }
+})
+
+it('reports a live match whose page closes or hides, capped, and where Leave left it', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  const hiddenListeners: (() => void)[] = []
+  const onHidden = spyOn(attemptVisibility, 'onHidden').mockImplementation((listener) => {
+    hiddenListeners.push(listener)
+    return () => hiddenListeners.splice(hiddenListeners.indexOf(listener), 1)
+  })
+  const hide = () => [...hiddenListeners].forEach((listener) => listener())
+  const session = sessionStore(null)
+  const internal = session as unknown as {
+    browserPhase: string
+    browserTerminalAttemptId: string
+    armBrowserExit(context: analytics.BrowserAnalyticsContext): void
+  }
+  const board = { ready: true, gameOver: false }
+  Object.defineProperties(greStore, {
+    isBrowserBoardReady: { get: () => board.ready, configurable: true },
+    gameOver: { get: () => board.gameOver, configurable: true },
+  })
+  const exitState = spyOn(greStore, 'matchExitState').mockImplementation(() => ({
+    turn: 7,
+    hadFirstAction: true,
+    waitingOn: 'player',
+    idleMs: 42_000,
+    prompt: 'targets',
+  }))
+  const own = (attemptId: string) =>
+    lifecycle.mock.calls
+      .filter(([, context]) => context.attemptId === attemptId)
+      .map(([stage, , detail]) => [stage, detail])
+  const exit = (via: string) => [
+    'page-exit',
+    {
+      via,
+      turn: 7,
+      hadFirstAction: true,
+      waitingOn: 'player',
+      idleMs: 42_000,
+      prompt: 'targets',
+      hiddenMs: expect.any(Number),
+      hidden: false,
+    },
+  ]
+  try {
+    session.startBrowser(
+      { gameType: 'constructed', seat1Deck: '60 Forest', seat2Deck: '60 Mountain', seed: 42 },
+      false,
+    )
+    const context = { ...session.config! } as unknown as analytics.BrowserAnalyticsContext
+    // Hiding before the board is ready is not a page exit.
+    board.ready = false
+    hide()
+    board.ready = true
+    internal.browserPhase = 'active'
+    // Switching tabs over and over stops at five `hidden` events for the match.
+    for (let n = 0; n < 7; n += 1) {
+      hide()
+    }
+    // The close still reports; a page restored from the back/forward cache and re-armed
+    // reports pagehide only once.
+    globalThis.dispatchEvent(new Event('pagehide'))
+    internal.armBrowserExit(context)
+    globalThis.dispatchEvent(new Event('pagehide'))
+
+    expect(own(context.attemptId)).toEqual([
+      ['attempt', expect.anything()],
+      ...Array.from({ length: 5 }, () => exit('hidden')),
+      exit('pagehide'),
+    ])
+    // Not terminal: the player can come back, or a reload recovers the match and ends it.
+    expect(internal.browserTerminalAttemptId).not.toBe(context.attemptId)
+
+    // Leaving afterwards ends the match, with where it stood.
+    await session.leave()
+    expect(own(context.attemptId).at(-1)).toEqual([
+      'left',
+      { turn: 7, hadFirstAction: true, waitingOn: 'player', idleMs: 42_000, prompt: 'targets' },
+    ])
+
+    // A finished match sends nothing.
+    session.startBrowser(
+      { gameType: 'constructed', seat1Deck: '60 Forest', seat2Deck: '60 Mountain', seed: 43 },
+      false,
+    )
+    const finished = session.config!.attemptId!
+    internal.browserPhase = 'active'
+    board.gameOver = true
+    hide()
+    globalThis.dispatchEvent(new Event('pagehide'))
+    expect(own(finished).map(([stage]) => stage)).toEqual(['attempt'])
+  } finally {
+    for (const key of ['isBrowserBoardReady', 'gameOver']) {
+      Reflect.deleteProperty(greStore, key)
+    }
+    session.clear()
+    expect(hiddenListeners).toEqual([])
+    exitState.mockRestore()
+    onHidden.mockRestore()
+    lifecycle.mockRestore()
+    navigate.mockRestore()
   }
 })
 

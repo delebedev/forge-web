@@ -48,6 +48,11 @@ describe('product HTTP surface', () => {
       email: 'player@example.test',
       code: '123456',
     })
+    expect(await verified.clone().json()).toEqual({
+      playerId: expect.any(String),
+      email: 'player@example.test',
+      newAccount: true,
+    })
     const cookie = verified.headers.get('Set-Cookie')!
     expect(cookie).toMatch(
       /^web_session=[A-Za-z0-9_-]{43}; Max-Age=2592000; Path=\/; HttpOnly; SameSite=Lax; \$x-enc=URI_ENCODING$/,

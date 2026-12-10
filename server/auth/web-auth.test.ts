@@ -31,6 +31,7 @@ describe('WebAuth', () => {
     if (result.kind !== 'success') {
       throw new Error(result.kind)
     }
+    expect(result.created).toBe(true)
     expect(result.token).toMatch(/^[A-Za-z0-9_-]{43}$/)
     expect(
       db.query('SELECT token_hash, idle_expires_at, absolute_expires_at FROM web_sessions').get(),
@@ -70,6 +71,8 @@ describe('WebAuth', () => {
     if (next.kind !== 'success') {
       throw new Error(next.kind)
     }
+    // The second login finds the account the first one created.
+    expect(next.created).toBe(false)
     now += 31 * DAY_MS
     expect(auth.validate(next.token)).toBeNull()
     now -= 31 * DAY_MS

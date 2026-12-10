@@ -7,6 +7,7 @@ import {
   trackGameRecovery,
   trackEngineRuntimeSelected,
   trackEngineUnsupported,
+  trackLogin,
 } from './analytics'
 import { telemetry, UmamiTelemetrySink, type TelemetrySink } from './telemetry'
 
@@ -204,6 +205,52 @@ test('browser lifecycle joins attempt, match, account, format, and build identit
         stage: 'match-started',
         duration_ms: 3210,
         cold: true,
+      }),
+    },
+  ])
+})
+
+test('a successful login says whether it created the account', () => {
+  const { events } = captureAnalytics()
+
+  trackLogin({ method: 'email-code', success: true, newAccount: true })
+  trackLogin({ method: 'email-code', success: false, reason: 'invalid-code' })
+
+  expect(events.map(({ data }) => data?.['new_account'])).toEqual([true, undefined])
+})
+
+test('a page exit carries how it left and where the match stood, tagged like every event', () => {
+  const { events } = captureAnalytics(true)
+
+  trackBrowserLifecycle(
+    'page-exit',
+    { execution: 'browser', attemptId: 'attempt-1', matchId: 'browser-1', gameType: 'constructed' },
+    {
+      via: 'hidden',
+      turn: 4,
+      hadFirstAction: false,
+      waitingOn: 'engine',
+      idleMs: 30_000,
+      hiddenMs: 120,
+      hidden: true,
+    },
+  )
+
+  expect(events).toEqual([
+    {
+      name: 'browser-lifecycle',
+      data: expect.objectContaining({
+        traffic: 'smoke',
+        attempt_id: 'attempt-1',
+        match_id: 'browser-1',
+        stage: 'page-exit',
+        via: 'hidden',
+        turn: 4,
+        had_first_action: false,
+        waiting_on: 'engine',
+        idle_ms: 30_000,
+        hidden_ms: 120,
+        hidden: true,
       }),
     },
   ])

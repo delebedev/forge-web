@@ -46,8 +46,10 @@ describe('auth', () => {
       ),
     ).toEqual({ playerId: login.playerId, guest: false })
 
+    expect(login.newAccount).toBe(true)
     const again = await signIn('parity.player@example.com')
     expect(again.playerId).toBe(login.playerId)
+    expect(again.newAccount).toBe(false)
     expect(again.token).not.toBe(login.token)
 
     const logout = await api('/api/auth/logout', { method: 'POST', session: login.token })

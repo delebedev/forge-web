@@ -18,6 +18,8 @@ export type VerifyLoginCodeRequest = z.infer<typeof VerifyLoginCodeRequestInputS
 export const LoginResponseSchema = z.object({
   playerId: z.string(),
   email: z.string(),
+  /** This login created the account. */
+  newAccount: z.boolean(),
 })
 export type LoginResponse = z.infer<typeof LoginResponseSchema>
 

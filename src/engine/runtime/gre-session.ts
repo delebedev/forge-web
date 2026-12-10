@@ -34,6 +34,9 @@ import { browserFailureDetails } from '@shared/observability/browser-failure-det
 import { authStore } from '@shared/auth/auth'
 import type { GreGameType, GreStartConfig } from './start'
 
+/** At most this many `hidden` page exits per match, so switching tabs cannot flood analytics. */
+const HIDDEN_EXITS_PER_MATCH = 5
+
 /** React reads this store through `snapshot()`/`subscribe()`. */
 export interface GreSessionSnapshot {
   config: GreStartConfig | null
@@ -148,6 +151,9 @@ export class GreSessionStore {
   /** The attempt whose match the store last connected, and so whose replay journal exists. */
   private streamedAttemptId = ''
   private browserExitHandler: (() => void) | null = null
+  private stopHiddenExit: (() => void) | null = null
+  /** `page-exit` events this page sent for its latest match: capped `hidden`, one `pagehide`. */
+  private pageExits = { matchId: '', hidden: 0, pagehide: false }
   private browserRecovery: TranscriptBundle | null = null
   private browserRecoveryController: AbortController | null = null
   private browserRecoveryAttempted = false
@@ -779,7 +785,13 @@ export class GreSessionStore {
         if (this.browserPhase === 'preparing' || this.browserPhase === 'recovering') {
           this.trackBrowserCancellation(context, 'leave')
         } else if (this.markBrowserTerminal(context)) {
-          trackBrowserLifecycle('left', context)
+          trackBrowserLifecycle(
+            'left',
+            context,
+            this.store.isBrowserBoardReady && !this.store.gameOver
+              ? this.store.matchExitState()
+              : {},
+          )
         }
       }
       this.store.disconnect()
@@ -1006,15 +1018,56 @@ export class GreSessionStore {
   private armBrowserExit(context: BrowserAnalyticsContext): void {
     this.disarmBrowserExit()
     const handler = () => {
-      if (
-        this.config?.attemptId === context.attemptId &&
-        (this.browserPhase !== 'active' || !this.store.isBrowserBoardReady)
-      ) {
+      if (this.config?.attemptId !== context.attemptId) {
+        return
+      }
+      if (this.browserPhase !== 'active' || !this.store.isBrowserBoardReady) {
         this.trackBrowserCancellation(context, 'page-exit')
+      } else {
+        this.trackPageExit(context, 'pagehide')
       }
     }
     this.browserExitHandler = handler
     globalThis.addEventListener?.('pagehide', handler, { once: true })
+    // A phone can kill a backgrounded tab without `pagehide`; hiding is the last word it gets.
+    this.stopHiddenExit = attemptVisibility.onHidden(() => {
+      if (
+        this.config?.attemptId === context.attemptId &&
+        this.browserPhase === 'active' &&
+        this.store.isBrowserBoardReady
+      ) {
+        this.trackPageExit(context, 'hidden')
+      }
+    })
+  }
+
+  /**
+   * A live match's page closes or hides. Not terminal: the player can return, a reload can
+   * recover the match, and the next load reports `lost`.
+   */
+  private trackPageExit(context: BrowserAnalyticsContext, via: 'pagehide' | 'hidden'): void {
+    if (this.store.gameOver) {
+      return
+    }
+    if (this.pageExits.matchId !== context.matchId) {
+      this.pageExits = { matchId: context.matchId, hidden: 0, pagehide: false }
+    }
+    // The close is the last word, so tab switching never uses up its event.
+    if (
+      via === 'pagehide' ? this.pageExits.pagehide : this.pageExits.hidden >= HIDDEN_EXITS_PER_MATCH
+    ) {
+      return
+    }
+    if (via === 'pagehide') {
+      this.pageExits.pagehide = true
+    } else {
+      this.pageExits.hidden += 1
+    }
+    trackBrowserLifecycle('page-exit', context, {
+      via,
+      ...this.store.matchExitState(),
+      ...attemptVisibility.snapshot(),
+    })
   }
 
   private disarmBrowserExit(): void {
@@ -1022,6 +1075,8 @@ export class GreSessionStore {
       globalThis.removeEventListener?.('pagehide', this.browserExitHandler)
       this.browserExitHandler = null
     }
+    this.stopHiddenExit?.()
+    this.stopHiddenExit = null
   }
 
   private markBrowserTerminal(context: BrowserAnalyticsContext): boolean {

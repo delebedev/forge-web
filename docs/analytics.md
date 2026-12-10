@@ -15,13 +15,16 @@ same production-host filter and URL normalization as pageviews and custom
 events. Operator smoke sessions do not emit performance payloads because Umami
 3.3.1 does not persist their `tag` or `data` fields.
 
-Session replay and heatmaps use Umami's recorder for a stable 10% browser-session
-sample on public entry pages and for authenticated players who enter deck or
-play routes. Restored accounts and supported guest players follow the same
+Session replay and heatmaps use Umami's recorder for every new browser's first
+session in full, and for a stable 10% sample of all other browser sessions. A
+session is a new browser's first when one of its pages created the device id
+(the same fact `visit-start` reports as `new_device`); session storage keeps
+that answer and the sample decision across reloads and navigation within the
+session. Signed-in players, restored accounts and guests follow the same
 policy. Local previews, development routes, and operator smoke tabs remain
 excluded. Conditional loading delays recorder-backed heatmaps until the browser
 becomes eligible; the ordinary Umami tracker and Core Web Vitals still load at
-page start. Umami's server-side five-minute duration cap, masking limits, and
+page start. Umami's server-side 20-minute duration cap, masking limits, and
 native replay sample rate still apply after loading. Inputs remain masked and
 authentication tokens remain in HttpOnly cookies. Replays may contain exact SPA
 URLs, deck names, card lists, and DOM attributes; these are accepted product
@@ -119,13 +122,13 @@ rejection; the recovery itself is the `deck-import-unresolved` event. The
 
 | Event                                                                                                     | Event-specific properties                                                                                                                                                                                                                                                                                                   |
 | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `login`                                                                                                   | `method` (`email-code`), `success`, optional bounded `reason`                                                                                                                                                                                                                                                               |
+| `login`                                                                                                   | `method` (`email-code`), `success`, optional bounded `reason`, `new_account` on success when the response says whether the login created the account                                                                                                                                                                        |
 | `game-start`                                                                                              | `mode`, `gameType`, `match_id`, optional `format`, `deck_id`, `auto_retry`                                                                                                                                                                                                                                                  |
 | `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`, `lossReason`; browser games also `hidden_ms`, `hidden`                                                                                                                                                                                                                       |
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                                                                                                  |
 | `turn-milestone`                                                                                          | start fields, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                                                                                                |
 | `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`, `reason` on a failed replay                                                                                                                                   |
-| `browser-lifecycle`                                                                                       | Browser context and bounded `stage`: `attempt`, `worker-online`, `initializing`, `runtime-ready`, `engine-ready`, `catalog-ready`, `match-started`, `board-ready`, `busy-wait`, `cancelled`, `left`, `retry`, `auto-retry`, `failed` or `lost`; stage fields below                                                          |
+| `browser-lifecycle`                                                                                       | Browser context and bounded `stage`: `attempt`, `worker-online`, `initializing`, `runtime-ready`, `engine-ready`, `catalog-ready`, `match-started`, `board-ready`, `busy-wait`, `cancelled`, `left`, `retry`, `auto-retry`, `failed`, `lost` or `page-exit`; stage fields below                                             |
 | `engine-runtime-selected`                                                                                 | `engine_runtime`, `device_class`, browser context when a game is starting                                                                                                                                                                                                                                                   |
 | `engine-unsupported`                                                                                      | `capability` (the first missing browser feature), `device_class`                                                                                                                                                                                                                                                            |
 | `deck-paste`                                                                                              | `cardCount`, `inputLength`, `lineCount`, optional `suggestionsAccepted` and `namesLeftOut` counts from unresolved-name recovery                                                                                                                                                                                             |
@@ -139,6 +142,9 @@ rejection; the recovery itself is the `deck-import-unresolved` event. The
 | `whats-new-closed`                                                                                        | `source` (`landing`, `header`, or `auto`), `latest_date` from that opening                                                                                                                                                                                                                                                  |
 | `discord-click`                                                                                           | `placement` (`post-game`, `whats-new`, or `bug-report`)                                                                                                                                                                                                                                                                     |
 | `play-without-account`                                                                                    | `source` (`login`)                                                                                                                                                                                                                                                                                                          |
+| `visit-start`                                                                                             | `new_device` (this load created the device id), `device_storage` (`persistent` or `memory` when localStorage is unavailable), `entry_path` (the landing route pattern, normalised like pageviews); once per document load                                                                                                   |
+| `setup-deck-selected`                                                                                     | `source` (`starter`, `saved`, `imported`, or `replay-prefill`), `format` (`commander` or `constructed`); the player's deck on `/play/game`, not sent again for the same pick                                                                                                                                                |
+| `deck-import-opened`                                                                                      | `source` (`setup` or `decks`)                                                                                                                                                                                                                                                                                               |
 | `challenge-opened`, `challenge-restart`, `challenge-first-action`, `challenge-solved`, `challenge-failed` | Bounded `challengeId`; first action includes numeric `actionType`, terminal events include `result`                                                                                                                                                                                                                         |
 
 Generated puzzle UUIDs use the `generated` challenge ID in these events; the
@@ -149,7 +155,7 @@ Browser-local lifecycle events use the ordinary `game-*` names with
 `attempt_id` and `match_id`, `frontend_build`, `engine_build`, game type,
 format, and seed. Its bounded stages are `attempt`, `worker-online`, `initializing`,
 `runtime-ready`, `engine-ready`, `catalog-ready`, `match-started`,
-`board-ready`, `busy-wait`, `cancelled`, `left`, `retry`, `auto-retry`, `failed`, and `lost`.
+`board-ready`, `busy-wait`, `cancelled`, `left`, `retry`, `auto-retry`, `failed`, `lost`, and `page-exit`.
 `busy-wait` carries `duration_ms`, the time from a long engine step's first busy
 mark to its frame, while the marks kept the game's deadlines open (sent for 15 s
 or more). Failures carry a
@@ -256,6 +262,38 @@ later end with its own terminal event; count a match once by `match_id`.
 Liveness uses no Web Lock: a held lock keeps Chrome from freezing a hidden tab.
 A start interrupted before its board is ready ends with `cancelled` instead.
 
+`page-exit` is sent while the match is past `board-ready` and has not completed,
+been left or failed, when its page closes (`via=pagehide`) or becomes hidden
+(`via=hidden`). A phone can kill a backgrounded tab without `pagehide`, so hiding
+is the last signal such a page sends. It carries `hidden_ms`, `hidden` and the
+match-exit fields below. A page sends at most five `hidden` and one
+`pagehide` per match; tab switching never uses up the `pagehide`. It is not terminal: the player can come back, a reload can recover the
+match, and the next page load still reports it `lost`. The tracker sends with
+`keepalive`, so the request outlives the page.
+
+`left` after `board-ready`, and `page-exit`, carry the same match-exit fields, so
+pressing Leave and closing the tab compare directly:
+
+- `turn`, and `had_first_action` (the match sent its first non-pass action).
+- `waiting_on`: `engine` when the page's last response has no frames back yet,
+  `player` when a decision or priority is with the player, and `opponent`
+  otherwise, while the AI acts.
+- `idle_ms`: time since the page last sent a response (or since `board-ready`),
+  in whole seconds, capped at one hour.
+- `prompt`: with `waiting_on=player`, the view kind of the prompt family
+  ([ADR-006](adr/006-family-owned-prompt-controls.md)) facing the player:
+  `mulligan`, `attackers`, `blockers`, `assignDamage`, `payCosts`, `targets`,
+  `selectN`, `castingOptions`, `cardNameInput`, `numericInput`, `search`,
+  `group`, `order`, `distribution`, `replacement`, `optionalAction` or
+  `unsupported`; `priority` for plain priority with no prompt; `none` when the
+  player is not the one deciding. Never prompt text, card names or amounts.
+
+Read a match whose last event is `page-exit` with nothing after it as abandoned:
+`via=pagehide` means the tab closed or navigated away; `via=hidden` means the
+page was backgrounded and never came back. A match that ends with neither and
+no terminal event stopped without warning: a crash, a tab killed while visible,
+or a blocked tracker. Closing a tab usually sends `hidden` and then `pagehide`.
+
 Same-tab recovery starts a fresh attempt with `retry` and `reason=recovery`,
 then reports the ordinary startup, match-started and board-ready stages.
 Cancelling recovery reports `cancelled`; the failed attempt keeps its own terminal event.
@@ -283,28 +321,31 @@ The event names below are the contract for comparing dashboards across client
 revisions. A removed event has no live caller and must not be interpreted as a
 zero count in the current release.
 
-| Historical event                    | Disposition                      | Current caller                                                                          | Product question                                         |
-| ----------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `deck-paste`                        | Keep                             | `DeckImportDialog` after a valid parse                                                  | Does pasted-deck import reach a usable deck?             |
-| `deck-import-rejected`              | New                              | `DeckImportDialog` when parsing, the dialog's deck checks, or validation refuse a paste | Why does pasted-deck import fail?                        |
-| `deck-import-unresolved`            | New                              | `DeckImportDialog` when the player accepts a suggestion or leaves unresolved names out  | Which unresolved names do players recover, and how?      |
-| `format-select`                     | Remove                           | Format remains on `game-start` and `deck-saved`                                         | Which formats produce saved decks and launched games?    |
-| `game-start`                        | Keep                             | `GameAnalytics.gameStarted` after match creation                                        | Which player matches launch?                             |
-| `game-start-failed`                 | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                         | Why does local startup fail?                             |
-| `engine-runtime-selected`           | New                              | `BrowserEngine` per new worker, reported by `greSession`, limited and puzzle validation | Which device class starts each worker?                   |
-| `engine-unsupported`                | New                              | `GameSetupRoute`, `GrePlay` or an engine start when the browser cannot run the engine   | How many players need a newer browser?                   |
-| `game-complete`                     | Keep                             | `GameAnalytics.gameEnded` on terminal state                                             | Which player matches finish, and how?                    |
-| `game-concede`, `game-left`         | Remove                           | Local lifecycle reports explicit leave                                                  | Where do players leave active matches?                   |
-| `prompt-response`                   | Replace with `game-first-action` | `GameAnalytics.actionSent` after the first sent non-pass action                         | Does a player progress from connection to actual play?   |
-| `turn-milestone`                    | Keep, bounded                    | `GameAnalytics.turnReached` at turns 1, 5, 10, and 20                                   | How deep do unfinished player matches progress?          |
-| `login`                             | Keep                             | `LoginPage` after code verification                                                     | Does passwordless login succeed, and why does it fail?   |
-| `challenge-opened`                  | Restore for browser links        | `BrowserChallenge` on opening a curated link                                            | Which challenge attempts open?                           |
-| `challenge-first-action`            | Restore for browser links        | `GameAnalytics.actionSent` after the first non-pass action                              | Which opened challenges reach interaction?               |
-| `challenge-stack-opened`            | Remove                           | The duplicate challenge action seam was removed                                         | Which challenge attempts exercise the stack interaction? |
-| `spectator-start`                   | Remove                           | Public watch reads saved games                                                          | Historical live spectator launches                       |
-| `spectator-complete`                | Remove                           | Public watch reads saved games                                                          | Historical live spectator outcomes                       |
-| `journey-attempt`, `journey-result` | Remove                           | Startup and readiness use `browser-lifecycle`                                           | Historical launch, reconnect and action-response timings |
-| `journey-disconnected`              | Remove                           | A browser match ends through `failed`, `left` or `game-complete`                        | Historical unexpected connection losses                  |
+| Historical event                    | Disposition                      | Current caller                                                                          | Product question                                               |
+| ----------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `deck-paste`                        | Keep                             | `DeckImportDialog` after a valid parse                                                  | Does pasted-deck import reach a usable deck?                   |
+| `deck-import-rejected`              | New                              | `DeckImportDialog` when parsing, the dialog's deck checks, or validation refuse a paste | Why does pasted-deck import fail?                              |
+| `deck-import-unresolved`            | New                              | `DeckImportDialog` when the player accepts a suggestion or leaves unresolved names out  | Which unresolved names do players recover, and how?            |
+| `format-select`                     | Remove                           | Format remains on `game-start` and `deck-saved`                                         | Which formats produce saved decks and launched games?          |
+| `game-start`                        | Keep                             | `GameAnalytics.gameStarted` after match creation                                        | Which player matches launch?                                   |
+| `game-start-failed`                 | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                         | Why does local startup fail?                                   |
+| `engine-runtime-selected`           | New                              | `BrowserEngine` per new worker, reported by `greSession`, limited and puzzle validation | Which device class starts each worker?                         |
+| `engine-unsupported`                | New                              | `GameSetupRoute`, `GrePlay` or an engine start when the browser cannot run the engine   | How many players need a newer browser?                         |
+| `game-complete`                     | Keep                             | `GameAnalytics.gameEnded` on terminal state                                             | Which player matches finish, and how?                          |
+| `game-concede`, `game-left`         | Remove                           | Local lifecycle reports explicit leave                                                  | Where do players leave active matches?                         |
+| `prompt-response`                   | Replace with `game-first-action` | `GameAnalytics.actionSent` after the first sent non-pass action                         | Does a player progress from connection to actual play?         |
+| `turn-milestone`                    | Keep, bounded                    | `GameAnalytics.turnReached` at turns 1, 5, 10, and 20                                   | How deep do unfinished player matches progress?                |
+| `login`                             | Keep                             | `LoginPage` after code verification                                                     | Does passwordless login succeed, and why does it fail?         |
+| `challenge-opened`                  | Restore for browser links        | `BrowserChallenge` on opening a curated link                                            | Which challenge attempts open?                                 |
+| `challenge-first-action`            | Restore for browser links        | `GameAnalytics.actionSent` after the first non-pass action                              | Which opened challenges reach interaction?                     |
+| `challenge-stack-opened`            | Remove                           | The duplicate challenge action seam was removed                                         | Which challenge attempts exercise the stack interaction?       |
+| `spectator-start`                   | Remove                           | Public watch reads saved games                                                          | Historical live spectator launches                             |
+| `spectator-complete`                | Remove                           | Public watch reads saved games                                                          | Historical live spectator outcomes                             |
+| `visit-start`                       | New                              | `main.ts` once per document load                                                        | How many visits come from new devices, and where do they land? |
+| `setup-deck-selected`               | New                              | `GameSetup` on a deck pick, `GameSetupRoute` for a replay's prefilled deck              | Which deck sources do players start from?                      |
+| `deck-import-opened`                | New                              | The import buttons in `GameSetup` and `DecksView`                                       | How often is deck import opened, and from where?               |
+| `journey-attempt`, `journey-result` | Remove                           | Startup and readiness use `browser-lifecycle`                                           | Historical launch, reconnect and action-response timings       |
+| `journey-disconnected`              | Remove                           | A browser match ends through `failed`, `left` or `game-complete`                        | Historical unexpected connection losses                        |
 
 `game-first-action` excludes pass-priority actions, spectators, and puzzles.
 Turn milestones exclude spectators and puzzles, emit once per current match, and

@@ -43,7 +43,7 @@ export interface AuthRateLimitConfig {
 
 export type StartLoginResult = 'sent' | 'cooldown' | 'rate_limited' | 'email_send_failed'
 export type VerifyLoginResult =
-  | { kind: 'success'; token: string; player: WebPlayer }
+  | { kind: 'success'; token: string; player: WebPlayer; created: boolean }
   | { kind: 'invalid_or_expired' | 'too_many_attempts' | 'rate_limited' }
 
 const IP_LIMIT = 20
@@ -189,7 +189,7 @@ export class WebAuth {
     if (consumed !== 'accepted') {
       return { kind: consumed }
     }
-    const player = this.findOrCreatePlayer(normalized)
+    const { player, created } = this.findOrCreatePlayer(normalized)
     const token = randomBytes(32).toString('base64url')
     const now = this.now()
     this.db
@@ -209,7 +209,7 @@ export class WebAuth {
         this.hash(`opaque:${ip}`),
         userAgent?.slice(0, 512) ?? null,
       )
-    return { kind: 'success', token, player }
+    return { kind: 'success', token, player, created }
   }
 
   /** The session's player; each use slides the idle expiry, capped by the absolute expiry. */
@@ -264,20 +264,20 @@ export class WebAuth {
       .run(javaInstant(this.now()), this.hash(`session:${token}`))
   }
 
-  private findOrCreatePlayer(email: string): WebPlayer {
+  private findOrCreatePlayer(email: string): { player: WebPlayer; created: boolean } {
     return writeTransaction(this.db, () => {
       const existing = this.db
         .query('SELECT player_id, email FROM web_players WHERE email = ?')
         .get(email) as { player_id: string; email: string } | null
       if (existing) {
-        return { playerId: existing.player_id, email: existing.email }
+        return { player: { playerId: existing.player_id, email: existing.email }, created: false }
       }
       const player = { playerId: crypto.randomUUID(), email }
       this.db
         .query('INSERT INTO web_players (player_id, email, created_at) VALUES (?, ?, ?)')
         .run(player.playerId, email, javaInstant(Date.now()))
       this.options.onPlayerCreated?.(player)
-      return player
+      return { player, created: true }
     })
   }
 

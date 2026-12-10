@@ -39,6 +39,7 @@ import {
   type BrowserPreflightFailure,
 } from '@engine/worker/browser-support'
 import { warmBrowserRelease } from '@engine/worker/browser-release'
+import { trackSetupDeckSelected } from '@shared/observability/analytics'
 
 migrateStoredDeckKey('forge:constructed:playerDeck', STORAGE_KEY_GAME_PLAYER)
 migrateStoredDeckKey('forge:constructed:aiDeck', STORAGE_KEY_GAME_OPPONENT)
@@ -88,6 +89,16 @@ export function GameSetupRoute() {
       onStarting: setStarting,
     }),
   )
+
+  useEffect(() => {
+    if (replay?.playerDeck) {
+      trackSetupDeckSelected({
+        source: 'replay-prefill',
+        format: replay.gameType,
+        deckId: replay.playerDeck.id,
+      })
+    }
+  }, [replay])
 
   useEffect(() => {
     if (browserAvailability.status === 'unavailable') {

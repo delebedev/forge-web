@@ -142,6 +142,16 @@ const pageDependencies: GreStoreDependencies = {
   retiredReplays: retiredReplayDeliveries,
 }
 
+/** What `page-exit` and `left` report about the match; no prompt text, cards or amounts. */
+export type MatchExitState = {
+  turn: number
+  hadFirstAction: boolean
+  waitingOn: 'player' | 'opponent' | 'engine'
+  idleMs: number
+  /** The prompt family's view kind, `priority` for plain priority, or `none`. */
+  prompt: Exclude<PromptView['kind'], 'gameOver'> | 'priority' | 'none'
+}
+
 export class GreStore {
   private readonly dependencies: GreStoreDependencies
 
@@ -225,6 +235,22 @@ export class GreStore {
   }
   get isBrowserBoardReady(): boolean {
     return this.analytics.isBrowserBoardReady
+  }
+  /**
+   * Where a live match stood as the player left it, from state the page already holds: who the
+   * game waits on, the prompt family facing the player, and the time since their last response.
+   */
+  matchExitState(): MatchExitState {
+    const { awaitingEngine, idleMs } = this.analytics.exitActivity()
+    const kind = this.prompt?.kind
+    const waitingOn = awaitingEngine ? 'engine' : this.decisionHorizon ? 'player' : 'opponent'
+    return {
+      turn: this.turnNumber,
+      hadFirstAction: this.analytics.hadFirstAction,
+      waitingOn,
+      idleMs,
+      prompt: waitingOn !== 'player' || kind === 'gameOver' ? 'none' : (kind ?? 'priority'),
+    }
   }
   get outcome(): GameOutcome | null {
     return this.state.outcome

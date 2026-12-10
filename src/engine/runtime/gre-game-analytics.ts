@@ -67,11 +67,19 @@ function gameEndReason(reason: number): string | undefined {
   }
 }
 
+const IDLE_CAP_MS = 60 * 60 * 1000
+
 /** Game analytics for one match session, fed by the events `GreStore` emits. */
 export class GameAnalytics implements Required<
   Pick<
     GreStoreObserver,
-    'sessionBegun' | 'gameStarted' | 'gameEnded' | 'actionSent' | 'turnReached' | 'framesFolded'
+    | 'sessionBegun'
+    | 'gameStarted'
+    | 'gameEnded'
+    | 'actionSent'
+    | 'turnReached'
+    | 'framesFolded'
+    | 'framesSent'
   >
 > {
   private matchId = ''
@@ -86,10 +94,19 @@ export class GameAnalytics implements Required<
   private aiTimeoutMatchId = ''
   private aiTimeoutCount = 0
   private browserBoardReady = false
+  // Page-clock times (ms) for `page-exit`: board ready, the last response sent, the last frames.
+  private boardReadyAt = 0
+  private lastSentAt = 0
+  private lastFoldedAt = 0
+  private readonly now: () => number
   private readonly liveMatches: LiveMatchMarkers
 
-  constructor(liveMatches: LiveMatchMarkers = liveMatchMarkers) {
+  constructor(
+    liveMatches: LiveMatchMarkers = liveMatchMarkers,
+    now: () => number = () => performance.now(),
+  ) {
     this.liveMatches = liveMatches
+    this.now = now
   }
 
   get context(): GameAnalyticsContext | null {
@@ -98,6 +115,23 @@ export class GameAnalytics implements Required<
 
   get isBrowserBoardReady(): boolean {
     return this.browserBoardReady
+  }
+
+  /** The match sent its first non-pass action (`game-first-action` or `challenge-first-action`). */
+  get hadFirstAction(): boolean {
+    return this.firstAction
+  }
+
+  /**
+   * Since board-ready: whether the last response the page sent has had no frames back yet, and
+   * the time since that response (or board-ready), in whole seconds, capped at an hour.
+   */
+  exitActivity(): { awaitingEngine: boolean; idleMs: number } {
+    const lastAction = Math.max(this.boardReadyAt, this.lastSentAt)
+    return {
+      awaitingEngine: this.lastSentAt > this.boardReadyAt && this.lastSentAt > this.lastFoldedAt,
+      idleMs: Math.min(IDLE_CAP_MS, Math.round((this.now() - lastAction) / 1000) * 1000),
+    }
   }
 
   sessionBegun(): void {
@@ -109,6 +143,9 @@ export class GameAnalytics implements Required<
     this.firstAction = false
     this.turnMilestones.clear()
     this.browserBoardReady = false
+    this.boardReadyAt = 0
+    this.lastSentAt = 0
+    this.lastFoldedAt = 0
   }
 
   /** The browser engine cut an AI decision off at its time limit in `matchId`. */
@@ -195,7 +232,12 @@ export class GameAnalytics implements Required<
     trackTurnMilestone({ ...this.gameContext, matchId: this.matchId, turn })
   }
 
+  framesSent(): void {
+    this.lastSentAt = this.now()
+  }
+
   framesFolded(_messages: GREToClientMessage[], ready: boolean): void {
+    this.lastFoldedAt = this.now()
     if (
       ready &&
       !this.browserBoardReady &&
@@ -204,6 +246,7 @@ export class GameAnalytics implements Required<
       this.matchId
     ) {
       this.browserBoardReady = true
+      this.boardReadyAt = this.lastFoldedAt
       trackBrowserLifecycle('board-ready', {
         execution: 'browser',
         attemptId: this.gameContext.attemptId,
