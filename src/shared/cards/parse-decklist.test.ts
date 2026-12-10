@@ -43,6 +43,30 @@ test('import resolves engine rows to card index cards by name', async () => {
   expect(result.ok && result.deck.commandZone[0]?.card.colors).toEqual(['W'])
 })
 
+test('import reads a lone commander-capable sideboard of a 100-card list as its commander', async () => {
+  installCardIndexForTest(
+    testCardIndex([
+      { grpId: 7, name: 'Plains', types: 'Basic Land' },
+      {
+        grpId: 8,
+        name: 'Isamaru, Hound of Konda',
+        manaCost: '{W}',
+        types: 'Legendary Creature',
+        canBeCommander: true,
+      },
+    ]),
+  )
+  const result = await parseDecklist('99 Plains\nSB: 1 Isamaru, Hound of Konda', async () =>
+    checked({
+      mainboard: [{ name: 'Plains', quantity: 99 }],
+      sideboard: [{ name: 'Isamaru, Hound of Konda', quantity: 1 }],
+    }),
+  )
+
+  expect(result.ok && result.deck.sideboard).toEqual([])
+  expect(result.ok && result.deck.commandZone.map((row) => row.grpId)).toEqual([8])
+})
+
 test('validation reports engine errors and passes the game type', async () => {
   const calls: unknown[][] = []
   const result = await validateDecklist('60 Bogus', 'commander', async (...args) => {

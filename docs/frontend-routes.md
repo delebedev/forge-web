@@ -231,6 +231,9 @@ color identity of both commanders across the mainboard and sideboard. The server
 checks only a save's shape, including at most two commanders and a commander
 for Commander decks (see `docs/architecture.md`). The parser returns
 mainboard, sideboard and commandZone independently; companions remain rejected.
+A 100-card list without a commander section whose one or two sideboard cards can
+be commanders reads them as its commanders (`commandersFromSideboard` in
+`src/shared/cards/parse-decklist.ts`), the layout many exports use.
 POST /api/decks creates an account deck, PUT /api/decks/{deckId} updates it in
 place. Reads return commandZone. The editor preserves and displays commanders
 while editing the mainboard. Copy Decklist includes every persisted section.
