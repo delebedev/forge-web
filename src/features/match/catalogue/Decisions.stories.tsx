@@ -13,10 +13,18 @@ import {
   type NumericInputVariant,
   type SelectionVariant,
 } from './fixtures'
+import { scryBoard } from './scry-fixture'
 
 type DecisionStoryArgs = {
   case:
-    'targeting' | 'casting' | 'selection' | 'replacement' | 'pay for X' | 'combat' | 'opening hand'
+    | 'targeting'
+    | 'casting'
+    | 'selection'
+    | 'scry'
+    | 'replacement'
+    | 'pay for X'
+    | 'combat'
+    | 'opening hand'
   castingVariant: CastingVariant
   numericInputVariant: NumericInputVariant
   selectionVariant: SelectionVariant
@@ -52,6 +60,11 @@ const selectionControls = {
   toggle: fn(() => true).mockName('toggleSelectN'),
   submit: fn(async () => true).mockName('submitSelectN'),
   cancel: fn(async () => true).mockName('cancel'),
+}
+
+const groupControls = {
+  move: fn(() => true).mockName('moveToGroup'),
+  submit: fn(async () => true).mockName('submitGroups'),
 }
 
 const targetControls = {
@@ -109,7 +122,9 @@ const meta = {
                   )
                 : args.case === 'combat'
                   ? combatBoard()
-                  : openingHandBoard()
+                  : args.case === 'scry'
+                    ? scryBoard()
+                    : openingHandBoard()
     return (
       <BoardStory
         board={board}
@@ -151,7 +166,9 @@ const meta = {
                           view: board.prompt,
                           controls: targetControls,
                         }
-                      : null
+                      : board.prompt?.kind === 'group'
+                        ? { kind: 'group', view: board.prompt, controls: groupControls }
+                        : null
         }
       />
     )
@@ -303,6 +320,31 @@ export const Selection: Story = {
       description: {
         story:
           'Can players distinguish static text choices from inspectable card choices while preserving exact identities? Switch variants, then focus or hover a card-backed option.',
+      },
+    },
+  },
+}
+
+export const Scry: Story = {
+  play: async ({ canvasElement }) => {
+    const prompt = canvasElement.querySelector<HTMLElement>('[data-prompt="group"]')!
+    await waitFor(() => expect(within(prompt).getByRole('heading')).toHaveFocus())
+    const row = prompt.querySelector<HTMLElement>('[data-card="Grizzly Bears"]')!
+    const inspection = { name: 'Grizzly Bears inspection' }
+    await userEvent.hover(row)
+    await expect(await screen.findByRole('complementary', inspection)).toBeInTheDocument()
+    await userEvent.unhover(row)
+    await waitFor(() => expect(screen.queryByRole('complementary', inspection)).toBeNull())
+    within(row).getAllByRole('button')[0]!.focus()
+    await expect(await screen.findByRole('complementary', inspection)).toBeInTheDocument()
+  },
+  args: { case: 'scry' },
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'Can a player read the library card they are scrying? Hover or focus its row to open the card preview.',
       },
     },
   },

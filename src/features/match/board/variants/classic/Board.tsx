@@ -910,6 +910,7 @@ export function Board({
               ...board.stack,
               ...board.graveyard,
               ...board.exile,
+              ...(board.inspectableCards ?? []),
             ]}
             onHover={onHover}
             notice={inputEnabled ? board.actionNotice : null}

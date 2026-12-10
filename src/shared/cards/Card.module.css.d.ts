@@ -11,6 +11,8 @@ declare const styles: {
   readonly "compact": string
   readonly "counterBadge": string
   readonly "counterMarks": string
+  readonly "damageToughness": string
+  readonly "damaged": string
   readonly "frame": string
   readonly "handCard": string
   readonly "keywordMarks": string

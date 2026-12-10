@@ -787,3 +787,76 @@ test("shows the opponent's commander again under its new id with the higher tax"
   ).toBe(true)
   expect(opponentCommanders(returned)).toEqual([[300, 4]])
 })
+
+test('a library card shown to the viewer is inspectable; hidden cards and abilities are not', () => {
+  const state = applyGsm(EMPTY_GAME_STATE, {
+    type: GameStateType.Full,
+    gameStateId: 1,
+    players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+    zones: [
+      { zoneId: 32, type: ZoneType.Library, ownerSeatId: 1, objectInstanceIds: [201, 202] },
+      { zoneId: 36, type: ZoneType.Library, ownerSeatId: 2, objectInstanceIds: [301] },
+      { zoneId: 27, type: ZoneType.Stack, objectInstanceIds: [401] },
+    ],
+    gameObjects: [
+      {
+        instanceId: 201,
+        grpId: 601,
+        type: GameObjectType.Card,
+        zoneId: 32,
+        ownerSeatId: 1,
+        visibility: 2,
+        viewers: [1],
+      },
+      { instanceId: 202, grpId: 602, type: GameObjectType.Card, zoneId: 32, ownerSeatId: 1 },
+      {
+        instanceId: 301,
+        grpId: 603,
+        type: GameObjectType.Card,
+        zoneId: 36,
+        ownerSeatId: 2,
+        visibility: 2,
+        viewers: [2],
+      },
+      { instanceId: 401, grpId: 604, type: GameObjectType.Ability, zoneId: 27, visibility: 1 },
+    ],
+  })
+  const meta = new Map([[601, { grpId: 601, name: 'Grizzly Bears' }]])
+
+  expect(
+    buildBoardProjection(state, meta, false).inspectableCards.map(({ instanceId, name }) => ({
+      instanceId,
+      name,
+    })),
+  ).toEqual([{ instanceId: 201, name: 'Grizzly Bears' }])
+})
+
+test('marked damage follows the object and clears when the core clears it', () => {
+  const tusker: GameObjectInfo = {
+    instanceId: 501,
+    grpId: 701,
+    type: GameObjectType.Card,
+    zoneId: 28,
+    ownerSeatId: 2,
+    controllerSeatId: 2,
+    visibility: 1,
+    power: { value: 3 },
+    toughness: { value: 3 },
+  }
+  const shocked = applyGsm(EMPTY_GAME_STATE, {
+    type: GameStateType.Full,
+    gameStateId: 1,
+    players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [501] }],
+    gameObjects: [{ ...tusker, damage: 2 }],
+  })
+  const cleared = applyGsm(shocked, { gameStateId: 2, gameObjects: [tusker] })
+
+  expect(buildBoardProjection(shocked, new Map(), false).opponentBattlefield[0]).toMatchObject({
+    powerToughness: '3/3',
+    damage: 2,
+  })
+  expect(buildBoardProjection(cleared, new Map(), false).opponentBattlefield[0]?.damage).toBe(
+    undefined,
+  )
+})

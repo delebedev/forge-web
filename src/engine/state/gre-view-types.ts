@@ -61,6 +61,8 @@ export type CardView = {
   copy?: boolean
   attachedTo?: number
   counters?: CardCounter[]
+  /** Damage marked on the permanent this turn. Set only when above zero. */
+  damage?: number
   tapped: boolean
   attacking: boolean
   /** Confirmed combat state, absent until blockers have been declared. */

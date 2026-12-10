@@ -7,19 +7,21 @@
  */
 import type { GameState } from './gre-accumulator'
 import type { BoardArrow } from './arrow-view'
-import { cardViewForAction } from './gre-card-view'
+import { cardView, cardViewForAction } from './gre-card-view'
 import { deriveLegalActions, passAction } from './gre-legal-actions'
 import type { CardMeta, CardView, LegalAction, PlayerView } from './gre-view-types'
 import {
   cardsInZone,
   commandZoneCards,
   hasCommanderRows,
+  objectVisibleToViewer,
   playerViews,
   stackEntryCount,
   visibleLibraryTop,
   visibleHandCards,
 } from './gre-zone-queries'
 import { GameObjectType, ZoneType, type Action } from '../generated/gre'
+import { objectZoneType } from './gre-tables'
 import { counterTotals, permanentState } from './permanent-state'
 import { targetSpecArrows } from './target-spec'
 import { emptyPlayer } from './gre-view'
@@ -48,6 +50,11 @@ export type BoardProjection = {
   /** The opponent's library top, only while an effect reveals it to the viewer. */
   opponentLibraryTop: CardView | null
   stack: CardView[]
+  /**
+   * Every card object the viewer may see, in any zone, so a prompt that lists a library, revealed or
+   * opponent card can still show it. Zone lists above carry the board's own decoration.
+   */
+  inspectableCards: CardView[]
   stackCount: number
   targetArrows: BoardArrow[]
   legalActions: LegalAction[]
@@ -168,6 +175,7 @@ export function buildBoardProjection(
         ? visibleLibraryTop(tables, opponentSeatId, viewerSeatId, actions, cardMeta)
         : null,
     stack: cardsInZone(tables, ZoneType.Stack, 0, actions, cardMeta, viewerSeatId),
+    inspectableCards: inspectableCards(tables, viewerSeatId, cardMeta),
     stackCount: stackEntryCount(current.tables),
     targetArrows: targetSpecArrows(
       state.persistentAnnotations.values(),
@@ -206,6 +214,26 @@ export function buildBoardProjection(
         : [],
     canPass: passAction(actions) != null,
   }
+}
+
+function inspectableCards(
+  tables: GameState['tables'],
+  viewerSeatId: number,
+  cardMeta: Map<number, CardMeta>,
+): CardView[] {
+  return Array.from(tables.objects.values()).flatMap((object) => {
+    if (object.type === GameObjectType.Ability || !objectVisibleToViewer(object, viewerSeatId)) {
+      return []
+    }
+    const view = cardView(
+      object,
+      [],
+      cardMeta,
+      undefined,
+      objectZoneType(object.instanceId, tables),
+    )
+    return view ? [view] : []
+  })
 }
 
 /** A controlled player's hand card offered to the viewer while they make that player's decisions. */

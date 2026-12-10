@@ -28,6 +28,7 @@ type OptionalBoardFields =
   | 'opponentDungeonCard'
   | 'libraryTop'
   | 'opponentLibraryTop'
+  | 'inspectableCards'
 
 /**
  * The board read-model plus what the store owns around it: connection, turn, outcome, prompt,

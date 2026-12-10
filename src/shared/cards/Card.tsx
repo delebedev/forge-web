@@ -193,11 +193,7 @@ export function Card({
           ))}
         </span>
       )}
-      {card.powerToughness && (
-        <span className={styles.tilePt} data-pt={card.powerToughness}>
-          {card.powerToughness}
-        </span>
-      )}
+      {card.powerToughness && <PowerToughness card={card} className={styles.tilePt} />}
     </>
   )
 
@@ -237,11 +233,7 @@ export function Card({
       {showFullText && !card.faceDown && card.typeLine && (
         <span className={styles.rulesText}>{card.typeLine}</span>
       )}
-      {card.powerToughness && (
-        <span className={styles.pt} data-pt={card.powerToughness}>
-          {card.powerToughness}
-        </span>
-      )}
+      {card.powerToughness && <PowerToughness card={card} className={styles.pt} />}
     </div>
   )
 
@@ -394,4 +386,41 @@ function artKind(card: CardView): string {
     return 'SORCERY'
   }
   return 'SPELL'
+}
+
+/**
+ * Marked damage reads as the toughness left this turn, in the damage colour: a 3/3 with 2 damage
+ * shows 3/1. The full reading stays in `data-pt` and the accessible label.
+ */
+function PowerToughness({ card, className }: { card: CardView; className: string }) {
+  const damage = card.damage ?? 0
+  if (damage <= 0) {
+    return (
+      <span className={className} data-pt={card.powerToughness}>
+        {card.powerToughness}
+      </span>
+    )
+  }
+  const slash = card.powerToughness.lastIndexOf('/')
+  const toughness = Number(card.powerToughness.slice(slash + 1))
+  const label = `${card.powerToughness}, ${damage} damage marked`
+  return (
+    <span
+      className={cx(className, styles.damaged)}
+      data-pt={card.powerToughness}
+      data-damage={damage}
+      role="img"
+      aria-label={label}
+      title={label}
+    >
+      {slash >= 0 && Number.isFinite(toughness) ? (
+        <>
+          {card.powerToughness.slice(0, slash + 1)}
+          <span className={styles.damageToughness}>{toughness - damage}</span>
+        </>
+      ) : (
+        `${card.powerToughness} −${damage}`
+      )}
+    </span>
+  )
 }
