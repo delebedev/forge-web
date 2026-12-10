@@ -361,9 +361,11 @@ test('the dock announces why the last answer did not happen', () => {
   const casting = prompts.find((prompt) => prompt.kind === 'castingOptions')!
   const notice = "Couldn't pay with those choices."
   expect(renderToStaticMarkup(<PromptDock prompt={casting} notice={notice} />)).toMatch(
-    new RegExp(`role="status">${notice.replace("'", '&#x27;')}</p>`),
+    new RegExp(`aria-live="polite">${notice.replace("'", '&#x27;')}</p>`),
   )
-  expect(renderToStaticMarkup(<PromptDock prompt={casting} />)).toMatch(/role="status"><\/p>/)
+  const empty = renderToStaticMarkup(<PromptDock prompt={casting} />)
+  expect(empty).toMatch(/aria-live="polite"><\/p>/)
+  expect(empty).not.toContain('role="status"')
 })
 
 test('waiting generic prompts disable every choice and submit control', () => {

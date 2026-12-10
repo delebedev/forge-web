@@ -203,9 +203,9 @@ export const Casting: Story = {
     const canvas = within(canvasElement)
     const variant = globals['castingVariant'] ?? args.castingVariant
     if (variant === 'refused mana choices') {
-      await expect(canvas.getAllByRole('status').map((status) => status.textContent)).toContain(
-        "Couldn't pay with those choices. Choose another way to pay.",
-      )
+      await expect(
+        canvas.getByText("Couldn't pay with those choices. Choose another way to pay."),
+      ).toHaveAttribute('aria-live', 'polite')
     } else if (variant === 'multiple modes') {
       await expect(
         canvas.getByRole('button', { name: '+ {1} — Destroy target enchantment. Unavailable' }),
