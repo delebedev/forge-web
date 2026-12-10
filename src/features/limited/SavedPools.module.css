@@ -134,7 +134,10 @@
   font-family: inherit;
   cursor: pointer;
   opacity: 0.4;
-  transition: opacity 0.12s, color 0.12s, background 0.12s;
+  transition:
+    opacity 0.12s,
+    color 0.12s,
+    background 0.12s;
   padding: 0;
   line-height: 1;
 }
@@ -151,7 +154,8 @@
   cursor: default;
 }
 
-.savedLoading, .savedError {
+.savedLoading,
+.savedError {
   text-align: center;
   font-size: 0.76rem;
   color: var(--muted);

@@ -243,3 +243,29 @@ test('command-zone card marks its commander tax and keeps the cast label whole',
     expect(html).toContain(`>Cast {${tax}}{W}{R}</span>`)
   }
 })
+
+test('a costed activation shows its verb and cost even when its label names the ability', () => {
+  const unearth = {
+    ...action(7, ZoneType.Graveyard),
+    actionType: ActionType.Activate,
+    label: 'Dregscape Zombie — Unearth',
+    manaCost: '{B}',
+  }
+  const html = renderToStaticMarkup(
+    createElement(NonHandActionRail, {
+      entries: [
+        {
+          card: card(7, 'Dregscape Zombie'),
+          zone: 'Graveyard',
+          zoneType: ZoneType.Graveyard,
+          actions: [unearth],
+        },
+      ],
+      disabled: false,
+      onAction: () => {},
+      onHover: () => {},
+    }),
+  )
+  expect(html).toContain('>Activate {B}</span>')
+  expect(html).toContain('title="Dregscape Zombie — Unearth · Cost {B}"')
+})

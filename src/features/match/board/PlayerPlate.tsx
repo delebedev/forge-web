@@ -109,7 +109,6 @@ export function PlayerPlate({
               title={commanderTaxText(commander)}
               data-card={commander.name}
               data-instance-id={commander.instanceId}
-              data-commander-tax={commander.commanderTax ?? 0}
               onClick={() => onHover?.(commander)}
               onMouseEnter={() => onHover?.(commander)}
               onMouseLeave={() => onHover?.(null)}

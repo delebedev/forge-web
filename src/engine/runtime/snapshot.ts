@@ -19,6 +19,7 @@ export type BoardPresentation = {
 type OptionalBoardFields =
   | 'commandZone'
   | 'opponentCommandZone'
+  | 'commanderGame'
   | 'emblems'
   | 'opponentEmblems'
   | 'dungeon'

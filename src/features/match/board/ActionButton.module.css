@@ -1,20 +1,103 @@
-.actionDock { position: absolute; right: 24px; bottom: 24px; z-index: 150; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 210px; pointer-events: auto; }
-.actionDock button { border-radius: 3px; border: 0; font: 500 13px var(--public-body); cursor: pointer; transition: background 120ms; }
-.actionDock button:disabled { opacity: .35; cursor: default; }
-.primary { grid-column: 1 / -1; min-height: 48px; padding: 0 20px; background: var(--accent); color: var(--public-bg); }
-.primary:not(:disabled):hover { background: var(--accent-hover); }
-.skip { min-height: 34px; padding: 0 8px; background: transparent; color: var(--muted); }
-.skip:not(:disabled):hover { background: #efeee80c; color: var(--ink); }
-.control { grid-column: 1 / -1; padding: 8px; background: transparent; color: var(--muted); font-size: 11px !important; }
-.notice { position: absolute; right: 0; bottom: calc(100% + 6px); left: 0; margin: 0; padding: 8px 10px; border-left: 2px solid var(--panel-border); border-radius: 3px; background: var(--public-surface); color: var(--ink); font: 400 13px/1.35 var(--public-body); }
-.notice:empty { padding: 0; border: 0; }
+.actionDock {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  z-index: 150;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 210px;
+  pointer-events: auto;
+}
+.actionDock button {
+  border-radius: 3px;
+  border: 0;
+  font: 500 13px var(--public-body);
+  cursor: pointer;
+  transition: background 120ms;
+}
+.actionDock button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.primary {
+  grid-column: 1 / -1;
+  min-height: 48px;
+  padding: 0 20px;
+  background: var(--accent);
+  color: var(--public-bg);
+}
+.primary:not(:disabled):hover {
+  background: var(--accent-hover);
+}
+.skip {
+  min-height: 34px;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--muted);
+}
+.skip:not(:disabled):hover {
+  background: #efeee80c;
+  color: var(--ink);
+}
+.control {
+  grid-column: 1 / -1;
+  padding: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px !important;
+}
+.notice {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  left: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--panel-border);
+  border-radius: 3px;
+  background: var(--public-surface);
+  color: var(--ink);
+  font: 400 13px/1.35 var(--public-body);
+}
+.notice:empty {
+  padding: 0;
+  border: 0;
+}
 /* On a desktop board the priority status line sits directly above the dock; the notice goes above it. */
-@media (min-width: 601px) { .notice { bottom: calc(100% + 28px); } }
-.control[aria-pressed=true] { color: var(--accent); background: #efeee808; }
+@media (min-width: 601px) {
+  .notice {
+    bottom: calc(100% + 28px);
+  }
+}
+.control[aria-pressed='true'] {
+  color: var(--accent);
+  background: #efeee808;
+}
 @media (max-width: 600px) {
   /* Two rows on a phone board, whatever the stack offers, so the dock fits its reserve. */
-  :global([data-board]:not([data-challenge='true'])) .actionDock { right: 10px; bottom: 8px; display: flex; flex-wrap: wrap; width: calc(50% - 14px); }
-  :global([data-board]:not([data-challenge='true'])) .primary { flex: 1 0 100%; min-height: 44px; }
-  :global([data-board]:not([data-challenge='true'])) .skip, :global([data-board]:not([data-challenge='true'])) .control { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 4px; line-height: 1.15; }
-  :global([data-challenge='true']) .actionDock { right: 8px; bottom: 8px; width: 150px; }
+  :global([data-board]:not([data-challenge='true'])) .actionDock {
+    right: 10px;
+    bottom: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    width: calc(50% - 14px);
+  }
+  :global([data-board]:not([data-challenge='true'])) .primary {
+    flex: 1 0 100%;
+    min-height: 44px;
+  }
+  :global([data-board]:not([data-challenge='true'])) .skip,
+  :global([data-board]:not([data-challenge='true'])) .control {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 34px;
+    padding: 0 4px;
+    line-height: 1.15;
+  }
+  :global([data-challenge='true']) .actionDock {
+    right: 8px;
+    bottom: 8px;
+    width: 150px;
+  }
 }

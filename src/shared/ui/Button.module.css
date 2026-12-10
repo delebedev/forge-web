@@ -9,7 +9,9 @@
   border-radius: var(--public-radius);
   font: 600 14px/1.4 var(--public-body);
   cursor: pointer;
-  transition: background 120ms, border-color 120ms;
+  transition:
+    background 120ms,
+    border-color 120ms;
 }
 
 .compact {
@@ -18,15 +20,41 @@
   font: 500 13px/1.4 var(--public-body);
 }
 
-.primary { background: var(--public-accent); color: var(--public-bg); }
-.primary:hover:not(:disabled) { background: var(--public-accent-hover); }
-.secondary { border-color: var(--public-line); background: transparent; color: var(--public-text); }
-.secondary:hover:not(:disabled) { border-color: var(--public-muted); background: var(--public-field); }
-.danger { background: transparent; color: var(--public-error); }
-.danger:hover:not(:disabled) { border-color: var(--public-error); background: rgb(255 180 166 / .08); }
-.button:focus-visible { outline: 2px solid var(--public-text); outline-offset: 4px; }
-.button:disabled { opacity: .4; cursor: not-allowed; }
+.primary {
+  background: var(--public-accent);
+  color: var(--public-bg);
+}
+.primary:hover:not(:disabled) {
+  background: var(--public-accent-hover);
+}
+.secondary {
+  border-color: var(--public-line);
+  background: transparent;
+  color: var(--public-text);
+}
+.secondary:hover:not(:disabled) {
+  border-color: var(--public-muted);
+  background: var(--public-field);
+}
+.danger {
+  background: transparent;
+  color: var(--public-error);
+}
+.danger:hover:not(:disabled) {
+  border-color: var(--public-error);
+  background: rgb(255 180 166 / 0.08);
+}
+.button:focus-visible {
+  outline: 2px solid var(--public-text);
+  outline-offset: 4px;
+}
+.button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .button { transition: none; }
+  .button {
+    transition: none;
+  }
 }

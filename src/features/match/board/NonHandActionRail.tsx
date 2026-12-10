@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { legalActionKey, type CardView, type LegalAction } from '@engine/state/gre-view-types'
-import { ZoneType } from '@engine/generated/gre'
+import { ActionType, ZoneType } from '@engine/generated/gre'
 import { Card } from '../../../shared/cards/Card'
 import styles from './NonHandActionRail.module.css'
 
@@ -17,12 +17,31 @@ function displayActionLabel(action: LegalAction): string {
 }
 
 /** The visible label under the card: the card already names itself, so a
- * costed cast or activation shows only its verb and cost, wrapping instead of
- * cutting off. The full label stays the accessible name and the title. */
+ * costed cast, play or activation shows only its verb and cost, wrapping
+ * instead of cutting off. The full label stays the accessible name and title. */
 function shortActionLabel(action: LegalAction): string | null {
-  const verb = /^(Cast|Play|Activate) /.exec(action.label)?.[1]
+  const verb =
+    action.actionType === ActionType.Activate
+      ? 'Activate'
+      : action.actionType === ActionType.Play || action.actionType === ActionType.PlayMdfc
+        ? 'Play'
+        : CAST_ACTIONS.has(action.actionType)
+          ? 'Cast'
+          : null
   return verb && action.manaCost ? `${verb} ${action.manaCost}` : null
 }
+
+const CAST_ACTIONS = new Set<ActionType>([
+  ActionType.Cast,
+  ActionType.CastLeft,
+  ActionType.CastRight,
+  ActionType.CastAdventure,
+  ActionType.CastMdfc,
+  ActionType.CastPrototype,
+  ActionType.CastLeftRoom,
+  ActionType.CastRightRoom,
+  ActionType.CastOmen,
+])
 
 function entryKey(entry: NonHandActionEntry): string {
   return `${entry.zoneType}:${entry.card.instanceId}:${entry.card.grpId}`

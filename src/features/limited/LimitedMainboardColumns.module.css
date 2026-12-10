@@ -48,7 +48,9 @@
   scrollbar-width: none;
 }
 
-.cardStack::-webkit-scrollbar { display: none; }
+.cardStack::-webkit-scrollbar {
+  display: none;
+}
 
 .landCol {
   display: flex;
@@ -77,7 +79,9 @@
   border: 1px solid var(--border-subtle);
 }
 
-.landPill.empty { opacity: 0.3; }
+.landPill.empty {
+  opacity: 0.3;
+}
 
 .landPip {
   font-size: 0.65rem;
@@ -116,7 +120,10 @@
   border-color: var(--accent-border);
 }
 
-.landAdj:disabled { opacity: 0.25; cursor: default; }
+.landAdj:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
 
 .autoFillBtn {
   margin-top: 0.25rem;
@@ -131,7 +138,9 @@
   cursor: pointer;
 }
 
-.autoFillBtn:hover { border-color: var(--public-text); }
+.autoFillBtn:hover {
+  border-color: var(--public-text);
+}
 
 .emptyHint {
   color: var(--muted);

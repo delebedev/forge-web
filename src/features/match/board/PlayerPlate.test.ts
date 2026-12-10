@@ -44,14 +44,12 @@ test("the opponent plate shows the opponent's commander with its tax", () => {
   expect(untaxed).toContain(
     'aria-label="Opponent&#x27;s commander: Kenrith, the Returned King, no commander tax"',
   )
-  expect(untaxed).toContain('data-commander-tax="0"')
   expect(untaxed).not.toContain('>+')
   expect(untaxed).toContain('src="https://cards.scryfall.io/art_crop/front/kenrith.jpg"')
 
   for (const tax of [2, 4]) {
     const html = plate([commander(tax)])
     expect(html).toContain(`Kenrith, the Returned King, commander tax {${tax}}`)
-    expect(html).toContain(`data-commander-tax="${tax}"`)
     expect(html).toContain(`>+${tax}</span>`)
   }
 })

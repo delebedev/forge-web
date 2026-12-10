@@ -9,9 +9,20 @@
   border: 1px solid var(--public-line);
 }
 
-.sectionTabs { display: flex; gap: 8px; }
-.sectionNote { margin: 0; color: var(--public-muted); font-size: 13px; }
-.cardRow { display: flex; align-items: center; gap: 4px; }
+.sectionTabs {
+  display: flex;
+  gap: 8px;
+}
+.sectionNote {
+  margin: 0;
+  color: var(--public-muted);
+  font-size: 13px;
+}
+.cardRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 
 .cmcColumns {
   display: flex;
@@ -67,9 +78,13 @@
   width: 100%;
 }
 
-.cardEntry:hover { background: rgba(255, 90, 90, 0.1); }
+.cardEntry:hover {
+  background: rgba(255, 90, 90, 0.1);
+}
 
-.entryName { flex: 1; }
+.entryName {
+  flex: 1;
+}
 
 .entryMana {
   display: flex;
@@ -104,9 +119,19 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.landPill.empty { background: transparent; }
-.landPip { font-size: 13px; }
-.landX { font-size: 13px; font-weight: 600; min-width: 1rem; text-align: center; color: var(--public-text); }
+.landPill.empty {
+  background: transparent;
+}
+.landPip {
+  font-size: 13px;
+}
+.landX {
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 1rem;
+  text-align: center;
+  color: var(--public-text);
+}
 
 .landAdj {
   width: 30px;
@@ -124,8 +149,22 @@
   font-family: inherit;
 }
 
-.landAdj:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
-.landAdj:disabled { opacity: 0.3; cursor: not-allowed; }
+.landAdj:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+.landAdj:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
 
-.landControls { position: sticky; bottom: -18px; background: var(--public-surface); padding: 14px 0; margin-top: auto; }
-.cardEntry:focus-visible { outline: 2px solid var(--public-accent); outline-offset: -2px; }
+.landControls {
+  position: sticky;
+  bottom: -18px;
+  background: var(--public-surface);
+  padding: 14px 0;
+  margin-top: auto;
+}
+.cardEntry:focus-visible {
+  outline: 2px solid var(--public-accent);
+  outline-offset: -2px;
+}

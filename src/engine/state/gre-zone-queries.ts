@@ -160,6 +160,19 @@ export function commandZoneCards(
         })
 }
 
+/** Whether either seat has a Commander designation row: a Commander game. */
+export function hasCommanderRows(annotations: Iterable<AnnotationInfo>): boolean {
+  for (const annotation of annotations) {
+    if (
+      annotationHasType(annotation, AnnotationType.Designation) &&
+      annotationDetailInt(annotation, 'DesignationType') === DESIGNATION_TYPE_COMMANDER
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
 /** Commander objects and their tax, from object-targeted Commander rows. The
  * engine also emits player rows with the seat in affectedIds, so low seat ids
  * are excluded while object rows keep their card iid. `CostIncrease` is the

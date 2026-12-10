@@ -138,6 +138,8 @@ test("both commanders show their tax, and the opponent's returns to its plate", 
     name: /^Opponent's commander: Kenrith, the Returned King/,
   })
   await expect(kenrith).toHaveCount(0)
+  const lanes = page.getByRole('region', { name: 'Battlefield lanes' })
+  const lanesBefore = await lanes.boundingBox()
 
   await runGreAcceptanceSteps(page, {
     id: 'commander-both-seats',
@@ -152,8 +154,9 @@ test("both commanders show their tax, and the opponent's returns to its plate", 
   await expect(kenrith).toHaveAccessibleName(
     "Opponent's commander: Kenrith, the Returned King, commander tax {4}",
   )
-  await expect(kenrith).toHaveAttribute('data-commander-tax', '4')
   await expect(page.locator('[data-zone="graveyard"][data-owner="opponent"] span')).toHaveText('0')
+  // The battlefield keeps its geometry when the commander tile appears.
+  expect(await lanes.boundingBox()).toEqual(lanesBefore)
   await kenrith.hover()
   await expect(
     page.getByRole('complementary', { name: 'Kenrith, the Returned King inspection', exact: true }),

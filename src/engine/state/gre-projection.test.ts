@@ -730,6 +730,7 @@ test("projects both seats' commanders with the tax from their Commander rows", (
   expect(board.opponentCommandZone.map((card) => [card.name, card.commanderTax])).toEqual([
     ['Kenrith, the Returned King', 4],
   ])
+  expect(board.commanderGame).toBe(true)
 })
 
 test("shows the opponent's commander again under its new id with the higher tax", () => {
@@ -780,5 +781,9 @@ test("shows the opponent's commander again under its new id with the higher tax"
 
   expect(opponentCommanders(initial)).toEqual([[113, 2]])
   expect(opponentCommanders(onBattlefield)).toEqual([])
+  // The board keeps one geometry while the commander is away from the command zone.
+  expect(
+    buildBoardProjection({ ...onBattlefield, viewerSeatId: 1 }, meta, false).commanderGame,
+  ).toBe(true)
   expect(opponentCommanders(returned)).toEqual([[300, 4]])
 })

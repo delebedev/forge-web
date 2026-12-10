@@ -13,7 +13,10 @@
   color: #f0ece2;
   text-align: left;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.46);
-  transition: transform 260ms cubic-bezier(.2,.7,.2,1), box-shadow 200ms, filter 200ms;
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 200ms,
+    filter 200ms;
   overflow: hidden;
   flex-shrink: 0;
   font-family: var(--public-body, sans-serif);
@@ -30,29 +33,51 @@
 .motionCounter {
   will-change: transform, filter;
 }
-.motionZone { animation: card-arrive 300ms cubic-bezier(.16, 1, .3, 1); }
-.motionCast { animation: spell-arrive 420ms cubic-bezier(.16, 1, .3, 1); }
-.motionResolve { animation: resolve-arrive 460ms cubic-bezier(.16, 1, .3, 1); }
-.motionDamage { animation: damage-impact 340ms cubic-bezier(.2, .8, .2, 1); }
-.motionCounter { animation: counter-pulse 260ms ease-out; }
-.motionTap .frame { animation: tap-pulse 300ms ease-out; }
+.motionZone {
+  animation: card-arrive 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.motionCast {
+  animation: spell-arrive 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.motionResolve {
+  animation: resolve-arrive 460ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.motionDamage {
+  animation: damage-impact 340ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.motionCounter {
+  animation: counter-pulse 260ms ease-out;
+}
+.motionTap .frame {
+  animation: tap-pulse 300ms ease-out;
+}
 .card:hover:not([aria-disabled='true']) {
   transform: translateY(-4px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.58), 0 0 0 transparent;
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.58),
+    0 0 0 transparent;
 }
 .card.playable {
-  box-shadow: 0 0 0 1px var(--accent), 0 6px 16px #0005;
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 6px 16px #0005;
 }
 .card.handCard.playable {
-  box-shadow: 0 0 0 2px var(--hand-playable-border), 0 6px 16px #0005;
+  box-shadow:
+    0 0 0 2px var(--hand-playable-border),
+    0 6px 16px #0005;
 }
 /* Board selection affordances for click-to-target / declare combat. */
 .card.selectable {
-  outline: 2px dashed var(--accent); outline-offset: 3px; box-shadow: 0 6px 16px #0005;
+  outline: 2px dashed var(--accent);
+  outline-offset: 3px;
+  box-shadow: 0 6px 16px #0005;
   cursor: pointer;
 }
 .card.selected {
-  outline: 2px solid var(--public-text); outline-offset: 3px; box-shadow: 0 6px 16px #0005;
+  outline: 2px solid var(--public-text);
+  outline-offset: 3px;
+  box-shadow: 0 6px 16px #0005;
 }
 .frame {
   position: absolute;
@@ -65,7 +90,7 @@
   background:
     radial-gradient(120% 90% at 50% 0%, #242936, #11151c 72%),
     linear-gradient(180deg, color-mix(in srgb, var(--card-color) 18%, transparent), transparent);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
 }
 .cardHead {
   position: relative;
@@ -87,7 +112,7 @@
   font-weight: 600;
   line-height: 1.05;
   text-overflow: ellipsis;
-  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
   white-space: nowrap;
 }
 .pips {
@@ -105,7 +130,9 @@
   overflow: hidden;
   border-radius: 4px;
   background: color-mix(in srgb, var(--card-color) 15%, #242623);
-  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.28), inset 0 12px 24px rgba(0,0,0,0.2);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.28),
+    inset 0 12px 24px rgba(0, 0, 0, 0.2);
 }
 .cardArt {
   position: absolute;
@@ -118,20 +145,23 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(0,0,0,0.08), transparent 45%, rgba(0,0,0,0.42));
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.08), transparent 45%, rgba(0, 0, 0, 0.42));
 }
 .artLabel {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  color: rgba(255,255,255,0.35);
+  color: rgba(255, 255, 255, 0.35);
   font-family: var(--public-body, sans-serif);
   font-size: 0.45rem;
   letter-spacing: 0.18em;
 }
-.card.withArt .artLabel { display: none; }
-.typeLine, .rulesText {
+.card.withArt .artLabel {
+  display: none;
+}
+.typeLine,
+.rulesText {
   display: none;
   overflow: hidden;
   padding: 4px 7px 0;
@@ -145,7 +175,7 @@
   margin: 4px 7px 7px;
   padding: 5px 6px;
   border-radius: 3px;
-  background: rgba(10,12,16,0.55);
+  background: rgba(10, 12, 16, 0.55);
   color: #cfd3da;
   font-family: var(--public-body, sans-serif);
   font-size: 0.55rem;
@@ -165,13 +195,13 @@
   border: 1px solid #efeee82b;
   border-radius: 5px;
   padding: 1px 6px;
-  background: linear-gradient(180deg, rgba(20,22,28,.92), rgba(8,9,12,.95));
+  background: linear-gradient(180deg, rgba(20, 22, 28, 0.92), rgba(8, 9, 12, 0.95));
   color: #f3efe6;
   font-family: var(--public-body, sans-serif);
   font-size: 0.72rem;
   font-weight: 600;
   line-height: 1.1;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 .activateBadge {
   position: absolute;
@@ -217,47 +247,108 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.tap { transform: rotate(90deg); filter: saturate(0.78) brightness(0.88); }
-.tap .frame { border-color: rgba(125, 167, 224, 0.32); }
-.attacking { transform: translateY(-16px) rotate(-2deg); box-shadow: 0 0 0 2px #d2553f, 0 8px 24px rgba(210,85,63,0.55); }
+.tap {
+  transform: rotate(90deg);
+  filter: saturate(0.78) brightness(0.88);
+}
+.tap .frame {
+  border-color: rgba(125, 167, 224, 0.32);
+}
+.attacking {
+  transform: translateY(-16px) rotate(-2deg);
+  box-shadow:
+    0 0 0 2px #d2553f,
+    0 8px 24px rgba(210, 85, 63, 0.55);
+}
 .attacking::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 4;
   border-radius: inherit;
-  border: 2px solid rgba(210,85,63,0.86);
-  box-shadow: inset 0 0 22px rgba(210,85,63,0.16);
+  border: 2px solid rgba(210, 85, 63, 0.86);
+  box-shadow: inset 0 0 22px rgba(210, 85, 63, 0.16);
   pointer-events: none;
 }
 
 @keyframes card-arrive {
-  from { opacity: 0.35; transform: translateY(-10px) scale(1.035); filter: drop-shadow(0 12px 18px rgba(201, 173, 112, 0.45)); }
-  to { opacity: 1; transform: translateY(0) scale(1); filter: none; }
+  from {
+    opacity: 0.35;
+    transform: translateY(-10px) scale(1.035);
+    filter: drop-shadow(0 12px 18px rgba(201, 173, 112, 0.45));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: none;
+  }
 }
 @keyframes spell-arrive {
-  0% { opacity: 0.4; transform: translateY(-12px) scale(1.05); filter: saturate(1.3); }
-  70% { opacity: 1; transform: translateY(2px) scale(1.01); filter: saturate(1.05); }
-  100% { transform: translateY(0) scale(1); filter: none; }
+  0% {
+    opacity: 0.4;
+    transform: translateY(-12px) scale(1.05);
+    filter: saturate(1.3);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.01);
+    filter: saturate(1.05);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    filter: none;
+  }
 }
 @keyframes resolve-arrive {
-  from { opacity: 0.5; transform: translateY(8px) scale(0.97); filter: none; }
-  to { opacity: 1; transform: translateY(0) scale(1); filter: none; }
+  from {
+    opacity: 0.5;
+    transform: translateY(8px) scale(0.97);
+    filter: none;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: none;
+  }
 }
 @keyframes damage-impact {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-5px) rotate(-1deg); filter: saturate(1.25) brightness(1.12); }
-  55% { transform: translateX(5px) rotate(1deg); filter: saturate(1.35) brightness(1.18); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px) rotate(-1deg);
+    filter: saturate(1.25) brightness(1.12);
+  }
+  55% {
+    transform: translateX(5px) rotate(1deg);
+    filter: saturate(1.35) brightness(1.18);
+  }
 }
 @keyframes counter-pulse {
-  from { transform: scale(0.94); filter: brightness(1.25); }
-  60% { transform: scale(1.035); filter: brightness(1.12); }
-  to { transform: scale(1); filter: none; }
+  from {
+    transform: scale(0.94);
+    filter: brightness(1.25);
+  }
+  60% {
+    transform: scale(1.035);
+    filter: brightness(1.12);
+  }
+  to {
+    transform: scale(1);
+    filter: none;
+  }
 }
 @keyframes tap-pulse {
-  from { box-shadow: inset 0 0 0 0 rgba(125, 167, 224, 0.0); }
-  50% { box-shadow: inset 0 0 0 2px #efeee860; }
-  to { box-shadow: inset 0 0 0 0 rgba(125, 167, 224, 0.0); }
+  from {
+    box-shadow: inset 0 0 0 0 rgba(125, 167, 224, 0);
+  }
+  50% {
+    box-shadow: inset 0 0 0 2px #efeee860;
+  }
+  to {
+    box-shadow: inset 0 0 0 0 rgba(125, 167, 224, 0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -266,7 +357,9 @@
   .motionResolve,
   .motionDamage,
   .motionCounter,
-  .motionTap .frame { animation: none; }
+  .motionTap .frame {
+    animation: none;
+  }
 }
 .cardSearchText {
   position: absolute;
@@ -279,17 +372,18 @@
 .handCard {
   --card-w: var(--board-hand-card-w, var(--card-face-width-hand));
   flex: 0 0 auto;
-  margin-left: calc(var(--card-w) * var(--hand-overlap, var(--board-hand-overlap, .28)) * -1);
+  margin-left: calc(var(--card-w) * var(--hand-overlap, var(--board-hand-overlap, 0.28)) * -1);
   /* The arc is the vertical offset, not the rotation: rotation alone reads as a
      ramp, because occlusion only exposes one edge of each card. The `--spread`
      term cancels the skew the remaining tilt introduces. */
-  transform:
-    translateY(calc(var(--lift) * var(--lift) * 1.8px))
+  transform: translateY(calc(var(--lift) * var(--lift) * 1.8px))
     rotate(calc(var(--spread) * 1.4deg));
   transform-origin: 50% 140%;
 }
 /* Every hand card overlaps the previous one except the first. */
-.handCard:first-child { margin-left: 0; }
+.handCard:first-child {
+  margin-left: 0;
+}
 /* Descending, so each card tucks under its left neighbour. The base grows with
    the hand so every card keeps a positive layer; a negative layer would drop
    it below the hand row, which then takes its pointer input. */
@@ -297,9 +391,15 @@
   --hand-layer: max(40, var(--hand-count, 0));
   z-index: calc(var(--hand-layer) - var(--index, 0));
 }
-.handCard:hover, .handCard:focus-visible { transform: translateY(-42px) rotate(0deg) scale(1.08); }
+.handCard:hover,
+.handCard:focus-visible {
+  transform: translateY(-42px) rotate(0deg) scale(1.08);
+}
 /* Above every resting hand card; outranks the generic `.card:focus-visible` layer. */
-.card.handCard:hover, .card.handCard:focus-visible { z-index: calc(var(--hand-layer) + 140); }
+.card.handCard:hover,
+.card.handCard:focus-visible {
+  z-index: calc(var(--hand-layer) + 140);
+}
 /* --- Battlefield tile: landscape art crop, name, power/toughness --- */
 
 .tile {
@@ -363,7 +463,9 @@
   white-space: nowrap;
 }
 /* Art identifies the card; the band is the fallback when there is none. */
-.tile.withArt .tileName { display: block; }
+.tile.withArt .tileName {
+  display: block;
+}
 .tilePt {
   position: absolute;
   right: 3px;
@@ -391,7 +493,7 @@
 .tile.tap {
   --tap-lean: 11deg;
   transform: rotate(var(--tap-lean));
-  filter: brightness(.86) saturate(.84);
+  filter: brightness(0.86) saturate(0.84);
 }
 /* Without this the untapped hover rule wins on source order and snaps it straight. */
 .tile.tap:hover,
@@ -413,7 +515,7 @@
   z-index: 2;
   transform: translate(-50%, -50%);
   color: rgba(255, 255, 255, 0.92);
-  font-size: calc(var(--card-w) * 0.20);
+  font-size: calc(var(--card-w) * 0.2);
   line-height: 1;
   filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.85));
 }
@@ -434,10 +536,19 @@
   font-weight: 700;
   line-height: 1.25;
 }
-.tile.attacking { box-shadow: 0 0 0 2px var(--accent), 0 6px 16px #0005; }
+.tile.attacking {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 6px 16px #0005;
+}
 
-.mini { --card-w: var(--card-face-width-mini); border-radius: 8px; }
-.preview { --card-w: var(--preview-card-w, var(--card-face-width-inspection)); }
+.mini {
+  --card-w: var(--card-face-width-mini);
+  border-radius: 8px;
+}
+.preview {
+  --card-w: var(--preview-card-w, var(--card-face-width-inspection));
+}
 
 .card.compact {
   --card-w: 82px;
@@ -448,23 +559,48 @@
 }
 /* Restated because `.card.compact` is two classes and would otherwise outrank
    the variant widths above, pinning every non-tile card to one size. */
-.handCard.compact { --card-w: var(--board-hand-card-w, var(--card-face-width-hand)); }
-.preview.compact { --card-w: var(--preview-card-w, var(--card-face-width-inspection)); }
-.mini.compact { --card-w: var(--card-face-width-mini); }
+.handCard.compact {
+  --card-w: var(--board-hand-card-w, var(--card-face-width-hand));
+}
+.preview.compact {
+  --card-w: var(--preview-card-w, var(--card-face-width-inspection));
+}
+.mini.compact {
+  --card-w: var(--card-face-width-mini);
+}
 
 .mini .typeLine,
 .mini .rulesText,
-.compact .rulesText { display: none; }
+.compact .rulesText {
+  display: none;
+}
 
-.mini .cardHead { padding: 3px 4px; }
-.mini .name { font-size: 0.48rem; }
-.mini .pips { display: none; }
-.mini .artBox { margin: 4px 4px 0; }
-.mini .pt { font-size: 0.52rem; right: 4px; bottom: 4px; padding: 0 4px; }
+.mini .cardHead {
+  padding: 3px 4px;
+}
+.mini .name {
+  font-size: 0.48rem;
+}
+.mini .pips {
+  display: none;
+}
+.mini .artBox {
+  margin: 4px 4px 0;
+}
+.mini .pt {
+  font-size: 0.52rem;
+  right: 4px;
+  bottom: 4px;
+  padding: 0 4px;
+}
 
 @media (max-width: 760px) {
-  .card { --card-w: 88px; }
-  .handCard { --card-w: 104px; }
+  .card {
+    --card-w: 88px;
+  }
+  .handCard {
+    --card-w: 104px;
+  }
 }
 
 @media (max-width: 760px) {
@@ -520,7 +656,9 @@
   line-height: 1;
 }
 /* The pile count owns the top-left corner when a pile has one. */
-.tile:has(.pileCount) .keywordMarks { top: 26px; }
+.tile:has(.pileCount) .keywordMarks {
+  top: 26px;
+}
 
 .counterMarks {
   position: absolute;
@@ -547,7 +685,11 @@
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
-.counterBadge > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.counterBadge > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .tile.attachment .tileName {
   display: block;
   top: 0;
@@ -557,16 +699,60 @@
   text-align: left;
 }
 
-.card:focus-visible { z-index: 180; }
-.card.preview.withArt .cardHead, .card.preview.withArt .rulesText, .card.preview.withArt .pt { display: none; }
-.card.preview.withArt .artBox, .card.handCard.withArt .artBox { inset: 0; margin: 0; border-radius: inherit; }
-.card.preview.withArt .artBox::after, .card.handCard.withArt .artBox::after { display: none; }
-.card.preview.withArt .cardArt, .card.handCard.withArt .cardArt { object-fit: contain; }
-.card.selected::before { content: '✓'; position: absolute; top: 5px; left: 5px; z-index: 6; display: grid; place-items: center; width: 20px; height: 20px; background: var(--public-text); color: var(--public-bg); border-radius: 50%; font: 600 13px var(--public-body); }
-@media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+.card:focus-visible {
+  z-index: 180;
+}
+.card.preview.withArt .cardHead,
+.card.preview.withArt .rulesText,
+.card.preview.withArt .pt {
+  display: none;
+}
+.card.preview.withArt .artBox,
+.card.handCard.withArt .artBox {
+  inset: 0;
+  margin: 0;
+  border-radius: inherit;
+}
+.card.preview.withArt .artBox::after,
+.card.handCard.withArt .artBox::after {
+  display: none;
+}
+.card.preview.withArt .cardArt,
+.card.handCard.withArt .cardArt {
+  object-fit: contain;
+}
+.card.selected::before {
+  content: '✓';
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  background: var(--public-text);
+  color: var(--public-bg);
+  border-radius: 50%;
+  font: 600 13px var(--public-body);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}
 
-.card.handCard:not(.withArt) .cardHead { align-items: start; flex-direction: column; gap: 8px; padding: 10px; }
-.card.handCard:not(.withArt) .name { white-space: normal; line-height: 1.25; font-size: 12px; }
+.card.handCard:not(.withArt) .cardHead {
+  align-items: start;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+.card.handCard:not(.withArt) .name {
+  white-space: normal;
+  line-height: 1.25;
+  font-size: 12px;
+}
 
 .card.phasedOut {
   outline: 1px dashed var(--public-muted, #b0ada7);
@@ -574,10 +760,13 @@
   box-shadow: none;
   cursor: default;
 }
-.card.phasedOut:focus-visible { outline: 2px solid var(--public-text); outline-offset: 4px; }
+.card.phasedOut:focus-visible {
+  outline: 2px solid var(--public-text);
+  outline-offset: 4px;
+}
 .phasedOut .frame {
   filter: grayscale(1);
-  opacity: .55;
+  opacity: 0.55;
 }
 .phasedOutBadge {
   position: absolute;
@@ -591,13 +780,23 @@
   line-height: 1.2;
 }
 
-.phasedOut .keywordMarks { top: 24px; }
-.phasedOut:has(.pileCount) .phasedOutBadge { left: 30px; }
+.phasedOut .keywordMarks {
+  top: 24px;
+}
+.phasedOut:has(.pileCount) .phasedOutBadge {
+  left: 30px;
+}
 
 /* A phone board fits the whole hand and the action rail into the screen width, and its
    tiles follow the board's card size so the Board options sliders keep working. */
 @media (max-width: 600px) {
-  :global([data-board]:not([data-challenge='true'])) .tile { --card-w: var(--board-card-w, 88px); }
-  :global([data-board]:not([data-challenge='true'])) .handCard.compact { --card-w: var(--board-hand-card-w, 92px); }
-  :global([data-board]:not([data-challenge='true'])) .mini { --card-w: var(--card-face-width-mini); }
+  :global([data-board]:not([data-challenge='true'])) .tile {
+    --card-w: var(--board-card-w, 88px);
+  }
+  :global([data-board]:not([data-challenge='true'])) .handCard.compact {
+    --card-w: var(--board-hand-card-w, 92px);
+  }
+  :global([data-board]:not([data-challenge='true'])) .mini {
+    --card-w: var(--card-face-width-mini);
+  }
 }
