@@ -5,6 +5,7 @@ import {
 } from '@shared/cards/decklist-rejection'
 import { UNRESOLVED_NAME_KINDS, type UnresolvedNameKind } from '@shared/cards/unresolved-card-names'
 import { deviceId, deviceIdOrigin } from '../device-id'
+import { reportedEntryVariant, type EntryVariant } from '../entry-variant'
 /**
  * Umami custom event tracking.
  * Self-hosted at a.forgeweb.app; script loaded in index.html.
@@ -752,15 +753,18 @@ export function trackDiscordClick(placement: DiscordPlacement): void {
 
 /**
  * A document loaded: once per page load, not per in-app navigation. `entry_path` is the route
- * pattern the analytics filter reports for the landing path.
+ * pattern the analytics filter reports for the landing path; `entry_variant` is the stored first
+ * screen draw of an assigned, non-overridden device.
  */
-export function trackVisitStart(): void {
+export function trackVisitStart(variant: () => EntryVariant | null = reportedEntryVariant): void {
   try {
     const origin = deviceIdOrigin()
+    const entryVariant = variant()
     track(EVENTS.VISIT_START, {
       new_device: origin.created,
       device_storage: origin.storage,
       entry_path: window.forgeWebAnalyticsPath?.(window.location.pathname) ?? '/not-found',
+      ...(entryVariant ? { entry_variant: entryVariant } : {}),
     })
   } catch {
     // Analytics is optional.
