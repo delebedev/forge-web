@@ -70,7 +70,7 @@ test('feedback during a completed multi-chunk upload cannot replace terminal com
     }) as typeof fetch,
     undefined,
     time,
-    new RetiredReplayDeliveries(quiet),
+    new RetiredReplayDeliveries(),
     quiet,
   )
   streamer.finish('completed')
@@ -100,7 +100,7 @@ test('feedback after completed delivery sends a complete status-only report asso
     }) as typeof fetch,
     undefined,
     time,
-    new RetiredReplayDeliveries(quiet),
+    new RetiredReplayDeliveries(),
     quiet,
   )
   streamer.finish('completed')
@@ -146,7 +146,7 @@ function retiredCohort(time: Clock, retired: RetiredReplayDeliveries) {
 
 test('forty failed retirements bound retained collectors and future retries across matches', async () => {
   const time = new Clock()
-  const retired = new RetiredReplayDeliveries(quiet)
+  const retired = new RetiredReplayDeliveries()
   const { streamers, references, calls } = retiredCohort(time, retired)
   await Bun.sleep(0)
   Bun.gc(true)
@@ -180,7 +180,7 @@ test('terminal retry guidance beyond the lifetime expires without an external fl
     }) as typeof fetch,
     undefined,
     time,
-    new RetiredReplayDeliveries(quiet),
+    new RetiredReplayDeliveries(),
     quiet,
   )
   streamer.finish('completed')
@@ -197,7 +197,7 @@ test('terminal retry guidance beyond the lifetime expires without an external fl
 
 test('byte pressure includes newly prepared bodies and evicts the oldest retired journal', async () => {
   const time = new Clock()
-  const retired = new RetiredReplayDeliveries(quiet)
+  const retired = new RetiredReplayDeliveries()
   const streamers = []
   for (let index = 0; index < 2; index++) {
     const journal = collector(`large-${index}`)
@@ -227,7 +227,7 @@ test('byte pressure includes newly prepared bodies and evicts the oldest retired
 
 test('retirement releases the match callback but preserves an active collector and match identity', async () => {
   const time = new Clock()
-  const retired = new RetiredReplayDeliveries(quiet)
+  const retired = new RetiredReplayDeliveries()
   const journal = collector('active-match')
   journal.incoming([{ type: 1 }])
   const requests: { url: string; body: string }[] = []
@@ -271,7 +271,7 @@ test('retirement releases the match callback but preserves an active collector a
 
 test('expiry aborts an in-flight retired request and ignores any later acknowledgement', async () => {
   const time = new Clock()
-  const retired = new RetiredReplayDeliveries(quiet)
+  const retired = new RetiredReplayDeliveries()
   const journal = collector()
   journal.incoming([{ type: 1 }])
   let signal: AbortSignal | undefined
@@ -304,7 +304,7 @@ test('expiry aborts an in-flight retired request and ignores any later acknowled
 
 test('persistent storage rejection reaches its autonomous deadline after bounded retries', async () => {
   const time = new Clock()
-  const retired = new RetiredReplayDeliveries(quiet)
+  const retired = new RetiredReplayDeliveries()
   const journal = collector()
   journal.incoming([{ type: 1 }])
   let calls = 0
@@ -335,7 +335,7 @@ test('persistent storage rejection reaches its autonomous deadline after bounded
 
 test('feedback during a completed retry keeps the immutable prefix and final completion', async () => {
   const time = new Clock()
-  const retired = new RetiredReplayDeliveries(quiet)
+  const retired = new RetiredReplayDeliveries()
   const journal = collector()
   for (let index = 0; index < 2; index++) {
     journal.incoming([{ type: 1, payload: 'x'.repeat(2_200_000) }])
@@ -396,7 +396,7 @@ function largeBusyCohort(time: Clock, retired: RetiredReplayDeliveries) {
 
 test('a coalesced busy flush rechecks late collector growth and cannot reschedule an eviction', async () => {
   const time = new Clock()
-  const retired = new RetiredReplayDeliveries(quiet)
+  const retired = new RetiredReplayDeliveries()
   const cohort = largeBusyCohort(time, retired)
   expect(retired.diagnostics().matches).toBe(2)
   expect(retired.diagnostics().bytes).toBeLessThanOrEqual(MAX_RETIRED_REPLAY_BYTES)
@@ -426,7 +426,7 @@ test('a coalesced busy flush rechecks late collector growth and cannot reschedul
 
 test('a transient response rechecks unannounced collector growth before scheduling its retry', async () => {
   const time = new Clock()
-  const retired = new RetiredReplayDeliveries(quiet)
+  const retired = new RetiredReplayDeliveries()
   const cohort = largeBusyCohort(time, retired)
   cohort[0]!.journal.incoming([{ type: 2, payload: 'y'.repeat(2_000_000) }])
   for (const item of cohort) {

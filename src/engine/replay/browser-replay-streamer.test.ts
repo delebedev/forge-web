@@ -13,7 +13,7 @@ const flushing = new Set<Promise<boolean>>()
 
 beforeEach(() => {
   reportFailure = mock<typeof reporting.reportDiagnostic>(() => {})
-  retired = new RetiredReplayDeliveries(() => {})
+  retired = new RetiredReplayDeliveries()
 })
 
 afterEach(async () => {
@@ -196,14 +196,15 @@ for (const status of [429, 503]) {
         const accepted = sent.slice(1).flatMap((request) => JSON.parse(String(request.body)).events)
         expect(accepted.map((event: { seq: number }) => event.seq)).toEqual([1, 2, 3, 4, 5, 6, 7])
         expect(streamer.diagnostics()).toEqual({ replay_state: 'acknowledged', replay_ack_seq: 7 })
-        expect(report).toHaveBeenCalledTimes(1)
-        // A successful retry resets exponential backoff, not the once-per-match report budget.
+        // A refusal that a later retry recovers is not a lost delivery.
+        expect(report).not.toHaveBeenCalled()
         available = false
         journal.incoming([{ type: 3 }])
         await streamer.flush()
         available = true
         await time.advance(60_000)
         expect(streamer.diagnostics().replay_ack_seq).toBe(8)
+        expect(report).not.toHaveBeenCalled()
       } finally {
         streamer.finish('left')
         await drainDeliveries()
@@ -231,12 +232,10 @@ test('unrelated response decoding cannot consume a streamer diagnostic budget', 
   const journal = collector('reporter-isolation')
   journal.incoming([{ type: 1 }])
   const time = new Clock()
-  let uploads = 0
   const streamer = createStreamer(
     journal,
     'reporter-isolation',
-    (async (_input: RequestInfo | URL) =>
-      new Response(null, { status: ++uploads === 1 ? 503 : 429 })) as typeof fetch,
+    (async (_input: RequestInfo | URL) => new Response(null, { status: 400 })) as typeof fetch,
     undefined,
     time,
   )
@@ -254,11 +253,6 @@ test('unrelated response decoding cannot consume a streamer diagnostic budget', 
       backend_release: '123abcd',
     })
     expect(report).toHaveBeenCalledTimes(1)
-    time.timestamp += 10_000
-    expect(await streamer.flush()).toBe(false)
-    expect(uploads).toBe(2)
-    expect(streamer.diagnostics()).toMatchObject({ replay_http_status: 429 })
-    expect(report).toHaveBeenCalledTimes(1)
     expect(report.mock.calls[0]).toEqual([
       undefined,
       'Browser replay delivery failed',
@@ -268,7 +262,7 @@ test('unrelated response decoding cannot consume a streamer diagnostic budget', 
         match_id: 'reporter-isolation',
         replay_ack_seq: 0,
         replay_failure: 'http',
-        replay_http_status: 503,
+        replay_http_status: 400,
       },
     ])
   } finally {
@@ -290,7 +284,7 @@ test('the default streamer reporter retains the normal diagnostic arguments', as
   const streamer = new BrowserReplayStreamer(
     journal,
     'default-reporter',
-    (async (_input: RequestInfo | URL) => new Response(null, { status: 503 })) as typeof fetch,
+    (async (_input: RequestInfo | URL) => new Response(null, { status: 400 })) as typeof fetch,
     undefined,
     time,
     retired,
@@ -304,7 +298,7 @@ test('the default streamer reporter retains the normal diagnostic arguments', as
       match_id: 'default-reporter',
       replay_ack_seq: 0,
       replay_failure: 'http',
-      replay_http_status: 503,
+      replay_http_status: 400,
     })
   } finally {
     streamer.abandon()
@@ -636,6 +630,7 @@ test('response-body failure retries the immutable request and never leaks except
     expect(JSON.stringify(report.mock.calls)).not.toContain('private URL')
     await time.advance(10_000)
     expect(streamer.diagnostics().replay_ack_seq).toBe(1)
+    expect(report).not.toHaveBeenCalled()
   } finally {
     streamer.finish('left')
     await drainDeliveries()
@@ -779,4 +774,120 @@ test('fixture retirement evicts only its own deliveries, not the tab owner', asy
   expect(time.tasks.size).toBe(0)
   expect(retired.diagnostics().matches).toBe(0)
   expect(retiredReplayDeliveries.diagnostics()).toEqual(tabBefore)
+})
+
+function finalDelivery(matchId: string, time: Clock, upload: () => Promise<Response>) {
+  const journal = collector(matchId)
+  journal.incoming([{ type: 1 }])
+  const streamer = createStreamer(
+    journal,
+    matchId,
+    upload as unknown as typeof fetch,
+    undefined,
+    time,
+  )
+  streamer.finish('completed')
+  return streamer
+}
+
+test('a final delivery lost only to the network expires without a report', async () => {
+  const time = new Clock()
+  const streamer = finalDelivery('offline-match', time, async () => {
+    throw new TypeError('Failed to fetch')
+  })
+  await time.advance(30 * 60_000 + 1)
+  await drainDeliveries()
+  expect(streamer.diagnostics()).toMatchObject({
+    replay_state: 'failed',
+    replay_failure: 'expired',
+  })
+  expect(retired.diagnostics()).toMatchObject({ matches: 0, expired: 1 })
+  expect(reportFailure).not.toHaveBeenCalled()
+})
+
+test('a final delivery that ends on a server error reports its cause once', async () => {
+  const time = new Clock()
+  let calls = 0
+  const streamer = finalDelivery('outage-match', time, async () => {
+    calls++
+    return new Response(null, { status: 503 })
+  })
+  await drainDeliveries()
+  expect(reportFailure).not.toHaveBeenCalled()
+  for (let elapsed = 0; elapsed <= 30 * 60_000; elapsed += 60_000) {
+    await time.advance(60_000)
+  }
+  await drainDeliveries()
+  expect(calls).toBeGreaterThan(2)
+  expect(streamer.diagnostics()).toMatchObject({ replay_failure: 'expired' })
+  expect(reportFailure.mock.calls).toEqual([
+    [
+      undefined,
+      'Browser replay delivery failed',
+      {
+        failure_category: 'replay-delivery',
+        execution: 'browser',
+        match_id: 'outage-match',
+        replay_ack_seq: 0,
+        replay_failure: 'http',
+        replay_http_status: 503,
+      },
+    ],
+  ])
+})
+
+test('one page reports each lost delivery kind once, not once per match', async () => {
+  const time = new Clock()
+  const refused = async () => new Response(null, { status: 400 })
+  finalDelivery('first-match', time, refused)
+  finalDelivery('second-match', time, refused)
+  await drainDeliveries()
+  expect(reportFailure).toHaveBeenCalledTimes(1)
+  expect(reportFailure.mock.calls[0]![2]).toMatchObject({ match_id: 'first-match' })
+  const oversized = collector('third-match')
+  oversized.incoming([{ type: 1, payload: 'x'.repeat(4 * 1024 * 1024) }])
+  expect(
+    await createStreamer(oversized, 'third-match', refused as unknown as typeof fetch).flush(),
+  ).toBe(false)
+  expect(reportFailure).toHaveBeenCalledTimes(2)
+  expect(reportFailure.mock.calls[1]![2]).toMatchObject({ replay_failure: 'payload' })
+})
+
+test('a journal the server retired is an expected refusal, not a report', async () => {
+  const time = new Clock()
+  const streamer = finalDelivery(
+    'retired-journal',
+    time,
+    async () => new Response(null, { status: 409 }),
+  )
+  await drainDeliveries()
+  expect(streamer.diagnostics()).toMatchObject({ replay_failure: 'http', replay_http_status: 409 })
+  expect(reportFailure).not.toHaveBeenCalled()
+})
+
+test('retiring a journal lost to the network is counted but not reported', async () => {
+  const time = new Clock()
+  for (const matchId of ['first-match', 'second-match', 'third-match']) {
+    finalDelivery(matchId, time, async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    await drainDeliveries()
+  }
+  expect(retired.diagnostics()).toMatchObject({ matches: 2, abandoned: 1 })
+  expect(reportFailure).not.toHaveBeenCalled()
+})
+
+test('retiring a journal whose last attempt hit a server error reports that cause', async () => {
+  const time = new Clock()
+  for (const matchId of ['first-match', 'second-match', 'third-match']) {
+    finalDelivery(matchId, time, async () => new Response(null, { status: 503 }))
+    await drainDeliveries()
+  }
+  expect(retired.diagnostics()).toMatchObject({ matches: 2, abandoned: 1 })
+  expect(reportFailure).toHaveBeenCalledTimes(1)
+  expect(reportFailure.mock.calls[0]![2]).toMatchObject({
+    match_id: 'first-match',
+    replay_failure: 'http',
+    replay_http_status: 503,
+  })
 })
