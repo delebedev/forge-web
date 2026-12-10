@@ -1687,7 +1687,9 @@ test('browser GRE reports board-ready once when the first playable frames fold',
   store.attachSource = () => {}
 
   try {
-    store.connectSource(new FakeSource(), {
+    const player = new FakeSource()
+    player.canSend = true
+    store.connectSource(player, {
       gameType: 'constructed',
       deckId: 'deck-1',
       execution: 'browser',
@@ -1700,6 +1702,9 @@ test('browser GRE reports board-ready once when the first playable frames fold',
     source.canSend = true
     store.attachSource(source)
     expect(store.isBrowserBoardReady).toBe(false)
+    // The opening state alone is not playable: the player has no decision yet.
+    source.sink!.onBatch({ byteLength: 0, messages: [fullGameState(1, {})] })
+    expect(store.isBrowserBoardReady).toBe(false)
     const playable = {
       byteLength: 0,
       messages: [fullGameState(1, {}), availableActions(1, 1, [{ actionType: ActionType.Pass }])],
@@ -1711,6 +1716,34 @@ test('browser GRE reports board-ready once when the first playable frames fold',
       ({ name, data }) => name === 'browser-lifecycle' && data?.['stage'] === 'board-ready',
     )
     expect(ready).toHaveLength(1)
+    expect(store.isBrowserBoardReady).toBe(true)
+  } finally {
+    store.attachSource = originalAttach
+    analytics.restore()
+  }
+})
+
+test('a spectated browser match is board-ready from its first game state', async () => {
+  const store = await freshStore()
+  const analytics = captureAnalytics()
+  const originalAttach = store.attachSource
+  store.attachSource = () => {}
+
+  try {
+    store.connectSource(new FakeSource(), {
+      gameType: 'constructed',
+      deckId: 'deck-1',
+      execution: 'browser',
+      attemptId: 'attempt-1',
+      matchId: 'spectated-match',
+      fetchCardMeta: async () => new Map(),
+    })
+    store.attachSource = originalAttach
+    const source = new FakeSource()
+    source.canSend = false
+    store.attachSource(source)
+    source.sink!.onBatch({ byteLength: 0, messages: [fullGameState(1, {})] })
+
     expect(store.isBrowserBoardReady).toBe(true)
   } finally {
     store.attachSource = originalAttach
