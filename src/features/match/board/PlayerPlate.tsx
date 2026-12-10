@@ -17,6 +17,7 @@ export function PlayerPlate({
   graveyard,
   exile,
   emblems = [],
+  commanders = [],
   dungeon,
   dungeonCard,
   hideCardArt = false,
@@ -37,6 +38,8 @@ export function PlayerPlate({
   graveyard: CardView[]
   exile: CardView[]
   emblems?: CardView[]
+  /** Commanders shown on the plate: the opponent's, whose command zone has no rail. */
+  commanders?: CardView[]
   dungeon?: DungeonView | null
   dungeonCard?: CardView | null
   hideCardArt?: boolean
@@ -87,16 +90,45 @@ export function PlayerPlate({
       data-active={active}
       data-has-priority={priority}
     >
-      {(emblems.length > 0 || dungeon?.name || gained.length > 0) && (
+      {(emblems.length > 0 || commanders.length > 0 || dungeon?.name || gained.length > 0) && (
         <div
           className={styles.emblemTiles}
           role="group"
           aria-label={tileGroupLabel(owner, {
+            commander: commanders.length > 0,
             designation: gained.length > 0,
             dungeon: Boolean(dungeon?.name),
             emblem: emblems.length > 0,
           })}
         >
+          {commanders.map((commander) => (
+            <button
+              key={commander.instanceId}
+              className={styles.emblemTile}
+              aria-label={`${owner} commander: ${commander.name}, ${commanderTaxText(commander)}`}
+              title={commanderTaxText(commander)}
+              data-card={commander.name}
+              data-instance-id={commander.instanceId}
+              data-commander-tax={commander.commanderTax ?? 0}
+              onClick={() => onHover?.(commander)}
+              onMouseEnter={() => onHover?.(commander)}
+              onMouseLeave={() => onHover?.(null)}
+              onFocus={() => onHover?.(commander)}
+              onBlur={() => onHover?.(null)}
+            >
+              <span className={styles.emblemImage}>
+                {commander.imageUrl && !hideCardArt && (
+                  <img src={artCropUrl(commander.imageUrl)} alt="" />
+                )}
+              </span>
+              {commander.commanderTax ? (
+                <span className={styles.commanderTax} aria-hidden="true">
+                  +{commander.commanderTax}
+                </span>
+              ) : null}
+              <strong>Commander</strong>
+            </button>
+          ))}
           {gained.map((designation) => (
             <button
               key={designation.designationType}
@@ -287,6 +319,11 @@ export function PlayerPlate({
       </div>
     </div>
   )
+}
+
+/** Read from the Commander designation's cost increase, never counted from casts. */
+function commanderTaxText(card: CardView): string {
+  return card.commanderTax ? `commander tax {${card.commanderTax}}` : 'no commander tax'
 }
 
 function tileGroupLabel(owner: string, kinds: Record<string, boolean>): string {

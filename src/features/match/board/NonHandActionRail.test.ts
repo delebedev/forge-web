@@ -170,7 +170,7 @@ test('persistent command cards merge exact actions by instance id and stay disab
   )
   expect(html).toContain('data-card="Unavailable commander"')
   expect(html).toContain('aria-disabled="true"')
-  expect(html).toContain('Unavailable commander unavailable')
+  expect(html).toContain('>Not castable</span>')
   expect(html).toContain('Cast Commander from command zone')
 })
 
@@ -212,4 +212,34 @@ test('controlled opponent hand actions use the rail with their source zone', () 
   expect(html).toContain('OPP')
   expect(html).toContain(`data-source-zone="${ZoneType.Hand}"`)
   expect(html).toContain('Cast Grizzly Bears')
+})
+
+test('command-zone card marks its commander tax and keeps the cast label whole', () => {
+  const render = (commanderTax: number | undefined) => {
+    const commander = { ...card(5, 'Arabella, Abandoned Doll'), commanderTax }
+    const cast = {
+      ...action(5, ZoneType.Command),
+      label: 'Cast Arabella, Abandoned Doll from command zone',
+      manaCost: commanderTax ? `{${commanderTax}}{W}{R}` : '{W}{R}',
+    }
+    return renderToStaticMarkup(
+      createElement(NonHandActionRail, {
+        entries: [
+          { card: commander, zone: 'Command zone', zoneType: ZoneType.Command, actions: [cast] },
+        ],
+        disabled: false,
+        onAction: () => {},
+        onHover: () => {},
+      }),
+    )
+  }
+
+  const untaxed = render(undefined)
+  expect(untaxed).not.toContain('Commander tax')
+  expect(untaxed).toContain('>Cast {W}{R}</span>')
+  for (const tax of [2, 4]) {
+    const html = render(tax)
+    expect(html).toContain(`title="Commander tax {${tax}}">+${tax}</b>`)
+    expect(html).toContain(`>Cast {${tax}}{W}{R}</span>`)
+  }
 })

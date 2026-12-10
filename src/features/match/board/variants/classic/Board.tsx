@@ -567,6 +567,7 @@ export function Board({
         graveyard={board.opponentGraveyard}
         exile={board.opponentExile}
         emblems={board.opponentEmblems}
+        commanders={board.opponentCommandZone}
         dungeon={board.opponentDungeon}
         dungeonCard={board.opponentDungeonCard}
         hideCardArt={view.hideCardArt}

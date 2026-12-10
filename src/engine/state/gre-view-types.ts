@@ -52,6 +52,11 @@ export type CardView = {
   /** True when the projected seat is the only seat allowed to see `hiddenFace`. */
   hiddenFaceSoleViewer?: boolean
   phasedOut?: boolean
+  /**
+   * Generic mana added to casting this commander from the command zone (CR 903.8), from its
+   * Commander designation. Set only above zero.
+   */
+  commanderTax?: number
   /** A copy of another object, such as a token copy of a creature. Set only when true. */
   copy?: boolean
   attachedTo?: number

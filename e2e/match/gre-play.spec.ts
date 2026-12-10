@@ -36,6 +36,12 @@ test('commander returns after self-bolt and recasts from the hand-side rail with
     })
   await expect(commander).toBeVisible()
   await expect(commander).toBeEnabled()
+  await expect(
+    page
+      .getByRole('region', { name: 'Cards outside your hand' })
+      .locator('[data-source-zone="7"]')
+      .getByTitle('Commander tax {2}'),
+  ).toHaveText('+2')
   await page.mouse.move(640, 300)
   await page.screenshot({ path: testInfo.outputPath('commander-returned.png') })
   const before = await page.evaluate(() => window.__greState()!)
@@ -71,7 +77,9 @@ test('Commander match offers its first command-zone cast beside the hand', async
 }, testInfo) => {
   await authenticateShell(page)
   const deck = '[Commander]\n1 Isamaru, Hound of Konda\n[Deck]\n99 Plains'
-  await startDeckGame(page, deck, deck, 'commander')
+  // The opponent's commander stays in the command zone: Plains cannot pay its red.
+  const opponentDeck = '[Commander]\n1 Kenrith, the Returned King\n[Deck]\n99 Plains'
+  await startDeckGame(page, deck, opponentDeck, 'commander')
   await keepOpeningHandIfPrompt(page)
   await runGreAcceptanceSteps(page, {
     id: 'commander-first-cast',
@@ -87,6 +95,12 @@ test('Commander match offers its first command-zone cast beside the hand', async
       name: /^Cast Isamaru, Hound of Konda from command zone(?: · Cost .+)?$/,
     })
   await expect(commander).toBeVisible()
+  await expect(
+    page.locator('[data-player="opponent"]').getByRole('button', {
+      name: "Opponent's commander: Kenrith, the Returned King, no commander tax",
+      exact: true,
+    }),
+  ).toBeVisible()
   await commander.hover()
   await expect
     .poll(() =>
@@ -106,6 +120,45 @@ test('Commander match offers its first command-zone cast beside the hand', async
   )
 
   await expect(commander).toHaveCount(0)
+  expect((await page.evaluate(() => window.__greState()!)).diagnostics.errorCount).toBe(0)
+})
+
+test("both commanders show their tax, and the opponent's returns to its plate", async ({
+  page,
+  gre: _gre,
+}, testInfo) => {
+  await authenticateShell(page)
+  await startScenario(page, 'commander-both-seats')
+
+  const rail = page.getByRole('region', { name: 'Cards outside your hand' })
+  const ownTax = rail.locator('[data-source-zone="7"]').getByTitle('Commander tax {2}')
+  await expect(ownTax).toHaveText('+2')
+  const opponentTiles = page.locator('[data-player="opponent"]')
+  const kenrith = opponentTiles.getByRole('button', {
+    name: /^Opponent's commander: Kenrith, the Returned King/,
+  })
+  await expect(kenrith).toHaveCount(0)
+
+  await runGreAcceptanceSteps(page, {
+    id: 'commander-both-seats',
+    puzzle: 'commander-both-seats',
+    steps: [
+      { cast: 'Doom Blade' },
+      { target: { side: 'opponent', zone: 'battlefield', card: 'Kenrith, the Returned King' } },
+      { resolve_stack: {} },
+    ],
+  })
+
+  await expect(kenrith).toHaveAccessibleName(
+    "Opponent's commander: Kenrith, the Returned King, commander tax {4}",
+  )
+  await expect(kenrith).toHaveAttribute('data-commander-tax', '4')
+  await expect(page.locator('[data-zone="graveyard"][data-owner="opponent"] span')).toHaveText('0')
+  await kenrith.hover()
+  await expect(
+    page.getByRole('complementary', { name: 'Kenrith, the Returned King inspection', exact: true }),
+  ).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('commanders-with-tax.png') })
   expect((await page.evaluate(() => window.__greState()!)).diagnostics.errorCount).toBe(0)
 })
 

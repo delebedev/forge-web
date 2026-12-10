@@ -2,7 +2,7 @@ import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-
 import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 import type { CardView } from './gre-view-types'
 
-/** Seat ids are 1 and 2; larger ids are object instances, as in `commanderObjectInstanceIds`. */
+/** Seat ids are 1 and 2; larger ids are object instances, as in `commanderTaxes`. */
 const MAX_SEAT_ID = 2
 
 function isSeatId(id: number): boolean {

@@ -37,6 +37,7 @@
 .emblemTile:hover, .emblemTile:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .emblemImage { display: block; height: 100%; background: linear-gradient(135deg, #403c32, #252b28); }
 .emblemImage img { width: 100%; height: 100%; object-fit: cover; }
+.commanderTax { position: absolute; top: 2px; right: 2px; padding: 0 3px; border-radius: 3px; background: #161816d9; color: #efdfbc; font: 600 10px/1.4 var(--public-body); font-variant-numeric: tabular-nums; }
 .dungeonMark { display: grid; place-items: center; height: 100%; color: var(--ink); font: 500 24px var(--public-body); }
 .emblemTile strong { position: absolute; bottom: 0; left: 0; right: 0; padding: 2px 0; background: #161816a8; color: #efdfbc; font-size: 9px; font-weight: 500; }
 @container (min-width: 900px) { .arenaBoard:has(.emblemTiles) .centerBoard { width: min(calc(100% - var(--decision-space) - 168px), 1052px); margin-left: 112px; } }

@@ -27,7 +27,8 @@
   align-items: end;
   min-width: 0;
   overflow-x: auto;
-  padding: 18px 0 5px;
+  /* Right padding keeps the last label clear of the scroll fade. */
+  padding: 18px 20px 5px 0;
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
   scrollbar-width: thin;
   touch-action: pan-x;
@@ -71,6 +72,24 @@
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.shortActionLabel {
+  display: block;
+  width: 64px;
+  margin-top: 3px;
+  color: #d9dde5;
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.tax {
+  margin-left: 4px;
+  color: #efdfbc;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .menu {
