@@ -1,9 +1,4 @@
 import type { BrowserFailureSnapshot } from './browser-failure-snapshot'
-import {
-  DECKLIST_REJECTION_CAUSES,
-  type DecklistRejectionCause,
-} from '@shared/cards/decklist-rejection'
-import { UNRESOLVED_NAME_KINDS, type UnresolvedNameKind } from '@shared/cards/unresolved-card-names'
 import { deviceId, deviceIdOrigin } from '../device-id'
 import { reportedEntryVariant, type EntryVariant } from '../entry-variant'
 /**
@@ -16,7 +11,8 @@ export type AnalyticsValue = string | number | boolean
 export type AnalyticsProps = Record<string, AnalyticsValue>
 export type GameMode = 'play'
 
-const EVENTS = {
+/** Event names; event modules beside this one send through `track`. */
+export const EVENTS = {
   GAME_START: 'game-start',
   GAME_COMPLETE: 'game-complete',
   GAME_FIRST_ACTION: 'game-first-action',
@@ -412,7 +408,7 @@ if (typeof window !== 'undefined') {
   )
 }
 
-function track(name: string, data: AnalyticsProps = {}): void {
+export function track(name: string, data: AnalyticsProps = {}): void {
   if (typeof window === 'undefined' || !window.umami) {
     return
   }
@@ -580,106 +576,6 @@ export function trackLogin(props: {
     data['new_account'] = props.newAccount
   }
   track(EVENTS.LOGIN, data)
-}
-
-export function trackDeckPaste(props: {
-  cardCount: number
-  inputLength?: number
-  lineCount?: number
-  suggestionsAccepted?: number
-  namesLeftOut?: number
-}): void {
-  const data: AnalyticsProps = {
-    cardCount: props.cardCount,
-  }
-  if (props.suggestionsAccepted) {
-    data['suggestionsAccepted'] = props.suggestionsAccepted
-  }
-  if (props.namesLeftOut) {
-    data['namesLeftOut'] = props.namesLeftOut
-  }
-  if (props.inputLength != null) {
-    data['inputLength'] = props.inputLength
-  }
-  if (props.lineCount != null) {
-    data['lineCount'] = props.lineCount
-  }
-  track(EVENTS.DECK_PASTE, data)
-}
-
-/**
- * A pasted decklist the import dialog refused. Carries the step that refused it and
- * a count per bounded cause; never the decklist, card names or error text.
- */
-export function trackDeckImportRejected(props: {
-  stage: 'parse' | 'prepare' | 'validate'
-  causes: Partial<Record<DecklistRejectionCause, number>>
-  errorCount: number
-  inputLength: number
-  lineCount: number
-  unresolved?: Partial<Record<UnresolvedNameKind, number>>
-}): void {
-  const data: AnalyticsProps = {
-    stage: props.stage,
-    errorCount: props.errorCount,
-    inputLength: props.inputLength,
-    lineCount: props.lineCount,
-  }
-  let primary: DecklistRejectionCause | null = null
-  for (const cause of DECKLIST_REJECTION_CAUSES) {
-    const count = props.causes[cause]
-    if (!count) {
-      continue
-    }
-    data[`cause_${cause}`] = count
-    if (primary === null || count > (props.causes[primary] ?? 0)) {
-      primary = cause
-    }
-  }
-  data['cause'] = primary ?? 'other'
-  for (const kind of UNRESOLVED_NAME_KINDS) {
-    const count = props.unresolved?.[kind]
-    if (count) {
-      data[`unresolved_${kind}`] = count
-    }
-  }
-  track(EVENTS.DECK_IMPORT_REJECTED, data)
-}
-
-/**
- * Importing a deck the dialog accepted threw. Carries the paste's size only, never the error
- * text, which can quote card names.
- */
-export function trackDeckImportException(props: { inputLength: number; lineCount: number }): void {
-  track(EVENTS.DECK_IMPORT_REJECTED, {
-    stage: 'exception',
-    cause: 'exception',
-    errorCount: 1,
-    inputLength: props.inputLength,
-    lineCount: props.lineCount,
-  })
-}
-
-/**
- * The player recovered unresolved decklist names: `suggestion` accepted one
- * suggestion, `all_suggestions` accepted every offered suggestion, `without` left the
- * unresolved lines out. Carries the bounded kinds of the names affected, never names.
- */
-export function trackDeckImportUnresolved(props: {
-  action: 'suggestion' | 'all_suggestions' | 'without'
-  kinds: Partial<Record<UnresolvedNameKind, number>>
-}): void {
-  const data: AnalyticsProps = {
-    action: props.action,
-    count: UNRESOLVED_NAME_KINDS.reduce((total, kind) => total + (props.kinds[kind] ?? 0), 0),
-  }
-  for (const kind of UNRESOLVED_NAME_KINDS) {
-    const value = props.kinds[kind]
-    if (value) {
-      data[`kind_${kind}`] = value
-    }
-  }
-  track(EVENTS.DECK_IMPORT_UNRESOLVED, data)
 }
 
 export function trackDeckSearch(props: {

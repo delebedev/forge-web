@@ -1,13 +1,11 @@
 import { afterEach, describe, expect, it } from 'bun:test'
+import { setAnalyticsAccountId, trackDeckImportOpened, trackSetupDeckSelected } from './analytics'
 import {
-  setAnalyticsAccountId,
   trackDeckImportException,
-  trackDeckImportOpened,
   trackDeckImportRejected,
   trackDeckImportUnresolved,
   trackDeckPaste,
-  trackSetupDeckSelected,
-} from './analytics'
+} from './analytics-deck-import'
 
 let restoreWindow: (() => void) | null = null
 
@@ -46,6 +44,7 @@ describe('deck import rejection analytics', () => {
   it('reports bounded cause counts and the leading cause without deck contents', () => {
     const events = capture()
     trackDeckImportRejected({
+      source: 'setup',
       stage: 'parse',
       causes: { unrecognized_line: 1, card_not_found: 2 },
       errorCount: 3,
@@ -73,6 +72,7 @@ describe('deck import rejection analytics', () => {
   it('adds bounded unresolved-name kinds to a rejection', () => {
     const events = capture()
     trackDeckImportRejected({
+      source: 'setup',
       stage: 'parse',
       causes: { card_not_found: 3 },
       errorCount: 3,
@@ -91,7 +91,7 @@ describe('deck import rejection analytics', () => {
 
   it('reports an import that threw by its size alone', () => {
     const events = capture()
-    trackDeckImportException({ inputLength: 64, lineCount: 3 })
+    trackDeckImportException({ source: 'decks', inputLength: 64, lineCount: 3 })
 
     expect(events).toEqual([
       {
@@ -114,6 +114,7 @@ describe('deck import rejection analytics', () => {
         'lineCount',
         'release',
         'rollout',
+        'source',
         'stage',
         'traffic',
       ].sort(),
@@ -122,17 +123,33 @@ describe('deck import rejection analytics', () => {
 
   it('reports how unresolved names were recovered without naming them', () => {
     const events = capture()
-    trackDeckImportUnresolved({ action: 'without', kinds: { other: 1, non_ascii: 1 } })
-    trackDeckPaste({ cardCount: 59, suggestionsAccepted: 0, namesLeftOut: 2 })
+    trackDeckImportUnresolved({
+      source: 'home',
+      action: 'without',
+      kinds: { other: 1, non_ascii: 1 },
+    })
+    trackDeckPaste({
+      source: 'home',
+      format: 'arena',
+      cardCount: 59,
+      suggestionsAccepted: 0,
+      namesLeftOut: 2,
+    })
 
     expect(events.map(({ name }) => name)).toEqual(['deck-import-unresolved', 'deck-paste'])
     expect(events[0]?.data).toMatchObject({
+      source: 'home',
       action: 'without',
       count: 2,
       kind_other: 1,
       kind_non_ascii: 1,
     })
-    expect(events[1]?.data).toMatchObject({ cardCount: 59, namesLeftOut: 2 })
+    expect(events[1]?.data).toMatchObject({
+      source: 'home',
+      format: 'arena',
+      cardCount: 59,
+      namesLeftOut: 2,
+    })
     expect(events[1]?.data).not.toHaveProperty('suggestionsAccepted')
   })
 })

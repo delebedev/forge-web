@@ -18,6 +18,8 @@ export const DECKLIST_REJECTION_CAUSES = [
   'copy_limit',
   'deck_size',
   'unavailable',
+  // A pasted link instead of a list; the check reports it without asking the engine.
+  'link',
   'other',
 ] as const
 

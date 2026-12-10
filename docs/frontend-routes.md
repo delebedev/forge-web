@@ -154,7 +154,8 @@ Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/cou
 
 **Key components:**
 - `DeckEditor.tsx` — full-width editor (CMC columns + card search + land controls + stats bar)
-- `shared/cards/DeckImportDialog.tsx` — shared parse, commander selection, and validation dialog
+- `shared/cards/decklist-check.ts` — the shared pasted-deck check: parse, unresolved-name recovery, commander selection, format rules and validation
+- `shared/cards/DeckImportDialog.tsx` — the import dialog, a view over that check
 - `decks-store.ts` — account and selection correlation, card index hydration, committed mutation results
 - `deck-value.ts` — complete deck values and presentation projections
 
@@ -211,8 +212,9 @@ surface.
 
 ### Commander import and persistence
 
-The shared `src/shared/cards/DeckImportDialog.tsx` owns parsing, commander
-selection, validation, errors, and pending requests for lobby and library imports.
+The shared check in `src/shared/cards/decklist-check.ts` owns parsing, commander
+selection, validation, errors, and pending requests; `DeckImportDialog.tsx` renders
+it for lobby and library imports.
 The library opens the editor with the resolved deck. The lobby requires a playable
 deck for its selected format, then saves and selects it. Unmarked imports can
 select an optional second commander. The browser engine checks Commander

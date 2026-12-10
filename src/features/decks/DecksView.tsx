@@ -214,6 +214,7 @@ export function DecksView({
       {importOpen && (
         <DeckImportDialog
           key={importScope}
+          source="decks"
           destination="editor"
           onClose={() => setImportOpen(false)}
           onImport={handleImport}
