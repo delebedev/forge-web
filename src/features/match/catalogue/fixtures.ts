@@ -4,13 +4,15 @@ import { attackersInstruction } from '@engine/runtime/prompts/attackers'
 import { numericInstruction } from '@engine/runtime/prompts/numeric'
 import { selectionInstruction } from '@engine/runtime/prompts/selection'
 import { castingInstruction } from '@engine/runtime/prompts/casting'
+import { UNPAYABLE_MANA_CHOICE_NOTICE } from '@engine/runtime/action-notice'
 import { replacementInstruction } from '@engine/runtime/prompts/replacement'
 import { targetingInstruction } from '@engine/runtime/prompts/targeting'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { buildBoardProjection } from '@engine/state/gre-projection'
+import { CastingTimeOptionType, ManaColor } from '@engine/generated/gre'
 import type { PromptView } from '@engine/state/gre-prompt-types'
-import type { CardMeta } from '@engine/state/gre-view-types'
+import type { CardMeta, CastingOptionCandidate } from '@engine/state/gre-view-types'
 import {
   ActionType,
   GameObjectType,
@@ -320,10 +322,46 @@ export function replacementBoard(): BoardSnapshot {
   }
 }
 
-export type CastingVariant = 'single mode' | 'multiple modes'
+export type CastingVariant = 'single mode' | 'multiple modes' | 'refused mana choices'
 
 export function castingBoard(variant: CastingVariant): BoardSnapshot {
   const { board, card } = createFixture(3000)
+  if (variant === 'refused mana choices') {
+    const manaRow = (ctoId: number): CastingOptionCandidate => ({
+      interactionKey: 2,
+      ctoId,
+      optionType: CastingTimeOptionType.ManaType,
+      grpId: 0,
+      abilityGrpId: 0,
+      minSelect: 1,
+      maxSelect: 1,
+      selectionPayable: true,
+      label: '',
+      manaColors: [ManaColor.Black, ManaColor.Phyrexian],
+      selectedManaColor: ManaColor.Black,
+      modalOptions: [],
+      selectNOptions: [],
+    })
+    const castingOptionsView: Extract<PromptView, { kind: 'castingOptions' }> = {
+      interactionKey: 2,
+      kind: 'castingOptions',
+      message: 'Choose how to pay for Dismember',
+      castingOptions: [manaRow(1), manaRow(2)],
+    }
+    return {
+      ...board({
+        battlefield: [
+          card('Swamp', { type: 'Basic Land — Swamp' }),
+          card('Swamp', { type: 'Basic Land — Swamp' }),
+        ],
+        opponentBattlefield: [
+          card('Grizzly Bears', { type: 'Creature — Bear', owner: 'opponent' }),
+        ],
+      }),
+      prompt: { ...castingOptionsView, instruction: castingInstruction(castingOptionsView) },
+      actionNotice: UNPAYABLE_MANA_CHOICE_NOTICE,
+    }
+  }
   if (variant === 'multiple modes') {
     const spell = card('Requisition Raid', { grpId: 90372, mana: '{W}', type: 'Sorcery' })
     const castingOptionsView: Extract<PromptView, { kind: 'castingOptions' }> = {

@@ -17,6 +17,7 @@ declare const styles: {
   readonly "groupSpecs": string
   readonly "modalChoiceGroup": string
   readonly "modeCost": string
+  readonly "notice": string
   readonly "numericChoice": string
   readonly "orderBadge": string
   readonly "orderHint": string
