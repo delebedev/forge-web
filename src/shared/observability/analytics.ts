@@ -772,8 +772,9 @@ export type SetupDeckSource = 'starter' | 'saved' | 'imported' | 'replay-prefill
 let lastSetupDeck = ''
 
 /**
- * The player's deck for the next game on `/play/game`. Picking the same deck again from the same
- * place sends nothing; the deck's name and list never leave the page.
+ * The player's deck for the next game on `/play/game`. Picking the same saved or starter deck
+ * again sends nothing, but every import is a new pick; the deck's name and list never leave the
+ * page.
  */
 export function trackSetupDeckSelected(props: {
   source: SetupDeckSource
@@ -781,7 +782,7 @@ export function trackSetupDeckSelected(props: {
   deckId: string
 }): void {
   const key = `${props.source}\u0000${props.format}\u0000${props.deckId}`
-  if (key === lastSetupDeck) {
+  if (key === lastSetupDeck && props.source !== 'imported') {
     return
   }
   lastSetupDeck = key

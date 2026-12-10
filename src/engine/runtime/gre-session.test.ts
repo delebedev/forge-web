@@ -749,11 +749,12 @@ it('reports a live match whose page closes or hides, capped, and where Leave lef
       false,
     )
     const context = { ...session.config! } as unknown as analytics.BrowserAnalyticsContext
-    // Hiding before the board is ready is not a page exit.
+    // Hiding a started match before its board is ready is not a page exit.
+    internal.browserPhase = 'active'
     board.ready = false
     hide()
+    expect(own(context.attemptId).map(([stage]) => stage)).toEqual(['attempt'])
     board.ready = true
-    internal.browserPhase = 'active'
     // Switching tabs over and over stops at five `hidden` events for the match.
     for (let n = 0; n < 7; n += 1) {
       hide()

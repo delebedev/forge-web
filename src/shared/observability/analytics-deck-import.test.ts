@@ -145,6 +145,9 @@ describe('game setup deck choice', () => {
     trackSetupDeckSelected({ source: 'saved', format: 'constructed', deckId: 'deck-secret-1' })
     trackSetupDeckSelected({ source: 'starter', format: 'commander', deckId: 'starter-1' })
     trackSetupDeckSelected({ source: 'saved', format: 'constructed', deckId: 'deck-secret-1' })
+    // Two unnamed imports share an id, but each is a new pick.
+    trackSetupDeckSelected({ source: 'imported', format: 'constructed', deckId: 'pasted:x' })
+    trackSetupDeckSelected({ source: 'imported', format: 'constructed', deckId: 'pasted:x' })
     trackDeckImportOpened('setup')
     trackDeckImportOpened('decks')
 
@@ -152,6 +155,8 @@ describe('game setup deck choice', () => {
       ['setup-deck-selected', 'saved', 'constructed'],
       ['setup-deck-selected', 'starter', 'commander'],
       ['setup-deck-selected', 'saved', 'constructed'],
+      ['setup-deck-selected', 'imported', 'constructed'],
+      ['setup-deck-selected', 'imported', 'constructed'],
       ['deck-import-opened', 'setup', undefined],
       ['deck-import-opened', 'decks', undefined],
     ])
