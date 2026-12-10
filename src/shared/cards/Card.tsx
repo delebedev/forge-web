@@ -416,7 +416,7 @@ function PowerToughness({ card, className }: { card: CardView; className: string
       {slash >= 0 && Number.isFinite(toughness) ? (
         <>
           {card.powerToughness.slice(0, slash + 1)}
-          <span className={styles.damageToughness}>{toughness - damage}</span>
+          <span className={styles.damageToughness}>{Math.max(0, toughness - damage)}</span>
         </>
       ) : (
         `${card.powerToughness} −${damage}`

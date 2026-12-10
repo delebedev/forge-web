@@ -49,4 +49,10 @@ test('marked damage reads as the toughness left, and an undamaged creature reads
   expect(damaged).toContain('data-damage="2"')
   expect(damaged).toContain('aria-label="3/3, 2 damage marked"')
   expect(damaged).toMatch(/>3\/<span[^>]*>1<\/span><\/span>/)
+
+  const overkill = renderToStaticMarkup(
+    <Card card={{ ...creature, powerToughness: '0/1', damage: 2 }} variant="board" />,
+  )
+  expect(overkill).toContain('aria-label="0/1, 2 damage marked"')
+  expect(overkill).toMatch(/>0\/<span[^>]*>0<\/span><\/span>/)
 })
