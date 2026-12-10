@@ -142,7 +142,7 @@ rejection; the recovery itself is the `deck-import-unresolved` event. The
 | `whats-new-closed`                                                                                        | `source` (`landing`, `header`, or `auto`), `latest_date` from that opening                                                                                                                                                                                                                                                  |
 | `discord-click`                                                                                           | `placement` (`post-game`, `whats-new`, or `bug-report`)                                                                                                                                                                                                                                                                     |
 | `play-without-account`                                                                                    | `source` (`login`)                                                                                                                                                                                                                                                                                                          |
-| `visit-start`                                                                                             | `new_device` (this load created the device id), `device_storage` (`persistent` or `memory` when localStorage is unavailable), `entry_path` (the landing route pattern, normalised like pageviews); once per document load                                                                                                   |
+| `visit-start`                                                                                             | `new_device` (this load created the device id), `device_storage` (`persistent` or `memory` when localStorage is unavailable), `entry_path` (the landing route pattern, normalised like pageviews), `entry_variant` (`deck-box` or `control`, only for a device in the entry split; see Entry split); once per document load |
 | `setup-deck-selected`                                                                                     | `source` (`starter`, `saved`, `imported`, or `replay-prefill`), `format` (`commander` or `constructed`); the player's deck on `/play/game`, not sent again for the same saved or starter pick; every import sends                                                                                                           |
 | `deck-import-opened`                                                                                      | `source` (`setup` or `decks`)                                                                                                                                                                                                                                                                                               |
 | `challenge-opened`, `challenge-restart`, `challenge-first-action`, `challenge-solved`, `challenge-failed` | Bounded `challengeId`; first action includes numeric `actionType`, terminal events include `result`                                                                                                                                                                                                                         |
@@ -315,37 +315,60 @@ and `traffic` when available. Bounded connection-close context stays on the
 analytics event. Form opening and submission are independent records; support
 investigation treats the analytics join by `report_id` as authoritative.
 
+## Entry split
+
+`src/shared/entry-variant.ts` compares the first screen for new desktop visitors:
+`deck-box` or `control` (today's pages). A device is drawn once, when this page
+load created its device id with persistent storage, on a desktop browser
+(`desktopBrowser()`), on `forgeweb.app` in a production build, outside smoke
+traffic. The draw is stored in localStorage (`forgeweb:entry-variant`) and
+honoured on every later visit, so the device keeps its arm. Phones, tablets,
+returning devices, storage-less browsers, previews and local runs are not drawn
+and see `control`.
+
+The split starts when the deck-box screen ships: until then the share is off, no
+device is drawn and nothing a player sees changes. `DECK_BOX_SHARE_PERCENT` is the one switch: `50` draws new eligible devices,
+`100` shows the deck box on every desktop device and `0` shows `control` to
+everyone; neither makes new draws. A stored draw is still reported on later
+`visit-start` events. `visit-start` carries `entry_variant` for a drawn device
+on every visit, and nothing for any other device.
+
+`?entry=deck-box` or `?entry=control` pins an arm on that device (localStorage
+`forgeweb:entry-variant:override`) on any host, whatever the draw or share;
+`?entry=default` clears the pin. An overridden device sends no `entry_variant`,
+so previews, tests and review never count in the comparison.
+
 ## Event migration
 
 The event names below are the contract for comparing dashboards across client
 revisions. A removed event has no live caller and must not be interpreted as a
 zero count in the current release.
 
-| Historical event                    | Disposition                      | Current caller                                                                          | Product question                                               |
-| ----------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `deck-paste`                        | Keep                             | `DeckImportDialog` after a valid parse                                                  | Does pasted-deck import reach a usable deck?                   |
-| `deck-import-rejected`              | New                              | `DeckImportDialog` when parsing, the dialog's deck checks, or validation refuse a paste | Why does pasted-deck import fail?                              |
-| `deck-import-unresolved`            | New                              | `DeckImportDialog` when the player accepts a suggestion or leaves unresolved names out  | Which unresolved names do players recover, and how?            |
-| `format-select`                     | Remove                           | Format remains on `game-start` and `deck-saved`                                         | Which formats produce saved decks and launched games?          |
-| `game-start`                        | Keep                             | `GameAnalytics.gameStarted` after match creation                                        | Which player matches launch?                                   |
-| `game-start-failed`                 | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                         | Why does local startup fail?                                   |
-| `engine-runtime-selected`           | New                              | `BrowserEngine` per new worker, reported by `greSession`, limited and puzzle validation | Which device class starts each worker?                         |
-| `engine-unsupported`                | New                              | `GameSetupRoute`, `GrePlay` or an engine start when the browser cannot run the engine   | How many players need a newer browser?                         |
-| `game-complete`                     | Keep                             | `GameAnalytics.gameEnded` on terminal state                                             | Which player matches finish, and how?                          |
-| `game-concede`, `game-left`         | Remove                           | Local lifecycle reports explicit leave                                                  | Where do players leave active matches?                         |
-| `prompt-response`                   | Replace with `game-first-action` | `GameAnalytics.actionSent` after the first sent non-pass action                         | Does a player progress from connection to actual play?         |
-| `turn-milestone`                    | Keep, bounded                    | `GameAnalytics.turnReached` at turns 1, 5, 10, and 20                                   | How deep do unfinished player matches progress?                |
-| `login`                             | Keep                             | `LoginPage` after code verification                                                     | Does passwordless login succeed, and why does it fail?         |
-| `challenge-opened`                  | Restore for browser links        | `BrowserChallenge` on opening a curated link                                            | Which challenge attempts open?                                 |
-| `challenge-first-action`            | Restore for browser links        | `GameAnalytics.actionSent` after the first non-pass action                              | Which opened challenges reach interaction?                     |
-| `challenge-stack-opened`            | Remove                           | The duplicate challenge action seam was removed                                         | Which challenge attempts exercise the stack interaction?       |
-| `spectator-start`                   | Remove                           | Public watch reads saved games                                                          | Historical live spectator launches                             |
-| `spectator-complete`                | Remove                           | Public watch reads saved games                                                          | Historical live spectator outcomes                             |
-| `visit-start`                       | New                              | `main.ts` once per document load                                                        | How many visits come from new devices, and where do they land? |
-| `setup-deck-selected`               | New                              | `GameSetup` on a deck pick, `GameSetupRoute` for a replay's prefilled deck              | Which deck sources do players start from?                      |
-| `deck-import-opened`                | New                              | The import buttons in `GameSetup` and `DecksView`                                       | How often is deck import opened, and from where?               |
-| `journey-attempt`, `journey-result` | Remove                           | Startup and readiness use `browser-lifecycle`                                           | Historical launch, reconnect and action-response timings       |
-| `journey-disconnected`              | Remove                           | A browser match ends through `failed`, `left` or `game-complete`                        | Historical unexpected connection losses                        |
+| Historical event                    | Disposition                      | Current caller                                                                          | Product question                                                                                                |
+| ----------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `deck-paste`                        | Keep                             | `DeckImportDialog` after a valid parse                                                  | Does pasted-deck import reach a usable deck?                                                                    |
+| `deck-import-rejected`              | New                              | `DeckImportDialog` when parsing, the dialog's deck checks, or validation refuse a paste | Why does pasted-deck import fail?                                                                               |
+| `deck-import-unresolved`            | New                              | `DeckImportDialog` when the player accepts a suggestion or leaves unresolved names out  | Which unresolved names do players recover, and how?                                                             |
+| `format-select`                     | Remove                           | Format remains on `game-start` and `deck-saved`                                         | Which formats produce saved decks and launched games?                                                           |
+| `game-start`                        | Keep                             | `GameAnalytics.gameStarted` after match creation                                        | Which player matches launch?                                                                                    |
+| `game-start-failed`                 | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                         | Why does local startup fail?                                                                                    |
+| `engine-runtime-selected`           | New                              | `BrowserEngine` per new worker, reported by `greSession`, limited and puzzle validation | Which device class starts each worker?                                                                          |
+| `engine-unsupported`                | New                              | `GameSetupRoute`, `GrePlay` or an engine start when the browser cannot run the engine   | How many players need a newer browser?                                                                          |
+| `game-complete`                     | Keep                             | `GameAnalytics.gameEnded` on terminal state                                             | Which player matches finish, and how?                                                                           |
+| `game-concede`, `game-left`         | Remove                           | Local lifecycle reports explicit leave                                                  | Where do players leave active matches?                                                                          |
+| `prompt-response`                   | Replace with `game-first-action` | `GameAnalytics.actionSent` after the first sent non-pass action                         | Does a player progress from connection to actual play?                                                          |
+| `turn-milestone`                    | Keep, bounded                    | `GameAnalytics.turnReached` at turns 1, 5, 10, and 20                                   | How deep do unfinished player matches progress?                                                                 |
+| `login`                             | Keep                             | `LoginPage` after code verification                                                     | Does passwordless login succeed, and why does it fail?                                                          |
+| `challenge-opened`                  | Restore for browser links        | `BrowserChallenge` on opening a curated link                                            | Which challenge attempts open?                                                                                  |
+| `challenge-first-action`            | Restore for browser links        | `GameAnalytics.actionSent` after the first non-pass action                              | Which opened challenges reach interaction?                                                                      |
+| `challenge-stack-opened`            | Remove                           | The duplicate challenge action seam was removed                                         | Which challenge attempts exercise the stack interaction?                                                        |
+| `spectator-start`                   | Remove                           | Public watch reads saved games                                                          | Historical live spectator launches                                                                              |
+| `spectator-complete`                | Remove                           | Public watch reads saved games                                                          | Historical live spectator outcomes                                                                              |
+| `visit-start`                       | New                              | `main.ts` once per document load                                                        | How many visits come from new devices, and where do they land? Which first screen did a new desktop device see? |
+| `setup-deck-selected`               | New                              | `GameSetup` on a deck pick, `GameSetupRoute` for a replay's prefilled deck              | Which deck sources do players start from?                                                                       |
+| `deck-import-opened`                | New                              | The import buttons in `GameSetup` and `DecksView`                                       | How often is deck import opened, and from where?                                                                |
+| `journey-attempt`, `journey-result` | Remove                           | Startup and readiness use `browser-lifecycle`                                           | Historical launch, reconnect and action-response timings                                                        |
+| `journey-disconnected`              | Remove                           | A browser match ends through `failed`, `left` or `game-complete`                        | Historical unexpected connection losses                                                                         |
 
 `game-first-action` excludes pass-priority actions, spectators, and puzzles.
 Turn milestones exclude spectators and puzzles, emit once per current match, and
