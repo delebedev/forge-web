@@ -18,6 +18,19 @@ const MAX_CHUNKS_PER_FLUSH = 8
 const RETRY_JITTER_MS = 2_000
 const RETIRED_DELIVERY_ALLOWANCE_BYTES = 1_024
 
+type ReplayFailure =
+  'collection' | 'payload' | 'http' | 'network' | 'acknowledgement' | 'expired' | 'abandoned'
+
+// Causes the product can fix. A network loss is the player's connection or a closing tab.
+const REPORTED_FAILURES = new Set<ReplayFailure>([
+  'collection',
+  'payload',
+  'http',
+  'acknowledgement',
+])
+// Request timeout, a journal the server retired, and admission limits are expected refusals.
+const EXPECTED_REFUSALS = new Set([408, 409, 429])
+
 export interface ReplayClock {
   now(): number
   random(): number
@@ -35,12 +48,10 @@ const clock: ReplayClock = {
 /** Best-effort delivery of ordered browser GRE observations; gameplay never awaits it. */
 export class BrowserReplayStreamer {
   private failure: {
-    replay_failure:
-      'collection' | 'payload' | 'http' | 'network' | 'acknowledgement' | 'expired' | 'abandoned'
+    replay_failure: ReplayFailure
     replay_http_status?: number
   } | null = null
   private acknowledged = false
-  private reportedFailure = false
   private cursor: ReplayCursor = { seq: 0, batches: 0, responses: 0, cards: new Set() }
   private pending: (ReplayChunk & { revision: number }) | null = null
   private busy = false
@@ -145,22 +156,34 @@ export class BrowserReplayStreamer {
     }
   }
 
-  private failed(
-    kind: NonNullable<BrowserReplayStreamer['failure']>['replay_failure'],
-    status?: number,
-  ): false {
+  private failed(kind: ReplayFailure, status?: number): false {
     this.failure = {
       replay_failure: kind,
       ...(status == null ? {} : { replay_http_status: status }),
     }
-    if (!this.reportedFailure) {
-      this.reportedFailure = true
+    return false
+  }
+
+  /**
+   * Ends delivery before the server holds the whole journal. Expiry and abandonment carry the
+   * last attempt's cause; only a cause the product can fix reports, once per kind per page.
+   */
+  private end(kind: ReplayFailure, status?: number): false {
+    const cause = kind === 'expired' || kind === 'abandoned' ? this.failure : null
+    this.terminal = true
+    this.failed(kind, status)
+    const lost = cause ?? this.failure!
+    if (
+      REPORTED_FAILURES.has(lost.replay_failure) &&
+      !EXPECTED_REFUSALS.has(lost.replay_http_status ?? 0) &&
+      this.retired.takeFailureReport(lost.replay_failure)
+    ) {
       this.report(undefined, 'Browser replay delivery failed', {
         failure_category: 'replay-delivery',
         execution: 'browser',
         match_id: this.matchId,
         replay_ack_seq: this.cursor.seq,
-        ...this.failure,
+        ...lost,
       })
     }
     return false
@@ -191,8 +214,7 @@ export class BrowserReplayStreamer {
     if (this.terminal) {
       return false
     }
-    this.terminal = true
-    this.failed(reason)
+    this.end(reason)
     this.requestAbort?.abort()
     this.release(reason)
     return false
@@ -220,8 +242,7 @@ export class BrowserReplayStreamer {
     try {
       this.retired.retain(this)
     } catch {
-      this.terminal = true
-      this.failed('collection')
+      this.end('collection')
       this.release()
       return
     }
@@ -296,8 +317,7 @@ export class BrowserReplayStreamer {
               return false
             }
           } catch (error) {
-            this.terminal = true
-            return this.failed(error instanceof ReplayChunkTooLargeError ? 'payload' : 'collection')
+            return this.end(error instanceof ReplayChunkTooLargeError ? 'payload' : 'collection')
           }
         }
         if (this.time.now() > this.finishDeadline) {
@@ -334,10 +354,9 @@ export class BrowserReplayStreamer {
           if (!response.ok) {
             if (response.status === 429 || response.status >= 500 || response.status === 408) {
               this.retry(response)
-            } else {
-              this.terminal = true
+              return this.failed('http', response.status)
             }
-            return this.failed('http', response.status)
+            return this.end('http', response.status)
           }
           acknowledgement = (await response.text()).trim()
         } catch {

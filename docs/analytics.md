@@ -393,8 +393,13 @@ known, status and validated backend release. Response decoding reports omit
 response values and validation messages. Expected authentication and validation responses remain routine. These additional diagnostic
 reports share a ten-report page budget and deduplicate owned exception objects.
 
-Browser replay delivery reports its first collection, HTTP or network failure
-per match without blocking play. Later gameplay reports can include the latest
-upload state and acknowledged sequence. Busy uploads are not failures; a
-successful retry clears the failure state. Delivery acknowledgements establish
+Browser replay delivery reports only a match journal it gives up on, and only
+when the last cause is one the product can fix: a collection, payload or
+acknowledgement failure, or a server error or unexpected refusal. A failure a
+later retry recovers, a loss to the network, and dropping or expiring a retired
+journal in a long-lived tab are not reported; the tab only counts them. Each
+cause reports once per page load, not once per match. Delivery never blocks
+play. Later gameplay reports can include the latest upload state and
+acknowledged sequence. Busy uploads are not failures; a successful retry clears
+the failure state. Delivery acknowledgements establish
 only the uploaded prefix, not a complete or reproducible game.

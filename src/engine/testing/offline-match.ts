@@ -18,7 +18,7 @@ export function offlineStoreDependencies(
   const report = overrides.report ?? (() => {})
   return {
     replayUpload: acknowledgingReplayUpload,
-    retiredReplays: new RetiredReplayDeliveries(report),
+    retiredReplays: new RetiredReplayDeliveries(),
     ...overrides,
     report,
   }

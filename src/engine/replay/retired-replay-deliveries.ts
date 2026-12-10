@@ -1,5 +1,3 @@
-import { reportDiagnostic } from '@shared/observability/reporting'
-
 // Keep a short restart history, not every match abandoned in a long-lived tab.
 // The byte budget usually fits one full prefix plus its pending body, or two smaller journals.
 // Charges cover serialized UTF-16 content and record allowances, not exact browser heap usage.
@@ -11,17 +9,15 @@ interface RetiredReplay {
   abandon(): void
 }
 
-/** Tab-local ownership of unfinished retired journals, separate from the active match. */
+/**
+ * Tab-local replay delivery state: unfinished retired journals, separate from the active match,
+ * and the delivery failure kinds this page has already reported.
+ */
 export class RetiredReplayDeliveries {
   private readonly entries = new Set<RetiredReplay>()
+  private readonly reported = new Set<string>()
   private abandoned = 0
   private expired = 0
-  private reported = false
-  private readonly report: typeof reportDiagnostic
-
-  constructor(report: typeof reportDiagnostic = reportDiagnostic) {
-    this.report = report
-  }
 
   retain(delivery: RetiredReplay): void {
     this.entries.add(delivery)
@@ -33,25 +29,23 @@ export class RetiredReplayDeliveries {
     }
   }
 
+  // Dropping or expiring a retired journal is retention bookkeeping, counted but not reported.
   release(delivery: RetiredReplay, reason?: 'abandoned' | 'expired'): void {
     this.entries.delete(delivery)
-    if (!reason) {
-      return
-    }
     if (reason === 'abandoned') {
       this.abandoned++
-    } else {
+    } else if (reason === 'expired') {
       this.expired++
     }
-    if (!this.reported) {
-      this.reported = true
-      this.report(undefined, 'Retired browser replay delivery abandoned', {
-        failure_category: 'replay-retention',
-        replay_failure: reason,
-        replay_retired_matches: this.entries.size,
-        replay_retained_bytes: this.bytes(),
-      })
+  }
+
+  /** True the first time this page reports a lost delivery of `kind`. */
+  takeFailureReport(kind: string): boolean {
+    if (this.reported.has(kind)) {
+      return false
     }
+    this.reported.add(kind)
+    return true
   }
 
   diagnostics(): { matches: number; bytes: number; abandoned: number; expired: number } {
