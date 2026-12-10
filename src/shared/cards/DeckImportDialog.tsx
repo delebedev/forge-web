@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
+  trackDeckImportException,
   trackDeckImportRejected,
   trackDeckImportUnresolved,
   trackDeckPaste,
@@ -211,6 +212,10 @@ export function DeckImportDialog({
       await onImport({ name: deckName.trim() || 'Imported deck', deck: selected })
     } catch (cause) {
       if (version === requestVersion.current) {
+        trackDeckImportException({
+          inputLength: deckText.length,
+          lineCount: nonBlankLineCount(deckText),
+        })
         setErrors([
           cause instanceof Error ? cause.message : 'Could not import your deck. Try again.',
         ])

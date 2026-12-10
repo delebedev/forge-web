@@ -4,12 +4,9 @@ import { trackChallengeEvent, type ChallengeAnalyticsEvent } from './analytics'
 export type ChallengeEvent =
   | 'challenge_opened'
   | 'challenge_first_action'
-  | 'challenge_zone_opened'
   | 'challenge_restart'
   | 'challenge_solved'
   | 'challenge_failed'
-  | 'challenge_abandoned'
-  | 'challenge_share_clicked'
 
 export type ChallengeProps = {
   actionType?: number
@@ -30,12 +27,9 @@ export interface TelemetrySink {
 const EVENT_NAMES: Record<ChallengeEvent, ChallengeAnalyticsEvent> = {
   challenge_opened: 'challenge-opened',
   challenge_first_action: 'challenge-first-action',
-  challenge_zone_opened: 'challenge-zone-opened',
   challenge_restart: 'challenge-restart',
   challenge_solved: 'challenge-solved',
   challenge_failed: 'challenge-failed',
-  challenge_abandoned: 'challenge-abandoned',
-  challenge_share_clicked: 'challenge-share-clicked',
 }
 
 const GENERATED_PUZZLE_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i

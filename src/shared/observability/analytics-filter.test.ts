@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
+import { ROUTES } from '../../app/routes'
 
 const source = readFileSync(new URL('../../../public/analytics-filter.js', import.meta.url), 'utf8')
 const document = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8')
@@ -28,7 +29,7 @@ function filter(hostname = 'forgeweb.app', smoke = false, deniedStorage = false)
 
 describe('production analytics filter', () => {
   it('opts the existing tracker into performance without eagerly loading replay', () => {
-    expect(document).toContain('src="/analytics-filter.js?v=4"')
+    expect(document).toContain('src="/analytics-filter.js?v=5"')
     expect(document).toContain('src="https://a.forgeweb.app/script.js?v=3.3.1"')
     expect(document).toContain('data-performance="true"')
     expect(document).not.toContain('src="https://a.forgeweb.app/recorder.js?v=3.3.1"')
@@ -55,6 +56,27 @@ describe('production analytics filter', () => {
     })
     expect(JSON.stringify(event)).not.toContain('private')
     expect(JSON.stringify(event)).not.toContain('Personal')
+  })
+
+  it('reports every production route as its pattern and only unknown paths as not found', () => {
+    const track = filter()
+    const production = ROUTES.filter(
+      ({ pattern }) => !pattern.startsWith('/dev') && !pattern.startsWith('/challenges'),
+    )
+    expect(production.length).toBeGreaterThan(10)
+    for (const { pattern } of production) {
+      const path = pattern.replace(/:\w+/g, 'some-id')
+      expect({ pattern, url: (track({ url: path }) as { url: string }).url }).toEqual({
+        pattern,
+        url: pattern,
+      })
+      if (path !== '/') {
+        expect((track({ url: `${path}/` }) as { url: string }).url).toBe(pattern)
+      }
+    }
+    for (const unknown of ['/missing', '/decks/a/b', '/watch/a/b', '/challenge', '/challenges']) {
+      expect((track({ url: unknown }) as { url: string }).url).toBe('/not-found')
+    }
   })
 
   it('labels operator checks and tolerates blocked storage', () => {

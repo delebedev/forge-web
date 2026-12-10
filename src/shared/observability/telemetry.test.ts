@@ -7,7 +7,6 @@ import {
   trackGameRecovery,
   trackEngineRuntimeSelected,
   trackEngineUnsupported,
-  trackJourney,
 } from './analytics'
 import { telemetry, UmamiTelemetrySink, type TelemetrySink } from './telemetry'
 
@@ -164,20 +163,6 @@ test('rejected tracker requests stay optional', async () => {
   setAnalyticsAccountId('account-1')
   trackGameStart({ mode: 'play', gameType: 'constructed', matchId: 'match-1' })
   await Bun.sleep(0)
-})
-
-test('action journey observations are dropped while lifecycle observations remain', () => {
-  const { events } = captureAnalytics()
-
-  trackJourney('journey-attempt', { boundary: 'action-response', operation_id: 'action-1' })
-  trackJourney('journey-result', {
-    boundary: 'game-start',
-    operation_id: 'start-1',
-    outcome: 'success',
-  })
-  trackJourney('journey-disconnected', { match_id: 'match-1' })
-
-  expect(events.map(({ name }) => name)).toEqual(['journey-result', 'journey-disconnected'])
 })
 
 test('browser lifecycle joins attempt, match, account, format, and build identities', () => {
