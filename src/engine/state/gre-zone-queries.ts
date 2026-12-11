@@ -91,7 +91,7 @@ export function visibleLibraryTop(
     : null
 }
 
-function objectVisibleToViewer(object: GameObject, viewerSeatId: number): boolean {
+export function objectVisibleToViewer(object: GameObject, viewerSeatId: number): boolean {
   return (
     object.visibility === Visibility.Public ||
     (object.visibility === Visibility.Private && object.viewers?.includes(viewerSeatId) === true)

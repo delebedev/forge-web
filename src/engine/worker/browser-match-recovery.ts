@@ -218,9 +218,11 @@ function stateFingerprint(messages: GREToClientMessage[]): string {
       message.gameStateMessage ? applyGsm(state, message.gameStateMessage) : state,
     EMPTY_GAME_STATE,
   )
+  // Inspectable cards read hidden zones, where an incremental stream keeps what a full state omits.
+  const { inspectableCards: _inspectable, ...board } = buildBoardProjection(state, new Map(), false)
   return JSON.stringify(
     {
-      board: buildBoardProjection(state, new Map(), false),
+      board,
       turn: state.turn,
       persistentAnnotations: state.persistentAnnotations,
       gameOver: state.gameOver,

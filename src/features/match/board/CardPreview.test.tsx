@@ -108,3 +108,26 @@ test('dungeon inspection shows its full image', () => {
     'src="https://cards.scryfall.io/normal/front/dungeon.jpg"',
   )
 })
+
+test('the preview names the damage marked on a creature, and nothing without it', () => {
+  const tusker: CardView = {
+    instanceId: 1,
+    grpId: 2,
+    name: 'Kalonian Tusker',
+    typeLine: 'Creature — Beast',
+    manaCost: '{G}{G}',
+    powerToughness: '3/3',
+    imageUrl: '',
+    controllerSeatId: 2,
+    tapped: false,
+    attacking: false,
+    playableLand: false,
+    playableSpell: false,
+    playableActivation: false,
+  }
+
+  expect(renderToStaticMarkup(<CardPreview card={tusker} />)).not.toContain('damage marked')
+  expect(renderToStaticMarkup(<CardPreview card={{ ...tusker, damage: 2 }} />)).toContain(
+    '<span>2 damage marked</span>',
+  )
+})

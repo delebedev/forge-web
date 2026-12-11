@@ -17,6 +17,7 @@ import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { PromptView } from '@engine/state/gre-prompt-types'
+import type { CardView } from '@engine/state/gre-view-types'
 import { PromptDock } from './PromptDock'
 
 const prompts: PromptView[] = [
@@ -571,3 +572,16 @@ for (const kind of [
     }
   })
 }
+
+test('inspectable-only cards add no art to prompt rows', () => {
+  const search = prompts.find((prompt) => prompt.kind === 'search')!
+  const plains = {
+    instanceId: 109,
+    name: 'Plains',
+    imageUrl: 'https://cards.test/plains.jpg',
+  } as CardView
+  expect(
+    renderToStaticMarkup(<PromptDock prompt={search} inspectableCards={[plains]} />),
+  ).not.toContain('<img')
+  expect(renderToStaticMarkup(<PromptDock prompt={search} cards={[plains]} />)).toContain('<img')
+})

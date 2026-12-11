@@ -55,6 +55,7 @@ export function cardView(
     imageUrl: meta?.imageUrl ?? sourceMeta?.imageUrl ?? '',
     faceDown: object.isFacedown === true,
     ...(object.isCopy === true ? { copy: true } : {}),
+    ...(object.damage ? { damage: object.damage } : {}),
     tapped: object.isTapped === true,
     attacking: object.attackState === AttackState.Attacking,
     blocked:

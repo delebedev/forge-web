@@ -25,12 +25,15 @@ export function PromptDock({
   prompt,
   binding = null,
   cards = [],
+  inspectableCards = [],
   onHover,
   notice = null,
 }: {
   prompt: PromptView | null
   binding?: PromptBinding | null
   cards?: CardView[]
+  /** Further cards the viewer may inspect, such as library cards; used only for the hover and focus preview. */
+  inspectableCards?: CardView[]
   onHover?: (card: CardView | null) => void
   /**
    * Why the last answer did not happen. A live region rather than a status, so a prompt's own status stays the only
@@ -53,7 +56,9 @@ export function PromptDock({
     return null
   }
 
-  const cardFor = (id: number) => cards.find((card) => card.instanceId === id)
+  const cardFor = (id: number) =>
+    cards.find((card) => card.instanceId === id) ??
+    inspectableCards.find((card) => card.instanceId === id)
   const inspect = (target: EventTarget | null) => {
     const element = target instanceof Element ? target.closest('[data-instance-id]') : null
     onHover?.(cardFor(Number(element?.getAttribute('data-instance-id'))) ?? null)

@@ -843,6 +843,7 @@ function cardMaterial(typeLine: string): CardMaterial {
 function cardStateLabels(card: CardView): string[] {
   return [
     card.phasedOut ? 'Phased out' : '',
+    card.damage ? `${card.damage} damage marked` : '',
     card.solved ? 'Solved' : '',
     card.classLevel ? `Level ${card.classLevel}` : '',
     ...(card.grantedKeywords ?? []).map((keyword) => `Gained ${keyword}`),

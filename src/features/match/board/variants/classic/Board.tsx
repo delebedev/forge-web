@@ -911,6 +911,7 @@ export function Board({
               ...board.graveyard,
               ...board.exile,
             ]}
+            inspectableCards={board.inspectableCards}
             onHover={onHover}
             notice={inputEnabled ? board.actionNotice : null}
           />
