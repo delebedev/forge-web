@@ -286,10 +286,12 @@ match, and the next page load still reports it `lost`. The tracker sends with
 pressing Leave and closing the tab compare directly:
 
 - `turn`, and `had_first_action` (the match sent its first non-pass action).
-- `waiting_on`: `engine` when the page's last response has no frames back yet,
+- `waiting_on`: `engine` when the last message the page sent (a settings change
+  included) has no frames back yet,
   `player` when a decision or priority is with the player, and `opponent`
   otherwise, while the AI acts.
-- `idle_ms`: time since the page last sent a response (or since `board-ready`),
+- `idle_ms`: time since the page last sent a message, a settings change included
+  (or since `board-ready`),
   in whole seconds, capped at one hour.
 - `prompt`: with `waiting_on=player`, the view kind of the prompt family
   ([ADR-006](adr/006-family-owned-prompt-controls.md)) facing the player:

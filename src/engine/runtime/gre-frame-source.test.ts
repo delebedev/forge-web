@@ -4,7 +4,8 @@ import { httpCardMeta } from '@shared/api/http-test-fixtures'
 import { parseGreCardMeta } from './gre-card-meta'
 import type { GreStore, GreStoreDependencies } from './gre-store'
 import type { ReplacementControls, OptionalActionControls, PaymentControls } from './prompts/family'
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
+import { GameAnalytics } from './gre-game-analytics'
 import { LiveMatchMarkers } from './browser-match-marker'
 import { fakeOrigin } from '../testing/live-match-origin'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
@@ -1186,6 +1187,37 @@ test('a live socket keeps its request across state updates', async () => {
   })
 
   expect(store.prompt).not.toBeNull()
+})
+
+test('an action and a prompt answer open a wait for the next decision; a settings change does not', async () => {
+  const store = await freshStore()
+  const responses = spyOn(GameAnalytics.prototype, 'responseSent')
+  try {
+    const live = new FakeSource()
+    live.canSend = true
+    store.attachSource(live)
+    live.sink!.onBatch({
+      byteLength: 0,
+      messages: [fullGameState(1, {}), availableActions(1, 1, [{ actionType: ActionType.Pass }])],
+    })
+    await store.passPriority()
+    expect(live.sent).toHaveLength(1)
+    expect(responses).toHaveBeenCalledTimes(1)
+
+    expect(await store.setPrioritySettings({})).toBe(true)
+    expect(live.sent).toHaveLength(2)
+    expect(responses).toHaveBeenCalledTimes(1)
+
+    live.sink!.onBatch({
+      byteLength: 0,
+      messages: [{ type: 45, gameStateId: 2, msgId: 3, optionalActionMessage: {} }],
+    })
+    await choiceControls(store, 'optionalAction').respond(true)
+    expect(live.sent).toHaveLength(3)
+    expect(responses).toHaveBeenCalledTimes(2)
+  } finally {
+    responses.mockRestore()
+  }
 })
 
 test('a live prompt response keeps the request game state after a later GSM', async () => {

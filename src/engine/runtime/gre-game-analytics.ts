@@ -99,7 +99,8 @@ export class GameAnalytics implements Required<
   private aiTimeoutMatchId = ''
   private aiTimeoutCount = 0
   private browserBoardReady = false
-  // Page-clock times (ms) for `page-exit`: board ready, the last response sent, the last frames.
+  // Page-clock times (ms) for `page-exit`: board ready, the last message the page sent (a
+  // settings change included; see `lastResponseAt` for responses only), the last frames.
   private boardReadyAt = 0
   private lastSentAt = 0
   private lastFoldedAt = 0
@@ -140,8 +141,8 @@ export class GameAnalytics implements Required<
   }
 
   /**
-   * Since board-ready: whether the last response the page sent has had no frames back yet, and
-   * the time since that response (or board-ready), in whole seconds, capped at an hour.
+   * Since board-ready: whether the last message the page sent (a settings change included) has
+   * had no frames back yet, and the time since it (or board-ready), in whole seconds, capped at an hour.
    */
   exitActivity(): { awaitingEngine: boolean; idleMs: number } {
     const lastAction = Math.max(this.boardReadyAt, this.lastSentAt)
