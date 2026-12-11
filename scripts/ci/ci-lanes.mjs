@@ -1,4 +1,4 @@
-// The runtime lanes of a labelled or main Web CI run (docs/ci.md, "Runtime scheduling and cancellation"). Every spec of the
+// The runtime lanes of every full-scope Web CI run (docs/ci.md, "Runtime scheduling and cancellation"). Every spec of the
 // product, GRE, catalog and engine suites, and the curated replays, is binned into LANES lanes by its
 // measured seconds (journey-seconds.json), so each lane holds about the same test time.
 import { spawnSync } from 'node:child_process'
