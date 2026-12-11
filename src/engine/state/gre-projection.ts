@@ -13,6 +13,7 @@ import type { CardMeta, CardView, LegalAction, PlayerView } from './gre-view-typ
 import {
   cardsInZone,
   commandZoneCards,
+  hasCommanderRows,
   playerViews,
   stackEntryCount,
   visibleLibraryTop,
@@ -29,6 +30,10 @@ export type BoardProjection = {
   hand: CardView[]
   /** Your authoritative command-zone cards, regardless of cast legality. */
   commandZone: CardView[]
+  /** The opponent's commanders in the command zone. */
+  opponentCommandZone: CardView[]
+  /** A seat has a Commander designation, so the board keeps room for commander tiles all game. */
+  commanderGame: boolean
   emblems: CardView[]
   opponentEmblems: CardView[]
   dungeon: DungeonView | null
@@ -115,6 +120,17 @@ export function buildBoardProjection(
   return {
     hand: cardsInZone(tables, ZoneType.Hand, viewerSeatId, actions, cardMeta),
     commandZone,
+    opponentCommandZone:
+      opponentSeatId > 0
+        ? commandZoneCards(
+            current.tables,
+            opponentSeatId,
+            [],
+            cardMeta,
+            current.persistentAnnotations.values(),
+          )
+        : [],
+    commanderGame: hasCommanderRows(current.persistentAnnotations.values()),
     emblems: cardsInZone(current.tables, ZoneType.Command, viewerSeatId, [], cardMeta).filter(
       (card) => card.objectType === GameObjectType.Emblem,
     ),

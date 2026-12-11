@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { legalActionKey, type CardView, type LegalAction } from '@engine/state/gre-view-types'
 import { ZoneType } from '@engine/generated/gre'
+import { actionVerb } from '@engine/state/game-log'
 import { Card } from '../../../shared/cards/Card'
 import styles from './NonHandActionRail.module.css'
 
@@ -14,6 +15,14 @@ export type NonHandActionEntry = {
 
 function displayActionLabel(action: LegalAction): string {
   return `${action.label}${action.manaCost ? ` · Cost ${action.manaCost}` : ''}`
+}
+
+/** The visible label under the card: the card already names itself, so a
+ * costed cast, play or activation shows only its verb and cost, wrapping
+ * instead of cutting off. The full label stays the accessible name and title. */
+function shortActionLabel(action: LegalAction): string | null {
+  const verb = actionVerb(action.actionType)
+  return verb && action.manaCost ? `${verb} ${action.manaCost}` : null
 }
 
 function entryKey(entry: NonHandActionEntry): string {
@@ -110,6 +119,12 @@ export function NonHandActionRail({
               ? `Choose action for ${entry.card.name} from ${entry.zone.toLowerCase()}`
               : `${entry.card.name} from ${entry.zone.toLowerCase()}`)
           const actionable = !disabled && entry.actions.length > 0
+          const tax = entry.card.commanderTax ?? 0
+          const shortLabel = onlyAction
+            ? shortActionLabel(onlyAction)
+            : entry.actions.length > 1
+              ? 'Choose'
+              : 'Not castable'
           return (
             <div
               className={styles.entry}
@@ -127,6 +142,11 @@ export function NonHandActionRail({
                       : entry.zone === 'Opponent hand'
                         ? 'OPP'
                         : 'CMD'}
+                {tax > 0 && (
+                  <b className={styles.tax} title={`Commander tax {${tax}}`}>
+                    +{tax}
+                  </b>
+                )}
               </span>
               <Card
                 card={entry.card}
@@ -145,12 +165,11 @@ export function NonHandActionRail({
                 }}
                 onHover={onHover}
               />
-              <span className={styles.actionLabel} title={actionLabel}>
-                {onlyAction
-                  ? displayActionLabel(onlyAction)
-                  : entry.actions.length > 1
-                    ? `Choose · ${entry.card.name}`
-                    : `${entry.card.name} unavailable`}
+              <span
+                className={shortLabel ? styles.shortActionLabel : styles.actionLabel}
+                title={actionLabel}
+              >
+                {shortLabel ?? displayActionLabel(onlyAction!)}
               </span>
             </div>
           )

@@ -128,38 +128,57 @@ export function visibleHandCards(
 }
 
 /**
- * The command zone is shared by both seats. Object membership remains the
+ * One seat's cards in the shared command zone. Object membership remains the
  * authority for what is visible; commander designations narrow that list when
  * the server also publishes another public command-zone object such as an
- * emblem.
+ * emblem. A commander carries its tax from its Commander row.
  */
 export function commandZoneCards(
   tables: GreTables,
-  viewerSeatId: number,
+  seatId: number,
   actions: Action[],
   cardMeta: Map<number, CardMeta>,
   annotations: Iterable<AnnotationInfo> = [],
 ): CardView[] {
-  const cards = cardsInZone(tables, ZoneType.Command, viewerSeatId, actions, cardMeta)
+  const cards = cardsInZone(tables, ZoneType.Command, seatId, actions, cardMeta)
   const rows = Array.from(annotations)
   const dungeonIds = new Set(
     rows
       .filter((annotation) => annotationHasType(annotation, AnnotationType.DungeonStatus))
       .map((annotation) => annotationDetailInt(annotation, 'CurrentDungeonZCID')),
   )
-  const commanderIds = commanderObjectInstanceIds(rows)
-  return commanderIds.size === 0
+  const commanders = commanderTaxes(rows)
+  return commanders.size === 0
     ? cards.filter(
         (card) => card.objectType === GameObjectType.Card && !dungeonIds.has(card.instanceId),
       )
-    : cards.filter((card) => commanderIds.has(card.instanceId) && !dungeonIds.has(card.instanceId))
+    : cards
+        .filter((card) => commanders.has(card.instanceId) && !dungeonIds.has(card.instanceId))
+        .map((card) => {
+          const tax = commanders.get(card.instanceId)!
+          return tax > 0 ? { ...card, commanderTax: tax } : card
+        })
 }
 
-/** Object-targeted Commander rows identify the card through affectedIds. The
- * engine emits player rows with the seat in affectedIds, so low seat ids are
- * excluded while object rows retain their card iid. */
-export function commanderObjectInstanceIds(annotations: Iterable<AnnotationInfo>): Set<number> {
-  const ids = new Set<number>()
+/** Whether either seat has a Commander designation row: a Commander game. */
+export function hasCommanderRows(annotations: Iterable<AnnotationInfo>): boolean {
+  for (const annotation of annotations) {
+    if (
+      annotationHasType(annotation, AnnotationType.Designation) &&
+      annotationDetailInt(annotation, 'DesignationType') === DESIGNATION_TYPE_COMMANDER
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/** Commander objects and their tax, from object-targeted Commander rows. The
+ * engine also emits player rows with the seat in affectedIds, so low seat ids
+ * are excluded while object rows keep their card iid. `CostIncrease` is the
+ * generic mana the next cast from the command zone adds (CR 903.8). */
+export function commanderTaxes(annotations: Iterable<AnnotationInfo>): Map<number, number> {
+  const taxes = new Map<number, number>()
   for (const annotation of annotations) {
     if (!annotationHasType(annotation, AnnotationType.Designation)) {
       continue
@@ -169,11 +188,11 @@ export function commanderObjectInstanceIds(annotations: Iterable<AnnotationInfo>
     }
     for (const id of annotation.affectedIds ?? []) {
       if (id > 2) {
-        ids.add(id)
+        taxes.set(id, annotationDetailInt(annotation, 'CostIncrease'))
       }
     }
   }
-  return ids
+  return taxes
 }
 
 export function zoneCount(tables: GreTables, zoneType: number, seatId: number): number {

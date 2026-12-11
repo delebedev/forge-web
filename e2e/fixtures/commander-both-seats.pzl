@@ -1,0 +1,19 @@
+[metadata]
+Name:Commander Both Seats
+Goal:Destroy the opponent's commander and see it return to the command zone with its tax.
+Turns:3
+Difficulty:Tutorial
+Description:Both players have a commander. Yours waits in the command zone after one cast; the opponent's is on the battlefield after two casts.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=40
+AILife=40
+
+humancommand=Arabella, Abandoned Doll|IsCommander|CommanderCast:1
+humanhand=Doom Blade
+humanbattlefield=Swamp;Swamp
+humanlibrary=Swamp;Swamp;Swamp;Swamp;Swamp
+aibattlefield=Kenrith, the Returned King|IsCommander|CommanderCast:2;Mountain
+ailibrary=Mountain;Mountain;Mountain;Mountain;Mountain

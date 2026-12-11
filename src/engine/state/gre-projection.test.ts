@@ -6,6 +6,8 @@ import {
   GameObjectType,
   GameStateType,
   ZoneType,
+  AnnotationType,
+  type AnnotationInfo,
   type GameObjectInfo,
 } from '../generated/gre'
 
@@ -671,4 +673,117 @@ test('a controlled opponent hand card with an offered action joins the non-hand 
 
   const noActions = applyActions(state, { msgId: 3, actionsAvailableReq: { actions: [] } })
   expect(buildBoardProjection(noActions, meta, false).nonHandActionCards).toEqual([])
+})
+
+function commanderRow(id: number, affected: number, costIncrease: number): AnnotationInfo {
+  return {
+    id,
+    type: [AnnotationType.Designation],
+    affectedIds: [affected],
+    details: [
+      { key: 'DesignationType', valueInt32: [1] },
+      { key: 'CostIncrease', valueInt32: [costIncrease] },
+    ],
+  }
+}
+
+test("projects both seats' commanders with the tax from their Commander rows", () => {
+  const state = applyGsm(EMPTY_GAME_STATE, {
+    type: GameStateType.Full,
+    gameStateId: 1,
+    players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+    zones: [{ zoneId: 26, type: ZoneType.Command, ownerSeatId: 0, objectInstanceIds: [105, 113] }],
+    gameObjects: [
+      {
+        instanceId: 105,
+        grpId: 900,
+        type: GameObjectType.Card,
+        ownerSeatId: 1,
+        controllerSeatId: 1,
+        zoneId: 26,
+      },
+      {
+        instanceId: 113,
+        grpId: 901,
+        type: GameObjectType.Card,
+        ownerSeatId: 2,
+        controllerSeatId: 2,
+        zoneId: 26,
+      },
+    ],
+    persistentAnnotations: [
+      commanderRow(1, 1, 0),
+      commanderRow(2, 105, 0),
+      commanderRow(3, 2, 4),
+      commanderRow(4, 113, 4),
+    ],
+  })
+  const meta = new Map([
+    [900, { grpId: 900, name: 'Arabella, Abandoned Doll' }],
+    [901, { grpId: 901, name: 'Kenrith, the Returned King' }],
+  ])
+  const board = buildBoardProjection({ ...state, viewerSeatId: 1 }, meta, false)
+
+  expect(board.commandZone.map((card) => [card.name, card.commanderTax])).toEqual([
+    ['Arabella, Abandoned Doll', undefined],
+  ])
+  expect(board.opponentCommandZone.map((card) => [card.name, card.commanderTax])).toEqual([
+    ['Kenrith, the Returned King', 4],
+  ])
+  expect(board.commanderGame).toBe(true)
+})
+
+test("shows the opponent's commander again under its new id with the higher tax", () => {
+  const object = (instanceId: number, zoneId: number) => ({
+    instanceId,
+    grpId: 901,
+    type: GameObjectType.Card,
+    ownerSeatId: 2,
+    controllerSeatId: 2,
+    zoneId,
+  })
+  const initial = applyGsm(EMPTY_GAME_STATE, {
+    type: GameStateType.Full,
+    gameStateId: 1,
+    players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+    zones: [
+      { zoneId: 26, type: ZoneType.Command, ownerSeatId: 0, objectInstanceIds: [113] },
+      { zoneId: 28, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [] },
+    ],
+    gameObjects: [object(113, 26)],
+    persistentAnnotations: [commanderRow(1, 113, 2)],
+  })
+  const onBattlefield = applyGsm(initial, {
+    gameStateId: 2,
+    zones: [
+      { zoneId: 26, type: ZoneType.Command, ownerSeatId: 0, objectInstanceIds: [] },
+      { zoneId: 28, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [200] },
+    ],
+    gameObjects: [object(200, 28)],
+    diffDeletedInstanceIds: [113],
+    persistentAnnotations: [commanderRow(1, 200, 4)],
+  })
+  const returned = applyGsm(onBattlefield, {
+    gameStateId: 3,
+    zones: [
+      { zoneId: 26, type: ZoneType.Command, ownerSeatId: 0, objectInstanceIds: [300] },
+      { zoneId: 28, type: ZoneType.Battlefield, ownerSeatId: 0, objectInstanceIds: [] },
+    ],
+    gameObjects: [object(300, 26)],
+    diffDeletedInstanceIds: [200],
+    persistentAnnotations: [commanderRow(1, 300, 4)],
+  })
+  const meta = new Map([[901, { grpId: 901, name: 'Kenrith, the Returned King' }]])
+  const opponentCommanders = (state: typeof initial) =>
+    buildBoardProjection({ ...state, viewerSeatId: 1 }, meta, false).opponentCommandZone.map(
+      (card) => [card.instanceId, card.commanderTax],
+    )
+
+  expect(opponentCommanders(initial)).toEqual([[113, 2]])
+  expect(opponentCommanders(onBattlefield)).toEqual([])
+  // The board keeps one geometry while the commander is away from the command zone.
+  expect(
+    buildBoardProjection({ ...onBattlefield, viewerSeatId: 1 }, meta, false).commanderGame,
+  ).toBe(true)
+  expect(opponentCommanders(returned)).toEqual([[300, 4]])
 })

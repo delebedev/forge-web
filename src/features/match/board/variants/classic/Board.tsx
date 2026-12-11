@@ -364,6 +364,7 @@ export function Board({
       ref={motionRootRef}
       className={cx(styles.arenaBoard, embedded && styles.embedded)}
       data-replay={replay}
+      data-commander-game={board.commanderGame || undefined}
       data-decision={showPrompt ? board.prompt?.kind : undefined}
       data-has-stack={!view.hideStack && board.stack.length > 0}
       data-has-combat={combat.length > 0}
@@ -567,6 +568,7 @@ export function Board({
         graveyard={board.opponentGraveyard}
         exile={board.opponentExile}
         emblems={board.opponentEmblems}
+        commanders={board.opponentCommandZone}
         dungeon={board.opponentDungeon}
         dungeonCard={board.opponentDungeonCard}
         hideCardArt={view.hideCardArt}

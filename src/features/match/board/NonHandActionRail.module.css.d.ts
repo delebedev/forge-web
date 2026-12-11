@@ -5,6 +5,8 @@ declare const styles: {
   readonly "menu": string
   readonly "rail": string
   readonly "railLabel": string
+  readonly "shortActionLabel": string
+  readonly "tax": string
   readonly "zone": string
 }
 

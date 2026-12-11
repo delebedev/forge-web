@@ -223,7 +223,9 @@ explain the totals and must never add to them again.
 Commanders remain beside the hand while in the command zone, marked `CMD`,
 even without mana or during the opponent turn. The rail uses command-zone
 objects and Commander designations for visibility, and exact legal actions for
-casting. It follows the new object identity after a commander returns.
+casting. It follows the new object identity after a commander returns. The
+opponent's commanders show as tiles beside their plate. Both carry the
+commander tax as `+N`, read from the Commander designation's `CostIncrease`.
 
 The Vite dev server serves fixtures from `leyline/data/puzzles/`.
 Development frontend builds show the Challenges navigation. Validate starts a local

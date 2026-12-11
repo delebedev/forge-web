@@ -9,6 +9,7 @@ declare const styles: {
   readonly "automationSurface": string
   readonly "avatar": string
   readonly "centerBoard": string
+  readonly "commanderTax": string
   readonly "connectionChip": string
   readonly "decisionColumn": string
   readonly "dividerLine": string

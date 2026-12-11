@@ -18,6 +18,8 @@ export type BoardPresentation = {
 /** Fields fixtures and tests may omit, so they stay optional on the snapshot. */
 type OptionalBoardFields =
   | 'commandZone'
+  | 'opponentCommandZone'
+  | 'commanderGame'
   | 'emblems'
   | 'opponentEmblems'
   | 'dungeon'
