@@ -285,6 +285,11 @@ export function playerViews(tables: GreTables, viewerSeatId: number, turn: TurnV
     })
 }
 
+/** The seat whose side of the battlefield a permanent sits on: its controller, else its owner. */
+export function battlefieldSeat(object: GameObject): number | undefined {
+  return object.controllerSeatId ?? object.ownerSeatId
+}
+
 function objectBelongsInView(object: GameObject, zoneType: number, viewerSeatId: number): boolean {
   if (zoneType === ZoneType.Stack) {
     return true
@@ -293,7 +298,7 @@ function objectBelongsInView(object: GameObject, zoneType: number, viewerSeatId:
     return object.controllerSeatId === viewerSeatId || object.ownerSeatId === viewerSeatId
   }
   if (zoneType === ZoneType.Battlefield) {
-    return (object.controllerSeatId ?? object.ownerSeatId) === viewerSeatId
+    return battlefieldSeat(object) === viewerSeatId
   }
   if (zoneType === ZoneType.Graveyard || zoneType === ZoneType.Exile) {
     return object.controllerSeatId === viewerSeatId || object.ownerSeatId === viewerSeatId

@@ -926,7 +926,10 @@ export class GreSessionStore {
         ? { failedStage: startStage(diagnostic) }
         : {}),
       recoveryReason: diagnostic.recoveryReason,
-      board: this.store.matchBoardWeight,
+      // Only the live match's own board: a start or recovery has not folded one yet.
+      ...(this.browserPhase === 'active' && this.store.isBrowserBoardReady
+        ? { board: this.store.matchBoardWeight }
+        : {}),
     }
   }
 

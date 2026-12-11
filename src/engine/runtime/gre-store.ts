@@ -858,6 +858,7 @@ export class GreStore {
         return
       }
       if (this.send(bytes, expectedGeneration)) {
+        this.events.emit('responseSent')
         this.events.emit('actionSent', action.actionType ?? 0)
         if (clearsActionNotice(action.actionType ?? 0)) {
           this.actionNotice = null
@@ -1000,6 +1001,7 @@ export class GreStore {
     }
     const sent = this.send(bytes, generation)
     if (sent) {
+      this.events.emit('responseSent')
       this.actionNotice = null
     }
     return sent

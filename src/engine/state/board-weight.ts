@@ -1,5 +1,6 @@
 import { GameObjectType, ZoneType } from '../generated/gre'
 import type { GreTables } from './gre-tables'
+import { battlefieldSeat } from './gre-zone-queries'
 
 /** How many permanents the battlefield holds, and how many of them are tokens, by side. */
 export type BoardWeight = {
@@ -24,7 +25,7 @@ export function boardWeight(tables: GreTables, viewerSeatId: number): BoardWeigh
         continue
       }
       const token = object.type === GameObjectType.Token
-      const own = (object.controllerSeatId ?? object.ownerSeatId) === viewerSeatId
+      const own = battlefieldSeat(object) === viewerSeatId
       weight.permanents += 1
       weight.tokens += token ? 1 : 0
       weight.ownPermanents += own ? 1 : 0

@@ -319,8 +319,9 @@ frames: no extra engine call and no new event. `game-complete`, and `left`,
   player controls. Each count is its own maximum, so the four need not come from
   one moment; `peak_permanents - peak_own_permanents` only approximates the
   opponents' share.
-- `max_wait_ms`: the longest time from a response the player sent to the next
-  decision put to them: the engine's work and the AI's turn, not the player's
+- `max_wait_ms`: the longest time from a response the player sent (an action or
+  a prompt answer; a settings change is none) to the next decision put to them,
+  or to the game's end: the engine's work and the AI's turn, not the player's
   thinking time. A hidden tab can stretch it; read it with `hidden_ms`.
 - `slow_waits`: how many of those waits took 10 s or more.
 

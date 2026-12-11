@@ -83,6 +83,8 @@ export class GameAnalytics implements Required<
     | 'turnReached'
     | 'framesFolded'
     | 'framesSent'
+    | 'responseSent'
+    | 'sessionCleared'
   >
 > {
   private matchId = ''
@@ -103,6 +105,7 @@ export class GameAnalytics implements Required<
   private lastFoldedAt = 0
   // Board weight since board-ready: each count's largest, and waits for the next decision.
   private board: BoardWeightAnalytics | null = null
+  private lastResponseAt = 0
   private lastDecisionAt = 0
   private readonly now: () => number
   private readonly liveMatches: LiveMatchMarkers
@@ -161,7 +164,13 @@ export class GameAnalytics implements Required<
     this.lastSentAt = 0
     this.lastFoldedAt = 0
     this.board = null
+    this.lastResponseAt = 0
     this.lastDecisionAt = 0
+  }
+
+  /** A torn-down session's board belongs to no later attempt. */
+  sessionCleared(): void {
+    this.board = null
   }
 
   /** The browser engine cut an AI decision off at its time limit in `matchId`. */
@@ -191,6 +200,8 @@ export class GameAnalytics implements Required<
       return
     }
     this.completed = true
+    // The game-over batch is folded after this: weigh it now, and let the end close an open wait.
+    this.weighBoard(true, this.now())
     const durationSec =
       this.startAt > 0 ? Math.max(0, Math.round((Date.now() - this.startAt) / 1000)) : undefined
     trackGameComplete({
@@ -253,10 +264,14 @@ export class GameAnalytics implements Required<
     this.lastSentAt = this.now()
   }
 
+  responseSent(): void {
+    this.lastResponseAt = this.now()
+  }
+
   framesFolded(_messages: GREToClientMessage[], ready: boolean): void {
     this.lastFoldedAt = this.now()
-    if (this.browserBoardReady) {
-      this.weighBoard(ready)
+    if (this.browserBoardReady && !this.completed) {
+      this.weighBoard(ready, this.lastFoldedAt)
     }
     if (
       ready &&
@@ -288,12 +303,12 @@ export class GameAnalytics implements Required<
         maxWaitMs: 0,
         slowWaits: 0,
       }
-      this.weighBoard(false)
+      this.weighBoard(false, this.lastFoldedAt)
     }
   }
 
-  /** Raises the board's peaks; a decision after a response the player sent ends a wait. */
-  private weighBoard(ready: boolean): void {
+  /** Raises the board's peaks; a decision (or the game's end) after a player's response ends a wait. */
+  private weighBoard(decision: boolean, at: number): void {
     const board = this.board
     if (!board) {
       return
@@ -305,14 +320,14 @@ export class GameAnalytics implements Required<
       board.peakOwnPermanents = Math.max(board.peakOwnPermanents, weight.ownPermanents)
       board.peakOwnTokens = Math.max(board.peakOwnTokens, weight.ownTokens)
     }
-    if (!ready) {
+    if (!decision) {
       return
     }
-    if (this.lastSentAt > this.lastDecisionAt) {
-      const waitMs = Math.min(IDLE_CAP_MS, Math.round(this.lastFoldedAt - this.lastSentAt))
+    if (this.lastResponseAt > this.lastDecisionAt) {
+      const waitMs = Math.min(IDLE_CAP_MS, Math.round(at - this.lastResponseAt))
       board.maxWaitMs = Math.max(board.maxWaitMs, waitMs)
       board.slowWaits += waitMs >= SLOW_WAIT_MS ? 1 : 0
     }
-    this.lastDecisionAt = this.lastFoldedAt
+    this.lastDecisionAt = at
   }
 }

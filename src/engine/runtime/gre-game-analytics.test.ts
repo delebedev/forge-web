@@ -1,4 +1,5 @@
-import { expect, it } from 'bun:test'
+import { expect, it, spyOn } from 'bun:test'
+import * as analyticsEvents from '@shared/observability/analytics'
 import { GameAnalytics } from './gre-game-analytics'
 import { LiveMatchMarkers } from './browser-match-marker'
 import { fakeOrigin } from '../testing/live-match-origin'
@@ -61,20 +62,24 @@ it('board weight keeps each count at its peak and times the waits for a decision
     slowWaits: 0,
   })
 
-  // A response, frames while the engine works, then the next decision 12 s after the response.
+  // A response, frames while the engine works, a settings change that is no response, then the
+  // next decision 12 s after the response.
   clock.now = 2_000
+  analytics.responseSent()
   analytics.framesSent()
   Object.assign(board, { permanents: 40, tokens: 30, ownPermanents: 38, ownTokens: 30 })
   clock.now = 5_000
   analytics.framesFolded([], false)
   Object.assign(board, { permanents: 10, tokens: 35, ownPermanents: 8, ownTokens: 1 })
+  clock.now = 9_000
+  analytics.framesSent()
   clock.now = 14_000
   analytics.framesFolded([], true)
   // A decision with no response in between is not another wait.
   clock.now = 30_000
   analytics.framesFolded([], true)
   clock.now = 31_000
-  analytics.framesSent()
+  analytics.responseSent()
   clock.now = 33_000
   analytics.framesFolded([], true)
 
@@ -87,6 +92,42 @@ it('board weight keeps each count at its peak and times the waits for a decision
     slowWaits: 1,
   })
 
-  analytics.sessionBegun()
+  analytics.sessionCleared()
   expect(analytics.boardWeight).toBeUndefined()
+})
+
+it('the game end weighs the final board and closes the wait for it', () => {
+  const complete = spyOn(analyticsEvents, 'trackGameComplete').mockImplementation(() => {})
+  try {
+    const clock = { now: 0 }
+    const board = { permanents: 3, tokens: 0, ownPermanents: 2, ownTokens: 0 }
+    const analytics = new GameAnalytics(
+      new LiveMatchMarkers(fakeOrigin().page().marker),
+      () => clock.now,
+      () => board,
+    )
+    analytics.sessionBegun()
+    analytics.gameStarted(
+      { gameType: 'constructed', attemptId: 'attempt-1' } as GreStartConfig,
+      'browser-1',
+    )
+    clock.now = 1_000
+    analytics.framesFolded([], true)
+    clock.now = 2_000
+    analytics.responseSent()
+    Object.assign(board, { permanents: 90, tokens: 80, ownPermanents: 85, ownTokens: 80 })
+    clock.now = 17_000
+    analytics.gameEnded(null, 3)
+
+    expect(complete.mock.calls[0]?.[0].board).toEqual({
+      peakPermanents: 90,
+      peakTokens: 80,
+      peakOwnPermanents: 85,
+      peakOwnTokens: 80,
+      maxWaitMs: 15_000,
+      slowWaits: 1,
+    })
+  } finally {
+    complete.mockRestore()
+  }
 })

@@ -24,6 +24,8 @@ export interface GreStoreObserver {
   framesFolded?(messages: GREToClientMessage[], ready: boolean): void
   /** Bytes the client sent to the source. */
   framesSent?(bytes: Uint8Array): void
+  /** The player answered a decision request: an action or a prompt response, not a settings change. */
+  responseSent?(): void
   /** A game-state message was folded; `turn` is the turn now shown. */
   turnReached?(turn: number): void
   /** The player's action went out; `actionType` is the engine action type. */
