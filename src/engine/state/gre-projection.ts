@@ -21,7 +21,6 @@ import {
   visibleHandCards,
 } from './gre-zone-queries'
 import { GameObjectType, ZoneType, type Action } from '../generated/gre'
-import { objectZoneType } from './gre-tables'
 import { counterTotals, permanentState } from './permanent-state'
 import { targetSpecArrows } from './target-spec'
 import { emptyPlayer } from './gre-view'
@@ -221,19 +220,24 @@ function inspectableCards(
   viewerSeatId: number,
   cardMeta: Map<number, CardMeta>,
 ): CardView[] {
-  return Array.from(tables.objects.values()).flatMap((object) => {
-    if (object.type === GameObjectType.Ability || !objectVisibleToViewer(object, viewerSeatId)) {
-      return []
-    }
-    const view = cardView(
-      object,
-      [],
-      cardMeta,
-      undefined,
-      objectZoneType(object.instanceId, tables),
-    )
-    return view ? [view] : []
-  })
+  // Only objects a zone lists, sorted, so a resync from a full state projects the same list as the
+  // incremental stream, which can still hold objects that left every zone.
+  return [...tables.zones.values()]
+    .flatMap((zone) => zone.objectInstanceIds.map((instanceId) => ({ instanceId, zone })))
+    .sort((a, b) => a.instanceId - b.instanceId)
+    .flatMap(({ instanceId, zone }, index, listed) => {
+      const object = tables.objects.get(instanceId)
+      if (
+        !object ||
+        listed[index - 1]?.instanceId === instanceId ||
+        object.type === GameObjectType.Ability ||
+        !objectVisibleToViewer(object, viewerSeatId)
+      ) {
+        return []
+      }
+      const view = cardView(object, [], cardMeta, undefined, zone.type)
+      return view ? [view] : []
+    })
 }
 
 /** A controlled player's hand card offered to the viewer while they make that player's decisions. */

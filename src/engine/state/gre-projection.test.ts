@@ -5,6 +5,7 @@ import {
   ActionType,
   GameObjectType,
   GameStateType,
+  Visibility,
   ZoneType,
   AnnotationType,
   type AnnotationInfo,
@@ -829,6 +830,32 @@ test('a library card shown to the viewer is inspectable; hidden cards and abilit
       name,
     })),
   ).toEqual([{ instanceId: 201, name: 'Grizzly Bears' }])
+})
+
+test('inspectable cards keep one order whatever order the core sent the objects in, and skip objects no zone lists', () => {
+  const card = (instanceId: number) => ({
+    instanceId,
+    grpId: instanceId,
+    type: GameObjectType.Card,
+    zoneId: 32,
+    ownerSeatId: 1,
+    visibility: Visibility.Public,
+  })
+  const ids = (order: number[]) =>
+    buildBoardProjection(
+      applyGsm(EMPTY_GAME_STATE, {
+        type: GameStateType.Full,
+        gameStateId: 1,
+        players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+        zones: [{ zoneId: 32, type: ZoneType.Library, ownerSeatId: 1, objectInstanceIds: order }],
+        gameObjects: [...order, 204].map(card),
+      }),
+      new Map(),
+      false,
+    ).inspectableCards.map(({ instanceId }) => instanceId)
+
+  expect(ids([203, 201, 202])).toEqual([201, 202, 203])
+  expect(ids([202, 203, 201])).toEqual([201, 202, 203])
 })
 
 test('marked damage follows the object and clears when the core clears it', () => {
