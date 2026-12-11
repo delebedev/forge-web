@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'bun:test'
 import {
   setAnalyticsAccountId,
   syncAnalyticsIdentity,
+  trackGameComplete,
   trackGameStart,
   trackBrowserLifecycle,
   trackGameRecovery,
@@ -254,6 +255,41 @@ test('a page exit carries how it left and where the match stood, tagged like eve
       }),
     },
   ])
+})
+
+test('board weight goes out as flat counts on the game end and the busy wait', () => {
+  const { events } = captureAnalytics(true)
+  const board = {
+    peakPermanents: 264,
+    peakTokens: 230,
+    peakOwnPermanents: 250,
+    peakOwnTokens: 228,
+    maxWaitMs: 41_000,
+    slowWaits: 3,
+  }
+  const context = {
+    execution: 'browser',
+    attemptId: 'attempt-1',
+    matchId: 'browser-1',
+    gameType: 'commander',
+  } as const
+
+  trackGameComplete({ ...context, mode: 'play', result: 'win', puzzle: false, board })
+  trackBrowserLifecycle('failed', context, { reason: 'progress', board })
+  trackBrowserLifecycle('busy-wait', context, { durationMs: 20_000, permanents: 120, tokens: 90 })
+
+  const weight = {
+    peak_permanents: 264,
+    peak_tokens: 230,
+    peak_own_permanents: 250,
+    peak_own_tokens: 228,
+    max_wait_ms: 41_000,
+    slow_waits: 3,
+  }
+  expect(events[0]?.data).toMatchObject(weight)
+  expect(events[1]?.data).toMatchObject({ stage: 'failed', ...weight })
+  expect(events[2]?.data).toMatchObject({ stage: 'busy-wait', permanents: 120, tokens: 90 })
+  expect(events[2]?.data).not.toHaveProperty('peak_permanents')
 })
 
 test('a failed recovery names why its replay failed', () => {

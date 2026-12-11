@@ -11,7 +11,8 @@ import { attemptVisibility } from './page-visibility'
 import { fakeOrigin } from '../testing/live-match-origin'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import { fullGameState } from '../testing/gre-test-frames'
-import { ZoneType } from '@engine/generated/gre'
+import { GameObjectType, ZoneType } from '@engine/generated/gre'
+import { applyGsmToTables, type GreTables } from '@engine/state/gre-tables'
 import { parseGreCardMeta } from './gre-card-meta'
 import * as router from '@shared/router'
 import * as analytics from '@shared/observability/analytics'
@@ -492,11 +493,27 @@ it('busy marks hold the board deadline and a long busy wait is tracked', () => {
     internal.onBrowserEvent({ event: 'busy', at: 0 })
     expect(marks).toBe(1)
 
+    // Both sides hold tokens, so totals differ from the player's own counts.
+    const held = greStore as unknown as { state: { tables: GreTables; viewerSeatId: number } }
+    const card = (instanceId: number, seat: number, token = false) => ({
+      instanceId,
+      type: token ? GameObjectType.Token : GameObjectType.Card,
+      ownerSeatId: seat,
+      controllerSeatId: seat,
+    })
+    held.state = {
+      ...held.state,
+      viewerSeatId: 1,
+      tables: applyGsmToTables(held.state.tables, {
+        zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [1, 2, 3, 4, 5] }],
+        gameObjects: [card(1, 1), card(2, 1, true), card(3, 2, true), card(4, 2, true), card(5, 2)],
+      }),
+    }
     internal.onBrowserEvent({ event: 'busy-wait', data: { durationMs: 25_000 }, at: 0 })
     internal.onBrowserEvent({ event: 'busy-wait', data: { durationMs: 'long' }, at: 0 })
     const waits = lifecycle.mock.calls.filter(([stage]) => stage === 'busy-wait')
     expect(waits).toHaveLength(1)
-    expect(waits[0]![2]).toEqual({ durationMs: 25_000 })
+    expect(waits[0]![2]).toEqual({ durationMs: 25_000, permanents: 5, tokens: 3 })
   } finally {
     internal.browserWatchdog = null
     session.clear()

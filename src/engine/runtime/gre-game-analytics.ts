@@ -1,12 +1,15 @@
 import { ActionType, ResultReason } from '@engine/generated/gre'
 import type { GREToClientMessage } from '@engine/generated/gre'
 import type { GameOutcome } from '@engine/state/gre-outcome'
+import type { BoardWeight } from '@engine/state/board-weight'
 import {
+  SLOW_WAIT_MS,
   trackBrowserLifecycle,
   trackGameComplete,
   trackGameFirstAction,
   trackGameStart,
   trackTurnMilestone,
+  type BoardWeightAnalytics,
   type EngineRuntimeName,
   type GameMode,
 } from '@shared/observability/analytics'
@@ -80,6 +83,8 @@ export class GameAnalytics implements Required<
     | 'turnReached'
     | 'framesFolded'
     | 'framesSent'
+    | 'responseSent'
+    | 'sessionCleared'
   >
 > {
   private matchId = ''
@@ -94,19 +99,32 @@ export class GameAnalytics implements Required<
   private aiTimeoutMatchId = ''
   private aiTimeoutCount = 0
   private browserBoardReady = false
-  // Page-clock times (ms) for `page-exit`: board ready, the last response sent, the last frames.
+  // Page-clock times (ms) for `page-exit`: board ready, the last message the page sent (a
+  // settings change included; see `lastResponseAt` for responses only), the last frames.
   private boardReadyAt = 0
   private lastSentAt = 0
   private lastFoldedAt = 0
+  // Board weight since board-ready: each count's largest, and waits for the next decision.
+  private board: BoardWeightAnalytics | null = null
+  private lastResponseAt = 0
+  private lastDecisionAt = 0
   private readonly now: () => number
   private readonly liveMatches: LiveMatchMarkers
+  private readonly readBoard: () => BoardWeight | null
 
   constructor(
     liveMatches: LiveMatchMarkers = liveMatchMarkers,
     now: () => number = () => performance.now(),
+    readBoard: () => BoardWeight | null = () => null,
   ) {
     this.liveMatches = liveMatches
     this.now = now
+    this.readBoard = readBoard
+  }
+
+  /** The match's board weight so far; undefined before its board is ready. */
+  get boardWeight(): BoardWeightAnalytics | undefined {
+    return this.board ? { ...this.board } : undefined
   }
 
   get context(): GameAnalyticsContext | null {
@@ -123,8 +141,8 @@ export class GameAnalytics implements Required<
   }
 
   /**
-   * Since board-ready: whether the last response the page sent has had no frames back yet, and
-   * the time since that response (or board-ready), in whole seconds, capped at an hour.
+   * Since board-ready: whether the last message the page sent (a settings change included) has
+   * had no frames back yet, and the time since it (or board-ready), in whole seconds, capped at an hour.
    */
   exitActivity(): { awaitingEngine: boolean; idleMs: number } {
     const lastAction = Math.max(this.boardReadyAt, this.lastSentAt)
@@ -146,6 +164,14 @@ export class GameAnalytics implements Required<
     this.boardReadyAt = 0
     this.lastSentAt = 0
     this.lastFoldedAt = 0
+    this.board = null
+    this.lastResponseAt = 0
+    this.lastDecisionAt = 0
+  }
+
+  /** A torn-down session's board belongs to no later attempt. */
+  sessionCleared(): void {
+    this.board = null
   }
 
   /** The browser engine cut an AI decision off at its time limit in `matchId`. */
@@ -175,6 +201,8 @@ export class GameAnalytics implements Required<
       return
     }
     this.completed = true
+    // The game-over batch is folded after this: weigh it now, and let the end close an open wait.
+    this.weighBoard(true, this.now())
     const durationSec =
       this.startAt > 0 ? Math.max(0, Math.round((Date.now() - this.startAt) / 1000)) : undefined
     trackGameComplete({
@@ -188,6 +216,7 @@ export class GameAnalytics implements Required<
       ...(this.gameContext.execution === 'browser'
         ? { aiTimeouts: this.aiTimeoutsIn(this.matchId), ...attemptVisibility.snapshot() }
         : {}),
+      board: this.boardWeight,
     })
     this.liveMatches.clear(this.gameContext.attemptId)
     if (this.challengeId) {
@@ -236,8 +265,15 @@ export class GameAnalytics implements Required<
     this.lastSentAt = this.now()
   }
 
+  responseSent(): void {
+    this.lastResponseAt = this.now()
+  }
+
   framesFolded(_messages: GREToClientMessage[], ready: boolean): void {
     this.lastFoldedAt = this.now()
+    if (this.browserBoardReady && !this.completed) {
+      this.weighBoard(ready, this.lastFoldedAt)
+    }
     if (
       ready &&
       !this.browserBoardReady &&
@@ -259,6 +295,40 @@ export class GameAnalytics implements Required<
         seed: this.gameContext.seed,
         ...(this.gameContext.autoRetry ? { autoRetry: true } : {}),
       })
+      this.lastDecisionAt = this.boardReadyAt
+      this.board = {
+        peakPermanents: 0,
+        peakTokens: 0,
+        peakOwnPermanents: 0,
+        peakOwnTokens: 0,
+        maxWaitMs: 0,
+        slowWaits: 0,
+      }
+      this.weighBoard(false, this.lastFoldedAt)
     }
+  }
+
+  /** Raises the board's peaks; a decision (or the game's end) after a player's response ends a wait. */
+  private weighBoard(decision: boolean, at: number): void {
+    const board = this.board
+    if (!board) {
+      return
+    }
+    const weight = this.readBoard()
+    if (weight) {
+      board.peakPermanents = Math.max(board.peakPermanents, weight.permanents)
+      board.peakTokens = Math.max(board.peakTokens, weight.tokens)
+      board.peakOwnPermanents = Math.max(board.peakOwnPermanents, weight.ownPermanents)
+      board.peakOwnTokens = Math.max(board.peakOwnTokens, weight.ownTokens)
+    }
+    if (!decision) {
+      return
+    }
+    if (this.lastResponseAt > this.lastDecisionAt) {
+      const waitMs = Math.min(IDLE_CAP_MS, Math.round(at - this.lastResponseAt))
+      board.maxWaitMs = Math.max(board.maxWaitMs, waitMs)
+      board.slowWaits += waitMs >= SLOW_WAIT_MS ? 1 : 0
+    }
+    this.lastDecisionAt = at
   }
 }

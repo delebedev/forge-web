@@ -134,7 +134,7 @@ also carries `format`, the dialect the text was written in, from the closed set 
 | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `login`                                                                                                   | `method` (`email-code`), `success`, optional bounded `reason`, `new_account` on success when the response says whether the login created the account                                                                                                                                                                                                                                       |
 | `game-start`                                                                                              | `mode`, `gameType`, `match_id`, optional `format`, `deck_id`, `auto_retry`                                                                                                                                                                                                                                                                                                                 |
-| `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`, `lossReason`; browser games also `hidden_ms`, `hidden`                                                                                                                                                                                                                                                                                      |
+| `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`, `lossReason`; browser games also `hidden_ms`, `hidden` and the board weight fields (Board weight)                                                                                                                                                                                                                                           |
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                                                                                                                                                                 |
 | `turn-milestone`                                                                                          | start fields, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                                                                                                                                                               |
 | `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`, `reason` on a failed replay                                                                                                                                                                                                  |
@@ -286,10 +286,12 @@ match, and the next page load still reports it `lost`. The tracker sends with
 pressing Leave and closing the tab compare directly:
 
 - `turn`, and `had_first_action` (the match sent its first non-pass action).
-- `waiting_on`: `engine` when the page's last response has no frames back yet,
+- `waiting_on`: `engine` when the last message the page sent (a settings change
+  included) has no frames back yet,
   `player` when a decision or priority is with the player, and `opponent`
   otherwise, while the AI acts.
-- `idle_ms`: time since the page last sent a response (or since `board-ready`),
+- `idle_ms`: time since the page last sent a message, a settings change included
+  (or since `board-ready`),
   in whole seconds, capped at one hour.
 - `prompt`: with `waiting_on=player`, the view kind of the prompt family
   ([ADR-006](adr/006-family-owned-prompt-controls.md)) facing the player:
@@ -304,6 +306,32 @@ Read a match whose last event is `page-exit` with nothing after it as abandoned:
 page was backgrounded and never came back. A match that ends with neither and
 no terminal event stopped without warning: a crash, a tab killed while visible,
 or a blocked tracker. Closing a tab usually sends `hidden` and then `pagehide`.
+
+## Board weight
+
+Browser matches report how large the battlefield grew, so heavy boards and what
+happens to their games can be counted before one fails. Once the board is ready,
+the page counts the battlefield it already holds after each batch of engine
+frames: no extra engine call and no new event. `game-complete`, and `left`,
+`page-exit` and `failed` once the board was ready, carry:
+
+- `peak_permanents`: the most permanents on the battlefield at once, both sides.
+- `peak_tokens`: the most of them that were tokens at once.
+- `peak_own_permanents`, `peak_own_tokens`: the same for the permanents the
+  player controls. Each count is its own maximum, so the four need not come from
+  one moment; `peak_permanents - peak_own_permanents` only approximates the
+  opponents' share.
+- `max_wait_ms`: the longest time from a response the player sent (an action or
+  a prompt answer; a settings change is none) to the next decision put to them,
+  or to the game's end: the engine's work and the AI's turn, not the player's
+  thinking time. A hidden tab can stretch it; read it with `hidden_ms`.
+- `slow_waits`: how many of those waits took 10 s or more.
+
+`busy-wait` carries `permanents` and `tokens`, the battlefield as the long engine
+step ended, so slow steps pair with the board they ran on. A `lost` match has no
+board fields; join it by `match_id` to its last `page-exit`. Counts are raw
+integers; bucket them in queries. Matches from releases before these fields have
+none, which is not zero.
 
 Same-tab recovery starts a fresh attempt with `retry` and `reason=recovery`,
 then reports the ordinary startup, match-started and board-ready stages.

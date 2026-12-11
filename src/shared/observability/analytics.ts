@@ -57,6 +57,37 @@ export type BrowserAnalyticsContext = {
 /** The engine runtime that ran an attempt: the WasmGC build, the only one. */
 export type EngineRuntimeName = 'wasm'
 
+/**
+ * How heavy a match's board got, each count the largest it reached in the match (permanents, tokens,
+ * and the viewer's own of each), and how long the player waited for the engine.
+ */
+export type BoardWeightAnalytics = {
+  peakPermanents: number
+  peakTokens: number
+  peakOwnPermanents: number
+  peakOwnTokens: number
+  /** Longest time from a response the player sent to the next decision put to them. */
+  maxWaitMs: number
+  /** Waits of `SLOW_WAIT_MS` or more. */
+  slowWaits: number
+}
+
+/** A wait for the engine this long counts in `slow_waits`. */
+export const SLOW_WAIT_MS = 10_000
+
+function boardWeightData(board: BoardWeightAnalytics | undefined): AnalyticsProps {
+  return board
+    ? {
+        peak_permanents: board.peakPermanents,
+        peak_tokens: board.peakTokens,
+        peak_own_permanents: board.peakOwnPermanents,
+        peak_own_tokens: board.peakOwnTokens,
+        max_wait_ms: board.maxWaitMs,
+        slow_waits: board.slowWaits,
+      }
+    : {}
+}
+
 export type BrowserFailureCategory =
   'asset' | 'heartbeat' | 'progress' | 'catalog' | 'runtime' | 'worker'
 
@@ -249,6 +280,11 @@ export function trackBrowserLifecycle(
     warmup?: 'none' | 'partial' | 'complete' | 'failed'
     warmupBytes?: number
     warmupDurationMs?: number
+    /** `game-complete`'s board fields, on `left`, `page-exit` and `failed` once the board was ready. */
+    board?: BoardWeightAnalytics
+    /** `busy-wait`: the battlefield's permanents and tokens as the long step ended. */
+    permanents?: number
+    tokens?: number
   } = {},
 ): void {
   track(EVENTS.BROWSER_LIFECYCLE, {
@@ -286,6 +322,9 @@ export function trackBrowserLifecycle(
     ...(detail.waitingOn ? { waiting_on: detail.waitingOn } : {}),
     ...(detail.idleMs != null ? { idle_ms: detail.idleMs } : {}),
     ...(detail.prompt ? { prompt: detail.prompt } : {}),
+    ...(detail.permanents != null ? { permanents: detail.permanents } : {}),
+    ...(detail.tokens != null ? { tokens: detail.tokens } : {}),
+    ...boardWeightData(detail.board),
   })
 }
 
@@ -474,6 +513,7 @@ export function trackGameComplete(
     hiddenMs?: number
     /** The page was hidden when the game ended. */
     hidden?: boolean
+    board?: BoardWeightAnalytics
   } & ExecutionAnalyticsContext,
 ): void {
   const data: AnalyticsProps = {
@@ -507,7 +547,7 @@ export function trackGameComplete(
   if (props.hidden != null) {
     data['hidden'] = props.hidden
   }
-  Object.assign(data, browserContextData(props))
+  Object.assign(data, boardWeightData(props.board), browserContextData(props))
   track(EVENTS.GAME_COMPLETE, data)
 }
 

@@ -1,5 +1,6 @@
 import { noCardMeta } from './gre-card-meta'
 import type { LiveMatchMarkers } from './browser-match-marker'
+import type { BoardWeightAnalytics } from '@shared/observability/analytics'
 import type { BrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
 import { buildGreWrapper, enumValue } from '@engine/wire/gre-proto'
 import { phaseLabel, stepLabel } from '@engine/state/gre-labels'
@@ -52,6 +53,7 @@ import { GameLog } from '@engine/state/game-log'
 import { actionNoticeFor, clearsActionNotice } from './action-notice'
 import { GreDiagnostics } from './gre-diagnostics'
 import { GameAnalytics } from './gre-game-analytics'
+import { boardWeight, type BoardWeight } from '@engine/state/board-weight'
 import { GreReplayRecorder } from './gre-replay-recorder'
 import { GreStoreEvents } from './gre-store-events'
 import { GreDispatch, type GreDecisionHorizon } from './gre-dispatch'
@@ -157,7 +159,9 @@ export class GreStore {
 
   constructor(dependencies: GreStoreDependencies = pageDependencies) {
     this.dependencies = dependencies
-    this.analytics = new GameAnalytics(dependencies.liveMatches)
+    this.analytics = new GameAnalytics(dependencies.liveMatches, undefined, () =>
+      boardWeight(this.state.tables, this.viewerSeatId),
+    )
     this.replay = new GreReplayRecorder(dependencies, () => this.publish())
     this.events = new GreStoreEvents([this.diagnostics, this.analytics, this.replay])
   }
@@ -251,6 +255,14 @@ export class GreStore {
       idleMs,
       prompt: waitingOn !== 'player' || kind === 'gameOver' ? 'none' : (kind ?? 'priority'),
     }
+  }
+  /** The match's board weight so far, for `left`, `page-exit` and `failed`; none before board-ready. */
+  get matchBoardWeight(): BoardWeightAnalytics | undefined {
+    return this.analytics.boardWeight
+  }
+  /** The battlefield now, for `busy-wait`. */
+  currentBoardWeight(): BoardWeight {
+    return boardWeight(this.state.tables, this.viewerSeatId)
   }
   get outcome(): GameOutcome | null {
     return this.state.outcome
@@ -846,6 +858,7 @@ export class GreStore {
         return
       }
       if (this.send(bytes, expectedGeneration)) {
+        this.events.emit('responseSent')
         this.events.emit('actionSent', action.actionType ?? 0)
         if (clearsActionNotice(action.actionType ?? 0)) {
           this.actionNotice = null
@@ -988,6 +1001,7 @@ export class GreStore {
     }
     const sent = this.send(bytes, generation)
     if (sent) {
+      this.events.emit('responseSent')
       this.actionNotice = null
     }
     return sent
