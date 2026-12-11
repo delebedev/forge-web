@@ -220,8 +220,9 @@ function inspectableCards(
   viewerSeatId: number,
   cardMeta: Map<number, CardMeta>,
 ): CardView[] {
-  // Only objects a zone lists, sorted, so a resync from a full state projects the same list as the
-  // incremental stream, which can still hold objects that left every zone.
+  // Only objects a zone lists: the accumulator can still hold objects that left every zone. Sorted
+  // by id for a stable order. Hidden-zone visibility can still differ from a full-state resync, so
+  // browser recovery leaves this list out of its board comparison.
   return [...tables.zones.values()]
     .flatMap((zone) => zone.objectInstanceIds.map((instanceId) => ({ instanceId, zone })))
     .sort((a, b) => a.instanceId - b.instanceId)
