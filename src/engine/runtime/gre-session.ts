@@ -457,7 +457,8 @@ export class GreSessionStore {
       const durationMs = isRecord(event.data) ? Number(event.data['durationMs']) : NaN
       const context = this.browserContext()
       if (context && Number.isSafeInteger(durationMs)) {
-        trackBrowserLifecycle('busy-wait', context, { durationMs })
+        const { permanents, tokens } = this.store.currentBoardWeight()
+        trackBrowserLifecycle('busy-wait', context, { durationMs, permanents, tokens })
       }
       return
     }
@@ -789,7 +790,7 @@ export class GreSessionStore {
             'left',
             context,
             this.store.isBrowserBoardReady && !this.store.gameOver
-              ? this.store.matchExitState()
+              ? { ...this.store.matchExitState(), board: this.store.matchBoardWeight }
               : {},
           )
         }
@@ -925,6 +926,7 @@ export class GreSessionStore {
         ? { failedStage: startStage(diagnostic) }
         : {}),
       recoveryReason: diagnostic.recoveryReason,
+      board: this.store.matchBoardWeight,
     }
   }
 
@@ -1066,6 +1068,7 @@ export class GreSessionStore {
     trackBrowserLifecycle('page-exit', context, {
       via,
       ...this.store.matchExitState(),
+      board: this.store.matchBoardWeight,
       ...attemptVisibility.snapshot(),
     })
   }

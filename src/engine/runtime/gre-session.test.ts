@@ -496,7 +496,7 @@ it('busy marks hold the board deadline and a long busy wait is tracked', () => {
     internal.onBrowserEvent({ event: 'busy-wait', data: { durationMs: 'long' }, at: 0 })
     const waits = lifecycle.mock.calls.filter(([stage]) => stage === 'busy-wait')
     expect(waits).toHaveLength(1)
-    expect(waits[0]![2]).toEqual({ durationMs: 25_000 })
+    expect(waits[0]![2]).toEqual({ durationMs: 25_000, permanents: 0, tokens: 0 })
   } finally {
     internal.browserWatchdog = null
     session.clear()
