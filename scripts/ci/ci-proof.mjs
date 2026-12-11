@@ -15,7 +15,7 @@ export function reusableProof(proof, tree, runId) {
   )
 }
 
-export function assertGate(needs, reused, scope, breadth, extended = true) {
+export function assertGate(needs, reused, scope, breadth) {
   if (!['pr', 'full'].includes(breadth) || (reused && breadth !== 'full')) {
     throw new Error(`Invalid proof breadth: ${breadth}`)
   }
@@ -30,21 +30,13 @@ export function assertGate(needs, reused, scope, breadth, extended = true) {
     server: built ? 'success' : 'skipped',
     'browser-runtime': built ? 'success' : 'skipped',
     'browser-runtime-test': built ? 'success' : 'skipped',
-    // Without ci:extended a pull request runs the smoke lane instead of the runtime lanes.
-    runtime: built && extended ? 'success' : 'skipped',
-    smoke: built && !extended ? 'success' : 'skipped',
+    runtime: built ? 'success' : 'skipped',
     'browser-local': built ? 'success' : 'skipped',
   }
   for (const [job, result] of Object.entries(expected)) {
     if (needs[job]?.result !== result) {
       throw new Error(`${job}: expected ${result}, got ${needs[job]?.result}`)
     }
-  }
-  // Checked last, so a failed job is reported first. Pull requests run the gate only with the label.
-  if (built && !extended) {
-    throw new Error(
-      'Wasm parity gate and runtime lanes not run: add the ci:extended label to this pull request',
-    )
   }
 }
 
@@ -117,7 +109,6 @@ export async function findPrRun(github, context, sleep = setTimeout) {
         // The Leyline pin workflow dispatches Web CI on its pull request head.
         (run) => run.head_sha === candidate.head.sha && PR_EVENTS.includes(run.event),
       )
-      // A run for an unrelated label skips every job and succeeds without a proof.
       for (const run of runs.filter(
         (run) => run.status === 'completed' && run.conclusion === 'success',
       )) {

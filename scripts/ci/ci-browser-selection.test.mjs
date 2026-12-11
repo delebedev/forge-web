@@ -1,15 +1,11 @@
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync, mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
 import {
   changedPaths,
   representatives,
   representativeLocations,
   selection,
-  smoke,
   suites,
 } from './ci-browser-selection.mjs'
 
@@ -57,47 +53,6 @@ test('reviewed representatives still exist once in current authored source', () 
   for (const [suite, files] of Object.entries(representatives)) {
     const positions = selection(suite, 'pr', [], (file) => readFileSync(file, 'utf8'))
     assert.equal(positions.length, Object.values(files).flat().length)
-  }
-})
-
-test('smoke cases exist once in current source and never widen to a whole suite', () => {
-  for (const [suite, files] of Object.entries(smoke)) {
-    const positions = selection(suite, 'smoke', [], (file) => readFileSync(file, 'utf8'))
-    assert.equal(positions.length, Object.values(files).flat().length)
-    assert.ok(
-      positions.every((position) => /:\d+$/.test(position)),
-      suite,
-    )
-    for (const file of Object.keys(files)) {
-      assert.ok(suites[suite].includes(file), file)
-    }
-  }
-  assert.throws(() => selection('catalog', 'smoke', []), /No smoke cases/)
-  assert.throws(() => selection('gre', 'smoke', [], () => source), /matched 0/)
-})
-
-test('CLI runs only smoke selections and preserves child failure', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'ci-selection-'))
-  try {
-    const bun = join(dir, 'bun')
-    writeFileSync(bun, '#!/bin/sh\nprintf "%s\\n" "$@"\nexit "${CI_FAKE_STATUS:-0}"\n')
-    chmodSync(bun, 0o755)
-    const env = { ...process.env, PATH: `${dir}:${process.env.PATH}` }
-    const invoke = (args, status = '0') =>
-      spawnSync(process.execPath, ['scripts/ci/ci-browser-selection.mjs', ...args], {
-        encoding: 'utf8',
-        env: { ...env, CI_FAKE_STATUS: status },
-      })
-    for (const breadth of ['pr', 'full']) {
-      assert.notEqual(invoke(['gre', breadth, '0'.repeat(40)]).status, 0)
-    }
-    assert.equal(invoke(['gre', 'smoke', '', '--workers=1'], '8').status, 8)
-    const smokeRun = invoke(['gre', 'smoke', '', '--workers=1'])
-    assert.equal(smokeRun.status, 0)
-    assert.match(smokeRun.stdout, /\nrun\ngre\ne2e\/match\/gre-play\.spec\.ts:\d+\n--workers=1\n$/)
-    assert.notEqual(invoke(['catalog', 'smoke', '']).status, 0)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
   }
 })
 

@@ -86,7 +86,6 @@ test('gate rejects failures and unintended skips including Browser Local', () =>
       'browser-local',
     ].map((job) => [job, { result: 'success' }]),
   )
-  needs.smoke = { result: 'skipped' }
   assertGate(needs, false, 'full', 'full')
   assertGate(needs, false, 'full', 'pr')
   assert.throws(() => assertGate(needs, false, 'full', undefined), /Invalid proof/)
@@ -110,78 +109,6 @@ test('gate rejects failures and unintended skips including Browser Local', () =>
     'web',
     'pr',
   )
-})
-
-test('gate fails a full-scope pull request without ci:extended and names the label', () => {
-  const needs = Object.fromEntries(
-    [
-      'changes',
-      'ui',
-      'storybook',
-      'server',
-      'browser-runtime',
-      'browser-runtime-test',
-      'browser-local',
-    ].map((job) => [job, { result: 'success' }]),
-  )
-  // Without the label the smoke lane runs in place of the runtime lanes.
-  const unlabelled = {
-    ...needs,
-    runtime: { result: 'skipped' },
-    smoke: { result: 'success' },
-  }
-  const labelled = {
-    ...needs,
-    runtime: { result: 'success' },
-    smoke: { result: 'skipped' },
-  }
-  assert.throws(
-    () => assertGate(unlabelled, false, 'full', 'pr', false),
-    /^Error: Wasm parity gate and runtime lanes not run: add the ci:extended label/,
-  )
-  // Skipped lanes pass only without the label, and a failed or skipped one fails the labelled run.
-  assert.throws(
-    () => assertGate(unlabelled, false, 'full', 'pr', true),
-    /runtime: expected success, got skipped/,
-  )
-  for (const result of ['failure', 'skipped']) {
-    assert.throws(
-      () => assertGate({ ...labelled, runtime: { result } }, false, 'full', 'pr', true),
-      new RegExp(`runtime: expected success, got ${result}`),
-    )
-  }
-  // A labelled run never runs the smoke lane, and an unlabelled one never runs the matrix.
-  assert.throws(
-    () => assertGate({ ...labelled, smoke: { result: 'success' } }, false, 'full', 'pr', true),
-    /smoke: expected skipped, got success/,
-  )
-  assert.throws(
-    () => assertGate(labelled, false, 'full', 'pr', false),
-    /runtime: expected skipped, got success/,
-  )
-  // A failed or skipped smoke lane is reported before the missing label.
-  for (const result of ['failure', 'skipped']) {
-    assert.throws(
-      () => assertGate({ ...unlabelled, smoke: { result } }, false, 'full', 'pr', false),
-      new RegExp(`smoke: expected success, got ${result}`),
-    )
-  }
-  assertGate(labelled, false, 'full', 'pr', true)
-  // Light scope never builds the runtime, so it needs no label.
-  const light = Object.fromEntries(
-    Object.keys(unlabelled).map((job) => [
-      job,
-      { result: ['changes', 'ui', 'storybook'].includes(job) ? 'success' : 'skipped' },
-    ]),
-  )
-  assertGate(light, false, 'web', 'pr', false)
-  const reused = Object.fromEntries(
-    Object.keys(unlabelled).map((job) => [
-      job,
-      { result: job === 'changes' ? 'success' : 'skipped' },
-    ]),
-  )
-  assertGate(reused, true, 'full', 'full', false)
 })
 
 test('reuse lookup accepts only successful runs of the merged internal PR head', async () => {
@@ -265,7 +192,7 @@ test('reuse lookup accepts a dispatched run of the merged PR head but not a push
   }
 })
 
-test('reuse lookup passes over a successful run without a proof, such as an unrelated label', async () => {
+test('reuse lookup passes over a successful run without a proof', async () => {
   const { github } = stackLookup()
   const runs = [9, 8, 7].map((id) => ({
     id,

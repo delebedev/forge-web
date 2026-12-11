@@ -10,19 +10,13 @@ on:
         description: Build the engine and run the Wasm parity gate fresh instead of reusing the engine cache
         type: boolean
         default: true
-  # `labeled` starts a run when the lead adds ci:extended after review (the parity step and the
-  # runtime lanes).
-  # Any other label starts a run whose jobs all skip, in its own concurrency group so it
-  # cancels nothing; its gate's name is an expression, and a skipped job reports it
-  # unevaluated, so that run never reports a passing `CI gate`.
   pull_request:
     types:
       - opened
       - synchronize
       - reopened
-      - labeled
 concurrency:
-  group: web-ci-${{ github.ref }}${{ (github.event.action == 'labeled' && github.event.label.name != 'ci:extended') && format('-label-{0}', github.run_id) || '' }}
+  group: web-ci-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   actions: read
@@ -34,12 +28,8 @@ env:
 jobs:
   changes:
     name: Classify changes
-    if: ${{ !(github.event.action == 'labeled' && github.event.label.name != 'ci:extended') }}
     runs-on: ubuntu-latest
     outputs:
-      # Pull requests run the Wasm parity gate and the runtime lanes only with the ci:extended label;
-      # without it they run the smoke lane.
-      extended: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:extended') }}
       kind: ${{ steps.scope.outputs.kind }}
       breadth: ${{ steps.scope.outputs.breadth }}
       breadth-product: ${{ steps.scope.outputs.breadth-product }}
@@ -104,7 +94,6 @@ jobs:
         id: scope
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          EXTENDED: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:extended') }}
         run: |
           suites=(product gre catalog)
           declare -A suite_breadth
@@ -124,12 +113,8 @@ jobs:
           for suite in "${suites[@]}"; do
             printf 'breadth-%s=%s\n' "$suite" "${suite_breadth[$suite]}" >> "$GITHUB_OUTPUT"
           done
-          if [[ "$kind" == full && "$EXTENDED" != true ]]; then
-            printf 'CI scope: %s, browser proof: smoke lane only (add ci:extended for the runtime lanes)\n' "$kind" >> "$GITHUB_STEP_SUMMARY"
-          else
-            printf 'CI scope: %s, browser proof: product %s, gre %s, catalog %s\n' "$kind" \
-              "${suite_breadth[product]}" "${suite_breadth[gre]}" "${suite_breadth[catalog]}" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          printf 'CI scope: %s, browser proof: product %s, gre %s, catalog %s\n' "$kind" \
+            "${suite_breadth[product]}" "${suite_breadth[gre]}" "${suite_breadth[catalog]}" >> "$GITHUB_STEP_SUMMARY"
   ui:
     name: UI (TypeScript)
     needs: changes
@@ -415,7 +400,7 @@ jobs:
       # cache"); a failure is never stored. Computed before any build step can touch the tree.
       - name: Compute Wasm parity key
         id: parity-key
-        if: needs.changes.outputs.extended == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.fresh-engine)
+        if: github.event_name != 'workflow_dispatch' || !inputs.fresh-engine
         continue-on-error: true
         run: node scripts/ci/engine-cache.mjs key parity >> "$GITHUB_OUTPUT"
       - name: Restore Wasm parity verdict
@@ -440,12 +425,8 @@ jobs:
         run: python3 scripts/ci/ci-measure.py browser-check bash -eo pipefail -c './leyline/gradlew -p browser-engine check -Pkotlin.compiler.execution.strategy=in-process'
       # Runtime lanes do not need this job, so they never wait for the gate; the CI gate does.
       # The gate compiles its own module and indexes the catalog first, unless it reuses a stored pass.
-      # On pull requests only with the ci:extended label: it takes about 11 minutes, longer than any
-      # other job, and has not yet caught a difference on a pull request. The CI gate fails a
-      # full-scope pull request without the label, so none merges without one labelled run.
       - name: Wasm parity gate
         id: parity
-        if: needs.changes.outputs.extended == 'true'
         env:
           KEY: ${{ steps.parity-key.outputs.key }}
         run: |-
@@ -553,8 +534,7 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-  # The runtime lanes: with ci:extended on a pull request, always on main and dispatch. Six lanes
-  # share every product, GRE, catalog and engine spec and the curated replays, binned by measured
+  # The runtime lanes of every full-scope run. Six lanes share every product, GRE, catalog and engine spec and the curated replays, binned by measured
   # seconds (scripts/ci/ci-lanes.mjs); engine specs and the curated replays always run in full.
   runtime:
     name: Runtime (${{ matrix.lane }})
@@ -563,7 +543,7 @@ jobs:
       - ui
       - server
       - browser-runtime
-    if: needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full' && needs.changes.outputs.extended == 'true'
+    if: needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -588,7 +568,7 @@ jobs:
           - lane: journeys-6
             suite: journeys
             shard: 6/6
-    steps: &runtime-lane-steps
+    steps:
       - uses: actions/checkout@v4
         with:
           # Journeys read Leyline puzzles; the tested runtime artifact replaces its nested Forge checkout.
@@ -634,14 +614,6 @@ jobs:
             journeys-[1-6])
               [[ "$SUITE" == journeys && "$SHARD" == "${LANE#journeys-}/6" ]] || exit 1
               ;;
-            smoke)
-              # Two suites, each with its own server and output directory (Playwright clears it).
-              [[ "$SUITE" == smoke && -z "$SHARD" ]] || exit 1
-              for suite in product gre; do
-                python3 scripts/ci/ci-measure.py "smoke-$suite" node scripts/ci/ci-browser-selection.mjs "$suite" smoke "$BASE_SHA" --workers=1 --max-failures=2 "--output=test-results/smoke-$suite"
-              done
-              exit 0
-              ;;
             *) echo "Unknown runtime lane: $LANE" >&2; exit 1 ;;
           esac
           # Each suite in the lane writes its own output directory (Playwright clears it).
@@ -670,30 +642,6 @@ jobs:
       FORGE_WEB_FRONTEND_DIST: dist
       # The engine config defaults to installed Chrome; the lanes install Playwright's Chromium.
       FORGE_WEB_ENGINE_BROWSER: chromium
-  # An unlabelled pull request's one runtime lane, in place of the matrix: real login, a deck import
-  # launched to the board and one short real game to its outcome (`smoke` in
-  # scripts/ci/ci-browser-selection.mjs), about 3 minutes. The CI gate still fails without the label.
-  smoke:
-    name: Runtime (${{ matrix.lane }})
-    needs:
-      - changes
-      - ui
-      - server
-      - browser-runtime
-    if: needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full' && needs.changes.outputs.extended == 'false'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    strategy:
-      matrix:
-        include:
-          - lane: smoke
-            suite: smoke
-    steps: *runtime-lane-steps
-    env:
-      FORGE_CI_REPORT_DIR: test-results/ci
-      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-      FORGE_WEB_SERVER_DIST: ci-runtime/server
-      FORGE_WEB_FRONTEND_DIST: dist
   report:
     permissions:
       actions: read
@@ -709,7 +657,6 @@ jobs:
       - browser-runtime
       - browser-runtime-test
       - runtime
-      - smoke
       - browser-local
       - gate
     if: ${{ !cancelled() && needs.changes.result == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -730,7 +677,6 @@ jobs:
         env:
           SCOPE: ${{ needs.changes.outputs.kind }}
           BREADTH: ${{ needs.changes.outputs.breadth }}
-          EXTENDED: ${{ needs.changes.outputs.extended }}
           SOURCE_RUN: ${{ needs.changes.outputs.run-tests == 'false' && needs.changes.outputs.source-run || '' }}
         uses: actions/github-script@v7
         with:
@@ -749,7 +695,6 @@ jobs:
                 ({ name, status, conclusion, created_at, started_at, completed_at, runner_name, html_url })),
               scope: process.env.SCOPE,
               breadth: process.env.BREADTH,
-              extended: process.env.EXTENDED === 'true',
               sourceRun: process.env.SOURCE_RUN || null,
               checkout: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
               leyline: execFileSync('git', ['rev-parse', 'HEAD:leyline'], { encoding: 'utf8' }).trim(),
@@ -768,7 +713,7 @@ jobs:
           comment_mode: 'off'
           deduplicate_classes_by_file_name: true
   gate:
-    name: ${{ (github.event.action == 'labeled' && github.event.label.name != 'ci:extended') && 'CI gate (skipped for this label)' || 'CI gate' }}
+    name: CI gate
     needs:
       - changes
       - ui
@@ -777,7 +722,6 @@ jobs:
       - browser-runtime
       - browser-runtime-test
       - runtime
-      - smoke
       - browser-local
     if: ${{ !cancelled() && needs.changes.result != 'skipped' }}
     runs-on: ubuntu-latest
@@ -797,7 +741,6 @@ jobs:
           SCOPE: ${{ needs.changes.outputs.kind }}
           BREADTH: ${{ needs.changes.outputs.breadth }}
           SOURCE_RUN: ${{ needs.changes.outputs.source-run }}
-          EXTENDED: ${{ needs.changes.outputs.extended }}
         uses: actions/github-script@v7
         with:
           script: |
@@ -805,7 +748,7 @@ jobs:
             const { execFileSync } = await import('node:child_process')
             const { assertGate } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/ci-proof.mjs`)
             const reused = process.env.RUN_TESTS === 'false'
-            assertGate(JSON.parse(process.env.JOBS), reused, process.env.SCOPE, process.env.BREADTH, process.env.EXTENDED === 'true')
+            assertGate(JSON.parse(process.env.JOBS), reused, process.env.SCOPE, process.env.BREADTH)
             const proof = {
               schema: 3,
               tree: execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { encoding: 'utf8' }).trim(),
