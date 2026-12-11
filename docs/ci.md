@@ -5,38 +5,12 @@ breadth independently from their changed paths. A manual Web CI
 dispatch always runs the full suite, and by default builds the engine and runs the Wasm parity
 gate fresh (see "Engine cache").
 
-## The `ci:extended` label
-
-A full-scope pull request runs the Wasm parity gate and the six runtime lanes (product,
-GRE, catalog and engine journeys) only while it carries the `ci:extended` label; add it once
-review is done. Review fixes push in quick succession and each push cancels the run before it.
-The gate is the longest step (about 11 minutes); the runtime lanes hold about 36 minutes of
-journeys at full breadth, about 6 per lane. The JVM checks in the parity gate's job still run
-on every push.
-
-Without the label, one `Runtime (smoke)` lane runs in place of the runtime
-lanes, in about 3 minutes: real login that persists across a reload, a deck imported into
-the library and launched to the board, and one short real game (the lethal-burn puzzle)
-played through the page to its outcome and back to the lobby. The cases are `smoke` in
-`scripts/ci/ci-browser-selection.mjs`; a case that moves fails the lane instead of
-widening it. They are the cheapest cases on the paths where the lanes caught real defects
-(the engine failing to start a game, lobby to game). Without the label the required
-`CI gate` fails with "add the ci:extended label".
-
-With the label the runtime lanes run the changed specs and the representative cases, and
-every case runs on `main`; the gate fails a labelled run whose runtime lane
-failed or skipped. Light-scope pull
-requests never run the gate and need no label. Every other job still runs on every push.
-Pushes to `main`, manual dispatches and the Leyline pin's dispatched runs always run the
-full set, never the smoke lane.
-
-Adding the label starts a run on the current head without a push; later pushes
-keep running the gate. A label added within a second of a push can be cancelled
-by that push's run: add it again. Adding any other label starts a run whose jobs
-all skip, in its own concurrency group, so it cancels nothing; its gate job is
-named by an expression, and a skipped job reports that expression, so it never
-reports a passing `CI gate`. Main's proof reuse ignores a successful run without
-a `ci-proof` artifact, such as that one.
+Every pull request push runs the full set its scope selects: a full-scope pull request runs
+the Wasm parity gate (about 11 minutes) and the six runtime lanes (product, GRE, catalog and
+engine journeys, about 6 minutes each at full breadth). A newer push cancels the run before it.
+The runtime lanes run the changed specs and the representative cases on a pull request and
+every case on `main`; the gate fails a run whose runtime lane failed or skipped. Light-scope
+pull requests never build the runtime, so they run neither.
 
 After a squash or native stack merge, main can reuse a successful internal PR run when its
 `ci-proof` artifact names the same Git tree and all regular gates. Only full-breadth proof can be reused. Representative PR proof never bypasses
@@ -99,7 +73,7 @@ sweep is a local helper.
 
 The browser-engine journeys under `e2e/engine/` (start, failure and retry paths,
 recovery diagnostics, the demo and emblems) are the `engine` suite in
-`e2e/suites.json`, run in full by the runtime lanes with `ci:extended` (see
+`e2e/suites.json`, run in full by the runtime lanes (see
 above); the live telemetry check stays local. No CI workflow runs Firefox or WebKit;
 [local iteration](local-iteration.md#engine-journeys-in-other-browsers) runs the
 journeys in other browsers and emulated devices.
@@ -107,8 +81,7 @@ journeys in other browsers and emulated devices.
 Screenshot and video authoring, live telemetry delivery and additional device
 viewports remain explicit local helpers. The live telemetry check sends real events to
 external sinks. Worker recycling is covered by deterministic lifecycle tests. The Wasm
-parity gate plays a fixed game matrix on `main` and on full-scope pull requests labelled
-`ci:extended`; the nightly wide Wasm parity run below is the only check that draws new
+parity gate plays a fixed game matrix on `main` and on full-scope pull requests; the nightly wide Wasm parity run below is the only check that draws new
 seeded games each night. There is no long-soak check. Run exploratory gameplay when
 investigating a specific issue.
 Draft runs in the product browser suite; Sealed remains
@@ -223,8 +196,7 @@ Release starts by merging the latest green pin pull request.
 ## PR browser proof
 
 `scripts/ci/ci_scope.py` decides from the changed paths which jobs run and the
-breadth of each browser suite; the breadth applies to the runtime lanes, which a pull
-request runs with `ci:extended`. Docs, styles, stories, unit tests, release-notes
+breadth of each browser suite; the breadth applies to the runtime lanes. Docs, styles, stories, unit tests, release-notes
 tooling, CODEOWNERS and workflows other than Web CI run only the UI, Storybook and
 script checks. Any other change runs the source checks, the Bun server build and
 the browser runtime build. Frontend source, browser-engine changes, listed specs
@@ -295,7 +267,7 @@ returns to the setup route and starts the next match in place. A test that needs
 fresh page, such as one that patches browser APIs before the app loads, carries the
 `@cold` tag. A failed test closes the shared page.
 
-All six runtime jobs, and the smoke lane, verify the same sealed server, frontend and Browser assets.
+All six runtime jobs verify the same sealed server, frontend and Browser assets.
 Representative and changed-spec selection happens before a lane runs its own files. A changed
 spec still contributes every regular case. The required gate waits for the complete runtime matrix. Artifact
 names include the unique lane, and unknown or inconsistent lane entries fail.
@@ -324,7 +296,7 @@ release; what it builds, the Wasm module and its license check included, is in
 time, so runtime lanes start as soon as the artifact is sealed. After the checks,
 that job runs the Wasm parity gate (`wasmParity`, see `browser-engine/README.md`)
 on Node 26, against a module it compiles from the same tree, unless the engine
-cache holds a pass for the same inputs; on pull requests only with the `ci:extended` label. The gate's negative control needs a second module compile and
+cache holds a pass for the same inputs. The gate's negative control needs a second module compile and
 stays a manual check. The required gate waits for both jobs. Gradle and the engine build run on Java 21.
 Gradle caches task outputs using its tracked input fingerprints. Every browser-engine class path,
 tests included, leaves out the libraries the shipped engine never reaches. Configuration
@@ -345,7 +317,6 @@ repository when the job succeeds.
 Bun installs enforce `bun.lock` and use no persistent cache.
 
 After UI and builder success, hosted runners execute the six runtime lanes
-(on a pull request without `ci:extended`, the smoke lane instead)
 and Browser Local independently. Runtime jobs check out
 Leyline for its puzzles but not its nested Forge checkout, which the sealed
 artifact replaces. Browser Local waits only for the browser runtime builder. Their distributions are sealed with the tested Git
@@ -362,19 +333,19 @@ Product browser tests wait for the browser runtime artifact but not for its JVM 
 The source and builder jobs run independently; failed source checks prevent all
 engine-backed browser work. Conservative path classification stays in place.
 
-| Required claim                                                                           | Owner / proof layer                                                                      |
-| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Formatting, lint, types, reducers, stores, prompt rules, bootstrap helpers               | UI deterministic checks                                                                  |
-| HTTP contracts, persistence, product composition, packaging                              | Bun server tests, parity suite on the compiled binary                                    |
-| JVM engine adapter and shipped dependency graph                                          | browser-engine JVM tests on the pruned class path                                        |
-| Every Storybook story renders, plays and builds, in each of its modes                    | Storybook job ([storybook.md](storybook.md#storybook-in-ci))                             |
-| Authored replacement descriptor, pointer input and retirement                            | Vite-only transport integration; no engine or real login                                 |
-| Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry | Product suite in the runtime lanes (pull requests without `ci:extended`: the smoke lane) |
-| Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE suite in the runtime lanes                                                           |
-| Catalog identity and representative mechanics                                            | Catalog suite in the runtime lanes, with its own configuration                           |
-| Browser Local startup and one generated/bundled puzzle action                            | Browser Local smoke                                                                      |
-| Browser-engine start, failure, retry and recovery paths, the demo and emblems            | Engine suite in the runtime lanes (pull requests: with `ci:extended`)                    |
-| The Wasm module plays the JVM's games, sealed pool, draft and canary identically         | Wasm parity gate in the browser runtime checks (pull requests: with `ci:extended`)       |
+| Required claim                                                                           | Owner / proof layer                                            |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Formatting, lint, types, reducers, stores, prompt rules, bootstrap helpers               | UI deterministic checks                                        |
+| HTTP contracts, persistence, product composition, packaging                              | Bun server tests, parity suite on the compiled binary          |
+| JVM engine adapter and shipped dependency graph                                          | browser-engine JVM tests on the pruned class path              |
+| Every Storybook story renders, plays and builds, in each of its modes                    | Storybook job ([storybook.md](storybook.md#storybook-in-ci))   |
+| Authored replacement descriptor, pointer input and retirement                            | Vite-only transport integration; no engine or real login       |
+| Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry | Product suite in the runtime lanes                             |
+| Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE suite in the runtime lanes                                 |
+| Catalog identity and representative mechanics                                            | Catalog suite in the runtime lanes, with its own configuration |
+| Browser Local startup and one generated/bundled puzzle action                            | Browser Local smoke                                            |
+| Browser-engine start, failure, retry and recovery paths, the demo and emblems            | Engine suite in the runtime lanes                              |
+| The Wasm module plays the JVM's games, sealed pool, draft and canary identically         | Wasm parity gate in the browser runtime checks                 |
 
 Bounded lethal-burn and concession scenarios prove terminal outcomes and retired
 controls. Normal deck launch, opening, first action and restart remain browser journeys.

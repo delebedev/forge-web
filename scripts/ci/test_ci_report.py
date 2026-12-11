@@ -46,10 +46,6 @@ class CiReportTest(unittest.TestCase):
             self.assertNotIn('Full gate', report)
             metadata['breadth'] = 'full'
             self.assertIn('full regressions', ci_report.render(Path(directory), metadata))
-            metadata['extended'] = False
-            report = ci_report.render(Path(directory), metadata)
-            self.assertIn('smoke lane only', report)
-            self.assertNotIn('full regressions', report)
 
     def test_reused_proof_without_test_artifacts_is_explicit(self):
         with tempfile.TemporaryDirectory() as directory:
