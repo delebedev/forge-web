@@ -1,7 +1,8 @@
 .shell {
   display: grid;
   grid-template-rows: auto 1fr;
-  grid-template-columns: 1fr;
+  /* minmax(0, ...): a wide header or page never widens the shell past the viewport. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   height: 100%;
   min-height: 0;
