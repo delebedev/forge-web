@@ -19,7 +19,9 @@ headline: short, distinct from recent headlines, player language.
 bullets: array of {text, sources: [change IDs]}.
 coverage: object keyed by exact change ID, each value {audience: player|internal|uncertain, fact, reason}.
 Every change ID appears exactly once as a coverage key. Every bullet cites existing
-player change IDs. Omitted changes have a concrete reason. Empty bullets are valid
+player change IDs, and every change you classify as player is cited by at least one
+bullet. A change with announced_in is already announced by those carried bullets:
+keep them and do not add a second bullet for it. Omitted changes have a concrete reason. Empty bullets are valid
 when nothing changed for players. No marketing, blanket stability claims or
 implementation jargon. Diagnostics help investigation; they don't make play more
 reliable. Specific verified cards/interactions beat broad claims. Preserve earlier

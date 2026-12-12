@@ -72,6 +72,15 @@ jobs:
           python3 scripts/release/release_notes.py draft --reuse-existing --deployment "$RUNNER_TEMP/deployment/deployment.json" --output "$RUNNER_TEMP/notes"
           cat "$RUNNER_TEMP/notes/draft.md" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Keep rejected draft
+        if: failure() && env.NOTES_MODE == 'publish'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rejected-release-notes
+          path: ${{ runner.temp }}/notes/draft.json
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Prepare daily feed
         id: feed
         if: env.NOTES_MODE == 'publish'

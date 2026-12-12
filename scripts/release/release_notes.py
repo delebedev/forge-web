@@ -140,7 +140,7 @@ def collect(deployment, base=None):
             previous.append(manifest)
             prior_headlines.append((manifest['day'], manifest['run_id'], re.findall(r'^### (.+)$', release['body'], re.M)))
         elif manifest['day'] == day:
-            same_day.append((manifest['run_id'], release['body']))
+            same_day.append((manifest['run_id'], release['body'], release['tag_name'], manifest))
     baseline = max(previous, key=lambda m: (m['day'], m['run_id'])) if previous else bootstrap
     if base:
         baseline = base if isinstance(base, dict) else {'frontend': base, 'backend': base, 'day': '0001-01-01'}
@@ -153,7 +153,13 @@ def collect(deployment, base=None):
     items = new_changes(ROOT, 'web', [baseline[side] for side in sides], [deployment[side] for side in sides])
     items += new_changes(ROOT / 'leyline', 'leyline', [pin(baseline[side]) for side in sides],
                          [pin(deployment[side]) for side in sides])
-    carried = re.findall(r'^[-*] (.+)$', max(same_day)[1], re.M) if same_day else (bootstrap['bullets'] if bootstrap['day'] == day else [])
+    latest = max(same_day, key=lambda entry: entry[0]) if same_day else None
+    carried = re.findall(r'^[-*] (.+)$', latest[1], re.M) if latest else (bootstrap['bullets'] if bootstrap['day'] == day else [])
+    if latest:
+        announced = announcements(latest[3], asset(latest[2], 'draft.json')['candidate'], carried)
+        for item in items:
+            if item['id'] in announced:
+                item['announced_in'] = announced[item['id']]
     for index, text in enumerate(carried):
         items.append({'id': f'carried:{index}', 'title': text, 'evidence': 'Previously published public entry for this day'})
     headlines = [headline for _, _, values in sorted(prior_headlines, reverse=True) for headline in values]
@@ -161,12 +167,40 @@ def collect(deployment, base=None):
     baseline = {key: baseline[key] for key in ('day', 'frontend', 'backend', 'run_id', 'deployed_at', 'kind') if key in baseline}
     return {'schema': 1, 'day': day, **deployment, 'baseline': baseline,
             'changes': items, 'recent_headlines': list(dict.fromkeys(headlines))[:7],
-            'carried_headline': re.findall(r'^### (.+)$', max(same_day)[1] if same_day else (DATA / 'history.md').read_text(), re.M)[0]}
+            'carried_headline': re.findall(r'^### (.+)$', latest[1] if latest else (DATA / 'history.md').read_text(), re.M)[0]}
+
+
+def announcements(manifest, candidate, carried):
+    """Map each change an earlier same-day entry cited to the carried IDs of its bullets.
+
+    Today's inventory lists those changes again; the carried bullets already announce
+    them, so they need no second bullet. A citation of an earlier carried ID resolves
+    through that entry's own announcements, so the mapping survives any number of
+    same-day deployments."""
+    inherited = {}
+    for item in manifest['changes']:
+        for carried_id in item.get('announced_in', []):
+            inherited.setdefault(carried_id, []).append(item['id'])
+    result = {}
+    for bullet in candidate['bullets']:
+        text = bullet['text'].strip()
+        if text not in carried:
+            continue
+        target = f'carried:{carried.index(text)}'
+        for source in bullet['sources']:
+            for change in inherited.get(source, []) if source.startswith('carried:') else [source]:
+                if target not in result.setdefault(change, []):
+                    result[change].append(target)
+    return result
+
+
+CANDIDATE_FIELDS = {'headline', 'bullets', 'coverage'}
 
 
 def validate_candidate(candidate, manifest):
-    if set(candidate) != {'headline', 'bullets', 'coverage'}:
-        raise ValueError('Unexpected candidate fields')
+    if set(candidate) != CANDIDATE_FIELDS:
+        raise ValueError(f'Unexpected candidate fields: missing {sorted(CANDIDATE_FIELDS - set(candidate))}, '
+                         f'extra {sorted(set(candidate) - CANDIDATE_FIELDS)}')
     def text(value, field):
         if not isinstance(value, str):
             problem = 'is not a string'
@@ -201,6 +235,13 @@ def validate_candidate(candidate, manifest):
     covered.update(item['id'] for item in manifest['changes'] if item['id'] in carried and item['title'].strip() in texts)
     if not carried <= covered:
         raise ValueError(f'Public bullets must retain earlier published changes and cite these missing carried IDs: {sorted(carried - covered)}')
+    # A player change is announced by a bullet that cites it, or by the carried
+    # bullets of an earlier entry for this day (its announced_in IDs, retained above).
+    announced = {item['id'] for item in manifest['changes'] if item.get('announced_in')}
+    unannounced = sorted(i for i, audience in audiences.items()
+                         if audience == 'player' and i not in carried | covered | announced)
+    if unannounced:
+        raise ValueError(f'Every player change needs a public bullet that cites it; uncited player IDs: {unannounced}')
 
 
 def normalize_candidate(candidate):
@@ -208,7 +249,8 @@ def normalize_candidate(candidate):
     # strip it rather than spend the retry. Inner newlines and length still fail.
     def strip(value):
         return value.strip() if isinstance(value, str) else value
-    candidate['headline'] = strip(candidate.get('headline'))
+    if 'headline' in candidate:
+        candidate['headline'] = strip(candidate['headline'])
     for bullet in candidate.get('bullets', []):
         bullet['text'] = strip(bullet.get('text'))
     for row in candidate.get('coverage', []):
@@ -217,6 +259,8 @@ def normalize_candidate(candidate):
 
 
 RETRY_GUIDANCE = ('Correct the complete JSON. Every carried change stays in a public bullet that cites its carried ID. '
+                  'Every change classified player is cited by a public bullet, unless its announced_in lists the '
+                  'carried bullets that already announce it. '
                   'When a newer change in the evidence made a carried statement outdated, rewrite that bullet to the '
                   'current state and cite both the carried ID and the newer change ID; never drop it.')
 TEXT_LIMIT = 600
@@ -277,7 +321,8 @@ def model_candidate(model, manifest):
             attempts.append({'usage': result.get('usage', {}), 'response': result.get('choices', [])})
             content = result['choices'][0]['message']['content']
             candidate = json.loads(content)
-            candidate['coverage'] = [{'id': key, **value} for key, value in candidate['coverage'].items()]
+            if isinstance(candidate.get('coverage'), dict):
+                candidate['coverage'] = [{'id': key, **value} for key, value in candidate['coverage'].items()]
             normalize_candidate(candidate)
             try:
                 validate_candidate(candidate, manifest)
@@ -323,7 +368,7 @@ def generate(manifest, output):
                   'candidate': candidate}
     write_json(output / 'draft.json', result)
     if 'error' in result:
-        raise ValueError('Draft failed; inspect draft.json: ' + result['error'])
+        raise ValueError('Draft failed; inspect draft.json in the rejected-release-notes artifact: ' + result['error'])
     validate_candidate(result['candidate'], manifest)
     (output / 'draft.md').write_text(entry(manifest['day'], result['candidate']))
     return result
@@ -333,7 +378,8 @@ def publication_snapshot(manifest, candidate):
     fields = ('schema', 'day', 'frontend', 'backend', 'run_id', 'deployed_at', 'kind')
     public = {key: manifest[key] for key in fields if key in manifest}
     public['baseline'] = {key: value for key, value in manifest.get('baseline', {}).items() if key in fields}
-    public['changes'] = [{'id': item['id'], **({'title': item['title']} if item['id'].startswith('carried:') else {})}
+    public['changes'] = [{'id': item['id'], **({'title': item['title']} if item['id'].startswith('carried:') else {}),
+                          **({'announced_in': item['announced_in']} if item.get('announced_in') else {})}
                          for item in manifest['changes']]
     draft = {'candidate': {'headline': candidate['headline'],
         'bullets': [{'text': bullet['text'], 'sources': bullet['sources']} for bullet in candidate['bullets']],
