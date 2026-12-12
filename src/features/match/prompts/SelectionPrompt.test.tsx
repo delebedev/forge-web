@@ -270,3 +270,36 @@ test('read-only card rows remain focusable with no executable handler', () => {
   expect(rows.at(-1)!.props.disabled).toBe(true)
   expect(h.sent).toEqual([])
 })
+
+test('two triggers from one permanent are two choices that read differently (#224)', () => {
+  const trigger = {
+    interactionKey: 70,
+    grpId: 900,
+    zoneType: 27,
+    selected: false,
+    staticChoice: false,
+  }
+  const html = renderToStaticMarkup(
+    <SelectionPrompt
+      cards={[]}
+      view={{
+        interactionKey: 70,
+        kind: 'selectN',
+        message: 'Order your triggered abilities',
+        canSubmit: false,
+        selectNCandidates: [
+          { ...trigger, instanceId: 320, name: 'Hero of Bladehold — Battle cry' },
+          {
+            ...trigger,
+            instanceId: 321,
+            name: 'Hero of Bladehold — Whenever this creature attacks, create two 1/1 Soldier tokens.',
+          },
+        ],
+      }}
+      controls={controls}
+    />,
+  )
+
+  expect(html).toMatch(/data-choice-id="320"[^>]*>[\s\S]*?Battle cry/)
+  expect(html).toMatch(/data-choice-id="321"[^>]*>[\s\S]*?create two 1\/1 Soldier tokens/)
+})
