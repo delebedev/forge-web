@@ -1,4 +1,4 @@
-import { castingOptionLabel, costChoiceLabel } from './gre-labels'
+import { castingOptionLabel, costChoiceLabel, zoneTypeLabel } from './gre-labels'
 import { manaRequirementText } from './gre-labels'
 import { objectGrpId, objectLabel, objectZoneType, type GreTables } from './gre-tables'
 import {
@@ -135,22 +135,24 @@ function commanderReturnPresentation(
   tables: GreTables,
 ): OptionalActionPresentation {
   const commander = recipientName && recipientName !== 'Card' ? recipientName : 'your commander'
-  const current = COMMANDER_RETURN_ZONES[objectZoneType(recipientId, tables)]
+  const zoneType = objectZoneType(recipientId, tables)
+  const current = COMMANDER_RETURN_ZONES[zoneType]
   return {
     title: `Put ${commander} into the command zone?`,
-    detail: `Accept to put ${commander} into the command zone. Decline to leave it ${current ? `in ${current.phrase}` : 'where it is'}.`,
+    detail: `Accept to put ${commander} into the command zone. Decline to leave it ${current ? `in ${current}` : 'where it is'}.`,
     choiceLabels: {
       accept: 'Command zone',
-      decline: current ? `Leave in ${current.label}` : 'Leave it',
+      decline: current ? `Leave in ${zoneTypeLabel(zoneType).toLowerCase()}` : 'Leave it',
     },
   }
 }
 
-const COMMANDER_RETURN_ZONES: Partial<Record<number, { label: string; phrase: string }>> = {
-  [ZoneType.Graveyard]: { label: 'graveyard', phrase: 'the graveyard' },
-  [ZoneType.Exile]: { label: 'exile', phrase: 'exile' },
-  [ZoneType.Hand]: { label: 'hand', phrase: "its owner's hand" },
-  [ZoneType.Library]: { label: 'library', phrase: "its owner's library" },
+/** Where a declined commander stays, as prose. */
+const COMMANDER_RETURN_ZONES: Partial<Record<number, string>> = {
+  [ZoneType.Graveyard]: 'the graveyard',
+  [ZoneType.Exile]: 'exile',
+  [ZoneType.Hand]: "its owner's hand",
+  [ZoneType.Library]: "its owner's library",
 }
 
 function optionalActionTypeText(actionTypes: number[], subject: string): string {

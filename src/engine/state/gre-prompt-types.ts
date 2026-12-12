@@ -107,6 +107,8 @@ export type GroupPromptView = PromptPresentation & {
   kind: 'group'
   groupCandidates: GroupCandidate[]
   groupSpecs: GroupSpecCandidate[]
+  /** The groups are piles with no destination zone, such as Fact or Fiction's. */
+  piles?: true
 }
 
 export type OrderPromptView = PromptPresentation & {

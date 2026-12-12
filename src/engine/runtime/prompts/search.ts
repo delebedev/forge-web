@@ -8,6 +8,7 @@ import { selectionCountInstruction } from '@engine/state/gre-prompt-view'
 import { searchCandidateView } from '@engine/state/gre-candidates'
 import type { SearchPromptView } from '@engine/state/gre-prompt-types'
 import { objectIsPhasedOut } from '@engine/state/gre-tables'
+import { zoneTypeLabel } from '@engine/state/gre-labels'
 import { GroupingStyle, ZoneType, type Group, type GREToClientMessage } from '@engine/generated/gre'
 import type { PromptContext, PromptResponse, FamilyRequest } from './family'
 
@@ -178,18 +179,18 @@ export function searchPrompt(message: GREToClientMessage): FamilyRequest {
 }
 
 /** Searchable zones in the order card text names them ("graveyard, hand and library"). */
-const SEARCHED_ZONE_NAMES: [ZoneType, string][] = [
-  [ZoneType.Graveyard, 'graveyard'],
-  [ZoneType.Hand, 'hand'],
-  [ZoneType.Library, 'library'],
-  [ZoneType.Exile, 'exile'],
-  [ZoneType.Sideboard, 'sideboard'],
+const SEARCHED_ZONE_ORDER: ZoneType[] = [
+  ZoneType.Graveyard,
+  ZoneType.Hand,
+  ZoneType.Library,
+  ZoneType.Exile,
+  ZoneType.Sideboard,
 ]
 
 /** Every searched zone the request names; a request naming none reads as a library search. */
 function searchedZonesText(zoneTypes: readonly (number | undefined)[]): string {
-  const names = SEARCHED_ZONE_NAMES.filter(([type]) => zoneTypes.includes(type)).map(
-    ([, name]) => name,
+  const names = SEARCHED_ZONE_ORDER.filter((type) => zoneTypes.includes(type)).map((type) =>
+    zoneTypeLabel(type).toLowerCase(),
   )
   if (names.length <= 1) {
     return names[0] ?? 'library'

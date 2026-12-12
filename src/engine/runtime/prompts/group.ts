@@ -57,6 +57,7 @@ export function groupPrompt(message: GREToClientMessage): PromptFamily | null {
         return piles ? { ...view, label: pileLabel(spec, index, anyFacedown) } : view
       }),
       canSubmit: valid(),
+      ...(piles && { piles: true as const }),
     }
     return { ...view, instruction: groupInstruction({ ...view, waiting: context.waiting }) }
   }
@@ -116,7 +117,7 @@ function pileLabel(spec: GroupSpecification, index: number, anyFacedown: boolean
 }
 
 export function groupInstruction(prompt: GroupPromptView): string {
-  return prompt.groupSpecs.length > 0 && prompt.groupSpecs.every((spec) => spec.zoneType === 0)
+  return prompt.piles
     ? 'Move each card to a pile.'
     : 'Move each card to a destination. Each destination shows its allowed range.'
 }
