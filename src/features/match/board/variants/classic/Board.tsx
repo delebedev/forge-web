@@ -166,18 +166,27 @@ export function Board({
   const motionRootRef = useRef<HTMLElement>(null)
   const previousSelection = useRef(new Set<number>())
   const canvasRef = useRef<BattlefieldCanvasHandle>(null)
-  // The phone's decision sheet lies over the lower table; the battlefield keeps clear of it by its height.
+  // Two overlays have no fixed size, and the battlefield keeps clear of both by measuring them: the phone's
+  // decision sheet over the lower table, and the far plate an upright tablet floats over the upper corner.
   const decisionColumnRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const column = decisionColumnRef.current
     const root = motionRootRef.current
+    const farPlate = root?.querySelector<HTMLElement>('[data-player="opponent"]')
     if (!column || !root || typeof ResizeObserver === 'undefined') {
       return
     }
-    const observer = new ResizeObserver(() =>
-      root.style.setProperty('--decision-column-h', `${column.offsetHeight}px`),
-    )
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty('--decision-column-h', `${column.offsetHeight}px`)
+      if (farPlate) {
+        const bottom = farPlate.getBoundingClientRect().bottom - root.getBoundingClientRect().top
+        root.style.setProperty('--far-plate-bottom', `${Math.round(bottom)}px`)
+      }
+    })
     observer.observe(column)
+    if (farPlate) {
+      observer.observe(farPlate)
+    }
     return () => observer.disconnect()
   }, [])
   const revealCard = (card: Element) => {

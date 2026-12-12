@@ -54,10 +54,12 @@ function layoutProblems(board: HTMLElement): string[] {
       problems.push(`hand card ${card.name} is cut off or too small`)
     }
   }
-  // An upright tablet floats the plates over the table's corners; every other size keeps them apart.
-  const floats = window.innerWidth > 600 && window.innerWidth <= 900 && window.innerHeight > 500
+  const opponentHand = board.querySelector('[data-zone="hand"][data-owner="opponent"]')
+  if (!opponentHand || box(opponentHand).width === 0 || box(opponentHand).bottom < 8) {
+    problems.push("the opponent's hand is not shown")
+  }
   const plates = [...board.querySelectorAll('[data-player]')].map(box)
-  for (const card of floats ? [] : named('[data-zone="battlefield"] [data-card]')) {
+  for (const card of named('[data-zone="battlefield"] [data-card]')) {
     const covered = plates.some(
       (plate) =>
         card.box.left < plate.right - 2 &&
@@ -158,6 +160,8 @@ export const Midgame: Story = {
     modes: {
       phonePortrait: { viewport: { width: 390, height: 844 } },
       phoneLandscape: { viewport: { width: 844, height: 390 } },
+      phoneLandscapeWide: { viewport: { width: 915, height: 412 } },
+      laptop: { viewport: { width: 1280, height: 720 } },
       tabletPortrait: { viewport: { width: 820, height: 1180 } },
     },
     controls: { disable: true },

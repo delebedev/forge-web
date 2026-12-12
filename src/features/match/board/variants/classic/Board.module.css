@@ -142,7 +142,8 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 .oppHandShelf { position: absolute; top: -15px; left: var(--rail-left); right: var(--rail-right); z-index: 25; display: flex; justify-content: center; pointer-events: none; }
 .handShelf { position: absolute; right: var(--rail-right); bottom: -14px; left: var(--rail-left); display: flex; justify-content: center; pointer-events: none; }
 .handShelf > * { pointer-events: auto; }
-/* Legal offers change with priority; their lane must not resize the hand. */
+/* Legal offers change with priority; their lane must not resize the hand (boards wider than 1100px; narrower
+   ones give the hand the room and show the lane only while it holds offers). */
 /* Card elevation stays inside the hand, below phase controls and decisions. */
 .handGroup { isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) min(250px, 24cqw); align-items: end; width: min(100%, 980px); min-width: 0; }
 .dragGhost { position: fixed; z-index: 999; transform: translate(-50%, -55%) rotate(-4deg); pointer-events: none; filter: drop-shadow(0 16px 24px #0007); }
@@ -190,10 +191,19 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 /* Too narrow for rails (an upright tablet): the plates float over the table's corners, the right column is
    reserved only while it is in use, and the hand sits between the plate and the pass controls. */
 @media (max-width: 900px) and (min-width: 601px) and (min-height: 501px) {
-  .arenaBoard { --rail-left: 0px; --rail-right: 0px; }
+  .arenaBoard {
+    --rail-left: 0px; --rail-right: 0px;
+    /* The band the far plate takes off the top comes out of the cards, so both sides' rows still fit the height. */
+    --creature-ideal-w: clamp(84px, calc(100cqh * .2 * var(--board-card-scale, .7)), 208px);
+    --board-support-card-w: clamp(68px, calc(100cqh * .145 * var(--board-card-scale, .7)), 158px);
+  }
   .arenaBoard:is([data-has-stack='true'], [data-has-combat='true'], [data-decision-surface='dock']) { --rail-right: 280px; }
   .handShelf { left: 176px; right: max(256px, var(--rail-right)); }
-  .centerBoard { margin-top: 128px; }
+  /* The near plate stays left of the hand: its zone counts wrap instead of running under the first card. */
+  .selfBox { width: 146px; }
+  .selfBox .zones { flex-wrap: wrap; gap: 2px 10px; }
+  /* The lanes start below the far plate, however many counters it carries (Board measures it). */
+  .centerBoard { margin-top: max(128px, calc(var(--far-plate-bottom, 0px) + 20px)); }
 }
 /* A phone on its side: short and wide. Compact rails keep the plates and controls off the battlefield, the lanes
    fit the height through the pan-and-zoom canvas (BattlefieldCanvas), and the hand shows its top edge (#223). */
@@ -213,7 +223,10 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .centerBoard { margin: 6px 0 88px; gap: 4px; }
   .handShelf { top: calc(100% - 52px); bottom: auto; }
   .handGroup { align-items: start; }
-  .oppHandShelf { display: none; }
+  /* The opponent's hand peeks from the top edge at a smaller size; the lanes start below it, lower still under revealed cards. */
+  .oppHandShelf { top: -24px; }
+  .arenaBoard:has(.oppHandShelf:not(:empty)) .centerBoard { margin-top: 24px; }
+  .arenaBoard:has(.oppHandShelf [data-card]) .centerBoard { margin-top: 84px; }
   .arenaBoard .decisionColumn { top: 82px; right: 8px; bottom: 112px; width: calc(var(--rail-right) - 20px); gap: 8px; }
   .priorityStatus { right: 10px; bottom: 100px; width: calc(var(--rail-right) - 20px); font-size: 12px; }
   .arenaBoard .decisionTray { inset: 6px calc(var(--rail-right) + 4px) 6px 8px; }
@@ -308,6 +321,8 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
     top: auto; bottom: var(--phone-dock-h); height: auto; max-height: 50%; padding: 14px 14px 0; overflow: hidden;
     border-top: 2px solid var(--accent); border-left: 0; border-radius: 6px 6px 0 0; background: #272523f5; box-shadow: 0 -14px 32px #0000008c;
   }
+  /* The sheet has a fixed share of the screen: a long prompt scrolls its body and keeps its footer in view. */
+  .arenaBoard:not([data-challenge='true'])[data-decision-surface='dock'] .decisionColumn > [data-prompt] { flex: 0 1 auto; min-height: 0; max-height: none; }
   /* The battlefield ends where the sheet begins, so nothing the decision is answered on lies under it. */
   .arenaBoard:not([data-challenge='true'])[data-decision-surface='dock'] .centerBoard { margin-bottom: calc(var(--phone-dock-h) + var(--decision-column-h, 0px) + 6px); }
   /* The docked panel already heads the phone's lower half; a second statement of the ask would cover the lanes. */
