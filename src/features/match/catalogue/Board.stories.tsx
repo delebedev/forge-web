@@ -196,15 +196,19 @@ export const Crowded: Story = {
     await expect(hand.length).toBeGreaterThan(0)
     hand[hand.length - 1]!.focus()
     await expect(hand[hand.length - 1]).toHaveFocus()
-    const handBounds = hand[hand.length - 1]!.getBoundingClientRect()
-    await expect(handBounds.left).toBeLessThan(window.innerWidth)
-    await expect(handBounds.right).toBeGreaterThan(0)
+    // A hand larger than the screen shrinks to fit it: no card sits off screen, at desktop or phone width.
+    for (const card of hand) {
+      const bounds = card.getBoundingClientRect()
+      await expect(bounds.left).toBeLessThan(window.innerWidth - 8)
+      await expect(bounds.right).toBeGreaterThan(8)
+    }
     canvas.getByRole('button', { name: 'Board options' }).focus()
   },
   render: (args) => (
     <BoardStory board={crowdedBoard(args.crowdedVariant)} onLegalAction={args.onLegalAction} />
   ),
   parameters: {
+    modes: { phonePortrait: { viewport: { width: 390, height: 844 } } },
     controls: { include: ['crowdedVariant'] },
     docs: {
       description: {

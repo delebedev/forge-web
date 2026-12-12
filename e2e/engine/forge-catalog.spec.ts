@@ -859,7 +859,7 @@ async function answerSelection(page: Page): Promise<boolean> {
   if (!(await prompt.isVisible().catch(() => false))) {
     return false
   }
-  await prompt.getByRole('button').first().click()
+  await prompt.locator('[data-choice-id]').first().click()
   const submit = prompt.getByRole('button', { name: 'Submit selection' })
   await expect(submit).toBeEnabled({ timeout: 10_000 })
   await submit.click()

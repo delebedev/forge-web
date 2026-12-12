@@ -1,7 +1,9 @@
 .hand { flex: 1 1 auto; min-width: 0; container-type: inline-size; padding: 0 8px; }
 .cards { display: flex; flex-wrap: nowrap; gap: 0; justify-content: center; align-items: end; padding: 20px 6px 0; }
-.handCards { --hand-overlap: max(var(--board-hand-overlap, .28), clamp(.28, calc((var(--hand-count) - 7) * .045 + .28), .72)); --board-hand-card-w: min(var(--hand-ideal-w, var(--card-face-width-hand)), calc((100cqw - 16px) / (1 + (var(--hand-count) - 1) * (1 - var(--hand-overlap))))); min-height: calc(var(--hand-ideal-w, var(--card-face-width-hand)) * 1.4); overflow: visible; }
+.handCards { --hand-overlap: max(var(--board-hand-overlap, .28), clamp(.28, calc((var(--hand-count) - 7) * .045 + .28), .72)); --hand-spans: calc(1 + (var(--hand-count) - 1) * (1 - var(--hand-overlap))); --board-hand-card-w: min(var(--hand-ideal-w, var(--card-face-width-hand)), calc((100cqw - 16px) / var(--hand-spans))); min-height: calc(var(--hand-ideal-w, var(--card-face-width-hand)) * 1.4); overflow: visible; }
 .compact { min-width: 0; }
+/* A very large hand shrinks its cards below half size; they then stand on the screen's edge instead of sinking under it. */
+.handCards > * { margin-bottom: max(0px, calc((var(--hand-ideal-w, var(--card-face-width-hand)) * .5 - var(--board-hand-card-w)) * .5)); }
 /* On a phone held sideways the hand shows its top edge: every card hangs from the same line, whatever its size. */
 @media (max-height: 500px) and (min-width: 601px) {
   .cards { align-items: start; padding-top: 14px; }

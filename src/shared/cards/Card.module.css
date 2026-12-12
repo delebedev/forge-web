@@ -282,9 +282,10 @@
   margin-left: calc(var(--card-w) * var(--hand-overlap, var(--board-hand-overlap, .28)) * -1);
   /* The arc is the vertical offset, not the rotation: rotation alone reads as a
      ramp, because occlusion only exposes one edge of each card. The `--spread`
-     term cancels the skew the remaining tilt introduces. */
+     term cancels the skew the remaining tilt introduces. The arc flattens with
+     the card, so the outer cards of a very large hand stay on screen. */
   transform:
-    translateY(calc(var(--lift) * var(--lift) * 1.8px))
+    translateY(calc(var(--lift) * var(--lift) * min(1.8px, var(--card-w) * .02)))
     rotate(calc(var(--spread) * 1.4deg));
   transform-origin: 50% 140%;
 }
@@ -468,7 +469,8 @@
 
 @media (max-width: 760px) {
   .card { --card-w: 88px; }
-  .handCard { --card-w: 104px; }
+  /* A hand larger than the screen shrinks to span it edge to edge, so no card sits off screen. */
+  .handCard { --card-w: min(104px, calc((100cqw + 32px) / var(--hand-spans, 1))); }
 }
 
 @media (max-width: 760px) {

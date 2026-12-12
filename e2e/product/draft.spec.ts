@@ -137,7 +137,7 @@ test('a complete draft course plays its three games and saves the result', async
   await expect(keep).toBeVisible({ timeout: 30_000 })
   await keep.click()
   const pass = page.getByRole('button', { name: /^(Pass|Resolve)$/ }).first()
-  const choice = page.getByRole('region', { name: 'Choose options', exact: true })
+  const choice = page.locator('[data-prompt="selectN"]')
   await expect
     .poll(
       async () =>
@@ -153,7 +153,7 @@ test('a complete draft course plays its three games and saves the result', async
   if (await choice.isVisible()) {
     // An unplayable random opening can auto-pass to the cleanup discard.
     await expect(page.getByRole('status', { name: 'Match status' })).toContainText('Cleanup')
-    await choice.getByRole('button').first().click()
+    await choice.locator('[data-choice-id]').first().click()
     await choice.getByRole('button', { name: 'Submit selection', exact: true }).click()
   } else {
     await pass.click()

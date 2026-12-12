@@ -21,6 +21,7 @@
   :global([data-board]:not([data-challenge='true'])) .primary { flex: 1 0 100%; min-height: 44px; }
   :global([data-board]:not([data-challenge='true'])) .skip, :global([data-board]:not([data-challenge='true'])) .control { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 4px; line-height: 1.15; }
   :global([data-challenge='true']) .actionDock { right: 8px; bottom: 8px; width: 150px; }
+  :global([data-challenge='true']) .control { justify-self: stretch; }
 }
 @media (max-height: 500px) and (min-width: 601px) {
   /* Two rows on a phone held sideways, so the dock leaves the right rail to the stack. */
