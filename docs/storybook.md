@@ -96,6 +96,33 @@ There are no pixel baselines: CI catches a story that breaks, not one that
 looks different. Judge visual changes in Storybook or with screenshots attached
 to the pull request.
 
+## Screenshot loop
+
+`bun run shots` screenshots stories from a running Storybook at named viewports
+(`desktop`, `laptop`, `phone`, `landscape`, `tablet`) and is the quickest way to
+judge a visual change, including at sizes CI does not render. Capture a baseline
+before the change, then compare:
+
+```sh
+export STORYBOOK_URL=http://127.0.0.1:6006
+bun run shots board decisions --viewports desktop,phone --art --label before
+# ...change...
+bun run shots board decisions --viewports desktop,phone --art --label after --compare before --sheet
+```
+
+Arguments are story ids or id prefixes. Output lands in
+`test-results/story-shots/<label>/`: one PNG per story and viewport, an
+`index.html`, and with `--sheet` a few `sheet-<n>.jpg` contact sheets that put
+each shot beside its baseline, changed shots first and unchanged ones dimmed. A
+sheet is sized to be read as one image, by a person or an agent. Each shot is
+taken after the story's `play` function ends, with dialogs closed and the
+pointer moved away. Errors a story raises (a failing `play`, an uncaught error)
+are printed and kept in `errors.json`; missing card art is not reported.
+`--globals` and `--args` take Storybook's `key:value;key:value` form.
+
+Phone `play` failures here are worth reading but are not CI failures: CI runs
+`play` at 1440 by 900 only.
+
 Keep component interaction checks in story `play` functions and engine-backed
 product journeys in Playwright. Each check has one owner; the built-catalogue
 render is a smoke over the same stories, not a separate suite.

@@ -45,6 +45,9 @@ export function PhaseRail({
   interactive: boolean
   onToggleStop: (key: string) => void
 }) {
+  const current = PHASES.findIndex(
+    (phase) => phase.phases.includes(phaseName) || phase.phases.includes(stepName),
+  )
   return (
     <nav
       className={styles.phaseRail}
@@ -52,9 +55,10 @@ export function PhaseRail({
       data-taking={taking}
       aria-label="Turn phases"
     >
-      {PHASES.map((phase) => {
+      {PHASES.map((phase, index) => {
         const active =
           taking && (phase.phases.includes(phaseName) || phase.phases.includes(stepName))
+        const state = active ? 'current' : taking && index < current ? 'past' : 'upcoming'
         const hasStop = phase.steps.some(
           ([key]) => stops.has(`self:${key}`) || stops.has(`opponent:${key}`),
         )
@@ -62,6 +66,7 @@ export function PhaseRail({
           <details key={phase.name} className={styles.phase} name="phase-stops">
             <summary
               className={cx(active && styles.active, hasStop && styles.stop)}
+              data-state={state}
               aria-current={active ? 'step' : undefined}
               title={`Set stops in ${phase.name}`}
             >
@@ -95,6 +100,7 @@ export function PhaseRail({
           <span
             key={phase.name}
             className={cx(styles.readOnly, active && styles.active)}
+            data-state={state}
             aria-current={active ? 'step' : undefined}
           >
             {phase.name}

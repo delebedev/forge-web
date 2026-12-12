@@ -170,7 +170,7 @@ test('static choices do not inspect an unrelated card with the same numeric id',
   expect(html).not.toContain('<img')
 })
 
-test('only nonempty all-static named lists offer a filter without changing selection constraints', () => {
+test('only long all-static named lists offer a filter without changing selection constraints', () => {
   const candidate = {
     interactionKey: 31,
     instanceId: 17,
@@ -198,18 +198,24 @@ test('only nonempty all-static named lists offer a filter without changing selec
         controls={bound}
       />,
     )
+  // A filter pays for itself only once the list is longer than a glance (more than eight).
+  const long = Array.from({ length: 9 }, (_, index) => ({
+    ...candidate,
+    instanceId: 17 + index,
+    name: `Elf ${index}`,
+  }))
+  expect(render(long)).toContain('Filter choices')
+  expect(render(long.slice(0, 8))).not.toContain('Filter choices')
   const html = render()
-  expect(html).toContain('Filter choices')
   expect(html).toContain('data-choice-id="17"')
   expect(html).toContain('aria-pressed="true"')
   expect(html).toContain('Elf · 2 toward total')
   expect(html).toContain('disabled="">Submit selection')
   expect(render([])).not.toContain('Filter choices')
-  expect(render([{ ...candidate, staticChoice: false }])).not.toContain('Filter choices')
-  expect(render([candidate, { ...candidate, instanceId: 18, staticChoice: false }])).not.toContain(
+  expect(render([...long, { ...candidate, instanceId: 99, staticChoice: false }])).not.toContain(
     'Filter choices',
   )
-  expect(render([{ ...candidate, name: ' ' }])).not.toContain('Filter choices')
+  expect(render([...long.slice(1), { ...candidate, name: ' ' }])).not.toContain('Filter choices')
   expect(render([candidate], true)).toContain('disabled="">Submit selection')
 })
 

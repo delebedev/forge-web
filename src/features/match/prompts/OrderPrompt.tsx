@@ -1,28 +1,42 @@
 /** Renders the family draft; all mutations use controls bound to this interaction. */
 import type { OrderPromptView } from '@engine/state/gre-prompt-types'
+import type { CardView } from '@engine/state/gre-view-types'
 import type { OrderControls } from '@engine/runtime/prompts/family'
-import { ChoiceLabel } from './ChoiceLabel'
+import { ChoiceLabel, choiceCard } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
 export function OrderPrompt({
   view,
   controls,
+  cards = [],
 }: {
   view: OrderPromptView
   controls: OrderControls | null
+  /** Cards whose faces the viewer may see, including library cards the prompt reveals. */
+  cards?: CardView[]
 }) {
+  const faces =
+    view.orderCandidates.length > 0 &&
+    view.orderCandidates.every((candidate) => choiceCard(cards, candidate.instanceId))
   return (
     <>
       <div className={styles.promptBody}>
-        <div className={cx(styles.targetList, styles.orderList)}>
-          {view.orderContextLabel && (
-            <small className={styles.orderHint}>{view.orderContextLabel}</small>
-          )}
+        {view.orderContextLabel && (
+          <small className={styles.orderHint}>{view.orderContextLabel}</small>
+        )}
+        <div
+          className={cx(styles.targetList, styles.orderList, faces && styles.faceRow)}
+          data-count={faces ? view.orderCandidates.length : undefined}
+        >
           {view.orderCandidates.map((candidate) => (
             <button
               key={candidate.instanceId}
-              className={cx(styles.target, candidate.position != null && styles.selected)}
+              className={cx(
+                styles.target,
+                faces && styles.faceChoice,
+                candidate.position != null && styles.selected,
+              )}
               data-instance-id={candidate.instanceId}
               data-grp-id={candidate.grpId || undefined}
               aria-pressed={candidate.position != null}
@@ -32,7 +46,13 @@ export function OrderPrompt({
               {candidate.position != null && (
                 <span className={styles.orderBadge}>{candidate.position}</span>
               )}
-              <ChoiceLabel selected={candidate.position != null}>{candidate.name}</ChoiceLabel>
+              <ChoiceLabel
+                card={faces ? choiceCard(cards, candidate.instanceId) : undefined}
+                selected={candidate.position != null}
+                face={faces}
+              >
+                {candidate.name}
+              </ChoiceLabel>
             </button>
           ))}
         </div>

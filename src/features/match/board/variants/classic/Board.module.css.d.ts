@@ -12,6 +12,7 @@ declare const styles: {
   readonly "commanderTax": string
   readonly "connectionChip": string
   readonly "decisionColumn": string
+  readonly "decisionTray": string
   readonly "dividerLine": string
   readonly "dragGhost": string
   readonly "dragging": string

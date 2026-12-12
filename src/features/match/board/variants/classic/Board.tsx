@@ -18,7 +18,7 @@ import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { cx } from '@shared/react/cx'
 import { discordLinkProps } from '@shared/community'
 import { BoardConnectionDetails } from '@features/match/board/BoardConnectionDetails'
-import { PromptDock } from '../../../prompts/PromptDock'
+import { PromptDock, promptSurface, promptTitle } from '../../../prompts/PromptDock'
 import { ActionButton } from '../../ActionButton'
 import { ArrowLayer } from '../../ArrowLayer'
 import { BoardSettings, useBoardView } from '../../BoardSettings'
@@ -153,6 +153,9 @@ export function Board({
 }: BoardProps) {
   const [gameLogOpen, setGameLogOpen] = useState(false)
   const showPrompt = Boolean((inputEnabled || replay) && board.prompt)
+  const surface = showPrompt && board.prompt ? promptSurface(board.prompt) : undefined
+  // A docked decision is answered on the battlefield, so the table's midline states what is asked.
+  const call = surface === 'dock' && board.prompt ? promptTitle(board.prompt) : undefined
   const outcome = board.outcome
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
   const [actionCard, setActionCard] = useState<CardView | null>(null)
@@ -359,6 +362,24 @@ export function Board({
     }
   }, [board.prompt])
 
+  const promptDock = board.prompt && (
+    <PromptDock
+      prompt={board.prompt}
+      binding={promptBinding}
+      cards={[
+        ...board.battlefield,
+        ...board.opponentBattlefield,
+        ...board.hand,
+        ...board.stack,
+        ...board.graveyard,
+        ...board.exile,
+      ]}
+      inspectableCards={board.inspectableCards}
+      onHover={onHover}
+      notice={inputEnabled ? board.actionNotice : null}
+    />
+  )
+
   return (
     <section
       ref={motionRootRef}
@@ -366,6 +387,7 @@ export function Board({
       data-replay={replay}
       data-commander-game={board.commanderGame || undefined}
       data-decision={showPrompt ? board.prompt?.kind : undefined}
+      data-decision-surface={surface}
       data-has-stack={!view.hideStack && board.stack.length > 0}
       data-has-combat={combat.length > 0}
       data-has-priority={inputEnabled && board.canPass}
@@ -768,7 +790,7 @@ export function Board({
 
         {/* The midline is now only a midline — the phase strip moved to the
             top bar so it stops cutting the battlefield in half. */}
-        <div className={styles.phaseDivider}>
+        <div className={styles.phaseDivider} data-call={call}>
           <div className={styles.dividerLine} />
           <div className={styles.phaseOrb} aria-hidden="true">
             <strong data-phase={`${board.phaseName} ${board.stepName}`}>
@@ -899,24 +921,13 @@ export function Board({
             targetsFor={(instanceId) => stackTargets.get(instanceId)}
           />
         )}
-        {showPrompt && board.prompt && (
-          <PromptDock
-            prompt={board.prompt}
-            binding={promptBinding}
-            cards={[
-              ...board.battlefield,
-              ...board.opponentBattlefield,
-              ...board.hand,
-              ...board.stack,
-              ...board.graveyard,
-              ...board.exile,
-            ]}
-            inspectableCards={board.inspectableCards}
-            onHover={onHover}
-            notice={inputEnabled ? board.actionNotice : null}
-          />
-        )}
+        {showPrompt && board.prompt && surface !== 'tray' && promptDock}
       </div>
+
+      {/* A tray lies over the table, clear of the stack, so its choices can be card faces. */}
+      {showPrompt && board.prompt && surface === 'tray' && (
+        <div className={styles.decisionTray}>{promptDock}</div>
+      )}
 
       <CardPreview card={hoveredCard} hideCardArt={view.hideCardArt} replay={replay} />
       {interactive && !board.gameOver && !board.prompt && (

@@ -1,6 +1,10 @@
 /* Each game owns its available space; the table has no viewport-wide overlay. */
 .arenaBoard {
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  /* A fixed frame: the players' plates on the left, the stack, decisions and the pass controls on the right, the
+     battlefield between them. The rails are reserved whether or not they are in use, so the table never shifts
+     when a spell is cast. */
+  --rail-left: 244px; --rail-right: 320px;
+  position: relative; display: grid; grid-template-columns: var(--rail-left) minmax(0, 1fr) var(--rail-right); grid-template-rows: minmax(0, 1fr);
   container-type: size; height: 100%; min-height: min(680px, 100dvh); overflow: clip; user-select: none;
   --creature-ideal-w: clamp(84px, calc(100cqh * .24 * var(--board-card-scale, .7)), 208px);
   --board-card-w: var(--creature-ideal-w);
@@ -9,12 +13,11 @@
   --hand-ideal-w: clamp(96px, calc(100cqh * .20 * var(--board-hand-scale, .85)), 178px);
   --board-hand-card-w: var(--hand-ideal-w);
   --board-opp-hand-h: 48px;
-  --decision-space: 0px;
+  --decision-space: var(--rail-right);
   font-family: var(--public-body); color: var(--ink);
   background: radial-gradient(ellipse at 48% 42%, #33312e 0, #292725 52%, #211f1e 100%);
   box-shadow: inset 0 1px #efeee80e;
 }
-.arenaBoard[data-decision]:not([data-decision='mulligan']), .arenaBoard[data-has-stack='true'], .arenaBoard[data-has-combat='true'] { --decision-space: 320px; }
 .arenaBoard.embedded { flex: 1 1 auto; min-height: 0; }
 .statusCluster { position: absolute; top: 18px; right: 22px; z-index: 170; display: flex; align-items: center; gap: 12px; max-width: 46%; }
 .connectionChip { color: var(--public-error); font-size: 11px; white-space: nowrap; }
@@ -40,36 +43,57 @@
 .commanderTax { position: absolute; top: 2px; right: 2px; padding: 0 3px; border-radius: 3px; background: #161816d9; color: #efdfbc; font: 600 10px/1.4 var(--public-body); font-variant-numeric: tabular-nums; }
 .dungeonMark { display: grid; place-items: center; height: 100%; color: var(--ink); font: 500 24px var(--public-body); }
 .emblemTile strong { position: absolute; bottom: 0; left: 0; right: 0; padding: 2px 0; background: #161816a8; color: #efdfbc; font-size: 9px; font-weight: 500; }
-@container (min-width: 900px) { .arenaBoard:has(.emblemTiles) .centerBoard, .arenaBoard[data-commander-game] .centerBoard { width: min(calc(100% - var(--decision-space) - 168px), 1052px); margin-left: 112px; } }
-.playerIdentity { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.playerIdentity { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'life name' 'life status'; align-items: center; column-gap: 14px; min-height: 68px; }
 .playerCounters { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
 .playerCounters strong { color: var(--ink); font-variant-numeric: tabular-nums; }
-.avatar { color: var(--muted); font-size: 13px; min-width: 51px; }
-.lifeTotal { display: block; color: var(--ink); font: 500 38px/1 var(--public-body); letter-spacing: -.04em; font-variant-numeric: tabular-nums; animation: life-change 300ms ease-out; }
-.playerStatus { color: var(--accent); font-size: 11px; }
+.avatar { grid-area: name; align-self: end; color: var(--muted); font-size: 13px; font-weight: 500; }
+/* Life is a medallion: the ring says whose turn it is, the numeral never moves. */
+.lifeReading {
+  grid-area: life; position: relative; display: grid; place-items: center; width: 68px; height: 68px; box-sizing: border-box; border: 2px solid #efeee82e; border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, #36332f 0, #232120 78%); box-shadow: 0 8px 18px #0000004d; transition: border-color 200ms, box-shadow 200ms;
+}
+.playerBox[data-active='true'] .lifeReading { border-color: var(--accent); }
+.playerBox[data-has-priority='true'] .lifeReading { box-shadow: 0 0 0 4px #eb947c26, 0 8px 18px #0000004d; }
+.lifeTotal { display: block; color: var(--ink); font: 600 30px/1 var(--public-body); letter-spacing: -.045em; font-variant-numeric: tabular-nums; animation: life-change 300ms ease-out; }
+.playerStatus { grid-area: status; align-self: start; color: var(--accent); font-size: 11.5px; }
+.playerStatus:empty { display: none; }
+.playerIdentity:has(.playerStatus:empty) .avatar { grid-row: 1 / -1; align-self: center; }
 .dungeonProgress { display: flex; flex-direction: column; gap: 2px; color: var(--ink); font: 11px/1.3 var(--public-body); }
 .playerBox[data-active='true'] .avatar { color: var(--ink); }
-.zones { display: flex; gap: 12px; }
-.zone { display: flex; align-items: baseline; gap: 4px; min-height: 30px; padding: 4px 0; border: 0; background: transparent; color: var(--ink); font: 13px var(--public-body); cursor: pointer; }
-.zone small { color: var(--muted); font-size: 10px; }
+.zones { display: flex; gap: 14px; }
+.zone { display: flex; align-items: baseline; gap: 5px; min-height: 30px; padding: 4px 0; border: 0; background: transparent; color: var(--ink); font: 600 13px var(--public-body); cursor: pointer; }
+.zone small { color: var(--muted); font-size: 11px; font-weight: 400; }
 .zone span { font-variant-numeric: tabular-nums; }
 span.zone { cursor: default; }
 button.zone:hover small { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.lifeTarget { padding: 3px 8px; margin: -3px -8px; background: transparent; border: 1px dashed var(--accent); border-radius: 3px; color: var(--ink); cursor: pointer; }
-.lifeTarget.targetSelected { background: var(--accent); border-style: solid; }
+.lifeTarget { grid-area: life; margin: -6px; padding: 4px; border: 2px dashed var(--accent); border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
+.lifeTarget:hover:not(:disabled) .lifeReading { border-color: var(--accent); }
+.lifeTarget.targetSelected { border-style: solid; }
+.lifeTarget.targetSelected .lifeReading { border-color: var(--accent); background: var(--accent); }
 .lifeTarget.targetSelected .lifeTotal { color: var(--public-bg); }
 .resourceNote { color: var(--muted); font-size: 11px; }
-/* Just above the action dock: its 24px offset, Pass 48px, Pass turn 34px, Full control 30px and two 6px gaps. */
-.priorityStatus { position: absolute; right: 24px; bottom: 154px; width: 210px; text-align: right; color: var(--muted); font-size: 12px; }
-.arenaBoard[data-has-priority='true'] .priorityStatus { color: var(--accent); }
-.priorityStatus.thinking { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+/* Just above the action dock: its 24px offset, Pass 58px, Pass turn 38px, Full control 30px and two 8px gaps. */
+.priorityStatus { position: absolute; right: 24px; bottom: 176px; display: flex; justify-content: flex-end; align-items: center; gap: 8px; width: 232px; text-align: right; color: var(--muted); font-size: 12.5px; }
+.arenaBoard[data-has-priority='true'] .priorityStatus { color: var(--ink); }
+.arenaBoard[data-has-priority='true'] .priorityStatus:not(:empty)::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.priorityStatus.thinking { color: var(--muted); }
+.arenaBoard[data-has-priority='true'] .priorityStatus.thinking::before { content: none; }
 .thinkingMark { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: thinking-pulse 1.4s ease-in-out infinite; }
 @keyframes thinking-pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .thinkingMark { animation: none; } }
-.centerBoard { position: relative; display: flex; flex-direction: column; justify-content: center; justify-self: center; gap: 16px; width: min(calc(100% - var(--decision-space) - 56px), 1180px); min-width: 0; min-height: 0; margin: 92px 0 calc(var(--hand-ideal-w) * 1.23 + 55px); transform: translateX(calc(var(--decision-space) * -.5)); }
+.centerBoard { grid-column: 2; position: relative; display: flex; flex-direction: column; justify-content: center; justify-self: center; gap: 16px; width: min(100%, 1180px); min-width: 0; min-height: 0; margin: 92px 0 calc(var(--hand-ideal-w) * 1.23 + 55px); }
 .centerBoard.dragging { background: #efeee808; outline: 1px dashed var(--accent); outline-offset: 8px; }
 .centerBoard.dragging::after { content: 'Drop to play'; position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); color: var(--ink); font-size: 14px; pointer-events: none; }
-.lane { position: relative; display: flex; flex: 0 0 auto; justify-content: center; align-items: center; gap: 12px; min-height: var(--board-card-h); min-width: 0; container-type: inline-size; }
+.lane {
+  position: relative; display: flex; flex: 0 0 auto; justify-content: center; align-items: center; gap: 12px; min-height: var(--board-card-h); min-width: 0; container-type: inline-size;
+  /* Registration marks: each lane is a printed zone on the mat, marked at its corners. */
+  --tick: #efeee824; --tick-l: 12px;
+  background:
+    linear-gradient(var(--tick), var(--tick)) left top / var(--tick-l) 1px no-repeat, linear-gradient(var(--tick), var(--tick)) left top / 1px var(--tick-l) no-repeat,
+    linear-gradient(var(--tick), var(--tick)) right top / var(--tick-l) 1px no-repeat, linear-gradient(var(--tick), var(--tick)) right top / 1px var(--tick-l) no-repeat,
+    linear-gradient(var(--tick), var(--tick)) left bottom / var(--tick-l) 1px no-repeat, linear-gradient(var(--tick), var(--tick)) left bottom / 1px var(--tick-l) no-repeat,
+    linear-gradient(var(--tick), var(--tick)) right bottom / var(--tick-l) 1px no-repeat, linear-gradient(var(--tick), var(--tick)) right bottom / 1px var(--tick-l) no-repeat;
+}
 .lane:not(.landLane) {
   --board-card-w: max(84px, min(var(--creature-ideal-w), calc((100cqw - (var(--lane-count, 1) - 1) * 12px) / var(--lane-count, 1))));
   justify-content: safe center;
@@ -93,11 +117,19 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 .supportCompact { --board-card-w: min(var(--board-support-card-w), var(--support-card-max)); display: grid; grid-auto-flow: column; grid-auto-columns: var(--board-card-w); grid-template-rows: repeat(2, calc(var(--board-card-w) / 1.28)); gap: 6px; }
 .permanentGroup { margin-left: auto; }
 .opponentLands, .opponentCreatures { opacity: 1; }
-.phaseDivider { display: flex; align-items: center; flex: 0 0 auto; height: 24px; }
+.phaseDivider { position: relative; display: flex; align-items: center; flex: 0 0 auto; height: 24px; }
+/* The call: what a docked decision asks, stated where the answer is given. Decorative; the dock holds the heading. */
+.phaseDivider[data-call]::after {
+  content: attr(data-call) / ''; position: absolute; top: 50%; left: 50%; z-index: 62; max-width: 86%; box-sizing: border-box; padding: 3px 18px;
+  border-inline: 2px solid var(--accent); background: #2e2c29; color: var(--ink); font: 500 20px/1.25 var(--public-body); letter-spacing: -.025em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; translate: -50% -50%; pointer-events: none;
+  animation: call-in 280ms cubic-bezier(.16, 1, .3, 1);
+}
+@keyframes call-in { from { opacity: 0; clip-path: inset(0 50%); } to { opacity: 1; clip-path: inset(0 0); } }
 .dividerLine { flex: 1; height: 1px; background: #efeee81c; }
 .phaseOrb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.oppHandShelf { position: absolute; top: -15px; left: 260px; right: 260px; z-index: 25; display: flex; justify-content: center; pointer-events: none; }
-.handShelf { position: absolute; right: 240px; bottom: -14px; left: 240px; display: flex; justify-content: center; pointer-events: none; }
+.oppHandShelf { position: absolute; top: -15px; left: var(--rail-left); right: var(--rail-right); z-index: 25; display: flex; justify-content: center; pointer-events: none; }
+.handShelf { position: absolute; right: var(--rail-right); bottom: -14px; left: var(--rail-left); display: flex; justify-content: center; pointer-events: none; }
 .handShelf > * { pointer-events: auto; }
 /* Legal offers change with priority; their lane must not resize the hand. */
 /* Card elevation stays inside the hand, below phase controls and decisions. */
@@ -140,17 +172,24 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 @keyframes life-change { from { opacity: .65; translate: 0 -3px; } to { opacity: 1; translate: 0 0; } }
 @keyframes outcome-in { from { opacity: 0; } to { opacity: 1; } }
 @container (max-height: 760px) { .centerBoard { gap: 10px; margin-top: 112px; } .phaseDivider { height: 14px; } }
-@container (max-width: 1000px) { .playerBox { width: 200px; } .handShelf { left: 160px; right: 160px; } .statusCluster { gap: 8px; }  }
-@media (prefers-reduced-motion: reduce) { .centerBoard { transition: none; } .motionSprite { animation: none; transform: translate3d(var(--motion-dx), var(--motion-dy), 0); } .lifeTotal, .outcomeScrim { animation: none; } }
+@container (max-width: 1100px) { .arenaBoard { --rail-left: 204px; --rail-right: 280px; } .playerBox { width: 180px; left: 18px; } .statusCluster { gap: 8px; } }
+@media (prefers-reduced-motion: reduce) { .phaseDivider[data-call]::after, .arenaBoard::before { animation: none; } .centerBoard { transition: none; } .motionSprite { animation: none; transform: translate3d(var(--motion-dx), var(--motion-dy), 0); } .lifeTotal, .outcomeScrim { animation: none; } }
 
-.decisionColumn { position: absolute; top: 94px; right: 24px; bottom: 170px; z-index: 150; width: 292px; display: flex; flex-direction: column; gap: 18px; pointer-events: none; }
+/* Centred on the battlefield; a wide tray may run over the rails by the same amount on both sides. */
+.decisionTray { position: absolute; inset: 72px calc(var(--rail-right) - var(--rail-left) + 24px) max(20px, 11cqh) 24px; z-index: 165; display: grid; place-items: center; pointer-events: none; }
+.decisionTray:has([data-aside]) { place-items: start center; }
+/* The table steps back while a tray is open; looking at the table brings it forward again. */
+.arenaBoard:has(.decisionTray > :not([data-aside]))::before {
+  content: ''; position: absolute; inset: 0; z-index: 148; background: radial-gradient(ellipse at 46% 48%, #1413128c 0, #141312d1 100%); pointer-events: none;
+  animation: outcome-in 220ms ease-out;
+}
+.decisionColumn { position: absolute; top: 94px; right: 24px; bottom: 206px; z-index: 150; width: calc(var(--rail-right) - 44px); display: flex; flex-direction: column; gap: 18px; pointer-events: none; }
 .decisionColumn:has([data-prompt='mulligan']) { display: contents; }
 .decisionColumn > * { min-height: 0; pointer-events: auto; }
 .decisionColumn:has([data-prompt]) > [data-zone='stack'] { flex: 1 1 auto; }
 .decisionColumn:has([data-zone='stack']) > [data-prompt] { flex-shrink: 0; max-height: 72%; }
 
-.lifeReading { position: relative; display: block; }
-.lifeDelta { position: absolute; left: calc(100% + 7px); top: -7px; color: var(--ink); font: 600 15px var(--public-body); pointer-events: none; animation: life-delta 1600ms ease-out both; }
+.lifeDelta { position: absolute; left: calc(100% + 2px); top: -6px; color: var(--ink); font: 600 15px var(--public-body); pointer-events: none; animation: life-delta 1600ms ease-out both; }
 @keyframes life-delta { 0% { opacity: 0; translate: 0 8px; } 15%, 60% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -9px; } }
 .arenaBoard[data-presentation-motion='turn'] .matchState { animation: turn-arrive 380ms ease-out; }
 @keyframes turn-arrive { from { opacity: .4; translate: 0 -5px; } to { opacity: 1; translate: 0 0; } }
@@ -183,7 +222,7 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard:not([data-challenge='true']):has(.selfBox > .playerCounters) { --phone-plate-counters-h: 24px; }
   .arenaBoard:not([data-challenge='true']):has(.selfBox > .playerCounters ~ .playerCounters) { --phone-plate-progress-h: 24px; }
   .arenaBoard:not([data-challenge='true']):has(.selfBox > .dungeonProgress) { --phone-plate-dungeon-h: 40px; }
-  .arenaBoard:not([data-challenge='true']):is([data-decision]:not([data-decision='mulligan']), [data-has-stack='true'], [data-has-combat='true']) { --decision-space: 0px; }
+  .arenaBoard { --rail-left: 0px; --rail-right: 0px; }
   /* A compact group may fill its 49% half of a phone lane: rescale the inline cap from
      its desktop share (32cqw lands, 28cqw other permanents) and drop its 8px margin. */
   .arenaBoard:not([data-challenge='true']) .landGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc((var(--support-card-max) + 8px) * 49 / 32 - 6px)); }
@@ -194,14 +233,34 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard:not([data-challenge='true']) .zones { gap: 8px; }
   .arenaBoard:not([data-challenge='true']) .statusCluster { top: 8px; right: 10px; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; max-width: calc(50% - 10px); }
   .arenaBoard:not([data-challenge='true']) .reportBug { padding: 9px 2px; }
-  .arenaBoard:not([data-challenge='true']) .matchState { top: 92px; right: auto; left: 10px; justify-content: flex-start; max-width: calc(50% - 14px); }
-  .arenaBoard:not([data-challenge='true']) .priorityStatus { top: 122px; right: 10px; bottom: auto; width: calc(50% - 10px); }
+  .arenaBoard:not([data-challenge='true']) .matchState { top: 92px; right: 10px; left: auto; justify-content: flex-end; max-width: calc(50% - 10px); }
+  .arenaBoard:not([data-challenge='true']) .priorityStatus { top: 118px; right: 10px; bottom: auto; width: calc(50% - 10px); }
   .arenaBoard:not([data-challenge='true']) .oppHandShelf { top: calc(var(--phone-status-h) + 4px); left: 8px; right: 8px; }
   .arenaBoard:not([data-challenge='true']) .centerBoard { width: calc(100% - 16px); margin: var(--phone-chrome-h) 8px var(--phone-hand-reserve); gap: 6px; }
   .arenaBoard:not([data-challenge='true']) .handShelf { bottom: var(--phone-dock-h); left: 8px; right: 8px; }
   .arenaBoard:not([data-challenge='true']) .handGroup { grid-template-columns: minmax(0, 1fr) auto; }
-  .arenaBoard:not([data-challenge='true']) .decisionColumn { top: var(--phone-chrome-h); right: 8px; bottom: var(--phone-hand-reserve); width: min(292px, calc(100% - 16px)); }
-  .arenaBoard:not([data-challenge='true'])[data-decision] .decisionColumn { bottom: var(--phone-dock-h); }
+  /* The right rail has no room on a phone. A stack with nothing to decide is a strip under the status bar, with its
+     own reserved row; a docked decision is a sheet over the hand, so the board it is answered on stays clear. */
+  .arenaBoard:not([data-challenge='true']):is([data-has-stack='true'], [data-has-combat='true']):not([data-decision-surface='dock']) { --phone-status-h: 212px; }
+  .arenaBoard:not([data-challenge='true']) .decisionColumn {
+    top: calc(var(--phone-chrome-h) - 64px); right: 8px; bottom: auto; left: 8px; z-index: 170; width: auto; height: 56px; overflow: hidden;
+    box-sizing: border-box; padding: 0 12px; border-left: 2px solid var(--accent); border-radius: 4px; background: #272523f0;
+  }
+  .arenaBoard:not([data-challenge='true']) .decisionColumn:not(:has(li, [role='group'], form, button)) { display: none; }
+  .arenaBoard:not([data-challenge='true'])[data-decision-surface='dock'] :global([aria-label='Turn phases']) { display: none; }
+  /* The phone plate is one row tall: the medallion shrinks to it. */
+  .arenaBoard:not([data-challenge='true']) .playerIdentity { min-height: 48px; column-gap: 10px; }
+  .arenaBoard:not([data-challenge='true']) .lifeReading { width: 48px; height: 48px; }
+  .arenaBoard:not([data-challenge='true']) .lifeTotal { font-size: 22px; }
+  .arenaBoard:not([data-challenge='true']) .decisionColumn :global(ol > li:nth-child(n + 2)) { display: none; }
+  .arenaBoard:not([data-challenge='true'])[data-decision-surface='dock'] .decisionColumn {
+    top: auto; bottom: var(--phone-dock-h); height: auto; max-height: 52%; padding: 14px 14px 0; overflow-y: auto;
+    border-top: 2px solid var(--accent); border-left: 0; border-radius: 6px 6px 0 0; background: #272523f5; box-shadow: 0 -14px 32px #0000008c;
+  }
+  /* The docked panel already heads the phone's lower half; a second statement of the ask would cover the lanes. */
+  .phaseDivider[data-call]::after { content: none; }
+  .decisionTray { inset: 56px 0 0; place-items: end stretch; }
+  .decisionTray:has([data-aside]) { place-items: start stretch; }
   .arenaBoard[data-challenge='true'] { --hand-ideal-w: 92px; --board-card-w: 76px; --board-support-card-w: 62px; }
   .arenaBoard[data-challenge='true'] .oppBox { top: 8px; left: 10px; }
   .arenaBoard[data-challenge='true'] .selfBox { bottom: 8px; left: 10px; }

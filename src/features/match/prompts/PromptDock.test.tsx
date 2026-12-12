@@ -352,10 +352,8 @@ test('supported prompt chrome keeps protocol identity data-only', () => {
   expect(html).toContain('aria-hidden="true">✓</small>')
   expect(html).toContain('>Unavailable</small>')
   expect(html).not.toContain('aria-hidden="true">Unavailable</small>')
-  const fields = html.match(/<input\b[^>]*>/g) ?? []
-  expect(fields).toHaveLength(1)
-  expect(fields[0]).toContain('type="search"')
-  expect(html).toContain('<label>Filter choices<input')
+  // A short static list needs no filter; SelectionPrompt.test covers the long list that offers one.
+  expect(html.match(/<input\b[^>]*>/g) ?? []).toHaveLength(0)
 })
 
 test('the dock announces why the last answer did not happen', () => {
@@ -382,7 +380,9 @@ test('waiting generic prompts disable every choice and submit control', () => {
   ])
   for (const prompt of prompts.filter((candidate) => kinds.has(candidate.kind))) {
     const html = renderToStaticMarkup(<PromptDock prompt={{ ...prompt, waiting: true }} />)
-    const buttons = html.match(/<button[^>]*>/g) ?? []
+    // Looking at the table is not an answer, so it stays available while the answer is sent.
+    const answers = html.replace(/<button[^>]*>(?:View table|Back to choices)<\/button>/g, '')
+    const buttons = answers.match(/<button[^>]*>/g) ?? []
     expect(buttons.length).toBeGreaterThan(0)
     expect(buttons.every((button) => button.includes('disabled=""'))).toBe(true)
   }
@@ -573,15 +573,24 @@ for (const kind of [
   })
 }
 
-test('inspectable-only cards add no art to prompt rows', () => {
+test('a tray shows a library card it can inspect as a card face', () => {
   const search = prompts.find((prompt) => prompt.kind === 'search')!
-  const plains = {
+  const plains: CardView = {
     instanceId: 109,
+    grpId: 0,
     name: 'Plains',
+    typeLine: 'Basic Land — Plains',
+    manaCost: '',
+    powerToughness: '',
     imageUrl: 'https://cards.test/plains.jpg',
-  } as CardView
-  expect(
-    renderToStaticMarkup(<PromptDock prompt={search} inspectableCards={[plains]} />),
-  ).not.toContain('<img')
-  expect(renderToStaticMarkup(<PromptDock prompt={search} cards={[plains]} />)).toContain('<img')
+    tapped: false,
+    attacking: false,
+    playableLand: false,
+    playableSpell: false,
+    playableActivation: false,
+    controllerSeatId: 1,
+  }
+  const html = renderToStaticMarkup(<PromptDock prompt={search} inspectableCards={[plains]} />)
+  expect(html).toContain('data-surface="tray"')
+  expect(html).toMatch(/data-instance-id="109"[^>]*>[\s\S]*Basic Land/)
 })

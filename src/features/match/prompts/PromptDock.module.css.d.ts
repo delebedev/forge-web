@@ -1,7 +1,9 @@
 declare const styles: {
+  readonly "asideToggle": string
   readonly "blockerGroup": string
   readonly "blockerList": string
   readonly "choiceArt": string
+  readonly "choiceFace": string
   readonly "choiceFilter": string
   readonly "choiceIdentity": string
   readonly "choiceState": string
@@ -10,7 +12,10 @@ declare const styles: {
   readonly "damageList": string
   readonly "damageRow": string
   readonly "done": string
+  readonly "faceChoice": string
+  readonly "faceRow": string
   readonly "groupCard": string
+  readonly "groupCards": string
   readonly "groupControls": string
   readonly "groupList": string
   readonly "groupSpec": string
