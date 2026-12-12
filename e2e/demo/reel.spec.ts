@@ -290,9 +290,10 @@ const scenes: SceneDef[] = [
       })
       await showsResult(
         scene,
-        'The commander leaving the battlefield',
-        onBattlefield(scene, 'Arabella, Abandoned Doll', 'self'),
-        'hidden',
+        'The commander returning to the command zone',
+        page.getByRole('region', { name: 'Cards outside your hand' }).getByRole('button', {
+          name: /^Cast Arabella, Abandoned Doll from command zone(?: · Cost .+)?$/,
+        }),
       )
       await beat(scene, 2500)
     },
