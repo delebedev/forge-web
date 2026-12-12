@@ -378,8 +378,13 @@ export const PayForX: Story = {
       const prompt = within(
         canvasElement.querySelector<HTMLElement>('[data-prompt="numericInput"]')!,
       )
+      // Reading the table stays possible while an answer is on its way; answering does not.
+      const viewTable = prompt.getByRole('button', { name: 'View table' })
+      await expect(viewTable).toBeEnabled()
       for (const button of prompt.getAllByRole('button')) {
-        await expect(button).toBeDisabled()
+        if (button !== viewTable) {
+          await expect(button).toBeDisabled()
+        }
       }
     } else {
       await expect(canvas.getByRole('button', { name: 'Decrease X' }))[
