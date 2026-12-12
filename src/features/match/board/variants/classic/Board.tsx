@@ -19,6 +19,7 @@ import { cx } from '@shared/react/cx'
 import { discordLinkProps } from '@shared/community'
 import { BoardConnectionDetails } from '@features/match/board/BoardConnectionDetails'
 import { PromptDock, promptSurface, promptTitle } from '../../../prompts/PromptDock'
+import { actionCostSuffix } from '../../action-label'
 import { ActionButton } from '../../ActionButton'
 import { ArrowLayer } from '../../ArrowLayer'
 import { BoardSettings, useBoardView } from '../../BoardSettings'
@@ -710,7 +711,7 @@ export function Board({
                 disabled={board.gameOver}
               >
                 {action.label}
-                {action.manaCost && <span> · {action.manaCost}</span>}
+                {actionCostSuffix(action) && <span> · {actionCostSuffix(action)}</span>}
               </button>
             ))}
         </div>
@@ -1008,7 +1009,7 @@ export function CardActionChooser({
             onClick={() => onAction(action)}
           >
             {action.label}
-            {action.manaCost && <span> · {action.manaCost}</span>}
+            {actionCostSuffix(action) && <span> · {actionCostSuffix(action)}</span>}
           </button>
         ))}
       </div>

@@ -61,9 +61,19 @@ export const Midgame: Story = {
     })
     const card = canvasElement.querySelector<HTMLElement>('[data-card="Questing Beast"]')!
     await userEvent.hover(card)
-    const inspection = within(
-      await screen.findByRole('complementary', { name: 'Questing Beast inspection' }),
-    )
+    const inspected = await screen.findByRole('complementary', {
+      name: 'Questing Beast inspection',
+    })
+    const inspection = within(inspected)
+    // Long-pressing or dragging over the table selects nothing (#290).
+    const unselectable = [
+      card,
+      inspected,
+      canvasElement.querySelector<HTMLElement>('[data-card="Lightning Bolt"]')!,
+      canvas.getByRole('group', { name: 'Your counters' }),
+      canvas.getByRole('navigation', { name: 'Turn phases' }),
+    ].filter((surface) => getComputedStyle(surface).userSelect !== 'none')
+    await expect(unselectable).toEqual([])
     await expect(inspection.getByRole('complementary', { name: 'Card mechanics' })).toBeVisible()
     await userEvent.unhover(card)
     await userEvent.hover(canvasElement.querySelector<HTMLElement>('[data-card="Lightning Bolt"]')!)

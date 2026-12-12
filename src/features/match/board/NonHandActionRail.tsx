@@ -4,6 +4,7 @@ import { legalActionKey, type CardView, type LegalAction } from '@engine/state/g
 import { ZoneType } from '@engine/generated/gre'
 import { actionVerb } from '@engine/state/game-log'
 import { Card } from '../../../shared/cards/Card'
+import { actionCostSuffix } from './action-label'
 import styles from './NonHandActionRail.module.css'
 
 export type NonHandActionEntry = {
@@ -14,7 +15,8 @@ export type NonHandActionEntry = {
 }
 
 function displayActionLabel(action: LegalAction): string {
-  return `${action.label}${action.manaCost ? ` · Cost ${action.manaCost}` : ''}`
+  const cost = actionCostSuffix(action)
+  return `${action.label}${cost ? ` · Cost ${cost}` : ''}`
 }
 
 /** The visible label under the card: the card already names itself, so a
