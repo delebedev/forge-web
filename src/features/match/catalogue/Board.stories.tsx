@@ -31,6 +31,47 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+/** What a player could not reach or read in this layout; empty when the board is sound. */
+function layoutProblems(board: HTMLElement): string[] {
+  const box = (element: Element) => element.getBoundingClientRect()
+  const named = (selector: string) =>
+    [...board.querySelectorAll(selector)].map((element) => ({
+      name: element.getAttribute('data-card') ?? selector,
+      box: box(element),
+    }))
+  const problems: string[] = []
+  const hand = named('[data-zone="hand"][data-owner="self"] [data-card]')
+  if (hand.length === 0) {
+    problems.push('no hand')
+  }
+  for (const card of hand) {
+    if (
+      card.box.width < 40 ||
+      card.box.left < -1 ||
+      card.box.right > window.innerWidth + 1 ||
+      card.box.top > window.innerHeight - 24
+    ) {
+      problems.push(`hand card ${card.name} is cut off or too small`)
+    }
+  }
+  // An upright tablet floats the plates over the table's corners; every other size keeps them apart.
+  const floats = window.innerWidth > 600 && window.innerWidth <= 900 && window.innerHeight > 500
+  const plates = [...board.querySelectorAll('[data-player]')].map(box)
+  for (const card of floats ? [] : named('[data-zone="battlefield"] [data-card]')) {
+    const covered = plates.some(
+      (plate) =>
+        card.box.left < plate.right - 2 &&
+        card.box.right > plate.left + 2 &&
+        card.box.top < plate.bottom - 2 &&
+        card.box.bottom > plate.top + 2,
+    )
+    if (covered) {
+      problems.push(`a plate covers ${card.name}`)
+    }
+  }
+  return problems
+}
+
 export const Midgame: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -38,6 +79,8 @@ export const Midgame: Story = {
     await expect(canvas.getByRole('group', { name: "Opponent's counters" })).toHaveTextContent(
       'Poison 2',
     )
+    // At every size this story renders in, the hand is on screen and no plate covers a permanent.
+    await waitFor(() => expect(layoutProblems(canvasElement)).toEqual([]))
     const trigger = canvasElement.querySelector<HTMLButtonElement>(
       'button[data-zone="graveyard"][data-owner="self"]',
     )!
@@ -115,6 +158,7 @@ export const Midgame: Story = {
     modes: {
       phonePortrait: { viewport: { width: 390, height: 844 } },
       phoneLandscape: { viewport: { width: 844, height: 390 } },
+      tabletPortrait: { viewport: { width: 820, height: 1180 } },
     },
     controls: { disable: true },
     docs: {

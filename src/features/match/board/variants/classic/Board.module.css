@@ -32,7 +32,7 @@
 .matchState > span:last-child { color: var(--muted); }
 .matchContext { position: absolute; top: 18px; left: 250px; z-index: 40; display: flex; flex-direction: column; gap: 2px; max-width: min(440px, 38%); color: var(--muted); font: 12px/1.4 var(--public-body); }
 .matchContext strong { color: var(--ink); font-size: 13px; font-weight: 600; }
-.playerBox { scale: calc(var(--board-player-panel-scale, .75) / .75); transform-origin: top left; position: absolute; z-index: 30; display: flex; flex-direction: column; gap: 7px; width: 218px; font-family: var(--public-body); }
+.playerBox { scale: calc(var(--board-player-panel-scale, .75) / .75); transform-origin: top left; position: absolute; z-index: 30; display: flex; flex-direction: column; gap: 7px; width: 204px; font-family: var(--public-body); }
 .oppBox { top: 18px; left: 26px; }
 .selfBox { transform-origin: bottom left; bottom: 24px; left: 26px; }
 .emblemTiles { position: absolute; left: 0; display: flex; flex-direction: column; gap: 6px; width: 70px; max-height: 180px; overflow-y: auto; padding: 3px; }
