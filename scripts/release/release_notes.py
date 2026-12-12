@@ -52,14 +52,18 @@ def pin(revision, path='leyline'):
     return run('git', 'rev-parse', f'{revision}:{path}')
 
 
+def present(repo, sha):
+    if not SHA.fullmatch(sha):
+        raise ValueError('Invalid source SHA')
+    if subprocess.run(['git', 'cat-file', '-e', f'{sha}^{{commit}}'], cwd=repo, capture_output=True).returncode:
+        run('git', 'fetch', '--no-tags', 'origin', sha, cwd=repo)
+
+
 def changes(repo, before, after, label):
     if before == after:
         return []
     for sha in (before, after):
-        if not SHA.fullmatch(sha):
-            raise ValueError('Invalid source SHA')
-        if subprocess.run(['git', 'cat-file', '-e', f'{sha}^{{commit}}'], cwd=repo, capture_output=True).returncode:
-            run('git', 'fetch', '--no-tags', 'origin', sha, cwd=repo)
+        present(repo, sha)
     if run('git', 'rev-parse', '--is-shallow-repository', cwd=repo) == 'true':
         run('git', 'fetch', '--no-tags', '--unshallow', 'origin', before, after, cwd=repo)
     if subprocess.run(['git', 'merge-base', before, after], cwd=repo, capture_output=True).returncode:
@@ -88,6 +92,28 @@ def changes(repo, before, after, label):
                                     '--diff-merges=first-parent', sha, cwd=repo).splitlines(),
                        'diff': diff[:24000], 'diff_truncated': len(diff) > 24000})
     return result
+
+
+def contains(repo, tip, revision):
+    result = subprocess.run(['git', 'merge-base', '--is-ancestor', revision, tip], cwd=repo, capture_output=True)
+    if result.returncode > 1:
+        raise ValueError(f'Cannot compare {revision} with {tip}')
+    return result.returncode == 0
+
+
+def new_changes(repo, label, before, after):
+    # A change already reachable from a baseline tip reached players then, whichever
+    # side carries it now; a removal still reachable from a deployed tip still ships.
+    found = [item for old, new in zip(before, after) for item in changes(repo, old, new, label)]
+    for tip in set(before + after) if found else ():
+        present(repo, tip)
+    items, seen = [], set()
+    for item in found:
+        tips = after if item['removed'] else before
+        if item['id'] not in seen and not any(contains(repo, tip, item['revision']) for tip in tips):
+            seen.add(item['id'])
+            items.append(item)
+    return items
 
 
 def collect(deployment, base=None):
@@ -120,16 +146,13 @@ def collect(deployment, base=None):
         baseline = base if isinstance(base, dict) else {'frontend': base, 'backend': base, 'day': '0001-01-01'}
     if baseline['day'] > day:
         raise ValueError('Deployment predates notes checkpoint; supply an explicit baseline')
-    items = changes(ROOT, baseline['frontend'], deployment['frontend'], 'web')
-    seen = {item['id'] for item in items}
-    items += [item for item in changes(ROOT, baseline['backend'], deployment['backend'], 'web') if item['id'] not in seen]
-    old_pin, new_pin = pin(baseline['backend']), pin(deployment['backend'])
-    items += changes(ROOT / 'leyline', old_pin, new_pin, 'leyline')
-    # Browser runtime also ships in the frontend bundle. Usually the pins match.
-    frontend_pin = pin(deployment['frontend'])
-    if frontend_pin != new_pin:
-        seen = {item['id'] for item in items}
-        items += [item for item in changes(ROOT / 'leyline', old_pin, frontend_pin, 'leyline') if item['id'] not in seen]
+    # The frontend and backend ship separately: a frontend-only release leaves the
+    # backend behind, so each side is diffed from its own baseline. The browser runtime
+    # ships in the frontend bundle, so the Leyline pin of each side counts as well.
+    sides = ('frontend', 'backend')
+    items = new_changes(ROOT, 'web', [baseline[side] for side in sides], [deployment[side] for side in sides])
+    items += new_changes(ROOT / 'leyline', 'leyline', [pin(baseline[side]) for side in sides],
+                         [pin(deployment[side]) for side in sides])
     carried = re.findall(r'^[-*] (.+)$', max(same_day)[1], re.M) if same_day else (bootstrap['bullets'] if bootstrap['day'] == day else [])
     for index, text in enumerate(carried):
         items.append({'id': f'carried:{index}', 'title': text, 'evidence': 'Previously published public entry for this day'})
