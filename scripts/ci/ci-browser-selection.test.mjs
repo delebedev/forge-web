@@ -60,6 +60,7 @@ test('every spec belongs to one manifest suite or a dedicated config', () => {
   const manifest = JSON.parse(readFileSync('e2e/suites.json', 'utf8'))
   // These run under their own Playwright suites or configs, outside the CI lanes.
   const dedicated = new Set([
+    'e2e/demo/reel.spec.ts',
     'e2e/product/curated-replays.spec.ts',
     'e2e/product/mobile-challenge-video.spec.ts',
     'e2e/product/screenshots.spec.ts',
