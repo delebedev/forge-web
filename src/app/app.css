@@ -108,7 +108,9 @@ body.match-route {
 body.match-route #app {
   height: 100dvh;
   min-height: 100dvh;
-  padding: 0;
+  /* The page covers the whole screen (viewport-fit=cover): keep the table clear of a notch beside it when the
+     phone is on its side, and of the home indicator under it. Zero wherever the screen has no such areas. */
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   overflow: hidden;
 }
 
