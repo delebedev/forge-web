@@ -76,8 +76,11 @@ external changes are reflected at startup or the next maintenance pass.
 
 Browser-local replay journals use the same viewer format but originate in the
 player tab because no server match transport exists. The client retains a
-20 MB complete prefix and sends ordered chunks every ten seconds during a
-match. Uploads need no account: each carries the browser's device id in
+20 MB complete prefix of game states and sends ordered chunks every ten seconds
+during a match. Past that prefix it keeps recording the player's responses, up
+to 2 MB more, and marks the journal truncated: with the journal's seed, decks and
+format those responses re-run a long game to its end in a fresh engine, though
+the viewer shows states only up to the prefix. Uploads need no account: each carries the browser's device id in
 `X-Device-Id`, and a journal belongs to the device that started it, plus the
 account when one was signed in. Admission limits each device, each client
 address and the whole server, because a caller can mint device ids. The server
