@@ -96,7 +96,8 @@ This records the implemented desktop system. PRODUCT.md owns product truth; .imp
 **Key Characteristics:**
 
 - Facing creature rows with supporting permanents behind them.
-- An adaptive hand at the lower edge and a shared stack/decision column on the right.
+- An adaptive hand at the lower edge, the seats' plates on a left rail and the stack, docked decisions and pass controls on a right rail.
+- Card choices shown as the cards themselves, in a tray over the table.
 - Visible state and exact choices, with hover and keyboard focus for deeper inspection.
 
 ## Colors
@@ -117,12 +118,17 @@ Body text uses the frontmatter body role. Decision headings use title; life tota
 
 ## Layout
 
-Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or larger. Container dimensions drive card sizing; smaller screens have not received mobile or portrait acceptance.
+Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or larger. Container dimensions drive card sizing. Phone portrait (390×844) has a layout of its own and is checked by screenshot (`bun run shots ... --viewports phone`, see `docs/storybook.md`); it has not had full acceptance.
 
 - Battlefield: opposing creature rows face across a thin midline inside a centered stage capped at 1180px. Each side has a rear support row, with land piles on the left and other permanents on the right. Attachments sit behind their host. Creature width adapts to lane count with an 84px minimum; denser rows scroll horizontally with keyboard access. Each creature keeps its own tile, and choosing it in a prompt reveals it in its row. Dense support groups become two-row grids and reduce the board's card scale.
 - Seats: opponent life and public-zone counts sit at upper left, the near seat at lower left. Turn/phase and connection controls occupy the upper right. The opponent hand sits along the upper edge; the near hand fans from the lower edge.
 - Hand: card width and overlap respond to available width and hand count. A bounded neighboring lane stays reserved for outside-hand offers even when empty, so priority changes do not recenter the hand. Hover or focus raises a card above neighbors. Keep each card individually inspectable and actionable; this is adaptive overlap, not a fixed seven-card layout or a guarantee for every possible hand size.
-- Decisions: stack and ordinary prompts share a right column (292px). Its presence reserves battlefield space (320px). Stack entries scroll; the prompt body scrolls separately. With a prompt, the top stack spell uses its compact name/art row instead of the large preview. Mulligan remains a centered opening-hand panel.
+- Frame: the board reserves a left rail (244px, 204px under 1100px) and a right rail (320px, 280px) whether or not they are in use, so casting a spell or opening a decision never moves the battlefield. The battlefield, hand and phase track centre between the rails.
+- Decisions take one of three surfaces, chosen by `promptSurface()` in `PromptDock.tsx`:
+  - **Tray**: a decision whose choices are cards, options or a number (selection, search, scry and other groupings, ordering, replacement, casting options, optional actions, X, naming a card). It lies centred over the battlefield on a dimmed table; card choices show as printed faces. "View table" lowers it to its heading so the board can be read, and "Back to choices" restores it.
+  - **Dock**: a decision answered on the battlefield (targets, attackers, blockers, damage assignment, costs, distribution) stays in the right rail under the stack, and the midline states the ask (for example "Choose a target for Shock") where the answer is given. With a docked prompt, the top stack spell uses its compact name/art row instead of the large preview.
+  - **Opening**: mulligan remains a centered opening-hand panel.
+- Phone portrait (600px and narrower): the rails collapse. A docked decision becomes a sheet over the hand, above the player plate, so the board it is answered on stays clear; a stack with nothing to decide is a one-row strip under the status bar, scrolling sideways; a tray becomes a bottom sheet. Stack entries and prompt bodies scroll separately.
 - Shell: the shared public header remains compact (64px). Existing landing/login continuity, deck setup, library and editor compositions retain their local ownership while inheriting shared theme tokens.
 
 **The Visible Commitment Rule.** Scroll decision choices inside their body. Keep the decision heading and commitment footer outside that scrolling area.
@@ -131,7 +137,7 @@ Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or lar
 
 ## Elevation & Depth
 
-Open space, tonal contrast and thin lines define the resting table. Card shadows and slight tap rotation distinguish physical objects. Previews, zone drawers and dialogs use soft shadows to rise above the table. Ordinary stack and prompt surfaces stay transparent; dialogs remain appropriate for outcomes and ambiguous action choices. Exact elevation and motion values are in `.impeccable/design.json`.
+Open space, tonal contrast and thin lines define the resting table. Card shadows and slight tap rotation distinguish physical objects. Previews, zone drawers and dialogs use soft shadows to rise above the table. Ordinary stack and docked prompt surfaces stay transparent; a tray rises over a dimmed table, and dialogs remain appropriate for outcomes and ambiguous action choices. Exact elevation and motion values are in `.impeccable/design.json`.
 
 Motion follows presentation snapshots and protocol-derived moves. Card travel starts from the previous measured visible card position when available, with zone anchors as fallbacks. Missing endpoints produce no travel. Hidden moves use card backs. Battlefield controller changes move the visible card between its measured positions on each side. Draw, cast, resolution and zone changes have short semantic durations; tap, damage, counters, turn changes and signed life deltas add brief feedback. Presentation does not hold a pending decision or a full-state replacement. Reduced motion removes travel and life-delta effects, disables the related animations and uses no presentation dwell. Inspection remains available.
 
@@ -143,7 +149,7 @@ Controls use small corners; surfaces are softly squared and cards keep their own
 
 ### Actions and fields
 
-Shared primary actions use clay with dark text, at least 48px high. Prompt choices are at least 44px high, with a subtle baseline and full boundary on hover/selection. Selected choices use a light outline, tinted surface and explicit state mark; disabled actions fade and do not accept submission. Inputs use the neutral field tint, a fine line, comfortable padding and visible labels. Keyboard focus on interactive controls uses an off-white outline (2px, offset 4px).
+Shared primary actions use clay with dark text, at least 48px high. The pass action is the one filled shape on the table: 58px, full width of the action dock, with the secondary pass controls as outlined buttons beneath it. Prompt choices are at least 44px high, with a subtle baseline and full boundary on hover/selection. Selected choices use a light outline, tinted surface and explicit state mark; disabled actions fade and do not accept submission. Inputs use the neutral field tint, a fine line, comfortable padding and visible labels. Keyboard focus on interactive controls uses an off-white outline (2px, offset 4px).
 
 `src/shared/ui/Button.tsx` owns primary, secondary and danger button styles for public forms and deck management. Regular buttons have a 48px minimum height; compact deck controls have a 36px minimum. Gameplay actions and prompt choices keep their own components because their state and sizing come from the match interface.
 
@@ -167,7 +173,9 @@ Storybook uses these roles rather than separate 213px or 304px examples.
 
 Battlefield cards are landscape art tiles with persistent names and power/toughness. Hand and preview cards show full faces when known. Counters, attachments, piles and tap state remain on the board. Hover and keyboard focus inspect card detail in a larger left-side preview; stack entries and matching target-list entries share this path. Missing art retains known name, type, cost and statistics where available. Never fabricate missing rules or hidden faces.
 
-Player counter totals sit near the life display, labelled by counter type and separated by player. Zero totals disappear.
+Life is a round medallion (68px, 48px on phones) beside the seat name: its ring turns clay on the active player's turn and gains a soft halo while that player has priority; the numeral stays put. Player counter totals sit near the life display, labelled by counter type and separated by player. Zero totals disappear.
+
+The phase track under the battlefield names whose turn it is at its head, fills the rule under phases already played and marks the current one with a clay dot.
 
 Emblems stack vertically as compact creator-image markers in the left margin, separated by owner. Hover, focus or click inspects the emblem effect without opening a zone drawer or inheriting creature characteristics or cast actions.
 
