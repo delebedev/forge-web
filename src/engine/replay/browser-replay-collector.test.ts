@@ -124,20 +124,17 @@ test('responses stop without gaps once their reserve is spent too', () => {
     200,
   )
   collector.incoming([{ type: 1, payload: 'x'.repeat(200) }])
-  for (let index = 0; index < 20; index++) {
+  const sent = (index: number) => ({
+    encoding: 'base64',
+    payload: btoa(String.fromCharCode(index)),
+  })
+  collector.outgoing(Uint8Array.of(0))
+  collector.outgoing(Uint8Array.of(1))
+  collector.outgoing(Uint8Array.of(2))
+  // Larger than the reserve left; the smaller responses after it would still fit.
+  collector.outgoing(new Uint8Array(500))
+  for (let index = 3; index < 20; index++) {
     collector.outgoing(Uint8Array.of(index))
-    if (index === 10) {
-      // A smaller later response would fit the remainder; it must not leave a gap behind.
-      collector.outgoing(new Uint8Array(500))
-    }
   }
-  const responses = collector.snapshot('runtime').responses!
-  expect(responses.length).toBeGreaterThan(5)
-  expect(responses).toEqual(
-    responses.map((_, index) => ({
-      encoding: 'base64',
-      payload: btoa(String.fromCharCode(index)),
-    })),
-  )
-  expect(responses.length).toBeLessThanOrEqual(11)
+  expect(collector.snapshot('runtime').responses).toEqual([sent(0), sent(1), sent(2)])
 })
