@@ -252,11 +252,15 @@ class ReleaseNotesTest(unittest.TestCase):
             l0, l1, l2 = (commit(root / 'leyline', title) for title in ('Engine base', 'Sideboard fix', 'Treasure fix'))
             a, b, c = (commit(root, title) for title in ('Web base', 'Commander tax marks', 'Prompt wording'))
             pins = {a: l0, b: l1, c: l2}
-            baseline = {'day': '2026-12-11', 'frontend': b, 'backend': a}
-            deployment = {'frontend': c, 'backend': c, 'run_id': 3, 'deployed_at': '2026-12-12T13:00:00Z', 'kind': 'full'}
-            with patch.object(notes, 'ROOT', root), patch.object(notes, 'releases', return_value=[]), patch.object(notes, 'pin', side_effect=pins.get):
-                manifest = notes.collect(deployment, base=baseline)
-        self.assertEqual([item['title'] for item in manifest['changes']], ['Prompt wording', 'Treasure fix'])
+            def titles(before, after):
+                baseline = {'day': '2026-12-11', 'frontend': before[0], 'backend': before[1]}
+                deployment = {'frontend': after[0], 'backend': after[1], 'run_id': 3, 'deployed_at': '2026-12-12T13:00:00Z', 'kind': 'full'}
+                with patch.object(notes, 'ROOT', root), patch.object(notes, 'releases', return_value=[]), patch.object(notes, 'pin', side_effect=pins.get):
+                    return [item['title'] for item in notes.collect(deployment, base=baseline)['changes']]
+            self.assertEqual(titles((b, a), (c, c)), ['Prompt wording', 'Treasure fix'])
+            # A rollback one side still ships is not a removal; a rollback on both sides is.
+            self.assertEqual(titles((b, a), (a, b)), [])
+            self.assertEqual(titles((b, a), (a, a)), ['Removed deployed change: Commander tax marks', 'Removed deployed change: Sideboard fix'])
 
     def test_published_headlines_inform_the_next_day(self):
         previous = {'day': '2026-10-01', 'frontend': 'a'*40, 'backend': 'a'*40, 'run_id': 40,
