@@ -15,11 +15,51 @@ import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { NumericPrompt } from './NumericPrompt'
 import { CardNamePrompt } from './CardNamePrompt'
 import { SearchPrompt } from './SearchPrompt'
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 import type { CardView } from '@engine/state/gre-view-types'
 import { promptHeading, promptInstruction } from '@engine/state/gre-prompt-view'
 import styles from './PromptDock.module.css'
+
+/**
+ * Where a decision is drawn. A tray lays its choices out over the table, as card faces where the choices are cards;
+ * a dock stays beside the table because the answer is given on the battlefield itself.
+ */
+export type PromptSurface = 'tray' | 'dock' | 'opening'
+
+export function promptSurface(prompt: PromptView): PromptSurface {
+  switch (prompt.kind) {
+    case 'mulligan':
+      return 'opening'
+    case 'group':
+    case 'selectN':
+    case 'search':
+    case 'order':
+    case 'replacement':
+    case 'castingOptions':
+    case 'optionalAction':
+    case 'numericInput':
+    case 'cardNameInput':
+      return 'tray'
+    default:
+      return 'dock'
+  }
+}
+
+/** The decision's title: a target prompt names its count and source, every other prompt its heading. */
+export function promptTitle(prompt: PromptView): string {
+  if (prompt.kind !== 'targets' || prompt.waiting) {
+    return promptHeading(prompt)
+  }
+  const groups = prompt.targetGroups ?? []
+  const heading =
+    groups.length === 0
+      ? promptHeading(prompt)
+      : groups.length === 1 && groups[0]!.max === 1
+        ? 'Choose a target'
+        : 'Choose targets'
+  return `${heading}${prompt.source ? ` for ${prompt.source.name}` : ''}`
+}
 
 export function PromptDock({
   prompt,
@@ -45,6 +85,8 @@ export function PromptDock({
   const headingId = useId()
   const instructionId = useId()
   const interactionKey = prompt?.interactionKey
+  // Looking at the table sets a tray aside for this decision only; the next decision opens in full.
+  const [asideKey, setAsideKey] = useState<number | null>(null)
 
   useEffect(() => {
     if (interactionKey != null) {
@@ -63,13 +105,10 @@ export function PromptDock({
     const element = target instanceof Element ? target.closest('[data-instance-id]') : null
     onHover?.(cardFor(Number(element?.getAttribute('data-instance-id'))) ?? null)
   }
-  const targetGroups = prompt.kind === 'targets' ? (prompt.targetGroups ?? []) : []
-  const targetHeading =
-    targetGroups.length === 0
-      ? promptHeading(prompt)
-      : targetGroups.length === 1 && targetGroups[0]!.max === 1
-        ? 'Choose a target'
-        : 'Choose targets'
+  const surface = promptSurface(prompt)
+  const aside = surface === 'tray' && asideKey === prompt.interactionKey
+  // Card choices show their faces in a tray; library cards a prompt may show are inspectable only.
+  const faces = surface === 'tray' ? [...cards, ...inspectableCards] : cards
 
   return (
     <section
@@ -79,15 +118,15 @@ export function PromptDock({
       onBlurCapture={() => onHover?.(null)}
       className={styles.promptPanel}
       data-prompt={prompt.kind}
+      data-surface={surface}
+      data-aside={aside || undefined}
       aria-labelledby={headingId}
       aria-describedby={instructionId}
       aria-busy={prompt.waiting}
     >
       <div className={styles.promptHead}>
         <h2 id={headingId} ref={headingRef} tabIndex={-1}>
-          {prompt.kind === 'targets' && !prompt.waiting
-            ? `${targetHeading}${prompt.source ? ` for ${prompt.source.name}` : ''}`
-            : promptHeading(prompt)}
+          {promptTitle(prompt)}
         </h2>
         <p id={instructionId} aria-live="polite">
           {promptInstruction(prompt)}
@@ -95,6 +134,16 @@ export function PromptDock({
         <p className={styles.notice} aria-live="polite">
           {notice}
         </p>
+        {surface === 'tray' && (
+          <button
+            type="button"
+            className={styles.asideToggle}
+            aria-pressed={aside}
+            onClick={() => setAsideKey(aside ? null : prompt.interactionKey)}
+          >
+            {aside ? 'Back to choices' : 'View table'}
+          </button>
+        )}
       </div>
 
       {prompt.kind === 'mulligan' ? (
@@ -154,7 +203,7 @@ export function PromptDock({
       ) : prompt.kind === 'selectN' ? (
         <SelectionPrompt
           view={prompt}
-          cards={cards}
+          cards={faces}
           controls={
             binding?.kind === 'selectN' && binding.view === prompt ? binding.controls : null
           }
@@ -176,18 +225,19 @@ export function PromptDock({
       ) : prompt.kind === 'search' ? (
         <SearchPrompt
           view={prompt}
-          cards={cards}
+          cards={faces}
           controls={binding?.kind === 'search' && binding.view === prompt ? binding.controls : null}
         />
       ) : prompt.kind === 'group' ? (
         <GroupPrompt
           view={prompt}
+          cards={faces}
           controls={binding?.kind === 'group' && binding.view === prompt ? binding.controls : null}
         />
       ) : prompt.kind === 'replacement' ? (
         <ReplacementPrompt
           view={prompt}
-          cards={cards}
+          cards={faces}
           controls={
             binding?.kind === 'replacement' && binding.view === prompt ? binding.controls : null
           }
@@ -210,6 +260,7 @@ export function PromptDock({
       ) : prompt.kind === 'order' ? (
         <OrderPrompt
           view={prompt}
+          cards={faces}
           controls={binding?.kind === 'order' && binding.view === prompt ? binding.controls : null}
         />
       ) : (

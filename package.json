@@ -34,6 +34,7 @@
     "reel": "bun scripts/dev/demo-reel.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --stats-json",
+    "shots": "node scripts/dev/story-shots.mjs",
     "screenshots": "bun x playwright test e2e/product/screenshots.spec.ts",
     "screenshots:desktop": "bun x playwright test --project=chromium e2e/product/screenshots.spec.ts",
     "screenshots:ipad": "bun x playwright test --project=ipad e2e/product/screenshots.spec.ts",

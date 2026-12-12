@@ -33,43 +33,47 @@ export function SearchPrompt({
                   {group.label} · {group.selected} selected · choose up to {group.maxSelect}
                 </small>
               )}
-              {view.searchCandidates
-                .filter(
-                  (candidate) => !view.searchGroups.length || candidate.groupId === group.groupId,
-                )
-                .map((candidate) => {
-                  const card = choiceCard(cards, candidate.instanceId)
-                  const identityId = choiceIdentityId(
-                    view.interactionKey,
-                    `search-${candidate.instanceId}`,
+              <div className={styles.faceRow} data-count={view.searchCandidates.length}>
+                {view.searchCandidates
+                  .filter(
+                    (candidate) => !view.searchGroups.length || candidate.groupId === group.groupId,
                   )
-                  return (
-                    <button
-                      key={candidate.instanceId}
-                      className={cx(
-                        styles.target,
-                        candidate.selected && styles.selected,
-                        !candidate.sought && styles.unavailable,
-                      )}
-                      data-instance-id={candidate.instanceId}
-                      data-grp-id={candidate.grpId || undefined}
-                      data-zone-type={candidate.zoneType || undefined}
-                      aria-pressed={candidate.selected}
-                      {...objectIdentityProps(card, identityId)}
-                      onClick={() => controls?.toggle(candidate.instanceId)}
-                      disabled={!controls || view.waiting || !candidate.sought}
-                    >
-                      <ChoiceLabel
-                        card={card}
-                        identityId={identityId}
-                        selected={candidate.selected}
-                        unavailable={!candidate.sought}
+                  .map((candidate) => {
+                    const card = choiceCard(cards, candidate.instanceId)
+                    const identityId = choiceIdentityId(
+                      view.interactionKey,
+                      `search-${candidate.instanceId}`,
+                    )
+                    return (
+                      <button
+                        key={candidate.instanceId}
+                        className={cx(
+                          styles.target,
+                          card && styles.faceChoice,
+                          candidate.selected && styles.selected,
+                          !candidate.sought && styles.unavailable,
+                        )}
+                        data-instance-id={candidate.instanceId}
+                        data-grp-id={candidate.grpId || undefined}
+                        data-zone-type={candidate.zoneType || undefined}
+                        aria-pressed={candidate.selected}
+                        {...objectIdentityProps(card, identityId)}
+                        onClick={() => controls?.toggle(candidate.instanceId)}
+                        disabled={!controls || view.waiting || !candidate.sought}
                       >
-                        {candidate.name}
-                      </ChoiceLabel>
-                    </button>
-                  )
-                })}
+                        <ChoiceLabel
+                          card={card}
+                          identityId={identityId}
+                          selected={candidate.selected}
+                          unavailable={!candidate.sought}
+                          face
+                        >
+                          {candidate.name}
+                        </ChoiceLabel>
+                      </button>
+                    )
+                  })}
+              </div>
             </div>
           ))}
         </div>

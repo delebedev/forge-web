@@ -13,3 +13,11 @@
   :global([data-board]:not([data-challenge='true'])) .back { width: 34px; height: 48px; margin-left: -13px; }
   :global([data-board]:not([data-challenge='true'])) .back:first-child { margin-left: 0; }
 }
+/* A phone held sideways has little height to give: smaller backs and faces, still countable and inspectable. */
+@media (max-height: 500px) and (min-width: 601px) {
+  .oppHandFan:not(.revealed) { height: 32px; }
+  .back { width: 30px; height: 42px; margin-left: -11px; }
+  .back:first-child { margin-left: 0; }
+  .known { --board-card-w: 46px; width: 46px; }
+  .revealed { top: 26px; }
+}

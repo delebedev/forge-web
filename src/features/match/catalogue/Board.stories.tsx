@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from 'storybook/test'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import { HOLD_MS } from '../board/hold-to-inspect'
 import { BoardStory } from './BoardStory'
 import { crowdedBoard, midgameBoard, type CrowdedVariant } from './fixtures'
 import { denseCreaturesBoard } from './dense-creatures-fixture'
@@ -30,6 +31,49 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+/** What a player could not reach or read in this layout; empty when the board is sound. */
+function layoutProblems(board: HTMLElement): string[] {
+  const box = (element: Element) => element.getBoundingClientRect()
+  const named = (selector: string) =>
+    [...board.querySelectorAll(selector)].map((element) => ({
+      name: element.getAttribute('data-card') ?? selector,
+      box: box(element),
+    }))
+  const problems: string[] = []
+  const hand = named('[data-zone="hand"][data-owner="self"] [data-card]')
+  if (hand.length === 0) {
+    problems.push('no hand')
+  }
+  for (const card of hand) {
+    if (
+      card.box.width < 40 ||
+      card.box.left < -1 ||
+      card.box.right > window.innerWidth + 1 ||
+      card.box.top > window.innerHeight - 24
+    ) {
+      problems.push(`hand card ${card.name} is cut off or too small`)
+    }
+  }
+  const opponentHand = board.querySelector('[data-zone="hand"][data-owner="opponent"]')
+  if (!opponentHand || box(opponentHand).width === 0 || box(opponentHand).bottom < 8) {
+    problems.push("the opponent's hand is not shown")
+  }
+  const plates = [...board.querySelectorAll('[data-player]')].map(box)
+  for (const card of named('[data-zone="battlefield"] [data-card]')) {
+    const covered = plates.some(
+      (plate) =>
+        card.box.left < plate.right - 2 &&
+        card.box.right > plate.left + 2 &&
+        card.box.top < plate.bottom - 2 &&
+        card.box.bottom > plate.top + 2,
+    )
+    if (covered) {
+      problems.push(`a plate covers ${card.name}`)
+    }
+  }
+  return problems
+}
+
 export const Midgame: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -37,6 +81,8 @@ export const Midgame: Story = {
     await expect(canvas.getByRole('group', { name: "Opponent's counters" })).toHaveTextContent(
       'Poison 2',
     )
+    // At every size this story renders in, the hand is on screen and no plate covers a permanent.
+    await waitFor(() => expect(layoutProblems(canvasElement)).toEqual([]))
     const trigger = canvasElement.querySelector<HTMLButtonElement>(
       'button[data-zone="graveyard"][data-owner="self"]',
     )!
@@ -61,9 +107,19 @@ export const Midgame: Story = {
     })
     const card = canvasElement.querySelector<HTMLElement>('[data-card="Questing Beast"]')!
     await userEvent.hover(card)
-    const inspection = within(
-      await screen.findByRole('complementary', { name: 'Questing Beast inspection' }),
-    )
+    const inspected = await screen.findByRole('complementary', {
+      name: 'Questing Beast inspection',
+    })
+    const inspection = within(inspected)
+    // Long-pressing or dragging over the table selects nothing (#290).
+    const unselectable = [
+      card,
+      inspected,
+      canvasElement.querySelector<HTMLElement>('[data-card="Lightning Bolt"]')!,
+      canvas.getByRole('group', { name: 'Your counters' }),
+      canvas.getByRole('navigation', { name: 'Turn phases' }),
+    ].filter((surface) => getComputedStyle(surface).userSelect !== 'none')
+    await expect(unselectable).toEqual([])
     await expect(inspection.getByRole('complementary', { name: 'Card mechanics' })).toBeVisible()
     await userEvent.unhover(card)
     await userEvent.hover(canvasElement.querySelector<HTMLElement>('[data-card="Lightning Bolt"]')!)
@@ -73,12 +129,40 @@ export const Midgame: Story = {
     await userEvent.unhover(
       canvasElement.querySelector<HTMLElement>('[data-card="Lightning Bolt"]')!,
     )
+    // By touch a tap never inspects; holding a card does, and lifting closes it (#291).
+    const finger = { pointerType: 'touch', pointerId: 7, clientX: 40, clientY: 40 }
+    const beastInspection = () =>
+      screen.queryByRole('complementary', { name: 'Questing Beast inspection' })
+    const pressed = fn()
+    card.addEventListener('click', pressed)
+    await fireEvent.pointerDown(card, finger)
+    await fireEvent.pointerUp(card, finger)
+    await fireEvent.mouseOver(card)
+    await fireEvent.click(card)
+    await expect(beastInspection()).not.toBeInTheDocument()
+    await expect(pressed).toHaveBeenCalledTimes(1)
+    await fireEvent.pointerDown(card, finger)
+    await waitFor(() => expect(beastInspection()).toBeVisible())
+    await fireEvent.pointerUp(card, finger)
+    await expect(beastInspection()).not.toBeInTheDocument()
+    // The click a lift produces after an inspection never reaches the card.
+    await fireEvent.click(card)
+    await expect(pressed).toHaveBeenCalledTimes(1)
+    card.removeEventListener('click', pressed)
+    await fireEvent.pointerDown(card, finger)
+    await fireEvent.pointerMove(card, { ...finger, clientX: 80 })
+    await new Promise((resolve) => setTimeout(resolve, HOLD_MS + 100))
+    await expect(beastInspection()).not.toBeInTheDocument()
+    await fireEvent.pointerUp(card, { ...finger, clientX: 80 })
   },
   args: { board: midgameBoard() },
   parameters: {
     modes: {
       phonePortrait: { viewport: { width: 390, height: 844 } },
       phoneLandscape: { viewport: { width: 844, height: 390 } },
+      phoneLandscapeWide: { viewport: { width: 915, height: 412 } },
+      laptop: { viewport: { width: 1280, height: 720 } },
+      tabletPortrait: { viewport: { width: 820, height: 1180 } },
     },
     controls: { disable: true },
     docs: {
@@ -116,15 +200,19 @@ export const Crowded: Story = {
     await expect(hand.length).toBeGreaterThan(0)
     hand[hand.length - 1]!.focus()
     await expect(hand[hand.length - 1]).toHaveFocus()
-    const handBounds = hand[hand.length - 1]!.getBoundingClientRect()
-    await expect(handBounds.left).toBeLessThan(window.innerWidth)
-    await expect(handBounds.right).toBeGreaterThan(0)
+    // A hand larger than the screen shrinks to fit it: no card sits off screen, at desktop or phone width.
+    for (const card of hand) {
+      const bounds = card.getBoundingClientRect()
+      await expect(bounds.left).toBeLessThan(window.innerWidth - 8)
+      await expect(bounds.right).toBeGreaterThan(8)
+    }
     canvas.getByRole('button', { name: 'Board options' }).focus()
   },
   render: (args) => (
     <BoardStory board={crowdedBoard(args.crowdedVariant)} onLegalAction={args.onLegalAction} />
   ),
   parameters: {
+    modes: { phonePortrait: { viewport: { width: 390, height: 844 } } },
     controls: { include: ['crowdedVariant'] },
     docs: {
       description: {

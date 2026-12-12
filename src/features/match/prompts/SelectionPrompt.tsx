@@ -8,6 +8,8 @@ import { ChoiceLabel, choiceCard, choiceIdentityId, objectIdentityProps } from '
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
+const FILTER_FROM = 8
+
 type SelectionPromptProps = {
   view: SelectionPromptView
   controls: SelectionControls | null
@@ -16,8 +18,9 @@ type SelectionPromptProps = {
 
 export function SelectionPrompt(props: SelectionPromptProps) {
   const { view } = props
+  // A handful of choices is read at a glance; the filter earns its place on a long list.
   const filterable =
-    view.selectNCandidates.length > 0 &&
+    view.selectNCandidates.length > FILTER_FROM &&
     view.selectNCandidates.every((candidate) => candidate.staticChoice && candidate.name.trim())
   return filterable ? (
     <StaticSelectionPrompt key={view.interactionKey} {...props} />
@@ -59,19 +62,24 @@ function SelectionContents({
   cards,
   candidates,
 }: SelectionPromptProps & { candidates: SelectionPromptView['selectNCandidates'] }) {
+  const faceFor = (candidate: SelectionPromptView['selectNCandidates'][number]) =>
+    candidate.staticChoice ? undefined : choiceCard(cards, candidate.instanceId)
+  const faces = candidates.length > 0 && candidates.every(faceFor)
+  const nothingChosen = !view.selectNCandidates.some((candidate) => candidate.selected)
   return (
     <>
       <div className={styles.promptBody}>
-        <div className={styles.targetList}>
+        <div
+          className={cx(styles.targetList, faces && styles.faceRow)}
+          data-count={faces ? candidates.length : undefined}
+        >
           {candidates.length === 0 && view.selectNCandidates.length > 0 && (
             <p role="status" className={styles.selectionHint}>
               No matching choices. Clear the filter to see all choices.
             </p>
           )}
           {candidates.map((candidate) => {
-            const card = candidate.staticChoice
-              ? undefined
-              : choiceCard(cards, candidate.instanceId)
+            const card = faceFor(candidate)
             const identityId = choiceIdentityId(
               view.interactionKey,
               `select-${candidate.instanceId}`,
@@ -79,7 +87,11 @@ function SelectionContents({
             return (
               <button
                 key={candidate.instanceId}
-                className={cx(styles.target, candidate.selected && styles.selected)}
+                className={cx(
+                  styles.target,
+                  faces && styles.faceChoice,
+                  candidate.selected && styles.selected,
+                )}
                 data-choice-id={candidate.instanceId}
                 data-instance-id={candidate.staticChoice ? undefined : candidate.instanceId}
                 data-grp-id={candidate.grpId || undefined}
@@ -90,7 +102,12 @@ function SelectionContents({
                 aria-disabled={!controls || view.waiting}
                 disabled={(!controls && !card) || Boolean(controls && view.waiting)}
               >
-                <ChoiceLabel card={card} identityId={identityId} selected={candidate.selected}>
+                <ChoiceLabel
+                  card={card}
+                  identityId={identityId}
+                  selected={candidate.selected}
+                  face={faces}
+                >
                   {candidate.name}
                   {candidate.weight == null ? '' : ` · ${candidate.weight} toward total`}
                 </ChoiceLabel>
@@ -105,7 +122,10 @@ function SelectionContents({
           disabled={!controls || !view.canSubmit || view.waiting}
           onClick={() => void controls?.submit()}
         >
-          Submit selection
+          {/* An optional choice answered empty declines it; say so on the button (fw #179). */}
+          {view.minSelect === 0 && view.canSubmit && nothingChosen
+            ? 'Choose none'
+            : 'Submit selection'}
         </button>
         {view.automaticAction && (
           <button

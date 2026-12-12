@@ -18,10 +18,32 @@
 .targets span { color: var(--muted); }
 .resolvesNext .entry { border-bottom-color: var(--accent-border); }
 .compact { color: inherit; }
-:global([data-board][data-decision]) .topCard { display: none; }
-:global([data-board][data-decision]) .sourceCard { display: block; }
+:global([data-board][data-decision-surface='dock']) .topCard { display: none; }
+:global([data-board][data-decision-surface='dock']) .sourceCard { display: block; }
 @keyframes stack-in { from { opacity: .4; translate: 8px 0; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .stackPanel { animation: none; } }
 
 .resolvesNext .entryTitle img { display: none; }
-:global([data-board][data-decision]) .resolvesNext .entryTitle img { display: block; }
+:global([data-board][data-decision-surface='dock']) .resolvesNext .entryTitle img { display: block; }
+
+/* Phone strip (the board places it): one row, the label folded into the order numbers, entries side by side. */
+@media (max-width: 600px) {
+  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .stackPanel { height: 100%; padding: 0; overflow: hidden; }
+  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .stackLabel { display: none; }
+  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .stackCards {
+    display: flex; gap: 18px; height: 100%; padding: 0; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory;
+  }
+  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .stackSlot { flex: none; max-width: 78%; align-items: center; grid-template-columns: 14px minmax(0, 1fr); scroll-snap-align: start; }
+  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .order { padding: 0; }
+  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .entry { padding: 0; border: 0; }
+  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .entryHead { margin-bottom: 2px; }
+  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) :is(.topCard, .ability, .targets) { display: none; }
+  /* In the decision sheet the stack is context for the ask: its entries, without the heading, and never squeezed. */
+  :global([data-board]:not([data-challenge='true'])[data-decision-surface='dock']) .stackLabel { display: none; }
+  :global([data-board]:not([data-challenge='true'])[data-decision-surface='dock']) .stackPanel { flex: 0 0 auto; max-height: 64px; overflow-y: auto; }
+  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .entryTitle strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+/* A phone held sideways has a short rail: a docked decision takes it, and the stack keeps only its entries. */
+@media (max-height: 500px) and (min-width: 601px) {
+  :global([data-board][data-decision-surface='dock']) .stackLabel { display: none; }
+}

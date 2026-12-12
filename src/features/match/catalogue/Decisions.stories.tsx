@@ -337,6 +337,13 @@ export const Scry: Story = {
     await waitFor(() => expect(screen.queryByRole('complementary', inspection)).toBeNull())
     within(row).getAllByRole('button')[0]!.focus()
     await expect(await screen.findByRole('complementary', inspection)).toBeInTheDocument()
+    // The tray lowers to its heading so the table can be read, and comes back.
+    await userEvent.click(within(prompt).getByRole('button', { name: 'View table' }))
+    await waitFor(() => expect(prompt).toHaveAttribute('data-aside', 'true'))
+    await waitFor(() => expect(row).not.toBeVisible())
+    await userEvent.click(await within(prompt).findByRole('button', { name: 'Back to choices' }))
+    await waitFor(() => expect(prompt).not.toHaveAttribute('data-aside'))
+    await waitFor(() => expect(row).toBeVisible())
   },
   args: { case: 'scry' },
   parameters: {
@@ -352,7 +359,30 @@ export const Scry: Story = {
 
 export const Replacement: Story = {
   args: { case: 'replacement' },
+  play: async ({ canvasElement }) => {
+    // At every size this story renders in, the tray keeps each of its buttons on screen.
+    const prompt = canvasElement.querySelector<HTMLElement>('[data-prompt]')!
+    const offScreen = () =>
+      within(prompt)
+        .getAllByRole('button')
+        .filter((button) => {
+          const box = button.getBoundingClientRect()
+          return (
+            box.top < 0 ||
+            box.left < 0 ||
+            box.bottom > window.innerHeight ||
+            box.right > window.innerWidth
+          )
+        })
+        .map((button) => button.textContent)
+    await expect(within(prompt).getAllByRole('button').length).toBeGreaterThan(2)
+    await waitFor(() => expect(offScreen()).toEqual([]))
+  },
   parameters: {
+    modes: {
+      phonePortrait: { viewport: { width: 390, height: 844 } },
+      phoneLandscape: { viewport: { width: 844, height: 390 } },
+    },
     controls: { disable: true },
     docs: {
       description: {
@@ -371,8 +401,13 @@ export const PayForX: Story = {
       const prompt = within(
         canvasElement.querySelector<HTMLElement>('[data-prompt="numericInput"]')!,
       )
+      // Reading the table stays possible while an answer is on its way; answering does not.
+      const viewTable = prompt.getByRole('button', { name: 'View table' })
+      await expect(viewTable).toBeEnabled()
       for (const button of prompt.getAllByRole('button')) {
-        await expect(button).toBeDisabled()
+        if (button !== viewTable) {
+          await expect(button).toBeDisabled()
+        }
       }
     } else {
       await expect(canvas.getByRole('button', { name: 'Decrease X' }))[

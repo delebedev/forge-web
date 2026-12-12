@@ -1,15 +1,23 @@
 .phaseRail {
-  position: absolute; bottom: calc(var(--hand-ideal-w) * 1.12 + 30px); left: 50%;
-  transform: translateX(-50%); z-index: 160; display: flex; align-items: center; gap: 3px;
-  max-width: calc(100% - 440px); white-space: nowrap; font: 11px var(--public-body);
+  position: absolute; bottom: calc(var(--hand-ideal-w) * 1.12 + 30px); left: calc(var(--rail-left, 0px) + (100% - var(--rail-left, 0px) - var(--rail-right, 0px)) / 2);
+  transform: translateX(-50%); z-index: 160; display: flex; align-items: center; gap: 0;
+  max-width: calc(100% - var(--rail-left, 0px) - var(--rail-right, 0px)); white-space: nowrap; font: 11.5px var(--public-body);
 }
+/* Whose turn the track describes, stated at its head. The match status region carries the same words for assistive tech. */
+.phaseRail[data-taking='true']::before { content: 'Opponent’s turn' / ''; margin-right: 14px; color: var(--muted); font-weight: 600; letter-spacing: .01em; }
+.phaseRail[data-taking='true'][data-seat='self']::before { content: 'Your turn' / ''; color: var(--accent); }
+.phaseRail[data-taking='true'][data-spectating='true']::before { content: 'Far side' / ''; }
+.phaseRail[data-taking='true'][data-spectating='true'][data-seat='self']::before { content: 'Near side' / ''; }
 .phase { position: relative; }
-.phase summary, .readOnly { position: relative; display: block; padding: 9px 10px; border-bottom: 1px solid transparent; color: var(--muted); }
+/* A track: phases already played keep a filled rule, the current one a marker. */
+.phase summary, .readOnly { position: relative; display: block; padding: 9px 12px 11px; border-bottom: 2px solid #efeee81f; color: var(--muted); }
 .phase summary { cursor: pointer; list-style: none; }
 .phase summary::-webkit-details-marker { display: none; }
 .phase summary:hover, .phase[open] summary { color: var(--ink); background: #efeee808; }
-.phaseRail .active { color: var(--ink); border-bottom-color: var(--accent); }
-.stop::after { content: ''; position: absolute; bottom: 3px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+.phaseRail [data-state='past'] { border-bottom-color: #eb947c59; }
+.phaseRail .active { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+.phaseRail .active::before { content: ''; position: absolute; bottom: -5px; left: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.stop::after { content: ''; position: absolute; top: 3px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
 .stopMenu { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: 300px; padding: 16px; border: 1px solid #efeee830; border-radius: 6px; background: var(--public-bg); box-shadow: 0 8px 30px #0008; color: var(--ink); }
 .stopMenu strong { font-size: 13px; }
 .hint { display: block; margin: 6px 0 14px; color: var(--muted); }
@@ -27,4 +35,8 @@
   :global([data-board]:not([data-challenge='true'])) .phase { position: static; }
   :global([data-board]:not([data-challenge='true'])) .phase summary, :global([data-board]:not([data-challenge='true'])) .readOnly { padding: 9px 6px; }
   :global([data-board]:not([data-challenge='true'])) .stopMenu { width: min(300px, calc(100vw - 16px)); box-sizing: border-box; }
+}
+/* On a phone held sideways the track sits just over the hand's edge. */
+@media (max-height: 500px) and (min-width: 601px) {
+  .phaseRail { bottom: 58px; }
 }

@@ -102,7 +102,9 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
             ? outerPrompt === SELECT_ZONES_TO_SEARCH_PROMPT
               ? 'Choose zones to search'
               : 'Choose zones'
-            : `${isCost ? 'PayCostsReq' : 'SelectNReq'} (${selected.size}/${maxSel || minSel} selected)`,
+            : !isCost && req.context === SelectionContext.Discard
+              ? discardHeading(minSel, maxSel)
+              : `${isCost ? 'PayCostsReq' : 'SelectNReq'} (${selected.size}/${maxSel || minSel} selected)`,
         minSelect: minSel,
         maxSelect: maxSel,
         canSubmit: valid(),
@@ -282,6 +284,14 @@ function selectionFacts(count: number, total: number, bounds: SelectionBounds) {
       (bounds.weightMin == null || total >= bounds.weightMin) &&
       (bounds.weightMax == null || total <= bounds.weightMax),
   }
+}
+
+/** What a discard asks for, in the words a card would use. */
+function discardHeading(min: number, max: number): string {
+  if (max <= 1) {
+    return min === 0 ? 'Discard up to one card' : 'Discard a card'
+  }
+  return min === max ? `Discard ${max} cards` : `Discard up to ${max} cards`
 }
 
 export function selectionInstruction(

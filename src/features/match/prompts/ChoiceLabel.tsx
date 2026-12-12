@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { CardView } from '@engine/state/gre-view-types'
 import { GameObjectType } from '@engine/generated/gre'
 import { artCropUrl } from '@shared/cards/scryfall'
+import { ComposedCardBody, cardBodyFromView } from '@shared/cards/ComposedCardBody'
 import styles from './PromptDock.module.css'
 
 /** Names what kind of object a choice is when it is not a plain card. */
@@ -70,12 +71,25 @@ export function ObjectIdentity({
   ) : null
 }
 
+/**
+ * The printed face of a card choice, for a tray. Decorative: the control keeps its text label as its
+ * accessible name, so a choice reads the same with or without its face.
+ */
+export function ChoiceFace({ card }: { card: CardView }) {
+  return (
+    <span className={styles.choiceFace} aria-hidden="true">
+      <ComposedCardBody card={cardBodyFromView(card)} decorativeArt />
+    </span>
+  )
+}
+
 export function ChoiceLabel({
   children,
   card,
   identityId,
   selected = false,
   unavailable = false,
+  face = false,
 }: {
   children: ReactNode
   card?: CardView
@@ -83,11 +97,17 @@ export function ChoiceLabel({
   identityId?: string
   selected?: boolean
   unavailable?: boolean
+  /** Shows the card's printed face instead of its art thumbnail. */
+  face?: boolean
 }) {
   return (
     <>
-      {card?.imageUrl && (
-        <img className={styles.choiceArt} src={artCropUrl(card.imageUrl)} alt="" />
+      {card && face ? (
+        <ChoiceFace card={card} />
+      ) : (
+        card?.imageUrl && (
+          <img className={styles.choiceArt} src={artCropUrl(card.imageUrl)} alt="" />
+        )
       )}
       <span>{children}</span>
       {identityId && <ObjectIdentity card={card} id={identityId} described />}

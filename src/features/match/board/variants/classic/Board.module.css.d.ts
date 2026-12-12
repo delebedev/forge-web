@@ -12,6 +12,7 @@ declare const styles: {
   readonly "commanderTax": string
   readonly "connectionChip": string
   readonly "decisionColumn": string
+  readonly "decisionTray": string
   readonly "dividerLine": string
   readonly "dragGhost": string
   readonly "dragging": string
@@ -26,6 +27,7 @@ declare const styles: {
   readonly "landGroup": string
   readonly "landLane": string
   readonly "lane": string
+  readonly "laneCanvas": string
   readonly "leaveMatch": string
   readonly "lifeDelta": string
   readonly "lifeReading": string

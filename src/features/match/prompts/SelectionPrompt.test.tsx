@@ -170,7 +170,7 @@ test('static choices do not inspect an unrelated card with the same numeric id',
   expect(html).not.toContain('<img')
 })
 
-test('only nonempty all-static named lists offer a filter without changing selection constraints', () => {
+test('only long all-static named lists offer a filter without changing selection constraints', () => {
   const candidate = {
     interactionKey: 31,
     instanceId: 17,
@@ -198,18 +198,24 @@ test('only nonempty all-static named lists offer a filter without changing selec
         controls={bound}
       />,
     )
+  // A filter pays for itself only once the list is longer than a glance (more than eight).
+  const long = Array.from({ length: 9 }, (_, index) => ({
+    ...candidate,
+    instanceId: 17 + index,
+    name: `Elf ${index}`,
+  }))
+  expect(render(long)).toContain('Filter choices')
+  expect(render(long.slice(0, 8))).not.toContain('Filter choices')
   const html = render()
-  expect(html).toContain('Filter choices')
   expect(html).toContain('data-choice-id="17"')
   expect(html).toContain('aria-pressed="true"')
   expect(html).toContain('Elf · 2 toward total')
   expect(html).toContain('disabled="">Submit selection')
   expect(render([])).not.toContain('Filter choices')
-  expect(render([{ ...candidate, staticChoice: false }])).not.toContain('Filter choices')
-  expect(render([candidate, { ...candidate, instanceId: 18, staticChoice: false }])).not.toContain(
+  expect(render([...long, { ...candidate, instanceId: 99, staticChoice: false }])).not.toContain(
     'Filter choices',
   )
-  expect(render([{ ...candidate, name: ' ' }])).not.toContain('Filter choices')
+  expect(render([...long.slice(1), { ...candidate, name: ' ' }])).not.toContain('Filter choices')
   expect(render([candidate], true)).toContain('disabled="">Submit selection')
 })
 
@@ -263,4 +269,68 @@ test('read-only card rows remain focusable with no executable handler', () => {
   expect(row.props.onClick).toBeUndefined()
   expect(rows.at(-1)!.props.disabled).toBe(true)
   expect(h.sent).toEqual([])
+})
+
+test('two triggers from one permanent are two choices that read differently (#224)', () => {
+  const trigger = {
+    interactionKey: 70,
+    grpId: 900,
+    zoneType: 27,
+    selected: false,
+    staticChoice: false,
+  }
+  const html = renderToStaticMarkup(
+    <SelectionPrompt
+      cards={[]}
+      view={{
+        interactionKey: 70,
+        kind: 'selectN',
+        message: 'Order your triggered abilities',
+        canSubmit: false,
+        selectNCandidates: [
+          { ...trigger, instanceId: 320, name: 'Hero of Bladehold — Battle cry' },
+          {
+            ...trigger,
+            instanceId: 321,
+            name: 'Hero of Bladehold — Whenever this creature attacks, create two 1/1 Soldier tokens.',
+          },
+        ],
+      }}
+      controls={controls}
+    />,
+  )
+
+  expect(html).toMatch(/data-choice-id="320"[^>]*>[\s\S]*?Battle cry/)
+  expect(html).toMatch(/data-choice-id="321"[^>]*>[\s\S]*?create two 1\/1 Soldier tokens/)
+})
+
+test('the submit button reads Choose none only for an allowed empty answer (#179)', () => {
+  const candidate = {
+    interactionKey: 80,
+    instanceId: 400,
+    grpId: 0,
+    zoneType: 0,
+    name: 'White',
+    staticChoice: true,
+  }
+  const submitLabel = (minSelect: number, selected: boolean) =>
+    renderToStaticMarkup(
+      <SelectionPrompt
+        cards={[]}
+        view={{
+          interactionKey: 80,
+          kind: 'selectN',
+          message: 'Choose options',
+          canSubmit: true,
+          minSelect,
+          selectNCandidates: [{ ...candidate, selected }],
+        }}
+        controls={controls}
+      />,
+    )
+
+  expect(submitLabel(0, false)).toContain('>Choose none</button>')
+  expect(submitLabel(0, true)).toContain('>Submit selection</button>')
+  expect(submitLabel(1, true)).toContain('>Submit selection</button>')
+  expect(submitLabel(1, true)).not.toContain('Choose none')
 })

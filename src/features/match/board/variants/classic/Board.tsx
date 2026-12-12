@@ -18,9 +18,12 @@ import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { cx } from '@shared/react/cx'
 import { discordLinkProps } from '@shared/community'
 import { BoardConnectionDetails } from '@features/match/board/BoardConnectionDetails'
-import { PromptDock } from '../../../prompts/PromptDock'
+import { PromptDock, promptSurface, promptTitle } from '../../../prompts/PromptDock'
+import { actionCostSuffix } from '../../action-label'
+import { useHoldToInspect } from '../../hold-to-inspect'
 import { ActionButton } from '../../ActionButton'
 import { ArrowLayer } from '../../ArrowLayer'
+import { BattlefieldCanvas, type BattlefieldCanvasHandle } from './BattlefieldCanvas'
 import { BoardSettings, useBoardView } from '../../BoardSettings'
 import { GameLogDrawer } from '../../GameLogDrawer'
 import {
@@ -136,7 +139,7 @@ export function Board({
   onLegalAction,
   promptBinding,
   hoveredCard,
-  onHover,
+  onHover: onHoverCard,
   zoneViewer,
   onOpenZone,
   onCloseZone,
@@ -151,13 +154,50 @@ export function Board({
   outcomeExtra,
   bugReport,
 }: BoardProps) {
+  const { onHover, handlers: holdToInspect } = useHoldToInspect(onHoverCard)
   const [gameLogOpen, setGameLogOpen] = useState(false)
   const showPrompt = Boolean((inputEnabled || replay) && board.prompt)
+  const surface = showPrompt && board.prompt ? promptSurface(board.prompt) : undefined
+  // A docked decision is answered on the battlefield, so the table's midline states what is asked.
+  const call = surface === 'dock' && board.prompt ? promptTitle(board.prompt) : undefined
   const outcome = board.outcome
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
   const [actionCard, setActionCard] = useState<CardView | null>(null)
+  const view = useBoardView()
   const motionRootRef = useRef<HTMLElement>(null)
   const previousSelection = useRef(new Set<number>())
+  const canvasRef = useRef<BattlefieldCanvasHandle>(null)
+  // Two overlays have no fixed size, and the battlefield keeps clear of both by measuring them: the phone's
+  // decision sheet over the lower table, and the far plate an upright tablet floats over the upper corner.
+  const decisionColumnRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const column = decisionColumnRef.current
+    const root = motionRootRef.current
+    const farPlate = root?.querySelector<HTMLElement>('[data-player="opponent"]')
+    if (!column || !root || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    const measure = () => {
+      root.style.setProperty('--decision-column-h', `${column.offsetHeight}px`)
+      if (farPlate) {
+        const bottom = farPlate.getBoundingClientRect().bottom - root.getBoundingClientRect().top
+        root.style.setProperty('--far-plate-bottom', `${Math.round(bottom)}px`)
+      }
+    }
+    // The plate grows with the panel-size setting through `scale`, which no observer reports: measure on it too.
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(column)
+    if (farPlate) {
+      observer.observe(farPlate)
+    }
+    return () => observer.disconnect()
+  }, [view.playerPanelScale])
+  const revealCard = (card: Element) => {
+    if (!canvasRef.current?.reveal(card)) {
+      card.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+  }
   const visibleStack = visibleStackOf(board)
   const attachments = attachmentsOf([...board.battlefield, ...board.opponentBattlefield])
   const attachedIds = new Set([...attachments.values()].flat().map((card) => card.instanceId))
@@ -220,7 +260,6 @@ export function Board({
     ],
     !interactive,
   )
-  const view = useBoardView()
   const yourTurn = board.activeSeatId === board.viewerSeatId
   const nonHandEntries = nonHandActionEntries(board)
   const visibleCardIds = new Set(
@@ -353,11 +392,32 @@ export function Board({
     const card = motionRootRef.current?.querySelector<HTMLElement>(
       `[data-zone="battlefield"] [data-instance-id="${added}"]`,
     )
+    if (card && canvasRef.current?.reveal(card)) {
+      return
+    }
     const lane = card?.closest<HTMLElement>(`.${styles.lane}`)
     if (lane && !lane.classList.contains(styles.landLane)) {
       card?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }
   }, [board.prompt])
+
+  const promptDock = board.prompt && (
+    <PromptDock
+      prompt={board.prompt}
+      binding={promptBinding}
+      cards={[
+        ...board.battlefield,
+        ...board.opponentBattlefield,
+        ...board.hand,
+        ...board.stack,
+        ...board.graveyard,
+        ...board.exile,
+      ]}
+      inspectableCards={board.inspectableCards}
+      onHover={onHover}
+      notice={inputEnabled ? board.actionNotice : null}
+    />
+  )
 
   return (
     <section
@@ -366,6 +426,7 @@ export function Board({
       data-replay={replay}
       data-commander-game={board.commanderGame || undefined}
       data-decision={showPrompt ? board.prompt?.kind : undefined}
+      data-decision-surface={surface}
       data-has-stack={!view.hideStack && board.stack.length > 0}
       data-has-combat={combat.length > 0}
       data-has-priority={inputEnabled && board.canPass}
@@ -378,6 +439,7 @@ export function Board({
           '--board-player-panel-scale': view.playerPanelScale,
         } as CSSProperties
       }
+      {...holdToInspect}
       aria-label="Battlefield"
       data-board="true"
       data-card-art={view.hideCardArt ? 'off' : 'on'}
@@ -549,6 +611,7 @@ export function Board({
         stepName={board.stepName}
         stops={stops}
         interactive={inputEnabled}
+        spectating={!interactive}
         onToggleStop={onToggleStop}
       />
       <PlayerPlate
@@ -688,7 +751,7 @@ export function Board({
                 disabled={board.gameOver}
               >
                 {action.label}
-                {action.manaCost && <span> · {action.manaCost}</span>}
+                {actionCostSuffix(action) && <span> · {actionCostSuffix(action)}</span>}
               </button>
             ))}
         </div>
@@ -711,126 +774,131 @@ export function Board({
         aria-label="Battlefield lanes"
         ref={dropZoneRef}
       >
-        <section
-          className={cx(styles.lane, styles.landLane, styles.opponentLands)}
-          aria-label="Opponent lands"
-          data-zone="battlefield"
-          data-owner="opponent"
+        <BattlefieldCanvas
+          ref={canvasRef}
+          allowed={!context?.turns}
+          columns={Math.max(selfCreatures.length, opponentCreatures.length)}
         >
-          <div
-            className={cx(styles.landGroup, opponentLands.length > 3 && styles.supportCompact)}
-            style={supportGroupStyle(opponentLands.length, 32)}
-            data-piles={opponentLands.length}
+          <section
+            className={cx(styles.lane, styles.landLane, styles.opponentLands)}
+            aria-label="Opponent lands"
+            data-zone="battlefield"
+            data-owner="opponent"
           >
-            {opponentLands.map((pile) => (
+            <div
+              className={cx(styles.landGroup, opponentLands.length > 3 && styles.supportCompact)}
+              style={supportGroupStyle(opponentLands.length, 32)}
+              data-piles={opponentLands.length}
+            >
+              {opponentLands.map((pile) => (
+                <Fragment key={pile.card.instanceId}>
+                  {renderPermanent(pile.card, pile.members.length)}
+                </Fragment>
+              ))}
+            </div>
+            <div
+              role="group"
+              className={cx(
+                styles.permanentGroup,
+                opponentPermanents.length > 3 && styles.supportCompact,
+              )}
+              style={supportGroupStyle(opponentPermanents.length, 28)}
+              data-piles={opponentPermanents.length}
+              aria-label="Opponent other permanents"
+            >
+              {opponentPermanents.map((pile) => (
+                <Fragment key={pile.card.instanceId}>
+                  {renderPermanent(pile.card, pile.members.length)}
+                </Fragment>
+              ))}
+            </div>
+          </section>
+
+          <section
+            className={cx(styles.lane, styles.opponentCreatures)}
+            style={creatureLaneStyle(opponentCreatures.length)}
+            aria-label="Opponent creatures"
+            onFocus={(event) => {
+              if (event.target !== event.currentTarget) {
+                revealCard(event.target)
+              }
+            }}
+            tabIndex={opponentCreatures.length > 0 ? 0 : undefined}
+            data-zone="battlefield"
+            data-owner="opponent"
+          >
+            {opponentCreatures.map((pile) => (
               <Fragment key={pile.card.instanceId}>
                 {renderPermanent(pile.card, pile.members.length)}
               </Fragment>
             ))}
+          </section>
+
+          {/* The midline separates the two sides and, for a docked decision, states the ask. */}
+          <div className={styles.phaseDivider} data-call={call}>
+            <div className={styles.dividerLine} />
+            <div className={styles.phaseOrb} aria-hidden="true">
+              <strong data-phase={`${board.phaseName} ${board.stepName}`}>
+                {board.phaseName} {board.stepName}
+              </strong>
+            </div>
           </div>
-          <div
-            role="group"
-            className={cx(
-              styles.permanentGroup,
-              opponentPermanents.length > 3 && styles.supportCompact,
-            )}
-            style={supportGroupStyle(opponentPermanents.length, 28)}
-            data-piles={opponentPermanents.length}
-            aria-label="Opponent other permanents"
+
+          <section
+            className={styles.lane}
+            style={creatureLaneStyle(selfCreatures.length)}
+            aria-label="Your creatures"
+            onFocus={(event) => {
+              if (event.target !== event.currentTarget) {
+                revealCard(event.target)
+              }
+            }}
+            tabIndex={selfCreatures.length > 0 ? 0 : undefined}
+            data-zone="battlefield"
+            data-owner="self"
           >
-            {opponentPermanents.map((pile) => (
+            {selfCreatures.map((pile) => (
               <Fragment key={pile.card.instanceId}>
                 {renderPermanent(pile.card, pile.members.length)}
               </Fragment>
             ))}
-          </div>
-        </section>
+          </section>
 
-        <section
-          className={cx(styles.lane, styles.opponentCreatures)}
-          style={creatureLaneStyle(opponentCreatures.length)}
-          aria-label="Opponent creatures"
-          onFocus={(event) => {
-            if (event.target !== event.currentTarget) {
-              event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-            }
-          }}
-          tabIndex={opponentCreatures.length > 0 ? 0 : undefined}
-          data-zone="battlefield"
-          data-owner="opponent"
-        >
-          {opponentCreatures.map((pile) => (
-            <Fragment key={pile.card.instanceId}>
-              {renderPermanent(pile.card, pile.members.length)}
-            </Fragment>
-          ))}
-        </section>
-
-        {/* The midline is now only a midline — the phase strip moved to the
-            top bar so it stops cutting the battlefield in half. */}
-        <div className={styles.phaseDivider}>
-          <div className={styles.dividerLine} />
-          <div className={styles.phaseOrb} aria-hidden="true">
-            <strong data-phase={`${board.phaseName} ${board.stepName}`}>
-              {board.phaseName} {board.stepName}
-            </strong>
-          </div>
-        </div>
-
-        <section
-          className={styles.lane}
-          style={creatureLaneStyle(selfCreatures.length)}
-          aria-label="Your creatures"
-          onFocus={(event) => {
-            if (event.target !== event.currentTarget) {
-              event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-            }
-          }}
-          tabIndex={selfCreatures.length > 0 ? 0 : undefined}
-          data-zone="battlefield"
-          data-owner="self"
-        >
-          {selfCreatures.map((pile) => (
-            <Fragment key={pile.card.instanceId}>
-              {renderPermanent(pile.card, pile.members.length)}
-            </Fragment>
-          ))}
-        </section>
-
-        <section
-          className={cx(styles.lane, styles.landLane)}
-          aria-label="Your lands"
-          data-zone="battlefield"
-          data-owner="self"
-        >
-          <div
-            className={cx(styles.landGroup, selfLands.length > 3 && styles.supportCompact)}
-            style={supportGroupStyle(selfLands.length, 32)}
-            data-piles={selfLands.length}
+          <section
+            className={cx(styles.lane, styles.landLane)}
+            aria-label="Your lands"
+            data-zone="battlefield"
+            data-owner="self"
           >
-            {selfLands.map((pile) => (
-              <Fragment key={pile.card.instanceId}>
-                {renderPermanent(pile.card, pile.members.length)}
-              </Fragment>
-            ))}
-          </div>
-          <div
-            role="group"
-            className={cx(
-              styles.permanentGroup,
-              selfPermanents.length > 3 && styles.supportCompact,
-            )}
-            style={supportGroupStyle(selfPermanents.length, 28)}
-            data-piles={selfPermanents.length}
-            aria-label="Your other permanents"
-          >
-            {selfPermanents.map((pile) => (
-              <Fragment key={pile.card.instanceId}>
-                {renderPermanent(pile.card, pile.members.length)}
-              </Fragment>
-            ))}
-          </div>
-        </section>
+            <div
+              className={cx(styles.landGroup, selfLands.length > 3 && styles.supportCompact)}
+              style={supportGroupStyle(selfLands.length, 32)}
+              data-piles={selfLands.length}
+            >
+              {selfLands.map((pile) => (
+                <Fragment key={pile.card.instanceId}>
+                  {renderPermanent(pile.card, pile.members.length)}
+                </Fragment>
+              ))}
+            </div>
+            <div
+              role="group"
+              className={cx(
+                styles.permanentGroup,
+                selfPermanents.length > 3 && styles.supportCompact,
+              )}
+              style={supportGroupStyle(selfPermanents.length, 28)}
+              data-piles={selfPermanents.length}
+              aria-label="Your other permanents"
+            >
+              {selfPermanents.map((pile) => (
+                <Fragment key={pile.card.instanceId}>
+                  {renderPermanent(pile.card, pile.members.length)}
+                </Fragment>
+              ))}
+            </div>
+          </section>
+        </BattlefieldCanvas>
       </section>
 
       <div className={styles.handShelf}>
@@ -885,7 +953,7 @@ export function Board({
 
       <ArrowLayer arrows={arrows} />
 
-      <div className={styles.decisionColumn}>
+      <div className={styles.decisionColumn} ref={decisionColumnRef}>
         <CombatSummary groups={combat} />
         {!view.hideStack && (
           <StackPanel
@@ -899,24 +967,13 @@ export function Board({
             targetsFor={(instanceId) => stackTargets.get(instanceId)}
           />
         )}
-        {showPrompt && board.prompt && (
-          <PromptDock
-            prompt={board.prompt}
-            binding={promptBinding}
-            cards={[
-              ...board.battlefield,
-              ...board.opponentBattlefield,
-              ...board.hand,
-              ...board.stack,
-              ...board.graveyard,
-              ...board.exile,
-            ]}
-            inspectableCards={board.inspectableCards}
-            onHover={onHover}
-            notice={inputEnabled ? board.actionNotice : null}
-          />
-        )}
+        {showPrompt && board.prompt && surface !== 'tray' && promptDock}
       </div>
+
+      {/* A tray lies over the table, clear of the stack, so its choices can be card faces. */}
+      {showPrompt && board.prompt && surface === 'tray' && (
+        <div className={styles.decisionTray}>{promptDock}</div>
+      )}
 
       <CardPreview card={hoveredCard} hideCardArt={view.hideCardArt} replay={replay} />
       {interactive && !board.gameOver && !board.prompt && (
@@ -997,7 +1054,7 @@ export function CardActionChooser({
             onClick={() => onAction(action)}
           >
             {action.label}
-            {action.manaCost && <span> · {action.manaCost}</span>}
+            {actionCostSuffix(action) && <span> · {actionCostSuffix(action)}</span>}
           </button>
         ))}
       </div>

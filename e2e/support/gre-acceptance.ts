@@ -657,6 +657,9 @@ function promptType(value: unknown): string {
   return String(value)
 }
 
+// A selection's submit button; an optional one answered empty reads "Choose none".
+const SUBMIT_SELECTION = /^(?:Submit (?:selection|cost)|Choose none)$/
+
 // Player-facing prompt headings (mirror of PromptDock KIND_HEADINGS). The UI no
 // longer shows raw request codes, so match scenarios against the humanised text.
 const PROMPT_HEADINGS: Record<string, string | RegExp> = {
@@ -826,7 +829,7 @@ async function staticChoice(page: Page, spec: { id: number }): Promise<void> {
   const choice = page.locator(`[data-prompt] [data-choice-id="${spec.id}"]`)
   await expect(choice).toBeVisible({ timeout: 20_000 })
   await choice.click()
-  const submit = page.getByRole('button', { name: /Submit (selection|cost)/ })
+  const submit = page.getByRole('button', { name: SUBMIT_SELECTION })
   await expect(submit).toBeEnabled({ timeout: 5_000 })
   await submit.click()
   settledStaticChoice.set(page, true)
@@ -1101,7 +1104,7 @@ async function submitSelectN(page: Page, cards: string[]): Promise<void> {
     await expect(locator).toBeVisible({ timeout: 20_000 })
     await locator.click()
   }
-  const submit = page.getByRole('button', { name: /Submit (selection|cost)/ })
+  const submit = page.getByRole('button', { name: SUBMIT_SELECTION })
   await expect(submit).toBeEnabled({ timeout: 20_000 })
   await submit.click()
 }

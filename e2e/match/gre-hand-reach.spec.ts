@@ -17,6 +17,15 @@ for (const size of [7, 20, 62]) {
     await startScenario(page, `hand-reach-${size}`, 42)
     const hand = page.locator('[data-zone="hand"][data-owner="self"] [data-card]')
     await expect(hand).toHaveCount(size)
+    // A hand of any size stands on the screen: no card sinks more than half its height under the lower edge.
+    const sunk = await hand.evaluateAll(
+      (cards) =>
+        cards.filter((card) => {
+          const box = card.getBoundingClientRect()
+          return box.top + box.height / 2 > window.innerHeight
+        }).length,
+    )
+    expect(sunk).toBe(0)
     const ornithopter = hand.last()
     await expect(ornithopter).toHaveAttribute('data-card', 'Ornithopter')
     readyForVideo.add(page)

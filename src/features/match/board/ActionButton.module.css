@@ -1,20 +1,31 @@
-.actionDock { position: absolute; right: 24px; bottom: 24px; z-index: 150; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 210px; pointer-events: auto; }
-.actionDock button { border-radius: 3px; border: 0; font: 500 13px var(--public-body); cursor: pointer; transition: background 120ms; }
+.actionDock { position: absolute; right: 24px; bottom: 24px; z-index: 150; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 232px; pointer-events: auto; }
+.actionDock button { border: 0; border-radius: 4px; font: 500 13px var(--public-body); cursor: pointer; transition: background 120ms, border-color 120ms, color 120ms, translate 80ms; }
 .actionDock button:disabled { opacity: .35; cursor: default; }
-.primary { grid-column: 1 / -1; min-height: 48px; padding: 0 20px; background: var(--accent); color: var(--public-bg); }
+/* The one control a turn is built from: large, warm, and the only filled shape on the table. */
+.primary { grid-column: 1 / -1; min-height: 58px; padding: 0 20px; background: var(--accent); color: var(--public-bg); font-size: 17px !important; font-weight: 600 !important; letter-spacing: -.012em; box-shadow: inset 0 1px 0 #ffffff4d, inset 0 -2px 0 #0000001f, 0 12px 26px #0000005c; }
 .primary:not(:disabled):hover { background: var(--accent-hover); }
-.skip { min-height: 34px; padding: 0 8px; background: transparent; color: var(--muted); }
-.skip:not(:disabled):hover { background: #efeee80c; color: var(--ink); }
-.control { grid-column: 1 / -1; padding: 8px; background: transparent; color: var(--muted); font-size: 11px !important; }
+.primary:not(:disabled):active { translate: 0 1px; box-shadow: inset 0 1px 0 #ffffff33, 0 6px 14px #0000005c; }
+.primary:disabled { box-shadow: none; }
+.skip { min-height: 38px; padding: 0 8px; border: 1px solid var(--public-line) !important; background: transparent; color: var(--ink); }
+.skip:not(:disabled):hover { border-color: var(--public-muted) !important; background: #efeee80c; }
+.control { grid-column: 1 / -1; justify-self: end; min-height: 30px; padding: 4px 2px; background: transparent; color: var(--muted); font-size: 12px !important; }
+.control:not(:disabled):hover { color: var(--ink); }
 .notice { position: absolute; right: 0; bottom: calc(100% + 6px); left: 0; margin: 0; padding: 8px 10px; border-left: 2px solid var(--panel-border); border-radius: 3px; background: var(--public-surface); color: var(--ink); font: 400 13px/1.35 var(--public-body); }
 .notice:empty { padding: 0; border: 0; }
 /* On a desktop board the priority status line sits directly above the dock; the notice goes above it. */
-@media (min-width: 601px) { .notice { bottom: calc(100% + 28px); } }
-.control[aria-pressed=true] { color: var(--accent); background: #efeee808; }
+@media (min-width: 601px) { .notice { bottom: calc(100% + 30px); } }
+.control[aria-pressed=true] { color: var(--accent); }
 @media (max-width: 600px) {
   /* Two rows on a phone board, whatever the stack offers, so the dock fits its reserve. */
   :global([data-board]:not([data-challenge='true'])) .actionDock { right: 10px; bottom: 8px; display: flex; flex-wrap: wrap; width: calc(50% - 14px); }
   :global([data-board]:not([data-challenge='true'])) .primary { flex: 1 0 100%; min-height: 44px; }
   :global([data-board]:not([data-challenge='true'])) .skip, :global([data-board]:not([data-challenge='true'])) .control { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0 4px; line-height: 1.15; }
   :global([data-challenge='true']) .actionDock { right: 8px; bottom: 8px; width: 150px; }
+  :global([data-challenge='true']) .control { justify-self: stretch; }
+}
+@media (max-height: 500px) and (min-width: 601px) {
+  /* Two rows on a phone held sideways, so the dock leaves the right rail to the stack. */
+  .actionDock { right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px; width: calc(var(--rail-right) - 20px); }
+  .primary { flex: 1 0 100%; min-height: 44px; }
+  .skip, .control { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 0 4px; line-height: 1.15; }
 }
