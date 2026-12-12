@@ -13,6 +13,7 @@ import {
 } from 'react'
 import {
   IDLE_GESTURE,
+  PAN_ZOOM_CHANGE_EVENT,
   clampTransform,
   fitTransform,
   isZoomedIn,
@@ -194,6 +195,11 @@ export function PanZoomSurface({
     )
   }, [contentWidth, contentHeight, commit])
 
+  // Tell measuring layers once the new transform is in the DOM, and again when a transition settles.
+  useLayoutEffect(() => {
+    viewportRef.current?.dispatchEvent(new Event(PAN_ZOOM_CHANGE_EVENT, { bubbles: true }))
+  }, [transform])
+
   // Wheel needs a non-passive listener to stop page zoom and scroll; the click
   // after a drag is swallowed before it reaches the content.
   useEffect(() => {
@@ -283,8 +289,14 @@ export function PanZoomSurface({
         ref={contentRef}
         className={styles.content}
         style={contentStyle}
+        data-pan-zoom-content=""
         data-animated={animated && !gesturing}
         data-gesture={gesturing}
+        onTransitionEnd={(event) => {
+          if (event.target === event.currentTarget) {
+            event.currentTarget.dispatchEvent(new Event(PAN_ZOOM_CHANGE_EVENT, { bubbles: true }))
+          }
+        }}
       >
         {children}
       </div>

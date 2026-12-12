@@ -5,7 +5,9 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  /* Clip, not hidden: a hidden overflow is still a scroll container, and
+     scrollIntoView inside the content would scroll it under the transform. */
+  overflow: clip;
   touch-action: none;
   overscroll-behavior: contain;
   -webkit-user-select: none;

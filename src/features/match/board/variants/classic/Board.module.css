@@ -114,6 +114,15 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 .lane:not(.landLane):empty { --creature-paint-block: 12px; }
 .lane:not(.landLane) [data-instance-id] { scroll-margin-inline: calc(var(--board-card-w) * .16 + 8px); }
 .lane:not(.landLane):focus-visible { outline: 2px solid var(--public-text); outline-offset: -2px; }
+/* A phone's battlefield: the lanes at a fixed logical size, which the pan-and-zoom surface fits to the room the
+   board leaves them. At least a phone's width, so a quiet board fits at about full size; it widens with the widest
+   creature row instead of scrolling it, and the player zooms in to read a crowded one. */
+.laneCanvas {
+  --canvas-min-w: 360px;
+  display: flex; flex-direction: column; justify-content: center; gap: 6px; box-sizing: border-box; padding-block: 4px; container-type: inline-size;
+  width: max(var(--canvas-min-w), calc(var(--canvas-columns, 1) * (var(--creature-ideal-w) + 12px) + var(--creature-ideal-w) * .32 + 16px));
+}
+.laneCanvas .lane:not(.landLane) { overflow: visible; }
 .landLane { min-height: calc(var(--board-support-card-w) / 1.37); justify-content: space-between; }
 .landGroup, .permanentGroup { --board-card-w: var(--board-support-card-w); display: flex; align-items: center; gap: 10px; max-width: 49%; }
 .supportCompact { --board-card-w: min(var(--board-support-card-w), var(--support-card-max)); display: grid; grid-auto-flow: column; grid-auto-columns: var(--board-card-w); grid-template-rows: repeat(2, calc(var(--board-card-w) / 1.28)); gap: 6px; }

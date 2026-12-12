@@ -1,6 +1,14 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from 'react'
 import { presentationZoneDuration, type PresentationMove } from '@engine/state/presentation-policy'
 import { Card } from '../../../shared/cards/Card'
+import { PAN_ZOOM_CHANGE_EVENT, paintedScale } from './pan-zoom'
 import styles from './variants/classic/Board.module.css'
 
 /**
@@ -75,10 +83,12 @@ export function ZoneMotionLayer({
         if (move.from === 'battlefield' && move.to === 'battlefield' && targetCard) {
           if (!animated.has(move.key) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
             restingGeometry.current.set(targetCard, targetRect)
+            // The offset is in screen pixels; inside a zoomed battlefield it applies before the scale.
+            const scale = paintedScale(targetCard)
             const animation = targetCard.animate(
               [
                 {
-                  translate: `${sourceRect.left - targetRect.left}px ${sourceRect.top - targetRect.top}px`,
+                  translate: `${(sourceRect.left - targetRect.left) / scale}px ${(sourceRect.top - targetRect.top) / scale}px`,
                 },
                 { translate: '0px 0px' },
               ],
@@ -126,7 +136,9 @@ export function ZoneMotionLayer({
     return () => observer.disconnect()
   }, [moveKey, rootRef, viewerSeatId])
 
-  useLayoutEffect(() => {
+  // Where every zone and card is now, the origin of the next move: after each render, and after a
+  // pan or zoom of the battlefield, which moves cards without one.
+  const recordGeometry = () => {
     const root = rootRef.current
     if (!root) {
       return
@@ -154,7 +166,18 @@ export function ZoneMotionLayer({
       }
     }
     previousGeometry.current = geometry
+  }
+  const recordGeometryRef = useRef(recordGeometry)
+  useLayoutEffect(() => {
+    recordGeometryRef.current = recordGeometry
+    recordGeometry()
   })
+  useEffect(() => {
+    const root = rootRef.current
+    const record = () => recordGeometryRef.current()
+    root?.addEventListener(PAN_ZOOM_CHANGE_EVENT, record)
+    return () => root?.removeEventListener(PAN_ZOOM_CHANGE_EVENT, record)
+  }, [rootRef])
 
   if (paths.length === 0) {
     return null

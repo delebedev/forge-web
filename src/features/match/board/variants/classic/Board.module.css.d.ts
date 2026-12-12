@@ -27,6 +27,7 @@ declare const styles: {
   readonly "landGroup": string
   readonly "landLane": string
   readonly "lane": string
+  readonly "laneCanvas": string
   readonly "leaveMatch": string
   readonly "lifeDelta": string
   readonly "lifeReading": string

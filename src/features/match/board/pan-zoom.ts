@@ -22,6 +22,12 @@ export const DOUBLE_TAP_MS = 300
 export const DOUBLE_TAP_DISTANCE_PX = 24
 /** Wheel delta per e-fold of zoom for ctrl+wheel (trackpad pinch). */
 export const WHEEL_ZOOM_SENSITIVITY = 0.01
+/**
+ * Dispatched (bubbling) from the surface once a new transform is painted and
+ * when an animated change ends, so layers that measure content positions on
+ * screen (arrows, travel) can measure again.
+ */
+export const PAN_ZOOM_CHANGE_EVENT = 'panzoomchange'
 /** Room kept around an element brought into view. */
 export const REVEAL_MARGIN_PX = 8
 const SCALE_EPSILON = 1e-3
@@ -342,4 +348,17 @@ export function reduceGesture(
       return result(state, panBy(t, -event.dx, -event.dy, viewport, content), { handled: true })
     }
   }
+}
+
+/**
+ * The on-screen scale of an element's layout pixels: below 1 inside a
+ * zoomed-out surface, 1 outside any surface. Use it to turn a screen distance
+ * into a CSS length for an element inside the content.
+ */
+export function paintedScale(element: Element): number {
+  const content = element.closest<HTMLElement>('[data-pan-zoom-content]')
+  if (!content || content.offsetWidth === 0) {
+    return 1
+  }
+  return content.getBoundingClientRect().width / content.offsetWidth
 }

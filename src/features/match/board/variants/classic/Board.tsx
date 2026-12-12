@@ -22,6 +22,7 @@ import { PromptDock, promptSurface, promptTitle } from '../../../prompts/PromptD
 import { actionCostSuffix } from '../../action-label'
 import { ActionButton } from '../../ActionButton'
 import { ArrowLayer } from '../../ArrowLayer'
+import { BattlefieldCanvas, type BattlefieldCanvasHandle } from './BattlefieldCanvas'
 import { BoardSettings, useBoardView } from '../../BoardSettings'
 import { GameLogDrawer } from '../../GameLogDrawer'
 import {
@@ -162,6 +163,12 @@ export function Board({
   const [actionCard, setActionCard] = useState<CardView | null>(null)
   const motionRootRef = useRef<HTMLElement>(null)
   const previousSelection = useRef(new Set<number>())
+  const canvasRef = useRef<BattlefieldCanvasHandle>(null)
+  const revealCard = (card: Element) => {
+    if (!canvasRef.current?.reveal(card)) {
+      card.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+  }
   const visibleStack = visibleStackOf(board)
   const attachments = attachmentsOf([...board.battlefield, ...board.opponentBattlefield])
   const attachedIds = new Set([...attachments.values()].flat().map((card) => card.instanceId))
@@ -357,6 +364,9 @@ export function Board({
     const card = motionRootRef.current?.querySelector<HTMLElement>(
       `[data-zone="battlefield"] [data-instance-id="${added}"]`,
     )
+    if (card && canvasRef.current?.reveal(card)) {
+      return
+    }
     const lane = card?.closest<HTMLElement>(`.${styles.lane}`)
     if (lane && !lane.classList.contains(styles.landLane)) {
       card?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -734,126 +744,132 @@ export function Board({
         aria-label="Battlefield lanes"
         ref={dropZoneRef}
       >
-        <section
-          className={cx(styles.lane, styles.landLane, styles.opponentLands)}
-          aria-label="Opponent lands"
-          data-zone="battlefield"
-          data-owner="opponent"
+        <BattlefieldCanvas
+          ref={canvasRef}
+          allowed={!context?.turns}
+          columns={Math.max(selfCreatures.length, opponentCreatures.length)}
         >
-          <div
-            className={cx(styles.landGroup, opponentLands.length > 3 && styles.supportCompact)}
-            style={supportGroupStyle(opponentLands.length, 32)}
-            data-piles={opponentLands.length}
+          <section
+            className={cx(styles.lane, styles.landLane, styles.opponentLands)}
+            aria-label="Opponent lands"
+            data-zone="battlefield"
+            data-owner="opponent"
           >
-            {opponentLands.map((pile) => (
+            <div
+              className={cx(styles.landGroup, opponentLands.length > 3 && styles.supportCompact)}
+              style={supportGroupStyle(opponentLands.length, 32)}
+              data-piles={opponentLands.length}
+            >
+              {opponentLands.map((pile) => (
+                <Fragment key={pile.card.instanceId}>
+                  {renderPermanent(pile.card, pile.members.length)}
+                </Fragment>
+              ))}
+            </div>
+            <div
+              role="group"
+              className={cx(
+                styles.permanentGroup,
+                opponentPermanents.length > 3 && styles.supportCompact,
+              )}
+              style={supportGroupStyle(opponentPermanents.length, 28)}
+              data-piles={opponentPermanents.length}
+              aria-label="Opponent other permanents"
+            >
+              {opponentPermanents.map((pile) => (
+                <Fragment key={pile.card.instanceId}>
+                  {renderPermanent(pile.card, pile.members.length)}
+                </Fragment>
+              ))}
+            </div>
+          </section>
+
+          <section
+            className={cx(styles.lane, styles.opponentCreatures)}
+            style={creatureLaneStyle(opponentCreatures.length)}
+            aria-label="Opponent creatures"
+            onFocus={(event) => {
+              if (event.target !== event.currentTarget) {
+                revealCard(event.target)
+              }
+            }}
+            tabIndex={opponentCreatures.length > 0 ? 0 : undefined}
+            data-zone="battlefield"
+            data-owner="opponent"
+          >
+            {opponentCreatures.map((pile) => (
               <Fragment key={pile.card.instanceId}>
                 {renderPermanent(pile.card, pile.members.length)}
               </Fragment>
             ))}
-          </div>
-          <div
-            role="group"
-            className={cx(
-              styles.permanentGroup,
-              opponentPermanents.length > 3 && styles.supportCompact,
-            )}
-            style={supportGroupStyle(opponentPermanents.length, 28)}
-            data-piles={opponentPermanents.length}
-            aria-label="Opponent other permanents"
-          >
-            {opponentPermanents.map((pile) => (
-              <Fragment key={pile.card.instanceId}>
-                {renderPermanent(pile.card, pile.members.length)}
-              </Fragment>
-            ))}
-          </div>
-        </section>
+          </section>
 
-        <section
-          className={cx(styles.lane, styles.opponentCreatures)}
-          style={creatureLaneStyle(opponentCreatures.length)}
-          aria-label="Opponent creatures"
-          onFocus={(event) => {
-            if (event.target !== event.currentTarget) {
-              event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-            }
-          }}
-          tabIndex={opponentCreatures.length > 0 ? 0 : undefined}
-          data-zone="battlefield"
-          data-owner="opponent"
-        >
-          {opponentCreatures.map((pile) => (
-            <Fragment key={pile.card.instanceId}>
-              {renderPermanent(pile.card, pile.members.length)}
-            </Fragment>
-          ))}
-        </section>
-
-        {/* The midline is now only a midline — the phase strip moved to the
+          {/* The midline is now only a midline — the phase strip moved to the
             top bar so it stops cutting the battlefield in half. */}
-        <div className={styles.phaseDivider} data-call={call}>
-          <div className={styles.dividerLine} />
-          <div className={styles.phaseOrb} aria-hidden="true">
-            <strong data-phase={`${board.phaseName} ${board.stepName}`}>
-              {board.phaseName} {board.stepName}
-            </strong>
+          <div className={styles.phaseDivider} data-call={call}>
+            <div className={styles.dividerLine} />
+            <div className={styles.phaseOrb} aria-hidden="true">
+              <strong data-phase={`${board.phaseName} ${board.stepName}`}>
+                {board.phaseName} {board.stepName}
+              </strong>
+            </div>
           </div>
-        </div>
 
-        <section
-          className={styles.lane}
-          style={creatureLaneStyle(selfCreatures.length)}
-          aria-label="Your creatures"
-          onFocus={(event) => {
-            if (event.target !== event.currentTarget) {
-              event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-            }
-          }}
-          tabIndex={selfCreatures.length > 0 ? 0 : undefined}
-          data-zone="battlefield"
-          data-owner="self"
-        >
-          {selfCreatures.map((pile) => (
-            <Fragment key={pile.card.instanceId}>
-              {renderPermanent(pile.card, pile.members.length)}
-            </Fragment>
-          ))}
-        </section>
-
-        <section
-          className={cx(styles.lane, styles.landLane)}
-          aria-label="Your lands"
-          data-zone="battlefield"
-          data-owner="self"
-        >
-          <div
-            className={cx(styles.landGroup, selfLands.length > 3 && styles.supportCompact)}
-            style={supportGroupStyle(selfLands.length, 32)}
-            data-piles={selfLands.length}
+          <section
+            className={styles.lane}
+            style={creatureLaneStyle(selfCreatures.length)}
+            aria-label="Your creatures"
+            onFocus={(event) => {
+              if (event.target !== event.currentTarget) {
+                revealCard(event.target)
+              }
+            }}
+            tabIndex={selfCreatures.length > 0 ? 0 : undefined}
+            data-zone="battlefield"
+            data-owner="self"
           >
-            {selfLands.map((pile) => (
+            {selfCreatures.map((pile) => (
               <Fragment key={pile.card.instanceId}>
                 {renderPermanent(pile.card, pile.members.length)}
               </Fragment>
             ))}
-          </div>
-          <div
-            role="group"
-            className={cx(
-              styles.permanentGroup,
-              selfPermanents.length > 3 && styles.supportCompact,
-            )}
-            style={supportGroupStyle(selfPermanents.length, 28)}
-            data-piles={selfPermanents.length}
-            aria-label="Your other permanents"
+          </section>
+
+          <section
+            className={cx(styles.lane, styles.landLane)}
+            aria-label="Your lands"
+            data-zone="battlefield"
+            data-owner="self"
           >
-            {selfPermanents.map((pile) => (
-              <Fragment key={pile.card.instanceId}>
-                {renderPermanent(pile.card, pile.members.length)}
-              </Fragment>
-            ))}
-          </div>
-        </section>
+            <div
+              className={cx(styles.landGroup, selfLands.length > 3 && styles.supportCompact)}
+              style={supportGroupStyle(selfLands.length, 32)}
+              data-piles={selfLands.length}
+            >
+              {selfLands.map((pile) => (
+                <Fragment key={pile.card.instanceId}>
+                  {renderPermanent(pile.card, pile.members.length)}
+                </Fragment>
+              ))}
+            </div>
+            <div
+              role="group"
+              className={cx(
+                styles.permanentGroup,
+                selfPermanents.length > 3 && styles.supportCompact,
+              )}
+              style={supportGroupStyle(selfPermanents.length, 28)}
+              data-piles={selfPermanents.length}
+              aria-label="Your other permanents"
+            >
+              {selfPermanents.map((pile) => (
+                <Fragment key={pile.card.instanceId}>
+                  {renderPermanent(pile.card, pile.members.length)}
+                </Fragment>
+              ))}
+            </div>
+          </section>
+        </BattlefieldCanvas>
       </section>
 
       <div className={styles.handShelf}>
