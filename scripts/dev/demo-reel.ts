@@ -154,7 +154,9 @@ function cleanup(): void {
     child.kill('SIGTERM')
   }
   rmSync(state, { recursive: true, force: true })
+  // Cleanup runs on exit and on signals; release the lock once.
   if (locked) {
+    locked = false
     rmdirSync(LOCK)
     locked = false
   }
