@@ -116,7 +116,7 @@ strong > .choiceIdentity, span > .choiceIdentity { margin: 0 0 0 8px; font-weigh
 .faceRow[data-count='5'], .faceRow[data-count='6'], .groupCards[data-count='5'], .groupCards[data-count='6'] { --face-w: clamp(108px, 16cqh, 158px); }
 .faceRow:not([data-count='1'], [data-count='2'], [data-count='3'], [data-count='4'], [data-count='5'], [data-count='6']) { --face-w: clamp(100px, 14cqh, 136px); gap: 16px 12px; }
 /* Seven or eight faces share one row rather than leaving one card alone on a second. */
-.faceRow:is([data-count='7'], [data-count='8']) { --face-w: max(84px, min(clamp(100px, 14cqh, 136px), calc((min(100cqw - 40px, 1060px) - 60px - 84px) / 8))); }
+.faceRow:is([data-count='7'], [data-count='8']) { --face-w: max(84px, min(clamp(100px, 14cqh, 136px), calc((min(100cqw - 40px, 1060px) - 72px - 84px) / 8))); }
 .target.faceChoice { display: grid; justify-items: center; align-content: start; gap: 9px; width: var(--face-w); min-height: 0; padding: 0; border: 0; border-radius: 6px; background: none; text-align: center; }
 .target.faceChoice:hover:not(:disabled) { background: none; }
 .choiceFace { position: relative; display: block; width: var(--face-w); border-radius: 6px; text-align: left; transition: translate 180ms cubic-bezier(.2, .7, .2, 1), box-shadow 180ms; }
