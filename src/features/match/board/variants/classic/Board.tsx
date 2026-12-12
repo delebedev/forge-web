@@ -166,6 +166,20 @@ export function Board({
   const motionRootRef = useRef<HTMLElement>(null)
   const previousSelection = useRef(new Set<number>())
   const canvasRef = useRef<BattlefieldCanvasHandle>(null)
+  // The phone's decision sheet lies over the lower table; the battlefield keeps clear of it by its height.
+  const decisionColumnRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const column = decisionColumnRef.current
+    const root = motionRootRef.current
+    if (!column || !root || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    const observer = new ResizeObserver(() =>
+      root.style.setProperty('--decision-column-h', `${column.offsetHeight}px`),
+    )
+    observer.observe(column)
+    return () => observer.disconnect()
+  }, [])
   const revealCard = (card: Element) => {
     if (!canvasRef.current?.reveal(card)) {
       card.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -927,7 +941,7 @@ export function Board({
 
       <ArrowLayer arrows={arrows} />
 
-      <div className={styles.decisionColumn}>
+      <div className={styles.decisionColumn} ref={decisionColumnRef}>
         <CombatSummary groups={combat} />
         {!view.hideStack && (
           <StackPanel

@@ -38,6 +38,9 @@
   :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .entry { padding: 0; border: 0; }
   :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .entryHead { margin-bottom: 2px; }
   :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) :is(.topCard, .ability, .targets) { display: none; }
+  /* In the decision sheet the stack is context for the ask: its entries, without the heading, and never squeezed. */
+  :global([data-board]:not([data-challenge='true'])[data-decision-surface='dock']) .stackLabel { display: none; }
+  :global([data-board]:not([data-challenge='true'])[data-decision-surface='dock']) .stackPanel { flex: 0 0 auto; max-height: 64px; overflow-y: auto; }
   :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .entryTitle strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 /* A phone held sideways has a short rail: a docked decision takes it, and the stack keeps only its entries. */

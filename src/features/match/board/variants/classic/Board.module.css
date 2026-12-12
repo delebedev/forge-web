@@ -300,9 +300,11 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard:not([data-challenge='true']) .lifeReading { width: 48px; height: 48px; }
   .arenaBoard:not([data-challenge='true']) .lifeTotal { font-size: 22px; }
   .arenaBoard:not([data-challenge='true'])[data-decision-surface='dock'] .decisionColumn {
-    top: auto; bottom: var(--phone-dock-h); height: auto; max-height: 52%; padding: 14px 14px 0; overflow-y: auto;
+    top: auto; bottom: var(--phone-dock-h); height: auto; max-height: 50%; padding: 14px 14px 0; overflow: hidden;
     border-top: 2px solid var(--accent); border-left: 0; border-radius: 6px 6px 0 0; background: #272523f5; box-shadow: 0 -14px 32px #0000008c;
   }
+  /* The battlefield ends where the sheet begins, so nothing the decision is answered on lies under it. */
+  .arenaBoard:not([data-challenge='true'])[data-decision-surface='dock'] .centerBoard { margin-bottom: calc(var(--phone-dock-h) + var(--decision-column-h, 0px) + 6px); }
   /* The docked panel already heads the phone's lower half; a second statement of the ask would cover the lanes. */
   .phaseDivider[data-call]::after { content: none; }
   .decisionTray { inset: 56px 0 0; place-items: end stretch; }
