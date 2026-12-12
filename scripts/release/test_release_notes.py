@@ -129,6 +129,13 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertRegex(result['error'], r"^attempt 1: .*carried:0.*; attempt 2: .*carried:0[^;]*$")
         result, _ = draft(reply(dropped), OSError('connection reset'))
         self.assertRegex(result['error'], r"^attempt 1: .*carried:0.*; attempt 2: connection reset$")
+        no_coverage = MagicMock()
+        no_coverage.__enter__.return_value = io.BytesIO(notes.json.dumps({'choices': [{'message': {'content': notes.json.dumps(
+            {'headline': cited['headline'], 'bullets': cited['bullets']})}}]}).encode())
+        result, urlopen = draft(no_coverage, reply(cited))
+        self.assertEqual(result['candidate']['bullets'], cited['bullets'])
+        retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
+        self.assertIn("Unexpected candidate fields: missing ['coverage'], extra []", retry)
 
     def test_patch_equivalent_merge_is_not_announced_twice(self):
         with tempfile.TemporaryDirectory() as directory:

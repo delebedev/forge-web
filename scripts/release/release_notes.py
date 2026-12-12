@@ -336,7 +336,7 @@ def model_candidate(model, manifest):
                 payload['messages'] += [{'role': 'assistant', 'content': content},
                     {'role': 'user', 'content': f'Validation failed: {error}. {RETRY_GUIDANCE}'}]
     except Exception as error:
-        # Name every attempt's failure: the log is all that survives the runner.
+        # Name every attempt's failure in the error the action log shows; draft.json keeps the full attempts.
         if not attempts or 'error' in attempts[-1] and attempts[-1]['error'] != str(error):
             attempts.append({'usage': {}})  # The request itself failed.
         attempts[-1].setdefault('error', str(error))
