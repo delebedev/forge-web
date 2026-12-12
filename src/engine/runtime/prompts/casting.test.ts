@@ -11,7 +11,12 @@ import {
   promptHarness,
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
-import { type ClientToGREMessage, type GREToClientMessage } from '@engine/generated/gre'
+import {
+  CastingTimeOptionType,
+  GameObjectType,
+  type ClientToGREMessage,
+  type GREToClientMessage,
+} from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 test('modal casting response preserves request identities before the next prompt', async () => {
   const sent: { type: string; payload: ClientToGREMessage }[] = []
@@ -743,4 +748,57 @@ test('presents a vote as a resolution decision', () => {
   expect(promptHeading(prompt)).toBe('Cast your vote')
   expect(promptInstruction(prompt)).toBe('Choose an option to cast your vote.')
   expect(castingInstruction({ ...prompt, waiting: true })).toBe('Submitting your vote…')
+})
+
+const modeChoice = (affectedId: number, maxSel: number): GREToClientMessage => ({
+  type: 46,
+  msgId: 30,
+  castingTimeOptionsReq: {
+    castingTimeOptionReq: [
+      {
+        ctoId: 4,
+        castingTimeOptionType: CastingTimeOptionType.Modal,
+        affectedId,
+        modalReq: { minSel: 0, maxSel, modalOptions: [{ grpId: 801 }, { grpId: 802 }] },
+      },
+    ],
+  },
+})
+
+test('a mode choice names the spell or the ability choosing its modes', () => {
+  const { owner, tables, cardMeta } = promptHarness()
+  tables.objects.set(300, { instanceId: 300, type: GameObjectType.Card, grpId: 42 })
+  tables.objects.set(310, { instanceId: 310, type: GameObjectType.Card, grpId: 43 })
+  tables.objects.set(311, {
+    instanceId: 311,
+    type: GameObjectType.Ability,
+    grpId: 900,
+    parentId: 310,
+  })
+  cardMeta.set(42, { grpId: 42, name: 'Season of Weaving' })
+  cardMeta.set(43, { grpId: 43, name: 'Shambling Ghast' })
+
+  owner.applyFamilyRequest(modeChoice(300, 5))
+  expect(promptHeading(viewFor(owner, 'castingOptions'))).toBe('Choose modes for Season of Weaving')
+  expect(promptInstruction(viewFor(owner, 'castingOptions'))).toBe('Choose modes, then submit.')
+
+  owner.applyFamilyRequest(modeChoice(311, 1))
+  expect(promptHeading(viewFor(owner, 'castingOptions'))).toBe(
+    "Choose a mode for Shambling Ghast's ability",
+  )
+  expect(promptInstruction(viewFor(owner, 'castingOptions'))).toBe('Choose a mode.')
+})
+
+test('a cast that chooses more than a mode keeps the casting heading', () => {
+  const { owner, tables } = promptHarness()
+  tables.objects.set(300, { instanceId: 300, type: GameObjectType.Card, grpId: 42 })
+  const request = modeChoice(300, 1)
+  request.castingTimeOptionsReq!.castingTimeOptionReq!.push({
+    ctoId: 5,
+    castingTimeOptionType: CastingTimeOptionType.Kicker,
+    affectedId: 300,
+  })
+  owner.applyFamilyRequest(request)
+  expect(promptHeading(viewFor(owner, 'castingOptions'))).toBe('Choose how to cast')
+  expect(promptInstruction(viewFor(owner, 'castingOptions'))).toBe('Choose a casting option.')
 })

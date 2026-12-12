@@ -5,7 +5,7 @@
  */
 import { groupCandidateView, groupSpecView } from '@engine/state/gre-candidates'
 import type { GroupPromptView } from '@engine/state/gre-prompt-types'
-import type { GREToClientMessage, GroupSpecification } from '@engine/generated/gre'
+import { GroupType, type GREToClientMessage, type GroupSpecification } from '@engine/generated/gre'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
 
 export function groupPrompt(message: GREToClientMessage): PromptFamily | null {
@@ -18,6 +18,9 @@ export function groupPrompt(message: GREToClientMessage): PromptFamily | null {
   const specs: GroupSpecification[] = req.groupSpecs ?? []
   const offered = new Set(ids)
   const selected = new Map(ids.map((id) => [id, 0]))
+  // Separating cards into piles: the groups have no destination zone (Fact or Fiction).
+  const piles = groupType === GroupType.Arbitrary && specs.every((spec) => !spec.zoneType)
+  const anyFacedown = specs.some((spec) => spec.isFacedown === true)
   const validGroup = (index: number) =>
     Number.isInteger(index) && index >= 0 && index < specs.length
   function valid(): boolean {
@@ -36,15 +39,25 @@ export function groupPrompt(message: GREToClientMessage): PromptFamily | null {
     const view: GroupPromptView = {
       kind: 'group',
       interactionKey,
-      message: 'GroupReq',
+      message: piles
+        ? specs.length === 2
+          ? 'Separate into two piles'
+          : 'Separate into piles'
+        : 'GroupReq',
       groupCandidates: ids.flatMap((id) => {
         const candidate = groupCandidateView(id, selected, context.tables, context.cardMeta)
         return candidate ? [candidate] : []
       }),
-      groupSpecs: specs.map((spec, index) =>
-        groupSpecView(spec, index, ids.filter((id) => selected.get(id) === index).length),
-      ),
+      groupSpecs: specs.map((spec, index) => {
+        const view = groupSpecView(
+          spec,
+          index,
+          ids.filter((id) => selected.get(id) === index).length,
+        )
+        return piles ? { ...view, label: pileLabel(spec, index, anyFacedown) } : view
+      }),
       canSubmit: valid(),
+      ...(piles && { piles: true as const }),
     }
     return { ...view, instruction: groupInstruction({ ...view, waiting: context.waiting }) }
   }
@@ -96,6 +109,15 @@ export function groupPrompt(message: GREToClientMessage): PromptFamily | null {
   }
 }
 
-export function groupInstruction(_prompt: GroupPromptView): string {
-  return 'Move each card to a destination. Each destination shows its allowed range.'
+function pileLabel(spec: GroupSpecification, index: number, anyFacedown: boolean): string {
+  if (anyFacedown) {
+    return spec.isFacedown === true ? 'Face-down pile' : 'Face-up pile'
+  }
+  return `Pile ${index + 1}`
+}
+
+export function groupInstruction(prompt: GroupPromptView): string {
+  return prompt.piles
+    ? 'Move each card to a pile.'
+    : 'Move each card to a destination. Each destination shows its allowed range.'
 }

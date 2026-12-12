@@ -163,6 +163,28 @@ The authored burn scenario exercises the Browser flow:
 `bun run gre -- -g 'game log explains'`.
 Set `PRIORITY_DEMO_VIDEO=1` to produce a desktop proof clip with card art hidden.
 
+## Gameplay reel
+
+`bun run reel` records real games on the browser engine at a human pace: thirteen
+scenes (opening hand, land and creature, target, scry, modes, search, card
+choice, X, optional action, attack and damage, blockers, the stack, the outcome)
+at desktop (1440 by 900) and phone (390 by 844, touch) sizes. Use it to see a
+board or prompt change in play, and record two checkouts to compare them:
+
+```sh
+bun run reel --label before                                   # this checkout
+bun run reel --worktree ../forge-web--my-branch --label after # another checkout
+```
+
+Output lands in `test-results/demo-reel/<label>/`: one mp4 per viewport, a clip
+per scene under `scenes/`, and a `manifest.json` that marks a scene `blocked`
+when a control or the scene's result never showed, with the reason.
+`--viewports` and `--scenes` narrow a run; the script's header lists every flag
+and how the filmed checkout gets its engine assets. The scenes live in `e2e/demo/reel.spec.ts`. Clips hide
+card art by default, so they can be attached to a pull request; `--show-art`
+films the art for a local look. A reel is a way to look, not a check: nothing in
+CI depends on it.
+
 ## Remote browser feedback
 
 A Tailscale proxy may keep the same URL between sessions. Its upstream must

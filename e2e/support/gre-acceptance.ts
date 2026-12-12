@@ -677,7 +677,7 @@ const PROMPT_HEADINGS: Record<string, string | RegExp> = {
   NumericInputReq: 'Choose X',
   StringInputReq: 'Choose a card name',
   OptionalActionMessage: 'Optional action',
-  CastingTimeOptionsReq: 'Choose how to cast',
+  CastingTimeOptionsReq: /Choose (?:how to cast|a mode\b|modes\b)/,
 }
 
 function expectedHeading(prompt: string): string | RegExp {
@@ -1587,7 +1587,7 @@ function promptLocator(page: Page, prompt: string) {
   return page.getByRole('heading', {
     name:
       prompt === 'CastingTimeOptionsReq'
-        ? /Choose how to cast|Cast your vote/
+        ? /(?:Choose (?:how to cast|a mode\b|modes\b)|Cast your vote)/
         : expectedHeading(prompt),
   })
 }

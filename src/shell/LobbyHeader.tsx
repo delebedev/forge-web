@@ -37,7 +37,7 @@ export function LobbyHeader() {
     router.navigate(e.currentTarget.getAttribute('href')!)
   }
   return (
-    <SiteHeader onNavigate={follow}>
+    <SiteHeader className={styles.header} onNavigate={follow}>
       <nav className={styles.navigation} aria-label="Main navigation">
         <a
           href="/play/game"

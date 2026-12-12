@@ -8,6 +8,7 @@ import { selectionCountInstruction } from '@engine/state/gre-prompt-view'
 import { searchCandidateView } from '@engine/state/gre-candidates'
 import type { SearchPromptView } from '@engine/state/gre-prompt-types'
 import { objectIsPhasedOut } from '@engine/state/gre-tables'
+import { zoneTypeLabel } from '@engine/state/gre-labels'
 import { GroupingStyle, ZoneType, type Group, type GREToClientMessage } from '@engine/generated/gre'
 import type { PromptContext, PromptResponse, FamilyRequest } from './family'
 
@@ -80,15 +81,9 @@ export function searchPrompt(message: GREToClientMessage): FamilyRequest {
       owners.length && owners.every((owner) => owner != null && owner > 0 && owner === owners[0])
         ? owners[0]
         : undefined
-    const zoneTypes = new Set(zones.map((id) => context.tables.zones.get(id)?.type))
-    const searchedZones = zoneTypes.has(ZoneType.Graveyard)
-      ? zoneTypes.has(ZoneType.Library)
-        ? 'library and graveyard'
-        : 'graveyard'
-      : 'library'
     const owner =
       knownOwner == null ? '' : knownOwner === context.viewerSeatId ? 'your ' : "opponent's "
-    const heading = `Search ${owner}${searchedZones}`
+    const heading = `Search ${owner}${searchedZonesText(zones.map((id) => context.tables.zones.get(id)?.type))}`
     const view: SearchPromptView = {
       kind: 'search',
       interactionKey,
@@ -181,6 +176,26 @@ export function searchPrompt(message: GREToClientMessage): FamilyRequest {
       }
     },
   }
+}
+
+/** Searchable zones in the order card text names them ("graveyard, hand and library"). */
+const SEARCHED_ZONE_ORDER: ZoneType[] = [
+  ZoneType.Graveyard,
+  ZoneType.Hand,
+  ZoneType.Library,
+  ZoneType.Exile,
+  ZoneType.Sideboard,
+]
+
+/** Every searched zone the request names; a request naming none reads as a library search. */
+function searchedZonesText(zoneTypes: readonly (number | undefined)[]): string {
+  const names = SEARCHED_ZONE_ORDER.filter((type) => zoneTypes.includes(type)).map((type) =>
+    zoneTypeLabel(type).toLowerCase(),
+  )
+  if (names.length <= 1) {
+    return names[0] ?? 'library'
+  }
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
 export function searchInstruction(prompt: SearchPromptView): string {

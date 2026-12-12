@@ -1,0 +1,19 @@
+# Demo reel: a targeted spell, with the target arrow, at a creature or the opponent.
+[metadata]
+Name:Demo - Targeted spell
+Goal:Survive
+Turns:3
+Difficulty:Easy
+Description:Cast Lightning Bolt and choose its target.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+
+humanhand=Lightning Bolt
+humanbattlefield=Mountain;Mountain
+humanlibrary=Mountain;Mountain;Mountain;Mountain;Mountain
+aibattlefield=Centaur Courser;Plains
+ailibrary=Plains;Plains;Plains;Plains;Plains

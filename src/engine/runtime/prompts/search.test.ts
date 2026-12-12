@@ -232,8 +232,9 @@ for (const [ownerSeatId, ownerLabel] of [
   [0, ''],
 ] as const) {
   for (const [zoneTypes, label] of [
-    [[1, 5], 'library and graveyard'],
+    [[1, 5], 'graveyard and library'],
     [[5], 'graveyard'],
+    [[1, 5, 2], 'graveyard, hand and library'],
   ] as const) {
     test(`search heading names ${label} with owner ${ownerSeatId}`, async () => {
       const { owner, tables } = promptHarness()
@@ -272,7 +273,7 @@ test('a mixed-zone search selects a graveyard candidate and sends its exact iden
     },
   })
   const binding = bindingFor(owner, 'search')
-  expect(binding.view.message).toBe('Search your library and graveyard')
+  expect(binding.view.message).toBe('Search your graveyard and library')
   expect(binding.view.searchCandidates).toMatchObject([
     { instanceId: 101, zoneType: 1, sought: true, selected: false },
     { instanceId: 102, zoneType: 5, sought: true, selected: false },

@@ -80,6 +80,17 @@ test('constructed setup shell renders with authenticated web user', async ({ pag
     .getByRole('link', { name: 'Daily puzzle' })
   await expect(dailyLink).toHaveAttribute('href', dailyBrowserChallengePath())
   await page.screenshot({ path: testInfo.outputPath('game-setup-desktop.png') })
+  // Upright iPad mini and iPad Pro 11: the shell clips sideways, so the controls must fit whole.
+  for (const viewport of [
+    { width: 768, height: 1024 },
+    { width: 834, height: 1194 },
+  ]) {
+    await page.setViewportSize(viewport)
+    await expect(page.getByRole('button', { name: 'Constructed', exact: true })).toBeInViewport({
+      ratio: 1,
+    })
+    await expect(page.getByRole('button', { name: 'Start game' })).toBeInViewport({ ratio: 1 })
+  }
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(dailyLink).toBeInViewport()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)

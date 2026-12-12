@@ -9,6 +9,8 @@ import type { GreTables } from './gre-tables'
 import {
   CastingTimeOptionType,
   type CastingTimeOptionReq,
+  ZoneType,
+  type GREToClientMessage,
   type ParameterType,
   type Prompt,
 } from '../generated/gre'
@@ -206,6 +208,37 @@ test('optional actions prefer localized ability text and retain source context',
   ).toEqual({
     title: 'Optional action for Arabella',
     detail: 'Choose whether to move Target card.',
+  })
+})
+
+test('the command-zone choice names the commander, the command zone and where it stays', () => {
+  const commanderTables = (zoneType: ZoneType): GreTables => ({
+    objects: new Map([[205, { instanceId: 205, type: 1, grpId: 42 }]]),
+    zones: new Map([
+      [33, { zoneId: 33, type: zoneType, ownerSeatId: 1, objectInstanceIds: [205] }],
+    ]),
+    players: new Map(),
+  })
+  const meta = new Map<number, CardMeta>([[42, { grpId: 42, name: 'Arabella, Abandoned Doll' }]])
+  const request: GREToClientMessage = {
+    prompt: { promptId: 144 },
+    optionalActionMessage: { sourceId: 900, recipientIds: [205], optionalActionTypes: [22] },
+  }
+
+  expect(optionalActionPresentation(request, commanderTables(ZoneType.Graveyard), meta)).toEqual({
+    title: 'Put Arabella, Abandoned Doll into the command zone?',
+    detail:
+      'Accept to put Arabella, Abandoned Doll into the command zone. Decline to leave it in the graveyard.',
+    choiceLabels: { accept: 'Command zone', decline: 'Leave in graveyard' },
+  })
+  expect(
+    optionalActionPresentation(request, commanderTables(ZoneType.Exile), meta).choiceLabels,
+  ).toEqual({ accept: 'Command zone', decline: 'Leave in exile' })
+  expect(
+    optionalActionPresentation(request, commanderTables(ZoneType.Hand), new Map()),
+  ).toMatchObject({
+    title: 'Put your commander into the command zone?',
+    choiceLabels: { decline: 'Leave in hand' },
   })
 })
 
