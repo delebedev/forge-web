@@ -52,6 +52,23 @@ test('open static SelectN uses its domain and submits zero-valued choices', asyn
   ])
 })
 
+test('a discard is named as a discard, with its count', () => {
+  const heading = (minSel: number, maxSel: number) => {
+    const dispatch = new GreDispatch(dispatchHost({}))
+    dispatch.applyFamilyRequest({
+      type: 22,
+      msgId: 70,
+      selectNReq: { minSel, maxSel, context: 1, listType: 2, idType: 1, ids: [301, 302, 303] },
+    })
+    return promptHeading(viewFor(dispatch, 'selectN'))
+  }
+
+  expect(heading(1, 1)).toBe('Discard a card')
+  expect(heading(2, 2)).toBe('Discard 2 cards')
+  expect(heading(0, 2)).toBe('Discard up to 2 cards')
+  expect(heading(0, 1)).toBe('Discard up to one card')
+})
+
 test('Venture chooses catalog dungeon and room IDs through the existing SelectN response', async () => {
   const sent: ClientToGREMessage[] = []
   const meta = new Map<number, CardMeta>([
