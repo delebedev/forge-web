@@ -49,6 +49,58 @@ class ReleaseNotesTest(unittest.TestCase):
             with self.subTest(message), self.assertRaisesRegex(ValueError, f'^{message}$'):
                 notes.validate_candidate(invalid, self.SUPERSEDED)
 
+    def test_every_player_change_needs_a_citing_bullet(self):
+        manifest = {'changes': [{'id': 'web:replay'}, {'id': 'leyline:irma'}]}
+        candidate = {'headline': 'Fewer broken games',
+                     'bullets': [{'text': 'Error reports keep every choice.', 'sources': ['web:replay']}],
+                     'coverage': [{'id': 'web:replay', 'audience': 'player', 'fact': 'Reports.', 'reason': 'Visible.'},
+                                  {'id': 'leyline:irma', 'audience': 'player', 'fact': 'Irma fix.', 'reason': 'Visible.'}]}
+        with self.assertRaisesRegex(ValueError, r"uncited player IDs: \['leyline:irma'\]$"):
+            notes.validate_candidate(candidate, manifest)
+        candidate['bullets'][0]['sources'].append('leyline:irma')
+        notes.validate_candidate(candidate, manifest)
+
+    def test_candidate_field_error_names_missing_and_extra_fields(self):
+        candidate = notes.normalize_candidate({'title': 'Fixes', 'bullets': [], 'coverage': []})
+        with self.assertRaisesRegex(ValueError, r"^Unexpected candidate fields: missing \['headline'\], extra \['title'\]$"):
+            notes.validate_candidate(candidate, {'changes': []})
+
+    def test_change_announced_by_an_earlier_same_day_entry_needs_no_second_bullet(self):
+        # The day's second deployment lists the first one's changes again. A change its
+        # entry already announced stays covered by the carried bullets, through any number
+        # of deployments; a new player change still needs its own bullet.
+        def deploy(run_id, earlier, new_ids):
+            run, manifest, candidate = earlier
+            release = {'tag_name': f'deploy-{run}', 'draft': False,
+                       'body': '## 2026-12-12\n\n### Day\n\n' + ''.join(f"- {b['text']}\n" for b in candidate['bullets'])}
+            def asset(tag, name):
+                return manifest if name == 'manifest.json' else {'candidate': candidate}
+            found = [{'id': i, 'title': i, 'revision': i, 'removed': False} for i in new_ids]
+            deployment = {'frontend': 'f'*40, 'backend': 'f'*40, 'run_id': run_id, 'deployed_at': '2026-12-12T15:00:00Z', 'kind': 'full'}
+            with patch.object(notes, 'releases', return_value=[release]), patch.object(notes, 'asset', side_effect=asset), \
+                    patch.object(notes, 'changes', side_effect=lambda repo, before, after, label: [i for i in found if i['id'].startswith(label)]), \
+                    patch.object(notes, 'pin', return_value='0'*40), patch.object(notes, 'present'), patch.object(notes, 'contains', return_value=False):
+                return notes.collect(deployment, base={'day': '2026-12-11', 'frontend': 'a'*40, 'backend': 'a'*40})
+        first = {'day': '2026-12-12', 'run_id': 13, 'changes': [{'id': 'web:ui'}]}
+        first_draft = {'headline': 'Day', 'bullets': [{'text': 'Choices show card faces.', 'sources': ['web:ui']},
+                                                      {'text': 'The table holds still.', 'sources': ['web:ui']}], 'coverage': []}
+        second = deploy(14, (13, first, first_draft), ['web:ui', 'leyline:irma'])
+        self.assertEqual([(i['id'], i.get('announced_in')) for i in second['changes'][:2]],
+                         [('web:ui', ['carried:0', 'carried:1']), ('leyline:irma', None)])
+        coverage = [{'id': i['id'], 'audience': 'player', 'fact': 'Fact.', 'reason': 'Visible.'} for i in second['changes']]
+        carried_only = {'headline': 'Day', 'coverage': coverage,
+                        'bullets': [{'text': 'Choices show card faces.', 'sources': ['carried:0']},
+                                    {'text': 'The table holds still.', 'sources': ['carried:1']}]}
+        with self.assertRaisesRegex(ValueError, r"uncited player IDs: \['leyline:irma'\]$"):
+            notes.validate_candidate(carried_only, second)
+        complete = copy.deepcopy(carried_only)
+        complete['bullets'].append({'text': 'Irma no longer ends the game.', 'sources': ['leyline:irma']})
+        notes.validate_candidate(complete, second)
+        public, draft = notes.publication_snapshot(second, complete)
+        notes.validate_candidate(draft['candidate'], public)
+        third = deploy(15, (14, public, draft['candidate']), ['web:ui', 'leyline:irma'])
+        self.assertEqual([i.get('announced_in') for i in third['changes'][:2]], [['carried:0', 'carried:1'], ['carried:2']])
+
     def test_surrounding_whitespace_is_stripped_before_validation(self):
         candidate = self.superseding_candidate(['carried:0', 'web:b'])
         candidate['headline'] += '\n'
@@ -77,6 +129,13 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertRegex(result['error'], r"^attempt 1: .*carried:0.*; attempt 2: .*carried:0[^;]*$")
         result, _ = draft(reply(dropped), OSError('connection reset'))
         self.assertRegex(result['error'], r"^attempt 1: .*carried:0.*; attempt 2: connection reset$")
+        no_coverage = MagicMock()
+        no_coverage.__enter__.return_value = io.BytesIO(notes.json.dumps({'choices': [{'message': {'content': notes.json.dumps(
+            {'headline': cited['headline'], 'bullets': cited['bullets']})}}]}).encode())
+        result, urlopen = draft(no_coverage, reply(cited))
+        self.assertEqual(result['candidate']['bullets'], cited['bullets'])
+        retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
+        self.assertIn("Unexpected candidate fields: missing ['coverage'], extra []", retry)
 
     def test_patch_equivalent_merge_is_not_announced_twice(self):
         with tempfile.TemporaryDirectory() as directory:
