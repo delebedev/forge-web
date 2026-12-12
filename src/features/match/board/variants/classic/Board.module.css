@@ -244,8 +244,10 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard:not([data-challenge='true']) .zones { gap: 8px; }
   .arenaBoard:not([data-challenge='true']) .statusCluster { top: 8px; right: 10px; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; max-width: calc(50% - 10px); }
   .arenaBoard:not([data-challenge='true']) .reportBug { padding: 9px 2px; }
-  .arenaBoard:not([data-challenge='true']) .matchState { top: 92px; right: 10px; left: auto; justify-content: flex-end; max-width: calc(50% - 10px); }
-  .arenaBoard:not([data-challenge='true']) .priorityStatus { top: 118px; right: 10px; bottom: auto; width: calc(50% - 10px); }
+  /* One status line under both the opponent's plate and the controls, however many rows the controls wrap to. */
+  .arenaBoard:not([data-challenge='true']) .matchState { top: 124px; left: 10px; right: 158px; display: block; max-width: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .arenaBoard:not([data-challenge='true']) .matchState > * + * { margin-left: 8px; }
+  .arenaBoard:not([data-challenge='true']) .priorityStatus { top: 124px; right: 10px; bottom: auto; width: 144px; font-size: 12px; line-height: 1.5; }
   .arenaBoard:not([data-challenge='true']) .oppHandShelf { top: calc(var(--phone-status-h) + 4px); left: 8px; right: 8px; }
   .arenaBoard:not([data-challenge='true']) .centerBoard { width: calc(100% - 16px); margin: var(--phone-chrome-h) 8px var(--phone-hand-reserve); gap: 6px; }
   .arenaBoard:not([data-challenge='true']) .handShelf { bottom: var(--phone-dock-h); left: 8px; right: 8px; }

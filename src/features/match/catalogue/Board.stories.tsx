@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from 'storybook/test'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import { HOLD_MS } from '../board/hold-to-inspect'
 import { BoardStory } from './BoardStory'
 import { crowdedBoard, midgameBoard, type CrowdedVariant } from './fixtures'
 import { denseCreaturesBoard } from './dense-creatures-fixture'
@@ -83,6 +84,23 @@ export const Midgame: Story = {
     await userEvent.unhover(
       canvasElement.querySelector<HTMLElement>('[data-card="Lightning Bolt"]')!,
     )
+    // By touch a tap never inspects; holding a card does, and lifting closes it (#291).
+    const finger = { pointerType: 'touch', pointerId: 7, clientX: 40, clientY: 40 }
+    const beastInspection = () =>
+      screen.queryByRole('complementary', { name: 'Questing Beast inspection' })
+    await fireEvent.pointerDown(card, finger)
+    await fireEvent.pointerUp(card, finger)
+    await fireEvent.mouseOver(card)
+    await expect(beastInspection()).not.toBeInTheDocument()
+    await fireEvent.pointerDown(card, finger)
+    await waitFor(() => expect(beastInspection()).toBeVisible())
+    await fireEvent.pointerUp(card, finger)
+    await expect(beastInspection()).not.toBeInTheDocument()
+    await fireEvent.pointerDown(card, finger)
+    await fireEvent.pointerMove(card, { ...finger, clientX: 80 })
+    await new Promise((resolve) => setTimeout(resolve, HOLD_MS + 100))
+    await expect(beastInspection()).not.toBeInTheDocument()
+    await fireEvent.pointerUp(card, { ...finger, clientX: 80 })
   },
   args: { board: midgameBoard() },
   parameters: {

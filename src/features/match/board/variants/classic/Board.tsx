@@ -20,6 +20,7 @@ import { discordLinkProps } from '@shared/community'
 import { BoardConnectionDetails } from '@features/match/board/BoardConnectionDetails'
 import { PromptDock, promptSurface, promptTitle } from '../../../prompts/PromptDock'
 import { actionCostSuffix } from '../../action-label'
+import { useHoldToInspect } from '../../hold-to-inspect'
 import { ActionButton } from '../../ActionButton'
 import { ArrowLayer } from '../../ArrowLayer'
 import { BattlefieldCanvas, type BattlefieldCanvasHandle } from './BattlefieldCanvas'
@@ -138,7 +139,7 @@ export function Board({
   onLegalAction,
   promptBinding,
   hoveredCard,
-  onHover,
+  onHover: onHoverCard,
   zoneViewer,
   onOpenZone,
   onCloseZone,
@@ -153,6 +154,7 @@ export function Board({
   outcomeExtra,
   bugReport,
 }: BoardProps) {
+  const { onHover, handlers: holdToInspect } = useHoldToInspect(onHoverCard)
   const [gameLogOpen, setGameLogOpen] = useState(false)
   const showPrompt = Boolean((inputEnabled || replay) && board.prompt)
   const surface = showPrompt && board.prompt ? promptSurface(board.prompt) : undefined
@@ -411,6 +413,7 @@ export function Board({
           '--board-player-panel-scale': view.playerPanelScale,
         } as CSSProperties
       }
+      {...holdToInspect}
       aria-label="Battlefield"
       data-board="true"
       data-card-art={view.hideCardArt ? 'off' : 'on'}

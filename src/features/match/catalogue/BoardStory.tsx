@@ -87,6 +87,7 @@ export function BoardStory({
           onCloseZone={() => setZoneViewer(null)}
           dropZoneRef={() => {}}
           onBackToPlay={() => {}}
+          bugReport={{ url: '#report', onOpen: () => {} }}
           onPlayAgain={() => {}}
         />
       </div>
