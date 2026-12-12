@@ -2,7 +2,8 @@ import { viewFor } from '@engine/testing/prompt-test-harness'
 import { promptHarness as harness } from '../../testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { type GreDispatch } from '../gre-dispatch'
-import { type GREToClientMessage } from '@engine/generated/gre'
+import { GroupType, type GREToClientMessage, type GroupSpecification } from '@engine/generated/gre'
+import { promptHeading, promptInstruction } from '@engine/state/gre-prompt-view'
 import type { CardMeta } from '@engine/state/gre-view-types'
 
 const group = (msgId = 7): GREToClientMessage => ({
@@ -98,6 +99,37 @@ test('group submission requires a complete bounded partition and echoes exact de
   expect(await bound.controls.submit()).toBe(false)
   owner.refreshPendingPrompts()
   expect(owner.prompt).toBeNull()
+})
+
+const piles = (groupSpecs: GroupSpecification[]): GREToClientMessage => ({
+  type: 11,
+  msgId: 9,
+  gameStateId: 33,
+  groupReq: { instanceIds: [101, 102, 103], groupType: GroupType.Arbitrary, groupSpecs },
+})
+
+test('a pile split names two piles instead of arranging cards into destinations', () => {
+  const { owner } = harness()
+  const unbounded = { lowerBound: 0, upperBound: 2_147_483_647 }
+  owner.applyFamilyRequest(piles([unbounded, unbounded]))
+  const view = viewFor(owner, 'group')
+  expect(promptHeading(view)).toBe('Separate into two piles')
+  expect(view.groupSpecs.map((spec) => spec.label)).toEqual(['Pile 1', 'Pile 2'])
+  expect(promptInstruction(view)).toBe('Move each card to a pile.')
+
+  owner.applyFamilyRequest(piles([{ ...unbounded, isFacedown: true }, unbounded]))
+  expect(viewFor(owner, 'group').groupSpecs.map((spec) => spec.label)).toEqual([
+    'Face-down pile',
+    'Face-up pile',
+  ])
+})
+
+test('a group with destination zones keeps its zone labels and arrange heading', () => {
+  const { owner } = harness()
+  owner.applyFamilyRequest(group())
+  const view = viewFor(owner, 'group')
+  expect(promptHeading(view)).toBe('Arrange cards')
+  expect(view.groupSpecs.map((spec) => spec.label)).toEqual(['Library / Top', 'Library / Bottom'])
 })
 
 test('order submission requires precisely the offered IDs once each in chosen order', async () => {

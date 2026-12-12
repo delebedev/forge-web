@@ -1,6 +1,6 @@
 import { castingOptionLabel, costChoiceLabel } from './gre-labels'
 import { manaRequirementText } from './gre-labels'
-import { objectGrpId, objectLabel, type GreTables } from './gre-tables'
+import { objectGrpId, objectLabel, objectZoneType, type GreTables } from './gre-tables'
 import {
   abilityCard,
   type AbilityMeta,
@@ -16,6 +16,7 @@ import {
   GameObjectType,
   ParameterType,
   SelectAction,
+  ZoneType,
   type CastingTimeOptionReq,
   type ManaColor,
   type GREToClientMessage,
@@ -39,6 +40,7 @@ const CARD_MECHANIC_EXPLORE = 46
 const CARD_MECHANIC_MUTATE = 49
 const CARD_MECHANIC_PUT_TOP_OR_BOTTOM = 52
 const OPTIONAL_SHUFFLE_PROMPT = 7221
+const COMMANDER_TO_COMMAND_ZONE_PROMPT = 144
 
 export function optionalActionPresentation(
   message: GREToClientMessage,
@@ -62,6 +64,10 @@ export function optionalActionPresentation(
     .map((id) => objectLabel(id, tables, cardMeta, 'Card'))[0]
   const subject = optionalActionSubject(recipientName || sourceName)
   const actionTypes: number[] = request.optionalActionTypes ?? []
+
+  if (message.prompt?.promptId === COMMANDER_TO_COMMAND_ZONE_PROMPT) {
+    return commanderReturnPresentation(request.recipientIds?.[0] ?? 0, recipientName, tables)
+  }
 
   if (message.prompt?.promptId === OPTIONAL_SHUFFLE_PROMPT) {
     return {
@@ -117,6 +123,34 @@ function fabricatePresentation(
       decline: amount === 1 ? 'Servo' : `${amount} Servos`,
     },
   }
+}
+
+/**
+ * The command-zone choice names the commander it would move; declining leaves the commander in
+ * the zone that shows it while the request is open.
+ */
+function commanderReturnPresentation(
+  recipientId: number,
+  recipientName: string | undefined,
+  tables: GreTables,
+): OptionalActionPresentation {
+  const commander = recipientName && recipientName !== 'Card' ? recipientName : 'your commander'
+  const current = COMMANDER_RETURN_ZONES[objectZoneType(recipientId, tables)]
+  return {
+    title: `Put ${commander} into the command zone?`,
+    detail: `Accept to put ${commander} into the command zone. Decline to leave it ${current ? `in ${current.phrase}` : 'where it is'}.`,
+    choiceLabels: {
+      accept: 'Command zone',
+      decline: current ? `Leave in ${current.label}` : 'Leave it',
+    },
+  }
+}
+
+const COMMANDER_RETURN_ZONES: Partial<Record<number, { label: string; phrase: string }>> = {
+  [ZoneType.Graveyard]: { label: 'graveyard', phrase: 'the graveyard' },
+  [ZoneType.Exile]: { label: 'exile', phrase: 'exile' },
+  [ZoneType.Hand]: { label: 'hand', phrase: "its owner's hand" },
+  [ZoneType.Library]: { label: 'library', phrase: "its owner's library" },
 }
 
 function optionalActionTypeText(actionTypes: number[], subject: string): string {

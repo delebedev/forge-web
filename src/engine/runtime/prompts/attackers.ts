@@ -66,9 +66,7 @@ export function attackersPrompt(message: GREToClientMessage): PromptFamily | nul
       const view: AttackersPromptView = {
         kind: 'attackers',
         interactionKey,
-        message: context.waitingFor
-          ? 'Confirming attackers…'
-          : `Declare attackers (${selected.size} selected)`,
+        message: context.waitingFor ? 'Confirming attackers…' : 'Declare attackers',
         attackers: candidates(context).filter(
           (candidate) =>
             available(candidate.attackerInstanceId, context) &&

@@ -2,6 +2,17 @@ import { viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { bindingFor, encodedPromptHarness, decodeGre } from '../../testing/prompt-test-harness'
 import { type GREToClientMessage, type DamageRecipient } from '@engine/generated/gre'
+import { promptHeading, promptInstruction } from '@engine/state/gre-prompt-view'
+
+test('the attackers heading names the step and only the instruction counts attackers', () => {
+  const { owner } = encodedPromptHarness()
+  const player: DamageRecipient = { type: 1, playerSystemSeatId: 2 }
+  owner.applyFamilyRequest(attackerRequest(50, 60, [player]))
+  expect(promptHeading(viewFor(owner, 'attackers'))).toBe('Declare attackers')
+  expect(promptInstruction(viewFor(owner, 'attackers'))).toBe(
+    '0 attackers selected. Choose attackers, then submit.',
+  )
+})
 
 test('attacker selection carries its recipient and submits only after the fresh echo', async () => {
   const h = encodedPromptHarness()

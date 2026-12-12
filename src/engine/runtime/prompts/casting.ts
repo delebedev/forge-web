@@ -1,13 +1,20 @@
 import type { CastingPromptView } from '@engine/state/gre-prompt-types'
 import {
   AllowCancel,
+  CastingTimeOptionType,
+  GameObjectType,
   ParameterType,
   type CastingTimeOptionReq,
   type CastingTimeOptionsResp,
   type GREToClientMessage,
   type ManaColor,
 } from '@engine/generated/gre'
-import type { CastingOptionCandidate, ModalOptionCandidate } from '@engine/state/gre-view-types'
+import type {
+  CardMeta,
+  CastingOptionCandidate,
+  ModalOptionCandidate,
+} from '@engine/state/gre-view-types'
+import { abilitySourceGrpId, type GreTables } from '@engine/state/gre-tables'
 import {
   castingManaColors,
   castingOptionCandidateView,
@@ -42,24 +49,27 @@ export function castingPrompt(message: GREToClientMessage): PromptFamily | null 
     project(context, interactionKey) {
       const { tables, cardMeta } = context
 
+      const castingOptions = options
+        .map((raw) =>
+          castingOptionCandidateView(
+            raw,
+            tables,
+            cardMeta,
+            selectedModes,
+            selectedMana,
+            interactionKey,
+          )!,
+        )
+        .filter(Boolean)
       const view: CastingPromptView = {
         kind: 'castingOptions',
         interactionKey,
-        message: 'CastingTimeOptionsReq',
+        message:
+          (!isVote && modeChoiceHeading(castingOptions, options, tables, cardMeta)) ||
+          'CastingTimeOptionsReq',
         isVote,
         canCancel,
-        castingOptions: options
-          .map((raw) =>
-            castingOptionCandidateView(
-              raw,
-              tables,
-              cardMeta,
-              selectedModes,
-              selectedMana,
-              interactionKey,
-            )!,
-          )
-          .filter(Boolean),
+        castingOptions,
       }
       return { ...view, instruction: castingInstruction({ ...view, waiting: context.waiting }) }
     },
@@ -226,6 +236,34 @@ export function castingPrompt(message: GREToClientMessage): PromptFamily | null 
   }
 }
 
+/** A mode choice is the request's only row; nothing else about casting is being chosen. */
+function modeChoice(options: readonly CastingOptionCandidate[]): CastingOptionCandidate | null {
+  const rows = options.filter((option) => option.optionType !== CastingTimeOptionType.Done)
+  return rows.length === 1 && rows[0]!.optionType === CastingTimeOptionType.Modal ? rows[0]! : null
+}
+
+/** Names the spell, or the card whose triggered or activated ability chooses its mode. */
+function modeChoiceHeading(
+  candidates: readonly CastingOptionCandidate[],
+  options: readonly CastingTimeOptionReq[],
+  tables: GreTables,
+  cardMeta: ReadonlyMap<number, CardMeta>,
+): string {
+  const option = modeChoice(candidates)
+  if (!option) {
+    return ''
+  }
+  const affected = tables.objects.get(
+    options.find((raw) => (raw.ctoId ?? 0) === option.ctoId)?.affectedId ?? 0,
+  )
+  const ability = affected?.type === GameObjectType.Ability
+  const name = cardMeta.get(
+    (ability ? abilitySourceGrpId(affected, tables) : affected?.grpId) ?? 0,
+  )?.name
+  const choose = option.maxSelect > 1 ? 'Choose modes' : 'Choose a mode'
+  return name ? `${choose} for ${ability ? `${name}'s ability` : name}` : choose
+}
+
 export function castingInstruction(prompt: CastingPromptView): string {
   if (prompt.kind === 'castingOptions' && prompt.isVote) {
     return prompt.waiting ? 'Submitting your vote…' : 'Choose an option to cast your vote.'
@@ -233,7 +271,12 @@ export function castingInstruction(prompt: CastingPromptView): string {
   if (prompt.waiting) {
     return 'Submitting your choice…'
   }
-  return (prompt.castingOptions ?? []).some((option) => option.manaColors.length > 0)
+  const options = prompt.castingOptions ?? []
+  const mode = modeChoice(options)
+  if (mode) {
+    return mode.maxSelect > 1 ? 'Choose modes, then submit.' : 'Choose a mode.'
+  }
+  return options.some((option) => option.manaColors.length > 0)
     ? 'Choose one payment for each mana symbol.'
     : 'Choose a casting option.'
 }

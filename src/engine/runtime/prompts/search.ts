@@ -80,15 +80,9 @@ export function searchPrompt(message: GREToClientMessage): FamilyRequest {
       owners.length && owners.every((owner) => owner != null && owner > 0 && owner === owners[0])
         ? owners[0]
         : undefined
-    const zoneTypes = new Set(zones.map((id) => context.tables.zones.get(id)?.type))
-    const searchedZones = zoneTypes.has(ZoneType.Graveyard)
-      ? zoneTypes.has(ZoneType.Library)
-        ? 'library and graveyard'
-        : 'graveyard'
-      : 'library'
     const owner =
       knownOwner == null ? '' : knownOwner === context.viewerSeatId ? 'your ' : "opponent's "
-    const heading = `Search ${owner}${searchedZones}`
+    const heading = `Search ${owner}${searchedZonesText(zones.map((id) => context.tables.zones.get(id)?.type))}`
     const view: SearchPromptView = {
       kind: 'search',
       interactionKey,
@@ -181,6 +175,26 @@ export function searchPrompt(message: GREToClientMessage): FamilyRequest {
       }
     },
   }
+}
+
+/** Searchable zones in the order card text names them ("graveyard, hand and library"). */
+const SEARCHED_ZONE_NAMES: [ZoneType, string][] = [
+  [ZoneType.Graveyard, 'graveyard'],
+  [ZoneType.Hand, 'hand'],
+  [ZoneType.Library, 'library'],
+  [ZoneType.Exile, 'exile'],
+  [ZoneType.Sideboard, 'sideboard'],
+]
+
+/** Every searched zone the request names; a request naming none reads as a library search. */
+function searchedZonesText(zoneTypes: readonly (number | undefined)[]): string {
+  const names = SEARCHED_ZONE_NAMES.filter(([type]) => zoneTypes.includes(type)).map(
+    ([, name]) => name,
+  )
+  if (names.length <= 1) {
+    return names[0] ?? 'library'
+  }
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
 export function searchInstruction(prompt: SearchPromptView): string {
