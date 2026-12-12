@@ -225,14 +225,38 @@ class ReleaseNotesTest(unittest.TestCase):
         calls = []
         def changes(repo, before, after, label):
             calls.append((label, before, after))
-            return [{'id': label + ':' + after}]
-        with patch.object(notes, 'releases', return_value=[]), patch.object(notes, 'changes', side_effect=changes), patch.object(notes, 'pin', side_effect=lambda sha: sha):
+            return [{'id': label + ':' + after, 'revision': after, 'removed': False}]
+        with patch.object(notes, 'releases', return_value=[]), patch.object(notes, 'changes', side_effect=changes), \
+                patch.object(notes, 'pin', side_effect=lambda sha: sha), patch.object(notes, 'present'), patch.object(notes, 'contains', return_value=False):
             manifest = notes.collect(deployment, base=baseline)
         self.assertEqual(manifest['day'], '2026-10-01')
         self.assertIn(('leyline', 'c'*40, 'b'*40), calls)
-        self.assertIn(('leyline', 'c'*40, 'f'*40), calls)
+        self.assertIn(('leyline', 'a'*40, 'f'*40), calls)
         self.assertEqual({label for label, _, _ in calls}, {'web', 'leyline'})
         self.assertEqual(len({item['id'] for item in manifest['changes']}), len(manifest['changes']))
+
+    def test_full_release_after_frontend_only_release_announces_only_new_changes(self):
+        # Release 1 ships web A on both sides; release 2 ships web B (which bumps Leyline
+        # to L1) on the frontend only; release 3 ships web C (Leyline L2) on both sides.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'leyline').mkdir()
+            def commit(repo, title):
+                with (repo / 'log.txt').open('a') as log:
+                    log.write(title + '\n')
+                notes.run('git', 'add', 'log.txt', cwd=repo); notes.run('git', 'commit', '-qm', title, cwd=repo)
+                return notes.run('git', 'rev-parse', 'HEAD', cwd=repo)
+            for repo in (root, root / 'leyline'):
+                notes.run('git', 'init', '-q', cwd=repo)
+                notes.run('git', 'config', 'user.email', 'test@example.com', cwd=repo); notes.run('git', 'config', 'user.name', 'Test', cwd=repo)
+            l0, l1, l2 = (commit(root / 'leyline', title) for title in ('Engine base', 'Sideboard fix', 'Treasure fix'))
+            a, b, c = (commit(root, title) for title in ('Web base', 'Commander tax marks', 'Prompt wording'))
+            pins = {a: l0, b: l1, c: l2}
+            baseline = {'day': '2026-12-11', 'frontend': b, 'backend': a}
+            deployment = {'frontend': c, 'backend': c, 'run_id': 3, 'deployed_at': '2026-12-12T13:00:00Z', 'kind': 'full'}
+            with patch.object(notes, 'ROOT', root), patch.object(notes, 'releases', return_value=[]), patch.object(notes, 'pin', side_effect=pins.get):
+                manifest = notes.collect(deployment, base=baseline)
+        self.assertEqual([item['title'] for item in manifest['changes']], ['Prompt wording', 'Treasure fix'])
 
     def test_published_headlines_inform_the_next_day(self):
         previous = {'day': '2026-10-01', 'frontend': 'a'*40, 'backend': 'a'*40, 'run_id': 40,

@@ -4,7 +4,10 @@ Every successful **Publish Forge Web** deployment automatically triggers
 **Daily release notes**. It inventories the shipped Forge Web and Leyline changes,
 generates one Qwen 3.8 Flash entry, validates it and publishes it to
 `https://forgeweb.app/whats-new.md`. No review or approval blocks publication.
-Forge upstream history is not included. No agent-session changelog is required.
+Forge upstream history is not included. The frontend and backend are inventoried
+from their own baseline, and a change already shipped on either side of the
+previous release (including through its Leyline pin) is not announced again, so a
+full release after a frontend-only one lists only what is new. No agent-session changelog is required.
 
 Public entries are grouped by the London calendar day when production verification
 completed. Later deployments regenerate that day's accumulated entry, retaining
