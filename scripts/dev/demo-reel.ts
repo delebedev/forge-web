@@ -2,7 +2,7 @@
  * Records the Forge Web demo reel: real games on the real browser engine, played at a human
  * pace, one mp4 per viewport (desktop 1440x900, phone 390x844 with touch).
  *
- *   bun scripts/dev/demo-reel.ts --worktree ~/src/forge-web--game-ui-uplift --label after
+ *   bun run reel --worktree ../forge-web--my-branch --label after
  *
  * Flags
  *   --worktree <dir>   The checkout whose app is filmed (its src/, server/ and leyline pin).
@@ -24,15 +24,14 @@
  * Neither the engine build nor Gradle is needed: the Wasm release is a plain directory, and
  * the app only reads it over HTTP. If the directory is missing, this script clones it from
  * --assets (copy-on-write `cp -c`, 123 MB, instant on APFS) before starting. To do that by
- * hand for ~/src/forge-web--game-ui-uplift:
+ * hand:
  *
- *   cp -cR ~/src/forge-web/public/browser-engine ~/src/forge-web--game-ui-uplift/public/
+ *   cp -cR <main checkout>/public/browser-engine <worktree>/public/
  *
- * (or `ln -s ~/src/forge-web/public/browser-engine ~/src/forge-web--game-ui-uplift/public/browser-engine`,
- * which also works but ties that worktree to the main checkout's assets). Rebuild the assets
+ * (a symlink also works but ties that worktree to the main checkout's assets). Rebuild the assets
  * (`bun run browser:assets`, then `bun run engine:wasm` and
- * `node scripts/build/build-browser-release.mjs --require-wasm`) only if the redesign branch
- * changes the engine or the Leyline pin.
+ * `node scripts/build/build-browser-release.mjs --require-wasm`) only if the filmed
+ * branch changes the engine or the Leyline pin.
  *
  * Ports. Two free ports are taken from the OS at start (never 5173, 15105, 18080, 16106):
  * the product server and Vite, both on 127.0.0.1, with a throwaway state directory. Playwright

@@ -31,6 +31,7 @@
     "check": "bun run format:check && bun run css:types:check && bun run lint && bun run typecheck && bun run typecheck:e2e && bun run test",
     "css:types": "bun scripts/build/css-module-types.ts",
     "css:types:check": "bun scripts/build/css-module-types.ts --check",
+    "reel": "bun scripts/dev/demo-reel.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --stats-json",
     "screenshots": "bun x playwright test e2e/product/screenshots.spec.ts",
