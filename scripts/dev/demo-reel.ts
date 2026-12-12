@@ -48,7 +48,15 @@
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import {
-  cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  rmdirSync,
+  writeFileSync,
 } from 'node:fs'
 import { createServer } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
@@ -65,7 +73,9 @@ const flag = (name: string) => process.argv.includes(`--${name}`)
 const expandHome = (path: string) => (path.startsWith('~/') ? join(homedir(), path.slice(2)) : path)
 
 const worktree = resolve(expandHome(arg('worktree') ?? REEL_ROOT))
-const branch = spawnSync('git', ['-C', worktree, 'branch', '--show-current'], { encoding: 'utf8' }).stdout.trim()
+const branch = spawnSync('git', ['-C', worktree, 'branch', '--show-current'], {
+  encoding: 'utf8',
+}).stdout.trim()
 const label = arg('label') ?? (branch || 'reel')
 const viewports = (arg('viewports') ?? 'desktop,phone').split(',').filter(Boolean)
 const scenes = arg('scenes')
@@ -106,17 +116,23 @@ async function waitFor(url: string, ms: number): Promise<void> {
 }
 
 function mainCheckout(): string {
-  const listing = spawnSync('git', ['-C', worktree, 'worktree', 'list', '--porcelain'], { encoding: 'utf8' }).stdout
+  const listing = spawnSync('git', ['-C', worktree, 'worktree', 'list', '--porcelain'], {
+    encoding: 'utf8',
+  }).stdout
   return listing.split('\n')[0]!.replace(/^worktree /, '')
 }
 
 // ---- preflight ---------------------------------------------------------------------------
 if (!existsSync(join(worktree, 'node_modules'))) {
-  throw new Error(`${worktree} has no node_modules: run \`bun install\` there (or create it with \`just ws\`)`)
+  throw new Error(
+    `${worktree} has no node_modules: run \`bun install\` there (or create it with \`just ws\`)`,
+  )
 }
 const assets = join(worktree, 'public', 'browser-engine')
 if (!existsSync(join(assets, 'release.json'))) {
-  const source = resolve(expandHome(arg('assets') ?? join(mainCheckout(), 'public', 'browser-engine')))
+  const source = resolve(
+    expandHome(arg('assets') ?? join(mainCheckout(), 'public', 'browser-engine')),
+  )
   if (!existsSync(join(source, 'release.json'))) {
     throw new Error(`No browser-engine assets in ${assets} or ${source}; pass --assets <dir>`)
   }
@@ -127,7 +143,9 @@ if (!existsSync(join(assets, 'release.json'))) {
     cpSync(source, assets, { recursive: true })
   }
 }
-const release = JSON.parse(readFileSync(join(assets, 'release.json'), 'utf8')) as { assets?: { path: string }[] }
+const release = JSON.parse(readFileSync(join(assets, 'release.json'), 'utf8')) as {
+  assets?: { path: string }[]
+}
 if (!release.assets?.some((asset) => asset.path.startsWith('wasm/'))) {
   throw new Error(`${assets}/release.json has no Wasm runtime entry (see the script header)`)
 }
@@ -171,7 +189,10 @@ try {
   const frontend = await freePort()
   const env = { ...process.env }
   // Bun's `node` shim breaks Vite and Playwright's loader; use real Node ahead of it.
-  env['PATH'] = (env['PATH'] ?? '').split(':').filter((entry) => !entry.includes('/bun-node-')).join(':')
+  env['PATH'] = (env['PATH'] ?? '')
+    .split(':')
+    .filter((entry) => !entry.includes('/bun-node-'))
+    .join(':')
   children.push(
     spawn('bun', ['server/main.ts'], {
       cwd: worktree,
@@ -186,11 +207,22 @@ try {
         LEYLINE_PATHS_STATE: state,
       },
     }),
-    spawn('node', ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(frontend), '--strictPort'], {
-      cwd: worktree,
-      stdio: 'ignore',
-      env: { ...env, LEYLINE_WEBDOOR_URL: `http://127.0.0.1:${backend}` },
-    }),
+    spawn(
+      'node',
+      [
+        'node_modules/vite/bin/vite.js',
+        '--host',
+        '127.0.0.1',
+        '--port',
+        String(frontend),
+        '--strictPort',
+      ],
+      {
+        cwd: worktree,
+        stdio: 'ignore',
+        env: { ...env, LEYLINE_WEBDOOR_URL: `http://127.0.0.1:${backend}` },
+      },
+    ),
   )
   await waitFor(`http://127.0.0.1:${backend}/api/health`, 60_000)
   await waitFor(`http://127.0.0.1:${frontend}/`, 60_000)
@@ -201,25 +233,34 @@ try {
   rmSync(out, { recursive: true, force: true })
   mkdirSync(raw, { recursive: true })
   for (const viewport of viewports) {
-    spawnSync('node', ['node_modules/@playwright/test/cli.js', 'test', '-c', 'e2e/demo/reel.config.ts'], {
-      cwd: REEL_ROOT,
-      stdio: 'inherit',
-      env: {
-        ...env,
-        REEL_BASE_URL: `http://127.0.0.1:${frontend}`,
-        REEL_PROFILE: viewport,
-        REEL_OUT: raw,
-        REEL_PW_OUTPUT: join(raw, '.pw'),
-        ...(scenes ? { REEL_SCENES: scenes } : {}),
-        ...(flag('hide-art') ? { REEL_HIDE_ART: '1' } : {}),
+    spawnSync(
+      'node',
+      ['node_modules/@playwright/test/cli.js', 'test', '-c', 'e2e/demo/reel.config.ts'],
+      {
+        cwd: REEL_ROOT,
+        stdio: 'inherit',
+        env: {
+          ...env,
+          REEL_BASE_URL: `http://127.0.0.1:${frontend}`,
+          REEL_PROFILE: viewport,
+          REEL_OUT: raw,
+          REEL_PW_OUTPUT: join(raw, '.pw'),
+          ...(scenes ? { REEL_SCENES: scenes } : {}),
+          ...(flag('hide-art') ? { REEL_HIDE_ART: '1' } : {}),
+        },
       },
-    })
+    )
   }
 
   // ---- post-process ----------------------------------------------------------------------
   type Sidecar = {
-    id: string; title: string; profile: string; startMs: number | null; endMs: number | null
-    captions: { atMs: number; text: string }[]; failed: string | null
+    id: string
+    title: string
+    profile: string
+    startMs: number | null
+    endMs: number | null
+    captions: { atMs: number; text: string }[]
+    failed: string | null
   }
   const manifest: Record<string, unknown> = { label, worktree, branch, viewports: {} }
   for (const viewport of viewports) {
@@ -231,7 +272,9 @@ try {
     const sceneDir = join(out, 'scenes', viewport)
     mkdirSync(sceneDir, { recursive: true })
     const clips: { file: string; sidecar: Sidecar; seconds: number }[] = []
-    for (const meta of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+    for (const meta of readdirSync(dir)
+      .filter((f) => f.endsWith('.json'))
+      .sort()) {
       const sidecar = JSON.parse(readFileSync(join(dir, meta), 'utf8')) as Sidecar
       if (sidecar.startMs === null || (sidecar.failed && dropFailed)) {
         continue
@@ -241,12 +284,34 @@ try {
       const start = Math.max(0, sidecar.startMs / 1000 - 0.2)
       const length = sidecar.endMs ? (sidecar.endMs - sidecar.startMs) / 1000 + 0.4 : undefined
       run('ffmpeg', [
-        '-y', '-loglevel', 'error', '-ss', start.toFixed(2), '-i', join(dir, `${base}.webm`),
+        '-y',
+        '-loglevel',
+        'error',
+        '-ss',
+        start.toFixed(2),
+        '-i',
+        join(dir, `${base}.webm`),
         ...(length ? ['-t', length.toFixed(2)] : []),
-        '-vf', `scale=${size}:flags=lanczos,fps=30,format=yuv420p`,
-        '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-r', '30', '-an', '-movflags', '+faststart', file,
+        '-vf',
+        `scale=${size}:flags=lanczos,fps=30,format=yuv420p`,
+        '-c:v',
+        'libx264',
+        '-preset',
+        'medium',
+        '-crf',
+        '20',
+        '-r',
+        '30',
+        '-an',
+        '-movflags',
+        '+faststart',
+        file,
       ])
-      const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' })
+      const probe = spawnSync(
+        'ffprobe',
+        ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file],
+        { encoding: 'utf8' },
+      )
       clips.push({ file, sidecar, seconds: Number(probe.stdout.trim()) })
     }
     if (clips.length === 0) {
@@ -255,7 +320,22 @@ try {
     const list = join(raw, `${viewport}.txt`)
     writeFileSync(list, clips.map((c) => `file '${c.file}'`).join('\n'))
     const reel = join(out, `${viewport}.mp4`)
-    run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', reel])
+    run('ffmpeg', [
+      '-y',
+      '-loglevel',
+      'error',
+      '-f',
+      'concat',
+      '-safe',
+      '0',
+      '-i',
+      list,
+      '-c',
+      'copy',
+      '-movflags',
+      '+faststart',
+      reel,
+    ])
     const total = clips.reduce((sum, c) => sum + c.seconds, 0)
     let at = 0
     ;(manifest['viewports'] as Record<string, unknown>)[viewport] = {
@@ -263,15 +343,21 @@ try {
       seconds: Math.round(total * 10) / 10,
       scenes: clips.map((c) => {
         const entry = {
-          id: c.sidecar.id, title: c.sidecar.title, startsAt: Math.round(at * 10) / 10,
-          seconds: Math.round(c.seconds * 10) / 10, status: c.sidecar.failed ? 'blocked' : 'played',
-          captions: c.sidecar.captions.map((x) => x.text), failure: c.sidecar.failed?.split('\n')[0] ?? null,
+          id: c.sidecar.id,
+          title: c.sidecar.title,
+          startsAt: Math.round(at * 10) / 10,
+          seconds: Math.round(c.seconds * 10) / 10,
+          status: c.sidecar.failed ? 'blocked' : 'played',
+          captions: c.sidecar.captions.map((x) => x.text),
+          failure: c.sidecar.failed?.split('\n')[0] ?? null,
         }
         at += c.seconds
         return entry
       }),
     }
-    console.log(`${reel}: ${total.toFixed(1)} s, ${clips.length} scenes${total > 180 ? ' (OVER 3 MINUTES)' : ''}`)
+    console.log(
+      `${reel}: ${total.toFixed(1)} s, ${clips.length} scenes${total > 180 ? ' (OVER 3 MINUTES)' : ''}`,
+    )
   }
   writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2))
 } finally {

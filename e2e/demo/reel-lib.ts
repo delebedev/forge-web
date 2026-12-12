@@ -7,7 +7,13 @@
  */
 import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import {
+  expect,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test'
 
 export type Profile = {
   name: 'desktop' | 'phone'
@@ -103,7 +109,11 @@ export type Scene = {
   t0: number
 }
 
-export async function openScene(browser: Browser, profile: Profile, videoDir: string): Promise<Scene> {
+export async function openScene(
+  browser: Browser,
+  profile: Profile,
+  videoDir: string,
+): Promise<Scene> {
   const t0 = Date.now()
   const context = await browser.newContext({
     viewport: profile.viewport,
@@ -163,7 +173,11 @@ export async function beat(scene: Scene, ms: number): Promise<void> {
  * Aims at a control the way a player would, then activates it: the pointer travels to the
  * control and rests on it, or on the phone a finger taps it.
  */
-export async function press(scene: Scene, target: Locator, options: { read?: number; what?: string } = {}): Promise<void> {
+export async function press(
+  scene: Scene,
+  target: Locator,
+  options: { read?: number; what?: string } = {},
+): Promise<void> {
   const { page, profile } = scene
   try {
     await target.first().waitFor({ state: 'visible', timeout: 10_000 })
@@ -286,15 +300,22 @@ export async function snapshot(scene: Scene, label: string): Promise<void> {
     return
   }
   const info = await scene.page.evaluate(() => ({
-    prompts: [...document.querySelectorAll('[data-prompt]')].map((n) => n.getAttribute('data-prompt')),
+    prompts: [...document.querySelectorAll('[data-prompt]')].map((n) =>
+      n.getAttribute('data-prompt'),
+    ),
     buttons: [...document.querySelectorAll('button')]
       .filter((b) => (b as HTMLElement).offsetParent !== null)
-      .map((b) => `${b.getAttribute('aria-label') ?? b.textContent?.trim()}${(b as HTMLButtonElement).disabled ? ' (disabled)' : ''}`)
+      .map(
+        (b) =>
+          `${b.getAttribute('aria-label') ?? b.textContent?.trim()}${(b as HTMLButtonElement).disabled ? ' (disabled)' : ''}`,
+      )
       .slice(0, 40),
     hand: [...document.querySelectorAll('[data-zone="hand"][data-owner="self"] [data-card]')].map(
-      (c) => `${c.getAttribute('data-card')}#${c.getAttribute('data-instance-id')}[${c.getAttribute('data-action-types')}]`,
+      (c) =>
+        `${c.getAttribute('data-card')}#${c.getAttribute('data-instance-id')}[${c.getAttribute('data-action-types')}]`,
     ),
-    state: (window as unknown as { __greState?: () => { horizon?: unknown } }).__greState?.()?.horizon,
+    state: (window as unknown as { __greState?: () => { horizon?: unknown } }).__greState?.()
+      ?.horizon,
   }))
   console.log(`[snap ${label}]`, JSON.stringify(info))
 }

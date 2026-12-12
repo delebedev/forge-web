@@ -9,8 +9,20 @@ import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import {
-  PACE, PROFILES, beat, begin, finish, hover, openScene, press, setCaption, snapshot,
-  startMatch, startPuzzle, type Profile, type Scene,
+  PACE,
+  PROFILES,
+  beat,
+  begin,
+  finish,
+  hover,
+  openScene,
+  press,
+  setCaption,
+  snapshot,
+  startMatch,
+  startPuzzle,
+  type Profile,
+  type Scene,
 } from './reel-lib'
 
 const profile: Profile = PROFILES[(process.env['REEL_PROFILE'] ?? 'desktop') as Profile['name']]!
@@ -27,14 +39,16 @@ const handCards = (scene: Scene) =>
   scene.page.locator('[data-zone="hand"][data-owner="self"] [data-card]')
 
 const hand = (scene: Scene, name: string) =>
-  handCard(scene).filter({ has: scene.page.locator(`[data-card="${name}"]`) })
+  handCards(scene).filter({ has: scene.page.locator(`[data-card="${name}"]`) })
 void hand
 
 function handNamed(scene: Scene, name: string) {
   return scene.page.locator(`[data-zone="hand"][data-owner="self"] [data-card="${name}"]`).first()
 }
 function onBattlefield(scene: Scene, name: string, owner: 'self' | 'opponent') {
-  return scene.page.locator(`[data-zone="battlefield"][data-owner="${owner}"] [data-card="${name}"]`).first()
+  return scene.page
+    .locator(`[data-zone="battlefield"][data-owner="${owner}"] [data-card="${name}"]`)
+    .first()
 }
 const button = (scene: Scene, name: string | RegExp) =>
   scene.page.getByRole('button', { name, exact: typeof name === 'string' })
@@ -57,21 +71,32 @@ const scenes: SceneDef[] = [
     async run(scene) {
       const { page } = scene
       await startMatch(page, {
-        seat1Deck: '14 Forest\n10 Mountain\n8 Grizzly Bears\n8 Lightning Bolt\n8 Hill Giant\n8 Centaur Courser\n4 Giant Growth',
+        seat1Deck:
+          '14 Forest\n10 Mountain\n8 Grizzly Bears\n8 Lightning Bolt\n8 Hill Giant\n8 Centaur Courser\n4 Giant Growth',
         seat2Deck: '60 Plains',
       })
       const opening = page.locator('[data-prompt="mulligan"]')
       await opening.waitFor({ state: 'visible', timeout: 60_000 })
       await begin(scene, 'Opening hand: keep or mulligan')
       await snapshot(scene, 'opening')
-      await press(scene, opening.getByRole('button', { name: 'Mulligan', exact: true }), { read: 3500 })
+      await press(scene, opening.getByRole('button', { name: 'Mulligan', exact: true }), {
+        read: 3500,
+      })
       await snapshot(scene, 'redrawn')
-      await press(scene, opening.getByRole('button', { name: 'Keep hand', exact: true }), { read: 3000 })
+      await press(scene, opening.getByRole('button', { name: 'Keep hand', exact: true }), {
+        read: 3000,
+      })
       await snapshot(scene, 'kept')
       const grouping = page.locator('[data-prompt="group"]')
       if (await grouping.isVisible()) {
         await setCaption(scene, 'Mulligan: choose a card for the bottom')
-        await press(scene, grouping.locator('[data-instance-id]').first().getByRole('button', { name: 'Library / Bottom' }))
+        await press(
+          scene,
+          grouping
+            .locator('[data-instance-id]')
+            .first()
+            .getByRole('button', { name: 'Library / Bottom' }),
+        )
         await press(scene, grouping.getByRole('button', { name: 'Submit groups' }))
       }
       await beat(scene, 2000)
@@ -86,7 +111,10 @@ const scenes: SceneDef[] = [
       await press(scene, handNamed(scene, 'Mountain'))
       await setCaption(scene, 'Cast a creature: lands pay for it')
       await press(scene, handNamed(scene, 'Hill Giant'))
-      await onBattlefield(scene, 'Hill Giant', 'self').waitFor({ state: 'visible', timeout: 15_000 })
+      await onBattlefield(scene, 'Hill Giant', 'self').waitFor({
+        state: 'visible',
+        timeout: 15_000,
+      })
       await beat(scene, 2500)
     },
   },
@@ -123,7 +151,14 @@ const scenes: SceneDef[] = [
       const grouping = page.locator('[data-prompt="group"]')
       await grouping.waitFor({ state: 'visible', timeout: 15_000 })
       await snapshot(scene, 'group')
-      await press(scene, grouping.locator('[data-instance-id]').first().getByRole('button', { name: 'Library / Bottom' }), { read: 3000 })
+      await press(
+        scene,
+        grouping
+          .locator('[data-instance-id]')
+          .first()
+          .getByRole('button', { name: 'Library / Bottom' }),
+        { read: 3000 },
+      )
       await press(scene, grouping.getByRole('button', { name: 'Submit groups' }))
     },
   },
@@ -135,7 +170,11 @@ const scenes: SceneDef[] = [
       await startPuzzle(page, 'modal-etb')
       await begin(scene, 'Modal spell: choose a mode')
       await press(scene, handNamed(scene, 'Trufflesnout'))
-      await press(scene, page.locator('[data-prompt="castingOptions"]').getByRole('button', { name: /gain 4 life/ }), { read: 3500 })
+      await press(
+        scene,
+        page.locator('[data-prompt="castingOptions"]').getByRole('button', { name: /gain 4 life/ }),
+        { read: 3500 },
+      )
       await snapshot(scene, 'after-mode')
       await beat(scene, 2500)
     },
@@ -206,7 +245,9 @@ const scenes: SceneDef[] = [
       await submitTargetsIfPending(scene)
       const optional = page.locator('[data-prompt="optionalAction"]')
       await optional.waitFor({ state: 'visible', timeout: 15_000 })
-      await press(scene, optional.getByRole('button', { name: 'Accept', exact: true }), { read: 3500 })
+      await press(scene, optional.getByRole('button', { name: 'Accept', exact: true }), {
+        read: 3500,
+      })
       await beat(scene, 2500)
     },
   },
@@ -218,18 +259,29 @@ const scenes: SceneDef[] = [
       await startPuzzle(page, 'double-block-damage-assign')
       await begin(scene, 'Declare attackers')
       const prompt = page.locator('[data-prompt="attackers"]')
-      await press(scene, prompt.getByRole('button', { name: 'Craw Wurm attacks Opponent' }), { read: 3000 })
+      await press(scene, prompt.getByRole('button', { name: 'Craw Wurm attacks Opponent' }), {
+        read: 3000,
+      })
       await press(scene, prompt.getByRole('button', { name: 'Submit attackers' }))
       const assign = page.locator('[data-prompt="assignDamage"]')
       await assign.waitFor({ state: 'visible', timeout: 15_000 })
       await setCaption(scene, 'Combat damage assignment: split six damage')
       await beat(scene, 3500)
       const submit = assign.getByRole('button', { name: 'Assign damage', exact: true })
-      for (const blocker of ['Grizzly Bears', 'Runeclaw Bear', 'Grizzly Bears', 'Runeclaw Bear', 'Grizzly Bears', 'Runeclaw Bear']) {
+      for (const blocker of [
+        'Grizzly Bears',
+        'Runeclaw Bear',
+        'Grizzly Bears',
+        'Runeclaw Bear',
+        'Grizzly Bears',
+        'Runeclaw Bear',
+      ]) {
         if (await submit.isEnabled()) {
           break
         }
-        await press(scene, assign.getByRole('button', { name: `Assign 1 damage to ${blocker}` }), { read: PACE.step })
+        await press(scene, assign.getByRole('button', { name: `Assign 1 damage to ${blocker}` }), {
+          read: PACE.step,
+        })
       }
       await press(scene, submit, { read: 2500 })
       await beat(scene, 2500)
@@ -243,8 +295,12 @@ const scenes: SceneDef[] = [
       await startPuzzle(page, 'declare-blockers')
       await begin(scene, 'Declare blockers')
       const prompt = page.locator('[data-prompt="blockers"]')
-      await press(scene, prompt.getByRole('button', { name: 'Block Juggernaut' }).nth(0), { read: 3000 })
-      await press(scene, prompt.getByRole('button', { name: 'Block Juggernaut' }).nth(1), { read: PACE.step })
+      await press(scene, prompt.getByRole('button', { name: 'Block Juggernaut' }).nth(0), {
+        read: 3000,
+      })
+      await press(scene, prompt.getByRole('button', { name: 'Block Juggernaut' }).nth(1), {
+        read: PACE.step,
+      })
       await press(scene, prompt.getByRole('button', { name: 'Submit blockers' }))
       await beat(scene, 3000)
       await snapshot(scene, 'after-block')
@@ -315,13 +371,22 @@ for (const [index, def] of scenes.entries()) {
     writeFileSync(
       join(dir, `${base}.json`),
       JSON.stringify({
-        id: def.id, title: def.title, profile: profile.name, startMs: scene.startMark, endMs: scene.endMark,
-        captions: scene.captions, failed: failure ? String(failure) : null,
+        id: def.id,
+        title: def.title,
+        profile: profile.name,
+        startMs: scene.startMark,
+        endMs: scene.endMark,
+        captions: scene.captions,
+        failed: failure ? String(failure) : null,
       }),
     )
     if (failure) {
-      throw failure
+      throw failure instanceof Error ? failure : new Error(String(failure))
     }
   })
 }
-void expect; void hover; void PACE; void setCaption; void startMatch
+void expect
+void hover
+void PACE
+void setCaption
+void startMatch
