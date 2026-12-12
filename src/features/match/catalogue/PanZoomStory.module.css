@@ -1,0 +1,60 @@
+.phone {
+  display: grid;
+  grid-template-rows: 56px minmax(0, 1fr) 240px;
+  width: 390px;
+  height: 844px;
+  overflow: clip;
+  background: var(--public-bg);
+  color: var(--ink);
+  font-family: var(--public-body);
+}
+
+.hud {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-block: 1px solid var(--public-line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.canvas {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  border: 1px dashed var(--public-line);
+}
+
+.lane {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 6px;
+  background: #efeee80a;
+}
+
+.card {
+  width: 96px;
+  height: 75px;
+  padding: 6px;
+  border: 1px solid var(--public-line);
+  border-radius: 6px;
+  background: var(--public-surface);
+  color: var(--ink);
+  font: 500 12px/1.2 var(--public-body);
+  text-align: left;
+  vertical-align: top;
+  cursor: pointer;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--public-text);
+  outline-offset: 2px;
+}
