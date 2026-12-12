@@ -359,7 +359,30 @@ export const Scry: Story = {
 
 export const Replacement: Story = {
   args: { case: 'replacement' },
+  play: async ({ canvasElement }) => {
+    // At every size this story renders in, the tray keeps each of its buttons on screen.
+    const prompt = canvasElement.querySelector<HTMLElement>('[data-prompt]')!
+    const offScreen = () =>
+      within(prompt)
+        .getAllByRole('button')
+        .filter((button) => {
+          const box = button.getBoundingClientRect()
+          return (
+            box.top < 0 ||
+            box.left < 0 ||
+            box.bottom > window.innerHeight ||
+            box.right > window.innerWidth
+          )
+        })
+        .map((button) => button.textContent)
+    await expect(within(prompt).getAllByRole('button').length).toBeGreaterThan(2)
+    await waitFor(() => expect(offScreen()).toEqual([]))
+  },
   parameters: {
+    modes: {
+      phonePortrait: { viewport: { width: 390, height: 844 } },
+      phoneLandscape: { viewport: { width: 844, height: 390 } },
+    },
     controls: { disable: true },
     docs: {
       description: {

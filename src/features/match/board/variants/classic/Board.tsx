@@ -163,6 +163,7 @@ export function Board({
   const outcome = board.outcome
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
   const [actionCard, setActionCard] = useState<CardView | null>(null)
+  const view = useBoardView()
   const motionRootRef = useRef<HTMLElement>(null)
   const previousSelection = useRef(new Set<number>())
   const canvasRef = useRef<BattlefieldCanvasHandle>(null)
@@ -176,19 +177,22 @@ export function Board({
     if (!column || !root || typeof ResizeObserver === 'undefined') {
       return
     }
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       root.style.setProperty('--decision-column-h', `${column.offsetHeight}px`)
       if (farPlate) {
         const bottom = farPlate.getBoundingClientRect().bottom - root.getBoundingClientRect().top
         root.style.setProperty('--far-plate-bottom', `${Math.round(bottom)}px`)
       }
-    })
+    }
+    // The plate grows with the panel-size setting through `scale`, which no observer reports: measure on it too.
+    measure()
+    const observer = new ResizeObserver(measure)
     observer.observe(column)
     if (farPlate) {
       observer.observe(farPlate)
     }
     return () => observer.disconnect()
-  }, [])
+  }, [view.playerPanelScale])
   const revealCard = (card: Element) => {
     if (!canvasRef.current?.reveal(card)) {
       card.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -256,7 +260,6 @@ export function Board({
     ],
     !interactive,
   )
-  const view = useBoardView()
   const yourTurn = board.activeSeatId === board.viewerSeatId
   const nonHandEntries = nonHandActionEntries(board)
   const visibleCardIds = new Set(

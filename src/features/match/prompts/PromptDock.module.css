@@ -188,7 +188,7 @@ strong > .choiceIdentity, span > .choiceIdentity { margin: 0 0 0 8px; font-weigh
 
 /* Narrow boards: the tray is a sheet along the lower edge and choices take the full width. */
 @container (max-width: 700px) {
-  .promptPanel[data-surface='tray'] { --face-w: clamp(96px, 27cqw, 132px); width: 100%; min-width: 0; max-width: none; gap: 14px; padding: 18px 14px calc(16px + env(safe-area-inset-bottom)); border-inline: 0; border-bottom: 0; border-radius: 12px 12px 0 0; }
+  .promptPanel[data-surface='tray'] { --face-w: clamp(96px, 27cqw, 132px); width: 100%; min-width: 0; max-width: none; gap: 14px; padding: 18px 14px 16px; border-inline: 0; border-bottom: 0; border-radius: 12px 12px 0 0; }
   .promptPanel[data-surface='tray'] .promptHead { padding-inline: 0; }
   .promptPanel[data-surface='tray'] .promptHead h2 { font-size: 20px; }
   .promptPanel[data-surface='tray'] .promptHead p { font-size: 13px; }
