@@ -5,6 +5,12 @@ import type { GreStartConfig } from '@engine/runtime/start'
 import type { TranscriptBundle, TranscriptEvent } from './gre-transcript'
 
 const DEFAULT_MAX_BYTES = 20_000_000
+/**
+ * Room kept for player responses once engine batches fill `maxBytes`. A response is a few
+ * hundred bytes, so this holds thousands: with the seed and decks they re-run the game to its
+ * end even when its recorded states stop early.
+ */
+const DEFAULT_RESPONSE_RESERVE_BYTES = 2_000_000
 
 export class BrowserReplayCollector {
   private readonly batches: { messages: unknown[] }[] = []
@@ -14,15 +20,24 @@ export class BrowserReplayCollector {
   private readonly startedAt = performance.now()
   private bytes = 0
   private seq = 0
+  /** Engine batches and card metadata stopped at `maxBytes`; the kept states are a prefix. */
   private truncated = false
+  /** Responses stopped at `maxBytes` plus the response reserve; nothing after is kept. */
+  private responsesFull = false
   private diagnosticRetained = false
   private readonly config: GreStartConfig
   private readonly maxBytes: number
+  private readonly responseReserveBytes: number
   private retainedSize: number | undefined
 
-  constructor(config: GreStartConfig, maxBytes = DEFAULT_MAX_BYTES) {
+  constructor(
+    config: GreStartConfig,
+    maxBytes = DEFAULT_MAX_BYTES,
+    responseReserveBytes = DEFAULT_RESPONSE_RESERVE_BYTES,
+  ) {
     this.config = config
     this.maxBytes = maxBytes
+    this.responseReserveBytes = responseReserveBytes
   }
 
   incoming(messages: ProtoObject[]): void {
@@ -43,7 +58,7 @@ export class BrowserReplayCollector {
 
   outgoing(bytes: Uint8Array): void {
     const message = { encoding: 'base64', payload: this.base64(bytes) }
-    if (!this.reserve(message)) {
+    if (!this.reserveResponse(message)) {
       return
     }
     this.responses.push(message)
@@ -151,10 +166,29 @@ export class BrowserReplayCollector {
     if (this.truncated) {
       return false
     }
-    const bytes = new TextEncoder().encode(JSON.stringify(value)).byteLength
-    if (this.bytes + bytes > this.maxBytes) {
+    if (!this.fits(value, this.maxBytes)) {
       this.truncated = true
       this.retainedSize = undefined
+      return false
+    }
+    return true
+  }
+
+  /** Responses outlive the state prefix on their reserve, and stop at the first gap. */
+  private reserveResponse(value: unknown): boolean {
+    if (this.responsesFull) {
+      return false
+    }
+    if (this.reserve(value) || this.fits(value, this.maxBytes + this.responseReserveBytes)) {
+      return true
+    }
+    this.responsesFull = true
+    return false
+  }
+
+  private fits(value: unknown, limit: number): boolean {
+    const bytes = new TextEncoder().encode(JSON.stringify(value)).byteLength
+    if (this.bytes + bytes > limit) {
       return false
     }
     this.bytes += bytes
