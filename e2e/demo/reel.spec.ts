@@ -7,14 +7,13 @@
  */
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import {
   PACE,
   PROFILES,
   beat,
   begin,
   finish,
-  hover,
   openScene,
   press,
   setCaption,
@@ -35,13 +34,6 @@ type SceneDef = {
   run: (scene: Scene) => Promise<void>
 }
 
-const handCards = (scene: Scene) =>
-  scene.page.locator('[data-zone="hand"][data-owner="self"] [data-card]')
-
-const hand = (scene: Scene, name: string) =>
-  handCards(scene).filter({ has: scene.page.locator(`[data-card="${name}"]`) })
-void hand
-
 function handNamed(scene: Scene, name: string) {
   return scene.page.locator(`[data-zone="hand"][data-owner="self"] [data-card="${name}"]`).first()
 }
@@ -52,6 +44,32 @@ function onBattlefield(scene: Scene, name: string, owner: 'self' | 'opponent') {
 }
 const button = (scene: Scene, name: string | RegExp) =>
   scene.page.getByRole('button', { name, exact: typeof name === 'string' })
+
+const RESULT_TIMEOUT = 20_000
+
+/**
+ * Ends a scene on the result it is named for. A result that never shows marks the scene
+ * blocked, so a broken outcome cannot pass as played.
+ */
+async function showsResult(
+  scene: Scene,
+  what: string,
+  target: Locator | (() => Promise<unknown>),
+  state: 'visible' | 'hidden' = 'visible',
+) {
+  try {
+    await (typeof target === 'function'
+      ? target()
+      : target.first().waitFor({ state, timeout: RESULT_TIMEOUT }))
+  } catch (error) {
+    await setCaption(scene, `Blocked: ${what} did not happen`)
+    await beat(scene, 3000)
+    scene.endMark = Date.now() - scene.t0
+    throw error
+  }
+}
+const lifeOf = (scene: Scene, player: 'self' | 'opponent', life: number) =>
+  scene.page.locator(`[data-player="${player}"] [data-life="${life}"]`)
 
 /** A single-target row submits itself on click; otherwise the prompt waits for "Submit targets". */
 async function submitTargetsIfPending(scene: Scene) {
@@ -88,17 +106,21 @@ const scenes: SceneDef[] = [
       })
       await snapshot(scene, 'kept')
       const grouping = page.locator('[data-prompt="group"]')
-      if (await grouping.isVisible()) {
-        await setCaption(scene, 'Mulligan: choose a card for the bottom')
-        await press(
-          scene,
-          grouping
-            .locator('[data-instance-id]')
-            .first()
-            .getByRole('button', { name: 'Library / Bottom' }),
-        )
-        await press(scene, grouping.getByRole('button', { name: 'Submit groups' }))
-      }
+      await grouping.waitFor({ state: 'visible', timeout: 15_000 })
+      await setCaption(scene, 'Mulligan: choose a card for the bottom')
+      await press(
+        scene,
+        grouping
+          .locator('[data-instance-id]')
+          .first()
+          .getByRole('button', { name: 'Library / Bottom' }),
+      )
+      await press(scene, grouping.getByRole('button', { name: 'Submit groups' }))
+      await showsResult(scene, 'Keeping six cards', () =>
+        expect(page.locator('[data-zone="hand"][data-owner="self"] [data-card]')).toHaveCount(6, {
+          timeout: RESULT_TIMEOUT,
+        }),
+      )
       await beat(scene, 2000)
     },
   },
@@ -111,10 +133,7 @@ const scenes: SceneDef[] = [
       await press(scene, handNamed(scene, 'Mountain'))
       await setCaption(scene, 'Cast a creature: lands pay for it')
       await press(scene, handNamed(scene, 'Hill Giant'))
-      await onBattlefield(scene, 'Hill Giant', 'self').waitFor({
-        state: 'visible',
-        timeout: 15_000,
-      })
+      await showsResult(scene, 'Hill Giant entering', onBattlefield(scene, 'Hill Giant', 'self'))
       await beat(scene, 2500)
     },
   },
@@ -137,6 +156,12 @@ const scenes: SceneDef[] = [
       await snapshot(scene, 'on-stack')
       await beat(scene, 3500)
       await press(scene, button(scene, 'Resolve'))
+      await showsResult(
+        scene,
+        'Centaur Courser dying',
+        onBattlefield(scene, 'Centaur Courser', 'opponent'),
+        'hidden',
+      )
       await beat(scene, 2000)
     },
   },
@@ -160,6 +185,12 @@ const scenes: SceneDef[] = [
         { read: 3000 },
       )
       await press(scene, grouping.getByRole('button', { name: 'Submit groups' }))
+      await showsResult(scene, 'Finishing the scry', grouping, 'hidden')
+      await showsResult(
+        scene,
+        'Wall of Runes entering',
+        onBattlefield(scene, 'Wall of Runes', 'self'),
+      )
     },
   },
   {
@@ -176,6 +207,7 @@ const scenes: SceneDef[] = [
         { read: 3500 },
       )
       await snapshot(scene, 'after-mode')
+      await showsResult(scene, 'Gaining 4 life', lifeOf(scene, 'self', 24))
       await beat(scene, 2500)
     },
   },
@@ -191,6 +223,11 @@ const scenes: SceneDef[] = [
       await prompt.waitFor({ state: 'visible', timeout: 15_000 })
       await press(scene, prompt.getByRole('button', { name: 'Lightning Bolt' }), { read: 3500 })
       await press(scene, prompt.getByRole('button', { name: 'Submit search' }))
+      await showsResult(
+        scene,
+        'Lightning Bolt reaching the hand',
+        handNamed(scene, 'Lightning Bolt'),
+      )
       await beat(scene, 2000)
     },
   },
@@ -209,6 +246,8 @@ const scenes: SceneDef[] = [
       await snapshot(scene, 'cleanup')
       await press(scene, prompt.getByRole('button', { name: 'Mountain' }).first(), { read: 3500 })
       await snapshot(scene, 'picked')
+      await press(scene, prompt.getByRole('button', { name: 'Submit selection', exact: true }))
+      await showsResult(scene, 'Discarding the Mountain', handNamed(scene, 'Mountain'), 'hidden')
       await beat(scene, 1500)
     },
   },
@@ -227,8 +266,9 @@ const scenes: SceneDef[] = [
       await press(scene, button(scene, /^Choose X = 2/))
       await press(scene, button(scene, 'Target opponent'))
       await submitTargetsIfPending(scene)
-      await beat(scene, 2500)
       await snapshot(scene, 'after-x')
+      await showsResult(scene, 'Two damage winning the game', page.locator('[data-outcome="win"]'))
+      await beat(scene, 2500)
     },
   },
   {
@@ -248,6 +288,12 @@ const scenes: SceneDef[] = [
       await press(scene, optional.getByRole('button', { name: 'Accept', exact: true }), {
         read: 3500,
       })
+      await showsResult(
+        scene,
+        'The commander leaving the battlefield',
+        onBattlefield(scene, 'Arabella, Abandoned Doll', 'self'),
+        'hidden',
+      )
       await beat(scene, 2500)
     },
   },
@@ -284,6 +330,14 @@ const scenes: SceneDef[] = [
         })
       }
       await press(scene, submit, { read: 2500 })
+      for (const blocker of ['Grizzly Bears', 'Runeclaw Bear']) {
+        await showsResult(
+          scene,
+          `${blocker} dying`,
+          onBattlefield(scene, blocker, 'opponent'),
+          'hidden',
+        )
+      }
       await beat(scene, 2500)
     },
   },
@@ -302,8 +356,14 @@ const scenes: SceneDef[] = [
         read: PACE.step,
       })
       await press(scene, prompt.getByRole('button', { name: 'Submit blockers' }))
-      await beat(scene, 3000)
       await snapshot(scene, 'after-block')
+      await showsResult(
+        scene,
+        'Juggernaut dying in combat',
+        onBattlefield(scene, 'Juggernaut', 'opponent'),
+        'hidden',
+      )
+      await beat(scene, 3000)
     },
   },
   {
@@ -323,6 +383,8 @@ const scenes: SceneDef[] = [
       await snapshot(scene, 'two-on-stack')
       await beat(scene, 3500)
       await press(scene, button(scene, 'Resolve'))
+      await showsResult(scene, 'Emptying the stack', page.locator('[data-board][data-stack="0"]'))
+      await showsResult(scene, 'Surviving at 3 life', lifeOf(scene, 'self', 3))
       await beat(scene, 2500)
     },
   },
@@ -339,8 +401,8 @@ const scenes: SceneDef[] = [
       await press(scene, button(scene, 'Target opponent'))
       await submitTargetsIfPending(scene)
       await snapshot(scene, 'after-target')
+      await showsResult(scene, 'The match outcome', page.locator('[data-outcome="win"]'))
       await beat(scene, 4000)
-      await snapshot(scene, 'after-target2')
     },
   },
 ]
@@ -385,8 +447,3 @@ for (const [index, def] of scenes.entries()) {
     }
   })
 }
-void expect
-void hover
-void PACE
-void setCaption
-void startMatch

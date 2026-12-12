@@ -178,11 +178,12 @@ bun run reel --worktree ../forge-web--my-branch --label after # another checkout
 
 Output lands in `test-results/demo-reel/<label>/`: one mp4 per viewport, a clip
 per scene under `scenes/`, and a `manifest.json` that marks a scene `blocked`
-when a control could not be reached, with the reason. `--viewports`, `--scenes`
-and `--hide-art` narrow a run; the script's header lists every flag and how the
-filmed checkout gets its engine assets. The scenes live in
-`e2e/demo/reel.spec.ts`. A reel is a way to look, not a check: nothing in CI
-depends on it. Hide card art before attaching a clip to a pull request.
+when a control or the scene's result never showed, with the reason.
+`--viewports` and `--scenes` narrow a run; the script's header lists every flag
+and how the filmed checkout gets its engine assets. The scenes live in `e2e/demo/reel.spec.ts`. Clips hide
+card art by default, so they can be attached to a pull request; `--show-art`
+films the art for a local look. A reel is a way to look, not a check: nothing in
+CI depends on it.
 
 ## Remote browser feedback
 

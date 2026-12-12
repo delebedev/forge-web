@@ -14,6 +14,7 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test'
+import { authenticateShell, waitForBrowserGameReady } from '../support/gre-test'
 
 export type Profile = {
   name: 'desktop' | 'phone'
@@ -40,14 +41,11 @@ export const PACE = {
   step: 700,
 }
 
-export const hideArt = process.env['REEL_HIDE_ART'] === '1'
+/** Card art stays hidden unless asked for, so a clip can go into a pull request as it is. */
+export const hideArt = process.env['REEL_SHOW_ART'] !== '1'
 
 const REPO = join(import.meta.dirname, '..', '..')
-const PUZZLE_DIRS = [
-  join(REPO, 'e2e', 'demo', 'puzzles'),
-  join(REPO, 'e2e', 'fixtures'),
-  join(REPO, 'leyline', 'data', 'puzzles'),
-]
+const PUZZLE_DIRS = [join(REPO, 'e2e', 'fixtures'), join(REPO, 'leyline', 'data', 'puzzles')]
 
 export function puzzleText(id: string): string {
   for (const dir of PUZZLE_DIRS) {
@@ -208,19 +206,6 @@ export async function press(
   await beat(scene, PACE.settle)
 }
 
-/** Moves the pointer onto a control and rests there without activating it (desktop only). */
-export async function hover(scene: Scene, target: Locator, ms = PACE.read): Promise<void> {
-  if (scene.profile.touch) {
-    return
-  }
-  await target.first().waitFor({ state: 'visible', timeout: 30_000 })
-  const box = await target.first().boundingBox()
-  if (box) {
-    await scene.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 30 })
-  }
-  await beat(scene, ms)
-}
-
 /** Closes the scene and returns where its video landed. */
 export async function finish(scene: Scene, endBeat = PACE.settle): Promise<string> {
   await beat(scene, endBeat)
@@ -229,30 +214,9 @@ export async function finish(scene: Scene, endBeat = PACE.settle): Promise<strin
   return (await video?.path()) ?? ''
 }
 
-/** The signed-in dev session, as the e2e suites make it. */
-export async function signIn(page: Page, name = 'reel'): Promise<void> {
-  const email = `${name}-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`
-  await page.request.post('/api/auth/request-code', { data: { email } })
-  const verify = await page.request.post('/api/auth/verify', { data: { email, code: '123456' } })
-  expect(verify.ok()).toBe(true)
-}
-
-async function engineReady(page: Page): Promise<void> {
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() => {
-          const state = window.__greState?.()
-          return Boolean(state?.connected && state.horizon)
-        }),
-      { timeout: 240_000, intervals: [500] },
-    )
-    .toBe(true)
-}
-
 /** Starts a puzzle on the real board and waits until the engine has a decision to show. */
 export async function startPuzzle(page: Page, id: string, seed = 42): Promise<void> {
-  await signIn(page)
+  await authenticateShell(page, 'reel')
   await page.goto('/play/game?traffic=smoke')
   const text = puzzleText(id)
   await page.evaluate(
@@ -271,7 +235,7 @@ export async function startPuzzle(page: Page, id: string, seed = 42): Promise<vo
     { id, text, seed },
   )
   await page.waitForURL(/\/match\/puzzle/, { timeout: 30_000 })
-  await engineReady(page)
+  await waitForBrowserGameReady(page)
 }
 
 /** Starts an ordinary two-deck match (opening hand and mulligan). */
@@ -280,7 +244,7 @@ export async function startMatch(
   decks: { seat1Deck: string; seat2Deck: string },
   seed = 42,
 ): Promise<void> {
-  await signIn(page)
+  await authenticateShell(page, 'reel')
   await page.goto('/play/game?traffic=smoke')
   await page.evaluate(
     async ({ decks, seed }) => {
@@ -291,7 +255,7 @@ export async function startMatch(
     { decks, seed },
   )
   await page.waitForURL(/\/match\//, { timeout: 30_000 })
-  await engineReady(page)
+  await waitForBrowserGameReady(page)
 }
 
 /** Debug aid: what a player could press right now. Printed when REEL_DEBUG=1. */

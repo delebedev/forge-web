@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test'
 /**
  * Standalone Playwright config for the demo reel. It starts no servers: scripts/dev/demo-reel.ts
  * starts the product server and Vite for the chosen worktree and passes REEL_BASE_URL.
- * Headed Chromium: the headless shell is not installed on this machine.
+ * Chromium runs headed so the recording shows the page as a player's browser renders it.
  */
 const profile = process.env['REEL_PROFILE'] ?? 'desktop'
 

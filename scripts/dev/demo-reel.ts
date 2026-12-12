@@ -12,7 +12,8 @@
  *                      filmed worktree's branch name.
  *   --viewports <list> desktop,phone (default both).
  *   --scenes <ids>     Comma list of scene ids (see e2e/demo/reel.spec.ts); default all.
- *   --hide-art         Board options > Hide card art on. Default: card art ON.
+ *   --show-art         Film card art. Default: Board options > Hide card art on, so a clip
+ *                      can be attached to a pull request as it is.
  *   --assets <dir>     Built browser-engine assets to copy into the filmed worktree when it has
  *                      none (see below). Default: <main checkout>/public/browser-engine.
  *   --keep-failed      (default) a scene that stops half way stays in the reel with an
@@ -58,6 +59,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { createServer } from 'node:net'
+import { stripVTControlCharacters } from 'node:util'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -245,7 +247,7 @@ try {
           REEL_OUT: raw,
           REEL_PW_OUTPUT: join(raw, '.pw'),
           ...(scenes ? { REEL_SCENES: scenes } : {}),
-          ...(flag('hide-art') ? { REEL_HIDE_ART: '1' } : {}),
+          ...(flag('show-art') ? { REEL_SHOW_ART: '1' } : {}),
         },
       },
     )
@@ -270,12 +272,17 @@ try {
     const size = viewport === 'phone' ? '780:1688' : '1440:900'
     const sceneDir = join(out, 'scenes', viewport)
     mkdirSync(sceneDir, { recursive: true })
-    const clips: { file: string; sidecar: Sidecar; seconds: number }[] = []
+    // A scene that failed before its first frame has no clip (file null) but stays listed.
+    const clips: { file: string | null; sidecar: Sidecar; seconds: number }[] = []
     for (const meta of readdirSync(dir)
       .filter((f) => f.endsWith('.json'))
       .sort()) {
       const sidecar = JSON.parse(readFileSync(join(dir, meta), 'utf8')) as Sidecar
-      if (sidecar.startMs === null || (sidecar.failed && dropFailed)) {
+      if (sidecar.failed && dropFailed) {
+        continue
+      }
+      if (sidecar.startMs === null) {
+        clips.push({ file: null, sidecar, seconds: 0 })
         continue
       }
       const base = meta.replace(/\.json$/, '')
@@ -313,28 +320,28 @@ try {
       )
       clips.push({ file, sidecar, seconds: Number(probe.stdout.trim()) })
     }
-    if (clips.length === 0) {
-      continue
+    const files = clips.flatMap((c) => (c.file ? [c.file] : []))
+    const reel = files.length > 0 ? join(out, `${viewport}.mp4`) : null
+    if (reel) {
+      const list = join(raw, `${viewport}.txt`)
+      writeFileSync(list, files.map((f) => `file '${f}'`).join('\n'))
+      run('ffmpeg', [
+        '-y',
+        '-loglevel',
+        'error',
+        '-f',
+        'concat',
+        '-safe',
+        '0',
+        '-i',
+        list,
+        '-c',
+        'copy',
+        '-movflags',
+        '+faststart',
+        reel,
+      ])
     }
-    const list = join(raw, `${viewport}.txt`)
-    writeFileSync(list, clips.map((c) => `file '${c.file}'`).join('\n'))
-    const reel = join(out, `${viewport}.mp4`)
-    run('ffmpeg', [
-      '-y',
-      '-loglevel',
-      'error',
-      '-f',
-      'concat',
-      '-safe',
-      '0',
-      '-i',
-      list,
-      '-c',
-      'copy',
-      '-movflags',
-      '+faststart',
-      reel,
-    ])
     const total = clips.reduce((sum, c) => sum + c.seconds, 0)
     let at = 0
     ;(manifest['viewports'] as Record<string, unknown>)[viewport] = {
@@ -348,14 +355,17 @@ try {
           seconds: Math.round(c.seconds * 10) / 10,
           status: c.sidecar.failed ? 'blocked' : 'played',
           captions: c.sidecar.captions.map((x) => x.text),
-          failure: c.sidecar.failed?.split('\n')[0] ?? null,
+          // Playwright colours its messages; the manifest keeps plain text.
+          failure: c.sidecar.failed
+            ? stripVTControlCharacters(c.sidecar.failed).split('\n')[0]
+            : null,
         }
         at += c.seconds
         return entry
       }),
     }
     console.log(
-      `${reel}: ${total.toFixed(1)} s, ${clips.length} scenes${total > 180 ? ' (OVER 3 MINUTES)' : ''}`,
+      `${reel ?? `${viewport}: no clip`}: ${total.toFixed(1)} s, ${files.length} of ${clips.length} scenes filmed${total > 180 ? ' (OVER 3 MINUTES)' : ''}`,
     )
   }
   writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2))
