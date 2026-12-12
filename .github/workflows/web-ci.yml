@@ -439,6 +439,18 @@ jobs:
             node scripts/ci/engine-cache.mjs verdict-write "$KEY"
             echo passed=true >> "$GITHUB_OUTPUT"
           fi
+      # A failed gate's recordings: the JVM's frames and the messages it sent, and the module's frames. A JVM run
+      # can differ from the usual one, and only the recording shows how.
+      - name: Upload Wasm parity recordings
+        if: failure() && steps.parity.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasm-parity-recordings
+          path: |-
+            browser-engine/build/wasm-parity/
+            !browser-engine/build/wasm-parity/jvm/engine-root/
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Save Wasm parity verdict
         if: steps.parity.outputs.passed == 'true'
         uses: actions/cache/save@v4

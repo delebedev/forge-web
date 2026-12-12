@@ -124,7 +124,10 @@ export class NodeEngine {
 }
 
 export interface GameInput {
-  /** Send once this many frames have been emitted. */
+  /**
+   * How many frames the recorder had seen when it sent this message. The replay waits for that many only for a
+   * message that answers no prompt; see {@link InputFeed}.
+   */
   afterFrames: number
   /** The client message in base64, as the parity recorder's inputs file holds it. */
   payload: string
@@ -179,6 +182,94 @@ export function isMatchCompleted(payload: string): boolean {
   return message.matchGameRoomStateChangedEvent?.gameRoomInfo?.stateType === 'MatchCompleted'
 }
 
+const clientMessage = greRoot.lookupType(
+  'wotc.mtgo.gre.external.messaging.ClientToMatchServiceMessage',
+)
+const clientGreMessage = greRoot.lookupType('wotc.mtgo.gre.external.messaging.ClientToGREMessage')
+const clientGreType = greRoot.lookupEnum(
+  'wotc.mtgo.gre.external.messaging.ClientToMatchServiceMessageType',
+).values.ClientToGremessage
+
+/** The message id of the prompt a client message answers (its `respId`), or 0 when it answers none. */
+export function answeredPrompt(payload: string): number {
+  const message = clientMessage.decode(Buffer.from(payload, 'base64')) as unknown as {
+    clientToMatchServiceMessageType: number
+    payload: Uint8Array
+  }
+  if (message.clientToMatchServiceMessageType !== clientGreType) {
+    return 0
+  }
+  return (clientGreMessage.decode(message.payload) as unknown as { respId: number }).respId
+}
+
+/** The ids of the GRE messages a frame carries. */
+function messageIds(payload: string): number[] {
+  const message = serviceMessage.decode(Buffer.from(payload, 'base64')) as unknown as {
+    greToClientEvent?: { greToClientMessages?: { msgId: number }[] }
+  }
+  return (message.greToClientEvent?.greToClientMessages ?? []).map((gre) => gre.msgId)
+}
+
+/**
+ * Releases recorded client messages to the module in order. An answer goes once the module has emitted the prompt
+ * it answers (its `respId`), whichever frame carried it. The recorder's frame count is not a key for answers: it
+ * counts the JVM's deliveries, and the JVM's threads may split one delivery that the single-threaded module sends
+ * as one frame, so a count can name a frame the module never emits. A message that answers no prompt (the
+ * bootstrap, a concede) goes once the module has emitted as many frames as the recorder had seen.
+ */
+export class InputFeed {
+  private readonly inputs: GameInput[]
+  private readonly prompts: number[]
+  private readonly lastAnswer: number
+  private readonly seen = new Set<number>()
+  private frames = 0
+  private next = 0
+
+  constructor(inputs: GameInput[]) {
+    this.inputs = inputs
+    this.prompts = inputs.map((input) => answeredPrompt(input.payload))
+    this.lastAnswer = this.prompts.reduce((last, prompt, index) => (prompt ? index : last), -1)
+  }
+
+  /** Notes a frame the module emitted. */
+  frame(payload: string) {
+    this.frames++
+    // Once no answer is left to send, the frames need no decoding (an AI-vs-AI game sends only its bootstrap).
+    if (this.next > this.lastAnswer) {
+      return
+    }
+    for (const id of messageIds(payload)) {
+      this.seen.add(id)
+    }
+  }
+
+  /** The messages now due, in recorded order; each is returned once. */
+  due(): string[] {
+    const due: string[] = []
+    while (this.next < this.inputs.length && this.ready(this.next)) {
+      due.push(this.inputs[this.next++].payload)
+    }
+    return due
+  }
+
+  /** What the next message waits for, for a stall report; empty once every message went. */
+  waiting(): string {
+    if (this.next >= this.inputs.length) {
+      return ''
+    }
+    const prompt = this.prompts[this.next]
+    const input = `input ${this.next + 1} of ${this.inputs.length}`
+    return prompt
+      ? `${input} waits for prompt ${prompt} (recorded after frame ${this.inputs[this.next].afterFrames})`
+      : `${input} waits for frame ${this.inputs[this.next].afterFrames}`
+  }
+
+  private ready(index: number): boolean {
+    const prompt = this.prompts[index]
+    return prompt ? this.seen.has(prompt) : this.frames >= this.inputs[index].afterFrames
+  }
+}
+
 /** The client's authenticate and connect messages for seat 1, as `src/engine/wire/gre-bootstrap.ts` builds them. */
 function bootstrapMessages(matchId: string): Uint8Array[] {
   const type = (name: string) => greRoot.lookupType(`wotc.mtgo.gre.external.messaging.${name}`)
@@ -227,7 +318,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     longStretches: [],
   }
   const inputs = spec.inputs ?? []
-  let next = 0
+  const feed = new InputFeed(inputs)
   let settle: () => void = () => {}
   const finished = new Promise<void>((resolve) => {
     settle = resolve
@@ -239,9 +330,9 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
       await engine.receive(new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength))
     })
   }
-  const feed = () => {
-    while (next < inputs.length && run.frames.length >= inputs[next].afterFrames) {
-      send(inputs[next++].payload)
+  const sendDue = () => {
+    for (const payload of feed.due()) {
+      send(payload)
     }
   }
   let lastFrameAt = performance.now()
@@ -253,6 +344,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
         return
       }
       run.frames.push(payload)
+      feed.frame(payload)
       lastFrameAt = performance.now()
       if (
         run.frames.length === spec.untilFrames ||
@@ -267,7 +359,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
         completed = true
         settle()
       } else {
-        feed()
+        sendDue()
       }
     }
   }
@@ -303,7 +395,10 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
   const stallMs = spec.stallMs ?? 120_000
   const watchdog = setInterval(() => {
     if (performance.now() - lastFrameAt > stallMs) {
-      run.errors.push(`stalled: no frame for ${stallMs} ms after ${run.frames.length} frames`)
+      const waiting = feed.waiting()
+      run.errors.push(
+        `stalled: no frame for ${stallMs} ms after ${run.frames.length} frames${waiting ? `; ${waiting}` : ''}`,
+      )
       settle()
     }
   }, 1_000)
@@ -327,7 +422,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
       send(base64(message))
     }
   } else {
-    feed()
+    sendDue()
   }
   await finished
   run.completed = completed

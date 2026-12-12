@@ -290,6 +290,11 @@ The parity gate plays every game of `wasm-parity/games.tsv` on the JVM
 through `BrowserRuntime`, with Leyline's scripted seat answering seat 1 in
 constructed games, and journals the messages it sends. Node then replays those
 messages into the module, which must send the same frames byte for byte. The
+replay sends an answer once the module has emitted the prompt it answers, not
+after the journal's frame count, which counts the JVM's deliveries: its threads
+can split one delivery the module sends as one frame. A stalled game names the
+message it was waiting to send. Web CI uploads a failed gate's recordings as
+the `wasm-parity-recordings` artifact. The
 gate prints the first frame that still differs after Leyline's
 `catalog-parity` normalization, around its first differing line; a game whose
 frames differ only in what that normalization hides still fails. Both sides also generate one sealed pool and one whole draft,
