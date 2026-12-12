@@ -13,8 +13,8 @@ import { PanZoomSurface, type PanZoomHandle } from '../../PanZoomSurface'
 import type { Size } from '../../pan-zoom'
 import styles from './Board.module.css'
 
-/** The phone layout of Board.module.css; keep the two in step. */
-export const PHONE_BOARD_QUERY = '(max-width: 600px)'
+/** The phone layouts of Board.module.css, upright and on its side; keep the two in step. */
+export const PHONE_BOARD_QUERY = '(max-width: 600px), (max-height: 500px)'
 
 export type BattlefieldCanvasHandle = {
   /** Brings an element of the canvas into view; false when the canvas is off. */

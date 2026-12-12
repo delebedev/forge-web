@@ -183,7 +183,41 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 @keyframes life-change { from { opacity: .65; translate: 0 -3px; } to { opacity: 1; translate: 0 0; } }
 @keyframes outcome-in { from { opacity: 0; } to { opacity: 1; } }
 @container (max-height: 760px) { .centerBoard { gap: 10px; margin-top: 112px; } .phaseDivider { height: 14px; } }
-@container (max-width: 1100px) { .arenaBoard { --rail-left: 204px; --rail-right: 280px; } .playerBox { width: 180px; left: 18px; } .statusCluster { gap: 8px; } }
+@container (max-width: 1100px) { .playerBox { width: 180px; left: 18px; } .statusCluster { gap: 8px; } }
+/* The board cannot query its own container, so the rails follow the viewport it fills. */
+/* With less room between the rails, cards playable from other zones take hand space only while there are any. */
+@media (max-width: 1100px) { .arenaBoard { --rail-left: 204px; --rail-right: 280px; } .handGroup { grid-template-columns: minmax(0, 1fr) auto; } }
+/* Too narrow for rails (an upright tablet): the plates float over the table's corners, the right column is
+   reserved only while it is in use, and the hand sits between the plate and the pass controls. */
+@media (max-width: 900px) and (min-width: 601px) and (min-height: 501px) {
+  .arenaBoard { --rail-left: 0px; --rail-right: 0px; }
+  .arenaBoard:is([data-has-stack='true'], [data-has-combat='true'], [data-decision-surface='dock']) { --rail-right: 280px; }
+  .handShelf { left: 176px; right: max(256px, var(--rail-right)); }
+  .centerBoard { margin-top: 128px; }
+}
+/* A phone on its side: short and wide. Compact rails keep the plates and controls off the battlefield, the lanes
+   fit the height through the pan-and-zoom canvas (BattlefieldCanvas), and the hand shows its top edge (#223). */
+@media (max-height: 500px) and (min-width: 601px) {
+  .arenaBoard { --rail-left: 164px; --rail-right: 236px; }
+  .playerBox { width: 148px; left: 10px; gap: 4px; }
+  .oppBox { top: 8px; }
+  .selfBox { bottom: 8px; }
+  .playerIdentity { min-height: 44px; column-gap: 8px; }
+  .lifeReading { width: 44px; height: 44px; }
+  .lifeTotal { font-size: 20px; }
+  .zones { flex-wrap: wrap; gap: 2px 8px; }
+  .statusCluster { top: 4px; right: 8px; flex-wrap: wrap; justify-content: flex-end; gap: 0 4px; max-width: calc(var(--rail-right) - 12px); }
+  .reportBug { padding: 3px 2px; }
+  .leaveMatch { min-height: 30px; padding: 4px 5px; }
+  .matchState { top: 58px; right: 10px; max-width: calc(var(--rail-right) - 16px); }
+  .centerBoard { margin: 6px 0 88px; gap: 4px; }
+  .handShelf { top: calc(100% - 52px); bottom: auto; }
+  .handGroup { align-items: start; }
+  .oppHandShelf { display: none; }
+  .arenaBoard .decisionColumn { top: 82px; right: 8px; bottom: 112px; width: calc(var(--rail-right) - 20px); gap: 8px; }
+  .priorityStatus { right: 10px; bottom: 100px; width: calc(var(--rail-right) - 20px); font-size: 12px; }
+  .arenaBoard .decisionTray { inset: 6px calc(var(--rail-right) + 4px) 6px 8px; }
+}
 @media (prefers-reduced-motion: reduce) { .phaseDivider[data-call]::after, .arenaBoard::before { animation: none; } .centerBoard { transition: none; } .motionSprite { animation: none; transform: translate3d(var(--motion-dx), var(--motion-dy), 0); } .lifeTotal, .outcomeScrim { animation: none; } }
 
 /* Centred on the battlefield; a wide tray may run over the rails by the same amount on both sides. */
@@ -194,7 +228,7 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   content: ''; position: absolute; inset: 0; z-index: 148; background: radial-gradient(ellipse at 46% 48%, #1413128c 0, #141312d1 100%); pointer-events: none;
   animation: outcome-in 220ms ease-out;
 }
-.decisionColumn { position: absolute; top: 94px; right: 24px; bottom: 206px; z-index: 150; width: calc(var(--rail-right) - 44px); display: flex; flex-direction: column; gap: 18px; pointer-events: none; }
+.decisionColumn { position: absolute; top: 94px; right: 24px; bottom: 206px; z-index: 150; width: max(236px, calc(var(--rail-right) - 44px)); display: flex; flex-direction: column; gap: 18px; pointer-events: none; }
 .decisionColumn:has([data-prompt='mulligan']) { display: contents; }
 .decisionColumn > * { min-height: 0; pointer-events: auto; }
 .decisionColumn:has([data-prompt]) > [data-zone='stack'] { flex: 1 1 auto; }

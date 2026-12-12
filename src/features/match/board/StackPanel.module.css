@@ -40,3 +40,7 @@
   :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) :is(.topCard, .ability, .targets) { display: none; }
   :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .entryTitle strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+/* A phone held sideways has a short rail: a docked decision takes it, and the stack keeps only its entries. */
+@media (max-height: 500px) and (min-width: 601px) {
+  :global([data-board][data-decision-surface='dock']) .stackLabel { display: none; }
+}

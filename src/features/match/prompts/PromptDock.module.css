@@ -200,3 +200,10 @@ strong > .choiceIdentity, span > .choiceIdentity { margin: 0 0 0 8px; font-weigh
   .promptPanel[data-aside] { width: auto; margin-inline: 10px; border: 1px solid #efeee81f; border-top: 2px solid var(--accent); border-radius: 6px; }
   .promptPanel[data-aside] .asideToggle { margin: 0; }
 }
+/* A short screen: the tray keeps its faces and its buttons in view together. */
+@media (max-height: 500px) and (min-width: 601px) {
+  .promptPanel[data-surface='tray'] { --face-w: clamp(72px, 20cqh, 100px); gap: 8px; padding: 10px 18px 12px; max-height: 100%; }
+  .promptPanel[data-surface='tray'] .promptHead h2 { font-size: 18px; }
+  .promptPanel[data-surface='tray'] .promptHead p { margin-top: 2px; font-size: 12px; }
+  .promptPanel[data-surface='tray'] .faceRow, .promptPanel[data-surface='tray'] .groupCards { gap: 8px 12px; padding-top: 2px; }
+}

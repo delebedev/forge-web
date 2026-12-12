@@ -36,3 +36,7 @@
   :global([data-board]:not([data-challenge='true'])) .phase summary, :global([data-board]:not([data-challenge='true'])) .readOnly { padding: 9px 6px; }
   :global([data-board]:not([data-challenge='true'])) .stopMenu { width: min(300px, calc(100vw - 16px)); box-sizing: border-box; }
 }
+/* On a phone held sideways the track sits just over the hand's edge. */
+@media (max-height: 500px) and (min-width: 601px) {
+  .phaseRail { bottom: 58px; }
+}
