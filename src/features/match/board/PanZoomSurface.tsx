@@ -31,7 +31,6 @@ import styles from './PanZoomSurface.module.css'
 export type PanZoomHandle = {
   /** Pans, and zooms out if needed, the minimum to show the element whole. */
   reveal: (element: Element) => void
-  fit: () => void
 }
 
 /** A press that starts on one of these is aimed at the content, not the surface. */
@@ -55,7 +54,6 @@ export function PanZoomSurface({
   contentHeight,
   enabled,
   label,
-  onTransform,
   children,
   ref,
 }: {
@@ -64,7 +62,6 @@ export function PanZoomSurface({
   enabled: boolean
   /** Accessible name of the surface, which takes focus for keyboard zoom. */
   label: string
-  onTransform?: (transform: Transform) => void
   children: ReactNode
   ref?: Ref<PanZoomHandle>
 }) {
@@ -76,15 +73,10 @@ export function PanZoomSurface({
   const contentSizeRef = useRef<Size>({ width: contentWidth, height: contentHeight })
   const gestureRef = useRef(IDLE_GESTURE)
   const suppressClickRef = useRef(false)
-  const onTransformRef = useRef(onTransform)
   const [transform, setTransform] = useState(IDENTITY)
   const [size, setSize] = useState(NO_SIZE)
   const [animated, setAnimated] = useState(false)
   const [gesturing, setGesturing] = useState(false)
-
-  useEffect(() => {
-    onTransformRef.current = onTransform
-  })
 
   const commit = useCallback((next: Transform, animate: boolean) => {
     const current = transformRef.current
@@ -94,7 +86,6 @@ export function PanZoomSurface({
     transformRef.current = next
     setAnimated(animate)
     setTransform(next)
-    onTransformRef.current?.(next)
   }, [])
 
   const fit = useCallback(() => {
@@ -122,7 +113,7 @@ export function PanZoomSurface({
     [commit],
   )
 
-  useImperativeHandle(ref, () => ({ reveal, fit }), [reveal, fit])
+  useImperativeHandle(ref, () => ({ reveal }), [reveal])
 
   const feed = useCallback(
     (event: GestureEvent) => {

@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { PAN_SLOP_PX } from './pan-zoom'
 
 /** How long a finger rests on a card before its preview opens. */
 export const HOLD_MS = 350
-/** A finger that travels further than this is dragging or panning, not holding. */
-const HOLD_SLOP_PX = 8
 /** Browsers replay a tap as mouse and focus events for a short while after the finger lifts. */
 const TOUCH_ECHO_MS = 700
 
@@ -60,8 +59,12 @@ export function useHoldToInspect<Card>(onHover: (card: Card | null) => void) {
         }
         lastTouch.current = performance.now()
         swallowClick.current = false
-        // A second finger makes it a pinch.
-        if (release(true) || hold.current || !(event.target instanceof Element)) {
+        // A second finger makes it a pinch: it ends the first finger's hold and starts none.
+        if (hold.current) {
+          release(true)
+          return
+        }
+        if (!(event.target instanceof Element)) {
           return
         }
         const target = event.target
@@ -86,7 +89,7 @@ export function useHoldToInspect<Card>(onHover: (card: Card | null) => void) {
         const current = hold.current
         if (
           current?.id === event.pointerId &&
-          Math.hypot(event.clientX - current.x, event.clientY - current.y) > HOLD_SLOP_PX
+          Math.hypot(event.clientX - current.x, event.clientY - current.y) >= PAN_SLOP_PX
         ) {
           release(true)
         }

@@ -585,6 +585,7 @@ export function Board({
         stepName={board.stepName}
         stops={stops}
         interactive={inputEnabled}
+        spectating={!interactive}
         onToggleStop={onToggleStop}
       />
       <PlayerPlate
@@ -807,8 +808,7 @@ export function Board({
             ))}
           </section>
 
-          {/* The midline is now only a midline — the phase strip moved to the
-            top bar so it stops cutting the battlefield in half. */}
+          {/* The midline separates the two sides and, for a docked decision, states the ask. */}
           <div className={styles.phaseDivider} data-call={call}>
             <div className={styles.dividerLine} />
             <div className={styles.phaseOrb} aria-hidden="true">

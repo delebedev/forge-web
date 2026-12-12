@@ -35,6 +35,7 @@ export function PhaseRail({
   stepName,
   stops,
   interactive,
+  spectating = false,
   onToggleStop,
 }: {
   seat: 'self' | 'opponent'
@@ -43,6 +44,8 @@ export function PhaseRail({
   stepName: string
   stops: Set<string>
   interactive: boolean
+  /** A replay or watched game has no "you": the head names the side instead. */
+  spectating?: boolean
   onToggleStop: (key: string) => void
 }) {
   const current = PHASES.findIndex(
@@ -53,6 +56,7 @@ export function PhaseRail({
       className={styles.phaseRail}
       data-seat={seat}
       data-taking={taking}
+      data-spectating={spectating || undefined}
       aria-label="Turn phases"
     >
       {PHASES.map((phase, index) => {

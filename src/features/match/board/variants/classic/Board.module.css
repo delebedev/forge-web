@@ -259,13 +259,12 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
     top: calc(var(--phone-chrome-h) - 64px); right: 8px; bottom: auto; left: 8px; z-index: 170; width: auto; height: 56px; overflow: hidden;
     box-sizing: border-box; padding: 0 12px; border-left: 2px solid var(--accent); border-radius: 4px; background: #272523f0;
   }
-  .arenaBoard:not([data-challenge='true']) .decisionColumn:not(:has(li, [role='group'], form, button)) { display: none; }
+  .arenaBoard:not([data-challenge='true']) .decisionColumn:not(:has(li, [role='group'], form, button, [data-prompt])) { display: none; }
   .arenaBoard:not([data-challenge='true'])[data-decision-surface='dock'] :global([aria-label='Turn phases']) { display: none; }
   /* The phone plate is one row tall: the medallion shrinks to it. */
   .arenaBoard:not([data-challenge='true']) .playerIdentity { min-height: 48px; column-gap: 10px; }
   .arenaBoard:not([data-challenge='true']) .lifeReading { width: 48px; height: 48px; }
   .arenaBoard:not([data-challenge='true']) .lifeTotal { font-size: 22px; }
-  .arenaBoard:not([data-challenge='true']) .decisionColumn :global(ol > li:nth-child(n + 2)) { display: none; }
   .arenaBoard:not([data-challenge='true'])[data-decision-surface='dock'] .decisionColumn {
     top: auto; bottom: var(--phone-dock-h); height: auto; max-height: 52%; padding: 14px 14px 0; overflow-y: auto;
     border-top: 2px solid var(--accent); border-left: 0; border-radius: 6px 6px 0 0; background: #272523f5; box-shadow: 0 -14px 32px #0000008c;

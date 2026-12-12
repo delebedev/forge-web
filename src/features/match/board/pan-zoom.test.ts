@@ -4,6 +4,7 @@ import {
   PAN_SLOP_PX,
   clampTransform,
   fitTransform,
+  paintedScale,
   reduceGesture,
   refit,
   revealBox,
@@ -284,5 +285,25 @@ describe('resize and reveal', () => {
     const left = next.x + 100 * next.scale
     expect(left).toBeGreaterThanOrEqual(8 - 1e-6)
     expect(left + 380 * next.scale).toBeLessThanOrEqual(392 + 1e-6)
+  })
+})
+
+describe('paintedScale', () => {
+  const inside = (layoutWidth: number, paintedWidth: number) =>
+    ({
+      closest: () => ({
+        offsetWidth: layoutWidth,
+        getBoundingClientRect: () => ({ width: paintedWidth }),
+      }),
+    }) as unknown as Element
+
+  test('is the ratio of painted to layout width inside a surface', () => {
+    expect(paintedScale(inside(520, 260))).toBe(0.5)
+    expect(paintedScale(inside(360, 720))).toBe(2)
+  })
+
+  test('is 1 outside a surface or before it is laid out', () => {
+    expect(paintedScale({ closest: () => null } as unknown as Element)).toBe(1)
+    expect(paintedScale(inside(0, 0))).toBe(1)
   })
 })

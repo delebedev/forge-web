@@ -88,14 +88,22 @@ export const Midgame: Story = {
     const finger = { pointerType: 'touch', pointerId: 7, clientX: 40, clientY: 40 }
     const beastInspection = () =>
       screen.queryByRole('complementary', { name: 'Questing Beast inspection' })
+    const pressed = fn()
+    card.addEventListener('click', pressed)
     await fireEvent.pointerDown(card, finger)
     await fireEvent.pointerUp(card, finger)
     await fireEvent.mouseOver(card)
+    await fireEvent.click(card)
     await expect(beastInspection()).not.toBeInTheDocument()
+    await expect(pressed).toHaveBeenCalledTimes(1)
     await fireEvent.pointerDown(card, finger)
     await waitFor(() => expect(beastInspection()).toBeVisible())
     await fireEvent.pointerUp(card, finger)
     await expect(beastInspection()).not.toBeInTheDocument()
+    // The click a lift produces after an inspection never reaches the card.
+    await fireEvent.click(card)
+    await expect(pressed).toHaveBeenCalledTimes(1)
+    card.removeEventListener('click', pressed)
     await fireEvent.pointerDown(card, finger)
     await fireEvent.pointerMove(card, { ...finger, clientX: 80 })
     await new Promise((resolve) => setTimeout(resolve, HOLD_MS + 100))

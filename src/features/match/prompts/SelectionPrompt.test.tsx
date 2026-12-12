@@ -303,3 +303,34 @@ test('two triggers from one permanent are two choices that read differently (#22
   expect(html).toMatch(/data-choice-id="320"[^>]*>[\s\S]*?Battle cry/)
   expect(html).toMatch(/data-choice-id="321"[^>]*>[\s\S]*?create two 1\/1 Soldier tokens/)
 })
+
+test('the submit button reads Choose none only for an allowed empty answer (#179)', () => {
+  const candidate = {
+    interactionKey: 80,
+    instanceId: 400,
+    grpId: 0,
+    zoneType: 0,
+    name: 'White',
+    staticChoice: true,
+  }
+  const submitLabel = (minSelect: number, selected: boolean) =>
+    renderToStaticMarkup(
+      <SelectionPrompt
+        cards={[]}
+        view={{
+          interactionKey: 80,
+          kind: 'selectN',
+          message: 'Choose options',
+          canSubmit: true,
+          minSelect,
+          selectNCandidates: [{ ...candidate, selected }],
+        }}
+        controls={controls}
+      />,
+    )
+
+  expect(submitLabel(0, false)).toContain('>Choose none</button>')
+  expect(submitLabel(0, true)).toContain('>Submit selection</button>')
+  expect(submitLabel(1, true)).toContain('>Submit selection</button>')
+  expect(submitLabel(1, true)).not.toContain('Choose none')
+})
