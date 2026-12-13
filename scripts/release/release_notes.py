@@ -371,7 +371,7 @@ def generate(manifest, output):
         # The runner's files do not survive it, so the log keeps the rejected draft:
         # each attempt's error and the last candidate, built only from public sources.
         print('Rejected draft:\n' + json.dumps({'errors': [a.get('error') for a in result.get('attempts', [])],
-                                                'candidate': result.get('raw_candidate')}, indent=2))
+                                                'candidate': result.get('raw_candidate')}, indent=2), flush=True)
         raise ValueError('Draft failed; the rejected draft is printed above: ' + result['error'])
     validate_candidate(result['candidate'], manifest)
     (output / 'draft.md').write_text(entry(manifest['day'], result['candidate']))
