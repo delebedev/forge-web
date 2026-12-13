@@ -336,7 +336,7 @@ def model_candidate(model, manifest):
                 payload['messages'] += [{'role': 'assistant', 'content': content},
                     {'role': 'user', 'content': f'Validation failed: {error}. {RETRY_GUIDANCE}'}]
     except Exception as error:
-        # Name every attempt's failure in the error the action log shows; draft.json keeps the full attempts.
+        # Name every attempt's failure in the error; generate() prints it with the rejected candidate.
         if not attempts or 'error' in attempts[-1] and attempts[-1]['error'] != str(error):
             attempts.append({'usage': {}})  # The request itself failed.
         attempts[-1].setdefault('error', str(error))
@@ -368,7 +368,11 @@ def generate(manifest, output):
                   'candidate': candidate}
     write_json(output / 'draft.json', result)
     if 'error' in result:
-        raise ValueError('Draft failed; inspect draft.json in the rejected-release-notes artifact: ' + result['error'])
+        # The runner's files do not survive it, so the log keeps the rejected draft:
+        # each attempt's error and the last candidate, built only from public sources.
+        print('Rejected draft:\n' + json.dumps({'errors': [a.get('error') for a in result.get('attempts', [])],
+                                                'candidate': result.get('raw_candidate')}, indent=2))
+        raise ValueError('Draft failed; the rejected draft is printed above: ' + result['error'])
     validate_candidate(result['candidate'], manifest)
     (output / 'draft.md').write_text(entry(manifest['day'], result['candidate']))
     return result

@@ -212,10 +212,15 @@ class ReleaseNotesTest(unittest.TestCase):
 
     def test_failed_draft_cannot_be_published(self):
         manifest = {'day': '2026-10-01', 'changes': [{'id': 'web:a'}]}
-        with tempfile.TemporaryDirectory() as directory, patch.object(notes, 'model_candidate', return_value={'error': 'Missing coverage'}):
+        rejected = {'error': 'attempt 1: Missing coverage', 'attempts': [{'error': 'Missing coverage'}],
+                    'raw_candidate': {'headline': 'Rejected headline'}}
+        with tempfile.TemporaryDirectory() as directory, patch.object(notes, 'model_candidate', return_value=rejected), \
+                patch('sys.stdout', new_callable=io.StringIO) as log:
             output = Path(directory)
             with self.assertRaisesRegex(ValueError, 'Missing coverage'):
                 notes.generate(manifest, output)
+            self.assertIn('"Missing coverage"', log.getvalue())
+            self.assertIn('Rejected headline', log.getvalue())
             self.assertTrue((output / 'draft.json').exists())
             self.assertFalse((output / 'draft.md').exists())
 

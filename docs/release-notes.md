@@ -26,13 +26,12 @@ may cite only player sources. Validation checks accounting, source references an
 retention of published notes. It does not prove factual correctness. Surrounding
 whitespace in generated text is stripped; any other text failure names the field
 and rule (for example `bullet 3 text contains a newline`), and a failed draft
-reports the error of each attempt in the action log. A failed run keeps its
-`draft.json` (model responses, errors and the rejected candidate) as the
-`rejected-release-notes` workflow artifact for seven days. Descriptions
+reports the error of each attempt in the action log, followed by the rejected
+draft: each attempt's error and the last candidate the model returned. Descriptions
 and diff excerpts are bounded and truncation is marked. Public release attachments
 contain only deployment/checkpoint metadata, source IDs and their `announced_in` links, carried public text, and the validated public candidate. Source descriptions,
-diffs, internal explanations, model responses, usage and retries are not attached
-to releases; only a failed draft's `draft.json` is kept, as the short-lived artifact above.
+diffs, internal explanations, model responses, usage and retries remain temporary
+runner files and are not uploaded; only a failed draft's errors and candidate reach the log.
 
 Publication validates the feed on the VPS, preserves the previous bytes, replaces
 it atomically and verifies the public checksum. Only then is the GitHub release
