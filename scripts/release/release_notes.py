@@ -326,9 +326,9 @@ def model_candidate(model, manifest):
                 # model's mistake like any other: it goes to the retry, not out as a crash.
                 if not isinstance(candidate, dict):
                     raise ValueError(f'The reply must be one JSON object, not a {type(candidate).__name__}')
-                if isinstance(candidate.get('coverage'), dict):
-                    candidate['coverage'] = [{'id': key, **value} for key, value in candidate['coverage'].items()]
                 try:
+                    if isinstance(candidate.get('coverage'), dict):
+                        candidate['coverage'] = [{'id': key, **value} for key, value in candidate['coverage'].items()]
                     normalize_candidate(candidate)
                     validate_candidate(candidate, manifest)
                 except (KeyError, TypeError, AttributeError) as error:
