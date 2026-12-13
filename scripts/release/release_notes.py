@@ -321,11 +321,18 @@ def model_candidate(model, manifest):
             attempts.append({'usage': result.get('usage', {}), 'response': result.get('choices', [])})
             content = result['choices'][0]['message']['content']
             candidate = json.loads(content)
-            if isinstance(candidate.get('coverage'), dict):
-                candidate['coverage'] = [{'id': key, **value} for key, value in candidate['coverage'].items()]
-            normalize_candidate(candidate)
             try:
-                validate_candidate(candidate, manifest)
+                # A reply of the wrong shape (a bare list, a bullet without sources) is the
+                # model's mistake like any other: it goes to the retry, not out as a crash.
+                if not isinstance(candidate, dict):
+                    raise ValueError(f'The reply must be one JSON object, not a {type(candidate).__name__}')
+                if isinstance(candidate.get('coverage'), dict):
+                    candidate['coverage'] = [{'id': key, **value} for key, value in candidate['coverage'].items()]
+                try:
+                    normalize_candidate(candidate)
+                    validate_candidate(candidate, manifest)
+                except (KeyError, TypeError, AttributeError) as error:
+                    raise ValueError(f'Malformed candidate: {type(error).__name__} {error}') from error
                 return {'model': model, 'candidate': candidate, 'usage': result.get('usage', {}),
                         'total_cost': sum(a['usage'].get('cost', 0) for a in attempts), 'attempts': attempts,
                         'seconds': round(time.monotonic() - started, 2)}

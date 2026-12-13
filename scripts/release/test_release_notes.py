@@ -136,6 +136,13 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertEqual(result['candidate']['bullets'], cited['bullets'])
         retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
         self.assertIn("Unexpected candidate fields: missing ['coverage'], extra []", retry)
+        for bad in ([], {**cited, 'bullets': [{'text': cited['bullets'][0]['text']}]}):
+            malformed = MagicMock()
+            malformed.__enter__.return_value = io.BytesIO(notes.json.dumps({'choices': [{'message': {'content': notes.json.dumps(bad)}}]}).encode())
+            result, urlopen = draft(malformed, reply(cited))
+            self.assertEqual(result['candidate']['bullets'], cited['bullets'])
+            retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
+            self.assertRegex(retry, r'one JSON object, not a list|Malformed candidate: KeyError')
 
     def test_patch_equivalent_merge_is_not_announced_twice(self):
         with tempfile.TemporaryDirectory() as directory:
