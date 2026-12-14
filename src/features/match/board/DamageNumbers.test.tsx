@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { HitLabels, positionHits } from './DamageNumbers'
+import { HitLabels, positionHits, pendingHits, replaceHits } from './DamageNumbers'
 import type { PresentationHint } from '@engine/state/presentation-policy'
 
 const damage = (id: number, amount: number): PresentationHint => ({
@@ -36,4 +36,26 @@ test('players use their life change, and zero or missing damage does not float',
   expect(numbers(damage(1, 3), damage(200, 0), { kind: 'damage', affectedIds: [300] }).html).toBe(
     '',
   )
+})
+
+test('only newly reached hits float, including frames skipped on return to priority', () => {
+  const first = damage(100, 2)
+  const second = damage(100, 1)
+  const cursor = {
+    seq: 4,
+    lagging: false,
+    hints: [],
+    moves: [],
+    damageSteps: [
+      { seq: 2, hints: [first] },
+      { seq: 3, hints: [second] },
+      { seq: 5, hints: [damage(100, 9)] },
+    ],
+  }
+  expect(pendingHits(cursor, 1)).toEqual([first, second])
+  expect(pendingHits(cursor, 2)).toEqual([second])
+  expect(pendingHits(cursor, 4)).toEqual([])
+  expect(pendingHits(cursor)).toEqual([])
+  const current = numbers(first, damage(101, 4)).hits
+  expect(replaceHits(current, numbers(second).hits).map((hit) => hit.amount)).toEqual([4, 1])
 })

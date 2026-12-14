@@ -106,9 +106,9 @@ function visibleCard(state: GameState, id: number, other?: GameState): CardRefer
   return cardReference(object.grpId)
 }
 
-function viewerAnnotations(state: GameState): AnnotationInfo[] {
+export function viewerAnnotations(state: GameState, rows = state.annotations): AnnotationInfo[] {
   const seen = new Set<number | string>()
-  return state.annotations.filter((annotation) => {
+  return rows.filter((annotation) => {
     if (
       annotation.excludedSeatIds?.includes(state.viewerSeatId) ||
       annotation.temporarilyExcludedSeatIds?.includes(state.viewerSeatId)

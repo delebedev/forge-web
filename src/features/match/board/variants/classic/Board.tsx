@@ -451,6 +451,7 @@ export function Board({
       data-presentation-motion={turnMotion ? 'turn' : undefined}
     >
       <ZoneMotionLayer
+        key={board.motionGeneration}
         rootRef={motionRootRef}
         presentation={board.presentation}
         viewerSeatId={board.viewerSeatId}

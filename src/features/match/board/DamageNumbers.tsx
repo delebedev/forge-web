@@ -36,6 +36,19 @@ export function positionHits(
   return hits
 }
 
+export function pendingHits(presentation: BoardPresentation, last?: number) {
+  const after = last ?? presentation.seq - 1
+  return (presentation.damageSteps ?? [presentation]).flatMap((entry) =>
+    entry.seq > after && entry.seq <= presentation.seq
+      ? entry.hints.filter((h) => h.kind === 'damage' && h.amount)
+      : [],
+  )
+}
+
+export function replaceHits(current: Hit[], next: Hit[]) {
+  return [...current.filter((hit) => !next.some((item) => item.id === hit.id)), ...next]
+}
+
 export function HitLabels({ hits }: { hits: Hit[] }) {
   return (
     <>
@@ -79,28 +92,27 @@ export function DamageNumbers({
     if (!root || !presentation || last.current === presentation.seq) {
       return
     }
+    const hints = pendingHits(presentation, last.current)
     last.current = presentation.seq
-    if (
-      !presentation.hints.some((h) => h.kind === 'damage' && h.amount) ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
+    if (!hints.length || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return
     }
-    const next = positionHits(presentation, root.getBoundingClientRect(), (id) => {
-      const card = root.querySelector<HTMLElement>(
-        `[data-zone="battlefield"] [data-card][data-instance-id="${id}"]`,
-      )
-      return card?.getClientRects().length
-        ? card.getBoundingClientRect()
-        : previous.current.get('battlefield:' + id)
-    })
+    const next = positionHits(
+      { seq: presentation.seq, hints },
+      root.getBoundingClientRect(),
+      (id) => {
+        const card = root.querySelector<HTMLElement>(
+          `[data-zone="battlefield"] [data-card][data-instance-id="${id}"]`,
+        )
+        return card?.getClientRects().length
+          ? card.getBoundingClientRect()
+          : previous.current.get('battlefield:' + id)
+      },
+    )
     if (!next.length) {
       return
     }
-    setHits((current) => [
-      ...current.filter((hit) => !next.some((item) => item.key === hit.key)),
-      ...next,
-    ])
+    setHits((current) => replaceHits(current, next))
     const timer = setTimeout(() => {
       timers.current.delete(timer)
       setHits((current) => current.filter((hit) => !next.includes(hit)))

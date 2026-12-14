@@ -14,7 +14,7 @@
  *   advancing it — a rollback resync is the usual cause — so there is no
  *   transition to show, and holding one would animate the change backwards.
  */
-import { damageFact } from './game-events'
+import { damageFact, viewerAnnotations } from './game-events'
 import { annotationDetail, annotationHasType } from './gre-records'
 import { objectZoneType, type GreTables } from './gre-tables'
 import type { CardMeta, CardView } from './gre-view-types'
@@ -124,7 +124,7 @@ export function presentationHints(step: Step): PresentationHint[] {
   if (step.turnChanged) {
     hints.push({ kind: 'turn', affectedIds: [] })
   }
-  for (const annotation of step.annotations) {
+  for (const annotation of viewerAnnotations(step.state, step.annotations)) {
     const affectedIds = (annotation.affectedIds ?? []).filter((id) => id > 0)
     if (annotationHasType(annotation, AnnotationType.ZoneTransfer)) {
       const category = detailString(annotation, 'category')

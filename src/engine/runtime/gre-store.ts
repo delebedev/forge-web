@@ -189,6 +189,8 @@ export class GreStore {
    * moved past. The cursor only governs what is drawn.
    */
   private shownSeq: number | null = null
+  private motionGeneration = 0
+  private damageSteps: { seq: number; hints: ReturnType<typeof presentationHints> }[] = []
   private holdTimer: ReturnType<typeof setTimeout> | null = null
   private dwell: DwellPolicy = NO_DWELL
   private idChain: IdChain = EMPTY_ID_CHAIN
@@ -527,6 +529,7 @@ export class GreStore {
     const { players: _players, ...boardFields } = board
     return {
       ...boardFields,
+      motionGeneration: this.motionGeneration,
       connected: this.connected,
       gameLog: this.gameLog.snapshot(this.cardMeta),
       actionNotice: this.currentActionNotice(),
@@ -569,6 +572,7 @@ export class GreStore {
       lagging: step.seq !== this.steps.live?.seq,
       newStackAbility: hasNewStackAbility(step),
       hints: presentationHints(step),
+      damageSteps: this.damageSteps.filter((entry) => entry.seq <= step.seq),
       moves: presentationMoves(step, previous, this.cardMeta, this.idChain),
     }
   }
@@ -924,6 +928,8 @@ export class GreStore {
   private resetGameState(): void {
     this.state = EMPTY_GAME_STATE
     this.steps.reset()
+    this.motionGeneration++
+    this.damageSteps = []
     this.annotations = []
     this.gameLog.reset()
     this.actionNotice = null
@@ -1204,6 +1210,20 @@ export class GreStore {
     // every later GSM while retaining the full feed in annotationHistory.
     const step = this.steps.push(this.state, this.state.annotations, stepFacts(gsm, wasFull))
     const oldest = this.steps.all[0]
+    // Keep only the same window as the step ring. A snapshot or seek
+    // invalidates both pending motion and the prior board coordinates.
+    if (wasFull) {
+      this.motionGeneration++
+      this.damageSteps = []
+    } else {
+      if (oldest) {
+        this.damageSteps = this.damageSteps.filter((entry) => entry.seq >= oldest.seq)
+      }
+      const hints = presentationHints(step).filter((h) => h.kind === 'damage' && h.amount)
+      if (hints.length) {
+        this.damageSteps.push({ seq: step.seq, hints })
+      }
+    }
     if (this.shownSeq != null && oldest && this.shownSeq < oldest.seq) {
       this.shownSeq = oldest.seq
       this.projectionCache = null

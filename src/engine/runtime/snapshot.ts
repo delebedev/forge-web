@@ -12,6 +12,8 @@ export type BoardPresentation = {
   lagging: boolean
   newStackAbility?: boolean
   hints: PresentationHint[]
+  /** Damage can be skipped by the presentation cursor when a decision arrives. */
+  damageSteps?: { seq: number; hints: PresentationHint[] }[]
   moves: PresentationMove[]
 }
 
@@ -63,6 +65,7 @@ export type BoardSnapshot = Omit<BoardProjection, 'players' | OptionalBoardField
     logs: string[]
     errorCount: number
     /** Semantic motion for the step currently drawn by the board. */
+    motionGeneration?: number
     presentation?: BoardPresentation
   }
 

@@ -372,3 +372,43 @@ test('ordinary player priority catches up immediately after an opponent animatio
   expect(tappedOnBoard(store)).toBe(false)
   expect(store.snapshot().canPass).toBe(true)
 })
+
+test('priority can overtake damage without losing it or replaying it across resets', async () => {
+  const { store, source } = await boardWith(NO_DWELL, true)
+  const hit = {
+    id: 10,
+    type: [AnnotationType.DamageDealt],
+    affectedIds: [100],
+    details: [{ key: 'damage', valueInt32: [2] }],
+  }
+  const sink = source.sink!
+  sink.onBatch({
+    byteLength: 0,
+    messages: [
+      frame(1, false),
+      frame(2, false, [
+        hit,
+        hit,
+        { ...hit, id: 11, excludedSeatIds: [1] },
+        { ...hit, id: 12, temporarilyExcludedSeatIds: [1] },
+      ]),
+      frame(3, false),
+    ],
+  })
+  const snap = store.snapshot()
+  expect(snap.presentation?.seq).toBe(2)
+  expect(snap.presentation?.damageSteps).toEqual([
+    { seq: 1, hints: [{ kind: 'damage', amount: 2, affectedIds: [100] }] },
+  ])
+  sink.onReset()
+  sink.onBatch({ byteLength: 0, messages: [frame(1, false), frame(2, false), frame(3, false)] })
+  expect(store.snapshot().motionGeneration).not.toBe(snap.motionGeneration)
+  expect(store.snapshot().presentation?.damageSteps).toEqual([])
+  const generation = store.snapshot().motionGeneration
+  sink.onBatch({
+    byteLength: 0,
+    messages: [frame(4, false, [hit]), frame(1, false), frame(2, false)],
+  })
+  expect(store.snapshot().motionGeneration).not.toBe(generation)
+  expect(store.snapshot().presentation?.damageSteps).toEqual([])
+})
