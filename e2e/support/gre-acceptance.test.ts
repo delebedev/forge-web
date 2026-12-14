@@ -2,9 +2,20 @@ import { manaAction, manaSettled, manaSource } from './gre-mana'
 import type { LegalAction } from '../../src/engine/state/gre-view-types'
 import { expect, test } from 'bun:test'
 import type { Locator, Page } from '@playwright/test'
-import { AllowCancel, GameObjectType, ZoneType } from '../../src/engine/generated/gre'
+import {
+  AllowCancel,
+  AnnotationType,
+  GameObjectType,
+  Visibility,
+  ZoneType,
+  type AnnotationInfo,
+} from '../../src/engine/generated/gre'
 import type { TranscriptBundle } from '../../src/engine/replay/gre-transcript'
-import { diffGameState, fullGameState } from '../../src/engine/testing/gre-test-frames'
+import {
+  diffGameState,
+  fullGameState,
+  type GameStateFrameFields,
+} from '../../src/engine/testing/gre-test-frames'
 import { historicalStackResult } from './gre-resolution-history'
 import { promptJournalMatches, staticChoiceLocator } from './gre-acceptance-prompt'
 import { countNamedCards } from './gre-acceptance-zone-count'
@@ -107,11 +118,20 @@ test('resolution only allows a compatible declared continuation', () => {
   })
 })
 
-test('a journal must contain all resolution facts on the same drained stack', () => {
+test('the journal excuses one hand absence only when a visible redraw explains it', () => {
   const hand = { zoneId: 1, ownerSeatId: 1, type: ZoneType.Hand }
   const battlefield = { zoneId: 2, type: ZoneType.Battlefield }
   const stack = { zoneId: 3, type: ZoneType.Stack }
-  const parent = { instanceId: 100, grpId: 10, ownerSeatId: 1, controllerSeatId: 1 }
+  const library = { zoneId: 4, ownerSeatId: 1, type: ZoneType.Library }
+  const parent = {
+    instanceId: 100,
+    grpId: 10,
+    type: GameObjectType.Card,
+    ownerSeatId: 1,
+    controllerSeatId: 1,
+    visibility: Visibility.Private,
+    viewers: [1],
+  }
   const soldier = {
     instanceId: 101,
     grpId: 11,
@@ -121,7 +141,7 @@ test('a journal must contain all resolution facts on the same drained stack', ()
   }
   const baseline = fullGameState(5, {
     gameObjects: [parent],
-    zones: [{ ...hand, objectInstanceIds: [100] }, battlefield, stack],
+    zones: [{ ...hand, objectInstanceIds: [100] }, battlefield, stack, library],
   })
   const cast = diffGameState(6, {
     zones: [
@@ -131,9 +151,35 @@ test('a journal must contain all resolution facts on the same drained stack', ()
   })
   const resolve = diffGameState(7, {
     gameObjects: [soldier],
-    zones: [stack, { ...battlefield, objectInstanceIds: [101] }],
+    zones: [
+      stack,
+      { ...battlefield, objectInstanceIds: [101] },
+      { ...library, objectInstanceIds: [103] },
+    ],
   })
-  const draw = diffGameState(8, { zones: [{ ...hand, objectInstanceIds: [100] }] })
+  const drawnCard = { ...parent, instanceId: 104 }
+  const idChange = {
+    type: [AnnotationType.ObjectIdChanged],
+    details: [
+      { key: 'orig_id', valueInt32: [103] },
+      { key: 'new_id', valueInt32: [104] },
+    ],
+  }
+  const transfer: AnnotationInfo = {
+    type: [AnnotationType.ZoneTransfer],
+    affectedIds: [104],
+    details: [
+      { key: 'zone_src', valueInt32: [library.zoneId] },
+      { key: 'zone_dest', valueInt32: [hand.zoneId] },
+      { key: 'category', valueString: ['Draw'] },
+    ],
+  }
+  const drawFields = {
+    gameObjects: [drawnCard],
+    zones: [library, { ...hand, objectInstanceIds: [104] }],
+    annotations: [idChange, transfer],
+  }
+  const draw = diffGameState(8, drawFields)
   const journal: TranscriptBundle = {
     version: 2,
     label: 'Omen',
@@ -148,7 +194,34 @@ test('a journal must contain all resolution facts on the same drained stack', ()
     { stack_empty: true },
   ]
 
-  const result = historicalStackResult(checks)!
+  const history = historicalStackResult(checks)!
+  expect(history.absence).toBe(checks[1]!)
+  const otherAbsence = { side: 'ours', zone: 'graveyard', card: 'Plains' }
+  const withOtherAbsence = historicalStackResult([...checks, { zone_not_contains: otherAbsence }])!
+  expect(withOtherAbsence.absence).toBe(checks[1]!)
+  const plains = { ...parent, instanceId: 105, grpId: 12, visibility: Visibility.Public }
+  const plainsInGraveyard = diffGameState(7, {
+    gameObjects: [soldier, plains],
+    zones: [
+      ...resolve.gameStateMessage.zones,
+      { zoneId: 5, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [105] },
+    ],
+  })
+  expect(
+    withOtherAbsence.observed(
+      {
+        ...journal,
+        cards: { ...journal.cards, '12': { name: 'Plains' } },
+        batches: [{ messages: [baseline, cast, plainsInGraveyard, draw] }],
+      },
+      5,
+      8,
+    ),
+  ).toBe(true)
+  expect(
+    historicalStackResult([...checks, { zone_not_contains: { ...otherAbsence, zone: 'hand' } }]),
+  ).toBeNull()
+  const result = history.observed
   expect(
     historicalStackResult([
       ...checks,
@@ -159,6 +232,67 @@ test('a journal must contain all resolution facts on the same drained stack', ()
   expect(result(journal, 5, 8)).toBe(true)
   expect(result(journal, 5, 6)).toBe(false)
   expect(result(journal, 7, 8)).toBe(false)
+  const withDrawFields = (fields: GameStateFrameFields) => ({
+    ...journal,
+    batches: [{ messages: [baseline, cast, resolve, diffGameState(8, fields)] }],
+  })
+  expect(result(withDrawFields({ ...drawFields, annotations: [] }), 5, 8)).toBe(false)
+  expect(result(withDrawFields({ ...drawFields, annotations: [transfer] }), 5, 8)).toBe(false)
+  expect(
+    result(
+      withDrawFields({
+        ...drawFields,
+        zones: [
+          { ...library, objectInstanceIds: [103] },
+          { ...hand, objectInstanceIds: [104] },
+        ],
+      }),
+      5,
+      8,
+    ),
+  ).toBe(false)
+
+  expect(
+    result(
+      withDrawFields({
+        ...drawFields,
+        annotations: [idChange, { ...transfer, temporarilyExcludedSeatIds: [1] }],
+      }),
+      5,
+      8,
+    ),
+  ).toBe(false)
+  expect(
+    result(
+      withDrawFields({
+        ...drawFields,
+        gameObjects: [{ ...drawnCard, visibility: Visibility.Hidden }],
+      }),
+      5,
+      8,
+    ),
+  ).toBe(false)
+  expect(
+    result(
+      {
+        ...journal,
+        batches: [
+          {
+            messages: [
+              baseline,
+              cast,
+              resolve,
+              draw,
+              diffGameState(9, { zones: [hand] }),
+              diffGameState(10, { zones: [{ ...hand, objectInstanceIds: [104] }] }),
+            ],
+          },
+        ],
+      },
+      5,
+      10,
+    ),
+  ).toBe(false)
   const duplicate = { ...parent, instanceId: 102 }
   const duplicatesBaseline = fullGameState(5, {
     gameObjects: [parent, duplicate],

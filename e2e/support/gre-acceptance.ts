@@ -329,12 +329,7 @@ export async function runGreAcceptanceSteps(
             scenario.steps.slice(index + (isFollowingAssertion ? 2 : 1)),
           )
           const history = isFollowingAssertion ? historicalStackResult(checks) : null
-          const absenceChecks = history
-            ? checks.filter((check) => 'zone_not_contains' in check)
-            : []
-          const liveChecks = history
-            ? checks.filter((check) => !('zone_not_contains' in check))
-            : checks
+          const liveChecks = history ? checks.filter((check) => check !== history.absence) : checks
           const continuationCombat = expectedCombat ?? combatDeclaration(continuation?.prompt)
           const mayReachCombat =
             !expectedPrompt && continuation != null && continuation.prompt == null
@@ -346,7 +341,7 @@ export async function runGreAcceptanceSteps(
               if (!(await conditionsMet(page, liveChecks, before))) {
                 return false
               }
-              if (!history || (await conditionsMet(page, absenceChecks, before))) {
+              if (!history || (await conditionMet(page, history.absence, before))) {
                 return expectedCombat == null || combatDeclarationActionable(page, expectedCombat)
               }
               if (state.stack !== 0) {
@@ -355,7 +350,7 @@ export async function runGreAcceptanceSteps(
               const journal = await readBrowserJournal(page)
               resolvedFromHistory =
                 journal?.matchId === state.matchId &&
-                history(journal, before.state.gameStateId, state.gameStateId)
+                history.observed(journal, before.state.gameStateId, state.gameStateId)
               return resolvedFromHistory
             },
             expected: result,
@@ -383,8 +378,8 @@ export async function runGreAcceptanceSteps(
                   },
           })
           if (resolvedFromHistory) {
-            // Only absence can come from the resolution frame. Recheck the
-            // positive board assertions when the adjacent step runs.
+            // Recheck the live assertions when the adjacent step runs. The
+            // one historical absence was corroborated by a later draw.
             resolutionAssertion = { index: index + 1, liveChecks }
           }
           settledStaticChoice.delete(page)
