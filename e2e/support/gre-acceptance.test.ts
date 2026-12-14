@@ -197,9 +197,27 @@ test('the journal excuses one hand absence only when a visible redraw explains i
   const history = historicalStackResult(checks)!
   expect(history.absence).toBe(checks[1]!)
   const otherAbsence = { side: 'ours', zone: 'graveyard', card: 'Plains' }
-  expect(historicalStackResult([...checks, { zone_not_contains: otherAbsence }])?.absence).toBe(
-    checks[1]!,
-  )
+  const withOtherAbsence = historicalStackResult([...checks, { zone_not_contains: otherAbsence }])!
+  expect(withOtherAbsence.absence).toBe(checks[1]!)
+  const plains = { ...parent, instanceId: 105, grpId: 12, visibility: Visibility.Public }
+  const plainsInGraveyard = diffGameState(7, {
+    gameObjects: [soldier, plains],
+    zones: [
+      ...resolve.gameStateMessage.zones,
+      { zoneId: 5, type: ZoneType.Graveyard, ownerSeatId: 1, objectInstanceIds: [105] },
+    ],
+  })
+  expect(
+    withOtherAbsence.observed(
+      {
+        ...journal,
+        cards: { ...journal.cards, '12': { name: 'Plains' } },
+        batches: [{ messages: [baseline, cast, plainsInGraveyard, draw] }],
+      },
+      5,
+      8,
+    ),
+  ).toBe(true)
   expect(
     historicalStackResult([...checks, { zone_not_contains: { ...otherAbsence, zone: 'hand' } }]),
   ).toBeNull()

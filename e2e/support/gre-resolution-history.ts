@@ -77,7 +77,10 @@ export function historicalStackResult(checks: Condition[]) {
       return null
     }
     const name = spec.card
-    if (kind === 'zone_not_contains' && zone === 'hand') {
+    if (kind === 'zone_not_contains') {
+      if (zone !== 'hand') {
+        continue
+      }
       if (handAbsence) {
         return null
       }
