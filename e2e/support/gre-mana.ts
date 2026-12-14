@@ -1,4 +1,6 @@
 import { expect, type Page } from '@playwright/test'
+import { completionState } from './gre-action-completion'
+import type { ActionCompletionState } from './action-completion'
 import { ActionType } from '../../src/engine/generated/gre'
 import { manaColorLabel } from '../../src/engine/state/gre-labels'
 import {
@@ -42,16 +44,36 @@ export function manaAction(actions: LegalAction[], spec: ManaStep): LegalAction 
 
 export function manaSource(page: Page, card: string, zone?: string) {
   const selector = `[data-card=${JSON.stringify(card)}][data-action-types~="${ActionType.ActivateMana}"]`
-  return page.locator(
-    (zone ? [zone] : ['hand', 'battlefield'])
-      .map((z) => `[data-zone=${JSON.stringify(z)}][data-owner="self"] ${selector}`)
-      .join(', '),
+  const main = (zone ? [zone] : ['hand', 'battlefield']).map(
+    (z) => `[data-zone=${JSON.stringify(z)}][data-owner="self"] ${selector}`,
+  )
+  // Even after a source moves, a re-offered action can appear on the non-hand rail.
+  if (!zone) {
+    main.push(`[data-non-hand-action] ${selector}`)
+  }
+  return page.locator(main.join(', '))
+}
+
+export function manaSettled(
+  before: ActionCompletionState,
+  current: ActionCompletionState,
+): boolean {
+  if (current.errors > before.errors) {
+    throw new Error('Mana activation was rejected')
+  }
+  return (
+    !current.waiting &&
+    !current.lagging &&
+    (current.terminal ||
+      (current.connected && current.decision != null && current.request > before.request))
   )
 }
 
 export async function activateMana(page: Page, spec: ManaStep) {
   const sources = manaSource(page, spec.card)
   await expect(sources.first()).toBeVisible({ timeout: 10_000 })
+  const before = await completionState(page)
+  expect(before.kind).toBe('actions')
   const actions: LegalAction[] = await page.evaluate(async () => {
     const path = '/src/engine/runtime/gre-store.ts'
     const { greStore } = await import(path)
@@ -59,14 +81,17 @@ export async function activateMana(page: Page, spec: ManaStep) {
   })
   const offer = manaAction(actions, spec)
   const source = sources.and(page.locator(`[data-instance-id="${offer.instanceId}"]`))
-  const before = await page.evaluate(() => window.__greState()?.horizon?.respId)
-  expect(before).toBeGreaterThan(0)
+  expect((await completionState(page)).decision).toBe(before.decision)
   await source.click({ timeout: 5_000 })
-  const chooser = page.getByRole('dialog', { name: `Choose an action for ${spec.card}` })
-  if (await chooser.isVisible()) {
+  const chooser = page
+    .getByRole('dialog', { name: `Choose an action for ${spec.card}` })
+    .or(page.getByLabel(`${spec.card} actions`, { exact: true }))
+  if (
+    actions.filter((a) => a.instanceId === offer.instanceId).length > 1 ||
+    (await chooser.isVisible())
+  ) {
+    await expect(chooser).toBeVisible()
     await chooser.locator(`[data-action-key="${legalActionKey(offer)}"]`).click({ timeout: 5_000 })
   }
-  await expect
-    .poll(() => page.evaluate(() => window.__greState()?.horizon?.respId))
-    .toBeGreaterThan(before!)
+  await expect.poll(async () => manaSettled(before, await completionState(page))).toBe(true)
 }

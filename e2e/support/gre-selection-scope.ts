@@ -74,13 +74,13 @@ type RenderedSelection = { id: number; zoneType: number }
 export function selectionInstanceIds(
   board: SelectionBoard,
   scope: SelectionScope,
-  name: string,
+  name: string | null,
   rendered: RenderedSelection[],
 ): number[] {
   const cards = selectionZoneCards(board, scope)
   const named = new Set(
     cards
-      .filter((card) => card.name.toLowerCase() === name.toLowerCase())
+      .filter((card) => name == null || card.name.toLowerCase() === name.toLowerCase())
       .map((card) => card.instanceId),
   )
   return rendered
@@ -101,17 +101,7 @@ export async function selectionButtons(
   const label = new RegExp(`^${name}(?: · -?\\d+ toward total)?$`, 'i')
   const named = prompt.getByRole('button', { name: label }).filter({ visible: true })
   await expect(named.first()).toBeVisible({ timeout: 20_000 })
-  const options = await named.evaluateAll((buttons) =>
-    buttons.map((button) => ({
-      id: Number(button.getAttribute('data-instance-id')),
-      zoneType: Number(button.getAttribute('data-zone-type')),
-    })),
-  )
-  const board: SelectionBoard = await page.evaluate(async () => {
-    const path = '/src/engine/runtime/gre-store.ts'
-    const { greStore } = (await import(path)) as { greStore: GreStore }
-    return greStore.snapshot()
-  })
+  const { board, options } = await selectionContext(page, named)
   const ids = selectionInstanceIds(board, scope, card, options)
   if (ids.length === 0) {
     const detail = `${scope.side} ${scope.zone} card ${JSON.stringify(card)}`
@@ -128,4 +118,28 @@ export async function selectionButtons(
     throw new Error(`Browser selection scope mismatch: no offered ${detail}`)
   }
   return named.and(page.locator(ids.map((id) => `[data-instance-id="${id}"]`).join(', ')))
+}
+
+async function selectionContext(page: Page, named: Locator) {
+  const options = await named.evaluateAll((buttons) =>
+    buttons.map((button) => ({
+      id: Number(button.getAttribute('data-instance-id')),
+      zoneType: Number(button.getAttribute('data-zone-type')),
+    })),
+  )
+  const board: SelectionBoard = await page.evaluate(async () => {
+    const path = '/src/engine/runtime/gre-store.ts'
+    const { greStore } = (await import(path)) as { greStore: GreStore }
+    return greStore.snapshot()
+  })
+  return { board, options }
+}
+
+// Declining is still a decision about a particular player's zone.
+export async function requireSelectionDomain(page: Page, prompt: Locator, scope: SelectionScope) {
+  const choices = prompt.locator('[data-instance-id]').filter({ visible: true })
+  const { board, options } = await selectionContext(page, choices)
+  if (!selectionInstanceIds(board, scope, null, options).length) {
+    throw new Error(`No offered ${scope.side} ${scope.zone} cards to decline`)
+  }
 }

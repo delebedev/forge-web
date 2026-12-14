@@ -1,4 +1,4 @@
-import { manaAction } from './gre-mana'
+import { manaAction, manaSettled, manaSource } from './gre-mana'
 import type { LegalAction } from '../../src/engine/state/gre-view-types'
 import { expect, test } from 'bun:test'
 import type { Locator, Page } from '@playwright/test'
@@ -10,6 +10,7 @@ import {
   acceptanceSide,
   annotationSeen,
   conditionsMet,
+  modalIndices,
   resolutionContinuation,
   targetDecisionRetired,
 } from './gre-acceptance'
@@ -46,6 +47,8 @@ test('card selections require the offered instance to occupy the requested side 
   ]
   const scope = selectionScope({ zone: 'hand' })
 
+  expect(selectionInstanceIds(selectionBoard, scope, null, choices.slice(0, 2))).toEqual([])
+  expect(selectionInstanceIds(selectionBoard, scope, null, choices)).toEqual([100])
   expect(selectionInstanceIds(selectionBoard, scope, 'Forest', choices)).toEqual([100])
   expect(selectionInstanceIds(selectionBoard, scope, 'Forest', choices.slice(0, 2))).toEqual([])
   expect(selectionInstanceIds(selectionBoard, scope, 'Snow-Covered Forest', choices)).toEqual([])
@@ -96,7 +99,9 @@ test('resolution only allows a compatible declared continuation', () => {
     ]),
   ).toEqual({ checks, prompt: { type: 'DeclareBlockersReq' } })
   expect(resolutionContinuation([...prefix, { cast: 'Shock' }])).toBeUndefined()
-  expect(resolutionContinuation([...prefix, { pass_until: { phase: 'Main2' } }])).toBeUndefined()
+  expect(resolutionContinuation([...prefix, { pass_until: { phase: 'Main2' } }])).toEqual({
+    checks,
+  })
 })
 
 test('priority conditions accept only declared player sides', () => {
@@ -307,8 +312,14 @@ test('named zone counts distinguish matching tokens, same-name nontokens, and ot
     { name: 'Plains', objectType: GameObjectType.Card },
   ]
   expect(countNamedCards(cards, 'Rhino Token')).toBe(1)
+  expect(countNamedCards([{ ...cards[0], count: 3 }], 'Rhino Token')).toBe(3)
   expect(countNamedCards([{ name: 'Card' }], 'Rhino Token')).toBeNull()
-  const page = { evaluate: async () => cards } as unknown as Page
+  const page = {
+    locator: () => ({
+      evaluateAll: async () => cards.map(({ name }, id) => ({ name, id, count: 1 })),
+    }),
+    evaluate: async () => cards.map((card, instanceId) => ({ ...card, instanceId })),
+  } as unknown as Page
   const baseline = { annotationSeq: -1 }
   const spec = { side: 'ours', zone: 'battlefield', card: 'Rhino Token', count: 1 }
   expect(await conditionsMet(page, [{ zone_count: spec }], baseline)).toBe(true)
@@ -318,7 +329,7 @@ test('named zone counts distinguish matching tokens, same-name nontokens, and ot
 })
 
 test('library totals are observable but hidden identities cannot satisfy even a zero count', async () => {
-  const page = { evaluate: async () => 7 } as unknown as Page
+  const page = { locator: () => ({ textContent: async () => '7Library' }) } as unknown as Page
   const baseline = { annotationSeq: -1 }
   const spec = { side: 'opponent', zone: 'library', count: 7 }
   expect(await conditionsMet(page, [{ zone_count: spec }], baseline)).toBe(true)
@@ -392,4 +403,39 @@ test('canonical annotation names match numeric evidence even when wire names car
   expect(await annotationSeen(page, 'ZoneTransfer', baseline)).toBe(true)
   expect(await annotationSeen(page, 'ZoneTransfer_af5a', baseline)).toBe(true)
   expect(await annotationSeen(page, 'Counter', baseline)).toBe(false)
+})
+
+test('mana activation requires settled advancement without a rejection', () => {
+  const before = {
+    kind: 'actions',
+    decision: 'main',
+    request: 1,
+    stack: 0,
+    errors: 0,
+    terminal: false,
+    connected: true,
+    waiting: false,
+    lagging: false,
+  }
+  const next = { ...before, decision: 'next', request: 2 }
+  expect(manaSettled(before, before)).toBe(false)
+  expect(manaSettled(before, { ...next, lagging: true })).toBe(false)
+  expect(manaSettled(before, { ...next, waiting: true })).toBe(false)
+  expect(manaSettled(before, next)).toBe(true)
+  expect(() => manaSettled(before, { ...next, errors: 1 })).toThrow('rejected')
+})
+
+test('mana availability follows a source onto the non-hand action rail', () => {
+  const page = { locator: (selector: string) => selector } as unknown as Page
+  const lookup = manaSource(page, 'Elvish Spirit Guide') as unknown as string
+  expect(lookup).toContain(
+    '[data-non-hand-action] [data-card="Elvish Spirit Guide"][data-action-types~="4"]',
+  )
+})
+
+test('modal choices preserve order and repetitions without defaulting a missing index to zero', () => {
+  expect(modalIndices({ index: 2 })).toEqual([2])
+  expect(modalIndices({ indices: [0, 1, 0] })).toEqual([0, 1, 0])
+  expect(() => modalIndices({ indices: [] })).toThrow('Unsupported')
+  expect(() => modalIndices({ index: -1 })).toThrow('Unsupported')
 })
