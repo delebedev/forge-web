@@ -19,6 +19,8 @@ SHA = re.compile(r'[0-9a-f]{40}\Z')
 TAG = re.compile(r'deploy-[0-9]+\Z')
 REASONING_EFFORT = 'medium'
 MAX_TOKENS = 128000
+# Seconds per OpenRouter request; a medium-effort draft takes about 60.
+REQUEST_TIMEOUT = 300
 
 
 def run(*args, cwd=ROOT):
@@ -319,7 +321,8 @@ def model_candidate(model, manifest):
             request = urllib.request.Request('https://openrouter.ai/api/v1/chat/completions',
                 data=json.dumps(payload).encode(), headers={'Authorization': 'Bearer ' + os.environ['OPEN_ROUTER_API_KEY'],
                 'Content-Type': 'application/json', 'HTTP-Referer': 'https://forgeweb.app', 'X-Title': 'Forge Web release notes'})
-            with urllib.request.urlopen(request, timeout=600) as response:
+            # Two attempts at REQUEST_TIMEOUT fit the notes job's timeout-minutes (release-notes.yml).
+            with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
                 result = json.load(response)
             attempts.append({'usage': result.get('usage', {}), 'response': result.get('choices', [])})
             content = result['choices'][0]['message']['content']

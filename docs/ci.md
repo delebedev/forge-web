@@ -153,9 +153,10 @@ timeout is 60 minutes. Larger sizes are one line in the workflow.
 The report (`wide.md`) goes to the job summary, and the report with its verdict files
 uploads as the `wasm-parity-wide-<seed>` artifact, kept 14 days. The workflow is never a
 required check and not a release gate: a red night is a lead to reproduce with its seed, not
-a merge or release block. Release gating is Web CI's Wasm parity gate, the Browser Local
-smoke and the production smoke in Publish Forge Web; the nightly wide run is a signal read
-the next morning.
+a merge or release block. Release gating is Web CI's Wasm parity gate and the Browser Local
+smoke, which Publish Forge Web waits for; the production smoke in Publish Forge Web then
+checks the live release after deployment. The nightly wide run is a signal read the next
+morning.
 
 Before shipping a change to the TeaVM version, its optimisation level (`-PwasmOptimization`)
 or the Wasm runtime, dispatch the wide run on the branch and read its report. Those are the

@@ -31,7 +31,9 @@ jobs:
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     environment: production-release
-    timeout-minutes: 15
+    # Two model attempts at REQUEST_TIMEOUT (300 s, release_notes.py) take at most 10 minutes;
+    # checkout with submodules, the unit tests, the inventory and publication get the other 10.
+    timeout-minutes: 20
     env:
       DEPLOY_HOST: ${{ secrets.FORGE_WEB_DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.FORGE_WEB_DEPLOY_USER }}
