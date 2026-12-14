@@ -4,6 +4,14 @@ Add a Playwright case when the browser must prove the claim: a player uses a con
 
 For gameplay action completion, read the module headers in [gre-actions.ts](support/gre-actions.ts), [gre-action-completion.ts](support/gre-action-completion.ts) and [action-completion.ts](support/action-completion.ts) before authoring or changing resolution waits.
 
+At default priority the engine can resolve and advance before the browser stops at
+the next decision. When the adjacent assertion includes a card leaving a zone and
+an empty stack, the runner can verify all its board facts in one recorded
+resolution state between the input and next decision. Later assertions still read
+the live board. Pass controls answer only the request observed with a nonempty
+stack. A following prompt remains open for the scenario.
+
+
 ## Layout
 
 - `match/` — GRE gameplay and match-route specs.

@@ -5,7 +5,8 @@
  * prompt, which remains unanswered.
  * The pure request/presentation rules live in action-completion.ts.
  */
-import { test, expect, type Page } from '@playwright/test'
+import { test, type Page } from '@playwright/test'
+import { requestDispatch } from './gre-request-dispatch'
 import { waitForActionResult, type ActionCompletionState } from './action-completion'
 
 export async function completionState(page: Page): Promise<ActionCompletionState> {
@@ -17,6 +18,8 @@ export async function completionState(page: Page): Promise<ActionCompletionState
     return {
       decision: state.horizon ? JSON.stringify(state.horizon) : null,
       request: state.horizon?.respId ?? 0,
+      gameStateId: state.horizon?.gameStateId ?? state.gsId,
+      matchId: state.matchId,
       interaction: state.prompt?.interactionKey,
       kind: state.horizon?.kind ?? null,
       stack: state.stack.length,
@@ -33,10 +36,11 @@ export async function resolveResult(
   page: Page,
   options: {
     before: ActionCompletionState
-    result: () => Promise<boolean>
+    result: (state: ActionCompletionState) => Promise<boolean>
     expected: unknown
     expectedPrompt?: boolean | 'attackers' | 'blockers'
     nextPrompt?: (kind: string | null) => Promise<boolean>
+    mayStopAtPrompt?: (kind: string | null) => boolean
   },
 ): Promise<void> {
   await test.step('resolve gameplay result', async () => {
@@ -47,19 +51,15 @@ export async function resolveResult(
         result: options.result,
         expectedPrompt: options.expectedPrompt,
         nextPrompt: options.nextPrompt,
-        pass: async (decision) => {
-          if ((await completionState(page)).decision !== decision) {
-            return false
-          }
+        mayStopAtPrompt: options.mayStopAtPrompt,
+        pass: async (state) => {
           const scope = page.locator('[data-board]:not([data-stack="0"])')
           const pass = scope
             .getByRole('button', { name: /^(Pass|Resolve|Pass priority)$/ })
             .and(page.locator('button:not([data-action-key])'))
             .filter({ visible: true })
             .first()
-          await expect(pass).toBeEnabled({ timeout: 1_000 })
-          await pass.click()
-          return true
+          return requestDispatch(state, async () => false, { stackOnly: true })(pass)
         },
         pause: () => page.waitForTimeout(50),
       })

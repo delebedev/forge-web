@@ -8,6 +8,8 @@ import {
 const before: ActionCompletionState = {
   decision: 'actions:1',
   request: 1,
+  gameStateId: 1,
+  matchId: 'match',
   kind: 'actions',
   stack: 0,
   lagging: false,
@@ -181,6 +183,27 @@ test('late unexpected choice fails rather than being auto-answered', async () =>
   ])
   expect(await failure(probe.run())).toContain('Unexpected gameplay decision')
   expect(probe.passes()).toBe(1)
+})
+
+test('a recognized next decision stays open while the gameplay result becomes observable', async () => {
+  let time = 0
+  const next = { ...before, request: 2, decision: 'attackers:2', kind: 'attackers' }
+  await waitForActionResult({
+    before,
+    read: async () => next,
+    result: async () => time > 0,
+    nextPrompt: async () => true,
+    mayStopAtPrompt: (kind) => kind === 'attackers',
+    pass: async () => {
+      throw new Error('A combat declaration must remain open')
+    },
+    pause: async () => {
+      time += 50
+    },
+    now: () => time,
+    timeout: 500,
+  })
+  expect(time).toBe(50)
 })
 
 test('explicit expected choice is a completion boundary', async () => {

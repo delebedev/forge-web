@@ -7,6 +7,7 @@ import type { ActionCompletionState } from './action-completion'
 function fixture() {
   const horizon = { kind: 'actions', respId: 45, gameStateId: 29, promptKey: '29:45' }
   const state = {
+    matchId: 'match',
     horizon: horizon as typeof horizon | null,
     connected: true,
     gameOver: false,
@@ -21,6 +22,8 @@ function fixture() {
   }
   const expected: ActionCompletionState = {
     request: 45,
+    gameStateId: 29,
+    matchId: 'match',
     decision: JSON.stringify(horizon),
     interaction: 7,
     kind: 'actions',
@@ -175,6 +178,17 @@ for (const retirement of [
     expect(f.clicks()).toBe(0)
   })
 }
+
+test('a resolution pass cannot submit ordinary priority if the stack empties during lookup', async () => {
+  const f = fixture()
+  f.onEvaluate(() => {
+    f.state.stack = []
+  })
+  expect(await requestDispatch(f.expected, async () => false, { stackOnly: true })(f.control)).toBe(
+    false,
+  )
+  expect(f.clicks()).toBe(0)
+})
 
 function fakeControl(clicks: Array<'detached' | 'ok'>, found = Infinity) {
   const calls = { resolved: 0, disposed: 0, options: [] as unknown[], clicks: [] as unknown[] }
