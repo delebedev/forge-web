@@ -18,7 +18,7 @@ test('the stack uses only the printed clause that introduces the catalog child m
   expect(stackAbilityRules(text, modes, null)).toBe(
     'When this enters\n• Scry 2.\n• You gain 3 life.',
   )
-  expect(stackAbilityRules(text, [], printed)).toBe('')
+  expect(stackAbilityRules(text, [], printed)).toBe('When this enters')
 })
 
 test('a choice group uses its trigger clause and leaves ordinary ability text intact', () => {
@@ -26,4 +26,11 @@ test('a choice group uses its trigger clause and leaves ordinary ability text in
   const ordinary = 'When this dies, create a Treasure token.'
   expect(abilityLead(ordinary)).toBe(ordinary)
   expect(stackAbilityRules(ordinary)).toBe(ordinary)
+})
+
+test('a nonmodal trigger keeps its own condition without modal metadata', () => {
+  expect(stackAbilityRules('Whenever Hoarding Ogre attacks, ABILITY')).toBe(
+    'Whenever Hoarding Ogre attacks',
+  )
+  expect(stackAbilityRules('ABILITY')).toBe('')
 })

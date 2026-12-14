@@ -22,7 +22,9 @@ export function stackAbilityRules(
     return text
   }
   if (modes.length === 0) {
-    return ''
+    // Nonmodal triggers can carry the same template placeholder. Keep
+    // their trigger clause, without choosing a different printed ability.
+    return abilityLead(text)
   }
   const lines = modes.map((mode) => `• ${mode.text}`)
   const prefix = text.slice(0, marker)
