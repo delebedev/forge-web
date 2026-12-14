@@ -79,7 +79,7 @@ test('the player plate shows the colors, amounts and source of floating mana', (
   const sourceName = 'Orzhov Signet'
   const markup = renderPool([
     {
-      manaId: 10,
+      key: 'first',
       color: ManaColor.White,
       count: 1,
       sourceName,
@@ -87,7 +87,7 @@ test('the player plate shows the colors, amounts and source of floating mana', (
       restricted: false,
     },
     {
-      manaId: 11,
+      key: 'second',
       color: ManaColor.Black,
       count: 2,
       sourceName,
@@ -107,7 +107,7 @@ test('the player plate shows the colors, amounts and source of floating mana', (
 
 test('the player plate labels explicitly kept or restricted mana and compacts large amounts', () => {
   const markup = renderPool([
-    { manaId: 10, color: ManaColor.Red, count: 12, persistent: true, restricted: true },
+    { key: 'first', color: ManaColor.Red, count: 12, persistent: true, restricted: true },
   ])
 
   expect(markup).toContain('aria-label="12 red mana"')

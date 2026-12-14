@@ -288,7 +288,7 @@ export function legalActionKey(action: LegalAction): string {
 }
 
 export type FloatingMana = {
-  manaId?: number
+  key: string
   color: ManaColor
   count: number
   sourceName?: string

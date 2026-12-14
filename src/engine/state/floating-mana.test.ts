@@ -69,9 +69,8 @@ test('player views follow added, spent and emptied mana in both seats and redact
     ],
   })
   const board = buildBoardProjection(initial, meta, false)
-  expect(board.viewer.manaPool).toEqual([
+  expect(board.viewer.manaPool).toMatchObject([
     {
-      manaId: 10,
       color: ManaColor.White,
       count: 1,
       sourceName: 'Orzhov Signet',
@@ -79,18 +78,17 @@ test('player views follow added, spent and emptied mana in both seats and redact
       restricted: false,
     },
     {
-      manaId: 11,
       color: ManaColor.Black,
       count: 1,
       sourceName: 'Orzhov Signet',
       persistent: false,
       restricted: false,
     },
-    { manaId: 12, color: ManaColor.Red, count: 3, persistent: true, restricted: false },
+    { color: ManaColor.Red, count: 3, persistent: true, restricted: false },
   ])
-  expect(board.opponent?.manaPool).toEqual([
-    { manaId: 10, color: ManaColor.Blue, count: 1, persistent: false, restricted: true },
-    { manaId: 11, color: ManaColor.Green, count: 2, persistent: true, restricted: false },
+  expect(board.opponent?.manaPool).toMatchObject([
+    { color: ManaColor.Blue, count: 1, persistent: false, restricted: true },
+    { color: ManaColor.Green, count: 2, persistent: true, restricted: false },
   ])
 
   const spent = applyGsm(initial, {
@@ -116,4 +114,45 @@ test('player views follow added, spent and emptied mana in both seats and redact
     diffDeletedPersistentAnnotationIds: [1],
   })
   expect(buildBoardProjection(emptied, meta, false).viewer.manaPool).toEqual([])
+})
+
+test('mana pip identity survives metadata arrival, spending down its count and pool ID renumbering', () => {
+  const spendingEntry = { color: ManaColor.White, manaId: 10, srcInstanceId: 100, count: 1 }
+  const retained = {
+    color: ManaColor.Black,
+    manaId: 11,
+    srcInstanceId: 100,
+    abilityGrpId: 80,
+    count: 2,
+    specs: [{ type: ManaSpecType.FromSnow }, { type: ManaSpecType.Restricted }],
+  }
+  const initial = applyGsm(EMPTY_GAME_STATE, {
+    type: GameStateType.Full,
+    gameStateId: 1,
+    players: [{ systemSeatNumber: 1, manaPool: [spendingEntry, retained] }],
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [100] }],
+    gameObjects: [{ instanceId: 100, grpId: 10, visibility: Visibility.Public }],
+  })
+  const before = buildBoardProjection(initial, new Map(), false).viewer.manaPool?.[1]
+  expect(before?.key).toBeTruthy()
+  expect(before?.sourceName).toBeUndefined()
+
+  const next = applyGsm(initial, {
+    gameStateId: 2,
+    players: [
+      {
+        systemSeatNumber: 1,
+        manaPool: [
+          { ...retained, manaId: 10, count: 1, specs: [...retained.specs].reverse() },
+          { ...retained, manaId: 11, abilityGrpId: 81 },
+          { ...retained, manaId: 12, specs: [{ type: ManaSpecType.Restricted }] },
+          { ...retained, manaId: 13, srcInstanceId: 101 },
+        ],
+      },
+    ],
+  })
+  const meta = new Map([[10, { grpId: 10, name: 'Orzhov Signet' }]])
+  const pool = buildBoardProjection(next, meta, false).viewer.manaPool ?? []
+  expect(pool[0]).toMatchObject({ key: before?.key, sourceName: 'Orzhov Signet', count: 1 })
+  expect(new Set(pool.map((mana) => mana.key)).size).toBe(4)
 })

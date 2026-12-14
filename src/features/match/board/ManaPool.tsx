@@ -33,11 +33,8 @@ export function ManaPool({ owner, pool }: { owner: string; pool?: FloatingMana[]
         Mana
       </span>
       <div className={styles.entries}>
-        {pool.map((mana, index) => (
-          <ManaEntry
-            key={`${mana.manaId ?? `entry-${index}`}:${mana.color}:${mana.sourceName ?? ''}`}
-            mana={mana}
-          />
+        {pool.map((mana) => (
+          <ManaEntry key={mana.key} mana={mana} />
         ))}
       </div>
     </div>

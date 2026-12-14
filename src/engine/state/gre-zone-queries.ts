@@ -322,31 +322,46 @@ function floatingMana(
   cardMeta: Map<number, CardMeta>,
   persistentMana: ReadonlySet<string>,
 ): FloatingMana[] {
-  return pool.flatMap(({ manaId, color, count, srcInstanceId, specs }) => {
-    if (!count || count < 0) {
-      return []
-    }
-    const source = tables.objects.get(srcInstanceId ?? 0)
-    const sourceName =
-      source &&
-      !source.isFacedown &&
-      objectVisibleToViewer(source, viewerSeatId) &&
-      objectZoneType(source.instanceId, tables) > 0
-        ? cardMeta.get(source.grpId ?? 0)?.name
-        : undefined
-    return [
-      {
-        manaId,
-        color: color ?? ManaColor.None,
-        count,
-        sourceName: sourceName ?? undefined,
-        persistent:
-          specs?.some(({ type }) => type === ManaSpecType.DoesNotEmpty) === true ||
-          persistentMana.has(`${srcInstanceId}:${manaId}`),
-        restricted: specs?.some(({ type }) => type === ManaSpecType.Restricted) === true,
-      },
-    ]
-  })
+  const occurrences = new Map<string, number>()
+  return pool.flatMap(
+    ({ manaId, color = ManaColor.None, count, srcInstanceId, abilityGrpId, specs = [] }) => {
+      if (!count || count < 0) {
+        return []
+      }
+      // A pool update can reallocate manaId as preceding entries are spent.
+      const riders = specs.map(({ type }) => type ?? ManaSpecType.None).sort((a, b) => a - b)
+      const fallback = srcInstanceId || abilityGrpId ? 0 : (manaId ?? 0)
+      const identity = [
+        srcInstanceId ?? 0,
+        abilityGrpId ?? 0,
+        color,
+        riders.join(','),
+        fallback,
+      ].join(':')
+      const occurrence = occurrences.get(identity) ?? 0
+      occurrences.set(identity, occurrence + 1)
+      const source = tables.objects.get(srcInstanceId ?? 0)
+      const sourceName =
+        source &&
+        !source.isFacedown &&
+        objectVisibleToViewer(source, viewerSeatId) &&
+        objectZoneType(source.instanceId, tables) > 0
+          ? cardMeta.get(source.grpId ?? 0)?.name
+          : undefined
+      return [
+        {
+          key: `${identity}:${occurrence}`,
+          color,
+          count,
+          sourceName: sourceName ?? undefined,
+          persistent:
+            specs.some(({ type }) => type === ManaSpecType.DoesNotEmpty) ||
+            persistentMana.has(`${srcInstanceId}:${manaId}`),
+          restricted: specs.some(({ type }) => type === ManaSpecType.Restricted),
+        },
+      ]
+    },
+  )
 }
 
 /** The seat whose side of the battlefield a permanent sits on: its controller, else its owner. */
