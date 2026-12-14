@@ -459,3 +459,28 @@ test('a later reveal cannot name an earlier concealed transfer in the same frame
     'Opponent puts a card into their hand.',
   ])
 })
+
+test('a public identity explains the move into a hidden zone and stops at that move', () => {
+  const before = applyGsm(initial, {
+    gameStateId: 2,
+    gameObjects: [{ instanceId: 102, grpId: 904, visibility: Visibility.Public }],
+    zones: [{ ...opponentGraveyard, objectInstanceIds: [102] }, opponentLibrary, opponentHand],
+  })
+  const next = applyGsm(before, {
+    gameStateId: 3,
+    diffDeletedInstanceIds: [102],
+    zones: [{ ...opponentHand, objectInstanceIds: [300] }, opponentGraveyard],
+    annotations: [
+      idChanged(102, 200),
+      zoneTransfer(200, opponentGraveyard.zoneId, opponentLibrary.zoneId, 'Return'),
+      idChanged(200, 300),
+      zoneTransfer(300, opponentLibrary.zoneId, opponentHand.zoneId, 'Return'),
+    ],
+  })
+  const log = new GameLog()
+  log.append(before, next, false)
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+    'Island returns to the library.',
+    'A card returns to hand.',
+  ])
+})

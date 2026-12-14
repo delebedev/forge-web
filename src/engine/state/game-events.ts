@@ -17,7 +17,7 @@ type EventRecipient = { seatId: number } | { card: CardReference | null }
 type TransferZone = Pick<Zone, 'type' | 'ownerSeatId'>
 type DamageFact = { sourceId: number; affectedIds: number[]; amount: number }
 type LifeFact = { seatId: number; amount: number; source: CardReference | null }
-type TransferIdentity = { zoneId: number; card: CardReference | null }
+type TransferIdentity = { zoneId: number; card: CardReference }
 export type DamageEvent = DamageFact & {
   kind: 'damage'
   source: CardReference | null
@@ -126,7 +126,6 @@ function viewerAnnotations(state: GameState): AnnotationInfo[] {
 
 function transferCard(
   previous: GameState,
-  state: GameState,
   frameIds: IdChain,
   id: number,
   from: Zone | undefined,
@@ -145,7 +144,6 @@ function transferCard(
   // A multi-move frame can publish the intermediate object at its exact id.
   const priorTransfer = priorTransfers.get(originId)
   return (
-    visibleCard(state, id, previous) ??
     priorPublic ??
     (priorTransfer && priorTransfer.zoneId === from?.zoneId ? priorTransfer.card : null)
   )
@@ -215,9 +213,10 @@ export function projectGameEvents(previous: GameState, state: GameState): GameEv
       const from = previous.tables.zones.get(fromId) ?? state.tables.zones.get(fromId)
       const to = state.tables.zones.get(annotationDetailInt(annotation, 'zone_dest'))
       for (const id of affected) {
-        const card = transferCard(previous, state, frameIds, id, from, priorTransfers)
-        if (to) {
-          priorTransfers.set(id, { zoneId: to.zoneId, card })
+        const visible = visibleCard(state, id, previous)
+        const card = visible ?? transferCard(previous, frameIds, id, from, priorTransfers)
+        if (to && visible) {
+          priorTransfers.set(id, { zoneId: to.zoneId, card: visible })
         }
         events.push({
           kind: 'transfer',
