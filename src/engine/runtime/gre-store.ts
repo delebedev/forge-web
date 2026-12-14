@@ -1064,6 +1064,7 @@ export class GreStore {
         this.applyGsmPayload(message)
         break
       case GREMessageType.ActionsAvailableReq:
+        this.dispatch.retireForPriority()
         this.state = applyActions(this.state, message)
         this.submittingActionOwner = null
         this.requestMissingMeta()
