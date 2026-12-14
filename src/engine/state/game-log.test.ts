@@ -384,6 +384,43 @@ const opponentGraveyard = { zoneId: 40, type: ZoneType.Graveyard, ownerSeatId: 2
 const opponentHand = { zoneId: 41, type: ZoneType.Hand, ownerSeatId: 2 }
 const opponentLibrary = { zoneId: 42, type: ZoneType.Library, ownerSeatId: 2 }
 
+test('orders a returned creature’s hit before two distinct causes of death', () => {
+  const battlefield = { zoneId: 30, type: ZoneType.Battlefield }
+  const returned = applyGsm(initial, {
+    gameStateId: 2,
+    zones: [opponentGraveyard, battlefield],
+    gameObjects: [
+      { instanceId: 102, grpId: 902, visibility: Visibility.Public },
+      { instanceId: 103, grpId: 903, visibility: Visibility.Public },
+    ],
+    annotations: [
+      zoneTransfer(102, 40, 30, 'Return'),
+      {
+        type: [AnnotationType.DamageDealt],
+        affectorId: 102,
+        affectedIds: [103],
+        details: [{ key: 'damage', valueInt32: [1] }],
+      },
+    ],
+  })
+  const deaths = applyGsm(returned, {
+    gameStateId: 3,
+    annotations: [
+      zoneTransfer(102, 30, 40, 'SBA_ZeroToughness'),
+      zoneTransfer(103, 30, 40, 'SBA_Damage'),
+    ],
+  })
+  const log = new GameLog()
+  log.append(initial, returned, false)
+  log.append(returned, deaths, false)
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+    'Soul Warden returns.',
+    'Soul Warden deals 1 damage to Impassioned Orator.',
+    'Soul Warden dies with toughness 0 or less.',
+    'Impassioned Orator dies after damage.',
+  ])
+})
+
 test('names the public graveyard card sent to the opponent hand without exposing its new hand identity', () => {
   const before = applyGsm(initial, {
     gameStateId: 2,

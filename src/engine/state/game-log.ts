@@ -23,6 +23,7 @@ const TRANSFER_TEXT: Readonly<Record<string, string>> = {
   Warp: ' is exiled.',
   SBA_Damage: ' dies after damage.',
   SBA_Deathtouch: ' dies after damage.',
+  SBA_ZeroToughness: ' dies with toughness 0 or less.',
   SBA_LegendRule: ' goes to the graveyard under the legend rule.',
   SBA_UnattachedAura: ' goes to the graveyard.',
 }
