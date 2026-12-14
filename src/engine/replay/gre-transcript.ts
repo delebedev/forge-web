@@ -10,6 +10,7 @@
  * both cheaper to reason about and exact.
  */
 import { greNormalizer, type EnumMiss, type GreNormalizer } from './gre-enum-names'
+import type { GreStore } from '@engine/runtime/gre-store'
 import type { GreFrameBatch, GreFrameSink, GreFrameSource } from '@engine/runtime/gre-frame-source'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import { normalizeCardImageUrl } from '@shared/cards/scryfall'
@@ -148,6 +149,15 @@ export function transcriptCardMeta(bundle: TranscriptBundle): Map<number, CardMe
     })
   }
   return cards
+}
+
+// Replacing a file starts a fresh match. A seek within it keeps the same
+// viewer and card metadata and only rewinds the state fold.
+export function attachTranscript(store: GreStore, source: TranscriptFrameSource) {
+  store.clearSession()
+  store.setViewerSeat(source.bundle.viewerSeatId)
+  store.seedCardMeta(transcriptCardMeta(source.bundle))
+  store.attachSource(source)
 }
 
 export class TranscriptFrameSource implements GreFrameSource {

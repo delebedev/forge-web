@@ -1,12 +1,13 @@
 import { expect, test } from 'bun:test'
 import {
   TranscriptFrameSource,
+  attachTranscript,
   parseTranscriptBundle,
   transcriptCardMeta,
   transcriptFrames,
   type TranscriptBundle,
 } from './gre-transcript'
-import { ActionType, GameStateType, ManaColor } from '@engine/generated/gre'
+import { ActionType, GameStateType, ManaColor, ZoneType } from '@engine/generated/gre'
 
 const BUNDLE_PATH = 'public/replays/green-stompy-v-red-burn-v1.greplay.json'
 
@@ -390,4 +391,55 @@ test('replay card inspection retains rules, ability text and linked faces withou
   expect(card?.abilities).toEqual({ 42: { text: 'Create a token.' } })
   expect(card?.linkedFaceGrpIds).toEqual([8])
   expect(card?.loyalty).toBe('3')
+})
+
+test('a replacement transcript with the same opening state id cannot inherit the previous viewer, board, names or log', async () => {
+  const opening = (viewerSeatId: number, name: string): TranscriptBundle => ({
+    ...bundleOf([
+      {
+        messages: [
+          {
+            type: 1,
+            gameStateId: 1,
+            gameStateMessage: {
+              type: 1,
+              gameStateId: 1,
+              zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [105] }],
+              gameObjects: [
+                { instanceId: 105, grpId: 902, ownerSeatId: 1, controllerSeatId: 1, visibility: 1 },
+              ],
+              annotations: [
+                {
+                  id: 1,
+                  type: [73],
+                  affectorId: 1,
+                  affectedIds: [105],
+                  details: [{ key: 'actionType', valueInt32: [3] }],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ]),
+    viewerSeatId,
+    cards: { 902: { grpId: 902, name } },
+  })
+  const { store, source } = await storeWithSource(opening(1, 'Island'))
+  store.seedCardMeta(transcriptCardMeta(source.bundle))
+  source.stepForward()
+  expect(store.snapshot().gameLog?.map((entry) => entry.text)).toEqual(['You play Island.'])
+  expect(store.battlefield[0]?.name).toBe('Island')
+  const next = new TranscriptFrameSource(opening(2, 'Forest'))
+  await next.ready()
+  attachTranscript(store, next)
+  expect(store.snapshot().gameLog).toEqual([])
+  expect(store.gameStateId).toBe(0)
+  expect(store.battlefield).toHaveLength(0)
+  next.stepForward()
+  expect(store.snapshot().gameLog?.map((entry) => entry.text)).toEqual(['Opponent plays Forest.'])
+  next.seek(0)
+  next.stepForward()
+  expect(store.snapshot().gameLog?.map((entry) => entry.text)).toEqual(['Opponent plays Forest.'])
+  next.stop()
 })

@@ -19,7 +19,7 @@ import { humanDwellPolicy } from '@engine/state/presentation-policy'
 import {
   TranscriptFrameSource,
   parseTranscriptBundle,
-  transcriptCardMeta,
+  attachTranscript,
   transcriptFrames,
   type TranscriptBundle,
   type TranscriptEvent,
@@ -119,20 +119,19 @@ export function ReplayView({
           },
         })
         await source.ready()
+        const nextTimeline = curated
+          ? EMPTY_TIMELINE
+          : buildReplayTimeline(transcriptFrames(bundle), await greNormalizer())
         if (generation !== loadGeneration.current) {
           source.stop()
           return
         }
-        store.setViewerSeat(bundle.viewerSeatId)
         // Replay is where dwell is safe: nothing here can be answered, so holding
         // a frame back cannot delay anybody's decision.
         store.setDwellPolicy(humanDwellPolicy())
-        store.seedCardMeta(transcriptCardMeta(bundle))
-        store.attachSource(source)
+        attachTranscript(store, source)
         sourceRef.current = source
-        if (!curated) {
-          setTimeline(buildReplayTimeline(transcriptFrames(bundle), await greNormalizer()))
-        }
+        setTimeline(nextTimeline)
         setLabel(bundle.label)
         setOrigin(bundle.source)
         setBundleInfo(bundle)
