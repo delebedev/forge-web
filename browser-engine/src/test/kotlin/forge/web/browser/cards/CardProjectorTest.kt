@@ -1,9 +1,11 @@
 package forge.web.browser.cards
 
+import leyline.bridge.bootstrap.GameBootstrap
 import leyline.game.InMemoryCardRepository
 import leyline.game.data.AbilityLocalization
 import leyline.game.data.ForgeCardRepository
 import wotc.mtgo.gre.external.messaging.Messages.ManaColor
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -12,7 +14,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CardProjectorTest {
-    private val cards = ForgeCardRepository.open()
+    private lateinit var cards: ForgeCardRepository
+
+    @BeforeTest
+    fun initializeCards() {
+        GameBootstrap.initializeCardDatabase(quiet = true, lazyCards = true)
+        cards = ForgeCardRepository.open()
+    }
 
     @Test
     fun `emblem creator metadata includes its hidden effect abilities`() {
@@ -161,6 +169,29 @@ class CardProjectorTest {
         assertEquals("{1}{R}", dash.cost)
         assertTrue(dash.description.startsWith("You may cast this spell for its dash cost"))
         assertEquals("{2}{B}", forgeMechanicHelp(listOf("Ninjutsu:2 B")).single().cost)
+    }
+
+    @Test
+    fun `modal ability metadata retains mode lines and expands the nickname`() {
+        val id = assertNotNull(cards.findGrpIdByName("Lobelia, Defender of Bag End"))
+        val modal = assertNotNull(cards.lookupModalOptions(id))
+        val abilities = cards.cardPresentation(id, true).abilities
+        val parent = abilities.getValue(modal.parentGrpId)
+
+        assertEquals(modal.childGrpIds, parent.modalChildGrpIds)
+        assertEquals(
+            listOf(
+                "Choose one —",
+                "• Until end of turn, you may play a card exiled with Lobelia without paying its mana cost.",
+                "• Each opponent loses 2 life and you gain 2 life.",
+            ),
+            parent.text.lines(),
+        )
+        assertEquals(
+            "Until end of turn, you may play a card exiled with Lobelia without paying its mana cost.",
+            abilities.getValue(modal.childGrpIds.first()).text,
+        )
+        assertTrue(abilities.values.any { it.text.startsWith("When Lobelia enters, ") && it.modalChildGrpIds.isEmpty() })
     }
 
     @Test

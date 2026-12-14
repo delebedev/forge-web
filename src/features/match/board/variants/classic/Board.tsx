@@ -966,6 +966,7 @@ export function Board({
             onHover={onHover}
             motionFor={motionFor}
             targetsFor={(instanceId) => stackTargets.get(instanceId)}
+            targeting={board.prompt?.kind === 'targets' ? board.prompt : undefined}
           />
         )}
         {showPrompt && board.prompt && surface !== 'tray' && promptDock}

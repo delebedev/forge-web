@@ -56,6 +56,7 @@ export type PaymentPromptView = PromptPresentation & {
 
 export type TargetPromptView = PromptPresentation & {
   kind: 'targets'
+  targetingAbilityGrpIds?: number[]
   targetGroups?: Array<{ index: number; min: number; max: number; selected: number }>
   candidates: TargetCandidate[]
   canCancel?: boolean

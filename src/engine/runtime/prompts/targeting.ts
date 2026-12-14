@@ -37,6 +37,13 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
     canSubmit(context) ? { type: 'SubmitTargetsReq', payload: {} } : null
   const canCancel = message.allowCancel === AllowCancel.Abort
   const sourceId = req.sourceId ?? 0
+  const targetingAbilityGrpIds = Array.from(
+    new Set(
+      [req.abilityGrpId ?? 0, ...groups.map((group) => group.targetingAbilityGrpId ?? 0)].filter(
+        (id) => id > 0,
+      ),
+    ),
+  )
   return {
     kind: 'targets',
     continuation: {
@@ -68,6 +75,7 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
             : context.waitingFor
               ? 'Confirming target…'
               : `Select target (${offered.length})`,
+        ...(targetingAbilityGrpIds.length ? { targetingAbilityGrpIds } : {}),
         candidates: offered.filter(
           (candidate) => !objectIsPhasedOut(candidate.targetInstanceId, context.tables),
         ),

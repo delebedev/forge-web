@@ -1,5 +1,7 @@
+import { Fragment } from 'react'
 import type { CardView } from '@engine/state/gre-view-types'
 import { GameObjectType } from '@engine/generated/gre'
+import type { TargetPromptView } from '@engine/state/gre-prompt-types'
 import type { BoardArrow } from '@engine/state/arrow-view'
 import type { PresentationMotionKind } from '@engine/state/presentation-policy'
 import { cx } from '@shared/react/cx'
@@ -61,6 +63,33 @@ function StackTargets({ names = [] }: { names?: string[] }) {
   )
 }
 
+function StackAbilityText({ card, targeting }: { card: CardView; targeting?: TargetPromptView }) {
+  const activeModes =
+    targeting?.source?.instanceId === card.instanceId ? targeting.targetingAbilityGrpIds : undefined
+  const chosenModes = card.abilityModes?.filter(
+    ({ grpId }) => card.targetedModeGrpIds?.includes(grpId) || activeModes?.includes(grpId),
+  )
+  return (
+    <>
+      {card.rulesText && (
+        <p>
+          {card.rulesText.split('\n').map((line, index) => (
+            <Fragment key={index}>
+              {index > 0 && <br />}
+              {line}
+            </Fragment>
+          ))}
+        </p>
+      )}
+      {chosenModes?.map((mode) => (
+        <p className={styles.targets} data-stack-chosen-mode key={mode.grpId}>
+          <span>Chosen mode</span> {mode.text}
+        </p>
+      ))}
+    </>
+  )
+}
+
 export function StackPanel({
   cards,
   compact = false,
@@ -70,6 +99,7 @@ export function StackPanel({
   onHover,
   motionFor,
   targetsFor,
+  targeting,
 }: {
   cards: CardView[]
   compact?: boolean
@@ -80,6 +110,7 @@ export function StackPanel({
   motionFor?: (instanceId: number) => PresentationMotionKind | undefined
   /** Confirmed target names of a stack entry, in group order. */
   targetsFor?: (instanceId: number) => string[] | undefined
+  targeting?: TargetPromptView
 }) {
   const entries = cards.filter((card) => card.objectType !== GameObjectType.TriggerHolder)
   if (entries.length === 0) {
@@ -157,7 +188,7 @@ export function StackPanel({
                       ? 'Emblem ability'
                       : 'Ability'}
                   </span>
-                  {card.rulesText && <p>{card.rulesText}</p>}
+                  <StackAbilityText card={card} targeting={targeting} />
                 </>
               )}
             </div>

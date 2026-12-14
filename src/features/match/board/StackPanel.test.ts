@@ -1,11 +1,15 @@
 import { expect, test } from 'bun:test'
 import type { CardView } from '@engine/state/gre-view-types'
-import { GameObjectType, ZoneType } from '@engine/generated/gre'
+import { AnnotationType, GameObjectType, GREMessageType, ZoneType } from '@engine/generated/gre'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { buildBoardProjection } from '@engine/state/gre-projection'
 import type { GreFrameSink, GreFrameSource } from '@engine/runtime/gre-frame-source'
+import { parseGreCardMeta } from '@engine/runtime/gre-card-meta'
+import { GreDispatch } from '@engine/runtime/gre-dispatch'
+import { dispatchHost, viewFor } from '@engine/testing/prompt-test-harness'
+import type { TargetPromptView } from '@engine/state/gre-prompt-types'
 import { diffGameState, fullGameState } from '@engine/testing/gre-test-frames'
 import { isRenderableStackCard, StackPanel, stackTargetNames } from './StackPanel'
 
@@ -295,4 +299,80 @@ test('a stack entry without confirmed targets shows no target line', () => {
     }),
   )
   expect(html).not.toContain('data-stack-targets')
+})
+
+test('a modal ability keeps separate lines and names only its proven targeted mode', () => {
+  const meta = parseGreCardMeta({
+    42: {
+      name: 'Goblin Cratermaker',
+      abilities: {
+        600: {
+          text: 'Choose one —\n• Deal 2 damage.\n• Destroy a colorless permanent.',
+          modalChildGrpIds: [601, 602],
+        },
+        601: { text: 'Deal 2 damage.' },
+        602: { text: 'Destroy a colorless permanent.' },
+        700: { text: 'Tap target creature.' },
+      },
+    },
+  })
+  const ability = (instanceId: number, grpId: number) => ({
+    instanceId,
+    grpId,
+    type: GameObjectType.Ability,
+    zoneId: 27,
+    objectSourceGrpId: 42,
+  })
+  const before = applyGsm(EMPTY_GAME_STATE, {
+    gameStateId: 1,
+    zones: [{ zoneId: 27, type: ZoneType.Stack, objectInstanceIds: [50, 51, 52] }],
+    gameObjects: [ability(50, 600), ability(51, 600), ability(52, 700)],
+  })
+  const html = (state = before, targeting?: TargetPromptView) =>
+    renderToStaticMarkup(
+      createElement(StackPanel, {
+        cards: buildBoardProjection(state, meta, false).stack,
+        targeting,
+      }),
+    )
+  expect(html()).toContain('Choose one —<br/>• Deal 2 damage.<br/>• Destroy a colorless permanent.')
+  expect(html()).not.toContain('data-stack-chosen-mode')
+
+  const dispatch = new GreDispatch(
+    dispatchHost({ tables: () => before.tables, cardMeta: () => meta }),
+  )
+  dispatch.applyFamilyRequest({
+    type: GREMessageType.SelectTargetsReq,
+    msgId: 2,
+    gameStateId: 1,
+    selectTargetsReq: {
+      sourceId: 50,
+      abilityGrpId: 601,
+      targets: [{ targetIdx: 1, targetingAbilityGrpId: 601 }],
+    },
+  })
+  const targeting = viewFor(dispatch, 'targets')
+  expect(targeting.targetingAbilityGrpIds).toEqual([601])
+  const choosing = html(before, targeting)
+  expect(choosing).toContain('Chosen mode</span> Deal 2 damage.')
+  expect(choosing.match(/data-stack-chosen-mode/g)).toHaveLength(1)
+
+  const spec = (id: number, affectorId: number, grpId: number) => ({
+    id,
+    type: [AnnotationType.TargetSpec],
+    affectorId,
+    affectedIds: [1],
+    details: [{ key: 'abilityGrpId', valueInt32: [grpId] }],
+  })
+  const confirmed = applyGsm(before, {
+    gameStateId: 2,
+    persistentAnnotations: [spec(1, 50, 601), spec(2, 51, 700), spec(3, 52, 601)],
+  })
+  expect(html(confirmed)).toContain('Chosen mode</span> Deal 2 damage.')
+  expect(html(confirmed).match(/data-stack-chosen-mode/g)).toHaveLength(1)
+  const retired = applyGsm(confirmed, {
+    gameStateId: 3,
+    diffDeletedPersistentAnnotationIds: [1],
+  })
+  expect(html(retired)).not.toContain('data-stack-chosen-mode')
 })

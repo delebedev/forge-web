@@ -3,6 +3,7 @@ package forge.web.browser.cards
 import forge.StaticData
 import forge.game.keyword.Keyword
 import forge.game.keyword.KeywordWithCostInterface
+import forge.util.lang.LangEnglish
 import leyline.game.codes.SlotKind
 import leyline.game.data.CardData
 import leyline.game.data.CardRepository
@@ -104,13 +105,14 @@ private fun CardRepository.abilityMetadata(
     cardGrpId: Int,
     data: CardData?,
     cardName: String?,
-): Map<Int, GreAbilityMetaDto> =
-    data
+): Map<Int, GreAbilityMetaDto> {
+    val modal = lookupModalOptions(cardGrpId)
+    return data
         ?.abilityIds
         ?.map { it.first }
         .orEmpty()
         .plus(data?.hiddenAbilityIds?.map { it.first }.orEmpty())
-        .plus(lookupModalOptions(cardGrpId)?.childGrpIds.orEmpty())
+        .plus(modal?.childGrpIds.orEmpty())
         .plus(data?.grantedKeywordAbilityIds?.values.orEmpty())
         .distinct()
         .mapNotNull { abilityGrpId ->
@@ -121,10 +123,13 @@ private fun CardRepository.abilityMetadata(
                         text = localization.text.toDisplayAbilityText(cardName.orEmpty(), manaCost),
                         keyword = localization.keyword,
                         manaCost = manaCost,
+                        modalChildGrpIds = modal?.takeIf { it.parentGrpId == abilityGrpId }?.childGrpIds.orEmpty(),
                     )
             }
         }.toMap()
+}
 
+private val ABILITY_LANGUAGE = LangEnglish()
 private val ABILITY_FORMATTING_TAG = Regex("</?[A-Za-z][^>]*>")
 private val ABILITY_MANA_TOKEN = Regex("""\{(o[^{}]+)}""")
 private val ABILITY_WHITESPACE = Regex("\\s+")
@@ -144,8 +149,11 @@ private fun String.toDisplayAbilityText(
                 }
         }
         .replace("CARDNAME", cardName)
+        .replace("NICKNAME", ABILITY_LANGUAGE.getNickName(cardName))
         .replace("{Cost}", manaCost.orEmpty())
-        .replace(ABILITY_WHITESPACE, " ")
+        .replace("\\n", "\n")
+        .lineSequence()
+        .joinToString("\n") { it.replace(ABILITY_WHITESPACE, " ").trim() }
         .trim()
 
 private fun CardData.typeLine(): String? =

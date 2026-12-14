@@ -23,7 +23,7 @@ import {
 } from './gre-zone-queries'
 import { GameObjectType, ZoneType, type Action } from '../generated/gre'
 import { counterTotals, permanentState } from './permanent-state'
-import { targetSpecArrows } from './target-spec'
+import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
 import { emptyPlayer } from './gre-view'
 import { dungeonCardView, dungeonViews, type DungeonView } from './dungeon-view'
 import { seatDesignations } from './seat-designations'
@@ -129,6 +129,10 @@ export function buildBoardProjection(
   })
 
   const withRelationships = ongoingRelationships(state, current, cardMeta)
+  const stack = cardsInZone(tables, ZoneType.Stack, 0, actions, cardMeta, viewerSeatId)
+  const stackTargets = stack.some((card) => card.abilityModes?.length)
+    ? targetSpecAbilityIds(state.persistentAnnotations.values())
+    : new Map<number, Set<number>>()
   const decorate = permanentState(state.persistentAnnotations.values(), cardMeta, tables.objects)
 
   return {
@@ -183,9 +187,12 @@ export function buildBoardProjection(
       opponentSeatId > 0
         ? visibleLibraryTop(tables, opponentSeatId, viewerSeatId, actions, cardMeta)
         : null,
-    stack: cardsInZone(tables, ZoneType.Stack, 0, actions, cardMeta, viewerSeatId).map(
-      withRelationships,
-    ),
+    stack: stack.map((card) => {
+      const view = withRelationships(card)
+      const targets = stackTargets.get(card.instanceId)
+      const modes = card.abilityModes?.filter((mode) => targets?.has(mode.grpId))
+      return modes?.length ? { ...view, targetedModeGrpIds: modes.map((mode) => mode.grpId) } : view
+    }),
     inspectableCards: inspectableCards(tables, viewerSeatId, cardMeta),
     stackCount: stackEntryCount(current.tables),
     targetArrows: targetSpecArrows(

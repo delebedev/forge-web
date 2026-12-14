@@ -4,7 +4,7 @@
  * GRE annotation data to board components.
  */
 import type { BoardArrow } from './arrow-view'
-import { annotationHasType } from './gre-records'
+import { annotationDetailInt, annotationHasType } from './gre-records'
 import type { GreTables } from './gre-tables'
 import { AnnotationType, ZoneType, type AnnotationInfo } from '../generated/gre'
 
@@ -46,6 +46,27 @@ export function targetSpecArrows(
   }
 
   return arrows
+}
+
+/** The ability ID on each confirmed target group, keyed to its owning stack instance. */
+export function targetSpecAbilityIds(
+  annotations: Iterable<AnnotationInfo>,
+): Map<number, Set<number>> {
+  const groups = new Map<number, Set<number>>()
+  for (const annotation of annotations) {
+    const spec = targetSpec(annotation)
+    if (!spec) {
+      continue
+    }
+    const grpId = annotationDetailInt(annotation, 'abilityGrpId')
+    if (grpId <= 0) {
+      continue
+    }
+    const ids = groups.get(spec.affectorId) ?? new Set<number>()
+    ids.add(grpId)
+    groups.set(spec.affectorId, ids)
+  }
+  return groups
 }
 
 function targetSpec(annotation: AnnotationInfo): TargetSpec | null {
