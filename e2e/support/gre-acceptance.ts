@@ -102,7 +102,7 @@ export async function runGreAcceptanceSteps(
   }
   const baseline = { annotationSeq: -1 }
 
-  let resolutionAssertionIndex = -1
+  let resolutionAssertion: { index: number; liveChecks: Condition[] } | undefined
   let actionBefore: {
     state: ActionCompletionState
     annotationSeq: number
@@ -131,9 +131,11 @@ export async function runGreAcceptanceSteps(
     switch (kind) {
       case 'wait':
       case 'expect':
-        if (index !== resolutionAssertionIndex) {
-          await expectConditions(page, conditions(value), baseline)
-        }
+        await expectConditions(
+          page,
+          index === resolutionAssertion?.index ? resolutionAssertion.liveChecks : conditions(value),
+          baseline,
+        )
         break
       case 'pass_until':
         await passUntil(page, value as Record<string, unknown>)
@@ -327,6 +329,12 @@ export async function runGreAcceptanceSteps(
             scenario.steps.slice(index + (isFollowingAssertion ? 2 : 1)),
           )
           const history = isFollowingAssertion ? historicalStackResult(checks) : null
+          const absenceChecks = history
+            ? checks.filter((check) => 'zone_not_contains' in check)
+            : []
+          const liveChecks = history
+            ? checks.filter((check) => !('zone_not_contains' in check))
+            : checks
           const continuationCombat = expectedCombat ?? combatDeclaration(continuation?.prompt)
           const mayReachCombat =
             !expectedPrompt && continuation != null && continuation.prompt == null
@@ -335,10 +343,13 @@ export async function runGreAcceptanceSteps(
             before: before.state,
             result: async (state) => {
               resolvedFromHistory = false
-              if (await conditionsMet(page, checks, before)) {
+              if (!(await conditionsMet(page, liveChecks, before))) {
+                return false
+              }
+              if (!history || (await conditionsMet(page, absenceChecks, before))) {
                 return expectedCombat == null || combatDeclarationActionable(page, expectedCombat)
               }
-              if (!history || state.stack !== 0) {
+              if (state.stack !== 0) {
                 return false
               }
               const journal = await readBrowserJournal(page)
@@ -372,9 +383,9 @@ export async function runGreAcceptanceSteps(
                   },
           })
           if (resolvedFromHistory) {
-            // The adjacent step defined this result. Its board facts were all
-            // true together at resolution, before the engine advanced on its own.
-            resolutionAssertionIndex = index + 1
+            // Only absence can come from the resolution frame. Recheck the
+            // positive board assertions when the adjacent step runs.
+            resolutionAssertion = { index: index + 1, liveChecks }
           }
           settledStaticChoice.delete(page)
         } else {

@@ -6,9 +6,9 @@ For gameplay action completion, read the module headers in [gre-actions.ts](supp
 
 At default priority the engine can resolve and advance before the browser stops at
 the next decision. When the adjacent assertion includes a card leaving a zone and
-an empty stack, the runner can verify all its board facts in one recorded
-resolution state between the input and next decision. Later assertions still read
-the live board. Pass controls answer only the request observed with a nonempty
+an empty stack, the runner can prove a transient absence from a single recorded
+resolution state where all the board facts agree. Positive assertions still
+require the live board, as do later assertion steps. Pass controls answer only the request observed with a nonempty
 stack. A following prompt remains open for the scenario.
 
 
