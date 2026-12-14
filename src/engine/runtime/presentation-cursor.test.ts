@@ -397,6 +397,7 @@ test('priority can overtake damage without losing it or replaying it across rese
   })
   const snap = store.snapshot()
   expect(snap.presentation?.seq).toBe(2)
+  expect(snap.presentation?.openingBatch).toBe(true)
   expect(snap.presentation?.damageSteps).toEqual([
     { seq: 1, hints: [{ kind: 'damage', amount: 2, affectedIds: [100] }] },
   ])

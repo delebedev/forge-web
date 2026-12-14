@@ -37,7 +37,7 @@ export function positionHits(
 }
 
 export function pendingHits(presentation: BoardPresentation, last?: number) {
-  const after = last ?? presentation.seq - 1
+  const after = last ?? (presentation.openingBatch ? -1 : presentation.seq - 1)
   return (presentation.damageSteps ?? [presentation]).flatMap((entry) =>
     entry.seq > after && entry.seq <= presentation.seq
       ? entry.hints.filter((h) => h.kind === 'damage' && h.amount)

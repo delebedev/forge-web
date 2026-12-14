@@ -13,6 +13,7 @@ export type BoardPresentation = {
   newStackAbility?: boolean
   hints: PresentationHint[]
   /** Damage can be skipped by the presentation cursor when a decision arrives. */
+  openingBatch?: boolean
   damageSteps?: { seq: number; hints: PresentationHint[] }[]
   moves: PresentationMove[]
 }

@@ -86,7 +86,7 @@ function ManaEntry({ mana }: { mana: FloatingMana }) {
         )}
       </Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Positioner className={styles.positioner} side="right" sideOffset={8}>
+        <Tooltip.Positioner className={styles.positioner} side="top" sideOffset={8}>
           <Tooltip.Popup className={styles.tooltip}>
             {mana.sourceName ? `${amount} from ${mana.sourceName}` : amount}
             {mana.persistent && <span>{PERSISTENT}</span>}

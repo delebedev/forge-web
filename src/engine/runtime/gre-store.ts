@@ -190,6 +190,7 @@ export class GreStore {
    */
   private shownSeq: number | null = null
   private motionGeneration = 0
+  private openingBatch = false
   private damageSteps: { seq: number; hints: ReturnType<typeof presentationHints> }[] = []
   private holdTimer: ReturnType<typeof setTimeout> | null = null
   private dwell: DwellPolicy = NO_DWELL
@@ -572,6 +573,7 @@ export class GreStore {
       lagging: step.seq !== this.steps.live?.seq,
       newStackAbility: hasNewStackAbility(step),
       hints: presentationHints(step),
+      openingBatch: this.openingBatch,
       damageSteps: this.damageSteps.filter((entry) => entry.seq <= step.seq),
       moves: presentationMoves(step, previous, this.cardMeta, this.idChain),
     }
@@ -1020,6 +1022,7 @@ export class GreStore {
 
   /** One arrival event: fold every message it carried, then publish once. */
   private applyBatch(batch: GreFrameBatch): boolean {
+    this.openingBatch = false
     let ready = false
     try {
       if (batch.byteLength > 0) {
@@ -1214,6 +1217,9 @@ export class GreStore {
     // invalidates both pending motion and the prior board coordinates.
     if (wasFull) {
       this.motionGeneration++
+      // The first live arrival can contain hits after its snapshot. A replay
+      // seek also starts with a snapshot, but must never play old hits.
+      this.openingBatch = this.source?.canSend === true
       this.damageSteps = []
     } else {
       if (oldest) {

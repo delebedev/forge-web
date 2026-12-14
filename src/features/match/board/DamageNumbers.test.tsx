@@ -56,6 +56,7 @@ test('only newly reached hits float, including frames skipped on return to prior
   expect(pendingHits(cursor, 2)).toEqual([second])
   expect(pendingHits(cursor, 4)).toEqual([])
   expect(pendingHits(cursor)).toEqual([])
+  expect(pendingHits({ ...cursor, openingBatch: true })).toEqual([first, second])
   const current = numbers(first, damage(101, 4)).hits
   expect(replaceHits(current, numbers(second).hits).map((hit) => hit.amount)).toEqual([4, 1])
 })
