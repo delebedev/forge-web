@@ -662,7 +662,8 @@ export class GreStore {
           return
         }
         generation = ++this.sourceGeneration
-        this.resetGameState()
+        // Seeking rewinds the current source. A new session uses the default seat.
+        this.resetGameState(this.viewerSeatId)
         this.publish()
       },
       onClose: (close) => {
@@ -927,8 +928,8 @@ export class GreStore {
     })
   }
 
-  private resetGameState(): void {
-    this.state = EMPTY_GAME_STATE
+  private resetGameState(viewerSeatId = EMPTY_GAME_STATE.viewerSeatId): void {
+    this.state = { ...EMPTY_GAME_STATE, viewerSeatId }
     this.steps.reset()
     this.motionGeneration++
     this.damageSteps = []

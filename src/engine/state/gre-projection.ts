@@ -6,6 +6,7 @@
  * many times per publish. Compute once per projection input here.
  */
 import { ongoingRelationships } from './ongoing-relationships'
+import { viewerAnnotations } from './game-events'
 import type { GameState } from './gre-accumulator'
 import type { BoardArrow } from './arrow-view'
 import { cardView, cardViewForAction } from './gre-card-view'
@@ -84,15 +85,14 @@ export function buildBoardProjection(
   const { tables, turn, viewerSeatId } = state
   const actions: Action[] = actionsInFlight ? [] : current.actions
 
-  const counters = counterTotals(state.persistentAnnotations.values())
-  const designations = seatDesignations(state.persistentAnnotations.values())
-  const players = playerViews(
-    tables,
-    viewerSeatId,
-    turn,
-    cardMeta,
-    state.persistentAnnotations.values(),
-  ).map((player) => ({
+  const visibleRows = viewerAnnotations(state, [...state.persistentAnnotations.values()])
+  const currentRows =
+    current === state
+      ? visibleRows
+      : viewerAnnotations(current, [...current.persistentAnnotations.values()])
+  const counters = counterTotals(visibleRows)
+  const designations = seatDesignations(visibleRows)
+  const players = playerViews(tables, viewerSeatId, turn, cardMeta, visibleRows).map((player) => ({
     ...player,
     counters: counters.get(player.seatId) ?? [],
     designations: designations.get(player.seatId) ?? [],
@@ -100,17 +100,11 @@ export function buildBoardProjection(
   const viewer = players.find((player) => player.isViewer) ?? emptyPlayer(viewerSeatId)
   const opponent = players.find((player) => !player.isViewer) ?? null
   const opponentSeatId = opponent?.seatId ?? 0
-  const dungeons = dungeonViews(state.persistentAnnotations.values(), cardMeta)
+  const dungeons = dungeonViews(visibleRows, cardMeta)
   const dungeon = dungeons.get(viewerSeatId) ?? null
   const opponentDungeon = dungeons.get(opponentSeatId) ?? null
   const legalActions = deriveLegalActions(actions, current.tables, cardMeta)
-  const commandZone = commandZoneCards(
-    current.tables,
-    viewerSeatId,
-    actions,
-    cardMeta,
-    current.persistentAnnotations.values(),
-  )
+  const commandZone = commandZoneCards(current.tables, viewerSeatId, actions, cardMeta, currentRows)
   const nonHandActionCards = legalActions.flatMap((action) => {
     if (
       action.zoneType !== ZoneType.Graveyard &&
@@ -128,27 +122,21 @@ export function buildBoardProjection(
     return card ? [{ action, card }] : []
   })
 
-  const withRelationships = ongoingRelationships(state, current, cardMeta)
+  const withRelationships = ongoingRelationships(state, current, cardMeta, visibleRows, currentRows)
   const stack = cardsInZone(tables, ZoneType.Stack, 0, actions, cardMeta, viewerSeatId)
   const stackTargets = stack.some((card) => card.abilityModes?.length)
-    ? targetSpecAbilityIds(state.persistentAnnotations.values())
+    ? targetSpecAbilityIds(visibleRows)
     : new Map<number, Set<number>>()
-  const decorate = permanentState(state.persistentAnnotations.values(), cardMeta, tables.objects)
+  const decorate = permanentState(visibleRows, cardMeta, tables.objects)
 
   return {
     hand: cardsInZone(tables, ZoneType.Hand, viewerSeatId, actions, cardMeta),
     commandZone,
     opponentCommandZone:
       opponentSeatId > 0
-        ? commandZoneCards(
-            current.tables,
-            opponentSeatId,
-            [],
-            cardMeta,
-            current.persistentAnnotations.values(),
-          )
+        ? commandZoneCards(current.tables, opponentSeatId, [], cardMeta, currentRows)
         : [],
-    commanderGame: hasCommanderRows(current.persistentAnnotations.values()),
+    commanderGame: hasCommanderRows(currentRows),
     emblems: cardsInZone(current.tables, ZoneType.Command, viewerSeatId, [], cardMeta).filter(
       (card) => card.objectType === GameObjectType.Emblem,
     ),
@@ -195,12 +183,7 @@ export function buildBoardProjection(
     }),
     inspectableCards: inspectableCards(tables, viewerSeatId, cardMeta),
     stackCount: stackEntryCount(current.tables),
-    targetArrows: targetSpecArrows(
-      state.persistentAnnotations.values(),
-      tables,
-      viewerSeatId,
-      opponentSeatId,
-    ),
+    targetArrows: targetSpecArrows(visibleRows, tables, viewerSeatId, opponentSeatId),
     legalActions,
     nonHandActionCards,
     players,

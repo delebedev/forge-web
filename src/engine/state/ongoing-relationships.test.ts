@@ -28,7 +28,7 @@ const permission = {
   id: 12,
   type: [A.Qualification],
   affectedIds: [102],
-  details: [detail('QualificationType', 47), detail('parent_grpid', 501)],
+  details: [detail('QualificationType', 47), detail('SourceParent', 101)],
 }
 const initial = (persistentAnnotations: AnnotationInfo[]) =>
   applyGsm(EMPTY_GAME_STATE, {
@@ -97,6 +97,19 @@ test('exile link and permission live independently and grant no action', () => {
   expect(project(start).legalActions).toEqual([])
   const expired = applyGsm(start, { gameStateId: 2, diffDeletedPersistentAnnotationIds: [12] })
   expect(project(expired).opponentExile[0]?.exileLinks).toHaveLength(1)
+  expect(project(start, expired).opponentExile[0]?.exileLinks?.map((link) => link.kind)).toEqual([
+    'linked',
+  ])
+  const moved = applyGsm(start, {
+    gameStateId: 2,
+    zones: [
+      { zoneId: 29, type: ZoneType.Exile, objectInstanceIds: [] },
+      { zoneId: 31, type: ZoneType.Graveyard, ownerSeatId: 2, objectInstanceIds: [102] },
+    ],
+  })
+  expect(
+    project(start, moved).opponentExile[0]?.exileLinks?.some((link) => link.kind === 'permission'),
+  ).not.toBe(true)
   const removed = applyGsm(expired, { gameStateId: 3, diffDeletedPersistentAnnotationIds: [10] })
   expect(project(removed).opponentExile[0]?.exileLinks).toBeUndefined()
 })
@@ -138,4 +151,31 @@ test('an excluded, disabled or unrelated row cannot add a relationship', () => {
   )
   expect(board.stack[0]?.triggeredBy).toBeUndefined()
   expect(board.opponentExile[0]?.exileLinks).toBeUndefined()
+})
+
+test('a matching printing cannot stand in for a hidden grantor', () => {
+  const row = {
+    ...permission,
+    affectorId: 101,
+    details: [...permission.details, detail('parent_grpid', 501)],
+  }
+  const start = initial([row])
+  const other = applyGsm(start, {
+    gameStateId: 2,
+    gameObjects: [
+      { ...start.tables.objects.get(101)!, visibility: Visibility.Private, viewers: [2] },
+      { ...start.tables.objects.get(103)!, grpId: 501 },
+    ],
+  })
+  expect(project(other).opponentExile[0]?.exileLinks).toEqual([
+    { kind: 'permission', name: undefined },
+  ])
+  for (const extra of [[detail('parent_grpid', 501)], [detail('SourceParent', 0)]]) {
+    const board = initial([{ ...permission, details: [detail('QualificationType', 47), ...extra] }])
+    expect(project(board).opponentExile[0]?.exileLinks?.[0]?.name).toBeUndefined()
+  }
+  const exact = initial([
+    { ...permission, affectorId: 101, details: [detail('QualificationType', 47)] },
+  ])
+  expect(project(exact).opponentExile[0]?.exileLinks?.[0]?.name).toBe('Banishing Light')
 })

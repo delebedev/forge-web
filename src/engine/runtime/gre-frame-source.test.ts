@@ -2349,3 +2349,51 @@ test('replacing a mana offer during encoding prevents the old color response', a
   expect(store.performLegalAction(blue)).rejects.toThrow('Action is no longer legal')
   expect(source.sent).toHaveLength(1)
 })
+
+test('replay seek preserves the viewer, private faces and opening actor until a new session', async () => {
+  const store = await freshStore()
+  store.setViewerSeat(2)
+  store.seedCardMeta(new Map([[301, { grpId: 301, name: 'Forest' }]]))
+  const source = new FakeSource()
+  store.attachSource(source)
+  const start = fullGameState(1, {
+    players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+    zones: [
+      { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [100] },
+      { zoneId: 32, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [101, 102] },
+    ],
+    gameObjects: [
+      {
+        instanceId: 100,
+        grpId: 301,
+        ownerSeatId: 1,
+        controllerSeatId: 1,
+        visibility: 1,
+        zoneId: 28,
+      },
+      { instanceId: 101, grpId: 303, visibility: 2, viewers: [1], ownerSeatId: 1, zoneId: 32 },
+      { instanceId: 102, grpId: 304, visibility: 2, viewers: [2], ownerSeatId: 1, zoneId: 32 },
+    ],
+    annotations: [
+      {
+        id: 1,
+        type: [73],
+        affectorId: 1,
+        affectedIds: [100],
+        details: [{ key: 'actionType', valueInt32: [3] }],
+      },
+    ],
+  })
+  for (let i = 0; i < 2; i++) {
+    if (i) {
+      source.sink!.onReset()
+    }
+    source.sink!.onBatch({ byteLength: 0, messages: [start] })
+    const view = store.snapshot()
+    expect(view.viewerSeatId).toBe(2)
+    expect(view.gameLog?.map((row) => row.text)).toEqual(['Opponent plays Forest.'])
+    expect(view.opponentHand.map((card) => card.instanceId)).toEqual([102])
+  }
+  store.clearSession()
+  expect(store.viewerSeatId).toBe(1)
+})

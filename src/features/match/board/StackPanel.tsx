@@ -167,7 +167,8 @@ export function StackPanel({
               </div>
               {card.triggeredBy?.length ? (
                 <p className={styles.targets} data-triggered-by>
-                  <span>Triggered by</span> {card.triggeredBy.join(', ')}
+                  <span>{card.triggeredBy.length === 1 ? 'Triggered by' : 'Trigger context'}</span>{' '}
+                  {card.triggeredBy.join(', ')}
                 </p>
               ) : null}
               <StackTargets names={targetsFor?.(card.instanceId)} />

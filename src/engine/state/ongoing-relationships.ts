@@ -1,10 +1,9 @@
-import { AnnotationType, GameObjectType, ZoneType } from '../generated/gre'
+import { type AnnotationInfo, AnnotationType, GameObjectType, ZoneType } from '../generated/gre'
 import type { GameState } from './gre-accumulator'
-import { annotationDetailInt, annotationHasType } from './gre-records'
+import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
 import { objectZoneType } from './gre-tables'
 import type { CardMeta, CardView, ExileLink } from './gre-view-types'
 import { objectVisibleToViewer } from './gre-zone-queries'
-import { viewerAnnotations } from './game-events'
 
 /** The persistent rows on this board own both ends of each link. Rebuild
  * from them on replacement or retirement. Never infer an action from a link. */
@@ -12,6 +11,8 @@ export function ongoingRelationships(
   shown: GameState,
   current: GameState,
   meta: Map<number, CardMeta>,
+  active: AnnotationInfo[],
+  currentRows: AnnotationInfo[],
 ) {
   const { tables, viewerSeatId } = shown
   const causes = new Map<number, Map<number, string>>()
@@ -38,7 +39,6 @@ export function ongoingRelationships(
     const obj = visible(id)
     return obj?.grpId ? meta.get(obj.grpId)?.name || undefined : undefined
   }
-  const active = viewerAnnotations(shown, [...shown.persistentAnnotations.values()])
   for (const row of active) {
     const source = row.affectorId ?? 0
     const ids = row.affectedIds ?? []
@@ -83,17 +83,27 @@ export function ongoingRelationships(
           links.push({ kind: 'linked', name, temporary })
         }
       }
-      if (permission) {
-        const parent = annotationDetailInt(row, 'parent_grpid')
-        const grantor = parent
-          ? [...tables.objects.values()].find(
-              (obj) => obj.grpId === parent && visible(obj.instanceId),
-            )
-          : undefined
-        links.push({
-          kind: 'permission',
-          name: grantor && parent !== visible(id)?.grpId ? named(grantor.instanceId) : undefined,
-        })
+      // A held animation must not keep an expired grant alive. The fold
+      // preserves an unchanged row by identity until replacement or retirement.
+      if (
+        permission &&
+        (shown === current ||
+          (currentRows.includes(row) && objectZoneType(id, current.tables) === ZoneType.Exile))
+      ) {
+        // A definition cannot identify a particular copy. A missing or
+        // concealed grantor leaves the permission visible without a name.
+        const parent = annotationDetail(row, 'SourceParent')
+          ? annotationDetailInt(row, 'SourceParent')
+          : source
+        const definition = annotationDetailInt(row, 'parent_grpid')
+        const grantor = visible(parent)
+        const name =
+          parent !== id &&
+          grantor?.type === GameObjectType.Card &&
+          (!definition || grantor.grpId === definition)
+            ? named(parent)
+            : undefined
+        links.push({ kind: 'permission', name })
       }
       if (links.length) {
         exile.set(id, links)

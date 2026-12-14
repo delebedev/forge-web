@@ -364,6 +364,14 @@ test('a modal ability keeps separate lines and names only its proven targeted mo
     affectedIds: [1],
     details: [{ key: 'abilityGrpId', valueInt32: [grpId] }],
   })
+  for (const excluded of [{ excludedSeatIds: [1] }, { temporarilyExcludedSeatIds: [1] }]) {
+    const hidden = applyGsm(before, {
+      gameStateId: 2,
+      persistentAnnotations: [{ ...spec(1, 50, 601), ...excluded }],
+    })
+    expect(html(hidden)).not.toContain('data-stack-chosen-mode')
+    expect(buildBoardProjection(hidden, meta, false).targetArrows).toEqual([])
+  }
   const confirmed = applyGsm(before, {
     gameStateId: 2,
     persistentAnnotations: [spec(1, 50, 601), spec(2, 51, 700), spec(3, 52, 601)],
