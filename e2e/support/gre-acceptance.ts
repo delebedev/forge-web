@@ -384,7 +384,8 @@ export async function runGreAcceptanceSteps(
           }
           settledStaticChoice.delete(page)
         } else {
-          await test.step('resolve stack (legacy)', () => resolveStack(page))
+          await test.step('resolve stack (legacy)', () =>
+            resolveStack(page, scenario.steps.slice(index + 1)))
         }
         actionBefore = null
         break
@@ -1326,7 +1327,11 @@ async function distribute(
   await expect(prompt).toBeHidden()
 }
 
-async function resolveStack(page: Page): Promise<void> {
+export async function resolveStack(page: Page, following: RawStep[] = []): Promise<void> {
+  const prompt = resolutionContinuation(following)?.prompt
+  // Leave an explicitly scripted combat declaration for the following step,
+  // even if its controls arrive before the stack display catches up.
+  const awaitedPrompts = new Set(combatDeclaration(prompt) ? [promptType(prompt)] : [])
   if (settledStaticChoice.get(page)) {
     settledStaticChoice.delete(page)
     await page.waitForTimeout(500)
@@ -1346,10 +1351,10 @@ async function resolveStack(page: Page): Promise<void> {
     if (await satisfyPendingOptionalAction(page)) {
       continue
     }
-    if (await satisfyVisibleIncidentalPrompt(page)) {
+    if (await satisfyVisibleIncidentalPrompt(page, awaitedPrompts)) {
       continue
     }
-    if (await clickPass(page, new Set(), true)) {
+    if (await clickPass(page, awaitedPrompts, true)) {
       await expect
         .poll(() => stackEmpty(page), { timeout: 5_000 })
         .toBe(true)

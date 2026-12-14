@@ -26,6 +26,7 @@ import {
   conditionsMet,
   modalIndices,
   resolutionContinuation,
+  resolveStack,
   targetDecisionRetired,
 } from './gre-acceptance'
 
@@ -116,6 +117,55 @@ test('resolution only allows a compatible declared continuation', () => {
   expect(resolutionContinuation([...prefix, { pass_until: { phase: 'Main2' } }])).toEqual({
     checks,
   })
+})
+
+test('legacy stack resolution leaves the next declared blockers open', async () => {
+  let stackReads = 0
+  let submitted = 0
+  const blockerButton = {
+    isVisible: async () => true,
+    elementHandle: async () => ({
+      click: async () => {
+        submitted += 1
+      },
+      dispose: async () => {},
+    }),
+  }
+  const invisible = {
+    and: () => invisible,
+    filter: () => invisible,
+    first: () => invisible,
+    isVisible: async () => false,
+    isEnabled: async () => false,
+  }
+  class Locator {
+    first() {
+      return this
+    }
+    async _expect() {
+      return { matches: true }
+    }
+    async getAttribute() {
+      return ++stackReads <= 2 ? '1' : '0'
+    }
+    getByRole() {
+      return invisible
+    }
+  }
+  const board = new Locator()
+  const page = {
+    locator: (selector: string) => (selector.startsWith('[data-board]') ? board : invisible),
+    getByRole: (_role: string, options: { name: string }) =>
+      options.name === 'Submit blockers' ? blockerButton : invisible,
+  } as unknown as Page
+
+  await resolveStack(page, [{ pass_until: { prompt: 'DeclareBlockersReq', max_passes: 15 } }])
+
+  expect(submitted).toBe(0)
+
+  stackReads = 0
+  await resolveStack(page)
+  expect(submitted).toBe(1)
 })
 
 test('the journal excuses one hand absence only when a visible redraw explains it', () => {
