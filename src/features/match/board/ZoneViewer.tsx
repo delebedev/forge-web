@@ -54,7 +54,24 @@ export function ZoneViewer({
         {zone.cards.length > 0 ? (
           <div className={styles.zoneGrid}>
             {zone.cards.map((card) => (
-              <Card key={card.instanceId} card={card} variant="preview" onHover={onHover} />
+              <div key={card.instanceId}>
+                <Card card={card} variant="preview" onHover={onHover} />
+                {card.exileLinks?.map((link, index) => (
+                  <p key={index} data-exile-link={link.kind}>
+                    {link.kind === 'permission'
+                      ? 'Play permission'
+                      : link.temporary
+                        ? 'Temporary exile'
+                        : 'Linked'}
+                    {link.name && (
+                      <>
+                        {' '}
+                        · <strong>{link.name}</strong>
+                      </>
+                    )}
+                  </p>
+                ))}
+              </div>
             ))}
           </div>
         ) : (

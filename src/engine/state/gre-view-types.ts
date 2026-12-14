@@ -22,7 +22,12 @@ export type CardFaceView = {
   defense?: string
 }
 
+export type ExileLink =
+  { kind: 'linked'; name?: string; temporary: boolean } | { kind: 'permission'; name?: string }
+
 export type CardView = {
+  triggeredBy?: string[]
+  exileLinks?: ExileLink[]
   instanceId: number
   grpId: number
   /**

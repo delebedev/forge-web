@@ -134,6 +134,11 @@ export function StackPanel({
                 {card.imageUrl && <img src={artCropUrl(card.imageUrl)} alt="" />}
                 <strong>{card.name}</strong>
               </div>
+              {card.triggeredBy?.length ? (
+                <p className={styles.targets} data-triggered-by>
+                  <span>Triggered by</span> {card.triggeredBy.join(', ')}
+                </p>
+              ) : null}
               <StackTargets names={targetsFor?.(card.instanceId)} />
               {index === 0 && (isRenderableStackCard(card) || card.sourceCard) && (
                 <div className={cx(styles.topCard, card.sourceCard && styles.sourceCard)}>

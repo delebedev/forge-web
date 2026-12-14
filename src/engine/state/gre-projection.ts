@@ -5,6 +5,7 @@
  * independently on every access, re-deriving `playerViews`/`cardsInZone`
  * many times per publish. Compute once per projection input here.
  */
+import { ongoingRelationships } from './ongoing-relationships'
 import type { GameState } from './gre-accumulator'
 import type { BoardArrow } from './arrow-view'
 import { cardView, cardViewForAction } from './gre-card-view'
@@ -127,6 +128,7 @@ export function buildBoardProjection(
     return card ? [{ action, card }] : []
   })
 
+  const withRelationships = ongoingRelationships(state, current, cardMeta)
   const decorate = permanentState(state.persistentAnnotations.values(), cardMeta, tables.objects)
 
   return {
@@ -172,14 +174,18 @@ export function buildBoardProjection(
       cardMeta,
       viewerSeatId,
     ),
-    exile: cardsInZone(tables, ZoneType.Exile, viewerSeatId, actions, cardMeta, viewerSeatId),
+    exile: cardsInZone(tables, ZoneType.Exile, viewerSeatId, actions, cardMeta, viewerSeatId).map(
+      withRelationships,
+    ),
     sideboard: cardsInZone(tables, ZoneType.Sideboard, viewerSeatId, actions, cardMeta),
     libraryTop: visibleLibraryTop(tables, viewerSeatId, viewerSeatId, actions, cardMeta),
     opponentLibraryTop:
       opponentSeatId > 0
         ? visibleLibraryTop(tables, opponentSeatId, viewerSeatId, actions, cardMeta)
         : null,
-    stack: cardsInZone(tables, ZoneType.Stack, 0, actions, cardMeta, viewerSeatId),
+    stack: cardsInZone(tables, ZoneType.Stack, 0, actions, cardMeta, viewerSeatId).map(
+      withRelationships,
+    ),
     inspectableCards: inspectableCards(tables, viewerSeatId, cardMeta),
     stackCount: stackEntryCount(current.tables),
     targetArrows: targetSpecArrows(
@@ -215,7 +221,9 @@ export function buildBoardProjection(
         : [],
     opponentExile:
       opponentSeatId > 0
-        ? cardsInZone(tables, ZoneType.Exile, opponentSeatId, actions, cardMeta, viewerSeatId)
+        ? cardsInZone(tables, ZoneType.Exile, opponentSeatId, actions, cardMeta, viewerSeatId).map(
+            withRelationships,
+          )
         : [],
     canPass: passAction(actions) != null,
   }
