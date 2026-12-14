@@ -56,3 +56,21 @@ test('marked damage reads as the toughness left, and an undamaged creature reads
   expect(overkill).toContain('aria-label="0/1, 2 damage marked"')
   expect(overkill).toMatch(/>0\/<span[^>]*>0<\/span><\/span>/)
 })
+
+test('a Class shows its reached level on the board alongside counters', () => {
+  const card = {
+    ...concealed,
+    faceDown: false,
+    name: 'Druid Class',
+    typeLine: 'Enchantment — Class',
+    powerToughness: '',
+    counters: [{ type: 2, count: 1, name: 'Shield' }],
+  }
+  const render = (classLevel?: number) =>
+    renderToStaticMarkup(<Card card={{ ...card, classLevel }} variant="board" />)
+  expect(render()).not.toContain('data-class-level')
+  expect(render(2)).toContain('data-class-level="2">Level 2')
+  expect(render(3)).toContain('data-class-level="3">Level 3')
+  expect(render(3)).not.toContain('Level 2')
+  expect(render(3)).toContain('data-counter-count="1"')
+})

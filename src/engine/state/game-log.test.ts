@@ -484,3 +484,30 @@ test('a public identity explains the move into a hidden zone and stops at that m
     'A card returns to hand.',
   ])
 })
+
+test('an explicit opening play belongs to its actor, even when bundled into the first snapshot', () => {
+  const log = new GameLog()
+  const played = {
+    ...cast,
+    affectorId: 2,
+    details: [{ key: 'actionType', valueInt32: [ActionType.Play] }],
+  }
+  const board = applyGsm(EMPTY_GAME_STATE, {
+    type: 1,
+    gameStateId: 1,
+    gameObjects: [{ instanceId: 100, grpId: 904, visibility: Visibility.Public }],
+    annotations: [
+      played,
+      played,
+      {
+        id: 4,
+        type: [AnnotationType.ZoneTransfer],
+        affectedIds: [100],
+        details: [{ key: 'category', valueString: ['Resolve'] }],
+      },
+    ],
+  })
+  log.append(EMPTY_GAME_STATE, board, true)
+  log.append(board, board, true)
+  expect(log.snapshot(meta).map((row) => row.text)).toEqual(['Opponent plays Island.'])
+})

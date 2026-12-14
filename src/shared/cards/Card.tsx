@@ -158,9 +158,14 @@ export function Card({
           ))}
         </span>
       )}
-      {(card.counters?.length ?? 0) > 0 && (
+      {(card.classLevel != null || (card.counters?.length ?? 0) > 0) && (
         <span className={styles.counterMarks}>
-          {card.counters!.map((counter) => {
+          {card.classLevel != null && (
+            <span className={styles.counterBadge} data-class-level={card.classLevel}>
+              Level {card.classLevel}
+            </span>
+          )}
+          {card.counters?.map((counter) => {
             const icon = counterIcon(counter.name)
             const label = `${counter.count} ${counter.name} counter${counter.count === 1 ? '' : 's'}`
             return (

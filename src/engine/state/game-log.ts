@@ -113,7 +113,8 @@ export class GameLog {
 
   append(previous: GameState, state: GameState, full: boolean): void {
     // A recovered boundary may roll back later decisions. Discard their events.
-    if (full) {
+    const opening = full && this.latestStateId === 0
+    if (full && !opening) {
       this.entries = this.entries.filter((entry) => entry.stateId <= state.gameStateId)
       this.latestStateId = state.gameStateId
       return
@@ -123,6 +124,11 @@ export class GameLog {
     }
     this.latestStateId = state.gameStateId
     for (const event of projectGameEvents(previous, state)) {
+      // A match can open after the opponent has already acted. Only an
+      // explicit action is evidence here. There is no earlier table to diff.
+      if (opening && event.kind !== 'action') {
+        continue
+      }
       for (const parts of logParts(event, state.viewerSeatId)) {
         this.entries.push({
           id: this.nextId++,
