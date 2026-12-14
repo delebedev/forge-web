@@ -1,17 +1,16 @@
 /**
  * A frame source that plays a saved game transcript instead of a live match.
  *
- * The bundle is a list of arrival batches in the order the game produced them,
- * so stepping through it reproduces the same sequence of publishes a match
- * would have caused. Nothing is sent: the source has no socket, so the store's
- * send path is inert without needing a mode flag.
+ * A bundle retains arrivals in order. Batch playback publishes the messages
+ * from an arrival together, as a match would. The frame cursor also allows
+ * inspecting an individual message in an arrival.
  *
  * Seeking backwards re-folds from the first batch rather than trying to invert a
  * diff. The fold is pure and a whole game is a few hundred batches, so this is
  * both cheaper to reason about and exact.
  */
 import { greNormalizer, type EnumMiss, type GreNormalizer } from './gre-enum-names'
-import type { GreFrameSink, GreFrameSource } from '@engine/runtime/gre-frame-source'
+import type { GreFrameBatch, GreFrameSink, GreFrameSource } from '@engine/runtime/gre-frame-source'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import { normalizeCardImageUrl } from '@shared/cards/scryfall'
 
@@ -78,11 +77,7 @@ export type TranscriptPosition = {
 /**
  * One frame, plus the arrival it came in.
  *
- * Stepping is per frame, not per arrival: a single arrival in a transcript can
- * carry fifty game states, and applying them together makes the interesting
- * moment — a spell on the stack, a creature dying — invisible between two
- * renders. The arrival index is kept so grouping information is still available
- * to anything that needs to know what landed together.
+ * Manual stepping can inspect intermediate states within one arrival.
  */
 export type TranscriptFrame = { message: unknown; batchIndex: number }
 
@@ -163,6 +158,7 @@ export class TranscriptFrameSource implements GreFrameSource {
   private normalizer: GreNormalizer | null = null
   private index = 0
   private timer: ReturnType<typeof setInterval> | null = null
+  private readonly playback: 'message' | 'batch'
   private stepMs: number
   private onPosition: (position: TranscriptPosition) => void
   /** Enum names no descriptor value matched. Empty for a well-formed bundle. */
@@ -170,10 +166,16 @@ export class TranscriptFrameSource implements GreFrameSource {
 
   constructor(
     bundle: TranscriptBundle,
-    options: { stepMs?: number; onPosition?: (position: TranscriptPosition) => void } = {},
+    options: {
+      /** Unit of automatic playback and re-folding during a seek. */
+      playback?: 'message' | 'batch'
+      stepMs?: number
+      onPosition?: (position: TranscriptPosition) => void
+    } = {},
   ) {
     this.bundle = bundle
     this.frames = transcriptFrames(bundle)
+    this.playback = options.playback ?? 'message'
     this.stepMs = options.stepMs ?? 120
     this.onPosition = options.onPosition ?? (() => {})
   }
@@ -223,7 +225,11 @@ export class TranscriptFrameSource implements GreFrameSource {
         this.pause()
         return
       }
-      this.stepForward()
+      if (this.playback === 'batch') {
+        this.stepBatchForward()
+      } else {
+        this.stepForward()
+      }
     }, this.stepMs)
     this.publishPosition()
   }
@@ -245,12 +251,12 @@ export class TranscriptFrameSource implements GreFrameSource {
   }
 
   stepForward(): void {
-    if (this.index >= this.frames.length) {
-      return
-    }
-    this.applyFrame(this.index)
-    this.index += 1
-    this.publishPosition()
+    this.advance(this.index + 1)
+  }
+
+  /** Deliver the unread part of the current arrival in one publish. */
+  stepBatchForward(): void {
+    this.advance(this.batchEnd(this.index, this.frames.length))
   }
 
   stepBack(): void {
@@ -259,12 +265,15 @@ export class TranscriptFrameSource implements GreFrameSource {
 
   /** Re-fold from empty up to `index` frames applied. */
   seek(index: number): void {
-    const target = Math.max(0, Math.min(index, this.frames.length))
+    const target = Math.max(0, Math.min(Math.trunc(index) || 0, this.frames.length))
     this.pause()
     this.sink?.onReset()
     this.misses.length = 0
-    for (let i = 0; i < target; i++) {
-      this.applyFrame(i)
+    let start = 0
+    while (start < target) {
+      const end = this.playback === 'batch' ? this.batchEnd(start, target) : start + 1
+      this.applyFrames(start, end)
+      start = end
     }
     this.index = target
     this.publishPosition()
@@ -280,16 +289,37 @@ export class TranscriptFrameSource implements GreFrameSource {
     }
   }
 
-  private applyFrame(index: number): void {
-    const sink = this.sink
-    const normalizer = this.normalizer
-    const frame = this.frames[index]
-    if (!sink || !normalizer || !frame) {
+  private batchEnd(start: number, limit: number): number {
+    const batchIndex = this.frames[start]?.batchIndex
+    let end = start + 1
+    while (end < limit && this.frames[end]!.batchIndex === batchIndex) {
+      end += 1
+    }
+    return end
+  }
+
+  private advance(end: number): void {
+    if (this.index >= this.frames.length) {
       return
     }
-    const result = normalizer.normalize(frame.message)
-    this.misses.push(...result.misses)
-    sink.onBatch({ byteLength: 0, messages: [result.message] })
+    this.applyFrames(this.index, end)
+    this.index = end
+    this.publishPosition()
+  }
+
+  private applyFrames(start: number, end: number): void {
+    const sink = this.sink
+    const normalizer = this.normalizer
+    if (!sink || !normalizer) {
+      return
+    }
+    const messages: GreFrameBatch['messages'] = []
+    for (let i = start; i < end; i++) {
+      const result = normalizer.normalize(this.frames[i]!.message)
+      this.misses.push(...result.misses)
+      messages.push(result.message)
+    }
+    sink.onBatch({ byteLength: 0, messages })
   }
 
   private publishPosition(): void {

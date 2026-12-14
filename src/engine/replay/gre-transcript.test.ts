@@ -6,7 +6,7 @@ import {
   transcriptFrames,
   type TranscriptBundle,
 } from './gre-transcript'
-import { GameStateType } from '@engine/generated/gre'
+import { ActionType, GameStateType, ManaColor } from '@engine/generated/gre'
 
 const BUNDLE_PATH = 'public/replays/green-stompy-v-red-burn-v1.greplay.json'
 
@@ -40,14 +40,17 @@ function gsm(gameStateId: number, hand: number[]) {
   }
 }
 
-async function storeWithSource(bundle: TranscriptBundle) {
+async function storeWithSource(
+  bundle: TranscriptBundle,
+  options?: ConstructorParameters<typeof TranscriptFrameSource>[1],
+) {
   Object.defineProperty(globalThis, 'location', {
     configurable: true,
     value: new URL('http://localhost'),
   })
   const { GreStore } = await import('@engine/runtime/gre-store')
   const store = new GreStore()
-  const source = new TranscriptFrameSource(bundle)
+  const source = new TranscriptFrameSource(bundle, options)
   await source.ready()
   store.attachSource(source)
   return { store, source }
@@ -85,6 +88,111 @@ test('a frame reports which arrival it came in', async () => {
   expect(source.position.batchIndex).toBe(1)
   source.stepForward()
   expect(source.position.batchIndex).toBe(1)
+})
+
+test('batch autoplay publishes each arrival with the colored actions already projected', async () => {
+  const colors = ['Green', 'Blue']
+  const arrival = [
+    {
+      type: 'GREMessageType_GameStateMessage',
+      gameStateId: 1,
+      gameStateMessage: {
+        type: 'GameStateType_Full',
+        gameStateId: 1,
+        zones: [{ zoneId: 28, type: 'ZoneType_Battlefield', objectInstanceIds: [100] }],
+        gameObjects: [{ instanceId: 100, grpId: 500, zoneId: 28, controllerSeatId: 1 }],
+      },
+    },
+    {
+      type: 'GREMessageType_ActionsAvailableReq',
+      gameStateId: 1,
+      msgId: 2,
+      actionsAvailableReq: {
+        actions: [
+          {
+            actionType: 'ActionType_Activate_Mana',
+            instanceId: 100,
+            abilityGrpId: 401,
+            manaPaymentOptions: colors.map((color, optionIndex) => ({
+              optionIndex,
+              mana: [{ color: `ManaColor_${color}`, count: 1, srcInstanceId: 100 }],
+            })),
+            manaSelections: [
+              {
+                instanceId: 100,
+                abilityGrpId: 401,
+                selectionCount: 1,
+                options: colors.map((color) => ({ selectedColor: `ManaColor_${color}` })),
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ]
+  const bundle = bundleOf([{ messages: arrival }, { messages: [gsm(2, []), gsm(3, [101])] }])
+  const { promise: finished, resolve } = Promise.withResolvers<void>()
+  const { store, source } = await storeWithSource(bundle, {
+    playback: 'batch',
+    stepMs: 1,
+    onPosition(position) {
+      if (!position.playing && position.index === position.total) {
+        resolve()
+      }
+    },
+  })
+  const publications: { gameStateId: number; actions: typeof store.legalActions }[] = []
+  const unsubscribe = store.subscribe(() => {
+    publications.push({ gameStateId: store.gameStateId, actions: store.legalActions })
+  })
+  try {
+    source.play()
+    await finished
+    expect(publications.map(({ gameStateId }) => gameStateId)).toEqual([1, 3])
+    const actions = publications[0]!.actions
+    expect(actions).toMatchObject([
+      { actionType: ActionType.ActivateMana, instanceId: 100, manaColor: ManaColor.Green },
+      { actionType: ActionType.ActivateMana, instanceId: 100, manaColor: ManaColor.Blue },
+    ])
+    expect(actions.every((action, i) => action.label.endsWith(`(${colors[i]})`))).toBe(true)
+    expect(source.misses).toEqual([])
+    expect(source.position).toMatchObject({ index: 4, batchIndex: 1, playing: false })
+  } finally {
+    unsubscribe()
+    source.stop()
+  }
+})
+
+test('batch seek preserves complete arrivals and lands on the exact frame inside an arrival', async () => {
+  const bundle = bundleOf([
+    { messages: [gsm(1, [100]), gsm(2, [100, 101])] },
+    { messages: [gsm(3, [102]), gsm(4, [103]), gsm(5, [104])] },
+  ])
+  const { store, source } = await storeWithSource(bundle, { playback: 'batch' })
+  const states: number[] = []
+  const unsubscribe = store.subscribe(() => states.push(store.gameStateId))
+  try {
+    source.seekToGameStateId(3)
+    expect(states).toEqual([0, 2, 3])
+    expect(source.position).toMatchObject({ index: 3, batchIndex: 1 })
+    expect(store.hand[0]?.instanceId).toBe(102)
+
+    source.stepForward()
+    expect(source.position.index).toBe(4)
+    expect(store.gameStateId).toBe(4)
+
+    source.stepBack()
+    expect(source.position.index).toBe(3)
+    expect(store.gameStateId).toBe(3)
+    states.length = 0
+
+    source.stepBatchForward()
+    expect(states).toEqual([5])
+    expect(source.position.index).toBe(5)
+    expect(store.hand[0]?.instanceId).toBe(104)
+  } finally {
+    unsubscribe()
+  }
 })
 
 test('seeking backwards re-folds from empty rather than inverting a diff', async () => {

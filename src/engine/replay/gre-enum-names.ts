@@ -3,17 +3,18 @@
  *
  * The store reads enums as numbers — `gre-proto.ts` decodes with
  * `enums: Number` — but a JSON transcript spells them as names, and the two
- * spellings disagree in three ways:
+ * spellings can differ:
  *
  * - the transcript prefixes a value with its enum's type name
  *   (`AnnotationType_PhaseOrStepModified` for `PhaseOrStepModified`);
  * - the descriptor suffixes some values with a four-hex disambiguator the
  *   transcript omits (`LossOfGame_af5a`, `DeclareBlockersReq_695e`);
- * - a few values differ only in case (`SelectNreq` for `SelectNReq`).
+ * - a few values differ only in case (`SelectNreq` for `SelectNReq`);
+ * - some transcripts separate words (`Activate_Mana` for `ActivateMana`).
  *
  * So matching goes through an index of canonical spellings per enum. Where two
- * distinct values would claim the same canonical key, the key is dropped as
- * ambiguous — reporting a miss beats picking one of them.
+ * distinct values would claim the same canonical key, a lookup for that alias
+ * reports a miss.
  *
  * Misses are collected, never defaulted. protobufjs's own `fromObject` silently
  * yields 0 for an unknown enum name, and 0 is a legal value
@@ -31,7 +32,7 @@ import { greRoot, type ProtoObject } from '@engine/wire/gre-proto'
 
 const PACKAGE = 'wotc.mtgo.gre.external.messaging'
 
-/** An enum name that matched neither spelling. Never guess a number for it. */
+/** An enum name that did not resolve to a descriptor value. */
 export type EnumMiss = { path: string; enumName: string; value: string }
 
 export type NormalizeResult = { message: ProtoObject; misses: EnumMiss[] }
@@ -46,7 +47,7 @@ export type GreNormalizer = {
 export async function greNormalizer(): Promise<GreNormalizer> {
   const root = await greRoot()
   root.resolveAll()
-  const indexes = new Map<protobuf.Enum, Map<string, number>>()
+  const indexes = new Map<protobuf.Enum, EnumIndex>()
   const normalizeAs = (typeName: string, json: unknown): NormalizeResult => {
     const misses: EnumMiss[] = []
     const type = root.lookupType(`${PACKAGE}.${typeName}`)
@@ -63,7 +64,10 @@ export async function greNormalizer(): Promise<GreNormalizer> {
   }
 }
 
-type WalkContext = { misses: EnumMiss[]; indexes: Map<protobuf.Enum, Map<string, number>> }
+// Null distinguishes an ambiguous alias from an absent alias.
+type EnumAliases = Map<string, number | null>
+type EnumIndex = { names: EnumAliases; compact: EnumAliases }
+type WalkContext = { misses: EnumMiss[]; indexes: Map<protobuf.Enum, EnumIndex> }
 
 /** Arena's collision suffix on duplicated value names, e.g. `LossOfGame_af5a`. */
 const DISAMBIGUATOR = /_[0-9a-f]{4}$/
@@ -102,36 +106,29 @@ function lookupKeys(value: string, enumName: string): string[] {
   return [...base, ...withCaseFolded([tail, tail.replace(DISAMBIGUATOR, '')])]
 }
 
-function enumIndex(
-  en: protobuf.Enum,
-  indexes: Map<protobuf.Enum, Map<string, number>>,
-): Map<string, number> {
+function compactKey(name: string, enumName: string): string {
+  const prefix = `${enumName.toLowerCase()}_`
+  const bare = name.toLowerCase().startsWith(prefix) ? name.slice(prefix.length) : name
+  return bare.replace(DISAMBIGUATOR, '').replaceAll('_', '').toLowerCase()
+}
+
+function addAlias(aliases: EnumAliases, key: string, value: number): void {
+  const previous = aliases.get(key)
+  aliases.set(key, previous === undefined || previous === value ? value : null)
+}
+
+function enumIndex(en: protobuf.Enum, indexes: Map<protobuf.Enum, EnumIndex>): EnumIndex {
   const cached = indexes.get(en)
   if (cached) {
     return cached
   }
 
-  const index = new Map<string, number>()
-  const ambiguous = new Set<string>()
-  // Exact names first so a loose form can never displace one.
-  for (const [name, value] of Object.entries(en.values)) {
-    index.set(name, value)
-  }
+  const index: EnumIndex = { names: new Map(), compact: new Map() }
   for (const [name, value] of Object.entries(en.values)) {
     for (const key of indexKeys(name, en.name)) {
-      if (index.has(key)) {
-        if (index.get(key) !== value) {
-          ambiguous.add(key)
-        }
-        continue
-      }
-      index.set(key, value)
+      addAlias(index.names, key, value)
     }
-  }
-  for (const key of ambiguous) {
-    if (!(key in en.values)) {
-      index.delete(key)
-    }
+    addAlias(index.compact, compactKey(name, en.name), value)
   }
 
   indexes.set(en, index)
@@ -206,15 +203,29 @@ function enumNumber(
   if (typeof value !== 'string') {
     return value
   }
-  const index = enumIndex(en, context.indexes)
+  const found = lookupEnumNumber(en, value, enumIndex(en, context.indexes))
+  if (found != null) {
+    return found
+  }
+  context.misses.push({ path, enumName: en.name, value })
+  return value
+}
+
+function lookupEnumNumber(
+  en: protobuf.Enum,
+  value: string,
+  index: EnumIndex,
+): number | null | undefined {
   for (const key of lookupKeys(value, en.name)) {
-    const found = index.get(key)
+    if (Object.hasOwn(en.values, key)) {
+      return en.values[key]
+    }
+    const found = index.names.get(key)
     if (found !== undefined) {
       return found
     }
   }
-  context.misses.push({ path, enumName: en.name, value })
-  return value
+  return index.compact.get(compactKey(value, en.name))
 }
 
 function isEnum(resolved: protobuf.Type | protobuf.Enum): resolved is protobuf.Enum {

@@ -108,6 +108,7 @@ export function ReplayView({
         sourceRef.current?.stop()
         let completed = false
         const source = new TranscriptFrameSource(bundle, {
+          playback: curated ? 'message' : 'batch',
           stepMs: STEP_MS,
           onPosition: (next) => {
             setPosition(next)
