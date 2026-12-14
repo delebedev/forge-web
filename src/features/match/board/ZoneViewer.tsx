@@ -36,7 +36,9 @@ export function ZoneViewer({
       <header className={styles.zoneHead}>
         <div>
           <h2>{zone.title}</h2>
-          <span>{zone.cards.length} cards</span>
+          <span>
+            {zone.cards.length} {zone.cards.length === 1 ? 'card' : 'cards'}
+          </span>
         </div>
         <button
           ref={closeRef}
