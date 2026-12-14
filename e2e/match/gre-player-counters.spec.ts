@@ -171,12 +171,7 @@ test(`Ascend count gives way to a lasting city's blessing`, async ({ page }, inf
   })
   await authenticateShell(page)
   const scenario = loadAcceptanceSuite('ascend').scenarios[0]!
-  // The suite declines kicker by its option; the Web prompt names that choice.
-  const steps = scenario.steps.map((step) =>
-    'choose' in step
-      ? { choose: { optional_cost: 'done', label: 'Cast without an additional cost' } }
-      : step,
-  )
+  const steps = scenario.steps
   const blessed = steps.findIndex((step) => 'expect' in step) + 1
   await startCountersMatch(
     page,

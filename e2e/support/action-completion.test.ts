@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test'
-import { waitForActionResult, type ActionCompletionState } from './action-completion'
+import {
+  isCombatDeclaration,
+  waitForActionResult,
+  type ActionCompletionState,
+} from './action-completion'
 
 const before: ActionCompletionState = {
   decision: 'actions:1',
@@ -15,7 +19,7 @@ const before: ActionCompletionState = {
 
 function sequence(
   frames: Array<Partial<ActionCompletionState> & { result?: boolean; nextPrompt?: boolean }>,
-  expectedPrompt = false,
+  expectedPrompt: Parameters<typeof waitForActionResult>[0]['expectedPrompt'] = false,
 ) {
   let time = 0
   let index = 0
@@ -41,7 +45,8 @@ function sequence(
         now: () => time,
         timeout: 500,
         expectedPrompt,
-        nextPrompt: async () => frames[index].nextPrompt ?? false,
+        nextPrompt: async (kind) =>
+          isCombatDeclaration(kind) && (frames[index].nextPrompt ?? false),
       }),
     elapsed: () => time,
     passes: () => passes,
@@ -92,6 +97,83 @@ test('a declared next prompt cannot replace the required gameplay result', async
   expect(await failure(probe.run())).toContain('Unexpected gameplay decision')
 })
 
+test('an empty stack and a changing result still require an allowed prompt', async () => {
+  for (const kind of ['attackers', 'selectN']) {
+    const probe = sequence([{ decision: `${kind}:2`, kind, result: true }])
+    expect(await failure(probe.run())).toContain('Unexpected gameplay decision')
+    expect(probe.passes()).toBe(0)
+  }
+})
+
+test('both kinds of combat declaration can be left unanswered after resolution', async () => {
+  for (const kind of ['attackers', 'blockers']) {
+    const probe = sequence([
+      { decision: 'actions:2', stack: 1 },
+      { decision: `${kind}:3`, kind, result: true, nextPrompt: true },
+    ])
+    await probe.run()
+    expect(probe.passes()).toBe(1)
+  }
+})
+
+test('combat declarations must match the expected prompt and have an empty stack', async () => {
+  for (const [kind, stack] of [
+    ['blockers', 0],
+    ['attackers', 1],
+  ] as const) {
+    const frame = { decision: `${kind}:2`, kind, stack, result: true, nextPrompt: true }
+    const probe = sequence([frame], 'attackers')
+    expect(await failure(probe.run())).toContain('Unexpected gameplay decision')
+    expect(probe.passes()).toBe(0)
+  }
+  const nonempty = sequence([
+    { decision: 'attackers:2', kind: 'attackers', stack: 1, result: true, nextPrompt: true },
+  ])
+  expect(await failure(nonempty.run())).toContain('Unexpected gameplay decision')
+  expect(nonempty.passes()).toBe(0)
+})
+
+test('a stale or pending combat declaration cannot complete the action', async () => {
+  const probe = sequence([
+    { decision: 'actions:2', stack: 1 },
+    { decision: 'attackers:2', kind: 'attackers', result: true, nextPrompt: true },
+    { decision: 'attackers:3', kind: 'attackers', result: true, nextPrompt: true, waiting: true },
+    { decision: 'attackers:3', kind: 'attackers', result: true, nextPrompt: true },
+  ])
+  await probe.run()
+  expect(probe.elapsed()).toBe(150)
+  expect(probe.passes()).toBe(1)
+})
+
+test('a combat declaration superseded during the result checks cannot complete the action', async () => {
+  let time = 0
+  let current = { ...before, request: 2, decision: 'attackers:2', kind: 'attackers' }
+  const failureMessage = await failure(
+    waitForActionResult({
+      before,
+      read: async () => current,
+      result: async () => true,
+      nextPrompt: async (kind) => {
+        if (kind !== 'attackers') {
+          return false
+        }
+        current = { ...before, request: 3, decision: 'selectN:3', kind: 'selectN' }
+        return true
+      },
+      pass: async () => {
+        throw new Error('Unexpected pass')
+      },
+      pause: async () => {
+        time += 50
+      },
+      now: () => time,
+      timeout: 500,
+    }),
+  )
+  expect(failureMessage).toContain('Unexpected gameplay decision')
+  expect(failureMessage).toContain('selectN:3')
+})
+
 test('late unexpected choice fails rather than being auto-answered', async () => {
   const probe = sequence([
     { decision: 'actions:2', stack: 1 },
@@ -102,7 +184,10 @@ test('late unexpected choice fails rather than being auto-answered', async () =>
 })
 
 test('explicit expected choice is a completion boundary', async () => {
-  const probe = sequence([{ decision: 'optional:2', kind: 'optional', result: true }], true)
+  const probe = sequence(
+    [{ decision: 'optional:2', kind: 'optional', stack: 1, result: true }],
+    true,
+  )
   await probe.run()
   expect(probe.passes()).toBe(0)
 })

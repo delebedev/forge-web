@@ -1,6 +1,103 @@
+import { manaAction } from './gre-mana'
+import type { LegalAction } from '../../src/engine/state/gre-view-types'
 import { expect, test } from 'bun:test'
-import type { Page } from '@playwright/test'
-import { acceptanceSide, annotationSeen, targetDecisionRetired } from './gre-acceptance'
+import type { Locator, Page } from '@playwright/test'
+import { AllowCancel, GameObjectType, ZoneType } from '../../src/engine/generated/gre'
+import { promptJournalMatches, staticChoiceLocator } from './gre-acceptance-prompt'
+import { countNamedCards } from './gre-acceptance-zone-count'
+import { selectionInstanceIds, selectionScope } from './gre-selection-scope'
+import {
+  acceptanceSide,
+  annotationSeen,
+  conditionsMet,
+  resolutionContinuation,
+  targetDecisionRetired,
+} from './gre-acceptance'
+
+function selectionCard(instanceId: number, controllerSeatId = 1) {
+  return { instanceId, controllerSeatId, name: 'Forest' }
+}
+
+const selectionBoard = {
+  viewerSeatId: 1,
+  opponentSeatId: 2,
+  hand: [selectionCard(100)],
+  opponentHand: [selectionCard(101, 2)],
+  battlefield: [],
+  opponentBattlefield: [],
+  graveyard: [selectionCard(102)],
+  opponentGraveyard: [],
+  exile: [],
+  opponentExile: [],
+  sideboard: [],
+  inspectableCards: [
+    selectionCard(100),
+    selectionCard(101, 2),
+    selectionCard(103),
+    selectionCard(104, 2),
+  ],
+}
+
+test('card selections require the offered instance to occupy the requested side and zone', () => {
+  const choices = [
+    { id: 101, zoneType: ZoneType.Hand },
+    { id: 102, zoneType: ZoneType.Graveyard },
+    { id: 100, zoneType: ZoneType.Hand },
+  ]
+  const scope = selectionScope({ zone: 'hand' })
+
+  expect(selectionInstanceIds(selectionBoard, scope, 'Forest', choices)).toEqual([100])
+  expect(selectionInstanceIds(selectionBoard, scope, 'Forest', choices.slice(0, 2))).toEqual([])
+  expect(selectionInstanceIds(selectionBoard, scope, 'Snow-Covered Forest', choices)).toEqual([])
+  expect(selectionInstanceIds(selectionBoard, scope, 'Forest', [{ id: 0, zoneType: 0 }])).toEqual(
+    [],
+  )
+})
+
+test('revealed library selections require both the offered zone and the card seat', () => {
+  const choices = [
+    { id: 101, zoneType: ZoneType.Hand },
+    { id: 103, zoneType: ZoneType.Library },
+    { id: 104, zoneType: ZoneType.Library },
+  ]
+  const scope = selectionScope({ side: 'opponent', zone: 'library' })
+
+  expect(selectionInstanceIds(selectionBoard, scope, 'Forest', choices)).toEqual([104])
+  expect(selectionInstanceIds(selectionBoard, scope, 'Forest', choices.slice(0, 2))).toEqual([])
+  expect(() => selectionScope({ side: 'opponent', zone: 'sideboard' })).toThrow(
+    'Unsupported browser selection zone',
+  )
+})
+
+test('resolution can stop at combat when only assertions remain', () => {
+  expect(
+    resolutionContinuation([
+      { expect: { all: [{ opponent_life: 3 }, { stack_empty: true }] } },
+      { wait: { phase: 'Combat' } },
+    ]),
+  ).toEqual({ checks: [{ opponent_life: 3 }, { stack_empty: true }, { phase: 'Combat' }] })
+})
+
+test('resolution only allows a compatible declared continuation', () => {
+  const checks = [{ opponent_life: 3 }]
+  const prefix = [{ expect: { all: checks } }]
+  expect(resolutionContinuation([...prefix, { attack_all: {} }])).toEqual({
+    checks,
+    prompt: 'DeclareAttackersReq',
+  })
+  expect(resolutionContinuation([...prefix, { block: {} }])).toEqual({
+    checks,
+    prompt: 'DeclareBlockersReq',
+  })
+  expect(
+    resolutionContinuation([
+      ...prefix,
+      { pass_until: { max_passes: 3, all: [{ prompt: { type: 'DeclareBlockersReq' } }] } },
+    ]),
+  ).toEqual({ checks, prompt: { type: 'DeclareBlockersReq' } })
+  expect(resolutionContinuation([...prefix, { cast: 'Shock' }])).toBeUndefined()
+  expect(resolutionContinuation([...prefix, { pass_until: { phase: 'Main2' } }])).toBeUndefined()
+})
 
 test('priority conditions accept only declared player sides', () => {
   expect(acceptanceSide('ours', 'priority')).toBe('ours')
@@ -100,4 +197,199 @@ test('target selection echoes do not retire the target decision', () => {
   expect(targetDecisionRetired({ ...targetEcho, terminal: true }, 7)).toBe(true)
   expect(targetDecisionRetired({ ...targetEcho, interaction: 8 }, 7)).toBe(true)
   expect(targetDecisionRetired({ ...targetEcho, interaction: 8, waiting: true }, 7)).toBe(false)
+})
+
+const targetRequest = { gameStateId: 10, respId: 12 }
+const targetJournal = {
+  batches: [
+    {
+      messages: [
+        { gameStateId: 9, msgId: 12, selectTargetsReq: {}, prompt: { promptId: 78 } },
+        {
+          gameStateId: 10,
+          msgId: 12,
+          selectTargetsReq: {},
+          prompt: { promptId: 77 },
+          allowCancel: AllowCancel.No,
+        },
+        {
+          gameStateId: 10,
+          msgId: 13,
+          selectTargetsReq: {},
+          prompt: { promptId: 78 },
+          allowCancel: AllowCancel.Abort,
+        },
+      ],
+    },
+  ],
+}
+
+test('prompt constraints match the current GRE request and its outer prompt ID', () => {
+  const expected = { type: 'SelectTargetsReq', prompt_id: 77, allow_cancel: false }
+  expect(promptJournalMatches(targetJournal, targetRequest, expected)).toBe(true)
+  expect(promptJournalMatches(targetJournal, targetRequest, { ...expected, prompt_id: 78 })).toBe(
+    false,
+  )
+  expect(promptJournalMatches(targetJournal, targetRequest, { ...expected, prompt_id: 12 })).toBe(
+    false,
+  )
+  expect(
+    promptJournalMatches(targetJournal, targetRequest, { ...expected, allow_cancel: true }),
+  ).toBe(false)
+  expect(
+    promptJournalMatches(targetJournal, targetRequest, { ...expected, type: 'SelectNReq' }),
+  ).toBe(false)
+  expect(() => promptJournalMatches(null, targetRequest, expected)).toThrow(
+    'requires an available, untruncated replay journal',
+  )
+})
+
+test('the prompt predicate requires the rendered cancel affordance to agree with the request', async () => {
+  const prompt = { type: 'SelectTargetsReq', prompt_id: 77, allow_cancel: false }
+  const testPage = (showCancel: boolean, canCancel: boolean, enabled = showCancel) => {
+    let reads = 0
+    return {
+      locator: (selector: string) => {
+        expect(selector).toBe('[data-prompt="targets"]')
+        return {
+          isVisible: async () => true,
+          getByRole: (role: string, options: unknown) => {
+            expect(role).toBe('button')
+            expect(options).toEqual({ name: 'Cancel', exact: true })
+            return { isVisible: async () => showCancel, isEnabled: async () => enabled }
+          },
+        }
+      },
+      evaluate: async () => {
+        reads += 1
+        if (reads === 1) {
+          return { horizon: { kind: 'targets', promptKey: '10:12', ...targetRequest } }
+        }
+        if (reads === 2) {
+          const message = {
+            gameStateId: 10,
+            msgId: 12,
+            selectTargetsReq: {},
+            prompt: { promptId: 77 },
+            allowCancel: canCancel ? AllowCancel.Abort : AllowCancel.No,
+          }
+          return { batches: [{ messages: [message] }] }
+        }
+        return true
+      },
+    } as unknown as Page
+  }
+  const baseline = { annotationSeq: -1 }
+  expect(await conditionsMet(testPage(false, false), [{ prompt }], baseline)).toBe(true)
+  expect(await conditionsMet(testPage(true, false), [{ prompt }], baseline)).toBe(false)
+  expect(await conditionsMet(testPage(true, false, false), [{ prompt }], baseline)).toBe(false)
+  expect(
+    await conditionsMet(
+      testPage(true, true),
+      [{ prompt: { ...prompt, allow_cancel: true } }],
+      baseline,
+    ),
+  ).toBe(true)
+  expect(
+    await conditionsMet(
+      testPage(false, true),
+      [{ prompt: { ...prompt, allow_cancel: true } }],
+      baseline,
+    ),
+  ).toBe(false)
+})
+
+test('named zone counts distinguish matching tokens, same-name nontokens, and other cards', async () => {
+  const cards = [
+    { name: 'Rhino', objectType: GameObjectType.Token },
+    { name: 'Rhino', objectType: GameObjectType.Card },
+    { name: 'Rhino Warrior', objectType: GameObjectType.Token },
+    { name: 'Plains', objectType: GameObjectType.Card },
+  ]
+  expect(countNamedCards(cards, 'Rhino Token')).toBe(1)
+  expect(countNamedCards([{ name: 'Card' }], 'Rhino Token')).toBeNull()
+  const page = { evaluate: async () => cards } as unknown as Page
+  const baseline = { annotationSeq: -1 }
+  const spec = { side: 'ours', zone: 'battlefield', card: 'Rhino Token', count: 1 }
+  expect(await conditionsMet(page, [{ zone_count: spec }], baseline)).toBe(true)
+  expect(
+    await conditionsMet(page, [{ zone_count_at_least: { ...spec, count: 2 } }], baseline),
+  ).toBe(false)
+})
+
+test('library totals are observable but hidden identities cannot satisfy even a zero count', async () => {
+  const page = { evaluate: async () => 7 } as unknown as Page
+  const baseline = { annotationSeq: -1 }
+  const spec = { side: 'opponent', zone: 'library', count: 7 }
+  expect(await conditionsMet(page, [{ zone_count: spec }], baseline)).toBe(true)
+  expect(
+    await conditionsMet(page, [{ zone_count_at_least: { ...spec, count: 8 } }], baseline),
+  ).toBe(false)
+  const result = await conditionsMet(
+    page,
+    [{ zone_count: { ...spec, card: 'Plains', count: 0 } }],
+    baseline,
+  ).catch((error: Error) => error.message)
+  expect(result).toContain('Unsupported browser acceptance zone count')
+})
+
+test('static choices require one control to match the supplied ID and exact label', () => {
+  type Item = { id: number; label: string; static: boolean }
+  const items = [
+    { id: 3, label: 'Black', static: true },
+    { id: 4, label: 'Red', static: true },
+    { id: 5, label: 'Red', static: false },
+  ]
+  const prompt = {
+    locator: (selector: string) => {
+      const id = /button\[data-choice-id="(\d+)"\]:not\(\[data-instance-id\]\)/.exec(selector)?.[1]
+      const candidates = items.filter((item) => item.static && item.id === Number(id))
+      return Object.assign(candidates, {
+        and: (labelCandidates: Item[]) =>
+          candidates.filter((item) => labelCandidates.includes(item)),
+      })
+    },
+    getByRole: (role: string, { name, exact }: { name: string; exact: boolean }) => {
+      expect(role).toBe('button')
+      expect(exact).toBe(true)
+      return items.filter((item) => item.label === name)
+    },
+  } as unknown as Locator
+  const matches = (id: number, label: string) =>
+    staticChoiceLocator(prompt, { id, label }) as unknown as Item[]
+  expect(matches(4, 'Red')).toEqual([items[1]])
+  expect(matches(3, 'Red')).toEqual([])
+  expect(matches(4, 'Re')).toEqual([])
+  expect(matches(5, 'Red')).toEqual([])
+})
+
+test('mana ability index counts offers before expanding their color controls', () => {
+  const offer = (uniqueAbilityId: number, manaColor: number) =>
+    ({
+      actionType: 4,
+      instanceId: 110,
+      cardName: 'Treasure Token',
+      uniqueAbilityId,
+      manaColor,
+    }) as LegalAction
+  const actions = [offer(7, 2), offer(7, 4), offer(8, 2), offer(8, 4)]
+  const spec = { card: 'Treasure Token', ability_index: 1, color: 'red' }
+  expect(manaAction(actions, spec)).toBe(actions[3])
+  expect(() => manaAction(actions, { ...spec, color: 'white' })).toThrow('Expected one')
+  expect(() => manaAction(actions, { card: spec.card })).toThrow('Expected one')
+  expect(() => manaAction(actions, { ...spec, ability_index: 2 })).toThrow('No mana offer')
+  const single = { ...actions[0]!, manaColor: undefined, label: 'Tap (Blue)' }
+  expect(manaAction([single], { card: spec.card, color: 'blue' })).toBe(single)
+  expect(() => manaAction([single], { card: spec.card, color: 'red' })).toThrow('Expected one')
+})
+
+test('canonical annotation names match numeric evidence even when wire names carry a suffix', async () => {
+  const page = annotationPage(
+    [{ seq: 4, gsId: 10, phase: 'Main1', turn: 1, types: [1], details: {} }],
+    1,
+  )
+  const baseline = { annotationSeq: -1 }
+  expect(await annotationSeen(page, 'ZoneTransfer', baseline)).toBe(true)
+  expect(await annotationSeen(page, 'ZoneTransfer_af5a', baseline)).toBe(true)
+  expect(await annotationSeen(page, 'Counter', baseline)).toBe(false)
 })

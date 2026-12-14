@@ -1,8 +1,8 @@
 /**
  * Browser adapter for action completion. YAML owns gameplay intent and control
  * mode. Reuse its changing result after resolve_stack; an already-met invariant
- * cannot establish completion. A declared next pass_until prompt may be the
- * boundary after automatic resolution, and remains unanswered for the script.
+ * cannot establish completion. The scenario may allow resolution to end at a
+ * prompt, which remains unanswered.
  * The pure request/presentation rules live in action-completion.ts.
  */
 import { test, expect, type Page } from '@playwright/test'
@@ -35,8 +35,8 @@ export async function resolveResult(
     before: ActionCompletionState
     result: () => Promise<boolean>
     expected: unknown
-    expectedPrompt?: boolean
-    nextPrompt?: () => Promise<boolean>
+    expectedPrompt?: boolean | 'attackers' | 'blockers'
+    nextPrompt?: (kind: string | null) => Promise<boolean>
   },
 ): Promise<void> {
   await test.step('resolve gameplay result', async () => {

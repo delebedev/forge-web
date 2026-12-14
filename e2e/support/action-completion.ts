@@ -21,6 +21,10 @@ export type ActionCompletionState = {
   errors: number
 }
 
+export function isCombatDeclaration(kind: string | null): kind is 'attackers' | 'blockers' {
+  return kind === 'attackers' || kind === 'blockers'
+}
+
 /** Resolve only stack priority. Choices remain the scenario's responsibility. */
 export async function waitForActionResult(options: {
   before: ActionCompletionState
@@ -30,8 +34,8 @@ export async function waitForActionResult(options: {
   pause: () => Promise<void>
   now?: () => number
   timeout?: number
-  expectedPrompt?: boolean
-  nextPrompt?: () => Promise<boolean>
+  expectedPrompt?: boolean | 'attackers' | 'blockers'
+  nextPrompt?: (kind: string | null) => Promise<boolean>
 }): Promise<void> {
   const now = options.now ?? Date.now
   const deadline = now() + (options.timeout ?? 20_000)
@@ -55,16 +59,31 @@ export async function waitForActionResult(options: {
       if (
         result &&
         (state.terminal ||
-          (options.expectedPrompt
-            ? state.kind !== 'actions'
-            : state.stack === 0 && (state.kind === 'actions' || (await options.nextPrompt?.()))))
+          (options.expectedPrompt === true
+            ? state.kind !== 'actions' && (!isCombatDeclaration(state.kind) || state.stack === 0)
+            : state.stack === 0 &&
+              (options.expectedPrompt
+                ? state.kind === options.expectedPrompt
+                : state.kind === 'actions' || (await options.nextPrompt?.(state.kind)))))
       ) {
-        return
-      }
-      if (state.kind !== 'actions' && !state.terminal) {
+        const current = await options.read()
+        if (
+          current.decision === state.decision &&
+          current.request === state.request &&
+          current.kind === state.kind &&
+          current.interaction === state.interaction &&
+          current.stack === state.stack &&
+          current.terminal === state.terminal &&
+          !current.waiting &&
+          !current.lagging &&
+          (current.connected || current.terminal) &&
+          current.errors <= options.before.errors
+        ) {
+          return
+        }
+      } else if (state.kind !== 'actions' && !state.terminal) {
         throw new Error(`Unexpected gameplay decision: ${diagnostics()}`)
-      }
-      if (state.kind === 'actions' && state.stack > 0) {
+      } else if (state.kind === 'actions' && state.stack > 0) {
         if (await options.pass(state.decision!)) {
           submittedRequest = state.request
         }
