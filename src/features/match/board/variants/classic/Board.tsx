@@ -452,7 +452,7 @@ export function Board({
     >
       <ZoneMotionLayer
         rootRef={motionRootRef}
-        moves={board.presentation?.moves ?? []}
+        presentation={board.presentation}
         viewerSeatId={board.viewerSeatId}
       />
       {/* Only for someone who played the game. A spectator has no "victory", and

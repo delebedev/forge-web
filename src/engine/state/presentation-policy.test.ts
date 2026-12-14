@@ -459,3 +459,15 @@ test('battlefield controller changes move the same card in either direction', ()
     ).toEqual([])
   }
 })
+
+test('damage presentation preserves one amount for each damage row', () => {
+  const rows = [2, 1].map((amount, i) => ({
+    ...DAMAGE,
+    id: 100 + i,
+    details: [{ key: 'damage', valueInt32: [amount] }],
+  }))
+  expect(presentationHints(step(rows))).toEqual([
+    { kind: 'damage', affectedIds: [300], amount: 2 },
+    { kind: 'damage', affectedIds: [300], amount: 1 },
+  ])
+})

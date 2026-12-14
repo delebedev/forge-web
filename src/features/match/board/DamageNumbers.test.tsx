@@ -1,0 +1,39 @@
+import { expect, test } from 'bun:test'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { HitLabels, positionHits } from './DamageNumbers'
+import type { PresentationHint } from '@engine/state/presentation-policy'
+
+const damage = (id: number, amount: number): PresentationHint => ({
+  kind: 'damage',
+  affectedIds: [id],
+  amount,
+})
+
+function numbers(...hints: PresentationHint[]) {
+  const hits = positionHits({ seq: 7, hints }, { left: 30, top: 80 }, (id) =>
+    id > 2 ? ({ left: id, top: 100, width: 100, height: 70 } as DOMRect) : undefined,
+  )
+  return { hits, html: renderToStaticMarkup(<HitLabels hits={hits} />) }
+}
+
+test('one hit shows its amount at the damaged permanent, independent of other motion', () => {
+  const { hits, html } = numbers({ kind: 'tap', affectedIds: [100] }, damage(100, 2))
+  expect(html).toContain('−2')
+  expect(html).toContain('data-damage-recipient="100"')
+  expect(hits[0]?.left).toBe(134)
+})
+
+test('combat separates defenders and keeps simultaneous hits on one permanent distinct', () => {
+  const { hits, html } = numbers(damage(100, 2), damage(300, 3), damage(100, 1))
+  expect(html.match(/data-damage-recipient="100"/g)).toHaveLength(2)
+  expect(html).toContain('data-damage-recipient="300"')
+  expect(hits.map((hit) => hit.amount)).toEqual([2, 3, 1])
+  expect(hits[0]?.top).not.toEqual(hits[2]?.top)
+  expect(new Set(hits.map((hit) => hit.key)).size).toBe(3)
+})
+
+test('players use their life change, and zero or missing damage does not float', () => {
+  expect(numbers(damage(1, 3), damage(200, 0), { kind: 'damage', affectedIds: [300] }).html).toBe(
+    '',
+  )
+})

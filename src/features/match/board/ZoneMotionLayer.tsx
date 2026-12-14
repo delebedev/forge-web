@@ -7,6 +7,8 @@ import {
   type RefObject,
 } from 'react'
 import { presentationZoneDuration, type PresentationMove } from '@engine/state/presentation-policy'
+import type { BoardPresentation } from '@engine/runtime/snapshot'
+import { DamageNumbers } from './DamageNumbers'
 import { Card } from '../../../shared/cards/Card'
 import { PAN_ZOOM_CHANGE_EVENT, paintedScale } from './pan-zoom'
 import styles from './variants/classic/Board.module.css'
@@ -29,13 +31,14 @@ type MotionPath = PresentationMove & {
 
 export function ZoneMotionLayer({
   rootRef,
-  moves,
+  presentation,
   viewerSeatId,
 }: {
   rootRef: RefObject<HTMLElement | null>
-  moves: PresentationMove[]
+  presentation?: BoardPresentation
   viewerSeatId: number
 }) {
+  const moves = presentation?.moves ?? []
   const moveKey = moves
     .map(
       (move) =>
@@ -159,6 +162,12 @@ export function ZoneMotionLayer({
         element.dataset['instanceId'] &&
         !geometry.has(`card:${element.dataset['instanceId']}`)
       ) {
+        if (element.closest('[data-zone="battlefield"]')) {
+          geometry.set(
+            'battlefield:' + element.dataset['instanceId'],
+            element.getBoundingClientRect(),
+          )
+        }
         geometry.set(
           `card:${element.dataset['instanceId']}`,
           restingGeometry.current.get(element) ?? element.getBoundingClientRect(),
@@ -179,38 +188,40 @@ export function ZoneMotionLayer({
     return () => root?.removeEventListener(PAN_ZOOM_CHANGE_EVENT, record)
   }, [rootRef])
 
-  if (paths.length === 0) {
-    return null
-  }
   return (
-    <div className={styles.motionLayer} aria-hidden="true">
-      {paths.map((path) => {
-        const style = {
-          '--motion-left': `${path.left}px`,
-          '--motion-top': `${path.top}px`,
-          '--motion-width': `${path.width}px`,
-          '--motion-height': `${path.height}px`,
-          '--motion-dx': `${path.dx}px`,
-          '--motion-dy': `${path.dy}px`,
-          '--motion-duration': `${presentationZoneDuration(path.category)}ms`,
-        } as CSSProperties
-        return (
-          <div
-            key={path.key}
-            className={styles.motionSprite}
-            style={style}
-            data-motion-from={path.from}
-            data-motion-to={path.to}
-          >
-            {path.hidden || !path.card ? (
-              <div className={styles.motionBack} />
-            ) : (
-              <Card card={path.card} variant="hand" index={0} count={1} actionChrome={false} />
-            )}
-          </div>
-        )
-      })}
-    </div>
+    <>
+      <DamageNumbers rootRef={rootRef} previous={previousGeometry} presentation={presentation} />
+      {paths.length > 0 && (
+        <div className={styles.motionLayer} aria-hidden="true">
+          {paths.map((path) => {
+            const style = {
+              '--motion-left': `${path.left}px`,
+              '--motion-top': `${path.top}px`,
+              '--motion-width': `${path.width}px`,
+              '--motion-height': `${path.height}px`,
+              '--motion-dx': `${path.dx}px`,
+              '--motion-dy': `${path.dy}px`,
+              '--motion-duration': `${presentationZoneDuration(path.category)}ms`,
+            } as CSSProperties
+            return (
+              <div
+                key={path.key}
+                className={styles.motionSprite}
+                style={style}
+                data-motion-from={path.from}
+                data-motion-to={path.to}
+              >
+                {path.hidden || !path.card ? (
+                  <div className={styles.motionBack} />
+                ) : (
+                  <Card card={path.card} variant="hand" index={0} count={1} actionChrome={false} />
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </>
   )
 }
 
