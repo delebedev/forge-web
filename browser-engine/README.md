@@ -284,7 +284,9 @@ limited reports, into `pass`, `module` (the JVM
 played it the same twice and the module did not) or `jvm-flaky`, and the run
 fails on any `module` game; `--report-only` re-sorts the last run's verdicts
 without playing. To replay one game alone, copy its row into a file
-and pass `-PwasmParityGames=<file>` to the gate. It is not a per-PR check.
+and pass `-PwasmParityGames=<file>` to the gate. It is not a per-PR check or a
+release gate, but dispatch it before shipping a TeaVM, optimisation-level or Wasm
+runtime change ([CI](../docs/ci.md#nightly-wide-wasm-parity)).
 
 The parity gate plays every game of `wasm-parity/games.tsv` on the JVM
 through `BrowserRuntime`, with Leyline's scripted seat answering seat 1 in

@@ -1,7 +1,8 @@
 name: Nightly wide Wasm parity
 # The wide Wasm parity run (scripts/engine/wasm-parity-wide.ts) on a new seed every night: seeded games
 # from every deck and puzzle, played on the JVM twice and in the Wasm module, sorted into pass, module
-# and jvm-flaky. It fails on any `module` verdict. Never a required check; see docs/ci.md.
+# and jvm-flaky. It fails on any `module` verdict. Never a required check or a release gate: a nightly
+# signal read the next morning; see docs/ci.md.
 on:
   schedule:
     - cron: '17 2 * * *'

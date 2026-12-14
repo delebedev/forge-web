@@ -147,6 +147,27 @@ class ReleaseNotesTest(unittest.TestCase):
             retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
             self.assertIn(expected, retry)
 
+    def test_request_reasons_with_room_for_the_answer_and_names_a_starved_reply(self):
+        def respond(body):
+            response = MagicMock()
+            response.__enter__.return_value = io.BytesIO(notes.json.dumps(body).encode())
+            return response
+        cited = self.superseding_candidate(['carried:0', 'web:b'])
+        with patch.dict(notes.os.environ, {'OPEN_ROUTER_API_KEY': 'test'}), patch.object(notes, 'model_evidence', return_value={}), \
+                patch.object(notes.urllib.request, 'urlopen', side_effect=[
+                    respond({'choices': [{'message': {'content': notes.json.dumps(cited)}}]}),
+                    respond({'choices': [{'message': {'content': ''}, 'finish_reason': 'length'}]})]) as urlopen:
+            notes.model_candidate(notes.MODEL, self.SUPERSEDED)
+            starved = notes.model_candidate(notes.MODEL, self.SUPERSEDED)
+        payload = notes.json.loads(urlopen.call_args_list[0].args[0].data)
+        self.assertEqual(payload['model'], 'deepseek/deepseek-v4.1-flash')
+        self.assertEqual(payload['reasoning'], {'effort': 'medium'})
+        self.assertEqual(payload['provider'], {'require_parameters': True})
+        self.assertTrue(payload['response_format']['json_schema']['strict'])
+        # Reasoning tokens count against max_tokens, so the budget must leave room for the JSON.
+        self.assertGreaterEqual(payload['max_tokens'], 32000)
+        self.assertEqual(starved['error'], 'attempt 1: Empty reply (finish_reason length)')
+
     def test_patch_equivalent_merge_is_not_announced_twice(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)

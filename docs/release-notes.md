@@ -2,7 +2,8 @@
 
 Every successful **Publish Forge Web** deployment automatically triggers
 **Daily release notes**. It inventories the shipped Forge Web and Leyline changes,
-generates one Qwen 3.8 Flash entry, validates it and publishes it to
+generates one entry with DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash`, medium
+reasoning effort), validates it and publishes it to
 `https://forgeweb.app/whats-new.md`. No review or approval blocks publication.
 Forge upstream history is not included. The frontend and backend are inventoried
 from their own baseline, and a change already shipped on either side of the
@@ -62,6 +63,10 @@ when retrying after a publisher failure. An older snapshot cannot replace a newe
 published snapshot for that day. Deployment checkpoint artifacts are retained for
 90 days; each draft manifest also retains the deployment metadata. Historical Markdown
 and the initial September 30 production checkpoint remain bootstrap inputs.
+
+Reasoning tokens count against the request's `max_tokens`, so the request allows
+128,000 output tokens, several times what a large day's draft has used. A reply that
+spends the budget reasoning fails as `Empty reply (finish_reason length)`.
 
 The OpenRouter repository secret is `OPEN_ROUTER_API_KEY`. The publisher uses the
 `production-release` environment's restricted static SSH key and pinned host key,

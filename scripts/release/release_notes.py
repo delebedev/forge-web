@@ -14,9 +14,11 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / 'scripts/release/notes'
 REPO = 'delebedev/forge-web'
-MODEL = 'qwen/qwen3.8-flash'
+MODEL = 'deepseek/deepseek-v4.1-flash'
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 TAG = re.compile(r'deploy-[0-9]+\Z')
+REASONING_EFFORT = 'medium'
+MAX_TOKENS = 128000
 
 
 def run(*args, cwd=ROOT):
@@ -309,17 +311,20 @@ def model_candidate(model, manifest):
         payload = {'model': model, 'messages': [
             {'role': 'system', 'content': (DATA / 'prompt.md').read_text()},
             {'role': 'user', 'content': json.dumps({'evidence': model_evidence(manifest), 'editorial_examples': json.loads((DATA / 'taste.json').read_text())})}],
-            'response_format': response_schema(manifest), 'max_tokens': 12000,
-            'reasoning': {'enabled': False},
+            # Reasoning tokens count against max_tokens; the budget leaves room for the JSON after them.
+            'response_format': response_schema(manifest), 'max_tokens': MAX_TOKENS,
+            'reasoning': {'effort': REASONING_EFFORT},
             'provider': {'require_parameters': True}}
         for attempt in range(2):
             request = urllib.request.Request('https://openrouter.ai/api/v1/chat/completions',
                 data=json.dumps(payload).encode(), headers={'Authorization': 'Bearer ' + os.environ['OPEN_ROUTER_API_KEY'],
                 'Content-Type': 'application/json', 'HTTP-Referer': 'https://forgeweb.app', 'X-Title': 'Forge Web release notes'})
-            with urllib.request.urlopen(request, timeout=180) as response:
+            with urllib.request.urlopen(request, timeout=600) as response:
                 result = json.load(response)
             attempts.append({'usage': result.get('usage', {}), 'response': result.get('choices', [])})
             content = result['choices'][0]['message']['content']
+            if not content:
+                raise ValueError(f"Empty reply (finish_reason {result['choices'][0].get('finish_reason')})")
             candidate = json.loads(content)
             try:
                 # A reply of the wrong shape (a bare list, a bullet without sources) is the
