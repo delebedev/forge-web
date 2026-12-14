@@ -3,6 +3,7 @@ import type { CardView, PlayerView, TargetCandidate } from '@engine/state/gre-vi
 import type { DungeonView } from '@engine/state/dungeon-view'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from '@shared/cards/scryfall'
+import { ManaPool } from './ManaPool'
 import type { ZoneViewerSource } from './types'
 import styles from './variants/classic/Board.module.css'
 
@@ -226,6 +227,7 @@ export function PlayerPlate({
           {priority ? 'Priority' : active ? 'Active turn' : ''}
         </span>
       </div>
+      <ManaPool owner={owner} pool={player?.manaPool} />
       {(player?.counters?.length ?? 0) > 0 && (
         <div className={styles.playerCounters} role="group" aria-label={`${owner} counters`}>
           {player?.counters?.map((counter) => (

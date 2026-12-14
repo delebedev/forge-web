@@ -275,13 +275,14 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard:not([data-challenge='true']) {
     --phone-status-h: 144px; --phone-opp-hand-h: 0px;
     --phone-chrome-h: calc(var(--phone-status-h) + var(--phone-opp-hand-h));
-    --phone-plate-note-h: 0px; --phone-plate-counters-h: 0px; --phone-plate-progress-h: 0px; --phone-plate-dungeon-h: 0px;
-    --phone-plate-h: calc((78px + var(--phone-plate-note-h) + var(--phone-plate-counters-h) + var(--phone-plate-progress-h) + var(--phone-plate-dungeon-h)) * var(--board-player-panel-scale, .75) / .75);
+    --phone-plate-note-h: 0px; --phone-plate-mana-h: 0px; --phone-plate-counters-h: 0px; --phone-plate-progress-h: 0px; --phone-plate-dungeon-h: 0px;
+    --phone-plate-h: calc((78px + var(--phone-plate-note-h) + var(--phone-plate-mana-h) + var(--phone-plate-counters-h) + var(--phone-plate-progress-h) + var(--phone-plate-dungeon-h)) * var(--board-player-panel-scale, .75) / .75);
     --phone-dock-h: max(92px, calc(var(--phone-plate-h) + 14px));
     --phone-hand-reserve: calc(var(--phone-dock-h) + var(--hand-ideal-w) * 1.4 + 68px);
   }
   .arenaBoard:not([data-challenge='true']):has(.oppHandShelf:not(:empty)) { --phone-opp-hand-h: 54px; }
   .arenaBoard:not([data-challenge='true']):has(.selfBox > .resourceNote) { --phone-plate-note-h: 22px; }
+  .arenaBoard:not([data-challenge='true']):has(.selfBox > [data-mana-pool]) { --phone-plate-mana-h: 37px; }
   .arenaBoard:not([data-challenge='true']):has(.selfBox > .playerCounters) { --phone-plate-counters-h: 24px; }
   .arenaBoard:not([data-challenge='true']):has(.selfBox > .playerCounters ~ .playerCounters) { --phone-plate-progress-h: 24px; }
   .arenaBoard:not([data-challenge='true']):has(.selfBox > .dungeonProgress) { --phone-plate-dungeon-h: 40px; }

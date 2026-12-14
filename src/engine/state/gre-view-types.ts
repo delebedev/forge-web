@@ -287,12 +287,22 @@ export function legalActionKey(action: LegalAction): string {
   return action.manaColor === undefined ? key : `${key}:mana:${action.manaColor}`
 }
 
+export type FloatingMana = {
+  manaId?: number
+  color: ManaColor
+  count: number
+  sourceName?: string
+  persistent: boolean
+  restricted: boolean
+}
+
 export type PlayerView = {
   seatId: number
   teamId: number
   lifeTotal: number
   counters?: CardCounter[]
   designations?: SeatDesignation[]
+  manaPool?: FloatingMana[]
   startingLifeTotal: number
   handCount: number
   libraryCount: number

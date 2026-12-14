@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { CardView } from '@engine/state/gre-view-types'
+import { ManaColor } from '@engine/generated/gre'
+import { emptyPlayer } from '@engine/state/gre-view'
+import type { CardView, FloatingMana } from '@engine/state/gre-view-types'
 import { PlayerPlate } from './PlayerPlate'
 
 function commander(commanderTax?: number): CardView {
@@ -56,4 +58,66 @@ test("the opponent plate shows the opponent's commander with its tax", () => {
 
 test('a plate without commanders shows no commander tile', () => {
   expect(plate([])).not.toContain('commander')
+})
+
+function renderPool(manaPool: FloatingMana[]) {
+  return renderToStaticMarkup(
+    createElement(PlayerPlate, {
+      player: { ...emptyPlayer(1), manaPool },
+      seat: 'self',
+      label: 'You',
+      active: true,
+      priority: true,
+      graveyard: [],
+      exile: [],
+      onOpenZone: () => {},
+    }),
+  )
+}
+
+test('the player plate shows the colors, amounts and source of floating mana', () => {
+  const sourceName = 'Orzhov Signet'
+  const markup = renderPool([
+    {
+      manaId: 10,
+      color: ManaColor.White,
+      count: 1,
+      sourceName,
+      persistent: false,
+      restricted: false,
+    },
+    {
+      manaId: 11,
+      color: ManaColor.Black,
+      count: 2,
+      sourceName,
+      persistent: false,
+      restricted: false,
+    },
+  ])
+
+  expect(markup).toContain('aria-label="Your floating mana"')
+  expect(markup).toContain('aria-label="1 white mana"')
+  expect(markup).toContain('aria-label="2 black mana"')
+  expect(markup).toContain('aria-description="From Orzhov Signet"')
+  expect(markup.match(/ms-cost ms-w/g)).toHaveLength(1)
+  expect(markup.match(/ms-cost ms-b/g)).toHaveLength(2)
+  expect(markup).not.toContain('data-mana-persistent')
+})
+
+test('the player plate labels explicitly kept or restricted mana and compacts large amounts', () => {
+  const markup = renderPool([
+    { manaId: 10, color: ManaColor.Red, count: 12, persistent: true, restricted: true },
+  ])
+
+  expect(markup).toContain('aria-label="12 red mana"')
+  expect(markup).toContain('Stays as steps and phases end. Spending restrictions apply')
+  expect(markup).toContain('>Kept</span>')
+  expect(markup).toContain('>Restricted</span>')
+  expect(markup).toContain('>×12</span>')
+  expect(markup.match(/ms-cost ms-r/g)).toHaveLength(1)
+})
+
+test('the player plate hides an empty mana pool', () => {
+  expect(renderPool([])).not.toContain('data-mana-pool')
 })

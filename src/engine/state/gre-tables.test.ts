@@ -328,14 +328,20 @@ test('Player views expose life, priority, active player, and zone counts', () =>
     ],
   })
 
-  const players = playerViews(tables, 1, {
-    phase: '4',
-    step: '0',
-    turnNumber: 3,
-    activeSeatId: 2,
-    prioritySeatId: 1,
-    decisionSeatId: 1,
-  })
+  const players = playerViews(
+    tables,
+    1,
+    {
+      phase: '4',
+      step: '0',
+      turnNumber: 3,
+      activeSeatId: 2,
+      prioritySeatId: 1,
+      decisionSeatId: 1,
+    },
+    new Map(),
+    [],
+  )
   expect(players.find((player) => player.seatId === 1)).toMatchObject({
     lifeTotal: 17,
     handCount: 2,

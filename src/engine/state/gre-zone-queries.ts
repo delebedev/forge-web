@@ -1,17 +1,20 @@
 import {
   AnnotationType,
   GameObjectType,
+  ManaColor,
+  ManaSpecType,
   Visibility,
   ZoneType,
   type AnnotationInfo,
   type Action,
+  type ManaInfo,
 } from '../generated/gre'
 import { cardView, typeLine } from './gre-card-view'
 import { DESIGNATION_TYPE_COMMANDER } from './gre-constants'
-import { annotationDetailInt, annotationHasType } from './gre-records'
+import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
 import { abilitySourceGrpId, objectIsPhasedOut, objectZoneType } from './gre-tables'
 import type { GameObject, GreTables, Zone } from './gre-tables'
-import type { CardMeta, CardView, PlayerView, TurnView } from './gre-view-types'
+import type { CardMeta, CardView, FloatingMana, PlayerView, TurnView } from './gre-view-types'
 
 /**
  * Cards in a zone on one seat's side. `inspectingSeatId` names the seat the
@@ -256,7 +259,27 @@ function objectIdsInZone(tables: GreTables, zoneType: number, seatId: number): S
   return ids
 }
 
-export function playerViews(tables: GreTables, viewerSeatId: number, turn: TurnView): PlayerView[] {
+const MANA_DOES_NOT_EMPTY = 'ManaSpecType_DoesNotEmpty'
+
+export function playerViews(
+  tables: GreTables,
+  viewerSeatId: number,
+  turn: TurnView,
+  cardMeta: Map<number, CardMeta>,
+  annotations: Iterable<AnnotationInfo>,
+): PlayerView[] {
+  const persistentMana = new Set<string>()
+  for (const annotation of annotations) {
+    if (
+      annotationHasType(annotation, AnnotationType.ManaDetails) &&
+      annotationDetail(annotation, MANA_DOES_NOT_EMPTY)
+    ) {
+      for (const manaId of annotation.affectedIds ?? []) {
+        persistentMana.add(`${annotation.affectorId}:${manaId}`)
+      }
+    }
+  }
+
   const seatIds = new Set<number>([viewerSeatId])
   tables.players.forEach((_player, seatId) => seatIds.add(seatId))
   tables.zones.forEach((zone) => {
@@ -273,6 +296,13 @@ export function playerViews(tables: GreTables, viewerSeatId: number, turn: TurnV
         seatId,
         teamId: player?.teamId ?? seatId,
         lifeTotal: player?.lifeTotal ?? 0,
+        manaPool: floatingMana(
+          player?.manaPool ?? [],
+          tables,
+          viewerSeatId,
+          cardMeta,
+          persistentMana,
+        ),
         startingLifeTotal: player?.startingLifeTotal ?? 0,
         handCount: zoneCount(tables, ZoneType.Hand, seatId),
         libraryCount: zoneCount(tables, ZoneType.Library, seatId),
@@ -283,6 +313,40 @@ export function playerViews(tables: GreTables, viewerSeatId: number, turn: TurnV
         isActive: seatId === turn.activeSeatId,
       }
     })
+}
+
+function floatingMana(
+  pool: ManaInfo[],
+  tables: GreTables,
+  viewerSeatId: number,
+  cardMeta: Map<number, CardMeta>,
+  persistentMana: ReadonlySet<string>,
+): FloatingMana[] {
+  return pool.flatMap(({ manaId, color, count, srcInstanceId, specs }) => {
+    if (!count || count < 0) {
+      return []
+    }
+    const source = tables.objects.get(srcInstanceId ?? 0)
+    const sourceName =
+      source &&
+      !source.isFacedown &&
+      objectVisibleToViewer(source, viewerSeatId) &&
+      objectZoneType(source.instanceId, tables) > 0
+        ? cardMeta.get(source.grpId ?? 0)?.name
+        : undefined
+    return [
+      {
+        manaId,
+        color: color ?? ManaColor.None,
+        count,
+        sourceName: sourceName ?? undefined,
+        persistent:
+          specs?.some(({ type }) => type === ManaSpecType.DoesNotEmpty) === true ||
+          persistentMana.has(`${srcInstanceId}:${manaId}`),
+        restricted: specs?.some(({ type }) => type === ManaSpecType.Restricted) === true,
+      },
+    ]
+  })
 }
 
 /** The seat whose side of the battlefield a permanent sits on: its controller, else its owner. */

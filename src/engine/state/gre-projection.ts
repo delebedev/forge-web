@@ -85,7 +85,13 @@ export function buildBoardProjection(
 
   const counters = counterTotals(state.persistentAnnotations.values())
   const designations = seatDesignations(state.persistentAnnotations.values())
-  const players = playerViews(tables, viewerSeatId, turn).map((player) => ({
+  const players = playerViews(
+    tables,
+    viewerSeatId,
+    turn,
+    cardMeta,
+    state.persistentAnnotations.values(),
+  ).map((player) => ({
     ...player,
     counters: counters.get(player.seatId) ?? [],
     designations: designations.get(player.seatId) ?? [],
