@@ -139,7 +139,9 @@ export async function runGreAcceptanceSteps(
       case 'cast':
         await cast(
           page,
-          typeof value === 'string' ? { type: 'cast', card: value } : (value as ActionSpec),
+          typeof value === 'string'
+            ? { type: 'cast', card: value, zone: 'hand' }
+            : { zone: 'hand', ...(value as ActionSpec) },
         )
         break
       case 'cast_adventure':
@@ -870,17 +872,32 @@ async function modalChoice(page: Page, spec: ModalChoice): Promise<void> {
   await expect(prompt).toBeVisible({ timeout: 20_000 })
   const choices = prompt.locator('button[data-cto-id][data-grp-id]')
   const indices = modalIndices(spec)
+  const submit = prompt.getByRole('button', { name: 'Submit modes', exact: true })
+  const staged = await submit.isVisible()
+  if (!staged && indices.length !== 1) {
+    throw new Error('A single-choice prompt cannot accept multiple modes')
+  }
+  const counts = new Map<number, number>()
   for (const index of indices) {
     const choice = choices.nth(index)
     await expect(choice).toBeEnabled()
+    const add = staged ? await choice.getAttribute('aria-label') : null
     await choice.click()
-    if ('indices' in spec && (await choice.getAttribute('aria-pressed')) != null) {
-      await expect(choice).toHaveAttribute('aria-pressed', 'true')
+    if (staged) {
+      if (add?.startsWith('Add ')) {
+        const count = (counts.get(index) ?? 0) + 1
+        counts.set(index, count)
+        await expect(
+          prompt.getByLabel(`${add.slice(4)} selected ${count} times`, { exact: true }),
+        ).toBeVisible()
+      } else {
+        await expect(choice).toHaveAttribute('aria-pressed', 'true')
+      }
     }
   }
-  if ('indices' in spec) {
-    await expect(prompt).toContainText(`${indices.length} selected ·`)
-    await prompt.getByRole('button', { name: 'Submit modes', exact: true }).click()
+  if (staged) {
+    await expect(submit).toBeEnabled()
+    await submit.click()
   }
 }
 
@@ -1531,7 +1548,7 @@ function castActionLocator(
     `[data-action-key][data-action-type="${ActionType.Cast}"]${altSelector}${abilitySelector}${zoneSelector(zone)}`,
     { hasText: card },
   )
-  return source.or(direct)
+  return zone === 'hand' ? source : source.or(direct)
 }
 
 function exactActionLocator(page: Page, spec: ActionSpec) {

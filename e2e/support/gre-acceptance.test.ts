@@ -427,6 +427,9 @@ test('mana activation requires settled advancement without a rejection', () => {
 
 test('mana availability follows a source onto the non-hand action rail', () => {
   const page = { locator: (selector: string) => selector } as unknown as Page
+  expect(manaSource(page, 'Elvish Spirit Guide', 'exile') as unknown as string).toContain(
+    '[data-non-hand-action][data-source-zone="6"]',
+  )
   const lookup = manaSource(page, 'Elvish Spirit Guide') as unknown as string
   expect(lookup).toContain(
     '[data-non-hand-action] [data-card="Elvish Spirit Guide"][data-action-types~="4"]',

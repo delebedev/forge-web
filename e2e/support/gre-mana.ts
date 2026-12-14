@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { completionState } from './gre-action-completion'
 import type { ActionCompletionState } from './action-completion'
-import { ActionType } from '../../src/engine/generated/gre'
+import { ActionType, ZoneType } from '../../src/engine/generated/gre'
 import { manaColorLabel } from '../../src/engine/state/gre-labels'
 import {
   legalActionIdentityKey,
@@ -44,6 +44,18 @@ export function manaAction(actions: LegalAction[], spec: ManaStep): LegalAction 
 
 export function manaSource(page: Page, card: string, zone?: string) {
   const selector = `[data-card=${JSON.stringify(card)}][data-action-types~="${ActionType.ActivateMana}"]`
+  if (zone && zone !== 'hand' && zone !== 'battlefield') {
+    const source = new Map([
+      ['graveyard', ZoneType.Graveyard],
+      ['exile', ZoneType.Exile],
+      ['library', ZoneType.Library],
+      ['command', ZoneType.Command],
+    ]).get(zone)
+    if (source == null) {
+      throw new Error(`Unsupported browser mana zone: ${zone}`)
+    }
+    return page.locator(`[data-non-hand-action][data-source-zone="${source}"] ${selector}`)
+  }
   const main = (zone ? [zone] : ['hand', 'battlefield']).map(
     (z) => `[data-zone=${JSON.stringify(z)}][data-owner="self"] ${selector}`,
   )
