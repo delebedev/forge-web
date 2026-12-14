@@ -1,3 +1,4 @@
+import { abilityLead } from './ability-text'
 import { castingOptionLabel, costChoiceLabel, zoneTypeLabel } from './gre-labels'
 import { manaRequirementText } from './gre-labels'
 import { objectGrpId, objectLabel, objectZoneType, type GreTables } from './gre-tables'
@@ -274,7 +275,10 @@ export function castingOptionCandidateView(
       selectedGrpIds.length >= minSelect &&
       spent <= maxSelect &&
       modeSelectionAllowed(modalReq, selectedGrpIds),
-    label: optionalCostText(value, optionType) || ability?.text || castingOptionLabel(optionType),
+    label:
+      optionalCostText(value, optionType) ||
+      (modalReq ? abilityLead(ability?.text ?? '') : ability?.text) ||
+      castingOptionLabel(optionType),
     manaColors: castingManaColors(value),
     selectedManaColor: selectedManaColors.get(ctoId) ?? null,
     modalOptions,

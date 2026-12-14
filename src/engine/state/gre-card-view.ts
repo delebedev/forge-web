@@ -1,4 +1,5 @@
 import { enumName } from '@engine/wire/gre-proto'
+import { stackAbilityRules } from './ability-text'
 import { emblemCardView } from './emblem-projection'
 import {
   ActionType,
@@ -55,7 +56,9 @@ export function cardView(
     faceLayout: meta?.faceLayout ?? undefined,
     linkedFaces,
     rulesText:
-      object.type === GameObjectType.Ability ? (ability?.text ?? '') : (meta?.rulesText ?? ''),
+      object.type === GameObjectType.Ability
+        ? stackAbilityRules(ability?.text ?? '', abilityModes, sourceMeta?.rulesText)
+        : (meta?.rulesText ?? ''),
     ...(abilityModes?.length ? { abilityModes } : {}),
     imageUrl: meta?.imageUrl ?? sourceMeta?.imageUrl ?? '',
     faceDown: object.isFacedown === true,

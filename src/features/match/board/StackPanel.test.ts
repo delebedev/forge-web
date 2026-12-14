@@ -304,10 +304,12 @@ test('a stack entry without confirmed targets shows no target line', () => {
 test('a modal ability keeps separate lines and names only its proven targeted mode', () => {
   const meta = parseGreCardMeta({
     42: {
-      name: 'Goblin Cratermaker',
+      name: 'Shambling Ghast',
+      rulesText:
+        'When Shambling Ghast dies, choose one —\n• Deal 2 damage.\n• Destroy a colorless permanent.',
       abilities: {
         600: {
-          text: 'Choose one —\n• Deal 2 damage.\n• Destroy a colorless permanent.',
+          text: 'When Shambling Ghast dies, ABILITY',
           modalChildGrpIds: [601, 602],
         },
         601: { text: 'Deal 2 damage.' },
@@ -335,7 +337,10 @@ test('a modal ability keeps separate lines and names only its proven targeted mo
         targeting,
       }),
     )
-  expect(html()).toContain('Choose one —<br/>• Deal 2 damage.<br/>• Destroy a colorless permanent.')
+  expect(html()).toContain(
+    'When Shambling Ghast dies, choose one —<br/>• Deal 2 damage.<br/>• Destroy a colorless permanent.',
+  )
+  expect(html()).not.toContain('ABILITY')
   expect(html()).not.toContain('data-stack-chosen-mode')
 
   const dispatch = new GreDispatch(

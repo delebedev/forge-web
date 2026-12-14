@@ -1,0 +1,37 @@
+const ABILITY_PLACEHOLDER = /\bABILITY\b/
+
+/** A trigger's introductory clause also labels its modal choice group. */
+export function abilityLead(text: string): string {
+  const marker = text.search(ABILITY_PLACEHOLDER)
+  return marker < 0
+    ? text
+    : text
+        .slice(0, marker)
+        .trimEnd()
+        .replace(/[,;:]$/, '')
+}
+
+/** Use the printed introduction only when it heads these specific catalog modes. */
+export function stackAbilityRules(
+  text: string,
+  modes: readonly { text: string }[] = [],
+  printedRules?: string | null,
+): string {
+  const marker = text.search(ABILITY_PLACEHOLDER)
+  if (marker < 0) {
+    return text
+  }
+  if (modes.length === 0) {
+    return ''
+  }
+  const lines = modes.map((mode) => `• ${mode.text}`)
+  const prefix = text.slice(0, marker)
+  const printed = printedRules?.split('\n').map((line) => line.trim()) ?? []
+  const introduction = printed.find(
+    (line, index) =>
+      prefix.trim() &&
+      line.startsWith(prefix) &&
+      lines.every((mode, n) => printed[index + 1 + n] === mode),
+  )
+  return [introduction ?? abilityLead(text), ...lines].filter(Boolean).join('\n')
+}

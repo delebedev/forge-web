@@ -776,17 +776,33 @@ test('a mode choice names the spell or the ability choosing its modes', () => {
     parentId: 310,
   })
   cardMeta.set(42, { grpId: 42, name: 'Season of Weaving' })
-  cardMeta.set(43, { grpId: 43, name: 'Shambling Ghast' })
+  cardMeta.set(43, {
+    grpId: 43,
+    name: 'Shambling Ghast',
+    abilities: {
+      900: { text: 'When Shambling Ghast dies, ABILITY', modalChildGrpIds: [801, 802] },
+      801: { text: 'Brave the Stench — Target creature gets -1/-1.' },
+      802: { text: 'Search the Body — Create a Treasure token.' },
+    },
+  })
 
   owner.applyFamilyRequest(modeChoice(300, 5))
   expect(promptHeading(viewFor(owner, 'castingOptions'))).toBe('Choose modes for Season of Weaving')
   expect(promptInstruction(viewFor(owner, 'castingOptions'))).toBe('Choose modes, then submit.')
 
-  owner.applyFamilyRequest(modeChoice(311, 1))
-  expect(promptHeading(viewFor(owner, 'castingOptions'))).toBe(
-    "Choose a mode for Shambling Ghast's ability",
-  )
-  expect(promptInstruction(viewFor(owner, 'castingOptions'))).toBe('Choose a mode.')
+  const triggered = modeChoice(311, 1)
+  const row = triggered.castingTimeOptionsReq!.castingTimeOptionReq![0]!
+  row.grpId = 900
+  row.modalReq!.abilityGrpId = 900
+  owner.applyFamilyRequest(triggered)
+  const view = viewFor(owner, 'castingOptions')
+  expect(promptHeading(view)).toBe("Choose a mode for Shambling Ghast's ability")
+  expect(promptInstruction(view)).toBe('Choose a mode.')
+  expect(view.castingOptions[0]?.label).toBe('When Shambling Ghast dies')
+  expect(view.castingOptions[0]?.modalOptions.map((option) => option.label)).toEqual([
+    'Brave the Stench — Target creature gets -1/-1.',
+    'Search the Body — Create a Treasure token.',
+  ])
 })
 
 test('a cast that chooses more than a mode keeps the casting heading', () => {
