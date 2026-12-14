@@ -1,46 +1,15 @@
-import { annotationDetail, annotationHasType } from './gre-records'
-import type { CardMeta } from './gre-view-types'
-import {
-  ActionType,
-  AnnotationType,
-  GameObjectType,
-  Visibility,
-  ZoneType,
-  type AnnotationInfo,
-} from '../generated/gre'
+import { ZoneType } from '../generated/gre'
+import { projectGameEvents, type CardReference, type GameEvent } from './game-events'
 import type { GameState } from './gre-accumulator'
-import { EMPTY_ID_CHAIN, resolveId, type IdChain } from './gre-id-chain'
+import type { CardMeta } from './gre-view-types'
+
+export { actionVerb } from './game-events'
 
 export const GAME_LOG_LIMIT = 100
 
 export type GameLogEntry = { id: number; turn: number; text: string }
-type CardReference = { grpId: number }
 type LogPart = string | CardReference
 type StoredEntry = { id: number; stateId: number; turn: number; parts: LogPart[] }
-
-const CAST_ACTIONS = new Set<number>([
-  ActionType.Cast,
-  ActionType.CastLeft,
-  ActionType.CastRight,
-  ActionType.CastAdventure,
-  ActionType.CastMdfc,
-  ActionType.CastPrototype,
-  ActionType.CastLeftRoom,
-  ActionType.CastRightRoom,
-  ActionType.CastOmen,
-])
-const PLAY_ACTIONS = new Set<number>([ActionType.Play, ActionType.PlayMdfc])
-
-/** The player's verb for an action: every cast mode is a cast, every play a play. */
-export function actionVerb(actionType: number): 'Cast' | 'Play' | 'Activate' | null {
-  return CAST_ACTIONS.has(actionType)
-    ? 'Cast'
-    : PLAY_ACTIONS.has(actionType)
-      ? 'Play'
-      : actionType === ActionType.Activate
-        ? 'Activate'
-        : null
-}
 
 const TRANSFER_TEXT: Readonly<Record<string, string>> = {
   Resolve: ' resolves.',
@@ -58,37 +27,76 @@ const TRANSFER_TEXT: Readonly<Record<string, string>> = {
   SBA_UnattachedAura: ' goes to the graveyard.',
 }
 
-function detail(annotation: AnnotationInfo, key: string): string | number | undefined {
-  const row = annotationDetail(annotation, key)
-  return row?.valueString?.[0] ?? row?.valueInt32?.[0] ?? row?.valueUint32?.[0]
-}
-
-function detailNumber(annotation: AnnotationInfo, key: string): number {
-  const value = detail(annotation, key)
-  return typeof value === 'number' ? value : 0
+function transferParts(event: Extract<GameEvent, { kind: 'transfer' }>, viewer: number): LogPart[] {
+  const { card, category, from, to } = event
+  if (from?.type === ZoneType.Graveyard && to?.type === ZoneType.Hand && to.ownerSeatId > 0) {
+    const self = to.ownerSeatId === viewer
+    return [
+      self ? 'You put ' : 'Opponent puts ',
+      card ?? 'a card',
+      self ? ' into your hand.' : ' into their hand.',
+    ]
+  }
+  let suffix = TRANSFER_TEXT[category]
+  if (category === 'Bounce' || category === 'Return') {
+    switch (to?.type) {
+      case ZoneType.Hand:
+        suffix = ' returns to hand.'
+        break
+      case ZoneType.Library:
+        suffix = ' returns to the library.'
+        break
+      default:
+        suffix = ' returns.'
+    }
+  }
+  return suffix ? [card ?? 'A card', suffix] : []
 }
 
 function playerLabel(seat: number, viewer: number): string {
   return seat === viewer ? 'You' : 'Opponent'
 }
 
-/** Resolve identity only from an object the viewer may inspect in this frame. */
-function visibleCard(state: GameState, id: number): CardReference | null {
-  const object = state.tables.objects.get(id)
-  if (!object || object.isFacedown === true) {
-    return null
+const ACTION_TEXT: Record<'Cast' | 'Play' | 'Activate', [string, string]> = {
+  Cast: [' cast ', ' casts '],
+  Play: [' play ', ' plays '],
+  Activate: [' activate an ability of ', ' activates an ability of '],
+}
+
+function logParts(event: GameEvent, viewer: number): LogPart[][] {
+  switch (event.kind) {
+    case 'action':
+      return [
+        [
+          playerLabel(event.seatId, viewer),
+          ACTION_TEXT[event.verb][event.seatId === viewer ? 0 : 1],
+          event.card ?? 'a card',
+          '.',
+        ],
+      ]
+    case 'damage':
+      return event.recipients.map((recipient) => {
+        const target =
+          'seatId' in recipient
+            ? playerLabel(recipient.seatId, viewer).toLowerCase()
+            : (recipient.card ?? 'a card')
+        return event.source
+          ? [event.source, ` deals ${event.amount} damage to `, target, '.']
+          : [`${event.amount} damage to `, target, '.']
+      })
+    case 'transfer': {
+      const parts = transferParts(event, viewer)
+      return parts.length ? [parts] : []
+    }
+    case 'life': {
+      const { seatId, before, after, source } = event
+      const subject = playerLabel(seatId, viewer)
+      const verb = after > before ? 'gain' : 'lose'
+      const change = `${subject} ${verb}${seatId === viewer ? '' : 's'} ${Math.abs(after - before)} life`
+      const totals = ` (${before} → ${after}).`
+      return [source ? [change, ' from ', source, totals] : [change, totals]]
+    }
   }
-  const visible =
-    object.visibility === Visibility.Public ||
-    (object.visibility === Visibility.Private && object.viewers?.includes(state.viewerSeatId))
-  if (!visible) {
-    return null
-  }
-  if (object.type === GameObjectType.Ability) {
-    const parent = state.tables.objects.get(object.parentId ?? 0)
-    return parent?.type === GameObjectType.Ability ? null : visibleCard(state, object.parentId ?? 0)
-  }
-  return (object.grpId ?? 0) > 0 ? { grpId: object.grpId! } : null
 }
 
 /** Match-local history folded at the same authoritative boundary as the board. */
@@ -103,12 +111,7 @@ export class GameLog {
     this.nextId = 0
   }
 
-  append(
-    previous: GameState,
-    state: GameState,
-    full: boolean,
-    ids: IdChain = EMPTY_ID_CHAIN,
-  ): void {
+  append(previous: GameState, state: GameState, full: boolean): void {
     // A recovered boundary may roll back later decisions. Discard their events.
     if (full) {
       this.entries = this.entries.filter((entry) => entry.stateId <= state.gameStateId)
@@ -119,100 +122,14 @@ export class GameLog {
       return
     }
     this.latestStateId = state.gameStateId
-    const add = (parts: LogPart[]) => {
-      this.entries.push({
-        id: this.nextId++,
-        stateId: state.gameStateId,
-        turn: state.turn.turnNumber,
-        parts,
-      })
-    }
-    const seen = new Set<string>()
-    const card = (id: number) => visibleCard(state, resolveId(ids, id))
-    for (const annotation of state.annotations) {
-      const key = JSON.stringify(annotation)
-      if (seen.has(key)) {
-        continue
-      }
-      seen.add(key)
-      const affected = annotation.affectedIds ?? []
-      const actor = annotation.affectorId ?? 0
-      if (annotationHasType(annotation, AnnotationType.UserActionTaken)) {
-        const action = detailNumber(annotation, 'actionType')
-        const self = actor === state.viewerSeatId
-        const verb = CAST_ACTIONS.has(action)
-          ? self
-            ? ' cast '
-            : ' casts '
-          : PLAY_ACTIONS.has(action)
-            ? self
-              ? ' play '
-              : ' plays '
-            : action === ActionType.Activate
-              ? self
-                ? ' activate an ability of '
-                : ' activates an ability of '
-              : null
-        if (verb) {
-          add([
-            playerLabel(actor, state.viewerSeatId),
-            verb,
-            card(affected[0] ?? 0) ?? 'a card',
-            '.',
-          ])
-        }
-      } else if (annotationHasType(annotation, AnnotationType.DamageDealt)) {
-        const amount = detailNumber(annotation, 'damage')
-        const source = card(actor) ?? visibleCard(previous, actor)
-        if (amount > 0) {
-          for (const id of affected) {
-            const target = state.tables.players.has(id)
-              ? id === state.viewerSeatId
-                ? 'you'
-                : 'opponent'
-              : (card(id) ?? 'a card')
-            add(
-              source
-                ? [source, ` deals ${amount} damage to `, target, '.']
-                : [`${amount} damage to `, target, '.'],
-            )
-          }
-        }
-      } else if (annotationHasType(annotation, AnnotationType.ZoneTransfer)) {
-        const category = detail(annotation, 'category')
-        const destination = state.tables.zones.get(detailNumber(annotation, 'zone_dest'))
-        const suffix =
-          category === 'Bounce' || category === 'Return'
-            ? destination?.type === ZoneType.Hand
-              ? ' returns to hand.'
-              : destination?.type === ZoneType.Library
-                ? ' returns to the library.'
-                : ' returns.'
-            : typeof category === 'string'
-              ? TRANSFER_TEXT[category]
-              : undefined
-        if (suffix) {
-          for (const id of affected) {
-            add([card(id) ?? 'A card', suffix])
-          }
-        }
-      }
-    }
-    for (const [seat, player] of state.tables.players) {
-      const before = previous.tables.players.get(seat)?.lifeTotal
-      const after = player.lifeTotal
-      if (before != null && after != null && before !== after) {
-        const change = after - before
-        const subject = playerLabel(seat, state.viewerSeatId)
-        const verb =
-          change > 0
-            ? seat === state.viewerSeatId
-              ? 'gain'
-              : 'gains'
-            : seat === state.viewerSeatId
-              ? 'lose'
-              : 'loses'
-        add([`${subject} ${verb} ${Math.abs(change)} life (${before} → ${after}).`])
+    for (const event of projectGameEvents(previous, state)) {
+      for (const parts of logParts(event, state.viewerSeatId)) {
+        this.entries.push({
+          id: this.nextId++,
+          stateId: state.gameStateId,
+          turn: state.turn.turnNumber,
+          parts,
+        })
       }
     }
     this.entries = this.entries.slice(-GAME_LOG_LIMIT)

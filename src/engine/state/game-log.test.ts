@@ -2,12 +2,23 @@ import { expect, test } from 'bun:test'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { GameLog, GAME_LOG_LIMIT } from './game-log'
 import type { CardMeta } from './gre-view-types'
-import { ActionType, ZoneType, type AnnotationInfo, type GameObjectInfo } from '../generated/gre'
-import { EMPTY_ID_CHAIN, processIdChanges } from './gre-id-chain'
+import {
+  ActionType,
+  AnnotationType,
+  GameObjectType,
+  Visibility,
+  ZoneType,
+  type AnnotationInfo,
+  type GameObjectInfo,
+} from '../generated/gre'
+import { visibleHandCards } from './gre-zone-queries'
 
 const meta = new Map<number, CardMeta>([
   [900, { grpId: 900, name: 'Shock' }],
   [901, { grpId: 901, name: 'Secret card' }],
+  [902, { grpId: 902, name: 'Soul Warden' }],
+  [903, { grpId: 903, name: 'Impassioned Orator' }],
+  [904, { grpId: 904, name: 'Island' }],
 ])
 const initial = applyGsm(EMPTY_GAME_STATE, {
   type: 1,
@@ -152,7 +163,7 @@ test('damage retains an already visible source that retires in the same frame', 
   expect(log.snapshot(meta)[0]?.text).toBe('2 damage to opponent.')
 })
 
-test('damage resolves a retired source through the existing identity chain without exposing a hidden replacement', () => {
+test('damage resolves a retired source through the frame identity chain without exposing a hidden replacement', () => {
   const log = new GameLog()
   const annotations: AnnotationInfo[] = [
     {
@@ -164,14 +175,13 @@ test('damage resolves a retired source through the existing identity chain witho
     },
     { type: [3], affectorId: 100, affectedIds: [2], details: [{ key: 'damage', valueInt32: [2] }] },
   ]
-  const ids = processIdChanges(EMPTY_ID_CHAIN, annotations)
   const previous = applyGsm(initial, { gameStateId: 2, diffDeletedInstanceIds: [100] })
   const next = applyGsm(previous, {
     gameStateId: 3,
     gameObjects: [{ instanceId: 200, grpId: 900, visibility: 1 }],
     annotations,
   })
-  log.append(previous, next, false, ids)
+  log.append(previous, next, false)
   expect(log.snapshot(meta)[0]?.text).toBe('Shock deals 2 damage to opponent.')
   log.reset()
   const hidden = applyGsm(next, {
@@ -179,7 +189,7 @@ test('damage resolves a retired source through the existing identity chain witho
     gameObjects: [{ instanceId: 200, grpId: 901, visibility: 2, viewers: [2] }],
     annotations,
   })
-  log.append(previous, hidden, false, ids)
+  log.append(previous, hidden, false)
   expect(log.snapshot(meta)[0]?.text).toBe('2 damage to opponent.')
 })
 
@@ -247,4 +257,205 @@ test('includes supported cast and land-play variants while omitting mana and pri
   })
   log.append(initial, next, false)
   expect(log.snapshot(meta)).toEqual([])
+})
+
+function modifiedLife(id: number, sourceId: number, amount: number): AnnotationInfo {
+  return {
+    id,
+    type: [AnnotationType.ModifiedLife],
+    affectorId: sourceId,
+    affectedIds: [1],
+    details: [{ key: 'life', valueInt32: [amount] }],
+  }
+}
+
+test('credits each life gain to the source of its resolving ability as the total advances', () => {
+  const log = new GameLog()
+  const before = applyGsm(initial, {
+    gameStateId: 2,
+    gameObjects: [
+      { instanceId: 102, grpId: 902, visibility: Visibility.Public },
+      {
+        instanceId: 200,
+        type: GameObjectType.Ability,
+        visibility: Visibility.Public,
+        parentId: 102,
+      },
+      {
+        instanceId: 201,
+        type: GameObjectType.Ability,
+        visibility: Visibility.Public,
+        objectSourceGrpId: 903,
+      },
+    ],
+  })
+  const next = applyGsm(before, {
+    gameStateId: 3,
+    diffDeletedInstanceIds: [200, 201],
+    players: [{ systemSeatNumber: 1, lifeTotal: 22 }],
+    annotations: [modifiedLife(10, 200, 1), modifiedLife(11, 201, 1)],
+  })
+  log.append(before, next, false)
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+    'You gain 1 life from Soul Warden (20 → 21).',
+    'You gain 1 life from Impassioned Orator (21 → 22).',
+  ])
+})
+
+test('links a transient resolving ability to the visible source named by its lifecycle rows', () => {
+  const before = applyGsm(initial, {
+    gameStateId: 2,
+    gameObjects: [{ instanceId: 102, grpId: 902, visibility: Visibility.Public }],
+  })
+  const next = applyGsm(before, {
+    gameStateId: 3,
+    players: [{ systemSeatNumber: 1, lifeTotal: 21 }],
+    annotations: [
+      { type: [AnnotationType.AbilityInstanceCreated], affectorId: 102, affectedIds: [200] },
+      modifiedLife(10, 200, 1),
+      { type: [AnnotationType.AbilityInstanceDeleted], affectorId: 102, affectedIds: [200] },
+    ],
+  })
+  const log = new GameLog()
+  log.append(before, next, false)
+  expect(log.snapshot(meta)[0]?.text).toBe('You gain 1 life from Soul Warden (20 → 21).')
+})
+
+test('uses the life total delta without attribution when annotations do not account for it', () => {
+  const next = applyGsm(initial, {
+    gameStateId: 2,
+    players: [{ systemSeatNumber: 1, lifeTotal: 23 }],
+    annotations: [modifiedLife(10, 100, 1)],
+  })
+  const log = new GameLog()
+  log.append(initial, next, false)
+  expect(log.snapshot(meta)[0]?.text).toBe('You gain 3 life (20 → 23).')
+})
+
+test('a resolving ability does not disclose the face of a hidden source', () => {
+  const before = applyGsm(initial, {
+    gameStateId: 2,
+    gameObjects: [
+      { instanceId: 102, grpId: 901, visibility: Visibility.Public, isFacedown: true },
+      {
+        instanceId: 200,
+        type: GameObjectType.Ability,
+        visibility: Visibility.Public,
+        parentId: 102,
+        objectSourceGrpId: 901,
+      },
+    ],
+  })
+  const next = applyGsm(before, {
+    gameStateId: 3,
+    diffDeletedInstanceIds: [102, 200],
+    players: [{ systemSeatNumber: 1, lifeTotal: 21 }],
+    annotations: [modifiedLife(10, 200, 1)],
+  })
+  const log = new GameLog()
+  log.append(before, next, false)
+  expect(log.snapshot(meta)[0]?.text).toBe('You gain 1 life (20 → 21).')
+})
+
+function idChanged(origId: number, newId: number): AnnotationInfo {
+  return {
+    type: [AnnotationType.ObjectIdChanged],
+    affectedIds: [origId],
+    details: [
+      { key: 'orig_id', valueInt32: [origId] },
+      { key: 'new_id', valueInt32: [newId] },
+    ],
+  }
+}
+
+function zoneTransfer(id: number, from: number, to: number, category: string): AnnotationInfo {
+  return {
+    type: [AnnotationType.ZoneTransfer],
+    affectedIds: [id],
+    details: [
+      { key: 'zone_src', valueInt32: [from] },
+      { key: 'zone_dest', valueInt32: [to] },
+      { key: 'category', valueString: [category] },
+    ],
+  }
+}
+
+const opponentGraveyard = { zoneId: 40, type: ZoneType.Graveyard, ownerSeatId: 2 }
+const opponentHand = { zoneId: 41, type: ZoneType.Hand, ownerSeatId: 2 }
+const opponentLibrary = { zoneId: 42, type: ZoneType.Library, ownerSeatId: 2 }
+
+test('names the public graveyard card sent to the opponent hand without exposing its new hand identity', () => {
+  const before = applyGsm(initial, {
+    gameStateId: 2,
+    gameObjects: [{ instanceId: 102, grpId: 904, visibility: Visibility.Public }],
+    zones: [{ ...opponentGraveyard, objectInstanceIds: [102] }, opponentHand],
+  })
+  const next = applyGsm(before, {
+    gameStateId: 3,
+    diffDeletedInstanceIds: [102],
+    zones: [opponentGraveyard, { ...opponentHand, objectInstanceIds: [200] }],
+    annotations: [
+      idChanged(102, 200),
+      zoneTransfer(200, opponentGraveyard.zoneId, opponentHand.zoneId, 'Return'),
+    ],
+  })
+  const log = new GameLog()
+  log.append(before, next, false)
+  expect(log.snapshot(meta)[0]?.text).toBe('Opponent puts Island into their hand.')
+  expect(visibleHandCards(next.tables, 2, next.viewerSeatId, meta)).toEqual([])
+})
+
+test('uses the public intermediate card for both moves when it is milled and returned in one frame', () => {
+  const before = applyGsm(initial, {
+    gameStateId: 2,
+    zones: [opponentGraveyard, opponentHand, { ...opponentLibrary, objectInstanceIds: [102] }],
+  })
+  const next = applyGsm(before, {
+    gameStateId: 3,
+    zones: [
+      { ...opponentHand, objectInstanceIds: [300] },
+      opponentLibrary,
+      { zoneId: 30, type: ZoneType.Limbo, objectInstanceIds: [102, 200] },
+    ],
+    gameObjects: [{ instanceId: 200, grpId: 904, visibility: Visibility.Public, zoneId: 30 }],
+    annotations: [
+      idChanged(102, 200),
+      zoneTransfer(200, opponentLibrary.zoneId, opponentGraveyard.zoneId, 'Mill'),
+      idChanged(200, 300),
+      zoneTransfer(300, opponentGraveyard.zoneId, opponentHand.zoneId, 'Put'),
+    ],
+  })
+  const log = new GameLog()
+  log.append(before, next, false)
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+    'Island is milled.',
+    'Opponent puts Island into their hand.',
+  ])
+})
+
+test('a later reveal cannot name an earlier concealed transfer in the same frame', () => {
+  const before = applyGsm(initial, {
+    gameStateId: 2,
+    zones: [opponentGraveyard, opponentHand, { ...opponentLibrary, objectInstanceIds: [102] }],
+  })
+  const next = applyGsm(before, {
+    gameStateId: 3,
+    gameObjects: [
+      { instanceId: 200, grpId: 901, visibility: Visibility.Private, viewers: [2] },
+      { instanceId: 400, grpId: 904, visibility: Visibility.Public },
+    ],
+    annotations: [
+      idChanged(102, 200),
+      zoneTransfer(200, opponentLibrary.zoneId, opponentGraveyard.zoneId, 'Mill'),
+      idChanged(200, 300),
+      zoneTransfer(300, opponentGraveyard.zoneId, opponentHand.zoneId, 'Return'),
+      idChanged(300, 400),
+    ],
+  })
+  const log = new GameLog()
+  log.append(before, next, false)
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+    'A card is milled.',
+    'Opponent puts a card into their hand.',
+  ])
 })

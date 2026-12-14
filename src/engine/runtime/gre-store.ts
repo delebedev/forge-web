@@ -1197,7 +1197,7 @@ export class GreStore {
     // The chain resets alongside the tables: a Full frame is a fresh snapshot,
     // so id mappings learned before it no longer describe anything.
     this.idChain = processIdChanges(wasFull ? EMPTY_ID_CHAIN : this.idChain, this.state.annotations)
-    this.gameLog.append(previousState, this.state, wasFull, this.idChain)
+    this.gameLog.append(previousState, this.state, wasFull)
     const publishedAnnotations = [...this.state.annotations, ...(gsm.persistentAnnotations ?? [])]
     // Persistent rows describe ongoing state, not a new visual event. Keeping
     // them out of the step prevents a counter/attachment from pulsing again on

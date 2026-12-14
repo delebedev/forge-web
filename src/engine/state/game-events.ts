@@ -1,0 +1,286 @@
+import {
+  ActionType,
+  AnnotationType,
+  GameObjectType,
+  Visibility,
+  type AnnotationInfo,
+} from '../generated/gre'
+import type { GameState } from './gre-accumulator'
+import { EMPTY_ID_CHAIN, processIdChanges, resolveId, type IdChain } from './gre-id-chain'
+import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
+import { abilitySourceGrpId, type Zone } from './gre-tables'
+import { objectVisibleToViewer } from './gre-zone-queries'
+
+export type CardReference = { grpId: number }
+type ActionVerb = 'Cast' | 'Play' | 'Activate'
+type EventRecipient = { seatId: number } | { card: CardReference | null }
+type TransferZone = Pick<Zone, 'type' | 'ownerSeatId'>
+type DamageFact = { sourceId: number; affectedIds: number[]; amount: number }
+type LifeFact = { seatId: number; amount: number; source: CardReference | null }
+type TransferIdentity = { zoneId: number; card: CardReference | null }
+export type DamageEvent = DamageFact & {
+  kind: 'damage'
+  source: CardReference | null
+  recipients: EventRecipient[]
+}
+type LifeEvent = {
+  kind: 'life'
+  seatId: number
+  before: number
+  after: number
+  source: CardReference | null
+}
+
+export type GameEvent =
+  | { kind: 'action'; seatId: number; verb: ActionVerb; card: CardReference | null }
+  | DamageEvent
+  | {
+      kind: 'transfer'
+      category: string
+      from: TransferZone | undefined
+      to: TransferZone | undefined
+      card: CardReference | null
+    }
+  | LifeEvent
+
+const CAST_ACTIONS = new Set<number>([
+  ActionType.Cast,
+  ActionType.CastLeft,
+  ActionType.CastRight,
+  ActionType.CastAdventure,
+  ActionType.CastMdfc,
+  ActionType.CastPrototype,
+  ActionType.CastLeftRoom,
+  ActionType.CastRightRoom,
+  ActionType.CastOmen,
+])
+const PLAY_ACTIONS = new Set<number>([ActionType.Play, ActionType.PlayMdfc])
+
+export function actionVerb(actionType: number): ActionVerb | null {
+  return CAST_ACTIONS.has(actionType)
+    ? 'Cast'
+    : PLAY_ACTIONS.has(actionType)
+      ? 'Play'
+      : actionType === ActionType.Activate
+        ? 'Activate'
+        : null
+}
+
+export function damageFact(annotation: AnnotationInfo): DamageFact | null {
+  if (!annotationHasType(annotation, AnnotationType.DamageDealt)) {
+    return null
+  }
+  return {
+    sourceId: annotation.affectorId ?? 0,
+    affectedIds: (annotation.affectedIds ?? []).filter((id) => id > 0),
+    amount: annotationDetailInt(annotation, 'damage'),
+  }
+}
+
+function cardReference(grpId: number | undefined): CardReference | null {
+  return grpId && grpId > 0 ? { grpId } : null
+}
+
+/** Gate the printed identity before any event can retain it for later metadata lookup. */
+function visibleCard(state: GameState, id: number, other?: GameState): CardReference | null {
+  const object = state.tables.objects.get(id)
+  if (!object || object.isFacedown || !objectVisibleToViewer(object, state.viewerSeatId)) {
+    return null
+  }
+  if (object.type === GameObjectType.Ability) {
+    const parentId = object.parentId ?? 0
+    const parentTables = state.tables.objects.has(parentId)
+      ? state.tables
+      : (other?.tables ?? state.tables)
+    const parent = parentTables.objects.get(parentId)
+    if (
+      parent &&
+      (parent.type === GameObjectType.Ability ||
+        parent.isFacedown ||
+        !objectVisibleToViewer(parent, state.viewerSeatId))
+    ) {
+      return null
+    }
+    return cardReference(object.objectSourceGrpId || abilitySourceGrpId(object, parentTables))
+  }
+  return cardReference(object.grpId)
+}
+
+function viewerAnnotations(state: GameState): AnnotationInfo[] {
+  const seen = new Set<number | string>()
+  return state.annotations.filter((annotation) => {
+    if (
+      annotation.excludedSeatIds?.includes(state.viewerSeatId) ||
+      annotation.temporarilyExcludedSeatIds?.includes(state.viewerSeatId)
+    ) {
+      return false
+    }
+    const key = annotation.id || JSON.stringify(annotation)
+    if (seen.has(key)) {
+      return false
+    }
+    seen.add(key)
+    return true
+  })
+}
+
+function transferCard(
+  previous: GameState,
+  state: GameState,
+  frameIds: IdChain,
+  id: number,
+  from: Zone | undefined,
+  priorTransfers: Map<number, TransferIdentity>,
+): CardReference | null {
+  const originId = frameIds.backward.get(id) ?? id
+  const origin = previous.tables.objects.get(originId)
+  // The predecessor's zone and public visibility independently establish what
+  // the viewer knew before the move. Older links may cross hidden zones.
+  const priorPublic =
+    from &&
+    origin?.visibility === Visibility.Public &&
+    (from.objectInstanceIds.includes(originId) || origin.zoneId === from.zoneId)
+      ? visibleCard(previous, originId)
+      : null
+  // A multi-move frame can publish the intermediate object at its exact id.
+  const priorTransfer = priorTransfers.get(originId)
+  return (
+    visibleCard(state, id, previous) ??
+    priorPublic ??
+    (priorTransfer && priorTransfer.zoneId === from?.zoneId ? priorTransfer.card : null)
+  )
+}
+
+function transferZone(zone: Zone | undefined): TransferZone | undefined {
+  return zone && { type: zone.type, ownerSeatId: zone.ownerSeatId }
+}
+
+/** Project the transient events at one incremental state boundary. */
+export function projectGameEvents(previous: GameState, state: GameState): GameEvent[] {
+  const events: GameEvent[] = []
+  const lifeFacts: LifeFact[] = []
+  const priorTransfers = new Map<number, TransferIdentity>()
+  const annotations = viewerAnnotations(state)
+  const frameIds = processIdChanges(EMPTY_ID_CHAIN, annotations)
+  const abilitySources = new Map<number, number>()
+  for (const annotation of annotations) {
+    if (
+      annotationHasType(annotation, AnnotationType.AbilityInstanceCreated) ||
+      annotationHasType(annotation, AnnotationType.AbilityInstanceDeleted)
+    ) {
+      const abilityId = annotation.affectedIds?.[0]
+      if (abilityId && annotation.affectorId) {
+        abilitySources.set(abilityId, annotation.affectorId)
+      }
+    }
+  }
+  const eventCard = (id: number) =>
+    visibleCard(state, id, previous) ??
+    visibleCard(previous, id, state) ??
+    visibleCard(state, resolveId(frameIds, id), previous)
+  const sourceCard = (id: number) => eventCard(id) ?? eventCard(abilitySources.get(id) ?? 0)
+  for (const annotation of annotations) {
+    const affector = annotation.affectorId ?? 0
+    const affected = annotation.affectedIds ?? []
+    if (annotationHasType(annotation, AnnotationType.UserActionTaken)) {
+      const verb = actionVerb(annotationDetailInt(annotation, 'actionType'))
+      if (verb) {
+        const id = affected[0] ?? 0
+        events.push({
+          kind: 'action',
+          seatId: affector,
+          verb,
+          card: visibleCard(
+            state,
+            state.tables.objects.has(id) ? id : resolveId(frameIds, id),
+            previous,
+          ),
+        })
+      }
+      continue
+    }
+    const damage = damageFact(annotation)
+    if (damage && damage.amount > 0) {
+      events.push({
+        kind: 'damage',
+        ...damage,
+        source: sourceCard(damage.sourceId),
+        recipients: damage.affectedIds.map((id) =>
+          state.tables.players.has(id) ? { seatId: id } : { card: eventCard(id) },
+        ),
+      })
+    } else if (annotationHasType(annotation, AnnotationType.ZoneTransfer)) {
+      const category = annotationDetail(annotation, 'category')?.valueString?.[0] ?? ''
+      const fromId = annotationDetailInt(annotation, 'zone_src')
+      const from = previous.tables.zones.get(fromId) ?? state.tables.zones.get(fromId)
+      const to = state.tables.zones.get(annotationDetailInt(annotation, 'zone_dest'))
+      for (const id of affected) {
+        const card = transferCard(previous, state, frameIds, id, from, priorTransfers)
+        if (to) {
+          priorTransfers.set(id, { zoneId: to.zoneId, card })
+        }
+        events.push({
+          kind: 'transfer',
+          category,
+          from: transferZone(from),
+          to: transferZone(to),
+          card,
+        })
+      }
+    } else if (annotationHasType(annotation, AnnotationType.ModifiedLife)) {
+      const amount = annotationDetailInt(annotation, 'life')
+      const seatId = affected[0]
+      if (seatId && amount) {
+        lifeFacts.push({ seatId, amount, source: sourceCard(affector) })
+      }
+    }
+  }
+  events.push(...lifeChanges(previous, state, lifeFacts, events))
+  return events
+}
+
+function lifeChanges(
+  previous: GameState,
+  state: GameState,
+  facts: LifeFact[],
+  events: GameEvent[],
+): LifeEvent[] {
+  const changes: LifeEvent[] = []
+  const runningTotals = new Map<number, number>()
+  for (const [seatId, player] of state.tables.players) {
+    const before = previous.tables.players.get(seatId)?.lifeTotal
+    const after = player.lifeTotal
+    if (before == null || after == null) {
+      continue
+    }
+    const recordedChange = facts
+      .filter((fact) => fact.seatId === seatId)
+      .reduce((total, fact) => total + fact.amount, 0)
+    if (before + recordedChange === after) {
+      runningTotals.set(seatId, before)
+    } else if (before !== after) {
+      changes.push({ kind: 'life', seatId, before, after, source: null })
+    }
+  }
+  const damagedSeats = new Set(
+    events.flatMap((event) => (event.kind === 'damage' ? event.affectedIds : [])),
+  )
+  for (const { seatId, amount, source } of facts) {
+    const before = runningTotals.get(seatId)
+    if (before == null) {
+      continue
+    }
+    const after = before + amount
+    runningTotals.set(seatId, after)
+    // Damage has its own source-by-recipient entries. A life-loss row can
+    // aggregate several of those sources into one total change.
+    changes.push({
+      kind: 'life',
+      seatId,
+      before,
+      after,
+      source: amount < 0 && damagedSeats.has(seatId) ? null : source,
+    })
+  }
+  return changes
+}
