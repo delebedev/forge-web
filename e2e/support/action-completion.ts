@@ -10,6 +10,8 @@
 /** A decision is identified by its request horizon, not merely its game-state ID. */
 export type ActionCompletionState = {
   request: number
+  gameStateId: number
+  matchId: string
   decision: string | null
   interaction?: number
   kind: string | null
@@ -29,13 +31,14 @@ export function isCombatDeclaration(kind: string | null): kind is 'attackers' | 
 export async function waitForActionResult(options: {
   before: ActionCompletionState
   read: () => Promise<ActionCompletionState>
-  result: () => Promise<boolean>
-  pass: (decision: string) => Promise<boolean>
+  result: (state: ActionCompletionState) => Promise<boolean>
+  pass: (state: ActionCompletionState) => Promise<boolean>
   pause: () => Promise<void>
   now?: () => number
   timeout?: number
   expectedPrompt?: boolean | 'attackers' | 'blockers'
   nextPrompt?: (kind: string | null) => Promise<boolean>
+  mayStopAtPrompt?: (kind: string | null) => boolean
 }): Promise<void> {
   const now = options.now ?? Date.now
   const deadline = now() + (options.timeout ?? 20_000)
@@ -47,7 +50,7 @@ export async function waitForActionResult(options: {
     if (state.errors > options.before.errors) {
       throw new Error(`gameplay action rejected: ${diagnostics()}`)
     }
-    if (!state.connected && !state.terminal) {
+    if (state.matchId !== options.before.matchId || (!state.connected && !state.terminal)) {
       throw new Error(`gameplay action disconnected: ${diagnostics()}`)
     }
     const fresh =
@@ -55,7 +58,7 @@ export async function waitForActionResult(options: {
       state.decision !== null &&
       state.decision !== options.before.decision
     if (!state.lagging && !state.waiting && (fresh || state.terminal)) {
-      const result = await options.result()
+      const result = await options.result(state)
       if (
         result &&
         (state.terminal ||
@@ -68,6 +71,7 @@ export async function waitForActionResult(options: {
       ) {
         const current = await options.read()
         if (
+          current.matchId === state.matchId &&
           current.decision === state.decision &&
           current.request === state.request &&
           current.kind === state.kind &&
@@ -81,10 +85,14 @@ export async function waitForActionResult(options: {
         ) {
           return
         }
-      } else if (state.kind !== 'actions' && !state.terminal) {
+      } else if (
+        state.kind !== 'actions' &&
+        !state.terminal &&
+        !options.mayStopAtPrompt?.(state.kind)
+      ) {
         throw new Error(`Unexpected gameplay decision: ${diagnostics()}`)
       } else if (state.kind === 'actions' && state.stack > 0) {
-        if (await options.pass(state.decision!)) {
+        if (await options.pass(state)) {
           submittedRequest = state.request
         }
       }

@@ -3,6 +3,9 @@ import type { LegalAction } from '../../src/engine/state/gre-view-types'
 import { expect, test } from 'bun:test'
 import type { Locator, Page } from '@playwright/test'
 import { AllowCancel, GameObjectType, ZoneType } from '../../src/engine/generated/gre'
+import type { TranscriptBundle } from '../../src/engine/replay/gre-transcript'
+import { diffGameState, fullGameState } from '../../src/engine/testing/gre-test-frames'
+import { historicalStackResult } from './gre-resolution-history'
 import { promptJournalMatches, staticChoiceLocator } from './gre-acceptance-prompt'
 import { countNamedCards } from './gre-acceptance-zone-count'
 import { selectionInstanceIds, selectionScope } from './gre-selection-scope'
@@ -104,6 +107,102 @@ test('resolution only allows a compatible declared continuation', () => {
   })
 })
 
+test('a journal must contain all resolution facts on the same drained stack', () => {
+  const hand = { zoneId: 1, ownerSeatId: 1, type: ZoneType.Hand }
+  const battlefield = { zoneId: 2, type: ZoneType.Battlefield }
+  const stack = { zoneId: 3, type: ZoneType.Stack }
+  const parent = { instanceId: 100, grpId: 10, ownerSeatId: 1, controllerSeatId: 1 }
+  const soldier = {
+    instanceId: 101,
+    grpId: 11,
+    ownerSeatId: 1,
+    controllerSeatId: 1,
+    type: GameObjectType.Token,
+  }
+  const baseline = fullGameState(5, {
+    gameObjects: [parent],
+    zones: [{ ...hand, objectInstanceIds: [100] }, battlefield, stack],
+  })
+  const cast = diffGameState(6, {
+    zones: [
+      { ...hand, objectInstanceIds: [] },
+      { ...stack, objectInstanceIds: [100] },
+    ],
+  })
+  const resolve = diffGameState(7, {
+    gameObjects: [soldier],
+    zones: [stack, { ...battlefield, objectInstanceIds: [101] }],
+  })
+  const draw = diffGameState(8, { zones: [{ ...hand, objectInstanceIds: [100] }] })
+  const journal: TranscriptBundle = {
+    version: 2,
+    label: 'Omen',
+    source: 'forge-web-browser',
+    viewerSeatId: 1,
+    batches: [{ messages: [baseline, cast, resolve, draw] }],
+    cards: { '10': { name: 'Riling Dawnbreaker' }, '11': { name: 'Soldier Token' } },
+  }
+  const checks = [
+    { zone_contains: { side: 'ours', zone: 'battlefield', card: 'Soldier Token' } },
+    { zone_not_contains: { side: 'ours', zone: 'hand', card: 'Riling Dawnbreaker' } },
+    { stack_empty: true },
+  ]
+
+  const result = historicalStackResult(checks)!
+  expect(
+    historicalStackResult([
+      ...checks,
+      { zone_not_contains: { side: 'ours', zone: 'hand', card: 'Plains', after: 3 } },
+    ]),
+  ).toBeNull()
+
+  expect(result(journal, 5, 8)).toBe(true)
+  expect(result(journal, 5, 6)).toBe(false)
+  expect(result(journal, 7, 8)).toBe(false)
+  const duplicate = { ...parent, instanceId: 102 }
+  const duplicatesBaseline = fullGameState(5, {
+    gameObjects: [parent, duplicate],
+    zones: [{ ...hand, objectInstanceIds: [100, 102] }, battlefield, stack],
+  })
+  const duplicatesCast = diffGameState(6, {
+    zones: [
+      { ...hand, objectInstanceIds: [102] },
+      { ...stack, objectInstanceIds: [100] },
+    ],
+  })
+  expect(
+    result(
+      { ...journal, batches: [{ messages: [duplicatesBaseline, duplicatesCast, resolve, draw] }] },
+      5,
+      8,
+    ),
+  ).toBe(false)
+  const drainsWithoutResult = diffGameState(7, { zones: [stack] })
+  const unrelatedCast = diffGameState(9, cast.gameStateMessage)
+  const unrelatedResolution = diffGameState(10, resolve.gameStateMessage)
+  expect(
+    result(
+      {
+        ...journal,
+        batches: [
+          {
+            messages: [
+              baseline,
+              cast,
+              drainsWithoutResult,
+              draw,
+              unrelatedCast,
+              unrelatedResolution,
+            ],
+          },
+        ],
+      },
+      5,
+      10,
+    ),
+  ).toBe(false)
+})
+
 test('priority conditions accept only declared player sides', () => {
   expect(acceptanceSide('ours', 'priority')).toBe('ours')
   expect(acceptanceSide('opponent', 'priority')).toBe('opponent')
@@ -181,6 +280,8 @@ test('detail-bearing annotation expectations require exact values', async () => 
 test('target selection echoes do not retire the target decision', () => {
   const targetEcho = {
     request: 12,
+    gameStateId: 10,
+    matchId: 'match',
     decision: '{"kind":"targets","gameStateId":10,"respId":12}',
     kind: 'targets',
     interaction: 7,
@@ -410,6 +511,8 @@ test('mana activation requires settled advancement without a rejection', () => {
     kind: 'actions',
     decision: 'main',
     request: 1,
+    gameStateId: 1,
+    matchId: 'match',
     stack: 0,
     errors: 0,
     terminal: false,

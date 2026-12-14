@@ -20,6 +20,7 @@ import {
   AutoPassOption,
   GameStage,
   GameStateType,
+  GREMessageType,
   MatchState,
   ZoneType,
   type GREToClientMessage,
@@ -1244,6 +1245,71 @@ test('a live prompt response keeps the request game state after a later GSM', as
   expect(response).toMatchObject({ gameStateId: 40, respId: 41 })
 })
 
+for (const encoding of [false, true]) {
+  test(`new priority retires a live optional request ${encoding ? 'during encoding' : 'without a response'}`, async () => {
+    const store = await freshStore()
+    const source = new FakeSource()
+    source.canSend = true
+    store.attachSource(source)
+    source.sink!.onBatch({
+      byteLength: 0,
+      messages: [
+        {
+          type: GREMessageType.OptionalActionMessage,
+          gameStateId: 40,
+          msgId: 41,
+          optionalActionMessage: {},
+        },
+      ],
+    })
+    const controls = choiceControls(store, 'optionalAction')
+    const pending = encoding ? controls.respond(true) : null
+    source.sink!.onBatch({
+      byteLength: 0,
+      messages: [availableActions(40, 42, [])],
+    })
+    expect(store.prompt?.kind).toBe('optionalAction')
+    expect(store.decisionHorizon?.respId).toBe(41)
+    const published: Array<{ prompt: string | null; request: number | undefined }> = []
+    const unsubscribe = store.subscribe(() => {
+      published.push({
+        prompt: store.prompt?.kind ?? null,
+        request: store.decisionHorizon?.respId,
+      })
+    })
+
+    source.sink!.onBatch({
+      byteLength: 0,
+      messages: [
+        diffGameState(42, {}),
+        availableActions(42, 44, [{ actionType: ActionType.Pass }]),
+      ],
+    })
+    unsubscribe()
+
+    expect(published).toEqual([{ prompt: null, request: 44 }])
+    expect(await pending).not.toBe(true)
+    expect(await controls.respond(true)).toBe(false)
+    expect(source.sent).toHaveLength(0)
+
+    source.sink!.onBatch({
+      byteLength: 0,
+      messages: [{ type: GREMessageType.IllegalRequest, gameStateId: 42 }],
+    })
+    expect(store.prompt).toBeNull()
+    expect(store.decisionHorizon?.respId).toBe(44)
+    await store.passPriority()
+    expect(source.sent).toHaveLength(1)
+    const wrapper = await decodeMessage('ClientToMatchServiceMessage', source.sent[0]!)
+    const response = await decodeMessage('ClientToGREMessage', expectBytes(wrapper['payload']))
+    expect(response).toMatchObject({
+      gameStateId: 42,
+      respId: 44,
+      performActionResp: { actions: [{ actionType: ActionType.Pass }] },
+    })
+  })
+}
+
 test('a live numeric request becomes a button-ready prompt and submits X', async () => {
   const store = await freshStore()
   const live = new FakeSource()
@@ -1383,7 +1449,7 @@ test('a game-over notice is not expired by whatever follows it', async () => {
 
   source.sink!.onBatch({
     byteLength: 0,
-    messages: [fullGameState(21, { zones: [], gameObjects: [] })],
+    messages: [fullGameState(21, { zones: [], gameObjects: [] }), actionsRequest(21)],
   })
 
   expect(store.prompt?.kind).toBe('gameOver')

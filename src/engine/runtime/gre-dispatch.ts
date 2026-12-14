@@ -427,6 +427,13 @@ export class GreDispatch {
     this.prompt = null
   }
 
+  /** The engine offered a new decision through the ordinary priority controls. */
+  retireForPriority(hasOfferedActions: boolean): void {
+    if (hasOfferedActions && this.prompt && this.prompt.kind !== 'gameOver') {
+      this.reset()
+    }
+  }
+
   /** Reset every pending-request + staged-selection field. Single source of truth
    *  for teardown so the reset paths (new game, game over) can't drift apart. */
   reset(): void {

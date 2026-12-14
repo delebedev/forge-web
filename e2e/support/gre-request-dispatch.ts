@@ -39,6 +39,7 @@ export async function clickControl(control: Locator): Promise<boolean> {
 export function requestDispatch(
   expected: ActionCompletionState,
   goalReached: () => Promise<boolean>,
+  { stackOnly = false } = {},
 ): ControlDispatch {
   return async (control) => {
     if (await goalReached()) {
@@ -48,11 +49,13 @@ export function requestDispatch(
       // Validation and activation share one browser task so locator waits cannot
       // submit a replacement decision after an asynchronous engine response.
       return await control.evaluate(
-        (element, before) => {
+        (element, { before, stackOnly }) => {
           const state = window.__greState?.()
           if (
             !state?.connected ||
             state.gameOver ||
+            state.matchId !== before.matchId ||
+            (stackOnly && state.stack.length === 0) ||
             state.presentationLagging ||
             state.prompt?.waiting ||
             !before.request ||
@@ -67,7 +70,7 @@ export function requestDispatch(
           ;(element as HTMLElement).click()
           return true
         },
-        expected,
+        { before: expected, stackOnly },
         { timeout: 100 },
       )
     } catch (error) {

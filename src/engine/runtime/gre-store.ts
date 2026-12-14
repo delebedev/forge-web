@@ -1065,6 +1065,7 @@ export class GreStore {
         break
       case GREMessageType.ActionsAvailableReq:
         this.state = applyActions(this.state, message)
+        this.dispatch.retireForPriority(this.state.actions.length > 0)
         this.submittingActionOwner = null
         this.requestMissingMeta()
         this.log(`ActionsAvailableReq actions=${this.state.actions.length}`)

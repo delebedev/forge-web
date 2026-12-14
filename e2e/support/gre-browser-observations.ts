@@ -23,7 +23,10 @@ export async function readBrowserJournal(page: Page): Promise<TranscriptBundle |
 }
 
 /** Decode native submissions from the current match's ordered browser journal. */
-export async function observeGreResponses(page: Page, field: 'distributionResp' | 'optionalResp') {
+export async function observeGreResponses(
+  page: Page,
+  field: 'distributionResp' | 'optionalResp' | 'performActionResp',
+) {
   const greType = await enumValue('ClientToMatchServiceMessageType', 'ClientToGremessage')
   const responses: Record<string, unknown>[] = []
   let lastSeq = -1
