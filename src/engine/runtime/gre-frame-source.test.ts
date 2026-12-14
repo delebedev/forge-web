@@ -1264,6 +1264,12 @@ for (const encoding of [false, true]) {
     })
     const controls = choiceControls(store, 'optionalAction')
     const pending = encoding ? controls.respond(true) : null
+    source.sink!.onBatch({
+      byteLength: 0,
+      messages: [availableActions(40, 42, [])],
+    })
+    expect(store.prompt?.kind).toBe('optionalAction')
+    expect(store.decisionHorizon?.respId).toBe(41)
     const published: Array<{ prompt: string | null; request: number | undefined }> = []
     const unsubscribe = store.subscribe(() => {
       published.push({

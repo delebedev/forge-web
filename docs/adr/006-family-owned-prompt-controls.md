@@ -31,8 +31,8 @@ It replaces the family and response envelope, invalidating old controls.
 Families provide continuation keys and automatic response details; the shared
 owner retains all waiting and transport authority.
 
-A new ordinary priority request supersedes the previous prompt, including an
-unanswered prompt or a response still encoding. The same arrival publishes the
+A new ordinary priority request with offered actions supersedes the previous
+prompt, including an unanswered prompt or a response still encoding. The same arrival publishes the
 retired prompt and the new priority together. Keep a live prompt through board
 and timer updates that carry no new request, since their state IDs can advance
 while the player still owes an answer. A terminal notice remains visible.

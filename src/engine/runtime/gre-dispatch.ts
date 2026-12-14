@@ -428,8 +428,8 @@ export class GreDispatch {
   }
 
   /** The engine offered a new decision through the ordinary priority controls. */
-  retireForPriority(): void {
-    if (this.prompt && this.prompt.kind !== 'gameOver') {
+  retireForPriority(hasOfferedActions: boolean): void {
+    if (hasOfferedActions && this.prompt && this.prompt.kind !== 'gameOver') {
       this.reset()
     }
   }
