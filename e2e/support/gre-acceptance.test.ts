@@ -159,6 +159,24 @@ test('a journal must contain all resolution facts on the same drained stack', ()
   expect(result(journal, 5, 8)).toBe(true)
   expect(result(journal, 5, 6)).toBe(false)
   expect(result(journal, 7, 8)).toBe(false)
+  const duplicate = { ...parent, instanceId: 102 }
+  const duplicatesBaseline = fullGameState(5, {
+    gameObjects: [parent, duplicate],
+    zones: [{ ...hand, objectInstanceIds: [100, 102] }, battlefield, stack],
+  })
+  const duplicatesCast = diffGameState(6, {
+    zones: [
+      { ...hand, objectInstanceIds: [102] },
+      { ...stack, objectInstanceIds: [100] },
+    ],
+  })
+  expect(
+    result(
+      { ...journal, batches: [{ messages: [duplicatesBaseline, duplicatesCast, resolve, draw] }] },
+      5,
+      8,
+    ),
+  ).toBe(false)
   const drainsWithoutResult = diffGameState(7, { zones: [stack] })
   const unrelatedCast = diffGameState(9, cast.gameStateMessage)
   const unrelatedResolution = diffGameState(10, resolve.gameStateMessage)
