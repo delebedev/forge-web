@@ -16,6 +16,7 @@ declare const styles: {
   readonly "frame": string
   readonly "handCard": string
   readonly "keywordMarks": string
+  readonly "loyaltyUses": string
   readonly "mini": string
   readonly "motionCast": string
   readonly "motionCounter": string

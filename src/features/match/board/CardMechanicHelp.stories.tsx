@@ -3,6 +3,7 @@ import { expect, userEvent, within } from 'storybook/test'
 import { useState } from 'react'
 import type { CardView, MechanicHelp } from '@engine/state/gre-view-types'
 import { Card } from '../../../shared/cards/Card'
+import { CardPreview } from './CardPreview'
 import { CardMechanicHelp } from './CardMechanicHelp'
 
 const bitingPalmNinja: CardView = {
@@ -233,5 +234,43 @@ export const Panel: Story = {
           'Does mechanic help stay readable beside the inspected card? Density selects one mechanic, several mechanics, or a scrollable stress case.',
       },
     },
+  },
+}
+
+export const Loyalty: Story = {
+  parameters: { controls: { disable: true } },
+  render: () => {
+    const walker: CardView = {
+      instanceId: 9,
+      grpId: 9,
+      name: 'Jace Beleren',
+      typeLine: 'Legendary Planeswalker — Jace',
+      manaCost: '{1}{U}{U}',
+      powerToughness: '',
+      imageUrl: '',
+      controllerSeatId: 1,
+      tapped: false,
+      attacking: false,
+      playableLand: false,
+      playableSpell: false,
+      playableActivation: true,
+      loyaltyActivationsRemaining: 2,
+      counters: [{ type: 7, count: 3, name: 'Loyalty' }],
+    }
+    return (
+      <div style={{ display: 'grid', placeItems: 'center', height: '100vh', paddingLeft: 480 }}>
+        <Card card={walker} variant="board" />
+        <CardPreview card={walker} />
+      </div>
+    )
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByText('2 activations left this turn.')).toBeVisible()
+    const label = canvas.getByText('2 uses left').getBoundingClientRect()
+    const activate = canvas.getByText('Activate').parentElement!.getBoundingClientRect()
+    const counter = canvas.getByRole('img', { name: '3 Loyalty counters' }).getBoundingClientRect()
+    await expect(label.right).toBeLessThanOrEqual(activate.left)
+    await expect(label.bottom).toBeLessThanOrEqual(counter.top)
   },
 }

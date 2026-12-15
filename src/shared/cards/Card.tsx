@@ -76,8 +76,10 @@ export function Card({
   const pointerDown = (event: React.PointerEvent) => onPointerDown?.(card, event)
 
   const isTile = TILE_VARIANTS.has(variant)
+  const showActivation = actionChrome && variant === 'board' && card.playableActivation
   const actionTypes = actions?.map((action) => action.actionType)
   const playable = cardIsPlayable(card, actionTypes)
+  const loyaltyUses = card.faceDown || card.phasedOut ? undefined : card.loyaltyActivationsRemaining
 
   const classes = cx(
     styles.card,
@@ -254,7 +256,12 @@ export function Card({
           {card.playableActivation && <span>Activate</span>}
         </span>
       )}
-      {actionChrome && variant === 'board' && card.playableActivation && (
+      {isTile && loyaltyUses != null && (
+        <span className={cx(styles.counterBadge, styles.loyaltyUses)}>
+          {loyaltyUses} {loyaltyUses === 1 ? 'use' : 'uses'} left
+        </span>
+      )}
+      {showActivation && (
         <span className={styles.activateBadge}>
           <i className="ms ms-ability-activated" aria-hidden="true" />
           <span className={styles.mutedBadges}>Activate</span>
@@ -286,6 +293,10 @@ export function Card({
         .join(' ') || undefined,
     'data-tapped': card.tapped,
     'aria-label': card.phasedOut ? `${displayName}, Phased out` : (ariaLabel ?? displayName),
+    'aria-description':
+      isTile && loyaltyUses != null
+        ? `${loyaltyUses} loyalty ${loyaltyUses === 1 ? 'activation' : 'activations'} left this turn`
+        : undefined,
     'aria-disabled': card.phasedOut || undefined,
     'aria-pressed': selectable ? selected : undefined,
     onFocus: hoverIn,

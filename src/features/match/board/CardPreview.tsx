@@ -19,6 +19,32 @@ type InspectionModel = {
   mechanicHelp: MechanicHelp[]
 }
 
+function activationHelp(card: CardView): MechanicHelp[] {
+  if (card.phasedOut || card.faceDown) {
+    return []
+  }
+  const rows: MechanicHelp[] = []
+  const count = card.loyaltyActivationsRemaining
+  if (count != null) {
+    rows.push({
+      keyword: 'Loyalty',
+      title: 'Loyalty abilities',
+      description: `${count} ${count === 1 ? 'activation' : 'activations'} left this turn.`,
+    })
+  }
+  for (const { text, usesRemaining } of card.limitedAbilities ?? []) {
+    rows.push({
+      keyword: 'Activated ability',
+      title:
+        usesRemaining === 0
+          ? 'Already used'
+          : `${usesRemaining} ${usesRemaining === 1 ? 'use' : 'uses'} left`,
+      description: text,
+    })
+  }
+  return rows
+}
+
 /** A face-down card's printed face is inspectable only when the projection supplies it. */
 function inspectionModel(card: CardView, replay: boolean): InspectionModel {
   const hiddenFace = card.faceDown === true ? card.hiddenFace : undefined
@@ -28,7 +54,7 @@ function inspectionModel(card: CardView, replay: boolean): InspectionModel {
       shown: card,
       name: concealed ? 'Face-down card' : card.name,
       body: cardBodyFromView(card),
-      mechanicHelp: concealed ? [] : (card.mechanicHelp ?? []),
+      mechanicHelp: concealed ? [] : [...activationHelp(card), ...(card.mechanicHelp ?? [])],
     }
   }
   const body = cardBodyFromView(hiddenFace)

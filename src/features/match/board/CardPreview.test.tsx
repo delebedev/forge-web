@@ -131,3 +131,30 @@ test('the preview names the damage marked on a creature, and nothing without it'
     '<span>2 damage marked</span>',
   )
 })
+
+test('inspection explains a turn allowance separately from an already used ability', () => {
+  const card: CardView = {
+    instanceId: 1,
+    grpId: 2,
+    name: 'Walker',
+    typeLine: 'Planeswalker',
+    manaCost: '',
+    powerToughness: '',
+    imageUrl: '',
+    controllerSeatId: 1,
+    tapped: false,
+    attacking: false,
+    playableLand: false,
+    playableSpell: false,
+    playableActivation: false,
+    loyaltyActivationsRemaining: 2,
+    limitedAbilities: [{ text: 'Add two mana.', usesRemaining: 0 }],
+  }
+  const html = renderToStaticMarkup(<CardPreview card={card} />)
+  expect(html).toContain('2 activations left this turn.')
+  expect(html).toContain('Already used')
+  expect(html).toContain('Add two mana.')
+  const hidden = renderToStaticMarkup(<CardPreview card={{ ...card, faceDown: true }} />)
+  expect(hidden).not.toContain('Add two mana.')
+  expect(hidden).not.toContain('activations left')
+})

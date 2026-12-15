@@ -190,6 +190,15 @@
   line-height: 1;
   box-shadow: none;
 }
+.loyaltyUses {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  z-index: 3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tile:has(.activateBadge) .loyaltyUses { right: 31px; }
 .roomDoors {
   position: absolute;
   inset: auto 4px 4px;

@@ -12,7 +12,6 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { CardView } from '@engine/state/gre-view-types'
 import { greNormalizer } from '@engine/replay/gre-enum-names'
 import { GreStore } from '@engine/runtime/gre-store'
 import { humanDwellPolicy } from '@engine/state/presentation-policy'
@@ -28,11 +27,7 @@ import {
 import { createExternalStore } from '@shared/react/create-external-store'
 import { cx } from '@shared/react/cx'
 import { Board } from '@features/match/board/variants/classic/Board'
-import {
-  currentZoneViewer,
-  currentHandHoveredCard,
-  type ZoneViewerState,
-} from '@features/match/board/types'
+import { useCardInspection } from '@features/match/board/use-card-inspection'
 import { READ_ONLY_INTERACTIONS } from '@features/match/board/read-only-interactions'
 import { buildReplayTimeline, nextStackRun, type ReplayTimeline } from './replay-timeline'
 import type { CuratedReplay } from './curated-replays'
@@ -81,22 +76,8 @@ export function ReplayView({
   const [started, setStarted] = useState(false)
   const [misses, setMisses] = useState(0)
   const [idle, setIdle] = useState(false)
-  const [hoveredCard, setHoveredCard] = useState<CardView | null>(null)
-  const [zoneViewer, setZoneViewer] = useState<ZoneViewerState>(null)
-  const priorKnownHandIds = useRef<Set<number>>(new Set())
-  const visibleZoneViewer = currentZoneViewer(zoneViewer, board)
-  const visibleHoveredCard = zoneViewer
-    ? (visibleZoneViewer?.cards.find((card) => card.instanceId === hoveredCard?.instanceId) ?? null)
-    : currentHandHoveredCard(hoveredCard, priorKnownHandIds.current, board)
-  useEffect(() => {
-    if (hoveredCard !== visibleHoveredCard) {
-      setHoveredCard(visibleHoveredCard)
-    }
-    if (zoneViewer && !visibleZoneViewer) {
-      setZoneViewer(null)
-    }
-    priorKnownHandIds.current = new Set(board.opponentHand.map((card) => card.instanceId))
-  }, [board.opponentHand, hoveredCard, visibleHoveredCard, visibleZoneViewer, zoneViewer])
+  const { setZoneViewer, visibleZoneViewer, visibleHoveredCard, setHoveredCard } =
+    useCardInspection(board)
 
   const load = useCallback(
     async (raw: unknown) => {
@@ -153,7 +134,7 @@ export function ReplayView({
         setError(cause instanceof Error ? cause.message : 'Could not read that transcript')
       }
     },
-    [store, curated],
+    [store, curated, setHoveredCard, setZoneViewer],
   )
 
   useEffect(() => {

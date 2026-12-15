@@ -74,3 +74,21 @@ test('a Class shows its reached level on the board alongside counters', () => {
   expect(render(3)).not.toContain('Level 2')
   expect(render(3)).toContain('data-counter-count="1"')
 })
+
+test('a loyalty allowance does not imply that the planeswalker is currently playable', () => {
+  const card = {
+    ...concealed,
+    faceDown: false,
+    typeLine: 'Planeswalker',
+    loyaltyActivationsRemaining: 1,
+  }
+  const html = renderToStaticMarkup(<Card card={card} variant="opponent" />)
+  expect(html).toContain('1 use left')
+  expect(html).toContain('aria-description="1 loyalty activation left this turn"')
+  expect(renderToStaticMarkup(<Card card={{ ...card, faceDown: true }} />)).not.toContain(
+    'use left',
+  )
+  expect(renderToStaticMarkup(<Card card={{ ...card, phasedOut: true }} />)).not.toContain(
+    'use left',
+  )
+})

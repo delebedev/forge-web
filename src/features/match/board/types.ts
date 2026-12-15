@@ -61,9 +61,10 @@ export function libraryViewerIdentityChanged(
   )
 }
 
-export function currentHandHoveredCard(
+/** Refresh inspection across permanent updates and known-hand changes, even without a new hover. */
+export function currentHoveredCard(
   hovered: CardView | null,
-  priorKnownHandIds: ReadonlySet<number>,
+  priorTrackedIds: ReadonlySet<number>,
   board: Pick<
     BoardSnapshot,
     | 'opponentHand'
@@ -80,7 +81,7 @@ export function currentHandHoveredCard(
     | 'opponentLibraryTop'
   >,
 ): CardView | null {
-  if (!hovered || !priorKnownHandIds.has(hovered.instanceId)) {
+  if (!hovered || !priorTrackedIds.has(hovered.instanceId)) {
     return hovered
   }
   const visibleCards = [

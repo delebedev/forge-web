@@ -3,7 +3,13 @@ import { GRANTED_KEYWORDS, lostKeywords, reconcileEffectiveKeywords } from './ef
 import { annotationDetail, annotationDetailInts, annotationHasType } from './gre-records'
 import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 import type { GameObject } from './gre-tables'
-import type { CardCounter, CardMeta, CardView, MechanicHelp } from './gre-view-types'
+import {
+  abilityCard,
+  type CardCounter,
+  type CardMeta,
+  type CardView,
+  type MechanicHelp,
+} from './gre-view-types'
 
 /** Current persistent rows describe totals and relationships, never event deltas. */
 export function permanentState(
@@ -31,6 +37,8 @@ export function permanentState(
   const counters = counterTotals(persistent)
   const keywords = new Map<number, Set<string>>()
   const classLevels = new Map<number, number>()
+  const loyaltyUses = new Map<number, number>()
+  const abilityUses = new Map<number, { grpId: number; usesRemaining: number }[]>()
   const solved = new Set<number>()
   const unlockedRoomDoors = new Map<number, Set<number>>()
   for (const annotation of persistent) {
@@ -52,6 +60,24 @@ export function permanentState(
           const doors = unlockedRoomDoors.get(id) ?? new Set<number>()
           doors.add(doorIndex)
           unlockedRoomDoors.set(id, doors)
+        }
+      }
+    }
+    const source = annotation.affectorId
+    if (source && affected.length === 1 && affected[0] === source) {
+      if (annotationHasType(annotation, AnnotationType.LoyaltyActivationsRemaining)) {
+        const count = annotationDetail(annotation, 'ActivationsRemaining')?.valueInt32?.[0]
+        if (count != null && count > 0) {
+          loyaltyUses.set(source, count)
+        }
+      }
+      if (annotationHasType(annotation, AnnotationType.AbilityExhausted)) {
+        const grpId = annotationDetail(annotation, 'AbilityGrpId')?.valueInt32?.[0]
+        const usesRemaining = annotationDetail(annotation, 'UsesRemaining')?.valueInt32?.[0]
+        if (grpId && usesRemaining != null && usesRemaining >= 0) {
+          const rows = abilityUses.get(source) ?? []
+          rows.push({ grpId, usesRemaining })
+          abilityUses.set(source, rows)
         }
       }
     }
@@ -89,6 +115,12 @@ export function permanentState(
             .flatMap((name) => keywordHelp.get(name) ?? []),
         ],
         classLevel: classLevels.get(card.instanceId),
+        loyaltyActivationsRemaining: loyaltyUses.get(card.instanceId),
+        limitedAbilities: abilityUses.get(card.instanceId)?.flatMap(({ grpId, usesRemaining }) => {
+          const owner = abilityCard(grpId, cardMeta.get(card.grpId), cardMeta)
+          const text = owner?.abilities?.[grpId]?.text.trim()
+          return text ? [{ text, usesRemaining }] : []
+        }),
         solved: solved.has(card.instanceId),
         roomDoors: card.roomDoors?.map((door, index) => ({
           ...door,

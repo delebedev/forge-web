@@ -13,7 +13,7 @@ import { launchFailure, type LaunchError } from './launch-failure'
 import { greStore } from '@engine/runtime/gre-store'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
 import type { GreStartConfig } from '@engine/runtime/start'
-import type { CardView } from '@engine/state/gre-view-types'
+import { useCardInspection } from './board/use-card-inspection'
 import { authStore } from '@shared/auth/auth'
 import { prepareBugReport, trackBugReportOpen } from '@shared/feedback'
 import { cx } from '@shared/react/cx'
@@ -21,14 +21,7 @@ import { useBoardSounds } from './board/use-board-sounds'
 import { useBoardInteractions } from './board/board-interactions'
 import { Board } from './board/variants/classic/Board'
 import { usePrioritySnapshot } from './priority-runtime'
-import {
-  currentZoneViewer,
-  currentHandHoveredCard,
-  libraryViewerIdentityChanged,
-  zoneLibraryTop,
-  type ZoneViewerState,
-  type ZoneViewerSource,
-} from './board/types'
+import { libraryViewerIdentityChanged, zoneLibraryTop, type ZoneViewerSource } from './board/types'
 import styles from './GrePlay.module.css'
 import { BrowserStoppedPanel } from './BrowserStoppedPanel'
 
@@ -110,9 +103,8 @@ export function GrePlay({
 
   const [seat1Deck, setSeat1Deck] = useState('60 Plains')
   const [seat2Deck, setSeat2Deck] = useState('60 Plains')
-  const [zoneViewer, setZoneViewer] = useState<ZoneViewerState>(null)
-  const [hoveredCard, setHoveredCard] = useState<CardView | null>(null)
-  const priorKnownHandIds = useRef<Set<number>>(new Set())
+  const { zoneViewer, setZoneViewer, visibleZoneViewer, visibleHoveredCard, setHoveredCard } =
+    useCardInspection(board)
   const [launchError, setLaunchError] = useState<LaunchError | null>(null)
   // A browser that cannot run the engine never starts one, also when a stopped match restarts;
   // the panel below says why.
@@ -259,19 +251,6 @@ export function GrePlay({
   // Holds the latest values the two mount-only listener effects below need, so
   // registering them doesn't churn on every GRE message (they arrive at a high
   // rate once a match is live).
-  const visibleZoneViewer = currentZoneViewer(zoneViewer, board)
-  const visibleHoveredCard = zoneViewer
-    ? (visibleZoneViewer?.cards.find((card) => card.instanceId === hoveredCard?.instanceId) ?? null)
-    : currentHandHoveredCard(hoveredCard, priorKnownHandIds.current, board)
-  useEffect(() => {
-    if (hoveredCard !== visibleHoveredCard) {
-      setHoveredCard(visibleHoveredCard)
-    }
-    if (zoneViewer && !visibleZoneViewer) {
-      setZoneViewer(null)
-    }
-    priorKnownHandIds.current = new Set(board.opponentHand.map((card) => card.instanceId))
-  }, [board.opponentHand, hoveredCard, visibleHoveredCard, visibleZoneViewer, zoneViewer])
   const latest = useRef({
     autoStart,
     initialConfig,
@@ -328,7 +307,7 @@ export function GrePlay({
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [])
+  }, [setHoveredCard, setZoneViewer])
 
   const promptBinding = inputEnabled ? greStore.bindPrompt(board.prompt) : null
   const boardInteractions = useBoardInteractions(
@@ -378,7 +357,7 @@ export function GrePlay({
     const top = zoneLibraryTop(zoneViewer.source, tops)
     setHoveredCard(null)
     setZoneViewer(top ? { ...zoneViewer, libraryInstanceId: top.instanceId } : null)
-  }, [libraryTop, opponentLibraryTop, zoneViewer])
+  }, [libraryTop, opponentLibraryTop, zoneViewer, setHoveredCard, setZoneViewer])
 
   const Container = spectator ? 'div' : 'main'
   return (

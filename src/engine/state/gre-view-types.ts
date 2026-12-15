@@ -89,6 +89,9 @@ export type CardView = {
   keywords?: string[]
   grantedKeywords?: string[]
   classLevel?: number
+  /** A turn allowance, independent of loyalty counters and legal actions at this priority. */
+  loyaltyActivationsRemaining?: number
+  limitedAbilities?: { text: string; usesRemaining: number }[]
   solved?: boolean
   mechanicHelp?: MechanicHelp[]
   /** Ordered faces for a Room card. The first face is its left door. */

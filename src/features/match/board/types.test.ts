@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import type { CardView } from '@engine/state/gre-view-types'
 import {
   currentZoneViewer,
-  currentHandHoveredCard,
+  currentHoveredCard,
   libraryViewerIdentityChanged,
   zoneLibraryTop,
   type ZoneViewerState,
@@ -137,23 +137,34 @@ test('known-hand hover uses current metadata and disappears after withdrawal or 
   const old = card(10, 'Old face')
   const current = card(10, 'Current face')
   const prior = new Set([10])
-  expect(currentHandHoveredCard(old, prior, hoverBoard([current]))).toBe(current)
-  expect(currentHandHoveredCard(old, prior, hoverBoard())).toBeNull()
-  expect(currentHandHoveredCard(old, prior, hoverBoard([card(11, 'Other face')]))).toBeNull()
-  expect(currentHandHoveredCard(card(20, 'Battlefield'), prior, hoverBoard())?.instanceId).toBe(20)
+  expect(currentHoveredCard(old, prior, hoverBoard([current]))).toBe(current)
+  expect(currentHoveredCard(old, prior, hoverBoard())).toBeNull()
+  expect(currentHoveredCard(old, prior, hoverBoard([card(11, 'Other face')]))).toBeNull()
+  expect(currentHoveredCard(card(20, 'Battlefield'), prior, hoverBoard())?.instanceId).toBe(20)
 })
 
 test('known-hand hover survives a transfer to a currently visible public zone', () => {
   const old = card(10, 'Hand face')
   const current = card(10, 'Public face')
   const prior = new Set([10])
-  expect(currentHandHoveredCard(old, prior, hoverBoard([], [current]))).toBe(current)
-  expect(currentHandHoveredCard(current, prior, hoverBoard([], [current]))).toBe(current)
+  expect(currentHoveredCard(old, prior, hoverBoard([], [current]))).toBe(current)
+  expect(currentHoveredCard(current, prior, hoverBoard([], [current]))).toBe(current)
   expect(
-    currentHandHoveredCard(old, prior, {
+    currentHoveredCard(old, prior, {
       ...hoverBoard(),
       stack: [{ ...card(20, 'Ability'), sourceCard: current }],
     }),
   ).toBe(current)
-  expect(currentHandHoveredCard(old, prior, hoverBoard())).toBeNull()
+  expect(currentHoveredCard(old, prior, hoverBoard())).toBeNull()
+})
+
+test('an unchanged hover follows a spent activation, its reset and departure', () => {
+  const hovered = { ...card(22, 'Walker'), loyaltyActivationsRemaining: 1 }
+  const prior = new Set([22])
+  const spent = card(22, 'Walker')
+  const first = { ...hoverBoard(), battlefield: [spent] }
+  expect(currentHoveredCard(hovered, prior, first)).toBe(spent)
+  const next = { ...hoverBoard(), battlefield: [hovered] }
+  expect(currentHoveredCard(spent, prior, next)).toBe(hovered)
+  expect(currentHoveredCard(hovered, prior, hoverBoard())).toBeNull()
 })

@@ -379,3 +379,58 @@ test('the hidden face of an own face-down permanent carries its counters and gra
     ],
   })
 })
+
+test('loyalty allowance retires and returns independently of counters and priority', () => {
+  const allowance: AnnotationInfo = {
+    id: 18,
+    type: [97],
+    affectorId: 101,
+    affectedIds: [101],
+    details: [{ key: 'ActivationsRemaining', valueInt32: [2] }],
+  }
+  const first = applyGsm(initial(), { persistentAnnotations: [allowance] })
+  const board = project(first)
+  expect(board.battlefield[0]).toMatchObject({
+    loyaltyActivationsRemaining: 2,
+    playableActivation: false,
+  })
+  expect(board.opponentBattlefield[0]?.loyaltyActivationsRemaining).toBeUndefined()
+  const used = applyGsm(first, { diffDeletedPersistentAnnotationIds: [18] })
+  expect(project(used).battlefield[0]?.loyaltyActivationsRemaining).toBeUndefined()
+  const next = applyGsm(used, {
+    persistentAnnotations: [{ ...allowance, id: 22, affectorId: 102, affectedIds: [102] }],
+  })
+  expect(project(next).opponentBattlefield[0]?.loyaltyActivationsRemaining).toBe(2)
+  const wrong = applyGsm(used, {
+    persistentAnnotations: [{ ...allowance, id: 23, affectorId: 102 }],
+  })
+  expect(project(wrong).battlefield[0]?.loyaltyActivationsRemaining).toBeUndefined()
+})
+
+test('a spent ability identifies just its own text and can retire while its source stays', () => {
+  const meta = new Map([
+    [
+      101,
+      { grpId: 101, abilities: { 55: { text: 'Draw a card.' }, 56: { text: 'Gain 1 life.' } } },
+    ],
+  ])
+  const row: AnnotationInfo = {
+    id: 30,
+    type: [82],
+    affectorId: 101,
+    affectedIds: [101],
+    details: [
+      { key: 'AbilityGrpId', valueInt32: [56] },
+      { key: 'UsesRemaining', valueInt32: [0] },
+      { key: 'UniqueAbilityId', valueInt32: [51] },
+    ],
+  }
+  const used = applyGsm(initial(), { persistentAnnotations: [row] })
+  const card = buildBoardProjection(used, meta, false).battlefield[0]
+  expect(card?.limitedAbilities).toEqual([{ text: 'Gain 1 life.', usesRemaining: 0 }])
+  expect(project(used).battlefield[0]?.limitedAbilities).toEqual([])
+  const retired = applyGsm(used, { diffDeletedPersistentAnnotationIds: [30] })
+  expect(
+    buildBoardProjection(retired, meta, false).battlefield[0]?.limitedAbilities,
+  ).toBeUndefined()
+})
