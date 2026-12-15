@@ -29,6 +29,7 @@ const SCHEMA: Record<'web' | 'paths', Record<string, [Kind, Value]>> = {
     replay_max_bytes: ['long', 512 * 1024 * 1024],
     replay_max_match_bytes: ['long', 32 * 1024 * 1024],
     browser_errors_dsn: ['string', ''],
+    friends_preview_origin: ['string', ''],
   },
   paths: {
     state: ['string', ''],
@@ -60,6 +61,7 @@ export interface WebSettings {
   replayMaxBytes: number
   replayMaxMatchBytes: number
   browserErrorsDsn: string
+  friendsPreviewOrigin: string
 }
 
 export interface ServerConfig {
@@ -142,6 +144,13 @@ function validate(web: WebSettings, artifacts: string): void {
     require(parseDsn(web.browserErrorsDsn.trim()) !==
       null, 'web.browser_errors_dsn must be a DSN like https://<key>@<host>/<project>')
   }
+  if (web.friendsPreviewOrigin !== '') {
+    const origin = URL.parse(web.friendsPreviewOrigin)
+    require(origin !== null &&
+      (origin.protocol === 'http:' || origin.protocol === 'https:') &&
+      origin.origin ===
+        web.friendsPreviewOrigin, 'web.friends_preview_origin must be an HTTP(S) origin with no path')
+  }
   require(web.authSecret.trim() !== '', 'web.auth_secret is required (set LEYLINE_WEB_AUTH_SECRET)')
   require(web.authSecret !== DEV_WEB_AUTH_SECRET, 'web.auth_secret must not use the dev default')
   require(web.authSecret.length >= 32, 'web.auth_secret must be at least 32 characters')
@@ -200,6 +209,7 @@ export function resolveServerConfig(
     replayMaxBytes: get('web.replay_max_bytes'),
     replayMaxMatchBytes: get('web.replay_max_match_bytes'),
     browserErrorsDsn: get('web.browser_errors_dsn'),
+    friendsPreviewOrigin: get('web.friends_preview_origin'),
   }
   const state = get<string>('paths.state')
   const artifacts = get<string>('paths.artifacts')

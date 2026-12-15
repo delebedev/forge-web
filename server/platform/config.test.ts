@@ -19,6 +19,7 @@ describe('resolveServerConfig', () => {
     expect(config.web.port).toBe(8080)
     expect(config.web.host).toBe('127.0.0.1')
     expect(config.web.rateLimit).toBe(5)
+    expect(config.web.friendsPreviewOrigin).toBe('')
     expect(config.web.rateLimitEnabled).toBe(true)
     expect(config.stateDir).toBe(join(base, 'default-state'))
     expect(config.artifactsRoot).toBe(join(base, 'logs'))
@@ -106,6 +107,19 @@ describe('resolveServerConfig', () => {
     expect(() => resolve(root(), { LEYLINE_WEB_RATE_LIMIT_ENABLED: 'yes' })).toThrow(
       'LEYLINE_WEB_RATE_LIMIT_ENABLED',
     )
+  })
+
+  test('Friends preview requires an exact HTTP(S) origin', () => {
+    const base = root()
+    const origin = 'https://preview.example.test:9001'
+    expect(
+      resolve(base, { LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN: origin }).web.friendsPreviewOrigin,
+    ).toBe(origin)
+    for (const invalid of [origin + '/invite', origin + '?mode=1', 'file:///tmp/preview']) {
+      expect(() => resolve(base, { LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN: invalid })).toThrow(
+        'web.friends_preview_origin',
+      )
+    }
   })
 
   test('auth secret and fixed code rules are enforced', () => {

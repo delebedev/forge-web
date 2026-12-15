@@ -28,7 +28,10 @@ export function testAuth(options: Partial<WebAuthOptions> = {}) {
 }
 
 /** A product server on a free port over a fresh database. */
-export function testServer(overrides: Partial<WebServices> = {}) {
+export function testServer(
+  overrides: Partial<WebServices> = {},
+  options: { friendsPreviewOrigin?: string } = {},
+) {
   const db = overrides.db ?? testDatabase()
   const services: WebServices = {
     db,
@@ -47,6 +50,7 @@ export function testServer(overrides: Partial<WebServices> = {}) {
     port: 0,
     release: 'abcdef1',
     trustProxyHeaders: false,
+    ...options,
   })
   const base = `http://127.0.0.1:${server.port}`
   const request = (path: string, init?: RequestInit) =>

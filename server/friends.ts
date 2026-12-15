@@ -1,0 +1,315 @@
+import type { Server, ServerWebSocket, WebSocketHandler } from 'bun'
+import { sessionPlayer } from './auth/routes.ts'
+import { isGuestEmail, type WebAuth } from './auth/web-auth.ts'
+import type { FriendRelayEvent, FriendRoom } from './contract/wire-schemas.ts'
+import { empty, json, type Routes } from './platform/http.ts'
+import { InMemoryRateLimiter } from './platform/rate-limit.ts'
+
+const INVITE_MS = 30 * 60_000
+const IDLE_MS = 10 * 60_000
+const PING_MS = 30_000
+const MAX_ROOMS = 64
+const MAX_FRAME_BYTES = 1024 * 1024
+const SOCKET_PREFIX = '/api/friends/socket/'
+
+type Role = 'host' | 'guest'
+type Socket = ServerWebSocket<FriendSocketData>
+
+interface Room {
+  code: string
+  hostId: string
+  guestId: string | null
+  host: Socket | null
+  guest: Socket | null
+  expiresAt: number
+  lastTraffic: number
+  guestLeftAt: number | null
+}
+
+export interface FriendSocketData {
+  room: Room
+  role: Role
+  playerId: string
+  lastPong: number
+  budgetStart: number
+  messages: number
+  bytes: number
+}
+
+const NO_STORE = { 'Cache-Control': 'no-store' }
+
+function control(socket: Socket, event: FriendRelayEvent) {
+  socket.sendText(JSON.stringify(event))
+}
+
+export class FriendRelay {
+  private readonly rooms = new Map<string, Room>()
+  private readonly limiter = new InMemoryRateLimiter()
+  private timer: ReturnType<typeof setInterval> | undefined
+
+  private readonly auth: WebAuth
+  private readonly origin: string
+  private readonly originHost: string
+
+  constructor(auth: WebAuth, origin: string) {
+    this.auth = auth
+    this.origin = origin
+    this.originHost = new URL(origin).host
+  }
+
+  routes(): Routes {
+    return {
+      '/api/friends/status': {
+        GET: ({ req, url }) => {
+          const origin = req.headers.get('Origin')
+          const allowed = origin === null ? url.host === this.originHost : origin === this.origin
+          return allowed ? json({ enabled: true }, 200, NO_STORE) : empty(404, NO_STORE)
+        },
+      },
+      '/api/friends/rooms': {
+        POST: ({ req, ip }) => {
+          if (req.headers.get('Origin') !== this.origin) {
+            return empty(403, NO_STORE)
+          }
+          const playerId = this.account(req)
+          if (playerId === null) {
+            return empty(401, NO_STORE)
+          }
+          if (
+            !this.limiter.check(
+              { key: `create:account:${playerId}`, limit: 5, windowMs: 60_000 },
+              { key: `create:ip:${ip}`, limit: 30, windowMs: 60_000 },
+            )
+          ) {
+            return empty(429, NO_STORE)
+          }
+          const now = Date.now()
+          for (const room of this.rooms.values()) {
+            this.expire(room, now)
+            if (room.hostId !== playerId || !this.rooms.has(room.code)) {
+              continue
+            }
+            if (room.host !== null) {
+              return empty(409, NO_STORE)
+            }
+            this.end(room)
+          }
+          if (this.rooms.size >= MAX_ROOMS) {
+            return empty(503, NO_STORE)
+          }
+          const code = crypto.randomUUID().replaceAll('-', '')
+          const expiresAt = now + INVITE_MS
+          this.rooms.set(code, {
+            code,
+            hostId: playerId,
+            guestId: null,
+            host: null,
+            guest: null,
+            expiresAt,
+            lastTraffic: now,
+            guestLeftAt: null,
+          })
+          this.timer ??= setInterval(() => this.tick(), PING_MS).unref()
+          const invite: FriendRoom = { code, expiresAt }
+          return json(invite, 201, NO_STORE)
+        },
+      },
+    }
+  }
+
+  matches(url: URL): boolean {
+    return url.pathname.startsWith(SOCKET_PREFIX)
+  }
+
+  upgrade(req: Request, url: URL, server: Server<FriendSocketData>): Response | undefined {
+    if (req.method !== 'GET' || req.headers.get('Origin') !== this.origin) {
+      return empty(404, NO_STORE)
+    }
+    const playerId = this.account(req)
+    const ip = server.requestIP(req)?.address ?? ''
+    if (
+      playerId === null ||
+      !this.limiter.check(
+        { key: `socket:account:${playerId}`, limit: 30, windowMs: 60_000 },
+        { key: `socket:ip:${ip}`, limit: 300, windowMs: 60_000 },
+      )
+    ) {
+      return empty(404, NO_STORE)
+    }
+    const code = url.pathname.slice(SOCKET_PREFIX.length)
+    const room = this.rooms.get(code)
+    const now = Date.now()
+    if (room !== undefined) {
+      const role = this.availableRole(room, playerId, now)
+      if (
+        role !== null &&
+        server.upgrade(req, {
+          headers: NO_STORE,
+          data: { room, role, playerId, lastPong: now, budgetStart: now, messages: 0, bytes: 0 },
+        })
+      ) {
+        return undefined
+      }
+    }
+    return empty(404, NO_STORE)
+  }
+
+  readonly websocket: WebSocketHandler<FriendSocketData> = {
+    maxPayloadLength: MAX_FRAME_BYTES,
+    backpressureLimit: 2 * MAX_FRAME_BYTES,
+    closeOnBackpressureLimit: true,
+    idleTimeout: 90,
+    sendPings: false,
+    open: (socket) => {
+      const { room, role, playerId } = socket.data
+      const now = Date.now()
+      if (this.availableRole(room, playerId, now) !== role) {
+        socket.close(4002, 'Room unavailable')
+        return
+      }
+      room[role] = socket
+      control(socket, { type: 'ready', role })
+      if (role === 'guest' && room.host !== null) {
+        room.guestId = playerId
+        room.guestLeftAt = null
+        room.lastTraffic = now
+        control(socket, { type: 'peer-joined' })
+        control(room.host, { type: 'peer-joined' })
+      }
+    },
+    message: (socket, bytes) => {
+      const { room, role } = socket.data
+      if (room[role] !== socket) {
+        return
+      }
+      if (typeof bytes === 'string') {
+        socket.close(1003, 'Binary messages only')
+        return
+      }
+      const now = Date.now()
+      if (!this.acceptFrame(socket.data, bytes.byteLength, now)) {
+        socket.close(1008, 'Frame rate exceeded')
+        return
+      }
+      this.expire(room, now)
+      const peer = role === 'host' ? room.guest : room.host
+      if (peer !== null && peer.readyState === WebSocket.OPEN) {
+        room.lastTraffic = now
+        if (peer.sendBinary(bytes) === 0 && bytes.byteLength > 0) {
+          peer.close(1013, 'Relay backpressure')
+        }
+      }
+    },
+    pong: (socket) => {
+      socket.data.lastPong = Date.now()
+    },
+    close: (socket) => {
+      const { room, role } = socket.data
+      if (room[role] !== socket) {
+        return
+      }
+      room[role] = null
+      if (role === 'host') {
+        this.end(room, 4001, 'Host left')
+      } else {
+        room.guestLeftAt = Date.now()
+        if (room.host !== null) {
+          control(room.host, { type: 'peer-left' })
+        }
+      }
+    },
+  }
+
+  private account(req: Request): string | null {
+    const player = sessionPlayer(this.auth, req)
+    return player && !isGuestEmail(player.email) ? player.playerId : null
+  }
+
+  private availableRole(room: Room, playerId: string, now: number): Role | null {
+    if (!this.rooms.has(room.code)) {
+      return null
+    }
+    this.expire(room, now)
+    if (!this.rooms.has(room.code)) {
+      return null
+    }
+    if (playerId === room.hostId) {
+      return room.host === null ? 'host' : null
+    }
+    if (room.host?.readyState !== WebSocket.OPEN || room.guest !== null) {
+      return null
+    }
+    if (
+      room.guestId === null ||
+      (room.guestId === playerId && room.guestLeftAt !== null && now - room.guestLeftAt < IDLE_MS)
+    ) {
+      return 'guest'
+    }
+    return null
+  }
+
+  private acceptFrame(data: FriendSocketData, size: number, now: number): boolean {
+    if (now - data.budgetStart >= 1000) {
+      data.budgetStart = now
+      data.messages = 0
+      data.bytes = 0
+    }
+    data.messages++
+    data.bytes += size
+    return data.messages <= 240 && data.bytes <= 4 * MAX_FRAME_BYTES
+  }
+
+  private tick() {
+    const now = Date.now()
+    for (const room of this.rooms.values()) {
+      this.expire(room, now)
+      for (const socket of [room.host, room.guest]) {
+        if (socket === null) {
+          continue
+        }
+        if (now - socket.data.lastPong >= 2 * PING_MS) {
+          socket.terminate()
+        } else {
+          socket.ping()
+        }
+      }
+    }
+  }
+
+  private expire(room: Room, now: number) {
+    if (room.guestId === null) {
+      if (now >= room.expiresAt) {
+        this.end(room)
+      }
+      return
+    }
+    const leftAt = room.guestLeftAt
+    if (leftAt !== null) {
+      if (now >= leftAt + 2 * IDLE_MS) {
+        this.end(room)
+      } else if (
+        room.host !== null &&
+        room.lastTraffic < leftAt + IDLE_MS &&
+        now >= leftAt + IDLE_MS
+      ) {
+        room.lastTraffic = now
+        control(room.host, { type: 'guest-expired' })
+      }
+    } else if (now - room.lastTraffic >= IDLE_MS) {
+      this.end(room)
+    }
+  }
+
+  private end(room: Room, code = 4002, reason = 'Room expired') {
+    this.rooms.delete(room.code)
+    const { host, guest } = room
+    room.host = null
+    room.guest = null
+    host?.close(code, reason)
+    guest?.close(code, reason)
+    if (this.rooms.size === 0) {
+      clearInterval(this.timer)
+      this.timer = undefined
+    }
+  }
+}

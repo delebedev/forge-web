@@ -106,8 +106,8 @@ export interface HttpOptions {
 }
 
 /** Bun routes for `routes`: unknown methods on a known path answer 405, unknown paths 404. */
-export function serveRoutes(routes: Routes, options: HttpOptions) {
-  const run = async (handler: Handler, req: BunRequest, server: Server<undefined>) => {
+export function serveRoutes<SocketData = undefined>(routes: Routes, options: HttpOptions) {
+  const run = async (handler: Handler, req: BunRequest, server: Server<SocketData>) => {
     const started = performance.now()
     const url = new URL(req.url)
     const forwarded = options.trustProxyHeaders
@@ -154,7 +154,7 @@ export function serveRoutes(routes: Routes, options: HttpOptions) {
     Partial<
       Record<
         (typeof METHODS)[number],
-        (req: BunRequest, server: Server<undefined>) => Promise<Response>
+        (req: BunRequest, server: Server<SocketData>) => Promise<Response>
       >
     >
   > = {}
@@ -167,7 +167,7 @@ export function serveRoutes(routes: Routes, options: HttpOptions) {
             : handlers[method]
         return [
           method,
-          (req: BunRequest, server: Server<undefined>) => run(handler ?? notAllowed, req, server),
+          (req: BunRequest, server: Server<SocketData>) => run(handler ?? notAllowed, req, server),
         ]
       }),
     )
@@ -175,7 +175,7 @@ export function serveRoutes(routes: Routes, options: HttpOptions) {
   const notFound: Handler = () => empty(404)
   return {
     routes: bunRoutes,
-    fetch: (req: Request, server: Server<undefined>) => run(notFound, req as BunRequest, server),
+    fetch: (req: Request, server: Server<SocketData>) => run(notFound, req as BunRequest, server),
   }
 }
 

@@ -97,8 +97,25 @@ export type CreateDeckRequest = z.infer<typeof CreateDeckRequestInputSchema>
 export const ParseDecklistErrorResponseSchema = z.object({ errors: z.array(z.string()) })
 export type ParseDecklistErrorResponse = z.infer<typeof ParseDecklistErrorResponseSchema>
 
+export const FriendStatusSchema = z.object({ enabled: z.literal(true) })
+export const FriendRoomSchema = z.object({
+  code: z.string().regex(/^[0-9a-f]{32}$/),
+  expiresAt: z.number().int().positive(),
+})
+export type FriendRoom = z.infer<typeof FriendRoomSchema>
+
+export const FriendRelayEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('ready'), role: z.enum(['host', 'guest']) }),
+  z.object({ type: z.literal('peer-joined') }),
+  z.object({ type: z.literal('peer-left') }),
+  z.object({ type: z.literal('guest-expired') }),
+])
+export type FriendRelayEvent = z.infer<typeof FriendRelayEventSchema>
+
 /** JSON response bodies by endpoint and status. Empty and text responses have no entry. */
 export const responseSchemas = {
+  'GET /api/friends/status': { '200': FriendStatusSchema },
+  'POST /api/friends/rooms': { '201': FriendRoomSchema },
   'GET /api/auth/me': { '200': AuthViewSchema },
   'POST /api/auth/request-code': {},
   'POST /api/auth/verify': { '200': LoginResponseSchema },

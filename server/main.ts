@@ -76,6 +76,7 @@ const server = startHttpServer(
   {
     hostname: web.host,
     port: web.port,
+    friendsPreviewOrigin: web.friendsPreviewOrigin,
     release: backendRelease(env),
     // Enable only when the backend accepts connections exclusively from its edge proxy.
     trustProxyHeaders: env['FORGE_WEB_TRUST_PROXY_HEADERS'] === 'true',

@@ -5,6 +5,7 @@ import { type WebAuth } from './auth/web-auth.ts'
 import { cardImageRoutes, type CardImageIndex } from './card-images.ts'
 import { courseRecordRoutes, type CourseRecordStore } from './course-records.ts'
 import { deckRoutes, type DeckStore } from './decks.ts'
+import { FriendRelay, type FriendSocketData } from './friends.ts'
 import { json, serveRoutes, type HttpOptions, type Routes } from './platform/http.ts'
 import { puzzleRoutes } from './puzzles.ts'
 import { replayRoutes } from './replays/routes.ts'
@@ -46,17 +47,41 @@ export function productRoutes(services: WebServices): Routes {
 
 export function startHttpServer(
   services: WebServices,
-  options: Omit<HttpOptions, 'playerOf'> & { hostname: string; port: number },
+  options: Omit<HttpOptions, 'playerOf'> & {
+    hostname: string
+    port: number
+    friendsPreviewOrigin?: string
+  },
 ) {
-  const { routes, fetch } = serveRoutes(productRoutes(services), {
-    ...options,
-    playerOf: (req) => {
-      try {
-        return sessionPlayer(services.auth, req)?.playerId ?? null
-      } catch {
-        return null
-      }
+  const { hostname, port, friendsPreviewOrigin } = options
+  const friends = friendsPreviewOrigin ? new FriendRelay(services.auth, friendsPreviewOrigin) : null
+  const { routes, fetch } = serveRoutes<FriendSocketData>(
+    { ...productRoutes(services), ...friends?.routes() },
+    {
+      ...options,
+      playerOf: (req) => {
+        try {
+          return sessionPlayer(services.auth, req)?.playerId ?? null
+        } catch {
+          return null
+        }
+      },
     },
+  )
+  if (friends === null) {
+    return Bun.serve<FriendSocketData>({ hostname, port, routes, fetch })
+  }
+  return Bun.serve({
+    hostname,
+    port,
+    routes,
+    fetch: (req, server) => {
+      const url = new URL(req.url)
+      if (friends.matches(url)) {
+        return friends.upgrade(req, url, server)
+      }
+      return fetch(req, server)
+    },
+    websocket: friends.websocket,
   })
-  return Bun.serve({ hostname: options.hostname, port: options.port, routes, fetch })
 }
