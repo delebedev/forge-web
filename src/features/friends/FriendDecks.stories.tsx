@@ -1,17 +1,22 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import { FriendDecks } from './FriendDecks'
-import { FriendRoom } from './friend-room'
 import styles from './Friends.module.css'
 
+const room = {
+  checkDeck: async () => ({}),
+  host: async () => {},
+  join: () => {},
+} satisfies Parameters<typeof FriendDecks>[0]['room']
+
 function TableSetup({ host }: { host: boolean }) {
-  const room = new FriendRoom(host)
   return (
     <main className={'public-theme ' + styles.page}>
       <div className={styles.panel}>
         <FriendDecks
           room={room}
-          state={{ ...room.snapshot(), phase: 'choose', loan: host ? null : 'Goblin Swarm' }}
+          state={{ host, format: 'commander', loan: host ? null : 'Goblin Swarm' }}
+          showCoverArt={false}
         />
       </div>
     </main>

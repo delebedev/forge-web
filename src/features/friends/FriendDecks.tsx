@@ -1,6 +1,5 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
-import { DeckPickerModal } from '@features/decks/DeckPickerModal'
 import {
   COMMANDER_DECKS,
   PRECONSTRUCTED_DECKS,
@@ -16,6 +15,15 @@ import type { Format, FriendDeck } from './friend-link'
 import type { FriendRoom, RoomState } from './friend-room'
 import styles from './Friends.module.css'
 
+const DeckPickerModal = lazy(() =>
+  import('@features/decks/DeckPickerModal').then(({ DeckPickerModal }) => ({
+    default: DeckPickerModal,
+  })),
+)
+
+type DeckSetupActions = Pick<FriendRoom, 'host' | 'join' | 'checkDeck'>
+type DeckSetupState = Pick<RoomState, 'host' | 'format' | 'invite' | 'loan' | 'error'>
+
 function pack(deck: DeckDetail): FriendDeck {
   return {
     name: deck.name.trim().slice(0, 180) || 'Imported deck',
@@ -27,14 +35,16 @@ function DeckSeat({
   title,
   format,
   picked,
-  room,
+  checkDeck,
+  showCoverArt,
   offer,
   onSelect,
 }: {
   title: string
   format: Format
   picked: DeckDetail | null
-  room: FriendRoom
+  checkDeck: DeckSetupActions['checkDeck']
+  showCoverArt: boolean
   offer?: string | null
   onSelect: (deck: DeckDetail | null) => void
 }) {
@@ -66,7 +76,7 @@ function DeckSeat({
   return (
     <section className={styles.seat} aria-label={title}>
       <div className={styles.cover}>
-        {cover && <img src={artCropUrl(scryfallUrl(cover))} alt="" />}
+        {showCoverArt && cover && <img src={artCropUrl(scryfallUrl(cover))} alt="" />}
         <div>
           <span className={styles.kicker}>{title}</span>
           <h2>{picked?.name || offer || 'Imported deck'}</h2>
@@ -104,17 +114,19 @@ function DeckSeat({
         {error && <p role="alert">{error}</p>}
       </div>
       {dialog === 'saved' && (
-        <DeckPickerModal
-          open
-          requireCommander={commander}
-          onClose={() => setDialog(null)}
-          onSelect={choose}
-        />
+        <Suspense fallback={null}>
+          <DeckPickerModal
+            open
+            requireCommander={commander}
+            onClose={() => setDialog(null)}
+            onSelect={choose}
+          />
+        </Suspense>
       )}
       {dialog === 'paste' && (
         <DeckImportDialog
           source="setup"
-          checker={room.checkDeck}
+          checker={checkDeck}
           format={commander ? 'Commander' : 'Timeless'}
           destination="play"
           onClose={() => setDialog(null)}
@@ -125,7 +137,17 @@ function DeckSeat({
   )
 }
 
-function Seats({ room, state, format }: { room: FriendRoom; state: RoomState; format: Format }) {
+function Seats({
+  room,
+  state,
+  format,
+  showCoverArt,
+}: {
+  room: DeckSetupActions
+  state: DeckSetupState
+  format: Format
+  showCoverArt: boolean
+}) {
   const { host, loan, invite } = state
   const defaults = format === 'commander' ? COMMANDER_DECKS : PRECONSTRUCTED_DECKS
   const [mine, setMine] = useState<DeckDetail | null>(!host && loan ? null : defaults[host ? 0 : 1])
@@ -138,7 +160,8 @@ function Seats({ room, state, format }: { room: FriendRoom; state: RoomState; fo
           title="Your deck"
           format={format}
           picked={mine}
-          room={room}
+          checkDeck={room.checkDeck}
+          showCoverArt={showCoverArt}
           offer={host ? null : loan}
           onSelect={setMine}
         />
@@ -147,7 +170,8 @@ function Seats({ room, state, format }: { room: FriendRoom; state: RoomState; fo
             title="Deck to lend"
             format={format}
             picked={second}
-            room={room}
+            checkDeck={room.checkDeck}
+            showCoverArt={showCoverArt}
             onSelect={(deck) => deck && setSecond(deck)}
           />
         ) : (
@@ -201,7 +225,15 @@ function Seats({ room, state, format }: { room: FriendRoom; state: RoomState; fo
   )
 }
 
-export function FriendDecks({ room, state }: { room: FriendRoom; state: RoomState }) {
+export function FriendDecks({
+  room,
+  state,
+  showCoverArt = true,
+}: {
+  room: DeckSetupActions
+  state: DeckSetupState
+  showCoverArt?: boolean
+}) {
   const [format, setFormat] = useState(state.format)
   return (
     <>
@@ -225,7 +257,7 @@ export function FriendDecks({ room, state }: { room: FriendRoom; state: RoomStat
         )}
       </div>
       {state.error && <p role="alert">{state.error}</p>}
-      <Seats key={format} room={room} state={state} format={format} />
+      <Seats key={format} room={room} state={state} format={format} showCoverArt={showCoverArt} />
     </>
   )
 }
