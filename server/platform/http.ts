@@ -105,19 +105,28 @@ export interface HttpOptions {
   playerOf: (req: Request) => string | null
 }
 
+/** Use the same edge-provided address for HTTP and upgraded connections. */
+export function clientIp<SocketData>(
+  req: Request,
+  server: Server<SocketData>,
+  trustProxyHeaders: boolean,
+) {
+  const forwarded = trustProxyHeaders
+    ? req.headers.get('X-Forwarded-For')?.split(',')[0]?.trim()
+    : undefined
+  return forwarded || server.requestIP(req)?.address || ''
+}
+
 /** Bun routes for `routes`: unknown methods on a known path answer 405, unknown paths 404. */
 export function serveRoutes<SocketData = undefined>(routes: Routes, options: HttpOptions) {
   const run = async (handler: Handler, req: BunRequest, server: Server<SocketData>) => {
     const started = performance.now()
     const url = new URL(req.url)
-    const forwarded = options.trustProxyHeaders
-      ? req.headers.get('X-Forwarded-For')?.split(',')[0]?.trim()
-      : undefined
     const ctx: Context = {
       req,
       url,
       params: (req.params ?? {}) as Record<string, string>,
-      ip: forwarded || server.requestIP(req)?.address || '',
+      ip: clientIp(req, server, options.trustProxyHeaders),
       headers: new Headers(),
     }
     let response: Response

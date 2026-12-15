@@ -16,7 +16,7 @@ navigation is client-side.
 | `/about` | `AboutPage` | no | Marketing/info page |
 | `/roadmap` | `RoadmapPage` | no | Curated public feature board; voting needs an account |
 | `/login` | `LoginPage` | no | Login/signup forms, replay backdrop |
-| `/play/friends` | `Friends` | no | Unlisted preview on an enabled origin. Create a table, choose a format and optionally lend a second deck. |
+| `/play/friends` | `Friends` | no | Invite a friend from Home or Play on an enabled origin. Create a table, choose a format and optionally lend a second deck. |
 | `/play/friend#<code>` | `Friends` | no | Claim a seat or reconnect in the same browser. The invite code stays in the fragment. |
 | `/play/game` | `GameSetupRoute` → `GameSetup` | no | Constructed setup: deck, format, opponent; saved decks need an account |
 | `/play/limited` | `LimitedRoute` → `LimitedView` | account | Draft/sealed mode picker, `?mode=draft\|sealed` |

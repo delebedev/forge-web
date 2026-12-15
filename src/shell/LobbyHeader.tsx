@@ -5,6 +5,7 @@ import { prepareBugReport, trackBugReportOpen } from '@shared/feedback'
 import { authStore } from '@shared/auth/auth'
 import { useAuthSnapshot } from '@shared/auth/hooks'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
+import { useFriendAvailability } from '@features/friends/use-friend-availability'
 import { useBoardSnapshot, useGreSessionSnapshot } from '@engine/runtime/hooks'
 import styles from './LobbyHeader.module.css'
 import { useWhatsNew } from '@features/whats-new/WhatsNewController'
@@ -19,6 +20,10 @@ export function LobbyHeader() {
   const session = useGreSessionSnapshot()
   const { openWhatsNew } = useWhatsNew()
   const dailyComplete = hasCompletedDailyPuzzle()
+  // Entering a private table replaces the document and its solo game worker.
+  const returnToGame =
+    session.config?.matchId && board.connected && !board.gameOver ? router.lastMatchPath : null
+  const friendsAvailable = useFriendAvailability(!returnToGame)
   const reportDeckId = router.route === 'decks' ? decks.selectedDeck?.id : undefined
   const report = useMemo(
     () =>
@@ -46,6 +51,11 @@ export function LobbyHeader() {
         >
           Play
         </a>
+        {friendsAvailable && (
+          <a className={styles.inviteFriend} href="/play/friends">
+            Invite a friend
+          </a>
+        )}
         <a
           className="nav-link-with-badge"
           href="/play/limited?mode=draft"
@@ -85,8 +95,8 @@ export function LobbyHeader() {
         )}
       </nav>
       <div className={styles.utilities}>
-        {session.config?.matchId && board.connected && !board.gameOver && router.lastMatchPath && (
-          <a href={router.lastMatchPath} onClick={follow}>
+        {returnToGame && (
+          <a href={returnToGame} onClick={follow}>
             Return to game
           </a>
         )}

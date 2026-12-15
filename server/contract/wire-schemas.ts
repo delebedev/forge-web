@@ -97,6 +97,7 @@ export type CreateDeckRequest = z.infer<typeof CreateDeckRequestInputSchema>
 export const ParseDecklistErrorResponseSchema = z.object({ errors: z.array(z.string()) })
 export type ParseDecklistErrorResponse = z.infer<typeof ParseDecklistErrorResponseSchema>
 
+export const FriendAvailabilitySchema = z.object({ enabled: z.boolean() })
 export const FriendStatusSchema = z.object({ enabled: z.literal(true) })
 export const FriendRoomSchema = z.object({
   code: z.string().regex(/^[0-9a-f]{32}$/),
@@ -114,6 +115,7 @@ export type FriendRelayEvent = z.infer<typeof FriendRelayEventSchema>
 
 /** JSON response bodies by endpoint and status. Empty and text responses have no entry. */
 export const responseSchemas = {
+  'GET /api/friends/availability': { '200': FriendAvailabilitySchema },
   'GET /api/friends/status': { '200': FriendStatusSchema },
   'POST /api/friends/rooms': { '201': FriendRoomSchema },
   'GET /api/auth/me': { '200': AuthViewSchema },

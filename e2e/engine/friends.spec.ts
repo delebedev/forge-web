@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { decodeMessage } from '../../src/engine/wire/gre-proto'
 import { FriendRoomSchema } from '../../server/contract/wire-schemas'
 import { readPacket } from '../../src/features/friends/friend-link'
-import { handZone } from '../support/gre-test'
+import { authenticateShell, handZone } from '../support/gre-test'
 import { ENGINE_WORKER } from '../support/engine-worker'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -36,6 +36,36 @@ async function gameObjectIds(frames: Uint8Array[]) {
     }
   }
   return ids
+}
+
+for (const entry of ['control', 'deck-box']) {
+  const signedIn = entry === 'control'
+  test(`the ${entry} entry exposes private tables on Home and Play when ${signedIn ? 'signed in' : 'signed out'}`, async ({
+    page,
+  }) => {
+    if (signedIn) {
+      await authenticateShell(page)
+    }
+    const invite = page.getByRole('link', { name: 'Invite a friend', exact: true })
+    const setup = page.getByRole('heading', { name: 'Play with a friend' })
+    await page.goto(`/?entry=${entry}`)
+    if (entry === 'deck-box') {
+      await expect(button(page, 'Play this deck')).toBeVisible()
+    } else {
+      await expect(page.getByRole('link', { name: 'Play a game', exact: true })).toBeVisible()
+    }
+    await invite.click()
+    await expect(page).toHaveURL(/\/play\/friends$/)
+    await expect(setup).toBeVisible()
+
+    await page.goto(`/play/game?entry=${entry}`)
+    await page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: 'Invite a friend', exact: true })
+      .click()
+    await expect(page).toHaveURL(/\/play\/friends$/)
+    await expect(setup).toBeVisible()
+  })
 }
 
 // A solo game cannot catch crossed hands, lost prompts or mismatched results.

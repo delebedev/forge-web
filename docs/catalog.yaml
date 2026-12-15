@@ -67,9 +67,9 @@ game-modes:
   private-tables:
     status: wired
     notes: >
-      Disabled by default. On an enabled origin, two friends can play
-      Constructed or Commander with their own, starter or borrowed decks. The
-      host runs the game. Only saved decks need an account. Guests can rejoin
+      On an enabled origin, Invite a friend appears on Home and beside Play.
+      Two friends can play Constructed or Commander with their own, starter
+      or borrowed decks. The host runs the game. Only saved decks need an account. Guests can rejoin
       in the same browser with the original link for ten minutes.
       Both can agree to a rematch or swap decks. Tested on desktop.
 

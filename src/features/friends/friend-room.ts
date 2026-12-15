@@ -112,7 +112,9 @@ export class FriendRoom {
               ? 'You’ve created several links. Wait a minute before making another.'
               : response.status === 401
                 ? 'Allow cookies for this site and reload to create an invite link.'
-                : 'We couldn’t create a link. Try again in a minute.'
+                : response.status === 503
+                  ? 'All private tables are in use. Try again in a few minutes.'
+                  : 'We couldn’t create a link. Try again in a minute.'
         this.update({ phase: 'choose', error })
         return
       }

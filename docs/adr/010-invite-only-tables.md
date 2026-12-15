@@ -1,6 +1,6 @@
 # 010. A host browser runs both seats at an invite-only table
 
-Status: accepted for private preview
+Status: accepted
 
 ## Context
 
@@ -58,8 +58,8 @@ The relay can read traffic and does not persist it. No ranked results are record
 Host departure or a server restart ends the table. A disconnected guest may
 return for ten minutes. After that the host can claim an informal win.
 
-An empty LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN keeps the relay off. For a private
-preview set it to one exact frontend origin without a trailing slash and restrict
-who can reach that frontend. Anyone who can reach that origin can host.
-The route is unlisted. Publishing a link, widening access, or adding a lobby is
-a separate decision.
+Set LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN to one exact frontend origin without
+a trailing slash. The homepage and Play navigation offer Invite a friend there.
+The availability check creates no session. Only opening the private game page
+sets a browser cookie. An empty setting hides the entry and disables the relay.
+Games have no public directory, spectator mode or matchmaking.

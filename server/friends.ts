@@ -64,13 +64,16 @@ export class FriendRelay {
     this.secureCookie = url.protocol === 'https:'
   }
 
+  available(req: Request, url: URL): boolean {
+    const origin = req.headers.get('Origin')
+    return origin === null ? url.host === this.originHost : origin === this.origin
+  }
+
   routes(): Routes {
     return {
       '/api/friends/status': {
         GET: ({ req, url }) => {
-          const origin = req.headers.get('Origin')
-          const allowed = origin === null ? url.host === this.originHost : origin === this.origin
-          if (!allowed) {
+          if (!this.available(req, url)) {
             return empty(404, NO_STORE)
           }
           const headers = new Headers(NO_STORE)
@@ -140,12 +143,16 @@ export class FriendRelay {
     return url.pathname.startsWith(SOCKET_PREFIX)
   }
 
-  upgrade(req: Request, url: URL, server: Server<FriendSocketData>): Response | undefined {
+  upgrade(
+    req: Request,
+    url: URL,
+    server: Server<FriendSocketData>,
+    ip: string,
+  ): Response | undefined {
     if (req.method !== 'GET' || req.headers.get('Origin') !== this.origin) {
       return empty(404, NO_STORE)
     }
     const browserId = friendBrowserId(req)
-    const ip = server.requestIP(req)?.address ?? ''
     if (
       browserId === null ||
       !this.limiter.check(

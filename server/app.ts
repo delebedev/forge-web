@@ -6,7 +6,7 @@ import { cardImageRoutes, type CardImageIndex } from './card-images.ts'
 import { courseRecordRoutes, type CourseRecordStore } from './course-records.ts'
 import { deckRoutes, type DeckStore } from './decks.ts'
 import { FriendRelay, type FriendSocketData } from './friends.ts'
-import { json, serveRoutes, type HttpOptions, type Routes } from './platform/http.ts'
+import { clientIp, json, serveRoutes, type HttpOptions, type Routes } from './platform/http.ts'
 import { puzzleRoutes } from './puzzles.ts'
 import { replayRoutes } from './replays/routes.ts'
 import type { ReplayAdmission } from './replays/admission.ts'
@@ -56,7 +56,16 @@ export function startHttpServer(
   const { hostname, port, friendsPreviewOrigin } = options
   const friends = friendsPreviewOrigin ? new FriendRelay(friendsPreviewOrigin) : null
   const { routes, fetch } = serveRoutes<FriendSocketData>(
-    { ...productRoutes(services), ...friends?.routes() },
+    {
+      ...productRoutes(services),
+      '/api/friends/availability': {
+        GET: ({ req, url }) =>
+          json({ enabled: friends?.available(req, url) ?? false }, 200, {
+            'Cache-Control': 'no-store',
+          }),
+      },
+      ...friends?.routes(),
+    },
     {
       ...options,
       playerOf: (req) => {
@@ -78,7 +87,7 @@ export function startHttpServer(
     fetch: (req, server) => {
       const url = new URL(req.url)
       if (friends.matches(url)) {
-        return friends.upgrade(req, url, server)
+        return friends.upgrade(req, url, server, clientIp(req, server, options.trustProxyHeaders))
       }
       return fetch(req, server)
     },

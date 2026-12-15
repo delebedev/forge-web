@@ -69,8 +69,26 @@ function socket(code: string, cookie?: string, origin = ORIGIN) {
   }
 }
 
+test('discovery is origin-specific and never starts a browser session', async () => {
+  start()
+  for (const [origin, enabled] of [
+    [ORIGIN, true],
+    ['http://elsewhere.example', false],
+  ] as const) {
+    const response = await server.request('/api/friends/availability', {
+      headers: { Origin: origin },
+    })
+    expect(await response.json()).toEqual({ enabled })
+    expect(response.headers.get('Set-Cookie')).toBeNull()
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+  }
+})
+
 test('the relay is disabled by default', async () => {
   server = testServer()
+  const discovery = await server.request('/api/friends/availability')
+  expect(await discovery.json()).toEqual({ enabled: false })
+  expect(discovery.headers.get('Set-Cookie')).toBeNull()
   const status = await server.request(STATUS_PATH, { headers: { Origin: ORIGIN } })
   expect(status.status).toBe(404)
   expect(status.headers.has('Set-Cookie')).toBe(false)

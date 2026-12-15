@@ -8,6 +8,7 @@ declare const styles: {
   readonly "free": string
   readonly "guest": string
   readonly "invitation": string
+  readonly "inviteFriend": string
   readonly "main": string
   readonly "match": string
   readonly "page": string

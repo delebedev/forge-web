@@ -13,6 +13,7 @@ import { hasCompletedDailyPuzzle } from '@features/challenges/daily-progress'
 import { trackPlayWithoutAccount } from '@shared/observability/analytics'
 import { entryVariant } from '@shared/entry-variant'
 import { DeckBox } from '@features/game-setup/DeckBox'
+import { useFriendAvailability } from '@features/friends/use-friend-availability'
 
 /** One public shell keeps the replay mounted through landing, login and About. */
 export function LandingPage({
@@ -36,6 +37,7 @@ export function LandingPage({
   const showingAbout = screen === 'about'
   const dailyComplete = hasCompletedDailyPuzzle()
   const deckBox = entryVariant() === 'deck-box'
+  const friendsAvailable = useFriendAvailability(screen === 'landing')
   function follow(event: MouseEvent<HTMLAnchorElement>): void {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return
@@ -139,6 +141,11 @@ export function LandingPage({
                     Play a game
                   </a>
                 </>
+              )}
+              {friendsAvailable && (
+                <a className={styles.inviteFriend} href="/play/friends">
+                  Invite a friend
+                </a>
               )}
             </>
           )}
