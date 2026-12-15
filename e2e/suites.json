@@ -22,6 +22,7 @@
     "e2e/match/gre-sounds.spec.ts",
     "e2e/match/gre-cost-choice.spec.ts",
     "e2e/match/gre-activation-state.spec.ts",
+    "e2e/match/gre-ring.spec.ts",
     "e2e/match/gre-affinity-cost.spec.ts",
     "e2e/match/gre-combat-assignments.spec.ts",
     "e2e/match/gre-equip-cost.spec.ts",

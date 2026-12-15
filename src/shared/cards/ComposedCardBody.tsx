@@ -845,6 +845,7 @@ function cardStateLabels(card: CardView): string[] {
     card.phasedOut ? 'Phased out' : '',
     card.damage ? `${card.damage} damage marked` : '',
     card.solved ? 'Solved' : '',
+    card.ringBearer ? 'Ring-bearer' : '',
     card.classLevel ? `Level ${card.classLevel}` : '',
     ...(card.grantedKeywords ?? []).map((keyword) => `Gained ${keyword}`),
   ].filter(Boolean)

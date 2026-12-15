@@ -58,6 +58,7 @@ declare const styles: {
   readonly "priorityStatus": string
   readonly "reportBug": string
   readonly "resourceNote": string
+  readonly "ringMark": string
   readonly "selfBox": string
   readonly "statusCluster": string
   readonly "supportCompact": string

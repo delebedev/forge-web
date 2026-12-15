@@ -434,3 +434,27 @@ test('a spent ability identifies just its own text and can retire while its sour
     buildBoardProjection(retired, meta, false).battlefield[0]?.limitedAbilities,
   ).toBeUndefined()
 })
+
+test('Ring bearer follows the controlled permanent and retires on deletion or a seat change', () => {
+  const designation: AnnotationInfo = {
+    id: 22,
+    type: [45],
+    affectorId: 1,
+    affectedIds: [101],
+    details: [{ key: 'DesignationType', valueInt32: [14] }],
+  }
+  const first = applyGsm(initial(), { persistentAnnotations: [designation] })
+  expect(project(first).battlefield[0]?.ringBearer).toBe(true)
+  expect(project(first).opponentBattlefield[0]?.ringBearer).toBe(false)
+  const gone = applyGsm(first, { diffDeletedPersistentAnnotationIds: [22] })
+  expect(project(gone).battlefield[0]?.ringBearer).toBe(false)
+  const changed = applyGsm(first, {
+    persistentAnnotations: [{ ...designation, affectorId: 2, affectedIds: [102] }],
+  })
+  expect(project(changed).battlefield[0]?.ringBearer).toBe(false)
+  expect(project(changed).opponentBattlefield[0]?.ringBearer).toBe(true)
+  for (const invalid of [{ affectorId: 2 }, { affectorId: 0 }, { affectedIds: [101, 102] }]) {
+    const wrong = applyGsm(initial(), { persistentAnnotations: [{ ...designation, ...invalid }] })
+    expect(project(wrong).battlefield[0]?.ringBearer).toBe(false)
+  }
+})

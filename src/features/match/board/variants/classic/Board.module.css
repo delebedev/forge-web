@@ -43,6 +43,8 @@
 .emblemImage { display: block; height: 100%; background: linear-gradient(135deg, #403c32, #252b28); }
 .emblemImage img { width: 100%; height: 100%; object-fit: cover; }
 .commanderTax { position: absolute; top: 2px; right: 2px; padding: 0 3px; border-radius: 3px; background: #161816d9; color: #efdfbc; font: 600 10px/1.4 var(--public-body); font-variant-numeric: tabular-nums; }
+.ringMark { display: flex; align-items: center; justify-content: center; gap: 5px; height: calc(100% - 13px); font: 600 12px var(--public-body); color: #f8d58b; font-variant-numeric: tabular-nums; }
+.ringMark i { font-size: 17px; }
 .dungeonMark { display: grid; place-items: center; height: 100%; color: var(--ink); font: 500 24px var(--public-body); }
 .emblemTile strong { position: absolute; bottom: 0; left: 0; right: 0; padding: 2px 0; background: #161816a8; color: #efdfbc; font-size: 9px; font-weight: 500; }
 .playerIdentity { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'life name' 'life status'; align-items: center; column-gap: 14px; min-height: 68px; }

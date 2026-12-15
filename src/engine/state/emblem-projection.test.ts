@@ -143,3 +143,42 @@ test('missing emblem metadata stays explicitly an emblem without invented rules'
     powerToughness: '',
   })
 })
+
+test('the Ring shows only abilities present on the emblem, including after reselection', () => {
+  const meta = new Map<number, CardMeta>([
+    [
+      87496,
+      {
+        grpId: 87496,
+        name: 'The Ring',
+        abilities: {
+          169427: { text: 'Bearing' },
+          169428: { text: 'Attack' },
+          169429: { text: 'Block' },
+        },
+      },
+    ],
+  ])
+  const ring = { ...emblem(131, 87496), uniqueAbilities: [{ id: 1, grpId: 169427 }] }
+  const first = applyGsm(EMPTY_GAME_STATE, { ...frame, gameObjects: [ring] })
+  expect(buildBoardProjection(first, meta, false).emblems[0]).toMatchObject({
+    name: 'The Ring',
+    ringAbilities: 1,
+    rulesText: 'Bearing',
+  })
+  const second = applyGsm(first, {
+    gameObjects: [
+      { ...ring, uniqueAbilities: [...ring.uniqueAbilities, { id: 2, grpId: 169428 }] },
+    ],
+  })
+  expect(buildBoardProjection(second, meta, false).emblems[0]).toMatchObject({
+    instanceId: 131,
+    ringAbilities: 2,
+    rulesText: 'Bearing\nAttack',
+  })
+  expect(buildBoardProjection(first, new Map(), false).emblems[0]).toMatchObject({
+    name: 'The Ring',
+    ringAbilities: 1,
+    rulesText: '',
+  })
+})

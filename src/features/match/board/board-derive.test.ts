@@ -157,3 +157,10 @@ test('phased-out lands do not ghost or hide active identical lands', () => {
   expect(piles[0]?.card.phasedOut).toBeUndefined()
   expect(piles[1]?.card).toBe(ghost)
 })
+
+test('a designated bearer never disappears into another land pile', () => {
+  const bearer = permanent('Forest', { ringBearer: true })
+  const piles = pilesOf([permanent('Forest'), bearer, permanent('Forest')])
+  expect(piles.map((pile) => pile.members.length)).toEqual([2, 1])
+  expect(piles[1]?.card).toBe(bearer)
+})

@@ -33,6 +33,7 @@ declare const styles: {
   readonly "playable": string
   readonly "preview": string
   readonly "pt": string
+  readonly "ringBearer": string
   readonly "roomDoors": string
   readonly "rulesText": string
   readonly "selectable": string

@@ -20,12 +20,18 @@ export function useCardInspection(board: BoardSnapshot) {
       setZoneViewer(null)
     }
     priorTrackedIds.current = new Set(
-      [...board.opponentHand, ...board.battlefield, ...board.opponentBattlefield].map(
-        (card) => card.instanceId,
-      ),
+      [
+        ...board.opponentHand,
+        ...board.battlefield,
+        ...board.opponentBattlefield,
+        ...(board.emblems ?? []),
+        ...(board.opponentEmblems ?? []),
+      ].map((card) => card.instanceId),
     )
   }, [
     board.battlefield,
+    board.emblems,
+    board.opponentEmblems,
     board.opponentBattlefield,
     board.opponentHand,
     hoveredCard,

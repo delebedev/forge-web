@@ -91,6 +91,9 @@ export type CardView = {
   classLevel?: number
   /** A turn allowance, independent of loyalty counters and legal actions at this priority. */
   loyaltyActivationsRemaining?: number
+  ringBearer?: boolean
+  /** The number of distinct abilities on the current Ring emblem. */
+  ringAbilities?: number
   limitedAbilities?: { text: string; usesRemaining: number }[]
   solved?: boolean
   mechanicHelp?: MechanicHelp[]

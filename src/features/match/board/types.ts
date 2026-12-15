@@ -77,6 +77,8 @@ export function currentHoveredCard(
     | 'opponentExile'
     | 'stack'
     | 'commandZone'
+    | 'emblems'
+    | 'opponentEmblems'
     | 'libraryTop'
     | 'opponentLibraryTop'
   >,
@@ -95,6 +97,8 @@ export function currentHoveredCard(
     ...board.opponentExile,
     ...board.stack.flatMap((card) => (card.sourceCard ? [card, card.sourceCard] : [card])),
     ...(board.commandZone ?? []),
+    ...(board.emblems ?? []),
+    ...(board.opponentEmblems ?? []),
     ...(board.libraryTop ? [board.libraryTop] : []),
     ...(board.opponentLibraryTop ? [board.opponentLibraryTop] : []),
   ]

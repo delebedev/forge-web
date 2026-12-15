@@ -274,3 +274,32 @@ export const Loyalty: Story = {
     await expect(label.bottom).toBeLessThanOrEqual(counter.top)
   },
 }
+
+export const RingBearer: Story = {
+  parameters: { controls: { disable: true } },
+  render: () => {
+    const bearer: CardView = {
+      ...bitingPalmNinja,
+      name: 'Llanowar Elves',
+      typeLine: 'Legendary Creature — Elf Druid',
+      manaCost: '{G}',
+      powerToughness: '1/1',
+      rulesText: '{T}: Add {G}.',
+      keywords: [],
+      mechanicHelp: [],
+      ringBearer: true,
+      playableActivation: true,
+    }
+    return (
+      <div style={{ display: 'grid', placeItems: 'center', height: '100vh', paddingLeft: 480 }}>
+        <Card card={bearer} variant="board" />
+        <CardPreview card={bearer} />
+      </div>
+    )
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('img', { name: 'Ring-bearer' })).toBeVisible()
+    await expect(canvas.getByText('Ring-bearer')).toBeVisible()
+  },
+}

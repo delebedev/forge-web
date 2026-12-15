@@ -153,8 +153,16 @@ export function Card({
       </div>
       {card.tapped && <i className={cx('ms ms-tap', styles.tapGlyph)} aria-hidden="true" />}
       {pileCount > 1 && <span className={styles.pileCount}>×{pileCount}</span>}
-      {keywords.length > 0 && (
+      {(card.ringBearer || keywords.length > 0) && (
         <span className={styles.keywordMarks}>
+          {card.ringBearer && (
+            <i
+              role="img"
+              aria-label="Ring-bearer"
+              title="Ring-bearer"
+              className={cx('ms ms-ability-ring-bearer', styles.ringBearer)}
+            />
+          )}
           {keywords.map((kw) => (
             <i key={kw.label} className={kw.classes} aria-label={kw.label} />
           ))}

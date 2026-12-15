@@ -39,6 +39,7 @@ export function permanentState(
   const classLevels = new Map<number, number>()
   const loyaltyUses = new Map<number, number>()
   const abilityUses = new Map<number, { grpId: number; usesRemaining: number }[]>()
+  const bearerSeats = new Map<number, number>()
   const solved = new Set<number>()
   const unlockedRoomDoors = new Map<number, Set<number>>()
   for (const annotation of persistent) {
@@ -52,6 +53,14 @@ export function permanentState(
     if (annotationHasType(annotation, AnnotationType.Designation)) {
       const designationType = annotationDetail(annotation, 'DesignationType')?.valueInt32?.[0] ?? 0
       const doorIndex = designationType - 19
+      if (
+        designationType === 14 &&
+        annotation.affectorId &&
+        annotation.affectedIds?.length === 1 &&
+        affected[0]
+      ) {
+        bearerSeats.set(affected[0], annotation.affectorId)
+      }
       if (designationType === 15) {
         affected.forEach((id) => solved.add(id))
       }
@@ -121,6 +130,8 @@ export function permanentState(
           const text = owner?.abilities?.[grpId]?.text.trim()
           return text ? [{ text, usesRemaining }] : []
         }),
+        ringBearer:
+          card.controllerSeatId > 0 && bearerSeats.get(card.instanceId) === card.controllerSeatId,
         solved: solved.has(card.instanceId),
         roomDoors: card.roomDoors?.map((door, index) => ({
           ...door,

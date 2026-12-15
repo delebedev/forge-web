@@ -168,3 +168,14 @@ test('an unchanged hover follows a spent activation, its reset and departure', (
   expect(currentHoveredCard(spent, prior, next)).toBe(hovered)
   expect(currentHoveredCard(hovered, prior, hoverBoard())).toBeNull()
 })
+
+test('hovered emblems use the current ability list on either side and disappear on rewind', () => {
+  const ring = { ...card(42, 'The Ring'), ringAbilities: 1 }
+  const current = { ...ring, ringAbilities: 2 }
+  const prior = new Set([42])
+  expect(currentHoveredCard(ring, prior, { ...hoverBoard(), emblems: [current] })).toBe(current)
+  expect(currentHoveredCard(ring, prior, { ...hoverBoard(), opponentEmblems: [current] })).toBe(
+    current,
+  )
+  expect(currentHoveredCard(current, prior, hoverBoard())).toBeNull()
+})

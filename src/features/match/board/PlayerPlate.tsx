@@ -189,6 +189,9 @@ export function PlayerPlate({
               key={emblem.instanceId}
               className={styles.emblemTile}
               aria-label={`${owner} emblem: ${emblem.name}`}
+              aria-description={
+                emblem.ringAbilities ? `${emblem.ringAbilities} of 4 abilities` : undefined
+              }
               data-card={emblem.name}
               data-instance-id={emblem.instanceId}
               onClick={() => onHover?.(emblem)}
@@ -198,11 +201,17 @@ export function PlayerPlate({
               onBlur={() => onHover?.(null)}
             >
               <span className={styles.emblemImage}>
-                {emblem.imageUrl && !hideCardArt && (
-                  <img src={artCropUrl(emblem.imageUrl)} alt="" />
+                {emblem.ringAbilities != null ? (
+                  <span className={styles.ringMark} aria-hidden="true">
+                    <i className="ms ms-ability-the-ring-tempts-you" />
+                    {emblem.ringAbilities}/4
+                  </span>
+                ) : (
+                  emblem.imageUrl &&
+                  !hideCardArt && <img src={artCropUrl(emblem.imageUrl)} alt="" />
                 )}
               </span>
-              <strong>Emblem</strong>
+              <strong>{emblem.ringAbilities != null ? emblem.name : 'Emblem'}</strong>
             </button>
           ))}
         </div>

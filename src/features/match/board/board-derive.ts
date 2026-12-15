@@ -75,6 +75,7 @@ export function pilesOf(
       card.playableSpell ||
       card.playableActivation ||
       card.attacking ||
+      card.ringBearer ||
       (card.counters?.length ?? 0) > 0 ||
       attachmentHosts.has(card.instanceId)
     const key = actionable
