@@ -1641,11 +1641,10 @@ function visibleActionCard(
   let outside = page.locator(rail, { hasText: card })
   // A face-down exile card carries its offered spell name on the accessible cast control.
   if (actionType === ActionType.Cast && (!zone || zone === 'exile')) {
-    outside = outside.or(
-      page.locator(
-        `[data-non-hand-action][data-source-zone="6"] [data-card="Face-down card"]${action}[aria-label^=${JSON.stringify('Cast ' + card + ' (')}]`,
-      ),
+    const hidden = page.locator(
+      `[data-non-hand-action][data-source-zone="6"] [data-card="Face-down card"]${action}`,
     )
+    outside = outside.or(hidden.and(page.getByRole('button', { name: `Cast ${card} (` })))
   }
   return zone ? outside : visiblePlayerCard(page, card, zone, action).or(outside)
 }
