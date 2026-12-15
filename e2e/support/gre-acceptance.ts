@@ -1634,20 +1634,20 @@ function visibleActionCard(
     altCost == null && abilityGrpId == null
       ? `[data-action-types~="${actionType}"]`
       : `[data-action-tuples~=${JSON.stringify(tuple)}]`
-  if (zone === 'graveyard' || zone === 'exile' || zone === 'library') {
-    const zoneType = zone === 'graveyard' ? 5 : zone === 'exile' ? 6 : 1
-    return page.locator(
-      `[data-non-hand-action][data-source-zone="${zoneType}"] [data-card]${action}`,
-      { hasText: card },
+  if (zone && !['graveyard', 'exile', 'library'].includes(zone)) {
+    return visiblePlayerCard(page, card, zone, action)
+  }
+  const rail = `[data-non-hand-action]${zoneSelector(zone)} [data-card]${action}`
+  let outside = page.locator(rail, { hasText: card })
+  // A face-down exile card carries its offered spell name on the accessible cast control.
+  if (actionType === ActionType.Cast && (!zone || zone === 'exile')) {
+    outside = outside.or(
+      page.locator(
+        `[data-non-hand-action][data-source-zone="6"] [data-card="Face-down card"]${action}[aria-label^=${JSON.stringify('Cast ' + card + ' (')}]`,
+      ),
     )
   }
-  const visibleCard = visiblePlayerCard(page, card, zone, action)
-  if (zone != null) {
-    return visibleCard
-  }
-  return visibleCard.or(
-    page.locator(`[data-non-hand-action] [data-card]${action}`, { hasText: card }),
-  )
+  return zone ? outside : visiblePlayerCard(page, card, zone, action).or(outside)
 }
 
 function visiblePlayerCard(page: Page, card: string, zone: string | undefined, suffix = '') {

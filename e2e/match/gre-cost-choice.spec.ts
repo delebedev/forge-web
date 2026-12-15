@@ -250,3 +250,28 @@ test('Zurgo offers Dash by name and returns to hand when chosen', async ({ page 
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await runGreAcceptanceSteps(page, scenario)
 })
+
+test('Foretell finds the offered exile cast on a later turn without turning the card face up', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await page.addInitScript(() =>
+    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
+  )
+  await authenticateShell(page, 'foretell-cost')
+  const scenario = loadAcceptanceScenarios('mechanics-protocol').find(
+    (s) => s.id === 'foretell-depart-the-realm-lifecycle',
+  )!
+  await startPuzzleGame(page, scenario.puzzle)
+  const fromExile = scenario.steps.findIndex(
+    (step) =>
+      typeof step['cast'] === 'object' && (step['cast'] as { zone?: string }).zone === 'exile',
+  )
+  expect(fromExile).toBeGreaterThan(0)
+  await runGreAcceptanceSteps(page, { steps: scenario.steps.slice(0, fromExile) })
+  const offer = page.locator(
+    '[data-non-hand-action][data-source-zone="6"] [data-card="Face-down card"]',
+  )
+  await expect(offer).toHaveAccessibleName(/Cast Depart the Realm \(Foretell\) from exile/)
+  await runGreAcceptanceSteps(page, { steps: scenario.steps.slice(fromExile) })
+})
