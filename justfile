@@ -56,20 +56,28 @@ ws-rm target:
         refuse "it is the current checkout; run ws-rm from another one"
     fi
 
-    # Uncommitted or untracked work in the worktree, and in each submodule at any depth, whose
-    # HEAD must be its pin or on one of its remote branches. Ignored files (dependencies, build
-    # output, local state) are not kept. Leyline's build links forge/.m2-local, a symlink Forge's
+    # Each submodule, at any depth, has its own repository inside this worktree, removed with
+    # it. Refuse while one holds uncommitted or untracked files, a head, pin or local branch that
+    # is on none of its remote branches, or a stash. Ignored files (dependencies, build output,
+    # local state) are not kept. Leyline's build links forge/.m2-local, a symlink Forge's
     # `.m2-local/` ignore pattern misses, so it is skipped like an ignored file.
     nested="$(git -C "$path" submodule --quiet foreach --recursive '
+        on_remote() { [ -n "$(git for-each-ref --contains "$1" --count 1 refs/remotes)" ]; }
         out="$(git status --porcelain --ignore-submodules=all | grep -vxF "?? .m2-local" || true)"
-        head="$(git rev-parse HEAD)"
-        if [ "$head" != "$sha1" ] && [ -z "$(git for-each-ref --contains "$head" --count 1 refs/remotes)" ]; then
-            out="HEAD $head is off the pin ${sha1} and on none of its remote branches
-    $out"
-        fi
+        on_remote HEAD || out="$out
+    HEAD $(git rev-parse HEAD) is on none of its remote branches"
+        on_remote "$sha1" || out="$out
+    pinned commit $sha1 is on none of its remote branches"
+        out="$out
+    $(git for-each-ref --format="%(refname:short)" refs/heads | while read -r name; do
+            on_remote "refs/heads/$name" || echo "local branch $name is on none of its remote branches"
+        done)"
+        ! git rev-parse --quiet --verify refs/stash >/dev/null || out="$out
+    holds stashed changes"
+        out="$(printf "%s\n" "$out" | sed "/^$/d")"
         [ -z "$out" ] || printf "%s:\n%s\n" "$displaypath" "$out"')"
     if [[ -n "$nested" ]]; then
-        refuse "uncommitted, untracked or unpushed work in submodules:"$'\n'"$nested"
+        refuse "uncommitted, untracked, unpushed or stashed work in submodules:"$'\n'"$nested"
     fi
     dirty="$(git -C "$path" status --porcelain --ignore-submodules=all)"
     if [[ -n "$dirty" ]]; then
@@ -94,15 +102,6 @@ ws-rm target:
     if [[ -z "$pushed" ]]; then
         refuse "HEAD ${head:0:10}${branch:+ ($branch)} is on no remote branch, not in origin/main and not a merged pull request head; push it first"
     fi
-
-    # A submodule pin the branch moved must be on that submodule's remote too.
-    while read -r _ sha sub; do
-        [[ -n "$sha" ]] || continue
-        if [[ "$(git -C "$path" rev-parse "origin/main:$sub" 2>/dev/null)" != "$sha" ]] &&
-            [[ -z "$(git -C "$path/$sub" for-each-ref --contains "$sha" --count 1 refs/remotes 2>/dev/null)" ]]; then
-            refuse "submodule $sub is pinned to ${sha:0:10}, which is on none of its remote branches; push it first"
-        fi
-    done < <(git -C "$path" ls-tree -r HEAD | awk '$2 == "commit" { print $2, $3, $4 }')
 
     echo "ws-rm: $path is clean and its HEAD is $pushed; removing"
     git worktree remove --force "$path"

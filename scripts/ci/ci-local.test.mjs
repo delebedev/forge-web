@@ -49,6 +49,21 @@ test('every local command is a command its CI job runs', () => {
       assert.ok(runs.includes(command) || env.includes(command), `${job.lane}: ${command}`)
     }
   }
+  // Every measured step of a job runs one of its lane's commands, so a step added to a job needs
+  // a local command too. The runtime lanes' step is the lane plan, checked below.
+  const expand = (command) => command.replace(/^\$([A-Z_]+)$/, (_, name) => workflow.env[name])
+  for (const job of JOBS.filter((job) => job.commands)) {
+    for (const step of workflow.jobs[job.job].steps) {
+      const measured = /ci-measure\.py \S+ bash -eo pipefail -c (['"])(.*)\1$/m.exec(step.run ?? '')
+      if (measured) {
+        const command = expand(measured[2])
+        assert.ok(
+          job.commands.some((local) => command.includes(local)),
+          `${job.lane}: no local command for ${command}`,
+        )
+      }
+    }
+  }
   // The runtime lanes run the lane plan with the same arguments as the generated command.
   const runtime = workflow.jobs.runtime.steps.map((step) => step.run ?? '').join('\n')
   assert.match(runtime, /ci-lanes\.mjs run "\$SHARD" "\$BASE_SHA" --workers=1 --max-failures=2/)
@@ -113,8 +128,12 @@ test('arguments name lanes or every selected lane, never both', () => {
   assert.throws(() => parseArgs(['--fast']), /Unknown option/)
 })
 
-test('an unknown lane fails before anything runs', () => {
-  const result = spawnSync('node', ['scripts/ci/ci-local.mjs', 'nope'], { encoding: 'utf8' })
+test('an unknown lane fails before anything reads Git', () => {
+  // CI's shallow checkout has no origin/main, so this must not get as far as the merge base.
+  const result = spawnSync('node', ['scripts/ci/ci-local.mjs', 'nope'], {
+    encoding: 'utf8',
+    env: { ...process.env, GIT_DIR: '/nonexistent' },
+  })
   assert.equal(result.status, 2)
   assert.match(result.stderr, /Unknown lane nope; lanes: classify, ui, storybook/)
 })

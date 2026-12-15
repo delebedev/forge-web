@@ -70,6 +70,7 @@ export const JOBS = [
     commands: [
       'node scripts/dev/bootstrap.mjs --prepare-only',
       'bun run browser:assets',
+      'node scripts/build/build-browser-release.mjs',
       'node scripts/release/check-release-assets.mjs public',
     ],
   },
@@ -79,6 +80,7 @@ export const JOBS = [
     scope: 'full',
     cost: 'slow: browser-engine Gradle checks, then the Wasm parity gate (about 11 minutes)',
     commands: [
+      'node scripts/dev/bootstrap.mjs --prepare-only',
       './leyline/gradlew -p browser-engine check',
       './leyline/gradlew -p browser-engine wasmParity',
     ],
@@ -251,12 +253,16 @@ export function laneEnv(env = process.env) {
   return { ...env, PATH: path }
 }
 
-function runLanes(names, selected, explain, base) {
+/** Fails on a lane name no run has, before anything reads Git. */
+export function checkLaneNames(names) {
   const known = laneNames()
   const unknown = names.filter((name) => !known.includes(name))
   if (unknown.length) {
     throw new Error(`Unknown lane ${unknown.join(', ')}; lanes: ${known.join(', ')}`)
   }
+}
+
+function runLanes(names, selected, explain, base) {
   // A lane this diff does not select still runs when named, with full-scope commands.
   const everything = plan({ ...explain, kind: 'full' }, base)
   for (const name of names) {
@@ -297,6 +303,7 @@ function runLanes(names, selected, explain, base) {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try {
     const options = parseArgs(process.argv.slice(2))
+    checkLaneNames(options.lanes)
     process.chdir(git('rev-parse', '--show-toplevel'))
     const base = git(
       'rev-parse',
