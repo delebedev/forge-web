@@ -234,6 +234,7 @@ private fun recordGame(
     val guest = if (friends) Seat(2) else null
     var guestDecisions = 0
     var answers = 0
+    var conceded = false
     // A puzzle start keeps the frames up to its first prompt for seat 1; later ones may race the close.
     var kept: Int? = null
 
@@ -267,13 +268,24 @@ private fun recordGame(
             break
         }
         if (startOnly || aiLimit || matchCompleted(frames.bytes())) break
-        val answeringSeat = checkNotNull(reply).systemSeatId
+        check(!conceded) { "${game.name}: received a further prompt after concession" }
+        val answer = checkNotNull(reply)
+        val answeringSeat = answer.systemSeatId
         if (answeringSeat == 2) guestDecisions++
-        if (++answers > MAX_ANSWERS) {
-            // A deterministic end for a game the scripted seat cannot finish.
-            reply = checkNotNull(reply).toBuilder().setType(ClientMessageType.ConcedeReq_097b).build()
-        }
-        send(gre(checkNotNull(reply)), answeringSeat)
+        // A concession ends the game independently of the pending prompt. Copying
+        // its respId would submit a wrong answer and cause the prompt to repeat.
+        conceded = ++answers > MAX_ANSWERS || answer.type == ClientMessageType.ConcedeReq_097b
+        val message =
+            if (conceded) {
+                ClientToGREMessage
+                    .newBuilder()
+                    .setSystemSeatId(answeringSeat)
+                    .setType(ClientMessageType.ConcedeReq_097b)
+                    .build()
+            } else {
+                answer
+            }
+        send(gre(message), answeringSeat)
     }
     BrowserRuntime.close()
     if (aiLimit && frames.aiTimeouts().isEmpty()) outcome = "no ai-timeout at a $LOW_AI_LIMIT_SECONDS s limit"
