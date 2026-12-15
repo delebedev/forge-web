@@ -73,14 +73,22 @@ async function freshStore(dependencies: Partial<GreStoreDependencies> = {}) {
   return offlineGreStore(dependencies)
 }
 
-test('a private guest bootstraps and concedes as seat 2 while seat 1 has priority', async () => {
+test('a private guest plays and closes as seat 2 without reporting match data', async () => {
+  let uploads = 0
+  let reports = 0
   const replayUpload = Object.assign(
     async () => {
-      throw new Error('A private match tried to upload its replay')
+      uploads++
+      return new Response('')
     },
     { preconnect: fetch.preconnect },
   )
-  const store = await freshStore({ replayUpload })
+  const store = await freshStore({
+    replayUpload,
+    report: () => {
+      reports++
+    },
+  })
   const sent: Uint8Array[] = []
   let bootstrapped!: () => void
   const bootstrap = new Promise<void>((resolve) => {
@@ -116,10 +124,30 @@ test('a private guest bootstraps and concedes as seat 2 while seat 1 has priorit
   const wrapper = await decodeMessage('ClientToMatchServiceMessage', sent[2]!)
   const concede = await decodeMessage('ClientToGREMessage', wrapper.payload!)
   expect(concede.systemSeatId).toBe(2)
+
+  source.receiveFrame(Uint8Array.of(0xff))
+  await source.flush()
+  expect(store.errorCount).toBe(1)
+  source.receiveFrame(
+    await encodeMessage('MatchServiceToClientMessage', {
+      greToClientEvent: {
+        greToClientMessages: [
+          fullGameState(2, {
+            gameInfo: { stage: GameStage.GameOver, matchState: MatchState.MatchComplete },
+          }),
+        ],
+      },
+    }),
+  )
+  source.receiveClose()
+  await source.flush()
+  expect(store.gameOver).toBe(true)
   expect(store.browserReplaySnapshot()).toBeNull()
   expect(await store.uploadBrowserReplay('report')).toBe(false)
   expect(store.reportingContext()).toBeUndefined()
   store.clearSession()
+  expect(reports).toBe(0)
+  expect(uploads).toBe(0)
 })
 
 test('a batch folds every message it carries and publishes exactly once', async () => {
