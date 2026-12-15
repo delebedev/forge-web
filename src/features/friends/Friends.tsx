@@ -13,15 +13,11 @@ type TableProps = { room: FriendRoom; state: RoomState }
 
 export default function Friends({
   invite,
-  signedIn,
-  ready,
-  login,
+  canUseSavedDecks,
   unavailable,
 }: {
   invite?: string
-  signedIn: boolean
-  ready: boolean
-  login: ReactNode
+  canUseSavedDecks: boolean
   unavailable: ReactNode
 }) {
   const [enabled, setEnabled] = useState<boolean>()
@@ -39,7 +35,7 @@ export default function Friends({
       })
     return () => abort.abort()
   }, [])
-  if (enabled === undefined || !ready) {
+  if (enabled === undefined) {
     return null
   }
   if (
@@ -48,7 +44,7 @@ export default function Friends({
   ) {
     return unavailable
   }
-  return signedIn ? <Table invite={invite} /> : login
+  return <Table invite={invite} canUseSavedDecks={canUseSavedDecks} />
 }
 
 function Invite({ state }: { state: RoomState }) {
@@ -67,7 +63,8 @@ function Invite({ state }: { state: RoomState }) {
       <span className={styles.kicker}>{state.format} · 1v1</span>
       <h1>Your invite is ready</h1>
       <p>
-        Send this link to your friend. They’ll need to sign in and join by{' '}
+        Send this link to one friend. Ask them to open it in the browser they’ll play in. No account
+        needed. The link expires at{' '}
         {new Date(state.expiresAt!).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.
       </p>
       {state.loan && (
@@ -221,17 +218,17 @@ function Closed({ reason, host }: { reason: CloseReason; host: boolean }) {
       expired: ['This table has closed', 'The invite expired or the game was idle for too long.'],
       unavailable: [
         'We couldn’t open this invite',
-        'The link may have expired or someone else may have joined. If you just disconnected, try again in a minute.',
+        'The link may have expired or someone else may have joined. To rejoin, use the browser you started in.',
       ],
-      account: [
-        'Use your own account',
-        'You and your friend need to sign in with different accounts.',
+      ownInvite: [
+        'This is your invite',
+        'Send the link to your friend and keep your original tab open.',
       ],
       lost: [
         'Connection lost',
         host
           ? 'The table closed when your browser lost its connection.'
-          : 'You have 10 minutes to rejoin with the same account.',
+          : 'Reopen the invite in this browser within 10 minutes.',
       ],
       protocol: ['The game was interrupted', 'We couldn’t reconnect the two players.'],
       failed: ['The game stopped', 'You’ll need a new link to play again.'],
@@ -254,7 +251,7 @@ function Closed({ reason, host }: { reason: CloseReason; host: boolean }) {
   )
 }
 
-function Table({ invite }: { invite?: string }) {
+function Table({ invite, canUseSavedDecks }: { invite?: string; canUseSavedDecks: boolean }) {
   const [room] = useState(() => new FriendRoom(invite === undefined))
   const state = useSyncExternalStore(room.subscribe, room.snapshot)
   useEffect(() => {
@@ -304,7 +301,7 @@ function Table({ invite }: { invite?: string }) {
             )}
           </div>
         ) : phase === 'choose' ? (
-          <FriendDecks room={room} state={state} />
+          <FriendDecks room={room} state={state} canUseSavedDecks={canUseSavedDecks} />
         ) : phase === 'waiting' && host && !connected ? (
           <Invite state={state} />
         ) : phase === 'closed' ? (

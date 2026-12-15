@@ -37,6 +37,7 @@ function DeckSeat({
   picked,
   checkDeck,
   showCoverArt,
+  canUseSavedDecks,
   offer,
   onSelect,
 }: {
@@ -45,6 +46,7 @@ function DeckSeat({
   picked: DeckDetail | null
   checkDeck: DeckSetupActions['checkDeck']
   showCoverArt: boolean
+  canUseSavedDecks: boolean
   offer?: string | null
   onSelect: (deck: DeckDetail | null) => void
 }) {
@@ -104,16 +106,18 @@ function DeckSeat({
           </optgroup>
         </select>
         <div className={styles.actions}>
-          <Button variant="secondary" size="compact" onClick={() => setDialog('saved')}>
-            Saved decks
-          </Button>
+          {canUseSavedDecks && (
+            <Button variant="secondary" size="compact" onClick={() => setDialog('saved')}>
+              Saved decks
+            </Button>
+          )}
           <Button variant="secondary" size="compact" onClick={() => setDialog('paste')}>
             Paste deck list
           </Button>
         </div>
         {error && <p role="alert">{error}</p>}
       </div>
-      {dialog === 'saved' && (
+      {canUseSavedDecks && dialog === 'saved' && (
         <Suspense fallback={null}>
           <DeckPickerModal
             open
@@ -142,11 +146,13 @@ function Seats({
   state,
   format,
   showCoverArt,
+  canUseSavedDecks,
 }: {
   room: DeckSetupActions
   state: DeckSetupState
   format: Format
   showCoverArt: boolean
+  canUseSavedDecks: boolean
 }) {
   const { host, loan, invite } = state
   const defaults = format === 'commander' ? COMMANDER_DECKS : PRECONSTRUCTED_DECKS
@@ -162,6 +168,7 @@ function Seats({
           picked={mine}
           checkDeck={room.checkDeck}
           showCoverArt={showCoverArt}
+          canUseSavedDecks={canUseSavedDecks}
           offer={host ? null : loan}
           onSelect={setMine}
         />
@@ -172,6 +179,7 @@ function Seats({
             picked={second}
             checkDeck={room.checkDeck}
             showCoverArt={showCoverArt}
+            canUseSavedDecks={canUseSavedDecks}
             onSelect={(deck) => deck && setSecond(deck)}
           />
         ) : (
@@ -229,10 +237,12 @@ export function FriendDecks({
   room,
   state,
   showCoverArt = true,
+  canUseSavedDecks = false,
 }: {
   room: DeckSetupActions
   state: DeckSetupState
   showCoverArt?: boolean
+  canUseSavedDecks?: boolean
 }) {
   const [format, setFormat] = useState(state.format)
   return (
@@ -257,7 +267,14 @@ export function FriendDecks({
         )}
       </div>
       {state.error && <p role="alert">{state.error}</p>}
-      <Seats key={format} room={room} state={state} format={format} showCoverArt={showCoverArt} />
+      <Seats
+        key={format}
+        room={room}
+        state={state}
+        format={format}
+        showCoverArt={showCoverArt}
+        canUseSavedDecks={canUseSavedDecks}
+      />
     </>
   )
 }

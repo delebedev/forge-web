@@ -12,7 +12,7 @@ import {
 } from './friend-link'
 
 export type CloseReason =
-  LinkFailure | 'failed' | 'account' | 'guest-left' | 'away' | 'left' | 'claimed'
+  LinkFailure | 'failed' | 'ownInvite' | 'guest-left' | 'away' | 'left' | 'claimed'
 export type RoomState = {
   reason?: CloseReason
   host: boolean
@@ -111,7 +111,7 @@ export class FriendRoom {
             : response.status === 429
               ? 'You’ve created several links. Wait a minute before making another.'
               : response.status === 401
-                ? 'Sign in again to create an invite link.'
+                ? 'Allow cookies for this site and reload to create an invite link.'
                 : 'We couldn’t create a link. Try again in a minute.'
         this.update({ phase: 'choose', error })
         return
@@ -170,7 +170,7 @@ export class FriendRoom {
     switch (event.type) {
       case 'ready':
         if (host !== (event.role === 'host')) {
-          this.end('account')
+          this.end('ownInvite')
         } else if (host) {
           this.update({ phase: 'waiting' })
         }

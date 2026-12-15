@@ -3,9 +3,10 @@
 One React root renders every route. `src/app/main.ts` loads `src/app/mount.tsx`,
 which installs the route resolver and mounts `RouterProvider` and `ShellRoot`.
 `resolveRoute` in `src/app/routes.ts` matches `location.pathname` against its
-`ROUTES` table; `src/shared/router.tsx` owns the router store and `useRouter`, and
-`ShellRoot` dispatches on the resolved route name. Every navigation is
-client-side.
+`ROUTES` table; `src/shared/router.tsx` owns the router store and `useRouter`,
+and `ShellRoot` dispatches on the resolved route name. Entering or leaving a
+private table uses a full page load to isolate recording. For other routes
+navigation is client-side.
 
 ## Routes
 
@@ -15,8 +16,8 @@ client-side.
 | `/about` | `AboutPage` | no | Marketing/info page |
 | `/roadmap` | `RoadmapPage` | no | Curated public feature board; voting needs an account |
 | `/login` | `LoginPage` | no | Login/signup forms, replay backdrop |
-| `/play/friends` | `Friends` | account | Unlisted preview on an enabled origin. Create a table, choose a format and optionally lend a second deck. |
-| `/play/friend#<code>` | `Friends` | account | Claim a seat or reconnect as the same guest. The invite stays in the fragment through sign-in. |
+| `/play/friends` | `Friends` | no | Unlisted preview on an enabled origin. Create a table, choose a format and optionally lend a second deck. |
+| `/play/friend#<code>` | `Friends` | no | Claim a seat or reconnect in the same browser. The invite code stays in the fragment. |
 | `/play/game` | `GameSetupRoute` → `GameSetup` | no | Constructed setup: deck, format, opponent; saved decks need an account |
 | `/play/limited` | `LimitedRoute` → `LimitedView` | account | Draft/sealed mode picker, `?mode=draft\|sealed` |
 | `/challenges` | `ChallengesView` | dev | Curated puzzle browser; production returns 404 |

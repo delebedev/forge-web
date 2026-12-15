@@ -55,9 +55,7 @@ export function ShellRoot() {
         <Friends
           key={invite ?? 'host'}
           invite={invite}
-          signedIn={auth.isAuthenticated && !auth.guest}
-          ready={auth.ready}
-          login={<LandingPage screen="login" login={<LoginPage />} about={<AboutPage />} />}
+          canUseSavedDecks={auth.isAuthenticated && !auth.guest}
           unavailable={<NotFoundPage />}
         />
       </Suspense>

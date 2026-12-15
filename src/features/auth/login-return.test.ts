@@ -45,11 +45,3 @@ test('an unparseable return path falls back to play', () => {
   expect(loginReturnPath('/\\')).toBe('/play/game')
   expect(loginReturnPath(null, '/\\')).toBe('/play/game')
 })
-
-test('a private seat survives sign-in without carrying query parameters', () => {
-  const code = 'ab'.repeat(16)
-  expect(loginReturnPath(null, '/play/friends?')).toBe('/play/friends')
-  expect(loginReturnPath(null, '/play/friend?other=1#' + code)).toBe('/play/friend#' + code)
-  expect(loginReturnPath('/play/friend#bad')).toBe('/play/game')
-  expect(signInHeading('/play/friends')).toContain('friend')
-})

@@ -19,7 +19,7 @@ export function LoginPage({ preview = false }: { preview?: boolean }) {
   const auth = useAuthSnapshot()
   const afterLogin = loginReturnPath(
     router.query.get('returnTo'),
-    `${router.path}?${router.query.toString()}${location.hash}`,
+    `${router.path}?${router.query.toString()}`,
   )
 
   useEffect(() => {

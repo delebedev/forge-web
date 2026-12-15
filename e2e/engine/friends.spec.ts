@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { decodeMessage } from '../../src/engine/wire/gre-proto'
 import { FriendRoomSchema } from '../../server/contract/wire-schemas'
 import { readPacket } from '../../src/features/friends/friend-link'
-import { authenticateShell, handZone } from '../support/gre-test'
+import { handZone } from '../support/gre-test'
 import { ENGINE_WORKER } from '../support/engine-worker'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -39,7 +39,7 @@ async function gameObjectIds(frames: Uint8Array[]) {
 }
 
 // A solo game cannot catch crossed hands, lost prompts or mismatched results.
-test('friends keep private hands through guest reload and agree to exchange decks', async ({
+test('signed-out friends keep private hands through guest reload and agree to exchange decks', async ({
   page: host,
   browser,
   baseURL,
@@ -61,15 +61,17 @@ test('friends keep private hands through guest reload and agree to exchange deck
     }
   })
   try {
-    await Promise.all([authenticateShell(host, 'first'), authenticateShell(guest, 'second')])
     await host.goto('/play/friends')
     await host.getByRole('button', { name: /^constructed$/i }).click()
+    await expect(button(host, 'Saved decks')).toHaveCount(0)
     await paste(host, '60 Mountain')
     const created = host.waitForResponse((r) => r.url().endsWith('/api/friends/rooms'))
     await button(host, 'Create invite link').click()
     const { code } = FriendRoomSchema.parse(await (await created).json())
     await expect(button(host, 'Copy invite link')).toBeVisible()
     await guest.goto('/play/friend#' + code)
+    await expect(button(guest, 'Join game')).toBeVisible()
+    await expect(button(guest, 'Saved decks')).toHaveCount(0)
     await paste(guest, '60 Forest')
     await button(guest, 'Join game').click()
     const keepHost = button(host, 'Keep hand')
