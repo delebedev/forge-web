@@ -266,7 +266,10 @@ object BrowserRuntime {
     private const val AI_VS_AI = "ai-vs-ai"
 
     @JvmStatic
-    fun receive(payload: ByteArray, seat: Int = 1): String =
+    fun receive(
+        payload: ByteArray,
+        seat: Int = 1,
+    ): String =
         guarded {
             BrowserDiagnostics.receive { checkNotNull(handle).receive(seat, payload) }
             "ok"

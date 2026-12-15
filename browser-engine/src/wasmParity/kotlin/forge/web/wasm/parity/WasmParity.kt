@@ -69,7 +69,9 @@ fun readGames(file: File): List<ParityGame> =
         .filter { it.isNotEmpty() && !it.startsWith("#") }
         .map { line ->
             val (name, seed, deck1, deck2, type) = line.split('\t')
-            require(type in setOf("ai-vs-ai", "constructed", "puzzle", FRIENDS, PUZZLE_START, AI_LIMIT, LATE_AI)) { "unknown game type in $line" }
+            require(type in setOf("ai-vs-ai", "constructed", "puzzle", FRIENDS, PUZZLE_START, AI_LIMIT, LATE_AI)) {
+                "unknown game type in $line"
+            }
             ParityGame(name, seed.toInt(), deck1, deck2, type)
         }
 
@@ -214,7 +216,10 @@ private fun recordGame(
     check(response.isNotEmpty() && "deckRejected" !in response) { "${game.name}: start failed: $response" }
     val inputs = StringBuilder()
 
-    fun send(bytes: ByteArray, seat: Int = 1) {
+    fun send(
+        bytes: ByteArray,
+        seat: Int = 1,
+    ) {
         inputs.append(frames.size()).append('\t').append(Base64.getEncoder().encodeToString(bytes)).append('\t').append(seat).append('\n')
         check(BrowserRuntime.receive(bytes, seat) == "ok") { "${game.name}: seat $seat receive failed" }
     }
@@ -231,8 +236,8 @@ private fun recordGame(
     var answers = 0
     // A puzzle start keeps the frames up to its first prompt for seat 1; later ones may race the close.
     var kept: Int? = null
-    fun matchCompleted(hostFrames: List<ByteArray>) =
-        completed(hostFrames) && (!friends || completed(frames.guestBytes()))
+
+    fun matchCompleted(hostFrames: List<ByteArray>) = completed(hostFrames) && (!friends || completed(frames.guestBytes()))
 
     while (true) {
         var reply: ClientToGREMessage? = null
@@ -373,7 +378,10 @@ private fun authenticate(): ByteArray =
         ).build()
         .toByteArray()
 
-private fun connect(matchId: String, seat: Int): ByteArray =
+private fun connect(
+    matchId: String,
+    seat: Int,
+): ByteArray =
     ClientToMatchServiceMessage
         .newBuilder()
         .setRequestId(1)
@@ -434,16 +442,18 @@ private class Frames {
     /** Called under the lock, from [await]. */
     fun playedOnAfterAiTimeout(size: Int): Boolean = firstTimeoutAt?.let { size >= it + FRAMES_AFTER_AI_TIMEOUT } == true
 
-    fun add(seat: Int, frame: ByteArray) =
-        synchronized(lock) {
-            if (seat == 2) {
-                guest.add(frame)
-            } else {
-                encoded.add(Base64.getEncoder().encodeToString(frame))
-                bytes.add(frame)
-            }
-            lock.notifyAll()
+    fun add(
+        seat: Int,
+        frame: ByteArray,
+    ) = synchronized(lock) {
+        if (seat == 2) {
+            guest.add(frame)
+        } else {
+            encoded.add(Base64.getEncoder().encodeToString(frame))
+            bytes.add(frame)
         }
+        lock.notifyAll()
+    }
 
     fun size(): Int = synchronized(lock) { encoded.size + guest.size }
 
