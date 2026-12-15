@@ -1,8 +1,7 @@
 import type { Server, ServerWebSocket, WebSocketHandler } from 'bun'
-import { sessionPlayer } from './auth/routes.ts'
-import { isGuestEmail, type WebAuth } from './auth/web-auth.ts'
+import { randomBytes } from 'node:crypto'
 import type { FriendRelayEvent, FriendRoom } from './contract/wire-schemas.ts'
-import { empty, json, type Routes } from './platform/http.ts'
+import { cookie, empty, json, type Routes } from './platform/http.ts'
 import { InMemoryRateLimiter } from './platform/rate-limit.ts'
 
 const INVITE_MS = 30 * 60_000
@@ -11,14 +10,16 @@ const PING_MS = 30_000
 const MAX_ROOMS = 64
 const MAX_FRAME_BYTES = 1024 * 1024
 const SOCKET_PREFIX = '/api/friends/socket/'
+const FRIEND_SESSION_COOKIE = 'friend_session'
+const SESSION_TOKEN = /^[0-9a-f]{64}$/
 
 type Role = 'host' | 'guest'
 type Socket = ServerWebSocket<FriendSocketData>
 
 interface Room {
   code: string
-  hostId: string
-  guestId: string | null
+  hostBrowserId: string
+  guestBrowserId: string | null
   host: Socket | null
   guest: Socket | null
   expiresAt: number
@@ -29,7 +30,7 @@ interface Room {
 export interface FriendSocketData {
   room: Room
   role: Role
-  playerId: string
+  browserId: string
   lastPong: number
   budgetStart: number
   messages: number
@@ -42,19 +43,25 @@ function control(socket: Socket, event: FriendRelayEvent) {
   socket.sendText(JSON.stringify(event))
 }
 
+function friendBrowserId(req: Request): string | null {
+  const token = cookie(req, FRIEND_SESSION_COOKIE)
+  return token !== undefined && SESSION_TOKEN.test(token) ? token : null
+}
+
 export class FriendRelay {
   private readonly rooms = new Map<string, Room>()
   private readonly limiter = new InMemoryRateLimiter()
   private timer: ReturnType<typeof setInterval> | undefined
 
-  private readonly auth: WebAuth
   private readonly origin: string
   private readonly originHost: string
+  private readonly secureCookie: boolean
 
-  constructor(auth: WebAuth, origin: string) {
-    this.auth = auth
+  constructor(origin: string) {
+    const url = new URL(origin)
     this.origin = origin
-    this.originHost = new URL(origin).host
+    this.originHost = url.host
+    this.secureCookie = url.protocol === 'https:'
   }
 
   routes(): Routes {
@@ -63,7 +70,19 @@ export class FriendRelay {
         GET: ({ req, url }) => {
           const origin = req.headers.get('Origin')
           const allowed = origin === null ? url.host === this.originHost : origin === this.origin
-          return allowed ? json({ enabled: true }, 200, NO_STORE) : empty(404, NO_STORE)
+          if (!allowed) {
+            return empty(404, NO_STORE)
+          }
+          const headers = new Headers(NO_STORE)
+          if (friendBrowserId(req) === null) {
+            const token = randomBytes(32).toString('hex')
+            const secure = this.secureCookie ? '; Secure' : ''
+            headers.set(
+              'Set-Cookie',
+              `${FRIEND_SESSION_COOKIE}=${token}; Path=/api/friends; HttpOnly; SameSite=Lax${secure}`,
+            )
+          }
+          return json({ enabled: true }, 200, headers)
         },
       },
       '/api/friends/rooms': {
@@ -71,13 +90,13 @@ export class FriendRelay {
           if (req.headers.get('Origin') !== this.origin) {
             return empty(403, NO_STORE)
           }
-          const playerId = this.account(req)
-          if (playerId === null) {
+          const browserId = friendBrowserId(req)
+          if (browserId === null) {
             return empty(401, NO_STORE)
           }
           if (
             !this.limiter.check(
-              { key: `create:account:${playerId}`, limit: 5, windowMs: 60_000 },
+              { key: `create:browser:${browserId}`, limit: 5, windowMs: 60_000 },
               { key: `create:ip:${ip}`, limit: 30, windowMs: 60_000 },
             )
           ) {
@@ -86,7 +105,7 @@ export class FriendRelay {
           const now = Date.now()
           for (const room of this.rooms.values()) {
             this.expire(room, now)
-            if (room.hostId !== playerId || !this.rooms.has(room.code)) {
+            if (room.hostBrowserId !== browserId || !this.rooms.has(room.code)) {
               continue
             }
             if (room.host !== null) {
@@ -101,8 +120,8 @@ export class FriendRelay {
           const expiresAt = now + INVITE_MS
           this.rooms.set(code, {
             code,
-            hostId: playerId,
-            guestId: null,
+            hostBrowserId: browserId,
+            guestBrowserId: null,
             host: null,
             guest: null,
             expiresAt,
@@ -125,12 +144,12 @@ export class FriendRelay {
     if (req.method !== 'GET' || req.headers.get('Origin') !== this.origin) {
       return empty(404, NO_STORE)
     }
-    const playerId = this.account(req)
+    const browserId = friendBrowserId(req)
     const ip = server.requestIP(req)?.address ?? ''
     if (
-      playerId === null ||
+      browserId === null ||
       !this.limiter.check(
-        { key: `socket:account:${playerId}`, limit: 30, windowMs: 60_000 },
+        { key: `socket:browser:${browserId}`, limit: 30, windowMs: 60_000 },
         { key: `socket:ip:${ip}`, limit: 300, windowMs: 60_000 },
       )
     ) {
@@ -140,12 +159,12 @@ export class FriendRelay {
     const room = this.rooms.get(code)
     const now = Date.now()
     if (room !== undefined) {
-      const role = this.availableRole(room, playerId, now)
+      const role = this.availableRole(room, browserId, now)
       if (
         role !== null &&
         server.upgrade(req, {
           headers: NO_STORE,
-          data: { room, role, playerId, lastPong: now, budgetStart: now, messages: 0, bytes: 0 },
+          data: { room, role, browserId, lastPong: now, budgetStart: now, messages: 0, bytes: 0 },
         })
       ) {
         return undefined
@@ -161,16 +180,16 @@ export class FriendRelay {
     idleTimeout: 90,
     sendPings: false,
     open: (socket) => {
-      const { room, role, playerId } = socket.data
+      const { room, role, browserId } = socket.data
       const now = Date.now()
-      if (this.availableRole(room, playerId, now) !== role) {
+      if (this.availableRole(room, browserId, now) !== role) {
         socket.close(4002, 'Room unavailable')
         return
       }
       room[role] = socket
       control(socket, { type: 'ready', role })
       if (role === 'guest' && room.host !== null) {
-        room.guestId = playerId
+        room.guestBrowserId = browserId
         room.guestLeftAt = null
         room.lastTraffic = now
         control(socket, { type: 'peer-joined' })
@@ -220,12 +239,7 @@ export class FriendRelay {
     },
   }
 
-  private account(req: Request): string | null {
-    const player = sessionPlayer(this.auth, req)
-    return player && !isGuestEmail(player.email) ? player.playerId : null
-  }
-
-  private availableRole(room: Room, playerId: string, now: number): Role | null {
+  private availableRole(room: Room, browserId: string, now: number): Role | null {
     if (!this.rooms.has(room.code)) {
       return null
     }
@@ -233,15 +247,17 @@ export class FriendRelay {
     if (!this.rooms.has(room.code)) {
       return null
     }
-    if (playerId === room.hostId) {
+    if (browserId === room.hostBrowserId) {
       return room.host === null ? 'host' : null
     }
     if (room.host?.readyState !== WebSocket.OPEN || room.guest !== null) {
       return null
     }
     if (
-      room.guestId === null ||
-      (room.guestId === playerId && room.guestLeftAt !== null && now - room.guestLeftAt < IDLE_MS)
+      room.guestBrowserId === null ||
+      (room.guestBrowserId === browserId &&
+        room.guestLeftAt !== null &&
+        now - room.guestLeftAt < IDLE_MS)
     ) {
       return 'guest'
     }
@@ -277,7 +293,7 @@ export class FriendRelay {
   }
 
   private expire(room: Room, now: number) {
-    if (room.guestId === null) {
+    if (room.guestBrowserId === null) {
       if (now >= room.expiresAt) {
         this.end(room)
       }

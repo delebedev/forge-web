@@ -54,7 +54,7 @@ export function startHttpServer(
   },
 ) {
   const { hostname, port, friendsPreviewOrigin } = options
-  const friends = friendsPreviewOrigin ? new FriendRelay(services.auth, friendsPreviewOrigin) : null
+  const friends = friendsPreviewOrigin ? new FriendRelay(friendsPreviewOrigin) : null
   const { routes, fetch } = serveRoutes<FriendSocketData>(
     { ...productRoutes(services), ...friends?.routes() },
     {
