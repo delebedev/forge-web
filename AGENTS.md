@@ -4,7 +4,10 @@ React 19 browser UI over the pinned Leyline runtime, which runs in a Web Worker
 compiled to WasmGC (`browser-engine/`), and a Bun product server (`server/`) for
 accounts, decks, courses and replays that builds without Leyline.
 Bootstrap fresh clones with `bun run bootstrap`. From the desired base
-checkout, create ready sibling worktrees with `just ws <branch>`.
+checkout, create ready sibling worktrees with `just ws <branch>`. Remove one with
+`just ws-rm <branch-or-path>` from another checkout: it refuses, saying why, while the
+worktree or a submodule holds uncommitted or untracked changes or its head is on no
+remote branch, not in `origin/main` and not a merged pull request head.
 
 ## Routing
 
@@ -49,15 +52,12 @@ Read only the rows your change touches; a link with a section names the part to 
 
 ## Completion
 
-Start with focused tests. At the PR boundary run:
-
-```bash
-bun run check
-bun run build
-bun run server:check
-bun run runtime:check
-bun run server:parity
-```
+Start with focused tests. Before each push, run `bun run ci:local`: it lists the
+Web CI lanes this diff selects, why, their local commands and a rough cost, and runs
+nothing. Run the lanes your change could break with `bun run ci:local -- <lane>...`
+(it stops at the first failure); `ui` covers `bun run check` and the build, `server`
+the server checks and HTTP parity. The pull request body names the lanes you ran and
+the ones you skipped, with why ([local CI lanes](docs/ci.md#local-ci-lanes)).
 
 UI changes require visual verification at the affected viewport, on desktop
 unless mobile or tablet is asked for; `bun run product:smoke` covers the product

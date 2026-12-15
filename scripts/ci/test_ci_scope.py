@@ -98,6 +98,18 @@ class ProofBreadthTest(unittest.TestCase):
         self.assertEqual('full', ci_scope.proof_breadth(
             ['e2e/fixtures/new.pzl', 'e2e/match/gre-priority.spec.ts']))
 
+    def test_explain_names_the_paths_that_widen_scope_and_breadth(self):
+        paths = ['docs/ci.md', 'server/app.ts', 'src/shell/AppShell.tsx']
+        self.assertEqual({
+            'paths': paths,
+            'kind': 'full',
+            'full-scope-paths': ['server/app.ts', 'src/shell/AppShell.tsx'],
+            'breadth': {'product': 'full', 'gre': 'pr', 'catalog': 'pr'},
+            'full-breadth-paths': {'product': ['server/app.ts'], 'gre': [], 'catalog': []},
+        }, ci_scope.explain(paths))
+        light = ci_scope.explain(['docs/ci.md'])
+        self.assertEqual(('web', []), (light['kind'], light['full-scope-paths']))
+
     def test_manifest_lists_existing_specs(self):
         root = Path(__file__).resolve().parents[2]
         for spec in ci_scope.SUITE_SPECS:

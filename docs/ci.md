@@ -87,6 +87,28 @@ investigating a specific issue.
 Draft runs in the product browser suite; Sealed remains
 parked without an active browser journey.
 
+## Local CI lanes
+
+`bun run ci:local` (`scripts/ci/ci-local.mjs`) prints the lanes Web CI would run for a
+pull request from this branch: the commits since the merge base with `origin/main`
+(`--base <rev>` picks another base). It reads the same selection as the `Classify changes`
+job (`ci_scope.py --explain`) and the runtime lane plan (`ci-lanes.mjs`), so each
+`journeys-N` lane lists the suites and cases its CI job would run. For each lane it prints
+why it runs, its local commands and a rough cost, and notes uncommitted changes, which CI
+does not see. It runs nothing.
+
+`bun run ci:local -- <lane> [<lane>...]` runs those lanes' commands in order and stops at
+the first failure; `--all` runs every selected lane. A lane the diff does not select still
+runs when named. `report` and `gate` have no local equivalent and say so. The
+`journeys-N` and `browser-local` lanes need the browser assets the `browser-runtime` lane
+(or `bun run browser:assets`) builds, and run the server and frontend from source where CI
+uses the sealed builds. `ci-local.test.mjs` fails when a Web CI job has no lane, a lane's
+scope differs from its job's condition, or a local command is not one its job runs.
+
+Running every lane locally is slow (the engine build, the Wasm parity gate and six journey
+lanes run one after another), so pick the lanes your change could break and say in the pull
+request body which lanes ran and which were skipped, with why.
+
 ## Engine cache
 
 The engine build and the Wasm parity gate depend only on the engine's inputs, so Web CI keeps

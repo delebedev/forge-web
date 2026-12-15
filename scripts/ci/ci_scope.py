@@ -93,8 +93,26 @@ def classify(checkout, base, breadth=False, suite=None):
     return proof_breadth(paths, suite) if breadth else classify_paths(paths)
 
 
+def explain(paths):
+    """The scope and suite breadths of a diff, with the paths that widened each."""
+    return {
+        'paths': paths,
+        'kind': classify_paths(paths),
+        'full-scope-paths': [path for path in paths
+                             if not (ui_only(path) or tooling_only(path))],
+        'breadth': {suite: proof_breadth(paths, suite) for suite in SUITES},
+        'full-breadth-paths': {suite: [path for path in paths
+                                       if path_breadth(path, suite) == 'full']
+                               for suite in SUITES},
+    }
+
+
 if __name__ == '__main__':
     options = sys.argv[3:]
+    if '--explain' in options:
+        # The local lane planner (scripts/ci/ci-local.mjs) reads this.
+        print(json.dumps(explain(changed(*sys.argv[1:3]))))
+        sys.exit(0)
     suite = next((option.split('=', 1)[1] for option in options
                   if option.startswith('--breadth=')), None)
     breadth = suite is not None or '--breadth' in options

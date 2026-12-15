@@ -133,7 +133,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Check
-        run: python3 scripts/ci/ci-measure.py ui-check bash -eo pipefail -c 'bun run check && node --test scripts/ci/ci-browser-selection.test.mjs scripts/ci/ci-lanes.test.mjs scripts/ci/ci-workflow.test.mjs'
+        run: python3 scripts/ci/ci-measure.py ui-check bash -eo pipefail -c 'bun run check && node --test scripts/ci/ci-browser-selection.test.mjs scripts/ci/ci-lanes.test.mjs scripts/ci/ci-local.test.mjs scripts/ci/ci-workflow.test.mjs'
       - name: Build
         run: python3 scripts/ci/ci-measure.py ui-build bash -eo pipefail -c 'bun run build:ci'
       - name: Install browser

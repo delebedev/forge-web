@@ -56,6 +56,7 @@
     "seo:check": "bun scripts/build/check-seo.ts",
     "build:ci": "bun run challenge:manifest:check && bun run css:types:check && vite build",
     "challenge:saved:check": "bun scripts/challenges/check-saved-challenges.ts",
+    "ci:local": "node scripts/ci/ci-local.mjs",
     "cards:index": "bun scripts/build/build-card-image-index.ts"
   },
   "devDependencies": {
