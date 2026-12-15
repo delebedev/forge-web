@@ -186,6 +186,7 @@ export function NonHandActionRail({
               data-action-key={legalActionKey(action)}
               data-action-type={action.actionType}
               data-alternative-cost={action.hasAlternativeCost ? 'true' : 'false'}
+              data-alternative-keyword={action.alternativeKeyword}
               data-ability-grp-id={action.abilityGrpId || undefined}
               data-source-zone={action.zoneType}
               disabled={disabled}

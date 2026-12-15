@@ -13,7 +13,13 @@ import {
 import { displayEnumName } from './gre-candidates'
 import { objectZoneType } from './gre-tables'
 import type { GameObject, GreTables } from './gre-tables'
-import type { CardFaceView, CardMeta, CardView, LegalActionIdentity } from './gre-view-types'
+import type {
+  AbilityMeta,
+  CardFaceView,
+  CardMeta,
+  CardView,
+  LegalActionIdentity,
+} from './gre-view-types'
 
 export function cardView(
   object: GameObject | undefined,
@@ -227,12 +233,13 @@ function wrappedNumber(value: { value?: number } | undefined): number | null {
 export function actionLabel(
   actionType: number,
   cardName: string,
-  abilityGrpId = 0,
   alternativeGrpId = 0,
   zoneType = 0,
   abilityText = '',
+  castKeyword?: string,
 ): string {
-  const suffix = altCostLabel(abilityGrpId, alternativeGrpId)
+  const name = actionType === ActionType.Cast ? castKeyword : castKeywords.get(alternativeGrpId)
+  const suffix = name ? ` (${name})` : alternativeGrpId > 0 ? ' (Alt cost)' : ''
   const zoneSuffix = actionZoneLabel(zoneType)
   switch (actionType) {
     case ActionType.Cast:
@@ -304,22 +311,45 @@ export function actionTypeUsesAbilityRail(actionType: number, abilityGrpId: numb
   return actionType === ActionType.Cast && abilityGrpId > 0 && abilityGrpId !== 0
 }
 
-function altCostLabel(abilityGrpId: number, alternativeGrpId: number): string {
-  const id = alternativeGrpId || abilityGrpId
-  switch (id) {
-    case 35:
-      return ' (Flashback)'
-    case 97:
-      return ' (Overload)'
-    case 170:
-      return ' (Jump-start)'
-    case 199:
-      return ' (Escape)'
-    case 215:
-      return ' (Disturb)'
-    case 221:
-      return ' (Cleave)'
-    default:
-      return alternativeGrpId > 0 ? ' (Alt cost)' : ''
+// GRE may reference the base directly, or an individual ability row on the card or its grantor.
+const castKeywords = new Map<number, string>([
+  [35, 'Flashback'],
+  [36, 'Madness'],
+  [37, 'Morph'],
+  [63, 'Suspend'],
+  [75, 'Evoke'],
+  [82, 'Retrace'],
+  [97, 'Overload'],
+  [147, 'Emerge'],
+  [170, 'Jump-start'],
+  [174, 'Spectacle'],
+  [199, 'Escape'],
+  [203, 'Mutate'],
+  [208, 'Foretell'],
+  [215, 'Disturb'],
+  [221, 'Cleave'],
+  [240, 'Blitz'],
+  [274, 'Dash'],
+  [307, 'Disguise'],
+  [328, 'Plot'],
+  [352, 'Impending'],
+  [356, 'Surge'],
+  [362, 'Harmonize'],
+  [371, 'Warp'],
+  [383, 'Mayhem'],
+  [394, 'Sneak'],
+  [421, 'Beam me up'],
+  [205572, 'Paradigm'],
+  [8100006, 'Airbend'],
+])
+
+export function castKeywordName(id: number, row?: AbilityMeta): string | undefined {
+  const base = castKeywords.get(id) ?? castKeywords.get(row?.baseId ?? 0)
+  if (base || !row?.keyword) {
+    return base
   }
+
+  // Older journals and some grants carry only a keyword, sometimes with its cost.
+  const keyword = row.keyword.replace(/\s*(?:\{[^}]+\})+$/, '').trim()
+  return [...castKeywords.values()].find((name) => name.toLowerCase() === keyword.toLowerCase())
 }

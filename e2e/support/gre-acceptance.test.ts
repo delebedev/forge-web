@@ -3,6 +3,7 @@ import type { LegalAction } from '../../src/engine/state/gre-view-types'
 import { expect, test } from 'bun:test'
 import type { Locator, Page } from '@playwright/test'
 import {
+  ActionType,
   AllowCancel,
   AnnotationType,
   GameObjectType,
@@ -23,12 +24,81 @@ import { selectionInstanceIds, selectionScope } from './gre-selection-scope'
 import {
   acceptanceSide,
   annotationSeen,
+  castActionButtonSelector,
   conditionsMet,
   modalIndices,
   resolutionContinuation,
   resolveStack,
   targetDecisionRetired,
 } from './gre-acceptance'
+
+test('cast controls correlate the named alternative with its optional ability identity', () => {
+  const prefix = `[data-action-key][data-action-type="${ActionType.Cast}"]`
+  expect(castActionButtonSelector('jump_start', 123)).toBe(
+    `${prefix}[data-alternative-keyword="jump_start"][data-ability-grp-id="123"]`,
+  )
+  expect(castActionButtonSelector('generic')).toBe(`${prefix}[data-alternative-cost="true"]`)
+  expect(castActionButtonSelector(undefined, 123)).toBe(`${prefix}[data-ability-grp-id="123"]`)
+})
+
+test('named cast availability requires one matching offer and cannot rule out an unresolved offer', async () => {
+  const action = {
+    type: 'cast',
+    card: 'Test spell',
+    zone: 'hand',
+    alt_cost: 'dash',
+    ability_grp_id: 123,
+  }
+  const prefix = String(ActionType.Cast)
+  const dash = `${prefix}:keyword:dash:123`
+  const otherOffers = [`${prefix}:keyword:dash:456`, `${prefix}:keyword:blitz:123`]
+  const unknown = `${prefix}:keyword:unknown`
+  otherOffers.push(unknown, `${unknown}:456`)
+  const baseline = { annotationSeq: -1 }
+
+  const pageWithOffers = (tokens: string[]) => {
+    const locator = (present: boolean) => ({
+      present,
+      first: () => locator(present),
+      or: (other: { present: boolean }) => locator(present || other.present),
+      count: async () => Number(present),
+      isVisible: async () => present,
+    })
+    return {
+      locator: (selector: string) => {
+        const tuple = selector.match(/data-action-tuples~="([^"]+)"/)?.[1]
+        if (tuple != null) {
+          return locator(tokens.includes(tuple))
+        }
+        return locator(selector.endsWith('[data-card]'))
+      },
+    } as unknown as Page
+  }
+
+  expect(await conditionsMet(pageWithOffers(otherOffers), [{ action }], baseline)).toBe(false)
+  expect(await conditionsMet(pageWithOffers([...otherOffers, dash]), [{ action }], baseline)).toBe(
+    true,
+  )
+  expect(
+    await conditionsMet(pageWithOffers(otherOffers), [{ action_not_available: action }], baseline),
+  ).toBe(true)
+  expect(
+    await conditionsMet(
+      pageWithOffers([unknown]),
+      [{ action_not_available: { ...action, ability_grp_id: undefined } }],
+      baseline,
+    ),
+  ).toBe(false)
+  for (const offer of [dash, `${unknown}:123`]) {
+    expect(
+      await conditionsMet(
+        pageWithOffers([...otherOffers, offer]),
+        [{ action_not_available: action }],
+        baseline,
+      ),
+    ).toBe(false)
+  }
+})
 
 function selectionCard(instanceId: number, controllerSeatId = 1) {
   return { instanceId, controllerSeatId, name: 'Forest' }

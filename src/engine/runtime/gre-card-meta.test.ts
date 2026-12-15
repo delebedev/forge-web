@@ -71,3 +71,18 @@ test('presentation normalization omits malformed ability entries', () => {
   expect(metadata.get(42)?.mechanicHelp).toEqual([])
   expect(metadata.get(42)).toMatchObject({ setCode: null, rarity: null })
 })
+
+test('only numeric ability bases survive the journal boundary', () => {
+  const abilities = parseGreCardMeta({
+    1: {
+      abilities: {
+        20: { text: 'Cost', baseId: 221 },
+        21: { text: 'Cost', baseId: '221' },
+        22: { text: 'Cost', baseId: 0 },
+      },
+    },
+  }).get(1)?.abilities
+  expect(abilities?.[20]?.baseId).toBe(221)
+  expect(abilities?.[21]?.baseId).toBeUndefined()
+  expect(abilities?.[22]?.baseId).toBeUndefined()
+})

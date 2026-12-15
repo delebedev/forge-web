@@ -573,7 +573,7 @@ async function expectCondition(
     case 'action_not_available': {
       const action = value as ActionSpec
       await expect(visibleActionSource(page, action).first()).toBeVisible({ timeout: 20_000 })
-      await expect(exactActionLocator(page, action)).toHaveCount(0)
+      await expect(possiblyAvailableActionLocator(page, action)).toHaveCount(0)
       break
     }
     case 'zone_contains': {
@@ -679,7 +679,7 @@ async function conditionMet(
       ) {
         return false
       }
-      return (await exactActionLocator(page, action).count()) === 0
+      return (await possiblyAvailableActionLocator(page, action).count()) === 0
     }
     case 'zone_contains': {
       const zone = value as { side: string; zone: string; card: string }
@@ -783,13 +783,12 @@ export async function cast(page: Page, spec: ActionSpec): Promise<void> {
   // An unspecified price prefers the regular hand offer but can use a sole
   // alternative. An explicitly requested alternative never falls back.
   const preferRegular = spec.alt_cost == null && (spec.zone == null || spec.zone === 'hand')
-  const alternative = spec.alt_cost == null ? undefined : true
   const source = castActionLocator(
     page,
     spec.card,
     spec.zone,
     spec.ability_grp_id,
-    alternative,
+    spec.alt_cost,
   ).first()
   await expect(source).toBeVisible({ timeout: 20_000 })
   const directAction = (await source.getAttribute('data-action-key')) != null
@@ -805,13 +804,8 @@ export async function cast(page: Page, spec: ActionSpec): Promise<void> {
   if (!multiple && !(await chooser.first().isVisible())) {
     return
   }
-  const alternativeSelector = alternative == null ? '' : `[data-alternative-cost="${alternative}"]`
-  const ability =
-    spec.ability_grp_id == null ? '' : `[data-ability-grp-id="${spec.ability_grp_id}"]`
   const exactChoice = chooser
-    .locator(
-      `[data-action-key][data-action-type="${ActionType.Cast}"]${alternativeSelector}${ability}`,
-    )
+    .locator(castActionButtonSelector(spec.alt_cost, spec.ability_grp_id))
     .filter({ visible: true })
   await expect(exactChoice.first()).toBeVisible()
   if (preferRegular) {
@@ -1557,7 +1551,7 @@ function actionLocator(
     return visibleActionCard(page, card, zone, ActionType.Play)
   }
   if (type === 'cast') {
-    return castActionLocator(page, card, zone, abilityGrpId, altCost == null ? undefined : true)
+    return castActionLocator(page, card, zone, abilityGrpId, altCost)
   }
   if (type === 'activate') {
     return visibleActionCard(page, card, zone, 2)
@@ -1585,16 +1579,25 @@ function castActionLocator(
   card: string,
   zone: string | undefined,
   abilityGrpId: number | undefined,
-  alternative: boolean | undefined,
+  altCost: string | undefined,
 ) {
-  const source = visibleActionCard(page, card, zone, ActionType.Cast, abilityGrpId, alternative)
-  const altSelector = alternative == null ? '' : `[data-alternative-cost="${alternative}"]`
-  const abilitySelector = abilityGrpId == null ? '' : `[data-ability-grp-id="${abilityGrpId}"]`
+  const source = visibleActionCard(page, card, zone, ActionType.Cast, abilityGrpId, altCost)
   const direct = page.locator(
-    `[data-action-key][data-action-type="${ActionType.Cast}"]${altSelector}${abilitySelector}${zoneSelector(zone)}`,
+    `${castActionButtonSelector(altCost, abilityGrpId)}${zoneSelector(zone)}`,
     { hasText: card },
   )
   return zone === 'hand' ? source : source.or(direct)
+}
+
+export function castActionButtonSelector(altCost?: string, abilityGrpId?: number): string {
+  const alternative =
+    altCost == null
+      ? ''
+      : altCost === 'generic'
+        ? '[data-alternative-cost="true"]'
+        : `[data-alternative-keyword=${JSON.stringify(altCost)}]`
+  const ability = abilityGrpId == null ? '' : `[data-ability-grp-id="${abilityGrpId}"]`
+  return `[data-action-key][data-action-type="${ActionType.Cast}"]${alternative}${ability}`
 }
 
 function exactActionLocator(page: Page, spec: ActionSpec) {
@@ -1604,18 +1607,33 @@ function exactActionLocator(page: Page, spec: ActionSpec) {
   return actionLocator(page, spec.type, spec.card, spec.zone, spec.alt_cost, spec.ability_grp_id)
 }
 
+function possiblyAvailableActionLocator(page: Page, spec: ActionSpec) {
+  const exact = exactActionLocator(page, spec)
+  if (spec.type !== 'cast' || spec.alt_cost == null || spec.alt_cost === 'generic') {
+    return exact
+  }
+
+  // Missing metadata obscures the keyword, but the raw ability ID is still authoritative.
+  return exact.or(castActionLocator(page, spec.card, spec.zone, spec.ability_grp_id, 'unknown'))
+}
+
 function visibleActionCard(
   page: Page,
   card: string,
   zone: string | undefined,
   actionType: number,
   abilityGrpId?: number,
-  alternative?: boolean,
+  altCost?: string,
 ) {
+  const ability = abilityGrpId == null ? '' : `:${abilityGrpId}`
+  const tuple =
+    altCost == null
+      ? `${actionType}:ability${ability}`
+      : `${actionType}:${altCost === 'generic' ? '1' : `keyword:${altCost}`}${ability}`
   const action =
-    alternative == null && abilityGrpId == null
+    altCost == null && abilityGrpId == null
       ? `[data-action-types~="${actionType}"]`
-      : `[data-action-tuples~="${alternative == null ? `${actionType}:ability:${abilityGrpId}` : `${actionType}:${Number(alternative)}${abilityGrpId == null ? '' : `:${abilityGrpId}`}`}"]`
+      : `[data-action-tuples~=${JSON.stringify(tuple)}]`
   if (zone === 'graveyard' || zone === 'exile' || zone === 'library') {
     const zoneType = zone === 'graveyard' ? 5 : zone === 'exile' ? 6 : 1
     return page.locator(

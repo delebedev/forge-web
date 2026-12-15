@@ -122,6 +122,7 @@ private fun CardRepository.abilityMetadata(
                     GreAbilityMetaDto(
                         text = localization.text.toDisplayAbilityText(cardName.orEmpty(), manaCost),
                         keyword = localization.keyword,
+                        baseId = findAbilityInfo(abilityGrpId)?.baseId?.takeIf { it > 0 },
                         manaCost = manaCost,
                         modalChildGrpIds = modal?.takeIf { it.parentGrpId == abilityGrpId }?.childGrpIds.orEmpty(),
                     )

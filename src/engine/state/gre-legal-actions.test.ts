@@ -582,3 +582,47 @@ test('mana action labels retain ability text and the source-card fallback', () =
     )[0]!.label,
   ).toBe('Use Nykthos, Shrine to Nyx')
 })
+
+test('alternative casts use only the offered row, including grants and older metadata', () => {
+  const metadata = new Map<number, CardMeta>([
+    [
+      101,
+      {
+        grpId: 101,
+        name: 'Creature',
+        abilities: {
+          501: { text: '', baseId: 274 },
+          502: { text: 'Dash', keyword: 'Haste' },
+        },
+      },
+    ],
+    [102, { grpId: 102, abilities: { 503: { text: '', keyword: 'Evoke {4}' } } }],
+  ])
+  const cast = { actionType: ActionType.Cast, instanceId: 10, grpId: 101 }
+  const actions = [
+    cast,
+    { ...cast, alternativeGrpId: 501 },
+    { ...cast, alternativeGrpId: 503 },
+    { ...cast, alternativeGrpId: 502, abilityGrpId: 501 },
+    { ...cast, abilityGrpId: 170 },
+    { ...cast, alternativeGrpId: 421 },
+    { ...cast, alternativeGrpId: 149, abilityGrpId: 328 },
+    { ...cast, alternativeGrpId: 149 },
+    { ...cast, actionType: ActionType.Activate, abilityGrpId: 501 },
+  ]
+  const offers = deriveLegalActions(actions, emptyTables(), metadata)
+  expect(offers.map(({ label, alternativeKeyword }) => [label, alternativeKeyword])).toEqual([
+    ['Cast Creature', undefined],
+    ['Cast Creature (Dash)', 'dash'],
+    ['Cast Creature (Evoke)', 'evoke'],
+    ['Cast Creature (Alt cost)', 'unknown'],
+    ['Cast Creature (Jump-start)', 'jump_start'],
+    ['Cast Creature (Beam me up)', 'beam_me_up'],
+    ['Cast Creature (Plot)', 'plot'],
+    ['Cast Creature (Alt cost)', 'unknown'],
+    ['Activate Creature', undefined],
+  ])
+  const unloaded = deriveLegalActions(actions, emptyTables(), new Map())
+  expect(unloaded[1]?.alternativeKeyword).toBe('unknown')
+  expect(offers.map(legalActionKey)).toEqual(unloaded.map(legalActionKey))
+})

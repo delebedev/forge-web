@@ -4,6 +4,7 @@ import leyline.bridge.bootstrap.GameBootstrap
 import leyline.game.InMemoryCardRepository
 import leyline.game.data.AbilityLocalization
 import leyline.game.data.ForgeCardRepository
+import leyline.game.data.KeywordAbilityIds
 import wotc.mtgo.gre.external.messaging.Messages.ManaColor
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -20,6 +21,15 @@ class CardProjectorTest {
     fun initializeCards() {
         GameBootstrap.initializeCardDatabase(quiet = true, lazyCards = true)
         cards = ForgeCardRepository.open()
+    }
+
+    @Test
+    fun `alternative cost rows retain their base even without localized keyword text`() {
+        val id = assertNotNull(cards.findGrpIdByName("Path of Peril"))
+        val cleave = assertNotNull(cards.findKeywordAbilityGrpId(id, KeywordAbilityIds.CLEAVE))
+        val meta = cards.cardPresentation(id, true)
+        assertEquals(KeywordAbilityIds.CLEAVE, meta.abilities[cleave]?.baseId)
+        assertTrue(meta.abilities.any { (key, row) -> key != cleave && row.baseId == null })
     }
 
     @Test

@@ -257,6 +257,8 @@ export type LegalAction = {
   alternativeSourceZcid: number
   zoneType: number
   hasAlternativeCost: boolean
+  /** Only on alternative casts. 'unknown' means the offer has no recognized keyword yet. */
+  alternativeKeyword?: string
   label: string
   cardName: string
   shouldStop: boolean
@@ -374,6 +376,7 @@ export function abilityCard(
 }
 
 export type AbilityMeta = {
+  baseId?: number | null
   text: string
   modalChildGrpIds?: number[]
   manaCost?: string | null

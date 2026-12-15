@@ -1,6 +1,6 @@
 import { startScenario } from '../support/gre-scenario'
-import { authenticateShell, expect, test } from '../support/gre-test'
-import { runGreAcceptanceSteps } from '../support/gre-acceptance'
+import { authenticateShell, expect, startPuzzleGame, test } from '../support/gre-test'
+import { loadAcceptanceScenarios, runGreAcceptanceSteps } from '../support/gre-acceptance'
 import { ENGINE_WORKER } from '../support/engine-worker'
 
 for (const branch of ['sacrifice', 'discard'] as const) {
@@ -217,4 +217,36 @@ test(`offspring cost: Forge title pays and creates a token copy`, async ({ page 
   await expect(mages.locator('[data-pt="1/1"]')).toHaveCount(1)
   await expect(page.getByText('4 tapped lands', { exact: true })).toBeVisible()
   await page.screenshot({ path: info.outputPath('offspring-cost-paid.png') })
+})
+
+test('Zurgo offers Dash by name and returns to hand when chosen', async ({ page }, info) => {
+  test.setTimeout(180_000)
+  await page.addInitScript(() =>
+    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
+  )
+  await authenticateShell(page, 'dash-choice')
+  const scenario = loadAcceptanceScenarios('mechanics-protocol').find(
+    (s) => s.id === 'dash-zurgo-bellstriker',
+  )!
+  await startPuzzleGame(page, scenario.puzzle)
+  const card = 'Zurgo Bellstriker'
+  await runGreAcceptanceSteps(page, {
+    steps: [
+      { expect: { action: { type: 'cast', card, alt_cost: 'dash' } } },
+      { expect: { action_not_available: { type: 'cast', card, alt_cost: 'blitz' } } },
+    ],
+  })
+  await page
+    .locator('[data-zone="hand"][data-owner="self"] [data-card="Zurgo Bellstriker"]')
+    .click()
+  const dialog = page.getByRole('dialog', { name: 'Choose an action for Zurgo Bellstriker' })
+  await expect(dialog.locator('[data-alternative-cost="false"]')).toContainText(
+    'Cast Zurgo Bellstriker',
+  )
+  await expect(dialog.locator('[data-alternative-keyword="dash"]')).toContainText(
+    'Cast Zurgo Bellstriker (Dash)',
+  )
+  await page.screenshot({ path: info.outputPath('dash-offer.png') })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await runGreAcceptanceSteps(page, scenario)
 })

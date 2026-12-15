@@ -291,6 +291,16 @@ export function Card({
       actions
         ?.flatMap((action) => [
           `${action.actionType}:${Number(action.hasAlternativeCost)}`,
+          ...(action.alternativeKeyword
+            ? [
+                `${action.actionType}:keyword:${action.alternativeKeyword}`,
+                ...(action.abilityGrpId
+                  ? [
+                      `${action.actionType}:keyword:${action.alternativeKeyword}:${action.abilityGrpId}`,
+                    ]
+                  : []),
+              ]
+            : []),
           ...(action.abilityGrpId
             ? [
                 `${action.actionType}:ability:${action.abilityGrpId}`,

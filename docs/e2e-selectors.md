@@ -43,11 +43,12 @@ so they survive restyling and recomposition.
 | `data-phased-out` | Card | `true` while phased out, omitted when phased in |
 | `data-zone-count` | Hidden zone summary | Observable card count without exposing identities |
 | `data-action-types` | Actionable card | Space-separated legal action types |
-| `data-action-tuples` | Actionable card | Space-separated per-action `type:alternative[:ability]` tuples |
+| `data-action-tuples` | Actionable card | Space-separated per-action `type:alternative[:ability]`, `type:ability:id` and `type:keyword:key[:ability]` tuples. Match one tuple to keep constraints on the same offer. |
 | `data-action-key` | Exact action control | Canonical `LegalAction` identity |
 | `data-action-type` | Exact action control | GRE action type |
 | `data-ability-grp-id` | Exact action control | Ability identity when present |
 | `data-source-zone` | Action control | GRE `zoneType` of the action's source |
+| `data-alternative-keyword` | Exact cast control | Alternative keyword key such as `jump_start`, or `unknown` for an unresolved alternative. Missing on ordinary casts. |
 | `data-alternative-cost` | Exact action control | `true` when the action carries an alternative cost |
 | `data-prompt` | Prompt container | Prompt kind, e.g. `select-targets`, `declare-attackers` |
 | `data-damage-assigner-id` | Combat damage assigner | GRE instance id of the attacker assigning damage |

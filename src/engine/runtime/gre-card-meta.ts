@@ -85,9 +85,11 @@ function parseAbilities(value: unknown): CardMeta['abilities'] {
     ) {
       continue
     }
+    const baseId = candidate['baseId']
     const modeIds = candidate['modalChildGrpIds']
     abilities[abilityGrpId] = {
       text: candidate['text'],
+      ...(typeof baseId === 'number' && Number.isInteger(baseId) && baseId > 0 && { baseId }),
       ...(Array.isArray(modeIds) && {
         modalChildGrpIds: modeIds.filter((id): id is number => Number.isInteger(id) && id > 0),
       }),

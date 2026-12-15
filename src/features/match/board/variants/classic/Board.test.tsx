@@ -154,12 +154,14 @@ test('card action tuples keep normal and distinct alternate casts correlated', (
           actionType: 1,
           abilityGrpId: 179264,
           alternativeGrpId: 170,
+          alternativeKeyword: 'jump_start',
           hasAlternativeCost: true,
         }),
         action({
           actionType: 1,
           abilityGrpId: 179265,
           alternativeGrpId: 199,
+          alternativeKeyword: 'escape',
           hasAlternativeCost: true,
         }),
         action({ actionType: 2, abilityGrpId: 789 }),
@@ -170,6 +172,9 @@ test('card action tuples keep normal and distinct alternate casts correlated', (
   expect(html).toContain('1:0')
   expect(html).toContain('1:1:179264')
   expect(html).toContain('1:1:179265')
+  expect(html).toContain('1:keyword:jump_start:179264')
+  expect(html).toContain('1:keyword:escape:179265')
+  expect(html).not.toContain('1:keyword:escape:179264')
   expect(html).toContain('1:ability:179264')
   expect(html).not.toContain('1:0:179264')
   expect(html).not.toContain('2:1:789')

@@ -41,4 +41,5 @@ data class GreAbilityMetaDto(
     val keyword: String? = null,
     val manaCost: String? = null,
     val modalChildGrpIds: List<Int> = emptyList(),
+    val baseId: Int? = null,
 )
