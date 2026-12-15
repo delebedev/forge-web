@@ -391,3 +391,26 @@ test('refuses new tables at capacity and ends open tables at shutdown', async ()
     open: 0,
   })
 })
+
+test('logs an idle end when a joined pair stops relaying', async () => {
+  start()
+  using log = relayLog()
+  const host = await browserCookie()
+  const guest = await browserCookie()
+  const { code } = await create(host)
+  const hosting = socket(code, host)
+  expect(await hosting.receive()).toBe('{"type":"ready","role":"host"}')
+  const joining = socket(code, guest)
+  expect(await joining.receive()).toBe('{"type":"ready","role":"guest"}')
+  expect(await hosting.receive()).toBe('{"type":"peer-joined"}')
+  setSystemTime(Date.now() + 10 * 60_000)
+  expect((await invite(await browserCookie())).status).toBe(201)
+  expect((await hosting.closed).code).toBe(4002)
+  expect((await lines(log, 4)).find(({ message }) => message === 'Table ended')).toMatchObject({
+    reason: 'idle',
+    durationS: 600,
+    guestJoined: true,
+    rejoins: 0,
+    open: 0,
+  })
+})
