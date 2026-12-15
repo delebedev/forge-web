@@ -626,3 +626,25 @@ test('alternative casts use only the offered row, including grants and older met
   expect(unloaded[1]?.alternativeKeyword).toBe('unknown')
   expect(offers.map(legalActionKey)).toEqual(unloaded.map(legalActionKey))
 })
+
+test('face-down offers share a cost ID but use the keyword of the offered card', () => {
+  const faceDown = {
+    actionType: ActionType.Cast,
+    instanceId: 101,
+    grpId: 77,
+    alternativeGrpId: 307,
+  }
+  const project = (keywords: string[]) =>
+    deriveLegalActions(
+      [faceDown],
+      emptyTables(),
+      new Map([[77, { grpId: 77, name: 'Spell', keywords }]]),
+    )[0]!
+  const morph = project(['Morph'])
+  const disguise = project(['Disguise'])
+  expect(morph).toMatchObject({ label: 'Cast Spell (Morph)', alternativeKeyword: 'morph' })
+  expect(disguise).toMatchObject({ label: 'Cast Spell (Disguise)', alternativeKeyword: 'disguise' })
+  expect(legalActionKey(morph)).toEqual(legalActionKey(disguise))
+  expect(project([]).alternativeKeyword).toBe('unknown')
+  expect(project(['Morph', 'Disguise']).alternativeKeyword).toBe('unknown')
+})

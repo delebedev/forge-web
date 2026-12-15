@@ -43,7 +43,7 @@ export function deriveLegalActions(
         : 0
     const keyword =
       castId > 0
-        ? castKeywordName(castId, abilityCard(castId, meta, cardMeta)?.abilities?.[castId])
+        ? castKeywordName(castId, abilityCard(castId, meta, cardMeta)?.abilities?.[castId], meta)
         : undefined
     const view: LegalAction = {
       ...identity,

@@ -343,7 +343,18 @@ const castKeywords = new Map<number, string>([
   [8100006, 'Airbend'],
 ])
 
-export function castKeywordName(id: number, row?: AbilityMeta): string | undefined {
+export function castKeywordName(
+  id: number,
+  row?: AbilityMeta,
+  card?: CardMeta,
+): string | undefined {
+  // Face-down hand casts share 307. Only the offered card distinguishes Morph from Disguise.
+  if (id === 307) {
+    const candidates = card?.keywords?.filter((name) =>
+      ['Morph', 'Megamorph', 'Disguise'].includes(name),
+    )
+    return candidates?.length === 1 ? candidates[0] : undefined
+  }
   const base = castKeywords.get(id) ?? castKeywords.get(row?.baseId ?? 0)
   if (base || !row?.keyword) {
     return base
