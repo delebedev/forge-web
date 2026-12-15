@@ -70,7 +70,6 @@ export const JOBS = [
     commands: [
       'node scripts/dev/bootstrap.mjs --prepare-only',
       'bun run browser:assets',
-      'node scripts/build/build-browser-release.mjs',
       'node scripts/release/check-release-assets.mjs public',
     ],
   },

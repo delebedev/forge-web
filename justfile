@@ -66,8 +66,13 @@ ws-rm target:
         out="$(git status --porcelain --ignore-submodules=all | grep -vxF "?? .m2-local" || true)"
         on_remote HEAD || out="$out
     HEAD $(git rev-parse HEAD) is on none of its remote branches"
-        on_remote "$sha1" || out="$out
-    pinned commit $sha1 is on none of its remote branches"
+        # The pin committed in the parent HEAD, and the staged one when it differs.
+        pins="$(git -C "$toplevel" rev-parse "HEAD:$sm_path")"
+        [ "$sha1" = "$pins" ] || pins="$pins $sha1"
+        for pin in $pins; do
+            on_remote "$pin" || out="$out
+    pinned commit $pin is on none of its remote branches"
+        done
         out="$out
     $(git for-each-ref --format="%(refname:short)" refs/heads | while read -r name; do
             on_remote "refs/heads/$name" || echo "local branch $name is on none of its remote branches"

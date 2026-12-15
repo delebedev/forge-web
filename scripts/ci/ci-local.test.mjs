@@ -54,6 +54,10 @@ test('every local command is a command its CI job runs', () => {
   const expand = (command) => command.replace(/^\$([A-Z_]+)$/, (_, name) => workflow.env[name])
   for (const job of JOBS.filter((job) => job.commands)) {
     for (const step of workflow.jobs[job.job].steps) {
+      // On an engine cache hit CI runs only the release step that `browser:assets` ends with.
+      if (String(step.if ?? '').includes("steps.engine-cache.outputs.hit == 'true'")) {
+        continue
+      }
       const measured = /ci-measure\.py \S+ bash -eo pipefail -c (['"])(.*)\1$/m.exec(step.run ?? '')
       if (measured) {
         const command = expand(measured[2])
