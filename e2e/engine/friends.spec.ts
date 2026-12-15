@@ -1,0 +1,118 @@
+import { expect, test, type Page } from '@playwright/test'
+import { decodeMessage } from '../../src/engine/wire/gre-proto'
+import { FriendRoomSchema } from '../../server/contract/wire-schemas'
+import { readPacket } from '../../src/features/friends/friend-link'
+import { authenticateShell, handZone } from '../support/gre-test'
+import { ENGINE_WORKER } from '../support/engine-worker'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+
+async function paste(page: Page, list: string) {
+  await button(page, 'Paste deck list').click()
+  await page.getByRole('textbox', { name: 'Deck list' }).fill(list)
+  await button(page, 'Check deck').click()
+  await button(page, 'Import and select').click({ timeout: 90_000 })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
+async function handIds(page: Page) {
+  return page.evaluate(async () => {
+    const path = '/src/engine/runtime/gre-store.ts'
+    const { greStore } = await import(path)
+    return greStore.hand.map((card: { grpId: number }) => card.grpId) as number[]
+  })
+}
+
+async function gameObjectIds(frames: Uint8Array[]) {
+  const ids = new Set<number>()
+  for (const bytes of frames) {
+    const wrapper = await decodeMessage('MatchServiceToClientMessage', bytes)
+    for (const message of wrapper.greToClientEvent?.greToClientMessages ?? []) {
+      for (const card of message.gameStateMessage?.gameObjects ?? []) {
+        if (card.grpId) {
+          ids.add(card.grpId)
+        }
+      }
+    }
+  }
+  return ids
+}
+
+// A solo game cannot catch crossed hands, lost prompts or mismatched results.
+test('friends keep private hands through guest reload and agree to exchange decks', async ({
+  page: host,
+  browser,
+  baseURL,
+}) => {
+  const guest = await browser.newPage({ baseURL })
+  const workers: string[] = []
+  const frames: Uint8Array[] = []
+  guest.on('worker', (worker) => workers.push(worker.url()))
+  guest.on('websocket', (socket) => {
+    if (socket.url().includes('/api/friends/socket/')) {
+      socket.on('framereceived', ({ payload }) => {
+        if (typeof payload !== 'string') {
+          const packet = readPacket(Uint8Array.from(payload).buffer)
+          if ('kind' in packet && packet.kind === 'frame') {
+            frames.push(packet.bytes)
+          }
+        }
+      })
+    }
+  })
+  try {
+    await Promise.all([authenticateShell(host, 'first'), authenticateShell(guest, 'second')])
+    await host.goto('/play/friends')
+    await host.getByRole('button', { name: /^constructed$/i }).click()
+    await paste(host, '60 Mountain')
+    const created = host.waitForResponse((r) => r.url().endsWith('/api/friends/rooms'))
+    await button(host, 'Create invite link').click()
+    const { code } = FriendRoomSchema.parse(await (await created).json())
+    await expect(button(host, 'Copy invite link')).toBeVisible()
+    await guest.goto('/play/friend#' + code)
+    await paste(guest, '60 Forest')
+    await button(guest, 'Join game').click()
+    const keepHost = button(host, 'Keep hand')
+    const keepGuest = button(guest, 'Keep hand')
+    await Promise.race([
+      keepHost.waitFor({ timeout: 60_000 }),
+      keepGuest.waitFor({ timeout: 60_000 }),
+    ])
+    const hostFirst = await keepHost.isVisible()
+    if (hostFirst) {
+      await keepHost.click()
+    }
+    await expect(keepGuest).toBeVisible()
+    await expect(handZone(host)).toHaveCount(7)
+    await expect(handZone(guest)).toHaveCount(7)
+    const [hostCards, guestCards] = await Promise.all([handIds(host), handIds(guest)])
+    await guest.reload()
+    await expect(keepGuest).toBeVisible({ timeout: 30_000 })
+    expect(await handIds(guest)).toEqual(guestCards)
+    const received = await gameObjectIds(frames)
+    expect(hostCards.every((id) => id > 0 && !received.has(id))).toBe(true)
+    expect(guestCards.every((id) => id > 0 && received.has(id))).toBe(true)
+    await keepGuest.click()
+    if (!hostFirst) {
+      await keepHost.click()
+    }
+    for (const page of [host, guest]) {
+      await expect(page.locator('[data-board]')).toHaveAttribute('data-turn', '1')
+    }
+    await button(guest, 'Concede').click()
+    await button(guest, 'Concede game').click()
+    await expect(guest.getByRole('dialog', { name: 'Defeat' })).toBeVisible()
+    await expect(host.getByRole('dialog', { name: 'Victory' })).toBeVisible()
+    await guest.keyboard.press('Escape')
+    await button(guest, 'Swap decks').click()
+    await expect(host.getByText(/Your friend wants to swap decks/)).toBeVisible()
+    await button(host, 'Accept swap').click()
+    await expect(handZone(host).first()).toHaveAttribute('data-card', 'Forest', { timeout: 30_000 })
+    await expect(handZone(guest).first()).toHaveAttribute('data-card', 'Mountain')
+    expect(workers.filter((url) => ENGINE_WORKER.test(url))).toEqual([])
+    await host.close()
+    await expect(guest.getByText('Your friend left the game')).toBeVisible()
+  } finally {
+    await guest.close()
+  }
+})

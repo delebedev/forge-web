@@ -3,7 +3,9 @@
 All gameplay runs in a browser worker through the pinned Leyline runtime.
 The product server in `server/` owns accounts, saved decks, course records,
 the frozen generated puzzle pool and its ratings, roadmap votes and replay uploads. It builds without Leyline, Forge
-or `browser-engine`, constructs no games, and exposes no card or gameplay routes.
+or `browser-engine` and constructs no games. Its optional [private table relay](adr/010-invite-only-tables.md)
+pairs two account sockets and forwards binary packets. The host worker runs both
+human seats and each client receives one GRE projection.
 The engine is compiled to WasmGC and has one runtime; a browser that cannot run it
 is told to update, and a failed start shows a retryable error. The worker, its
 module and the release manifest are described in `browser-engine/README.md`.

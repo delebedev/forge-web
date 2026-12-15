@@ -28,6 +28,8 @@ import { ReplayView } from '@features/replay/ReplayView'
 import { CuratedWatch } from '@features/replay/CuratedWatch'
 import { useAuthSnapshot } from '@shared/auth/hooks'
 
+const Friends = lazy(() => import('@features/friends/Friends'))
+
 const EntryDirections = import.meta.env.DEV
   ? lazy(() =>
       import('@features/dev/EntryDirections').then((module) => ({
@@ -45,6 +47,21 @@ export function ShellRoot() {
 
   if (router.route === 'landing' || router.route === 'login' || router.route === 'about') {
     return <LandingPage screen={router.route} login={<LoginPage />} about={<AboutPage />} />
+  }
+  if (router.route === 'friends' || router.route === 'friend') {
+    const invite = router.route === 'friend' ? location.hash.slice(1) : undefined
+    return (
+      <Suspense fallback={null}>
+        <Friends
+          key={invite ?? 'host'}
+          invite={invite}
+          signedIn={auth.isAuthenticated && !auth.guest}
+          ready={auth.ready}
+          login={<LandingPage screen="login" login={<LoginPage />} about={<AboutPage />} />}
+          unavailable={<NotFoundPage />}
+        />
+      </Suspense>
+    )
   }
   if (router.route === 'watch') {
     return (

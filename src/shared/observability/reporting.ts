@@ -226,7 +226,8 @@ export function initReporting(): void {
       integrations: (integrations) => integrations.filter(({ name }) => name !== 'BrowserSession'),
       maxBreadcrumbs: 20,
       normalizeDepth: 6,
-      beforeSend: sanitizeReportingEvent,
+      beforeSend: (event) =>
+        location.pathname.startsWith('/play/friend') ? null : sanitizeReportingEvent(event),
     })
   } catch {
     // A reporting configuration or transport failure must not stop the app.
@@ -252,7 +253,7 @@ export function sanitizeReportingEvent(event: ErrorEvent): ErrorEvent {
       request.method = event.request.method
     }
     if (event.request.url) {
-      request.url = event.request.url.split('?')[0]
+      request.url = event.request.url.split(/[?#]/)[0]
     }
     event.request = request
   }

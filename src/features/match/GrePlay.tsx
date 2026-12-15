@@ -52,6 +52,7 @@ export function GrePlay({
   browserError = '',
   fullGameHref,
   outcomeExtra,
+  tableControls,
   backLabel,
 }: {
   initialConfig?: GreStartConfig | null
@@ -74,6 +75,7 @@ export function GrePlay({
   browserError?: string
   fullGameHref?: string
   outcomeExtra?: ReactNode
+  tableControls?: ReactNode
   backLabel?: string
 }) {
   useBoardSounds(!spectator)
@@ -634,7 +636,8 @@ export function GrePlay({
                 {outcomeExtra}
               </>
             }
-            bugReport={bugReport}
+            tableControls={tableControls}
+            bugReport={tableControls !== undefined ? undefined : bugReport}
           />
         )}
       </section>

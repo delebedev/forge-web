@@ -18,6 +18,12 @@ export function loginReturnPath(value: string | null, currentPath: string | null
   if (url.pathname === '/roadmap' || DECK_PATH.test(url.pathname)) {
     return url.pathname
   }
+  if (url.pathname === '/play/friends') {
+    return url.pathname
+  }
+  if (url.pathname === '/play/friend' && /^#[0-9a-f]{32}$/.test(url.hash)) {
+    return url.pathname + url.hash
+  }
   if (url.pathname === '/play/limited') {
     const mode = url.searchParams.get('mode')
     return mode && LIMITED_MODES.has(mode) ? `/play/limited?mode=${mode}` : '/play/limited'
@@ -30,6 +36,12 @@ export function loginReturnPath(value: string | null, currentPath: string | null
 
 /** The sign-in heading names what the account is needed for at that destination. */
 export function signInHeading(returnPath: string): string {
+  if (returnPath === '/play/friends') {
+    return 'Sign in to invite a friend.'
+  }
+  if (returnPath.startsWith('/play/friend#')) {
+    return 'Sign in to join your friend.'
+  }
   if (returnPath === '/roadmap') {
     return 'Sign in to vote.'
   }

@@ -311,8 +311,11 @@ export class DecklistCheck {
 }
 
 /** One check per mounted view, dropped with it. */
-export function useDecklistCheck(source: DeckListSource): [DecklistCheckState, DecklistCheck] {
-  const [check] = useState(() => new DecklistCheck(source))
+export function useDecklistCheck(
+  source: DeckListSource,
+  checker?: DecklistChecker,
+): [DecklistCheckState, DecklistCheck] {
+  const [check] = useState(() => new DecklistCheck(source, checker))
   const state = useSyncExternalStore(check.subscribe, check.getState, check.getState)
   useEffect(() => () => check.dispose(), [check])
   return [state, check]

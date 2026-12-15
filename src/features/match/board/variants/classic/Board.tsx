@@ -84,6 +84,7 @@ export type BoardProps = {
   playAgainLabel?: string
   fullGameHref?: string
   outcomeExtra?: ReactNode
+  tableControls?: ReactNode
   bugReport?: { url: string; onOpen: () => void }
 }
 
@@ -152,6 +153,7 @@ export function Board({
   playAgainLabel = 'Play Again',
   fullGameHref,
   outcomeExtra,
+  tableControls,
   bugReport,
 }: BoardProps) {
   const { onHover, handlers: holdToInspect } = useHoldToInspect(onHoverCard)
@@ -463,15 +465,18 @@ export function Board({
           <dialog
             ref={outcomeDialogRef}
             className={styles.outcomeBanner}
+            onCancel={tableControls !== undefined ? (event) => event.preventDefault() : undefined}
             aria-labelledby="match-outcome"
-            aria-describedby="match-outcome-detail"
+            aria-describedby={tableControls !== undefined ? undefined : 'match-outcome-detail'}
           >
             <h2 id="match-outcome">{outcome.title}</h2>
-            <p id="match-outcome-detail">
-              {context?.turns && outcome.viewerResult === 'loss'
-                ? 'You did not find the win. Try again.'
-                : outcome.detail}
-            </p>
+            {tableControls === undefined && (
+              <p id="match-outcome-detail">
+                {context?.turns && outcome.viewerResult === 'loss'
+                  ? 'You did not find the win. Try again.'
+                  : outcome.detail}
+              </p>
+            )}
             {outcomeExtra}
             {onBackToPlay && onPlayAgain && (
               <div className={styles.outcomeActions}>
@@ -507,6 +512,7 @@ export function Board({
 
       {/* Status cluster: the only chrome, floating in the free corner. */}
       <div className={styles.statusCluster}>
+        {tableControls}
         {!replay && interactive && bugReport && (
           <a
             className={styles.reportBug}
@@ -585,7 +591,9 @@ export function Board({
             ? `Turn ${board.turnNumber}`
             : board.prompt?.kind === 'mulligan'
               ? 'Opening hand'
-              : 'Preparing game'}
+              : tableControls && board.hand.length
+                ? 'Your friend is choosing an opening hand'
+                : 'Preparing game'}
         </span>
         <strong>
           {board.turnNumber === 0

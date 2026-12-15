@@ -7,6 +7,7 @@ import { type DeckListSource } from '@shared/observability/analytics-deck-import
 import { Button } from '@shared/ui/Button'
 import { TextArea, TextField } from '@shared/ui/Field'
 import { Modal } from '@shared/ui/Modal'
+import type { DecklistChecker } from './parse-decklist'
 import { useDecklistCheck } from './decklist-check'
 import { UnresolvedNames } from './UnresolvedNames'
 import { CommanderChoice } from './CommanderChoice'
@@ -21,9 +22,11 @@ export function DeckImportDialog({
   format,
   destination,
   source,
+  checker,
   onClose,
   onImport,
 }: {
+  checker?: DecklistChecker
   format?: 'Commander' | 'Timeless'
   destination: 'editor' | 'play'
   /** Where the dialog was opened, for the import events. */
@@ -31,7 +34,7 @@ export function DeckImportDialog({
   onClose: () => void
   onImport: (data: ImportedDeck) => void | Promise<void>
 }) {
-  const [state, check] = useDecklistCheck(source)
+  const [state, check] = useDecklistCheck(source, checker)
   const [deckName, setDeckName] = useState('')
   const { text: deckText, checking: parsing, saving, deck, errors, unresolved, leftOut } = state
   const mainboard = deck?.mainboard ?? []

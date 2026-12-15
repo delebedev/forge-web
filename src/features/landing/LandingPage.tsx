@@ -31,7 +31,7 @@ export function LandingPage({
   const signingIn = screen === 'login'
   const returnPath = loginReturnPath(
     router.query.get('returnTo'),
-    `${router.path}?${router.query.toString()}`,
+    `${router.path}?${router.query.toString()}${location.hash}`,
   )
   const showingAbout = screen === 'about'
   const dailyComplete = hasCompletedDailyPuzzle()

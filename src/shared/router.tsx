@@ -50,6 +50,14 @@ class RouterStore {
 
   private sync = (): void => {
     if (this.resolve) {
+      // A recorder already running on a public page cannot be unloaded by a
+      // route change. Isolate private games in their own document, including Back.
+      if (
+        this.state.path.startsWith('/play/friend') !== location.pathname.startsWith('/play/friend')
+      ) {
+        location.reload()
+        return
+      }
       this.state = this.resolve(this.state.lastMatchPath)
     }
     considerSessionReplay()

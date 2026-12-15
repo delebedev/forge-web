@@ -119,3 +119,9 @@ describe('session replay inputs', () => {
     expect(sessionReplayInputs()?.smoke).toBe(true)
   })
 })
+
+it('does not record either side of a private table even for first visits', () => {
+  for (const pathname of ['/play/friends', '/play/friend']) {
+    expect(policy({ pathname, sampled: true, firstDeviceSession: true })).toBe(false)
+  }
+})

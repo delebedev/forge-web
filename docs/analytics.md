@@ -15,6 +15,11 @@ same production-host filter and URL normalization as pageviews and custom
 events. Operator smoke sessions do not emit performance payloads because Umami
 3.3.1 does not persist their `tag` or `data` fields.
 
+Private games at `/play/friends` and `/play/friend` are excluded from tracking,
+session recording and browser error reporting. Crossing that boundary loads a
+separate document. Private game sources have no replay upload or saved solo
+match marker.
+
 Session replay and heatmaps use Umami's recorder for every new browser's first
 session in full, and for a stable 10% sample of all other browser sessions. A
 session is a new browser's first when one of its pages created the device id

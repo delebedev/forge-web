@@ -39,6 +39,7 @@ export function shouldLoadSessionReplay(input: {
 }): boolean {
   if (
     !productionAudience(input) ||
+    input.pathname.startsWith('/play/friend') ||
     input.pathname === '/dev' ||
     input.pathname.startsWith('/dev/')
   ) {

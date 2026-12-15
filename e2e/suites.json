@@ -59,6 +59,7 @@
     "e2e/engine/core.spec.ts",
     "e2e/engine/demo.spec.ts",
     "e2e/engine/diagnostics.spec.ts",
-    "e2e/engine/emblems.spec.ts"
+    "e2e/engine/emblems.spec.ts",
+    "e2e/engine/friends.spec.ts"
   ]
 }
