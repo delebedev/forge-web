@@ -58,7 +58,7 @@ function catalogFile(dir: string, name: string, expected: string): Uint8Array {
  */
 export class NodeEngine {
   onEvent: Listener = () => {}
-  onFrame: (matchId: string, payload: string) => void = () => {}
+  onFrame: (matchId: string, payload: string, seat: number) => void = () => {}
   catalogVersion = ''
   timings = { loadMs: 0, initializeMs: 0 }
 
@@ -77,10 +77,11 @@ export class NodeEngine {
     const node = new NodeEngine(exports)
     exports.setListener(
       (event, data) => node.onEvent(event, data),
-      (matchId, bytes) =>
+      (matchId, seat, bytes) =>
         node.onFrame(
           matchId,
           Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64'),
+          seat,
         ),
     )
     node.timings.loadMs = performance.now() - loadStarted
@@ -131,6 +132,7 @@ export interface GameInput {
   afterFrames: number
   /** The client message in base64, as the parity recorder's inputs file holds it. */
   payload: string
+  seat?: number
 }
 
 export interface GameSpec {
@@ -139,7 +141,8 @@ export interface GameSpec {
   seed: number
   matchId: string
   /** `ai-vs-ai` needs no inputs beyond the bootstrap; `constructed` and `puzzle` replay `inputs` for seat 1. */
-  gameType: 'ai-vs-ai' | 'constructed' | 'puzzle'
+  gameType: 'ai-vs-ai' | 'constructed' | 'commander' | 'puzzle'
+  humanVsHuman?: boolean
   /** For `puzzle`: its id and text (the decks are then empty). */
   puzzleId?: string
   puzzleText?: string
@@ -155,6 +158,7 @@ export interface GameSpec {
 
 export interface GameRun {
   frames: string[]
+  guestFrames: string[]
   /** The engine's `result` event; empty for AI-vs-AI, which ends on `MatchCompleted`. */
   result: string
   completed: boolean
@@ -221,7 +225,10 @@ export class InputFeed {
   private readonly inputs: GameInput[]
   private readonly prompts: number[]
   private readonly lastAnswer: number
-  private readonly seen = new Set<number>()
+  private readonly seen = new Map<number, Set<number>>([
+    [1, new Set()],
+    [2, new Set()],
+  ])
   private frames = 0
   private next = 0
 
@@ -232,22 +239,22 @@ export class InputFeed {
   }
 
   /** Notes a frame the module emitted. */
-  frame(payload: string) {
+  frame(payload: string, seat = 1) {
     this.frames++
     // Once no answer is left to send, the frames need no decoding (an AI-vs-AI game sends only its bootstrap).
     if (this.next > this.lastAnswer) {
       return
     }
     for (const id of messageIds(payload)) {
-      this.seen.add(id)
+      this.seen.get(seat)?.add(id)
     }
   }
 
   /** The messages now due, in recorded order; each is returned once. */
-  due(): string[] {
-    const due: string[] = []
+  due(): GameInput[] {
+    const due: GameInput[] = []
     while (this.next < this.inputs.length && this.ready(this.next)) {
-      due.push(this.inputs[this.next++].payload)
+      due.push(this.inputs[this.next++])
     }
     return due
   }
@@ -266,12 +273,15 @@ export class InputFeed {
 
   private ready(index: number): boolean {
     const prompt = this.prompts[index]
-    return prompt ? this.seen.has(prompt) : this.frames >= this.inputs[index].afterFrames
+    const input = this.inputs[index]
+    return prompt
+      ? this.seen.get(input.seat ?? 1)?.has(prompt) === true
+      : this.frames >= input.afterFrames
   }
 }
 
 /** The client's authenticate and connect messages for seat 1, as `src/engine/wire/gre-bootstrap.ts` builds them. */
-function bootstrapMessages(matchId: string): Uint8Array[] {
+function bootstrapMessages(matchId: string, seat: number): Uint8Array[] {
   const type = (name: string) => greRoot.lookupType(`wotc.mtgo.gre.external.messaging.${name}`)
   const value = (enumName: string, name: string) =>
     greRoot.lookupEnum(`wotc.mtgo.gre.external.messaging.${enumName}`).values[name]
@@ -285,7 +295,7 @@ function bootstrapMessages(matchId: string): Uint8Array[] {
     })
   const connectGre = encode('ClientToGREMessage', {
     type: value('ClientMessageType', 'ConnectReq_097b'),
-    systemSeatId: 1,
+    systemSeatId: seat,
     connectReq: {},
   })
   return [
@@ -309,6 +319,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
   const { engine } = node
   const run: GameRun = {
     frames: [],
+    guestFrames: [],
     result: '',
     completed: false,
     aiTimeouts: [],
@@ -324,27 +335,29 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     settle = resolve
   })
   let pending = Promise.resolve()
-  const send = (payload: string) => {
+  const send = (payload: string, seat = 1) => {
     pending = pending.then(async () => {
       const bytes = Buffer.from(payload, 'base64')
-      await engine.receive(new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength))
+      await engine.receive(new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), seat)
     })
   }
   const sendDue = () => {
-    for (const payload of feed.due()) {
-      send(payload)
+    for (const { payload, seat } of feed.due()) {
+      send(payload, seat)
     }
   }
   let lastFrameAt = performance.now()
   let firstAiTimeoutAt: number | undefined
   let completed = false
-  node.onFrame = (matchId, payload) => {
+  const completedSeats = new Set<number>()
+  node.onFrame = (matchId, payload, seat) => {
     if (matchId === spec.matchId) {
       if (spec.untilFrames !== undefined && run.frames.length >= spec.untilFrames) {
         return
       }
-      run.frames.push(payload)
-      feed.frame(payload)
+      const frames = seat === 2 ? run.guestFrames : run.frames
+      frames.push(payload)
+      feed.frame(payload, seat)
       lastFrameAt = performance.now()
       if (
         run.frames.length === spec.untilFrames ||
@@ -356,8 +369,11 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
         settle()
       } else if (isMatchCompleted(payload)) {
         // A watched AI-vs-AI match sends no `result`; its last frame is the outcome.
-        completed = true
-        settle()
+        completedSeats.add(seat)
+        if (completedSeats.size === (spec.humanVsHuman ? 2 : 1)) {
+          completed = true
+          settle()
+        }
       } else {
         sendDue()
       }
@@ -411,6 +427,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     spec.puzzleId ?? '',
     spec.puzzleText ?? '',
     spec.aiTimeoutSeconds,
+    spec.humanVsHuman ?? false,
   )
   if (!response || response.includes('deckRejected')) {
     clearInterval(watchdog)
@@ -418,8 +435,10 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     throw new Error(`start failed: ${response || run.errors.join('\n')}`)
   }
   if (inputs.length === 0) {
-    for (const message of bootstrapMessages(spec.matchId)) {
-      send(base64(message))
+    for (const seat of spec.humanVsHuman ? [1, 2] : [1]) {
+      for (const message of bootstrapMessages(spec.matchId, seat)) {
+        send(base64(message), seat)
+      }
     }
   } else {
     sendDue()

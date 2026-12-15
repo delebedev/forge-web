@@ -75,6 +75,9 @@ function deckRejectionOf(launch: Record<string, unknown>): BrowserDeckRejected |
   return new BrowserDeckRejected(seat, problem, String(rejected['detail'] ?? ''))
 }
 
+// Leave room for thousands of normal GRE inputs while keeping a private journal bounded.
+const FRIEND_INPUT_JOURNAL_BYTES = 2_000_000
+const FRIEND_INPUT_ENTRY_BYTES = 64
 const MAX_MATCHES_PER_WORKER = 5
 const COMMAND_TIMEOUT_MS = 60_000
 const DIAGNOSTIC_TIMEOUT_MS = 1_000
@@ -115,6 +118,17 @@ type BrowserEnginePolicy = {
 
 export type BrowserMatch = { matchId: string; source: BrowserMatchSource }
 
+export type BrowserFriendMatch = BrowserMatch & {
+  receiveGuest(frame: Uint8Array): Promise<void>
+  detachGuest(): Promise<void>
+}
+
+type FriendMatchState = {
+  onGuestFrame: (frame: Uint8Array) => void
+  inputs: { seat: 1 | 2; payload: Uint8Array }[]
+  journalBytesRemaining: number
+}
+
 /** Data of the `runtime-selected` event, sent as each worker is created. */
 export type EngineRuntimeSelected = {
   runtime: EngineRuntime
@@ -147,6 +161,7 @@ export class BrowserEngine implements BrowserMatchHost {
   private initialization: Promise<void> | null = null
   private loadedCatalogVersion = ''
   private transition = Promise.resolve()
+  private friendMatch: FriendMatchState | null = null
   private currentSource: BrowserMatchSource | null = null
   private lastGameStateId = 0
   private hasMatchHandle = false
@@ -248,9 +263,36 @@ export class BrowserEngine implements BrowserMatchHost {
     matchId?: string,
     puzzle?: { id: string; text: string },
   ): Promise<BrowserMatch> {
-    const result = this.transition.then(() =>
-      this.launch(deck1, deck2, seed, gameType, matchId, puzzle),
-    )
+    return this.scheduleMatch(() => this.launch(deck1, deck2, seed, gameType, matchId, puzzle))
+  }
+
+  createFriendMatch(
+    deck1: string,
+    deck2: string,
+    seed: number,
+    gameType: 'constructed' | 'commander',
+    onGuestFrame: (frame: Uint8Array) => void,
+    matchId?: string,
+  ): Promise<BrowserFriendMatch> {
+    return this.scheduleMatch(async () => {
+      const match = await this.launch(deck1, deck2, seed, gameType, matchId, undefined, {
+        onGuestFrame,
+        inputs: [],
+        journalBytesRemaining: FRIEND_INPUT_JOURNAL_BYTES,
+      })
+      return {
+        ...match,
+        receiveGuest: (frame) => this.sendForSeat(match.source, frame, 2),
+        detachGuest: async () => {
+          this.assertCurrentSource(match.source)
+          await this.request('detach-guest', {})
+        },
+      }
+    })
+  }
+
+  private scheduleMatch<T extends BrowserMatch>(launch: () => Promise<T>): Promise<T> {
+    const result = this.transition.then(launch)
     this.transition = result.then(
       () => undefined,
       () => undefined,
@@ -343,8 +385,32 @@ export class BrowserEngine implements BrowserMatchHost {
   }
 
   async sendAndWait(source: BrowserMatchSource, bytes: Uint8Array, silent = false): Promise<void> {
+    return this.sendForSeat(source, bytes, 1, silent)
+  }
+
+  private async sendForSeat(
+    source: BrowserMatchSource,
+    bytes: Uint8Array,
+    seat: 1 | 2,
+    silent = false,
+  ): Promise<void> {
     this.assertCurrentSource(source)
-    await this.request('send', { payload: bytes, ...(silent ? { silent: true } : {}) }, bytes)
+    const friend = this.friendMatch
+    // Friends recovery can replay both seats in order. The journal belongs only to this live host.
+    const entryBytes = bytes.byteLength + FRIEND_INPUT_ENTRY_BYTES
+    if (friend && friend.journalBytesRemaining > 0) {
+      if (friend.journalBytesRemaining >= entryBytes) {
+        friend.inputs.push({ seat, payload: bytes.slice() })
+        friend.journalBytesRemaining -= entryBytes
+      } else {
+        friend.journalBytesRemaining = 0
+      }
+    }
+    await this.request(
+      'send',
+      { payload: bytes, seat, ...(silent ? { silent: true } : {}) },
+      friend ? undefined : bytes,
+    )
   }
 
   private assertCurrentSource(source: BrowserMatchSource): void {
@@ -369,11 +435,13 @@ export class BrowserEngine implements BrowserMatchHost {
     gameType: 'constructed' | 'commander' | 'puzzle',
     matchId?: string,
     puzzle?: { id: string; text: string },
+    friend?: FriendMatchState,
   ): Promise<BrowserMatch> {
     await this.ready(this.matches >= this.policy.maxMatchesPerWorker)
 
     this.currentSource?.stop()
     this.currentSource = null
+    this.friendMatch = null
     this.stopHeartbeat()
     if (this.hasMatchHandle) {
       await this.request('close', {})
@@ -389,6 +457,7 @@ export class BrowserEngine implements BrowserMatchHost {
       deck2,
       seed,
       gameType,
+      ...(friend ? { humanVsHuman: true } : {}),
       ...(puzzle ? { puzzleId: puzzle.id, puzzleText: puzzle.text } : {}),
       ...(matchId ? { matchId } : {}),
       ...(this.selection?.aiTimeoutSeconds != null
@@ -410,6 +479,7 @@ export class BrowserEngine implements BrowserMatchHost {
     this.lastStage = 'match-started'
     const source = new BrowserMatchSource(this, launch['matchId'])
     this.currentSource = source
+    this.friendMatch = friend ?? null
     this.lastGameStateId = 0
     this.startHeartbeat(this.worker!)
     return { matchId: launch['matchId'], source }
@@ -561,6 +631,7 @@ export class BrowserEngine implements BrowserMatchHost {
     this.stopHeartbeat()
     this.currentSource?.stop()
     this.currentSource = null
+    this.friendMatch = null
     this.hasMatchHandle = false
     if (this.worker) {
       this.worker.onmessage = null
@@ -602,7 +673,9 @@ export class BrowserEngine implements BrowserMatchHost {
   }
 
   observeBatch(messages: Record<string, unknown>[]): void {
-    this.history.output(messages)
+    if (!this.friendMatch) {
+      this.history.output(messages)
+    }
     // Only a newer game state extends an executing send's inactivity deadline.
     for (const message of messages) {
       const state = message['gameStateMessage']
@@ -726,7 +799,11 @@ export class BrowserEngine implements BrowserMatchHost {
         payload instanceof Uint8Array &&
         this.currentSource?.matchId === matchId
       ) {
-        this.currentSource.receiveFrame(payload)
+        if (data.data['seat'] === 1) {
+          this.currentSource.receiveFrame(payload)
+        } else if (data.data['seat'] === 2) {
+          this.friendMatch?.onGuestFrame(payload)
+        }
       }
     } else if (
       data.event === 'closed' &&

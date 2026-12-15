@@ -145,8 +145,11 @@ typed from:
   "unavailable" or "timed out" from a runtime that does not answer, travels
   only with a failure report and the replay journal.
 - Worker recycling limits what accumulates between games; it is not a hard cap
-  on the tab's memory. The engine has no offline guarantee or multiplayer
-  authority.
+  on the tab's memory.
+- In a friends match, the host's worker runs both human seats and emits a separate GRE
+  stream for each. The guest uses the seat 2 stream and loads no engine or catalog.
+  The host keeps an ordered input journal for both seats in memory for the life of the match.
+  The journal stops growing at its size limit while play continues.
 
 ## Wasm module interface
 
@@ -162,7 +165,7 @@ Loading, once per worker:
 importScripts(runtimeUrl) // defines globalThis.TeaVM
 const { exports: engine } = await TeaVM.wasmGC.load(moduleBytes) // Uint8Array; no URL fetch
 engine.main([]) // starts the runtime; returns at once
-engine.setListener((event, data) => { ... }, (matchId, bytes) => { ... })
+engine.setListener((event, data) => { ... }, (matchId, seat, bytes) => { ... })
 ```
 
 Call `main` first. The listeners may be set at any time before the first
@@ -183,13 +186,16 @@ under `/str/` and removes them after
 
 Commands. Each returns a `Promise<string>` and takes the `BrowserRuntime`
 method's arguments in the same order; `engine-commands.ts` lists them with the
-arguments the worker passes. `initialize(archive, destination, index, sha256,
+arguments the worker passes. Worker protocol 3 carries the seat on frames and sends.
+`initialize(archive, destination, index, sha256,
 lazy, cardNames)` builds an index itself when its `index` or `cardNames` path
 is empty. `receive` and `receiveSilently` take the client message as an
-`Int8Array` (any other typed array is copied one element at a time). `aiTimeoutSeconds`
+`Int8Array` (any other typed array is copied one element at a time). `receive` also takes the seat number.
+`detachSeat(2)` detaches a guest so that a fresh bootstrap can reconnect to the same match. `aiTimeoutSeconds`
 is a whole number, with 0 meaning Forge's default. No export
 answers a JS boolean: `receive` and `receiveSilently` answer `"ok"` and `close`
 answers `"closed"`, as `BrowserRuntime` does, and each answers `""` on failure. `start` also accepts
+a `humanVsHuman` flag for two-human Constructed and Commander matches and
 the game type `ai-vs-ai`, in which both seats are AI players and the connected
 client only watches. The product does not offer it; the Node harness
 (`bun run engine:wasm-play`) and the parity gate use it, and such a match sends no `result` and ends with its
@@ -209,7 +215,7 @@ promise of the monitor hand-off report, and `stallNextAiCheck(ms)`, which makes
 the AI's next deadline check sleep that long, once.
 
 `setListener(events, frames)` takes two listeners, as `BrowserCallbacks` on the
-JVM does. `frames(matchId, bytes)` receives each frame as a fresh `Int8Array`;
+JVM does. `frames(matchId, seat, bytes)` receives each frame as a fresh `Int8Array`;
 `events(event, data)` receives the rest, both strings: `resources-installed`,
 `card-database-ready`, `catalog-ready`, `materialized-cards`, `replay-step`, `closed`, `result`, `match-error` and `error`. Two are new:
 `ai-timeout` (JSON `{ "decision": kind, "seconds": limit }`), once per

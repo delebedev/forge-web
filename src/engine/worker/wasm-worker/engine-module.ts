@@ -3,7 +3,7 @@
 // Its loader script, run with `importScripts`, defines `TeaVM`, and `TeaVM.wasmGC.load(bytes)`
 // loads the module from its uncompressed bytes, rejecting a module the browser cannot compile.
 // Its exports: `main([])`, called once to start the runtime; `setListener(events, frames)`, where
-// `events(event, data)` takes every event but frames, both strings, and `frames(matchId, bytes)`
+// `events(event, data)` takes every event but frames, both strings, and `frames(matchId, seat, bytes)`
 // each frame as a fresh Int8Array; synchronous `addFile(path, bytes)`, with the bytes as an
 // Int8Array, `removeFile(path)` and `failureDiagnostic()`, which answers the snapshot
 // JSON; and one export per command in `engine-commands.ts` plus `initialize`, each answering a
@@ -15,7 +15,7 @@ export type EngineExports = {
   main(args: string[]): void
   setListener(
     events: (event: string, data: string) => void,
-    frames: (matchId: string, bytes: Int8Array) => void,
+    frames: (matchId: string, seat: number, bytes: Int8Array) => void,
   ): void
   addFile(path: string, bytes: Int8Array): void
   removeFile(path: string): void
@@ -37,9 +37,11 @@ export type EngineExports = {
     puzzleId: string,
     puzzleText: string,
     aiTimeoutSeconds: number,
+    humanVsHuman: boolean,
   ): Promise<string>
-  receive(payload: Int8Array): Promise<string>
+  receive(payload: Int8Array, seat: number): Promise<string>
   receiveSilently(payload: Int8Array): Promise<string>
+  detachSeat(seat: number): Promise<string>
   metadata(ids: string): Promise<string>
   decklist(text: string, gameType: string, importing: boolean): Promise<string>
   validatePuzzle(text: string): Promise<string>
@@ -67,7 +69,7 @@ declare global {
     { wasmGC: { load(bytes: Uint8Array): Promise<{ exports: EngineExports }> } } | undefined
 }
 
-export type EngineFrame = { matchId: string; payload: Uint8Array }
+export type EngineFrame = { matchId: string; seat: number; payload: Uint8Array }
 
 export type EngineModule = {
   /** Runs one export; after a trap every call fails with the trap. */
@@ -93,9 +95,10 @@ export async function instantiateEngine(
   engine.main([])
   engine.setListener(
     (event, data) => onEvent(event, data),
-    (matchId, bytes) =>
+    (matchId, seat, bytes) =>
       onFrame({
         matchId,
+        seat,
         payload: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength),
       }),
   )

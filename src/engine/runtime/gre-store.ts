@@ -338,6 +338,7 @@ export class GreStore {
     return { kind: 'actions', promptKey: `${gameStateId}:${respId}`, gameStateId, respId }
   }
 
+  private privateMatch = false
   private source: GreFrameSource | null = null
   private cardMeta = new Map<number, CardMeta>()
   private fetchCardMeta = noCardMeta
@@ -582,10 +583,8 @@ export class GreStore {
   /**
    * Which seat's side of the board is "ours".
    *
-   * A live match is always seat 1, but a transcript can be written from either
-   * seat, and reading it as seat 1 would render the opponent's zones as the
-   * viewer's. Set this before any frame is folded: it feeds hidden-information
-   * and starting-hand derivations that only make sense from one seat.
+   * Friends matches and transcripts can use either seat. Set this before any frame is
+   * folded so the viewer sees their own zones and starting hand.
    */
   setViewerSeat(seatId: number): void {
     if (seatId <= 0 || seatId === this.state.viewerSeatId) {
@@ -686,7 +685,10 @@ export class GreStore {
         }
         const execution = this.analytics.context?.execution ?? 'browser'
         // Browser worker failures already carry their diagnostic through the session owner.
-        if (!(execution === 'browser' && phase === 'transport' && error === undefined)) {
+        if (
+          !this.privateMatch &&
+          !(execution === 'browser' && phase === 'transport' && error === undefined)
+        ) {
           reportGreFailure(
             error,
             { phase, execution, matchId: this.matchId },
@@ -713,6 +715,7 @@ export class GreStore {
     source: GreFrameSource,
     config: GreStartConfig & {
       matchId: string
+      viewerSeat?: 1 | 2
       fetchCardMeta: (grpIds: number[]) => Promise<Map<number, CardMeta>>
     },
     recovered?: {
@@ -722,11 +725,13 @@ export class GreStore {
     },
   ): void {
     this.clearSession()
+    this.privateMatch = config.privateMatch === true
     this.events.emit('sessionBegun')
     this.fetchCardMeta = config.fetchCardMeta
     this.currentMatchId = this.matchId = this.wireMatchId = config.matchId
     this.spectatorMode = !source.canSend
     this.currentGameType = config.gameType ?? 'constructed'
+    this.setViewerSeat(config.viewerSeat ?? 1)
     this.watchReducedMotion()
     this.setDwellPolicy(humanDwellPolicy())
     this.events.emit('gameStarted', config, config.matchId)
@@ -742,7 +747,7 @@ export class GreStore {
   }
 
   reportingContext(): ReportingMatchContext | undefined {
-    if (!this.source || !this.matchId) {
+    if (this.privateMatch || !this.source || !this.matchId) {
       return undefined
     }
     return {
@@ -791,6 +796,7 @@ export class GreStore {
 
   clearSession(): void {
     this.disconnect()
+    this.privateMatch = false
     this.fetchCardMeta = noCardMeta
     this.cardMeta = new Map()
     this.events.emit('sessionCleared')
@@ -1286,7 +1292,9 @@ export class GreStore {
   }
 
   private responseSeatId(): number {
-    return this.decisionSeatId || this.prioritySeatId || this.viewerSeatId
+    return this.privateMatch
+      ? this.viewerSeatId
+      : this.decisionSeatId || this.prioritySeatId || this.viewerSeatId
   }
 
   private requestMissingMeta(): void {

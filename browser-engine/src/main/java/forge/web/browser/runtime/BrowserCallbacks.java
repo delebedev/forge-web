@@ -11,10 +11,15 @@ public final class BrowserCallbacks {
 
     private static volatile BiConsumer<String, String> listener = (event, data) -> System.out.println(event + " " + data);
 
-    private static volatile BiConsumer<String, byte[]> frames = (matchId, bytes) -> {};
+    @FunctionalInterface
+    public interface FrameListener {
+        void accept(String matchId, int seat, byte[] bytes);
+    }
 
-    /** [events] receives every event but frames; [frameListener] receives each frame's match id and bytes. */
-    public static void listen(BiConsumer<String, String> events, BiConsumer<String, byte[]> frameListener) {
+    private static volatile FrameListener frames = (matchId, seat, bytes) -> {};
+
+    /** [events] receives every event but frames; [frameListener] receives each frame's match id, seat and bytes. */
+    public static void listen(BiConsumer<String, String> events, FrameListener frameListener) {
         listener = events;
         frames = frameListener;
     }
@@ -23,7 +28,7 @@ public final class BrowserCallbacks {
         listener.accept(event, data);
     }
 
-    public static void frame(String matchId, byte[] bytes) {
-        frames.accept(matchId, bytes);
+    public static void frame(String matchId, int seat, byte[] bytes) {
+        frames.accept(matchId, seat, bytes);
     }
 }

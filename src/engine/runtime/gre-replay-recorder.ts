@@ -34,6 +34,9 @@ export class GreReplayRecorder implements Required<
     config: GreStartConfig & { matchId: string },
     recovered?: BrowserReplayCollector,
   ): void {
+    if (config.privateMatch) {
+      return
+    }
     this.collector = recovered ?? new BrowserReplayCollector(config)
     this.streamer = config.challengeId
       ? null

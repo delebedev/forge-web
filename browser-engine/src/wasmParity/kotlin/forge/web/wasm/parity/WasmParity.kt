@@ -29,7 +29,7 @@ import kotlin.system.exitProcess
 
 /**
  * The JVM half of the Wasm parity gate. `record` plays the game matrix through [BrowserRuntime], the entry
- * the Wasm module exports, with Leyline's scripted seat on seat 1 of human games, and writes every game's frames
+ * the Wasm module exports, with Leyline's scripted seat on each human seat, and writes every game's frames
  * and the client messages it sent. `scripts/engine/wasm-parity.ts` replays those messages through the module.
  * `compare` then checks the two.
  *
@@ -38,7 +38,7 @@ import kotlin.system.exitProcess
  * compare <jvm dir> <wasm dir> [verdicts.tsv]
  * ```
  *
- * Files per game: `<name>.frames` (one base64 frame per line) and `<name>.inputs` (`afterFrames<TAB>base64`).
+ * Files per game: `<name>.frames` (one base64 frame per line) and `<name>.inputs` (`afterFrames<TAB>base64<TAB>seat`). Friends rows also have a `<name>.guest.frames` stream.
  * Both sides write `<name>.outcome` (`completed`, or what went wrong; the module's adds any `ai-timeout` events).
  * The JVM's lets `compare` take a second JVM recording as its other side, the wide run's control.
  * For an [AI_LIMIT] row both sides also write `<name>.timeouts`, one `ai-timeout` payload per line.
@@ -69,9 +69,11 @@ fun readGames(file: File): List<ParityGame> =
         .filter { it.isNotEmpty() && !it.startsWith("#") }
         .map { line ->
             val (name, seed, deck1, deck2, type) = line.split('\t')
-            require(type in setOf("ai-vs-ai", "constructed", "puzzle", PUZZLE_START, AI_LIMIT, LATE_AI)) { "unknown game type in $line" }
+            require(type in setOf("ai-vs-ai", "constructed", "puzzle", FRIENDS, PUZZLE_START, AI_LIMIT, LATE_AI)) { "unknown game type in $line" }
             ParityGame(name, seed.toInt(), deck1, deck2, type)
         }
+
+private const val FRIENDS = "human-vs-human"
 
 /**
  * A puzzle that both sides start and play only up to the first prompt for seat 1, then compare. The recorder adds
@@ -136,7 +138,7 @@ private fun record(
             "ai-timeout" -> frames.aiTimeout(data)
             "error", "match-error" -> System.err.println("$event: $data")
         }
-    }) { _, frame -> frames.add(frame) }
+    }) { _, seat, frame -> frames.add(seat, frame) }
     val catalogVersion = initialize(catalog, File(out, "engine-root"))
     val skipped = ArrayList<Pair<ParityGame, String>>()
     for (game in readGames(matrix)) {
@@ -187,6 +189,7 @@ private fun recordGame(
     // A puzzle row names its .pzl file (relative to the decks directory) in the first deck column.
     val startOnly = game.gameType == PUZZLE_START
     val aiLimit = game.gameType == AI_LIMIT
+    val friends = game.gameType == FRIENDS
     val puzzle = game.gameType == "puzzle" || game.gameType == LATE_AI || startOnly
     val response =
         BrowserRuntime.start(
@@ -198,34 +201,46 @@ private fun recordGame(
                 "puzzle"
             } else if (aiLimit) {
                 "ai-vs-ai"
+            } else if (friends) {
+                "constructed"
             } else {
                 game.gameType
             },
             if (puzzle) game.name else "",
             if (puzzle) File(decks, game.deck1).readText() else "",
             if (aiLimit) LOW_AI_LIMIT_SECONDS else AI_LIMIT_SECONDS,
+            friends,
         )
     check(response.isNotEmpty() && "deckRejected" !in response) { "${game.name}: start failed: $response" }
     val inputs = StringBuilder()
 
-    fun send(bytes: ByteArray) {
-        inputs.append(frames.size()).append('\t').append(Base64.getEncoder().encodeToString(bytes)).append('\n')
-        check(BrowserRuntime.receive(bytes) == "ok") { "${game.name}: receive failed" }
+    fun send(bytes: ByteArray, seat: Int = 1) {
+        inputs.append(frames.size()).append('\t').append(Base64.getEncoder().encodeToString(bytes)).append('\t').append(seat).append('\n')
+        check(BrowserRuntime.receive(bytes, seat) == "ok") { "${game.name}: seat $seat receive failed" }
     }
     send(authenticate())
-    send(connect(matchId))
+    send(connect(matchId, 1))
+    if (friends) {
+        send(authenticate(), 2)
+        send(connect(matchId, 2), 2)
+    }
     var outcome = "completed"
-    val seat = if (game.gameType != "ai-vs-ai" && !aiLimit) Seat() else null
+    val seat = if (game.gameType != "ai-vs-ai" && !aiLimit) Seat(1) else null
+    val guest = if (friends) Seat(2) else null
+    var guestDecisions = 0
     var answers = 0
     // A puzzle start keeps the frames up to its first prompt for seat 1; later ones may race the close.
     var kept: Int? = null
+    fun matchCompleted(hostFrames: List<ByteArray>) =
+        completed(hostFrames) && (!friends || completed(frames.guestBytes()))
+
     while (true) {
         var reply: ClientToGREMessage? = null
         val ready = { list: List<ByteArray> ->
             (
-                completed(list) ||
+                matchCompleted(list) ||
                     (aiLimit && frames.playedOnAfterAiTimeout(list.size)) ||
-                    (seat?.next(list)?.also { reply = it } != null)
+                    ((seat?.next(list) ?: guest?.next(frames.guestBytes()))?.also { reply = it } != null)
             ).also { if (it) kept = list.size }
         }
         val progressed =
@@ -246,18 +261,24 @@ private fun recordGame(
             outcome = "stalled after ${frames.size()} frames"
             break
         }
-        if (startOnly || aiLimit || completed(frames.bytes())) break
+        if (startOnly || aiLimit || matchCompleted(frames.bytes())) break
+        val answeringSeat = checkNotNull(reply).systemSeatId
+        if (answeringSeat == 2) guestDecisions++
         if (++answers > MAX_ANSWERS) {
             // A deterministic end for a game the scripted seat cannot finish.
-            reply = ClientToGREMessage.newBuilder().setSystemSeatId(1).setType(ClientMessageType.ConcedeReq_097b).build()
+            reply = checkNotNull(reply).toBuilder().setType(ClientMessageType.ConcedeReq_097b).build()
         }
-        send(gre(reply!!))
+        send(gre(checkNotNull(reply)), answeringSeat)
     }
     BrowserRuntime.close()
     if (aiLimit && frames.aiTimeouts().isEmpty()) outcome = "no ai-timeout at a $LOW_AI_LIMIT_SECONDS s limit"
     if (aiLimit) File(out, "${game.name}.timeouts").writeText(frames.aiTimeouts().joinToString("") { "$it\n" })
     val recorded = frames.encoded().let { if (startOnly) it.take(kept ?: it.size) else it }
     File(out, "${game.name}.frames").writeText(recorded.joinToString("\n"))
+    if (friends) {
+        check(guestDecisions > 0) { "${game.name}: guest made no decisions" }
+        File(out, "${game.name}.guest.frames").writeText(frames.guestBytes().joinToString("\n") { Base64.getEncoder().encodeToString(it) })
+    }
     File(out, "${game.name}.inputs").writeText(inputs.toString())
     println("jvm ${game.name}: $outcome, ${recorded.size} frames, ${System.currentTimeMillis() - started} ms")
     File(out, "${game.name}.outcome").writeText("$outcome\n")
@@ -352,7 +373,7 @@ private fun authenticate(): ByteArray =
         ).build()
         .toByteArray()
 
-private fun connect(matchId: String): ByteArray =
+private fun connect(matchId: String, seat: Int): ByteArray =
     ClientToMatchServiceMessage
         .newBuilder()
         .setRequestId(1)
@@ -364,7 +385,7 @@ private fun connect(matchId: String): ByteArray =
                 .setClientToGreMessageBytes(
                     ClientToGREMessage
                         .newBuilder()
-                        .setSystemSeatId(1)
+                        .setSystemSeatId(seat)
                         .setType(ClientMessageType.ConnectReq_097b)
                         .build()
                         .toByteString(),
@@ -387,6 +408,7 @@ private class Frames {
     private val lock = Object()
     private val encoded = ArrayList<String>()
     private val bytes = ArrayList<ByteArray>()
+    private val guest = ArrayList<ByteArray>()
 
     private val timeouts = ArrayList<String>()
     private var firstTimeoutAt: Int? = null
@@ -395,6 +417,7 @@ private class Frames {
         synchronized(lock) {
             encoded.clear()
             bytes.clear()
+            guest.clear()
             timeouts.clear()
             firstTimeoutAt = null
         }
@@ -411,14 +434,20 @@ private class Frames {
     /** Called under the lock, from [await]. */
     fun playedOnAfterAiTimeout(size: Int): Boolean = firstTimeoutAt?.let { size >= it + FRAMES_AFTER_AI_TIMEOUT } == true
 
-    fun add(frame: ByteArray) =
+    fun add(seat: Int, frame: ByteArray) =
         synchronized(lock) {
-            encoded.add(Base64.getEncoder().encodeToString(frame))
-            bytes.add(frame)
+            if (seat == 2) {
+                guest.add(frame)
+            } else {
+                encoded.add(Base64.getEncoder().encodeToString(frame))
+                bytes.add(frame)
+            }
             lock.notifyAll()
         }
 
-    fun size(): Int = synchronized(lock) { encoded.size }
+    fun size(): Int = synchronized(lock) { encoded.size + guest.size }
+
+    fun guestBytes(): List<ByteArray> = synchronized(lock) { ArrayList(guest) }
 
     fun encoded(): List<String> = synchronized(lock) { ArrayList(encoded) }
 
@@ -506,6 +535,17 @@ private fun compare(
             )
             verdict.append("${game.name}\tidentical\n")
             continue
+        }
+        if (game.gameType == FRIENDS) {
+            val leftGuest = frames(File(jvm, "${game.name}.guest.frames"))
+            val rightGuest = frames(File(wasm, "${game.name}.guest.frames"))
+            if (leftGuest.size != rightGuest.size || leftGuest.indices.any { !leftGuest[it].contentEquals(rightGuest[it]) }) {
+                same = false
+                verdict.append("${game.name}\tdiffers guest\n")
+                println("${game.name}: DIFFERS in guest stream (${leftGuest.size} JVM frames, ${rightGuest.size} Wasm frames)")
+                continue
+            }
+            println("${game.name}: identical guest stream, ${leftGuest.size} frames")
         }
         val left = frames(File(jvm, "${game.name}.frames"))
         val right = frames(File(wasm, "${game.name}.frames"))

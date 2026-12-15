@@ -25,10 +25,10 @@ public final class WasmEngine {
         void accept(String event, String data);
     }
 
-    /** Receives each frame: its match id and its bytes, a fresh Int8Array. */
+    /** Receives each frame: its match id, seat and bytes, a fresh Int8Array. */
     @JSFunctor
     public interface FrameListener extends JSObject {
-        void accept(String matchId, byte[] bytes);
+        void accept(String matchId, int seat, byte[] bytes);
     }
 
     private static Listener listener;
@@ -50,10 +50,10 @@ public final class WasmEngine {
     }
 
     /** Each frame yields (Shim.yieldToEventLoop) so the worker answers heartbeats. */
-    private static void frame(String matchId, byte[] bytes) {
+    private static void frame(String matchId, int seat, byte[] bytes) {
         FrameListener target = frameListener;
         if (target != null) {
-            target.accept(matchId, bytes);
+            target.accept(matchId, seat, bytes);
         }
         Thread.yield();
     }
@@ -115,19 +115,24 @@ public final class WasmEngine {
     @JSExport
     public static JSPromise<JSString> start(
             String deck1, String deck2, int seed, String matchId, String gameType, String puzzleId, String puzzleText,
-            int aiTimeoutSeconds) {
-        return async(() -> BrowserRuntime.start(deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText, aiTimeoutSeconds));
+            int aiTimeoutSeconds, boolean humanVsHuman) {
+        return async(() -> BrowserRuntime.start(deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText, aiTimeoutSeconds, humanVsHuman));
     }
 
     /** The payload arrives as an Int8Array; TeaVM copies any other typed array one element at a time. */
     @JSExport
-    public static JSPromise<JSString> receive(byte[] payload) {
-        return async(() -> BrowserRuntime.receive(payload));
+    public static JSPromise<JSString> receive(byte[] payload, int seat) {
+        return async(() -> BrowserRuntime.receive(payload, seat));
     }
 
     @JSExport
     public static JSPromise<JSString> receiveSilently(byte[] payload) {
         return async(() -> BrowserRuntime.receiveSilently(payload));
+    }
+
+    @JSExport
+    public static JSPromise<JSString> detachSeat(int seat) {
+        return async(() -> BrowserRuntime.detachSeat(seat));
     }
 
     @JSExport

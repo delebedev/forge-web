@@ -1,5 +1,6 @@
 # The Wasm parity gate's game matrix: name, seed, deck 1, deck 2 (files in leyline/data/decks), game type.
 # ai-vs-ai: Forge AI on both seats. constructed: Leyline's scripted seat plays seat 1 through receive.
+# human-vs-human: Leyline's scripted seat plays both seats through receive.
 # puzzle: the first deck column names a .pzl file (relative to the decks directory); the scripted seat plays seat 1.
 # ai-limit: an AI-vs-AI game at a one-second AI limit that each side plays on its own; each must report an
 # ai-timeout and play on (the Grizzly Bears mirror's crowded boards make attack decisions slow).
@@ -43,3 +44,4 @@ puzzle-phyrexian-tower	3003	../puzzles/phyrexian-tower-sacrifice-mana.pzl	-	puzz
 puzzle-leeches	3004	../../../browser-engine/wasm-parity/leeches-poison.pzl	-	puzzle
 puzzle-crowded-attack	3005	../../../browser-engine/wasm-parity/crowded-attack.pzl	-	puzzle	2000
 late-ai-attack	3006	../../../browser-engine/wasm-parity/late-ai.pzl	-	late-ai
+friends-burn-vs-curve	7	mono-r-burn.txt	mono-g-curve.txt	human-vs-human

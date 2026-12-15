@@ -234,7 +234,7 @@ async function stateFrame(worker: Pick<FakeWorker, 'emit'>, matchId: string, gam
   })
   worker.emit({
     event: 'frame',
-    data: { matchId, payload: bytes },
+    data: { matchId, seat: 1, payload: bytes },
     at: 0,
   })
 }
@@ -421,6 +421,65 @@ describe('BrowserEngine', () => {
     }
   })
 
+  it('routes frames and inputs only to their designated seat in a friends match', async () => {
+    const worker = new FakeWorker()
+    const engine = engineWith(worker)
+    const guestFrames: Uint8Array[] = []
+    try {
+      const matchId = '38a3b49f-0751-4490-a844-386a166c5a07'
+      const match = await engine.createFriendMatch(
+        'host',
+        'guest',
+        42,
+        'commander',
+        (bytes) => guestFrames.push(bytes),
+        matchId,
+      )
+      expect(match.matchId).toBe(matchId)
+      expect(worker.commands.find((command) => command.type === 'start')).toMatchObject({
+        gameType: 'commander',
+        humanVsHuman: true,
+        matchId,
+      })
+      const host = sink()
+      match.source.start(host.value)
+      const hostFrame = await encodeMessage('MatchServiceToClientMessage', {})
+      const guestFrame = Uint8Array.of(2)
+      worker.emit({
+        event: 'frame',
+        data: { matchId: match.matchId, seat: 2, payload: guestFrame },
+        at: 0,
+      })
+      worker.emit({
+        event: 'frame',
+        data: { matchId: match.matchId, seat: 1, payload: hostFrame },
+        at: 0,
+      })
+      await match.source.flush()
+      expect(guestFrames).toEqual([guestFrame])
+      expect(host.batches).toHaveLength(1)
+      expect(host.errors()).toBe(0)
+
+      match.source.send(Uint8Array.of(1))
+      await match.receiveGuest(Uint8Array.of(2))
+      await match.detachGuest()
+      expect(
+        worker.commands.filter((command) => command.type === 'send').map(({ seat }) => seat),
+      ).toEqual([1, 2])
+      expect(worker.commands.at(-1)?.type).toBe('detach-guest')
+      await engine.createMatch('solo', 'computer', 42)
+      await match.receiveGuest(Uint8Array.of(2)).then(
+        () => {
+          throw new Error('A retired guest could still send')
+        },
+        (error: unknown) =>
+          expect(error).toHaveProperty('message', 'Browser match source is retired'),
+      )
+    } finally {
+      engine.dispose()
+    }
+  })
+
   it('does not deliver a late old-match frame to the second match', async () => {
     const worker = new FakeWorker()
     const engine = engineWith(worker)
@@ -431,9 +490,17 @@ describe('BrowserEngine', () => {
     const second = await engine.createMatch('deck 3', 'deck 4', 43)
     const secondSink = sink()
     second.source.start(secondSink.value)
-    worker.emit({ event: 'frame', data: { matchId: first.matchId, payload: bytes }, at: 0 })
+    worker.emit({
+      event: 'frame',
+      data: { matchId: first.matchId, seat: 1, payload: bytes },
+      at: 0,
+    })
     worker.emit({ event: 'closed', data: first.matchId, at: 0 })
-    worker.emit({ event: 'frame', data: { matchId: second.matchId, payload: bytes }, at: 0 })
+    worker.emit({
+      event: 'frame',
+      data: { matchId: second.matchId, seat: 1, payload: bytes },
+      at: 0,
+    })
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(firstSink.batches).toHaveLength(0)

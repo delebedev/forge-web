@@ -40,7 +40,7 @@ const concede = gre({ systemSeatId: 1, type: value('ClientMessageType', 'Concede
 function replay(feed: InputFeed, frames: string[]): string[][] {
   return frames.map((payload) => {
     feed.frame(payload)
-    return feed.due()
+    return feed.due().map(({ payload }) => payload)
   })
 }
 
@@ -53,7 +53,7 @@ describe('InputFeed', () => {
       { afterFrames: 1, payload: connect },
       { afterFrames: 4, payload: answer(7) },
     ])
-    expect(feed.due()).toEqual([authenticate])
+    expect(feed.due().map(({ payload }) => payload)).toEqual([authenticate])
     expect(replay(feed, [frame(), frame(1), frame(5, 6, 7)])).toEqual([[connect], [], [answer(7)]])
     expect(feed.waiting()).toBe('')
   })
@@ -63,6 +63,15 @@ describe('InputFeed', () => {
     expect(replay(feed, [frame(3), frame(8)])).toEqual([[], []])
     expect(feed.waiting()).toBe('input 1 of 1 waits for prompt 9 (recorded after frame 1)')
     expect(replay(feed, [frame(9)])).toEqual([[answer(9)]])
+  })
+
+  test('a prompt id on the host stream cannot release the guest answer', () => {
+    const input = { afterFrames: 1, payload: answer(9), seat: 2 }
+    const feed = new InputFeed([input])
+    feed.frame(frame(9), 1)
+    expect(feed.due()).toEqual([])
+    feed.frame(frame(9), 2)
+    expect(feed.due()).toEqual([input])
   })
 
   test('keeps recorded order: an answer whose prompt came first still waits for the one before it', () => {

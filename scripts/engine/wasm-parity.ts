@@ -92,8 +92,8 @@ for (const game of games) {
     .split('\n')
     .filter(Boolean)
     .map((line) => {
-      const [afterFrames, payload] = line.split('\t')
-      return { afterFrames: Number(afterFrames), payload }
+      const [afterFrames, payload, seat] = line.split('\t')
+      return { afterFrames: Number(afterFrames), payload, seat: seat ? Number(seat) : 1 }
     })
   let outcome: string
   let frames: string[] = []
@@ -104,6 +104,7 @@ for (const game of games) {
     // An ai-limit row is an AI-vs-AI game at a one-second limit, played on its own: it must report an
     // ai-timeout and play on.
     const aiLimit = game.gameType === 'ai-limit'
+    const friends = game.gameType === 'human-vs-human'
     const lateAi = game.gameType === 'late-ai'
     const puzzle = game.gameType === 'puzzle' || lateAi || startOnly
     if (lateAi) {
@@ -121,7 +122,10 @@ for (const game of games) {
           ? 'puzzle'
           : aiLimit
             ? 'ai-vs-ai'
-            : (game.gameType as 'ai-vs-ai' | 'constructed' | 'puzzle'),
+            : friends
+              ? 'constructed'
+              : (game.gameType as 'ai-vs-ai' | 'constructed' | 'puzzle'),
+      humanVsHuman: friends,
       ...(startOnly ? { untilFrames: jvmFrames(game.name) } : {}),
       ...(aiLimit ? { framesAfterAiTimeout: FRAMES_AFTER_AI_TIMEOUT } : {}),
       inputs,
@@ -132,6 +136,9 @@ for (const game of games) {
       node.engine.stallNextAiCheck(0)
     }
     frames = run.frames
+    if (friends) {
+      writeFileSync(path.join(out, `${game.name}.guest.frames`), run.guestFrames.join('\n'))
+    }
     totalMs += run.ms
     if (aiLimit) {
       writeFileSync(

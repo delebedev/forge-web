@@ -189,6 +189,9 @@ export class GameAnalytics implements Required<
   }
 
   gameStarted(config: GreStartConfig, matchId: string): void {
+    if (config.privateMatch) {
+      return
+    }
     this.matchId = matchId
     this.gameContext = gameAnalyticsContext(config)
     this.challengeId = config.execution === 'browser' ? (config.challengeId ?? '') : ''

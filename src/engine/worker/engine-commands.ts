@@ -13,12 +13,14 @@ export type EngineCommandMessages = {
     seed?: number
     matchId?: string
     gameType?: string
+    humanVsHuman?: boolean
     puzzleId?: string
     puzzleText?: string
     /** Whole seconds; absent keeps Forge's default. */
     aiTimeoutSeconds?: number
   }
-  send: { payload: Uint8Array; silent?: true }
+  send: { payload: Uint8Array; seat: 1 | 2; silent?: true }
+  'detach-guest': Record<string, never>
   metadata: { ids: number[] }
   decklist: { text: string; gameType?: string; import: boolean }
   'validate-puzzle': { text: string }
@@ -34,10 +36,10 @@ export type EngineCommandType = keyof EngineCommandMessages
 
 /**
  * The page-worker message format. A page loaded before a release keeps its code but fetches the
- * new release's worker, which refuses a page of another format instead of misreading it. 2: match
- * messages travel as bytes.
+ * new release's worker, which refuses a page of another format instead of misreading it. Protocol 3
+ * carries the seat on match frames and sends.
  */
-export const WORKER_PROTOCOL = 2
+export const WORKER_PROTOCOL = 3
 
 /**
  * How the worker runs a command: the module export and its arguments, and how the module's
@@ -68,16 +70,19 @@ export const ENGINE_COMMANDS: {
       m.puzzleText ?? '',
       // 0 keeps Forge's default.
       m.aiTimeoutSeconds ?? 0,
+      m.humanVsHuman === true,
     ],
     answer: 'json',
     failure: 'Match launch failed; see engine error',
   },
   // The module copies an Int8Array in bulk and any other typed array one element at a time.
   send: {
-    call: (m) => [m.silent ? 'receiveSilently' : 'receive', int8(m.payload)],
+    call: (m) =>
+      m.silent ? ['receiveSilently', int8(m.payload)] : ['receive', int8(m.payload), m.seat],
     answer: 'ok',
     failure: 'Game action failed',
   },
+  'detach-guest': { call: () => ['detachSeat', 2], answer: 'ok' },
   metadata: { call: (m) => ['metadata', m.ids.join(',')], answer: 'json' },
   decklist: {
     call: (m) => ['decklist', m.text, m.gameType ?? '', m.import === true],

@@ -168,6 +168,7 @@ object BrowserRuntime {
         puzzleId: String,
         puzzleText: String,
         aiTimeoutSeconds: Int,
+        humanVsHuman: Boolean = false,
     ): String =
         guarded {
             require(aiTimeoutSeconds >= 0) { "AI time limit must not be negative" }
@@ -177,6 +178,7 @@ object BrowserRuntime {
                 variant == "constructed" || variant == "commander" || variant == "puzzle" || variant == AI_VS_AI,
             ) { "Unsupported browser game type: $gameType" }
             val commander = variant == "commander"
+            require(!humanVsHuman || variant == "constructed" || commander) { "Friends matches require Constructed or Commander" }
             if (variant == "puzzle") {
                 require(puzzleId.matches(Regex("[a-z0-9]+(?:-[a-z0-9]+)*")) && puzzleText.isNotBlank()) { "Puzzle definition is required" }
             } else {
@@ -195,7 +197,7 @@ object BrowserRuntime {
                         aiSpeed = 0.0,
                         spectatorMode = false,
                         promptFailsafeMs = null,
-                        dieRollWinner = 1,
+                        dieRollWinner = 1.takeUnless { humanVsHuman },
                         costChoicePresentation = CostChoicePresentation.ForgeText,
                         aiTimeoutSeconds = aiTimeoutSeconds.takeIf { it > 0 },
                     ),
@@ -203,7 +205,7 @@ object BrowserRuntime {
                     checkNotNull(cards) { "Initialize the catalog first" },
                     File(root, "puzzles"),
                 )
-            val config = runtimeConfig(stableMatchId, deck1, deck2, variant, puzzleId, puzzleText)
+            val config = runtimeConfig(stableMatchId, deck1, deck2, variant, puzzleId, puzzleText, humanVsHuman)
             val launched =
                 runtime.launch(
                     MatchRuntimeLaunch(
@@ -212,10 +214,16 @@ object BrowserRuntime {
                             if (replaying) {
                                 emit("replay-step", "")
                             } else {
-                                BrowserCallbacks.frame(config.matchId, frame)
+                                BrowserCallbacks.frame(config.matchId, 1, frame)
                             }
                         },
                         onClosed = { emit("closed", config.matchId) },
+                        onSeat2Frame =
+                            if (humanVsHuman) {
+                                { frame -> BrowserCallbacks.frame(config.matchId, 2, frame) }
+                            } else {
+                                null
+                            },
                     ),
                 )
             handle = launched
@@ -240,6 +248,7 @@ object BrowserRuntime {
         gameType: String,
         puzzleId: String = "",
         puzzleText: String = "",
+        humanVsHuman: Boolean = false,
     ) = RuntimeMatchConfig(
         matchId = matchId,
         seat1 = deck1.takeIf { gameType != "puzzle" }?.let(DeckSource::ForgeText),
@@ -247,6 +256,7 @@ object BrowserRuntime {
         gameVariant = gameType.takeIf { it == "commander" },
         puzzleDefinition = puzzleId.takeIf { gameType == "puzzle" }?.let { PuzzleDefinition(it, puzzleText) },
         spectatorMode = gameType == AI_VS_AI,
+        humanVsHuman = humanVsHuman,
     )
 
     /**
@@ -256,9 +266,16 @@ object BrowserRuntime {
     private const val AI_VS_AI = "ai-vs-ai"
 
     @JvmStatic
-    fun receive(payload: ByteArray): String =
+    fun receive(payload: ByteArray, seat: Int = 1): String =
         guarded {
-            BrowserDiagnostics.receive { checkNotNull(handle).receive(payload) }
+            BrowserDiagnostics.receive { checkNotNull(handle).receive(seat, payload) }
+            "ok"
+        }
+
+    @JvmStatic
+    fun detachSeat(seat: Int): String =
+        guarded {
+            checkNotNull(handle).detachSeat(seat)
             "ok"
         }
 

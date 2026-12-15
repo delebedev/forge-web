@@ -109,6 +109,7 @@ export type BrowserFailureOperation =
   | 'progress'
   | 'match'
   | 'send'
+  | 'detach-guest'
   | 'recovery'
 
 export type BrowserFailureKind =

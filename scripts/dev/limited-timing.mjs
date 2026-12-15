@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { chromium } from '@playwright/test'
 
+import { WORKER_PROTOCOL } from '../../src/engine/worker/engine-commands.ts'
+
 const { values } = parseArgs({
   options: {
     runs: { type: 'string', default: '3' },
@@ -46,7 +48,7 @@ async function coldWorker() {
     const ms = performance.now() - request.started
     data.data.error ? request.reject(new Error(data.data.error)) : request.resolve({ ms, result: data.data.result })
   }
-  return command('initialize', { release, generation: 1, protocol: 2 })
+  return command('initialize', { release, generation: 1, protocol: ${WORKER_PROTOCOL} })
 }
 async function limitedTiming(set, seed) {
   const init = await coldWorker()
