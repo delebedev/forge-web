@@ -56,17 +56,20 @@ ws-rm target:
         refuse "it is the current checkout; run ws-rm from another one"
     fi
 
-    # Uncommitted or untracked work in the worktree, and in each submodule at any depth, which
-    # must also sit at its pinned commit. Ignored files (dependencies, build output, local state)
-    # are not kept. Leyline's build links forge/.m2-local, a symlink Forge's `.m2-local/` ignore
-    # pattern misses, so it is skipped like an ignored file.
+    # Uncommitted or untracked work in the worktree, and in each submodule at any depth, whose
+    # HEAD must be its pin or on one of its remote branches. Ignored files (dependencies, build
+    # output, local state) are not kept. Leyline's build links forge/.m2-local, a symlink Forge's
+    # `.m2-local/` ignore pattern misses, so it is skipped like an ignored file.
     nested="$(git -C "$path" submodule --quiet foreach --recursive '
         out="$(git status --porcelain --ignore-submodules=all | grep -vxF "?? .m2-local" || true)"
-        [ "$(git rev-parse HEAD)" = "$sha1" ] || out="HEAD is not the pinned commit ${sha1}
+        head="$(git rev-parse HEAD)"
+        if [ "$head" != "$sha1" ] && [ -z "$(git for-each-ref --contains "$head" --count 1 refs/remotes)" ]; then
+            out="HEAD $head is off the pin ${sha1} and on none of its remote branches
     $out"
+        fi
         [ -z "$out" ] || printf "%s:\n%s\n" "$displaypath" "$out"')"
     if [[ -n "$nested" ]]; then
-        refuse "uncommitted or untracked changes in submodules:"$'\n'"$nested"
+        refuse "uncommitted, untracked or unpushed work in submodules:"$'\n'"$nested"
     fi
     dirty="$(git -C "$path" status --porcelain --ignore-submodules=all)"
     if [[ -n "$dirty" ]]; then
