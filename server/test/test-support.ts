@@ -7,6 +7,7 @@ import { CardImageIndex } from '../card-images.ts'
 import { CourseRecordStore } from '../course-records.ts'
 import { openPlayerDatabase } from '../platform/db.ts'
 import { DeckStore } from '../decks.ts'
+import type { FriendRelay } from '../friends.ts'
 import { MatchReplayStore } from '../replays/store.ts'
 
 export const TEST_SECRET = 'a-32-char-secret-for-tests-0123456789'
@@ -30,7 +31,7 @@ export function testAuth(options: Partial<WebAuthOptions> = {}) {
 /** A product server on a free port over a fresh database. */
 export function testServer(
   overrides: Partial<WebServices> = {},
-  options: { friendsPreviewOrigin?: string } = {},
+  options: { friends?: FriendRelay } = {},
 ) {
   const db = overrides.db ?? testDatabase()
   const services: WebServices = {

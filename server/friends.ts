@@ -2,6 +2,7 @@ import type { Server, ServerWebSocket, WebSocketHandler } from 'bun'
 import { randomBytes } from 'node:crypto'
 import type { FriendRelayEvent, FriendRoom } from './contract/wire-schemas.ts'
 import { cookie, empty, json, type Routes } from './platform/http.ts'
+import { Logger } from './platform/log.ts'
 import { InMemoryRateLimiter } from './platform/rate-limit.ts'
 
 const INVITE_MS = 30 * 60_000
@@ -14,10 +15,16 @@ const FRIEND_SESSION_COOKIE = 'friend_session'
 const SESSION_TOKEN = /^[0-9a-f]{64}$/
 
 type Role = 'host' | 'guest'
+type EndReason = 'host-left' | 'guest-gone' | 'idle' | 'invite-expired' | 'replaced' | 'shutdown'
 type Socket = ServerWebSocket<FriendSocketData>
 
 interface Room {
   code: string
+  logId: string
+  createdAt: number
+  joins: number
+  messages: number
+  bytes: number
   hostBrowserId: string
   guestBrowserId: string | null
   host: Socket | null
@@ -38,6 +45,11 @@ export interface FriendSocketData {
 }
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
+/**
+ * Anonymous table lifecycle for usage counts. `table` is a random id that exists only for log
+ * correlation; lines never carry invite codes, socket paths, cookies or client addresses.
+ */
+const log = new Logger('forge.web.server.friends.FriendRelay')
 
 function control(socket: Socket, event: FriendRelayEvent) {
   socket.sendText(JSON.stringify(event))
@@ -103,7 +115,7 @@ export class FriendRelay {
               { key: `create:ip:${ip}`, limit: 30, windowMs: 60_000 },
             )
           ) {
-            return empty(429, NO_STORE)
+            return this.refuse(429, 'rate-limit')
           }
           const now = Date.now()
           for (const room of this.rooms.values()) {
@@ -112,17 +124,22 @@ export class FriendRelay {
               continue
             }
             if (room.host !== null) {
-              return empty(409, NO_STORE)
+              return this.refuse(409, 'host-busy')
             }
-            this.end(room)
+            this.end(room, 'replaced')
           }
           if (this.rooms.size >= MAX_ROOMS) {
-            return empty(503, NO_STORE)
+            return this.refuse(503, 'capacity')
           }
           const code = crypto.randomUUID().replaceAll('-', '')
           const expiresAt = now + INVITE_MS
-          this.rooms.set(code, {
+          const room: Room = {
             code,
+            logId: randomBytes(4).toString('hex'),
+            createdAt: now,
+            joins: 0,
+            messages: 0,
+            bytes: 0,
             hostBrowserId: browserId,
             guestBrowserId: null,
             host: null,
@@ -130,7 +147,9 @@ export class FriendRelay {
             expiresAt,
             lastTraffic: now,
             guestLeftAt: null,
-          })
+          }
+          this.rooms.set(code, room)
+          log.info('Table created', { table: room.logId, ...this.counts() })
           this.timer ??= setInterval(() => this.tick(), PING_MS).unref()
           const invite: FriendRoom = { code, expiresAt }
           return json(invite, 201, NO_STORE)
@@ -196,9 +215,17 @@ export class FriendRelay {
       room[role] = socket
       control(socket, { type: 'ready', role })
       if (role === 'guest' && room.host !== null) {
+        const since = room.guestLeftAt ?? room.createdAt
         room.guestBrowserId = browserId
         room.guestLeftAt = null
         room.lastTraffic = now
+        room.joins++
+        log.info('Guest joined', {
+          table: room.logId,
+          rejoin: room.joins > 1,
+          afterS: seconds(now - since),
+          ...this.counts(),
+        })
         control(socket, { type: 'peer-joined' })
         control(room.host, { type: 'peer-joined' })
       }
@@ -217,6 +244,8 @@ export class FriendRelay {
         socket.close(1008, 'Frame rate exceeded')
         return
       }
+      room.messages++
+      room.bytes += bytes.byteLength
       this.expire(room, now)
       const peer = role === 'host' ? room.guest : room.host
       if (peer !== null && peer.readyState === WebSocket.OPEN) {
@@ -236,7 +265,7 @@ export class FriendRelay {
       }
       room[role] = null
       if (role === 'host') {
-        this.end(room, 4001, 'Host left')
+        this.end(room, 'host-left', 4001, 'Host left')
       } else {
         room.guestLeftAt = Date.now()
         if (room.host !== null) {
@@ -302,14 +331,14 @@ export class FriendRelay {
   private expire(room: Room, now: number) {
     if (room.guestBrowserId === null) {
       if (now >= room.expiresAt) {
-        this.end(room)
+        this.end(room, 'invite-expired')
       }
       return
     }
     const leftAt = room.guestLeftAt
     if (leftAt !== null) {
       if (now >= leftAt + 2 * IDLE_MS) {
-        this.end(room)
+        this.end(room, 'guest-gone')
       } else if (
         room.host !== null &&
         room.lastTraffic < leftAt + IDLE_MS &&
@@ -319,20 +348,58 @@ export class FriendRelay {
         control(room.host, { type: 'guest-expired' })
       }
     } else if (now - room.lastTraffic >= IDLE_MS) {
-      this.end(room)
+      this.end(room, 'idle')
     }
   }
 
-  private end(room: Room, code = 4002, reason = 'Room expired') {
-    this.rooms.delete(room.code)
+  /** Ends every open table before the server stops, so each is counted with its traffic. */
+  stop() {
+    for (const room of [...this.rooms.values()]) {
+      this.end(room, 'shutdown', 4003, 'Server restarting')
+    }
+  }
+
+  private refuse(status: 409 | 429 | 503, reason: string) {
+    log.info('Table refused', { status, reason, ...this.counts() })
+    return empty(status, NO_STORE)
+  }
+
+  private counts() {
+    let withGuest = 0
+    for (const room of this.rooms.values()) {
+      if (room.guest !== null) {
+        withGuest++
+      }
+    }
+    return { open: this.rooms.size, withGuest }
+  }
+
+  private end(room: Room, why: EndReason, code = 4002, reason = 'Room expired') {
+    if (!this.rooms.delete(room.code)) {
+      return
+    }
     const { host, guest } = room
     room.host = null
     room.guest = null
     host?.close(code, reason)
     guest?.close(code, reason)
+    log.info('Table ended', {
+      table: room.logId,
+      reason: why,
+      durationS: seconds(Date.now() - room.createdAt),
+      guestJoined: room.joins > 0,
+      rejoins: Math.max(0, room.joins - 1),
+      messages: room.messages,
+      bytes: room.bytes,
+      ...this.counts(),
+    })
     if (this.rooms.size === 0) {
       clearInterval(this.timer)
       this.timer = undefined
     }
   }
+}
+
+function seconds(ms: number): number {
+  return Math.max(0, Math.round(ms / 1000))
 }

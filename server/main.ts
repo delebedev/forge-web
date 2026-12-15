@@ -12,6 +12,7 @@ import {
 } from './platform/config.ts'
 import { openPlayerDatabase } from './platform/db.ts'
 import { DeckStore, loadStarterDecks, starterDeckSeeder } from './decks.ts'
+import { FriendRelay } from './friends.ts'
 import { backendRelease } from './platform/http.ts'
 import { Logger, configureLogging } from './platform/log.ts'
 import { MatchReplayStore } from './replays/store.ts'
@@ -62,6 +63,7 @@ const auth = new WebAuth({
   fixedLoginCode: web.loginCode.trim() || null,
   onPlayerCreated: starterDeckSeeder(decks, loadStarterDecks(starterDeckFiles)),
 })
+const friends = web.friendsPreviewOrigin ? new FriendRelay(web.friendsPreviewOrigin) : null
 const server = startHttpServer(
   {
     db,
@@ -76,7 +78,7 @@ const server = startHttpServer(
   {
     hostname: web.host,
     port: web.port,
-    friendsPreviewOrigin: web.friendsPreviewOrigin,
+    friends,
     release: backendRelease(env),
     // Enable only when the backend accepts connections exclusively from its edge proxy.
     trustProxyHeaders: env['FORGE_WEB_TRUST_PROXY_HEADERS'] === 'true',
@@ -87,6 +89,7 @@ replays.startMaintenance()
 
 const stop = async () => {
   replays.close()
+  friends?.stop()
   await server.stop()
   db.close()
   await closeErrorReporting()

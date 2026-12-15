@@ -1,11 +1,14 @@
-import { afterEach, expect, setSystemTime, test } from 'bun:test'
+import { afterEach, expect, setSystemTime, spyOn, test } from 'bun:test'
 import { FriendRoomSchema } from './contract/wire-schemas.ts'
+import { FriendRelay } from './friends.ts'
+import { Logger, type LogFields } from './platform/log.ts'
 import { testServer } from './test/test-support.ts'
 
 const ORIGIN = 'http://127.0.0.1:5173'
 const ROOM_PATH = '/api/friends/rooms'
 const STATUS_PATH = '/api/friends/status'
 let server: ReturnType<typeof testServer>
+let relay: FriendRelay
 
 afterEach(() => {
   setSystemTime()
@@ -13,7 +16,37 @@ afterEach(() => {
 })
 
 function start(origin = ORIGIN) {
-  server = testServer({}, { friendsPreviewOrigin: origin })
+  relay = new FriendRelay(origin)
+  server = testServer({}, { friends: relay })
+}
+
+const TABLE_LINES = new Set(['Table created', 'Guest joined', 'Table ended', 'Table refused'])
+
+/** Records the relay's lifecycle lines; request logging shares the INFO method. */
+function relayLog() {
+  const info = spyOn(Logger.prototype, 'info').mockImplementation(() => {})
+  return {
+    lines: () =>
+      info.mock.calls.flatMap(([message, fields]) =>
+        TABLE_LINES.has(message) ? [{ message, ...fields } as { message: string } & LogFields] : [],
+      ),
+    [Symbol.dispose]: () => info.mockRestore(),
+  }
+}
+
+/** Polls until the relay has logged `count` lines; socket close handlers run after the client sees the close. */
+async function lines(log: ReturnType<typeof relayLog>, count: number) {
+  for (let attempt = 0; attempt < 100 && log.lines().length < count; attempt++) {
+    await Bun.sleep(5)
+  }
+  return log.lines()
+}
+
+function expectAnonymous(log: ReturnType<typeof relayLog>, secrets: string[]) {
+  const text = JSON.stringify(log.lines())
+  for (const secret of [...secrets, '127.0.0.1', 'friend_session', '/api/friends']) {
+    expect(text).not.toContain(secret)
+  }
 }
 
 async function browserCookie() {
@@ -235,4 +268,126 @@ test('rejects a binary message over the relay payload cap', async () => {
   expect(await hosting.receive()).toBe('{"type":"ready","role":"host"}')
   hosting.ws.send(new Uint8Array(1024 * 1024 + 1))
   expect((await hosting.closed).code).toBe(1006)
+})
+
+test('logs an anonymous lifecycle for create, join, rejoin and host departure', async () => {
+  start()
+  using log = relayLog()
+  const host = await browserCookie()
+  const guest = await browserCookie()
+  const { code } = await create(host)
+  const hosting = socket(code, host)
+  expect(await hosting.receive()).toBe('{"type":"ready","role":"host"}')
+  const joining = socket(code, guest)
+  expect(await joining.receive()).toBe('{"type":"ready","role":"guest"}')
+  expect(await joining.receive()).toBe('{"type":"peer-joined"}')
+  expect(await hosting.receive()).toBe('{"type":"peer-joined"}')
+  hosting.ws.send(Uint8Array.of(1, 2, 3))
+  expect(await joining.receive()).toEqual(Uint8Array.of(1, 2, 3).buffer)
+  joining.ws.close()
+  expect(await hosting.receive()).toBe('{"type":"peer-left"}')
+  setSystemTime(Date.now() + 61_000)
+  const rejoining = socket(code, guest)
+  expect(await rejoining.receive()).toBe('{"type":"ready","role":"guest"}')
+  expect(await rejoining.receive()).toBe('{"type":"peer-joined"}')
+  expect(await hosting.receive()).toBe('{"type":"peer-joined"}')
+  rejoining.ws.send(Uint8Array.of(4, 5))
+  expect(await hosting.receive()).toEqual(Uint8Array.of(4, 5).buffer)
+  hosting.ws.close()
+  expect((await rejoining.closed).code).toBe(4001)
+
+  const table = (await lines(log, 4))[0]?.['table']
+  expect(table).toMatch(/^[0-9a-f]{8}$/)
+  expect(log.lines()).toEqual([
+    { message: 'Table created', table, open: 1, withGuest: 0 },
+    { message: 'Guest joined', table, rejoin: false, afterS: 0, open: 1, withGuest: 1 },
+    { message: 'Guest joined', table, rejoin: true, afterS: 61, open: 1, withGuest: 1 },
+    {
+      message: 'Table ended',
+      table,
+      reason: 'host-left',
+      durationS: 61,
+      guestJoined: true,
+      rejoins: 1,
+      messages: 2,
+      bytes: 5,
+      open: 0,
+      withGuest: 0,
+    },
+  ])
+  expectAnonymous(log, [code, host.split('=')[1]!, guest.split('=')[1]!])
+})
+
+test('logs why a table ended and which creations were refused', async () => {
+  start()
+  using log = relayLog()
+  const host = await browserCookie()
+  const guest = await browserCookie()
+
+  const unused = await create(host)
+  setSystemTime(unused.expiresAt)
+  const replaced = await create(host)
+  const replacement = await create(host)
+  const hosting = socket(replacement.code, host)
+  expect(await hosting.receive()).toBe('{"type":"ready","role":"host"}')
+  expect((await invite(host)).status).toBe(409)
+  const joining = socket(replacement.code, guest)
+  expect(await joining.receive()).toBe('{"type":"ready","role":"guest"}')
+  expect(await hosting.receive()).toBe('{"type":"peer-joined"}')
+  joining.ws.close()
+  expect(await hosting.receive()).toBe('{"type":"peer-left"}')
+  setSystemTime(unused.expiresAt + 20 * 60_000)
+  expect((await invite(host)).status).toBe(201)
+  expect((await hosting.closed).code).toBe(4002)
+  expect((await invite(host)).status).toBe(429)
+  const ended = (await lines(log, 10)).filter(({ message }) => message !== 'Table created')
+  expect(ended.map(({ message, reason, status }) => [message, reason, status])).toEqual([
+    ['Table ended', 'invite-expired', undefined],
+    ['Table ended', 'replaced', undefined],
+    ['Table refused', 'host-busy', 409],
+    ['Guest joined', undefined, undefined],
+    ['Table ended', 'guest-gone', undefined],
+    ['Table refused', 'rate-limit', 429],
+  ])
+  expect(ended[0]).toMatchObject({ durationS: 1800, guestJoined: false, messages: 0, bytes: 0 })
+  expect(ended[4]).toMatchObject({ durationS: 1200, guestJoined: true, rejoins: 0 })
+  expectAnonymous(log, [unused.code, replaced.code, replacement.code, host.split('=')[1]!])
+})
+
+test('refuses new tables at capacity and ends open tables at shutdown', async () => {
+  start()
+  using log = relayLog()
+  const startTime = Date.now()
+  // The rate limiter reads the monotonic clock, so move it with the wall clock.
+  const monotonic = performance.now()
+  const clock = spyOn(performance, 'now').mockImplementation(
+    () => monotonic + Date.now() - startTime,
+  )
+  for (let room = 0; room < 64; room++) {
+    setSystemTime(startTime + Math.floor(room / 25) * 61_000)
+    await create(await browserCookie())
+  }
+  clock.mockRestore()
+  expect((await invite(await browserCookie())).status).toBe(503)
+  expect(log.lines().at(-1)).toEqual({
+    message: 'Table refused',
+    status: 503,
+    reason: 'capacity',
+    open: 64,
+    withGuest: 0,
+  })
+
+  const host = await browserCookie()
+  setSystemTime(startTime + 31 * 60_000)
+  const { code } = await create(host)
+  const hosting = socket(code, host)
+  expect(await hosting.receive()).toBe('{"type":"ready","role":"host"}')
+  relay.stop()
+  expect((await hosting.closed).code).toBe(4003)
+  expect(log.lines().at(-1)).toMatchObject({
+    message: 'Table ended',
+    reason: 'shutdown',
+    guestJoined: false,
+    open: 0,
+  })
 })

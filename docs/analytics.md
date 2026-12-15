@@ -20,6 +20,14 @@ session recording and browser error reporting. Crossing that boundary loads a
 separate document. Private game sources have no replay upload or saved solo
 match marker.
 
+Usage of private tables is counted only from the relay's server log. It writes
+INFO lines when a table is created, a guest joins or rejoins, a table ends (with
+its reason, duration, whether a guest ever joined, and relayed message and byte
+totals) and a creation is refused (busy host, rate limit, capacity). Each line
+carries the number of open tables and tables with a guest. A table appears as a
+random id made only for these lines. Lines never carry invite codes, socket
+paths, browser session cookies, client addresses or game content.
+
 Session replay and heatmaps use Umami's recorder for every new browser's first
 session in full, and for a stable 10% sample of all other browser sessions. A
 session is a new browser's first when one of its pages created the device id

@@ -5,7 +5,7 @@ import { type WebAuth } from './auth/web-auth.ts'
 import { cardImageRoutes, type CardImageIndex } from './card-images.ts'
 import { courseRecordRoutes, type CourseRecordStore } from './course-records.ts'
 import { deckRoutes, type DeckStore } from './decks.ts'
-import { FriendRelay, type FriendSocketData } from './friends.ts'
+import type { FriendRelay, FriendSocketData } from './friends.ts'
 import { clientIp, json, serveRoutes, type HttpOptions, type Routes } from './platform/http.ts'
 import { puzzleRoutes } from './puzzles.ts'
 import { replayRoutes } from './replays/routes.ts'
@@ -50,11 +50,11 @@ export function startHttpServer(
   options: Omit<HttpOptions, 'playerOf'> & {
     hostname: string
     port: number
-    friendsPreviewOrigin?: string
+    friends?: FriendRelay | null
   },
 ) {
-  const { hostname, port, friendsPreviewOrigin } = options
-  const friends = friendsPreviewOrigin ? new FriendRelay(friendsPreviewOrigin) : null
+  const { hostname, port } = options
+  const friends = options.friends ?? null
   const { routes, fetch } = serveRoutes<FriendSocketData>(
     {
       ...productRoutes(services),
