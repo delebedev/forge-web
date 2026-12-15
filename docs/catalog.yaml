@@ -64,6 +64,14 @@ decks:
 # ─── Game Modes ───────────────────────────────────────────────────
 
 game-modes:
+  private-tables:
+    status: wired
+    notes: >
+      Disabled by default. On an enabled origin, two signed-in friends can play
+      Constructed or Commander with their own, starter or borrowed decks. The
+      host runs the game. The guest can rejoin with the same link for ten minutes.
+      Both can agree to a rematch or swap decks. Tested on desktop.
+
   constructed:
     status: works
     notes: >
