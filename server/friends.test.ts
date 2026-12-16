@@ -319,7 +319,11 @@ test('logs an anonymous lifecycle for create, join, rejoin and host departure', 
 })
 
 test('a host close reason tells a finished table from an abandoned one, and nothing else', () => {
-  expect(hostClose(4000, 'finished close 2')).toEqual({ stage: 'finished', cause: 'close', games: 2 })
+  expect(hostClose(4000, 'finished close 2')).toEqual({
+    stage: 'finished',
+    cause: 'close',
+    games: 2,
+  })
   expect(hostClose(4000, 'lobby left 0')).toEqual({ stage: 'lobby', cause: 'left', games: 0 })
   for (const [code, reason] of [
     [1000, ''],
