@@ -790,7 +790,14 @@ export class BrowserEngine implements BrowserMatchHost {
       if (data.data['error']) {
         this.commands.reject(
           id,
-          this.failureFor(String(data.data['error']), operation, 'command-error'),
+          this.failureFor(
+            String(data.data['error']),
+            operation,
+            'command-error',
+            undefined,
+            undefined,
+            data.data['stalled'] === true ? { downloadStalled: true } : {},
+          ),
         )
       } else {
         this.commands.resolve(id, data.data['result'])

@@ -108,6 +108,7 @@ Caused by: java.lang.ArithmeticException
       recoveryReason: 'decision-request-missing',
       commandDeadline: 'idle',
       downloadedBytes: 2048,
+      downloadIdleMs: 61_000,
       snapshot: { runtime: 'available', runtimeVersion: '4.3', commands: [] },
     } satisfies BrowserFailureDiagnostic
     const context = {
@@ -151,6 +152,7 @@ Caused by: java.lang.ArithmeticException
       replay_http_status: 503,
       command_deadline: 'idle',
       downloaded_bytes: 2048,
+      download_idle_ms: 61_000,
       failure_recovery_reason: 'decision-request-missing',
     })
     expect(reports[0]!.contexts['browser_failure_cause']).toMatchObject({

@@ -103,7 +103,8 @@ typed from:
   425, 429 or 5xx is fetched again after 1 s, then after 4 s, and the worker
   posts `asset-retry` `{ path, attempt, kind, status? }` each time. The third
   failure fails `initialize`; a third stall names it ("The game download
-  stalled"). Three stalls and their pauses take 50 s, inside the host's 60 s
+  stalled") and its `reply` carries `stalled: true`, so the host skips the
+  automatic restart. Three stalls and their pauses take 50 s, inside the host's 60 s
   without download bytes. Other failures (404, size or hash) are not retried.
 - `wasm-worker/engine-module.ts` is the one place that knows the module's own
   interface (summarized in its header). After a module trap every later

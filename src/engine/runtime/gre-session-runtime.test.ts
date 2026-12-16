@@ -207,6 +207,16 @@ it('restarts any failed start except a slow download', () => {
     false,
   )
   expect(startAutoRetryable(failure({ commandDeadline: 'ceiling' }))).toBe(false)
+  // The worker already fetched a stalled download three times, in any stage.
+  expect(
+    startAutoRetryable(
+      failure({
+        kind: 'command-error',
+        downloadStalled: true,
+        lastStage: 'catalog-download',
+      }),
+    ),
+  ).toBe(false)
 })
 
 it('marks a started match live until it fails, is left, or the next game replaces it', async () => {

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { createContext, runInContext } from 'node:vm'
 import { brotliCompressSync } from 'node:zlib'
 import { workerSource } from '../../../scripts/build/browser-worker-source.mjs'
-import { startStage } from './browser-runtime'
+import { ENGINE_RUNTIME, startStage } from './browser-runtime'
 import type { BrowserFailureStage } from '@shared/observability/analytics'
 import { browserFailureDetails } from '@shared/observability/browser-failure-details'
 
@@ -752,6 +752,11 @@ test('a download that stalls on every attempt fails the start, naming the stall'
       'Check your connection and start a new game.',
   )
   expect(worker.requests['catalog/cards.bin']).toBe(3)
+  // The host does not restart a start that failed this way; the reply says why.
+  expect(worker.events.find((e) => e.event === 'reply')?.data).toMatchObject({ stalled: true })
+  // Three stalls and the pauses between them end before the host's idle deadline would.
+  expect(worker.delays).toEqual(expect.arrayContaining([15_000, 1_000, 4_000]))
+  expect(3 * 15_000 + 1_000 + 4_000).toBeLessThan(ENGINE_RUNTIME.initializationTimeoutMs)
   worker.send({ type: 'failure-diagnostic' })
   const diagnostic = worker.events.at(-1)!.data as Record<string, unknown>
   expect(diagnostic['initializationResources']).toMatchObject({
@@ -779,4 +784,22 @@ test('an answer a retry cannot cure fails at once; a server error is retried', a
     kind: 'http',
     status: 503,
   })
+})
+
+test('a download the network fails three times fails the start with the original error', async () => {
+  const refused = await wasmWorker({
+    network: (path) => (path === 'catalog/cards.bin' ? 'refuse' : undefined),
+  })
+  const reply = (await refused.initialize()) as { error?: string; stalled?: boolean }
+  expect(reply.error?.split('\n', 1)[0]).toBe('TypeError: Failed to fetch')
+  expect(reply.stalled).toBeUndefined()
+  expect(refused.requests['catalog/cards.bin']).toBe(3)
+
+  const busy = await wasmWorker({
+    network: (path) => (path === 'catalog/cards.bin' ? 503 : undefined),
+  })
+  expect((await busy.initialize())?.error).toContain(
+    'Asset download failed: catalog/cards.bin (503)',
+  )
+  expect(busy.requests['catalog/cards.bin']).toBe(3)
 })

@@ -164,6 +164,8 @@ export type BrowserFailureDiagnostic = {
   downloadedBytes?: number
   /** How long before a failed start the last download bytes arrived; absent before any. */
   downloadIdleMs?: number
+  /** The worker failed the start because a download stayed silent through its retries. */
+  downloadStalled?: boolean
   /** AI decisions the engine cut off at its time limit in the failed match. */
   aiTimeouts?: number
   /** Why a recovery replay failed, for `operation: 'recovery'`. */

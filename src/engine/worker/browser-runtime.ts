@@ -41,7 +41,8 @@ export type EngineRuntimeDescriptor = {
  * The 60 s deadline restarts with every downloaded byte, and downloads may stretch it to 540 s,
  * so the clock effectively starts once the module has arrived: a slow connection does not look
  * like a failed start, while a module that hangs in compilation or a catalog that hangs in its
- * install fails after 60 s and offers a retry. AI decisions are limited to 15 s, so a single
+ * install fails after 60 s and offers a retry. The worker's per-download stall retries (50 s at
+ * most) end inside this deadline, so a stalled download fails naming the stall. AI decisions are limited to 15 s, so a single
  * decision stays well inside the 60 s heartbeat and command deadlines.
  */
 export const ENGINE_RUNTIME: EngineRuntimeDescriptor = {

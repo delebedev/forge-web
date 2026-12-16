@@ -423,6 +423,7 @@ test('a failed start names its stage, the deadline that fired and the bytes rece
       failedStage: 'module-compile',
       commandDeadline: 'ceiling',
       downloadedBytes: 12_345,
+      downloadIdleMs: 900,
     },
   )
   expect(events[0]!.data).toMatchObject({
@@ -430,5 +431,6 @@ test('a failed start names its stage, the deadline that fired and the bytes rece
     failed_stage: 'module-compile',
     command_deadline: 'ceiling',
     downloaded_bytes: 12_345,
+    download_idle_ms: 900,
   })
 })

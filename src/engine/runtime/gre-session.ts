@@ -124,11 +124,13 @@ const BROWSER_AUTO_RETRY_STATUS = 'Starting again with a fresh engine…'
 /**
  * A failed start earns one automatic restart on a fresh worker and module, unless the failure was
  * a slow download: a restart downloads again from zero. That is a deadline that download progress
- * held up to its ceiling, or an idle deadline before the runtime was ready.
+ * held up to its ceiling, a download the worker found stalled through its own retries, or an idle
+ * deadline before the runtime was ready.
  */
 export function startAutoRetryable(diagnostic: BrowserFailureDiagnostic): boolean {
   return !(
     diagnostic.commandDeadline === 'ceiling' ||
+    diagnostic.downloadStalled === true ||
     (diagnostic.commandDeadline === 'idle' && beforeRuntimeReady(diagnostic.lastStage))
   )
 }

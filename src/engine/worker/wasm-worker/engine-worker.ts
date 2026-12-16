@@ -59,6 +59,7 @@ const NULL_BODY_STATUSES = [204, 205, 304]
 // fails the start. A download stalls when no byte arrives for ASSET_STALL_MS; three stalled
 // attempts and their pauses (50 s) end inside the host's 60 s deadline without download bytes, so
 // the worker names the stall before the host times out.
+// browser-wasm-worker.test.ts checks this budget against ENGINE_RUNTIME.initializationTimeoutMs.
 const ASSET_RETRY_DELAYS_MS = [1_000, 4_000]
 const ASSET_STALL_MS = 15_000
 const RETRYABLE_STATUSES = [408, 425, 429, 500, 502, 503, 504]
@@ -75,6 +76,9 @@ let commandError: string | null = null
 let release: BrowserRelease
 let cardImages: Record<string, string[]>
 let initializationObservation: InitializationObservation | undefined
+
+/** A download that stayed silent through every retry; its reply says `stalled`. */
+class DownloadStall extends Error {}
 
 /** Failure text whose first line names the error class, also where stacks hold only frames. */
 function errorText(error: unknown): string {
@@ -307,7 +311,7 @@ async function downloadAsset(
       await retry(
         // Set by the stall timer, which TypeScript does not see run.
         (failure.kind as ResourceFailure['kind']) === 'stall'
-          ? new Error(
+          ? new DownloadStall(
               `The game download stalled: no data for ${ASSET_STALL_MS / 1000} s (${path}). ` +
                 'Check your connection and start a new game.',
             )
@@ -560,7 +564,11 @@ async function dispatch(data: CommandMessage, enqueuedAt: number) {
     const message = String(commandError ?? errorText(error))
     if (data.id != null) {
       report('command-error', { type: data.type, message })
-      report('reply', { id: data.id, error: message })
+      report('reply', {
+        id: data.id,
+        error: message,
+        ...(error instanceof DownloadStall ? { stalled: true } : {}),
+      })
     } else if (activeMatchId) {
       report('match-error', JSON.stringify([activeMatchId, message]))
     } else {
