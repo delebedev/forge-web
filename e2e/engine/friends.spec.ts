@@ -38,14 +38,28 @@ async function gameObjectIds(frames: Uint8Array[]) {
   return ids
 }
 
-/** The relay logs where the host's table was when it closed, from the close reason alone. */
+/**
+ * The relay logs where the host's table was when it closed, from the close reason alone.
+ * Records each socket's close by the page once: forwarding it makes the relay echo the close,
+ * and the route reports that echo as a second page close unless the server side handles it.
+ */
 async function closeReasons(page: Page) {
   const closes: string[] = []
   await page.routeWebSocket(/\/api\/friends\/socket\//, (socket) => {
     const relay = socket.connectToServer()
+    let closed = false
     socket.onClose((code, reason) => {
-      closes.push(`${code} ${reason}`)
-      void relay.close({ code, reason })
+      if (!closed) {
+        closed = true
+        closes.push(`${code} ${reason}`)
+        void relay.close({ code, reason })
+      }
+    })
+    relay.onClose((code, reason) => {
+      if (!closed) {
+        closed = true
+        void socket.close({ code, reason })
+      }
     })
   })
   return closes
