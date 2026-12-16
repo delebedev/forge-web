@@ -98,6 +98,13 @@ typed from:
   `{ loadedBytes, totalBytes }` in decoded bytes while the module downloads,
   and drops its reference to the module once it is loaded. The catalog files
   are handed to the module with `addFile` and removed after initialization.
+- A download that fails on the network (the request, or its body mid-stream),
+  receives no byte for 15 s (a stall: the worker aborts it), or answers 408,
+  425, 429 or 5xx is fetched again after 1 s, then after 4 s, and the worker
+  posts `asset-retry` `{ path, attempt, kind, status? }` each time. The third
+  failure fails `initialize`; a third stall names it ("The game download
+  stalled"). Three stalls and their pauses take 50 s, inside the host's 60 s
+  without download bytes. Other failures (404, size or hash) are not retried.
 - `wasm-worker/engine-module.ts` is the one place that knows the module's own
   interface (summarized in its header). After a module trap every later
   command fails with the same cause. `failure-diagnostic` calls the module's
@@ -111,7 +118,8 @@ typed from:
   `src/engine/worker/browser-runtime.ts`). Every downloaded byte restarts it,
   and downloads may stretch `initialize` to 540 s, so the 60 s effectively
   counts from the end of the module download. A start that fails reports which
-  deadline fired (`idle` or `ceiling`) and the bytes it received. Other commands
+  deadline fired (`idle` or `ceiling`), the bytes it received and how long
+  before the failure the last of them arrived (`downloadIdleMs`). Other commands
   have 60 s; `download-progress` events extend a command up to three times its
   budget, and each newer game
   state a `send` emits restarts its 60 s. Heartbeats go out every 10 s during a

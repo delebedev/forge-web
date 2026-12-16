@@ -193,8 +193,11 @@ dispatch from one that started and stopped progressing. A failed start also
 carries `failed_stage` (`worker-load`, `manifest`, `module-compile` or
 `catalog-init`); a command deadline carries `command_deadline` (`idle` when it
 received nothing for its budget, `ceiling` when download progress had stretched
-it to its limit) and `downloaded_bytes`, the bytes the attempt received. Error
-reports tag `command_deadline` and `downloaded_bytes`. A launch that a browser
+it to its limit), `downloaded_bytes`, the bytes the attempt received, and
+`download_idle_ms`, how long before the failure the last of them arrived. Error
+reports tag `command_deadline`, `downloaded_bytes` and `download_idle_ms`; their
+initialization resources count the downloads fetched again (`retried`) and name
+a `stall` among first-failure kinds. A launch that a browser
 without the engine's features never starts ends its attempt with `failed` and
 `reason=unsupported`, so it does not read as a player who left. A recovery whose replay cannot continue the saved match,
 without an engine failure, fails with operation `recovery`, kind `replay-error`

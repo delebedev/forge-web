@@ -44,6 +44,8 @@ export type InitializationObservation = {
   resources?: {
     started: number
     completed: number
+    /** Downloads that failed transiently and were fetched again. */
+    retried?: number
     firstFailure?: { path: string; kind: string; status?: number; workerElapsedMs: number }
   }
 }
@@ -107,6 +109,7 @@ function initializationObservation(value: unknown): InitializationObservation | 
     result.resources = {
       started: integer(resources['started']) ?? 0,
       completed: integer(resources['completed']) ?? 0,
+      retried: integer(resources['retried']),
     }
     const failure = resources['firstFailure']
     if (record(failure)) {
@@ -115,7 +118,14 @@ function initializationObservation(value: unknown): InitializationObservation | 
         const status = integer(failure['status'])
         result.resources.firstFailure = {
           path,
-          kind: allowed(failure['kind'], ['manifest', 'fetch', 'http', 'integrity', 'decode']),
+          kind: allowed(failure['kind'], [
+            'manifest',
+            'fetch',
+            'stall',
+            'http',
+            'integrity',
+            'decode',
+          ]),
           status: status && status >= 100 && status <= 599 ? status : undefined,
           workerElapsedMs: failure['workerElapsedMs'] as number,
         }

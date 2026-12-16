@@ -34,7 +34,7 @@ const scope = globalThis as unknown as WorkerScope
 
 type ResourceFailure = {
   path?: string
-  kind: 'manifest' | 'fetch' | 'http' | 'integrity' | 'decode'
+  kind: 'manifest' | 'fetch' | 'stall' | 'http' | 'integrity' | 'decode'
   status?: number
   workerElapsedMs: number
 }
@@ -45,6 +45,8 @@ type InitializationObservation = {
   origin: number
   started: number
   completed: number
+  /** Downloads that failed transiently and were fetched again. */
+  retried: number
   firstFailure?: ResourceFailure
 }
 
@@ -52,6 +54,14 @@ const RUNTIME_VERSION = 'wasm'
 const WORKER_PATH = 'web/engine-wasm-worker.js'
 const PROGRESS_INTERVAL_MS = 1_000
 const NULL_BODY_STATUSES = [204, 205, 304]
+// A release asset whose download fails on the network (the request, or its body mid-stream),
+// stalls, or answers a status a retry may cure is fetched again after each of these pauses, then
+// fails the start. A download stalls when no byte arrives for ASSET_STALL_MS; three stalled
+// attempts and their pauses (50 s) end inside the host's 60 s deadline without download bytes, so
+// the worker names the stall before the host times out.
+const ASSET_RETRY_DELAYS_MS = [1_000, 4_000]
+const ASSET_STALL_MS = 15_000
+const RETRYABLE_STATUSES = [408, 425, 429, 500, 502, 503, 504]
 const nativeFetch = scope.fetch?.bind(globalThis)
 let downloadedBytes = 0
 let progressReportedAt = -Infinity
@@ -139,8 +149,9 @@ function initializationResources() {
   if (!initializationObservation) {
     return undefined
   }
-  const { commandId, generation, started, completed, firstFailure } = initializationObservation
-  return { commandId, generation, started, completed, firstFailure }
+  const { commandId, generation, started, completed, retried, firstFailure } =
+    initializationObservation
+  return { commandId, generation, started, completed, retried, firstFailure }
 }
 
 function report(event: string, data?: unknown) {
@@ -213,17 +224,7 @@ async function releaseAsset(
     if (!expected) {
       throw new Error(`Release asset is missing: ${path}`)
     }
-    failure.kind = 'fetch'
-    // `fetch` is `countedFetch`, so asset bytes count as progress.
-    const response = await scope.fetch!(expected.url)
-    if (!response.ok) {
-      failure.kind = 'http'
-      failure.status = response.status
-      throw new Error(`Asset download failed: ${path} (${response.status})`)
-    }
-    const bytes = new Uint8Array(
-      onBytes ? await readCounted(response, onBytes) : await response.arrayBuffer(),
-    )
+    const bytes = await downloadAsset(path, expected.url, failure, onBytes, observation)
     failure.kind = 'integrity'
     let matches: boolean
     try {
@@ -245,6 +246,84 @@ async function releaseAsset(
       observation.firstFailure = { ...failure, workerElapsedMs: initializeElapsed() }
     }
     throw error
+  }
+}
+
+/**
+ * Downloads one asset's body, fetching it again after a pause when the network drops it, no byte
+ * arrives for ASSET_STALL_MS, or the server answers a retryable status. `failure` names the last
+ * attempt's failure.
+ */
+async function downloadAsset(
+  path: string,
+  url: string,
+  failure: ResourceFailure,
+  onBytes: ((loaded: number) => void) | undefined,
+  observation: InitializationObservation | undefined,
+): Promise<Uint8Array<ArrayBuffer>> {
+  for (let attempt = 0; ; attempt++) {
+    const retry = async (error: unknown) => {
+      if (attempt >= ASSET_RETRY_DELAYS_MS.length) {
+        throw error
+      }
+      if (observation) {
+        observation.retried++
+      }
+      report('asset-retry', {
+        path,
+        attempt: attempt + 1,
+        kind: failure.kind,
+        status: failure.status,
+      })
+      await new Promise((resolve) => setTimeout(resolve, ASSET_RETRY_DELAYS_MS[attempt]))
+    }
+    failure.kind = 'fetch'
+    failure.status = undefined
+    const abort = new AbortController()
+    let stallTimer: ReturnType<typeof setTimeout> | undefined
+    const awaitBytes = () => {
+      clearTimeout(stallTimer)
+      stallTimer = setTimeout(() => {
+        failure.kind = 'stall'
+        abort.abort()
+      }, ASSET_STALL_MS)
+    }
+    let response: Response
+    try {
+      awaitBytes()
+      // `fetch` is `countedFetch`, so asset bytes count as progress.
+      response = await scope.fetch!(url, { signal: abort.signal })
+      if (response.ok) {
+        return new Uint8Array(
+          await readCounted(response, (loaded) => {
+            awaitBytes()
+            onBytes?.(loaded)
+          }),
+        )
+      }
+    } catch (error) {
+      clearTimeout(stallTimer)
+      // The request failed, the connection dropped while its body arrived, or it stalled.
+      await retry(
+        // Set by the stall timer, which TypeScript does not see run.
+        (failure.kind as ResourceFailure['kind']) === 'stall'
+          ? new Error(
+              `The game download stalled: no data for ${ASSET_STALL_MS / 1000} s (${path}). ` +
+                'Check your connection and start a new game.',
+            )
+          : error,
+      )
+      continue
+    } finally {
+      clearTimeout(stallTimer)
+    }
+    failure.kind = 'http'
+    failure.status = response.status
+    const error = new Error(`Asset download failed: ${path} (${response.status})`)
+    if (!RETRYABLE_STATUSES.includes(response.status)) {
+      throw error
+    }
+    await retry(error)
   }
 }
 
@@ -406,6 +485,7 @@ async function execute(data: CommandMessage): Promise<unknown> {
         origin: performance.now(),
         started: 0,
         completed: 0,
+        retried: 0,
       }
       initializeMark('initializing')
       engine = await loadEngine(data)

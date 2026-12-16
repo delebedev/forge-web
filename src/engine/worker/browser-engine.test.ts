@@ -849,6 +849,9 @@ describe('BrowserEngine', () => {
     const { diagnostic } = (await launch) as BrowserEngineFailure
     expect(diagnostic.commandDeadline).toBe('idle')
     expect(diagnostic.downloadedBytes).toBe(2000)
+    // How long the download had been silent: the idle deadline, not the whole start.
+    expect(diagnostic.downloadIdleMs).toBeGreaterThanOrEqual(35)
+    expect(diagnostic.downloadIdleMs).toBeLessThan(80)
     engine.dispose()
   })
 
@@ -865,6 +868,7 @@ describe('BrowserEngine', () => {
       .catch((error: unknown) => error)) as BrowserEngineFailure
     expect(failure.diagnostic.commandDeadline).toBe('idle')
     expect(failure.diagnostic.downloadedBytes).toBe(0)
+    expect(failure.diagnostic.downloadIdleMs).toBeUndefined()
     engine.dispose()
   })
 

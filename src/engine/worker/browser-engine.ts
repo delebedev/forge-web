@@ -183,6 +183,8 @@ export class BrowserEngine implements BrowserMatchHost {
   private runtimeLoaderReady = false
   private recycleReason = 'initial'
   private downloadedBytes = 0
+  /** When the worker last reported download bytes, by Date.now(); null before any. */
+  private downloadedAt: number | null = null
   private readonly releaseProvider: () => Promise<BrowserRelease>
   private readonly select: (release: BrowserRelease) => EngineRuntimeSelection | null
   private selection: EngineRuntimeSelection | null = null
@@ -592,6 +594,7 @@ export class BrowserEngine implements BrowserMatchHost {
     this.busySince = null
     this.history.reset()
     this.downloadedBytes = 0
+    this.downloadedAt = null
     this.worker = worker
     this.failure = null
     this.matches = 0
@@ -767,6 +770,7 @@ export class BrowserEngine implements BrowserMatchHost {
       const bytes = isRecord(data.data) ? Number(data.data['bytes']) : NaN
       if (Number.isSafeInteger(bytes) && bytes > this.downloadedBytes) {
         this.downloadedBytes = bytes
+        this.downloadedAt = Date.now()
       }
       this.commands.downloadProgress()
       return
@@ -1034,7 +1038,12 @@ export class BrowserEngine implements BrowserMatchHost {
         kind,
         lastStage: this.lastStage,
         ...(operation === 'initialize' || operation === 'worker-load'
-          ? { downloadedBytes: this.downloadedBytes }
+          ? {
+              downloadedBytes: this.downloadedBytes,
+              ...(this.downloadedAt === null
+                ? {}
+                : { downloadIdleMs: Math.max(0, Date.now() - this.downloadedAt) }),
+            }
           : {}),
         snapshot: this.history.snapshot(
           undefined,

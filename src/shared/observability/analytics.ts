@@ -162,6 +162,8 @@ export type BrowserFailureDiagnostic = {
   heartbeatState?: 'not-started' | 'pending' | 'responsive'
   /** Bytes the worker had downloaded when a start failed. */
   downloadedBytes?: number
+  /** How long before a failed start the last download bytes arrived; absent before any. */
+  downloadIdleMs?: number
   /** AI decisions the engine cut off at its time limit in the failed match. */
   aiTimeouts?: number
   /** Why a recovery replay failed, for `operation: 'recovery'`. */
@@ -273,6 +275,7 @@ export function trackBrowserLifecycle(
     timerLatenessMs?: number
     heartbeatState?: BrowserFailureDiagnostic['heartbeatState']
     downloadedBytes?: number
+    downloadIdleMs?: number
     exception?: string
     aiTimeouts?: number
     /** The startup step a failed start reached; absent when the failure came after the start. */
@@ -300,6 +303,7 @@ export function trackBrowserLifecycle(
     ...(detail.commandPhase ? { command_phase: detail.commandPhase } : {}),
     ...(detail.commandDeadline ? { command_deadline: detail.commandDeadline } : {}),
     ...(detail.downloadedBytes != null ? { downloaded_bytes: detail.downloadedBytes } : {}),
+    ...(detail.downloadIdleMs != null ? { download_idle_ms: detail.downloadIdleMs } : {}),
     ...(detail.queueDurationMs != null ? { command_queue_ms: detail.queueDurationMs } : {}),
     ...(detail.timerLatenessMs != null
       ? { command_timer_lateness_ms: detail.timerLatenessMs }
