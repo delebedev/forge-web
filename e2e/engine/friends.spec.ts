@@ -96,7 +96,7 @@ test('signed-out friends keep private hands through guest reload and agree to ex
     const relay = socket.connectToServer()
     socket.onClose((code, reason) => {
       hostCloses.push(`${code} ${reason}`)
-      relay.close({ code, reason })
+      void relay.close({ code, reason })
     })
   })
   try {
