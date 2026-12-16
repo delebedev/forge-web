@@ -23,7 +23,13 @@ match marker.
 Usage of private tables is counted only from the relay's server log. It writes
 INFO lines when a table is created, a guest joins or rejoins, a table ends (with
 its reason, duration, whether a guest ever joined, and relayed message and byte
-totals) and a creation is refused (busy host, rate limit, capacity). Each line
+totals) and a creation is refused (busy host, rate limit, capacity). When the
+host's page closes its own table, its close reason adds where the table was
+(`stage`: lobby, loading, playing or finished), why (`cause`: `close` for a
+closed tab, reload or navigation, `left` for Leave table, `guest-left`,
+`claimed`, `away`, `failed` for an engine failure, `protocol`) and how many
+games started there (`games`). A host-left line without them means the host's
+connection dropped without saying, for example a crash or lost network. Each line
 carries the number of open tables and tables with a guest. A table appears as a
 random id made only for these lines. Lines never carry invite codes, socket
 paths, browser session cookies, client addresses or game content.

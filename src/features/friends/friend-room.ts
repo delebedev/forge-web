@@ -1,4 +1,9 @@
-import { FriendRoomSchema, type FriendRelayEvent } from '@contract/wire-schemas'
+import {
+  FriendHostCloseSchema,
+  FriendRoomSchema,
+  type FriendHostClose,
+  type FriendRelayEvent,
+} from '@contract/wire-schemas'
 import { greStore } from '@engine/runtime/gre-store'
 import { readJson } from '@shared/api/decoding'
 import { FriendGame } from './friend-game'
@@ -385,15 +390,31 @@ export class FriendRoom {
   }
 
   private end(reason: CloseReason) {
+    const signal = this.hostClose(reason)
     this.update({ phase: 'closed', away: false, connected: false, reason })
-    this.dispose()
+    this.shutdown(signal)
   }
 
-  dispose = () => {
+  /** Where the host's table was and why it closed: no codes, decks or game content. */
+  private hostClose(reason: CloseReason | 'close'): FriendHostClose | undefined {
+    const { host, phase, round } = this.state
+    const cause = FriendHostCloseSchema.shape.cause.safeParse(reason)
+    if (!host || phase === 'closed' || !cause.success) {
+      return undefined
+    }
+    const stage =
+      phase === 'loading' || phase === 'playing' || phase === 'finished' ? phase : 'lobby'
+    return { stage, cause: cause.data, games: Math.min(round, 999) }
+  }
+
+  /** Page exit or unmount: a reload, closed tab or navigation away. */
+  dispose = () => this.shutdown(this.hostClose('close'))
+
+  private shutdown(signal?: FriendHostClose) {
     this.check?.(null)
     this.stopWatching?.()
     this.stopWatching = undefined
-    this.link.close()
+    this.link.close(signal)
     this.game.dispose()
   }
 }

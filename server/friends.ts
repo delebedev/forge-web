@@ -1,6 +1,12 @@
 import type { Server, ServerWebSocket, WebSocketHandler } from 'bun'
 import { randomBytes } from 'node:crypto'
-import type { FriendRelayEvent, FriendRoom } from './contract/wire-schemas.ts'
+import {
+  FRIEND_HOST_CLOSE,
+  FriendHostCloseSchema,
+  type FriendHostClose,
+  type FriendRelayEvent,
+  type FriendRoom,
+} from './contract/wire-schemas.ts'
 import { cookie, empty, json, type Routes } from './platform/http.ts'
 import { Logger } from './platform/log.ts'
 import { InMemoryRateLimiter } from './platform/rate-limit.ts'
@@ -53,6 +59,16 @@ const log = new Logger('forge.web.server.friends.FriendRelay')
 
 function control(socket: Socket, event: FriendRelayEvent) {
   socket.sendText(JSON.stringify(event))
+}
+
+/** The host's own account of where its table was when it closed, if it said. */
+export function hostClose(code: number, reason: string): FriendHostClose | undefined {
+  const [stage, cause, games, ...rest] = reason.split(' ')
+  if (code !== FRIEND_HOST_CLOSE || rest.length > 0 || !/^\d{1,3}$/.test(games ?? '')) {
+    return undefined
+  }
+  const parsed = FriendHostCloseSchema.safeParse({ stage, cause, games: Number(games) })
+  return parsed.success ? parsed.data : undefined
 }
 
 function friendBrowserId(req: Request): string | null {
@@ -258,14 +274,14 @@ export class FriendRelay {
     pong: (socket) => {
       socket.data.lastPong = Date.now()
     },
-    close: (socket) => {
+    close: (socket, code, reason) => {
       const { room, role } = socket.data
       if (room[role] !== socket) {
         return
       }
       room[role] = null
       if (role === 'host') {
-        this.end(room, 'host-left', 4001, 'Host left')
+        this.end(room, 'host-left', 4001, 'Host left', hostClose(code, reason))
       } else {
         room.guestLeftAt = Date.now()
         if (room.host !== null) {
@@ -374,7 +390,13 @@ export class FriendRelay {
     return { open: this.rooms.size, withGuest }
   }
 
-  private end(room: Room, why: EndReason, code = 4002, reason = 'Room expired') {
+  private end(
+    room: Room,
+    why: EndReason,
+    code = 4002,
+    reason = 'Room expired',
+    said?: FriendHostClose,
+  ) {
     if (!this.rooms.delete(room.code)) {
       return
     }
@@ -386,6 +408,7 @@ export class FriendRelay {
     log.info('Table ended', {
       table: room.logId,
       reason: why,
+      ...said,
       durationS: seconds(Date.now() - room.createdAt),
       guestJoined: room.joins > 0,
       rejoins: Math.max(0, room.joins - 1),

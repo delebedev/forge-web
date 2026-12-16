@@ -1,6 +1,6 @@
 import { afterEach, expect, setSystemTime, spyOn, test } from 'bun:test'
 import { FriendRoomSchema } from './contract/wire-schemas.ts'
-import { FriendRelay } from './friends.ts'
+import { FriendRelay, hostClose } from './friends.ts'
 import { Logger, type LogFields } from './platform/log.ts'
 import { testServer } from './test/test-support.ts'
 
@@ -316,6 +316,22 @@ test('logs an anonymous lifecycle for create, join, rejoin and host departure', 
     },
   ])
   expectAnonymous(log, [code, host.split('=')[1]!, guest.split('=')[1]!])
+})
+
+test('a host close reason tells a finished table from an abandoned one, and nothing else', () => {
+  expect(hostClose(4000, 'finished close 2')).toEqual({ stage: 'finished', cause: 'close', games: 2 })
+  expect(hostClose(4000, 'lobby left 0')).toEqual({ stage: 'lobby', cause: 'left', games: 0 })
+  for (const [code, reason] of [
+    [1000, ''],
+    [1001, 'playing close 1'],
+    [4000, 'playing left'],
+    [4000, 'playing secret 1'],
+    [4000, 'playing left 1 extra'],
+    [4000, 'playing left 1000'],
+    [4000, 'playing left -1'],
+  ] as const) {
+    expect(hostClose(code, reason)).toBeUndefined()
+  }
 })
 
 test('logs why a table ended and which creations were refused', async () => {

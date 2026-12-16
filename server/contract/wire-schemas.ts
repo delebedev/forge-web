@@ -113,6 +113,19 @@ export const FriendRelayEventSchema = z.discriminatedUnion('type', [
 ])
 export type FriendRelayEvent = z.infer<typeof FriendRelayEventSchema>
 
+/**
+ * The close code a host browser uses when it closes its own table. The close reason reads
+ * `<stage> <cause> <games>`: where the table was, why the host closed it, and how many games
+ * started there. The relay logs these three fields and nothing else from the close.
+ */
+export const FRIEND_HOST_CLOSE = 4000
+export const FriendHostCloseSchema = z.object({
+  stage: z.enum(['lobby', 'loading', 'playing', 'finished']),
+  cause: z.enum(['close', 'left', 'guest-left', 'claimed', 'away', 'failed', 'protocol']),
+  games: z.number().int().min(0).max(999),
+})
+export type FriendHostClose = z.infer<typeof FriendHostCloseSchema>
+
 /** JSON response bodies by endpoint and status. Empty and text responses have no entry. */
 export const responseSchemas = {
   'GET /api/friends/availability': { '200': FriendAvailabilitySchema },

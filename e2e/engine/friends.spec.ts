@@ -90,6 +90,15 @@ test('signed-out friends keep private hands through guest reload and agree to ex
       })
     }
   })
+  // The relay logs where the host's table was when it closed, from the close reason alone.
+  const hostCloses: string[] = []
+  await host.routeWebSocket(/\/api\/friends\/socket\//, (socket) => {
+    const relay = socket.connectToServer()
+    socket.onClose((code, reason) => {
+      hostCloses.push(`${code} ${reason}`)
+      relay.close({ code, reason })
+    })
+  })
   try {
     await host.goto('/play/friends')
     await host.getByRole('button', { name: /^constructed$/i }).click()
@@ -144,6 +153,7 @@ test('signed-out friends keep private hands through guest reload and agree to ex
     expect(workers.filter((url) => ENGINE_WORKER.test(url))).toEqual([])
     await host.close()
     await expect(guest.getByText('Your friend left the game')).toBeVisible()
+    expect(hostCloses).toEqual(['4000 playing close 2'])
   } finally {
     await guest.close()
   }
