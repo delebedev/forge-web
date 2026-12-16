@@ -126,6 +126,20 @@ export const FriendHostCloseSchema = z.object({
 })
 export type FriendHostClose = z.infer<typeof FriendHostCloseSchema>
 
+export function hostCloseReason({ stage, cause, games }: FriendHostClose): string {
+  return `${stage} ${cause} ${games}`
+}
+
+/** The host's own account of where its table was when it closed, if it said. */
+export function readHostClose(code: number, reason: string): FriendHostClose | undefined {
+  const [stage, cause, games, ...rest] = reason.split(' ')
+  if (code !== FRIEND_HOST_CLOSE || rest.length > 0 || !/^\d{1,3}$/.test(games ?? '')) {
+    return undefined
+  }
+  const parsed = FriendHostCloseSchema.safeParse({ stage, cause, games: Number(games) })
+  return parsed.success ? parsed.data : undefined
+}
+
 /** JSON response bodies by endpoint and status. Empty and text responses have no entry. */
 export const responseSchemas = {
   'GET /api/friends/availability': { '200': FriendAvailabilitySchema },

@@ -1,6 +1,12 @@
 import { afterEach, expect, setSystemTime, spyOn, test } from 'bun:test'
-import { FriendRoomSchema } from './contract/wire-schemas.ts'
-import { FriendRelay, hostClose } from './friends.ts'
+import type { ServerWebSocket } from 'bun'
+import {
+  FRIEND_HOST_CLOSE,
+  FriendRoomSchema,
+  hostCloseReason,
+  readHostClose,
+} from './contract/wire-schemas.ts'
+import { FriendRelay, type FriendSocketData } from './friends.ts'
 import { Logger, type LogFields } from './platform/log.ts'
 import { testServer } from './test/test-support.ts'
 
@@ -318,13 +324,10 @@ test('logs an anonymous lifecycle for create, join, rejoin and host departure', 
   expectAnonymous(log, [code, host.split('=')[1]!, guest.split('=')[1]!])
 })
 
-test('a host close reason tells a finished table from an abandoned one, and nothing else', () => {
-  expect(hostClose(4000, 'finished close 2')).toEqual({
-    stage: 'finished',
-    cause: 'close',
-    games: 2,
-  })
-  expect(hostClose(4000, 'lobby left 0')).toEqual({ stage: 'lobby', cause: 'left', games: 0 })
+test('a host close reason tells a finished table from an abandoned one, and nothing else', async () => {
+  const finished = { stage: 'finished', cause: 'close', games: 2 } as const
+  expect(readHostClose(FRIEND_HOST_CLOSE, hostCloseReason(finished))).toEqual(finished)
+  expect(readHostClose(4000, 'lobby left 0')).toEqual({ stage: 'lobby', cause: 'left', games: 0 })
   for (const [code, reason] of [
     [1000, ''],
     [1001, 'playing close 1'],
@@ -334,7 +337,38 @@ test('a host close reason tells a finished table from an abandoned one, and noth
     [4000, 'playing left 1000'],
     [4000, 'playing left -1'],
   ] as const) {
-    expect(hostClose(code, reason)).toBeUndefined()
+    expect(readHostClose(code, reason)).toBeUndefined()
+  }
+
+  // Bun's client sends no close reason, so the relay's handler receives one directly.
+  relay = new FriendRelay(ORIGIN)
+  const sockets: ServerWebSocket<FriendSocketData>[] = []
+  const open = relay.websocket.open!
+  relay.websocket.open = (socket) => {
+    sockets.push(socket)
+    return open(socket)
+  }
+  server = testServer({}, { friends: relay })
+  using log = relayLog()
+  const ended = async (code: number, reason: string) => {
+    const cookie = await browserCookie()
+    const hosting = socket((await create(cookie)).code, cookie)
+    await hosting.receive()
+    const before = log.lines().length
+    void relay.websocket.close!(sockets.at(-1)!, code, reason)
+    return (await lines(log, before + 1)).at(-1)!
+  }
+  expect(await ended(4000, 'playing close 2')).toMatchObject({
+    message: 'Table ended',
+    reason: 'host-left',
+    stage: 'playing',
+    cause: 'close',
+    games: 2,
+  })
+  const silent = await ended(1000, '')
+  expect(silent).toMatchObject({ message: 'Table ended', reason: 'host-left' })
+  for (const field of ['stage', 'cause', 'games']) {
+    expect(silent).not.toHaveProperty(field)
   }
 })
 

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   FRIEND_HOST_CLOSE,
   FriendRelayEventSchema,
+  hostCloseReason,
   type FriendHostClose,
   type FriendRelayEvent,
 } from '@contract/wire-schemas'
@@ -144,7 +145,7 @@ export class FriendLink {
     const socket = this.socket
     this.socket = undefined
     if (host) {
-      socket?.close(FRIEND_HOST_CLOSE, `${host.stage} ${host.cause} ${host.games}`)
+      socket?.close(FRIEND_HOST_CLOSE, hostCloseReason(host))
     } else {
       socket?.close(1000)
     }

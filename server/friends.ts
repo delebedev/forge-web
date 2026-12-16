@@ -1,8 +1,7 @@
 import type { Server, ServerWebSocket, WebSocketHandler } from 'bun'
 import { randomBytes } from 'node:crypto'
 import {
-  FRIEND_HOST_CLOSE,
-  FriendHostCloseSchema,
+  readHostClose,
   type FriendHostClose,
   type FriendRelayEvent,
   type FriendRoom,
@@ -59,16 +58,6 @@ const log = new Logger('forge.web.server.friends.FriendRelay')
 
 function control(socket: Socket, event: FriendRelayEvent) {
   socket.sendText(JSON.stringify(event))
-}
-
-/** The host's own account of where its table was when it closed, if it said. */
-export function hostClose(code: number, reason: string): FriendHostClose | undefined {
-  const [stage, cause, games, ...rest] = reason.split(' ')
-  if (code !== FRIEND_HOST_CLOSE || rest.length > 0 || !/^\d{1,3}$/.test(games ?? '')) {
-    return undefined
-  }
-  const parsed = FriendHostCloseSchema.safeParse({ stage, cause, games: Number(games) })
-  return parsed.success ? parsed.data : undefined
 }
 
 function friendBrowserId(req: Request): string | null {
@@ -281,7 +270,7 @@ export class FriendRelay {
       }
       room[role] = null
       if (role === 'host') {
-        this.end(room, 'host-left', 4001, 'Host left', hostClose(code, reason))
+        this.end(room, 'host-left', 4001, 'Host left', readHostClose(code, reason))
       } else {
         room.guestLeftAt = Date.now()
         if (room.host !== null) {
