@@ -13,6 +13,7 @@ import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import { completedRun, type EngineBenchmarkRun } from '../../scripts/lib/engine-browser'
 import { WorkerHeapProbe } from '../support/worker-heap'
+import { signIn } from '../support/sign-in'
 
 declare global {
   interface Window {
@@ -53,12 +54,7 @@ function instrument() {
 }
 
 async function authenticate(page: Page): Promise<void> {
-  const email = `engine-benchmark-${Date.now()}@example.test`
-  await page.request.post('/api/auth/request-code', { data: { email } })
-  const response = await page.request.post('/api/auth/verify', {
-    data: { email, code: '123456' },
-  })
-  expect(response.ok()).toBe(true)
+  await signIn(page, 'engine-benchmark')
 }
 
 /** Opens the lobby with the benchmark's seed and opponent, starts, and times the board. */

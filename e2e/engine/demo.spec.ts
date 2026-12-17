@@ -2,14 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import { ENGINE_WORKER } from '../support/engine-worker'
+import { signIn } from '../support/sign-in'
 
 async function authenticate(page: Page): Promise<void> {
-  const email = `browser-engine-demo-${Date.now()}@example.test`
-  await page.request.post('/api/auth/request-code', { data: { email } })
-  const response = await page.request.post('/api/auth/verify', {
-    data: { email, code: '123456' },
-  })
-  expect(response.ok()).toBe(true)
+  await signIn(page, 'browser-engine-demo')
 }
 
 async function waitForDecision(page: Page): Promise<void> {

@@ -2,6 +2,7 @@ import { managedPorts } from '../../scripts/lib/playwright-ports'
 import { expect, test, type Route } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { ENGINE_WORKER } from '../support/engine-worker'
+import { uniqueEmail } from '../support/sign-in'
 
 test('browser failure reaches actual Umami and Better Stack sinks', async ({ page }, info) => {
   test.skip(process.env['BROWSER_ENGINE_LIVE_TELEMETRY'] !== '1')
@@ -59,7 +60,7 @@ test('browser failure reaches actual Umami and Better Stack sinks', async ({ pag
     { times: 2 },
   )
   await page.goto(`${origin}/login?traffic=smoke`, { waitUntil: 'domcontentloaded' })
-  const email = `browser-engine-telemetry-${Date.now()}@example.test`
+  const email = uniqueEmail('browser-engine-telemetry')
   await page.evaluate(
     async ({ email }) => {
       await fetch('/api/auth/request-code', {

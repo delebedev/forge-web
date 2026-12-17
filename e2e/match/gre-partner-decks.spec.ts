@@ -58,7 +58,7 @@ test(`Partner deck saves, reopens and casts both commanders`, async ({ page }, i
   await page.addInitScript(() =>
     localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
   )
-  await authenticateShell(page, `partner-browser-${Date.now()}`)
+  await authenticateShell(page, 'partner-browser')
   await importSavedPair(page, 'Partner Browser')
   await page
     .getByRole('button', {
@@ -128,7 +128,7 @@ test(`Partner deck saves, reopens and casts both commanders`, async ({ page }, i
 test('Partner import rejects incompatible pairs and off-color cards while retaining single-commander import', async ({
   page,
 }) => {
-  await authenticateShell(page, `partner-controls-${Date.now()}`)
+  await authenticateShell(page, 'partner-controls')
   await page.goto('/decks')
   await page.getByRole('button', { name: 'Import', exact: true }).click()
   await checkImport(

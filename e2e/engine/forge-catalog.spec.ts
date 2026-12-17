@@ -6,6 +6,7 @@ import { writeFileSync } from 'node:fs'
 import { test as demoTest, readyForVideo } from '../support/demo-test'
 import { checkDeck, expect, test, startPuzzleGame } from '../support/gre-test'
 import { runGreAcceptanceSteps, type RawScenario } from '../support/gre-acceptance'
+import { uniqueEmail } from '../support/sign-in'
 
 const FORGE_CARD = 'Jungle Lion'
 const SPLIT_CARD = 'Dead // Gone'
@@ -786,7 +787,7 @@ test('casts a spell from the graveyard through its visible action', async ({ pag
 type DeckResponse = { id: string; mainDeck: Array<{ cardName: string; quantity: number }> }
 
 async function authenticate(page: Page): Promise<void> {
-  const email = `forge-catalog-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`
+  const email = uniqueEmail('forge-catalog')
   await page.request.post('/api/auth/request-code', { data: { email } })
   const response = await page.request.post('/api/auth/verify', { data: { email, code: '123456' } })
   expect(response.ok()).toBe(true)

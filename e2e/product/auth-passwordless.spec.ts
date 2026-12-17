@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
+import { uniqueEmail } from '../support/sign-in'
 
 const LOGIN_CODE = '123456'
 
-async function loginWithEmailCode(page: Page, email = `playwright-${Date.now()}@example.test`) {
+async function loginWithEmailCode(page: Page, email = uniqueEmail('playwright')) {
   await page.goto('/login')
   await page.getByTestId('auth-email').fill(email)
   await page.getByTestId('auth-start').click()
@@ -41,7 +42,7 @@ test('logout clears the session', async ({ page }) => {
 
 test('invalid email code stays on login', async ({ page }) => {
   await page.goto('/login')
-  await page.getByTestId('auth-email').fill(`playwright-invalid-${Date.now()}@example.test`)
+  await page.getByTestId('auth-email').fill(uniqueEmail('playwright-invalid'))
   await page.getByTestId('auth-start').click()
   await expect(page.getByTestId('auth-code')).toBeVisible()
 

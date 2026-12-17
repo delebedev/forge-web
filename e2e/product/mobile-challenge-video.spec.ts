@@ -11,6 +11,7 @@ import {
   openLethalBoltChallenge,
   solveLethalBoltWithPointer,
 } from '../support/react-challenge-journey'
+import { uniqueEmail } from '../support/sign-in'
 
 const selector = process.env['CHALLENGE_VIDEO_SCENARIO'] ?? 'challenge/lethal-bolt'
 const scenario = selectedScenario(selector)
@@ -36,7 +37,7 @@ test(`anonymous visitor runs ${selector} on iPhone`, async ({ page }) => {
       await page.waitForTimeout(1_200)
       await solveLethalBoltWithPointer(page, { stepDelayMs: 650 })
     } else {
-      const email = `video-${Date.now()}@example.test`
+      const email = uniqueEmail('video')
       await page.request.post('/api/auth/request-code', { data: { email } })
       const verify = await page.request.post('/api/auth/verify', {
         data: { email, code: '123456' },

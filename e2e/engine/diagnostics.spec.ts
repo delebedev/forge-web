@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises'
 import type { TranscriptBundle } from '../../src/engine/replay/gre-transcript'
 import { decodeMessage } from '../../src/engine/wire/gre-proto'
 import { ENGINE_WORKER } from '../support/engine-worker'
+import { signIn } from '../support/sign-in'
 
 // The token of whichever suite's server runs this spec (`makeSmokeConfig`).
 function operatorAuth(): { Authorization: string } {
@@ -11,13 +12,7 @@ function operatorAuth(): { Authorization: string } {
 }
 
 async function authenticate(page: Page): Promise<string> {
-  const email = `browser-engine-diagnostics-${Date.now()}@example.test`
-  await page.request.post('/api/auth/request-code', { data: { email } })
-  const response = await page.request.post('/api/auth/verify', {
-    data: { email, code: '123456' },
-  })
-  expect(response.ok()).toBe(true)
-  return ((await response.json()) as { playerId: string }).playerId
+  return (await signIn(page, 'browser-engine-diagnostics')).playerId
 }
 
 async function startBrowserGame(page: Page): Promise<string> {

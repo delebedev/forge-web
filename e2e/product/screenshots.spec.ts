@@ -15,6 +15,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { uniqueEmail } from '../support/sign-in'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const BASE_DIR = resolve(__dirname, '../../screenshots')
@@ -23,7 +24,7 @@ async function authenticate(page: Page): Promise<void> {
   // Same passwordless path the other suites use. The managed config boots
   // Leyline with a fixed login code, so no dev code-retrieval endpoint is
   // needed and a unique address keeps runs from sharing account state.
-  const email = `screenshots-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`
+  const email = uniqueEmail('screenshots')
   await page.request.post('/api/auth/request-code', { data: { email } })
   const verify = await page.request.post('/api/auth/verify', {
     data: { email, code: '123456' },

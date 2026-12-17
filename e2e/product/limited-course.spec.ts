@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '../support/gre-test'
+import { uniqueEmail } from '../support/sign-in'
 
 test.setTimeout(240_000)
 
@@ -33,7 +34,7 @@ const course = {
 }
 
 async function signIn(page: Page): Promise<void> {
-  const email = `course-${Date.now()}@example.test`
+  const email = uniqueEmail('course')
   await page.request.post('/api/auth/request-code', { data: { email } })
   const response = await page.request.post('/api/auth/verify', {
     data: { email, code: '123456' },

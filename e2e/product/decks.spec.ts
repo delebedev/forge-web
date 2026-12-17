@@ -1,11 +1,12 @@
 import type { Request } from '@playwright/test'
 import { checkDeck, expect } from '../support/gre-test'
 import { test, readyForVideo, recordDemos } from '../support/demo-test'
+import { uniqueEmail } from '../support/sign-in'
 
 test('imported sideboard cards move, edit, save and reopen with their quantities', async ({
   page,
 }, info) => {
-  const email = `sideboard-edit-${Date.now()}@example.test`
+  const email = uniqueEmail('sideboard-edit')
   await page.request.post('/api/auth/request-code', { data: { email } })
   expect(
     (await page.request.post('/api/auth/verify', { data: { email, code: '123456' } })).ok(),
@@ -96,7 +97,7 @@ test('deck library import, editing and selection retain their controls at laptop
     return route.abort()
   })
   await page.setViewportSize({ width: 1280, height: 720 })
-  const email = `deck-style-${Date.now()}@example.test`
+  const email = uniqueEmail('deck-style')
   await page.request.post('/api/auth/request-code', { data: { email } })
   const login = await page.request.post('/api/auth/verify', { data: { email, code: '123456' } })
   expect(login.ok()).toBe(true)
@@ -238,7 +239,7 @@ test('deck library import, editing and selection retain their controls at laptop
 test('opponent picker excludes incompatible decks and guards stale details in both formats', async ({
   page,
 }) => {
-  const email = `picker-format-${Date.now()}@example.test`
+  const email = uniqueEmail('picker-format')
   await page.request.post('/api/auth/request-code', { data: { email } })
   const login = await page.request.post('/api/auth/verify', { data: { email, code: '123456' } })
   expect(login.ok()).toBe(true)

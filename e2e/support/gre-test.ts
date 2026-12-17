@@ -10,6 +10,7 @@ import {
 } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
 import type { GreDebugResult, GreDebugWindow } from '../../src/engine/debug/gre-debug-contract'
+import { signIn } from './sign-in'
 
 type GreHarness = {
   start(config: Parameters<GreDebugWindow['__greStart']>[0]): Promise<GreDebugResult>
@@ -421,13 +422,7 @@ export async function checkDeck(page: Page): Promise<void> {
  * Returns the email used, in case a caller wants a stable per-test identity.
  */
 export async function authenticateShell(page: Page, username = 'denis'): Promise<string> {
-  const email = `${username}-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`
-  await page.request.post('/api/auth/request-code', { data: { email } })
-  const verify = await page.request.post('/api/auth/verify', {
-    data: { email, code: '123456' },
-  })
-  expect(verify.ok()).toBe(true)
-  return email
+  return (await signIn(page, username)).email
 }
 
 export { expect }

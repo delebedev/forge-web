@@ -1,11 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '../support/gre-test'
 import { completionState } from '../support/gre-action-completion'
+import { uniqueEmail } from '../support/sign-in'
 
 test.setTimeout(600_000)
 
 async function signIn(page: Page): Promise<void> {
-  const email = `draft-${Date.now()}@example.test`
+  const email = uniqueEmail('draft')
   await page.request.post('/api/auth/request-code', { data: { email } })
   const response = await page.request.post('/api/auth/verify', {
     data: { email, code: '123456' },

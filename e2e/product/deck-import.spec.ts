@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { authenticateShell, checkDeck } from '../support/gre-test'
+import { uniqueEmail } from '../support/sign-in'
 
 const LOGIN_CODE = '123456'
 // The first decklist check starts the browser engine.
 const ENGINE_START_MS = 60_000
 
-async function login(page: Page, email = `playwright-deck-import-${Date.now()}@example.test`) {
+async function login(page: Page, email = uniqueEmail('playwright-deck-import')) {
   await page.goto('/login')
   await page.getByTestId('auth-email').fill(email)
   await page.getByTestId('auth-start').click()

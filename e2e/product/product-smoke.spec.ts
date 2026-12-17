@@ -3,9 +3,10 @@ import type { DeckView } from '../../server/contract/wire-schemas'
 import { checkDeck, expect, test } from '../support/gre-test'
 import { dailyBrowserChallengePath } from '../../src/features/challenges/browser-challenges'
 import { curatedReplay } from '../../src/features/replay/curated-replays'
+import { uniqueEmail } from '../support/sign-in'
 
 async function signIn(page: Page): Promise<string> {
-  const email = `product-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`
+  const email = uniqueEmail('product')
   await page.request.post('/api/auth/request-code', { data: { email } })
   const response = await page.request.post('/api/auth/verify', { data: { email, code: '123456' } })
   expect(response.ok()).toBe(true)
@@ -245,7 +246,7 @@ test('account routes ask for sign-in and return the player there', async ({ page
   ).toBeVisible()
   await page.goto('/decks')
   await expect(page.getByRole('heading', { name: 'Sign in to save decks.' })).toBeVisible()
-  await page.getByTestId('auth-email').fill(`decks-${Date.now()}@example.test`)
+  await page.getByTestId('auth-email').fill(uniqueEmail('decks'))
   await page.getByTestId('auth-start').click()
   await page.getByTestId('auth-code').fill('123456')
   await page.getByTestId('auth-verify').click()

@@ -8,14 +8,10 @@ import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import type { BrowserRelease } from '../../src/engine/worker/browser-release'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { recordAnalytics } from '../support/engine-runtime'
+import { signIn } from '../support/sign-in'
 
 async function authenticate(page: Page): Promise<void> {
-  const email = `browser-engine-${Date.now()}@example.test`
-  await page.request.post('/api/auth/request-code', { data: { email } })
-  const response = await page.request.post('/api/auth/verify', {
-    data: { email, code: '123456' },
-  })
-  expect(response.ok()).toBe(true)
+  await signIn(page, 'browser-engine')
 }
 
 async function waitForBoard(page: Page): Promise<void> {

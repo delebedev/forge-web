@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { uniqueEmail } from '../support/sign-in'
 
 const LOGIN_CODE = '123456'
 const FEED_SOURCE = `## 2026-09-18
@@ -37,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function login(page: Page): Promise<string> {
-  const email = `whats-new-${Date.now()}-${Math.random().toString(16).slice(2)}@example.test`
+  const email = uniqueEmail('whats-new')
   await page.goto('/login')
   await page.getByTestId('auth-email').fill(email)
   await page.getByTestId('auth-start').click()
