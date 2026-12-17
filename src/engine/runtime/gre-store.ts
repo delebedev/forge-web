@@ -534,7 +534,7 @@ export class GreStore {
       motionGeneration: this.motionGeneration,
       connected: this.connected,
       gameLog: this.gameLog.snapshot(this.cardMeta),
-      ...this.actionNotice.view(this.state.turn.turnNumber, this.state.actions),
+      ...this.actionNotice.view(this.state.turn.turnNumber, this.state),
       status: this.status,
       connectionClose: this.connectionClose,
       gameStateId: this.gameStateId,
@@ -1085,7 +1085,7 @@ export class GreStore {
         this.events.emit('requestRejected')
         this.dispatch.rejectPromptResponse()
         this.log(`IllegalRequest: ${JSON.stringify(message.illegalRequestMessage ?? message)}`)
-        this.showActionNotice(actionNoticeFor(message, this.state.actions, this.cardMeta))
+        this.showActionNotice(actionNoticeFor(message, this.state, this.cardMeta))
         break
       case GREMessageType.GroupReq:
         this.dispatch.applyFamilyRequest(message)

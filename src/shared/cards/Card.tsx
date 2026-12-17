@@ -260,7 +260,9 @@ export function Card({
     <>
       {card.phasedOut && isTile && <span className={styles.phasedOutBadge}>Phased out</span>}
       {actionChrome && manaHint && isTile && (
-        <span className={styles.manaHintBadge}>Tap for mana</span>
+        <span className={styles.manaHintBadge} aria-hidden="true">
+          Tap for mana
+        </span>
       )}
       {/* Unpainted, but kept in the DOM: assistive tech and specs address cards
           by these words. */}
@@ -319,9 +321,14 @@ export function Card({
     'data-tapped': card.tapped,
     'aria-label': card.phasedOut ? `${displayName}, Phased out` : (ariaLabel ?? displayName),
     'aria-description':
-      isTile && loyaltyUses != null
-        ? `${loyaltyUses} loyalty ${loyaltyUses === 1 ? 'activation' : 'activations'} left this turn`
-        : undefined,
+      [
+        actionChrome && manaHint && isTile ? 'Tap for mana' : null,
+        isTile && loyaltyUses != null
+          ? `${loyaltyUses} loyalty ${loyaltyUses === 1 ? 'activation' : 'activations'} left this turn`
+          : null,
+      ]
+        .filter(Boolean)
+        .join('. ') || undefined,
     'aria-disabled': card.phasedOut || undefined,
     'aria-pressed': selectable ? selected : undefined,
     onFocus: hoverIn,

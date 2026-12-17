@@ -4,7 +4,9 @@ import {
   ClientMessageType,
   FailureReason,
   type GREToClientMessage,
+  ZoneType,
 } from '@engine/generated/gre'
+import type { GreTables } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
 
 /** `ActionType.ActivateMana` and `ActionType.FloatMana` are how the player pays by hand. */
@@ -29,6 +31,9 @@ export function noManaNotice(cardName: string): string {
 export const UNPAYABLE_MANA_CHOICE_NOTICE =
   "Couldn't pay with those choices. Choose another way to pay."
 
+/** The actions the engine offers now, and the objects they refer to. */
+export type Offer = { actions: readonly Action[]; tables: GreTables }
+
 export type ActionNotice = {
   text: string
   /** Set when the text asks the player to tap the sources the engine offers mana abilities for. */
@@ -40,13 +45,13 @@ export type ActionNotice = {
  * needs no explanation. An unpaid cost of a chosen priority action, or of the
  * answers to a cast's mana choices, leaves the player looking at the same
  * choices with no visible change. After a refused payment the engine offers
- * again the window the action was chosen from, so `offered` tells whether any
- * source can still be tapped by hand.
+ * again the window the action was chosen from, so its battlefield mana sources
+ * tell whether the board can mark a source to tap.
  */
 export function actionNoticeFor(
   message: GREToClientMessage,
-  offered: readonly Action[] = [],
-  cardMeta: ReadonlyMap<number, Pick<CardMeta, 'name'>> = new Map(),
+  offer: Offer,
+  cardMeta: ReadonlyMap<number, Pick<CardMeta, 'name'>>,
 ): ActionNotice | null {
   const rejection = message.illegalRequestMessage
   if (rejection?.reason !== FailureReason.UnpayableCost) {
@@ -57,7 +62,7 @@ export function actionNoticeFor(
     case ClientMessageType.PerformActionResp: {
       const refused = invalid.performActionResp?.actions?.[0]
       const name = cardMeta.get(refused?.grpId ?? 0)?.name || 'it'
-      return manaSourceIds(offered).length > 0
+      return battlefieldManaSources(offer).length > 0
         ? { text: unpayableCostNotice(name), tapFor: name }
         : { text: noManaNotice(name) }
     }
@@ -69,10 +74,19 @@ export function actionNoticeFor(
   }
 }
 
-/** Objects the engine currently offers a mana ability for, in offer order. */
-export function manaSourceIds(offered: readonly Action[]): number[] {
-  const ids = offered.flatMap((action) =>
-    action.actionType === ActionType.ActivateMana && action.instanceId ? [action.instanceId] : [],
+/**
+ * Permanents the engine currently offers a mana ability for, in offer order. Only these can be
+ * marked on the board; a mana ability offered from another zone (a hand card) is left out.
+ */
+export function battlefieldManaSources({ actions, tables }: Offer): number[] {
+  const onBattlefield = (id: number) =>
+    tables.zones.get(tables.objects.get(id)?.zoneId ?? 0)?.type === ZoneType.Battlefield
+  const ids = actions.flatMap((action) =>
+    action.actionType === ActionType.ActivateMana &&
+    action.instanceId &&
+    onBattlefield(action.instanceId)
+      ? [action.instanceId]
+      : [],
   )
   return [...new Set(ids)]
 }
@@ -96,19 +110,19 @@ export class ActionNotices {
     }
   }
 
-  /** The notice for `turnNumber`, and the sources it asks to tap among those `offered` now. */
+  /** The notice for `turnNumber`, and the sources it asks to tap among those offered now. */
   view(
     turnNumber: number,
-    offered: readonly Action[],
+    offer: Offer,
   ): { actionNotice: string | null; manaSourceHints: number[] } {
     const notice = this.notice?.turnNumber === turnNumber ? this.notice : null
     if (notice?.tapFor == null) {
       return { actionNotice: notice?.text ?? null, manaSourceHints: [] }
     }
-    const manaSourceHints = manaSourceIds(offered)
+    const manaSources = battlefieldManaSources(offer)
     return {
-      actionNotice: manaSourceHints.length > 0 ? notice.text : chooseAgainNotice(notice.tapFor),
-      manaSourceHints,
+      actionNotice: manaSources.length > 0 ? notice.text : chooseAgainNotice(notice.tapFor),
+      manaSourceHints: manaSources,
     }
   }
 }
