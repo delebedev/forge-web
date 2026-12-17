@@ -4,6 +4,7 @@ import {
   PIN_BRANCH,
   UPDATER,
   ciState,
+  clearHeldRuns,
   leylineGeneratedFiles,
   pinBody,
   plan,
@@ -178,6 +179,7 @@ function fakeGithub({
           },
         }),
         createWorkflowDispatch: record('dispatch'),
+        deleteWorkflowRun: record('deleteRun'),
       },
     },
   }
@@ -254,6 +256,13 @@ test('a newer Leyline main opens one pull request from a fresh pin commit and di
   assert.equal(await updatePin(github, context, core, protobuf), 'open')
   const names = calls.map(([name]) => name)
   assert.deepEqual(names, ['createTree', 'createCommit', 'createRef', 'createPull', 'dispatch'])
+  assert.deepEqual(calls.at(-1)[1], {
+    owner: context.repo.owner,
+    repo: context.repo.repo,
+    workflow_id: 'web-ci.yml',
+    ref: 'automation/leyline-pin',
+    inputs: { 'fresh-engine': 'false' },
+  })
   const [pin, descriptor, types] = calls[0][1].tree
   assert.deepEqual(pin, { path: 'leyline', mode: '160000', type: 'commit', sha: sha('b') })
   assert.equal(descriptor.path, 'src/engine/generated/messages.json')
@@ -332,15 +341,25 @@ test('a newer Forge Web main rebuilds a pin pull request whose Leyline pin is cu
   )
 
   // Only dispatched runs count: the pull request's own runs wait for approval.
-  for (const runs of [
-    [{ ...finished[0], conclusion: 'cancelled' }],
-    [{ ...finished[0], event: 'pull_request', conclusion: 'action_required' }],
+  for (const [runs, deleted] of [
+    [[{ ...finished[0], conclusion: 'cancelled' }], []],
+    [
+      [
+        {
+          ...finished[0],
+          event: 'pull_request',
+          conclusion: 'action_required',
+          head_repository: { full_name: 'owner/web' },
+        },
+      ],
+      ['deleteRun'],
+    ],
   ]) {
     const redispatch = fakeGithub({ ...current, runs })
     assert.equal(await updatePin(redispatch.github, context, core, protobuf), 'dispatch')
     assert.deepEqual(
       redispatch.calls.map(([name]) => name),
-      ['updatePull', 'dispatch'],
+      [...deleted, 'updatePull', 'dispatch'],
     )
   }
 })
@@ -404,4 +423,48 @@ test('any pin run after a finished Web CI gate updates a stale pin and leaves a 
   })
   assert.equal(await updatePin(current.github, context, core, protobuf), 'current')
   assert.deepEqual(current.calls, [])
+})
+
+test('the pull request runs GitHub holds for approval are deleted; the dispatched runs stay', async () => {
+  const held = {
+    id: 1,
+    event: 'pull_request',
+    head_branch: PIN_BRANCH,
+    head_repository: { full_name: 'owner/web' },
+    conclusion: 'action_required',
+  }
+  const { github, calls } = fakeGithub({
+    runs: [
+      held,
+      { ...held, id: 2, conclusion: 'success' },
+      { ...held, id: 3, head_branch: 'other' },
+      dispatched({ id: 4, conclusion: 'action_required' }),
+      // A fork's pull request from a branch of the same name.
+      { ...held, id: 5, head_repository: { full_name: 'someone/web' } },
+    ],
+  })
+  await clearHeldRuns(github, context.repo, core)
+  assert.deepEqual(calls, [['deleteRun', { ...context.repo, run_id: 1 }]])
+})
+
+test('a held run that cannot be deleted is logged and the pin update still proceeds', async () => {
+  const held = {
+    id: 7,
+    event: 'pull_request',
+    head_branch: PIN_BRANCH,
+    head_repository: { full_name: 'owner/web' },
+    conclusion: 'action_required',
+  }
+  const { github, calls } = fakeGithub({ runs: [held] })
+  github.rest.actions.deleteWorkflowRun = async () => {
+    throw new Error('Not Found')
+  }
+  const warnings = []
+  const logged = { ...core, warning: (message) => warnings.push(message) }
+  assert.equal(await updatePin(github, context, logged, protobuf), 'open')
+  assert.deepEqual(warnings, ['Could not delete held Web CI run 7: Not Found'])
+  assert.deepEqual(
+    calls.map(([name]) => name),
+    ['createTree', 'createCommit', 'createRef', 'createPull', 'dispatch'],
+  )
 })

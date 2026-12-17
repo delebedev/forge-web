@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       fresh-engine:
-        # The Leyline pin's dispatch passes no inputs, so it builds fresh too.
+        # The Leyline pin's dispatch sets it false: the engine cache key covers the pin.
         description: Build the engine and run the Wasm parity gate fresh instead of reusing the engine cache
         type: boolean
         default: true

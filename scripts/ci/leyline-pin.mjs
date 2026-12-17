@@ -200,6 +200,35 @@ export async function ciState(github, repo, sha) {
   return false
 }
 
+// The pin branch's commits come from this workflow's token, so GitHub holds the pull request's own
+// Web CI runs for approval; they never run a job, and the dispatched run tests the commit and sets
+// its CI gate. Deleting them keeps the approval queue empty.
+// A fork's pull request can hold a run on a branch of the same name; only this repository's are
+// deleted. A failed delete (a run already gone, say) is logged and never stops the pin update.
+export async function clearHeldRuns(github, repo, core) {
+  const { data } = await github.rest.actions.listWorkflowRuns({
+    ...repo,
+    workflow_id: CI_WORKFLOW,
+    branch: PIN_BRANCH,
+    event: 'pull_request',
+    per_page: 100,
+  })
+  const held = data.workflow_runs.filter(
+    (run) =>
+      run.event === 'pull_request' &&
+      run.head_branch === PIN_BRANCH &&
+      run.head_repository?.full_name === `${repo.owner}/${repo.repo}` &&
+      run.conclusion === 'action_required',
+  )
+  for (const run of held) {
+    try {
+      await github.rest.actions.deleteWorkflowRun({ ...repo, run_id: run.id })
+    } catch (error) {
+      core.warning(`Could not delete held Web CI run ${run.id}: ${error.message}`)
+    }
+  }
+}
+
 async function commentOnce(github, repo, number, target, body) {
   const marker = `<!-- ${SKIP_MARKER}:${target} -->`
   const comments = await github.paginate(github.rest.issues.listComments, {
@@ -220,6 +249,7 @@ async function commentOnce(github, repo, number, target, body) {
 // `protobuf` is the protobufjs module used to regenerate the descriptor.
 export async function updatePin(github, context, core, protobuf) {
   const repo = context.repo
+  await clearHeldRuns(github, repo, core)
   const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: 'main' })
   const mainSha = main.commit.sha
   const mainPin = await pinAt(github, repo, mainSha)
@@ -287,6 +317,9 @@ export async function updatePin(github, context, core, protobuf) {
       ...repo,
       workflow_id: CI_WORKFLOW,
       ref: PIN_BRANCH,
+      // The engine cache key covers the Leyline and Forge pins, so a new pin builds fresh by its key
+      // alone; a rebuild on a newer Forge Web main with the same pin reuses that build and gate.
+      inputs: { 'fresh-engine': 'false' },
     })
   // Rebuilding from main keeps workflow files identical to main, which the job
   // token may push, and tests the latest Forge Web against the new pin.

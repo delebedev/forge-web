@@ -151,8 +151,10 @@ that passed stores `{key, verdict: pass, run}`; a failed gate stores nothing. Wi
 the `Wasm parity gate` step prints `reused verdict from <key>` and ends.
 
 Always fresh: the nightly wide parity (its own workflow, no cache), a `workflow_dispatch`
-of Web CI unless `fresh-engine` is unset (the Leyline pin's dispatch passes no inputs, so it
-builds fresh), and any run whose key step failed. Pull requests and `main` pushes use the cache.
+of Web CI unless `fresh-engine` is unset, and any run whose key step failed. Pull requests,
+`main` pushes and the Leyline pin's dispatch use the cache: the key covers the Leyline and Forge
+pins, so a new pin misses and builds fresh, and only a rebuild on a newer Forge Web main with the
+same pin reuses an entry.
 Entries written by a pull request are visible only to that pull request; `main`'s are visible
 to every branch. An entry is immutable: to drop a bad one, `gh cache delete <key>`.
 
@@ -203,7 +205,9 @@ Pushes by the job token leave the pull request's own Web CI waiting for
 approval, so the workflow dispatches a full Web CI run on the branch instead.
 The pull request's checks omit dispatched runs, so that run's gate job also
 posts its result as a `CI gate` commit status on the head, which satisfies the
-required check. The pull request still shows the unapproved run; leave it. While a run has not finished its gate, the next Leyline
+required check. Each pin run deletes the pull request's runs still waiting for approval
+(`clearHeldRuns`), so none stays in the approval queue past the next pin run, at most about 15
+minutes. While a run has not finished its gate, the next Leyline
 commit waits instead of cancelling it. Once the gate and the test report finish,
 the run's last job dispatches the pin workflow. Any pin run counts a dispatched
 run as finished once its `CI gate` job has completed: a newer Leyline main or
