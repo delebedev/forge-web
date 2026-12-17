@@ -80,28 +80,43 @@ export function promptCandidateIds(prompt: PromptView | null | undefined): Set<n
   }
 }
 
-/**
- * Cards with an offered action other than mana. A pile's top card still offers
- * its mana ability, and tapping it moves that one card out of the pile, as land
- * piles always did.
- */
+const isMana = (action: LegalAction) =>
+  action.actionType === ActionType.ActivateMana || action.actionType === ActionType.FloatMana
+
+/** Cards with an offered action other than a mana ability. */
 export function actionCardIds(actions: readonly LegalAction[]): number[] {
-  return actions
-    .filter(
-      (action) =>
-        action.actionType !== ActionType.ActivateMana && action.actionType !== ActionType.FloatMana,
-    )
-    .map((action) => action.instanceId)
+  return actions.filter((action) => !isMana(action)).map((action) => action.instanceId)
 }
 
 /**
- * Groups identical permanents into piles (see `pileKeyOf`). Anything the player
- * can act on stays on its own, since a pile would hide which instance an action
- * belongs to: a playable card, a card in combat, a ring-bearer, and every id in
- * `standAlone` (attachment hosts, prompt candidates, cards with a legal action).
- * Order follows first appearance.
+ * Each card's offered mana abilities, as part of its pile identity. A pile's top
+ * card still offers its mana ability, and tapping it moves that one card out, as
+ * land piles always did; a copy offered no mana (a summoning-sick creature)
+ * never shares a pile with one that is.
  */
-export function pilesOf(cards: CardView[], standAlone: ReadonlySet<number> = new Set()): Pile[] {
+export function manaOffersOf(actions: readonly LegalAction[]): Map<number, string> {
+  const offers = new Map<number, string[]>()
+  for (const action of actions.filter(isMana)) {
+    const ids = offers.get(action.instanceId) ?? []
+    ids.push(`${action.actionType}:${action.abilityGrpId}`)
+    offers.set(action.instanceId, ids)
+  }
+  return new Map([...offers].map(([id, ids]) => [id, ids.sort().join(',')]))
+}
+
+/**
+ * Groups identical permanents into piles (see `pileKeyOf`, plus each card's
+ * `manaOffers`). Anything the player can act on stays on its own, since a pile
+ * would hide which instance an action belongs to: a playable card, a card in
+ * combat, a ring-bearer, and every id in `standAlone` (attachment hosts, prompt
+ * candidates, cards with an offered action other than a mana ability, stack
+ * arrow ends). Order follows first appearance.
+ */
+export function pilesOf(
+  cards: CardView[],
+  standAlone: ReadonlySet<number> = new Set(),
+  manaOffers: ReadonlyMap<number, string> = new Map(),
+): Pile[] {
   const piles: Pile[] = []
   const byKey = new Map<string, Pile>()
 
@@ -115,7 +130,9 @@ export function pilesOf(cards: CardView[], standAlone: ReadonlySet<number> = new
       (card.blocking?.length ?? 0) > 0 ||
       card.ringBearer ||
       standAlone.has(card.instanceId)
-    const key = actionable ? `solo:${card.instanceId}` : pileKeyOf(card)
+    const key = actionable
+      ? `solo:${card.instanceId}`
+      : `${pileKeyOf(card)}|${manaOffers.get(card.instanceId) ?? ''}`
     const existing = byKey.get(key)
     if (existing) {
       existing.members.push(card)

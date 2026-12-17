@@ -30,6 +30,7 @@ import {
   actionCardIds,
   attachmentsOf,
   lanesOf,
+  manaOffersOf,
   pilesOf,
   promptCandidateIds,
   tappedManaCountOf,
@@ -204,7 +205,8 @@ export function Board({
   const visibleStack = visibleStackOf(board)
   const attachments = attachmentsOf([...board.battlefield, ...board.opponentBattlefield])
   const attachedIds = new Set([...attachments.values()].flat().map((card) => card.instanceId))
-  // A pile hides which member an action belongs to, so every card the viewer can act on stands alone.
+  // A pile hides which member an action belongs to, so a card with an offered action other than
+  // a mana ability stands alone. Mana offers join the pile identity instead (`manaOffersOf`).
   const standAlone = new Set([
     ...attachments.keys(),
     ...promptCandidateIds(board.prompt),
@@ -212,16 +214,17 @@ export function Board({
     // A stack arrow must land on the one card it targets.
     ...board.targetArrows.flatMap((arrow) => [Number(arrow.from), Number(arrow.to)]),
   ])
+  const manaOffers = manaOffersOf(board.legalActions)
   const self = lanesOf(board.battlefield.filter((card) => !attachedIds.has(card.instanceId)))
   const opponent = lanesOf(
     board.opponentBattlefield.filter((card) => !attachedIds.has(card.instanceId)),
   )
-  const selfLands = pilesOf(self.lands, standAlone)
-  const selfCreatures = pilesOf(self.creatures, standAlone)
-  const selfPermanents = pilesOf(self.permanents, standAlone)
-  const opponentLands = pilesOf(opponent.lands, standAlone)
-  const opponentCreatures = pilesOf(opponent.creatures, standAlone)
-  const opponentPermanents = pilesOf(opponent.permanents, standAlone)
+  const selfLands = pilesOf(self.lands, standAlone, manaOffers)
+  const selfCreatures = pilesOf(self.creatures, standAlone, manaOffers)
+  const selfPermanents = pilesOf(self.permanents, standAlone, manaOffers)
+  const opponentLands = pilesOf(opponent.lands, standAlone, manaOffers)
+  const opponentCreatures = pilesOf(opponent.creatures, standAlone, manaOffers)
+  const opponentPermanents = pilesOf(opponent.permanents, standAlone, manaOffers)
   const tappedManaCount = tappedManaCountOf(board)
   const selectedTargets =
     board.prompt?.kind === 'targets' && board.prompt.source

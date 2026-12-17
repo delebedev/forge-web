@@ -1,9 +1,15 @@
 import { expect, test } from 'bun:test'
-import type { CardView } from '@engine/state/gre-view-types'
+import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 import { ActionType } from '@engine/generated/gre'
-import type { LegalAction } from '@engine/state/gre-view-types'
-import { actionCardIds, attachmentsOf, lanesOf, pilesOf, promptCandidateIds } from './board-derive'
+import {
+  actionCardIds,
+  attachmentsOf,
+  lanesOf,
+  manaOffersOf,
+  pilesOf,
+  promptCandidateIds,
+} from './board-derive'
 
 let nextId = 1
 
@@ -232,4 +238,21 @@ test('mana abilities keep a pile together while any other action splits its card
   const piles = pilesOf(treasures, new Set(actionCardIds(activate)))
   expect(piles.map((pile) => pile.members.length)).toEqual([2, 1])
   expect(piles[1]?.card).toBe(treasures[1])
+})
+
+test('a copy offered no mana ability never shares a pile with one that is', () => {
+  const elves = [1, 2, 3].map(() =>
+    permanent('Llanowar Elves', { typeLine: 'Creature — Elf Druid', powerToughness: '1/1' }),
+  )
+  const offers = [elves[1]!, elves[2]!].map(
+    (card) =>
+      ({
+        instanceId: card.instanceId,
+        actionType: ActionType.ActivateMana,
+        abilityGrpId: 7,
+      }) as unknown as LegalAction,
+  )
+  const piles = pilesOf(elves, new Set(), manaOffersOf(offers))
+  expect(piles.map((pile) => pile.members.length)).toEqual([1, 2])
+  expect(piles[0]?.card).toBe(elves[0])
 })

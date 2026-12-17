@@ -523,6 +523,8 @@ test('identical tokens share a pile, and every card the viewer can act on stands
     action('Add {W}', { card: soldier, actionType: ActionType.ActivateMana }),
   )
   expect(tiles(board({ battlefield: soldiers, legalActions: mana }))).toEqual([3])
+  // A copy offered no mana ability (summoning sick) does not hide the ready ones.
+  expect(tiles(board({ battlefield: soldiers, legalActions: mana.slice(1) }))).toEqual([1, 2])
   expect(renderBoard(board({ battlefield: soldiers }))).toContain(
     'aria-description="3 identical cards"',
   )
