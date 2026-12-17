@@ -200,7 +200,9 @@ carries `failed_stage` (`worker-load`, `manifest`, `module-compile` or
 `catalog-init`); a command deadline carries `command_deadline` (`idle` when it
 received nothing for its budget, `ceiling` when download progress had stretched
 it to its limit), `downloaded_bytes`, the bytes the attempt received, and
-`download_idle_ms`, how long before the failure the last of them arrived. Error
+`download_idle_ms`, how long before the failure the last of them arrived. A
+start whose verified module the browser did not compile within 45 s fails with
+kind `compile-timeout` at stage `module-verified`. Error
 reports tag `command_deadline`, `downloaded_bytes` and `download_idle_ms`; their
 initialization resources count the downloads fetched again (`retried`) and name
 a `stall` among first-failure kinds. A launch that a browser

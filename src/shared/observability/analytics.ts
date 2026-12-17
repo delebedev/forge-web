@@ -122,6 +122,8 @@ export type BrowserFailureKind =
   | 'post-message'
   | 'closed'
   | 'replay-error'
+  /** The browser did not compile and instantiate the verified engine module in time. */
+  | 'compile-timeout'
   | 'unexpected'
 
 export type BrowserFailureStage =
@@ -131,6 +133,8 @@ export type BrowserFailureStage =
   | 'worker-online'
   | 'initializing'
   | 'release-ready'
+  /** The engine module arrived and passed its check; the browser is compiling it. */
+  | 'module-verified'
   | 'runtime-ready'
   | 'engine-ready'
   | 'catalog-download'

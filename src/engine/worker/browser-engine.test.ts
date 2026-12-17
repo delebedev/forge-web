@@ -11,6 +11,7 @@ import {
   type BrowserMatch,
 } from './browser-engine'
 import type { BrowserRelease } from './browser-release'
+import { startStage } from './browser-runtime'
 import { sanitizeBrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
 
 type WorkerCommand = { type: string; id?: number; [key: string]: unknown }
@@ -750,6 +751,27 @@ describe('BrowserEngine', () => {
       .createMatch('a', 'b', 42)
       .catch((error: unknown) => error)) as BrowserEngineFailure
     expect(failure.diagnostic).toMatchObject({ kind: 'command-error', downloadStalled: true })
+    engine.dispose()
+  })
+
+  it('classifies a start whose module the browser did not compile in time', async () => {
+    const worker = new FakeWorker()
+    worker.failNextInitialize = true
+    worker.initializeFailure = { compileTimedOut: true }
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+    )
+    worker.emit({ event: 'module-verified', at: 0 })
+    const failure = (await engine
+      .createMatch('a', 'b', 42)
+      .catch((error: unknown) => error)) as BrowserEngineFailure
+    expect(failure.diagnostic).toMatchObject({
+      kind: 'compile-timeout',
+      category: 'runtime',
+      lastStage: 'module-verified',
+    })
+    expect(startStage(failure.diagnostic)).toBe('module-compile')
     engine.dispose()
   })
 

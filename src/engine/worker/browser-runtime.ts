@@ -70,6 +70,7 @@ const MODULE_STAGES = new Set<BrowserFailureStage>([
   'worker-online',
   'initializing',
   'release-ready',
+  'module-verified',
 ])
 
 /** Whether a failed start stopped before the worker's runtime was ready: still loading it. */

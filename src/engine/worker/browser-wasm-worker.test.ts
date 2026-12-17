@@ -31,6 +31,7 @@ globalThis.TeaVM = {
         throw new WebAssembly.CompileError('expected magic word 00 61 73 6d')
       }
       fake.moduleBytes = bytes.byteLength
+      if (fake.compileHangs) return new Promise(() => {})
       return { exports: fake.engine }
     },
   },
@@ -54,6 +55,8 @@ type Fixture = {
    * `refuse` fails the request, and a number is the status the server answers.
    */
   network?: (path: string, request: number) => 'drop' | 'stall' | 'refuse' | number | undefined
+  /** The loader never settles, as a browser that compiles the module far too slowly. */
+  compileHangs?: boolean
 }
 
 async function wasmWorker(options: Fixture = {}) {
@@ -114,6 +117,7 @@ async function wasmWorker(options: Fixture = {}) {
   // The worker's timers, run at once; `delays` records each one's delay.
   const delays: number[] = []
   const fake: Record<string, unknown> = {
+    compileHangs: options.compileHangs ?? false,
     engine: {
       main: (args: unknown[]) => calls.push(['main', args]),
       setListener: (listener: unknown, frames: unknown) => {
@@ -246,6 +250,7 @@ async function wasmWorker(options: Fixture = {}) {
   const stages: Record<string, BrowserFailureStage> = {
     initializing: 'initializing',
     'release-ready': 'release-ready',
+    'module-verified': 'module-verified',
     'runtime-ready': 'runtime-ready',
     'facade-ready': 'engine-ready',
   }
@@ -296,6 +301,7 @@ test('the Wasm worker announces itself and initializes in the contract order', a
     'command-start',
     'initializing',
     'release-ready',
+    'module-verified',
     'runtime-ready',
     'facade-ready',
     'catalog-download-start',
@@ -763,6 +769,25 @@ test('a download that stalls on every attempt fails the start, naming the stall'
     retried: 2,
     firstFailure: { path: '/catalog/cards.bin', kind: 'stall' },
   })
+})
+
+test('a module the browser does not compile in 45 s fails the start, naming the cause', async () => {
+  const worker = await wasmWorker({ compileHangs: true })
+  const reply = (await worker.initialize()) as { error?: string; compileTimedOut?: boolean }
+  expect(reply.error?.split('\n', 1)[0]).toBe(
+    'Error: This browser did not prepare the game engine within 45 s, so games cannot start ' +
+      'in it on this device. Try another browser, such as Chrome.',
+  )
+  // The host classifies the failure and does not restart it.
+  expect(reply.compileTimedOut).toBe(true)
+  expect(worker.names()).not.toContain('runtime-ready')
+  expect(worker.fallback()).toBe('module-compile')
+  // The limit ends inside the host's idle deadline, which the module's last bytes restarted.
+  expect(worker.delays).toContain(45_000)
+  expect(45_000 + 5_000).toBeLessThan(ENGINE_RUNTIME.initializationTimeoutMs)
+  worker.send({ type: 'failure-diagnostic' })
+  const diagnostic = worker.events.at(-1)!.data as Record<string, unknown>
+  expect(diagnostic['initializationResources']).toMatchObject({ started: 4, completed: 4 })
 })
 
 test('an answer a retry cannot cure fails at once; a server error is retried', async () => {

@@ -217,6 +217,10 @@ it('restarts any failed start except a slow download', () => {
       }),
     ),
   ).toBe(false)
+  // The same browser compiles the same module just as slowly on a fresh worker.
+  expect(
+    startAutoRetryable(failure({ kind: 'compile-timeout', lastStage: 'module-verified' })),
+  ).toBe(false)
 })
 
 it('marks a started match live until it fails, is left, or the next game replaces it', async () => {

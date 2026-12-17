@@ -793,7 +793,7 @@ export class BrowserEngine implements BrowserMatchHost {
           this.failureFor(
             String(data.data['error']),
             operation,
-            'command-error',
+            data.data['compileTimedOut'] === true ? 'compile-timeout' : 'command-error',
             undefined,
             undefined,
             data.data['stalled'] === true ? { downloadStalled: true } : {},
@@ -1014,6 +1014,7 @@ export class BrowserEngine implements BrowserMatchHost {
       'worker-online': 'worker-online',
       initializing: 'initializing',
       'release-ready': 'release-ready',
+      'module-verified': 'module-verified',
       'runtime-ready': 'runtime-ready',
       'facade-ready': 'engine-ready',
       'catalog-download-start': 'catalog-download',
@@ -1078,7 +1079,7 @@ export class BrowserEngine implements BrowserMatchHost {
     if (this.lastStage.startsWith('catalog')) {
       return 'catalog'
     }
-    if (this.lastStage === 'engine-ready') {
+    if (this.lastStage === 'engine-ready' || this.lastStage === 'module-verified') {
       return 'runtime'
     }
     return 'asset'

@@ -63,6 +63,12 @@ const NULL_BODY_STATUSES = [204, 205, 304]
 const ASSET_RETRY_DELAYS_MS = [1_000, 4_000]
 const ASSET_STALL_MS = 15_000
 const RETRYABLE_STATUSES = [408, 425, 429, 500, 502, 503, 504]
+// Compiling and instantiating the verified module takes a few seconds, or about 20 s on a slow
+// phone. A browser that compiles it with its optimizing tier only (Firefox skips its fast tier on
+// some devices) takes minutes, so the worker gives up after this limit, inside the host's 60 s
+// deadline, and names the cause instead of leaving the start to time out.
+// browser-wasm-worker.test.ts checks this budget against ENGINE_RUNTIME.initializationTimeoutMs.
+const MODULE_COMPILE_LIMIT_MS = 45_000
 const nativeFetch = scope.fetch?.bind(globalThis)
 let downloadedBytes = 0
 let progressReportedAt = -Infinity
@@ -79,6 +85,9 @@ let initializationObservation: InitializationObservation | undefined
 
 /** A download that stayed silent through every retry; its reply says `stalled`. */
 class DownloadStall extends Error {}
+
+/** The browser did not compile and instantiate the module in time; its reply says `compileTimedOut`. */
+class ModuleCompileTimeout extends Error {}
 
 /** Failure text whose first line names the error class, also where stacks hold only frames. */
 function errorText(error: unknown): string {
@@ -398,7 +407,23 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
     progress()
   })
   progress(true)
-  const module = await instantiateEngine(moduleBytes, runtimeEvent, runtimeFrame)
+  report('module-verified')
+  let limit: ReturnType<typeof setTimeout> | undefined
+  const module = await Promise.race([
+    instantiateEngine(moduleBytes, runtimeEvent, runtimeFrame),
+    new Promise<never>((_, reject) => {
+      limit = setTimeout(
+        () =>
+          reject(
+            new ModuleCompileTimeout(
+              `This browser did not prepare the game engine within ${MODULE_COMPILE_LIMIT_MS / 1000} s, ` +
+                'so games cannot start in it on this device. Try another browser, such as Chrome.',
+            ),
+          ),
+        MODULE_COMPILE_LIMIT_MS,
+      )
+    }),
+  ]).finally(() => clearTimeout(limit))
   moduleBytes = null
   report('runtime-ready')
   initializeMark('facade-ready')
@@ -568,6 +593,7 @@ async function dispatch(data: CommandMessage, enqueuedAt: number) {
         id: data.id,
         error: message,
         ...(error instanceof DownloadStall ? { stalled: true } : {}),
+        ...(error instanceof ModuleCompileTimeout ? { compileTimedOut: true } : {}),
       })
     } else if (activeMatchId) {
       report('match-error', JSON.stringify([activeMatchId, message]))

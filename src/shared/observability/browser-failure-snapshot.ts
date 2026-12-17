@@ -228,6 +228,7 @@ export function sanitizeBrowserFailureSnapshot(value: unknown): BrowserFailureSn
       'engine-error',
       'unexpected',
       'replay-error',
+      'compile-timeout',
     ])
   }
   const output = value['lastOutput']

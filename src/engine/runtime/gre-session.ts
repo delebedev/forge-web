@@ -110,6 +110,7 @@ export const BROWSER_STATUS: Record<string, string> = {
   'engine-recycled': 'Restarting the local engine…',
   initializing: 'Downloading the rules engine…',
   'release-ready': 'Release files verified',
+  'module-verified': 'Preparing the rules engine…',
   'runtime-ready': 'Loading game rules…',
   'facade-ready': 'Rules engine ready',
   'catalog-download-start': 'Downloading card data…',
@@ -125,12 +126,14 @@ const BROWSER_AUTO_RETRY_STATUS = 'Starting again with a fresh engine…'
  * A failed start earns one automatic restart on a fresh worker and module, unless the failure was
  * a slow download: a restart downloads again from zero. That is a deadline that download progress
  * held up to its ceiling, a download the worker found stalled through its own retries, or an idle
- * deadline before the runtime was ready.
+ * deadline before the runtime was ready; or the browser compiled the module too slowly, which a
+ * restart repeats.
  */
 export function startAutoRetryable(diagnostic: BrowserFailureDiagnostic): boolean {
   return !(
     diagnostic.commandDeadline === 'ceiling' ||
     diagnostic.downloadStalled === true ||
+    diagnostic.kind === 'compile-timeout' ||
     (diagnostic.commandDeadline === 'idle' && beforeRuntimeReady(diagnostic.lastStage))
   )
 }

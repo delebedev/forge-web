@@ -80,7 +80,8 @@ typed from:
   page loaded before a release never misreads the new worker.
 - Lifecycle events, in order: `worker-online` `{ runtimeReady, runtimeVersion }`
   as soon as the script runs; during `initialize`, `initializing`,
-  `release-ready` `{ releaseId }`, `runtime-ready` once the module is compiled
+  `release-ready` `{ releaseId }`, `module-verified` once the module has
+  arrived and passed its check, `runtime-ready` once it is compiled
   and instantiated, `facade-ready`, `catalog-download-start`,
   `catalog-assets-ready`, then `initialized` with the catalog version that is
   also the reply's result. A failure before `runtime-ready` is reported as a
@@ -106,6 +107,14 @@ typed from:
   stalled") and its `reply` carries `stalled: true`, so the host skips the
   automatic restart. Three stalls and their pauses take 50 s, inside the host's 60 s
   without download bytes. Other failures (404, size or hash) are not retried.
+- Compiling and instantiating the verified module takes a few seconds, about
+  20 s on a slow phone. A browser that compiles it with its optimizing tier
+  only takes minutes: Firefox skips its fast tier where it judges tiering not
+  worth it, for example on some phones, where the shipped module took about
+  57 s on a fast desktop with that tier forced off. The worker gives up after
+  45 s, inside the host's 60 s, and fails `initialize` naming the browser as
+  the cause; its `reply` carries `compileTimedOut: true`, which the host
+  reports as failure kind `compile-timeout` and does not restart.
 - `wasm-worker/engine-module.ts` is the one place that knows the module's own
   interface (summarized in its header). After a module trap every later
   command fails with the same cause. `failure-diagnostic` calls the module's
