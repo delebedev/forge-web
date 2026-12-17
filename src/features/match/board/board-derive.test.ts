@@ -255,4 +255,15 @@ test('a copy offered no mana ability never shares a pile with one that is', () =
   const piles = pilesOf(elves, new Set(), manaOffersOf(offers))
   expect(piles.map((pile) => pile.members.length)).toEqual([1, 2])
   expect(piles[0]?.card).toBe(elves[0])
+  const banners = [1, 2].map(() => permanent('Heraldic Banner', { typeLine: 'Artifact' }))
+  const colours = banners.map(
+    (card, index) =>
+      ({
+        instanceId: card.instanceId,
+        actionType: ActionType.ActivateMana,
+        abilityGrpId: 9,
+        label: `Add mana (${index === 0 ? 'Blue' : 'Red'})`,
+      }) as unknown as LegalAction,
+  )
+  expect(pilesOf(banners, new Set(), manaOffersOf(colours))).toHaveLength(2)
 })

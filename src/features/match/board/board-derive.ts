@@ -98,7 +98,16 @@ export function manaOffersOf(actions: readonly LegalAction[]): Map<number, strin
   const offers = new Map<number, string[]>()
   for (const action of actions.filter(isMana)) {
     const ids = offers.get(action.instanceId) ?? []
-    ids.push(`${action.actionType}:${action.abilityGrpId}`)
+    // The label carries a chosen colour that no card field shows (one banner set to blue, one to red).
+    ids.push(
+      [
+        action.actionType,
+        action.abilityGrpId,
+        action.manaColor,
+        action.manaCost,
+        action.label,
+      ].join(':'),
+    )
     offers.set(action.instanceId, ids)
   }
   return new Map([...offers].map(([id, ids]) => [id, ids.sort().join(',')]))
