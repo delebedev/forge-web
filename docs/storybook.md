@@ -116,7 +116,9 @@ Arguments are story ids or id prefixes. Output lands in
 each shot beside its baseline, changed shots first and unchanged ones dimmed. A
 sheet is sized to be read as one image, by a person or an agent. Each shot is
 taken after the story's `play` function ends, with dialogs closed and the
-pointer moved away. Errors a story raises (a failing `play`, an uncaught error)
+pointer moved away. A state that shows only briefly, such as a turn banner, is
+taken with `--at <selector>` instead: the shot fires once that element is
+visible and its entrance has settled. Errors a story raises (a failing `play`, an uncaught error)
 are printed and kept in `errors.json`; missing card art is not reported.
 `--globals` and `--args` take Storybook's `key:value;key:value` form.
 

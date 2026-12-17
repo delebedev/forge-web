@@ -177,7 +177,7 @@ Battlefield cards are landscape art tiles with persistent names and power/toughn
 
 Life is a round medallion (68px, 48px on phones) beside the seat name: its ring turns clay on the active player's turn and gains a soft halo while that player has priority; the numeral stays put. Player counter totals sit near the life display, labelled by counter type and separated by player. Zero totals disappear. A non-empty mana pool sits next to the life medallion. Colored pips and quantities follow the engine pool, with source and any supplied persistence or spending restrictions available on hover and keyboard focus.
 
-The phase track under the battlefield names whose turn it is at its head, fills the rule under phases already played and marks the current one with a clay dot.
+The phase track under the battlefield names whose turn it is at its head, fills the rule under phases already played and marks the current one with a clay dot. When the turn number goes up during play, a band across the battlefield between the rails says whose turn it is in large type ("Your turn" in clay, "Opponent’s turn" in text colour) with the turn number, fading out after 1.5 seconds. It never shows on first paint, in replay or spectating, and never takes the pointer.
 
 Emblems stack vertically as compact creator-image markers in the left margin, separated by owner. Hover, focus or click inspects the emblem effect without opening a zone drawer or inheriting creature characteristics or cast actions.
 

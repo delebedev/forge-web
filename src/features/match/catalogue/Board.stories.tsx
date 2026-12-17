@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from 'storybook/test'
+import { useEffect, useState } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { STALE_ACTION_NOTICE } from '@engine/runtime/action-notice'
 import { HOLD_MS } from '../board/hold-to-inspect'
@@ -417,6 +418,43 @@ export const RefusedPayment: Story = {
       description: {
         story:
           'After a refused automatic payment, can a new player see which cards to tap and that the spell must be chosen again?',
+      },
+    },
+  },
+}
+
+/** Midgame at the start of a turn: nothing waits on the stack. */
+function turnStartBoard(): BoardSnapshot {
+  return { ...midgameBoard(), stack: [], stackCount: 0, targetArrows: [] }
+}
+
+/** The opponent's turn 5 ends and the player's turn 6 begins while the board is open. */
+function TurnStartStory({ onLegalAction }: { onLegalAction: BoardStoryArgs['onLegalAction'] }) {
+  const [board, setBoard] = useState<BoardSnapshot>(() => {
+    const start = turnStartBoard()
+    return { ...start, turnNumber: 5, activeSeatId: start.opponentSeatId, legalActions: [] }
+  })
+  useEffect(() => setBoard(turnStartBoard()), [])
+  return <BoardStory board={board} onLegalAction={onLegalAction} />
+}
+
+export const TurnStart: Story = {
+  render: (args) => <TurnStartStory onLegalAction={args.onLegalAction} />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-yours="true"]')).toHaveTextContent(
+        'Your turnTurn 6',
+      ),
+    )
+    const banner = canvasElement.querySelector<HTMLElement>('[data-yours="true"]')!
+    await expect(getComputedStyle(banner).pointerEvents).toBe('none')
+  },
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'A new turn is announced across the middle of the table for a moment: whose turn it is, in large type, and its number.',
       },
     },
   },

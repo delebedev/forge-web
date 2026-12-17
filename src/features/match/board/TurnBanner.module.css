@@ -1,0 +1,54 @@
+/* A band across the middle of the table at each new turn. It never takes the pointer. */
+.banner {
+  position: absolute;
+  top: 46%;
+  left: var(--rail-left, 0px);
+  right: var(--rail-right, 0px);
+  z-index: 290;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 14px 0 12px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(6, 8, 12, 0.86) 25%,
+    rgba(6, 8, 12, 0.86) 75%,
+    transparent
+  );
+  color: var(--public-text);
+  font-family: var(--public-display, sans-serif);
+  transform: translateY(-50%);
+  pointer-events: none;
+  animation: tb-in 1500ms ease-out both;
+}
+.banner strong {
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.banner[data-yours='true'] strong {
+  color: var(--public-accent);
+}
+.banner span {
+  color: var(--public-muted);
+  font-size: 14px;
+}
+@keyframes tb-in {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banner {
+    animation: none;
+  }
+}

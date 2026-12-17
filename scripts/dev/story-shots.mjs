@@ -11,6 +11,10 @@
 // index.html that lays the shots side by side. `--compare <label>` pairs each shot with the same shot from an
 // earlier run and marks the ones whose pixels did not change. `--sheet` also writes sheet-<n>.jpg contact sheets,
 // a few shots each, small enough to read as one image. Errors a story logs are printed and kept in errors.json.
+// `--at <selector>` shoots the moment that element is visible instead of the resting state, for a state that
+// shows only briefly (a turn banner, an entrance):
+//
+//   node scripts/dev/story-shots.mjs board--turn-start --at '[data-yours]'
 /* global window, document, HTMLElement -- page callbacks run in the browser */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -37,6 +41,7 @@ const { values, positionals } = parseArgs({
     out: { type: 'string', default: 'test-results/story-shots' },
     art: { type: 'boolean', default: false },
     wait: { type: 'string', default: '600' },
+    at: { type: 'string' },
     compare: { type: 'string' },
     sheet: { type: 'boolean', default: false },
     'per-sheet': { type: 'string', default: '4' },
@@ -110,22 +115,28 @@ for (const name of names) {
     errors = []
     await page.goto(`${values.url}/iframe.html?${query.toString()}`)
     await page.waitForSelector('#storybook-root > *', { timeout: 20_000 })
-    await page
-      .waitForFunction(() => window.__storyDone > 0, null, { timeout: 20_000 })
-      .catch(() => {})
-    await page.evaluate(() => document.fonts.ready)
-    await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => {})
-    // A story's play function may leave a dialog open or a control hovered; show the resting state.
-    await page.waitForTimeout(Number(values.wait))
-    await page.keyboard.press('Escape')
-    await page.evaluate(() =>
-      document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close()),
-    )
-    await page.mouse.move(0, 0)
-    await page.evaluate(
-      () => document.activeElement instanceof HTMLElement && document.activeElement.blur(),
-    )
-    await page.waitForTimeout(250)
+    if (values.at) {
+      // A brief state: shoot once it is visible and its entrance has settled, not at rest.
+      await page.locator(values.at).first().waitFor({ state: 'visible', timeout: 20_000 })
+      await page.waitForTimeout(250)
+    } else {
+      await page
+        .waitForFunction(() => window.__storyDone > 0, null, { timeout: 20_000 })
+        .catch(() => {})
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => {})
+      // A story's play function may leave a dialog open or a control hovered; show the resting state.
+      await page.waitForTimeout(Number(values.wait))
+      await page.keyboard.press('Escape')
+      await page.evaluate(() =>
+        document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close()),
+      )
+      await page.mouse.move(0, 0)
+      await page.evaluate(
+        () => document.activeElement instanceof HTMLElement && document.activeElement.blur(),
+      )
+      await page.waitForTimeout(250)
+    }
     const file = `${story.id}@${name}.png`
     await page.screenshot({ path: join(dir, file) })
     const shot = { file, title: `${story.title} / ${story.name}`, viewport: name, width, errors }

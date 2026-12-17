@@ -39,6 +39,7 @@ import {
 import type { BoardInteractions } from '../../board-interactions'
 import { Card } from '../../../../../shared/cards/Card'
 import { CardPreview } from '../../CardPreview'
+import { TurnBanner } from '../../TurnBanner'
 import { CombatSummary } from '../../CombatSummary'
 import { HandFan } from '../../HandFan'
 import { NonHandActionRail, nonHandActionEntries } from '../../NonHandActionRail'
@@ -992,6 +993,7 @@ export function Board({
         <div className={styles.decisionTray}>{promptDock}</div>
       )}
 
+      {interactive && <TurnBanner turnNumber={board.turnNumber} yours={yourTurn} />}
       <CardPreview card={hoveredCard} hideCardArt={view.hideCardArt} replay={replay} />
       {interactive && !board.gameOver && !board.prompt && (
         <div className={cx(styles.priorityStatus, thinking && styles.thinking)} role="status">
