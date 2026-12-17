@@ -77,8 +77,9 @@ typed from:
   `{ nonce }` and `failure-diagnostic` bypass the queue. Once `initialize` has
   installed the catalog, `metadata` sent while another command executes
   bypasses it too: it posts only its `reply`, so cards that appear during an AI
-  turn are named before that turn's `send` resolves. On an idle queue it runs
-  as a queued command.
+  turn are named before that turn's `send` resolves. A lookup still unanswered
+  when that command ends gets its `command-start` then, and the next queued
+  command waits for it. On an idle queue it runs as a queued command.
 - `initialize` carries `protocol`, the page's message format (2: match
   messages as bytes). The worker refuses any other with a refresh error, so a
   page loaded before a release never misreads the new worker.

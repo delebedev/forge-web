@@ -644,6 +644,45 @@ test('metadata is answered while an AI turn holds the queue, but waits for the c
   expect(ids('command-start')).toEqual([1, 2, 3, 5])
 })
 
+test('a lookup still unanswered when the send ends starts before the next command', async () => {
+  let finish!: () => void
+  let answer!: () => void
+  const worker = await wasmWorker({
+    engine: {
+      receive: () =>
+        new Promise<string>((resolve) => {
+          finish = () => resolve('true')
+        }),
+      metadata: () =>
+        new Promise<string>((resolve) => {
+          answer = () => resolve(JSON.stringify({ 7: { name: 'Island', isToken: false } }))
+        }),
+    },
+  })
+  await worker.initialize()
+
+  worker.send({ type: 'send', seat: 1, id: 3, payload: new Uint8Array([1]) })
+  await started(worker, 3)
+  worker.send({ type: 'metadata', id: 4, ids: [7] })
+  worker.send({ type: 'memory', id: 5 })
+  finish()
+  await worker.settled(3)
+  await started(worker, 4)
+  answer()
+  await worker.settled(5)
+  const order = worker.events
+    .filter((e) => e.event === 'command-start' || e.event === 'reply')
+    .map((e) => `${e.event} ${(e.data as { id: number }).id}`)
+  expect(order.slice(-6)).toEqual([
+    'command-start 3',
+    'reply 3',
+    'command-start 4',
+    'reply 4',
+    'command-start 5',
+    'reply 5',
+  ])
+})
+
 test('a metadata failure during a send keeps each engine error with its own command', async () => {
   let finish!: () => void
   const worker = await wasmWorker({

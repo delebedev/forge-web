@@ -80,6 +80,8 @@ let engine: EngineModule | null = null
 // times it, busy marks included, like any other.
 let catalogReady = false
 let executing = false
+// Lookups that skipped the queue and are not yet answered.
+const lookups = new Map<CommandMessage, { answered: Promise<void>; enqueuedAt: number }>()
 let commandQueue = Promise.resolve()
 let activeMatchId: string | null = null
 // The match `start` is launching, before it answers and becomes the active match.
@@ -597,7 +599,8 @@ async function execute(data: CommandMessage): Promise<unknown> {
 
 /**
  * Answers `metadata` beside the queue. It posts no `command-start`, which names the one queued
- * command executing, and leaves that command's engine error alone.
+ * command executing, and leaves that command's engine error alone. A lookup still unanswered when
+ * that command ends is started then (`startLateLookups`).
  */
 async function answerMetadata(data: CommandMessage) {
   const queuedError = commandError
@@ -647,6 +650,22 @@ async function dispatch(data: CommandMessage, enqueuedAt: number) {
   } finally {
     executing = false
   }
+  await startLateLookups()
+}
+
+/**
+ * Lookups that skipped the queue and outlived its command become the executing command, one
+ * after another, before the next queued one starts, so the page times each as it would any other.
+ */
+async function startLateLookups() {
+  for (const [data, { answered, enqueuedAt }] of [...lookups]) {
+    report('command-start', {
+      id: data.id,
+      type: data.type,
+      queueDurationMs: Math.max(0, Math.round(performance.now() - enqueuedAt)),
+    })
+    await answered
+  }
 }
 
 if (nativeFetch) {
@@ -673,7 +692,9 @@ scope.onmessage = ({ data }) => {
   const enqueuedAt = performance.now()
   if (message?.type === 'metadata' && catalogReady && executing) {
     // A catalog lookup need not wait for the active receive, which may last a whole AI turn.
-    void answerMetadata(data as CommandMessage)
+    const lookup = data as CommandMessage
+    const answered = answerMetadata(lookup).finally(() => lookups.delete(lookup))
+    lookups.set(lookup, { answered, enqueuedAt })
     return
   }
   commandQueue = commandQueue.then(() => dispatch(data as CommandMessage, enqueuedAt))
