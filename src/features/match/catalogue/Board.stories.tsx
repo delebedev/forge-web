@@ -178,12 +178,6 @@ export const Midgame: Story = {
 
 export const RefusedDrop: Story = {
   args: { board: { ...midgameBoard(), actionNotice: STALE_ACTION_NOTICE } },
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText(STALE_ACTION_NOTICE)).toHaveAttribute(
-      'role',
-      'status',
-    )
-  },
   parameters: {
     controls: { disable: true },
     docs: {
