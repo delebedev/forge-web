@@ -68,6 +68,32 @@ describe('promptHeading', () => {
   })
 })
 
+describe('targetingInstruction', () => {
+  it('asks for a player when only players can be chosen', () => {
+    const player = (targetInstanceId: number, name: string, isPlayer?: true) => ({
+      targetInstanceId,
+      ...(isPlayer ? { isPlayer } : {}),
+      targetIdx: 1,
+      legalAction: 1,
+      name,
+      grpId: 0,
+      selected: false,
+    })
+    const view = (candidates: ReturnType<typeof player>[]) => ({
+      interactionKey: 1,
+      kind: 'targets' as const,
+      message: 'SelectTargetsReq',
+      candidates,
+    })
+    expect(targetingInstruction(view([player(1, 'You', true), player(2, 'Opponent', true)]))).toBe(
+      '0 selected. Choose a player.',
+    )
+    expect(
+      targetingInstruction(view([player(2, 'Opponent', true), player(301, 'Grizzly Bears')])),
+    ).toBe('0 selected. Choose or remove legal targets.')
+  })
+})
+
 describe('promptOptionSummaries', () => {
   it('summarizes target prompts for debug tooling', () => {
     const prompt: PromptView = ((view: Extract<PromptView, { kind: 'targets' }>) => ({

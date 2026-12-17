@@ -36,6 +36,8 @@ export type BoardInteractions = {
   drag: DragState | null
   declaredAttackers: Set<number>
   blockAssignments: { blocker: number; attacker: number }[]
+  /** Why the last board click did not answer the open target prompt, until that prompt ends. */
+  notice: string | null
   boardCardState(card: CardView, owner: 'self' | 'opp', interactive: boolean): BoardClick
   startHandDrag(
     card: CardView,
@@ -56,6 +58,11 @@ export function useBoardInteractions(
 ): BoardInteractions {
   const [drag, setDrag] = useState<DragState | null>(null)
   const [pendingBlocker, setPendingBlocker] = useState<{ key: number; id: number } | null>(null)
+  const [targetNotice, setTargetNotice] = useState<{ key: number; text: string } | null>(null)
+  const notice =
+    prompt?.kind === 'targets' && targetNotice?.key === prompt.interactionKey
+      ? targetNotice.text
+      : null
   const declaredAttackers = new Set(
     prompt?.kind === 'attackers'
       ? (prompt.attackers ?? [])
@@ -113,8 +120,27 @@ export function useBoardInteractions(
             !binding.controls,
           onClick:
             binding?.kind === 'targets' && binding.view === p && binding.controls
-              ? () => void binding.controls!.choose(cand)
+              ? () => {
+                  setTargetNotice(null)
+                  void binding.controls!.choose(cand)
+                }
               : undefined,
+        }
+      }
+      if (
+        candidates.length === 0 &&
+        !p.waiting &&
+        binding?.kind === 'targets' &&
+        binding.view === p &&
+        binding.controls
+      ) {
+        // Not among the offered targets: say so instead of dropping the click.
+        return {
+          selectable: false,
+          selected: false,
+          disabled: false,
+          onClick: () =>
+            setTargetNotice({ key: p.interactionKey, text: unofferedTargetNotice(p, card) }),
         }
       }
     }
@@ -254,6 +280,7 @@ export function useBoardInteractions(
     drag,
     declaredAttackers,
     blockAssignments,
+    notice,
     boardCardState,
     startHandDrag,
     moveDrag,
@@ -275,4 +302,11 @@ export function droppedLegalAction(
     pointer.clientY >= rect.top - 40 &&
     pointer.clientY <= rect.bottom + 40
   return overDrop ? drag.action : null
+}
+
+function unofferedTargetNotice(prompt: Extract<PromptView, { kind: 'targets' }>, card: CardView) {
+  const candidates = prompt.candidates ?? []
+  return candidates.length > 0 && candidates.every((candidate) => candidate.isPlayer)
+    ? `${card.name} can't be targeted. Choose a player.`
+    : `${card.name} isn't one of the targets you can choose.`
 }

@@ -378,6 +378,37 @@ for (const input of ['dock', 'player'] as const) {
   })
 }
 
+test('a player-only target is a visible choice and a creature click says why', async ({
+  page,
+}, testInfo) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
+  )
+  await authenticateShell(page)
+  await startScenario(page, 'player-target')
+  await page.getByRole('button', { name: 'Cast Lava Spike', exact: true }).click()
+
+  const prompt = promptZone(page)
+  const row = prompt.getByRole('button', { name: /^Opponent/ })
+  const portrait = page.getByRole('button', { name: 'Target opponent', exact: true })
+  await expect(row).toContainText('Player', { timeout: 20_000 })
+  await expect(portrait).toBeEnabled()
+
+  const instruction = await prompt.getByRole('heading').textContent()
+  await page
+    .locator('[data-zone="battlefield"][data-owner="self"]')
+    .getByRole('button', { name: /Grizzly Bears/ })
+    .click()
+  await expect(prompt).toContainText("Grizzly Bears can't be targeted. Choose a player.")
+  await expect(prompt.getByRole('heading')).toHaveText(instruction!)
+  await expect(row).toHaveAttribute('aria-pressed', 'false')
+  await page.screenshot({ path: testInfo.outputPath('player-target-notice.png') })
+
+  await portrait.click()
+  await passUntilOpponentDamaged(page)
+  await expect(opponentLifeLocator(page)).toHaveText('17')
+})
+
 test('passes through opponent turn and returns priority', async ({ page }) => {
   test.setTimeout(120_000)
   const consoleErrors: string[] = []

@@ -39,7 +39,11 @@ export function TargetPrompt({
             return (
               <button
                 key={`${target.targetIdx}:${target.targetInstanceId}:${target.legalAction}`}
-                className={cx(styles.target, target.selected && styles.selected)}
+                className={cx(
+                  styles.target,
+                  target.isPlayer && styles.playerChoice,
+                  target.selected && styles.selected,
+                )}
                 data-target-index={target.targetIdx}
                 data-instance-id={target.targetInstanceId}
                 data-legal-action={target.legalAction}
@@ -53,6 +57,7 @@ export function TargetPrompt({
                 <ChoiceLabel card={card} identityId={identityId} selected={target.selected}>
                   {target.name}
                 </ChoiceLabel>
+                {target.isPlayer && <small>Player · or click the life total</small>}
               </button>
             )
           })}

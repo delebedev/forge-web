@@ -154,6 +154,8 @@ export function targetingInstruction(prompt: TargetPromptView): string {
   if (prompt.waiting) {
     return 'Waiting for the game to confirm your target.'
   }
-  const selected = (prompt.candidates ?? []).filter((candidate) => candidate.selected).length
-  return `${selected} selected. Choose or remove legal targets${prompt.canSubmit ? ', then submit.' : '.'}`
+  const candidates = prompt.candidates ?? []
+  const selected = candidates.filter((candidate) => candidate.selected).length
+  const players = candidates.length > 0 && candidates.every((candidate) => candidate.isPlayer)
+  return `${selected} selected. ${players ? 'Choose a player' : 'Choose or remove legal targets'}${prompt.canSubmit ? ', then submit.' : '.'}`
 }

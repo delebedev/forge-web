@@ -1,0 +1,23 @@
+# Design Narrative
+# Mechanic: Cast Lava Spike, whose only legal targets are players, with a creature on the table.
+# Forcing: The starting position offers the named interaction without drawing or building a board.
+# AI behavior: An empty hand and battlefield leave no competing actions.
+# Failure modes: A creature click that chooses something, or a player that cannot be chosen, fails the browser assertions.
+# Card roles: Lava Spike and its Mountain supply the action; Grizzly Bears is the illegal target. Library lands prevent decking.
+# Protocol path: Real legal actions, player responses and authoritative game-state updates.
+[metadata]
+Name:Player target
+Goal:Win
+Turns:3
+Difficulty:Tutorial
+Description:Cast Lava Spike and choose the opposing player.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+humanhand=Lava Spike
+humanbattlefield=Mountain;Grizzly Bears
+humanlibrary=Plains;Plains;Plains;Plains;Plains
+ailibrary=Plains;Plains;Plains;Plains;Plains

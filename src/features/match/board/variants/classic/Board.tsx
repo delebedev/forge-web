@@ -323,7 +323,7 @@ export function Board({
           : actions.length > 1
             ? `Choose an action for ${card.name}`
             : undefined,
-      disabled: !inputEnabled || board.gameOver || actions.length === 0,
+      disabled: !inputEnabled || board.gameOver || (actions.length === 0 && !state.onClick),
       onClick: actions.length > 0 ? () => offerCardActions(card) : state.onClick,
     }
   }
@@ -417,7 +417,7 @@ export function Board({
       ]}
       inspectableCards={board.inspectableCards}
       onHover={onHover}
-      notice={inputEnabled ? board.actionNotice : null}
+      notice={inputEnabled ? (interactions.notice ?? board.actionNotice) : null}
     />
   )
 

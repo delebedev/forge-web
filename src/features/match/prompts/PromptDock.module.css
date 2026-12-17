@@ -27,6 +27,9 @@
 .target:disabled { opacity: .45; cursor: default; }
 .target.selected { background: var(--selected-bg); border-color: var(--selected-border); padding-right: 34px; }
 .target.unavailable { color: var(--muted); }
+/* A player is chosen here or on their life total; the row is outlined so it reads as a control, not a label. */
+.target.playerChoice:not(.selected) { border-color: var(--accent); }
+.target.playerChoice small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 400; }
 .target span { display: block; }
 .target .modeCost { margin-top: 6px; color: var(--muted); font-size: 12px; }
 .target.done { border-color: transparent; background: var(--accent); color: var(--public-bg); font-weight: 600; text-align: center; }

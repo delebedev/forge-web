@@ -27,6 +27,7 @@ declare const styles: {
   readonly "orderBadge": string
   readonly "orderHint": string
   readonly "orderList": string
+  readonly "playerChoice": string
   readonly "promptBody": string
   readonly "promptFooter": string
   readonly "promptHead": string

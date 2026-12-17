@@ -5,6 +5,7 @@ export const READ_ONLY_INTERACTIONS: BoardInteractions = {
   drag: null,
   declaredAttackers: new Set<number>(),
   blockAssignments: [],
+  notice: null,
   boardCardState: (_card: CardView): BoardClick => ({
     selectable: false,
     selected: false,

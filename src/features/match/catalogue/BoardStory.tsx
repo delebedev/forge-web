@@ -58,6 +58,7 @@ export function BoardStory({
     boardCardState: boardInteractions.boardCardState,
     declaredAttackers: boardInteractions.declaredAttackers,
     blockAssignments: boardInteractions.blockAssignments,
+    notice: boardInteractions.notice,
   }
 
   return (

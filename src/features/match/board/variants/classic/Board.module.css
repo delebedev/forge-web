@@ -72,6 +72,13 @@ span.zone { cursor: default; }
 button.zone:hover small { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .lifeTarget { grid-area: life; margin: -6px; padding: 4px; border: 2px dashed var(--accent); border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
 .lifeTarget:hover:not(:disabled) .lifeReading { border-color: var(--accent); }
+.lifeTarget:not(.targetSelected):not(:disabled) { position: relative; border-style: solid; box-shadow: 0 0 0 4px #eb947c2e; animation: life-target 1.6s ease-in-out infinite; }
+.lifeTarget:not(.targetSelected):not(:disabled)::after {
+  content: 'Choose'; position: absolute; bottom: -9px; left: 50%; translate: -50% 0; padding: 1px 7px; border-radius: 8px;
+  background: var(--accent); color: var(--public-bg); font: 600 10.5px/1.4 var(--public-body); letter-spacing: .02em; pointer-events: none;
+}
+@keyframes life-target { 50% { box-shadow: 0 0 0 7px #eb947c14; } }
+@media (prefers-reduced-motion: reduce) { .lifeTarget { animation: none; } }
 .lifeTarget.targetSelected { border-style: solid; }
 .lifeTarget.targetSelected .lifeReading { border-color: var(--accent); background: var(--accent); }
 .lifeTarget.targetSelected .lifeTotal { color: var(--public-bg); }
