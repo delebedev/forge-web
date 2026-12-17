@@ -4,7 +4,8 @@
  * threading four extra card arrays through props.
  */
 
-import type { CardView } from '@engine/state/gre-view-types'
+import { ActionType } from '@engine/generated/gre'
+import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 
@@ -77,6 +78,20 @@ export function promptCandidateIds(prompt: PromptView | null | undefined): Set<n
     default:
       return new Set()
   }
+}
+
+/**
+ * Cards with an offered action other than mana. A pile's top card still offers
+ * its mana ability, and tapping it moves that one card out of the pile, as land
+ * piles always did.
+ */
+export function actionCardIds(actions: readonly LegalAction[]): number[] {
+  return actions
+    .filter(
+      (action) =>
+        action.actionType !== ActionType.ActivateMana && action.actionType !== ActionType.FloatMana,
+    )
+    .map((action) => action.instanceId)
 }
 
 /**

@@ -156,7 +156,11 @@ export function Card({
         </div>
       </div>
       {card.tapped && <i className={cx('ms ms-tap', styles.tapGlyph)} aria-hidden="true" />}
-      {pileCount > 1 && <span className={styles.pileCount}>×{pileCount}</span>}
+      {pileCount > 1 && (
+        <span className={styles.pileCount} aria-hidden="true">
+          ×{pileCount}
+        </span>
+      )}
       {(card.ringBearer || keywords.length > 0) && (
         <span className={styles.keywordMarks}>
           {card.ringBearer && (
@@ -326,6 +330,7 @@ export function Card({
         isTile && loyaltyUses != null
           ? `${loyaltyUses} loyalty ${loyaltyUses === 1 ? 'activation' : 'activations'} left this turn`
           : null,
+        pileCount > 1 ? `${pileCount} identical cards` : null,
       ]
         .filter(Boolean)
         .join('. ') || undefined,

@@ -27,6 +27,7 @@ import { BattlefieldCanvas, type BattlefieldCanvasHandle } from './BattlefieldCa
 import { BoardSettings, useBoardView } from '../../BoardSettings'
 import { GameLogDrawer } from '../../GameLogDrawer'
 import {
+  actionCardIds,
   attachmentsOf,
   lanesOf,
   pilesOf,
@@ -207,7 +208,7 @@ export function Board({
   const standAlone = new Set([
     ...attachments.keys(),
     ...promptCandidateIds(board.prompt),
-    ...board.legalActions.map((action) => action.instanceId),
+    ...actionCardIds(board.legalActions),
     // A stack arrow must land on the one card it targets.
     ...board.targetArrows.flatMap((arrow) => [Number(arrow.from), Number(arrow.to)]),
   ])

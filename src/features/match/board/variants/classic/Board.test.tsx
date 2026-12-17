@@ -7,6 +7,8 @@ import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { LegalAction } from '@engine/state/gre-view-types'
+import type { PromptView } from '@engine/state/gre-prompt-types'
+import { ActionType } from '@engine/generated/gre'
 import { boardView } from '../../board-view'
 import { Card, cardIsPlayable } from '../../../../../shared/cards/Card'
 import { Board, CardActionChooser } from './Board'
@@ -506,22 +508,41 @@ test('phased-out cards retain inspection and counters without stale action or se
   expect(returned).toContain(`data-instance-id="${visible.instanceId}"`)
 })
 
-test('identical tokens share a pile, and a card a stack arrow targets stands alone', () => {
-  const { board, card } = createFixture(9200)
+test('identical tokens share a pile, and every card the viewer can act on stands alone', () => {
+  const { action, board, card } = createFixture(9200)
   const soldiers = Array.from({ length: 3 }, () =>
     card('Soldier', { type: 'Token Creature — Soldier', pt: '1/1' }),
   )
-  const piled = renderBoard(board({ battlefield: soldiers }))
-  expect(piled.match(/data-card="Soldier"/g)).toHaveLength(1)
-  expect(piled).toContain('data-pile-count="3"')
-  const targeted = renderBoard(
-    board({
-      battlefield: soldiers,
-      targetArrows: [
-        { id: 'shock', kind: 'targetSpec', from: '1', to: String(soldiers[1]!.instanceId) },
-      ],
-    }),
+  const tiles = (snapshot: BoardSnapshot) => {
+    const html = renderBoard(snapshot)
+    return [...html.matchAll(/data-card="Soldier"[^>]*data-pile-count="(\d+)"/g)].map((match) =>
+      Number(match[1]),
+    )
+  }
+  const mana = soldiers.map((soldier) =>
+    action('Add {W}', { card: soldier, actionType: ActionType.ActivateMana }),
   )
-  expect(targeted.match(/data-card="Soldier"/g)).toHaveLength(2)
-  expect(targeted).toContain(`data-instance-id="${soldiers[1]!.instanceId}"`)
+  expect(tiles(board({ battlefield: soldiers, legalActions: mana }))).toEqual([3])
+  expect(renderBoard(board({ battlefield: soldiers }))).toContain(
+    'aria-description="3 identical cards"',
+  )
+  const activate = action('Activate Soldier', {
+    card: soldiers[1],
+    actionType: ActionType.Activate,
+  })
+  expect(tiles(board({ battlefield: soldiers, legalActions: [...mana, activate] }))).toEqual([2, 1])
+  const targetArrows = [
+    { id: 'shock', kind: 'targetSpec' as const, from: '1', to: String(soldiers[1]!.instanceId) },
+  ]
+  expect(tiles(board({ battlefield: soldiers, targetArrows }))).toEqual([2, 1])
+  const attackers = {
+    interactionKey: 1,
+    kind: 'attackers',
+    message: 'DeclareAttackersReq',
+    attackers: soldiers.map((soldier) => ({
+      attackerInstanceId: soldier.instanceId,
+      selected: false,
+    })),
+  } as unknown as PromptView
+  expect(tiles({ ...board({ battlefield: soldiers }), prompt: attackers })).toEqual([1, 1, 1])
 })
