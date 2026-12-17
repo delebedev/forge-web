@@ -75,8 +75,11 @@ let downloadedBytes = 0
 let progressReportedAt = -Infinity
 
 let engine: EngineModule | null = null
-// Set once `initialize` has installed the catalog; from then on `metadata` skips the queue.
+// Set once `initialize` has installed the catalog. From then on, `metadata` sent while a queued
+// command executes skips the queue; on an idle queue it runs as a queued command, so the page
+// times it, busy marks included, like any other.
 let catalogReady = false
+let executing = false
 let commandQueue = Promise.resolve()
 let activeMatchId: string | null = null
 // The match `start` is launching, before it answers and becomes the active match.
@@ -620,6 +623,7 @@ async function dispatch(data: CommandMessage, enqueuedAt: number) {
     })
   }
   commandError = null
+  executing = true
   try {
     const result = await execute(data)
     if (data.id != null) {
@@ -640,6 +644,8 @@ async function dispatch(data: CommandMessage, enqueuedAt: number) {
     } else {
       report('command-error', { type: data.type, message })
     }
+  } finally {
+    executing = false
   }
 }
 
@@ -665,7 +671,7 @@ scope.onmessage = ({ data }) => {
     return
   }
   const enqueuedAt = performance.now()
-  if (message?.type === 'metadata' && catalogReady) {
+  if (message?.type === 'metadata' && catalogReady && executing) {
     // A catalog lookup need not wait for the active receive, which may last a whole AI turn.
     void answerMetadata(data as CommandMessage)
     return

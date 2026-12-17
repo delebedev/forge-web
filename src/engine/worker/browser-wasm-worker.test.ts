@@ -637,6 +637,11 @@ test('metadata is answered while an AI turn holds the queue, but waits for the c
   expect(ids('reply')).not.toContain(3)
   finish()
   expect((await worker.settled(3))?.error).toBeUndefined()
+
+  // On an idle queue, metadata is a queued command again, so the page times it.
+  worker.send({ type: 'metadata', id: 5, ids: [7] })
+  expect((await worker.settled(5))?.result).toEqual(island)
+  expect(ids('command-start')).toEqual([1, 2, 3, 5])
 })
 
 test('a metadata failure during a send keeps each engine error with its own command', async () => {
