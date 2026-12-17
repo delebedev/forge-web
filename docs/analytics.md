@@ -265,7 +265,9 @@ A failed start restarts once on a fresh worker and module before the player
 sees the stopped panel; meanwhile the progress panel is headed "Starting again".
 A slow download does not restart: a `ceiling` deadline, an `idle` deadline
 before `runtime-ready`, or a download the worker found stalled through its own
-retries goes straight to the panel, since a restart downloads again from zero. The first failure sends
+retries goes straight to the panel, since a restart downloads again from zero.
+Nor does a `compile-timeout`: a fresh worker in the same browser compiles the
+module just as slowly. The first failure sends
 `auto-retry` with the same failure fields as `failed`, not `failed`, and its own
 error report. The restart keeps the attempt and match ids; every
 `browser-lifecycle` event it sends, `board-ready` and `cancelled` included,

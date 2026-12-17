@@ -40,9 +40,11 @@ export type EngineRuntimeDescriptor = {
 /**
  * The 60 s deadline restarts with every downloaded byte, and downloads may stretch it to 540 s,
  * so the clock effectively starts once the module has arrived: a slow connection does not look
- * like a failed start, while a module that hangs in compilation or a catalog that hangs in its
- * install fails after 60 s and offers a retry. The worker's per-download stall retries (50 s at
- * most) end inside this deadline, so a stalled download fails naming the stall. AI decisions are limited to 15 s, so a single
+ * like a failed start, while a catalog that hangs in its install fails after 60 s and offers a
+ * retry. Two worker budgets end inside this deadline so their failures name the cause: the
+ * per-download stall retries (50 s at most), and the module's compile and instantiate limit
+ * (45 s, `MODULE_COMPILE_LIMIT_MS` in wasm-worker/engine-worker.ts), whose failure names the
+ * browser and does not restart. AI decisions are limited to 15 s, so a single
  * decision stays well inside the 60 s heartbeat and command deadlines.
  */
 export const ENGINE_RUNTIME: EngineRuntimeDescriptor = {

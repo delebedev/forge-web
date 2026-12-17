@@ -762,6 +762,12 @@ describe('BrowserEngine', () => {
       () => {},
       () => worker as unknown as Worker,
     )
+    // As a real Wasm worker, so the category comes from the stage, not a missing loader.
+    worker.emit({
+      event: 'worker-online',
+      data: { runtimeReady: true, runtimeVersion: 'wasm' },
+      at: 0,
+    })
     worker.emit({ event: 'module-verified', at: 0 })
     const failure = (await engine
       .createMatch('a', 'b', 42)
