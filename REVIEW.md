@@ -66,6 +66,10 @@ valid review.
   product server's HTTP responses and the Zod schemas in `server/contract/wire-schemas.ts`,
   the table model and its migration. A one-sided change that keeps or restores
   the shared contract is fine.
+- **Pages from before the release.** A change to the messages between the page and
+  the engine worker that a page opened before the release cannot use: that tab keeps
+  its old page code but starts the new worker. The worker keeps accepting what the
+  previous page sends, and answering in a form it reads, or every open tab breaks.
 - **Unsafe persistence.** An edited migration that may already have run, or a
   schema change without its new migration.
 - **Privacy and public content.** Credentials, customer identifiers, personal
