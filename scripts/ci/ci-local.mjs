@@ -59,6 +59,8 @@ export const JOBS = [
     commands: [
       'bun run gre:proto:check',
       'bun run server:check && bun run server:build:release && bun run server:build && bun run runtime:check --no-build',
+      // Parity reads the distribution through its seal, which CI writes in its own step.
+      'node scripts/ci/runtime-artifact.mjs seal server server/build/install/server',
       'FORGE_WEB_SERVER_DIST=server/build/install/server bun run server:parity',
     ],
   },
