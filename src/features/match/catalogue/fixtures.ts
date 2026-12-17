@@ -1,5 +1,5 @@
 import { optionalActionInstruction } from '@engine/runtime/prompts/optional-action'
-import { mulliganInstruction } from '@engine/runtime/prompts/mulligan'
+import { mulliganCost, mulliganInstruction } from '@engine/runtime/prompts/mulligan'
 import { attackersInstruction } from '@engine/runtime/prompts/attackers'
 import { numericInstruction } from '@engine/runtime/prompts/numeric'
 import { selectionInstruction } from '@engine/runtime/prompts/selection'
@@ -10,7 +10,7 @@ import { targetingInstruction } from '@engine/runtime/prompts/targeting'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { buildBoardProjection } from '@engine/state/gre-projection'
-import { CastingTimeOptionType, ManaColor } from '@engine/generated/gre'
+import { CastingTimeOptionType, ManaColor, MulliganType } from '@engine/generated/gre'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 import type { CardMeta, CastingOptionCandidate } from '@engine/state/gre-view-types'
 import {
@@ -685,7 +685,7 @@ export function openingHandBoard(): BoardSnapshot {
   ]
   const mulliganView: Extract<PromptView, { kind: 'mulligan' }> = {
     kind: 'mulligan',
-    result: 'Keep or mulligan',
+    result: mulliganCost({ mulliganType: MulliganType.London }),
     message: 'Your opening hand',
     interactionKey: 1,
     waiting: false,
@@ -1070,4 +1070,31 @@ export function motionBoards(): BoardSnapshot[] {
     },
   }
   return [base, cast, resolved]
+}
+
+/**
+ * The engine refused to pay for a spell automatically and offered the same window again, with
+ * mana abilities on the two untapped lands.
+ */
+export function unpayableCostBoard(notice: string): BoardSnapshot {
+  const { action, board, card, land } = createFixture(4000)
+  const helix = card('Lightning Helix', { mana: '{R}{W}', type: 'Instant', playable: true })
+  const mountain = land('Mountain')
+  const plains = land('Plains')
+  const tapped = land('Mountain', { tapped: true })
+  const bears = card('Grizzly Bears', { pt: '2/2', type: 'Creature — Bear' })
+  return {
+    ...board({
+      hand: [helix, card('Shock', { mana: '{R}', type: 'Instant', playable: true })],
+      battlefield: [mountain, plains, tapped, bears],
+      opponentBattlefield: [card('Serra Angel', { pt: '4/4', owner: 'opponent' })],
+      legalActions: [
+        action('Cast Lightning Helix', { card: helix }),
+        action('Use Mountain', { card: mountain, actionType: ActionType.ActivateMana }),
+        action('Use Plains', { card: plains, actionType: ActionType.ActivateMana }),
+      ],
+    }),
+    actionNotice: notice,
+    manaSourceHints: [mountain.instanceId, plains.instanceId],
+  }
 }

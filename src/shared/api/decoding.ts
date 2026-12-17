@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import { liveRelease } from '@shared/release/live-release'
 import { reportApiResponseFailure } from './diagnostics'
 
 /** Decode an unknown HTTP body before passing it to a feature or view transformation. */
@@ -15,6 +16,8 @@ export async function readJson<T extends z.ZodType>(
     try {
       if (!(error instanceof Error && error.name === 'AbortError')) {
         reportApiResponseFailure(response, phase)
+        // A tab on an older release cannot read the new API's shapes; it asks for a reload.
+        void liveRelease.check(true)
       }
     } catch {
       // Optional diagnostics must preserve the original decoding error.

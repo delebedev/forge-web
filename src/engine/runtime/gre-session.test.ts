@@ -21,6 +21,7 @@ import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import * as recovery from '../worker/browser-match-recovery'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
+import { StaleReleaseError } from '@shared/release/live-release'
 
 let greStore: GreStore
 let reportFailure: ReturnType<typeof mock<typeof reporting.reportBrowserFailure>>
@@ -38,7 +39,11 @@ function sessionStore(
   config?: ConstructorParameters<typeof GreSessionStore>[0],
   factory?: ConstructorParameters<typeof GreSessionStore>[1],
 ): GreSessionStore {
-  return new GreSessionStore(config, factory, { store: greStore, reportFailure })
+  return new GreSessionStore(config, factory, {
+    store: greStore,
+    reportFailure,
+    release: { assertCurrent: () => undefined },
+  })
 }
 
 /** Puts the attempt on its automatic restart, so a start failure ends it in the failed panel. */
@@ -357,6 +362,90 @@ it('ends an unplayable deck launch without a crash report and keeps the engine',
     lifecycle.mockRestore()
     navigate.mockRestore()
     engine.dispose()
+  }
+})
+
+it('stops a launch in a tab on an older release before it creates an engine', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  const stale = new StaleReleaseError()
+  let created = 0
+  const session = new GreSessionStore(
+    null,
+    () => {
+      created++
+      return new BrowserEngine(() => {})
+    },
+    { store: greStore, reportFailure, release: { assertCurrent: () => Promise.reject(stale) } },
+  )
+
+  try {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Mountain',
+      seed: 42,
+    })
+    const failure = await session.connectBrowser(session.config!).catch((error: unknown) => error)
+
+    expect(failure).toBe(stale)
+    expect(created).toBe(0)
+    expect(reportFailure).not.toHaveBeenCalled()
+    expect(lifecycle).toHaveBeenCalledWith(
+      'failed',
+      expect.anything(),
+      expect.objectContaining({ reason: 'stale-release', operation: 'start' }),
+    )
+    expect(session.snapshot().browserPhase).toBe('idle')
+  } finally {
+    session.clear()
+    lifecycle.mockRestore()
+    navigate.mockRestore()
+  }
+})
+
+it('ends a launch left during its release check as a route-unmount cancellation', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  let releaseChecked: () => void = () => {}
+  let created = 0
+  const session = new GreSessionStore(
+    null,
+    () => {
+      created++
+      return new BrowserEngine(() => {})
+    },
+    {
+      store: greStore,
+      reportFailure,
+      release: { assertCurrent: () => new Promise<void>((resolve) => (releaseChecked = resolve)) },
+    },
+  )
+
+  try {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Mountain',
+      seed: 42,
+    })
+    const controller = new AbortController()
+    const launch = session.connectBrowser(session.config!, controller.signal)
+    controller.abort()
+
+    expect(session.snapshot().browserPhase).toBe('lost')
+    expect(lifecycle).toHaveBeenCalledWith(
+      'cancelled',
+      expect.anything(),
+      expect.objectContaining({ reason: 'route-unmount' }),
+    )
+    releaseChecked()
+    expect(await launch.catch((error: unknown) => error)).toMatchObject({ name: 'AbortError' })
+    expect(created).toBe(0)
+  } finally {
+    session.clear()
+    lifecycle.mockRestore()
+    navigate.mockRestore()
   }
 })
 

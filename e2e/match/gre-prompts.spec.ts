@@ -117,10 +117,10 @@ test('opening hand mulligan redraws seven and bottoms one after keep', async ({ 
   const selected = grouping.locator('[data-instance-id]').first()
   const bottomedIid = Number(await selected.getAttribute('data-instance-id'))
   expect(bottomedIid).toBeGreaterThan(0)
-  const bottom = selected.getByRole('button', { name: 'Library / Bottom' })
+  const bottom = selected.getByRole('button', { name: 'Bottom of library' })
   await bottom.click()
   await expect(bottom).toHaveAttribute('aria-pressed', 'true')
-  await grouping.getByRole('button', { name: 'Submit groups' }).click()
+  await grouping.getByRole('button', { name: 'Put on bottom' }).click()
   await expect(grouping).toBeHidden()
   await expect
     .poll(() => page.evaluate(() => window.__greState()!.actions.length))

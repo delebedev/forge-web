@@ -291,6 +291,36 @@ test('keeps only the cue when several other faces are linked', () => {
   expect(html).not.toContain('White Side text.')
 })
 
+test('a planeswalker keeps its static line in place among its loyalty abilities', () => {
+  const narset = cardBodyFromView(
+    view({
+      name: 'Narset, Parter of Veils',
+      typeLine: 'Legendary Planeswalker — Narset',
+      loyalty: '5',
+      rulesText:
+        "Each opponent can't draw more than one card each turn.\n−2: Look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+    }),
+  )
+  const html = renderToStaticMarkup(<ComposedCardBody card={narset} />)
+  expect(html).toContain('Each opponent can&#x27;t draw more than one card each turn.')
+  expect(html.indexOf('draw more than one card')).toBeLessThan(html.indexOf('−2'))
+  expect(narset.layout === 'planeswalker' && narset.abilities.map((row) => row.label)).toEqual([
+    '',
+    '−2',
+  ])
+  expect(
+    parsePlaneswalkerRulesText('[+1]: Untap.\nWhenever you cast a spell, scry 1.\n[−3]: Bounce.'),
+  ).toEqual([
+    { label: '+1', text: 'Untap.' },
+    { label: '', text: 'Whenever you cast a spell, scry 1.' },
+    { label: '−3', text: 'Bounce.' },
+  ])
+  expect(parsePlaneswalkerRulesText('[+2]: Bolt.\n[-X]: Sweep X.')).toEqual([
+    { label: '+2', text: 'Bolt.' },
+    { label: '−X', text: 'Sweep X.' },
+  ])
+})
+
 test('parses loyalty and progression rows without card-specific rules', () => {
   expect(parsePlaneswalkerRulesText('[+1]: Draw.\n[-2]: Destroy.')).toEqual([
     { label: '+1', text: 'Draw.' },

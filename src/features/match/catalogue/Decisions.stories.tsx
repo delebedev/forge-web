@@ -14,6 +14,7 @@ import {
   type SelectionVariant,
 } from './fixtures'
 import { scryBoard } from './scry-fixture'
+import { mulliganBottomBoard } from './mulligan-fixture'
 import { playerTargetBoard } from './player-target-fixture'
 
 type DecisionStoryArgs = {
@@ -27,6 +28,7 @@ type DecisionStoryArgs = {
     | 'combat'
     | 'opening hand'
     | 'player target'
+    | 'mulligan bottom'
   castingVariant: CastingVariant
   numericInputVariant: NumericInputVariant
   selectionVariant: SelectionVariant
@@ -128,7 +130,9 @@ const meta = {
                     ? scryBoard()
                     : args.case === 'player target'
                       ? playerTargetBoard()
-                      : openingHandBoard()
+                      : args.case === 'mulligan bottom'
+                        ? mulliganBottomBoard()
+                        : openingHandBoard()
     return (
       <BoardStory
         board={board}
@@ -553,6 +557,31 @@ export const OpeningHand: Story = {
       description: {
         story:
           'Is a credible opening hand readable before any battlefield state exists? Check card inspection, keep, and mulligan focus order.',
+      },
+    },
+  },
+}
+
+export const MulliganBottom: Story = {
+  play: async ({ canvasElement }) => {
+    const prompt = within(canvasElement.querySelector<HTMLElement>('[data-prompt="group"]')!)
+    await waitFor(() => expect(prompt.getByRole('heading')).toHaveFocus())
+    await expect(prompt.getAllByRole('button', { pressed: true })).toHaveLength(7)
+    await expect(prompt.getByRole('button', { name: 'Put on bottom' })).toBeDisabled()
+    await expect(
+      within(canvasElement).getByRole('region', { name: 'Put 1 card on the bottom' }),
+    ).toHaveAccessibleDescription(
+      'Choose 1 card from your hand to put on the bottom of your library. You keep the rest.',
+    )
+  },
+  name: 'Mulligan bottom',
+  args: { case: 'mulligan bottom' },
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'After a mulligan, does the player see how many cards go to the bottom, where they go, and how many are still to choose?',
       },
     },
   },

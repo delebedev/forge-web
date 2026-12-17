@@ -50,7 +50,7 @@ import { buildBoardProjection, type BoardProjection } from '@engine/state/gre-pr
 import { dungeonCardIds } from '@engine/state/dungeon-view'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { GameLog } from '@engine/state/game-log'
-import { actionNoticeFor, clearsActionNotice } from './action-notice'
+import { type ActionNotice, ActionNotices, actionNoticeFor } from './action-notice'
 import { GreDiagnostics } from './gre-diagnostics'
 import { GameAnalytics } from './gre-game-analytics'
 import { boardWeight, type BoardWeight } from '@engine/state/board-weight'
@@ -179,7 +179,7 @@ export class GreStore {
   private annotations: GreAnnotationEvidence[] = []
   private gameLog = new GameLog()
   /** Why the last submitted action came back unchanged; shown until the player acts or the turn ends. */
-  private actionNotice: { text: string; turnNumber: number } | null = null
+  private readonly actionNotice = new ActionNotices()
 
   /**
    * The step the board is showing, which may trail the newest one.
@@ -534,7 +534,7 @@ export class GreStore {
       motionGeneration: this.motionGeneration,
       connected: this.connected,
       gameLog: this.gameLog.snapshot(this.cardMeta),
-      actionNotice: this.currentActionNotice(),
+      ...this.actionNotice.view(this.state.turn.turnNumber, this.state),
       status: this.status,
       connectionClose: this.connectionClose,
       gameStateId: this.gameStateId,
@@ -873,9 +873,7 @@ export class GreStore {
       if (this.send(bytes, expectedGeneration)) {
         this.events.emit('responseSent')
         this.events.emit('actionSent', action.actionType ?? 0)
-        if (clearsActionNotice(action.actionType ?? 0)) {
-          this.actionNotice = null
-        }
+        this.actionNotice.afterAction(action.actionType ?? 0)
         this.log(`Sent ${label}`)
       } else {
         this.releaseSubmittingAction(owner)
@@ -887,17 +885,12 @@ export class GreStore {
   }
 
   /** A rejection the player can act on is explained on the board; any other counts as an error. */
-  private showActionNotice(text: string | null): void {
-    if (text) {
-      this.actionNotice = { text, turnNumber: this.state.turn.turnNumber }
+  private showActionNotice(notice: ActionNotice | null): void {
+    if (notice) {
+      this.actionNotice.show(notice, this.state.turn.turnNumber)
     } else {
       this.events.emit('sourceFailed')
     }
-  }
-
-  private currentActionNotice(): string | null {
-    const notice = this.actionNotice
-    return notice && notice.turnNumber === this.state.turn.turnNumber ? notice.text : null
   }
 
   private releaseSubmittingAction(owner: symbol): void {
@@ -941,7 +934,7 @@ export class GreStore {
     this.damageSteps = []
     this.annotations = []
     this.gameLog.reset()
-    this.actionNotice = null
+    this.actionNotice.clear()
     this.shownSeq = null
     if (this.holdTimer) {
       clearTimeout(this.holdTimer)
@@ -1017,7 +1010,7 @@ export class GreStore {
     const sent = this.send(bytes, generation)
     if (sent) {
       this.events.emit('responseSent')
-      this.actionNotice = null
+      this.actionNotice.clear()
     }
     return sent
   }
@@ -1092,7 +1085,7 @@ export class GreStore {
         this.events.emit('requestRejected')
         this.dispatch.rejectPromptResponse()
         this.log(`IllegalRequest: ${JSON.stringify(message.illegalRequestMessage ?? message)}`)
-        this.showActionNotice(actionNoticeFor(message))
+        this.showActionNotice(actionNoticeFor(message, this.state, this.cardMeta))
         break
       case GREMessageType.GroupReq:
         this.dispatch.applyFamilyRequest(message)

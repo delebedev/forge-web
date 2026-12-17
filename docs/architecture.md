@@ -59,6 +59,10 @@ graph TB
   The server imports nothing from Leyline; only `browser-engine/`
   builds against the Leyline composite build and launches games.
   A Leyline pin change therefore ships as a frontend release.
+  A tab left open across a release learns of it from `/version.json`, which every build writes
+  with its revision (`src/shared/release/live-release.ts`): it shows a reload notice outside a
+  running game, and a game start in that tab stops with a reload message instead of asking for
+  engine files the site no longer serves.
   - `platform/`: configuration, the product database and [schema migrations](database-migrations.md),
     HTTP routing and errors, logging, error reporting, rate limits and embedded resources.
   - `contract/`: [the HTTP contract](http-contract.md), shared with the frontend.

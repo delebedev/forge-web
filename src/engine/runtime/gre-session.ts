@@ -32,6 +32,7 @@ import {
 import { reportBrowserFailure } from '@shared/observability/reporting'
 import { browserFailureDetails } from '@shared/observability/browser-failure-details'
 import { authStore } from '@shared/auth/auth'
+import { liveRelease, StaleReleaseError } from '@shared/release/live-release'
 import type { GreGameType, GreStartConfig } from './start'
 
 /** At most this many `hidden` page exits per match, so switching tabs cannot flood analytics. */
@@ -140,6 +141,9 @@ export function startAutoRetryable(diagnostic: BrowserFailureDiagnostic): boolea
   )
 }
 
+/** Stops a start in a tab on an older release, before it asks for engine files. */
+type ReleaseGate = { assertCurrent(): Promise<void> | void }
+
 export class GreSessionStore {
   config: GreStartConfig | null
 
@@ -176,6 +180,7 @@ export class GreSessionStore {
   private readonly store: GreStore
   private readonly reportFailure: typeof reportBrowserFailure
   private readonly markers: LiveMatchMarkers
+  private readonly release: ReleaseGate
 
   constructor(
     config: GreStartConfig | null | undefined = undefined,
@@ -184,15 +189,18 @@ export class GreSessionStore {
       store = greStore,
       reportFailure = reportBrowserFailure,
       markers = liveMatchMarkers,
+      release = liveRelease,
     }: {
       store?: GreStore
       reportFailure?: typeof reportBrowserFailure
       markers?: LiveMatchMarkers
+      release?: ReleaseGate
     } = {},
   ) {
     this.store = store
     this.reportFailure = reportFailure
     this.markers = markers
+    this.release = release
     const restored = config === undefined
     this.config = restored ? loadGreMatchConfig() : config
     this.browserEngineFactory = browserEngineFactory
@@ -338,20 +346,34 @@ export class GreSessionStore {
     this.notify()
     let engine: BrowserEngine | null = null
     const abort = () => {
-      if (engine && this.browserLaunchGeneration === generation && this.browserEngine === engine) {
-        const context = this.browserContext(config)
-        if (context && (this.browserPhase !== 'active' || !this.store.isBrowserBoardReady)) {
-          this.trackBrowserCancellation(context, 'route-unmount')
-        }
-        // The match ends with the route; the next page load does not report it lost.
-        this.markers.clear(config.attemptId)
-        this.disposeBrowserEngine()
-        this.browserPhase = 'lost'
-        this.browserStatus = ''
-        this.notify()
+      // Before the engine exists (during the release check) the launch owns nothing to dispose.
+      if (
+        this.browserLaunchGeneration !== generation ||
+        (engine && this.browserEngine !== engine)
+      ) {
+        return
       }
+      const context = this.browserContext(config)
+      if (context && (this.browserPhase !== 'active' || !this.store.isBrowserBoardReady)) {
+        this.trackBrowserCancellation(context, 'route-unmount')
+      }
+      // The match ends with the route; the next page load does not report it lost.
+      this.markers.clear(config.attemptId)
+      if (engine) {
+        this.disposeBrowserEngine()
+      }
+      this.browserPhase = 'lost'
+      this.browserStatus = ''
+      this.notify()
     }
     try {
+      signal?.throwIfAborted()
+      signal?.addEventListener('abort', abort, { once: true })
+      // A tab on an older release would ask for engine files the site no longer serves.
+      const releaseChecked = this.release.assertCurrent()
+      if (releaseChecked) {
+        await releaseChecked
+      }
       signal?.throwIfAborted()
       try {
         engine =
@@ -369,7 +391,6 @@ export class GreSessionStore {
           { cause: error },
         )
       }
-      signal?.addEventListener('abort', abort, { once: true })
       signal?.throwIfAborted()
       const connectedEngine = engine
       const match = await connectedEngine.createMatch(
@@ -419,12 +440,14 @@ export class GreSessionStore {
       this.notify()
       return match.matchId
     } catch (error) {
-      if (
-        error instanceof BrowserDeckRejected &&
-        generation === this.browserLaunchGeneration &&
-        !signal?.aborted
-      ) {
-        this.rejectBrowserDeck()
+      const rejected =
+        error instanceof BrowserDeckRejected
+          ? 'deck-rejected'
+          : error instanceof StaleReleaseError
+            ? 'stale-release'
+            : null
+      if (rejected && generation === this.browserLaunchGeneration && !signal?.aborted) {
+        this.rejectBrowserStart(rejected)
       } else if (generation === this.browserLaunchGeneration && !signal?.aborted) {
         await this.failBrowser(error, {
           category: 'runtime',
@@ -855,12 +878,15 @@ export class GreSessionStore {
     this.browserEngine = null
   }
 
-  /** An unplayable deck ends the attempt without a crash report; the engine stays reusable. */
-  private rejectBrowserDeck(): void {
+  /**
+   * A start refused before play (an unplayable deck, or a tab on an older release) ends the
+   * attempt without a crash report; any engine stays reusable.
+   */
+  private rejectBrowserStart(reason: 'deck-rejected' | 'stale-release'): void {
     const context = this.browserContext()
     if (context && this.markBrowserTerminal(context)) {
       trackBrowserLifecycle('failed', context, {
-        reason: 'deck-rejected',
+        reason,
         operation: 'start',
         lastStage: this.browserLastStage,
       })

@@ -3,7 +3,8 @@ import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from 'story
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { HOLD_MS } from '../board/hold-to-inspect'
 import { BoardStory } from './BoardStory'
-import { crowdedBoard, midgameBoard, type CrowdedVariant } from './fixtures'
+import { unpayableCostNotice } from '@engine/runtime/action-notice'
+import { crowdedBoard, midgameBoard, unpayableCostBoard, type CrowdedVariant } from './fixtures'
 import { denseCreaturesBoard } from './dense-creatures-fixture'
 
 type BoardStoryArgs = {
@@ -325,5 +326,28 @@ export const DenseCreatures: Story = {
     })
     lane.scrollLeft = 0
     canvas.getByRole('button', { name: 'Board options' }).focus()
+  },
+}
+
+export const RefusedPayment: Story = {
+  args: { board: unpayableCostBoard(unpayableCostNotice('Lightning Helix')) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(
+      canvas.getByText('Tap the highlighted cards for mana, then choose Lightning Helix again.'),
+    ).toHaveAttribute('role', 'status')
+    const marked = canvas.getAllByText('Tap for mana')
+    await expect(
+      marked.map((badge) => badge.closest('[data-card]')?.getAttribute('data-card')),
+    ).toEqual(['Mountain', 'Plains'])
+  },
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'After a refused automatic payment, can a new player see which cards to tap and that the spell must be chosen again?',
+      },
+    },
   },
 }

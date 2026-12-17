@@ -6,6 +6,7 @@ import {
   viewFor,
 } from '@engine/testing/prompt-test-harness'
 import { enumValueSync } from '@engine/wire/gre-proto'
+import { MulliganType } from '@engine/generated/gre'
 
 for (const [decision, option] of [
   ['keep', 'AcceptHand'],
@@ -21,7 +22,7 @@ for (const [decision, option] of [
       mulliganReq: { mulliganCount: 1, freeMulliganCount: 2 },
     })
     const view = viewFor(h.owner, 'mulligan')
-    expect(view.result).toBe('1 free mulligan available')
+    expect(view.instruction).toBe('You have taken 1 mulligan. Keep this hand or mulligan again.')
     expect(h.owner.decisionHorizon).toMatchObject({ gameStateId: 4, respId: 7 })
     expect(h.owner.bindPrompt({ ...view })).toBeNull()
     const controls = bindingFor(h.owner, 'mulligan').controls
@@ -42,20 +43,33 @@ for (const [decision, option] of [
   })
 }
 
-test('Commander opening requests show a free redraw only before it is used', () => {
+test('the opening hand says what a mulligan costs from the request counts', () => {
   const h = encodedPromptHarness()
-  for (const [count, result] of [
-    [0, '1 free mulligan available'],
-    [1, 'Mulligan count 1'],
-    [2, 'Mulligan count 2'],
+  const london = MulliganType.London
+  for (const [request, instruction, result] of [
+    [
+      { mulliganType: london },
+      'Keep this hand to start the game, or mulligan for a new one.',
+      'A mulligan draws a new hand of 7. When you keep, you put 1 card on the bottom for each mulligan.',
+    ],
+    [
+      { mulliganType: london, mulliganCount: 0, freeMulliganCount: 1 },
+      'Keep this hand to start the game, or mulligan for a new one.',
+      'A mulligan draws a new hand of 7. Your next mulligan is free.',
+    ],
+    [
+      { mulliganType: london, mulliganCount: 1, freeMulliganCount: 1 },
+      'You have taken 1 mulligan. Keep this hand or mulligan again.',
+      'A mulligan draws a new hand of 7. When you keep, you put 1 card on the bottom for each mulligan after the free one.',
+    ],
+    [
+      { mulliganCount: 2 },
+      'You have taken 2 mulligans. Keep this hand or mulligan again.',
+      'A mulligan shuffles this hand away and draws a new one.',
+    ],
   ] as const) {
-    h.owner.applyFamilyRequest({
-      type: 15,
-      msgId: count + 7,
-      gameStateId: count + 4,
-      mulliganReq: { mulliganCount: count, freeMulliganCount: 1 },
-    })
-    expect(viewFor(h.owner, 'mulligan').result).toBe(result)
+    h.owner.applyFamilyRequest({ type: 15, msgId: 7, gameStateId: 4, mulliganReq: request })
+    expect(viewFor(h.owner, 'mulligan')).toMatchObject({ instruction, result })
   }
 })
 
@@ -70,7 +84,7 @@ test('opening hand refresh retains counts and read-only controls are absent', ()
   const first = viewFor(h.owner, 'mulligan')
   h.owner.refreshPendingPrompts()
   expect(h.owner.prompt).toMatchObject({
-    result: 'Mulligan count 2',
+    mulligans: 2,
     interactionKey: first.interactionKey,
   })
   h.readOnly()

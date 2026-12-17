@@ -582,9 +582,11 @@ function SectionList({
           key={`${section.label}-${section.text}`}
           data-active={section.label === activeLabel || undefined}
         >
-          <span className={cx(styles.sectionMark, marks === 'chapter' && styles.chapterMark)}>
-            {section.label}
-          </span>
+          {section.label && (
+            <span className={cx(styles.sectionMark, marks === 'chapter' && styles.chapterMark)}>
+              {section.label}
+            </span>
+          )}
           <span>
             {section.cost && <b>{renderRulesText(section.cost)}</b>}
             {renderRulesText(section.text)}
@@ -765,9 +767,15 @@ export function parseSagaRulesText(
 export function parsePlaneswalkerRulesText(rulesText: string): RulesSection[] {
   return normalizeRulesText(rulesText)
     .split('\n')
-    .flatMap((line) => {
-      const match = line.trim().match(/^\[?([+−-]?\d+|0)\]?:\s*(.+)$/)
-      return match ? [{ label: match[1]!.replace('-', '−'), text: match[2]! }] : []
+    .flatMap((raw) => {
+      const line = raw.trim()
+      const match = line.match(/^\[?([+−-]?(?:\d+|X))\]?:\s*(.+)$/)
+      // A static or triggered line has no loyalty cost, and keeps its place among the others.
+      return match
+        ? [{ label: match[1]!.replace('-', '−'), text: match[2]! }]
+        : line
+          ? [{ label: '', text: line }]
+          : []
     })
 }
 

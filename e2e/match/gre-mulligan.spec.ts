@@ -112,7 +112,7 @@ test(`Commander free mulligan keeps seven before a later bottom choice`, async (
   await expect(startupError).toBeHidden()
   const hand = page.locator('[data-zone="hand"][data-owner="self"] [data-card]')
   await expect(opening).toBeVisible()
-  await expect(opening).toContainText('1 free mulligan available')
+  await expect(opening).toContainText('Your next mulligan is free.')
   expect(await page.evaluate(() => window.__greState()!.matchId)).toMatch(/^browser-/)
   await expect(hand).toHaveCount(7)
   await page.getByRole('button', { name: 'Board options', exact: true }).click()
@@ -123,7 +123,7 @@ test(`Commander free mulligan keeps seven before a later bottom choice`, async (
 
   await opening.getByRole('button', { name: 'Mulligan', exact: true }).click()
   await expect(opening).toBeVisible()
-  await expect(opening).toContainText('Mulligan count 1')
+  await expect(opening).toContainText('You have taken 1 mulligan.')
   await page.screenshot({ path: info.outputPath('free-redraw.png') })
   if (recordDemos) {
     await page.waitForTimeout(1000)
@@ -132,7 +132,7 @@ test(`Commander free mulligan keeps seven before a later bottom choice`, async (
 
   await opening.getByRole('button', { name: 'Mulligan', exact: true }).click()
   await expect(opening).toBeVisible()
-  await expect(opening).toContainText('Mulligan count 2')
+  await expect(opening).toContainText('You have taken 2 mulligans.')
   await expect(hand).toHaveCount(7)
   await opening.getByRole('button', { name: 'Keep hand', exact: true }).click()
   const grouping = page.locator('[data-prompt="group"]')
@@ -141,10 +141,14 @@ test(`Commander free mulligan keeps seven before a later bottom choice`, async (
   const selected = grouping.locator('[data-instance-id]').first()
   const bottomedIid = Number(await selected.getAttribute('data-instance-id'))
   expect(bottomedIid).toBeGreaterThan(0)
-  const bottom = selected.getByRole('button', { name: 'Library / Bottom' })
+  await expect(grouping.getByRole('heading')).toHaveText('Put 1 card on the bottom')
+  const submit = grouping.getByRole('button', { name: 'Put on bottom' })
+  await expect(submit).toBeDisabled()
+  const bottom = selected.getByRole('button', { name: 'Bottom of library' })
   await bottom.click()
   await expect(bottom).toHaveAttribute('aria-pressed', 'true')
-  await grouping.getByRole('button', { name: 'Submit groups' }).click()
+  await expect(grouping).toContainText('Ready: 1 card goes to the bottom of your library.')
+  await submit.click()
   await expect(grouping).toBeHidden()
   await expect
     .poll(() => page.evaluate(() => window.__greState()!.actions.length))

@@ -32,8 +32,8 @@ export function resendEmailSender(apiKey: string, from: string): EmailSender {
       body: JSON.stringify({
         from,
         to: [email.to],
-        subject: 'Your Leyline login code',
-        text: `Your login code is ${email.code}. It expires in ${email.expiresInMinutes} minutes.`,
+        subject: 'Your Forge Web sign-in code',
+        text: `Your Forge Web sign-in code is ${email.code}. It expires in ${email.expiresInMinutes} minutes.`,
       }),
     })
     await response.body?.cancel()

@@ -616,6 +616,27 @@
   line-height: 1.2;
 }
 
+/* A source the player was just asked to tap for mana. */
+.card.manaHint {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.manaHintBadge {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 2px 4px;
+  background: var(--accent);
+  color: var(--public-surface, #292725);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .phasedOut .keywordMarks { top: 24px; }
 .phasedOut:has(.pileCount) .phasedOutBadge { left: 30px; }
 
