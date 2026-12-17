@@ -16,7 +16,8 @@
 .deckTile > i { position: absolute; top: calc(clamp(80px, 10vh, 120px) - 20px); right: 14px; font-size: 24px; }
 .deckTile[aria-pressed=true] { border-color: var(--public-accent); box-shadow: 0 0 0 1px var(--public-accent); }
 .deckTile:hover { border-color: var(--public-accent); }
-.matchup { display: flex; flex-direction: column; background: var(--public-surface); padding: 20px; border-radius: 5px; }
+/* Sized to its content and kept in view while a long deck list scrolls, so Start game stays under the opponent choice. */
+.matchup { display: flex; flex-direction: column; align-self: start; position: sticky; top: 18px; background: var(--public-surface); padding: 20px; border-radius: 5px; }
 .matchup h2 { font: 400 29px/1.2 var(--public-display); margin: 0 0 16px; }
 .selectedDeck { display: flex; gap: 18px; align-items: center; margin-bottom: 18px; }
 .selectedDeck > img, .emptyCard { width: 76px; height: 106px; object-fit: cover; border-radius: 5px; flex-shrink: 0; transform: rotate(-5deg); }
