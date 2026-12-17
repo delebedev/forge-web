@@ -124,7 +124,7 @@ function SelectionContents({
         >
           {/* An optional choice answered empty declines it; say so on the button (fw #179). */}
           {view.minSelect === 0 && view.canSubmit && nothingChosen
-            ? 'Choose none'
+            ? (view.declineLabel ?? 'Choose none')
             : 'Submit selection'}
         </button>
         {view.automaticAction && (

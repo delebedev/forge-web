@@ -770,8 +770,8 @@ function terminalOutcome(page: Page, kind: 'winner' | 'loser', value: unknown) {
   return page.getByRole('dialog', { name: viewerWon ? 'Victory' : 'Defeat', exact: true })
 }
 
-// A selection's submit button; an optional one answered empty reads "Choose none".
-const SUBMIT_SELECTION = /^(?:Submit (?:selection|cost)|Choose none)$/
+// A selection's submit button; an optional one answered empty reads "Choose none" or names the skip.
+const SUBMIT_SELECTION = /^(?:Submit (?:selection|cost)|Choose none|Don't search)$/
 
 async function playLand(page: Page, card: string): Promise<void> {
   const locator = actionLocator(page, 'play_land', card).first()
@@ -908,7 +908,8 @@ async function modalChoice(page: Page, spec: ModalChoice): Promise<void> {
   await expect(prompt).toBeVisible({ timeout: 20_000 })
   const choices = prompt.locator('button[data-cto-id][data-grp-id]')
   const indices = modalIndices(spec)
-  const submit = prompt.getByRole('button', { name: 'Submit modes', exact: true })
+  // An optional mode choice with nothing chosen reads "Continue with no mode".
+  const submit = prompt.getByRole('button', { name: /^(?:Submit modes|Continue with no mode)$/ })
   const staged = await submit.isVisible()
   if (!staged && indices.length !== 1) {
     throw new Error('A single-choice prompt cannot accept multiple modes')
@@ -1262,7 +1263,7 @@ async function submitSelectN(
     await expect(prompt.getByRole('button', { pressed: true })).toHaveCount(cards.length)
   }
   const submit = prompt.getByRole('button', {
-    name: scope && cards.length === 0 ? /^Choose none$/ : SUBMIT_SELECTION,
+    name: scope && cards.length === 0 ? /^(?:Choose none|Don't search)$/ : SUBMIT_SELECTION,
   })
   await expect(submit).toBeEnabled({ timeout: 20_000 })
   await submit.click()

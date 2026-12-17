@@ -92,7 +92,7 @@ const meta = {
     case: { control: false, table: { disable: true } },
     castingVariant: {
       control: { type: 'inline-radio' },
-      options: ['single mode', 'multiple modes', 'refused mana choices'],
+      options: ['single mode', 'multiple modes', 'optional modes', 'refused mana choices'],
     },
     numericInputVariant: {
       control: { type: 'inline-radio' },
@@ -100,7 +100,7 @@ const meta = {
     },
     selectionVariant: {
       control: { type: 'inline-radio' },
-      options: ['text choices', 'card choices', 'legend rule'],
+      options: ['text choices', 'card choices', 'legend rule', 'zone search'],
     },
     onLegalAction: { table: { disable: true } },
   },
@@ -372,6 +372,40 @@ export const Selection: Story = {
       description: {
         story:
           'Can players distinguish static text choices from inspectable card choices while preserving exact identities? Switch variants, then focus or hover a card-backed option.',
+      },
+    },
+  },
+}
+
+export const ZoneSearch: Story = {
+  play: async ({ canvasElement }) => {
+    const prompt = within(canvasElement.querySelector<HTMLElement>('[data-prompt="selectN"]')!)
+    await expect(prompt.getByRole('button', { name: "Don't search" })).toBeEnabled()
+  },
+  name: 'Zone search',
+  args: { case: 'selection', selectionVariant: 'zone search' },
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: { story: 'Can a player see how to skip an optional search?' },
+    },
+  },
+}
+
+export const OptionalModes: Story = {
+  play: async ({ canvasElement }) => {
+    const prompt = within(
+      canvasElement.querySelector<HTMLElement>('[data-prompt="castingOptions"]')!,
+    )
+    await expect(prompt.getByRole('button', { name: 'Continue with no mode' })).toBeEnabled()
+  },
+  name: 'Optional modes',
+  args: { case: 'casting', castingVariant: 'optional modes' },
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story: 'Does the submit button say what happens when no mode is chosen?',
       },
     },
   },

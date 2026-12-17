@@ -169,6 +169,7 @@ test('a zone choice names each zone and its owner, and submits the chosen zone I
   dispatch.applyFamilyRequest(request(60, 0))
   const view = viewFor(dispatch, 'selectN')
   expect(promptHeading(view)).toBe('Choose zones to search')
+  expect(view.declineLabel).toBe("Don't search")
   expect(
     view.selectNCandidates.map(({ instanceId, name, staticChoice }) => ({
       instanceId,

@@ -334,3 +334,32 @@ test('the submit button reads Choose none only for an allowed empty answer (#179
   expect(submitLabel(1, true)).toContain('>Submit selection</button>')
   expect(submitLabel(1, true)).not.toContain('Choose none')
 })
+
+test("an optional zone search declines with Don't search (#179)", () => {
+  const html = renderToStaticMarkup(
+    <SelectionPrompt
+      cards={[]}
+      view={{
+        interactionKey: 81,
+        kind: 'selectN',
+        message: 'Choose zones to search',
+        canSubmit: true,
+        minSelect: 0,
+        declineLabel: "Don't search",
+        selectNCandidates: [
+          {
+            interactionKey: 81,
+            instanceId: 1,
+            grpId: 0,
+            zoneType: 0,
+            name: 'Library',
+            staticChoice: true,
+            selected: false,
+          },
+        ],
+      }}
+      controls={controls}
+    />,
+  )
+  expect(html).toContain('>Don&#x27;t search</button>')
+})

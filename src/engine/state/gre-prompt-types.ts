@@ -72,6 +72,8 @@ export type SelectionPromptView = PromptPresentation & {
   kind: 'selectN'
   selectNCandidates: SelectNCandidate[]
   minSelect?: number
+  /** The submit label when an allowed empty answer declines, for example skipping an optional search. */
+  declineLabel?: string
   maxSelect?: number
   canCancel?: boolean
   /** Label of an action that answers by letting the game decide, sent through `automatic`. */

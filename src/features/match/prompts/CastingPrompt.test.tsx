@@ -217,6 +217,45 @@ test('repeatable casting modes render counts, bounded controls, submit, and canc
   expect(html).toContain('>Cancel</button>')
 })
 
+test('an optional mode choice with nothing chosen says it continues with no mode (#180)', () => {
+  const view = (selected: boolean): CastingPromptView => ({
+    interactionKey: 15,
+    kind: 'castingOptions',
+    message: 'Choose modes for Season of Weaving',
+    castingOptions: [
+      {
+        interactionKey: 1,
+        ctoId: 4,
+        optionType: 10,
+        grpId: 42,
+        abilityGrpId: 43,
+        minSelect: 0,
+        maxSelect: 5,
+        selectionPayable: true,
+        label: 'Choose modes',
+        manaColors: [],
+        selectedManaColor: null,
+        modalOptions: [
+          {
+            index: 0,
+            grpId: 44,
+            label: 'Draw a card.',
+            additionalCost: null,
+            available: true,
+            selectable: true,
+            selected,
+          },
+        ],
+        selectNOptions: [],
+      },
+    ],
+  })
+  const label = (selected: boolean) =>
+    renderToStaticMarkup(<CastingPrompt view={view(selected)} controls={controls} />)
+  expect(label(false)).toContain('>Continue with no mode</button>')
+  expect(label(true)).toContain('>Submit modes</button>')
+})
+
 test('optional vote offers abstention and no cancel control', () => {
   const { owner } = promptHarness()
   owner.applyFamilyRequest({

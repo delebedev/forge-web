@@ -110,6 +110,8 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
         canSubmit: valid(),
         canCancel,
         ...(triggerOrder && { automaticAction: 'Let the game order them' }),
+        ...(zones &&
+          outerPrompt === SELECT_ZONES_TO_SEARCH_PROMPT && { declineLabel: "Don't search" }),
         selectNCandidates: domain.map(({ id, weight }) => {
           const parameter = parameters[id - 1]
           const label =

@@ -322,7 +322,8 @@ export function replacementBoard(): BoardSnapshot {
   }
 }
 
-export type CastingVariant = 'single mode' | 'multiple modes' | 'refused mana choices'
+export type CastingVariant =
+  'single mode' | 'multiple modes' | 'optional modes' | 'refused mana choices'
 
 export function castingBoard(variant: CastingVariant): BoardSnapshot {
   const { board, card } = createFixture(3000)
@@ -360,6 +361,53 @@ export function castingBoard(variant: CastingVariant): BoardSnapshot {
       }),
       prompt: { ...castingOptionsView, instruction: castingInstruction(castingOptionsView) },
       actionNotice: UNPAYABLE_MANA_CHOICE_NOTICE,
+    }
+  }
+  if (variant === 'optional modes') {
+    const spell = card('Season of Weaving', { grpId: 92001, mana: '{4}{U}{U}', type: 'Sorcery' })
+    const mode = (index: number, label: string) => ({
+      index,
+      grpId: 92010 + index,
+      label,
+      additionalCost: null,
+      available: true,
+      selectable: true,
+      selected: false,
+      selectedCount: 0,
+    })
+    const castingOptionsView: Extract<PromptView, { kind: 'castingOptions' }> = {
+      interactionKey: 1,
+      kind: 'castingOptions',
+      message: 'Choose modes for Season of Weaving',
+      castingOptions: [
+        {
+          interactionKey: 1,
+          ctoId: 2,
+          optionType: 10,
+          grpId: 92001,
+          abilityGrpId: 92002,
+          minSelect: 0,
+          maxSelect: 5,
+          repeatsAllowed: true,
+          selectionPayable: true,
+          label: 'Choose up to five {P} worth of modes',
+          manaColors: [],
+          selectedManaColor: null,
+          modalOptions: [
+            mode(0, '{P} — Draw a card.'),
+            mode(
+              1,
+              '{P}{P} — Choose an artifact or creature you control. Create a token that is a copy of it.',
+            ),
+            mode(2, "{P}{P}{P} — Return each nonland, nontoken permanent to its owner's hand."),
+          ],
+          selectNOptions: [],
+        },
+      ],
+    }
+    return {
+      ...board({ stack: [spell] }),
+      prompt: { ...castingOptionsView, instruction: castingInstruction(castingOptionsView) },
     }
   }
   if (variant === 'multiple modes') {
@@ -484,7 +532,7 @@ export function castingBoard(variant: CastingVariant): BoardSnapshot {
   return { ...board({ stack: [spell] }), prompt }
 }
 
-export type SelectionVariant = 'text choices' | 'card choices' | 'legend rule'
+export type SelectionVariant = 'text choices' | 'card choices' | 'legend rule' | 'zone search'
 
 export function selectionBoard(variant: SelectionVariant): BoardSnapshot {
   const { board, card } = createFixture(4000)
@@ -495,6 +543,31 @@ export function selectionBoard(variant: SelectionVariant): BoardSnapshot {
   ]
   if (variant === 'legend rule') {
     return legendRuleSelectionBoard(board, card)
+  }
+  if (variant === 'zone search') {
+    const zone = (instanceId: number, name: string) => ({
+      interactionKey: 1,
+      instanceId,
+      grpId: 0,
+      name,
+      zoneType: 0,
+      selected: false,
+      staticChoice: true,
+    })
+    const view: Extract<PromptView, { kind: 'selectN' }> = {
+      interactionKey: 1,
+      kind: 'selectN',
+      message: 'Choose zones to search',
+      selectNCandidates: [zone(32, 'Library'), zone(33, 'Graveyard')],
+      minSelect: 0,
+      maxSelect: 2,
+      canSubmit: true,
+      declineLabel: "Don't search",
+    }
+    return {
+      ...board({ stack: [card("Ral's Dispersal", { mana: '{3}{U}{U}', type: 'Instant' })] }),
+      prompt: { ...view, instruction: selectionInstruction(view) },
+    }
   }
   const selectNView: Extract<PromptView, { kind: 'selectN' }> = {
     interactionKey: 1,

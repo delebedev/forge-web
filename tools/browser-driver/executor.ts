@@ -536,7 +536,7 @@ async function executePrompt(
       )
       const submit = page
         .locator('[data-prompt]')
-        .getByRole('button', { name: 'Submit modes', exact: true })
+        .getByRole('button', { name: /^(?:Submit modes|Continue with no mode)$/ })
       if (await submit.isVisible().catch(() => false)) {
         await click(page, expected, submit, 'button:Submit modes', proposal.intent, actions)
       }

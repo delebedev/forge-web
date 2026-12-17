@@ -239,7 +239,11 @@ function castingFooter(view: CastingPromptView, controls: CastingControls | null
         return (
           <div key={option.ctoId}>
             {submit(
-              view.isVote ? 'Abstain' : 'Submit modes',
+              view.isVote
+                ? 'Abstain'
+                : count === 0 && option.minSelect === 0
+                  ? 'Continue with no mode'
+                  : 'Submit modes',
               () => void controls?.submitModalOptions(option),
               count < option.minSelect || !option.selectionPayable,
             )}
