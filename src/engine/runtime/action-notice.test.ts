@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import {
+  STALE_ACTION_NOTICE,
+  StaleActionError,
   UNPAYABLE_MANA_CHOICE_NOTICE,
   actionNoticeFor,
   chooseAgainNotice,
@@ -303,4 +305,23 @@ test('a mana ability offered only from the hand asks for mana without marking an
   deliver(rejection(UNPAYABLE_COST), availableActions(3, 3, fromHand))
   expect(store.snapshot().actionNotice).toBe(otherManaNotice('it'))
   expect(store.snapshot().manaSourceHints).toEqual([])
+})
+
+test('a play the engine stopped offering explains itself instead of failing silently', async () => {
+  const { store, source, deliver } = await harness()
+  const cast = store.legalActions.find((action) => action.actionType === ACTION_CAST)!
+  deliver(
+    availableActions(
+      2,
+      2,
+      offered.filter((action) => action !== offered[0]),
+    ),
+  )
+  const refused = await store.performLegalAction(cast).catch((error: unknown) => error)
+  expect(refused).toBeInstanceOf(StaleActionError)
+  expect(source.sent.length).toBe(0)
+  expect(store.snapshot().actionNotice).toBe(STALE_ACTION_NOTICE)
+  expect(store.snapshot().errorCount).toBe(0)
+  await store.passPriority()
+  expect(store.snapshot().actionNotice).toBeNull()
 })

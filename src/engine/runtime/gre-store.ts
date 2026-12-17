@@ -50,7 +50,12 @@ import { buildBoardProjection, type BoardProjection } from '@engine/state/gre-pr
 import { dungeonCardIds } from '@engine/state/dungeon-view'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { GameLog } from '@engine/state/game-log'
-import { type ActionNotice, ActionNotices, actionNoticeFor } from './action-notice'
+import {
+  type ActionNotice,
+  ActionNotices,
+  StaleActionError,
+  actionNoticeFor,
+} from './action-notice'
 import { GreDiagnostics } from './gre-diagnostics'
 import { GameAnalytics } from './gre-game-analytics'
 import { boardWeight, type BoardWeight } from '@engine/state/board-weight'
@@ -835,7 +840,10 @@ export class GreStore {
     const selected = actions.length === 1 && selectManaAction(actions[0]!, view.manaColor)
     if (!selected) {
       this.log(`No action for ${view.label}`)
-      throw new Error(`Action is no longer legal: ${view.label}`)
+      const stale = new StaleActionError(view.label)
+      this.showActionNotice({ text: stale.notice }) // The offer can change while a card is dragged.
+      this.publish()
+      throw stale
     }
     await this.sendPerformAction(selected, view.label, this.sourceGeneration)
   }

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from 'storybook/test'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import { STALE_ACTION_NOTICE } from '@engine/runtime/action-notice'
 import { HOLD_MS } from '../board/hold-to-inspect'
 import { BoardStory } from './BoardStory'
 import { unpayableCostNotice } from '@engine/runtime/action-notice'
@@ -170,6 +171,25 @@ export const Midgame: Story = {
       description: {
         story:
           'Can seats, hand, priority, stack, and an ordinary battlefield be read at a glance? Open a public zone and confirm that closing it returns focus.',
+      },
+    },
+  },
+}
+
+export const RefusedDrop: Story = {
+  args: { board: { ...midgameBoard(), actionNotice: STALE_ACTION_NOTICE } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(STALE_ACTION_NOTICE)).toHaveAttribute(
+      'role',
+      'status',
+    )
+  },
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'A card dropped after the engine stopped offering its play: does the player learn why nothing happened?',
       },
     },
   },

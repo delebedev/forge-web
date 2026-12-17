@@ -11,6 +11,8 @@ import {
 import { greSession } from '@engine/runtime/gre-session'
 import { launchFailure, type LaunchError } from './launch-failure'
 import { greStore } from '@engine/runtime/gre-store'
+import { StaleActionError } from '@engine/runtime/action-notice'
+import type { LegalAction } from '@engine/state/gre-view-types'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
 import type { GreStartConfig } from '@engine/runtime/start'
 import { useCardInspection } from './board/use-card-inspection'
@@ -24,6 +26,15 @@ import { usePrioritySnapshot } from './priority-runtime'
 import { libraryViewerIdentityChanged, zoneLibraryTop, type ZoneViewerSource } from './board/types'
 import styles from './GrePlay.module.css'
 import { BrowserStoppedPanel } from './BrowserStoppedPanel'
+
+/** A play the engine stopped offering is already explained on the board. */
+function playLegalAction(action: LegalAction): void {
+  greStore.performLegalAction(action).catch((error: unknown) => {
+    if (!(error instanceof StaleActionError)) {
+      throw error
+    }
+  })
+}
 
 function isAbortError(error: unknown): boolean {
   return (
@@ -316,9 +327,7 @@ export function GrePlay({
     board.prompt,
     board.gameOver,
     promptBinding,
-    (action) => {
-      void greStore.performLegalAction(action)
-    },
+    playLegalAction,
   )
 
   useEffect(() => {
@@ -569,7 +578,7 @@ export function GrePlay({
             onPassPriority={() => void greStore.passPriority()}
             onResolveAll={() => void priority.resolveAll()}
             onEndTurn={() => void priority.passToEndOfTurn()}
-            onLegalAction={(actionView) => void greStore.performLegalAction(actionView)}
+            onLegalAction={playLegalAction}
             promptBinding={promptBinding}
             hoveredCard={visibleHoveredCard}
             onHover={setHoveredCard}

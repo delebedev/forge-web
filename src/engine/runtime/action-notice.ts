@@ -134,3 +134,14 @@ export class ActionNotices {
     }
   }
 }
+
+/** The player chose an action from a window the engine has since replaced. */
+export const STALE_ACTION_NOTICE = 'That play is no longer available.'
+
+/** The engine no longer offers the action the player chose; the board already says so. */
+export class StaleActionError extends Error {
+  readonly notice = STALE_ACTION_NOTICE
+  constructor(label: string) {
+    super(`Action is no longer legal: ${label}`)
+  }
+}
