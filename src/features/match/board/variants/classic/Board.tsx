@@ -213,8 +213,6 @@ export function Board({
     ...actionCardIds(board.legalActions),
     // A stack arrow must land on the one card it targets.
     ...board.targetArrows.flatMap((arrow) => [Number(arrow.from), Number(arrow.to)]),
-    // A source the player is told to tap shows its own hint.
-    ...(board.manaSourceHints ?? []),
   ])
   const manaOffers = manaOffersOf(board.legalActions)
   const self = lanesOf(board.battlefield.filter((card) => !attachedIds.has(card.instanceId)))

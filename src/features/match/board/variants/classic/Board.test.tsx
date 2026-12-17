@@ -537,9 +537,13 @@ test('identical tokens share a pile, and every card the viewer can act on stands
     { id: 'shock', kind: 'targetSpec' as const, from: '1', to: String(soldiers[1]!.instanceId) },
   ]
   expect(tiles(board({ battlefield: soldiers, targetArrows }))).toEqual([2, 1])
-  expect(
-    tiles({ ...board({ battlefield: soldiers }), manaSourceHints: [soldiers[2]!.instanceId] }),
-  ).toEqual([2, 1])
+  // Sources the player is told to tap still pile; the top card carries the hint for the pile.
+  const hinted = {
+    ...board({ battlefield: soldiers, legalActions: mana }),
+    manaSourceHints: soldiers.map((soldier) => soldier.instanceId),
+  }
+  expect(tiles(hinted)).toEqual([3])
+  expect(renderBoard(hinted)).toContain('aria-description="Tap for mana. 3 identical cards"')
   const attackers = {
     interactionKey: 1,
     kind: 'attackers',
