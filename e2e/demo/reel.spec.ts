@@ -113,9 +113,9 @@ const scenes: SceneDef[] = [
         grouping
           .locator('[data-instance-id]')
           .first()
-          .getByRole('button', { name: 'Library / Bottom' }),
+          .getByRole('button', { name: 'Bottom of library' }),
       )
-      await press(scene, grouping.getByRole('button', { name: 'Submit groups' }))
+      await press(scene, grouping.getByRole('button', { name: 'Put on bottom' }))
       await showsResult(scene, 'Keeping six cards', () =>
         expect(page.locator('[data-zone="hand"][data-owner="self"] [data-card]')).toHaveCount(6, {
           timeout: RESULT_TIMEOUT,

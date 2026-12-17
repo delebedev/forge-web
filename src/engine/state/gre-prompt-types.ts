@@ -25,7 +25,13 @@ export type PromptPresentation = {
   waiting?: boolean
 }
 
-export type MulliganPromptView = PromptPresentation & { kind: 'mulligan'; result: string }
+export type MulliganPromptView = PromptPresentation & {
+  kind: 'mulligan'
+  /** What taking a mulligan costs, in one plain line. */
+  result: string
+  /** Mulligans already taken this game, when any. */
+  mulligans?: number
+}
 
 export type GameOverPromptView = PromptPresentation & { kind: 'gameOver'; result?: string }
 
@@ -110,6 +116,8 @@ export type GroupPromptView = PromptPresentation & {
   groupSpecs: GroupSpecCandidate[]
   /** The groups are piles with no destination zone, such as Fact or Fiction's. */
   piles?: true
+  /** After a London mulligan: the index of the library-bottom group; the other group is the hand kept. */
+  mulliganBottom?: number
 }
 
 export type OrderPromptView = PromptPresentation & {

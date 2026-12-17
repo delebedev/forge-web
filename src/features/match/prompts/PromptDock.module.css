@@ -174,10 +174,14 @@ strong > .choiceIdentity, span > .choiceIdentity { margin: 0 0 0 8px; font-weigh
   animation: tray-in 240ms cubic-bezier(.16, 1, .3, 1);
 }
 .promptPanel[data-prompt='mulligan'] .promptHead h2 { font: 500 26px/1.15 var(--public-body); letter-spacing: -.035em; }
-.promptPanel[data-prompt='mulligan'] .promptBody { color: var(--muted); font-size: 14px; }
+/* Keep is the way forward; the mulligan stays a quieter choice with its cost written under it. */
+.promptPanel[data-prompt='mulligan'] .promptBody { order: 1; color: var(--muted); font-size: 12.5px; line-height: 1.5; text-wrap: pretty; }
 .promptPanel[data-prompt='mulligan'] .promptBody:empty { display: none; }
 .promptPanel[data-prompt='mulligan'] .promptFooter { gap: 10px; }
 .promptPanel[data-prompt='mulligan'] .promptFooter .target { flex: 1; min-height: 48px; font-size: 14px; text-align: center; }
+.promptPanel[data-prompt='mulligan'] .promptFooter .done { flex: 2; font-size: 15px; }
+.promptPanel[data-prompt='mulligan'] .promptFooter .target:not(.done) { border-color: var(--public-line); background: none; color: var(--muted); }
+.promptPanel[data-prompt='mulligan'] .promptFooter .target:not(.done):hover:not(:disabled) { border-color: var(--public-muted); color: var(--ink); }
 
 @keyframes decision-in { from { opacity: .3; translate: 8px 0; } to { opacity: 1; translate: 0 0; } }
 @keyframes tray-in { from { opacity: 0; translate: 0 14px; scale: .985; } to { opacity: 1; translate: 0 0; scale: 1; } }

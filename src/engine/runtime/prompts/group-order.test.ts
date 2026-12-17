@@ -1,8 +1,15 @@
-import { viewFor } from '@engine/testing/prompt-test-harness'
+import { bindingFor, viewFor } from '@engine/testing/prompt-test-harness'
 import { promptHarness as harness } from '../../testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { type GreDispatch } from '../gre-dispatch'
-import { GroupType, type GREToClientMessage, type GroupSpecification } from '@engine/generated/gre'
+import {
+  GroupingContext,
+  GroupType,
+  SubZoneType,
+  ZoneType,
+  type GREToClientMessage,
+  type GroupSpecification,
+} from '@engine/generated/gre'
 import { promptHeading, promptInstruction } from '@engine/state/gre-prompt-view'
 import type { CardMeta } from '@engine/state/gre-view-types'
 
@@ -122,6 +129,51 @@ test('a pile split names two piles instead of arranging cards into destinations'
     'Face-down pile',
     'Face-up pile',
   ])
+})
+
+test('the London mulligan keep names how many cards go to the bottom and what is still missing', async () => {
+  const { owner } = harness()
+  owner.applyFamilyRequest({
+    type: 11,
+    msgId: 10,
+    gameStateId: 34,
+    groupReq: {
+      instanceIds: [101, 102, 103],
+      groupType: GroupType.Ordered,
+      context: GroupingContext.LondonMulligan,
+      groupSpecs: [
+        { zoneType: ZoneType.Hand, subZoneType: SubZoneType.Top, lowerBound: 1, upperBound: 1 },
+        {
+          zoneType: ZoneType.Library,
+          subZoneType: SubZoneType.Bottom,
+          lowerBound: 2,
+          upperBound: 2,
+        },
+      ],
+    },
+  })
+  const opening = viewFor(owner, 'group')
+  expect(promptHeading(opening)).toBe('Put 2 cards on the bottom')
+  expect(opening.groupSpecs.map((spec) => spec.label)).toEqual(['Keep', 'Bottom of library'])
+  expect(promptInstruction(opening)).toBe(
+    'Choose 2 cards from your hand to put on the bottom of your library. You keep the rest.',
+  )
+  const move = (id: number, index: number) => bindingFor(owner, 'group').controls.move(id, index)
+  move(101, 1)
+  expect(promptInstruction(viewFor(owner, 'group'))).toBe(
+    'Choose 1 more from your hand to put on the bottom of your library. You keep the rest.',
+  )
+  expect(viewFor(owner, 'group').canSubmit).toBe(false)
+  expect(await bindingFor(owner, 'group').controls.submit()).toBe(false)
+  move(102, 1)
+  move(103, 1)
+  expect(promptInstruction(viewFor(owner, 'group'))).toBe(
+    'Too many chosen: move 1 card back to Keep.',
+  )
+  move(103, 0)
+  const ready = viewFor(owner, 'group')
+  expect(ready.canSubmit).toBe(true)
+  expect(promptInstruction(ready)).toBe('Ready: 2 cards go to the bottom of your library.')
 })
 
 test('a group with destination zones keeps its zone labels and arrange heading', () => {

@@ -630,7 +630,7 @@ async function executePrompt(
           }
         }
       }
-      return promptButton(page, proposal, expected, 'Submit groups', actions)
+      return promptButton(page, proposal, expected, /^(Submit groups|Put on bottom)$/, actions)
     case 'auto_tap':
     case 'choose_starting_player':
     case 'perform':

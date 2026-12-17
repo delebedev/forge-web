@@ -1521,7 +1521,7 @@ async function satisfyVisibleIncidentalPrompt(
   ) {
     return dispatch(gameOrder).catch(() => false)
   }
-  const submitGroups = page.getByRole('button', { name: 'Submit groups' })
+  const submitGroups = page.getByRole('button', { name: /^(Submit groups|Put on bottom)$/ })
   if (
     !awaitedPrompts.has('GroupReq') &&
     (await submitGroups.isEnabled({ timeout: 100 }).catch(() => false))

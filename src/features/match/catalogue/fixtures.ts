@@ -1,5 +1,5 @@
 import { optionalActionInstruction } from '@engine/runtime/prompts/optional-action'
-import { mulliganInstruction } from '@engine/runtime/prompts/mulligan'
+import { mulliganCost, mulliganInstruction } from '@engine/runtime/prompts/mulligan'
 import { attackersInstruction } from '@engine/runtime/prompts/attackers'
 import { numericInstruction } from '@engine/runtime/prompts/numeric'
 import { selectionInstruction } from '@engine/runtime/prompts/selection'
@@ -10,7 +10,7 @@ import { targetingInstruction } from '@engine/runtime/prompts/targeting'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { buildBoardProjection } from '@engine/state/gre-projection'
-import { CastingTimeOptionType, ManaColor } from '@engine/generated/gre'
+import { CastingTimeOptionType, ManaColor, MulliganType } from '@engine/generated/gre'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 import type { CardMeta, CastingOptionCandidate } from '@engine/state/gre-view-types'
 import {
@@ -685,7 +685,7 @@ export function openingHandBoard(): BoardSnapshot {
   ]
   const mulliganView: Extract<PromptView, { kind: 'mulligan' }> = {
     kind: 'mulligan',
-    result: 'Keep or mulligan',
+    result: mulliganCost({ mulliganType: MulliganType.London }),
     message: 'Your opening hand',
     interactionKey: 1,
     waiting: false,

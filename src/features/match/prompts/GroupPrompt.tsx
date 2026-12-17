@@ -82,7 +82,7 @@ export function GroupPrompt({
           onClick={() => void controls?.submit()}
           disabled={!controls || !view.canSubmit || view.waiting}
         >
-          Submit groups
+          {view.mulliganBottom == null ? 'Submit groups' : 'Put on bottom'}
         </button>
       </div>
     </>
