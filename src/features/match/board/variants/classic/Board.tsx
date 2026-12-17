@@ -339,6 +339,7 @@ export function Board({
         variant={own ? 'board' : 'opponent'}
         compact={embedded}
         actionChrome={inputEnabled}
+        manaHint={own && board.manaSourceHints?.includes(card.instanceId)}
         motion={motionFor(card.instanceId)}
         {...state}
         onHover={onHover}

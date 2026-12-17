@@ -1071,3 +1071,30 @@ export function motionBoards(): BoardSnapshot[] {
   }
   return [base, cast, resolved]
 }
+
+/**
+ * The engine refused to pay for a spell automatically and offered the same window again, with
+ * mana abilities on the two untapped lands.
+ */
+export function unpayableCostBoard(notice: string): BoardSnapshot {
+  const { action, board, card, land } = createFixture(4000)
+  const helix = card('Lightning Helix', { mana: '{R}{W}', type: 'Instant', playable: true })
+  const mountain = land('Mountain')
+  const plains = land('Plains')
+  const tapped = land('Mountain', { tapped: true })
+  const bears = card('Grizzly Bears', { pt: '2/2', type: 'Creature — Bear' })
+  return {
+    ...board({
+      hand: [helix, card('Shock', { mana: '{R}', type: 'Instant', playable: true })],
+      battlefield: [mountain, plains, tapped, bears],
+      opponentBattlefield: [card('Serra Angel', { pt: '4/4', owner: 'opponent' })],
+      legalActions: [
+        action('Cast Lightning Helix', { card: helix }),
+        action('Use Mountain', { card: mountain, actionType: ActionType.ActivateMana }),
+        action('Use Plains', { card: plains, actionType: ActionType.ActivateMana }),
+      ],
+    }),
+    actionNotice: notice,
+    manaSourceHints: [mountain.instanceId, plains.instanceId],
+  }
+}

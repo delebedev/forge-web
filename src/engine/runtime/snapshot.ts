@@ -42,6 +42,8 @@ export type BoardSnapshot = Omit<BoardProjection, 'players' | OptionalBoardField
     gameLog?: GameLogEntry[]
     /** Why the player's last action did not happen, when the engine says so. */
     actionNotice?: string | null
+    /** Objects to mark as mana sources while `actionNotice` asks the player to tap them. */
+    manaSourceHints?: number[]
     connected: boolean
     status: string
     connectionClose: GreConnectionClose | null

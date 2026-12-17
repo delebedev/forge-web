@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { UNPAYABLE_COST_NOTICE } from '@engine/runtime/action-notice'
+import { noManaNotice } from '@engine/runtime/action-notice'
 import { ActionButton } from './ActionButton'
+
+const UNPAYABLE_COST_NOTICE = noManaNotice('Shock')
 
 const dock = (notice?: string | null) =>
   renderToStaticMarkup(

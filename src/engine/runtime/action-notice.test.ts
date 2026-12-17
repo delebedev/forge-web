@@ -1,10 +1,13 @@
 import { expect, test } from 'bun:test'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import {
-  UNPAYABLE_COST_NOTICE,
   UNPAYABLE_MANA_CHOICE_NOTICE,
   actionNoticeFor,
+  chooseAgainNotice,
+  noManaNotice,
+  unpayableCostNotice,
 } from './action-notice'
+import type { CardMeta } from '@engine/state/gre-view-types'
 import { availableActions, fullGameState } from '../testing/gre-test-frames'
 import type {
   Action,
@@ -64,6 +67,8 @@ function turn(gameStateId: number, turnNumber: number) {
   }
 }
 
+const TAP_NOTICE = unpayableCostNotice('it')
+
 const offered: Action[] = [
   { actionType: ACTION_CAST, instanceId: 100, grpId: 900 },
   { actionType: ACTION_MANA, instanceId: 200, abilityGrpId: 1001 },
@@ -86,14 +91,30 @@ async function harness() {
 }
 
 test('only an unpaid cost of a chosen action explains a rejection to the player', () => {
-  expect(actionNoticeFor(rejection(UNPAYABLE_COST))).toBe(UNPAYABLE_COST_NOTICE)
+  expect(actionNoticeFor(rejection(UNPAYABLE_COST), offered)).toEqual({
+    text: TAP_NOTICE,
+    tapFor: 'it',
+  })
   expect(actionNoticeFor(rejection(UNPAYABLE_COST, SELECT_TARGETS_RESP))).toBeNull()
   expect(actionNoticeFor(rejection(REQ_RESP_MISMATCH))).toBeNull()
   expect(actionNoticeFor({ type: ILLEGAL_REQUEST })).toBeNull()
 })
 
+test('the notice names the refused card and asks for taps only when a source is offered', () => {
+  const refused = rejection(UNPAYABLE_COST)
+  refused.illegalRequestMessage!.invalidMessage!.performActionResp = { actions: [offered[0]!] }
+  const names = new Map([[900, { name: 'Shock' }]])
+  expect(actionNoticeFor(refused, offered, names)?.text).toBe(
+    'Tap the highlighted cards for mana, then choose Shock again.',
+  )
+  const withoutMana = offered.filter((action) => action.actionType !== ACTION_MANA)
+  expect(actionNoticeFor(refused, withoutMana, names)).toEqual({
+    text: "You can't pay for Shock right now.",
+  })
+})
+
 test('refused mana choices ask for another answer', () => {
-  expect(actionNoticeFor(rejection(UNPAYABLE_COST, CASTING_TIME_OPTIONS_RESP))).toBe(
+  expect(actionNoticeFor(rejection(UNPAYABLE_COST, CASTING_TIME_OPTIONS_RESP))?.text).toBe(
     UNPAYABLE_MANA_CHOICE_NOTICE,
   )
   expect(actionNoticeFor(rejection(REQ_RESP_MISMATCH, CASTING_TIME_OPTIONS_RESP))).toBeNull()
@@ -147,11 +168,21 @@ test('a rolled-back cast publishes the notice and keeps it over the same offer',
     published = store.snapshot().actionNotice
   })
   deliver(rejection(UNPAYABLE_COST), availableActions(2, 2, offered))
-  expect(published).toBe(UNPAYABLE_COST_NOTICE)
-  expect(store.snapshot().actionNotice).toBe(UNPAYABLE_COST_NOTICE)
+  expect(published).toBe(TAP_NOTICE)
+  expect(store.snapshot().actionNotice).toBe(TAP_NOTICE)
+  expect(store.snapshot().manaSourceHints).toEqual([200])
   expect(store.snapshot().errorCount).toBe(0)
   expect(store.rejectionCount).toBe(1)
   unsubscribe()
+})
+
+test('a refusal with no mana source offered says so and marks nothing', async () => {
+  const { store, deliver } = await harness()
+  const withoutMana = offered.filter((action) => action.actionType !== ACTION_MANA)
+  deliver(availableActions(2, 2, withoutMana))
+  deliver(rejection(UNPAYABLE_COST), availableActions(3, 3, withoutMana))
+  expect(store.snapshot().actionNotice).toBe(noManaNotice('it'))
+  expect(store.snapshot().manaSourceHints).toEqual([])
 })
 
 test('an ordinary offer or other rejection shows no notice', async () => {
@@ -159,6 +190,7 @@ test('an ordinary offer or other rejection shows no notice', async () => {
   expect(store.snapshot().actionNotice).toBeNull()
   deliver(rejection(REQ_RESP_MISMATCH), availableActions(2, 2, offered))
   expect(store.snapshot().actionNotice).toBeNull()
+  expect(store.snapshot().manaSourceHints).toEqual([])
   expect(store.snapshot().errorCount).toBe(1)
   expect(store.rejectionCount).toBe(1)
 })
@@ -177,7 +209,7 @@ test('tapping a mana source keeps the notice', async () => {
   const mana = store.legalActions.find((action) => action.actionType === ACTION_MANA)!
   await store.performLegalAction(mana)
   expect(source.sent.length).toBe(1)
-  expect(store.snapshot().actionNotice).toBe(UNPAYABLE_COST_NOTICE)
+  expect(store.snapshot().actionNotice).toBe(TAP_NOTICE)
 })
 
 test('a sent prompt response clears the notice', async () => {
@@ -198,4 +230,36 @@ test('a new turn retires the notice', async () => {
   deliver(rejection(UNPAYABLE_COST), availableActions(2, 2, offered))
   deliver(turn(3, 4))
   expect(store.snapshot().actionNotice).toBeNull()
+})
+
+test('tapped sources lose their mark and choosing the spell again clears the notice', async () => {
+  const { store, source, deliver } = await harness()
+  deliver(rejection(UNPAYABLE_COST), availableActions(2, 2, offered))
+  const mana = store.legalActions.find((action) => action.actionType === ACTION_MANA)!
+  await store.performLegalAction(mana)
+  const withoutMana = offered.filter((action) => action.actionType !== ACTION_MANA)
+  deliver(availableActions(3, 3, withoutMana))
+  expect(store.snapshot().actionNotice).toBe(chooseAgainNotice('it'))
+  expect(store.snapshot().manaSourceHints).toEqual([])
+  const cast = store.legalActions.find((action) => action.actionType === ACTION_CAST)!
+  await store.performLegalAction(cast)
+  expect(source.sent.length).toBe(2)
+  expect(store.snapshot().actionNotice).toBeNull()
+})
+
+test('a cast refused for payment names the card and marks the offered sources', async () => {
+  const { store, source, deliver } = await harness()
+  ;(store as unknown as { cardMeta: Map<number, CardMeta> }).cardMeta.set(900, {
+    name: 'Shock',
+  } as CardMeta)
+  const cast = store.legalActions.find((action) => action.actionType === ACTION_CAST)!
+  await store.performLegalAction(cast)
+  expect(source.sent.length).toBe(1)
+  expect(store.legalActions).toEqual([])
+  const refused = rejection(UNPAYABLE_COST)
+  refused.illegalRequestMessage!.invalidMessage!.performActionResp = { actions: [offered[0]!] }
+  deliver(refused, availableActions(2, 2, offered))
+  expect(store.snapshot().actionNotice).toBe(unpayableCostNotice('Shock'))
+  expect(store.snapshot().manaSourceHints).toEqual([200])
+  expect(store.legalActions.map((action) => action.actionType)).toContain(ACTION_CAST)
 })
