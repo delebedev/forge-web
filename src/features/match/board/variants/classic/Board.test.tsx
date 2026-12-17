@@ -537,6 +537,9 @@ test('identical tokens share a pile, and every card the viewer can act on stands
     { id: 'shock', kind: 'targetSpec' as const, from: '1', to: String(soldiers[1]!.instanceId) },
   ]
   expect(tiles(board({ battlefield: soldiers, targetArrows }))).toEqual([2, 1])
+  expect(
+    tiles({ ...board({ battlefield: soldiers }), manaSourceHints: [soldiers[2]!.instanceId] }),
+  ).toEqual([2, 1])
   const attackers = {
     interactionKey: 1,
     kind: 'attackers',
