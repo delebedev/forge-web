@@ -164,6 +164,12 @@ export class GreSessionStore {
   private pageExits = { matchId: '', hidden: 0, pagehide: false }
   private browserRecovery: TranscriptBundle | null = null
   private browserRecoveryController: AbortController | null = null
+  /** The running recovery's budget, which the time its engine spends compiling does not use. */
+  private browserRecoveryClock: {
+    deadlineAt: number
+    compileFrom: number | null
+    arm: () => void
+  } | null = null
   private browserRecoveryAttempted = false
   private browserRecovered = false
   private readonly browserEngineFactory: BrowserEngineFactory
@@ -438,6 +444,17 @@ export class GreSessionStore {
   }
 
   private onBrowserEvent = (event: BrowserEngineEvent): void => {
+    const recovery = this.browserRecoveryClock
+    if (recovery && (event.event === 'module-verified' || event.event === 'module-compiling')) {
+      // A slow compile (up to ENGINE_RUNTIME.moduleCompileLimitMs) pushes the recovery's
+      // deadline back by the time it took, so recovery keeps its budget for the rest.
+      const now = performance.now()
+      if (recovery.compileFrom != null) {
+        recovery.deadlineAt += now - recovery.compileFrom
+        recovery.arm()
+      }
+      recovery.compileFrom = now
+    }
     if (event.event === 'error') {
       void this.failBrowser(event.data)
       return
@@ -589,10 +606,20 @@ export class GreSessionStore {
     }
     const controller = new AbortController()
     this.browserRecoveryController = controller
-    const timeout = setTimeout(
-      () => controller.abort(new Error('Recovery took too long.')),
-      BROWSER_RECOVERY_TIMEOUT_MS,
-    )
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    const clock = {
+      deadlineAt: performance.now() + BROWSER_RECOVERY_TIMEOUT_MS,
+      compileFrom: null as number | null,
+      arm: () => {
+        clearTimeout(timeout)
+        timeout = setTimeout(
+          () => controller.abort(new Error('Recovery took too long.')),
+          Math.max(0, clock.deadlineAt - performance.now()),
+        )
+      },
+    }
+    clock.arm()
+    this.browserRecoveryClock = clock
     const generation = ++this.browserLaunchGeneration
     this.notify()
     try {
@@ -668,6 +695,9 @@ export class GreSessionStore {
       return false
     } finally {
       clearTimeout(timeout)
+      if (this.browserRecoveryClock === clock) {
+        this.browserRecoveryClock = null
+      }
       if (this.browserRecoveryController === controller) {
         this.browserRecoveryController = null
       }

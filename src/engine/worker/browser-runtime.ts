@@ -51,9 +51,10 @@ export type EngineRuntimeDescriptor = {
  * browser that compiles it with its optimizing tier only (Firefox on some phones) takes minutes:
  * about 57 s on a fast desktop forced onto that path, so 3-4 times that on a slow phone. The
  * worker reports every 10 s while it compiles, each report restarting the 60 s up to 4 minutes
- * and 15 s after the module arrived. It gives up itself at 4 minutes and fails naming the
- * browser, without a restart; a worker that stops reporting fails 60 s later. AI decisions are limited to 15 s, so a single
- * decision stays well inside the 60 s heartbeat and command deadlines.
+ * and 15 s after the module arrived; the 540 s does not count that time. It gives up itself at
+ * 4 minutes and fails naming the browser, without a restart; a worker that stops reporting fails
+ * 60 s later. AI decisions are limited to 15 s, so a single decision stays well inside the 60 s
+ * heartbeat and command deadlines.
  */
 export const ENGINE_RUNTIME: EngineRuntimeDescriptor = {
   initializationTimeoutMs: 60_000,

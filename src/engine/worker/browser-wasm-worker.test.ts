@@ -254,8 +254,16 @@ async function wasmWorker(options: Fixture = {}) {
       },
     },
   }
-  const initialize = async () => {
-    send({ type: 'initialize', id: 1, generation: 1, release, protocol: 3 })
+  const initialize = async (extra: Record<string, unknown> = {}) => {
+    send({
+      type: 'initialize',
+      id: 1,
+      generation: 1,
+      release,
+      protocol: 3,
+      moduleCompileLimitMs: ENGINE_RUNTIME.moduleCompileLimitMs,
+      ...extra,
+    })
     return settled(1)
   }
   const names = () => events.map((e) => e.event)
@@ -804,7 +812,7 @@ test('a slow compile reports itself until it finishes, and runtime-ready says ho
   expect(worker.events.filter((e) => e.event === 'module-compiling')).toHaveLength(count)
 })
 
-test('a module the browser does not compile in 4 minutes fails the start, naming the cause', async () => {
+test('a module the browser does not compile in time fails the start, naming the cause', async () => {
   const worker = await wasmWorker({ compileHangs: true })
   const reply = (await worker.initialize()) as { error?: string; compileTimedOut?: boolean }
   expect(reply.error?.split('\n', 1)[0]).toBe(
@@ -815,11 +823,24 @@ test('a module the browser does not compile in 4 minutes fails the start, naming
   expect(reply.compileTimedOut).toBe(true)
   expect(worker.names()).not.toContain('runtime-ready')
   expect(worker.fallback()).toBe('module-compile')
-  // The host's initialize passes no limit here, so the worker uses ENGINE_RUNTIME's.
   expect(worker.delays).toContain(ENGINE_RUNTIME.moduleCompileLimitMs!)
   worker.send({ type: 'failure-diagnostic' })
   const diagnostic = worker.events.at(-1)!.data as Record<string, unknown>
   expect(diagnostic['initializationResources']).toMatchObject({ started: 4, completed: 4 })
+
+  // The worker takes the limit the host passes.
+  const shorter = await wasmWorker({ compileHangs: true })
+  const short = (await shorter.initialize({ moduleCompileLimitMs: 120_000 })) as { error?: string }
+  expect(short.error).toContain('within 2 minutes')
+  expect(shorter.delays).toContain(120_000)
+  expect(shorter.delays).not.toContain(ENGINE_RUNTIME.moduleCompileLimitMs!)
+
+  // And refuses to start without one.
+  const unbounded = await wasmWorker({ compileHangs: true })
+  const refused = (await unbounded.initialize({ moduleCompileLimitMs: undefined })) as {
+    error?: string
+  }
+  expect(refused.error).toContain('initialize names no module compile limit')
 })
 
 test('an answer a retry cannot cure fails at once; a server error is retried', async () => {

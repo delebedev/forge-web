@@ -22,6 +22,8 @@ type PendingCommand = {
   capped: boolean
   started: boolean
   queueDurationMs: number | null
+  /** How long compile progress has held `initialize` open; the download ceiling excludes it. */
+  compileMs: number
 }
 
 export type BrowserCommandTimeout = {
@@ -75,6 +77,7 @@ export class BrowserCommandTracker {
       capped: false,
       started: false,
       queueDurationMs: null,
+      compileMs: 0,
     }
     this.pending.set(id, command)
     if (this.activeId == null && this.firstWaitingId() === id) {
@@ -141,19 +144,22 @@ export class BrowserCommandTracker {
     }
     const ceilingAt =
       command.startedAt +
+      command.compileMs +
       (this.ceilingFor?.(command.operation) ??
         this.timeoutFor(command.operation) * DOWNLOAD_PROGRESS_CEILING)
     this.extend(id, command, ceilingAt)
   }
 
   /**
-   * A worker still compiling the verified module restarts `initialize`'s idle deadline, never
-   * past `ceilingAt`. The compile has its own limit, so the download ceiling does not apply.
+   * A worker still compiling the verified module, since `compileStartedAt`, restarts
+   * `initialize`'s idle deadline, never past `ceilingAt`. The compile has its own limit, so the
+   * download ceiling neither applies to it nor counts its time.
    */
-  compileProgress(ceilingAt: number): void {
+  compileProgress(compileStartedAt: number, ceilingAt: number): void {
     const id = this.activeId
     const command = id == null ? undefined : this.pending.get(id)
     if (id != null && command?.started && command.operation === 'initialize') {
+      command.compileMs = Math.max(command.compileMs, Date.now() - compileStartedAt)
       this.extend(id, command, ceilingAt)
     }
   }

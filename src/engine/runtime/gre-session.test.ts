@@ -653,6 +653,58 @@ it('shows Wasm module progress and reports AI expiries only on their own match',
   }
 })
 
+it('a recovery whose engine compiles slowly keeps its budget for the rest', async () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  let now = 0
+  let disposed = false
+  const clock = spyOn(performance, 'now').mockImplementation(() => now)
+  let rejectLaunch: (error: Error) => void = () => {}
+  const engine = {
+    createMatch: () =>
+      new Promise((_resolve, reject) => {
+        rejectLaunch = reject
+      }),
+    dispose: () => {
+      disposed = true
+      rejectLaunch(new Error('Browser engine disposed'))
+    },
+    diagnostics: () => ({ failed: false, disposed }),
+  } as unknown as BrowserEngine
+  const session = sessionStore(null, () => engine)
+  const pending = session as unknown as {
+    browserPhase: string
+    browserRecovery: ReturnType<BrowserReplayCollector['snapshot']>
+    browserRecoveryController: AbortController
+    browserRecoveryClock: { deadlineAt: number }
+    onBrowserEvent(event: BrowserEngineEvent): void
+  }
+  try {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Mountain',
+      seed: 42,
+    })
+    pending.browserPhase = 'failed'
+    pending.browserRecovery = new BrowserReplayCollector(session.config!).snapshot('failure')
+    const recovery = session.recoverBrowser()
+    expect(pending.browserRecoveryClock.deadlineAt).toBe(240_000)
+    now = 5_000
+    pending.onBrowserEvent({ event: 'module-verified', at: 0 })
+    for (now = 15_000; now <= 205_000; now += 10_000) {
+      pending.onBrowserEvent({ event: 'module-compiling', data: { elapsedMs: now }, at: 0 })
+    }
+    // 200 s of compiling moved the deadline back by 200 s.
+    expect(pending.browserRecoveryClock.deadlineAt).toBe(440_000)
+    pending.browserRecoveryController.abort(new Error('Recovery took too long.'))
+    expect(await recovery).toBe(false)
+  } finally {
+    session.clear()
+    clock.mockRestore()
+    navigate.mockRestore()
+  }
+})
+
 it('preserves the recovery timeout reason and diagnostic after abort retires the engine', async () => {
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')

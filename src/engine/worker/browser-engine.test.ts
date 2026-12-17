@@ -867,7 +867,7 @@ describe('BrowserEngine', () => {
     const startedAt = Date.now()
     while (deadlines.length === 0 && Date.now() - startedAt < 300) {
       await new Promise((resolve) => setTimeout(resolve, 10))
-      tracker.compileProgress(ceilingAt)
+      tracker.compileProgress(startedAt, ceilingAt)
     }
     expect(deadlines).toEqual(['ceiling'])
     expect(Date.now() - startedAt).toBeGreaterThanOrEqual(95)
@@ -876,9 +876,40 @@ describe('BrowserEngine', () => {
     const send = tracker.enqueue('send')
     void send.promise.catch(() => undefined)
     tracker.started(send.id, 0)
-    tracker.compileProgress(Date.now() + 1_000)
+    tracker.compileProgress(Date.now(), Date.now() + 1_000)
     await new Promise((resolve) => setTimeout(resolve, 60))
     expect(deadlines).toEqual(['ceiling', 'idle'])
+  })
+
+  it('the download ceiling does not count the time the module spent compiling', async () => {
+    const deadlines: string[] = []
+    const tracker = new BrowserCommandTracker({
+      timeoutFor: () => 40,
+      ceilingFor: () => 100,
+      onTimeout: ({ deadline }) => deadlines.push(deadline),
+    })
+    const { id, promise } = tracker.enqueue('initialize')
+    void promise.catch(() => undefined)
+    tracker.started(id, 0)
+    const startedAt = Date.now()
+    const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+    // Compiles for 120 ms, then downloads the catalog.
+    while (Date.now() - startedAt < 120) {
+      await tick(10)
+      tracker.compileProgress(startedAt, startedAt + 1_000)
+    }
+    while (Date.now() - startedAt < 190) {
+      await tick(10)
+      tracker.downloadProgress()
+    }
+    // Past the 100 ms ceiling, which now ends 100 ms after the compile.
+    expect(deadlines).toEqual([])
+    while (deadlines.length === 0 && Date.now() - startedAt < 400) {
+      await tick(10)
+      tracker.downloadProgress()
+    }
+    expect(deadlines).toEqual(['ceiling'])
+    expect(Date.now() - startedAt).toBeLessThan(300)
   })
 
   it('extends a match start that is downloading runtime classes past the command timeout', async () => {

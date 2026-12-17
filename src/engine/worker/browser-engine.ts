@@ -791,6 +791,7 @@ export class BrowserEngine implements BrowserMatchHost {
       // A worker still compiling may hold the start open to its own limit, plus time for its
       // failure to arrive, so that failure names the cause rather than a host timeout.
       this.commands.compileProgress(
+        this.moduleVerifiedAt,
         this.moduleVerifiedAt + this.moduleCompileLimitMs() + COMPILE_REPLY_MARGIN_MS,
       )
       this.onEvent(data)

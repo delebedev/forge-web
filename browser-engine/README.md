@@ -116,7 +116,8 @@ typed from:
   `moduleCompileLimitMs` (4 minutes, `ENGINE_RUNTIME`). Each `module-compiling`
   restarts the host's 60 s deadline, past the download ceiling but never past
   the limit plus 15 s from `module-verified`, so a slow compile can finish
-  while a worker that stops reporting still fails. At the limit the worker
+  while a worker that stops reporting still fails. The download ceiling and a
+  recovery's 240 s budget do not count the compile's time. At the limit the worker
   fails `initialize` naming the browser as the cause; its `reply` carries
   `compileTimedOut: true`, which the host reports as failure kind
   `compile-timeout` and does not restart. The compile works from the verified

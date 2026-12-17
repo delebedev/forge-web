@@ -69,7 +69,6 @@ const RETRYABLE_STATUSES = [408, 425, 429, 500, 502, 503, 504]
 // MODULE_COMPILE_TICK_MS, which keeps the host's deadline open, and gives up after the limit the
 // host passes in `initialize` (ENGINE_RUNTIME.moduleCompileLimitMs), naming the cause.
 const MODULE_COMPILE_TICK_MS = 10_000
-const MODULE_COMPILE_LIMIT_MS = 240_000
 const nativeFetch = scope.fetch?.bind(globalThis)
 let downloadedBytes = 0
 let progressReportedAt = -Infinity
@@ -374,6 +373,11 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
   if (release?.schemaVersion !== 2 || !Array.isArray(release.assets)) {
     throw new Error('Release manifest is incompatible. Refresh and retry.')
   }
+  const requestedLimit = data['moduleCompileLimitMs']
+  if (!Number.isSafeInteger(requestedLimit) || (requestedLimit as number) <= 0) {
+    throw new Error('initialize names no module compile limit. Refresh and retry.')
+  }
+  const limitMs = requestedLimit as number
   await releaseAsset(WORKER_PATH)
   report('release-ready', { releaseId: release.releaseId })
   cardImages = await releaseJson('catalog/card-images.json.br')
@@ -408,11 +412,6 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
     progress()
   })
   progress(true)
-  const requestedLimit = data['moduleCompileLimitMs']
-  const limitMs =
-    Number.isSafeInteger(requestedLimit) && (requestedLimit as number) > 0
-      ? (requestedLimit as number)
-      : MODULE_COMPILE_LIMIT_MS
   const compileStarted = performance.now()
   const compileMs = () => Math.round(performance.now() - compileStarted)
   report('module-verified')
