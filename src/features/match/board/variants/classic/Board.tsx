@@ -30,7 +30,7 @@ import {
   attachmentsOf,
   lanesOf,
   pilesOf,
-  soloPilesOf,
+  promptCandidateIds,
   tappedManaCountOf,
   visibleStackOf,
 } from '../../board-derive'
@@ -203,23 +203,24 @@ export function Board({
   const visibleStack = visibleStackOf(board)
   const attachments = attachmentsOf([...board.battlefield, ...board.opponentBattlefield])
   const attachedIds = new Set([...attachments.values()].flat().map((card) => card.instanceId))
-  const attachmentHosts = new Set([
+  // A pile hides which member an action belongs to, so every card the viewer can act on stands alone.
+  const standAlone = new Set([
     ...attachments.keys(),
-    ...(board.prompt?.kind === 'targets' ? board.prompt.candidates : []).map(
-      (candidate) => candidate.targetInstanceId,
-    ),
+    ...promptCandidateIds(board.prompt),
+    ...board.legalActions.map((action) => action.instanceId),
+    // A stack arrow must land on the one card it targets.
+    ...board.targetArrows.flatMap((arrow) => [Number(arrow.from), Number(arrow.to)]),
   ])
   const self = lanesOf(board.battlefield.filter((card) => !attachedIds.has(card.instanceId)))
   const opponent = lanesOf(
     board.opponentBattlefield.filter((card) => !attachedIds.has(card.instanceId)),
   )
-  const selfLands = pilesOf(self.lands, attachmentHosts)
-  const selfCreatures = soloPilesOf(self.creatures)
-  // Solo for now: grouping these is the token-stacking question, still open.
-  const selfPermanents = soloPilesOf(self.permanents)
-  const opponentLands = pilesOf(opponent.lands, attachmentHosts)
-  const opponentCreatures = soloPilesOf(opponent.creatures)
-  const opponentPermanents = soloPilesOf(opponent.permanents)
+  const selfLands = pilesOf(self.lands, standAlone)
+  const selfCreatures = pilesOf(self.creatures, standAlone)
+  const selfPermanents = pilesOf(self.permanents, standAlone)
+  const opponentLands = pilesOf(opponent.lands, standAlone)
+  const opponentCreatures = pilesOf(opponent.creatures, standAlone)
+  const opponentPermanents = pilesOf(opponent.permanents, standAlone)
   const tappedManaCount = tappedManaCountOf(board)
   const selectedTargets =
     board.prompt?.kind === 'targets' && board.prompt.source

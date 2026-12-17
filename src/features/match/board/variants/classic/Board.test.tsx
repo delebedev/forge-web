@@ -185,9 +185,10 @@ function supportBoard(count: number): BoardSnapshot {
   const landNames = ['Forest', 'Island', 'Plains', 'Mountain']
   const support = (owner?: 'opponent') => [
     ...landNames.slice(0, count).map((name) => land(name, { owner })),
-    ...Array.from({ length: count }, (_, index) =>
-      card('Treasure', { type: 'Artifact — Treasure', tapped: index % 3 === 2, owner }),
-    ),
+    // Distinct names: identical artifacts would share a pile.
+    ...['Treasure', 'Clue', 'Food', 'Map']
+      .slice(0, count)
+      .map((name, index) => card(name, { type: 'Artifact', tapped: index % 3 === 2, owner })),
   ]
   return board({
     battlefield: support(),
@@ -503,4 +504,24 @@ test('phased-out cards retain inspection and counters without stale action or se
   expect(returned).toContain('data-action-types="2"')
   expect(returned).toContain('aria-label="3 Loyalty counters"')
   expect(returned).toContain(`data-instance-id="${visible.instanceId}"`)
+})
+
+test('identical tokens share a pile, and a card a stack arrow targets stands alone', () => {
+  const { board, card } = createFixture(9200)
+  const soldiers = Array.from({ length: 3 }, () =>
+    card('Soldier', { type: 'Token Creature — Soldier', pt: '1/1' }),
+  )
+  const piled = renderBoard(board({ battlefield: soldiers }))
+  expect(piled.match(/data-card="Soldier"/g)).toHaveLength(1)
+  expect(piled).toContain('data-pile-count="3"')
+  const targeted = renderBoard(
+    board({
+      battlefield: soldiers,
+      targetArrows: [
+        { id: 'shock', kind: 'targetSpec', from: '1', to: String(soldiers[1]!.instanceId) },
+      ],
+    }),
+  )
+  expect(targeted.match(/data-card="Soldier"/g)).toHaveLength(2)
+  expect(targeted).toContain(`data-instance-id="${soldiers[1]!.instanceId}"`)
 })

@@ -8,7 +8,8 @@ export function denseCreaturesBoard() {
       card('Scute Swarm', {
         owner,
         type: 'Creature — Insect',
-        pt: '1/1',
+        // Distinct sizes, so no two of the 64 share a pile.
+        pt: `${index + 1}/${index + 1}`,
         mana: '{2}{G}',
         tapped: index === 0,
       }),

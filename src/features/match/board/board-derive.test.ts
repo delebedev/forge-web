@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { CardView } from '@engine/state/gre-view-types'
-import { attachmentsOf, lanesOf, pilesOf, soloPilesOf } from './board-derive'
+import type { PromptView } from '@engine/state/gre-prompt-types'
+import { attachmentsOf, lanesOf, pileKeyOf, pilesOf, promptCandidateIds } from './board-derive'
 
 let nextId = 1
 
@@ -79,15 +80,6 @@ test('pile order follows first appearance', () => {
   expect(piles.map((pile) => pile.card.name)).toEqual(['Island', 'Forest'])
 })
 
-test('creatures are never collapsed, however identical they look', () => {
-  const bears = [permanent('Grizzly Bears'), permanent('Grizzly Bears')]
-  const piles = soloPilesOf(bears)
-
-  expect(piles).toHaveLength(2)
-  expect(piles.every((pile) => pile.members.length === 1)).toBe(true)
-  expect(piles.map((pile) => pile.card.instanceId)).toEqual(bears.map((card) => card.instanceId))
-})
-
 test('artifact creatures stay with the creatures', () => {
   const lanes = lanesOf([
     permanent('Bonded Construct', { typeLine: 'Artifact Creature — Construct' }),
@@ -163,4 +155,105 @@ test('a designated bearer never disappears into another land pile', () => {
   const piles = pilesOf([permanent('Forest'), bearer, permanent('Forest')])
   expect(piles.map((pile) => pile.members.length)).toEqual([2, 1])
   expect(piles[1]?.card).toBe(bearer)
+})
+
+function soldier(overrides: Partial<CardView> = {}): CardView {
+  return permanent('Soldier', {
+    typeLine: 'Token Creature — Soldier',
+    powerToughness: '1/1',
+    ...overrides,
+  })
+}
+
+function treasure(overrides: Partial<CardView> = {}): CardView {
+  return permanent('Treasure', { typeLine: 'Token Artifact — Treasure', ...overrides })
+}
+
+test('identical creature tokens share one pile and split by tapped state', () => {
+  expect(
+    pilesOf([soldier(), soldier(), soldier(), soldier(), soldier()]).map(
+      (pile) => pile.members.length,
+    ),
+  ).toEqual([5])
+  expect(
+    pilesOf([
+      soldier({ tapped: true }),
+      soldier(),
+      soldier(),
+      soldier({ tapped: true }),
+      soldier(),
+    ]).map((pile) => [pile.card.tapped, pile.members.length]),
+  ).toEqual([
+    [true, 2],
+    [false, 3],
+  ])
+})
+
+test('counters, marked damage and changed stats split a token from its pile', () => {
+  const plain = [soldier(), soldier()]
+  const countered = soldier({
+    counters: [{ type: 1, name: '+1/+1', count: 1 }],
+    powerToughness: '2/2',
+  })
+  const damaged = soldier({ damage: 1 })
+  const pumped = soldier({ powerToughness: '3/3' })
+  const piles = pilesOf([plain[0]!, countered, damaged, pumped, plain[1]!])
+  expect(piles.map((pile) => pile.members.length)).toEqual([2, 1, 1, 1])
+  expect(pileKeyOf(plain[0]!)).toBe(pileKeyOf(plain[1]!))
+  expect(pileKeyOf(plain[0]!)).not.toBe(pileKeyOf(damaged))
+  // Two tokens carrying the same counter are still identical to each other.
+  const twin = soldier({ counters: [{ type: 1, name: '+1/+1', count: 1 }], powerToughness: '2/2' })
+  expect(pilesOf([countered, twin]).map((pile) => pile.members.length)).toEqual([2])
+})
+
+test('attack candidates stand alone, and stack again once combat is over', () => {
+  const tokens = [soldier(), soldier(), soldier()]
+  const prompt = {
+    kind: 'attackers',
+    attackers: tokens.map((token) => ({ attackerInstanceId: token.instanceId, selected: false })),
+  } as unknown as PromptView
+  expect(pilesOf(tokens, promptCandidateIds(prompt)).map((pile) => pile.members.length)).toEqual([
+    1, 1, 1,
+  ])
+  const inCombat = tokens.map((token, index) => ({
+    ...token,
+    attacking: index < 2,
+    tapped: index < 2,
+  }))
+  expect(pilesOf(inCombat).map((pile) => pile.members.length)).toEqual([1, 1, 1])
+  const afterCombat = inCombat.map((token) => ({ ...token, attacking: false }))
+  expect(pilesOf(afterCombat).map((pile) => pile.members.length)).toEqual([2, 1])
+})
+
+test('block and target candidates stand alone', () => {
+  const tokens = [soldier(), soldier(), soldier(), soldier()]
+  const blockers = {
+    kind: 'blockers',
+    blockers: [{ blockerInstanceId: tokens[0]!.instanceId, attackers: [] }],
+  } as unknown as PromptView
+  const targets = {
+    kind: 'targets',
+    candidates: [{ targetInstanceId: tokens[1]!.instanceId }],
+  } as unknown as PromptView
+  const standAlone = new Set([...promptCandidateIds(blockers), ...promptCandidateIds(targets)])
+  expect(pilesOf(tokens, standAlone).map((pile) => pile.members.length)).toEqual([1, 1, 2])
+  expect(
+    pilesOf([soldier({ blocking: [99] }), soldier()]).map((pile) => pile.members.length),
+  ).toEqual([1, 1])
+})
+
+test('identical Treasures share a pile and a playable one steps out', () => {
+  expect(pilesOf([treasure(), treasure(), treasure()]).map((pile) => pile.members.length)).toEqual([
+    3,
+  ])
+  const piles = pilesOf([treasure(), treasure({ playableActivation: true }), treasure()])
+  expect(piles.map((pile) => pile.members.length)).toEqual([2, 1])
+  expect(piles[1]?.card.playableActivation).toBe(true)
+})
+
+test('a card with a legal action stands alone even without a playable flag', () => {
+  const withAction = treasure()
+  const piles = pilesOf([treasure(), withAction, treasure()], new Set([withAction.instanceId]))
+  expect(piles.map((pile) => pile.members.length)).toEqual([2, 1])
+  expect(piles[1]?.card).toBe(withAction)
 })

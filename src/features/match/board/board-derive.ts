@@ -6,6 +6,7 @@
 
 import type { CardView } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import type { PromptView } from '@engine/state/gre-prompt-types'
 
 export function isLand(card: CardView): boolean {
   return /\bland\b/i.test(card.typeLine ?? '')
@@ -49,23 +50,43 @@ export type Pile = {
 }
 
 /**
- * One pile per card. Creatures differ in ways a pile would hide — counters,
- * auras, damage marked, whether they are attacking.
+ * The facts two permanents must share to sit in one pile: everything the card
+ * shows except its instance. Counters, marked damage, power and toughness,
+ * tapped and phased-out state all differ between members otherwise, and the
+ * pile's top card would no longer tell the truth about the rest.
  */
-export function soloPilesOf(cards: CardView[]): Pile[] {
-  return cards.map((card) => ({ card, members: [card] }))
+export function pileKeyOf(card: CardView): string {
+  const { instanceId: _instanceId, ...visible } = card
+  return JSON.stringify(visible)
+}
+
+/** Battlefield cards the current prompt asks about: attack, block and target candidates. */
+export function promptCandidateIds(prompt: PromptView | null | undefined): Set<number> {
+  switch (prompt?.kind) {
+    case 'targets':
+      return new Set(prompt.candidates.map((candidate) => candidate.targetInstanceId))
+    case 'attackers':
+      return new Set((prompt.attackers ?? []).map((attacker) => attacker.attackerInstanceId))
+    case 'blockers':
+      return new Set(
+        (prompt.blockers ?? []).flatMap((blocker) => [
+          blocker.blockerInstanceId,
+          ...blocker.attackers.map((attacker) => attacker.attackerInstanceId),
+        ]),
+      )
+    default:
+      return new Set()
+  }
 }
 
 /**
- * Groups identical permanents into piles, by name *and* tapped state so the one
- * card drawn tells the truth about the rest. Anything actionable stays on its
- * own, since a pile would hide which instance an action belongs to. Order
- * follows first appearance.
+ * Groups identical permanents into piles (see `pileKeyOf`). Anything the player
+ * can act on stays on its own, since a pile would hide which instance an action
+ * belongs to: a playable card, a card in combat, a ring-bearer, and every id in
+ * `standAlone` (attachment hosts, prompt candidates, cards with a legal action).
+ * Order follows first appearance.
  */
-export function pilesOf(
-  cards: CardView[],
-  attachmentHosts: ReadonlySet<number> = new Set(),
-): Pile[] {
+export function pilesOf(cards: CardView[], standAlone: ReadonlySet<number> = new Set()): Pile[] {
   const piles: Pile[] = []
   const byKey = new Map<string, Pile>()
 
@@ -75,12 +96,11 @@ export function pilesOf(
       card.playableSpell ||
       card.playableActivation ||
       card.attacking ||
+      card.blocked != null ||
+      (card.blocking?.length ?? 0) > 0 ||
       card.ringBearer ||
-      (card.counters?.length ?? 0) > 0 ||
-      attachmentHosts.has(card.instanceId)
-    const key = actionable
-      ? `solo:${card.instanceId}`
-      : `${card.name}|${card.tapped}|${Boolean(card.phasedOut)}`
+      standAlone.has(card.instanceId)
+    const key = actionable ? `solo:${card.instanceId}` : pileKeyOf(card)
     const existing = byKey.get(key)
     if (existing) {
       existing.members.push(card)

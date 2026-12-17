@@ -5,7 +5,13 @@ import { STALE_ACTION_NOTICE } from '@engine/runtime/action-notice'
 import { HOLD_MS } from '../board/hold-to-inspect'
 import { BoardStory } from './BoardStory'
 import { unpayableCostNotice } from '@engine/runtime/action-notice'
-import { crowdedBoard, midgameBoard, unpayableCostBoard, type CrowdedVariant } from './fixtures'
+import {
+  crowdedBoard,
+  identicalTokensBoard,
+  midgameBoard,
+  unpayableCostBoard,
+  type CrowdedVariant,
+} from './fixtures'
 import { denseCreaturesBoard } from './dense-creatures-fixture'
 
 type BoardStoryArgs = {
@@ -235,6 +241,30 @@ export const Crowded: Story = {
           'Can every hand card and stack entry remain reachable, and do dense support lanes compact into two rows? Switch between the two bounded stress cases.',
       },
     },
+  },
+}
+
+export const IdenticalTokens: Story = {
+  args: { board: identicalTokensBoard() },
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'Do identical permanents share one pile with a count, in the creature lane as in the support lane?',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const soldiers = canvas
+      .getByRole('region', { name: 'Your creatures' })
+      .querySelectorAll<HTMLElement>('[data-card="Soldier"]')
+    await expect([...soldiers].map((card) => card.dataset['pileCount'])).toEqual(['5'])
+    const treasures = canvasElement.querySelectorAll<HTMLElement>(
+      '[data-zone="battlefield"] [data-card="Treasure"][data-controller-seat="1"]',
+    )
+    await expect([...treasures].map((card) => card.dataset['pileCount'])).toEqual(['3'])
   },
 }
 
