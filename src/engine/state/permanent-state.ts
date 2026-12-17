@@ -19,14 +19,15 @@ export function permanentState(
 ): (card: CardView) => CardView {
   const persistent = [...annotations]
   const keywordNames = new Map<number, string>(GRANTED_KEYWORDS)
-  const keywordHelp = new Map<string, MechanicHelp>()
+  // Keyed by ability grpId: a parameterised keyword (Protection, Ward) words each grant differently.
+  const keywordHelp = new Map<number, MechanicHelp>()
   for (const meta of cardMeta.values()) {
     for (const [id, ability] of Object.entries(meta.abilities ?? {})) {
       if (!ability.keyword) {
         continue
       }
       keywordNames.set(Number(id), ability.keyword)
-      keywordHelp.set(ability.keyword, {
+      keywordHelp.set(Number(id), {
         keyword: ability.keyword,
         title: ability.keyword,
         description: ability.text,
@@ -35,7 +36,7 @@ export function permanentState(
   }
   const attachments = new Map<number, number>()
   const counters = counterTotals(persistent)
-  const keywords = new Map<number, Set<string>>()
+  const grantedAbilities = new Map<number, Set<number>>()
   const classLevels = new Map<number, number>()
   const loyaltyUses = new Map<number, number>()
   const abilityUses = new Map<number, { grpId: number; usesRemaining: number }[]>()
@@ -97,31 +98,31 @@ export function permanentState(
       }
     }
     if (annotationHasType(annotation, AnnotationType.AddAbility)) {
-      const granted = annotationDetailInts(annotation, 'grpid')
-        .map((id) => keywordNames.get(id))
-        .filter((name) => name != null)
+      const grantedIds = annotationDetailInts(annotation, 'grpid').filter((id) =>
+        keywordNames.has(id),
+      )
       for (const id of affected) {
-        const names = keywords.get(id) ?? new Set<string>()
-        granted.forEach((name) => names.add(name))
-        keywords.set(id, names)
+        const ids = grantedAbilities.get(id) ?? new Set<number>()
+        grantedIds.forEach((grpId) => ids.add(grpId))
+        grantedAbilities.set(id, ids)
       }
     }
   }
-  const decorate = (card: CardView): CardView =>
-    reconcileEffectiveKeywords(
+  const decorate = (card: CardView): CardView => {
+    const granted = [...(grantedAbilities.get(card.instanceId) ?? [])]
+    const grantedNames = new Set(granted.map((grpId) => keywordNames.get(grpId)!))
+    return reconcileEffectiveKeywords(
       {
         ...card,
         attachedTo: attachments.get(card.instanceId),
         counters: counters.get(card.instanceId) ?? [],
-        keywords: [
-          ...new Set([...(card.keywords ?? []), ...(keywords.get(card.instanceId) ?? [])]),
-        ],
-        grantedKeywords: [...(keywords.get(card.instanceId) ?? [])],
+        keywords: [...new Set([...(card.keywords ?? []), ...grantedNames])],
+        grantedKeywords: [...grantedNames],
         mechanicHelp: [
           ...(card.mechanicHelp ?? []),
-          ...[...(keywords.get(card.instanceId) ?? [])]
-            .filter((name) => !card.mechanicHelp?.some((item) => item.keyword === name))
-            .flatMap((name) => keywordHelp.get(name) ?? []),
+          ...granted
+            .flatMap((grpId) => keywordHelp.get(grpId) ?? [])
+            .filter((help) => !card.mechanicHelp?.some((item) => item.keyword === help.keyword)),
         ],
         classLevel: classLevels.get(card.instanceId),
         loyaltyActivationsRemaining: loyaltyUses.get(card.instanceId),
@@ -142,9 +143,10 @@ export function permanentState(
         objects?.get(card.instanceId),
         cardMeta.get(card.grpId),
         keywordNames,
-        keywords.get(card.instanceId),
+        grantedNames,
       ),
     )
+  }
   // The hidden face shares the permanent's identity, so it carries the same current state.
   return (card) => {
     const decorated = decorate(card)

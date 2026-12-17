@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
+import type { CardMeta } from './gre-view-types'
 import { GameStateType, ZoneType, type AnnotationInfo } from '../generated/gre'
 
 function counter(id: number, type: number, count: number): AnnotationInfo {
@@ -150,6 +151,55 @@ test('projects active packed keyword grants and retires them without duplicating
     'Haste',
   ])
   expect(buildBoardProjection(retired, meta, false).battlefield[0]?.mechanicHelp).toEqual([])
+})
+
+test("each granted Protection shows its own ability text, not another card's", () => {
+  const creature = (instanceId: number, ability: number) => ({
+    instanceId,
+    grpId: instanceId,
+    controllerSeatId: 1,
+    uniqueAbilities: [{ id: instanceId + 100, grpId: ability }],
+  })
+  const state = applyGsm(initial(), {
+    gameObjects: [creature(101, 400001), creature(102, 400002)],
+    persistentAnnotations: [
+      {
+        id: 20,
+        type: [9, 51],
+        affectedIds: [101],
+        details: [{ key: 'grpid', valueInt32: [400001] }],
+      },
+      {
+        id: 21,
+        type: [9, 51],
+        affectedIds: [102],
+        details: [{ key: 'grpid', valueInt32: [400002] }],
+      },
+    ],
+  })
+  const meta = new Map<number, CardMeta>([
+    [
+      301,
+      {
+        grpId: 301,
+        name: 'Stonecoil Serpent',
+        abilities: { 400001: { keyword: 'Protection', text: 'Protection from multicolored' } },
+      },
+    ],
+    [
+      302,
+      {
+        grpId: 302,
+        name: 'Gods Willing',
+        abilities: { 400002: { keyword: 'Protection', text: 'Protection from white' } },
+      },
+    ],
+  ])
+  const [first, second] = buildBoardProjection(state, meta, false).battlefield
+  expect(first?.mechanicHelp?.map((help) => help.description)).toEqual([
+    'Protection from multicolored',
+  ])
+  expect(second?.mechanicHelp?.map((help) => help.description)).toEqual(['Protection from white'])
 })
 
 test('projects Class level and solved Case state', () => {
