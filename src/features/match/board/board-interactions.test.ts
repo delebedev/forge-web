@@ -6,6 +6,8 @@ import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import { ActionType, DamageRecType, type GREToClientMessage } from '@engine/generated/gre'
 import {
   droppedLegalAction,
+  liveTargetNotice,
+  targetNoticeKey,
   unofferedTargetNotice,
   useBoardInteractions,
 } from './board-interactions'
@@ -232,4 +234,21 @@ test('a click on a card the target prompt does not offer says why', () => {
       bears,
     ),
   ).toBe("Grizzly Bears isn't one of the targets you can choose.")
+})
+
+test('choosing any target retires the notice for good', () => {
+  const stored = {
+    key: targetNoticeKey(targetPrompt),
+    text: "Grizzly Bears isn't one of the targets you can choose.",
+  }
+  expect(liveTargetNotice(targetPrompt, stored)).toBe(stored.text)
+  const chosen = {
+    ...targetPrompt,
+    candidates: targetPrompt.candidates!.map((candidate) => ({ ...candidate, selected: true })),
+  }
+  expect(liveTargetNotice(chosen, stored)).toBeNull()
+  expect(
+    liveTargetNotice({ ...targetPrompt, interactionKey: targetPrompt.interactionKey + 1 }, stored),
+  ).toBeNull()
+  expect(liveTargetNotice(null, stored)).toBeNull()
 })

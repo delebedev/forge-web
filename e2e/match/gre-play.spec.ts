@@ -389,7 +389,7 @@ test('a player-only target is a visible choice and a creature click says why', a
   await page.getByRole('button', { name: 'Cast Lava Spike', exact: true }).click()
 
   const prompt = promptZone(page)
-  const row = prompt.getByRole('button', { name: /^Opponent/ })
+  const row = prompt.getByRole('button', { name: 'Opponent', exact: true })
   const portrait = page.getByRole('button', { name: 'Target opponent', exact: true })
   await expect(row).toContainText('Player', { timeout: 20_000 })
   await expect(portrait).toBeEnabled()
