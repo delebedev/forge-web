@@ -9,6 +9,7 @@
  */
 
 import type { PromptBinding } from '@engine/runtime/prompts/family'
+import { targetsOnlyPlayers } from '@engine/runtime/prompts/targeting'
 import { useCallback, useRef, useState } from 'react'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 import type { CardView, LegalAction } from '@engine/state/gre-view-types'
@@ -58,9 +59,10 @@ export function useBoardInteractions(
 ): BoardInteractions {
   const [drag, setDrag] = useState<DragState | null>(null)
   const [pendingBlocker, setPendingBlocker] = useState<{ key: number; id: number } | null>(null)
-  const [targetNotice, setTargetNotice] = useState<{ key: number; text: string } | null>(null)
+  const [targetNotice, setTargetNotice] = useState<{ key: string; text: string } | null>(null)
+  // Keyed to the prompt and its selection, so any choice (board, dock row or life total) retires it.
   const notice =
-    prompt?.kind === 'targets' && targetNotice?.key === prompt.interactionKey
+    prompt?.kind === 'targets' && targetNotice?.key === targetNoticeKey(prompt)
       ? targetNotice.text
       : null
   const declaredAttackers = new Set(
@@ -140,7 +142,7 @@ export function useBoardInteractions(
           selected: false,
           disabled: false,
           onClick: () =>
-            setTargetNotice({ key: p.interactionKey, text: unofferedTargetNotice(p, card) }),
+            setTargetNotice({ key: targetNoticeKey(p), text: unofferedTargetNotice(p, card) }),
         }
       }
     }
@@ -304,9 +306,17 @@ export function droppedLegalAction(
   return overDrop ? drag.action : null
 }
 
-function unofferedTargetNotice(prompt: Extract<PromptView, { kind: 'targets' }>, card: CardView) {
-  const candidates = prompt.candidates ?? []
-  return candidates.length > 0 && candidates.every((candidate) => candidate.isPlayer)
+type TargetsView = Extract<PromptView, { kind: 'targets' }>
+
+function targetNoticeKey(prompt: TargetsView): string {
+  return JSON.stringify([
+    prompt.interactionKey,
+    (prompt.candidates ?? []).map((candidate) => candidate.selected),
+  ])
+}
+
+export function unofferedTargetNotice(prompt: TargetsView, card: Pick<CardView, 'name'>) {
+  return targetsOnlyPlayers(prompt)
     ? `${card.name} can't be targeted. Choose a player.`
     : `${card.name} isn't one of the targets you can choose.`
 }

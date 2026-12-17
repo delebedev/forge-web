@@ -150,12 +150,16 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
   }
 }
 
+/** Every offered target is a player, so the prompt can ask for a player by name. */
+export function targetsOnlyPlayers(prompt: TargetPromptView): boolean {
+  const candidates = prompt.candidates ?? []
+  return candidates.length > 0 && candidates.every((candidate) => candidate.isPlayer)
+}
+
 export function targetingInstruction(prompt: TargetPromptView): string {
   if (prompt.waiting) {
     return 'Waiting for the game to confirm your target.'
   }
-  const candidates = prompt.candidates ?? []
-  const selected = candidates.filter((candidate) => candidate.selected).length
-  const players = candidates.length > 0 && candidates.every((candidate) => candidate.isPlayer)
-  return `${selected} selected. ${players ? 'Choose a player' : 'Choose or remove legal targets'}${prompt.canSubmit ? ', then submit.' : '.'}`
+  const selected = (prompt.candidates ?? []).filter((candidate) => candidate.selected).length
+  return `${selected} selected. ${targetsOnlyPlayers(prompt) ? 'Choose a player' : 'Choose or remove legal targets'}${prompt.canSubmit ? ', then submit.' : '.'}`
 }

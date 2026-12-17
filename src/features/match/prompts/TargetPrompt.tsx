@@ -57,7 +57,8 @@ export function TargetPrompt({
                 <ChoiceLabel card={card} identityId={identityId} selected={target.selected}>
                   {target.name}
                 </ChoiceLabel>
-                {target.isPlayer && <small>Player · or click the life total</small>}
+                {/* Pointer guidance only: the row's name stays the player's name. */}
+                {target.isPlayer && <small aria-hidden>Player · or choose the life total</small>}
               </button>
             )
           })}

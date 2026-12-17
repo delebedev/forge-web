@@ -4,7 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { TargetPromptView } from '@engine/state/gre-prompt-types'
 import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import { ActionType, DamageRecType, type GREToClientMessage } from '@engine/generated/gre'
-import { droppedLegalAction, useBoardInteractions } from './board-interactions'
+import {
+  droppedLegalAction,
+  unofferedTargetNotice,
+  useBoardInteractions,
+} from './board-interactions'
 
 const targetCard = { instanceId: 202 } as CardView
 const targetPrompt: TargetPromptView = {
@@ -203,4 +207,29 @@ test('hand drops reject an unfinished gesture, missing zone and pointers outside
   expect(
     droppedLegalAction({ action, started: true }, { clientX: 50, clientY: 350 }, rect),
   ).toBeNull()
+})
+
+test('a click on a card the target prompt does not offer says why', () => {
+  const player = (targetInstanceId: number, name: string) => ({
+    targetInstanceId,
+    isPlayer: true,
+    targetIdx: 1,
+    legalAction: 1,
+    name,
+    grpId: 0,
+    selected: false,
+  })
+  const bears = { name: 'Grizzly Bears' }
+  expect(
+    unofferedTargetNotice(
+      { ...targetPrompt, candidates: [player(1, 'You'), player(2, 'Opponent')] },
+      bears,
+    ),
+  ).toBe("Grizzly Bears can't be targeted. Choose a player.")
+  expect(
+    unofferedTargetNotice(
+      { ...targetPrompt, candidates: [...targetPrompt.candidates!, player(2, 'Opponent')] },
+      bears,
+    ),
+  ).toBe("Grizzly Bears isn't one of the targets you can choose.")
 })
