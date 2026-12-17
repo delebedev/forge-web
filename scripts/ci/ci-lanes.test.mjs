@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,7 +17,10 @@ import { representatives, suites } from './ci-browser-selection.mjs'
 import {
   CURATED,
   LANES,
+  PR_LANES,
   laneCommand,
+  laneCount,
+  laneMatrix,
   lanePlan,
   lanes,
   measuredSeconds,
@@ -25,10 +36,12 @@ const read = (file) =>
 const allFiles = (plan) => plan.flatMap((lane) => Object.values(lane.suites).flat())
 
 test('the lanes run every journey spec and the curated replays exactly once', () => {
+  for (const count of [LANES, PR_LANES]) {
+    const plan = lanes(count)
+    assert.equal(plan.length, count)
+    assert.deepEqual([...allFiles(plan)].sort(), [...Object.values(suites).flat(), CURATED].sort())
+  }
   const plan = lanes()
-  assert.equal(plan.length, LANES)
-  const files = allFiles(plan)
-  assert.deepEqual([...files].sort(), [...Object.values(suites).flat(), CURATED].sort())
   for (const [suite, specs] of Object.entries(suites)) {
     for (const lane of plan) {
       for (const file of lane.suites[suite] ?? []) {
@@ -183,6 +196,36 @@ test('a lane runs every suite after one fails, fails at the end and widens on mi
         }
       }
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('only a pull request running representative cases in every suite takes fewer lanes', () => {
+  const pr = { product: 'pr', gre: 'pr', catalog: 'pr' }
+  assert.equal(laneCount('pull_request', pr), PR_LANES)
+  assert.equal(laneCount('pull_request', { ...pr, gre: 'full' }), LANES)
+  assert.equal(laneCount('push', pr), LANES)
+  assert.equal(laneCount('workflow_dispatch', pr), LANES)
+  assert.equal(laneCount('pull_request', { product: '', gre: '', catalog: '' }), LANES)
+  assert.deepEqual(laneMatrix(PR_LANES), [
+    { lane: 'journeys-1', suite: 'journeys', shard: '1/3' },
+    { lane: 'journeys-2', suite: 'journeys', shard: '2/3' },
+    { lane: 'journeys-3', suite: 'journeys', shard: '3/3' },
+  ])
+  // Classify changes runs it before any install: a copy outside the checkout must still run.
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lane-count-')))
+  try {
+    copyFileSync('scripts/ci/ci-lane-count.mjs', join(dir, 'ci-lane-count.mjs'))
+    const result = spawnSync(
+      'node',
+      [join(dir, 'ci-lane-count.mjs'), 'pull_request', 'pr', 'pr', 'pr'],
+      {
+        encoding: 'utf8',
+      },
+    )
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout, `lanes=${JSON.stringify(laneMatrix(PR_LANES))}\n`)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

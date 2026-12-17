@@ -36,6 +36,7 @@ jobs:
       breadth-gre: ${{ steps.scope.outputs.breadth-gre }}
       breadth-catalog: ${{ steps.scope.outputs.breadth-catalog }}
       run-tests: ${{ steps.reuse.outputs.run-tests }}
+      lanes: ${{ steps.lanes.outputs.lanes }}
       source-run: ${{ steps.candidate.outputs.result }}
     steps:
       - uses: actions/checkout@v4
@@ -115,6 +116,13 @@ jobs:
           done
           printf 'CI scope: %s, browser proof: product %s, gre %s, catalog %s\n' "$kind" \
             "${suite_breadth[product]}" "${suite_breadth[gre]}" "${suite_breadth[catalog]}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Choose runtime lanes
+        id: lanes
+        env:
+          BREADTH_PRODUCT: ${{ steps.scope.outputs.breadth-product }}
+          BREADTH_GRE: ${{ steps.scope.outputs.breadth-gre }}
+          BREADTH_CATALOG: ${{ steps.scope.outputs.breadth-catalog }}
+        run: node scripts/ci/ci-lane-count.mjs "$GITHUB_EVENT_NAME" "$BREADTH_PRODUCT" "$BREADTH_GRE" "$BREADTH_CATALOG" >> "$GITHUB_OUTPUT"
   ui:
     name: UI (TypeScript)
     needs: changes
@@ -546,7 +554,7 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-  # The runtime lanes of every full-scope run. Six lanes share every product, GRE, catalog and engine spec and the curated replays, binned by measured
+  # The runtime lanes of every full-scope run. Six lanes (three on a representative pull request) share every product, GRE, catalog and engine spec and the curated replays, binned by measured
   # seconds (scripts/ci/ci-lanes.mjs); engine specs and the curated replays always run in full.
   runtime:
     name: Runtime (${{ matrix.lane }})
@@ -561,25 +569,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - lane: journeys-1
-            suite: journeys
-            shard: 1/6
-          - lane: journeys-2
-            suite: journeys
-            shard: 2/6
-          - lane: journeys-3
-            suite: journeys
-            shard: 3/6
-          - lane: journeys-4
-            suite: journeys
-            shard: 4/6
-          - lane: journeys-5
-            suite: journeys
-            shard: 5/6
-          - lane: journeys-6
-            suite: journeys
-            shard: 6/6
+        # Six lanes, or three for a pull request that runs only representative cases (ci-lane-count.mjs).
+        include: ${{ fromJSON(needs.changes.outputs.lanes) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -624,7 +615,8 @@ jobs:
         run: |
           case "$LANE" in
             journeys-[1-6])
-              [[ "$SUITE" == journeys && "$SHARD" == "${LANE#journeys-}/6" ]] || exit 1
+              [[ "$SUITE" == journeys && "$SHARD" =~ ^([1-6])/([36])$ && "${BASH_REMATCH[1]}" == "${LANE#journeys-}" &&
+                "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]] || exit 1
               ;;
             *) echo "Unknown runtime lane: $LANE" >&2; exit 1 ;;
           esac

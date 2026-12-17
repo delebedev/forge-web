@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { basename, delimiter, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { LANES, lanePlan, lanes } from './ci-lanes.mjs'
+import { LANES, laneCount, lanePlan, lanes } from './ci-lanes.mjs'
 
 export const BROWSER_ASSETS = 'public/browser-engine/release.json'
 
@@ -141,7 +141,9 @@ export function plan(explain, base, read) {
       selected.push({ ...job, why, commands: job.commands ?? [] })
       continue
     }
-    lanes().forEach((lane, i) => {
+    // A local run checks a branch's diff, so it splits lanes as its pull request would.
+    const count = laneCount('pull_request', explain.breadth)
+    lanes(count).forEach((lane, i) => {
       const steps = lanePlan(lane, explain.breadth, explain.paths, read)
       const suites = steps.map(({ suite, selectors }) => {
         const breadth = explain.breadth[suite] ?? 'full'
@@ -153,7 +155,7 @@ export function plan(explain, base, read) {
         lane: `journeys-${i + 1}`,
         why: `${widened}; ${suites.join(', ') || 'nothing selected, so the CI job runs no tests'}`,
         commands: [
-          `${env} node scripts/ci/ci-lanes.mjs run ${i + 1}/${LANES} ${base} --workers=1 --max-failures=2`,
+          `${env} node scripts/ci/ci-lanes.mjs run ${i + 1}/${count} ${base} --workers=1 --max-failures=2`,
         ],
       })
     })
@@ -261,9 +263,25 @@ export function checkLaneNames(names) {
   }
 }
 
-function runLanes(names, selected, explain, base) {
+/**
+ * Every lane a named run can take for this diff, with full-scope commands. A diff whose suites all
+ * run representative cases takes fewer journeys lanes, as its pull request would; naming one beyond
+ * them fails here.
+ */
+export function namedLanes(names, explain, base, read) {
+  const everything = plan({ ...explain, kind: 'full' }, base, read)
+  const missing = names.filter((name) => !everything.some((entry) => entry.lane === name))
+  if (missing.length) {
+    const journeys = everything.filter((entry) => entry.lane.startsWith('journeys-')).length
+    throw new Error(
+      `${missing.join(', ')} not in this diff's plan: it runs ${journeys} journeys lanes, as its pull request would; lanes: ${everything.map((entry) => entry.lane).join(', ')}`,
+    )
+  }
+  return everything
+}
+
+function runLanes(names, selected, everything) {
   // A lane this diff does not select still runs when named, with full-scope commands.
-  const everything = plan({ ...explain, kind: 'full' }, base)
   for (const name of names) {
     const lane = everything.find((entry) => entry.lane === name)
     if (!selected.some((entry) => entry.lane === name)) {
@@ -327,7 +345,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const names = options.all
       ? selected.filter((lane) => !lane.ciOnly).map((lane) => lane.lane)
       : options.lanes
-    process.exit(runLanes(names, selected, explain, base))
+    process.exit(runLanes(names, selected, namedLanes(names, explain, base)))
   } catch (error) {
     console.error(`ci:local: ${error.message}`)
     process.exit(2)

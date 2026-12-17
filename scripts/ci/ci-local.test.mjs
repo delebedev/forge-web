@@ -5,8 +5,8 @@ import test from 'node:test'
 import YAML from 'yaml'
 
 import { representatives } from './ci-browser-selection.mjs'
-import { JOBS, laneEnv, laneNames, parseArgs, plan } from './ci-local.mjs'
-import { LANES } from './ci-lanes.mjs'
+import { JOBS, laneEnv, laneNames, namedLanes, parseArgs, plan } from './ci-local.mjs'
+import { PR_LANES } from './ci-lanes.mjs'
 
 const workflow = YAML.parse(readFileSync('.github/workflows/web-ci.yml', 'utf8'))
 const BASE = 'a'.repeat(40)
@@ -71,7 +71,10 @@ test('every local command is a command its CI job runs', () => {
   // The runtime lanes run the lane plan with the same arguments as the generated command.
   const runtime = workflow.jobs.runtime.steps.map((step) => step.run ?? '').join('\n')
   assert.match(runtime, /ci-lanes\.mjs run "\$SHARD" "\$BASE_SHA" --workers=1 --max-failures=2/)
-  assert.equal(workflow.jobs.runtime.strategy.matrix.include.length, LANES)
+  assert.equal(
+    workflow.jobs.runtime.strategy.matrix.include,
+    '${{ fromJSON(needs.changes.outputs.lanes) }}',
+  )
 })
 
 test('a light diff selects only the jobs every run starts', () => {
@@ -87,7 +90,7 @@ test('a light diff selects only the jobs every run starts', () => {
   )
 })
 
-test('a full diff adds the runtime builds and one journeys lane per CI lane', () => {
+test('a full diff adds the runtime builds and one journeys lane per pull request CI lane', () => {
   const lanes = plan(explain('full', 'pr', ['server/app.ts']), BASE, read)
   const names = lanes.map((lane) => lane.lane)
   assert.deepEqual(names, [
@@ -98,17 +101,20 @@ test('a full diff adds the runtime builds and one journeys lane per CI lane', ()
     'browser-runtime',
     'browser-runtime-checks',
     'browser-local',
-    ...Array.from({ length: LANES }, (_, i) => `journeys-${i + 1}`),
+    ...Array.from({ length: PR_LANES }, (_, i) => `journeys-${i + 1}`),
     'report',
     'gate',
   ])
-  assert.deepEqual(names, laneNames())
+  assert.deepEqual(
+    names,
+    laneNames().filter((name) => !/^journeys-[4-6]$/.test(name)),
+  )
   const server = lanes.find((lane) => lane.lane === 'server')
   assert.equal(server.why, 'full scope: server/app.ts')
   const journeys = lanes.filter((lane) => lane.lane.startsWith('journeys-'))
   journeys.forEach((lane, i) => {
     assert.deepEqual(lane.commands, [
-      `BREADTH_PRODUCT=pr BREADTH_GRE=pr BREADTH_CATALOG=pr node scripts/ci/ci-lanes.mjs run ${i + 1}/${LANES} ${BASE} --workers=1 --max-failures=2`,
+      `BREADTH_PRODUCT=pr BREADTH_GRE=pr BREADTH_CATALOG=pr node scripts/ci/ci-lanes.mjs run ${i + 1}/${PR_LANES} ${BASE} --workers=1 --max-failures=2`,
     ])
     assert.match(lane.why, /^full scope: server\/app\.ts; /)
   })
@@ -148,4 +154,20 @@ test('lane commands run with Node, not the Bun alias of package scripts', () => 
     HOME: '/home',
   })
   assert.deepEqual(env, { PATH: '/opt/homebrew/bin:/usr/bin', HOME: '/home' })
+})
+
+test('naming a journeys lane beyond the plan fails with the lane count', () => {
+  const representative = explain('full', 'pr', ['server/app.ts'])
+  assert.equal(
+    namedLanes(['journeys-3', 'server'], representative, BASE, read).filter((lane) =>
+      lane.lane.startsWith('journeys-'),
+    ).length,
+    PR_LANES,
+  )
+  assert.throws(
+    () => namedLanes(['journeys-5'], representative, BASE, read),
+    /^Error: journeys-5 not in this diff's plan: it runs 3 journeys lanes/,
+  )
+  // At full breadth every CI lane is in the plan.
+  assert.ok(namedLanes(['journeys-6'], explain('full', 'full', ['server/app.ts']), BASE, read))
 })

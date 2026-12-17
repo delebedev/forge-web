@@ -8,7 +8,9 @@ import { pathToFileURL } from 'node:url'
 
 import { changedPaths, commands, selection, suites } from './ci-browser-selection.mjs'
 
-export const LANES = 6
+import { LANES, PR_LANES } from './ci-lane-count.mjs'
+
+export { LANES, PR_LANES, laneCount, laneMatrix } from './ci-lane-count.mjs'
 const SECONDS_FILE = new URL('./journey-seconds.json', import.meta.url)
 // Not a managed suite: its own config, no breadth, always run in full.
 export const CURATED = 'e2e/product/curated-replays.config.ts'
@@ -134,7 +136,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   }
   const [shard, base, ...extra] = args
   const [index, count] = shard.split('/').map(Number)
-  if (count !== LANES || !(index >= 1 && index <= LANES)) {
+  if (![LANES, PR_LANES].includes(count) || !(index >= 1 && index <= count)) {
     throw new Error(`Unknown runtime lane ${shard}`)
   }
   const breadths = {
@@ -156,7 +158,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const name = `journeys-${index}`
   let failed = false
   // Every suite runs even after one fails, so a lane reports all of its failures.
-  for (const step of lanePlan(lanes()[index - 1], breadths, changed)) {
+  for (const step of lanePlan(lanes(count)[index - 1], breadths, changed)) {
     const command = laneCommand(name, step, extra)
     console.log(`${name} ${step.suite}: ${command.join(' ')}`)
     const result = spawnSync(command[0], command.slice(1), { stdio: 'inherit', env: process.env })

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import YAML from 'yaml'
 import { CACHED_PATHS, MANIFEST, VERDICT } from './engine-cache.mjs'
+import { LANES, PR_LANES, laneMatrix } from './ci-lanes.mjs'
 
 const workflow = YAML.parse(readFileSync('.github/workflows/web-ci.yml', 'utf8'))
 
@@ -67,16 +68,15 @@ test('only bounded build cleanup remains cancellation resistant', () => {
   }
 })
 
-test('six runtime lanes run every journey through the lane plan, one worker each', () => {
+test('the runtime lanes come from the lane count the changes job chooses, one worker each', () => {
   const runtime = workflow.jobs.runtime
-  assert.deepEqual(
-    runtime.strategy.matrix.include,
-    [1, 2, 3, 4, 5, 6].map((lane) => ({
-      lane: `journeys-${lane}`,
-      suite: 'journeys',
-      shard: `${lane}/6`,
-    })),
+  assert.equal(runtime.strategy.matrix.include, '${{ fromJSON(needs.changes.outputs.lanes) }}')
+  const choose = workflow.jobs.changes.steps.find((step) => step.name === 'Choose runtime lanes')
+  assert.match(
+    choose.run,
+    /ci-lane-count\.mjs "\$GITHUB_EVENT_NAME" "\$BREADTH_PRODUCT" "\$BREADTH_GRE" "\$BREADTH_CATALOG"/,
   )
+  assert.equal(workflow.jobs.changes.outputs.lanes, '${{ steps.lanes.outputs.lanes }}')
   const verify = runtime.steps.find((step) => step.name === 'Verify tested distributions').run
   for (const variant of ['server', 'frontend', 'browser']) {
     assert.match(verify, new RegExp(`verify ${variant}`))
@@ -128,7 +128,7 @@ test('runtime dispatch executes every declared lane and rejects unknown or incon
           BASE_SHA: 'a'.repeat(40),
         },
       })
-    for (const entry of runtime.strategy.matrix.include) {
+    for (const entry of [...laneMatrix(LANES), ...laneMatrix(PR_LANES)]) {
       const result = invoke(entry)
       assert.equal(result.status, 0, result.stderr)
       assert.match(result.stdout, /--workers=1/)
@@ -143,6 +143,8 @@ test('runtime dispatch executes every declared lane and rejects unknown or incon
       { lane: 'journeys-7', suite: 'journeys', shard: '7/6' },
       { lane: 'journeys-1', suite: 'journeys', shard: '2/6' },
       { lane: 'journeys-1', suite: 'journeys', shard: '1/4' },
+      { lane: 'journeys-4', suite: 'journeys', shard: '4/3' },
+      { lane: 'journeys-1', suite: 'journeys', shard: '11/6' },
       { lane: 'journeys-1', suite: 'journeys' },
       { lane: 'journeys-1', suite: 'gre', shard: '1/6' },
       { lane: 'gre-1', suite: 'gre', shard: '1/6' },
