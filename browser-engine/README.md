@@ -113,7 +113,8 @@ typed from:
   only takes minutes: Firefox skips its fast tier where it judges tiering not
   worth it, for example on some phones, where the shipped module took about
   57 s on a fast desktop with that tier forced off. `initialize` passes
-  `moduleCompileLimitMs` (4 minutes, `ENGINE_RUNTIME`). Each `module-compiling`
+  `moduleCompileLimitMs` (4 minutes, `ENGINE_RUNTIME`); the worker uses the
+  same value when a page from before the limit sends none. Each `module-compiling`
   restarts the host's 60 s deadline, past the download ceiling but never past
   the limit plus 15 s from `module-verified`, so a slow compile can finish
   while a worker that stops reporting still fails. The download ceiling and a

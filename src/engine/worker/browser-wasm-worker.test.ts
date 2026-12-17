@@ -4,6 +4,7 @@ import { createContext, runInContext } from 'node:vm'
 import { brotliCompressSync } from 'node:zlib'
 import { workerSource } from '../../../scripts/build/browser-worker-source.mjs'
 import { ENGINE_RUNTIME, startStage } from './browser-runtime'
+import { WORKER_PROTOCOL } from './engine-commands'
 import type { BrowserFailureStage } from '@shared/observability/analytics'
 import { browserFailureDetails } from '@shared/observability/browser-failure-details'
 
@@ -260,7 +261,7 @@ async function wasmWorker(options: Fixture = {}) {
       id: 1,
       generation: 1,
       release,
-      protocol: 3,
+      protocol: WORKER_PROTOCOL,
       moduleCompileLimitMs: ENGINE_RUNTIME.moduleCompileLimitMs,
       ...extra,
     })
@@ -792,6 +793,17 @@ test('a download that stalls on every attempt fails the start, naming the stall'
   })
 })
 
+test('a page from before the compile limit still starts; a page of another protocol is refused', async () => {
+  const older = await wasmWorker()
+  expect((await older.initialize({ moduleCompileLimitMs: undefined }))?.result).toBe('catalog-1')
+  expect(older.names()).toContain('runtime-ready')
+  const stale = await wasmWorker()
+  expect((await stale.initialize({ protocol: WORKER_PROTOCOL - 1 }))?.error).toContain(
+    'This page is older than the game engine. Refresh and retry.',
+  )
+  expect(stale.names()).not.toContain('release-ready')
+})
+
 test('a slow compile reports itself until it finishes, and runtime-ready says how long it took', async () => {
   const worker = await wasmWorker({ compileSlow: true })
   expect((await worker.initialize())?.error).toBeUndefined()
@@ -835,12 +847,13 @@ test('a module the browser does not compile in time fails the start, naming the 
   expect(shorter.delays).toContain(120_000)
   expect(shorter.delays).not.toContain(ENGINE_RUNTIME.moduleCompileLimitMs!)
 
-  // And refuses to start without one.
-  const unbounded = await wasmWorker({ compileHangs: true })
-  const refused = (await unbounded.initialize({ moduleCompileLimitMs: undefined })) as {
-    error?: string
+  // A page from before the limit existed sends none and gets ENGINE_RUNTIME's.
+  const older = await wasmWorker({ compileHangs: true })
+  const fallback = (await older.initialize({ moduleCompileLimitMs: undefined })) as {
+    compileTimedOut?: boolean
   }
-  expect(refused.error).toContain('initialize names no module compile limit')
+  expect(fallback.compileTimedOut).toBe(true)
+  expect(older.delays).toContain(ENGINE_RUNTIME.moduleCompileLimitMs!)
 })
 
 test('an answer a retry cannot cure fails at once; a server error is retried', async () => {

@@ -17,6 +17,7 @@ import {
   type EngineCommandMessages,
   type EngineCommandType,
 } from '../engine-commands'
+import { ENGINE_RUNTIME } from '../browser-runtime'
 import { assetMatches } from '../release-asset'
 import { instantiateEngine, type EngineFrame, type EngineModule } from './engine-module'
 
@@ -373,11 +374,12 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
   if (release?.schemaVersion !== 2 || !Array.isArray(release.assets)) {
     throw new Error('Release manifest is incompatible. Refresh and retry.')
   }
+  // A page loaded before the limit existed sends none; it gets this release's own.
   const requestedLimit = data['moduleCompileLimitMs']
-  if (!Number.isSafeInteger(requestedLimit) || (requestedLimit as number) <= 0) {
-    throw new Error('initialize names no module compile limit. Refresh and retry.')
-  }
-  const limitMs = requestedLimit as number
+  const limitMs =
+    Number.isSafeInteger(requestedLimit) && (requestedLimit as number) > 0
+      ? (requestedLimit as number)
+      : ENGINE_RUNTIME.moduleCompileLimitMs!
   await releaseAsset(WORKER_PATH)
   report('release-ready', { releaseId: release.releaseId })
   cardImages = await releaseJson('catalog/card-images.json.br')
