@@ -521,10 +521,10 @@ export const MulliganBottom: Story = {
     await expect(prompt.getAllByRole('button', { pressed: true })).toHaveLength(7)
     await expect(prompt.getByRole('button', { name: 'Put on bottom' })).toBeDisabled()
     await expect(
-      prompt.getByText(
-        'Choose 1 card from your hand to put on the bottom of your library. You keep the rest.',
-      ),
-    ).toBeVisible()
+      within(canvasElement).getByRole('region', { name: 'Put 1 card on the bottom' }),
+    ).toHaveAccessibleDescription(
+      'Choose 1 card from your hand to put on the bottom of your library. You keep the rest.',
+    )
   },
   name: 'Mulligan bottom',
   args: { case: 'mulligan bottom' },
