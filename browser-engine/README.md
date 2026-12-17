@@ -74,7 +74,10 @@ typed from:
 - Commands arrive as `{ type, id, ...args }` and run one at a time in order.
   Each command first posts `command-start` `{ id, type, queueDurationMs }`, then
   exactly one `reply` `{ id, result }` or `{ id, error }`. `heartbeat`
-  `{ nonce }` and `failure-diagnostic` bypass the queue.
+  `{ nonce }` and `failure-diagnostic` bypass the queue. Once `initialize` has
+  installed the catalog, `metadata` bypasses it too: it posts only its `reply`,
+  so cards that appear during an AI turn are named before that turn's `send`
+  resolves.
 - `initialize` carries `protocol`, the page's message format (2: match
   messages as bytes). The worker refuses any other with a refresh error, so a
   page loaded before a release never misreads the new worker.
@@ -235,6 +238,11 @@ and failures match the JVM: a failed command emits `error` with the stack
 trace and resolves to `""`. A promise rejects only when the module itself
 fails (a trap such as `RuntimeError`), and the worker treats that as a
 runtime failure. Send one command at a time; the worker's queue already does.
+The exception is `metadata`, which the worker may call while a `receive` is
+still pending. It reads the catalog, and may load cards into it lazily. That is
+safe because TeaVM threads switch only where a call suspends, and those lazy
+writes sit behind monitors a suspended `receive` does not hold. A change that
+suspends inside them, or iterates those maps across a suspension, breaks this.
 `failureDiagnostic()` is synchronous and returns the snapshot JSON the worker posts as `failure-diagnostic`. The worker calls it from the
 `failure-diagnostic` handler, outside the queue. The module also exports a
 synchronous `semanticsCanary()`, which only the parity gate calls (the worker

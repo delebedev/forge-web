@@ -75,6 +75,8 @@ let downloadedBytes = 0
 let progressReportedAt = -Infinity
 
 let engine: EngineModule | null = null
+// Set once `initialize` has installed the catalog; from then on `metadata` skips the queue.
+let catalogReady = false
 let commandQueue = Promise.resolve()
 let activeMatchId: string | null = null
 // The match `start` is launching, before it answers and becomes the active match.
@@ -533,8 +535,11 @@ async function execute(data: CommandMessage): Promise<unknown> {
         retried: 0,
       }
       initializeMark('initializing')
+      catalogReady = false
       engine = await loadEngine(data)
-      return installCatalog(engine)
+      const version = await installCatalog(engine)
+      catalogReady = true
+      return version
     }
     case 'start': {
       const message = data as unknown as EngineCommandMessages['start']
@@ -584,6 +589,25 @@ async function execute(data: CommandMessage): Promise<unknown> {
       return undefined
     default:
       return run(data.type, data as never)
+  }
+}
+
+/**
+ * Answers `metadata` beside the queue. It posts no `command-start`, which names the one queued
+ * command executing, and leaves that command's engine error alone.
+ */
+async function answerMetadata(data: CommandMessage) {
+  const queuedError = commandError
+  try {
+    report('reply', { id: data.id, result: await execute(data) })
+  } catch (error) {
+    // An engine error raised during the lookup is its own; hand the slot back unless the queued
+    // command has written to it since.
+    const own = commandError === queuedError ? null : commandError
+    report('reply', { id: data.id, error: String(own ?? errorText(error)) })
+    if (own !== null && commandError === own) {
+      commandError = queuedError
+    }
   }
 }
 
@@ -641,5 +665,10 @@ scope.onmessage = ({ data }) => {
     return
   }
   const enqueuedAt = performance.now()
+  if (message?.type === 'metadata' && catalogReady) {
+    // A catalog lookup need not wait for the active receive, which may last a whole AI turn.
+    void answerMetadata(data as CommandMessage)
+    return
+  }
   commandQueue = commandQueue.then(() => dispatch(data as CommandMessage, enqueuedAt))
 }

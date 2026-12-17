@@ -601,6 +601,70 @@ test('heartbeats and failure diagnostics bypass a long engine call', async () =>
   expect((await worker.settled(3))?.error).toBeUndefined()
 })
 
+async function started(worker: Awaited<ReturnType<typeof wasmWorker>>, id: number) {
+  const begun = () =>
+    worker.events.some((e) => e.event === 'command-start' && (e.data as { id: number }).id === id)
+  for (let i = 0; i < 200 && !begun(); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1))
+  }
+}
+
+test('metadata is answered while an AI turn holds the queue, but waits for the catalog', async () => {
+  let finish!: () => void
+  const worker = await wasmWorker({
+    engine: {
+      receive: () =>
+        new Promise<string>((resolve) => {
+          finish = () => resolve('true')
+        }),
+      metadata: async () => JSON.stringify({ 7: { name: 'Island', isToken: false } }),
+    },
+  })
+  // While the catalog installs, metadata queues behind initialize.
+  const initialized = worker.initialize()
+  worker.send({ type: 'metadata', id: 2, ids: [7] })
+  await initialized
+  expect((await worker.settled(2))?.error).toBeUndefined()
+
+  worker.send({ type: 'send', seat: 1, id: 3, payload: new Uint8Array([1]) })
+  await started(worker, 3)
+  worker.send({ type: 'metadata', id: 4, ids: [7] })
+  const island = { 7: { name: 'Island', imageUrl: 'island.jpg' } }
+  expect((await worker.settled(4))?.result).toEqual(island)
+  const ids = (event: string) =>
+    worker.events.filter((e) => e.event === event).map((e) => (e.data as { id: number }).id)
+  expect(ids('command-start')).toEqual([1, 2, 3])
+  expect(ids('reply')).not.toContain(3)
+  finish()
+  expect((await worker.settled(3))?.error).toBeUndefined()
+})
+
+test('a metadata failure during a send keeps each engine error with its own command', async () => {
+  let finish!: () => void
+  const worker = await wasmWorker({
+    engine: {
+      receive: () => {
+        worker.emit('error', 'send stack')
+        return new Promise<string>((resolve) => {
+          finish = () => resolve('')
+        })
+      },
+      metadata: async () => {
+        worker.emit('error', 'metadata stack')
+        return ''
+      },
+    },
+  })
+  await worker.initialize()
+
+  worker.send({ type: 'send', seat: 1, id: 3, payload: new Uint8Array([1]) })
+  await started(worker, 3)
+  worker.send({ type: 'metadata', id: 4, ids: [7] })
+  expect((await worker.settled(4))?.error).toBe('metadata stack')
+  finish()
+  expect((await worker.settled(3))?.error).toBe('send stack')
+})
+
 test('a module that cannot answer a diagnostic reports it unavailable', async () => {
   const worker = await wasmWorker({
     engine: {
