@@ -10,6 +10,7 @@ import {
 } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
 import type { GreDebugResult, GreDebugWindow } from '../../src/engine/debug/gre-debug-contract'
+import { stubCardArt } from './card-art'
 import { signIn } from './sign-in'
 
 type GreHarness = {
@@ -104,6 +105,7 @@ export const test = base.extend<{ gre: GreHarness }, WorkerFixtures>({
   // Tests tagged @cold keep their own page, so the first boot stays covered.
   page: async ({ page, browser, warmEngine, warmPage }, use, testInfo) => {
     if (!warmEngine || testInfo.tags.includes('@cold')) {
+      await stubCardArt(page)
       await use(page)
       return
     }
@@ -152,6 +154,7 @@ export const test = base.extend<{ gre: GreHarness }, WorkerFixtures>({
       }
     }) as Page['addInitScript']
     try {
+      await stubCardArt(shared)
       await use(shared)
     } finally {
       shared.off('load', onLoad)

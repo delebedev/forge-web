@@ -8,7 +8,11 @@ import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import type { BrowserRelease } from '../../src/engine/worker/browser-release'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { recordAnalytics } from '../support/engine-runtime'
+import { stubCardArt } from '../support/card-art'
 import { signIn } from '../support/sign-in'
+
+// The second-game test waits for the hand's art to load; no test reaches the live CDN.
+test.beforeEach(({ page }) => stubCardArt(page))
 
 async function authenticate(page: Page): Promise<void> {
   await signIn(page, 'browser-engine')
