@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { z } from 'zod'
 import * as reporting from '@shared/observability/reporting'
 import { apiFetch } from './client'
+import { liveRelease } from '@shared/release/live-release'
 import { readJson } from './decoding'
 
 let report: ReturnType<typeof spyOn<typeof reporting, 'reportDiagnostic'>>
@@ -227,5 +228,26 @@ test('a reporting failure cannot replace the original network or decoding error'
     )
   } finally {
     parse.mockRestore()
+  }
+})
+
+test('a body the tab cannot read checks for a newer release; an aborted read does not', async () => {
+  const check = spyOn(liveRelease, 'check').mockResolvedValue(false)
+  try {
+    const shape = z.object({ decks: z.array(z.string()) })
+    expect(await readJson(Response.json({ decks: 'renamed' }), shape).catch(() => 'failed')).toBe(
+      'failed',
+    )
+    expect(check).toHaveBeenCalledWith(true)
+
+    check.mockClear()
+    const aborted = new Response('{}')
+    spyOn(aborted, 'json').mockRejectedValue(new DOMException('aborted', 'AbortError'))
+    expect(await readJson(aborted, shape).catch((error: unknown) => error)).toMatchObject({
+      name: 'AbortError',
+    })
+    expect(check).not.toHaveBeenCalled()
+  } finally {
+    check.mockRestore()
   }
 })

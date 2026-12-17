@@ -18,6 +18,27 @@ function gitSha(): string {
   return raw.slice(0, 7)
 }
 
+/**
+ * Writes the build's revision to `/version.json`, the file an open tab reads to learn that the
+ * site moved to a newer release (src/shared/release/live-release.ts).
+ */
+function releaseVersion(): Plugin {
+  const source = JSON.stringify({ revision: gitSha() })
+  return {
+    name: 'forge-web-release-version',
+    configureServer(server) {
+      server.middlewares.use('/version.json', (_req, res) => {
+        res.setHeader('Content-Type', 'application/json')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end(source)
+      })
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source })
+    },
+  }
+}
+
 const webUrl = process.env['LEYLINE_WEBDOOR_URL'] ?? 'http://127.0.0.1:8080'
 const allowedHosts =
   process.env['VITE_ALLOWED_HOSTS']
@@ -79,7 +100,7 @@ export default defineConfig({
   define: {
     __GIT_SHA__: JSON.stringify(gitSha()),
   },
-  plugins: [react(), devPuzzles(), brotliReleaseObjects(), seo()],
+  plugins: [react(), devPuzzles(), brotliReleaseObjects(), releaseVersion(), seo()],
   resolve: {
     alias: {
       '@app': fileURLToPath(new URL('./src/app', import.meta.url)),
