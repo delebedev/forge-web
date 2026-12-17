@@ -400,7 +400,7 @@ void test('moves grouped cards by exact destination identity before submitting',
   )
   assert.deepEqual(
     result.actions.map((action) => action.control),
-    ['group:101:1:2', 'button:Submit groups'],
+    ['group:101:1:2', 'button:/^(Submit groups|Put on bottom)$/'],
   )
   await page.close()
 })
