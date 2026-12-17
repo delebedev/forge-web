@@ -11,7 +11,7 @@ import {
   type BrowserMatch,
 } from './browser-engine'
 import type { BrowserRelease } from './browser-release'
-import { startStage } from './browser-runtime'
+import { ENGINE_RUNTIME, startStage } from './browser-runtime'
 import { sanitizeBrowserFailureSnapshot } from '@shared/observability/browser-failure-snapshot'
 
 type WorkerCommand = { type: string; id?: number; [key: string]: unknown }
@@ -820,6 +820,65 @@ describe('BrowserEngine', () => {
     await launch
     expect(engine.diagnostics().failed).toBe(false)
     engine.dispose()
+  })
+
+  it('keeps initializing while the worker compiles the module, past the download ceiling', async () => {
+    const worker = new FakeWorker()
+    worker.respond = false
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+      { initializationTimeoutMs: 50 },
+    )
+    const launch = engine.createMatch('a', 'b', 42).catch((error: unknown) => error)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    worker.emit({ event: 'module-verified', at: 0 })
+    // Ticks for 200 ms: past the 50 ms idle deadline and the 150 ms download ceiling.
+    for (let elapsed = 0; elapsed < 200; elapsed += 20) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      worker.emit({ event: 'module-compiling', data: { elapsedMs: elapsed }, at: 0 })
+    }
+    expect(engine.diagnostics().failed).toBe(false)
+    const initialize = worker.commands.find((command) => command.type === 'initialize')!
+    expect((initialize as Record<string, unknown>)['moduleCompileLimitMs']).toBe(
+      ENGINE_RUNTIME.moduleCompileLimitMs,
+    )
+    // A worker that stops reporting fails at the idle deadline.
+    const failure = (await launch) as BrowserEngineFailure
+    expect(failure.diagnostic).toMatchObject({
+      kind: 'timeout',
+      commandDeadline: 'idle',
+      lastStage: 'module-verified',
+    })
+    engine.dispose()
+  })
+
+  it('compile progress extends only initialize, never past its own ceiling', async () => {
+    const deadlines: string[] = []
+    const tracker = new BrowserCommandTracker({
+      timeoutFor: () => 40,
+      ceilingFor: () => 60,
+      onTimeout: ({ deadline }) => deadlines.push(deadline),
+    })
+    const { id, promise } = tracker.enqueue('initialize')
+    void promise.catch(() => undefined)
+    tracker.started(id, 0)
+    const ceilingAt = Date.now() + 100
+    const startedAt = Date.now()
+    while (deadlines.length === 0 && Date.now() - startedAt < 300) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      tracker.compileProgress(ceilingAt)
+    }
+    expect(deadlines).toEqual(['ceiling'])
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(95)
+    expect(Date.now() - startedAt).toBeLessThan(160)
+    // A match command ignores it.
+    const send = tracker.enqueue('send')
+    void send.promise.catch(() => undefined)
+    tracker.started(send.id, 0)
+    tracker.compileProgress(Date.now() + 1_000)
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(deadlines).toEqual(['ceiling', 'idle'])
   })
 
   it('extends a match start that is downloading runtime classes past the command timeout', async () => {

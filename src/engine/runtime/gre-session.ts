@@ -111,6 +111,8 @@ export const BROWSER_STATUS: Record<string, string> = {
   initializing: 'Downloading the rules engine…',
   'release-ready': 'Release files verified',
   'module-verified': 'Preparing the rules engine…',
+  // Sent every 10 s while the browser compiles the engine, so only a slow compile shows it.
+  'module-compiling': 'Preparing the rules engine… This can take a few minutes on this device.',
   'runtime-ready': 'Loading game rules…',
   'facade-ready': 'Rules engine ready',
   'catalog-download-start': 'Downloading card data…',
@@ -523,8 +525,13 @@ export class GreSessionStore {
       const context = this.browserContext()
       if (stage && context) {
         this.browserLastStage = stage
+        const compileMs =
+          stage === 'runtime-ready' && typeof event.data === 'object' && event.data !== null
+            ? (event.data as { compileMs?: unknown }).compileMs
+            : undefined
         trackBrowserLifecycle(stage, context, {
           durationMs: Math.max(0, Math.round(performance.now() - this.browserStartedAt)),
+          ...(Number.isSafeInteger(compileMs) ? { compileMs: compileMs as number } : {}),
           ...browserWarmupAnalytics(),
         })
       }

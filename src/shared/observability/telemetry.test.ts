@@ -434,3 +434,23 @@ test('a failed start names its stage, the deadline that fired and the bytes rece
     download_idle_ms: 900,
   })
 })
+
+test('runtime-ready carries how long the browser compiled the engine module', () => {
+  const { events } = captureAnalytics(true)
+  trackBrowserLifecycle(
+    'runtime-ready',
+    {
+      execution: 'browser',
+      attemptId: 'attempt-1',
+      matchId: 'browser-1',
+      gameType: 'commander',
+      engineRuntime: 'wasm',
+    },
+    { durationMs: 140_000, compileMs: 131_250 },
+  )
+  expect(events[0]!.data).toMatchObject({
+    stage: 'runtime-ready',
+    duration_ms: 140_000,
+    compile_ms: 131_250,
+  })
+})

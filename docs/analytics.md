@@ -189,6 +189,8 @@ Browser-local lifecycle events use the ordinary `game-*` names with
 format, and seed. Its bounded stages are `attempt`, `worker-online`, `initializing`,
 `runtime-ready`, `engine-ready`, `catalog-ready`, `match-started`,
 `board-ready`, `busy-wait`, `cancelled`, `left`, `retry`, `auto-retry`, `failed`, `lost`, and `page-exit`.
+`runtime-ready` also carries `compile_ms`, how long the browser took to compile
+and instantiate the verified engine module; the slow devices are its tail.
 `busy-wait` carries `duration_ms`, the time from a long engine step's first busy
 mark to its frame, while the marks kept the game's deadlines open (sent for 15 s
 or more). Failures carry a
@@ -201,8 +203,8 @@ carries `failed_stage` (`worker-load`, `manifest`, `module-compile` or
 received nothing for its budget, `ceiling` when download progress had stretched
 it to its limit), `downloaded_bytes`, the bytes the attempt received, and
 `download_idle_ms`, how long before the failure the last of them arrived. A
-start whose verified module the browser did not compile within 45 s fails with
-kind `compile-timeout` at stage `module-verified`. Error
+start whose verified module the browser did not compile within 4 minutes fails
+with kind `compile-timeout` at stage `module-verified`. Error
 reports tag `command_deadline`, `downloaded_bytes` and `download_idle_ms`; their
 initialization resources count the downloads fetched again (`retried`) and name
 a `stall` among first-failure kinds. A launch that a browser

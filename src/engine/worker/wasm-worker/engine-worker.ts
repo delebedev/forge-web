@@ -65,10 +65,11 @@ const ASSET_STALL_MS = 15_000
 const RETRYABLE_STATUSES = [408, 425, 429, 500, 502, 503, 504]
 // Compiling and instantiating the verified module takes a few seconds, or about 20 s on a slow
 // phone. A browser that compiles it with its optimizing tier only (Firefox skips its fast tier on
-// some devices) takes minutes, so the worker gives up after this limit, inside the host's 60 s
-// deadline, and names the cause instead of leaving the start to time out.
-// browser-wasm-worker.test.ts checks this budget against ENGINE_RUNTIME.initializationTimeoutMs.
-const MODULE_COMPILE_LIMIT_MS = 45_000
+// some devices) takes minutes. While it compiles, the worker posts `module-compiling` every
+// MODULE_COMPILE_TICK_MS, which keeps the host's deadline open, and gives up after the limit the
+// host passes in `initialize` (ENGINE_RUNTIME.moduleCompileLimitMs), naming the cause.
+const MODULE_COMPILE_TICK_MS = 10_000
+const MODULE_COMPILE_LIMIT_MS = 240_000
 const nativeFetch = scope.fetch?.bind(globalThis)
 let downloadedBytes = 0
 let progressReportedAt = -Infinity
@@ -407,8 +408,19 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
     progress()
   })
   progress(true)
+  const requestedLimit = data['moduleCompileLimitMs']
+  const limitMs =
+    Number.isSafeInteger(requestedLimit) && (requestedLimit as number) > 0
+      ? (requestedLimit as number)
+      : MODULE_COMPILE_LIMIT_MS
+  const compileStarted = performance.now()
+  const compileMs = () => Math.round(performance.now() - compileStarted)
   report('module-verified')
   let limit: ReturnType<typeof setTimeout> | undefined
+  const tick = setInterval(
+    () => report('module-compiling', { elapsedMs: compileMs() }),
+    MODULE_COMPILE_TICK_MS,
+  )
   const module = await Promise.race([
     instantiateEngine(moduleBytes, runtimeEvent, runtimeFrame),
     new Promise<never>((_, reject) => {
@@ -416,16 +428,19 @@ async function loadEngine(data: CommandMessage): Promise<EngineModule> {
         () =>
           reject(
             new ModuleCompileTimeout(
-              `This browser did not prepare the game engine within ${MODULE_COMPILE_LIMIT_MS / 1000} s, ` +
-                'so games cannot start in it on this device. Try another browser, such as Chrome.',
+              `This browser did not prepare the game engine within ${Math.round(limitMs / 60_000)} ` +
+                'minutes, so games cannot start in it on this device. Try another browser, such as Chrome.',
             ),
           ),
-        MODULE_COMPILE_LIMIT_MS,
+        limitMs,
       )
     }),
-  ]).finally(() => clearTimeout(limit))
+  ]).finally(() => {
+    clearTimeout(limit)
+    clearInterval(tick)
+  })
   moduleBytes = null
-  report('runtime-ready')
+  report('runtime-ready', { compileMs: compileMs() })
   initializeMark('facade-ready')
   return module
 }

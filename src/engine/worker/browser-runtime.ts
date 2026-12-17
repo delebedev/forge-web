@@ -33,6 +33,11 @@ export type EngineRuntimeDescriptor = {
   initializationTimeoutMs: number
   /** The most download progress can stretch `initialize` to, from its start. */
   initializationCeilingMs?: number
+  /**
+   * How long the worker gives the verified module to compile and instantiate. Its ticks keep
+   * `initialize` open meanwhile, past the idle deadline and the download ceiling.
+   */
+  moduleCompileLimitMs?: number
   /** Forge's time limit for one AI decision, in seconds. */
   aiTimeoutSeconds?: number
 }
@@ -41,15 +46,19 @@ export type EngineRuntimeDescriptor = {
  * The 60 s deadline restarts with every downloaded byte, and downloads may stretch it to 540 s,
  * so the clock effectively starts once the module has arrived: a slow connection does not look
  * like a failed start, while a catalog that hangs in its install fails after 60 s and offers a
- * retry. Two worker budgets end inside this deadline so their failures name the cause: the
- * per-download stall retries (50 s at most), and the module's compile and instantiate limit
- * (45 s, `MODULE_COMPILE_LIMIT_MS` in wasm-worker/engine-worker.ts), whose failure names the
- * browser and does not restart. AI decisions are limited to 15 s, so a single
+ * retry. The worker's per-download stall retries (50 s at most) end inside this deadline, so a
+ * stalled download fails naming the stall. Compiling the verified module takes seconds, but a
+ * browser that compiles it with its optimizing tier only (Firefox on some phones) takes minutes:
+ * about 57 s on a fast desktop forced onto that path, so 3-4 times that on a slow phone. The
+ * worker reports every 10 s while it compiles, each report restarting the 60 s up to 4 minutes
+ * and 15 s after the module arrived. It gives up itself at 4 minutes and fails naming the
+ * browser, without a restart; a worker that stops reporting fails 60 s later. AI decisions are limited to 15 s, so a single
  * decision stays well inside the 60 s heartbeat and command deadlines.
  */
 export const ENGINE_RUNTIME: EngineRuntimeDescriptor = {
   initializationTimeoutMs: 60_000,
   initializationCeilingMs: 540_000,
+  moduleCompileLimitMs: 240_000,
   aiTimeoutSeconds: 15,
 }
 

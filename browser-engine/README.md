@@ -81,8 +81,9 @@ typed from:
 - Lifecycle events, in order: `worker-online` `{ runtimeReady, runtimeVersion }`
   as soon as the script runs; during `initialize`, `initializing`,
   `release-ready` `{ releaseId }`, `module-verified` once the module has
-  arrived and passed its check, `runtime-ready` once it is compiled
-  and instantiated, `facade-ready`, `catalog-download-start`,
+  arrived and passed its check, `module-compiling` `{ elapsedMs }` every 10 s
+  while the browser compiles it, `runtime-ready` `{ compileMs }` once it is
+  compiled and instantiated, `facade-ready`, `catalog-download-start`,
   `catalog-assets-ready`, then `initialized` with the catalog version that is
   also the reply's result. A failure before `runtime-ready` is reported as a
   module failure and after it as a catalog failure. `start` posts `started`
@@ -111,10 +112,17 @@ typed from:
   20 s on a slow phone. A browser that compiles it with its optimizing tier
   only takes minutes: Firefox skips its fast tier where it judges tiering not
   worth it, for example on some phones, where the shipped module took about
-  57 s on a fast desktop with that tier forced off. The worker gives up after
-  45 s, inside the host's 60 s, and fails `initialize` naming the browser as
-  the cause; its `reply` carries `compileTimedOut: true`, which the host
-  reports as failure kind `compile-timeout` and does not restart.
+  57 s on a fast desktop with that tier forced off. `initialize` passes
+  `moduleCompileLimitMs` (4 minutes, `ENGINE_RUNTIME`). Each `module-compiling`
+  restarts the host's 60 s deadline, past the download ceiling but never past
+  the limit plus 15 s from `module-verified`, so a slow compile can finish
+  while a worker that stops reporting still fails. At the limit the worker
+  fails `initialize` naming the browser as the cause; its `reply` carries
+  `compileTimedOut: true`, which the host reports as failure kind
+  `compile-timeout` and does not restart. The compile works from the verified
+  buffer, not the response stream: streaming compilation would overlap it with
+  the download, but would compile bytes before their hash is checked and could
+  not survive the download's stall retries.
 - `wasm-worker/engine-module.ts` is the one place that knows the module's own
   interface (summarized in its header). After a module trap every later
   command fails with the same cause. `failure-diagnostic` calls the module's

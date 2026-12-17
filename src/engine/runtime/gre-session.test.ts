@@ -522,6 +522,38 @@ it('busy marks hold the board deadline and a long busy wait is tracked', () => {
   }
 })
 
+it('tells the player a slow compile can take minutes and reports how long it took', () => {
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  const session = sessionStore(null)
+  const internal = session as unknown as {
+    browserPhase: string
+    onBrowserEvent(event: BrowserEngineEvent): void
+  }
+  try {
+    session.startBrowser({
+      gameType: 'commander',
+      seat1Deck: '99 Island',
+      seat2Deck: '99 Mountain',
+      seed: 42,
+    })
+    internal.browserPhase = 'preparing'
+    internal.onBrowserEvent({ event: 'module-verified', at: 0 })
+    expect(session.snapshot().browserStatus).toBe('Preparing the rules engine…')
+    internal.onBrowserEvent({ event: 'module-compiling', data: { elapsedMs: 10_000 }, at: 0 })
+    expect(session.snapshot().browserStatus).toBe(
+      'Preparing the rules engine… This can take a few minutes on this device.',
+    )
+    internal.onBrowserEvent({ event: 'runtime-ready', data: { compileMs: 131_250 }, at: 0 })
+    expect(session.snapshot().browserStatus).toBe('Loading game rules…')
+    const ready = lifecycle.mock.calls.find(([stage]) => stage === 'runtime-ready')!
+    expect(ready[2]).toMatchObject({ compileMs: 131_250 })
+  } finally {
+    lifecycle.mockRestore()
+    navigate.mockRestore()
+  }
+})
+
 it('shows Wasm module progress and reports AI expiries only on their own match', async () => {
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})

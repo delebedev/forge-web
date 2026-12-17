@@ -32,6 +32,8 @@ globalThis.TeaVM = {
       }
       fake.moduleBytes = bytes.byteLength
       if (fake.compileHangs) return new Promise(() => {})
+      // A slow compile: done once the worker has reported it twice.
+      while (fake.compileTicks && fake.compileTicks() < 2) await new Promise((r) => setTimeout(r, 1))
       return { exports: fake.engine }
     },
   },
@@ -57,6 +59,8 @@ type Fixture = {
   network?: (path: string, request: number) => 'drop' | 'stall' | 'refuse' | number | undefined
   /** The loader never settles, as a browser that compiles the module far too slowly. */
   compileHangs?: boolean
+  /** The loader settles only after the worker's second compile tick, as a slow compile. */
+  compileSlow?: boolean
 }
 
 async function wasmWorker(options: Fixture = {}) {
@@ -118,6 +122,9 @@ async function wasmWorker(options: Fixture = {}) {
   const delays: number[] = []
   const fake: Record<string, unknown> = {
     compileHangs: options.compileHangs ?? false,
+    compileTicks: options.compileSlow
+      ? () => events.filter((e) => e.event === 'module-compiling').length
+      : undefined,
     engine: {
       main: (args: unknown[]) => calls.push(['main', args]),
       setListener: (listener: unknown, frames: unknown) => {
@@ -167,6 +174,12 @@ async function wasmWorker(options: Fixture = {}) {
       return setTimeout(handler, ms >= 10_000 ? 20 : 0)
     },
     clearTimeout,
+    // A 10 s interval ticks every 5 ms, so a compile held for a few ticks still ends quickly.
+    setInterval: (handler: () => void, ms: number) => {
+      delays.push(ms)
+      return setInterval(handler, ms >= 10_000 ? 5 : 0)
+    },
+    clearInterval,
     postMessage: (event: WorkerEvent, transfer?: unknown[]) => {
       events.push(event)
       transfers.push(transfer ?? [])
@@ -771,20 +784,39 @@ test('a download that stalls on every attempt fails the start, naming the stall'
   })
 })
 
-test('a module the browser does not compile in 45 s fails the start, naming the cause', async () => {
+test('a slow compile reports itself until it finishes, and runtime-ready says how long it took', async () => {
+  const worker = await wasmWorker({ compileSlow: true })
+  expect((await worker.initialize())?.error).toBeUndefined()
+  const names = worker.names()
+  const ticks = worker.events.filter((e) => e.event === 'module-compiling')
+  expect(ticks.length).toBeGreaterThanOrEqual(2)
+  expect(names.indexOf('module-verified')).toBeLessThan(names.indexOf('module-compiling'))
+  expect(names.lastIndexOf('module-compiling')).toBeLessThan(names.indexOf('runtime-ready'))
+  expect(typeof (ticks[0]!.data as { elapsedMs: unknown }).elapsedMs).toBe('number')
+  expect(worker.delays).toContain(10_000)
+  const ready = worker.events.find((e) => e.event === 'runtime-ready')!.data as {
+    compileMs: number
+  }
+  expect(Number.isSafeInteger(ready.compileMs)).toBe(true)
+  // The ticks stop with the compile.
+  const count = ticks.length
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(worker.events.filter((e) => e.event === 'module-compiling')).toHaveLength(count)
+})
+
+test('a module the browser does not compile in 4 minutes fails the start, naming the cause', async () => {
   const worker = await wasmWorker({ compileHangs: true })
   const reply = (await worker.initialize()) as { error?: string; compileTimedOut?: boolean }
   expect(reply.error?.split('\n', 1)[0]).toBe(
-    'Error: This browser did not prepare the game engine within 45 s, so games cannot start ' +
-      'in it on this device. Try another browser, such as Chrome.',
+    'Error: This browser did not prepare the game engine within 4 minutes, so games cannot ' +
+      'start in it on this device. Try another browser, such as Chrome.',
   )
   // The host classifies the failure and does not restart it.
   expect(reply.compileTimedOut).toBe(true)
   expect(worker.names()).not.toContain('runtime-ready')
   expect(worker.fallback()).toBe('module-compile')
-  // The limit ends inside the host's idle deadline, which the module's last bytes restarted.
-  expect(worker.delays).toContain(45_000)
-  expect(45_000 + 5_000).toBeLessThan(ENGINE_RUNTIME.initializationTimeoutMs)
+  // The host's initialize passes no limit here, so the worker uses ENGINE_RUNTIME's.
+  expect(worker.delays).toContain(ENGINE_RUNTIME.moduleCompileLimitMs!)
   worker.send({ type: 'failure-diagnostic' })
   const diagnostic = worker.events.at(-1)!.data as Record<string, unknown>
   expect(diagnostic['initializationResources']).toMatchObject({ started: 4, completed: 4 })

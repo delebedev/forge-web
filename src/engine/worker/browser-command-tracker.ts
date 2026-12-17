@@ -139,12 +139,28 @@ export class BrowserCommandTracker {
     if (id == null || !command?.started || command.startedAt == null) {
       return
     }
-    const timeoutMs = this.timeoutFor(command.operation)
-    const now = Date.now()
     const ceilingAt =
       command.startedAt +
-      (this.ceilingFor?.(command.operation) ?? timeoutMs * DOWNLOAD_PROGRESS_CEILING)
-    const deadlineAt = Math.min(now + timeoutMs, ceilingAt)
+      (this.ceilingFor?.(command.operation) ??
+        this.timeoutFor(command.operation) * DOWNLOAD_PROGRESS_CEILING)
+    this.extend(id, command, ceilingAt)
+  }
+
+  /**
+   * A worker still compiling the verified module restarts `initialize`'s idle deadline, never
+   * past `ceilingAt`. The compile has its own limit, so the download ceiling does not apply.
+   */
+  compileProgress(ceilingAt: number): void {
+    const id = this.activeId
+    const command = id == null ? undefined : this.pending.get(id)
+    if (id != null && command?.started && command.operation === 'initialize') {
+      this.extend(id, command, ceilingAt)
+    }
+  }
+
+  private extend(id: number, command: PendingCommand, ceilingAt: number): void {
+    const now = Date.now()
+    const deadlineAt = Math.min(now + this.timeoutFor(command.operation), ceilingAt)
     // Only ever extends: a send's game-state progress may already hold a later deadline.
     if (deadlineAt <= command.deadlineAt) {
       return
