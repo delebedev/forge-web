@@ -209,16 +209,16 @@ An HTTP 502 with working Tailscale usually means the local upstream stopped.
 - Use focused tests while iterating, then the checks under Completion in
   [AGENTS.md](../AGENTS.md#completion) at the merge boundary.
 
-Managed Playwright commands accept `FORGE_WEB_PLAYWRIGHT_FRONTEND_PORT` and
-`FORGE_WEB_PLAYWRIGHT_BACKEND_PORT` for parallel worktrees. The product suite
-also accepts `FORGE_WEB_PLAYWRIGHT_PREVIEW_PORT` for its built frontend and
-`FORGE_WEB_PLAYWRIGHT_REPORTING_PORT` for its error-report recorder. Choose
-distinct ports per active stack. Values are validated before startup, listeners
-use strict ports, and each run starts its own servers and state directory.
-
-```bash
-FORGE_WEB_PLAYWRIGHT_FRONTEND_PORT=15214 FORGE_WEB_PLAYWRIGHT_BACKEND_PORT=18214 bun run gre -- -g 'Citadel exposes'
-```
+Every Playwright suite that starts its own servers (the managed suites, the
+storybook render and the curated replays) takes free ports from the OS on each
+local run, so worktrees can run suites at the same time and a server left by a
+killed run never blocks the next one. CI keeps the fixed ports in
+`playwright.config.ts`. To pin a port locally, set
+`FORGE_WEB_PLAYWRIGHT_FRONTEND_PORT`, `FORGE_WEB_PLAYWRIGHT_BACKEND_PORT`,
+`FORGE_WEB_PLAYWRIGHT_PREVIEW_PORT` (the product suite's built frontend) or
+`FORGE_WEB_PLAYWRIGHT_REPORTING_PORT` (its error-report recorder); values are
+validated before startup and listeners use strict ports. Each run starts its own
+servers and state directory.
 
 Gameplay proof specs can import `test`, `recordDemos`, and `readyForVideo` from
 `e2e/support/demo-test.ts`. Set `PRIORITY_DEMO_VIDEO=1`, then add the page to

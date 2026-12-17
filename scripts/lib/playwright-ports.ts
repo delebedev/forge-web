@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+
 const portVariables = {
   frontend: 'FORGE_WEB_PLAYWRIGHT_FRONTEND_PORT',
   backend: 'FORGE_WEB_PLAYWRIGHT_BACKEND_PORT',
@@ -5,7 +7,9 @@ const portVariables = {
   reporting: 'FORGE_WEB_PLAYWRIGHT_REPORTING_PORT',
 } as const
 
-export function managedPorts<T extends Partial<Record<keyof typeof portVariables, number>>>(
+type PortNames = Partial<Record<keyof typeof portVariables, number>>
+
+export function managedPorts<T extends PortNames>(
   defaults: T,
   env: Record<string, string | undefined> = process.env,
 ): T {
@@ -25,4 +29,51 @@ export function managedPorts<T extends Partial<Record<keyof typeof portVariables
     throw new Error('Managed Playwright frontend, backend and preview ports must be distinct')
   }
   return ports
+}
+
+/**
+ * The ports a managed suite's servers listen on. CI keeps the fixed defaults. A local run takes
+ * every port the caller did not set from the OS, so checkouts running suites at the same time,
+ * or a server a killed run left behind, never hold them. The choice goes into `env`: Playwright
+ * evaluates the config again in each worker, and the workers and specs inherit that environment.
+ */
+export function reserveManagedPorts<T extends PortNames>(
+  defaults: T,
+  env: Record<string, string | undefined> = process.env,
+): T {
+  if (!env['CI']) {
+    const missing = (Object.keys(defaults) as (keyof typeof portVariables)[]).filter(
+      (key) => env[portVariables[key]] === undefined,
+    )
+    freePorts(missing.length).forEach((port, index) => {
+      env[portVariables[missing[index]!]] = String(port)
+    })
+  }
+  return managedPorts(defaults, env)
+}
+
+// Every listener stays open until all have a port, so the ports are distinct.
+const FREE_PORTS_SCRIPT = `
+const net = require('node:net')
+const count = Number(process.env.FORGE_WEB_FREE_PORTS)
+const servers = Array.from({ length: count }, () => net.createServer())
+Promise.all(servers.map((server) => new Promise((resolve, reject) => {
+  server.once('error', reject)
+  server.listen(0, '127.0.0.1', () => resolve(server.address().port))
+}))).then((ports) => {
+  process.stdout.write(ports.join(' '))
+  servers.forEach((server) => server.close())
+})
+`
+
+/** Distinct loopback ports the OS reports free; a config loads synchronously, so a child asks. */
+function freePorts(count: number): number[] {
+  if (count === 0) {
+    return []
+  }
+  const output = execFileSync(process.execPath, ['-e', FREE_PORTS_SCRIPT], {
+    env: { ...process.env, FORGE_WEB_FREE_PORTS: String(count) },
+    encoding: 'utf8',
+  })
+  return output.trim().split(' ').map(Number)
 }

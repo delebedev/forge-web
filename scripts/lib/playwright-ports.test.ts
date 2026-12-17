@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { managedPorts } from './playwright-ports'
+import { managedPorts, reserveManagedPorts } from './playwright-ports'
 import { playwrightEnv } from './playwright-env'
 
 describe('managed Playwright ports', () => {
   test('disposable fixed-code browser servers explicitly disable production abuse budgets', async () => {
-    const previous = process.env['FORGE_WEB_PLAYWRIGHT_SUITE']
+    const previous = { ...process.env }
     try {
       process.env['FORGE_WEB_PLAYWRIGHT_SUITE'] = 'product'
       const { default: config } = await import('../../playwright.config')
@@ -16,12 +16,33 @@ describe('managed Playwright ports', () => {
       expect(servers[0]?.command).toContain('LEYLINE_WEB_ALLOW_FIXED_LOGIN_CODE=true')
       expect(servers[0]?.command).toContain('LEYLINE_WEB_RATE_LIMIT_ENABLED=false')
     } finally {
-      if (previous === undefined) {
-        delete process.env['FORGE_WEB_PLAYWRIGHT_SUITE']
-      } else {
-        process.env['FORGE_WEB_PLAYWRIGHT_SUITE'] = previous
+      // The config also reserves the suite's ports into the environment.
+      for (const key of Object.keys(process.env)) {
+        if (!(key in previous)) {
+          delete process.env[key]
+        }
       }
+      Object.assign(process.env, previous)
     }
+  })
+
+  test('CI keeps the fixed ports', () => {
+    const defaults = { frontend: 15174, backend: 15184 }
+    const env: Record<string, string | undefined> = { CI: 'true' }
+    expect(reserveManagedPorts(defaults, env)).toEqual(defaults)
+    expect(env['FORGE_WEB_PLAYWRIGHT_FRONTEND_PORT']).toBeUndefined()
+  })
+
+  test('a local run takes distinct free ports and hands them to the processes it starts', () => {
+    const defaults = { frontend: 15174, backend: 15184, preview: 15164, reporting: 15154 }
+    const env: Record<string, string | undefined> = { FORGE_WEB_PLAYWRIGHT_PREVIEW_PORT: '15204' }
+    const ports = reserveManagedPorts(defaults, env)
+    expect(ports.preview).toBe(15204)
+    expect(new Set(Object.values(ports)).size).toBe(4)
+    expect(ports.frontend).not.toBe(defaults.frontend)
+    expect(env['FORGE_WEB_PLAYWRIGHT_BACKEND_PORT']).toBe(String(ports.backend))
+    // A worker evaluating the config again inherits the environment and gets the same ports.
+    expect(reserveManagedPorts(defaults, env)).toEqual(ports)
   })
 
   test('retains defaults and supports a separate complete stack', () => {

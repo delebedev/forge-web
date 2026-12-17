@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test'
 
-import { managedPorts } from './scripts/lib/playwright-ports'
+import { reserveManagedPorts } from './scripts/lib/playwright-ports'
 import { assertReleaseShipsWasm, requestedEngineBrowser } from './scripts/lib/engine-browser'
 
 const suite = process.env['FORGE_WEB_PLAYWRIGHT_SUITE']
@@ -73,7 +73,7 @@ function makeSmokeConfig({
   warmEngine?: boolean
 }): PlaywrightTestConfig {
   if (suite === name) {
-    const ports = managedPorts({
+    const ports = reserveManagedPorts({
       frontend: frontendPort,
       backend: webPort,
       ...(builtFrontendPort ? { preview: builtFrontendPort } : {}),
@@ -281,10 +281,8 @@ function engineDevice() {
     : use
 }
 
-const transportPort = managedPorts(
-  { frontend: 15182 },
-  suite === 'transport' ? process.env : {},
-).frontend
+const transportPort =
+  suite === 'transport' ? reserveManagedPorts({ frontend: 15182 }).frontend : 15182
 
 const managedConfigs: Record<string, PlaywrightTestConfig> = {
   // The deployed site through its public edge (`bun run production:smoke`); starts no server.

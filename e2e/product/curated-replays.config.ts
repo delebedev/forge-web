@@ -1,4 +1,7 @@
 import { defineConfig } from '@playwright/test'
+import { reserveManagedPorts } from '../../scripts/lib/playwright-ports'
+
+const port = reserveManagedPorts({ frontend: 14231 }).frontend
 
 export default defineConfig({
   testDir: '.',
@@ -7,15 +10,15 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   use: {
-    baseURL: 'http://127.0.0.1:14231',
+    baseURL: `http://127.0.0.1:${port}`,
     viewport: { width: 1440, height: 900 },
     browserName: 'chromium',
     channel: 'chromium',
     colorScheme: 'dark',
   },
   webServer: {
-    command: 'bun run preview --host 127.0.0.1 --port 14231 --strictPort',
-    url: 'http://127.0.0.1:14231',
+    command: `bun run preview --host 127.0.0.1 --port ${port} --strictPort`,
+    url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
   },
 })
