@@ -39,6 +39,7 @@ import {
 import type { BoardInteractions } from '../../board-interactions'
 import { Card } from '../../../../../shared/cards/Card'
 import { CardPreview } from '../../CardPreview'
+import { OpponentPlay, useOpponentPlay } from '../../OpponentPlay'
 import { CombatSummary } from '../../CombatSummary'
 import { HandFan } from '../../HandFan'
 import { NonHandActionRail, nonHandActionEntries } from '../../NonHandActionRail'
@@ -266,6 +267,12 @@ export function Board({
       ...board.hand,
     ],
     !interactive,
+  )
+  const opponentPlay = useOpponentPlay(
+    board.stack,
+    board.viewerSeatId,
+    visibleStack.length > 0 && !board.prompt,
+    hoveredCard != null,
   )
   const yourTurn = board.activeSeatId === board.viewerSeatId
   const nonHandEntries = nonHandActionEntries(board)
@@ -992,6 +999,12 @@ export function Board({
         <div className={styles.decisionTray}>{promptDock}</div>
       )}
 
+      {!hoveredCard && !board.prompt && !view.hideStack && (
+        <OpponentPlay
+          card={opponentPlay}
+          targets={opponentPlay ? stackTargets.get(opponentPlay.instanceId) : undefined}
+        />
+      )}
       <CardPreview card={hoveredCard} hideCardArt={view.hideCardArt} replay={replay} />
       {interactive && !board.gameOver && !board.prompt && (
         <div className={cx(styles.priorityStatus, thinking && styles.thinking)} role="status">

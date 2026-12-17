@@ -183,6 +183,42 @@ export const Midgame: Story = {
   },
 }
 
+export const OpponentPlay: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    // It fades in; wait out the entrance rather than read its first frame.
+    await waitFor(() =>
+      expect(canvas.getByRole('status', { name: 'Opponent cast Opt' })).toBeVisible(),
+    )
+  },
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          "The opponent's newest spell or ability, large in the middle of the table while it waits on the player's answer, and for a moment when it resolves at once.",
+      },
+    },
+  },
+}
+
+export const OpponentPlayGivesWay: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    // It fades in; wait out the entrance rather than read its first frame.
+    await waitFor(() =>
+      expect(canvas.getByRole('status', { name: 'Opponent cast Opt' })).toBeVisible(),
+    )
+    const bolt = canvasElement.querySelector<HTMLElement>('[data-card="Lightning Bolt"]')!
+    await userEvent.hover(bolt)
+    await userEvent.unhover(bolt)
+    // Pointing at any card dismisses it for good; the stack rail still lists the play.
+    await waitFor(() => expect(canvasElement.querySelector('[data-opponent-play]')).toBeNull())
+    await expect(canvas.getByRole('complementary', { name: 'Stack' })).toHaveTextContent('Opt')
+  },
+  parameters: { controls: { disable: true } },
+}
+
 export const RefusedDrop: Story = {
   args: { board: { ...midgameBoard(), actionNotice: STALE_ACTION_NOTICE } },
   parameters: {
