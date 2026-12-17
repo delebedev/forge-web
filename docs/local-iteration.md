@@ -225,6 +225,11 @@ Gameplay proof specs can import `test`, `recordDemos`, and `readyForVideo` from
 `readyForVideo` only after Hide card art is enabled and the scenario is ready.
 The fixture attaches an MP4 using the existing screenshot-frame recorder.
 
+The GRE fixture (`e2e/support/gre-test.ts`) and the engine core spec serve every card
+image as an 8x8 grey stub (`e2e/support/card-art.ts`), so tests never wait on the card art
+CDN. Screenshots and videos from those specs show grey squares where art would be; take a
+proof that needs real art from the running app instead.
+
 There is no unified `dev up` / `dev down` command yet.
 
 ## Board state fixes
