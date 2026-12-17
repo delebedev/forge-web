@@ -4,7 +4,7 @@
  * threading four extra card arrays through props.
  */
 
-import { ActionType } from '@engine/generated/gre'
+import { ActionType, GameObjectType } from '@engine/generated/gre'
 import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { PromptView } from '@engine/state/gre-prompt-types'
@@ -192,4 +192,41 @@ export function attachmentsOf(cards: CardView[]): Map<number, CardView[]> {
     groups.set(card.attachedTo, group)
   }
   return groups
+}
+
+export type SupportKind = 'planeswalker' | 'enchantment' | 'artifact' | 'token' | 'other'
+
+/** Left to right in the support lane: what can be attacked, then lasting effects, then gear, then tokens. */
+const SUPPORT_KIND_ORDER: SupportKind[] = [
+  'planeswalker',
+  'enchantment',
+  'artifact',
+  'other',
+  'token',
+]
+
+/** The kind that places a noncreature, nonland permanent in the support lane: its object type, then its type line. */
+function supportKindOf(card: CardView): SupportKind {
+  const type = card.typeLine ?? ''
+  if (card.objectType === GameObjectType.Token) {
+    return 'token'
+  }
+  if (/\b(planeswalker|battle)\b/i.test(type)) {
+    return 'planeswalker'
+  }
+  if (/\benchantment\b/i.test(type)) {
+    return 'enchantment'
+  }
+  if (/\bartifact\b/i.test(type)) {
+    return 'artifact'
+  }
+  return 'other'
+}
+
+/** Support piles grouped by kind, in lane order, keeping arrival order within a kind. */
+export function supportKindsOf(piles: Pile[]): { kind: SupportKind; piles: Pile[] }[] {
+  return SUPPORT_KIND_ORDER.map((kind) => ({
+    kind,
+    piles: piles.filter((pile) => supportKindOf(pile.card) === kind),
+  })).filter((group) => group.piles.length > 0)
 }

@@ -24,6 +24,7 @@ declare const styles: {
   readonly "emblemTiles": string
   readonly "handGroup": string
   readonly "handShelf": string
+  readonly "kindGroup": string
   readonly "landGroup": string
   readonly "landLane": string
   readonly "lane": string

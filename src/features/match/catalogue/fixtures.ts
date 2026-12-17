@@ -176,6 +176,55 @@ export function midgameBoard(): BoardSnapshot {
   return snapshot
 }
 
+/**
+ * Midgame with support permanents that entered mixed: tokens, enchantments, artifacts and
+ * planeswalkers. Identical Treasures and Clues pile, and the player is told to tap the Treasures
+ * and the Mind Stone, so counts and "Tap for mana" tags sit inside the kind columns.
+ */
+export function mixedSupportBoard(): BoardSnapshot {
+  const fixture = createFixture(9300)
+  const base = midgameBoard()
+  const token = (name: string, owner?: 'opponent') => ({
+    ...fixture.card(name, { type: `Token Artifact — ${name}`, owner }),
+    objectType: GameObjectType.Token,
+  })
+  const kept = (cards: BoardSnapshot['battlefield']) =>
+    cards.filter((card) => !/\b(artifact|enchantment)\b/i.test(card.typeLine ?? ''))
+  const treasures = [token('Treasure'), token('Treasure'), token('Treasure')]
+  const mindStone = fixture.card('Mind Stone', { type: 'Artifact', mana: '{2}' })
+  return {
+    ...base,
+    battlefield: [
+      ...kept(base.battlefield),
+      treasures[0]!,
+      fixture.card('Ghostly Prison', { type: 'Enchantment', mana: '{2}{W}' }),
+      token('Clue'),
+      treasures[1]!,
+      token('Clue'),
+      treasures[2]!,
+      fixture.card('Liliana of the Veil', {
+        type: 'Legendary Planeswalker — Liliana',
+        mana: '{1}{B}{B}',
+      }),
+      mindStone,
+      token('Food'),
+      fixture.card('Oath of Nissa', { type: 'Legendary Enchantment', mana: '{G}' }),
+    ],
+    opponentBattlefield: [
+      ...kept(base.opponentBattlefield),
+      token('Treasure', 'opponent'),
+      fixture.card('Smothering Tithe', { type: 'Enchantment', mana: '{3}{W}', owner: 'opponent' }),
+      fixture.card('Teferi, Hero of Dominaria', {
+        type: 'Legendary Planeswalker — Teferi',
+        mana: '{3}{W}{U}',
+        owner: 'opponent',
+      }),
+    ],
+    manaSourceHints: [...treasures, mindStone].map((source) => source.instanceId),
+    targetArrows: [],
+  }
+}
+
 export type CrowdedVariant = 'hand and stack' | 'dense support'
 
 export function crowdedBoard(variant: CrowdedVariant = 'hand and stack'): BoardSnapshot {

@@ -12,6 +12,7 @@ import {
   crowdedBoard,
   identicalTokensBoard,
   midgameBoard,
+  mixedSupportBoard,
   paymentPreviewBoard,
   unpayableCostBoard,
   unpayableCostPileBoard,
@@ -284,6 +285,85 @@ export const RefusedDrop: Story = {
       description: {
         story:
           'A card dropped after the engine stopped offering its play: does the player learn why nothing happened?',
+      },
+    },
+  },
+}
+
+export const MixedSupport: Story = {
+  args: { board: mixedSupportBoard() },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const kinds = (name: string) =>
+      [...canvas.getByRole('group', { name }).querySelectorAll<HTMLElement>('[data-kind]')].map(
+        (group) => group.dataset['kind'],
+      )
+    await expect(kinds('Your other permanents')).toEqual([
+      'planeswalker',
+      'enchantment',
+      'artifact',
+      'token',
+    ])
+    await expect(kinds('Opponent other permanents')).toEqual([
+      'planeswalker',
+      'enchantment',
+      'token',
+    ])
+    const support = canvas.getByRole('group', { name: 'Your other permanents' })
+    const tokens = support.querySelector<HTMLElement>('[data-kind="token"]')!
+    await expect(
+      [...tokens.querySelectorAll<HTMLElement>('[data-card]')].map(
+        (card) => `${card.dataset['card']}×${card.dataset['pileCount']}`,
+      ),
+    ).toEqual(['Treasure×3', 'Clue×2', 'Food×1'])
+    // Counts and tags stay whole inside the lane, and a tag never covers its pile's count.
+    const lane = support.closest('section')!.getBoundingClientRect()
+    const inside = (rect: DOMRect) =>
+      rect.left >= lane.left - 1 &&
+      rect.right <= lane.right + 1 &&
+      rect.top >= lane.top - 1 &&
+      rect.bottom <= lane.bottom + 1
+    const marks = [...support.querySelectorAll<HTMLElement>('[data-card]')].map((card) => ({
+      count: within(card).queryByText(/^×\d+$/),
+      tag: within(card).queryByText('Tap for mana'),
+    }))
+    await expect(marks.filter((mark) => mark.count)).toHaveLength(2)
+    await expect(marks.filter((mark) => mark.tag)).toHaveLength(2)
+    for (const { count, tag } of marks) {
+      for (const mark of [count, tag]) {
+        if (mark) {
+          await expect(inside(mark.getBoundingClientRect())).toBe(true)
+        }
+      }
+      if (count && tag) {
+        const a = count.getBoundingClientRect()
+        const b = tag.getBoundingClientRect()
+        const overlaps =
+          a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+        await expect(overlaps).toBe(false)
+      }
+    }
+    // The wider budget a short land row allows never crowds the lands or outgrows the lane
+    // (a phone splits the lane into fixed halves instead).
+    await expect(support.scrollWidth).toBeLessThanOrEqual(support.clientWidth)
+    if (window.innerWidth > 600) {
+      const lands = support.parentElement!.firstElementChild!.querySelectorAll('[data-card]')
+      const landsRight = Math.max(...[...lands].map((land) => land.getBoundingClientRect().right))
+      await expect(landsRight).toBeLessThan(support.getBoundingClientRect().left)
+    }
+  },
+  parameters: {
+    modes: {
+      phonePortrait: { viewport: { width: 390, height: 844 } },
+      phoneLandscape: { viewport: { width: 844, height: 390 } },
+      laptop: { viewport: { width: 1280, height: 720 } },
+      tabletPortrait: { viewport: { width: 820, height: 1180 } },
+    },
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'Noncreature, nonland permanents grouped by kind with a gap between kinds: planeswalkers and battles, enchantments, artifacts, then tokens.',
       },
     },
   },

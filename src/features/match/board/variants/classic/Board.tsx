@@ -33,6 +33,7 @@ import {
   manaOffersOf,
   pilesOf,
   promptCandidateIds,
+  supportKindsOf,
   tappedManaCountOf,
   visibleStackOf,
   type Pile,
@@ -101,6 +102,30 @@ function supportGroupStyle(count: number, availableCqw: number): CSSProperties |
   const columns = Math.ceil(count / 2)
   return {
     '--support-card-max': `calc(${availableCqw / columns}cqw - 8px)`,
+  } as CSSProperties
+}
+
+/**
+ * The other-permanents group may fill the room a short land row (three piles or fewer) leaves,
+ * up to 44cqw and never less than its fixed 28cqw share. Compact, each kind wraps into its own
+ * two-row columns, and the wider gap between kinds comes out of the room so the group never
+ * outgrows it; a narrow lane flattens the kinds into one grid of `--support-columns`.
+ */
+function permanentGroupStyle(permanents: Pile[], lands: Pile[]): CSSProperties | undefined {
+  if (permanents.length <= 3) {
+    return undefined
+  }
+  const room =
+    lands.length > 3
+      ? '28cqw'
+      : `max(28cqw, min(44cqw, 100cqw - ${lands.length} * (var(--board-support-card-w) + 14px) - 12px))`
+  const kinds = supportKindsOf(permanents)
+  const columns = kinds.reduce((sum, group) => sum + Math.ceil(group.piles.length / 2), 0)
+  const flat = Math.ceil(permanents.length / 2)
+  return {
+    '--support-columns': flat,
+    '--support-card-max': `calc((${room} - ${(kinds.length - 1) * 8}px) / ${columns} - 8px)`,
+    '--support-flat-max': `calc(${room} / ${flat} - 8px)`,
   } as CSSProperties
 }
 
@@ -846,12 +871,16 @@ export function Board({
                 styles.permanentGroup,
                 opponentPermanents.length > 3 && styles.supportCompact,
               )}
-              style={supportGroupStyle(opponentPermanents.length, 28)}
+              style={permanentGroupStyle(opponentPermanents, opponentLands)}
               data-piles={opponentPermanents.length}
               aria-label="Opponent other permanents"
             >
-              {opponentPermanents.map((pile) => (
-                <Fragment key={pile.card.instanceId}>{renderPile(pile)}</Fragment>
+              {supportKindsOf(opponentPermanents).map((group) => (
+                <div key={group.kind} className={styles.kindGroup} data-kind={group.kind}>
+                  {group.piles.map((pile) => (
+                    <Fragment key={pile.card.instanceId}>{renderPile(pile)}</Fragment>
+                  ))}
+                </div>
               ))}
             </div>
           </section>
@@ -923,12 +952,16 @@ export function Board({
                 styles.permanentGroup,
                 selfPermanents.length > 3 && styles.supportCompact,
               )}
-              style={supportGroupStyle(selfPermanents.length, 28)}
+              style={permanentGroupStyle(selfPermanents, selfLands)}
               data-piles={selfPermanents.length}
               aria-label="Your other permanents"
             >
-              {selfPermanents.map((pile) => (
-                <Fragment key={pile.card.instanceId}>{renderPile(pile)}</Fragment>
+              {supportKindsOf(selfPermanents).map((group) => (
+                <div key={group.kind} className={styles.kindGroup} data-kind={group.kind}>
+                  {group.piles.map((pile) => (
+                    <Fragment key={pile.card.instanceId}>{renderPile(pile)}</Fragment>
+                  ))}
+                </div>
               ))}
             </div>
           </section>

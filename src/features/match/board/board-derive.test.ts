@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import type { PromptView } from '@engine/state/gre-prompt-types'
-import { ActionType } from '@engine/generated/gre'
+import { ActionType, GameObjectType } from '@engine/generated/gre'
 import {
   actionCardIds,
   attachmentsOf,
@@ -9,6 +9,7 @@ import {
   manaOffersOf,
   pilesOf,
   promptCandidateIds,
+  supportKindsOf,
 } from './board-derive'
 
 let nextId = 1
@@ -266,4 +267,25 @@ test('a copy offered no mana ability never shares a pile with one that is', () =
       }) as unknown as LegalAction,
   )
   expect(pilesOf(banners, new Set(), manaOffersOf(colours))).toHaveLength(2)
+})
+
+test('Support permanents group by kind in lane order, keeping arrival order within a kind', () => {
+  const view = (name: string, typeLine: string, objectType?: number) =>
+    permanent(name, { typeLine, ...(objectType ? { objectType } : {}) })
+  const piles = [
+    view('Treasure', 'Token Artifact — Treasure', GameObjectType.Token),
+    view('Prison', 'Enchantment'),
+    view('Stone', 'Artifact'),
+    view('Liliana', 'Legendary Planeswalker — Liliana'),
+    view('Invasion', 'Battle — Siege'),
+    view('Oath', 'Legendary Enchantment'),
+  ].map((card) => ({ card, members: [card] }))
+  expect(
+    supportKindsOf(piles).map((group) => [group.kind, group.piles.map((pile) => pile.card.name)]),
+  ).toEqual([
+    ['planeswalker', ['Liliana', 'Invasion']],
+    ['enchantment', ['Prison', 'Oath']],
+    ['artifact', ['Stone']],
+    ['token', ['Treasure']],
+  ])
 })

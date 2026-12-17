@@ -135,7 +135,16 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 .landLane { min-height: calc(var(--board-support-card-w) / 1.37); justify-content: space-between; }
 .landGroup, .permanentGroup { --board-card-w: var(--board-support-card-w); display: flex; align-items: center; gap: 10px; max-width: 49%; }
 .supportCompact { --board-card-w: min(var(--board-support-card-w), var(--support-card-max)); display: grid; grid-auto-flow: column; grid-auto-columns: var(--board-card-w); grid-template-rows: repeat(2, calc(var(--board-card-w) / 1.28)); gap: 6px; }
-.permanentGroup { margin-left: auto; }
+/* Support permanents sit in one group per kind, so a gap separates planeswalkers, enchantments, artifacts and tokens. */
+.permanentGroup { margin-left: auto; gap: 18px; }
+.kindGroup { display: flex; align-items: center; gap: 10px; }
+.permanentGroup.supportCompact { display: flex; gap: 14px; }
+.supportCompact .kindGroup { display: grid; grid-auto-flow: column; grid-auto-columns: var(--board-card-w); grid-template-rows: repeat(2, calc(var(--board-card-w) / 1.28)); gap: 6px; }
+/* A narrow lane (tablet, phone) has no room for a column per kind: the kinds keep their order in one grid. */
+@container (max-width: 640px) {
+  .supportCompact .kindGroup { display: contents; }
+  .permanentGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), var(--support-flat-max)); display: grid; gap: 6px; }
+}
 .opponentLands, .opponentCreatures { opacity: 1; }
 .phaseDivider { position: relative; display: flex; align-items: center; flex: 0 0 auto; height: 24px; }
 /* The call: what a docked decision asks, stated where the answer is given. Decorative; the dock holds the heading. */
@@ -298,9 +307,9 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard:not([data-challenge='true']):has(.selfBox > .dungeonProgress) { --phone-plate-dungeon-h: 40px; }
   .arenaBoard { --rail-left: 0px; --rail-right: 0px; }
   /* A compact group may fill its 49% half of a phone lane: rescale the inline cap from
-     its desktop share (32cqw lands, 28cqw other permanents) and drop its 8px margin. */
+     its desktop share (32cqw lands; other permanents by their column count) and drop its 8px margin. */
   .arenaBoard:not([data-challenge='true']) .landGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc((var(--support-card-max) + 8px) * 49 / 32 - 6px)); }
-  .arenaBoard:not([data-challenge='true']) .permanentGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc((var(--support-card-max) + 8px) * 49 / 28 - 6px)); }
+  .arenaBoard:not([data-challenge='true']) .permanentGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc(49cqw / var(--support-columns) - 6px)); }
   .arenaBoard:not([data-challenge='true']) .playerBox { width: calc(50% - 14px); }
   .arenaBoard:not([data-challenge='true']) .oppBox { top: 8px; left: 10px; }
   .arenaBoard:not([data-challenge='true']) .selfBox { bottom: 8px; left: 10px; }
