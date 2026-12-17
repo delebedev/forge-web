@@ -92,6 +92,18 @@ const liliana = card({
   imageUrl: image('Liliana of the Veil'),
 })
 
+const narset = card({
+  name: 'Narset, Parter of Veils',
+  setCode: 'WAR',
+  rarity: 'Uncommon',
+  manaCost: '{1}{U}{U}',
+  typeLine: 'Legendary Planeswalker — Narset',
+  rulesText:
+    "Each opponent can't draw more than one card each turn.\n[-2]: Look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.",
+  loyalty: '5',
+  imageUrl: image('Narset, Parter of Veils'),
+})
+
 const invasion = card({
   name: 'Invasion of Zendikar',
   setCode: 'MOM',
@@ -275,6 +287,7 @@ const supplemental = card({
 const layoutViews = [
   restorationOfEiganjo,
   liliana,
+  narset,
   invasion,
   deadGone,
   beanstalkGiant,
