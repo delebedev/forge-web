@@ -22,6 +22,11 @@ export function chooseAgainNotice(cardName: string): string {
   return `Choose ${cardName} again.`
 }
 
+/** Mana abilities are offered, but none on a permanent the board can mark (a Spirit Guide in hand). */
+export function otherManaNotice(cardName: string): string {
+  return `Use a card that makes mana, then choose ${cardName} again.`
+}
+
 /** The engine offered no mana ability, so no tapping helps. */
 export function noManaNotice(cardName: string): string {
   return `You can't pay for ${cardName} right now.`
@@ -62,8 +67,11 @@ export function actionNoticeFor(
     case ClientMessageType.PerformActionResp: {
       const refused = invalid.performActionResp?.actions?.[0]
       const name = cardMeta.get(refused?.grpId ?? 0)?.name || 'it'
-      return battlefieldManaSources(offer).length > 0
-        ? { text: unpayableCostNotice(name), tapFor: name }
+      if (battlefieldManaSources(offer).length > 0) {
+        return { text: unpayableCostNotice(name), tapFor: name }
+      }
+      return offer.actions.some((action) => action.actionType === ActionType.ActivateMana)
+        ? { text: otherManaNotice(name) }
         : { text: noManaNotice(name) }
     }
     // The server asks the same mana choices again after refusing them.

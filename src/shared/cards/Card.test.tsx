@@ -92,3 +92,14 @@ test('a loyalty allowance does not imply that the planeswalker is currently play
     'use left',
   )
 })
+
+test('a mana-source mark is part of the tile description', () => {
+  const land = { ...concealed, faceDown: false, typeLine: 'Land' }
+  const html = renderToStaticMarkup(<Card card={land} variant="board" manaHint />)
+  expect(html).toContain('aria-description="Tap for mana"')
+  expect(renderToStaticMarkup(<Card card={land} variant="board" />)).not.toContain('Tap for mana')
+  const walker = { ...land, typeLine: 'Planeswalker', loyaltyActivationsRemaining: 1 }
+  expect(renderToStaticMarkup(<Card card={walker} variant="board" manaHint />)).toContain(
+    'aria-description="Tap for mana. 1 loyalty activation left this turn"',
+  )
+})

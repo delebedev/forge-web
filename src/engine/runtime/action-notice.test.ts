@@ -6,6 +6,7 @@ import {
   chooseAgainNotice,
   noManaNotice,
   unpayableCostNotice,
+  otherManaNotice,
 } from './action-notice'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import type { GreTables } from '@engine/state/gre-tables'
@@ -291,7 +292,7 @@ test('a cast refused for payment names the card and marks the offered sources', 
   expect(store.legalActions.map((action) => action.actionType)).toContain(ACTION_CAST)
 })
 
-test('a mana ability offered from the hand is not a source the board can mark', async () => {
+test('a mana ability offered only from the hand asks for mana without marking anything', async () => {
   const { store, deliver } = await harness()
   const fromHand: Action[] = [
     offered[0]!,
@@ -300,6 +301,6 @@ test('a mana ability offered from the hand is not a source the board can mark', 
   ]
   deliver(availableActions(2, 2, fromHand))
   deliver(rejection(UNPAYABLE_COST), availableActions(3, 3, fromHand))
-  expect(store.snapshot().actionNotice).toBe(noManaNotice('it'))
+  expect(store.snapshot().actionNotice).toBe(otherManaNotice('it'))
   expect(store.snapshot().manaSourceHints).toEqual([])
 })
