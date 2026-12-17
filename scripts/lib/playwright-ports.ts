@@ -45,34 +45,51 @@ export function reserveManagedPorts<T extends PortNames>(
     const missing = (Object.keys(defaults) as (keyof typeof portVariables)[]).filter(
       (key) => env[portVariables[key]] === undefined,
     )
-    freePorts(missing.length).forEach((port, index) => {
+    const pinned = (Object.keys(defaults) as (keyof typeof portVariables)[])
+      .filter((key) => !missing.includes(key))
+      .map((key) => Number(env[portVariables[key]]))
+    freePorts(missing.length, pinned).forEach((port, index) => {
       env[portVariables[missing[index]!]] = String(port)
     })
   }
   return managedPorts(defaults, env)
 }
 
-// Every listener stays open until all have a port, so the ports are distinct.
+// Every listener stays open until all have a port, so the ports are distinct. A port a variable
+// pins is not listening yet, so the OS may hand it out: such a port is held and another taken.
 const FREE_PORTS_SCRIPT = `
 const net = require('node:net')
 const count = Number(process.env.FORGE_WEB_FREE_PORTS)
-const servers = Array.from({ length: count }, () => net.createServer())
-Promise.all(servers.map((server) => new Promise((resolve, reject) => {
+const pinned = new Set(process.env.FORGE_WEB_PINNED_PORTS.split(' ').filter(Boolean).map(Number))
+const servers = []
+const listen = () => new Promise((resolve, reject) => {
+  const server = net.createServer()
+  servers.push(server)
   server.once('error', reject)
   server.listen(0, '127.0.0.1', () => resolve(server.address().port))
-}))).then((ports) => {
+})
+;(async () => {
+  const ports = []
+  while (ports.length < count) {
+    const port = await listen()
+    if (!pinned.has(port)) ports.push(port)
+  }
   process.stdout.write(ports.join(' '))
   servers.forEach((server) => server.close())
-})
+})()
 `
 
 /** Distinct loopback ports the OS reports free; a config loads synchronously, so a child asks. */
-function freePorts(count: number): number[] {
+export function freePorts(count: number, pinned: number[] = []): number[] {
   if (count === 0) {
     return []
   }
   const output = execFileSync(process.execPath, ['-e', FREE_PORTS_SCRIPT], {
-    env: { ...process.env, FORGE_WEB_FREE_PORTS: String(count) },
+    env: {
+      ...process.env,
+      FORGE_WEB_FREE_PORTS: String(count),
+      FORGE_WEB_PINNED_PORTS: pinned.join(' '),
+    },
     encoding: 'utf8',
   })
   return output.trim().split(' ').map(Number)

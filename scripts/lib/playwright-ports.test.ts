@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { managedPorts, reserveManagedPorts } from './playwright-ports'
+import { freePorts, managedPorts, reserveManagedPorts } from './playwright-ports'
 import { playwrightEnv } from './playwright-env'
 
 describe('managed Playwright ports', () => {
@@ -43,6 +43,14 @@ describe('managed Playwright ports', () => {
     expect(env['FORGE_WEB_PLAYWRIGHT_BACKEND_PORT']).toBe(String(ports.backend))
     // A worker evaluating the config again inherits the environment and gets the same ports.
     expect(reserveManagedPorts(defaults, env)).toEqual(ports)
+  })
+
+  test('a free port never repeats a port a variable pins', () => {
+    // Pinning every port one probe returned leaves the next probe nothing but other ports.
+    const pinned = freePorts(20)
+    const ports = freePorts(20, pinned)
+    expect(ports).toHaveLength(20)
+    expect(ports.filter((port) => pinned.includes(port))).toEqual([])
   })
 
   test('retains defaults and supports a separate complete stack', () => {
