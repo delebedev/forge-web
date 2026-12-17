@@ -144,15 +144,29 @@ function retiredCohort(time: Clock, retired: RetiredReplayDeliveries) {
   return { streamers, references, calls: () => calls }
 }
 
+/**
+ * Indexes of the collectors that survive collection. Bun's collector scans the stack
+ * conservatively, so a stale slot can keep one released journal alive through a collection; a
+ * later collection from a fresh turn frees it. A journal the code still holds survives every round.
+ */
+async function survivingCollectors(references: WeakRef<BrowserReplayCollector>[]) {
+  let survivors: number[] = []
+  for (let round = 0; round < 10; round++) {
+    await Bun.sleep(1)
+    Bun.gc(true)
+    survivors = references.flatMap((ref, index) => (ref.deref() ? [index] : []))
+    if (survivors.length <= 2) {
+      break
+    }
+  }
+  return survivors
+}
+
 test('forty failed retirements bound retained collectors and future retries across matches', async () => {
   const time = new Clock()
   const retired = new RetiredReplayDeliveries()
   const { streamers, references, calls } = retiredCohort(time, retired)
-  await Bun.sleep(0)
-  Bun.gc(true)
-  await Bun.sleep(0)
-  Bun.gc(true)
-  expect(references.flatMap((ref, index) => (ref.deref() ? [index] : []))).toEqual([38, 39])
+  expect(await survivingCollectors(references)).toEqual([38, 39])
   expect(
     streamers.filter((streamer) => streamer.diagnostics().replay_failure === 'abandoned'),
   ).toHaveLength(38)
