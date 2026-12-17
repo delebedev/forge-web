@@ -315,6 +315,10 @@ test('a planeswalker keeps its static line in place among its loyalty abilities'
     { label: '', text: 'Whenever you cast a spell, scry 1.' },
     { label: '−3', text: 'Bounce.' },
   ])
+  expect(parsePlaneswalkerRulesText('[+2]: Bolt.\n[-X]: Sweep X.')).toEqual([
+    { label: '+2', text: 'Bolt.' },
+    { label: '−X', text: 'Sweep X.' },
+  ])
 })
 
 test('parses loyalty and progression rows without card-specific rules', () => {

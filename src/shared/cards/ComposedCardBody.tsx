@@ -769,7 +769,7 @@ export function parsePlaneswalkerRulesText(rulesText: string): RulesSection[] {
     .split('\n')
     .flatMap((raw) => {
       const line = raw.trim()
-      const match = line.match(/^\[?([+−-]?\d+|0)\]?:\s*(.+)$/)
+      const match = line.match(/^\[?([+−-]?(?:\d+|X))\]?:\s*(.+)$/)
       // A static or triggered line has no loyalty cost, and keeps its place among the others.
       return match
         ? [{ label: match[1]!.replace('-', '−'), text: match[2]! }]
