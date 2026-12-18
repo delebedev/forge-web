@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "bootstrap": "node scripts/dev/bootstrap.mjs",
-    "leyline:check": "node scripts/dev/bootstrap.mjs --leyline-only",
     "server": "bun server/main.ts",
     "server:check": "tsc -p server --noEmit && bun test ./server",
     "server:build": "bash scripts/release/build-server.sh",
@@ -48,7 +47,6 @@
     "production:smoke": "bun scripts/release/production-smoke.ts",
     "gre": "bun scripts/dev/run-gre.ts",
     "forge-catalog:smoke": "bun scripts/dev/run-forge-catalog.ts",
-    "challenge:test": "bun scripts/challenges/run-react-challenge.ts",
     "challenge:manifest": "bun scripts/challenges/browser-challenge-manifest.ts",
     "challenge:manifest:check": "bun scripts/challenges/browser-challenge-manifest.ts --check",
     "challenge:browser:check": "bun scripts/challenges/check-browser-challenges.ts",

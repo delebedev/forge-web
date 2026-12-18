@@ -157,10 +157,6 @@ function main() {
   }
   run(resolve(leylinePath, 'gradlew'), LEYLINE_BUILD_TASKS, { cwd: leylinePath })
 
-  if (process.argv.includes('--leyline-only')) {
-    return
-  }
-
   run('bun', ['install'])
   run('bun', ['x', 'playwright', 'install', '--no-shell', 'chromium'])
 }
