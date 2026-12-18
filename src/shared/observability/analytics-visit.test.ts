@@ -112,3 +112,9 @@ test('the browser session that created the device stays its first across reloads
   resetDeviceIdForTest()
   expect(firstDeviceSession(sessionStorage)).toBe(false)
 })
+
+test('visit-start no longer reports an entry variant', () => {
+  const events = page('/', new Map())
+  trackVisitStart()
+  expect(events[0]?.data).not.toHaveProperty('entry_variant')
+})
