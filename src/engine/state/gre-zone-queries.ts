@@ -67,6 +67,10 @@ export function cardsInZone(
         view.sourceCard =
           cardView(source, [], cardMeta, undefined, objectZoneType(source.instanceId, tables)) ??
           undefined
+        // An ability is named and shown by its source.
+        if (view.sourceCard?.detailsPending) {
+          view.detailsPending = true
+        }
       }
       return view
     })

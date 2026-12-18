@@ -146,3 +146,41 @@ test("A newer play replaces the held one and gets its own hold; the viewer's rep
     null,
   ])
 })
+
+test('A play that resolved while the viewer decided on an older one does not come back', () => {
+  const opt = spell(250, 'Opt')
+  const trigger = view({
+    instanceId: 251,
+    name: 'Ability',
+    objectType: GameObjectType.Ability,
+    controllerSeatId: 2,
+    sourceCard: view({ name: 'Monastery Swiftspear' }),
+  })
+  expect(
+    run([
+      [0, { stack: [opt] }],
+      [100, { stack: [trigger, opt] }],
+      [400, { stack: [opt], deciding: true }],
+      [3_400, { stack: [], deciding: false }],
+    ]),
+  ).toEqual([
+    'Opponent cast Opt',
+    "Opponent's Monastery Swiftspear ability",
+    'Opponent cast Opt',
+    null,
+  ])
+})
+
+test('A play hidden under a hover longer than its hold gets a full hold once in view', () => {
+  const leave = 100 + OPPONENT_PLAY_HOLD_MS + 500
+  expect(
+    run([
+      [0, { pointing: true }],
+      [100, { stack: [spell(260, 'Opt')] }],
+      [300, { stack: [] }],
+      [leave, { pointing: false }],
+      [leave + OPPONENT_PLAY_HOLD_MS - 10, {}],
+      [leave + OPPONENT_PLAY_HOLD_MS + 10, {}],
+    ]),
+  ).toEqual([null, null, null, 'Opponent cast Opt', 'Opponent cast Opt', null])
+})

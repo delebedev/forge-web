@@ -59,7 +59,7 @@ export const OPPONENT_PLAY_IDLE: OpponentPlayState = {
 
 /** A view whose card details have loaded: a hidden card arrives as a nameless placeholder. */
 function detailsKnown(card: CardView): boolean {
-  return !card.detailsPending && !card.sourceCard?.detailsPending
+  return !card.detailsPending
 }
 
 function newestPlay({ stack, viewerSeatId }: OpponentPlayInput): CardView | undefined {
@@ -100,6 +100,11 @@ export function nextOpponentPlay(
     held = newest
   } else if (held) {
     held = shownPlay(held, { ...input, deciding: false })
+  }
+  // While the viewer decides, the spotlight shows the newest play; it takes over the hold, so a
+  // held play that resolved meanwhile does not come back once the decision ends.
+  if (newest && input.deciding && held?.instanceId !== newest.instanceId) {
+    held = newest
   }
   const shown = opponentPlayOf({ ...state, held, dismissed }, input)
   const startsPointing = input.pointing && !state.pointing
