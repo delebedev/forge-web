@@ -597,6 +597,7 @@ it('a stale tab that cannot remember the start across a reload starts in place',
 })
 
 it('ends a launch left during its release check as a route-unmount cancellation', async () => {
+  const storage = tabStorage()
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
   let releaseChecked: () => void = () => {}
@@ -640,10 +641,12 @@ it('ends a launch left during its release check as a route-unmount cancellation'
     releaseChecked()
     expect(await launch.catch((error: unknown) => error)).toMatchObject({ name: 'AbortError' })
     expect(created).toBe(0)
+    expect(storage.values.has('forge:gre:resumeAfterReload')).toBe(false)
   } finally {
     session.clear()
     lifecycle.mockRestore()
     navigate.mockRestore()
+    storage.restore()
   }
 })
 
