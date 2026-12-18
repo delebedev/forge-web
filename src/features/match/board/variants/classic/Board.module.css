@@ -138,7 +138,8 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 .supportCompact, .kindColumns .kindGroup { display: grid; grid-auto-flow: column; grid-auto-columns: var(--board-card-w); grid-template-rows: repeat(2, calc(var(--board-card-w) / 1.28)); gap: 6px; }
 /* Support permanents sit in one group per kind, a gap apart. A compact group lays its piles out
    in one grid in kind order unless it has room for columns per kind (Board.tsx permanentGroupProps). */
-.permanentGroup { margin-left: auto; gap: 18px; }
+.permanentGroup { margin-left: auto; }
+.permanentGroup:not(.supportCompact) { gap: 18px; }
 .kindGroup { display: flex; align-items: center; gap: 10px; }
 .supportCompact:not(.kindColumns) .kindGroup { display: contents; }
 .permanentGroup.kindColumns { --board-card-w: min(var(--board-support-card-w), var(--support-kind-max)); display: flex; gap: 14px; }
