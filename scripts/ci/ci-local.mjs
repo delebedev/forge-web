@@ -46,7 +46,6 @@ export const JOBS = [
     scope: 'all',
     cost: 'minutes: Playwright Chromium',
     commands: [
-      'node node_modules/vitest/vitest.mjs run --config .storybook/vitest.config.ts',
       'bun run build-storybook',
       'bun x playwright test -c e2e/storybook/storybook.config.ts --output=test-results/storybook',
     ],

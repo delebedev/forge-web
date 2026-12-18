@@ -46,35 +46,14 @@ typed, deterministic, and local to the catalogue. Update the relevant story in
 the same change as its component. Consolidate superseded variants and leave
 test-only cases in focused tests when they add no useful visual example.
 
-## Interaction checks
-
-Story `play` functions run as Vitest browser tests in headless Chromium through
-`@storybook/addon-vitest`. Every story renders, runs its `play` function and
-must make no product request. The Storybook job of Web CI runs them, and a failing check
-fails CI. Run them locally with Node, not `bun run`, because `bunfig.toml` forces
-the Bun runtime for package scripts:
-
-```sh
-node node_modules/vitest/vitest.mjs run --config .storybook/vitest.config.ts
-```
-
-Keep each `play` function well inside 15 seconds on a slow runner: Vitest's test
-timeout stops there. In loops over many
-elements, collect failures and assert once instead of awaiting an instrumented
-assertion per element.
-
-The Vitest checks use the default globals; the built-catalogue render in CI also
-runs each `play` function under each of its story's modes. A `play` branch that
-runs only under a non-default arg is not checked in CI.
-
 ## Storybook in CI
 
 The `Storybook` job of Web CI runs beside the UI job on every revision that
-runs tests, and the CI gate requires it. It runs the `play` checks above, builds
+runs tests, and the CI gate requires it. It builds
 the static catalogue, then renders every story of the built catalogue in
 Chromium at 1440 by 900 with card art hidden, once with default globals and once
 per mode. A story fails when its render or `play` function throws, its `play`
-reports a failure, or the page raises an uncaught error. Run it locally after a
+reports a failure, it makes a product (`/api/`) request, or the page raises an uncaught error. Run it locally after a
 build:
 
 ```sh

@@ -198,8 +198,6 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Install browser
         uses: ./.github/actions/playwright-browsers
-      - name: Check Storybook interactions
-        run: python3 scripts/ci/ci-measure.py storybook-interactions bash -eo pipefail -c 'node node_modules/vitest/vitest.mjs run --config .storybook/vitest.config.ts'
       - name: Build Storybook
         run: python3 scripts/ci/ci-measure.py storybook-build bash -eo pipefail -c 'bun run build-storybook'
       - name: Render built stories

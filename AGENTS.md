@@ -61,7 +61,7 @@ the ones you skipped, with why ([local CI lanes](docs/ci.md#local-ci-lanes)).
 
 UI changes require visual verification at the affected viewport, on desktop
 unless mobile or tablet is asked for; `bun run product:smoke` covers the product
-path. After changing a story or its component, run its `play` checks and the
-built-catalogue render ([storybook.md](docs/storybook.md#storybook-in-ci)).
+path. After changing a story or its component, run the
+built-catalogue render, which also runs its `play` checks ([storybook.md](docs/storybook.md#storybook-in-ci)).
 Work on a feature branch and merge through a PR; keep `main` releasable. Media in
 a pull request follows [PR evidence](CONTRIBUTING.md#pr-evidence).
