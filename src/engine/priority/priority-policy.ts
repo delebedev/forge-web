@@ -38,10 +38,6 @@ const STOP_KEYS: Record<number, string> = {
   [StopType.FirstStrikeDamageStep]: 'firststrike',
 }
 
-export function stepKey(phaseName: string, stepName: string): StepKey {
-  return (stepName && stepName !== '-' ? stepName : phaseName).trim().toLowerCase()
-}
-
 /** Only explicit transient stops are highlighted as player commitments. */
 export function stopsOf(settings: SettingsMessage): Set<StepKey> {
   const stops = new Set<StepKey>()

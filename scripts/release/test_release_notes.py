@@ -405,7 +405,8 @@ class ReleaseNotesTest(unittest.TestCase):
                       'deployed_at': '2026-12-07T15:04:00Z'}
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'deployment.json'
-            for fields, accepted in ((deployment, True), ({**deployment, 'extra': 1}, False)):
+            for fields, accepted in ((deployment, True), ({**deployment, 'wasm_share': 30}, False),
+                                     ({**deployment, 'extra': 1}, False)):
                 path.write_text(notes.json.dumps(fields))
                 argv = ['release_notes.py', 'draft', '--deployment', str(path), '--output', tmp]
                 with patch('sys.argv', argv), patch.object(notes, 'draft') as draft:
