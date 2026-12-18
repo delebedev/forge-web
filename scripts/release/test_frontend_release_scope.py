@@ -107,6 +107,40 @@ class FrontendScopeTest(unittest.TestCase):
         self.assertIn('server/platform/resources.ts', inputs)
         self.assertEqual(scope.SERVER_FRONTEND_INPUTS, {path for path in inputs if scope.frontend_only(path)})
 
+    def test_tooling_changes_do_not_restart_the_server(self):
+        with tempfile.TemporaryDirectory(prefix='frontend-scope-') as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.check_output(['git', '-C', directory, *args], text=True).strip()
+
+            git('init', '-q')
+            git('config', 'user.name', 'Scope Test')
+            git('config', 'user.email', 'scope@example.test')
+            (root / 'server').mkdir()
+            (root / 'server/main.ts').write_text('initial')
+            git('add', '.')
+            git('commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            for path in ['scripts/ci/ci-lanes.mjs', 'scripts/dev/story-shots.mjs',
+                         'scripts/lib/playwright-ports.ts', 'tools/browser-driver/executor.ts']:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text('tooling')
+                git('add', '.')
+                git('commit', '-qm', path)
+                self.assertEqual('web', scope.classify(directory, base), path)
+            # Scripts that build or package the server still restart it.
+            (root / 'scripts/release').mkdir()
+            (root / 'scripts/release/build-server.sh').write_text('server build')
+            git('add', '.')
+            git('commit', '-qm', 'server build script')
+            with self.assertRaisesRegex(ValueError, 'scripts/release/build-server.sh'):
+                scope.check_scope(directory, base)
+
+    def test_the_server_imports_no_tooling(self):
+        self.assertEqual([], sorted(path for path in server_inputs()
+                                    if path.startswith(scope.TOOLING_PREFIXES)))
+
     def test_a_frontend_file_the_server_bundles_requires_a_full_release(self):
         with tempfile.TemporaryDirectory(prefix='frontend-scope-') as directory:
             root = Path(directory)
