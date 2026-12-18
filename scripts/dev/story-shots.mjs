@@ -117,8 +117,18 @@ for (const name of names) {
     await page.waitForSelector('#storybook-root > *', { timeout: 20_000 })
     if (values.at) {
       // A brief state: shoot once it is visible and its entrance has settled, not at rest.
-      await page.locator(values.at).first().waitFor({ state: 'visible', timeout: 20_000 })
-      await page.waitForTimeout(250)
+      // A story that never shows it is shot as it stands, with the miss kept in its errors.
+      const shown = await page
+        .locator(values.at)
+        .first()
+        .waitFor({ state: 'visible', timeout: 20_000 })
+        .then(() => true)
+        .catch(() => false)
+      if (shown) {
+        await page.waitForTimeout(250)
+      } else {
+        errors.push(`--at ${values.at}: not visible within 20s`)
+      }
     } else {
       await page
         .waitForFunction(() => window.__storyDone > 0, null, { timeout: 20_000 })

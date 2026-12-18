@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { STALE_ACTION_NOTICE } from '@engine/runtime/action-notice'
 import { HOLD_MS } from '../board/hold-to-inspect'
+import { TURN_BANNER_MS } from '../board/TurnBanner'
 import { BoardStory } from './BoardStory'
 import { unpayableCostNotice } from '@engine/runtime/action-notice'
 import {
@@ -454,9 +455,16 @@ export const TurnStart: Story = {
     )
     const banner = canvasElement.querySelector<HTMLElement>('[data-yours="true"]')!
     await expect(getComputedStyle(banner).pointerEvents).toBe('none')
+    // Reduced motion drops the fade; the band still goes when its time is up.
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    await expect(getComputedStyle(banner).animationName === 'none').toBe(reduced)
+    await waitFor(() => expect(canvasElement.querySelector('[data-yours]')).toBeNull(), {
+      timeout: TURN_BANNER_MS + 1000,
+    })
   },
   parameters: {
     controls: { disable: true },
+    modes: { 'reduced motion': { prefersReducedMotion: 'reduce' } },
     docs: {
       description: {
         story:

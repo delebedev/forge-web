@@ -21,7 +21,8 @@
   font-family: var(--public-display, sans-serif);
   transform: translateY(-50%);
   pointer-events: none;
-  animation: tb-in 1500ms ease-out both;
+  /* The duration is set inline from TURN_BANNER_MS, which also unmounts the band. */
+  animation: tb-in ease-out both;
 }
 .banner strong {
   font-size: 34px;

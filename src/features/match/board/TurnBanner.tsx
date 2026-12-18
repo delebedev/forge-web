@@ -8,17 +8,15 @@ export type TurnAnnouncement = { turn: number; yours: boolean }
 
 /**
  * The turn to announce when the board goes from `before` to `turnNumber`: only a turn number that
- * goes up from one already seen. First paint (`before` null), a resync to the same turn and the
- * pre-game turn 0 announce nothing.
+ * goes up from one already seen. First paint (`before` null) and a resync to the same turn announce
+ * nothing.
  */
 export function turnAnnouncement(
   before: number | null,
   turnNumber: number,
   yours: boolean,
 ): TurnAnnouncement | null {
-  return before != null && turnNumber > before && turnNumber > 0
-    ? { turn: turnNumber, yours }
-    : null
+  return before != null && turnNumber > before ? { turn: turnNumber, yours } : null
 }
 
 /**
@@ -50,7 +48,13 @@ export function TurnBanner({ turnNumber, yours }: { turnNumber: number; yours: b
     return null
   }
   return (
-    <div className={styles.banner} data-yours={shown.yours} role="status">
+    <div
+      key={shown.turn}
+      className={styles.banner}
+      data-yours={shown.yours}
+      role="status"
+      style={{ animationDuration: `${TURN_BANNER_MS}ms` }}
+    >
       <strong>{shown.yours ? 'Your turn' : 'Opponent’s turn'}</strong>
       <span>Turn {shown.turn}</span>
     </div>
