@@ -52,13 +52,18 @@ export function stackTargetNames(
   return byEntry
 }
 
+/** "Target" or "Targets", as the stack and the opponent's play label the names that follow. */
+export function targetLabel(names: readonly string[]): string {
+  return names.length === 1 ? 'Target' : 'Targets'
+}
+
 function StackTargets({ names = [] }: { names?: string[] }) {
   if (names.length === 0) {
     return null
   }
   return (
     <p className={styles.targets} data-stack-targets>
-      <span>{names.length === 1 ? 'Target' : 'Targets'}</span> {names.join(', ')}
+      <span>{targetLabel(names)}</span> {names.join(', ')}
     </p>
   )
 }

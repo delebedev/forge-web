@@ -2,24 +2,25 @@ import { useEffect, useRef, useState } from 'react'
 import { GameObjectType } from '@engine/generated/gre'
 import type { CardView } from '@engine/state/gre-view-types'
 import { ComposedCardBody, cardBodyFromView } from '../../../shared/cards/ComposedCardBody'
-import { isRenderableStackCard } from './StackPanel'
+import { isRenderableStackCard, targetLabel } from './StackPanel'
 import styles from './OpponentPlay.module.css'
 
 /** Long enough to read a card name and glance at its text when the play resolves at once. */
 export const OPPONENT_PLAY_HOLD_MS = 2400
 
-/** What the opponent just put on the stack, in the words the spotlight shows above it. */
+/**
+ * What the opponent just put on the stack, in the words the spotlight shows above it. It names
+ * only what the view records: an ability by its source, never whether it was activated or
+ * triggered, and a copy as a copy, never as cast.
+ */
 export function opponentPlayCaption(card: CardView): string {
   if (
     card.objectType === GameObjectType.Ability ||
     card.objectType === GameObjectType.TriggerHolder
   ) {
-    const source = card.sourceCard?.name ?? card.name
-    return card.triggeredBy?.length
-      ? `Opponent's ${source} triggered`
-      : `Opponent activated ${source}`
+    return `Opponent's ${card.sourceCard?.name ?? card.name} ability`
   }
-  return `Opponent cast ${card.name}`
+  return card.copy ? `Opponent's copy of ${card.name}` : `Opponent cast ${card.name}`
 }
 
 /**
@@ -35,14 +36,19 @@ export function useOpponentPlay(
   pointing: boolean,
 ): CardView | null {
   const seen = useRef(new Set<number>())
+  const wasPointing = useRef(pointing)
   const [dismissed, setDismissed] = useState<number | null>(null)
   const [recent, setRecent] = useState<CardView | null>(null)
   const top = stack[0]
   const newest = top && top.controllerSeatId !== viewerSeatId ? top : undefined
   const shown = newest && deciding ? newest : recent
 
+  // Only pointing that starts while a play shows dismisses it. A play that arrives under an
+  // existing hover waits hidden until the hover ends.
   useEffect(() => {
-    if (pointing && shown) {
+    const started = pointing && !wasPointing.current
+    wasPointing.current = pointing
+    if (started && shown) {
       setDismissed(shown.instanceId)
       setRecent(null)
     }
@@ -82,7 +88,11 @@ export function OpponentPlay({ card, targets }: { card: CardView | null; targets
     >
       <p className={styles.caption}>
         <strong>{caption}</strong>
-        {targets?.length ? <span>Targets {targets.join(', ')}</span> : null}
+        {targets?.length ? (
+          <span>
+            {targetLabel(targets)} {targets.join(', ')}
+          </span>
+        ) : null}
       </p>
       {(isRenderableStackCard(card) || card.sourceCard) && (
         <div className={styles.face}>

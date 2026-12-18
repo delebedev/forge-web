@@ -3,6 +3,7 @@ import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from 'story
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { STALE_ACTION_NOTICE } from '@engine/runtime/action-notice'
 import { HOLD_MS } from '../board/hold-to-inspect'
+import { OPPONENT_PLAY_HOLD_MS } from '../board/OpponentPlay'
 import { BoardStory } from './BoardStory'
 import { unpayableCostNotice } from '@engine/runtime/action-notice'
 import {
@@ -242,6 +243,34 @@ export const OpponentPlayInReplay: Story = {
       },
     },
   },
+}
+
+export const OpponentPlayHolds: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() =>
+      expect(canvas.getByRole('status', { name: 'Opponent cast Opt' })).toBeVisible(),
+    )
+    // While it waits on the player's answer it outlasts the hold that a play resolving at once gets.
+    await new Promise((resolve) => setTimeout(resolve, OPPONENT_PLAY_HOLD_MS + 400))
+    await expect(canvas.getByRole('status', { name: 'Opponent cast Opt' })).toBeVisible()
+  },
+  parameters: { controls: { disable: true } },
+}
+
+export const OpponentPlayWhileSpectating: Story = {
+  render: (args) => (
+    <BoardStory board={midgameBoard()} onLegalAction={args.onLegalAction} interactive={false} />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() =>
+      expect(canvas.getByRole('complementary', { name: 'Stack' })).toHaveTextContent('Opt'),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await expect(canvasElement.querySelector('[data-opponent-play]')).toBeNull()
+  },
+  parameters: { controls: { disable: true } },
 }
 
 export const RefusedDrop: Story = {
