@@ -128,7 +128,60 @@ test('numeric input encodes the nested protocol default body for X equals zero',
   expect(owner.prompt).toBeNull()
 })
 
-test('non-X numeric requests remain unsupported instead of being mislabeled', () => {
+test('an effect amount shows the engine instruction and submits the chosen amount', async () => {
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
+  const dispatch = new GreDispatch(
+    dispatchHost({
+      sendGreResponse: (type, payload) => {
+        sent.push({ type, payload })
+        return Promise.resolve(true)
+      },
+    }),
+  )
+  dispatch.applyFamilyRequest({
+    type: 43,
+    msgId: 21,
+    gameStateId: 30,
+    numericInputReq: { minValue: 1, maxValue: 2147483647, stepSize: 1, numericInputType: 2 },
+    prompt: {
+      promptId: 51,
+      parameters: [
+        { parameterName: 'CardId', type: 2, numberValue: 0 },
+        { parameterName: 'instruction', type: 1, stringValue: 'Life bid: raise the high bid of 2 life by' },
+      ],
+    },
+  })
+  expect(dispatch.prompt).toMatchObject({
+    kind: 'numericInput',
+    message: 'Life bid: raise the high bid of 2 life by',
+    numericValue: 1,
+    numericMin: 1,
+    numericMax: 2147483647,
+  })
+
+  bindingFor(dispatch, 'numericInput').controls.adjust(1)
+  await bindingFor(dispatch, 'numericInput').controls.submit()
+
+  expect(sent).toEqual([
+    {
+      type: 'NumericInputResp_097b',
+      payload: { gameStateId: 30, respId: 21, numericInputResp: { numericInputValue: 2 } },
+    },
+  ])
+})
+
+test('an effect amount without an instruction is labelled as an amount, not an X', () => {
+  const dispatch = new GreDispatch(dispatchHost({}))
+  dispatch.applyFamilyRequest({
+    type: 43,
+    msgId: 22,
+    gameStateId: 31,
+    numericInputReq: { minValue: 0, maxValue: 5, stepSize: 1, numericInputType: 2 },
+  })
+  expect(dispatch.prompt).toMatchObject({ kind: 'numericInput', message: 'Choose an amount' })
+})
+
+test('other numeric requests remain unsupported instead of being mislabeled', () => {
   const sent: { type: string; payload: ClientToGREMessage }[] = []
   const dispatch = new GreDispatch(
     dispatchHost({

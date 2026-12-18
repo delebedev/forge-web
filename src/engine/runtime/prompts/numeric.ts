@@ -39,11 +39,24 @@ function next(req: NumericInputReq, current: number, direction: -1 | 1): number 
   return null
 }
 
+/** The engine's instruction names an effect amount; without one, an X or an amount for the source. */
+function numericLabel(req: NumericInputReq, source: string): string {
+  const what = req.numericInputType === NumericInputType.ChooseAnyAmount ? 'an amount' : 'X'
+  return source ? `Choose ${what} for ${source}` : `Choose ${what}`
+}
+
 export function numericPrompt(message: GREToClientMessage): PromptFamily | null {
   const req = message.numericInputReq
-  if (!req || req.numericInputType !== NumericInputType.ChooseX) {
+  if (
+    !req ||
+    (req.numericInputType !== NumericInputType.ChooseX &&
+      req.numericInputType !== NumericInputType.ChooseAnyAmount)
+  ) {
     return null
   }
+  const instruction = message.prompt?.parameters?.find(
+    (parameter) => parameter.parameterName === 'instruction',
+  )?.stringValue
   const min = req.minValue ?? 0
   let value = allowed(req, min) ? min : (next(req, min, 1) ?? min)
   return {
@@ -60,7 +73,7 @@ export function numericPrompt(message: GREToClientMessage): PromptFamily | null 
       const view: NumericPromptView = {
         kind: 'numericInput',
         interactionKey,
-        message: source ? `Choose X for ${source}` : 'Choose X',
+        message: instruction ?? numericLabel(req, source),
         numericValue: value,
         numericMin: min,
         numericMax: req.maxValue ?? 0,
