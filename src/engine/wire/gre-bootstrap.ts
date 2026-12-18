@@ -1,9 +1,5 @@
-import { buildMatchWrapper, encodeMessage, greRoot } from './gre-proto'
+import { buildMatchWrapper, encodeMessage } from './gre-proto'
 import { ClientMessageType, ClientToMatchServiceMessageType } from '../generated/gre'
-
-export async function loadGreProto(): Promise<void> {
-  await greRoot()
-}
 
 export async function buildBootstrapMessages(
   matchId: string,

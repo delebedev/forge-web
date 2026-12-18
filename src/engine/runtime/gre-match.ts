@@ -25,16 +25,6 @@ export function saveGreMatchConfig(config: GreStartConfig): void {
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(config))
 }
 
-export function updateGreMatchConfig(patch: Partial<GreStartConfig>): GreStartConfig | null {
-  const current = loadGreMatchConfig()
-  if (!current) {
-    return null
-  }
-  const next = { ...current, ...patch }
-  saveGreMatchConfig(next)
-  return next
-}
-
 export function clearGreMatchConfig(): void {
   if (typeof sessionStorage === 'undefined') {
     return

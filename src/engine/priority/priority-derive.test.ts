@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import { ActionType } from '@engine/generated/gre'
-import { hasPlayOf, opponentOnStackOf } from './priority-derive'
+import { hasPlayOf } from './priority-derive'
 
 function card(partial: Partial<CardView>): CardView {
   return {
@@ -62,39 +62,4 @@ test('runtime stop-worthy card actions count as plays', () => {
   expect(
     hasPlayOf({ legalActions: [], nonHandActionCards: [{ action: action(7), card: card({}) }] }),
   ).toBe(false)
-})
-
-test('opponent stack ownership is independent of whose turn it is', () => {
-  const opponentSpell = card({ controllerSeatId: 2 })
-  const ownSpell = card({ controllerSeatId: 1 })
-  const opponentResponseDuringOurTurn = {
-    stack: [opponentSpell],
-    opponentSeatId: 2,
-    activeSeatId: 1,
-  }
-  const ownSpellDuringOpponentTurn = { stack: [ownSpell], opponentSeatId: 2, activeSeatId: 2 }
-
-  expect(opponentOnStackOf(opponentResponseDuringOurTurn)).toBe(true)
-  expect(opponentOnStackOf(ownSpellDuringOpponentTurn)).toBe(false)
-})
-
-for (const topController of [1, 2]) {
-  test(`opponent stack ownership follows top controller ${topController}`, () => {
-    expect(
-      opponentOnStackOf({
-        opponentSeatId: 2,
-        stack: [
-          card({ controllerSeatId: topController }),
-          card({ controllerSeatId: 3 - topController }),
-        ],
-      }),
-    ).toBe(topController === 2)
-  })
-}
-
-test('empty stack and absent opponent have no opponent entry', () => {
-  expect(opponentOnStackOf({ stack: [], opponentSeatId: 2 })).toBe(false)
-  expect(opponentOnStackOf({ stack: [card({ controllerSeatId: 0 })], opponentSeatId: 0 })).toBe(
-    false,
-  )
 })

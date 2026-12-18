@@ -59,10 +59,6 @@ export function browserPreflight(
   return null
 }
 
-export function browserPreflightFailure(capabilities: BrowserCapabilities): string | null {
-  return browserPreflight(capabilities)?.message ?? null
-}
-
 export function currentBrowserPreflight(): BrowserPreflightFailure | null {
   return browserPreflight({
     secureContext: window.isSecureContext,
@@ -90,8 +86,4 @@ export function reportUnsupportedBrowser(failure: BrowserPreflightFailure | null
 
 export function resetUnsupportedReportForTest(): void {
   unsupportedReported = false
-}
-
-export function currentBrowserPreflightFailure(): string | null {
-  return currentBrowserPreflight()?.message ?? null
 }

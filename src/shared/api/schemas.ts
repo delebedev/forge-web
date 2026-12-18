@@ -82,19 +82,7 @@ export const SealedSetSchema = z.object({
 })
 export type SealedSet = z.output<typeof SealedSetSchema>
 
-// Advice and deck browser values are presentation models, not product HTTP DTOs.
-export const DraftAdviceRecommendationSchema = z.object({
-  name: z.string(),
-  rank: z.number(),
-  commentary: z.string().optional(),
-})
-
-export const DraftAdviceSchema = z.object({
-  recommendations: z.array(DraftAdviceRecommendationSchema).optional().default([]),
-  notes: z.array(z.string()).optional().default([]),
-  error: z.string().nullable().optional(),
-})
-
+// Deck browser values are presentation models, not product HTTP DTOs.
 export const DeckSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -150,8 +138,6 @@ export const DeckDetailSchema = z.object({
   userOwned: z.boolean().nullable().optional(),
 })
 
-export type DraftAdviceRecommendation = z.infer<typeof DraftAdviceRecommendationSchema>
-export type DraftAdvice = z.infer<typeof DraftAdviceSchema>
 export type DeckSummary = z.infer<typeof DeckSummarySchema>
 export type DeckCard = z.infer<typeof DeckCardSchema>
 export type DeckStats = z.infer<typeof DeckStatsSchema>

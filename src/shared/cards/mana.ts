@@ -150,11 +150,6 @@ export function keywordIcons(keywords: { keyword: string; text: string }[]): Key
   return icons
 }
 
-/** Get the mana-font class for a single mana color letter (for mana pool display). */
-export function manaColorClass(color: string): string {
-  return `ms ms-${color.toLowerCase()}`
-}
-
 /** Counter glyphs available in the installed Mana font. Unknown types keep a text label. */
 export function counterIcon(name: string): string | null {
   if (name === '+1/+1') {
