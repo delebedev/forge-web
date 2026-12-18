@@ -25,6 +25,7 @@
 .connectionChip { color: var(--public-error); font-size: 11px; white-space: nowrap; }
 .leaveMatch { min-height: 34px; padding: 6px 10px; border: 0; border-radius: 3px; background: #efeee808; color: var(--muted); font: 500 12px var(--public-body); cursor: pointer; }
 .leaveMatch:hover { color: var(--ink); background: #efeee812; }
+.supportLinks { display: contents; }
 .reportBug { color: var(--accent); font: 12px var(--public-body); text-decoration: none; padding: 9px 4px; }
 .reportBug:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
 .matchState { position: absolute; top: 65px; right: 28px; display: flex; flex-wrap: wrap; column-gap: 8px; max-width: 420px; justify-content: flex-end; color: var(--muted); font: 12px/1.5 var(--public-body); z-index: 20; }
@@ -289,82 +290,105 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
    Challenge boards keep their own phone layout below. Sizes keep the Board options
    scale factors, and the bottom reserve grows with every row the self plate shows. */
 @media (max-width: 600px) {
-  .arenaBoard:not([data-challenge='true']), .arenaBoard:not([data-challenge='true']):has(.supportCompact) {
+  .arenaBoard, .arenaBoard:has(.supportCompact) {
     --hand-ideal-w: calc(92px * var(--board-hand-scale, .85) / .85);
     --creature-ideal-w: calc(min(96px, 10.5cqh) * var(--board-card-scale, .7) / .7);
     --board-support-card-w: calc(62px * var(--board-card-scale, .7) / .7);
   }
-  .arenaBoard:not([data-challenge='true']) {
+  .arenaBoard {
     --phone-status-h: 144px; --phone-opp-hand-h: 0px;
-    --phone-chrome-h: calc(var(--phone-status-h) + var(--phone-opp-hand-h));
+    --phone-top-h: 0px;
+    --phone-chrome-h: calc(var(--phone-top-h) + var(--phone-status-h) + var(--phone-opp-hand-h));
     --phone-plate-note-h: 0px; --phone-plate-mana-h: 0px; --phone-plate-counters-h: 0px; --phone-plate-progress-h: 0px; --phone-plate-dungeon-h: 0px;
     --phone-plate-h: calc((78px + var(--phone-plate-note-h) + var(--phone-plate-mana-h) + var(--phone-plate-counters-h) + var(--phone-plate-progress-h) + var(--phone-plate-dungeon-h)) * var(--board-player-panel-scale, .75) / .75);
     --phone-dock-h: max(92px, calc(var(--phone-plate-h) + 14px));
     --phone-hand-reserve: calc(var(--phone-dock-h) + var(--hand-ideal-w) * 1.4 + 68px);
   }
-  .arenaBoard:not([data-challenge='true']):has(.oppHandShelf:not(:empty)) { --phone-opp-hand-h: 54px; }
-  .arenaBoard:not([data-challenge='true']):has(.selfBox > .resourceNote) { --phone-plate-note-h: 22px; }
-  .arenaBoard:not([data-challenge='true']):has(.selfBox > [data-mana-pool]) { --phone-plate-mana-h: 37px; }
-  .arenaBoard:not([data-challenge='true']):has(.selfBox > .playerCounters) { --phone-plate-counters-h: 24px; }
-  .arenaBoard:not([data-challenge='true']):has(.selfBox > .playerCounters ~ .playerCounters) { --phone-plate-progress-h: 24px; }
-  .arenaBoard:not([data-challenge='true']):has(.selfBox > .dungeonProgress) { --phone-plate-dungeon-h: 40px; }
+  .arenaBoard:has(.oppHandShelf:not(:empty)) { --phone-opp-hand-h: 54px; }
+  .arenaBoard:has(.selfBox > .resourceNote) { --phone-plate-note-h: 22px; }
+  .arenaBoard:has(.selfBox > [data-mana-pool]) { --phone-plate-mana-h: 37px; }
+  .arenaBoard:has(.selfBox > .playerCounters) { --phone-plate-counters-h: 24px; }
+  .arenaBoard:has(.selfBox > .playerCounters ~ .playerCounters) { --phone-plate-progress-h: 24px; }
+  .arenaBoard:has(.selfBox > .dungeonProgress) { --phone-plate-dungeon-h: 40px; }
   .arenaBoard { --rail-left: 0px; --rail-right: 0px; }
   /* A compact group may fill its 49% half of a phone lane: lands rescale the inline cap from
      their 32cqw desktop share, other permanents split it by their column count in one grid in
      kind order; both drop the 8px margin. */
-  .arenaBoard:not([data-challenge='true']) .landGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc((var(--support-card-max) + 8px) * 49 / 32 - 6px)); }
-  .arenaBoard:not([data-challenge='true']) .permanentGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc(49cqw / var(--support-columns) - 6px)); display: grid; gap: 6px; }
-  .arenaBoard:not([data-challenge='true']) .kindColumns .kindGroup { display: contents; }
-  .arenaBoard:not([data-challenge='true']) .playerBox { width: calc(50% - 14px); }
-  .arenaBoard:not([data-challenge='true']) .oppBox { top: 8px; left: 10px; }
-  .arenaBoard:not([data-challenge='true']) .selfBox { bottom: 8px; left: 10px; }
-  .arenaBoard:not([data-challenge='true']) .zones { gap: 8px; }
-  .arenaBoard:not([data-challenge='true']) .statusCluster { top: 8px; right: 10px; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; max-width: calc(50% - 10px); }
-  .arenaBoard:not([data-challenge='true']) .reportBug { padding: 9px 2px; }
+  /* Beside a support group, three land piles at full support size overflow their half, and a tapped one then
+     leans over the group: they shrink to fit it, with room for the lean. */
+  .arenaBoard .landGroup:not(.supportCompact):has(> :nth-child(3)):has(+ .permanentGroup > *) { --board-card-w: min(var(--board-support-card-w), calc((49cqw - 20px) / 3 - 4px)); }
+  .arenaBoard .landGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc((var(--support-card-max) + 8px) * 49 / 32 - 6px)); }
+  .arenaBoard .permanentGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc(49cqw / var(--support-columns) - 6px)); display: grid; gap: 6px; }
+  .arenaBoard .kindColumns .kindGroup { display: contents; }
+  .arenaBoard .playerBox { width: calc(50% - 14px); }
+  .arenaBoard .oppBox { top: calc(var(--phone-top-h) + 8px); left: 10px; }
+  .arenaBoard .selfBox { bottom: 8px; left: 10px; }
+  .arenaBoard .zones { gap: 8px; }
+  .arenaBoard .statusCluster { top: calc(var(--phone-top-h) + 8px); right: 10px; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; max-width: calc(50% - 10px); }
+  .arenaBoard .reportBug { padding: 9px 2px; }
   /* One status line under both the opponent's plate and the controls, however many rows the controls wrap to. */
-  .arenaBoard:not([data-challenge='true']) .matchState { top: 124px; left: 10px; right: 158px; display: block; max-width: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .arenaBoard:not([data-challenge='true']) .matchState > * + * { margin-left: 8px; }
-  .arenaBoard:not([data-challenge='true']) .priorityStatus { top: 124px; right: 10px; bottom: auto; width: 144px; font-size: 12px; line-height: 1.5; }
-  .arenaBoard:not([data-challenge='true']) .oppHandShelf { top: calc(var(--phone-status-h) + 4px); left: 8px; right: 8px; }
-  .arenaBoard:not([data-challenge='true']) .centerBoard { width: calc(100% - 16px); margin: var(--phone-chrome-h) 8px var(--phone-hand-reserve); gap: 6px; }
-  .arenaBoard:not([data-challenge='true']) .handShelf { bottom: var(--phone-dock-h); left: 8px; right: 8px; }
-  .arenaBoard:not([data-challenge='true']) .handGroup { grid-template-columns: minmax(0, 1fr) auto; }
+  .arenaBoard .matchState { top: calc(var(--phone-top-h) + 124px); left: 10px; right: 158px; display: block; max-width: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .arenaBoard .matchState > * + * { margin-left: 8px; }
+  .arenaBoard .priorityStatus { top: calc(var(--phone-top-h) + 124px); right: 10px; bottom: auto; width: 144px; font-size: 12px; line-height: 1.5; }
+  .arenaBoard .oppHandShelf { top: calc(var(--phone-top-h) + var(--phone-status-h) + 4px); left: 8px; right: 8px; }
+  .arenaBoard .centerBoard { width: calc(100% - 16px); margin: var(--phone-chrome-h) 8px var(--phone-hand-reserve); gap: 6px; }
+  .arenaBoard .handShelf { bottom: var(--phone-dock-h); left: 8px; right: 8px; }
+  .arenaBoard .handGroup { grid-template-columns: minmax(0, 1fr) auto; }
   /* The right rail has no room on a phone. A stack with nothing to decide is a strip under the status bar, with its
      own reserved row; a docked decision is a sheet over the hand, so the board it is answered on stays clear. */
-  .arenaBoard:not([data-challenge='true']):is([data-has-stack='true'], [data-has-combat='true']):not([data-decision-surface='dock']) { --phone-status-h: 212px; }
-  .arenaBoard:not([data-challenge='true']) .decisionColumn {
+  .arenaBoard:is([data-has-stack='true'], [data-has-combat='true']):not([data-decision-surface='dock']) { --phone-status-h: 212px; }
+  .arenaBoard .decisionColumn {
     top: calc(var(--phone-chrome-h) - 64px); right: 8px; bottom: auto; left: 8px; z-index: 170; width: auto; height: 56px; overflow: hidden;
     box-sizing: border-box; padding: 0 12px; border-left: 2px solid var(--accent); border-radius: 4px; background: #272523f0;
   }
-  .arenaBoard:not([data-challenge='true']) .decisionColumn:not(:has(li, [role='group'], form, button, [data-prompt])) { display: none; }
-  .arenaBoard:not([data-challenge='true'])[data-decision-surface='dock'] :global([aria-label='Turn phases']) { display: none; }
+  .arenaBoard .decisionColumn:not(:has(li, [role='group'], form, button, [data-prompt])) { display: none; }
+  .arenaBoard[data-decision-surface='dock'] :global([aria-label='Turn phases']) { display: none; }
   /* The phone plate is one row tall: the medallion shrinks to it. */
-  .arenaBoard:not([data-challenge='true']) .playerIdentity { min-height: 48px; column-gap: 10px; }
-  .arenaBoard:not([data-challenge='true']) .lifeReading { width: 48px; height: 48px; }
-  .arenaBoard:not([data-challenge='true']) .lifeTotal { font-size: 22px; }
-  .arenaBoard:not([data-challenge='true'])[data-decision-surface='dock'] .decisionColumn {
-    top: auto; bottom: var(--phone-dock-h); height: auto; max-height: 50%; padding: 14px 14px 0; overflow: hidden;
-    border-top: 2px solid var(--accent); border-left: 0; border-radius: 6px 6px 0 0; background: #272523f5; box-shadow: 0 -14px 32px #0000008c;
+  .arenaBoard .playerIdentity { min-height: 48px; column-gap: 10px; }
+  .arenaBoard .lifeReading { width: 48px; height: 48px; }
+  .arenaBoard .lifeTotal { font-size: 22px; }
+  .arenaBoard[data-decision-surface='dock'] .decisionColumn {
+    top: auto; bottom: var(--phone-dock-h); height: auto; max-height: 36%; padding: 10px 14px 0; overflow: hidden;
+    border-top: 2px solid var(--accent); border-left: 0; border-radius: 6px 6px 0 0; background: #272523; box-shadow: 0 -14px 32px #0000008c;
   }
   /* The sheet has a fixed share of the screen: a long prompt scrolls its body and keeps its footer in view. */
-  .arenaBoard:not([data-challenge='true'])[data-decision-surface='dock'] .decisionColumn > [data-prompt] { flex: 0 1 auto; min-height: 0; max-height: none; }
+  .arenaBoard[data-decision-surface='dock'] .decisionColumn > [data-prompt] { flex: 0 1 auto; min-height: 0; max-height: none; }
   /* The battlefield ends where the sheet begins, so nothing the decision is answered on lies under it. */
-  .arenaBoard:not([data-challenge='true'])[data-decision-surface='dock'] .centerBoard { margin-bottom: calc(var(--phone-dock-h) + var(--decision-column-h, 0px) + 6px); }
+  .arenaBoard[data-decision-surface='dock'] .centerBoard { margin-bottom: calc(var(--phone-dock-h) + var(--decision-column-h, 0px) + 6px); }
   /* The docked panel already heads the phone's lower half; a second statement of the ask would cover the lanes. */
   .phaseDivider[data-call]::after { content: none; }
   .decisionTray { inset: 56px 0 0; place-items: end stretch; }
   .decisionTray:has([data-aside]) { place-items: start stretch; }
-  .arenaBoard[data-challenge='true'] { --hand-ideal-w: 92px; --board-card-w: 76px; --board-support-card-w: 62px; }
-  .arenaBoard[data-challenge='true'] .oppBox { top: 8px; left: 10px; }
-  .arenaBoard[data-challenge='true'] .selfBox { bottom: 8px; left: 10px; }
-  .arenaBoard[data-challenge='true'] .statusCluster { top: 102px; right: 10px; max-width: 65%; }
-  .arenaBoard[data-challenge='true'] .matchContext { top: 8px; left: 52%; max-width: 46%; }
-  .arenaBoard[data-challenge='true'] .matchState { top: 154px; right: 10px; max-width: 70%; }
-  .arenaBoard[data-challenge='true'] .centerBoard { margin: 190px 12px 205px; gap: 6px; }
-  .arenaBoard[data-challenge='true'] .handShelf { bottom: 85px; left: 8px; right: 8px; }
-  .arenaBoard[data-challenge='true'] .decisionColumn { top: 190px; right: 8px; bottom: 205px; width: min(292px, calc(100% - 16px)); }
-  .arenaBoard[data-challenge='true'] .priorityStatus { display: none; }
+  /* A puzzle heads the board with its way out and its objective. The help links sit beside the objective, the
+     match status beside the opponent, and the turn line, which a one- or two-turn puzzle hardly needs, gives its
+     room to the battlefield. */
+  .arenaBoard[data-challenge='true'] {
+    --phone-top-h: 100px; --phone-status-h: 86px;
+    --phone-hand-reserve: calc(var(--phone-dock-h) + var(--hand-ideal-w) * 1.4 + 24px);
+  }
+  .arenaBoard[data-challenge='true']:is([data-has-stack='true'], [data-has-combat='true']):not([data-decision-surface='dock']) { --phone-status-h: 154px; }
   .arenaBoard[data-challenge='true'] :global([aria-label='Turn phases']) { display: none; }
+  .arenaBoard[data-challenge='true'] .statusCluster { top: 8px; left: 10px; flex-wrap: nowrap; max-width: none; }
+  .arenaBoard[data-challenge='true'] .backTo { order: -1; margin-right: auto; padding-left: 8px; }
+  .arenaBoard[data-challenge='true'] .supportLinks { position: absolute; top: 42px; right: 0; display: flex; gap: 8px; }
+  .arenaBoard[data-challenge='true'] .supportLinks .reportBug { padding: 4px 2px; }
+  .arenaBoard[data-challenge='true'] .matchContext {
+    top: 52px; right: 10px; left: 10px; display: block; max-width: none;
+    padding-left: 10px; border-left: 2px solid var(--accent); font-size: 12px; line-height: 1.35;
+  }
+  .arenaBoard[data-challenge='true'] .matchContext strong { display: block; margin-bottom: 2px; }
+  .arenaBoard[data-challenge='true'] .turnsLeft { color: var(--accent); white-space: nowrap; }
+  .arenaBoard[data-challenge='true'] .turnsLeft::before { content: ' · '; color: var(--muted); }
+  /* While a decision is open the objective folds to its title, so the board keeps room above the sheet. */
+  .arenaBoard[data-challenge='true'][data-decision-surface='dock'] { --phone-top-h: 70px; }
+  .arenaBoard[data-challenge='true'][data-decision-surface='dock'] .matchContext > span:not(.turnsLeft) { display: none; }
+  .arenaBoard[data-challenge='true'][data-decision-surface='dock'] .matchContext strong { display: inline; }
+  .arenaBoard[data-challenge='true'] .matchState {
+    top: calc(var(--phone-top-h) + 10px); right: 10px; left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end;
+    max-width: calc(50% - 10px); white-space: normal; text-align: right;
+  }
+  .arenaBoard[data-challenge='true'] .matchState > * + * { margin-left: 0; }
+  .arenaBoard[data-challenge='true'] .priorityStatus { top: calc(var(--phone-top-h) + 56px); }
   .arenaBoard[data-challenge='true'] .outcomeActions { flex-wrap: wrap; }
   .arenaBoard[data-challenge='true'] .outcomeActions button,
   .arenaBoard[data-challenge='true'] .outcomeActions a { min-width: 0; }

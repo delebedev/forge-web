@@ -168,6 +168,10 @@ export const Midgame: Story = {
     await new Promise((resolve) => setTimeout(resolve, HOLD_MS + 100))
     await expect(beastInspection()).not.toBeInTheDocument()
     await fireEvent.pointerUp(card, { ...finger, clientX: 80 })
+    // The table moving under the spot last tapped replays a mouse-over long after the tap.
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    await fireEvent.mouseOver(card)
+    await expect(beastInspection()).not.toBeInTheDocument()
   },
   args: { board: midgameBoard() },
   parameters: {

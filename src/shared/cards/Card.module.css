@@ -645,9 +645,20 @@
 /* A phone board fits the whole hand and the action rail into the screen width, and its
    tiles follow the board's card size so the Board options sliders keep working. */
 @media (max-width: 600px) {
-  :global([data-board]:not([data-challenge='true'])) .tile { --card-w: var(--board-card-w, 88px); }
-  :global([data-board]:not([data-challenge='true'])) .handCard.compact { --card-w: var(--board-hand-card-w, 92px); }
-  :global([data-board]:not([data-challenge='true'])) .mini { --card-w: var(--card-face-width-mini); }
+  :global([data-board]) .tile { --card-w: var(--board-card-w, 88px); }
+  :global([data-board]) .handCard.compact { --card-w: var(--board-hand-card-w, 92px); }
+  :global([data-board]) .mini { --card-w: var(--card-face-width-mini); }
+  /* A small support tile has no room for the whole tag: it reads "Tap". */
+  :global([data-board]) .tile:has(.manaHintBadge) { container: hinted-tile / inline-size; }
+}
+@container hinted-tile (max-width: 63px) {
+  .manaHintBadge { padding: 1px 3px; font-size: 0; }
+  .manaHintBadge::after { content: 'Tap'; font-size: 9px; }
+}
+/* A pile this small has no room below its count row: the tag drops to the foot. */
+@container hinted-tile (max-width: 52px) {
+  .tile:has(.pileCount) .manaHintBadge { top: auto; bottom: 2px; padding: 0 3px; line-height: 1.1; }
+  .tile:has(.pileCount) .manaHintBadge::after { font-size: 8px; }
 }
 
 /* Payment preview: the permanents the engine's automatic payment would tap. The lift uses

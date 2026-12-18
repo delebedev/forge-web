@@ -16,9 +16,30 @@ import {
 import { scryBoard } from './scry-fixture'
 import { mulliganBottomBoard } from './mulligan-fixture'
 import { playerTargetBoard } from './player-target-fixture'
+import {
+  blockersBoard,
+  cardNameBoard,
+  damageAssignmentBoard,
+  distributionBoard,
+  orderBoard,
+  paymentBoard,
+} from './prompt-kinds-fixture'
+
+const promptKindBoards = {
+  blockers: blockersBoard,
+  'damage assignment': damageAssignmentBoard,
+  'pay costs': paymentBoard,
+  'card name': cardNameBoard,
+  distribution: distributionBoard,
+  order: orderBoard,
+}
+
+/** An upright phone with the browser's own bars showing. */
+const phonePortrait = { viewport: { width: 390, height: 664 } }
 
 type DecisionStoryArgs = {
   case:
+    | keyof typeof promptKindBoards
     | 'targeting'
     | 'casting'
     | 'selection'
@@ -77,6 +98,59 @@ const targetControls = {
   cancel: fn(async () => true).mockName('cancelTarget'),
 }
 
+const blockerControls = {
+  choose: fn(async () => true).mockName('chooseBlock'),
+  submit: fn(async () => true).mockName('submitBlockers'),
+}
+
+const damageControls = {
+  adjust: fn(() => true).mockName('adjustDamage'),
+  submit: fn(async () => true).mockName('submitDamage'),
+}
+
+const paymentControls = {
+  pay: fn(async () => true).mockName('payCost'),
+  finish: fn(async () => true).mockName('finishPaying'),
+  adjust: fn(() => true).mockName('adjustCounters'),
+  submit: fn(async () => true).mockName('submitCounters'),
+  cancel: fn(async () => true).mockName('cancelPayment'),
+}
+
+const cardNameControls = {
+  edit: fn(() => true).mockName('editCardName'),
+  submit: fn(async () => true).mockName('submitCardName'),
+}
+
+const distributionControls = {
+  adjust: fn(() => true).mockName('adjustDistribution'),
+  submit: fn(async () => true).mockName('submitDistribution'),
+}
+
+const orderControls = {
+  toggle: fn(() => true).mockName('toggleOrder'),
+  submit: fn(async () => true).mockName('submitOrder'),
+}
+
+/** Every button of the prompt tray is inside the viewport, at whatever size the story renders. */
+async function expectTrayOnScreen(canvasElement: HTMLElement, kind: string) {
+  const prompt = canvasElement.querySelector<HTMLElement>(`[data-prompt="${kind}"]`)!
+  const offScreen = () =>
+    within(prompt)
+      .getAllByRole('button')
+      .filter((button) => {
+        const box = button.getBoundingClientRect()
+        return (
+          box.top < 0 ||
+          box.left < 0 ||
+          box.bottom > window.innerHeight ||
+          box.right > window.innerWidth
+        )
+      })
+      .map((button) => button.textContent)
+  await waitFor(() => expect(offScreen()).toEqual([]))
+  return within(prompt)
+}
+
 const meta = {
   title: 'Gameplay/Decisions',
   id: 'decisions',
@@ -106,33 +180,35 @@ const meta = {
   },
   render: (args, { globals }) => {
     const board =
-      args.case === 'targeting'
-        ? targetingBoard()
-        : args.case === 'casting'
-          ? castingBoard(
-              (globals['castingVariant'] as CastingVariant | undefined) ?? args.castingVariant,
-            )
-          : args.case === 'selection'
-            ? selectionBoard(
-                (globals['selectionVariant'] as SelectionVariant | undefined) ??
-                  args.selectionVariant,
+      args.case in promptKindBoards
+        ? promptKindBoards[args.case as keyof typeof promptKindBoards]()
+        : args.case === 'targeting'
+          ? targetingBoard()
+          : args.case === 'casting'
+            ? castingBoard(
+                (globals['castingVariant'] as CastingVariant | undefined) ?? args.castingVariant,
               )
-            : args.case === 'replacement'
-              ? replacementBoard()
-              : args.case === 'pay for X'
-                ? numericInputBoard(
-                    (globals['numericInputVariant'] as NumericInputVariant | undefined) ??
-                      args.numericInputVariant,
-                  )
-                : args.case === 'combat'
-                  ? combatBoard()
-                  : args.case === 'scry'
-                    ? scryBoard()
-                    : args.case === 'player target'
-                      ? playerTargetBoard()
-                      : args.case === 'mulligan bottom'
-                        ? mulliganBottomBoard()
-                        : openingHandBoard()
+            : args.case === 'selection'
+              ? selectionBoard(
+                  (globals['selectionVariant'] as SelectionVariant | undefined) ??
+                    args.selectionVariant,
+                )
+              : args.case === 'replacement'
+                ? replacementBoard()
+                : args.case === 'pay for X'
+                  ? numericInputBoard(
+                      (globals['numericInputVariant'] as NumericInputVariant | undefined) ??
+                        args.numericInputVariant,
+                    )
+                  : args.case === 'combat'
+                    ? combatBoard()
+                    : args.case === 'scry'
+                      ? scryBoard()
+                      : args.case === 'player target'
+                        ? playerTargetBoard()
+                        : args.case === 'mulligan bottom'
+                          ? mulliganBottomBoard()
+                          : openingHandBoard()
     return (
       <BoardStory
         board={board}
@@ -176,7 +252,27 @@ const meta = {
                         }
                       : board.prompt?.kind === 'group'
                         ? { kind: 'group', view: board.prompt, controls: groupControls }
-                        : null
+                        : board.prompt?.kind === 'blockers'
+                          ? { kind: 'blockers', view: board.prompt, controls: blockerControls }
+                          : board.prompt?.kind === 'assignDamage'
+                            ? { kind: 'assignDamage', view: board.prompt, controls: damageControls }
+                            : board.prompt?.kind === 'payCosts'
+                              ? { kind: 'payCosts', view: board.prompt, controls: paymentControls }
+                              : board.prompt?.kind === 'cardNameInput'
+                                ? {
+                                    kind: 'cardNameInput',
+                                    view: board.prompt,
+                                    controls: cardNameControls,
+                                  }
+                                : board.prompt?.kind === 'distribution'
+                                  ? {
+                                      kind: 'distribution',
+                                      view: board.prompt,
+                                      controls: distributionControls,
+                                    }
+                                  : board.prompt?.kind === 'order'
+                                    ? { kind: 'order', view: board.prompt, controls: orderControls }
+                                    : null
         }
       />
     )
@@ -213,6 +309,7 @@ export const Targeting: Story = {
   },
   args: { case: 'targeting' },
   parameters: {
+    modes: { phonePortrait },
     controls: { disable: true },
     docs: {
       description: {
@@ -558,6 +655,7 @@ export const Combat: Story = {
   },
   args: { case: 'combat' },
   parameters: {
+    modes: { phonePortrait },
     controls: { disable: true },
     docs: {
       description: {
@@ -616,6 +714,124 @@ export const MulliganBottom: Story = {
       description: {
         story:
           'After a mulligan, does the player see how many cards go to the bottom, where they go, and how many are still to choose?',
+      },
+    },
+  },
+}
+
+export const Blockers: Story = {
+  play: async ({ canvasElement }) => {
+    const prompt = await expectTrayOnScreen(canvasElement, 'blockers')
+    blockerControls.choose.mockClear()
+    await userEvent.click(prompt.getByRole('button', { name: /Hill Giant/ }))
+    await expect(blockerControls.choose).toHaveBeenCalledTimes(1)
+    await expect(prompt.getByRole('button', { name: 'Submit blockers' })).toBeEnabled()
+  },
+  args: { case: 'blockers' },
+  parameters: {
+    modes: { phonePortrait },
+    controls: { disable: true },
+    docs: {
+      description: {
+        story: 'Can a player tell which attacker their creature would block, and how to commit?',
+      },
+    },
+  },
+}
+
+export const DamageAssignment: Story = {
+  play: async ({ canvasElement }) => {
+    const prompt = await expectTrayOnScreen(canvasElement, 'assignDamage')
+    damageControls.adjust.mockClear()
+    await userEvent.click(prompt.getByRole('button', { name: 'Assign 1 damage to Hill Giant' }))
+    await expect(damageControls.adjust).toHaveBeenCalledTimes(1)
+    await expect(prompt.getByRole('button', { name: 'Assign damage' })).toBeDisabled()
+  },
+  name: 'Damage assignment',
+  args: { case: 'damage assignment' },
+  parameters: {
+    modes: { phonePortrait },
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'Is it clear how much damage is left to assign between two blockers, and why submit waits?',
+      },
+    },
+  },
+}
+
+export const PayCosts: Story = {
+  play: async ({ canvasElement }) => {
+    const prompt = await expectTrayOnScreen(canvasElement, 'payCosts')
+    paymentControls.pay.mockClear()
+    await userEvent.click(prompt.getByRole('button', { name: /Llanowar Elves/ }))
+    await expect(paymentControls.pay).toHaveBeenCalledTimes(1)
+    await expect(prompt.getByRole('button', { name: 'Done paying' })).toBeEnabled()
+  },
+  name: 'Pay costs',
+  args: { case: 'pay costs' },
+  parameters: {
+    modes: { phonePortrait },
+    controls: { disable: true },
+    docs: {
+      description: { story: 'Can a player pick a payment source for the spell, or finish paying?' },
+    },
+  },
+}
+
+export const CardName: Story = {
+  play: async ({ canvasElement }) => {
+    const prompt = await expectTrayOnScreen(canvasElement, 'cardNameInput')
+    await expect(prompt.getByRole('textbox', { name: 'Card name' })).toHaveValue('Llanowar Elves')
+    await expect(prompt.getByRole('button', { name: 'Name card' })).toBeEnabled()
+  },
+  name: 'Card name',
+  args: { case: 'card name' },
+  parameters: {
+    modes: { phonePortrait },
+    controls: { disable: true },
+    docs: {
+      description: { story: 'Can a player type a card name and submit it on a small screen?' },
+    },
+  },
+}
+
+export const Distribution: Story = {
+  play: async ({ canvasElement }) => {
+    const prompt = await expectTrayOnScreen(canvasElement, 'distribution')
+    distributionControls.adjust.mockClear()
+    await userEvent.click(prompt.getByRole('button', { name: 'Remove 1 from Llanowar Elves' }))
+    await expect(distributionControls.adjust).toHaveBeenCalledTimes(1)
+    await expect(prompt.getByRole('button', { name: 'Submit distribution' })).toBeEnabled()
+  },
+  args: { case: 'distribution' },
+  parameters: {
+    modes: { phonePortrait },
+    controls: { disable: true },
+    docs: {
+      description: {
+        story: 'Is the split between two targets readable, with each amount adjustable?',
+      },
+    },
+  },
+}
+
+export const Order: Story = {
+  play: async ({ canvasElement }) => {
+    const prompt = await expectTrayOnScreen(canvasElement, 'order')
+    orderControls.toggle.mockClear()
+    await userEvent.click(prompt.getByRole('button', { name: /Counterspell/ }))
+    await expect(orderControls.toggle).toHaveBeenCalledTimes(1)
+    await expect(prompt.getByRole('button', { name: 'Submit order' })).toBeDisabled()
+  },
+  args: { case: 'order' },
+  parameters: {
+    modes: { phonePortrait },
+    controls: { disable: true },
+    docs: {
+      description: {
+        story: 'Can a player see which card goes first and place the rest in order?',
       },
     },
   },

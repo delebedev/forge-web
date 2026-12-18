@@ -10,8 +10,8 @@
 
 /* Phone boards give the face-down hand its own band below the table chrome. */
 @media (max-width: 600px) {
-  :global([data-board]:not([data-challenge='true'])) .back { width: 34px; height: 48px; margin-left: -13px; }
-  :global([data-board]:not([data-challenge='true'])) .back:first-child { margin-left: 0; }
+  :global([data-board]) .back { width: 34px; height: 48px; margin-left: -13px; }
+  :global([data-board]) .back:first-child { margin-left: 0; }
 }
 /* A phone held sideways has little height to give: smaller backs and faces, still countable and inspectable. */
 @media (max-height: 500px) and (min-width: 601px) {

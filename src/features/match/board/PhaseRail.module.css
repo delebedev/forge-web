@@ -31,10 +31,10 @@
 /* Phones span the strip across the board above the raised hand and anchor stop
    menus to the strip, so edge phases keep their menu on screen. */
 @media (max-width: 600px) {
-  :global([data-board]:not([data-challenge='true'])) .phaseRail { bottom: calc(var(--phone-dock-h, 0px) + var(--hand-ideal-w) * 1.4 + 22px); max-width: calc(100% - 16px); gap: 0; }
-  :global([data-board]:not([data-challenge='true'])) .phase { position: static; }
-  :global([data-board]:not([data-challenge='true'])) .phase summary, :global([data-board]:not([data-challenge='true'])) .readOnly { padding: 9px 6px; }
-  :global([data-board]:not([data-challenge='true'])) .stopMenu { width: min(300px, calc(100vw - 16px)); box-sizing: border-box; }
+  :global([data-board]) .phaseRail { bottom: calc(var(--phone-dock-h, 0px) + var(--hand-ideal-w) * 1.4 + 22px); max-width: calc(100% - 16px); gap: 0; }
+  :global([data-board]) .phase { position: static; }
+  :global([data-board]) .phase summary, :global([data-board]) .readOnly { padding: 9px 6px; }
+  :global([data-board]) .stopMenu { width: min(300px, calc(100vw - 16px)); box-sizing: border-box; }
 }
 /* On a phone held sideways the track sits just over the hand's edge. */
 @media (max-height: 500px) and (min-width: 601px) {

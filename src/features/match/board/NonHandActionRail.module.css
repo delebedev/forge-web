@@ -144,7 +144,7 @@
 }
 
 @media (max-width: 600px) {
-  :global([data-board]:not([data-challenge='true'])) .rail {
+  :global([data-board]) .rail {
     max-width: 96px;
     margin-right: 0;
   }

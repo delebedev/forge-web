@@ -4,7 +4,7 @@ import { PAN_SLOP_PX } from './pan-zoom'
 
 /** How long a finger rests on a card before its preview opens. */
 export const HOLD_MS = 350
-/** Browsers replay a tap as mouse and focus events for a short while after the finger lifts. */
+/** A long press asks for the context menu for a short while after the finger lifts. */
 const TOUCH_ECHO_MS = 700
 
 type Hold = { id: number; x: number; y: number; target: Element; timer: number; open: boolean }
@@ -12,8 +12,10 @@ type Hold = { id: number; x: number; y: number; target: Element; timer: number; 
 /**
  * Inspection by touch. With a mouse, resting the pointer on a card opens its preview and leaving
  * closes it. A finger has no resting state, and browsers replay a tap as a mouse-over with no
- * matching leave, which left the preview stuck over the table. Here a tap never inspects; holding a
- * card does, and lifting the finger closes the preview without also playing the card.
+ * matching leave, which left the preview stuck over the table. They also replay one whenever the
+ * table moves under the spot last tapped, long after the tap, as when a resolving spell lands there.
+ * So after a touch no mouse or focus event inspects until a real mouse, pen or key is used again;
+ * holding a card does, and lifting the finger closes the preview without also playing the card.
  *
  * A hold is replayed as a mouse-over on the held element, so every hover source on the board
  * (cards, stack entries, plates, prompt faces) inspects the same way it does under a mouse.
@@ -21,6 +23,8 @@ type Hold = { id: number; x: number; y: number; target: Element; timer: number; 
 export function useHoldToInspect<Card>(onHover: (card: Card | null) => void) {
   const hold = useRef<Hold | null>(null)
   const lastTouch = useRef(Number.NEGATIVE_INFINITY)
+  // Compatibility mouse events from a finger come with no pointer events of their own.
+  const touchMode = useRef(false)
   const swallowClick = useRef(false)
 
   const release = useCallback(
@@ -42,8 +46,7 @@ export function useHoldToInspect<Card>(onHover: (card: Card | null) => void) {
 
   const gatedHover = useCallback(
     (card: Card | null) => {
-      const echo = performance.now() - lastTouch.current < TOUCH_ECHO_MS
-      if (card && echo && !hold.current?.open) {
+      if (card && touchMode.current && !hold.current?.open) {
         return
       }
       onHover(card)
@@ -54,7 +57,8 @@ export function useHoldToInspect<Card>(onHover: (card: Card | null) => void) {
   const handlers = useMemo(
     () => ({
       onPointerDownCapture(event: ReactPointerEvent) {
-        if (event.pointerType !== 'touch') {
+        touchMode.current = event.pointerType === 'touch'
+        if (!touchMode.current) {
           return
         }
         lastTouch.current = performance.now()
@@ -86,6 +90,9 @@ export function useHoldToInspect<Card>(onHover: (card: Card | null) => void) {
         hold.current = started
       },
       onPointerMoveCapture(event: ReactPointerEvent) {
+        if (event.pointerType !== 'touch') {
+          touchMode.current = false
+        }
         const current = hold.current
         if (
           current?.id === event.pointerId &&
@@ -115,6 +122,9 @@ export function useHoldToInspect<Card>(onHover: (card: Card | null) => void) {
           event.preventDefault()
           event.stopPropagation()
         }
+      },
+      onKeyDownCapture() {
+        touchMode.current = false
       },
       onContextMenu(event: ReactMouseEvent) {
         // A long press asks for the context menu on Android; the hold already has a meaning here.

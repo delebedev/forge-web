@@ -28,20 +28,25 @@
 
 /* Phone strip (the board places it): one row, the label folded into the order numbers, entries side by side. */
 @media (max-width: 600px) {
-  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .stackPanel { height: 100%; padding: 0; overflow: hidden; }
-  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .stackLabel { display: none; }
-  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .stackCards {
+  :global([data-board]:not([data-decision-surface='dock'])) .stackPanel { height: 100%; padding: 0; overflow: hidden; }
+  :global([data-board]:not([data-decision-surface='dock'])) .stackLabel { display: none; }
+  :global([data-board]:not([data-decision-surface='dock'])) .stackCards {
     display: flex; gap: 18px; height: 100%; padding: 0; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory;
   }
-  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .stackSlot { flex: none; max-width: 78%; align-items: center; grid-template-columns: 14px minmax(0, 1fr); scroll-snap-align: start; }
-  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .order { padding: 0; }
-  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .entry { padding: 0; border: 0; }
-  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .entryHead { margin-bottom: 2px; }
-  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) :is(.topCard, .ability, .targets) { display: none; }
+  :global([data-board]:not([data-decision-surface='dock'])) .stackSlot { flex: none; max-width: 78%; align-items: center; grid-template-columns: 14px minmax(0, 1fr); scroll-snap-align: start; }
+  :global([data-board]:not([data-decision-surface='dock'])) .order { padding: 0; }
+  :global([data-board]:not([data-decision-surface='dock'])) .entry { padding: 0; border: 0; }
+  :global([data-board]:not([data-decision-surface='dock'])) .entryHead { margin-bottom: 2px; }
+  :global([data-board]:not([data-decision-surface='dock'])) :is(.topCard, .ability, .targets) { display: none; }
   /* In the decision sheet the stack is context for the ask: its entries, without the heading, and never squeezed. */
-  :global([data-board]:not([data-challenge='true'])[data-decision-surface='dock']) .stackLabel { display: none; }
-  :global([data-board]:not([data-challenge='true'])[data-decision-surface='dock']) .stackPanel { flex: 0 0 auto; max-height: 64px; overflow-y: auto; }
-  :global([data-board]:not([data-challenge='true']):not([data-decision-surface='dock'])) .entryTitle strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :global([data-board][data-decision-surface='dock']) .stackLabel { display: none; }
+  :global([data-board][data-decision-surface='dock']) .stackPanel { flex: 0 0 auto; max-height: 48px; overflow-y: auto; padding-bottom: 4px; }
+  :global([data-board][data-decision-surface='dock']) .resolvesNext .entryTitle img { width: 32px; height: 24px; }
+  :global([data-board][data-decision-surface='dock']) .stackCards { padding-top: 0; gap: 0; }
+  :global([data-board][data-decision-surface='dock']) .order { padding-top: 8px; }
+  :global([data-board][data-decision-surface='dock']) .entry { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; padding: 4px 0 6px; }
+  :global([data-board][data-decision-surface='dock']) .entryHead { order: 1; margin: 0; }
+  :global([data-board]:not([data-decision-surface='dock'])) .entryTitle strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 /* A phone held sideways has a short rail: a docked decision takes it, and the stack keeps only its entries. */
 @media (max-height: 500px) and (min-width: 601px) {

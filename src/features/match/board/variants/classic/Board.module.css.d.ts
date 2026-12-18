@@ -8,6 +8,7 @@ declare const styles: {
   readonly "attachmentSlot": string
   readonly "automationSurface": string
   readonly "avatar": string
+  readonly "backTo": string
   readonly "centerBoard": string
   readonly "commanderTax": string
   readonly "connectionChip": string
@@ -64,10 +65,12 @@ declare const styles: {
   readonly "selfBox": string
   readonly "statusCluster": string
   readonly "supportCompact": string
+  readonly "supportLinks": string
   readonly "targetSelected": string
   readonly "thinking": string
   readonly "thinkingMark": string
   readonly "tsx": string
+  readonly "turnsLeft": string
   readonly "zone": string
   readonly "zones": string
 }

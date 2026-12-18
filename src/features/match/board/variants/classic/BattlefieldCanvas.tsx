@@ -15,6 +15,8 @@ import styles from './Board.module.css'
 
 /** The phone layouts of Board.module.css, upright and on its side; keep the two in step. */
 export const PHONE_BOARD_QUERY = '(max-width: 600px), (max-height: 500px)'
+/** The upright phone alone: a puzzle board keeps its lanes as they are on a phone held sideways. */
+export const UPRIGHT_PHONE_QUERY = '(max-width: 600px)'
 
 export type BattlefieldCanvasHandle = {
   /** Brings an element of the canvas into view; false when the canvas is off. */
@@ -44,22 +46,22 @@ function useMediaQuery(query: string): boolean {
 /**
  * On a phone the battlefield lanes render at a fixed logical size (set in
  * Board.module.css, `.laneCanvas`) inside a pan-and-zoom surface fitted to the
- * space the board leaves them. Elsewhere, and on challenge boards, the lanes
- * render as they are.
+ * space the board leaves them. Elsewhere the lanes render as they are.
  */
 export function BattlefieldCanvas({
-  allowed,
+  query,
   columns,
   children,
   ref,
 }: {
-  allowed: boolean
+  /** Where the canvas is on: PHONE_BOARD_QUERY, or UPRIGHT_PHONE_QUERY for a puzzle board. */
+  query: string
   /** Cards in the widest creature row: the canvas widens to keep them at full size. */
   columns: number
   children: ReactNode
   ref?: Ref<BattlefieldCanvasHandle>
 }) {
-  const enabled = useMediaQuery(PHONE_BOARD_QUERY) && allowed
+  const enabled = useMediaQuery(query)
   const surfaceRef = useRef<PanZoomHandle>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<Size>({ width: 0, height: 0 })

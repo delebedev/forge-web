@@ -23,7 +23,12 @@ import { actionCostSuffix } from '../../action-label'
 import { useHoldToInspect } from '../../hold-to-inspect'
 import { ActionButton } from '../../ActionButton'
 import { ArrowLayer } from '../../ArrowLayer'
-import { BattlefieldCanvas, type BattlefieldCanvasHandle } from './BattlefieldCanvas'
+import {
+  BattlefieldCanvas,
+  PHONE_BOARD_QUERY,
+  UPRIGHT_PHONE_QUERY,
+  type BattlefieldCanvasHandle,
+} from './BattlefieldCanvas'
 import { BoardSettings, useBoardView } from '../../BoardSettings'
 import { GameLogDrawer } from '../../GameLogDrawer'
 import {
@@ -585,25 +590,26 @@ export function Board({
       <div className={styles.statusCluster}>
         {tableControls}
         {!replay && interactive && bugReport && (
-          <a
-            className={styles.reportBug}
-            href={bugReport.url}
-            onClick={bugReport.onOpen}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Report a bug (opens in a new tab)"
-          >
-            Report a bug ↗
-          </a>
-        )}
-        {!replay && interactive && bugReport && (
-          <a
-            className={styles.reportBug}
-            {...discordLinkProps('bug-report')}
-            title="Community Discord (opens in a new tab)"
-          >
-            Discord ↗
-          </a>
+          // One box only so an upright puzzle board can set the links apart from its controls.
+          <span className={styles.supportLinks}>
+            <a
+              className={styles.reportBug}
+              href={bugReport.url}
+              onClick={bugReport.onOpen}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Report a bug (opens in a new tab)"
+            >
+              Report a bug ↗
+            </a>
+            <a
+              className={styles.reportBug}
+              {...discordLinkProps('bug-report')}
+              title="Community Discord (opens in a new tab)"
+            >
+              Discord ↗
+            </a>
+          </span>
         )}
         {!replay && context && onPlayAgain && !board.gameOver && (
           <button className={styles.leaveMatch} type="button" onClick={onPlayAgain}>
@@ -611,7 +617,11 @@ export function Board({
           </button>
         )}
         {!replay && onBackToPlay && (
-          <button className={styles.leaveMatch} type="button" onClick={onBackToPlay}>
+          <button
+            className={cx(styles.leaveMatch, styles.backTo)}
+            type="button"
+            onClick={onBackToPlay}
+          >
             ←{' '}
             {context
               ? backLabel
@@ -648,7 +658,7 @@ export function Board({
           <strong>{context.label}</strong>
           <span>{context.objective}</span>
           {context.turns && board.turnNumber > 0 && !outcome && (
-            <span>
+            <span className={styles.turnsLeft}>
               {Math.max(0, context.turns - board.turnNumber + 1)}{' '}
               {context.turns - board.turnNumber + 1 === 1 ? 'turn' : 'turns'} remaining
             </span>
@@ -857,7 +867,7 @@ export function Board({
       >
         <BattlefieldCanvas
           ref={canvasRef}
-          allowed={!context?.turns}
+          query={context?.turns ? UPRIGHT_PHONE_QUERY : PHONE_BOARD_QUERY}
           columns={Math.max(selfCreatures.length, opponentCreatures.length)}
         >
           <section
