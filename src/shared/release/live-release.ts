@@ -1,7 +1,8 @@
 /**
  * Tells a tab whether the site moved to a newer release since the tab loaded. A release
  * replaces the site's files and can change the API and engine files an old tab still
- * asks for, so a tab on an older release asks the player to reload instead of failing.
+ * asks for, so a tab on an older release asks the player to reload, and reloads itself
+ * before a game start, instead of failing.
  *
  * The build writes its revision into the bundle (`__GIT_SHA__`) and into `/version.json`
  * (vite.config.ts); the edge serves that file uncached, so it names the live release.
@@ -13,16 +14,8 @@ export const VERSION_PATH = '/version.json'
 /** Checks closer together than this reuse the last answer. */
 const CHECK_INTERVAL_MS = 60_000
 
-export const STALE_RELEASE_MESSAGE =
-  'Forge Web was updated while this tab was open. Reload the page to start your game.'
-
-/** Thrown before a game starts in a tab on an older release. */
-export class StaleReleaseError extends Error {
-  constructor() {
-    super(STALE_RELEASE_MESSAGE)
-    this.name = 'StaleReleaseError'
-  }
-}
+/** The revision this tab last reloaded from to start a game (sessionStorage). */
+const START_RELOAD_KEY = 'forge:release:startReloadFrom'
 
 /** The live revision differs from this tab's; an unknown revision on either side never does. */
 export function isOlderRelease(tab: string, live: string | null): boolean {
@@ -33,6 +26,9 @@ export type LiveReleaseDeps = {
   revision: string
   fetchVersion: () => Promise<unknown>
   now: () => number
+  /** Survives a reload of this tab; null when the browser offers none. */
+  storage: () => Pick<Storage, 'getItem' | 'setItem'> | null
+  reload: () => void
 }
 
 function liveRevision(body: unknown): string | null {
@@ -92,11 +88,40 @@ export class LiveRelease {
     return this.pending
   }
 
-  /** Throws `StaleReleaseError` when the tab is on an older release. */
-  async assertCurrent(): Promise<void> {
-    if (await this.check(true)) {
-      throw new StaleReleaseError()
+  /**
+   * Resolves true when a game start should reload the tab onto the live release first: the tab
+   * is on an older release and has not already reloaded from this revision. A tab that reloaded
+   * and came back on the same revision (a cached page, a release still going out) starts where
+   * it is, so a live revision that keeps disagreeing costs one reload, never a loop.
+   */
+  async reloadBeforeStart(): Promise<boolean> {
+    if (!(await this.check(true))) {
+      return false
     }
+    try {
+      const storage = this.deps.storage()
+      return storage != null && storage.getItem(START_RELOAD_KEY) !== this.deps.revision
+    } catch {
+      return false
+    }
+  }
+
+  /**
+   * Reloads the tab for a game start, remembering the revision it leaves; false, without
+   * reloading, when it cannot remember it (a reload without the guard could loop).
+   */
+  reload(): boolean {
+    try {
+      const storage = this.deps.storage()
+      if (!storage) {
+        return false
+      }
+      storage.setItem(START_RELOAD_KEY, this.deps.revision)
+    } catch {
+      return false
+    }
+    this.deps.reload()
+    return true
   }
 }
 
@@ -111,4 +136,6 @@ export const liveRelease = new LiveRelease({
     return response.ok ? response.json() : null
   },
   now: () => Date.now(),
+  storage: () => (typeof sessionStorage === 'undefined' ? null : sessionStorage),
+  reload: () => location.reload(),
 })

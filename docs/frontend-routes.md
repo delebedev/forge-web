@@ -190,6 +190,8 @@ Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/cou
 | Key | Purpose |
 |---|---|
 | `forge:gre:lastMatchConfig` | Current tab's local launch config; refresh ends the game and offers restart; cleared on retirement |
+| `forge:gre:resumeAfterReload` | Attempt id of a start that reloaded the tab onto the live release; the reloaded page reads and removes it, and starts the saved config as a new attempt |
+| `forge:release:startReloadFrom` | Revision the tab last reloaded from for a game start; a page still on that revision starts in place, so a disagreeing `/version.json` costs one reload per revision |
 
 Draft/sealed refresh-resume reads course state from
 `GET /api/course-records` instead of a stored session ID.

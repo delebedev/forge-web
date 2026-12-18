@@ -228,7 +228,8 @@ zero. A recovered match counts only the expiries after its replay; the failed
 match's own `failed` event carries the earlier ones. A launch deck the
 engine refuses ends the attempt with `failed`, `reason=deck-rejected` and
 `operation=start`; it sends no failure report. A start in a tab left on an older release ends the
-same way with `reason=stale-release` and asks the player to reload. The attempt
+same way with `reason=stale-release` and reloads the tab; the reloaded page starts the same
+setup as a new attempt that begins with `retry` and `reason=release-reload`. The attempt
 and startup stages also carry bounded `warmup` (`none`, `partial`, `complete`,
 or `failed`), aggregate `warmup_bytes`, and `warmup_duration_ms`. Segment
 Play-to-first-engine-stage duration by warmup and engine build; do not interpret

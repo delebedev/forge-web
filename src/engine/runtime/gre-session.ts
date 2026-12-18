@@ -1,4 +1,10 @@
-import { clearGreMatchConfig, loadGreMatchConfig, saveGreMatchConfig } from './gre-match'
+import {
+  clearGreMatchConfig,
+  loadGreMatchConfig,
+  saveGreMatchConfig,
+  saveReleaseResume,
+  takeReleaseResume,
+} from './gre-match'
 import { isRecord } from '@engine/state/gre-records'
 import {
   BrowserDeckRejected,
@@ -32,7 +38,7 @@ import {
 import { reportBrowserFailure } from '@shared/observability/reporting'
 import { browserFailureDetails } from '@shared/observability/browser-failure-details'
 import { authStore } from '@shared/auth/auth'
-import { liveRelease, StaleReleaseError } from '@shared/release/live-release'
+import { liveRelease } from '@shared/release/live-release'
 import type { GreGameType, GreStartConfig } from './start'
 
 /** At most this many `hidden` page exits per match, so switching tabs cannot flood analytics. */
@@ -141,8 +147,8 @@ export function startAutoRetryable(diagnostic: BrowserFailureDiagnostic): boolea
   )
 }
 
-/** Stops a start in a tab on an older release, before it asks for engine files. */
-type ReleaseGate = { assertCurrent(): Promise<void> | void }
+/** Moves a start in a tab on an older release onto the live release, before it asks for engine files. */
+type ReleaseGate = { reloadBeforeStart(): Promise<boolean> | boolean; reload(): boolean }
 
 export class GreSessionStore {
   config: GreStartConfig | null
@@ -176,6 +182,8 @@ export class GreSessionStore {
   } | null = null
   private browserRecoveryAttempted = false
   private browserRecovered = false
+  /** The attempt this page continues after reloading onto the live release. */
+  private releaseResumeAttemptId = ''
   private readonly browserEngineFactory: BrowserEngineFactory
   private readonly store: GreStore
   private readonly reportFailure: typeof reportBrowserFailure
@@ -205,7 +213,21 @@ export class GreSessionStore {
     this.config = restored ? loadGreMatchConfig() : config
     this.browserEngineFactory = browserEngineFactory
     if (restored && this.config?.execution === 'browser' && this.config.matchId) {
-      this.browserPhase = 'lost'
+      if (this.config.attemptId && takeReleaseResume() === this.config.attemptId) {
+        // The start reloaded onto the live release before its game existed: it continues here.
+        const {
+          matchId: _matchId,
+          attemptId: _attemptId,
+          frontendBuild: _frontendBuild,
+          engineBuild: _engineBuild,
+          ...resumed
+        } = this.config
+        this.config = browserIdentity(resumed)
+        this.releaseResumeAttemptId = this.config.attemptId!
+        saveGreMatchConfig(this.config)
+      } else {
+        this.browserPhase = 'lost'
+      }
     }
   }
 
@@ -277,14 +299,26 @@ export class GreSessionStore {
     ) {
       throw new Error('Unsupported browser game type')
     }
+    // A route that builds its own setup after a release reload (a challenge) starts the
+    // restored game again: that start continues the reloaded attempt.
+    const resumed =
+      this.releaseResumeAttemptId !== '' &&
+      this.config?.attemptId === this.releaseResumeAttemptId &&
+      this.config.gameType === config.gameType &&
+      this.config.challengeId === config.challengeId
+    this.releaseResumeAttemptId = ''
     this.begin(browserIdentity(config), navigate)
     const context = this.browserContext()
     if (context) {
       this.browserTerminalAttemptId = ''
-      trackBrowserLifecycle('attempt', context, {
-        cold: this.browserEngine == null,
-        ...browserWarmupAnalytics(),
-      })
+      if (resumed) {
+        trackBrowserLifecycle('retry', context, { reason: 'release-reload', cold: true })
+      } else {
+        trackBrowserLifecycle('attempt', context, {
+          cold: this.browserEngine == null,
+          ...browserWarmupAnalytics(),
+        })
+      }
       this.armBrowserExit(context)
     }
   }
@@ -337,6 +371,14 @@ export class GreSessionStore {
       throw new Error('Browser match configuration is incomplete')
     }
     const generation = ++this.browserLaunchGeneration
+    if (config.attemptId === this.releaseResumeAttemptId) {
+      this.releaseResumeAttemptId = ''
+      const context = this.browserContext(config)
+      if (context) {
+        trackBrowserLifecycle('retry', context, { reason: 'release-reload', cold: true })
+        this.armBrowserExit(context)
+      }
+    }
     this.browserPhase = 'preparing'
     this.browserStartedAt = performance.now()
     this.browserStatus = config.autoRetry
@@ -345,6 +387,7 @@ export class GreSessionStore {
     this.browserError = ''
     this.notify()
     let engine: BrowserEngine | null = null
+    let reloading = false
     const abort = () => {
       // Before the engine exists (during the release check) the launch owns nothing to dispose.
       if (
@@ -369,10 +412,19 @@ export class GreSessionStore {
     try {
       signal?.throwIfAborted()
       signal?.addEventListener('abort', abort, { once: true })
-      // A tab on an older release would ask for engine files the site no longer serves.
-      const releaseChecked = this.release.assertCurrent()
-      if (releaseChecked) {
-        await releaseChecked
+      // A tab on an older release would ask for engine files the site may no longer serve; it
+      // reloads onto the live release, and the reloaded page continues this start.
+      const older = this.release.reloadBeforeStart()
+      if (older !== false && (await older)) {
+        signal?.throwIfAborted()
+        if (this.browserLaunchGeneration !== generation) {
+          throw new DOMException('Browser match start was superseded', 'AbortError')
+        }
+        // A tab that cannot save the resume starts where it is, as an unknown release does.
+        if (this.reloadForRelease(config)) {
+          reloading = true
+          throw new DOMException('Reloading onto the live release', 'AbortError')
+        }
       }
       signal?.throwIfAborted()
       try {
@@ -440,14 +492,15 @@ export class GreSessionStore {
       this.notify()
       return match.matchId
     } catch (error) {
-      const rejected =
-        error instanceof BrowserDeckRejected
-          ? 'deck-rejected'
-          : error instanceof StaleReleaseError
-            ? 'stale-release'
-            : null
-      if (rejected && generation === this.browserLaunchGeneration && !signal?.aborted) {
-        this.rejectBrowserStart(rejected)
+      if (reloading) {
+        throw error
+      }
+      if (
+        error instanceof BrowserDeckRejected &&
+        generation === this.browserLaunchGeneration &&
+        !signal?.aborted
+      ) {
+        this.rejectBrowserStart()
       } else if (generation === this.browserLaunchGeneration && !signal?.aborted) {
         await this.failBrowser(error, {
           category: 'runtime',
@@ -879,11 +932,41 @@ export class GreSessionStore {
   }
 
   /**
-   * A start refused before play (an unplayable deck, or a tab on an older release) ends the
-   * attempt without a crash report; any engine stays reusable.
+   * A start refused before play (an unplayable deck) ends the attempt without a crash report;
+   * any engine stays reusable.
    */
-  private rejectBrowserStart(reason: 'deck-rejected' | 'stale-release'): void {
-    const context = this.browserContext()
+  private rejectBrowserStart(): void {
+    this.trackStartRefused('deck-rejected')
+    this.browserPhase = 'idle'
+    this.browserStatus = ''
+    this.notify()
+  }
+
+  /**
+   * Ends a start in a tab on an older release and reloads the tab. No game exists yet; the
+   * reloaded page restores the saved setup under a new attempt and starts it (constructor).
+   * False, with nothing changed, when the tab cannot remember the start across the reload.
+   */
+  private reloadForRelease(config: GreStartConfig): boolean {
+    if (!saveReleaseResume(config.attemptId!)) {
+      return false
+    }
+    if (!this.release.reload()) {
+      takeReleaseResume()
+      return false
+    }
+    // The reload navigates once this task ends, so the event and status still go out.
+    this.trackStartRefused('stale-release', config)
+    this.browserStatus = 'Forge Web was updated. Reloading to start your game…'
+    this.notify()
+    return true
+  }
+
+  private trackStartRefused(
+    reason: 'deck-rejected' | 'stale-release',
+    config?: GreStartConfig,
+  ): void {
+    const context = this.browserContext(config)
     if (context && this.markBrowserTerminal(context)) {
       trackBrowserLifecycle('failed', context, {
         reason,
@@ -891,9 +974,6 @@ export class GreSessionStore {
         lastStage: this.browserLastStage,
       })
     }
-    this.browserPhase = 'idle'
-    this.browserStatus = ''
-    this.notify()
   }
 
   private async failBrowser(error: unknown, fallback?: BrowserFailureDiagnostic): Promise<void> {

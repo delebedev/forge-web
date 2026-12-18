@@ -42,6 +42,29 @@ export function clearGreMatchConfig(): void {
   sessionStorage.removeItem(STORAGE_KEY)
 }
 
+const RELEASE_RESUME_KEY = 'forge:gre:resumeAfterReload'
+
+/** Remembers the attempt a reload onto the live release interrupts; false when it cannot. */
+export function saveReleaseResume(attemptId: string): boolean {
+  try {
+    sessionStorage.setItem(RELEASE_RESUME_KEY, attemptId)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Reads and forgets the attempt saved by `saveReleaseResume`. */
+export function takeReleaseResume(): string | null {
+  try {
+    const attemptId = sessionStorage.getItem(RELEASE_RESUME_KEY)
+    sessionStorage.removeItem(RELEASE_RESUME_KEY)
+    return attemptId
+  } catch {
+    return null
+  }
+}
+
 export function loadGreMatchConfig(): GreStartConfig | null {
   if (typeof sessionStorage === 'undefined') {
     return null

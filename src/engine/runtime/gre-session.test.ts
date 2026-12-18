@@ -21,7 +21,6 @@ import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import * as recovery from '../worker/browser-match-recovery'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
-import { StaleReleaseError } from '@shared/release/live-release'
 
 let greStore: GreStore
 let reportFailure: ReturnType<typeof mock<typeof reporting.reportBrowserFailure>>
@@ -42,7 +41,7 @@ function sessionStore(
   return new GreSessionStore(config, factory, {
     store: greStore,
     reportFailure,
-    release: { assertCurrent: () => undefined },
+    release: { reloadBeforeStart: () => false, reload: () => true },
   })
 }
 
@@ -365,42 +364,235 @@ it('ends an unplayable deck launch without a crash report and keeps the engine',
   }
 })
 
-it('stops a launch in a tab on an older release before it creates an engine', async () => {
+/** A tab's sessionStorage, which survives its reloads; restores the global afterwards. */
+function tabStorage(): { values: Map<string, string>; restore(): void } {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+  const values = new Map<string, string>()
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    },
+  })
+  return {
+    values,
+    restore: () => {
+      if (previous) {
+        Object.defineProperty(globalThis, 'sessionStorage', previous)
+      } else {
+        Reflect.deleteProperty(globalThis, 'sessionStorage')
+      }
+    },
+  }
+}
+
+it('reloads a start in a tab on an older release, and the reloaded page starts the same game', async () => {
+  const storage = tabStorage()
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
-  const stale = new StaleReleaseError()
+  const reload = mock(() => true)
   let created = 0
-  const session = new GreSessionStore(
+  const stale = new GreSessionStore(
     null,
     () => {
       created++
       return new BrowserEngine(() => {})
     },
-    { store: greStore, reportFailure, release: { assertCurrent: () => Promise.reject(stale) } },
+    {
+      store: greStore,
+      reportFailure,
+      release: { reloadBeforeStart: () => Promise.resolve(true), reload },
+    },
+  )
+  const engine = new BrowserEngine(() => {})
+  const createMatch = spyOn(engine, 'createMatch').mockImplementation(() =>
+    Promise.reject(new BrowserDeckRejected(1, 'invalid', 'stop here')),
   )
 
+  try {
+    stale.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Mountain',
+      deckId: 'deck-1',
+      seed: 42,
+    })
+    const first = stale.config!
+    const failure = await stale.connectBrowser(first).catch((error: unknown) => error)
+
+    // The old page asks for no engine file and offers no retry: it reloads, once.
+    expect(failure).toMatchObject({ name: 'AbortError' })
+    expect(created).toBe(0)
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(reportFailure).not.toHaveBeenCalled()
+    expect(lifecycle).toHaveBeenCalledWith(
+      'failed',
+      expect.objectContaining({ attemptId: first.attemptId }),
+      expect.objectContaining({ reason: 'stale-release', operation: 'start' }),
+    )
+    expect(stale.snapshot()).toMatchObject({
+      browserPhase: 'preparing',
+      browserStatus: 'Forge Web was updated. Reloading to start your game…',
+      browserError: '',
+    })
+
+    // The reloaded page restores the setup as a new attempt that starts, not as a lost game.
+    const reloaded = new GreSessionStore(undefined, () => engine, {
+      store: greStore,
+      reportFailure,
+      release: { reloadBeforeStart: () => false, reload },
+    })
+    expect(reloaded.snapshot().browserPhase).toBe('idle')
+    expect(reloaded.config).toMatchObject({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Mountain',
+      deckId: 'deck-1',
+    })
+    expect(reloaded.config!.attemptId).not.toBe(first.attemptId)
+    expect(reloaded.config!.matchId).not.toBe(first.matchId)
+    await reloaded.connectBrowser(reloaded.config!).catch(() => {})
+    expect(createMatch).toHaveBeenCalledWith(
+      '60 Forest',
+      '60 Mountain',
+      42,
+      'constructed',
+      reloaded.config!.matchId,
+      undefined,
+    )
+    expect(lifecycle).toHaveBeenCalledWith(
+      'retry',
+      expect.objectContaining({ attemptId: reloaded.config!.attemptId }),
+      expect.objectContaining({ reason: 'release-reload' }),
+    )
+    expect(reload).toHaveBeenCalledTimes(1)
+
+    // A later reload of that page is an ordinary refresh: nothing restarts by itself.
+    expect(
+      new GreSessionStore(undefined, () => engine, { store: greStore }).snapshot(),
+    ).toMatchObject({ browserPhase: 'lost' })
+  } finally {
+    stale.clear()
+    createMatch.mockRestore()
+    lifecycle.mockRestore()
+    navigate.mockRestore()
+    engine.dispose()
+    storage.restore()
+  }
+})
+
+it('a route that builds its setup again after the release reload continues the reloaded attempt', async () => {
+  const storage = tabStorage()
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  const setup = {
+    gameType: 'constructed',
+    seat1Deck: '60 Forest',
+    seat2Deck: '60 Mountain',
+  } as const
+  const stale = new GreSessionStore(null, () => new BrowserEngine(() => {}), {
+    store: greStore,
+    reportFailure,
+    release: { reloadBeforeStart: () => true, reload: () => true },
+  })
+  try {
+    stale.startBrowser(setup, false)
+    await stale.connectBrowser(stale.config!).catch(() => {})
+    const reloaded = new GreSessionStore(undefined, () => new BrowserEngine(() => {}), {
+      store: greStore,
+      reportFailure,
+    })
+    lifecycle.mockClear()
+    reloaded.startBrowser(setup, false)
+    expect(lifecycle).toHaveBeenCalledWith(
+      'retry',
+      expect.objectContaining({ attemptId: reloaded.config!.attemptId }),
+      expect.objectContaining({ reason: 'release-reload' }),
+    )
+    expect(lifecycle).not.toHaveBeenCalledWith('attempt', expect.anything(), expect.anything())
+    // The next start in that page is a new game.
+    reloaded.startBrowser(setup, false)
+    expect(lifecycle).toHaveBeenCalledWith('attempt', expect.anything(), expect.anything())
+    reloaded.clear()
+  } finally {
+    stale.clear()
+    lifecycle.mockRestore()
+    navigate.mockRestore()
+    storage.restore()
+  }
+})
+
+it('a launch superseded during its release check does not reload', async () => {
+  const storage = tabStorage()
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  let checked: () => void = () => {}
+  const check = new Promise<boolean>((resolve) => (checked = () => resolve(true)))
+  const reload = mock(() => true)
+  const session = new GreSessionStore(null, () => new BrowserEngine(() => {}), {
+    store: greStore,
+    reportFailure,
+    release: { reloadBeforeStart: () => check, reload },
+  })
   try {
     session.startBrowser({
       gameType: 'constructed',
       seat1Deck: '60 Forest',
       seat2Deck: '60 Mountain',
-      seed: 42,
     })
-    const failure = await session.connectBrowser(session.config!).catch((error: unknown) => error)
-
-    expect(failure).toBe(stale)
-    expect(created).toBe(0)
-    expect(reportFailure).not.toHaveBeenCalled()
-    expect(lifecycle).toHaveBeenCalledWith(
-      'failed',
-      expect.anything(),
-      expect.objectContaining({ reason: 'stale-release', operation: 'start' }),
-    )
-    expect(session.snapshot().browserPhase).toBe('idle')
+    const first = session.connectBrowser(session.config!).catch((error: unknown) => error)
+    const second = session.connectBrowser(session.config!).catch((error: unknown) => error)
+    checked()
+    expect(await first).toMatchObject({
+      name: 'AbortError',
+      message: 'Browser match start was superseded',
+    })
+    expect(await second).toMatchObject({ name: 'AbortError' })
+    expect(reload).toHaveBeenCalledTimes(1)
   } finally {
     session.clear()
     lifecycle.mockRestore()
     navigate.mockRestore()
+    storage.restore()
+  }
+})
+
+it('a stale tab that cannot remember the start across a reload starts in place', async () => {
+  const storage = tabStorage()
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  const engine = new BrowserEngine(() => {})
+  const createMatch = spyOn(engine, 'createMatch').mockImplementation(() =>
+    Promise.reject(new BrowserDeckRejected(1, 'invalid', 'stop here')),
+  )
+  const session = new GreSessionStore(null, () => engine, {
+    store: greStore,
+    reportFailure,
+    release: { reloadBeforeStart: () => true, reload: () => false },
+  })
+  try {
+    session.startBrowser({
+      gameType: 'constructed',
+      seat1Deck: '60 Forest',
+      seat2Deck: '60 Mountain',
+    })
+    await session.connectBrowser(session.config!).catch(() => {})
+    expect(createMatch).toHaveBeenCalledTimes(1)
+    expect(storage.values.has('forge:gre:resumeAfterReload')).toBe(false)
+    expect(lifecycle).not.toHaveBeenCalledWith(
+      'failed',
+      expect.anything(),
+      expect.objectContaining({ reason: 'stale-release' }),
+    )
+  } finally {
+    session.clear()
+    createMatch.mockRestore()
+    lifecycle.mockRestore()
+    navigate.mockRestore()
+    engine.dispose()
+    storage.restore()
   }
 })
 
@@ -418,7 +610,13 @@ it('ends a launch left during its release check as a route-unmount cancellation'
     {
       store: greStore,
       reportFailure,
-      release: { assertCurrent: () => new Promise<void>((resolve) => (releaseChecked = resolve)) },
+      release: {
+        reloadBeforeStart: () =>
+          new Promise<boolean>((resolve) => (releaseChecked = () => resolve(true))),
+        reload: () => {
+          throw new Error('A left launch must not reload')
+        },
+      },
     },
   )
 
@@ -1442,6 +1640,7 @@ it('restores a refreshed browser match as lost instead of starting it again', ()
   Object.defineProperty(globalThis, 'sessionStorage', {
     configurable: true,
     value: {
+      removeItem: () => {},
       getItem: () =>
         JSON.stringify({
           execution: 'browser',
