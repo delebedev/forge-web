@@ -147,7 +147,11 @@ test('an effect amount shows the engine instruction and submits the chosen amoun
       promptId: 51,
       parameters: [
         { parameterName: 'CardId', type: 2, numberValue: 0 },
-        { parameterName: 'instruction', type: 1, stringValue: 'Life bid: raise the high bid of 2 life by' },
+        {
+          parameterName: 'instruction',
+          type: 1,
+          stringValue: 'Life bid: raise the high bid of 2 life by',
+        },
       ],
     },
   })
