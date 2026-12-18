@@ -265,10 +265,12 @@ test('Eldrazi Confluence repeats its token mode three times', async ({ page }, i
     await page.waitForTimeout(1000)
   }
   await promptZone(page).getByRole('button', { name: 'Submit modes', exact: true }).click()
+  // Three identical Scion tokens share one pile that counts them.
   const scions = page.locator(
     '[data-zone="battlefield"][data-owner="self"] [data-card="Eldrazi Scion Token"]',
   )
-  await expect(scions).toHaveCount(3)
+  await expect(scions).toHaveCount(1)
+  await expect(scions).toHaveAttribute('data-pile-count', '3')
   await handZone(page).filter({ hasText: 'Forest' }).click()
   await expect(
     page.locator('[data-zone="battlefield"][data-owner="self"] [data-card="Forest"]'),

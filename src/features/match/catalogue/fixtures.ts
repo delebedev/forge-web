@@ -1118,3 +1118,25 @@ export function unpayableCostBoard(notice: string): BoardSnapshot {
     manaSourceHints: [mountain.instanceId, plains.instanceId],
   }
 }
+
+/** A refused payment with three identical untapped Plains offered for mana: one hinted pile. */
+export function unpayableCostPileBoard(notice: string): BoardSnapshot {
+  const { action, board, card, land } = createFixture(4100)
+  const helix = card('Lightning Helix', { mana: '{R}{W}', type: 'Instant', playable: true })
+  const plains = [land('Plains'), land('Plains'), land('Plains')]
+  return {
+    ...board({
+      hand: [helix],
+      battlefield: [...plains, card('Grizzly Bears', { pt: '2/2', type: 'Creature — Bear' })],
+      opponentBattlefield: [card('Serra Angel', { pt: '4/4', owner: 'opponent' })],
+      legalActions: [
+        action('Cast Lightning Helix', { card: helix }),
+        ...plains.map((source) =>
+          action('Use Plains', { card: source, actionType: ActionType.ActivateMana }),
+        ),
+      ],
+    }),
+    actionNotice: notice,
+    manaSourceHints: plains.map((source) => source.instanceId),
+  }
+}

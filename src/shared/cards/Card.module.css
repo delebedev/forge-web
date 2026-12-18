@@ -639,6 +639,8 @@
 
 .phasedOut .keywordMarks { top: 24px; }
 .phasedOut:has(.pileCount) .phasedOutBadge { left: 30px; }
+/* A piled source the player is told to tap: the badge drops below the ×N count instead of covering it. */
+.tile:has(.pileCount) .manaHintBadge { top: 26px; }
 
 /* A phone board fits the whole hand and the action rail into the screen width, and its
    tiles follow the board's card size so the Board options sliders keep working. */

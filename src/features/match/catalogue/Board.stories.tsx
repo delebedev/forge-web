@@ -10,6 +10,7 @@ import {
   identicalTokensBoard,
   midgameBoard,
   unpayableCostBoard,
+  unpayableCostPileBoard,
   type CrowdedVariant,
 } from './fixtures'
 import { denseCreaturesBoard } from './dense-creatures-fixture'
@@ -370,6 +371,31 @@ export const DenseCreatures: Story = {
     })
     lane.scrollLeft = 0
     canvas.getByRole('button', { name: 'Board options' }).focus()
+  },
+}
+
+export const RefusedPaymentPile: Story = {
+  args: { board: unpayableCostPileBoard(unpayableCostNotice('Lightning Helix')) },
+  play: async ({ canvasElement }) => {
+    const pile = canvasElement.querySelector<HTMLElement>('[data-card="Plains"]')!
+    await expect(pile).toHaveAttribute('data-pile-count', '3')
+    const count = within(pile).getByText('×3').getBoundingClientRect()
+    const badge = within(pile).getByText('Tap for mana').getBoundingClientRect()
+    const overlaps =
+      count.left < badge.right &&
+      badge.left < count.right &&
+      count.top < badge.bottom &&
+      badge.top < count.bottom
+    await expect(overlaps).toBe(false)
+  },
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'Three identical lands the player is told to tap share one pile: is the count still readable beside the "Tap for mana" tag?',
+      },
+    },
   },
 }
 
