@@ -448,6 +448,55 @@ void test('chooses a replacement effect by exact visible identity', async () => 
   await page.close()
 })
 
+void test('steps an effect amount by its amount controls and submits it', async () => {
+  const horizon: DecisionHorizon = {
+    kind: 'numericInput',
+    promptKey: '9:14',
+    gameStateId: 9,
+    respId: 14,
+  }
+  const page = await fixture(
+    `
+    <section data-prompt="numericInput">
+      <button id="decrease" aria-label="Decrease amount">-</button>
+      <strong id="value" aria-label="Amount is 1">1</strong>
+      <button id="increase" aria-label="Increase amount">+</button>
+      <button id="submit">Choose 1</button>
+    </section>
+  `,
+    horizon,
+  )
+  await page.evaluate(() => {
+    let value = 1
+    document.querySelector('#increase')!.addEventListener('click', () => {
+      value += 1
+      document.querySelector('#value')!.setAttribute('aria-label', `Amount is ${value}`)
+      document.querySelector('#submit')!.textContent = `Choose ${value}`
+    })
+  })
+
+  await executeProposal(
+    page,
+    proposal({
+      intent: 'numeric',
+      promptType: 'NumericInputReq_695e',
+      promptKey: horizon.promptKey,
+      gameStateId: horizon.gameStateId,
+      respId: horizon.respId,
+      numericValue: 3,
+    }),
+    { matchId: 'match-1', horizon },
+  )
+
+  assert.deepEqual(
+    await page.evaluate(
+      () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
+    ),
+    ['increase', 'increase', 'submit'],
+  )
+  await page.close()
+})
+
 void test('rejects a stale proposal before any visible interaction', async () => {
   const page = await fixture('<button id="pass">Pass</button>', actionHorizon)
 
