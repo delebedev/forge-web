@@ -64,8 +64,6 @@ export async function launchEngineBrowser(
 export type EngineBenchmarkRun = {
   browser: string
   browserVersion: string | null
-  runtime: string | null
-  warmRuntime: string | null
   seed: number
   coldReadyMs: number
   /** Cold start's catalog download and install, `catalog-download-start` to `initialized`. */

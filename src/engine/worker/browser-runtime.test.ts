@@ -21,7 +21,7 @@ import {
 /** Selects Wasm with the given limits in place of the shipped ones. */
 function limits(descriptor: EngineRuntimeDescriptor) {
   return (manifest: BrowserRelease) => {
-    const selection = selectEngineRuntime(manifest, () => 'desktop')
+    const selection = selectEngineRuntime(manifest)
     return selection && { ...selection, ...descriptor }
   }
 }
@@ -52,10 +52,8 @@ function harness(
 }
 
 describe('engine runtime selection', () => {
-  it('selects Wasm with the release entry and reports the device', () => {
-    expect(selectEngineRuntime(release(), () => 'mobile')).toMatchObject({
-      runtime: 'wasm',
-      device: 'mobile',
+  it('selects Wasm with the release entry', () => {
+    expect(selectEngineRuntime(release())).toMatchObject({
       entry: { worker: 'web/engine-wasm-worker.js' },
       initializationTimeoutMs: 60_000,
       initializationCeilingMs: 540_000,
@@ -70,15 +68,6 @@ describe('engine runtime selection', () => {
     expect(failure).toBeInstanceOf(BrowserEngineFailure)
     expect(startStage((failure as BrowserEngineFailure).diagnostic)).toBe('manifest')
     expect(workers).toEqual([])
-    engine.dispose()
-  })
-
-  it('reports each worker start with its runtime and device', async () => {
-    const { engine, events } = harness()
-    await engine.createMatch('a', 'b', 7)
-    expect(
-      events.filter((event) => event.event === 'runtime-selected').map((event) => event.data),
-    ).toEqual([{ runtime: 'wasm', device: 'desktop' }])
     engine.dispose()
   })
 

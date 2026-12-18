@@ -7,6 +7,7 @@ import {
   resetBrowserReleaseForTest,
   warmBrowserRelease,
 } from './browser-release'
+import { selectEngineRuntime } from './browser-runtime'
 
 const originalFetch = globalThis.fetch
 afterEach(() => {
@@ -200,6 +201,41 @@ it('checks a brotli startup asset as the content the browser decoded', async () 
     await warmBrowserRelease(new AbortController().signal).catch((error: unknown) => error),
   ).toMatchObject({
     message: 'Release asset arrived without Content-Encoding: br: catalog/card-images.json.br',
+  })
+  resetBrowserReleaseForTest()
+})
+
+it('starts the engine from release.json as scripts/build/build-browser-release.mjs writes it', async () => {
+  // Every field the build writes, so a tab on an older or newer client reads the same file.
+  const startupAssets = ['web/engine-wasm-worker.js', 'wasm/engine-wasm.wasm.br']
+  const written = {
+    schemaVersion: 2,
+    frontendCommit: 'f'.repeat(40),
+    leylineCommit: 'l'.repeat(40),
+    forgeCommit: 'g'.repeat(40),
+    assets: startupAssets.map((path) => ({
+      path,
+      url: `/browser-engine/objects/${'0'.repeat(64)}/${path.split('/').pop()}`,
+      bytes: 1,
+      sha256: '0'.repeat(64),
+    })),
+    startupAssets,
+    runtimes: {
+      wasm: {
+        worker: 'web/engine-wasm-worker.js',
+        startupAssets,
+        module: 'wasm/engine-wasm.wasm.br',
+        loader: 'wasm/engine-wasm-runtime.js',
+      },
+    },
+    releaseId: 'release',
+  }
+  resetBrowserReleaseForTest()
+  globalThis.fetch = (async () => Response.json(written)) as unknown as typeof fetch
+  const release = await getBrowserRelease()
+  expect(release.releaseId).toBe('release')
+  expect(selectEngineRuntime(release)).toMatchObject({
+    entry: { worker: 'web/engine-wasm-worker.js', startupAssets },
   })
   resetBrowserReleaseForTest()
 })

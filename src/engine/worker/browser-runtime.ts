@@ -1,22 +1,13 @@
-import type {
-  BrowserFailureDiagnostic,
-  BrowserFailureStage,
-  EngineRuntimeName,
-} from '@shared/observability/analytics'
-
-/** How the browser runs the engine: compiled ahead of time to WasmGC. */
-export type EngineRuntime = EngineRuntimeName
+import type { BrowserFailureDiagnostic, BrowserFailureStage } from '@shared/observability/analytics'
 
 /** The device class a worker start reports, so telemetry can split phones and tablets from desktops. */
 export type EngineDeviceClass = 'desktop' | 'mobile'
 
-/** What the runtime needs from the release: its worker script and the files Play downloads first. */
+/**
+ * What the WasmGC engine needs from the release, under `runtimes.wasm`: its worker script and the
+ * files Play downloads first.
+ */
 export type EngineRuntimeEntry = { worker: string; startupAssets: string[] }
-
-export type EngineRuntimeRelease = {
-  startupAssets: string[]
-  runtimes?: Partial<Record<EngineRuntime, EngineRuntimeEntry>>
-}
 
 /** What the page knows about the runtime regardless of the release. */
 export type EngineRuntimeDescriptor = {
@@ -57,12 +48,7 @@ export const ENGINE_RUNTIME: EngineRuntimeDescriptor = {
   aiTimeoutSeconds: 15,
 }
 
-export type EngineRuntimeSelection = EngineRuntimeDescriptor & {
-  runtime: EngineRuntime
-  entry: EngineRuntimeEntry
-  /** Whether a desktop or a phone or tablet started the worker; reported only. */
-  device: EngineDeviceClass
-}
+export type EngineRuntimeSelection = EngineRuntimeDescriptor & { entry: EngineRuntimeEntry }
 
 /** The startup step a failed start reached, as the `failed` lifecycle event reports it. */
 export type EngineStartStage = 'worker-load' | 'manifest' | 'module-compile' | 'catalog-init'
@@ -95,11 +81,6 @@ export function startStage(
     return 'worker-load'
   }
   return beforeRuntimeReady(diagnostic.lastStage) ? 'module-compile' : 'catalog-init'
-}
-
-/** The release's Wasm entry, or null when it has none or a malformed one. */
-export function runtimeEntry(release: EngineRuntimeRelease): EngineRuntimeEntry | null {
-  return release.runtimes?.wasm ?? null
 }
 
 // A struct allocation (WasmGC) and a `try_table` catching a thrown tag (exnref exception
@@ -164,11 +145,10 @@ export function engineDeviceClass(
   return desktop() ? 'desktop' : 'mobile'
 }
 
-/** The runtime for a new worker: Wasm, with the release's entry, or null when it has none. */
-export function selectEngineRuntime(
-  release: EngineRuntimeRelease,
-  device: () => EngineDeviceClass = engineDeviceClass,
-): EngineRuntimeSelection | null {
-  const entry = runtimeEntry(release)
-  return entry ? { ...ENGINE_RUNTIME, runtime: 'wasm', entry, device: device() } : null
+/** The engine for a new worker, with the release's Wasm entry, or null when it has none. */
+export function selectEngineRuntime(release: {
+  runtimes?: { wasm?: EngineRuntimeEntry }
+}): EngineRuntimeSelection | null {
+  const entry = release.runtimes?.wasm
+  return entry ? { ...ENGINE_RUNTIME, entry } : null
 }

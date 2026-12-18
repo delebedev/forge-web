@@ -1,6 +1,5 @@
 import {
   selectEngineRuntime,
-  type EngineRuntime,
   type EngineRuntimeEntry,
   type EngineRuntimeSelection,
 } from './browser-runtime'
@@ -24,7 +23,7 @@ export type BrowserRelease = {
   releaseId: string
   assets: BrowserReleaseAsset[]
   startupAssets: string[]
-  runtimes?: Partial<Record<EngineRuntime, EngineRuntimeEntry>>
+  runtimes?: { wasm?: EngineRuntimeEntry }
 }
 
 export type BrowserWarmup = {
@@ -45,19 +44,13 @@ function validRuntimeEntry(value: unknown): value is EngineRuntimeEntry {
   )
 }
 
-/** Keeps the runtime entries this client understands; a malformed one is treated as absent. */
+/** Keeps a valid Wasm entry and drops any other; a malformed one is treated as absent. */
 function knownRuntimes(value: unknown): BrowserRelease['runtimes'] {
   if (!value || typeof value !== 'object') {
     return undefined
   }
-  const entries = value as Record<string, unknown>
-  const runtimes: NonNullable<BrowserRelease['runtimes']> = {}
-  for (const runtime of ['wasm'] as const) {
-    if (validRuntimeEntry(entries[runtime])) {
-      runtimes[runtime] = entries[runtime]
-    }
-  }
-  return runtimes
+  const wasm = (value as Record<string, unknown>)['wasm']
+  return validRuntimeEntry(wasm) ? { wasm } : {}
 }
 
 let releasePromise: Promise<BrowserRelease> | null = null

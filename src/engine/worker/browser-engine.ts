@@ -1,5 +1,4 @@
 import { isRecord } from '@engine/state/gre-records'
-import { trackEngineRuntimeSelected } from '@shared/observability/analytics'
 import type {
   BrowserFailureCategory,
   BrowserFailureDiagnostic,
@@ -17,13 +16,7 @@ import {
   type EngineCommandType,
 } from './engine-commands'
 import { browserWarmupState, getBrowserRelease, type BrowserRelease } from './browser-release'
-import {
-  ENGINE_RUNTIME,
-  selectEngineRuntime,
-  type EngineDeviceClass,
-  type EngineRuntime,
-  type EngineRuntimeSelection,
-} from './browser-runtime'
+import { ENGINE_RUNTIME, selectEngineRuntime, type EngineRuntimeSelection } from './browser-runtime'
 import {
   BrowserMatchSource,
   type BrowserEngineEvent,
@@ -129,22 +122,6 @@ type FriendMatchState = {
   onGuestFrame: (frame: Uint8Array) => void
   inputs: { seat: 1 | 2; payload: Uint8Array }[]
   journalBytesRemaining: number
-}
-
-/** Data of the `runtime-selected` event, sent as each worker is created. */
-export type EngineRuntimeSelected = {
-  runtime: EngineRuntime
-  device: EngineDeviceClass
-}
-
-/**
- * Reports the worker start of an engine that runs outside a game, such as limited or puzzle
- * validation, and ignores its other events.
- */
-export function trackRuntimeEvents(event: BrowserEngineEvent): void {
-  if (event.event === 'runtime-selected') {
-    trackEngineRuntimeSelected(event.data as EngineRuntimeSelected)
-  }
 }
 
 /**
@@ -336,11 +313,6 @@ export class BrowserEngine implements BrowserMatchHost {
   async memory(): Promise<unknown> {
     return this.request('memory', {})
   }
-  /** The runtime of the current or last worker. */
-  get engineRuntime(): EngineRuntime | undefined {
-    return this.selection?.runtime
-  }
-
   /** A test's initialization override keeps the default ceiling. */
   private initializationCeilingMs(): number | undefined {
     return this.initializationOverrideMs === undefined
@@ -372,7 +344,6 @@ export class BrowserEngine implements BrowserMatchHost {
 
   diagnostics() {
     return {
-      runtime: this.selection?.runtime,
       generation: this.generation,
       matches: this.matches,
       maxMatchesPerWorker: this.policy.maxMatchesPerWorker,
@@ -569,11 +540,6 @@ export class BrowserEngine implements BrowserMatchHost {
       )
     }
     this.selection = selection
-    const selected: EngineRuntimeSelected = {
-      runtime: selection.runtime,
-      device: selection.device,
-    }
-    this.onEvent({ event: 'runtime-selected', data: selected, at: performance.now() })
     const workerAsset = release.assets.find((asset) => asset.path === selection.entry.worker)
     if (!workerAsset) {
       throw this.failureFor(

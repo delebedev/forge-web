@@ -761,7 +761,6 @@ export class GreStore {
       execution: this.analytics.context?.execution ?? 'browser',
       frontend_build: this.analytics.context?.frontendBuild,
       engine_build: this.analytics.context?.engineBuild,
-      engine_runtime: this.analytics.context?.engineRuntime,
     }
   }
 

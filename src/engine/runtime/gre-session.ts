@@ -10,7 +10,6 @@ import {
   BrowserDeckRejected,
   BrowserEngine,
   BrowserEngineFailure,
-  type EngineRuntimeSelected,
 } from '@engine/worker/browser-engine'
 import { beforeRuntimeReady, startStage } from '@engine/worker/browser-runtime'
 import {
@@ -29,7 +28,6 @@ import { reactNavigate } from '@shared/router'
 import {
   ANALYTICS_RELEASE,
   trackBrowserLifecycle,
-  trackEngineRuntimeSelected,
   trackGameRecovery,
   type BrowserAnalyticsContext,
   type BrowserFailureDiagnostic,
@@ -74,12 +72,8 @@ function randomBrowserSeed(): number {
   return values[0]! % 2_147_483_648
 }
 
-/** A new attempt's identity; its runtime is unknown until its engine selects one. */
-function browserIdentity({
-  engineRuntime: _engineRuntime,
-  autoRetry: _autoRetry,
-  ...config
-}: GreStartConfig): GreStartConfig {
+/** A new attempt's identity. */
+function browserIdentity({ autoRetry: _autoRetry, ...config }: GreStartConfig): GreStartConfig {
   return {
     ...config,
     execution: 'browser',
@@ -465,7 +459,6 @@ export class GreSessionStore {
       const activeConfig = {
         ...config,
         engineBuild: connectedEngine.releaseId,
-        engineRuntime: connectedEngine.engineRuntime,
       }
       if (this.config?.attemptId === config.attemptId) {
         this.config = activeConfig
@@ -562,15 +555,6 @@ export class GreSessionStore {
         trackBrowserLifecycle('busy-wait', context, { durationMs, permanents, tokens })
       }
       return
-    }
-    if (event.event === 'runtime-selected') {
-      // A deck check between games starts a worker outside any attempt; the last game's identity
-      // stays off it.
-      const inGame = ['preparing', 'active', 'recovering'].includes(this.browserPhase)
-      trackEngineRuntimeSelected(
-        event.data as EngineRuntimeSelected,
-        inGame ? this.browserContext() : null,
-      )
     }
     if (event.event === 'closed' && this.browserPhase === 'active' && !this.store.gameOver) {
       void this.failBrowser('The local engine stopped unexpectedly.', {
@@ -727,7 +711,6 @@ export class GreSessionStore {
         match.source,
         {
           ...config,
-          engineRuntime: engine.engineRuntime,
           matchId: match.matchId,
           fetchCardMeta: (ids) => engine.fetchCardMeta(ids),
         },
@@ -1153,7 +1136,6 @@ export class GreSessionStore {
       deckId: config.deckId,
       frontendBuild: config.frontendBuild,
       engineBuild: this.browserEngineBuild || config.engineBuild,
-      engineRuntime: this.browserEngine?.engineRuntime ?? config.engineRuntime,
       seed: config.seed,
       ...(config.autoRetry ? { autoRetry: true } : {}),
     }

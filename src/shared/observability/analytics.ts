@@ -17,7 +17,6 @@ export const EVENTS = {
   GAME_FIRST_ACTION: 'game-first-action',
   TURN_MILESTONE: 'turn-milestone',
   BROWSER_LIFECYCLE: 'browser-lifecycle',
-  ENGINE_RUNTIME_SELECTED: 'engine-runtime-selected',
   ENGINE_UNSUPPORTED: 'engine-unsupported',
   GAME_RECOVERY: 'game-recovery',
   LOGIN: 'login',
@@ -46,14 +45,10 @@ export type BrowserAnalyticsContext = {
   deckId?: string
   frontendBuild?: string
   engineBuild?: string
-  engineRuntime?: EngineRuntimeName
   seed?: number
   /** The attempt runs its automatic restart on a fresh engine. */
   autoRetry?: boolean
 }
-
-/** The engine runtime that ran an attempt: the WasmGC build, the only one. */
-export type EngineRuntimeName = 'wasm'
 
 /**
  * How heavy a match's board got, each count the largest it reached in the match (permanents, tokens,
@@ -180,7 +175,6 @@ type ExecutionAnalyticsContext = {
   autoRetry?: boolean
   frontendBuild?: string
   engineBuild?: string
-  engineRuntime?: EngineRuntimeName
   seed?: number
 }
 
@@ -203,7 +197,6 @@ function browserContextData(
     ...(props.deckId ? { deck_id: props.deckId } : {}),
     ...(props.frontendBuild ? { frontend_build: props.frontendBuild } : {}),
     ...(props.engineBuild ? { engine_build: props.engineBuild } : {}),
-    ...(props.engineRuntime ? { engine_runtime: props.engineRuntime } : {}),
     ...(props.seed != null ? { seed: props.seed } : {}),
     ...(props.autoRetry ? { auto_retry: 1 } : {}),
   }
@@ -337,21 +330,6 @@ export function trackBrowserLifecycle(
     ...(detail.permanents != null ? { permanents: detail.permanents } : {}),
     ...(detail.tokens != null ? { tokens: detail.tokens } : {}),
     ...boardWeightData(detail.board),
-  })
-}
-
-/**
- * A new engine worker starts, with the device class, so phones and tablets can be split from
- * desktops. Engines outside a game send no context.
- */
-export function trackEngineRuntimeSelected(
-  selected: { runtime: EngineRuntimeName; device: 'desktop' | 'mobile' },
-  context?: BrowserAnalyticsContext | null,
-): void {
-  track(EVENTS.ENGINE_RUNTIME_SELECTED, {
-    ...(context ? browserContextData(context) : {}),
-    engine_runtime: selected.runtime,
-    device_class: selected.device,
   })
 }
 

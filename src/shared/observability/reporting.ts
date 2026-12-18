@@ -56,7 +56,6 @@ export interface ReportingMatchContext {
   execution: 'browser'
   frontend_build?: string
   engine_build?: string
-  engine_runtime?: string
   replay_state?: string
   replay_ack_seq?: number
   replay_failure?: string
@@ -71,7 +70,6 @@ export function setReportingContext(context: ReportingMatchContext | undefined):
       execution: context?.execution,
       frontend_build: context?.frontend_build,
       engine_build: context?.engine_build,
-      engine_runtime: context?.engine_runtime,
       replay_state: context?.replay_state,
       replay_ack_seq: context?.replay_ack_seq,
       replay_failure: context?.replay_failure,
@@ -118,7 +116,6 @@ export function reportDiagnostic(
       ) {
         scope.setTags({
           engine_build: undefined,
-          engine_runtime: undefined,
           replay_state: undefined,
           replay_ack_seq: undefined,
           replay_failure: undefined,
@@ -189,7 +186,6 @@ export function reportBrowserFailure(
         account_id: context.accountId ?? 'unknown',
         frontend_build: context.frontendBuild ?? 'unknown',
         engine_build: context.engineBuild ?? 'unknown',
-        engine_runtime: context.engineRuntime ?? 'unknown',
         auto_retry: context.autoRetry ? 1 : undefined,
       })
       scope.setContext('browser_failure_cause', details)

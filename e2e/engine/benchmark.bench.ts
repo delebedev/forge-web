@@ -84,7 +84,6 @@ async function startMatch(page: Page): Promise<number> {
 
 async function engineDiagnostics(page: Page) {
   return (await page.evaluate(() => window.__greBrowserDiagnostics()).catch(() => null)) as {
-    worker?: { runtime?: string }
     memory?: { heapUsed?: number }
   } | null
 }
@@ -111,7 +110,6 @@ test('engine benchmark', async ({ page, context, browserName }, info) => {
   const coldReadyMs = await startMatch(page)
   const workerHeapStartupPeak = heap?.attached ? (await heap.sample(), heap.peakBytes) : null
   step('playing')
-  const coldDiagnostics = await engineDiagnostics(page)
   // The catalog's download and install in the worker: from its first request to `initialized`,
   // and when each step after the request ended.
   const catalogStages = await page.evaluate(() => {
@@ -149,15 +147,12 @@ test('engine benchmark', async ({ page, context, browserName }, info) => {
   step('warm start')
   const warm = await context.newPage()
   const warmReadyMs = await startMatch(warm)
-  const warmDiagnostics = await engineDiagnostics(warm)
   await warm.evaluate(() => window.__greAct('concede')).catch(() => undefined)
 
   step('done')
   const result: EngineBenchmarkRun = {
     browser: browserName,
     browserVersion: context.browser()?.version() ?? null,
-    runtime: coldDiagnostics?.worker?.runtime ?? null,
-    warmRuntime: warmDiagnostics?.worker?.runtime ?? null,
     seed: SEED,
     coldReadyMs,
     catalogMs,

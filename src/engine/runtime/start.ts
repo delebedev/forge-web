@@ -1,5 +1,3 @@
-import type { EngineRuntimeName } from '@shared/observability/analytics'
-
 export type GreGameType =
   'constructed' | 'commander' | 'brawl' | 'oathbreaker' | 'puzzle' | 'draft' | 'sealed'
 
@@ -17,8 +15,6 @@ export type GreStartConfig = {
   seed?: number
   frontendBuild?: string
   engineBuild?: string
-  /** The engine runtime that ran the match, once it has started. */
-  engineRuntime?: EngineRuntimeName
   seat1Deck?: string
   seat2Deck?: string
   challengeId?: string

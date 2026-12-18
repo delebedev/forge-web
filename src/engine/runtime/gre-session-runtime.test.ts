@@ -117,9 +117,6 @@ it('records a page exit during the restart as cancelling the restart', async () 
 })
 
 it('ends a start whose restart also fails in the failed event, and Retry plays on a fresh worker', async () => {
-  const selected = track(
-    spyOn(analytics, 'trackEngineRuntimeSelected').mockImplementation(() => {}),
-  )
   const lifecycle = track(spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {}))
   const { store, workers } = session(2)
   try {
@@ -142,51 +139,6 @@ it('ends a start whose restart also fails in the failed event, and Retry plays o
 
     expect(store.snapshot().browserPhase).toBe('active')
     expect(workers.map((worker) => worker.url)).toEqual([WASM_URL, WASM_URL, WASM_URL])
-    expect(store.config?.engineRuntime).toBe('wasm')
-    // Each worker start reports its runtime and device, with its attempt's context.
-    expect(selected.mock.calls.map(([data]) => data)).toEqual([
-      { runtime: 'wasm', device: 'desktop' },
-      { runtime: 'wasm', device: 'desktop' },
-      { runtime: 'wasm', device: 'desktop' },
-    ])
-    expect(selected.mock.calls[2]![1]).toMatchObject({ attemptId: store.config!.attemptId })
-  } finally {
-    store.clear()
-  }
-})
-
-it('names the runtime on the match start, failure event and failure report', async () => {
-  const lifecycle = track(spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {}))
-  const gameStart = track(spyOn(analytics, 'trackGameStart').mockImplementation(() => {}))
-  const { store, workers } = session(false)
-  try {
-    const matchId = await store.connectBrowser(store.config!)
-    expect(gameStart).toHaveBeenCalledWith(expect.objectContaining({ engineRuntime: 'wasm' }))
-    expect(greStore.reportingContext()).toMatchObject({ engine_runtime: 'wasm' })
-
-    workers[0]!.emit('match-error', JSON.stringify([matchId, 'engine fault']))
-    await new Promise((resolve) => setTimeout(resolve, 5))
-
-    expect(store.snapshot().browserPhase).toBe('failed')
-    expect(lifecycle).toHaveBeenCalledWith(
-      'failed',
-      expect.objectContaining({ engineRuntime: 'wasm' }),
-      expect.anything(),
-    )
-    expect(reportFailure.mock.calls[0]?.[2]).toMatchObject({ engineRuntime: 'wasm' })
-  } finally {
-    store.clear()
-  }
-})
-
-it('starts a new attempt without the previous attempt runtime', async () => {
-  const { store } = session(false)
-  try {
-    await store.connectBrowser(store.config!)
-    expect(store.config?.engineRuntime).toBe('wasm')
-    // The next attempt names its runtime once its engine connects it.
-    expect(await store.playAgain()).toBe(true)
-    expect(store.config?.engineRuntime).toBeUndefined()
   } finally {
     store.clear()
   }

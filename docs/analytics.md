@@ -160,7 +160,6 @@ also carries `format`, the dialect the text was written in, from the closed set 
 | `turn-milestone`                                                                                          | start fields, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                                                                                                                                                               |
 | `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`, `reason` on a failed replay                                                                                                                                                                                                  |
 | `browser-lifecycle`                                                                                       | Browser context and bounded `stage`: `attempt`, `worker-online`, `initializing`, `runtime-ready`, `engine-ready`, `catalog-ready`, `match-started`, `board-ready`, `busy-wait`, `cancelled`, `left`, `retry`, `auto-retry`, `failed`, `lost` or `page-exit`; stage fields below                                                                                                            |
-| `engine-runtime-selected`                                                                                 | `engine_runtime`, `device_class`, browser context when a game is starting                                                                                                                                                                                                                                                                                                                  |
 | `engine-unsupported`                                                                                      | `capability` (the first missing browser feature), `device_class`                                                                                                                                                                                                                                                                                                                           |
 | `deck-paste`                                                                                              | `source`, `format`, `cardCount`, `inputLength`, `lineCount`, optional `suggestionsAccepted` and `namesLeftOut` counts from unresolved-name recovery                                                                                                                                                                                                                                        |
 | `deck-import-rejected`                                                                                    | `source`, `stage` (`parse`, `prepare`, `validate`, or `exception` when using an accepted deck threw), `errorCount`, `inputLength`, `lineCount`, `cause` (the most frequent cause; `exception` for that stage, `link` for a pasted link), one `cause_<category>` count per cause present, one `unresolved_<kind>` count per unresolved-name kind present, and `link_host` for a pasted link |
@@ -237,23 +236,13 @@ identity joins the local game start to its browser attempt. Startup failures rem
 local and explicit. Events never include a decklist, card name, GRE payload,
 or browser error text.
 
-Browser-local `game-*`, `turn-milestone`, `browser-lifecycle` and
-`game-recovery` events also carry `engine_runtime` (`wasm`; releases before
-Wasm reached every browser could send `cheerpj`), the runtime of the worker that ran the attempt. An event sent before a worker
-exists for the attempt has none, because the runtime is chosen when the worker
-starts: a cold `attempt`, and recovery's `retry` and `game-recovery`
-`started`. Error reports tag
-`engine_runtime`, and browser replay journals record `engineRuntime` in their
-context.
-
-`engine-runtime-selected` is sent as each engine worker starts. It carries
-`engine_runtime` and `device_class`, with the attempt context when a game
-was starting. Phones and tablets run the same engine as desktops; `device_class`
-only splits them (`desktopBrowser` in `src/engine/worker/browser-runtime.ts`):
-`mobile` for `navigator.userAgentData.mobile`, an Android, iPhone, iPad or iPod
-user agent, or more than one touch point with a Macintosh user agent (iPadOS) or
-a coarse primary pointer (an Android tablet asking for desktop sites); otherwise
-`desktop`, including a touch laptop, whose primary pointer is fine. Earlier releases also sent `reason` and `wasm_share`, and
+Earlier releases also sent `engine_runtime` on browser-local `game-*`,
+`turn-milestone`, `browser-lifecycle` and `game-recovery` events, as an error
+report tag and in replay journal context (`engineRuntime`), and sent
+`engine-runtime-selected` as each engine worker started, with `engine_runtime`
+and `device_class`. The browser runs one engine, WasmGC, so the property could
+only say `wasm` (or `cheerpj` before Wasm reached every browser); all of it is
+gone. Before that, releases also sent `reason` and `wasm_share`, and
 `engine-runtime-fallback` when a Wasm start moved to the other runtime.
 
 `engine-unsupported` is sent once per page when a browser that cannot run the
@@ -261,7 +250,12 @@ engine is told to update: on Play (`GameSetupRoute`), in a match view such as a
 challenge link (`GrePlay`), or when Draft, Sealed or a deck check would start
 the engine (a deck check still shows its generic check error). `capability` names the first missing feature (`worker`, `wasm`,
 `wasm-gc` or `subtle-crypto`); Umami's own fields give
-the browser, OS and device.
+the browser, OS and device. `device_class` (`desktopBrowser` in
+`src/engine/worker/browser-runtime.ts`) is `mobile` for
+`navigator.userAgentData.mobile`, an Android, iPhone, iPad or iPod user agent,
+or more than one touch point with a Macintosh user agent (iPadOS) or a coarse
+primary pointer (an Android tablet asking for desktop sites); otherwise
+`desktop`, including a touch laptop, whose primary pointer is fine.
 
 A failed start restarts once on a fresh worker and module before the player
 sees the stopped panel; meanwhile the progress panel is headed "Starting again".
@@ -404,7 +398,7 @@ zero count in the current release.
 | `format-select`                     | Remove                           | Format remains on `game-start` and `deck-saved`                                         | Which formats produce saved decks and launched games?                                                           |
 | `game-start`                        | Keep                             | `GameAnalytics.gameStarted` after match creation                                        | Which player matches launch?                                                                                    |
 | `game-start-failed`                 | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                         | Why does local startup fail?                                                                                    |
-| `engine-runtime-selected`           | New                              | `BrowserEngine` per new worker, reported by `greSession`, limited and puzzle validation | Which device class starts each worker?                                                                          |
+| `engine-runtime-selected`           | Remove                           | One engine runtime; `engine-unsupported` keeps `device_class`                           | Which device class starts each worker?                                                                          |
 | `engine-unsupported`                | New                              | `GameSetupRoute`, `GrePlay` or an engine start when the browser cannot run the engine   | How many players need a newer browser?                                                                          |
 | `game-complete`                     | Keep                             | `GameAnalytics.gameEnded` on terminal state                                             | Which player matches finish, and how?                                                                           |
 | `game-concede`, `game-left`         | Remove                           | Local lifecycle reports explicit leave                                                  | Where do players leave active matches?                                                                          |

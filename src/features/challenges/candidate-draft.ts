@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { BrowserEngine, trackRuntimeEvents } from '@engine/worker/browser-engine'
+import { BrowserEngine } from '@engine/worker/browser-engine'
 
 const ValidationSchema = z.object({
   status: z.enum(['Loaded', 'Invalid', 'Unsupported', 'EngineFailure']),
@@ -19,7 +19,7 @@ type DraftState = {
 }
 
 async function validateLocally(text: string): Promise<unknown> {
-  const engine = new BrowserEngine(trackRuntimeEvents)
+  const engine = new BrowserEngine(() => {})
   try {
     return await engine.validatePuzzle(text)
   } finally {

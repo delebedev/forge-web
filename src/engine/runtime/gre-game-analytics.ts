@@ -10,7 +10,6 @@ import {
   trackGameStart,
   trackTurnMilestone,
   type BoardWeightAnalytics,
-  type EngineRuntimeName,
   type GameMode,
 } from '@shared/observability/analytics'
 import { telemetry } from '@shared/observability/telemetry'
@@ -30,7 +29,6 @@ export type GameAnalyticsContext = {
   attemptId?: string
   frontendBuild?: string
   engineBuild?: string
-  engineRuntime?: EngineRuntimeName
   seed?: number
   autoRetry?: boolean
 }
@@ -47,7 +45,6 @@ function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
     attemptId: config.attemptId,
     frontendBuild: config.frontendBuild,
     engineBuild: config.engineBuild,
-    engineRuntime: config.engineRuntime,
     seed: config.seed,
     ...(config.autoRetry ? { autoRetry: true } : {}),
   }
@@ -294,7 +291,6 @@ export class GameAnalytics implements Required<
         deckId: this.gameContext.deckId,
         frontendBuild: this.gameContext.frontendBuild,
         engineBuild: this.gameContext.engineBuild,
-        engineRuntime: this.gameContext.engineRuntime,
         seed: this.gameContext.seed,
         ...(this.gameContext.autoRetry ? { autoRetry: true } : {}),
       })
