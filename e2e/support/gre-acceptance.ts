@@ -969,7 +969,10 @@ export async function numericInput(page: Page, value: unknown): Promise<void> {
   }
   const prompt = page.locator('[data-prompt="numericInput"]')
   await expect(prompt).toBeVisible({ timeout: 20_000 })
-  const display = prompt.getByLabel(/^X is /)
+  const display = prompt.getByLabel(/^(X|Amount) is /)
+  // An effect amount names its controls as an amount; a cost X names them as X.
+  const amount = (await display.getAttribute('aria-label'))?.startsWith('Amount') === true
+  const noun = amount ? 'amount' : 'X'
   let current = Number((await display.textContent())?.trim() || NaN)
   if (!Number.isSafeInteger(current)) {
     throw new Error('Numeric choice has no visible integer')
@@ -977,7 +980,7 @@ export async function numericInput(page: Page, value: unknown): Promise<void> {
   while (current !== value) {
     const direction = value > current ? 1 : -1
     const adjust = prompt.getByRole('button', {
-      name: direction > 0 ? 'Increase X' : 'Decrease X',
+      name: `${direction > 0 ? 'Increase' : 'Decrease'} ${noun}`,
       exact: true,
     })
     await expect(adjust).toBeEnabled()
@@ -995,7 +998,9 @@ export async function numericInput(page: Page, value: unknown): Promise<void> {
     }
     current = next
   }
-  await prompt.getByRole('button', { name: `Choose X = ${value}`, exact: true }).click()
+  await prompt
+    .getByRole('button', { name: amount ? `Choose ${value}` : `Choose X = ${value}`, exact: true })
+    .click()
   await expect(prompt).toHaveCount(0)
 }
 

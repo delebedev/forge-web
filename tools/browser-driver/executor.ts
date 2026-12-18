@@ -807,7 +807,7 @@ async function executeNumeric(
     throw new DriverFailure('driver_unsupported', 'Numeric proposal is missing numericValue')
   }
   const currentLabel = await page
-    .locator('[data-prompt] [aria-label^="X is "]')
+    .locator('[data-prompt] [aria-label^="X is "], [data-prompt] [aria-label^="Amount is "]')
     .getAttribute('aria-label')
     .catch(() => null)
   if (!currentLabel) {
@@ -825,15 +825,19 @@ async function executeNumeric(
     }
     throw new DriverFailure('ui_missing', 'Numeric value control is missing')
   }
-  let current = Number(currentLabel.replace('X is ', ''))
+  // An effect amount names its controls as an amount; a cost X names them as X.
+  const amount = currentLabel.startsWith('Amount is ')
+  const prefix = amount ? 'Amount is ' : 'X is '
+  const noun = amount ? 'amount' : 'X'
+  let current = Number(currentLabel.replace(prefix, ''))
   const direction = proposal.numericValue > current ? 1 : -1
   while (current !== proposal.numericValue) {
-    const label = direction > 0 ? 'Increase X' : 'Decrease X'
+    const label = `${direction > 0 ? 'Increase' : 'Decrease'} ${noun}`
     await promptButton(page, proposal, expected, label, actions)
     const updated = await page
-      .locator('[data-prompt] [aria-label^="X is "]')
+      .locator(`[data-prompt] [aria-label^="${prefix}"]`)
       .getAttribute('aria-label')
-    const next = Number(updated?.replace('X is ', ''))
+    const next = Number(updated?.replace(prefix, ''))
     if (!Number.isFinite(next) || next === current) {
       throw new DriverFailure('stalled', `Numeric control did not advance from ${current}`)
     }
@@ -848,7 +852,8 @@ async function executeNumeric(
       )
     }
   }
-  return promptButton(page, proposal, expected, `Choose X = ${proposal.numericValue}`, actions)
+  const submit = amount ? `Choose ${proposal.numericValue}` : `Choose X = ${proposal.numericValue}`
+  return promptButton(page, proposal, expected, submit, actions)
 }
 
 async function executeDistribution(
