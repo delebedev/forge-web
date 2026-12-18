@@ -184,3 +184,15 @@ test('A play hidden under a hover longer than its hold gets a full hold once in 
     ]),
   ).toEqual([null, null, null, 'Opponent cast Opt', 'Opponent cast Opt', null])
 })
+
+test('A play whose hold ended shows only while the viewer decides on it', () => {
+  const opt = spell(280, 'Opt')
+  expect(
+    run([
+      [0, { stack: [opt] }],
+      [OPPONENT_PLAY_HOLD_MS + 100, {}],
+      [OPPONENT_PLAY_HOLD_MS + 200, { deciding: true }],
+      [OPPONENT_PLAY_HOLD_MS + 400, { stack: [], deciding: false }],
+    ]),
+  ).toEqual(['Opponent cast Opt', null, 'Opponent cast Opt', null])
+})

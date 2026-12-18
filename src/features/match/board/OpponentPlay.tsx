@@ -101,9 +101,9 @@ export function nextOpponentPlay(
   } else if (held) {
     held = shownPlay(held, { ...input, deciding: false })
   }
-  // While the viewer decides, the spotlight shows the newest play; it takes over the hold, so a
-  // held play that resolved meanwhile does not come back once the decision ends.
-  if (newest && input.deciding && held?.instanceId !== newest.instanceId) {
+  // While the viewer decides, the spotlight shows the newest play; it takes over a running hold,
+  // so a held play that resolved meanwhile does not come back once the decision ends.
+  if (held && newest && input.deciding && held.instanceId !== newest.instanceId) {
     held = newest
   }
   const shown = opponentPlayOf({ ...state, held, dismissed }, input)

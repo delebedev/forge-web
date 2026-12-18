@@ -106,3 +106,26 @@ test("A face-down stack card is not pending: its identity never loads, and its a
   const views = cardsInZone(tables, ZoneType.Stack, 1, [], new Map())
   expect(views.map((card) => card.detailsPending)).toEqual([undefined, undefined])
 })
+
+test("A stack ability is pending while its source's details load", () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [
+      { zoneId: 27, type: ZoneType.Stack, objectInstanceIds: [237] },
+      { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [235] },
+    ],
+    gameObjects: [
+      { instanceId: 235, grpId: 75, zoneId: 28, ownerSeatId: 2, controllerSeatId: 2 },
+      {
+        instanceId: 237,
+        grpId: 9,
+        type: GameObjectType.Ability,
+        zoneId: 27,
+        parentId: 235,
+        controllerSeatId: 2,
+      },
+    ],
+  })
+  expect(cardsInZone(tables, ZoneType.Stack, 1, [], new Map())[0]?.detailsPending).toBe(true)
+  const loaded = new Map<number, CardMeta>([[75, { grpId: 75, name: 'Krosan Tusker' }]])
+  expect(cardsInZone(tables, ZoneType.Stack, 1, [], loaded)[0]?.detailsPending).toBeUndefined()
+})
