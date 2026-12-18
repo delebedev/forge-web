@@ -36,6 +36,12 @@ export type CardView = {
    */
   objectType?: number
   name: string
+  /**
+   * The card's details have not loaded yet, so its name and face are placeholders. A card that
+   * leaves a hidden zone, such as an opponent's spell cast from hand, starts this way. Set only
+   * when true.
+   */
+  detailsPending?: boolean
   setCode?: string
   rarity?: string
   typeLine: string

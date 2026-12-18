@@ -67,6 +67,9 @@ export function cardView(
         : (meta?.rulesText ?? ''),
     ...(abilityModes?.length ? { abilityModes } : {}),
     imageUrl: meta?.imageUrl ?? sourceMeta?.imageUrl ?? '',
+    ...((object.type === GameObjectType.Ability ? sourceGrpId && !sourceMeta : grpId > 0 && !meta)
+      ? { detailsPending: true }
+      : {}),
     faceDown: object.isFacedown === true,
     ...(object.isCopy === true ? { copy: true } : {}),
     ...(object.damage ? { damage: object.damage } : {}),

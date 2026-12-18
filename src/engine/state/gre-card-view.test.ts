@@ -55,3 +55,17 @@ test('Vehicle inspection keeps printed stats while battlefield stats follow crea
     cardsInZone(tables, ZoneType.Battlefield, 1, [], meta).map((card) => card.powerToughness),
   ).toEqual(['', '6/6'])
 })
+
+test('A stack card says its details are pending until its metadata loads', () => {
+  // An opponent's spell cast from hand: its grpId arrives before the catalog has its details.
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 27, type: ZoneType.Stack, objectInstanceIds: [235] }],
+    gameObjects: [{ instanceId: 235, grpId: 75, zoneId: 27, ownerSeatId: 2, controllerSeatId: 2 }],
+  })
+  const [pending] = cardsInZone(tables, ZoneType.Stack, 1, [], new Map())
+  expect(pending).toMatchObject({ name: 'Card', detailsPending: true })
+  const loaded = new Map<number, CardMeta>([[75, { grpId: 75, name: 'Opt' }]])
+  const [card] = cardsInZone(tables, ZoneType.Stack, 1, [], loaded)
+  expect(card?.name).toBe('Opt')
+  expect(card?.detailsPending).toBeUndefined()
+})

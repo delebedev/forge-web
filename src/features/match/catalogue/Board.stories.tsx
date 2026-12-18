@@ -7,7 +7,7 @@ import { HOLD_MS } from '../board/hold-to-inspect'
 import { TURN_BANNER_MS } from '../board/TurnBanner'
 import { BoardStory } from './BoardStory'
 import { unpayableCostNotice } from '@engine/runtime/action-notice'
-import { OPPONENT_PLAY_HOLD_MS } from '../board/OpponentPlay'
+import { OPPONENT_PLAY_HOLD_MS, OPPONENT_PLAY_SETTLE_MS } from '../board/OpponentPlay'
 import {
   crowdedBoard,
   identicalTokensBoard,
@@ -220,9 +220,17 @@ export const OpponentPlayGivesWay: Story = {
       expect(canvas.getByRole('status', { name: 'Opponent cast Opt' })).toBeVisible(),
     )
     const bolt = canvasElement.querySelector<HTMLElement>('[data-card="Lightning Bolt"]')!
+    // A pointer that crosses a card just as the play appears only hides it while it rests there.
     await userEvent.hover(bolt)
     await userEvent.unhover(bolt)
-    // Pointing at any card dismisses it for good; the stack rail still lists the play.
+    await waitFor(() =>
+      expect(canvas.getByRole('status', { name: 'Opponent cast Opt' })).toBeVisible(),
+    )
+    // Once it has been in view, pointing at any card dismisses it for good; the stack rail still
+    // lists the play.
+    await new Promise((resolve) => setTimeout(resolve, OPPONENT_PLAY_SETTLE_MS))
+    await userEvent.hover(bolt)
+    await userEvent.unhover(bolt)
     await waitFor(() => expect(canvasElement.querySelector('[data-opponent-play]')).toBeNull())
     await expect(canvas.getByRole('complementary', { name: 'Stack' })).toHaveTextContent('Opt')
   },
@@ -257,7 +265,9 @@ export const OpponentPlayHolds: Story = {
     )
     // While it waits on the player's answer it outlasts the hold that a play resolving at once gets.
     await new Promise((resolve) => setTimeout(resolve, OPPONENT_PLAY_HOLD_MS + 400))
-    await expect(canvas.getByRole('status', { name: 'Opponent cast Opt' })).toBeVisible()
+    await waitFor(() =>
+      expect(canvas.getByRole('status', { name: 'Opponent cast Opt' })).toBeVisible(),
+    )
   },
   parameters: { controls: { disable: true } },
 }
