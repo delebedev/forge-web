@@ -61,6 +61,12 @@ bun run build-storybook
 bun x playwright test -c e2e/storybook/storybook.config.ts
 ```
 
+A story's default render and every mode share one 30-second Playwright test
+timeout, so keep each `play` function short: in loops over many elements,
+collect failures and assert once instead of awaiting an instrumented assertion
+per element. Only default args render, so a `play` branch that runs only under a
+non-default arg is not checked in CI.
+
 Modes are a story's `parameters.modes`: named sets of globals, an optional
 `viewport` (1440 by 900 when omitted) and an optional
 `prefersReducedMotion: 'reduce'`. The default render already covers the
