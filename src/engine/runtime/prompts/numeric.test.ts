@@ -158,6 +158,8 @@ test('an effect amount shows the engine instruction and submits the chosen amoun
   expect(dispatch.prompt).toMatchObject({
     kind: 'numericInput',
     message: 'Life bid: raise the high bid of 2 life by',
+    instruction: 'Choose an amount from 1 or more. Use minus and plus to change the amount.',
+    numericAmount: true,
     numericValue: 1,
     numericMin: 1,
     numericMax: 2147483647,

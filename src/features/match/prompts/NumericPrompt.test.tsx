@@ -53,6 +53,20 @@ test('numeric controls map named decrement, increment and submit to bound comman
   expect(html).not.toContain('<input')
 })
 
+test('an effect amount names its controls as an amount, not an X', () => {
+  const tree = NumericPrompt({
+    view: { ...view, numericAmount: true },
+    controls: { adjust: () => true, submit: async () => true },
+  })
+  for (const name of ['Decrease amount', 'Increase amount', 'Choose 2']) {
+    expect(named(tree, name)).toBeDefined()
+  }
+  const html = renderToStaticMarkup(tree)
+  expect(html).toContain('aria-label="Choose amount"')
+  expect(html).toContain('aria-label="Amount is 2"')
+  expect(html).not.toContain(' X')
+})
+
 test('numeric bounds and readiness disable only their named controls', () => {
   const controls = { adjust: () => true, submit: async () => true }
   for (const [state, disabled] of [

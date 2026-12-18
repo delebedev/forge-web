@@ -99,6 +99,8 @@ export type NumericPromptView = PromptPresentation & {
   numericMin: number
   numericMax: number
   numericStep?: number
+  /** The number is an amount the effect asks for, not an X. */
+  numericAmount?: boolean
   decrementEnabled: boolean
   incrementEnabled: boolean
 }

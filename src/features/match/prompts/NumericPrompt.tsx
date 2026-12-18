@@ -10,24 +10,28 @@ export function NumericPrompt({
   view: NumericPromptView
   controls: NumericControls | null
 }) {
+  const noun = view.numericAmount ? 'amount' : 'X'
   return (
     <>
       <div className={styles.promptBody}>
-        <div className={styles.numericChoice} role="group" aria-label="Choose X">
+        <div className={styles.numericChoice} role="group" aria-label={`Choose ${noun}`}>
           <button
             className={styles.target}
-            aria-label="Decrease X"
+            aria-label={`Decrease ${noun}`}
             onClick={() => controls?.adjust(-1)}
             disabled={!controls || view.waiting || !view.decrementEnabled}
           >
             −
           </button>
-          <strong aria-live="polite" aria-label={`X is ${view.numericValue}`}>
+          <strong
+            aria-live="polite"
+            aria-label={`${noun === 'X' ? 'X' : 'Amount'} is ${view.numericValue}`}
+          >
             {view.numericValue}
           </strong>
           <button
             className={styles.target}
-            aria-label="Increase X"
+            aria-label={`Increase ${noun}`}
             onClick={() => controls?.adjust(1)}
             disabled={!controls || view.waiting || !view.incrementEnabled}
           >
@@ -41,7 +45,7 @@ export function NumericPrompt({
           onClick={() => void controls?.submit()}
           disabled={!controls || !view.canSubmit || view.waiting}
         >
-          Choose X = {view.numericValue}
+          {view.numericAmount ? `Choose ${view.numericValue}` : `Choose X = ${view.numericValue}`}
         </button>
       </div>
     </>

@@ -78,6 +78,7 @@ export function numericPrompt(message: GREToClientMessage): PromptFamily | null 
         numericMin: min,
         numericMax: req.maxValue ?? 0,
         numericStep: Math.max(1, req.stepSize ?? 0),
+        ...(req.numericInputType === NumericInputType.ChooseAnyAmount && { numericAmount: true }),
         decrementEnabled: next(req, value, -1) != null,
         incrementEnabled: next(req, value, 1) != null,
         canSubmit: allowed(req, value),
@@ -118,8 +119,11 @@ export function numericPrompt(message: GREToClientMessage): PromptFamily | null 
 
 export function numericInstruction(prompt: NumericPromptView): string {
   if (prompt.waiting) {
-    return 'Waiting for the game to confirm X.'
+    return prompt.numericAmount
+      ? 'Waiting for the game to confirm the amount.'
+      : 'Waiting for the game to confirm X.'
   }
   const upperBound = prompt.numericMax === 2_147_483_647 ? 'or more' : `to ${prompt.numericMax}`
-  return `Choose X from ${prompt.numericMin} ${upperBound}. Use minus and plus to change the amount.`
+  const what = prompt.numericAmount ? 'an amount' : 'X'
+  return `Choose ${what} from ${prompt.numericMin} ${upperBound}. Use minus and plus to change the amount.`
 }
