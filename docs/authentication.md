@@ -2,8 +2,8 @@
 
 The product API issues opaque cookie sessions after an emailed one-time code.
 Only saved decks, draft and sealed, and roadmap votes need an account. Play,
-challenges, watching, replay uploads and puzzle ratings work without one; the
-browser identifies itself to replay uploads and ratings with a random device id.
+challenges, watching and replay uploads work without one; the
+browser identifies itself to replay uploads with a random device id.
 
 The server no longer creates guest identities. Existing guest sessions keep
 working, and guest accounts cannot vote on the roadmap.

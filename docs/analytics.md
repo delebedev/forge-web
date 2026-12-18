@@ -178,9 +178,6 @@ also carries `format`, the dialect the text was written in, from the closed set 
 | `deck-import-opened`                                                                                      | `source` (`setup` or `decks`)                                                                                                                                                                                                                                                                                                                                                              |
 | `challenge-opened`, `challenge-restart`, `challenge-first-action`, `challenge-solved`, `challenge-failed` | Bounded `challengeId`; first action includes numeric `actionType`, terminal events include `result`                                                                                                                                                                                                                                                                                        |
 
-Generated puzzle UUIDs use the `generated` challenge ID in these events; the
-per-puzzle identity remains in the private feedback store.
-
 Browser-local lifecycle events use the ordinary `game-*` names with
 `execution=browser`. The separate `browser-lifecycle` event carries opaque
 `attempt_id` and `match_id`, `frontend_build`, `engine_build`, game type,

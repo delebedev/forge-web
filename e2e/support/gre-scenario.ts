@@ -13,6 +13,17 @@ export async function startScenario(
   launch: Record<string, unknown> = {},
 ): Promise<void> {
   const text = readFileSync(new URL(`../fixtures/${name}.pzl`, import.meta.url), 'utf8')
+  await startPuzzle(page, name, text, seed, launch)
+}
+
+/** Start puzzle `text` as challenge `name` in the real runtime. */
+export async function startPuzzle(
+  page: Page,
+  name: string,
+  text: string,
+  seed?: number,
+  launch: Record<string, unknown> = {},
+): Promise<void> {
   // A loaded app starts the match in place and keeps its engine.
   if (await appLoaded(page)) {
     await enterWarmApp(page)

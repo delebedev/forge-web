@@ -22,7 +22,7 @@ navigation is client-side.
 | `/play/limited` | `LimitedRoute` → `LimitedView` | account | Draft/sealed mode picker, `?mode=draft\|sealed` |
 | `/challenges` | `ChallengesView` | dev | Curated puzzle browser; production returns 404 |
 | `/challenges/:challengeId` | `ChallengesView` → `GrePlay` | dev | Launch a curated puzzle on the standard match route |
-| `/challenge/:challengeId` | `BrowserChallenge` → `GrePlay` | no | Daily bundled puzzle rotation and shared generated puzzle pool |
+| `/challenge/:challengeId` | `BrowserChallenge` → `GrePlay` | no | Daily bundled puzzle rotation and the eight bundled puzzles |
 | `/watch` | `CuratedWatch` | no | Curated full-game replays with automatic playback and card inspection |
 | `/watch/:replayId` | `CuratedWatch` | no | Allowlisted static replay; fresh-game deck handoff |
 | `/play/replay` | `ReplayView` | dev | Local operator transcript viewer with completeness and submitted-choice inspection; production returns 404 |
@@ -60,12 +60,12 @@ match route renders `GrePlay`, `Board`, and `PromptDock`. The launcher also owns
 an editable candidate draft; see [Challenges](challenges.md).
 
 The singular `/challenge/:challengeId` route is separate. The public Daily
-Puzzle link selects one of eight bundled positions by UTC day. `/challenge/random`
-selects from the server's frozen generated pool; UUID links load the accepted
-`.pzl` by id. Bundled versioned IDs remain direct and shareable.
-All positions start the pinned Forge browser worker in place. Retry reuses the
-worker and position. Next selects a different pool entry. A terminal generated
-puzzle can be rated without an account, once per device.
+Puzzle link selects one of eight bundled positions by UTC day. Bundled versioned
+IDs remain direct and shareable; any other id reports that the puzzle is no longer
+available. All positions start the pinned Forge browser worker in place. Retry
+reuses the worker and position. Another challenge steps to the next bundled
+puzzle in catalog order; `/challenge/random` does the same after the puzzle just
+played, or opens today's puzzle.
 
 ## Stores
 
@@ -175,7 +175,7 @@ Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/cou
 | `forge:game:opponentDeck` | Last selected opponent deck |
 | `forge:gre:priority-flag:hideStack` | Saved stack-display preference |
 | `forge.dismissedPuzzleLoadIds` | Dismissed puzzle intros |
-| `forge.deviceId` | Random device id for replay uploads, puzzle ratings and telemetry |
+| `forge.deviceId` | Random device id for replay uploads and telemetry |
 
 ### sessionStorage
 

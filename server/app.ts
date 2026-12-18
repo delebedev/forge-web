@@ -7,7 +7,6 @@ import { courseRecordRoutes, type CourseRecordStore } from './course-records.ts'
 import { deckRoutes, type DeckStore } from './decks.ts'
 import type { FriendRelay, FriendSocketData } from './friends.ts'
 import { clientIp, json, serveRoutes, type HttpOptions, type Routes } from './platform/http.ts'
-import { puzzleRoutes } from './puzzles.ts'
 import { replayRoutes } from './replays/routes.ts'
 import type { ReplayAdmission } from './replays/admission.ts'
 import type { MatchReplayStore } from './replays/store.ts'
@@ -32,7 +31,6 @@ export function productRoutes(services: WebServices): Routes {
     ...authRoutes(services.auth, services.operatorToken),
     ...roadmapRoutes(services.auth, services.db),
     ...cardImageRoutes(services.cardImages),
-    ...puzzleRoutes(services.auth, services.db),
     ...courseRecordRoutes(services.auth, services.courseRecords),
     ...deckRoutes(services.auth, services.decks),
     ...browserErrorRoutes({ dsn: services.browserErrorsDsn ?? '' }),

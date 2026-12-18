@@ -1,4 +1,4 @@
-import { startScenario } from '../support/gre-scenario'
+import { startPuzzle, startScenario } from '../support/gre-scenario'
 import { readFileSync } from 'node:fs'
 import { loadAcceptanceSuite, runGreAcceptanceSteps } from '../support/gre-acceptance'
 import { expect, test, type Page } from '@playwright/test'
@@ -520,15 +520,7 @@ test('Selvala Browser Local vote resolves in the actual browser engine', async (
     'utf8',
   )
   await authenticate(page)
-  await page.route('**/api/puzzles/selvala-vote', (route) =>
-    route.fulfill({
-      json: { id: 'selvala-vote', title: 'Selvala vote', text, createdAt: '' },
-    }),
-  )
-  await page.goto('/challenge/selvala-vote')
-  await expect(
-    page.locator('[data-zone="hand"][data-owner="self"] [data-card]').first(),
-  ).toBeVisible({ timeout: 240_000 })
+  await startPuzzle(page, 'selvala-vote', text)
   expect(await page.evaluate(() => window.__greState?.()?.matchId.startsWith('browser-'))).toBe(
     true,
   )

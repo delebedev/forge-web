@@ -1,55 +1,37 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { launchEngineBrowser } from '../lib/engine-browser'
 import { preview } from 'vite'
-import type { GeneratedPuzzle } from '../../server/contract/wire-schemas'
+import {
+  dailyBrowserChallengeId,
+  nextBrowserChallenge,
+} from '../../src/features/challenges/browser-challenges'
 
-const firstId = '123e4567-e89b-42d3-a456-426614174000'
-const puzzleText = readFileSync('public/challenges/bolt-at-three-v1.pzl', 'utf8')
+const first = 'bolt-at-three-v1'
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } })
 const browser = await launchEngineBrowser()
 const base = server.resolvedUrls!.local[0]!
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
 
 try {
-  const ratings: unknown[] = []
+  const requests: string[] = []
   await page.route('**/api/**', async (route) => {
-    const url = new URL(route.request().url())
-    const path = url.pathname
-    const json = (value: unknown, status = 200) =>
-      route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(value) })
-    if (path === '/api/puzzles') {
-      return json([
-        {
-          id: firstId,
-          title: 'Bolt at Three',
-          text: puzzleText,
-          createdAt: '',
-        } satisfies GeneratedPuzzle,
-      ])
-    }
-    if (path === `/api/puzzles/${firstId}`) {
-      return json({ id: path.slice(-36), title: 'Bolt at Three', text: puzzleText, createdAt: '' })
-    }
+    const path = new URL(route.request().url()).pathname
+    requests.push(path)
     if (path === '/api/auth/me') {
-      return json({ playerId: null, guest: false })
-    }
-    if (path === `/api/puzzles/${firstId}/ratings`) {
-      ratings.push({
-        device: route.request().headers()['x-device-id'] ?? null,
-        ...route.request().postDataJSON(),
-      })
-      return route.fulfill({ status: 204 })
+      return route.fulfill({ json: { playerId: null, guest: false } })
     }
     return route.fulfill({ status: 404 })
   })
-
   await page.addInitScript(() =>
     localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
   )
-  await page.goto(new URL('/challenge/random', base).href)
-  await expect(page).toHaveURL(new RegExp(`/challenge/${firstId}$`))
+
+  // A link to a puzzle that is not bundled explains itself without asking the server.
+  await page.goto(new URL('/challenge/123e4567-e89b-42d3-a456-426614174000', base).href)
+  await expect(page.getByRole('alert')).toContainText('This puzzle is no longer available.')
+
+  await page.goto(new URL(`/challenge/${first}`, base).href)
   await expect(page.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 240_000 })
   await page
     .locator('[data-zone="hand"][data-owner="self"]')
@@ -58,25 +40,19 @@ try {
   await page.locator('[data-prompt]').getByRole('button', { name: 'Opponent' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: 'Victory' })).toBeVisible({ timeout: 60_000 })
-  await expect(dialog.getByText('Was this challenge fun?')).toBeVisible()
-  await dialog.getByRole('button', { name: 'Fun' }).click()
-  await dialog.getByRole('textbox').fill('A quick, satisfying finish.')
-  await dialog.getByRole('button', { name: 'Send rating' }).click()
-  await expect(dialog.getByText('Thanks — your rating is saved.')).toBeVisible()
-  const device = await page.evaluate(() => localStorage.getItem('forge.deviceId'))
-  assert.match(device ?? '', /^[0-9a-f-]{36}$/)
-  assert.deepEqual(ratings, [
-    {
-      device,
-      reaction: 'fun',
-      outcome: 'won',
-      comment: 'A quick, satisfying finish.',
-      actions: [],
-    },
-  ])
-
-  await expect(page.getByRole('button', { name: 'Generate next' })).toHaveCount(0)
-  console.log('Saved puzzle read, browser play, and terminal rating passed.')
+  await expect(dialog.getByText('Was this challenge fun?')).toHaveCount(0)
+  if (dailyBrowserChallengeId() === first) {
+    await expect(page.getByRole('button', { name: 'Done for today', exact: true })).toBeVisible()
+  } else {
+    // Another challenge steps to the next bundled puzzle.
+    await page.getByRole('button', { name: 'Another challenge', exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/challenge/${nextBrowserChallenge(first).id}$`))
+  }
+  assert.deepEqual(
+    requests.filter((path) => path.startsWith('/api/puzzles')),
+    [],
+  )
+  console.log('Bundled puzzle play and the next challenge passed.')
 } catch (error) {
   console.error(
     await page

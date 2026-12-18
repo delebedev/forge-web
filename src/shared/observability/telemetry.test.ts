@@ -65,17 +65,6 @@ test('challenge telemetry uses the production Umami adapter with primitive funne
   expect(events[0]?.data).toHaveProperty('rollout')
 })
 
-test('generated puzzle IDs are bounded in challenge analytics', () => {
-  const { events } = captureAnalytics()
-  telemetry.track('challenge_first_action', '123e4567-e89b-42d3-a456-426614174000', {
-    actionType: 12,
-  })
-  telemetry.track('challenge_solved', '123e4567-e89b-42d3-a456-426614174001', {
-    result: 'win',
-  })
-  expect(events.map((event) => event.data?.['challengeId'])).toEqual(['generated', 'generated'])
-})
-
 test('custom events add smoke attribution and never surface Umami failures', () => {
   const { events } = captureAnalytics(true)
   trackGameStart({

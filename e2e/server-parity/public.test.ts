@@ -1,7 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { Database } from 'bun:sqlite'
-import { join } from 'node:path'
-import { expectEmpty, expectText, readJson, deviceId, useServer } from './support'
+import { expectEmpty, expectText, readJson, useServer } from './support'
 
 const { api, signIn, server } = useServer()
 
@@ -116,108 +114,16 @@ describe('card images', () => {
   })
 })
 
-describe('puzzles and a restart', () => {
-  const puzzleId = crypto.randomUUID()
-  let session = ''
-
-  test('a restart keeps sessions and serves stored puzzles', async () => {
-    expect(await readJson(await api('/api/puzzles'), 'GET /api/puzzles', '200')).toEqual([])
-    await expectEmpty(await api(`/api/puzzles/${puzzleId}`), 404)
-    const player = await signIn('puzzles@example.com')
-    session = player.token
-
-    await server().stop()
-    // Puzzle publishing has no product route; the store reads rows written by earlier releases.
-    const db = new Database(join(server().stateDir, 'player.db'))
-    const runId = crypto.randomUUID()
-    db.run(
-      `INSERT INTO puzzle_generation_runs (id, owner_id, created_at, updated_at, status, stage, model,
-           prompt_version, sampled_cards_json, attempts_json) VALUES (?, ?, ?, ?, 'published', 'ready', 'm', 'v', '[]', '[]')`,
-      [runId, player.playerId, '2026-01-02T03:04:05Z', '2026-01-02T03:04:05Z'],
-    )
-    db.run(
-      'INSERT INTO generated_puzzles (id, run_id, title, text, created_at) VALUES (?, ?, ?, ?, ?)',
-      [puzzleId, runId, 'Parity puzzle', '[metadata]\nName:Parity', '2026-01-02T03:04:05.123Z'],
-    )
-    db.close()
+describe('a restart', () => {
+  test('keeps sessions', async () => {
+    const player = await signIn('restart@example.com')
     await server().restart()
-
     expect(
-      await readJson(await api('/api/auth/me', { session }), 'GET /api/auth/me', '200'),
+      await readJson(
+        await api('/api/auth/me', { session: player.token }),
+        'GET /api/auth/me',
+        '200',
+      ),
     ).toEqual({ playerId: player.playerId, guest: false })
-    const puzzle = {
-      id: puzzleId,
-      title: 'Parity puzzle',
-      text: '[metadata]\nName:Parity',
-      createdAt: '2026-01-02T03:04:05.123Z',
-    }
-    expect(await readJson(await api('/api/puzzles'), 'GET /api/puzzles', '200')).toEqual([puzzle])
-    expect(
-      await readJson(await api(`/api/puzzles/${puzzleId}`), 'GET /api/puzzles/{puzzleId}', '200'),
-    ).toEqual(puzzle)
-  })
-
-  test('ratings are keyed by device', async () => {
-    const ratings = `/api/puzzles/${puzzleId}/ratings`
-    const rating = { reaction: 'fun', outcome: 'won', actions: ['cast Shock'] }
-    await expectText(
-      await api(ratings, { method: 'POST', json: rating }),
-      400,
-      'Invalid device identity',
-    )
-    await expectText(
-      await api(ratings, { method: 'POST', json: rating, headers: { 'X-Device-Id': 'device' } }),
-      400,
-      'Invalid device identity',
-    )
-    const device = deviceId()
-    await expectEmpty(
-      await api(ratings, { method: 'POST', json: rating, headers: { 'X-Device-Id': device } }),
-      204,
-    )
-    await expectEmpty(
-      await api(ratings, {
-        method: 'POST',
-        session,
-        json: { reaction: 'meh', comment: 'again', outcome: 'lost' },
-        headers: { 'X-Device-Id': device.toUpperCase() },
-      }),
-      204,
-    )
-    await expectEmpty(
-      await api(`/api/puzzles/${crypto.randomUUID()}/ratings`, {
-        method: 'POST',
-        json: rating,
-        headers: { 'X-Device-Id': device },
-      }),
-      404,
-    )
-    await expectText(
-      await api(ratings, {
-        method: 'POST',
-        json: { ...rating, reaction: 'great' },
-        headers: { 'X-Device-Id': device },
-      }),
-      400,
-      'Unknown reaction',
-    )
-
-    await server().stop()
-    const db = new Database(join(server().stateDir, 'player.db'), { readonly: true })
-    const rows = db
-      .query('SELECT device_id, player_id, reaction, comment, actions_json FROM puzzle_ratings')
-      .all()
-    db.close()
-    await server().restart()
-    const me = await readJson(await api('/api/auth/me', { session }), 'GET /api/auth/me', '200')
-    expect(rows).toEqual([
-      {
-        device_id: device,
-        player_id: me.playerId,
-        reaction: 'meh',
-        comment: 'again',
-        actions_json: '[]',
-      },
-    ])
   })
 })

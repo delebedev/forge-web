@@ -9,8 +9,8 @@ let created = false
 let storage: 'persistent' | 'memory' = 'persistent'
 
 /**
- * A random id for this browser, kept in localStorage. It keys replay uploads, puzzle ratings
- * and telemetry for players without an account. Without storage it lasts for the page.
+ * A random id for this browser, kept in localStorage. It keys replay uploads and telemetry
+ * for players without an account. Without storage it lasts for the page.
  */
 export function deviceId(): string {
   if (cached) {

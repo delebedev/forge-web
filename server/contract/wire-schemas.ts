@@ -35,22 +35,6 @@ export const RoadmapItemSchema = z.object({
 })
 export type RoadmapItem = z.infer<typeof RoadmapItemSchema>
 
-export const GeneratedPuzzleSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  text: z.string(),
-  createdAt: z.string(),
-})
-export type GeneratedPuzzle = z.infer<typeof GeneratedPuzzleSchema>
-
-export const PuzzleRatingRequestInputSchema = z.object({
-  reaction: z.string(),
-  comment: z.string().nullable().optional(),
-  outcome: z.string(),
-  actions: z.array(z.string()).optional(),
-})
-export type PuzzleRatingRequest = z.infer<typeof PuzzleRatingRequestInputSchema>
-
 export const CourseRecordSchema = z.object({
   eventName: z.string(),
   revision: int32,
@@ -152,9 +136,6 @@ export const responseSchemas = {
   'GET /api/roadmap': { '200': z.array(RoadmapItemSchema) },
   'PUT /api/roadmap/{itemId}/vote': {},
   'DELETE /api/roadmap/{itemId}/vote': {},
-  'GET /api/puzzles': { '200': z.array(GeneratedPuzzleSchema) },
-  'GET /api/puzzles/{puzzleId}': { '200': GeneratedPuzzleSchema },
-  'POST /api/puzzles/{puzzleId}/ratings': {},
   'GET /api/public/cards/image': {},
   'GET /api/course-records': { '200': z.array(CourseRecordSchema) },
   'PUT /api/course-records/{eventName}': { '200': CourseRecordSchema },

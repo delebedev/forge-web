@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { startPuzzle } from '../support/gre-scenario'
 import { authenticateShell, expect, test } from '../support/gre-test'
 import { loadAcceptanceSuite, runGreAcceptanceSteps } from '../support/gre-acceptance'
 
@@ -18,15 +19,7 @@ test(`emblem persists, inspects and resolves after its creator dies`, async ({ p
   expect([murder, shock, emblemTarget].every((index) => index > 0)).toBe(true)
 
   const text = readFileSync(`leyline/data/puzzles/${scenario.puzzle}.pzl`, 'utf8')
-  await page.route('**/api/puzzles/emblem-persistence', (route) =>
-    route.fulfill({
-      json: { id: 'emblem-persistence', title: 'Persistent emblem', text, createdAt: '' },
-    }),
-  )
-  await page.goto('/challenge/emblem-persistence')
-  await expect(
-    page.locator('[data-zone="hand"][data-owner="self"] [data-card]').first(),
-  ).toBeVisible({ timeout: 240_000 })
+  await startPuzzle(page, 'emblem-persistence', text)
 
   await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'on')
   await runGreAcceptanceSteps(page, { steps: steps.slice(0, murder) })

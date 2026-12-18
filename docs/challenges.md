@@ -9,33 +9,23 @@ storage keeps the state for the current page. Victory returns to the public
 table instead of suggesting another puzzle. Defeat still offers another attempt
 or challenge.
 
-Accepted `/challenge/:id` links remain shareable, and `/challenge/random`
-continues to select an accepted generated puzzle or bundled fallback. Each route
-loads its `.pzl` into the Forge browser worker and uses the normal board and
-puzzle win condition. Retry restarts the position. After victory or defeat,
-players can select one of three ratings and optionally leave a comment.
-Next opens another puzzle from the pool. If the pool is empty or unavailable,
-the bundled browser challenges remain playable as a fallback. The worker's
-versioned assets can be cached; the release manifest revalidates.
+Bundled `/challenge/:id` links remain shareable. Each route loads its `.pzl`
+into the Forge browser worker and uses the normal board and puzzle win
+condition. Retry restarts the position. Another challenge steps to the next
+bundled puzzle in catalog order, wrapping after the last; `/challenge/random`
+does the same after the puzzle just played, or opens today's puzzle. The
+worker's versioned assets can be cached; the release manifest revalidates.
 
 Bundled challenges have one authored catalog: `public/challenges/*.pzl`.
 `bun run challenge:manifest` derives the frontend manifest from each file's
 metadata, and builds reject a stale manifest. Do not maintain a parallel
 TypeScript list.
 
-## Generated puzzle pool (server)
+## Retired generated puzzles
 
-The product server keeps the shared accepted puzzle pool in `player.db`. Nothing
-generates or adds puzzles, so the pool is frozen. `GET /api/puzzles` and
-`GET /api/puzzles/{id}` expose its positions.
-
-Any player can submit one of `fun`, `meh`, or `bad`, optional comment, terminal
-outcome, and bounded action labels to `POST /api/puzzles/{id}/ratings`. The
-request carries the browser's device id in `X-Device-Id`; one device keeps one
-rating per puzzle, and rating again replaces it. A signed-in rating also records
-the account. One client address may send 30 ratings an hour and the server
-1,000; more return 429. The current browser rating submits an empty action list;
-it does not yet serialize the player's move trace.
+Until 2026-12, the server also served a frozen pool of generated puzzles and
+took fun, meh or bad ratings for them. Both are gone; `player.db` keeps the
+`generated_puzzles` and `puzzle_ratings` tables unread.
 
 ## Development launcher
 

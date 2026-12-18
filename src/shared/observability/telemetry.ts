@@ -32,8 +32,6 @@ const EVENT_NAMES: Record<ChallengeEvent, ChallengeAnalyticsEvent> = {
   challenge_failed: 'challenge-failed',
 }
 
-const GENERATED_PUZZLE_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-
 export class UmamiTelemetrySink implements TelemetrySink {
   emit(event: TelemetryEvent): void {
     trackChallengeEvent({
@@ -58,8 +56,7 @@ class Telemetry {
     try {
       this.sink.emit({
         event,
-        challengeId:
-          challengeId && GENERATED_PUZZLE_ID.test(challengeId) ? 'generated' : challengeId,
+        challengeId,
         props,
         ts: Date.now(),
       })

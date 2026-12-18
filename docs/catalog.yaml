@@ -101,8 +101,8 @@ game-modes:
     notes: >
       Daily puzzle navigation rotates among the eight bundled singular
       /challenge/<versioned-id> links by UTC day. Static .pzl fixtures run
-      locally in the browser without auth. /challenge/random selects from the
-      frozen generated pool. No browse/catalog, saved progress, or public
+      locally in the browser without auth. /challenge/random steps to the
+      next bundled puzzle. No browse/catalog, saved progress, or public
       puzzle creation.
       The older plural /challenges launcher is development-only and uses the
       browser-local /match/puzzle route.

@@ -66,8 +66,8 @@ context; gameplay tests retire their local workers. Catalog checks retain their
 catalog-only configuration.
 
 Browser Local combines the validated browser runtime assets with the UI job's tested
-frontend distribution for the generated
-saved-puzzle read/play/rating journey and one bundled combat puzzle, on Wasm,
+frontend distribution for the bundled-puzzle play and next-challenge
+journey and one bundled combat puzzle, on Wasm,
 the only engine runtime. The complete bundled challenge
 sweep is a local helper.
 
