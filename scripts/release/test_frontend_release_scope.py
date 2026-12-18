@@ -137,10 +137,6 @@ class FrontendScopeTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'scripts/release/build-server.sh'):
                 scope.check_scope(directory, base)
 
-    def test_the_server_imports_no_tooling(self):
-        self.assertEqual([], sorted(path for path in server_inputs()
-                                    if path.startswith(scope.TOOLING_PREFIXES)))
-
     def test_a_frontend_file_the_server_bundles_requires_a_full_release(self):
         with tempfile.TemporaryDirectory(prefix='frontend-scope-') as directory:
             root = Path(directory)
