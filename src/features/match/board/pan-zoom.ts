@@ -166,6 +166,31 @@ export function revealBox(t: Transform, box: Box, viewport: Size, content: Size)
   )
 }
 
+/**
+ * Centres a content-space box at the largest scale that shows it whole with a
+ * margin, no larger than `maxScale` and never below fit.
+ */
+export function focusBox(box: Box, viewport: Size, content: Size, maxScale = 1): Transform {
+  const m = REVEAL_MARGIN_PX
+  const scale = Math.max(
+    fitScale(viewport, content),
+    Math.min(
+      maxScale,
+      (viewport.width - 2 * m) / Math.max(1, box.width),
+      (viewport.height - 2 * m) / Math.max(1, box.height),
+    ),
+  )
+  return clampTransform(
+    {
+      scale,
+      x: viewport.width / 2 - (box.x + box.width / 2) * scale,
+      y: viewport.height / 2 - (box.y + box.height / 2) * scale,
+    },
+    viewport,
+    content,
+  )
+}
+
 // ---- Gesture reducer -------------------------------------------------------
 
 type Pinch = { distance: number; centroid: Point }

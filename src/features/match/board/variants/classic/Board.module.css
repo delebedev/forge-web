@@ -300,7 +300,8 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
     --phone-top-h: 0px;
     --phone-chrome-h: calc(var(--phone-top-h) + var(--phone-status-h) + var(--phone-opp-hand-h));
     --phone-plate-note-h: 0px; --phone-plate-mana-h: 0px; --phone-plate-counters-h: 0px; --phone-plate-progress-h: 0px; --phone-plate-dungeon-h: 0px;
-    --phone-plate-h: calc((78px + var(--phone-plate-note-h) + var(--phone-plate-mana-h) + var(--phone-plate-counters-h) + var(--phone-plate-progress-h) + var(--phone-plate-dungeon-h)) * var(--board-player-panel-scale, .75) / .75);
+    --phone-plate-zones-h: 26px;
+    --phone-plate-h: calc((52px + var(--phone-plate-zones-h) + var(--phone-plate-note-h) + var(--phone-plate-mana-h) + var(--phone-plate-counters-h) + var(--phone-plate-progress-h) + var(--phone-plate-dungeon-h)) * var(--board-player-panel-scale, .75) / .75);
     --phone-dock-h: max(92px, calc(var(--phone-plate-h) + 14px));
     --phone-hand-reserve: calc(var(--phone-dock-h) + var(--hand-ideal-w) * 1.4 + 68px);
   }
@@ -320,6 +321,19 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard .landGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc((var(--support-card-max) + 8px) * 49 / 32 - 6px)); }
   .arenaBoard .permanentGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc(49cqw / var(--support-columns) - 6px)); display: grid; gap: 6px; }
   .arenaBoard .kindColumns .kindGroup { display: contents; }
+  /* Upright, the canvas's cards take the room the board has (BattlefieldCanvas sets the width it fits): supports
+     scale with creatures, empty lanes give their room to full ones, and the lanes span the board's width. */
+  .laneCanvas[data-fill] {
+    --creature-ideal-w: var(--canvas-card-w, 84px);
+    --board-support-card-w: calc(var(--creature-ideal-w) * .68);
+    width: max(var(--canvas-fill-w, 360px), calc(var(--canvas-columns, 1) * (var(--creature-ideal-w) + 12px) + var(--creature-ideal-w) * .32 + 16px));
+  }
+  .laneCanvas[data-fill] .lane { --board-card-h: calc(var(--board-card-w) / 1.28); }
+  .laneCanvas[data-fill] .lane:not(.landLane) { --board-card-w: min(var(--creature-ideal-w), calc((100cqw - (var(--lane-count, 1) - 1) * 12px) / var(--lane-count, 1))); }
+  .laneCanvas[data-fill] { gap: 4px; padding-block: 2px; }
+  .laneCanvas[data-fill] .lane:not(.landLane) { --creature-paint-block: calc(var(--board-card-h) * .06 + 4px); }
+  .laneCanvas[data-fill] .lane:not(.landLane):has([data-tapped='true']) { --creature-paint-block: calc(var(--board-card-h) * .16 + 4px); }
+  .laneCanvas[data-fill] .lane:not(:has([data-instance-id])) { min-height: 16px; --creature-paint-block: 0px; }
   .arenaBoard .playerBox { width: calc(50% - 14px); }
   .arenaBoard .oppBox { top: calc(var(--phone-top-h) + 8px); left: 10px; }
   .arenaBoard .selfBox { bottom: 8px; left: 10px; }
@@ -343,12 +357,16 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   }
   .arenaBoard .decisionColumn:not(:has(li, [role='group'], form, button, [data-prompt])) { display: none; }
   .arenaBoard[data-decision-surface='dock'] :global([aria-label='Turn phases']) { display: none; }
+  /* While a decision is docked the plates drop their zone counts, which the sheet's question rarely needs, so the
+     lanes it is answered on keep their room. */
+  .arenaBoard[data-decision-surface='dock'] .zones { display: none; }
+  .arenaBoard[data-decision-surface='dock'] { --phone-plate-zones-h: 0px; }
   /* The phone plate is one row tall: the medallion shrinks to it. */
   .arenaBoard .playerIdentity { min-height: 48px; column-gap: 10px; }
   .arenaBoard .lifeReading { width: 48px; height: 48px; }
   .arenaBoard .lifeTotal { font-size: 22px; }
   .arenaBoard[data-decision-surface='dock'] .decisionColumn {
-    top: auto; bottom: var(--phone-dock-h); height: auto; max-height: 36%; padding: 10px 14px 0; overflow: hidden;
+    top: auto; bottom: var(--phone-dock-h); height: auto; max-height: 42%; padding: 10px 14px 0; overflow: hidden;
     border-top: 2px solid var(--accent); border-left: 0; border-radius: 6px 6px 0 0; background: #272523; box-shadow: 0 -14px 32px #0000008c;
   }
   /* The sheet has a fixed share of the screen: a long prompt scrolls its body and keeps its footer in view. */
@@ -364,14 +382,16 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
      room to the battlefield. */
   .arenaBoard[data-challenge='true'] {
     --phone-top-h: 100px; --phone-status-h: 86px;
+    /* A puzzle's hand is a card or three: a smaller one gives its room to the battlefield. */
+    --hand-ideal-w: calc(80px * var(--board-hand-scale, .85) / .85);
     --phone-hand-reserve: calc(var(--phone-dock-h) + var(--hand-ideal-w) * 1.4 + 24px);
   }
   .arenaBoard[data-challenge='true']:is([data-has-stack='true'], [data-has-combat='true']):not([data-decision-surface='dock']) { --phone-status-h: 154px; }
   .arenaBoard[data-challenge='true'] :global([aria-label='Turn phases']) { display: none; }
   .arenaBoard[data-challenge='true'] .statusCluster { top: 8px; left: 10px; flex-wrap: nowrap; max-width: none; }
   .arenaBoard[data-challenge='true'] .backTo { order: -1; margin-right: auto; padding-left: 8px; }
-  .arenaBoard[data-challenge='true'] .supportLinks { position: absolute; top: 42px; right: 0; display: flex; gap: 8px; }
-  .arenaBoard[data-challenge='true'] .supportLinks .reportBug { padding: 4px 2px; }
+  /* The help links move to the board options menu, out of the way of play. */
+  .arenaBoard[data-challenge='true'] .statusCluster > .supportLinks { display: none; }
   .arenaBoard[data-challenge='true'] .matchContext {
     top: 52px; right: 10px; left: 10px; display: block; max-width: none;
     padding-left: 10px; border-left: 2px solid var(--accent); font-size: 12px; line-height: 1.35;
@@ -380,7 +400,7 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard[data-challenge='true'] .turnsLeft { color: var(--accent); white-space: nowrap; }
   .arenaBoard[data-challenge='true'] .turnsLeft::before { content: ' · '; color: var(--muted); }
   /* While a decision is open the objective folds to its title, so the board keeps room above the sheet. */
-  .arenaBoard[data-challenge='true'][data-decision-surface='dock'] { --phone-top-h: 70px; }
+  .arenaBoard[data-challenge='true'][data-decision-surface='dock'] { --phone-top-h: 70px; --phone-status-h: 60px; }
   .arenaBoard[data-challenge='true'][data-decision-surface='dock'] .matchContext > span:not(.turnsLeft) { display: none; }
   .arenaBoard[data-challenge='true'][data-decision-surface='dock'] .matchContext strong { display: inline; }
   .arenaBoard[data-challenge='true'] .matchState {

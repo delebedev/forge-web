@@ -16,6 +16,7 @@ import {
   PAN_ZOOM_CHANGE_EVENT,
   clampTransform,
   fitTransform,
+  focusBox,
   isZoomedIn,
   reduceGesture,
   refit,
@@ -31,6 +32,8 @@ import styles from './PanZoomSurface.module.css'
 export type PanZoomHandle = {
   /** Pans, and zooms out if needed, the minimum to show the element whole. */
   reveal: (element: Element) => void
+  /** Centres the elements together at up to natural size; none returns to fit. */
+  focus: (elements: Element[]) => void
 }
 
 /** A press that starts on one of these is aimed at the content, not the surface. */
@@ -53,6 +56,7 @@ export function PanZoomSurface({
   contentWidth,
   contentHeight,
   enabled,
+  hideFit = false,
   label,
   children,
   ref,
@@ -60,6 +64,8 @@ export function PanZoomSurface({
   contentWidth: number
   contentHeight: number
   enabled: boolean
+  /** Hides the Fit board button while a view the board chose, not the player, is showing. */
+  hideFit?: boolean
   /** Accessible name of the surface, which takes focus for keyboard zoom. */
   label: string
   children: ReactNode
@@ -92,28 +98,51 @@ export function PanZoomSurface({
     commit(fitTransform(sizeRef.current, contentSizeRef.current), true)
   }, [commit])
 
+  // A content element's box in content coordinates, read at the painted scale, which differs
+  // from the target during a transition.
+  const boxOf = useCallback((elements: Element[]) => {
+    const content = contentRef.current
+    const inside = elements.filter((element) => content?.contains(element) && element !== content)
+    if (!content || inside.length === 0) {
+      return null
+    }
+    const outer = content.getBoundingClientRect()
+    const painted = outer.width / contentSizeRef.current.width || transformRef.current.scale
+    const rects = inside.map((element) => element.getBoundingClientRect())
+    const left = Math.min(...rects.map((rect) => rect.left))
+    const top = Math.min(...rects.map((rect) => rect.top))
+    return {
+      x: (left - outer.left) / painted,
+      y: (top - outer.top) / painted,
+      width: (Math.max(...rects.map((rect) => rect.right)) - left) / painted,
+      height: (Math.max(...rects.map((rect) => rect.bottom)) - top) / painted,
+    }
+  }, [])
+
   const reveal = useCallback(
     (element: Element) => {
-      const content = contentRef.current
-      if (!content || !content.contains(element) || element === content) {
-        return
+      const box = boxOf([element])
+      if (box) {
+        commit(revealBox(transformRef.current, box, sizeRef.current, contentSizeRef.current), true)
       }
-      const outer = content.getBoundingClientRect()
-      const inner = element.getBoundingClientRect()
-      // The painted scale, which differs from the target during a transition.
-      const painted = outer.width / contentSizeRef.current.width || transformRef.current.scale
-      const box = {
-        x: (inner.left - outer.left) / painted,
-        y: (inner.top - outer.top) / painted,
-        width: inner.width / painted,
-        height: inner.height / painted,
-      }
-      commit(revealBox(transformRef.current, box, sizeRef.current, contentSizeRef.current), true)
     },
-    [commit],
+    [boxOf, commit],
   )
 
-  useImperativeHandle(ref, () => ({ reveal }), [reveal])
+  const focus = useCallback(
+    (elements: Element[]) => {
+      const box = boxOf(elements)
+      commit(
+        box
+          ? focusBox(box, sizeRef.current, contentSizeRef.current)
+          : fitTransform(sizeRef.current, contentSizeRef.current),
+        true,
+      )
+    },
+    [boxOf, commit],
+  )
+
+  useImperativeHandle(ref, () => ({ reveal, focus }), [reveal, focus])
 
   const feed = useCallback(
     (event: GestureEvent) => {
@@ -291,7 +320,7 @@ export function PanZoomSurface({
       >
         {children}
       </div>
-      {zoomed && (
+      {zoomed && !hideFit && (
         <button
           type="button"
           className={styles.fitButton}

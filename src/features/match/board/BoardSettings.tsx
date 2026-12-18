@@ -6,7 +6,7 @@
  * and it persists, so it should not hold permanent space on the play surface.
  */
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { boardAudio } from './audio'
 import { useSoundPreferences } from './audio-react'
 import { SOUND_DEFAULT_VOLUME, SOUND_VOLUME_STEP } from './sound-cues'
@@ -75,7 +75,8 @@ export function useBoardView(): BoardViewSnapshot {
   )
 }
 
-export function BoardSettings() {
+/** `links`: help links an upright phone lists here instead of in the board's header (BoardSettings.module.css). */
+export function BoardSettings({ links }: { links?: ReactNode } = {}) {
   const view = useBoardView()
   const sound = useSoundPreferences()
   const [open, setOpen] = useState(false)
@@ -117,6 +118,12 @@ export function BoardSettings() {
 
       {open && (
         <div className={styles.menu} role="group" aria-label="Board options">
+          {links && (
+            <div className={styles.links}>
+              {links}
+              <div className={styles.rule} />
+            </div>
+          )}
           <label className={styles.option}>
             <input
               type="checkbox"

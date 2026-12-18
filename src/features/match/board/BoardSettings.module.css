@@ -116,3 +116,11 @@
 }
 .option:hover { background: rgba(255, 255, 255, 0.05); }
 .option input { accent-color: var(--accent); cursor: pointer; }
+
+/* A puzzle on an upright phone keeps its help links here, out of the way of play; elsewhere they sit in the header. */
+.links { display: none; }
+@media (max-width: 600px) {
+  .links { display: grid; gap: 2px; }
+  .links a { padding: 10px 8px; border-radius: 7px; color: var(--accent); font-size: 13px; text-decoration: none; }
+  .links a:hover { background: rgba(255, 255, 255, 0.04); }
+}

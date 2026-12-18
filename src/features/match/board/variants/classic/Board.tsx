@@ -241,6 +241,27 @@ export function Board({
     }
     return () => observer.disconnect()
   }, [view.playerPanelScale])
+  const supportLinks = !replay && interactive && bugReport && (
+    <>
+      <a
+        className={styles.reportBug}
+        href={bugReport.url}
+        onClick={bugReport.onOpen}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Report a bug (opens in a new tab)"
+      >
+        Report a bug ↗
+      </a>
+      <a
+        className={styles.reportBug}
+        {...discordLinkProps('bug-report')}
+        title="Community Discord (opens in a new tab)"
+      >
+        Discord ↗
+      </a>
+    </>
+  )
   const revealCard = (card: Element) => {
     if (!canvasRef.current?.reveal(card)) {
       card.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -589,27 +610,9 @@ export function Board({
       {/* Status cluster: the only chrome, floating in the free corner. */}
       <div className={styles.statusCluster}>
         {tableControls}
-        {!replay && interactive && bugReport && (
-          // One box only so an upright puzzle board can set the links apart from its controls.
-          <span className={styles.supportLinks}>
-            <a
-              className={styles.reportBug}
-              href={bugReport.url}
-              onClick={bugReport.onOpen}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Report a bug (opens in a new tab)"
-            >
-              Report a bug ↗
-            </a>
-            <a
-              className={styles.reportBug}
-              {...discordLinkProps('bug-report')}
-              title="Community Discord (opens in a new tab)"
-            >
-              Discord ↗
-            </a>
-          </span>
+        {supportLinks && (
+          // One box, which an upright puzzle board hides: there the links sit in the board options menu.
+          <span className={styles.supportLinks}>{supportLinks}</span>
         )}
         {!replay && context && onPlayAgain && !board.gameOver && (
           <button className={styles.leaveMatch} type="button" onClick={onPlayAgain}>
@@ -637,7 +640,7 @@ export function Board({
             Disconnected
           </div>
         )}
-        <BoardSettings />
+        <BoardSettings links={context ? supportLinks : undefined} />
         <button
           className={styles.leaveMatch}
           type="button"
@@ -869,6 +872,8 @@ export function Board({
           ref={canvasRef}
           query={context?.turns ? UPRIGHT_PHONE_QUERY : PHONE_BOARD_QUERY}
           columns={Math.max(selfCreatures.length, opponentCreatures.length)}
+          focus={call}
+          keepSize={(!view.hideStack && board.stack.length > 0) || combat.length > 0}
         >
           <section
             className={cx(styles.lane, styles.landLane, styles.opponentLands)}

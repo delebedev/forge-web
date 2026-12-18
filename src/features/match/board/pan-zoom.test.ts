@@ -4,6 +4,7 @@ import {
   PAN_SLOP_PX,
   clampTransform,
   fitTransform,
+  focusBox,
   paintedScale,
   reduceGesture,
   refit,
@@ -285,6 +286,17 @@ describe('resize and reveal', () => {
     const left = next.x + 100 * next.scale
     expect(left).toBeGreaterThanOrEqual(8 - 1e-6)
     expect(left + 380 * next.scale).toBeLessThanOrEqual(392 + 1e-6)
+  })
+
+  test('focus centres a box at natural size when it fits', () => {
+    const next = focusBox({ x: 300, y: 250, width: 200, height: 100 }, viewport, content)
+    expect(next).toEqual({ scale: 1, x: -200, y: -150 })
+  })
+
+  test('focus scales a box down to fit, but never below fit', () => {
+    const tall = focusBox({ x: 0, y: 0, width: 100, height: 400 }, viewport, content)
+    expect(tall.scale).toBeCloseTo(284 / 400)
+    expect(focusBox({ x: 0, y: 0, width: 800, height: 600 }, viewport, content)).toEqual(fit)
   })
 })
 
