@@ -999,7 +999,7 @@ export function Board({
         <div className={styles.decisionTray}>{promptDock}</div>
       )}
 
-      {!hoveredCard && !board.prompt && !view.hideStack && (
+      {interactive && !replay && !hoveredCard && !board.prompt && !view.hideStack && (
         <OpponentPlay
           card={opponentPlay}
           targets={opponentPlay ? stackTargets.get(opponentPlay.instanceId) : undefined}

@@ -3,7 +3,10 @@
 .spotlight {
   position: absolute;
   top: 46%;
-  left: 50%;
+  /* Centred over the lanes, between the side rails. */
+  left: calc(
+    var(--rail-left, 0px) + (100% - var(--rail-left, 0px) - var(--rail-right, 0px)) / 2
+  );
   z-index: 300;
   display: flex;
   flex-direction: column;
@@ -46,6 +49,13 @@
   overflow: hidden;
   background: var(--public-surface);
   box-shadow: 0 0 0 2px var(--public-text), 0 18px 40px #000a;
+}
+/* Phone layouts have no room for a large card over the lanes: the caption alone names the play,
+   and the stack rail shows its face. */
+@media (max-width: 600px), (max-height: 500px) {
+  .face {
+    display: none;
+  }
 }
 @keyframes op-in {
   from {

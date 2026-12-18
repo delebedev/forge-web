@@ -219,6 +219,26 @@ export const OpponentPlayGivesWay: Story = {
   parameters: { controls: { disable: true } },
 }
 
+export const OpponentPlayInReplay: Story = {
+  render: (args) => <BoardStory board={midgameBoard()} onLegalAction={args.onLegalAction} replay />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() =>
+      expect(canvas.getByRole('complementary', { name: 'Stack' })).toHaveTextContent('Opt'),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await expect(canvasElement.querySelector('[data-opponent-play]')).toBeNull()
+  },
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: {
+        story: "A replay lists the opponent's play in the stack rail only, never large mid-table.",
+      },
+    },
+  },
+}
+
 export const RefusedDrop: Story = {
   args: { board: { ...midgameBoard(), actionNotice: STALE_ACTION_NOTICE } },
   parameters: {
