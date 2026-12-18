@@ -648,15 +648,20 @@
   :global([data-board]) .tile { --card-w: var(--board-card-w, 88px); }
   :global([data-board]) .handCard.compact { --card-w: var(--board-hand-card-w, 92px); }
   :global([data-board]) .mini { --card-w: var(--card-face-width-mini); }
-  /* A small support tile has no room for the whole tag: it reads "Tap". */
-  :global([data-board]) .tile:has(.manaHintBadge) { container: hinted-tile / inline-size; }
+  /* Board tiles size their labels to their own width: a small support tile has no room for the whole "Tap for
+     mana" tag and reads "Tap"; a larger one gives its name two lines instead of cutting it short. */
+  :global([data-board]) .tile { container: tile / inline-size; }
 }
-@container hinted-tile (max-width: 63px) {
+@container tile (min-width: 56px) {
+  .tileName { display: -webkit-box; padding-top: 8px; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .tile:not(:has(.tilePt)) .tileName { padding-right: 6px; }
+}
+@container tile (max-width: 63px) {
   .manaHintBadge { padding: 1px 3px; font-size: 0; }
   .manaHintBadge::after { content: 'Tap'; font-size: 9px; }
 }
 /* A pile this small has no room below its count row: the tag drops to the foot. */
-@container hinted-tile (max-width: 52px) {
+@container tile (max-width: 52px) {
   .tile:has(.pileCount) .manaHintBadge { top: auto; bottom: 2px; padding: 0 3px; line-height: 1.1; }
   .tile:has(.pileCount) .manaHintBadge::after { font-size: 8px; }
 }
