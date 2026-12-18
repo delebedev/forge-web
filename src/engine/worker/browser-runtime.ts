@@ -1,6 +1,6 @@
 import type { BrowserFailureDiagnostic, BrowserFailureStage } from '@shared/observability/analytics'
 
-/** The device class a worker start reports, so telemetry can split phones and tablets from desktops. */
+/** The device class `engine-unsupported` reports, so telemetry can split phones and tablets from desktops. */
 export type EngineDeviceClass = 'desktop' | 'mobile'
 
 /**

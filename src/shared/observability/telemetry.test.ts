@@ -206,6 +206,7 @@ test('browser lifecycle joins attempt, match, account, format, and build identit
       }),
     },
   ])
+  expect(events[0]!.data).not.toHaveProperty('engine_runtime')
 })
 
 test('a successful login says whether it created the account', () => {

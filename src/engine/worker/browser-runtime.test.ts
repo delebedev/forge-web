@@ -268,9 +268,8 @@ describe('unsupported browsers', () => {
     const validate = WebAssembly.validate
     WebAssembly.validate = () => false
     // The real worker factory, as Draft, Sealed and deck checks use it.
-    const events: string[] = []
     const engine = new BrowserEngine(
-      (event) => events.push(event.event),
+      () => {},
       undefined,
       {},
       () => Promise.resolve(release()),
@@ -280,7 +279,6 @@ describe('unsupported browsers', () => {
         UPDATE_BROWSER,
       )
       expect(workers).toEqual([])
-      expect(events).not.toContain('runtime-selected')
     } finally {
       engine.dispose()
       WebAssembly.validate = validate

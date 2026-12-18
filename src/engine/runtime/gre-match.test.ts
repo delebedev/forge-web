@@ -15,6 +15,8 @@ it('restores authored local puzzle context for an honest restart', () => {
     objective: 'Win this turn.',
   }
   expect(parseGreMatchConfig(JSON.stringify(config))).toEqual(config)
+  // A tab from an earlier release stored the engine runtime too; it restores without it.
+  expect(parseGreMatchConfig(JSON.stringify({ ...config, engineRuntime: 'wasm' }))).toEqual(config)
 })
 
 it('restores local course decks and the course game', () => {

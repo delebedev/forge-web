@@ -143,6 +143,7 @@ Caused by: java.lang.ArithmeticException
     expect(reports[1]!.tags['auto_retry']).toBe(1)
     expect(reports[0]!.fingerprint).toContain('java.lang.ArithmeticException')
     expect(reports[0]!.tags['runtime_loader_version']).toBe('4.3')
+    expect(reports[0]!.tags).not.toHaveProperty('engine_runtime')
     expect(reports[0]!.tags).toMatchObject({
       replay_state: 'failed',
       replay_ack_seq: 7,
