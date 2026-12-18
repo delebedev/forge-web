@@ -993,7 +993,7 @@ export function Board({
         <div className={styles.decisionTray}>{promptDock}</div>
       )}
 
-      {interactive && <TurnBanner turnNumber={board.turnNumber} yours={yourTurn} />}
+      {interactive && !replay && <TurnBanner turnNumber={board.turnNumber} yours={yourTurn} />}
       <CardPreview card={hoveredCard} hideCardArt={view.hideCardArt} replay={replay} />
       {interactive && !board.gameOver && !board.prompt && (
         <div className={cx(styles.priorityStatus, thinking && styles.thinking)} role="status">
