@@ -320,6 +320,26 @@ test('support lanes compact into two rows after three piles', () => {
   expect(compact.match(/--support-card-max:/g)).toHaveLength(4)
 })
 
+test('support kinds get their own columns only in the room a short land row leaves', () => {
+  const { board, card, land } = createFixture(9200)
+  const mixed = (lands: number) =>
+    renderBoard(
+      board({
+        battlefield: [
+          ...['Forest', 'Island', 'Plains', 'Mountain'].slice(0, lands).map((name) => land(name)),
+          card('Liliana of the Veil', { type: 'Legendary Planeswalker — Liliana' }),
+          card('Ghostly Prison', { type: 'Enchantment' }),
+          card('Mind Stone', { type: 'Artifact' }),
+          card('Pithing Needle', { type: 'Artifact' }),
+        ],
+      }),
+    )
+  expect(mixed(3)).toContain('--support-kind-max')
+  // Four land piles leave the fixed share: a column per kind would shrink the cards, so one grid.
+  expect(mixed(4)).not.toContain('--support-kind-max')
+  expect(mixed(4)).toContain('--support-card-max:calc(28cqw / 2 - 8px)')
+})
+
 test('same board renders cross-controller attachments once and keeps equipment action identity', () => {
   const html = render(null)
   expect(html).toContain('data-attachment-host="101"')

@@ -106,27 +106,37 @@ function supportGroupStyle(count: number, availableCqw: number): CSSProperties |
 }
 
 /**
- * The other-permanents group may fill the room a short land row (three piles or fewer) leaves,
- * up to 44cqw and never less than its fixed 28cqw share. Compact, each kind wraps into its own
- * two-row columns, and the wider gap between kinds comes out of the room so the group never
- * outgrows it; a narrow lane flattens the kinds into one grid of `--support-columns`.
+ * Layout of the other-permanents group. It may fill the room a short land row (three piles or
+ * fewer) leaves, up to 44cqw and never less than its fixed 28cqw share. Compact, its piles form
+ * one two-row grid in kind order; only in that wider room, and when a column per kind costs at
+ * most one extra column, each kind gets its own columns, the gaps between kinds taken out of the
+ * room. Either way cards are no smaller than the old 28cqw flat grid gave.
  */
-function permanentGroupStyle(permanents: Pile[], lands: Pile[]): CSSProperties | undefined {
+function permanentGroupProps(
+  permanents: Pile[],
+  lands: Pile[],
+): { className: string; style?: CSSProperties } {
   if (permanents.length <= 3) {
-    return undefined
+    return { className: styles.permanentGroup }
   }
-  const room =
-    lands.length > 3
-      ? '28cqw'
-      : `max(28cqw, min(44cqw, 100cqw - ${lands.length} * (var(--board-support-card-w) + 14px) - 12px))`
+  const wide = lands.length <= 3
+  const room = wide
+    ? `max(28cqw, min(44cqw, 100cqw - ${lands.length} * (var(--board-support-card-w) + 14px) - 12px))`
+    : '28cqw'
   const kinds = supportKindsOf(permanents)
   const columns = kinds.reduce((sum, group) => sum + Math.ceil(group.piles.length / 2), 0)
   const flat = Math.ceil(permanents.length / 2)
+  const kindColumns = wide && columns <= flat + 1
   return {
-    '--support-columns': flat,
-    '--support-card-max': `calc((${room} - ${(kinds.length - 1) * 8}px) / ${columns} - 8px)`,
-    '--support-flat-max': `calc(${room} / ${flat} - 8px)`,
-  } as CSSProperties
+    className: cx(styles.permanentGroup, styles.supportCompact, kindColumns && styles.kindColumns),
+    style: {
+      '--support-columns': flat,
+      '--support-card-max': `calc(${room} / ${flat} - 8px)`,
+      ...(kindColumns && {
+        '--support-kind-max': `calc((${room} - ${(kinds.length - 1) * 8}px) / ${columns} - 8px)`,
+      }),
+    } as CSSProperties,
+  }
 }
 
 function selectedBattlefieldIds(prompt: PromptView | null | undefined): number[] {
@@ -867,11 +877,7 @@ export function Board({
             </div>
             <div
               role="group"
-              className={cx(
-                styles.permanentGroup,
-                opponentPermanents.length > 3 && styles.supportCompact,
-              )}
-              style={permanentGroupStyle(opponentPermanents, opponentLands)}
+              {...permanentGroupProps(opponentPermanents, opponentLands)}
               data-piles={opponentPermanents.length}
               aria-label="Opponent other permanents"
             >
@@ -948,11 +954,7 @@ export function Board({
             </div>
             <div
               role="group"
-              className={cx(
-                styles.permanentGroup,
-                selfPermanents.length > 3 && styles.supportCompact,
-              )}
-              style={permanentGroupStyle(selfPermanents, selfLands)}
+              {...permanentGroupProps(selfPermanents, selfLands)}
               data-piles={selfPermanents.length}
               aria-label="Your other permanents"
             >
