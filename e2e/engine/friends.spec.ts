@@ -65,9 +65,8 @@ async function closeReasons(page: Page) {
   return closes
 }
 
-for (const entry of ['control', 'deck-box']) {
-  const signedIn = entry === 'control'
-  test(`the ${entry} entry exposes private tables on Home and Play when ${signedIn ? 'signed in' : 'signed out'}`, async ({
+for (const signedIn of [true, false]) {
+  test(`Home and Play expose private tables when ${signedIn ? 'signed in' : 'signed out'}`, async ({
     page,
   }) => {
     if (signedIn) {
@@ -75,17 +74,13 @@ for (const entry of ['control', 'deck-box']) {
     }
     const invite = page.getByRole('link', { name: 'Invite a friend', exact: true })
     const setup = page.getByRole('heading', { name: 'Play with a friend' })
-    await page.goto(`/?entry=${entry}`)
-    if (entry === 'deck-box') {
-      await expect(button(page, 'Play this deck')).toBeVisible()
-    } else {
-      await expect(page.getByRole('link', { name: 'Play a game', exact: true })).toBeVisible()
-    }
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Play a game', exact: true })).toBeVisible()
     await invite.click()
     await expect(page).toHaveURL(/\/play\/friends$/)
     await expect(setup).toBeVisible()
 
-    await page.goto(`/play/game?entry=${entry}`)
+    await page.goto('/play/game')
     await page
       .getByRole('navigation', { name: 'Main navigation' })
       .getByRole('link', { name: 'Invite a friend', exact: true })

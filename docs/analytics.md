@@ -141,10 +141,9 @@ names themselves and the suggested cards are never sent. A recheck the dialog ru
 player accepts a suggestion or leaves names out is not reported as another
 rejection; the recovery itself is the `deck-import-unresolved` event. The
 `deck-paste` recovery counts accumulate until the dialog closes or is reset.
-The dialog and the home page deck box share one check
-(`src/shared/cards/decklist-check.ts`); its events carry `source`, where the list
-was pasted: `home` (the deck box on the home page), `setup` (the deck box or the
-import dialog on `/play/game`) or `decks` (the import dialog in Decks). `deck-paste`
+The dialog's check (`src/shared/cards/decklist-check.ts`) gives its events a
+`source`, where the list was pasted: `setup` (the import dialog on `/play/game`) or
+`decks` (the import dialog in Decks). `deck-paste`
 also carries `format`, the dialect the text was written in, from the closed set in
 `src/shared/cards/decklist-dialect.ts`: `forge`, `tagged`, `arena`, `x-count`,
 `mtgo` or `other`. A pasted link is refused before the engine sees it, with cause
@@ -166,7 +165,6 @@ also carries `format`, the dialect the text was written in, from the closed set 
 | `deck-paste`                                                                                              | `source`, `format`, `cardCount`, `inputLength`, `lineCount`, optional `suggestionsAccepted` and `namesLeftOut` counts from unresolved-name recovery                                                                                                                                                                                                                                        |
 | `deck-import-rejected`                                                                                    | `source`, `stage` (`parse`, `prepare`, `validate`, or `exception` when using an accepted deck threw), `errorCount`, `inputLength`, `lineCount`, `cause` (the most frequent cause; `exception` for that stage, `link` for a pasted link), one `cause_<category>` count per cause present, one `unresolved_<kind>` count per unresolved-name kind present, and `link_host` for a pasted link |
 | `deck-import-unresolved`                                                                                  | `source`, `action` (`suggestion`, `all_suggestions`, or `without`), `count` of names affected, and one `kind_<kind>` count per unresolved-name kind                                                                                                                                                                                                                                        |
-| `deck-box-ready-made`                                                                                     | `source` (`home` or `setup`): the deck box's "No deck?" link started a ready-made Constructed game                                                                                                                                                                                                                                                                                         |
 | `deck-search`                                                                                             | `queryLength`, bounded `outcome` (`network` when the card index cannot load), optional `resultCount`                                                                                                                                                                                                                                                                                       |
 | `deck-saved`                                                                                              | `deck_id`, `operation`, `format`, `cardCount`                                                                                                                                                                                                                                                                                                                                              |
 | `deck-deleted`                                                                                            | `deck_id`                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -175,7 +173,7 @@ also carries `format`, the dialect the text was written in, from the closed set 
 | `whats-new-closed`                                                                                        | `source` (`landing`, `header`, or `auto`), `latest_date` from that opening                                                                                                                                                                                                                                                                                                                 |
 | `discord-click`                                                                                           | `placement` (`post-game`, `whats-new`, or `bug-report`)                                                                                                                                                                                                                                                                                                                                    |
 | `play-without-account`                                                                                    | `source` (`login`)                                                                                                                                                                                                                                                                                                                                                                         |
-| `visit-start`                                                                                             | `new_device` (this load created the device id), `device_storage` (`persistent` or `memory` when localStorage is unavailable), `entry_path` (the landing route pattern, normalised like pageviews), `entry_variant` (`deck-box` or `control`, only for a device in the entry split; see Entry split); once per document load                                                                |
+                                                                                                  | `visit-start`                                                                                             | `new_device` (this load created the device id), `device_storage` (`persistent` or `memory` when localStorage is unavailable), `entry_path` (the landing route pattern, normalised like pageviews); once per document load                                                                |
 | `setup-deck-selected`                                                                                     | `source` (`starter`, `saved`, `imported`, or `replay-prefill`), `format` (`commander` or `constructed`); the player's deck on `/play/game`, not sent again for the same saved or starter pick; every import sends                                                                                                                                                                          |
 | `deck-import-opened`                                                                                      | `source` (`setup` or `decks`)                                                                                                                                                                                                                                                                                                                                                              |
 | `challenge-opened`, `challenge-restart`, `challenge-first-action`, `challenge-solved`, `challenge-failed` | Bounded `challengeId`; first action includes numeric `actionType`, terminal events include `result`                                                                                                                                                                                                                                                                                        |
@@ -389,25 +387,7 @@ investigation treats the analytics join by `report_id` as authoritative.
 
 ## Entry split
 
-`src/shared/entry-variant.ts` compares the first screen for new desktop visitors:
-`deck-box` or `control` (today's pages). A device is drawn once, when this page
-load created its device id with persistent storage, on a desktop browser
-(`desktopBrowser()`), on `forgeweb.app` in a production build, outside smoke
-traffic. The draw is stored in localStorage (`forgeweb:entry-variant`) and
-honoured on every later visit, so the device keeps its arm. Phones, tablets,
-returning devices, storage-less browsers, previews and local runs are not drawn
-and see `control`.
-
-The split runs at `DECK_BOX_SHARE_PERCENT = 50`. That constant is the one switch: `50` draws new eligible devices,
-`100` shows the deck box on every desktop device and `0` shows `control` to
-everyone; neither makes new draws. A stored draw is still reported on later
-`visit-start` events. `visit-start` carries `entry_variant` for a drawn device
-on every visit, and nothing for any other device.
-
-`?entry=deck-box` or `?entry=control` pins an arm on that device (localStorage
-`forgeweb:entry-variant:override`) on any host, whatever the draw or share;
-`?entry=default` clears the pin. An overridden device sends no `entry_variant`,
-so previews, tests and review never count in the comparison.
+From 2026-12-10, new desktop devices were split between the home page (`control`) and a deck box that played a pasted list directly (`deck-box`, sent as `entry_variant` on `visit-start`); neither arm differed significantly, and `control` was kept as the only entry.
 
 ## Event migration
 
@@ -420,7 +400,7 @@ zero count in the current release.
 | `deck-paste`                        | Keep                             | The deck check after a valid parse                                                      | Does pasted-deck import reach a usable deck?                                                                    |
 | `deck-import-rejected`              | New                              | The deck check when a link, parsing, its format rules, or validation refuse a paste     | Why does pasted-deck import fail?                                                                               |
 | `deck-import-unresolved`            | New                              | The deck check when the player accepts a suggestion or leaves unresolved names out      | Which unresolved names do players recover, and how?                                                             |
-| `deck-box-ready-made`               | New                              | The deck box's "No deck?" link                                                          | Do visitors without a deck list start a game from the box?                                                      |
+| `deck-box-ready-made`               | Remove                           | The deck box, removed with the entry split                                              | Do visitors without a deck list start a game from the box?                                                      |
 | `format-select`                     | Remove                           | Format remains on `game-start` and `deck-saved`                                         | Which formats produce saved decks and launched games?                                                           |
 | `game-start`                        | Keep                             | `GameAnalytics.gameStarted` after match creation                                        | Which player matches launch?                                                                                    |
 | `game-start-failed`                 | Remove                           | Browser failures use `browser-lifecycle` and diagnostic reports                         | Why does local startup fail?                                                                                    |
@@ -436,7 +416,7 @@ zero count in the current release.
 | `challenge-stack-opened`            | Remove                           | The duplicate challenge action seam was removed                                         | Which challenge attempts exercise the stack interaction?                                                        |
 | `spectator-start`                   | Remove                           | Public watch reads saved games                                                          | Historical live spectator launches                                                                              |
 | `spectator-complete`                | Remove                           | Public watch reads saved games                                                          | Historical live spectator outcomes                                                                              |
-| `visit-start`                       | New                              | `main.ts` once per document load                                                        | How many visits come from new devices, and where do they land? Which first screen did a new desktop device see? |
+                                                 | `visit-start`                       | New                              | `main.ts` once per document load                                                        | How many visits come from new devices, and where do they land? |
 | `setup-deck-selected`               | New                              | `GameSetup` on a deck pick, `GameSetupRoute` for a replay's prefilled deck              | Which deck sources do players start from?                                                                       |
 | `deck-import-opened`                | New                              | The import buttons in `GameSetup` and `DecksView`                                       | How often is deck import opened, and from where?                                                                |
 | `journey-attempt`, `journey-result` | Remove                           | Startup and readiness use `browser-lifecycle`                                           | Historical launch, reconnect and action-response timings                                                        |

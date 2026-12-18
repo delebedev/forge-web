@@ -1,6 +1,5 @@
 import type { BrowserFailureSnapshot } from './browser-failure-snapshot'
 import { deviceId, deviceIdOrigin } from '../device-id'
-import { reportedEntryVariant, type EntryVariant } from '../entry-variant'
 /**
  * Umami custom event tracking.
  * Self-hosted at a.forgeweb.app; script loaded in index.html.
@@ -25,7 +24,6 @@ export const EVENTS = {
   DECK_PASTE: 'deck-paste',
   DECK_IMPORT_REJECTED: 'deck-import-rejected',
   DECK_IMPORT_UNRESOLVED: 'deck-import-unresolved',
-  DECK_BOX_READY_MADE: 'deck-box-ready-made',
   DECK_SEARCH: 'deck-search',
   DECK_SAVED: 'deck-saved',
   DECK_DELETED: 'deck-deleted',
@@ -713,18 +711,15 @@ export function trackDiscordClick(placement: DiscordPlacement): void {
 
 /**
  * A document loaded: once per page load, not per in-app navigation. `entry_path` is the route
- * pattern the analytics filter reports for the landing path; `entry_variant` is the stored first
- * screen draw of an assigned, non-overridden device.
+ * pattern the analytics filter reports for the landing path.
  */
-export function trackVisitStart(variant: () => EntryVariant | null = reportedEntryVariant): void {
+export function trackVisitStart(): void {
   try {
     const origin = deviceIdOrigin()
-    const entryVariant = variant()
     track(EVENTS.VISIT_START, {
       new_device: origin.created,
       device_storage: origin.storage,
       entry_path: window.forgeWebAnalyticsPath?.(window.location.pathname) ?? '/not-found',
-      ...(entryVariant ? { entry_variant: entryVariant } : {}),
     })
   } catch {
     // Analytics is optional.

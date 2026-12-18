@@ -31,13 +31,6 @@ import { useAuthSnapshot } from '@shared/auth/hooks'
 
 const Friends = lazy(() => import('@features/friends/Friends'))
 
-const EntryDirections = import.meta.env.DEV
-  ? lazy(() =>
-      import('@features/dev/EntryDirections').then((module) => ({
-        default: module.EntryDirections,
-      })),
-    )
-  : null
 const DevLoader = import.meta.env.DEV
   ? lazy(() => import('@features/dev/DevLoader').then((module) => ({ default: module.DevLoader })))
   : null
@@ -98,13 +91,6 @@ function ShellRoute() {
           puzzleId={router.params['puzzleId']}
           deckQuery={router.query.get('deck') ?? undefined}
         />
-      </Suspense>
-    )
-  }
-  if (router.route === 'dev-entry' && EntryDirections) {
-    return (
-      <Suspense fallback={null}>
-        <EntryDirections login={<LoginPage preview />} />
       </Suspense>
     )
   }

@@ -33,7 +33,6 @@ test('challenge and utility routes are noindex', () => {
     'friend',
     'friends',
     'dev',
-    'dev-entry',
     'limited',
     'puzzle',
     'replay',

@@ -1,6 +1,6 @@
 /**
  * Owns a pasted decklist's check and its recovery until the caller commits the checked
- * deck. The import dialog and the deck box are views over one of these.
+ * deck. The import dialog is the view over one of these.
  */
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
@@ -50,7 +50,7 @@ export interface DecklistCheckState {
 }
 
 /** The format a deck is committed for: its size and commander rules. */
-export type DecklistFormat = 'Commander' | 'Timeless'
+type DecklistFormat = 'Commander' | 'Timeless'
 
 export const PASTED_LINK_MESSAGE =
   'That’s a link, not a deck list. Open the deck on that site, export it as text, and paste the text here.'

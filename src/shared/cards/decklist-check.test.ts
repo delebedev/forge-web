@@ -76,7 +76,7 @@ describe('decklist check', () => {
   it('fixes a misspelled name in place and reports the paste once, with its source and dialect', async () => {
     indexCards()
     const events = captureEvents()
-    const check = new DecklistCheck('home', engine())
+    const check = new DecklistCheck('setup', engine())
     check.setText('4 Lightnig Bolt (M10) 146\n56 Mountain')
 
     expect(await check.check()).toBeNull()
@@ -104,14 +104,14 @@ describe('decklist check', () => {
       'deck-paste',
     ])
     expect(events[0]?.data).toMatchObject({
-      source: 'home',
+      source: 'setup',
       stage: 'parse',
       cause: 'card_not_found',
       unresolved_close_match: 1,
     })
-    expect(events[1]?.data).toMatchObject({ source: 'home', action: 'suggestion', count: 1 })
+    expect(events[1]?.data).toMatchObject({ source: 'setup', action: 'suggestion', count: 1 })
     expect(events[2]?.data).toMatchObject({
-      source: 'home',
+      source: 'setup',
       format: 'arena',
       cardCount: 60,
       suggestionsAccepted: 1,
@@ -212,7 +212,7 @@ describe('decklist check', () => {
 
   it('drops a check the player edited past', async () => {
     indexCards()
-    const check = new DecklistCheck('home', engine())
+    const check = new DecklistCheck('setup', engine())
     check.setText('60 Mountain')
     const pending = check.check()
     check.setText('59 Mountain')
@@ -223,7 +223,7 @@ describe('decklist check', () => {
 
   it('drops the checked deck when the text changes', async () => {
     indexCards()
-    const check = new DecklistCheck('home', engine())
+    const check = new DecklistCheck('setup', engine())
     check.setText('20 Mountain')
     expect(await check.check()).not.toBeNull()
     expect(check.getState().deck).not.toBeNull()

@@ -38,7 +38,7 @@ describe('production analytics filter', () => {
   it('excludes local previews and development routes', () => {
     expect(filter('127.0.0.1')({ url: '/' })).toBe(false)
     expect(filter('preview.example')({ url: '/' })).toBe(false)
-    expect(filter()({ url: '/dev/entry' })).toBe(false)
+    expect(filter()({ url: '/dev/game' })).toBe(false)
   })
 
   it('removes deck names, URL secrets, and private referrer paths', () => {

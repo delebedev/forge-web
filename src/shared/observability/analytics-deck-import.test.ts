@@ -124,12 +124,12 @@ describe('deck import rejection analytics', () => {
   it('reports how unresolved names were recovered without naming them', () => {
     const events = capture()
     trackDeckImportUnresolved({
-      source: 'home',
+      source: 'setup',
       action: 'without',
       kinds: { other: 1, non_ascii: 1 },
     })
     trackDeckPaste({
-      source: 'home',
+      source: 'setup',
       format: 'arena',
       cardCount: 59,
       suggestionsAccepted: 0,
@@ -138,14 +138,14 @@ describe('deck import rejection analytics', () => {
 
     expect(events.map(({ name }) => name)).toEqual(['deck-import-unresolved', 'deck-paste'])
     expect(events[0]?.data).toMatchObject({
-      source: 'home',
+      source: 'setup',
       action: 'without',
       count: 2,
       kind_other: 1,
       kind_non_ascii: 1,
     })
     expect(events[1]?.data).toMatchObject({
-      source: 'home',
+      source: 'setup',
       format: 'arena',
       cardCount: 59,
       namesLeftOut: 2,

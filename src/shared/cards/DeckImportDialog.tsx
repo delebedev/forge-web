@@ -30,7 +30,7 @@ export function DeckImportDialog({
   format?: 'Commander' | 'Timeless'
   destination: 'editor' | 'play'
   /** Where the dialog was opened, for the import events. */
-  source: Exclude<DeckListSource, 'home'>
+  source: DeckListSource
   onClose: () => void
   onImport: (data: ImportedDeck) => void | Promise<void>
 }) {

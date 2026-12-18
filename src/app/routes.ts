@@ -34,7 +34,6 @@ export const ROUTES: Route[] = [
         { pattern: '/challenges', component: 'challenges' },
         { pattern: '/dev/puzzle/:puzzleId', component: 'dev' },
         { pattern: '/dev/game', component: 'dev' },
-        { pattern: '/dev/entry', component: 'dev-entry' },
       ]
     : []),
 ]

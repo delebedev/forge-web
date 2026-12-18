@@ -39,8 +39,6 @@ import {
 } from '@engine/worker/browser-support'
 import { warmEngine } from './warm-engine'
 import { trackSetupDeckSelected } from '@shared/observability/analytics'
-import { entryVariant } from '@shared/entry-variant'
-import { SetupDeckBox } from './DeckBox'
 
 function isPlayableRecentDeck(deck: RecentUserDeck): boolean {
   return !deckSizeProblem(deck) && !/\b(test|sample|demo|debug)\b/i.test(deck.name)
@@ -58,11 +56,6 @@ export function GameSetupRoute() {
     sessionStorage.removeItem('forge:gre:unavailable')
   }, [])
   const [replay] = useState(() => replaySetup(location.search))
-  // Decided from storage before the Commander fallback below fills an empty pick.
-  const [showDeckBox] = useState(
-    () =>
-      !replay && entryVariant() === 'deck-box' && loadStoredDeck(STORAGE_KEY_GAME_PLAYER) == null,
-  )
   const [playerDeck, setPlayerDeck] = useState<DeckDetail | null>(() => {
     if (replay) {
       return replay.playerDeck
@@ -238,7 +231,6 @@ export function GameSetupRoute() {
           Your previous game is no longer available. Start a new local game below.
         </p>
       )}
-      {showDeckBox && <SetupDeckBox />}
       <GameSetup
         initialGameType={replay?.gameType ?? 'commander'}
         initialAiMode={replay ? 'pick' : 'random'}

@@ -1,6 +1,5 @@
 /**
- * Pasted-decklist events: a clean paste, a refusal, how unresolved names were recovered,
- * and the deck box's ready-made game.
+ * Pasted-decklist events: a clean paste, a refusal, and how unresolved names were recovered.
  */
 
 import {
@@ -11,8 +10,8 @@ import { UNRESOLVED_NAME_KINDS, type UnresolvedNameKind } from '@shared/cards/un
 import type { DeckLinkHost, DecklistDialect } from '@shared/cards/decklist-dialect'
 import { EVENTS, track, type AnalyticsProps } from './analytics'
 
-/** Where a decklist was pasted: the home page deck box, `/play/game`, or Decks. */
-export type DeckListSource = 'home' | 'setup' | 'decks'
+/** Where a decklist was pasted: `/play/game` or Decks. */
+export type DeckListSource = 'setup' | 'decks'
 
 /**
  * A pasted decklist checked clean and is being used. `format` is the bounded dialect the
@@ -134,9 +133,4 @@ export function trackDeckImportUnresolved(props: {
     }
   }
   track(EVENTS.DECK_IMPORT_UNRESOLVED, data)
-}
-
-/** The deck box's "No deck?" link started a ready-made game, from home or `/play/game`. */
-export function trackDeckBoxReadyMade(source: 'home' | 'setup'): void {
-  track(EVENTS.DECK_BOX_READY_MADE, { source })
 }
