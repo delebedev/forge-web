@@ -38,15 +38,6 @@ export function saveStoredDeck(key: string, deck: DeckDetail): void {
   localStorage.setItem(key, JSON.stringify(DeckDetailSchema.parse(deck)))
 }
 
-export function migrateStoredDeckKey(oldKey: string, newKey: string): void {
-  const current = localStorage.getItem(newKey)
-  const legacy = localStorage.getItem(oldKey)
-  if (!current && legacy) {
-    localStorage.setItem(newKey, legacy)
-    localStorage.removeItem(oldKey)
-  }
-}
-
 export function gameSetupToGreStartConfig(
   config: GreLaunchGameStartConfig,
   playerDeck: DeckDetail | null,

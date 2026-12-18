@@ -400,9 +400,9 @@ class ReleaseNotesTest(unittest.TestCase):
         with patch.object(notes, 'api', return_value={'object': {'sha': 'b' * 40}}), self.assertRaises(ValueError):
             notes.ensure_tag('deploy-9', sha)
 
-    def test_draft_accepts_the_published_wasm_share_and_rejects_unknown_fields(self):
+    def test_draft_rejects_unknown_deployment_fields(self):
         deployment = {'frontend': 'a'*40, 'backend': 'a'*40, 'run_id': 60, 'kind': 'full',
-                      'deployed_at': '2026-12-07T15:04:00Z', 'wasm_share': 30}
+                      'deployed_at': '2026-12-07T15:04:00Z'}
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'deployment.json'
             for fields, accepted in ((deployment, True), ({**deployment, 'extra': 1}, False)):

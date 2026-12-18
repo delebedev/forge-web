@@ -11,7 +11,6 @@ import { useEffect, useRef, useState } from 'react'
 import { apiFetch } from '@shared/api/client'
 import {
   loadStoredDeck,
-  migrateStoredDeckKey,
   saveStoredDeck,
   STORAGE_KEY_GAME_OPPONENT,
   STORAGE_KEY_GAME_PLAYER,
@@ -42,9 +41,6 @@ import { warmEngine } from './warm-engine'
 import { trackSetupDeckSelected } from '@shared/observability/analytics'
 import { entryVariant } from '@shared/entry-variant'
 import { SetupDeckBox } from './DeckBox'
-
-migrateStoredDeckKey('forge:constructed:playerDeck', STORAGE_KEY_GAME_PLAYER)
-migrateStoredDeckKey('forge:constructed:aiDeck', STORAGE_KEY_GAME_OPPONENT)
 
 function isPlayableRecentDeck(deck: RecentUserDeck): boolean {
   return !deckSizeProblem(deck) && !/\b(test|sample|demo|debug)\b/i.test(deck.name)

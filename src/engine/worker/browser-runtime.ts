@@ -7,12 +7,6 @@ import type {
 /** How the browser runs the engine: compiled ahead of time to WasmGC. */
 export type EngineRuntime = EngineRuntimeName
 
-/**
- * Keys earlier releases kept: a runtime override, which could hold `cheerpj`, and the Wasm
- * rollout bucket. Nothing reads them now; `clearRetiredRuntimeChoice` removes them.
- */
-export const RETIRED_RUNTIME_KEYS = ['forgeweb:engine-runtime', 'forgeweb:engine-rollout-bucket']
-
 /** The device class a worker start reports, so telemetry can split phones and tablets from desktops. */
 export type EngineDeviceClass = 'desktop' | 'mobile'
 
@@ -168,34 +162,6 @@ export function engineDeviceClass(
   desktop: () => boolean = () => desktopBrowser(),
 ): EngineDeviceClass {
   return desktop() ? 'desktop' : 'mobile'
-}
-
-type RetiredStores = Pick<Storage, 'removeItem'> | undefined
-
-/**
- * Removes the runtime choice earlier releases stored, so a tab or device that kept `cheerpj`
- * (an override, or a session that fell back) is not left holding a value that no longer applies.
- */
-export function clearRetiredRuntimeChoice(
-  stores: () => RetiredStores[] = () => [readStore('sessionStorage'), readStore('localStorage')],
-): void {
-  for (const store of stores()) {
-    for (const key of RETIRED_RUNTIME_KEYS) {
-      try {
-        store?.removeItem(key)
-      } catch {
-        /* Storage may be blocked; there is nothing to clear then. */
-      }
-    }
-  }
-}
-
-function readStore(name: 'sessionStorage' | 'localStorage'): Storage | undefined {
-  try {
-    return globalThis[name]
-  } catch {
-    return undefined
-  }
 }
 
 /** The runtime for a new worker: Wasm, with the release's entry, or null when it has none. */

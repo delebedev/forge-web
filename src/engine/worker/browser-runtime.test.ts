@@ -10,10 +10,8 @@ import {
   type InitializeFailure,
 } from '../testing/runtime-worker'
 import {
-  clearRetiredRuntimeChoice,
   desktopBrowser,
   ENGINE_RUNTIME,
-  RETIRED_RUNTIME_KEYS,
   selectEngineRuntime,
   startStage,
   wasmEngineSupported,
@@ -51,15 +49,6 @@ function harness(
   const errors = () =>
     events.filter((event) => event.event === 'error').map((event) => event.data as Error)
   return { engine, workers, events, errors }
-}
-
-function storage(values: Record<string, string> = {}) {
-  return {
-    values,
-    removeItem: (key: string) => {
-      delete values[key]
-    },
-  }
 }
 
 describe('engine runtime selection', () => {
@@ -141,23 +130,6 @@ describe('engine runtime selection', () => {
       }),
     ).toBe(false)
     expect(wasmEngineSupported({} as Pick<typeof WebAssembly, 'validate'>)).toBe(false)
-  })
-
-  it('clears a stored CheerpJ choice and the old rollout bucket from both stores', () => {
-    const session = storage({ 'forgeweb:engine-runtime': 'cheerpj', other: 'kept' })
-    const local = storage({
-      'forgeweb:engine-runtime': 'cheerpj',
-      'forgeweb:engine-rollout-bucket': '42',
-    })
-    const blocked = {
-      removeItem: () => {
-        throw new Error('denied')
-      },
-    }
-    clearRetiredRuntimeChoice(() => [session, undefined, blocked, local])
-    expect(session.values).toEqual({ other: 'kept' })
-    expect(local.values).toEqual({})
-    expect(RETIRED_RUNTIME_KEYS).toContain('forgeweb:engine-runtime')
   })
 })
 

@@ -3,7 +3,6 @@ import '@shared/cards/mana.css'
 import '@shell/public-theme.css'
 import { initReporting, reportBootstrapFailure } from '@shared/observability/reporting'
 import { initSessionReplay } from '@shared/observability/session-replay'
-import { clearRetiredRuntimeChoice } from '@engine/worker/browser-runtime'
 import { liveMatchMarkers, pageArrival } from '@engine/runtime/browser-match-marker'
 import { guardTranslatedDom } from '@shared/react/translated-dom-guard'
 import { trackVisitStart } from '@shared/observability/analytics'
@@ -12,8 +11,6 @@ import type { mountApp as MountApp } from './mount'
 initReporting()
 initSessionReplay()
 guardTranslatedDom()
-// Earlier releases could store a CheerpJ choice; it no longer applies.
-clearRetiredRuntimeChoice()
 // The deferred tracker has run by now; the send does not wait on the page.
 trackVisitStart()
 reportLostMatchesAfterLoad()
