@@ -25,14 +25,15 @@ const FILL_MAX_CARD_W = 132
 /**
  * Sizes the canvas's cards to the room: the largest creature width at which the whole battlefield fits,
  * within the bounds. Canvas height and width are each a card width times a constant plus fixed gaps, so
- * scaling the width by the room it misses converges in a few synchronous layouts.
+ * scaling the largest width by the room it misses converges in a few synchronous layouts.
  */
 function fillCards(canvas: HTMLElement, room: Size): void {
   if (room.width <= 0 || room.height <= 0) {
     return
   }
   canvas.style.setProperty('--canvas-fill-w', `${room.width}px`)
-  let width = Number.parseFloat(canvas.style.getPropertyValue('--canvas-card-w')) || FILL_MAX_CARD_W
+  // From the largest size down, so cards grow back when the board empties or the room returns.
+  let width = FILL_MAX_CARD_W
   for (let pass = 0; pass < 8; pass++) {
     canvas.style.setProperty('--canvas-card-w', `${width}px`)
     const missing = Math.min(room.width / canvas.offsetWidth, room.height / canvas.offsetHeight)
@@ -188,11 +189,14 @@ export function BattlefieldCanvas({
       return
     }
     const show = () => surfaceRef.current?.focus(focusLanes(canvas))
-    const frame = requestAnimationFrame(show)
+    let frame = requestAnimationFrame(show)
     if (typeof ResizeObserver === 'undefined') {
       return () => cancelAnimationFrame(frame)
     }
-    const observer = new ResizeObserver(() => requestAnimationFrame(show))
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(show)
+    })
     observer.observe(viewport)
     return () => {
       cancelAnimationFrame(frame)

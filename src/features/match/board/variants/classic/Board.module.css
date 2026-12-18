@@ -287,7 +287,7 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 
 /* Portrait phones stack the table: chrome and the opponent on top, the battlefield,
    the phase strip and the hand, then the player plate beside the pass controls.
-   Challenge boards keep their own phone layout below. Sizes keep the Board options
+   Puzzle boards share this layout and override only their header and hand below. Sizes keep the Board options
    scale factors, and the bottom reserve grows with every row the self plate shows. */
 @media (max-width: 600px) {
   .arenaBoard, .arenaBoard:has(.supportCompact) {
@@ -312,12 +312,12 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard:has(.selfBox > .playerCounters ~ .playerCounters) { --phone-plate-progress-h: 24px; }
   .arenaBoard:has(.selfBox > .dungeonProgress) { --phone-plate-dungeon-h: 40px; }
   .arenaBoard { --rail-left: 0px; --rail-right: 0px; }
-  /* A compact group may fill its 49% half of a phone lane: lands rescale the inline cap from
-     their 32cqw desktop share, other permanents split it by their column count in one grid in
-     kind order; both drop the 8px margin. */
   /* Beside a support group, three land piles at full support size overflow their half, and a tapped one then
      leans over the group: they shrink to fit it, with room for the lean. */
   .arenaBoard .landGroup:not(.supportCompact):has(> :nth-child(3)):has(+ .permanentGroup > *) { --board-card-w: min(var(--board-support-card-w), calc((49cqw - 20px) / 3 - 4px)); }
+  /* A compact group may fill its 49% half of a phone lane: lands rescale the inline cap from
+     their 32cqw desktop share, other permanents split it by their column count in one grid in
+     kind order; both drop the 8px margin. */
   .arenaBoard .landGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc((var(--support-card-max) + 8px) * 49 / 32 - 6px)); }
   .arenaBoard .permanentGroup.supportCompact { --board-card-w: min(var(--board-support-card-w), calc(49cqw / var(--support-columns) - 6px)); display: grid; gap: 6px; }
   .arenaBoard .kindColumns .kindGroup { display: contents; }
@@ -357,10 +357,11 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   }
   .arenaBoard .decisionColumn:not(:has(li, [role='group'], form, button, [data-prompt])) { display: none; }
   .arenaBoard[data-decision-surface='dock'] :global([aria-label='Turn phases']) { display: none; }
-  /* While a decision is docked the plates drop their zone counts, which the sheet's question rarely needs, so the
-     lanes it is answered on keep their room. */
-  .arenaBoard[data-decision-surface='dock'] .zones { display: none; }
-  .arenaBoard[data-decision-surface='dock'] { --phone-plate-zones-h: 0px; }
+  /* While a decision is docked the plates' zone buttons stay but tighten, so the lanes it is answered on keep
+     their room. */
+  .arenaBoard[data-decision-surface='dock'] { --phone-plate-zones-h: 18px; }
+  .arenaBoard[data-decision-surface='dock'] .zones { gap: 10px; }
+  .arenaBoard[data-decision-surface='dock'] .zone { min-height: 18px; padding: 0; font-size: 12px; }
   /* The phone plate is one row tall: the medallion shrinks to it. */
   .arenaBoard .playerIdentity { min-height: 48px; column-gap: 10px; }
   .arenaBoard .lifeReading { width: 48px; height: 48px; }
@@ -377,9 +378,9 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .phaseDivider[data-call]::after { content: none; }
   .decisionTray { inset: 56px 0 0; place-items: end stretch; }
   .decisionTray:has([data-aside]) { place-items: start stretch; }
-  /* A puzzle heads the board with its way out and its objective. The help links sit beside the objective, the
-     match status beside the opponent, and the turn line, which a one- or two-turn puzzle hardly needs, gives its
-     room to the battlefield. */
+  /* A puzzle heads the board with its way out and its objective. The help links move into the Board options
+     menu, the match status sits beside the opponent, and the turn line, which a one- or two-turn puzzle hardly
+     needs, gives its room to the battlefield. */
   .arenaBoard[data-challenge='true'] {
     --phone-top-h: 100px; --phone-status-h: 86px;
     /* A puzzle's hand is a card or three: a smaller one gives its room to the battlefield. */

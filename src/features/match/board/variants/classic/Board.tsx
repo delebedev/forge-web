@@ -203,6 +203,8 @@ export function Board({
   bugReport,
 }: BoardProps) {
   const { onHover, handlers: holdToInspect } = useHoldToInspect(onHoverCard)
+  // A puzzle board, with its turn limit: it has its own phone header, and its help links sit in the options menu.
+  const puzzle = Boolean(context?.turns)
   const [gameLogOpen, setGameLogOpen] = useState(false)
   const showPrompt = Boolean((inputEnabled || replay) && board.prompt)
   const surface = showPrompt && board.prompt ? promptSurface(board.prompt) : undefined
@@ -542,7 +544,7 @@ export function Board({
       aria-label="Battlefield"
       data-board="true"
       data-card-art={view.hideCardArt ? 'off' : 'on'}
-      data-challenge={context?.turns ? 'true' : undefined}
+      data-challenge={puzzle ? 'true' : undefined}
       data-turn={board.turnNumber}
       data-priority={board.prioritySeatId}
       data-stack={board.stackCount}
@@ -640,7 +642,7 @@ export function Board({
             Disconnected
           </div>
         )}
-        <BoardSettings links={context ? supportLinks : undefined} />
+        <BoardSettings links={puzzle ? supportLinks : undefined} />
         <button
           className={styles.leaveMatch}
           type="button"
@@ -870,7 +872,7 @@ export function Board({
       >
         <BattlefieldCanvas
           ref={canvasRef}
-          query={context?.turns ? UPRIGHT_PHONE_QUERY : PHONE_BOARD_QUERY}
+          query={puzzle ? UPRIGHT_PHONE_QUERY : PHONE_BOARD_QUERY}
           columns={Math.max(selfCreatures.length, opponentCreatures.length)}
           focus={call}
           keepSize={(!view.hideStack && board.stack.length > 0) || combat.length > 0}

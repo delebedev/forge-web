@@ -226,8 +226,8 @@ strong > .choiceIdentity, span > .choiceIdentity { margin: 0 0 0 8px; font-weigh
   .promptPanel[data-surface='dock'] .choiceArt { display: none; }
   .promptPanel[data-surface='dock'] .target:has(.choiceArt) { min-height: 44px; }
   .promptPanel[data-surface='dock'] .targetProgress { margin-bottom: 6px; }
-  /* One target group's count repeats the instruction above it; the list keeps the room. */
-  .promptPanel[data-surface='dock'] .targetProgress:has(> :only-child) { display: none; }
+  /* A lone target's count repeats the instruction above it; the list keeps the room. A range keeps its count. */
+  .promptPanel[data-surface='dock'] .targetProgress[data-single-target] { display: none; }
   /* However much the head and the stack take, the list shows its first row whole and the edge of the next. */
   .promptPanel[data-surface='dock'] .promptBody:has(:is(.targetList, .modalChoiceGroup) > :nth-child(2)) { min-height: 72px; }
   .promptPanel[data-surface='dock'] .promptFooter { padding-top: 8px; }

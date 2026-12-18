@@ -18,7 +18,12 @@ export function TargetPrompt({
     <>
       <div className={styles.promptBody}>
         {view.targetGroups && (
-          <div className={styles.targetProgress}>
+          <div
+            className={styles.targetProgress}
+            data-single-target={
+              (view.targetGroups.length === 1 && view.targetGroups[0]!.max === 1) || undefined
+            }
+          >
             {view.targetGroups.map((group) => (
               <span key={group.index}>
                 {view.targetGroups!.length > 1 ? `Selection ${group.index} · ` : ''}

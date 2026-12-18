@@ -172,6 +172,18 @@ export const Midgame: Story = {
     await new Promise((resolve) => setTimeout(resolve, 800))
     await fireEvent.mouseOver(card)
     await expect(beastInspection()).not.toBeInTheDocument()
+    // A mouse moving again, or a key, ends touch mode and hovering inspects again.
+    await fireEvent.pointerMove(card, { pointerType: 'mouse', clientX: 60, clientY: 60 })
+    await fireEvent.mouseOver(card)
+    await waitFor(() => expect(beastInspection()).toBeVisible())
+    await fireEvent.mouseOut(card)
+    await waitFor(() => expect(beastInspection()).not.toBeInTheDocument())
+    await fireEvent.pointerDown(card, finger)
+    await fireEvent.pointerUp(card, finger)
+    await fireEvent.keyDown(card, { key: 'Shift' })
+    await fireEvent.mouseOver(card)
+    await waitFor(() => expect(beastInspection()).toBeVisible())
+    await fireEvent.mouseOut(card)
   },
   args: { board: midgameBoard() },
   parameters: {

@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test'
 import { BoardStory } from './BoardStory'
 import {
@@ -25,31 +27,11 @@ import {
   paymentBoard,
 } from './prompt-kinds-fixture'
 
-const promptKindBoards = {
-  blockers: blockersBoard,
-  'damage assignment': damageAssignmentBoard,
-  'pay costs': paymentBoard,
-  'card name': cardNameBoard,
-  distribution: distributionBoard,
-  order: orderBoard,
-}
-
 /** An upright phone with the browser's own bars showing. */
 const phonePortrait = { viewport: { width: 390, height: 664 } }
 
 type DecisionStoryArgs = {
-  case:
-    | keyof typeof promptKindBoards
-    | 'targeting'
-    | 'casting'
-    | 'selection'
-    | 'scry'
-    | 'replacement'
-    | 'pay for X'
-    | 'combat'
-    | 'opening hand'
-    | 'player target'
-    | 'mulligan bottom'
+  case: keyof typeof caseBoards
   castingVariant: CastingVariant
   numericInputVariant: NumericInputVariant
   selectionVariant: SelectionVariant
@@ -131,6 +113,62 @@ const orderControls = {
   submit: fn(async () => true).mockName('submitOrder'),
 }
 
+type Globals = Record<string, unknown>
+
+/** Each story case's board; the variant cases read their toolbar global first, then their arg. */
+const caseBoards = {
+  targeting: () => targetingBoard(),
+  casting: (args: DecisionStoryArgs, globals: Globals) =>
+    castingBoard((globals['castingVariant'] as CastingVariant | undefined) ?? args.castingVariant),
+  selection: (args: DecisionStoryArgs, globals: Globals) =>
+    selectionBoard(
+      (globals['selectionVariant'] as SelectionVariant | undefined) ?? args.selectionVariant,
+    ),
+  scry: () => scryBoard(),
+  replacement: () => replacementBoard(),
+  'pay for X': (args: DecisionStoryArgs, globals: Globals) =>
+    numericInputBoard(
+      (globals['numericInputVariant'] as NumericInputVariant | undefined) ??
+        args.numericInputVariant,
+    ),
+  combat: () => combatBoard(),
+  'opening hand': () => openingHandBoard(),
+  'player target': () => playerTargetBoard(),
+  'mulligan bottom': () => mulliganBottomBoard(),
+  blockers: () => blockersBoard(),
+  'damage assignment': () => damageAssignmentBoard(),
+  'pay costs': () => paymentBoard(),
+  'card name': () => cardNameBoard(),
+  distribution: () => distributionBoard(),
+  order: () => orderBoard(),
+}
+
+/** The fixture controls for each prompt kind the stories open. */
+const promptControls: {
+  [Binding in PromptBinding as Binding['kind']]?: NonNullable<Binding['controls']>
+} = {
+  mulligan: openingHandControls,
+  attackers: attackerControls,
+  numericInput: numericControls,
+  castingOptions: castingControls,
+  selectN: selectionControls,
+  targets: targetControls,
+  group: groupControls,
+  blockers: blockerControls,
+  assignDamage: damageControls,
+  payCosts: paymentControls,
+  cardNameInput: cardNameControls,
+  distribution: distributionControls,
+  order: orderControls,
+}
+
+function promptBinding(prompt: BoardSnapshot['prompt']): PromptBinding | null {
+  const controls = prompt ? promptControls[prompt.kind as PromptBinding['kind']] : undefined
+  return prompt && controls
+    ? ({ kind: prompt.kind, view: prompt, controls } as PromptBinding)
+    : null
+}
+
 /** Every button of the prompt tray is inside the viewport, at whatever size the story renders. */
 async function expectTrayOnScreen(canvasElement: HTMLElement, kind: string) {
   const prompt = canvasElement.querySelector<HTMLElement>(`[data-prompt="${kind}"]`)!
@@ -179,101 +217,12 @@ const meta = {
     onLegalAction: { table: { disable: true } },
   },
   render: (args, { globals }) => {
-    const board =
-      args.case in promptKindBoards
-        ? promptKindBoards[args.case as keyof typeof promptKindBoards]()
-        : args.case === 'targeting'
-          ? targetingBoard()
-          : args.case === 'casting'
-            ? castingBoard(
-                (globals['castingVariant'] as CastingVariant | undefined) ?? args.castingVariant,
-              )
-            : args.case === 'selection'
-              ? selectionBoard(
-                  (globals['selectionVariant'] as SelectionVariant | undefined) ??
-                    args.selectionVariant,
-                )
-              : args.case === 'replacement'
-                ? replacementBoard()
-                : args.case === 'pay for X'
-                  ? numericInputBoard(
-                      (globals['numericInputVariant'] as NumericInputVariant | undefined) ??
-                        args.numericInputVariant,
-                    )
-                  : args.case === 'combat'
-                    ? combatBoard()
-                    : args.case === 'scry'
-                      ? scryBoard()
-                      : args.case === 'player target'
-                        ? playerTargetBoard()
-                        : args.case === 'mulligan bottom'
-                          ? mulliganBottomBoard()
-                          : openingHandBoard()
+    const board = caseBoards[args.case](args, globals)
     return (
       <BoardStory
         board={board}
         onLegalAction={args.onLegalAction}
-        promptBinding={
-          board.prompt?.kind === 'mulligan'
-            ? {
-                kind: 'mulligan',
-                view: board.prompt,
-                controls: openingHandControls,
-              }
-            : board.prompt?.kind === 'attackers'
-              ? {
-                  kind: 'attackers',
-                  view: board.prompt,
-                  controls: attackerControls,
-                }
-              : board.prompt?.kind === 'numericInput'
-                ? {
-                    kind: 'numericInput',
-                    view: board.prompt,
-                    controls: numericControls,
-                  }
-                : board.prompt?.kind === 'castingOptions'
-                  ? {
-                      kind: 'castingOptions',
-                      view: board.prompt,
-                      controls: castingControls,
-                    }
-                  : board.prompt?.kind === 'selectN'
-                    ? {
-                        kind: 'selectN',
-                        view: board.prompt,
-                        controls: selectionControls,
-                      }
-                    : board.prompt?.kind === 'targets'
-                      ? {
-                          kind: 'targets',
-                          view: board.prompt,
-                          controls: targetControls,
-                        }
-                      : board.prompt?.kind === 'group'
-                        ? { kind: 'group', view: board.prompt, controls: groupControls }
-                        : board.prompt?.kind === 'blockers'
-                          ? { kind: 'blockers', view: board.prompt, controls: blockerControls }
-                          : board.prompt?.kind === 'assignDamage'
-                            ? { kind: 'assignDamage', view: board.prompt, controls: damageControls }
-                            : board.prompt?.kind === 'payCosts'
-                              ? { kind: 'payCosts', view: board.prompt, controls: paymentControls }
-                              : board.prompt?.kind === 'cardNameInput'
-                                ? {
-                                    kind: 'cardNameInput',
-                                    view: board.prompt,
-                                    controls: cardNameControls,
-                                  }
-                                : board.prompt?.kind === 'distribution'
-                                  ? {
-                                      kind: 'distribution',
-                                      view: board.prompt,
-                                      controls: distributionControls,
-                                    }
-                                  : board.prompt?.kind === 'order'
-                                    ? { kind: 'order', view: board.prompt, controls: orderControls }
-                                    : null
-        }
+        promptBinding={promptBinding(board.prompt)}
       />
     )
   },
@@ -285,7 +234,7 @@ type Story = StoryObj<typeof meta>
 export const Targeting: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const prompt = within(canvasElement.querySelector<HTMLElement>('[data-prompt="targets"]')!)
+    const prompt = await expectTrayOnScreen(canvasElement, 'targets')
     await waitFor(() => expect(prompt.getByRole('heading')).toHaveFocus())
     targetControls.choose.mockClear()
     const opponent = prompt.getByRole('button', { name: 'Opponent' })
@@ -621,9 +570,28 @@ export const PayForX: Story = {
 export const Combat: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    await expectTrayOnScreen(canvasElement, 'attackers')
     await waitFor(() =>
       expect(canvas.getByRole('heading', { name: 'Declare attackers' })).toHaveFocus(),
     )
+    if (window.matchMedia('(max-width: 600px)').matches) {
+      // Upright, the docked decision brings its attackers into view above the sheet, without Fit board.
+      const view = canvas.getByRole('group', { name: 'Battlefield view' }).getBoundingClientRect()
+      const attacker = () =>
+        canvasElement
+          .querySelector<HTMLElement>(
+            '[data-zone="battlefield"][data-owner="self"] [data-card="Raging Goblin"]',
+          )!
+          .getBoundingClientRect()
+      await waitFor(async () => {
+        const box = attacker()
+        await expect({
+          inView: box.top >= view.top - 1 && box.bottom <= view.bottom + 1,
+          readable: box.width >= 56,
+        }).toEqual({ inView: true, readable: true })
+      })
+      await expect(canvas.queryByRole('button', { name: 'Fit board' })).not.toBeInTheDocument()
+    }
     const choice = canvasElement.querySelector<HTMLButtonElement>(
       '[data-prompt="attackers"] [data-option-index]',
     )!
