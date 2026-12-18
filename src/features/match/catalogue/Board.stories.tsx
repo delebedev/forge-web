@@ -190,9 +190,14 @@ export const OpponentPlay: Story = {
     await waitFor(() =>
       expect(canvas.getByRole('status', { name: 'Opponent cast Opt' })).toBeVisible(),
     )
+    // Reduced motion drops the entrance.
+    const spotlight = canvasElement.querySelector<HTMLElement>('[data-opponent-play]')!
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    await expect(getComputedStyle(spotlight).animationName === 'none').toBe(reduced)
   },
   parameters: {
     controls: { disable: true },
+    modes: { 'reduced motion': { prefersReducedMotion: 'reduce' } },
     docs: {
       description: {
         story:
