@@ -8,6 +8,12 @@ import {
 } from '../../src/features/challenges/browser-challenges'
 
 const first = 'bolt-at-three-v1'
+// A fixed day whose daily puzzle is neither the one played here nor the one after it, so
+// victory always offers Another challenge.
+const today = new Date('2026-01-01T12:00:00Z')
+const daily = dailyBrowserChallengeId(today)
+assert.notEqual(daily, first)
+assert.notEqual(daily, nextBrowserChallenge(first).id)
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } })
 const browser = await launchEngineBrowser()
 const base = server.resolvedUrls!.local[0]!
@@ -23,13 +29,18 @@ try {
     }
     return route.fulfill({ status: 404 })
   })
+  await page.clock.setFixedTime(today)
   await page.addInitScript(() =>
     localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
   )
 
   // A link to a puzzle that is not bundled explains itself without asking the server.
   await page.goto(new URL('/challenge/123e4567-e89b-42d3-a456-426614174000', base).href)
-  await expect(page.getByRole('alert')).toContainText('This puzzle is no longer available.')
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('This puzzle is no longer available.')
+  // With nothing played yet, Another challenge opens today's puzzle.
+  await alert.getByRole('button', { name: 'Another challenge' }).click()
+  await expect(page).toHaveURL(new RegExp(`/challenge/${daily}$`))
 
   await page.goto(new URL(`/challenge/${first}`, base).href)
   await expect(page.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 240_000 })
@@ -41,13 +52,9 @@ try {
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: 'Victory' })).toBeVisible({ timeout: 60_000 })
   await expect(dialog.getByText('Was this challenge fun?')).toHaveCount(0)
-  if (dailyBrowserChallengeId() === first) {
-    await expect(page.getByRole('button', { name: 'Done for today', exact: true })).toBeVisible()
-  } else {
-    // Another challenge steps to the next bundled puzzle.
-    await page.getByRole('button', { name: 'Another challenge', exact: true }).click()
-    await expect(page).toHaveURL(new RegExp(`/challenge/${nextBrowserChallenge(first).id}$`))
-  }
+  // Another challenge steps to the next bundled puzzle.
+  await page.getByRole('button', { name: 'Another challenge', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`/challenge/${nextBrowserChallenge(first).id}$`))
   assert.deepEqual(
     requests.filter((path) => path.startsWith('/api/puzzles')),
     [],

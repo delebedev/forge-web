@@ -15,13 +15,11 @@ import {
 import { markDailyPuzzleComplete } from './daily-progress'
 import styles from './BrowserChallenge.module.css'
 
-type Position = { id: string; name: string; objective: string; turns: number }
-
 export function BrowserChallenge({ challengeId }: { challengeId: string }) {
   const session = useGreSessionSnapshot()
   const board = useBoardSnapshot()
   const { navigate } = useRouter()
-  const [position, setPosition] = useState<Position | null>(null)
+  const [position, setPosition] = useState<ReturnType<typeof browserChallenge> | null>(null)
   const [failure, setFailure] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
   useEffect(() => {
@@ -59,28 +57,22 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         throw new Error('The challenge could not be loaded.')
       }
       const text = await response.text()
-      const chosen: Position = {
-        id: fixed.id,
-        name: fixed.name,
-        objective: fixed.objective,
-        turns: fixed.turns,
-      }
       if (!text.trim()) {
         throw new Error('The challenge is empty.')
       }
       if (controller.signal.aborted) {
         return
       }
-      setPosition(chosen)
+      setPosition(fixed)
       telemetry.track('challenge_opened', challengeId)
       greSession.startBrowser(
         {
           gameType: 'puzzle',
-          challengeId: chosen.id,
+          challengeId: fixed.id,
           puzzleText: text,
-          label: chosen.name,
-          objective: chosen.objective,
-          turnLimit: chosen.turns,
+          label: fixed.name,
+          objective: fixed.objective,
+          turnLimit: fixed.turns,
           returnPath: browserChallengePath('random'),
         },
         false,
@@ -95,8 +87,13 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
     return () => controller.abort()
   }, [challengeId, loadAttempt, navigate])
 
+  /** The bundled challenge after this one; from an id that is not bundled, the random route. */
   function nextChallenge(): void {
-    navigate(browserChallengePath(nextBrowserChallenge(challengeId).id))
+    navigate(
+      browserChallengePath(
+        browserChallenge(challengeId) ? nextBrowserChallenge(challengeId).id : 'random',
+      ),
+    )
   }
 
   const outcome =
@@ -116,7 +113,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
           <div role="alert">
             <p>{failure}</p>
             <Button onClick={() => setLoadAttempt((value) => value + 1)}>Try again</Button>
-            <Button variant="secondary" onClick={() => navigate(browserChallengePath('random'))}>
+            <Button variant="secondary" onClick={nextChallenge}>
               Another challenge
             </Button>
           </div>

@@ -20,8 +20,8 @@ protects account data. The sitemap contains only public canonical pages;
 The eight singular `/challenge/<versioned-id>` links, `/challenge/random`, and
 UUID `/challenge/<id>` links serve initial HTML with `noindex`. The public
 Daily puzzle navigation opens the current UTC day's bundled position; these
-links stay out of the sitemap. Unknown non-UUID IDs return 404; a UUID not in
-the pool shows a recovery state in the app. The older plural
+links stay out of the sitemap. Unknown non-UUID IDs return 404; a UUID, from the retired generated
+puzzles, says in the app that the puzzle is no longer available. The older plural
 `/challenges` launcher and detail URLs remain
 development-only and return 404 in production.
 
@@ -55,7 +55,6 @@ URL. Check `robots.txt` and `sitemap.xml`, then submit the sitemap in Search
 Console. Staging hosts should require access or send a host-wide
 `X-Robots-Tag: noindex`; the public sitemap and canonical URLs use
 `https://forgeweb.app`.
-
 
 ## Social preview artwork
 

@@ -40,17 +40,17 @@ graph TB
 
 ## Ownership
 
-| Frontend home | Owner |
-| --- | --- |
-| `src/app` | Mounting, route table and resolver, page metadata |
-| `src/shell` | Lobby and public page chrome, shared public theme |
-| `src/features/*` | Feature UI, state stores, and feature-specific React hooks; `features/match` owns the game board |
-| `src/shared/api`, `auth`, `cards`, `ui`, `router.tsx` | HTTP contracts/client, cross-feature authentication, card utilities and visuals, generic UI, and the router store |
-| `src/shared/observability` | Analytics, error reporting, telemetry, session replay and failure snapshots |
-| `src/engine/wire`, `state`, `runtime`, `priority`, `replay` | GRE wire codec, projected state, match lifecycle, priority policy, and replay formatting |
-| `src/engine/worker` | Browser worker host: release assets, the worker and its command table, worker lifecycle and recycling, recovery and diagnostics |
-| `src/engine/debug`, `testing` | The GRE debug bridge, and test-only frame and prompt helpers |
-| `src/engine/generated` | Generated GRE message descriptor |
+| Frontend home                                               | Owner                                                                                                                           |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app`                                                   | Mounting, route table and resolver, page metadata                                                                               |
+| `src/shell`                                                 | Lobby and public page chrome, shared public theme                                                                               |
+| `src/features/*`                                            | Feature UI, state stores, and feature-specific React hooks; `features/match` owns the game board                                |
+| `src/shared/api`, `auth`, `cards`, `ui`, `router.tsx`       | HTTP contracts/client, cross-feature authentication, card utilities and visuals, generic UI, and the router store               |
+| `src/shared/observability`                                  | Analytics, error reporting, telemetry, session replay and failure snapshots                                                     |
+| `src/engine/wire`, `state`, `runtime`, `priority`, `replay` | GRE wire codec, projected state, match lifecycle, priority policy, and replay formatting                                        |
+| `src/engine/worker`                                         | Browser worker host: release assets, the worker and its command table, worker lifecycle and recycling, recovery and diagnostics |
+| `src/engine/debug`, `testing`                               | The GRE debug bridge, and test-only frame and prompt helpers                                                                    |
+| `src/engine/generated`                                      | Generated GRE message descriptor                                                                                                |
 
 - `server/` is the product server, TypeScript on Bun. `server/main.ts` is the entry point; releases ship
   it compiled by `bun build --compile` as one binary, embedding migrations, starter decks and
@@ -71,7 +71,7 @@ graph TB
   - `auth/`: login email, sessions and codes (`WebAuth`), and the auth routes.
   - `replays/`: browser replay journal codec, retention index, quota and eviction, the store,
     upload admission and routes. Storage imports nothing from the HTTP layer.
-  - Feature modules at the root: decks, course records, puzzles, roadmap and card images.
+  - Feature modules at the root: decks, course records, roadmap and card images.
   - `test/`: shared test support and fixtures.
 - `browser-engine/` is one Gradle build. Its `forge.web.browser.cards` package owns the card presentation DTOs, Forge projection and Web decklist rules used by the browser worker and its card index build.
 - The browser reads cards from the static card index in the

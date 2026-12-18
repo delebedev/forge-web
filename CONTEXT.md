@@ -15,7 +15,7 @@ A returning player's email-linked identity for saved decks, draft and sealed, an
 _Avoid_: player, WebPlayer, session
 
 **Guest**:
-A player without an account. A guest plays, solves challenges and watches; this browser's device id stands in for uploads and ratings.
+A player without an account. A guest plays, solves challenges and watches; this browser's device id stands in for uploads.
 _Avoid_: anonymous account, unauthenticated player
 
 **Session**:
