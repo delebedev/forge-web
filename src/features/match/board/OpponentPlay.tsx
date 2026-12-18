@@ -62,13 +62,15 @@ export function useOpponentPlay(
     setRecent(newest)
   }, [newest])
 
+  // The hold runs only while the play can show: a play hidden under a pointer gets its full hold
+  // once the pointer leaves.
   useEffect(() => {
-    if (!recent) {
+    if (!recent || pointing) {
       return
     }
     const timer = setTimeout(() => setRecent(null), OPPONENT_PLAY_HOLD_MS)
     return () => clearTimeout(timer)
-  }, [recent])
+  }, [recent, pointing])
 
   return shown && shown.instanceId !== dismissed ? shown : null
 }

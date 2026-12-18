@@ -3,9 +3,9 @@ import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from 'story
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { STALE_ACTION_NOTICE } from '@engine/runtime/action-notice'
 import { HOLD_MS } from '../board/hold-to-inspect'
-import { OPPONENT_PLAY_HOLD_MS } from '../board/OpponentPlay'
 import { BoardStory } from './BoardStory'
 import { unpayableCostNotice } from '@engine/runtime/action-notice'
+import { OPPONENT_PLAY_HOLD_MS } from '../board/OpponentPlay'
 import {
   crowdedBoard,
   identicalTokensBoard,

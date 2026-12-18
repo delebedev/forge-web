@@ -39,9 +39,9 @@ import {
 import type { BoardInteractions } from '../../board-interactions'
 import { Card } from '../../../../../shared/cards/Card'
 import { CardPreview } from '../../CardPreview'
-import { OpponentPlay, useOpponentPlay } from '../../OpponentPlay'
 import { CombatSummary } from '../../CombatSummary'
 import { HandFan } from '../../HandFan'
+import { OpponentPlay, useOpponentPlay } from '../../OpponentPlay'
 import { NonHandActionRail, nonHandActionEntries } from '../../NonHandActionRail'
 import { OppHandFan } from '../../OppHandFan'
 import { PhaseRail } from '../../PhaseRail'
@@ -999,13 +999,13 @@ export function Board({
         <div className={styles.decisionTray}>{promptDock}</div>
       )}
 
+      <CardPreview card={hoveredCard} hideCardArt={view.hideCardArt} replay={replay} />
       {interactive && !replay && !hoveredCard && !board.prompt && !view.hideStack && (
         <OpponentPlay
           card={opponentPlay}
           targets={opponentPlay ? stackTargets.get(opponentPlay.instanceId) : undefined}
         />
       )}
-      <CardPreview card={hoveredCard} hideCardArt={view.hideCardArt} replay={replay} />
       {interactive && !board.gameOver && !board.prompt && (
         <div className={cx(styles.priorityStatus, thinking && styles.thinking)} role="status">
           {thinking && <span className={styles.thinkingMark} aria-hidden="true" />}
