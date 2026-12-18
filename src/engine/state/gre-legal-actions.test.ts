@@ -648,3 +648,35 @@ test('face-down offers share a cost ID but use the keyword of the offered card',
   expect(project([]).alternativeKeyword).toBe('unknown')
   expect(project(['Morph', 'Disguise']).alternativeKeyword).toBe('unknown')
 })
+
+test("A cast offer carries the permanents the engine's automatic payment taps, once each", () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [
+      { zoneId: 31, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [500] },
+      { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [501, 502] },
+    ],
+    gameObjects: [500, 501, 502].map((instanceId) => ({
+      instanceId,
+      grpId: 900 + instanceId,
+      zoneId: instanceId === 500 ? 31 : 28,
+      ownerSeatId: 1,
+      controllerSeatId: 1,
+    })),
+  })
+  const [cast, play] = deriveLegalActions(
+    [
+      {
+        actionType: ActionType.Cast,
+        instanceId: 500,
+        autoTapSolution: {
+          autoTapActions: [{ instanceId: 502 }, { instanceId: 501 }, { instanceId: 502 }],
+        },
+      },
+      { actionType: ActionType.Cast, instanceId: 501 },
+    ],
+    tables,
+    new Map(),
+  )
+  expect(cast?.payWith).toEqual([502, 501])
+  expect(play?.payWith).toBeUndefined()
+})

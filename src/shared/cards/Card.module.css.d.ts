@@ -28,6 +28,8 @@ declare const styles: {
   readonly "motionZone": string
   readonly "mutedBadges": string
   readonly "name": string
+  readonly "payMark": string
+  readonly "payPreview": string
   readonly "phasedOut": string
   readonly "phasedOutBadge": string
   readonly "pileCount": string

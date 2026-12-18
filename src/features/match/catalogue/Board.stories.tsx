@@ -11,6 +11,7 @@ import {
   crowdedBoard,
   identicalTokensBoard,
   midgameBoard,
+  paymentPreviewBoard,
   unpayableCostBoard,
   unpayableCostPileBoard,
   type CrowdedVariant,
@@ -419,6 +420,135 @@ export const RefusedPayment: Story = {
       description: {
         story:
           'After a refused automatic payment, can a new player see which cards to tap and that the spell must be chosen again?',
+      },
+    },
+  },
+}
+
+/** Each previewed tile's name and tag, in board order. */
+function payMarks(board: HTMLElement): [string | null, string | null][] {
+  return [...board.querySelectorAll('[data-pay-preview]')].map((mark) => [
+    mark.closest('[data-card]')!.getAttribute('data-card'),
+    mark.textContent,
+  ])
+}
+
+/** Tags on the same tile whose boxes cross, by text. */
+function crossingTags(tile: HTMLElement, tags: string[]): string[] {
+  const boxes = tags.map(
+    (tag) => [tag, within(tile).getByText(tag).getBoundingClientRect()] as const,
+  )
+  return boxes.flatMap(([a, box], i) =>
+    boxes
+      .slice(i + 1)
+      .filter(
+        ([, other]) =>
+          box.left < other.right &&
+          other.left < box.right &&
+          box.top < other.bottom &&
+          other.top < box.bottom,
+      )
+      .map(([b]) => `${a} / ${b}`),
+  )
+}
+
+export const PaymentPreview: Story = {
+  args: { board: paymentPreviewBoard() },
+  render: (args) => <BoardStory board={args.board} onLegalAction={args.onLegalAction} dragToPlay />,
+  play: async ({ canvasElement }) => {
+    const spell = canvasElement.querySelector<HTMLElement>(
+      '[data-zone="hand"][data-owner="self"] [data-card="Beast Within"]',
+    )!
+    const paid = [
+      ['Forest', '2 tap'],
+      ['Mountain', 'Taps'],
+    ]
+    await expect(payMarks(canvasElement)).toEqual([])
+    await userEvent.hover(spell)
+    // The Forest pile says how many of its lands pay; the Mountain pays alone; the Islands stay out.
+    await waitFor(() => expect(payMarks(canvasElement)).toEqual(paid))
+    const forests = canvasElement.querySelector<HTMLElement>('[data-card="Forest"]')!
+    await expect(forests).toHaveAttribute(
+      'aria-description',
+      '3 identical cards. 2 of 3 tap to pay',
+    )
+    await expect(crossingTags(forests, ['×3', '2 tap'])).toEqual([])
+    // The lift is motion: with reduced motion the ring and tag mark the lands without it.
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    await waitFor(() =>
+      expect(getComputedStyle(forests).translate).toBe(reduced ? 'none' : '0px -3px'),
+    )
+    await userEvent.unhover(spell)
+    await waitFor(() => expect(payMarks(canvasElement)).toEqual([]))
+    // Without a mouse: pressing the card and dragging it toward the battlefield keeps the payment
+    // marked (a still hold also opens the inspection); letting go clears it.
+    const box = spell.getBoundingClientRect()
+    const finger = {
+      pointerType: 'touch',
+      pointerId: 11,
+      clientX: box.left + box.width / 2,
+      clientY: box.top + 12,
+    }
+    await fireEvent.pointerDown(spell, finger)
+    await fireEvent.pointerMove(spell, { ...finger, clientY: finger.clientY - 120 })
+    await waitFor(() => expect(payMarks(canvasElement)).toEqual(paid))
+    await fireEvent.pointerUp(spell, { ...finger, clientY: finger.clientY - 120 })
+    await waitFor(() => expect(payMarks(canvasElement)).toEqual([]))
+  },
+  parameters: {
+    controls: { disable: true },
+    modes: {
+      phonePortrait: { viewport: { width: 390, height: 844 } },
+      tabletPortrait: { viewport: { width: 820, height: 1180 } },
+      reducedMotion: { prefersReducedMotion: 'reduce' },
+    },
+    docs: {
+      description: {
+        story:
+          'Pointing at a castable card in hand, or dragging it on a touch screen, marks the lands the engine would tap to pay for it: can the player tell which of a pile pay before committing?',
+      },
+    },
+  },
+}
+
+export const PaymentPreviewBesideBadges: Story = {
+  args: { board: paymentPreviewBoard(true) },
+  play: async ({ canvasElement }) => {
+    await userEvent.hover(
+      canvasElement.querySelector<HTMLElement>(
+        '[data-zone="hand"][data-owner="self"] [data-card="Beast Within"]',
+      )!,
+    )
+    await waitFor(() =>
+      expect(payMarks(canvasElement)).toEqual([
+        ['Forest', '1 tap'],
+        ['Mountain', 'Taps'],
+        ['Mutavault', 'Taps'],
+      ]),
+    )
+    const tile = (name: string) =>
+      canvasElement.querySelector<HTMLElement>(`[data-card="${name}"]`)!
+    const activate = tile('Mutavault').querySelector('[class*="activateBadge"]')!
+    const tag = within(tile('Mutavault')).getByText('Taps').getBoundingClientRect()
+    const badge = activate.getBoundingClientRect()
+    await expect([
+      ...crossingTags(tile('Forest'), ['×3', 'Tap for mana', '1 tap']),
+      ...crossingTags(tile('Mountain'), ['Tap for mana', 'Taps']),
+      ...(tag.left < badge.right &&
+      badge.left < tag.right &&
+      tag.top < badge.bottom &&
+      badge.top < tag.bottom
+        ? ['Activate / Taps']
+        : []),
+    ]).toEqual([])
+  },
+  parameters: {
+    controls: { disable: true },
+    modes: { phonePortrait: { viewport: { width: 390, height: 844 } } },
+    docs: {
+      description: {
+        story:
+          'A payment preview on tiles that also carry a pile count, the "Tap for mana" hint or the Activate badge: does every mark stay readable?',
       },
     },
   },

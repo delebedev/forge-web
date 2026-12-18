@@ -35,7 +35,9 @@ import {
   promptCandidateIds,
   tappedManaCountOf,
   visibleStackOf,
+  type Pile,
 } from '../../board-derive'
+import { boardPayPreview } from '../../pay-preview'
 import type { BoardInteractions } from '../../board-interactions'
 import { Card } from '../../../../../shared/cards/Card'
 import { CardPreview } from '../../CardPreview'
@@ -284,6 +286,15 @@ export function Board({
       : [],
   )
   const actionChoices = actionCard ? actionsForCard(board.legalActions, actionCard.instanceId) : []
+  // Pointing at, pressing or dragging a card in hand lights what the engine's automatic payment taps.
+  const payPreview = inputEnabled
+    ? boardPayPreview(
+        board.hand,
+        board.legalActions,
+        hoveredCard,
+        interactions.drag?.action ?? null,
+      )
+    : new Set<number>()
   const motionFor = (instanceId: number): PresentationMotionKind | undefined =>
     board.presentation?.hints.find((hint) => hint.affectedIds.includes(instanceId))?.kind
   const turnMotion = board.presentation?.hints.some((hint) => hint.kind === 'turn')
@@ -334,7 +345,17 @@ export function Board({
     }
   }
 
-  function renderPermanent(card: CardView, pileCount = 1, attachment = false): React.ReactNode {
+  function renderPile(pile: Pile): React.ReactNode {
+    const paying = pile.members.filter((member) => payPreview.has(member.instanceId)).length
+    return renderPermanent(pile.card, pile.members.length, false, paying)
+  }
+
+  function renderPermanent(
+    card: CardView,
+    pileCount = 1,
+    attachment = false,
+    paying = payPreview.has(card.instanceId) ? 1 : 0,
+  ): React.ReactNode {
     const own = card.controllerSeatId === board.viewerSeatId
     const state = own ? cardState(card) : interactions.boardCardState(card, 'opp', inputEnabled)
     const tile = (
@@ -347,6 +368,7 @@ export function Board({
         actionChrome={inputEnabled}
         manaHint={own && board.manaSourceHints?.includes(card.instanceId)}
         motion={motionFor(card.instanceId)}
+        payPreview={paying}
         {...state}
         onHover={onHover}
       />
@@ -808,9 +830,7 @@ export function Board({
               data-piles={opponentLands.length}
             >
               {opponentLands.map((pile) => (
-                <Fragment key={pile.card.instanceId}>
-                  {renderPermanent(pile.card, pile.members.length)}
-                </Fragment>
+                <Fragment key={pile.card.instanceId}>{renderPile(pile)}</Fragment>
               ))}
             </div>
             <div
@@ -824,9 +844,7 @@ export function Board({
               aria-label="Opponent other permanents"
             >
               {opponentPermanents.map((pile) => (
-                <Fragment key={pile.card.instanceId}>
-                  {renderPermanent(pile.card, pile.members.length)}
-                </Fragment>
+                <Fragment key={pile.card.instanceId}>{renderPile(pile)}</Fragment>
               ))}
             </div>
           </section>
@@ -845,9 +863,7 @@ export function Board({
             data-owner="opponent"
           >
             {opponentCreatures.map((pile) => (
-              <Fragment key={pile.card.instanceId}>
-                {renderPermanent(pile.card, pile.members.length)}
-              </Fragment>
+              <Fragment key={pile.card.instanceId}>{renderPile(pile)}</Fragment>
             ))}
           </section>
 
@@ -875,9 +891,7 @@ export function Board({
             data-owner="self"
           >
             {selfCreatures.map((pile) => (
-              <Fragment key={pile.card.instanceId}>
-                {renderPermanent(pile.card, pile.members.length)}
-              </Fragment>
+              <Fragment key={pile.card.instanceId}>{renderPile(pile)}</Fragment>
             ))}
           </section>
 
@@ -893,9 +907,7 @@ export function Board({
               data-piles={selfLands.length}
             >
               {selfLands.map((pile) => (
-                <Fragment key={pile.card.instanceId}>
-                  {renderPermanent(pile.card, pile.members.length)}
-                </Fragment>
+                <Fragment key={pile.card.instanceId}>{renderPile(pile)}</Fragment>
               ))}
             </div>
             <div
@@ -909,9 +921,7 @@ export function Board({
               aria-label="Your other permanents"
             >
               {selfPermanents.map((pile) => (
-                <Fragment key={pile.card.instanceId}>
-                  {renderPermanent(pile.card, pile.members.length)}
-                </Fragment>
+                <Fragment key={pile.card.instanceId}>{renderPile(pile)}</Fragment>
               ))}
             </div>
           </section>

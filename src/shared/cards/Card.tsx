@@ -42,6 +42,7 @@ export function Card({
   actions,
   motion,
   manaHint = false,
+  payPreview = 0,
 }: {
   card: CardView
   variant?: Variant
@@ -62,7 +63,11 @@ export function Card({
   motion?: PresentationMotionKind
   /** Marks a source the player was asked to tap for mana. */
   manaHint?: boolean
+  /** How many of this tile's cards the engine's automatic payment would tap for the pointed card. */
+  payPreview?: number
 }) {
+  // Beside a pile's ×N count the tag says how many of the pile tap, so part is never read as all.
+  const payPreviewLabel = payPreview <= 0 ? null : pileCount > 1 ? `${payPreview} tap` : 'Taps'
   if (card.phasedOut) {
     actions = []
     selectable = false
@@ -100,6 +105,7 @@ export function Card({
     actionChrome && manaHint && styles.manaHint,
     card.tapped && styles.tap,
     card.attacking && styles.attacking,
+    payPreview > 0 && styles.payPreview,
     motion === 'zone' && styles.motionZone,
     motion === 'cast' && styles.motionCast,
     motion === 'resolve' && styles.motionResolve,
@@ -159,6 +165,11 @@ export function Card({
       {pileCount > 1 && (
         <span className={styles.pileCount} aria-hidden="true">
           ×{pileCount}
+        </span>
+      )}
+      {payPreview > 0 && (
+        <span className={styles.payMark} data-pay-preview={payPreview} aria-hidden="true">
+          {payPreviewLabel}
         </span>
       )}
       {(card.ringBearer || keywords.length > 0) && (
@@ -331,6 +342,11 @@ export function Card({
           ? `${loyaltyUses} loyalty ${loyaltyUses === 1 ? 'activation' : 'activations'} left this turn`
           : null,
         pileCount > 1 ? `${pileCount} identical cards` : null,
+        payPreview > 0
+          ? pileCount > 1
+            ? `${payPreview} of ${pileCount} tap to pay`
+            : 'Taps to pay'
+          : null,
       ]
         .filter(Boolean)
         .join('. ') || undefined,

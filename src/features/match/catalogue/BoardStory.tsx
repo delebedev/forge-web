@@ -21,6 +21,8 @@ export type BoardStoryProps = {
   replay?: boolean
   onLegalAction: (action: LegalAction) => void
   promptBinding?: PromptBinding | null
+  /** Hand cards drag as in a game; a drop submits nothing, since the story has no drop zone. */
+  dragToPlay?: boolean
 }
 
 function setBoardView(view: BoardViewSnapshot): void {
@@ -40,6 +42,7 @@ export function BoardStory({
   replay = false,
   onLegalAction,
   promptBinding,
+  dragToPlay = false,
 }: BoardStoryProps) {
   const view = useBoardView()
   const [hoveredCard, setHoveredCard] = useState<CardView | null>(null)
@@ -52,14 +55,36 @@ export function BoardStory({
     return () => setBoardView(previous)
   }, [])
 
-  const boardInteractions = useBoardInteractions(board.prompt, false, promptBinding ?? null, null)
+  const boardInteractions = useBoardInteractions(
+    board.prompt,
+    false,
+    promptBinding ?? null,
+    dragToPlay ? onLegalAction : null,
+  )
   const interactions = {
     ...READ_ONLY_INTERACTIONS,
     boardCardState: boardInteractions.boardCardState,
     declaredAttackers: boardInteractions.declaredAttackers,
     blockAssignments: boardInteractions.blockAssignments,
     notice: boardInteractions.notice,
+    ...(dragToPlay
+      ? { drag: boardInteractions.drag, startHandDrag: boardInteractions.startHandDrag }
+      : {}),
   }
+
+  useEffect(() => {
+    if (!dragToPlay) {
+      return
+    }
+    const move = (event: PointerEvent) => boardInteractions.moveDrag(event)
+    const end = (event: PointerEvent) => boardInteractions.endDrag(event, null)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    return () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+    }
+  }, [dragToPlay, boardInteractions])
 
   return (
     <main className={styles.canvas}>

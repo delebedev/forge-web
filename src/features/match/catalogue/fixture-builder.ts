@@ -111,6 +111,7 @@ export function createFixture(startId = 100) {
       sourceId?: number
       alternativeGrpId?: number
       alternativeSourceZcid?: number
+      payWith?: CardView[]
     } = {},
   ): LegalAction {
     const instanceId = options.card?.instanceId ?? ++nextId
@@ -130,6 +131,7 @@ export function createFixture(startId = 100) {
       label,
       cardName: options.card?.name ?? label,
       shouldStop: options.stop ?? false,
+      ...(options.payWith ? { payWith: options.payWith.map((card) => card.instanceId) } : {}),
     }
   }
 

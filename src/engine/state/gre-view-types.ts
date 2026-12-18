@@ -264,6 +264,8 @@ export type LegalAction = {
   shouldStop: boolean
   manaCost?: string
   manaColor?: number
+  /** Permanents the engine's proposed automatic payment taps (`autoTapSolution`), in its order. */
+  payWith?: number[]
 }
 
 export type LegalActionIdentity = Pick<

@@ -1213,3 +1213,49 @@ export function unpayableCostPileBoard(notice: string): BoardSnapshot {
     manaSourceHints: plains.map((source) => source.instanceId),
   }
 }
+
+/**
+ * Beast Within castable: the engine's automatic payment taps two of the three piled Forests and
+ * the lone Mountain; the Islands stay out. `badged` crowds the paying tiles with the badges they can
+ * carry: the Forests and the Mountain are marked "Tap for mana", as after a refused payment, and a
+ * Mutavault offered Activate pays in place of one Forest.
+ */
+export function paymentPreviewBoard(badged = false): BoardSnapshot {
+  const { action, board, card, land } = createFixture(4200)
+  const beast = card('Beast Within', { mana: '{2}{G}', type: 'Instant', playable: true })
+  const forests = [land('Forest'), land('Forest'), land('Forest')]
+  const mountain = land('Mountain')
+  const mutavault = land('Mutavault', { activatable: true })
+  const hinted = [...forests, mountain]
+  return {
+    ...board({
+      hand: [beast, card('Grizzly Bears', { mana: '{1}{G}', pt: '2/2', type: 'Creature — Bear' })],
+      battlefield: [
+        ...forests,
+        mountain,
+        ...(badged ? [mutavault] : []),
+        land('Island'),
+        land('Island'),
+        card('Llanowar Elves', { pt: '1/1', type: 'Creature — Elf Druid' }),
+      ],
+      opponentBattlefield: [card('Serra Angel', { pt: '4/4', owner: 'opponent' })],
+      legalActions: [
+        action('Cast Beast Within', {
+          card: beast,
+          payWith: badged
+            ? [forests[0]!, mountain, mutavault]
+            : [forests[0]!, forests[1]!, mountain],
+        }),
+        ...(badged
+          ? [
+              ...hinted.map((source) =>
+                action(`Use ${source.name}`, { card: source, actionType: ActionType.ActivateMana }),
+              ),
+              action('Activate Mutavault', { card: mutavault, actionType: ActionType.Activate }),
+            ]
+          : []),
+      ],
+    }),
+    ...(badged ? { manaSourceHints: hinted.map((source) => source.instanceId) } : {}),
+  }
+}

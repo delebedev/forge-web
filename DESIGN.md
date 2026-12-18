@@ -159,6 +159,8 @@ Shared primary actions use clay with dark text, at least 48px high. The pass act
 
 **The Engine Authority Rule.** Bind gestures and buttons to the exact supplied legal action or prompt candidate. Never infer legality from artwork, card names, visual state or a mana estimate.
 
+Pointing at a hand card whose one offered play carries the engine's proposed automatic payment marks the permanents that payment taps: an off-white ring, a small lift (none under reduced motion) and a "Taps" tag in the top-right corner; on a pile the tag reads "2 tap" beside the ×N count, naming how many of the pile pay. Without a mouse, pressing or dragging the card shows the same marks for the play a drop submits; a still hold also opens the card's inspection, which can cover them on a phone, so dragging is the touch path. A card with several offers, or an offer without a proposed payment, shows no preview; the board never works out a payment itself.
+
 Single-action cards can click or drag to submit that action. Cards with several legal actions open an explicit chooser. Board target selection mirrors the prompt's candidates; the inspectable list preserves exact target identity. Source-to-target links use a pale dashed stroke, combat assignments a clay solid stroke. Motion is visual feedback, not the authority for a command.
 
 ### Cards and inspection

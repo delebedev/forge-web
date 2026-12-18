@@ -45,6 +45,9 @@ export function deriveLegalActions(
       castId > 0
         ? castKeywordName(castId, abilityCard(castId, meta, cardMeta)?.abilities?.[castId], meta)
         : undefined
+    const payWith = (action.autoTapSolution?.autoTapActions ?? [])
+      .map((step) => step.instanceId ?? 0)
+      .filter((id, index, ids) => id > 0 && ids.indexOf(id) === index)
     const view: LegalAction = {
       ...identity,
       zoneType,
@@ -56,6 +59,7 @@ export function deriveLegalActions(
       cardName,
       shouldStop: action.shouldStop === true,
       ...(manaCost ? { manaCost } : {}),
+      ...(payWith.length > 0 ? { payWith } : {}),
       label: actionLabel(
         actionType,
         cardName,

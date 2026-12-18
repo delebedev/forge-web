@@ -649,3 +649,33 @@
   :global([data-board]:not([data-challenge='true'])) .handCard.compact { --card-w: var(--board-hand-card-w, 92px); }
   :global([data-board]:not([data-challenge='true'])) .mini { --card-w: var(--card-face-width-mini); }
 }
+
+/* Payment preview: the permanents the engine's automatic payment would tap. The lift uses
+   `translate`, so it composes with the hover scale and never fights a tapped tile's lean. */
+.tile.payPreview {
+  box-shadow: 0 0 0 2px var(--public-text), 0 6px 16px #0005;
+  translate: 0 -3px;
+  transition: translate 160ms ease-out, box-shadow 200ms;
+}
+/* Top right, on the row of a pile's ×N count (both fit a 64px phone tile); a pile's "Tap for
+   mana" hint sits below that row. */
+.payMark {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 4;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: var(--public-text);
+  color: var(--public-bg);
+  font: 600 clamp(9px, calc(var(--card-w) * 0.1), 12px) var(--public-body);
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* A lone tile's "Tap for mana" hint spans the top edge: the tag drops below it. */
+.tile:not(:has(.pileCount)):has(.manaHintBadge) .payMark { top: 24px; }
+/* The Activate badge owns the top-right corner: the tag sits to its left, as loyalty uses do. */
+.tile:has(.activateBadge) .payMark { right: 31px; }
+@media (prefers-reduced-motion: reduce) {
+  .tile.payPreview { translate: none; transition: none; }
+}
