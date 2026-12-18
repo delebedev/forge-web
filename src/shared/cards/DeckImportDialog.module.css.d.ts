@@ -2,7 +2,6 @@ declare const styles: {
   readonly "cardMana": string
   readonly "cardName": string
   readonly "cardQty": string
-  readonly "catalogNote": string
   readonly "errorLine": string
   readonly "formatHelp": string
   readonly "importActions": string

@@ -94,11 +94,6 @@
 .importActions {
   justify-content: flex-end;
 }
-
-.catalogNote strong {
-  color: var(--public-accent);
-  font-weight: 500;
-}
 .formatHelp {
   color: var(--public-muted);
   font-size: 12px;

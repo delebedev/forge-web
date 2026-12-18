@@ -1,7 +1,6 @@
 declare const styles: {
   readonly "browserAvailability": string
   readonly "caption": string
-  readonly "catalogNote": string
   readonly "collection": string
   readonly "deckGrid": string
   readonly "deckList": string
@@ -11,7 +10,6 @@ declare const styles: {
   readonly "error": string
   readonly "formats": string
   readonly "heading": string
-  readonly "import": string
   readonly "importTile": string
   readonly "layout": string
   readonly "library": string

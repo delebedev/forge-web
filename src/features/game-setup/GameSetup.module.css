@@ -24,7 +24,7 @@
 .emptyCard { display: grid; place-items: center; background: var(--public-bg); border: 1px solid var(--public-line); font: 48px var(--public-display); color: var(--public-accent); }
 .selectedDeck h3 { font: 400 26px/1.1 var(--public-display); margin: 6px 0 8px; overflow-wrap: anywhere; }
 .selectedDeck p { font-size: 12px; color: var(--public-muted); margin: 0; }
-.opponent, .import label { display: grid; gap: 9px; font-size: 13px; }
+.opponent { display: grid; gap: 9px; font-size: 13px; }
 .opponent select { box-sizing: border-box; width: 100%; background: var(--public-bg); color: var(--public-text); border: 1px solid var(--public-line); border-radius: 4px; padding: 12px; font: 14px/1.5 var(--public-body); }
 .opponent select { font-size: 12px; }
 .rules { font-size: 12px; color: var(--public-muted); padding: 16px 0; border-top: 1px solid var(--public-line); margin: auto 0 0; }
@@ -49,7 +49,6 @@
 .importTile span { font-size: 36px; font-weight: 300; }
 .importTile:hover { border-color: var(--public-accent); background: #ffffff04; }
 
-.catalogNote strong { color: var(--public-accent); font-weight: 500; }
 
 .deckTile.unplayable { cursor: default; border-style: dashed; }
 .deckTile.unplayable:hover { border-color: var(--public-line); }
