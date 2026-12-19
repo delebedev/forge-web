@@ -1,0 +1,139 @@
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.result h2 {
+  margin: 6px 0 0;
+}
+.result p {
+  margin: 0;
+}
+.eyebrow {
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+.result[data-solved='true'] h2 {
+  color: var(--accent);
+}
+.result .how {
+  max-width: 34ch;
+  margin-top: 12px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.result .tries {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 24px;
+}
+.actions button {
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 11px 18px;
+  border: 1px solid var(--public-line);
+  border-radius: 3px;
+  font: 500 15px/1.3 var(--public-body);
+  cursor: pointer;
+}
+.actions button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.primary {
+  flex: 1 1 100%;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--public-bg);
+}
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.secondary {
+  flex: 1 1 100%;
+  background: transparent;
+  color: var(--ink);
+}
+.secondary:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.set {
+  margin-top: 24px;
+}
+.set ol {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.set li {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--public-line);
+  border-radius: 50%;
+}
+.set li[data-solved='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.set li[aria-current='step'] {
+  outline: 1px solid var(--ink);
+  outline-offset: 3px;
+}
+.set li span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.set p {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.links {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 18px;
+}
+.links a {
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+.links a:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (min-width: 601px) {
+  .primary,
+  .secondary {
+    flex: 0 1 auto;
+    min-width: 150px;
+  }
+}

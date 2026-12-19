@@ -96,6 +96,10 @@ export type BoardProps = {
   playAgainLabel?: string
   fullGameHref?: string
   outcomeExtra?: ReactNode
+  /** Replaces the result dialog's heading, detail and actions; it must hold the `match-outcome` heading. */
+  outcomeContent?: ReactNode
+  /** How long a win stays on the board before the result opens, once its motion has played. */
+  winHoldMs?: number
   tableControls?: ReactNode
   bugReport?: { url: string; onOpen: () => void }
 }
@@ -199,6 +203,8 @@ export function Board({
   playAgainLabel = 'Play Again',
   fullGameHref,
   outcomeExtra,
+  outcomeContent,
+  winHoldMs = 0,
   tableControls,
   bugReport,
 }: BoardProps) {
@@ -212,6 +218,25 @@ export function Board({
   const call = surface === 'dock' && board.prompt ? promptTitle(board.prompt) : undefined
   const outcome = board.outcome
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
+  // A win is first seen on the board: the result waits for the last motion, then a short hold, or a tap.
+  const [revealedOutcome, setRevealedOutcome] = useState<typeof outcome>(null)
+  const holdingWin =
+    outcome !== null &&
+    outcome.viewerResult === 'win' &&
+    winHoldMs > 0 &&
+    revealedOutcome !== outcome
+  const presentationLagging = board.presentation?.lagging ?? false
+  useEffect(() => {
+    if (!holdingWin) {
+      return
+    }
+    // A board that never catches up still gets its result.
+    const timer = window.setTimeout(
+      () => setRevealedOutcome(outcome),
+      presentationLagging ? winHoldMs * 3 : winHoldMs,
+    )
+    return () => window.clearTimeout(timer)
+  }, [holdingWin, outcome, presentationLagging, winHoldMs])
   const [actionCard, setActionCard] = useState<CardView | null>(null)
   const view = useBoardView()
   const motionRootRef = useRef<HTMLElement>(null)
@@ -466,7 +491,7 @@ export function Board({
 
   useEffect(() => {
     const dialog = outcomeDialogRef.current
-    if (!outcome || !interactive || !dialog) {
+    if (!outcome || !interactive || !dialog || holdingWin) {
       return
     }
     dialog.showModal()
@@ -475,7 +500,7 @@ export function Board({
         dialog.close()
       }
     }
-  }, [interactive, outcome])
+  }, [holdingWin, interactive, outcome])
 
   useEffect(() => {
     if (actionCard && actionChoices.length <= 1) {
@@ -559,7 +584,15 @@ export function Board({
       />
       {/* Only for someone who played the game. A spectator has no "victory", and
           the surface hosting the feed names the decks instead. */}
-      {outcome && interactive && (
+      {outcome && interactive && holdingWin && (
+        <button
+          className={styles.outcomeHold}
+          type="button"
+          aria-label="Show the result"
+          onClick={() => setRevealedOutcome(outcome)}
+        />
+      )}
+      {outcome && interactive && !holdingWin && (
         <div className={styles.outcomeScrim} data-outcome={outcome.viewerResult} aria-live="polite">
           <dialog
             ref={outcomeDialogRef}
@@ -568,8 +601,9 @@ export function Board({
             aria-labelledby="match-outcome"
             aria-describedby={tableControls !== undefined ? undefined : 'match-outcome-detail'}
           >
-            <h2 id="match-outcome">{outcome.title}</h2>
-            {tableControls === undefined && (
+            {outcomeContent}
+            {!outcomeContent && <h2 id="match-outcome">{outcome.title}</h2>}
+            {!outcomeContent && tableControls === undefined && (
               <p id="match-outcome-detail">
                 {context?.turns && outcome.viewerResult === 'loss'
                   ? 'You did not find the win. Try again.'
@@ -577,7 +611,7 @@ export function Board({
               </p>
             )}
             {outcomeExtra}
-            {onBackToPlay && onPlayAgain && (
+            {!outcomeContent && onBackToPlay && onPlayAgain && (
               <div className={styles.outcomeActions}>
                 <button
                   autoFocus

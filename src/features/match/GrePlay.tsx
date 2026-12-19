@@ -63,6 +63,8 @@ export function GrePlay({
   browserError = '',
   fullGameHref,
   outcomeExtra,
+  outcomeContent,
+  winHoldMs,
   tableControls,
   backLabel,
 }: {
@@ -86,6 +88,8 @@ export function GrePlay({
   browserError?: string
   fullGameHref?: string
   outcomeExtra?: ReactNode
+  outcomeContent?: ReactNode
+  winHoldMs?: number
   tableControls?: ReactNode
   backLabel?: string
 }) {
@@ -469,7 +473,7 @@ export function GrePlay({
         )}
 
         {(preparingBrowser || browserPhase === 'recovering') && browserStatus && !unsupported && (
-          <section className={styles.launchError} role="status">
+          <section className={cx(styles.launchError, styles.preparing)} role="status">
             <strong>
               {browserPhase === 'recovering'
                 ? 'Recovering browser game'
@@ -616,6 +620,8 @@ export function GrePlay({
                 : undefined
             }
             fullGameHref={fullGameHref}
+            outcomeContent={outcomeContent}
+            winHoldMs={winHoldMs}
             outcomeExtra={
               <>
                 {initialConfig?.courseEvent && board.gameOver && (

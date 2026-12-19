@@ -1,0 +1,121 @@
+import { BROWSER_CHALLENGES } from './browser-challenges'
+import type { PuzzleProgress } from './puzzle-progress'
+import styles from './PuzzleResult.module.css'
+
+export type PuzzleSolve = { firstSolve: boolean; tries: number; streak?: number }
+
+/**
+ * A puzzle's result in puzzle terms: solved or not, how, in how many tries, where the player stands in
+ * the set, and one obvious next step.
+ */
+export function PuzzleResult({
+  challengeId,
+  solved,
+  how,
+  solve,
+  daily,
+  progress,
+  next,
+  onNext,
+  onRetry,
+  retryDisabled = false,
+}: {
+  challengeId: string
+  solved: boolean
+  how: string
+  solve: PuzzleSolve | null
+  daily: boolean
+  progress: PuzzleProgress
+  next: { id: string; name: string }
+  onNext: () => void
+  onRetry: () => void
+  retryDisabled?: boolean
+}) {
+  const index = BROWSER_CHALLENGES.findIndex((challenge) => challenge.id === challengeId)
+  const name = BROWSER_CHALLENGES[index]?.name ?? 'Puzzle'
+  const solvedCount = BROWSER_CHALLENGES.filter(
+    (challenge) => progress[challenge.id]?.solved,
+  ).length
+  const streak = solved && daily && solve?.streak && solve.streak > 1 ? solve.streak : 0
+
+  return (
+    <div className={styles.result} data-solved={solved}>
+      <p className={styles.eyebrow}>
+        {daily ? 'Daily puzzle' : `Puzzle ${index + 1} of ${BROWSER_CHALLENGES.length}`} · {name}
+      </p>
+      <h2 id="match-outcome">{solved ? 'Solved' : 'Not solved yet'}</h2>
+      <p id="match-outcome-detail" className={styles.how}>
+        {how}
+      </p>
+      {solved && solve && (
+        <p className={styles.tries}>
+          {!solve.firstSolve
+            ? 'Solved again'
+            : solve.tries === 1
+              ? 'First try'
+              : `Solved in ${solve.tries} tries`}
+          {streak > 0 && <> · {streak}-day streak</>}
+        </p>
+      )}
+
+      <div className={styles.actions}>
+        {solved ? (
+          <>
+            <button autoFocus className={styles.primary} type="button" onClick={onNext}>
+              Next: {next.name}
+            </button>
+            <button
+              className={styles.secondary}
+              type="button"
+              disabled={retryDisabled}
+              onClick={onRetry}
+            >
+              Retry
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              autoFocus
+              className={styles.primary}
+              type="button"
+              disabled={retryDisabled}
+              onClick={onRetry}
+            >
+              Retry
+            </button>
+            <button className={styles.secondary} type="button" onClick={onNext}>
+              Skip to {next.name}
+            </button>
+          </>
+        )}
+      </div>
+
+      <div className={styles.set}>
+        <ol aria-label={`${solvedCount} of ${BROWSER_CHALLENGES.length} puzzles solved`}>
+          {BROWSER_CHALLENGES.map((challenge) => (
+            <li
+              key={challenge.id}
+              title={challenge.name}
+              data-solved={Boolean(progress[challenge.id]?.solved)}
+              aria-current={challenge.id === challengeId ? 'step' : undefined}
+            >
+              <span>
+                {challenge.name}
+                {progress[challenge.id]?.solved ? ', solved' : ''}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p aria-hidden="true">
+          {solvedCount} of {BROWSER_CHALLENGES.length} solved
+          {daily && solved ? ' · a new daily tomorrow' : ''}
+        </p>
+      </div>
+      <p className={styles.links}>
+        <a href="/play/game">Play a full game</a>
+        <a href="/">Home</a>
+      </p>
+    </div>
+  )
+}
