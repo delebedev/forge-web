@@ -1,0 +1,172 @@
+import type { GREToClientMessage } from '@engine/generated/gre'
+import { applyGsm, EMPTY_GAME_STATE, type GameState } from '@engine/state/gre-accumulator'
+import type { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
+import { trackGameResume } from '@shared/observability/analytics'
+import { fingerprintState, greInput, journalPayloads } from '@engine/worker/browser-match-recovery'
+import type { GreStoreObserver } from './gre-store-events'
+import type { SavedMatchMeta, SavedMatchStorage } from './saved-match'
+import type { GreStartConfig } from './start'
+
+/** Requests kept by message id for the next answer's checkpoint; answers name a recent one. */
+const KEPT_REQUESTS = 64
+
+/**
+ * Saves the browser match as it is played: every input as it is sent, and with each answer the
+ * request it answered and the board it was given on. Nothing waits for `pagehide`, which a phone
+ * often never sends. A write that fails stops saving the match and drops what was saved, so a
+ * resume never starts from a journal with a gap.
+ */
+export class GreMatchSaver implements Required<
+  Pick<GreStoreObserver, 'sourceAttached' | 'framesFolded' | 'framesSent' | 'sessionFinished'>
+> {
+  private readonly storage: SavedMatchStorage | null
+  private meta: SavedMatchMeta | null = null
+  private inputCount = 0
+  private state: GameState = EMPTY_GAME_STATE
+  private stateId = 0
+  private readonly requests = new Map<number, GREToClientMessage>()
+  private writes: Promise<void> = Promise.resolve()
+
+  constructor(storage: SavedMatchStorage | null) {
+    this.storage = storage
+  }
+
+  sourceAttached(
+    config: GreStartConfig & { matchId: string },
+    recovered?: BrowserReplayCollector,
+  ): void {
+    this.meta = null
+    this.state = EMPTY_GAME_STATE
+    this.stateId = 0
+    this.requests.clear()
+    if (
+      !this.storage ||
+      config.execution !== 'browser' ||
+      config.privateMatch ||
+      !config.attemptId
+    ) {
+      return
+    }
+    const {
+      fetchCardMeta: _fetch,
+      viewerSeat: _seat,
+      ...start
+    } = config as GreStartConfig & {
+      matchId: string
+      fetchCardMeta?: unknown
+      viewerSeat?: unknown
+    }
+    // A recovered or resumed match carries the inputs and board it was rebuilt from.
+    const history = recovered?.snapshot('saved')
+    for (const batch of history?.batches ?? []) {
+      this.fold(batch.messages as GREToClientMessage[])
+    }
+    const inputs = history ? journalPayloads(history) : []
+    this.inputCount = inputs.length
+    const now = Date.now()
+    const meta: SavedMatchMeta = {
+      attemptId: config.attemptId,
+      config: { ...start, attemptId: config.attemptId },
+      startedAt: now,
+      savedAt: now,
+      turn: this.state.turn?.turnNumber ?? 0,
+      checkpoint: null,
+    }
+    this.meta = meta
+    this.enqueue(meta, () => this.storage!.begin(meta, inputs))
+  }
+
+  framesFolded(messages: GREToClientMessage[]): void {
+    if (this.meta) {
+      this.fold(messages)
+    }
+  }
+
+  framesSent(bytes: Uint8Array): void {
+    const meta = this.meta
+    if (!meta) {
+      return
+    }
+    const index = this.inputCount++
+    const state = this.state
+    const stateId = this.stateId
+    const requests = new Map(this.requests)
+    this.enqueue(meta, async () => {
+      await this.storage!.append(meta.attemptId, index, bytes)
+      const respId = (await greInput(bytes))?.respId ?? 0
+      const request = respId > 0 ? requests.get(respId) : undefined
+      if (!request) {
+        return
+      }
+      meta.checkpoint = {
+        inputCount: index,
+        request,
+        stateId,
+        fingerprint: fingerprintState(state),
+      }
+      meta.turn = state.turn?.turnNumber ?? meta.turn
+      meta.savedAt = Date.now()
+      await this.storage!.update(meta)
+    })
+  }
+
+  sessionFinished(): void {
+    const meta = this.meta
+    this.meta = null
+    if (meta) {
+      // Completed or left: nothing to resume.
+      this.writes = this.writes.then(() => this.storage!.remove(meta.attemptId).catch(() => {}))
+    }
+  }
+
+  /** Resolves once every write so far has settled; for tests and the resume that follows. */
+  settled(): Promise<void> {
+    return this.writes
+  }
+
+  private fold(messages: GREToClientMessage[]): void {
+    for (const message of messages) {
+      if (message.gameStateMessage) {
+        this.state = applyGsm(this.state, message.gameStateMessage)
+      }
+      this.stateId = Math.max(this.stateId, message.gameStateId ?? 0)
+      if (message.msgId) {
+        this.requests.set(message.msgId, message)
+        if (this.requests.size > KEPT_REQUESTS) {
+          this.requests.delete(this.requests.keys().next().value!)
+        }
+      }
+    }
+  }
+
+  private enqueue(meta: SavedMatchMeta, write: () => Promise<void>): void {
+    this.writes = this.writes.then(async () => {
+      if (this.meta !== meta) {
+        return
+      }
+      try {
+        await write()
+      } catch (error) {
+        if (this.meta !== meta) {
+          return
+        }
+        this.meta = null
+        trackGameResume(
+          'save-failed',
+          {
+            execution: 'browser',
+            attemptId: meta.attemptId,
+            matchId: meta.config.matchId,
+            gameType: meta.config.gameType ?? 'constructed',
+          },
+          {
+            reason: 'save-failed',
+            error: error instanceof Error ? error.name : 'unknown',
+            inputs: this.inputCount,
+          },
+        )
+        await this.storage!.remove(meta.attemptId).catch(() => {})
+      }
+    })
+  }
+}

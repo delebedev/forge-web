@@ -21,6 +21,7 @@ import { ChallengesView } from '@features/challenges/ChallengesView'
 import { BrowserChallenge } from '@features/challenges/BrowserChallenge'
 import { AppShell } from '@shell/AppShell'
 import { ReloadNotice } from '@shell/ReloadNotice'
+import { ResumeOffer } from '@shell/ResumeOffer'
 import { lazy, Suspense } from 'react'
 import { GameSetupRoute } from '@features/game-setup/GameSetupRoute'
 import { LimitedRoute } from '@features/limited/LimitedRoute'
@@ -36,7 +37,8 @@ const DevLoader = import.meta.env.DEV
   : null
 
 export function ShellRoot() {
-  const { route } = useRouter()
+  const router = useRouter()
+  const { route } = router
   // Any route can be left open across a release, challenges outside the shell included. Friends
   // games run their own engine outside the game session, so the notice cannot tell when one is
   // being played there; it stays off those routes.
@@ -45,6 +47,9 @@ export function ShellRoot() {
     <>
       <ShellRoute />
       {!friends && <ReloadNotice />}
+      {!friends && router.route !== 'match' && router.route !== 'browser-challenge' && (
+        <ResumeOffer />
+      )}
     </>
   )
 }

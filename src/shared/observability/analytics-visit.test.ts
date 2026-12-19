@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { trackVisitStart } from './analytics'
 import { deviceIdOrigin, firstDeviceSession, resetDeviceIdForTest } from '../device-id'
 
@@ -117,4 +117,28 @@ test('visit-start no longer reports an entry variant', () => {
   const events = page('/', new Map())
   trackVisitStart()
   expect(events[0]?.data).not.toHaveProperty('entry_variant')
+})
+
+test('a load reports how it was reached, and a tab the browser discarded', () => {
+  const events = page('/', new Map())
+  const entries = spyOn(performance, 'getEntriesByType').mockReturnValue([
+    { type: 'reload' } as PerformanceNavigationTiming,
+  ])
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: { wasDiscarded: true },
+  })
+  restore.push(() => {
+    entries.mockRestore()
+    if (previous) {
+      Object.defineProperty(globalThis, 'document', previous)
+    } else {
+      Reflect.deleteProperty(globalThis, 'document')
+    }
+  })
+
+  trackVisitStart()
+
+  expect(events[0]?.data).toMatchObject({ navigation: 'reload', was_discarded: true })
 })

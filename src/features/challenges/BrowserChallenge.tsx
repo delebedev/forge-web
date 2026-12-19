@@ -89,6 +89,14 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         return
       }
       setPosition(fixed)
+      const session = greSession.snapshot()
+      if (
+        session.config?.challengeId === fixed.id &&
+        (session.browserPhase === 'recovering' || session.browserPhase === 'active')
+      ) {
+        // A reloaded or resumed puzzle is coming back; starting it again would replace it.
+        return
+      }
       recordPuzzleStart(fixed.id)
       telemetry.track('challenge_opened', challengeId)
       greSession.startBrowser(

@@ -19,6 +19,7 @@ export const EVENTS = {
   BROWSER_LIFECYCLE: 'browser-lifecycle',
   ENGINE_UNSUPPORTED: 'engine-unsupported',
   GAME_RECOVERY: 'game-recovery',
+  GAME_RESUME: 'game-resume',
   LOGIN: 'login',
   DECK_PASTE: 'deck-paste',
   DECK_IMPORT_REJECTED: 'deck-import-rejected',
@@ -143,7 +144,6 @@ export type BrowserRecoveryReason =
   | 'decision-request-missing'
   | 'replayed-match-closed'
   | 'replayed-match-failed'
-  | 'intermediate-update'
   | 'journal-truncated'
   | 'engine-changed'
   | 'match-start-failed'
@@ -212,12 +212,62 @@ export function trackGameRecovery(
   context: BrowserAnalyticsContext,
   durationMs?: number,
   reason?: BrowserRecoveryReason,
+  /** `succeeded`: the part of `durationMs` spent replaying, once the engine ran. */
+  replayMs?: number,
 ): void {
   track(EVENTS.GAME_RECOVERY, {
     ...browserContextData(context),
     outcome,
     ...(durationMs != null ? { duration_ms: Math.max(0, Math.round(durationMs)) } : {}),
+    ...(replayMs != null ? { replay_ms: Math.max(0, Math.round(replayMs)) } : {}),
     ...(reason ? { reason } : {}),
+  })
+}
+
+/** Why a saved match did not resume, or stopped being saved. */
+export type GameResumeReason =
+  | BrowserRecoveryReason
+  | 'save-failed'
+  | 'not-saved'
+  | 'load-failed'
+  | 'expired'
+  | 'replay-timeout'
+  | 'engine-failed'
+
+/**
+ * A match saved in this browser for resuming after the page went away. `offered`: a page away
+ * from the match found it; `resumed` (with `duration_ms`), `declined` or `failed` (with
+ * `reason`) end the offer or the direct resume of a reloaded match page; `save-failed` (with
+ * `reason` and `error`) means the match stopped being saved.
+ */
+export function trackGameResume(
+  outcome: 'offered' | 'started' | 'resumed' | 'declined' | 'failed' | 'save-failed',
+  context: BrowserAnalyticsContext,
+  detail: {
+    durationMs?: number
+    /** `resumed`: the part of `durationMs` spent replaying, once the engine ran. */
+    replayMs?: number
+    reason?: GameResumeReason
+    error?: string
+    via?: 'reload' | 'offer'
+    inputs?: number
+    turn?: number
+    ageMs?: number
+  } = {},
+): void {
+  track(EVENTS.GAME_RESUME, {
+    ...browserContextData(context),
+    outcome,
+    ...(detail.durationMs != null
+      ? { duration_ms: Math.max(0, Math.round(detail.durationMs)) }
+      : {}),
+    ...(detail.replayMs != null ? { replay_ms: Math.max(0, Math.round(detail.replayMs)) } : {}),
+    ...(detail.reason ? { reason: detail.reason } : {}),
+    ...(detail.error ? { error: detail.error } : {}),
+    ...(detail.via ? { via: detail.via } : {}),
+    ...(detail.inputs != null ? { inputs: detail.inputs } : {}),
+    ...(detail.turn != null ? { turn: detail.turn } : {}),
+    ...(detail.ageMs != null ? { age_ms: Math.max(0, Math.round(detail.ageMs)) } : {}),
   })
 }
 
@@ -241,7 +291,10 @@ export function trackBrowserLifecycle(
     /** A page load found the marker of a match whose page went away mid-game. */
     | 'lost'
     /** A match past board-ready and unfinished: its page closed or was hidden; not terminal. */
-    | 'page-exit',
+    | 'page-exit'
+    /** The browser froze the running match's page (Page Lifecycle `freeze`), or thawed it. */
+    | 'page-freeze'
+    | 'page-resume',
   context: BrowserAnalyticsContext,
   detail: {
     durationMs?: number
@@ -699,9 +752,15 @@ export function trackDiscordClick(placement: DiscordPlacement): void {
 export function trackVisitStart(): void {
   try {
     const origin = deviceIdOrigin()
+    const navigation = performance.getEntriesByType?.('navigation')[0] as
+      PerformanceNavigationTiming | undefined
     track(EVENTS.VISIT_START, {
       new_device: origin.created,
       device_storage: origin.storage,
+      ...(navigation?.type ? { navigation: navigation.type } : {}),
+      ...((globalThis.document as { wasDiscarded?: boolean } | undefined)?.wasDiscarded
+        ? { was_discarded: true }
+        : {}),
       entry_path: window.forgeWebAnalyticsPath?.(window.location.pathname) ?? '/not-found',
     })
   } catch {

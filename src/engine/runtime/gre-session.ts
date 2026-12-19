@@ -12,7 +12,19 @@ import {
   BrowserEngineFailure,
 } from '@engine/worker/browser-engine'
 import { beforeRuntimeReady, startStage } from '@engine/worker/browser-runtime'
-import { BrowserRecoveryError, replayBrowserMatch } from '../worker/browser-match-recovery'
+import {
+  BrowserRecoveryError,
+  journalPlan,
+  replayBrowserMatch,
+  type ReplayPlan,
+} from '../worker/browser-match-recovery'
+import {
+  SAVED_MATCH_TTL_MS,
+  savedMatches,
+  savedPlan,
+  type SavedMatch,
+  type SavedMatchStorage,
+} from './saved-match'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import { browserWarmupState } from '../worker/browser-release'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
@@ -25,6 +37,8 @@ import {
   ANALYTICS_RELEASE,
   trackBrowserLifecycle,
   trackGameRecovery,
+  trackGameResume,
+  type GameResumeReason,
   type BrowserAnalyticsContext,
   type BrowserFailureDiagnostic,
   type BrowserFailureStage,
@@ -163,6 +177,8 @@ export class GreSessionStore {
   private transitionPromise: Promise<boolean> | null = null
   private subscribers = new Set<() => void>()
   private browserEngine: BrowserEngine | null = null
+  /** The engine Recover game will use, loading while the stopped panel shows. */
+  private recoveryEngine: BrowserEngine | null = null
   private browserWatchdog: BrowserProgressWatchdog | null = null
   private browserLaunchGeneration = 0
   private browserPhase: GreSessionSnapshot['browserPhase'] = 'idle'
@@ -176,6 +192,9 @@ export class GreSessionStore {
   private streamedAttemptId = ''
   private browserExitHandler: (() => void) | null = null
   private stopHiddenExit: (() => void) | null = null
+  private stopFreezeListeners: (() => void) | null = null
+  /** How long the last rebuild's replay took, once its engine was running. */
+  private browserReplayMs = 0
   /** `page-exit` events this page sent for its latest match: capped `hidden`, one `pagehide`. */
   private pageExits = { matchId: '', hidden: 0, pagehide: false }
   private browserRecovery: TranscriptBundle | null = null
@@ -195,6 +214,7 @@ export class GreSessionStore {
   private readonly reportFailure: typeof reportBrowserFailure
   private readonly markers: LiveMatchMarkers
   private readonly release: ReleaseGate
+  private readonly saved: SavedMatchStorage | null
 
   constructor(
     config: GreStartConfig | null | undefined = undefined,
@@ -204,17 +224,21 @@ export class GreSessionStore {
       reportFailure = reportBrowserFailure,
       markers = liveMatchMarkers,
       release = liveRelease,
+      saved = typeof indexedDB === 'undefined' ? null : savedMatches,
     }: {
       store?: GreStore
       reportFailure?: typeof reportBrowserFailure
       markers?: LiveMatchMarkers
       release?: ReleaseGate
+      /** The match saved for resuming; none when the browser has no IndexedDB. */
+      saved?: SavedMatchStorage | null
     } = {},
   ) {
     this.store = store
     this.reportFailure = reportFailure
     this.markers = markers
     this.release = release
+    this.saved = saved
     const restored = config === undefined
     this.config = restored ? loadGreMatchConfig() : config
     this.browserEngineFactory = browserEngineFactory
@@ -231,6 +255,16 @@ export class GreSessionStore {
         this.config = browserIdentity(resumed)
         this.releaseResumeAttemptId = this.config.attemptId!
         saveGreMatchConfig(this.config)
+      } else if (this.saved && !this.config.privateMatch) {
+        if (this.onMatchPage(this.config)) {
+          // A reloaded match page resumes its saved match straight in.
+          this.browserPhase = 'recovering'
+          this.browserStatus = 'Resuming your game…'
+          void this.resumeReloaded(this.config)
+        } else {
+          // Any other page offers the saved match instead.
+          this.config = null
+        }
       } else {
         this.browserPhase = 'lost'
       }
@@ -313,6 +347,8 @@ export class GreSessionStore {
       this.config.gameType === config.gameType &&
       this.config.challengeId === config.challengeId
     this.releaseResumeAttemptId = ''
+    // A new game replaces the match this browser saved.
+    void this.saved?.remove().catch(() => {})
     this.begin(browserIdentity(config), navigate)
     const context = this.browserContext()
     if (context) {
@@ -346,6 +382,10 @@ export class GreSessionStore {
   }
 
   async connectBrowser(config: GreStartConfig, signal?: AbortSignal): Promise<string> {
+    if (this.browserPhase === 'recovering' && config.attemptId === this.config?.attemptId) {
+      // A resume or recovery is rebuilding this match; the match view waits for it.
+      throw new DOMException('Browser match is being rebuilt', 'AbortError')
+    }
     if (config.attemptId && config.attemptId === this.streamedAttemptId) {
       // A remounted match view asks for the match it already runs; launching again would restart it.
       if (
@@ -652,18 +692,188 @@ export class GreSessionStore {
     const config = browserIdentity(previous)
     this.config = config
     saveGreMatchConfig(config)
-    this.browserPhase = 'recovering'
-    this.browserError = ''
-    this.browserStatus = 'Replaying your decisions…'
-    this.browserStartedAt = performance.now()
-    this.browserLastStage = 'attempt'
-    attemptVisibility.reset()
+    this.browserStatus = 'Replaying your moves…'
     const context = this.browserContext()
     if (context) {
       this.browserTerminalAttemptId = ''
       trackBrowserLifecycle('retry', context, { reason: 'recovery', cold: true })
       trackGameRecovery('started', context)
-      this.armBrowserExit(context)
+    }
+    const outcome = await this.rebuildBrowser(config, () => journalPlan(journal))
+    if (outcome === 'superseded') {
+      return false
+    }
+    if (outcome === 'rebuilt') {
+      this.browserRecovered = true
+      const context = this.browserContext()
+      if (context) {
+        trackGameRecovery(
+          'succeeded',
+          context,
+          performance.now() - this.browserStartedAt,
+          undefined,
+          this.browserReplayMs,
+        )
+      }
+      this.notify()
+      return true
+    }
+    await this.failBrowser(outcome.error, outcome.diagnostic)
+    return false
+  }
+
+  /**
+   * Resumes the match this browser saved: straight in on a reloaded match page (`reload`), or
+   * when the player takes the offer elsewhere (`offer`). A match that cannot resume ends on the
+   * start screen.
+   */
+  async resumeSaved(saved: SavedMatch, via: 'reload' | 'offer'): Promise<boolean> {
+    const config: GreStartConfig = saved.config
+    const context = this.browserContext(config)
+    if (via === 'offer') {
+      this.begin(config, false)
+    }
+    this.config = config
+    saveGreMatchConfig(config)
+    this.browserStatus = 'Resuming your game…'
+    const detail = {
+      via,
+      inputs: saved.inputs.length,
+      turn: saved.turn,
+      ageMs: Date.now() - saved.savedAt,
+    }
+    if (context) {
+      this.browserTerminalAttemptId = ''
+      trackBrowserLifecycle('retry', context, { reason: 'resume', cold: true })
+      trackGameResume('started', context, detail)
+    }
+    if (via === 'offer') {
+      reactNavigate(
+        config.challengeId
+          ? `/challenge/${config.challengeId}`
+          : this.matchPath(this.configGameType(config) ?? 'constructed'),
+      )
+    }
+    if (detail.ageMs > SAVED_MATCH_TTL_MS) {
+      return this.endResume(config, 'expired', detail)
+    }
+    const outcome = await this.rebuildBrowser(config, () => savedPlan(saved))
+    if (outcome === 'superseded') {
+      return false
+    }
+    if (outcome === 'rebuilt') {
+      if (context) {
+        trackGameResume('resumed', context, {
+          ...detail,
+          durationMs: performance.now() - this.browserStartedAt,
+          replayMs: this.browserReplayMs,
+        })
+      }
+      this.notify()
+      return true
+    }
+    return this.endResume(
+      config,
+      outcome.diagnostic.recoveryReason ??
+        (outcome.diagnostic.kind === 'timeout' ? 'replay-timeout' : 'engine-failed'),
+      detail,
+      outcome.error,
+    )
+  }
+
+  /** Lets the saved match go: the player leaves it, as Leave would. */
+  async declineSaved(saved: SavedMatch): Promise<void> {
+    const context = this.browserContext(saved.config)
+    if (context) {
+      trackGameResume('declined', context, {
+        via: 'offer',
+        turn: saved.turn,
+        ageMs: Date.now() - saved.savedAt,
+      })
+      trackBrowserLifecycle('left', context, {})
+    }
+    this.markers.clear(saved.attemptId)
+    await this.saved?.remove(saved.attemptId).catch(() => {})
+  }
+
+  /** The saved match this browser can resume, when the page is not already playing it. */
+  async resumableMatch(): Promise<SavedMatch | null> {
+    const saved = await this.saved?.load().catch(() => null)
+    if (!saved || saved.attemptId === this.config?.attemptId) {
+      return null
+    }
+    if (Date.now() - saved.savedAt > SAVED_MATCH_TTL_MS) {
+      await this.saved?.remove(saved.attemptId).catch(() => {})
+      return null
+    }
+    return saved
+  }
+
+  /** A reloaded match page resumes its saved match, or ends on the start screen. */
+  private async resumeReloaded(config: GreStartConfig): Promise<void> {
+    let saved: SavedMatch | null = null
+    let reason: GameResumeReason = 'not-saved'
+    try {
+      saved = (await this.saved?.load()) ?? null
+    } catch {
+      reason = 'load-failed'
+    }
+    if (this.config !== config) {
+      return
+    }
+    if (saved && saved.attemptId === config.attemptId) {
+      await this.resumeSaved(saved, 'reload')
+    } else {
+      await this.endResume(config, reason, { via: 'reload' })
+    }
+  }
+
+  private async endResume(
+    config: GreStartConfig,
+    reason: GameResumeReason,
+    detail: { via: 'reload' | 'offer'; turn?: number; inputs?: number; ageMs?: number },
+    error?: unknown,
+  ): Promise<false> {
+    const context = this.browserContext(config)
+    if (context) {
+      trackGameResume('failed', context, {
+        ...detail,
+        reason,
+        durationMs: performance.now() - this.browserStartedAt,
+        ...(error instanceof Error ? { error: error.name } : {}),
+      })
+      this.markBrowserTerminal(context)
+    }
+    await this.saved?.remove(config.attemptId).catch(() => {})
+    if (this.config === config) {
+      this.clear()
+      if (config.challengeId) {
+        // A puzzle's start screen is the puzzle: it starts again.
+        this.startBrowser(config, false)
+        reactNavigate(`/challenge/${config.challengeId}`)
+      } else {
+        reactNavigate(this.setupPath(this.configGameType(config)))
+      }
+    }
+    return false
+  }
+
+  /**
+   * Starts `config`'s game on a fresh engine and replays the plan into it. `rebuilt` leaves the
+   * match active; a failure comes back for the caller to report.
+   */
+  private async rebuildBrowser(
+    config: GreStartConfig,
+    makePlan: () => Promise<ReplayPlan>,
+  ): Promise<'rebuilt' | 'superseded' | { error: unknown; diagnostic: BrowserFailureDiagnostic }> {
+    this.browserPhase = 'recovering'
+    this.browserError = ''
+    this.browserStartedAt = performance.now()
+    this.browserLastStage = 'attempt'
+    attemptVisibility.reset()
+    const startContext = this.browserContext()
+    if (startContext) {
+      this.armBrowserExit(startContext)
     }
     const controller = new AbortController()
     this.browserRecoveryController = controller
@@ -685,17 +895,31 @@ export class GreSessionStore {
     this.notify()
     let replaying = false
     try {
-      const engine = this.browserEngineFactory(this.onBrowserEvent)
+      const engine = this.recoveryEngine ?? this.browserEngineFactory(this.onBrowserEvent)
+      this.recoveryEngine = null
       this.browserEngine = engine
       controller.signal.addEventListener('abort', () => engine.dispose(), { once: true })
       const match = await engine.createMatch(...browserLaunch(config))
       controller.signal.throwIfAborted()
       replaying = true
-      const recovered = await replayBrowserMatch(engine, match, config, journal, controller.signal)
+      const replayFrom = performance.now()
+      const plan = await makePlan()
+      const recovered = await replayBrowserMatch(
+        engine,
+        match,
+        config,
+        plan,
+        controller.signal,
+        (done, total) => {
+          this.browserStatus = `Replaying your moves · ${done} of ${total}`
+          this.notify()
+        },
+      )
       controller.signal.throwIfAborted()
       if (generation !== this.browserLaunchGeneration || this.config !== config) {
-        return false
+        return 'superseded'
       }
+      this.browserReplayMs = performance.now() - replayFrom
       this.browserLastStage = 'match-started'
       const context = this.browserContext()
       if (context) {
@@ -716,30 +940,30 @@ export class GreSessionStore {
       this.streamedAttemptId = config.attemptId!
       this.watchBrowserProgress()
       this.browserPhase = 'active'
-      this.browserRecovered = true
       this.browserStatus = ''
-      if (context) {
-        trackGameRecovery('succeeded', context, performance.now() - this.browserStartedAt)
-      }
-      this.notify()
-      return true
+      return 'rebuilt'
     } catch (error) {
       if (error instanceof BrowserEngineFailure && error === this.browserEngine?.failureCause()) {
         // Report the engine's failure only once its runtime diagnostic is attached.
         await this.browserEngine.failureCaptured()
       }
-      if (generation === this.browserLaunchGeneration && this.config === config) {
-        await this.failBrowser(
-          controller.signal.aborted ? controller.signal.reason : error,
-          controller.signal.aborted
-            ? {
-                category: 'runtime',
-                operation: 'match',
-                kind: 'timeout',
-                lastStage: this.browserLastStage,
-              }
+      if (generation !== this.browserLaunchGeneration || this.config !== config) {
+        return 'superseded'
+      }
+      const aborted = controller.signal.aborted
+      return {
+        error: aborted ? controller.signal.reason : error,
+        diagnostic: aborted
+          ? {
+              category: 'runtime',
+              operation: 'match',
+              kind: 'timeout',
+              lastStage: this.browserLastStage,
+            }
+          : error instanceof BrowserEngineFailure
+            ? error.diagnostic
             : {
-                // An engine failure keeps its own diagnostic; anything else failed the replay.
+                // Anything other than an engine failure failed the replay.
                 category: 'runtime',
                 operation: 'recovery',
                 kind: 'replay-error',
@@ -751,9 +975,7 @@ export class GreSessionStore {
                       ? 'replay-threw'
                       : 'match-start-failed',
               },
-        )
       }
-      return false
     } finally {
       clearTimeout(timeout)
       if (this.browserRecoveryClock === clock) {
@@ -914,6 +1136,30 @@ export class GreSessionStore {
     this.browserWatchdog = null
     this.browserEngine?.dispose()
     this.browserEngine = null
+    this.recoveryEngine?.dispose()
+    this.recoveryEngine = null
+  }
+
+  /**
+   * Starts the engine Recover game will need while the player reads the stopped panel, so a
+   * recovery waits only for the replay. Its events reach the session once recovery adopts it.
+   */
+  private warmRecoveryEngine(): void {
+    if (!this.browserRecovery || this.recoveryEngine) {
+      return
+    }
+    try {
+      let engine: BrowserEngine | null = null
+      engine = this.browserEngineFactory((event) => {
+        if (engine && this.browserEngine === engine) {
+          this.onBrowserEvent(event)
+        }
+      })
+      this.recoveryEngine = engine
+      void engine.catalogVersion().catch(() => {})
+    } catch {
+      // Recover game starts its own engine.
+    }
   }
 
   /**
@@ -1034,6 +1280,7 @@ export class GreSessionStore {
     this.browserError = playerFailureText(message)
     this.browserStatus = ''
     this.disposeBrowserEngine()
+    this.warmRecoveryEngine()
     this.notify()
   }
 
@@ -1164,6 +1411,20 @@ export class GreSessionStore {
     }
     this.browserExitHandler = handler
     globalThis.addEventListener?.('pagehide', handler, { once: true })
+    // A frozen page may be discarded without another word; a thaw says it came back.
+    const lifecycle = (stage: 'page-freeze' | 'page-resume') => () => {
+      if (this.config?.attemptId === context.attemptId && this.browserPhase === 'active') {
+        trackBrowserLifecycle(stage, context, {})
+      }
+    }
+    const onFreeze = lifecycle('page-freeze')
+    const onResume = lifecycle('page-resume')
+    globalThis.document?.addEventListener('freeze', onFreeze)
+    globalThis.document?.addEventListener('resume', onResume)
+    this.stopFreezeListeners = () => {
+      globalThis.document?.removeEventListener('freeze', onFreeze)
+      globalThis.document?.removeEventListener('resume', onResume)
+    }
     // A phone can kill a backgrounded tab without `pagehide`; hiding is the last word it gets.
     this.stopHiddenExit = attemptVisibility.onHidden(() => {
       if (
@@ -1213,6 +1474,8 @@ export class GreSessionStore {
     }
     this.stopHiddenExit?.()
     this.stopHiddenExit = null
+    this.stopFreezeListeners?.()
+    this.stopFreezeListeners = null
   }
 
   private markBrowserTerminal(context: BrowserAnalyticsContext): boolean {
@@ -1254,6 +1517,14 @@ export class GreSessionStore {
       return false
     }
     return matchId === this.configGameType(config)
+  }
+
+  /** The page shows `config`'s match: its match route, or its puzzle. */
+  private onMatchPage(config: GreStartConfig): boolean {
+    const path = globalThis.location?.pathname ?? ''
+    return config.challengeId
+      ? path === `/challenge/${config.challengeId}`
+      : path === this.matchPath(this.configGameType(config) ?? 'constructed')
   }
 
   setupPath(matchId: string | undefined): string {
