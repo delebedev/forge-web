@@ -50,10 +50,10 @@ try {
     .click()
   await page.locator('[data-prompt]').getByRole('button', { name: 'Opponent' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('heading', { name: 'Victory' })).toBeVisible({ timeout: 60_000 })
+  await expect(dialog.getByRole('heading', { name: 'Solved' })).toBeVisible({ timeout: 60_000 })
   await expect(dialog.getByText('Was this challenge fun?')).toHaveCount(0)
-  // Another challenge steps to the next bundled puzzle.
-  await page.getByRole('button', { name: 'Another challenge', exact: true }).click()
+  // Next steps to the next unsolved bundled puzzle.
+  await dialog.getByRole('button', { name: `Next: ${nextBrowserChallenge(first).name}` }).click()
   await expect(page).toHaveURL(new RegExp(`/challenge/${nextBrowserChallenge(first).id}$`))
   assert.deepEqual(
     requests.filter((path) => path.startsWith('/api/puzzles')),
