@@ -66,18 +66,26 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
   const current = dots.getByRole('button', { name: 'Clear the Way' })
   await page.getByRole('button', { name: 'Pass turn', exact: true }).click()
   await expect(current).toHaveAttribute('aria-current', 'page')
-  // Every dot keeps a 44px target on the phone card.
-  for (const box of await dots
-    .getByRole('button')
-    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width))) {
-    expect(box).toBeGreaterThanOrEqual(44)
+  // Every dot keeps a 44px target on the phone card, down to a 360px wide phone.
+  const dotWidths = () =>
+    dots
+      .getByRole('button')
+      .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width))
+  for (const width of await dotWidths()) {
+    expect(width, 'dot width at 390px').toBeGreaterThanOrEqual(44)
   }
+  await page.setViewportSize({ width: 360, height: 800 })
   await current.click()
   await expect(result).toBeHidden()
   await expect(hand.getByRole('button', { name: 'Cast Pacifism' })).toBeVisible({
     timeout: 30_000,
   })
   await page.getByRole('button', { name: 'Pass turn', exact: true }).click()
+  await expect(current).toBeVisible()
+  for (const width of await dotWidths()) {
+    expect(width, 'dot width at 360px').toBeGreaterThanOrEqual(44)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
   await dots.getByRole('button', { name: 'Grow for Lethal' }).click()
   await expect(page).toHaveURL(/\/challenge\/grow-for-lethal-v1$/)
   await expect(hand.getByRole('button', { name: 'Cast Giant Growth' })).toBeVisible({

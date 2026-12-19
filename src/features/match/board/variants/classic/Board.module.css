@@ -426,8 +426,8 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard[data-win-hold]:not(:has([data-zone='hand'][data-owner='self'] button)) .centerBoard { margin-bottom: calc(var(--phone-dock-h) + 12px); }
   /* Room for the puzzle set's eight 44px dots. */
   .arenaBoard[data-challenge='true'] .outcomeBanner { --outcome-pad-x: 24px; width: calc(100% - 16px); max-width: none; padding: 32px var(--outcome-pad-x); }
-  /* On the narrowest phones the card nearly fills the width, so the dot row keeps 44px targets. */
-  @media (max-width: 370px) { .arenaBoard[data-challenge='true'] .outcomeBanner { width: calc(100% - 8px); } }
   .arenaBoard[data-challenge='true'] .outcomeActions button,
   .arenaBoard[data-challenge='true'] .outcomeActions a { min-width: 0; }
 }
+/* On the narrowest phones the card nearly fills the width, so the dot row keeps 44px targets. */
+@media (max-width: 370px) { .arenaBoard[data-challenge='true'] .outcomeBanner { width: calc(100% - 8px); } }
