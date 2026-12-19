@@ -244,6 +244,36 @@ for (const viewport of viewports) {
   })
 }
 
+// A revealed opponent hand gets its own band on a phone: its faces and count line stay clear of the
+// opponent's battlefield.
+for (const viewport of phones) {
+  test.describe(`revealed hand ${viewport.name}`, () => {
+    test.use({ viewport: viewport.size, isMobile: true, hasTouch: true })
+
+    test('a revealed opponent hand clears the battlefield @cold', async ({ page }) => {
+      test.setTimeout(240_000)
+      await page.addInitScript(() =>
+        localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
+      )
+      await authenticateShell(page, `phone-revealed-hand-${viewport.size.width}`)
+      await page.goto('/challenge/one-more-turn-v1')
+
+      const hand = page.getByRole('region', { name: /^Opponent hand:/ })
+      await expect(hand.getByRole('button', { name: /Lava Axe/ })).toBeVisible({ timeout: 150_000 })
+      const count = hand.getByText('1 known · 0 concealed')
+      await expect(count).toBeVisible()
+      for (const lane of ['Opponent lands', 'Opponent creatures']) {
+        const cards = page.getByRole('region', { name: lane, exact: true }).locator('[data-card]')
+        await expect(cards.first()).toBeVisible()
+        for (let index = 0; index < (await cards.count()); index++) {
+          await expectApart(hand, cards.nth(index), `revealed hand clears ${lane}`)
+          await expectApart(count, cards.nth(index), `known count clears ${lane}`)
+        }
+      }
+    })
+  })
+}
+
 // The puzzle header is fixed-size: both phones gave the same numbers.
 for (const viewport of phones.slice(0, 1)) {
   test.describe(`challenge ${viewport.name}`, () => {

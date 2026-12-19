@@ -12,6 +12,9 @@
 @media (max-width: 600px) {
   :global([data-board]) .back { width: 34px; height: 48px; margin-left: -13px; }
   :global([data-board]) .back:first-child { margin-left: 0; }
+  /* Revealed faces sit in the band the board reserves for them, not over the opponent's battlefield. */
+  :global([data-board]) .revealed { top: 0; }
+  :global([data-board]) .known { --board-card-w: 80px; width: 80px; }
 }
 /* A phone held sideways has little height to give: smaller backs and faces, still countable and inspectable. */
 @media (max-height: 500px) and (min-width: 601px) {

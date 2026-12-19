@@ -317,6 +317,8 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
     --phone-hand-reserve: calc(var(--phone-dock-h) + var(--hand-ideal-w) * 1.4 + 68px);
   }
   .arenaBoard:has(.oppHandShelf:not(:empty)) { --phone-opp-hand-h: 54px; }
+  /* A revealed opponent hand shows its faces and their count line above the battlefield. */
+  .arenaBoard:has(.oppHandShelf [data-card]) { --phone-opp-hand-h: 100px; }
   .arenaBoard:has(.selfBox > .resourceNote) { --phone-plate-note-h: 22px; }
   .arenaBoard:has(.selfBox > [data-mana-pool]) { --phone-plate-mana-h: 37px; }
   .arenaBoard:has(.selfBox > .playerCounters) { --phone-plate-counters-h: 24px; }
