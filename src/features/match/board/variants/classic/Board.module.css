@@ -282,6 +282,8 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 [data-win-hold='library'] .oppBox [data-zone='library'] small { color: var(--accent); }
 [data-win-hold='survived'] .selfBox .lifeReading { border-color: var(--accent); box-shadow: 0 0 0 5px #eb947c33; }
 [data-win-hold='survived'] .selfBox .lifeTotal { color: var(--accent); }
+/* The game is over during the hold: no step, turn owner or priority to read. */
+[data-win-hold] .matchState, [data-win-hold] .playerStatus { visibility: hidden; }
 .lifeDelta { position: absolute; left: calc(100% + 2px); top: -6px; color: var(--ink); font: 600 15px var(--public-body); pointer-events: none; animation: life-delta 1600ms ease-out both; }
 .lifeDelta[data-damage-recipient] { color: #ff896e; font-size: 20px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px black, 0 0 5px black; }
 @keyframes life-delta { 0% { opacity: 0; translate: 0 8px; } 15%, 60% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -9px; } }
