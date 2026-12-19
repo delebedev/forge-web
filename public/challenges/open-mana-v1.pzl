@@ -1,15 +1,15 @@
 # Design Narrative
 # Mechanic: Cast a setup spell that protects a lethal follow-up whether the known counterspell answers the setup or waits.
-# Forcing: Two colorless floating mana pays for Defense Grid and preserves the Mountain for Bolt; the opponent has only two Islands.
+# Forcing: Two colorless floating mana pays for Defense Grid and preserves the three Mountains for Sizzle; the opponent has only two Islands.
 # AI behavior: Counterspell is the opponent's only response; the objective names it before the player commits.
 # Failure modes:
-#   WIN = Counterspell is spent on Grid or becomes five mana against Bolt, which then deals exact lethal.
-#   LOSE = Bolt is cast first and Counterspell stops the only lethal spell.
+#   WIN = Counterspell is spent on Grid or becomes five mana against Sizzle, which then deals exact lethal.
+#   LOSE = Sizzle is cast first and Counterspell stops the only lethal spell.
 #   TIMEOUT = opponent priority, cost modification, stack targeting, or resolution cannot progress.
 # Card roles:
-#   Defense Grid - forces the opponent to counter it or lose the ability to counter Bolt.
+#   Defense Grid - forces the opponent to counter it or lose the ability to counter Sizzle.
 #   Counterspell - the single known opposing response.
-#   Lightning Bolt - exact lethal after the fork.
+#   Sizzle - exact lethal after the fork; at mana value 3 the default AI always counters it, so the wrong order loses every time.
 # Protocol path: opponent priority, stack targeting, static cost increase, and exact lethal.
 
 [metadata]
@@ -17,8 +17,9 @@ Name:Open Mana
 Goal:Win
 Turns:1
 Difficulty:Hard
-Description:Force a known Counterspell into a fork that protects Lightning Bolt either way.
-Solution:Defense Grid left Counterspell no good answer, and Lightning Bolt resolved for the last three life.
+Order:14
+Description:Three life to take, but they hold Counterspell with two Islands open.
+Solution:Defense Grid made Counterspell cost five on your turn, so Sizzle resolved for the last three life.
 
 [state]
 ActivePlayer=Human
@@ -27,9 +28,8 @@ HumanLife=20
 AILife=3
 humanlandsplayed=1
 humanmanapool=C C
-
-humanbattlefield=Mountain
-humanhand=Defense Grid;Lightning Bolt
+humanbattlefield=Mountain;Mountain;Mountain
+humanhand=Defense Grid;Sizzle
 humanlibrary=Mountain
 aibattlefield=Island;Island
 aihand=Counterspell

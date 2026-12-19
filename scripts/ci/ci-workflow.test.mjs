@@ -15,7 +15,7 @@ test('curated smoke retains observations after a timeout without changing its wo
   const run = steps.find((step) => step.name === 'Run Browser Local smoke').run
   assert.match(
     run,
-    /challenge:saved:check[^;]*; timeout 4m bun run challenge:browser:check --smoke/,
+    /challenge:saved:check[^;]*; timeout 4m bun run challenge:browser:check --smoke[^;]*; timeout 12m bun run challenge:browser:check --plays/,
   )
   const upload = steps.find((step) => step.name === 'Upload Browser Local output')
   assert.equal(upload.if, '${{ !cancelled() }}')

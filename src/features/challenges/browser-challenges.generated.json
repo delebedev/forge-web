@@ -7,13 +7,6 @@
     "turns": 1
   },
   {
-    "id": "clear-the-way-v1",
-    "name": "Clear the Way",
-    "objective": "Both Coursers must connect. Deal with the Wall before combat.",
-    "solution": "Pacifism kept the Wall from blocking, and both Coursers connected for six.",
-    "turns": 1
-  },
-  {
     "id": "grow-for-lethal-v1",
     "name": "Grow for Lethal",
     "objective": "The Bear needs three more power to finish this turn.",
@@ -21,38 +14,101 @@
     "turns": 1
   },
   {
+    "id": "fresh-ground-v1",
+    "name": "Fresh Ground",
+    "objective": "Four life to take. Steppe Lynx grows with each land you put down, and you have one land drop left.",
+    "solution": "Evolving Wilds and the Plains it found were two landfalls, so the Lynx hit as a 4/5.",
+    "turns": 1
+  },
+  {
+    "id": "hot-start-v1",
+    "name": "Hot Start",
+    "objective": "Four life to take with two red mana and nothing on your side of the board.",
+    "solution": "Swiftspear came down first, so Shock triggered prowess: two to the face and a 2/3 attack made four.",
+    "turns": 1
+  },
+  {
+    "id": "clear-the-way-v1",
+    "name": "Clear the Way",
+    "objective": "Six life to take with two 3/3s. Their Wall can block one of them.",
+    "solution": "Pacifism kept the Wall from blocking, and both Coursers connected for six.",
+    "turns": 1
+  },
+  {
+    "id": "hold-the-wall-v1",
+    "name": "Hold the Wall",
+    "objective": "You are at three. Their Dreadmaw attacks next turn, and it tramples over your Wall.",
+    "solution": "Titanic Growth waited for the block: a 4/7 Wall took all six damage and nothing trampled over.",
+    "turns": 2
+  },
+  {
     "id": "growth-curve-v1",
     "name": "Growth Curve",
-    "objective": "Grow Cloudfin Raptor through two increasingly large creatures before attacking.",
+    "objective": "Two life to take. Your Raptor flies, but it has no power yet.",
     "solution": "Memnite and then Runeclaw Bear each evolved the Raptor, and it flew over the Gorger for two.",
     "turns": 1
   },
   {
-    "id": "lead-from-the-front-v1",
-    "name": "Lead from the Front",
-    "objective": "Pump the creature whose attack trigger multiplies its power across the team.",
-    "solution": "Scale Up made the Beastmaster a 6/4, its attack gave the others +6/+6, and one block could not stop thirteen.",
-    "turns": 1
-  },
-  {
-    "id": "one-more-turn-v1",
-    "name": "One More Turn",
-    "objective": "Prepare for a revealed burn spell and trampling attack, then survive the opponent's turn.",
-    "solution": "Lone Missionary's four life covered the Lava Axe, and the Wall held the Dreadmaw's trample to two.",
-    "turns": 2
-  },
-  {
-    "id": "open-mana-v1",
-    "name": "Open Mana",
-    "objective": "Force a known Counterspell into a fork that protects Lightning Bolt either way.",
-    "solution": "Defense Grid left Counterspell no good answer, and Lightning Bolt resolved for the last three life.",
+    "id": "all-in-v1",
+    "name": "All In",
+    "objective": "Six life to burn and three Mountains to do it with.",
+    "solution": "Seething Song turned three mana into five: Lightning Bolt for three, then Blaze with X=3.",
     "turns": 1
   },
   {
     "id": "the-last-page-v1",
     "name": "The Last Page",
-    "objective": "Order the two draw spells so the opponent draws from an empty library.",
+    "objective": "The opponent has four cards left in their library. Make them draw from an empty one this turn.",
     "solution": "Divination milled the opponent's last four cards through Psychic Corrosion, and Words of Wisdom made them draw from an empty library.",
     "turns": 1
+  },
+  {
+    "id": "small-bite-v1",
+    "name": "Small Bite",
+    "objective": "Three life to take. One huge blocker stands between your Giant and the win.",
+    "solution": "Prey Upon set the Rats on the Dreadmaw. Deathtouch killed it, and the Giant walked in for three.",
+    "turns": 1
+  },
+  {
+    "id": "last-rites-v1",
+    "name": "Last Rites",
+    "objective": "Three life to take. Two Walls will stop most of your attack.",
+    "solution": "Pyroclasm killed your own three creatures, and Zulaport Cutthroat drained a life for each.",
+    "turns": 1
+  },
+  {
+    "id": "lead-from-the-front-v1",
+    "name": "Lead from the Front",
+    "objective": "Thirteen life to take with three attackers, one pump spell and one big blocker in the way.",
+    "solution": "Scale Up made the Beastmaster a 6/4, its attack gave the others +6/+6, and one block could not stop thirteen.",
+    "turns": 1
+  },
+  {
+    "id": "borrowed-strength-v1",
+    "name": "Borrowed Strength",
+    "objective": "Six life to take. Their Dreadmaw is bigger than anything you have, and their Wall can stop any one attacker.",
+    "solution": "Act of Treason took the Dreadmaw, and Fling threw its six power at the opponent.",
+    "turns": 1
+  },
+  {
+    "id": "open-mana-v1",
+    "name": "Open Mana",
+    "objective": "Three life to take, but they hold Counterspell with two Islands open.",
+    "solution": "Defense Grid made Counterspell cost five on your turn, so Sizzle resolved for the last three life.",
+    "turns": 1
+  },
+  {
+    "id": "one-is-enough-v1",
+    "name": "One Is Enough",
+    "objective": "Five life behind a 0/8 Wall. Your Dreadmaw tramples, but not over that.",
+    "solution": "With deathtouch, one damage was lethal to the Wall, so the Dreadmaw trampled five over it.",
+    "turns": 1
+  },
+  {
+    "id": "one-more-turn-v1",
+    "name": "One More Turn",
+    "objective": "You are at five. Next turn they cast Lava Axe and attack with a trampling Dreadmaw.",
+    "solution": "Lone Missionary's four life covered the Lava Axe, and the Wall held the Dreadmaw's trample to two.",
+    "turns": 2
   }
 ]

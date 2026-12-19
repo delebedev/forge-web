@@ -1,0 +1,27 @@
+# Design Narrative
+# Mechanic: Steal the opponent's biggest creature, then sacrifice it.
+# Forcing: Six life; Fling on the stolen Dreadmaw deals exactly six and the Wall cannot stop it.
+# AI behavior: The Wall blocks the stolen Dreadmaw.
+# Failure modes: WIN = Act of Treason on the Dreadmaw, then Fling it. LOSE = attacking with the stolen Dreadmaw (the 0/8 Wall blocks it) or Flinging the Bears (two).
+# Card roles: Act of Treason - the steal. Fling - the finish. Wall of Stone - stops combat.
+
+[metadata]
+Name:Borrowed Strength
+Goal:Win
+Turns:1
+Difficulty:Hard
+Order:13
+Description:Six life to take. Their Dreadmaw is bigger than anything you have, and their Wall can stop any one attacker.
+Solution:Act of Treason took the Dreadmaw, and Fling threw its six power at the opponent.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=6
+humanlandsplayed=1
+humanhand=Act of Treason;Fling
+humanbattlefield=Grizzly Bears;Mountain;Mountain;Mountain;Mountain;Mountain
+humanlibrary=Mountain
+aibattlefield=Colossal Dreadmaw;Wall of Stone
+ailibrary=Forest

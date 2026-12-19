@@ -1,0 +1,26 @@
+# Design Narrative
+# Mechanic: A land that searches for another land triggers landfall twice.
+# Forcing: Steppe Lynx (0/1) needs two landfalls to deal four; one land drop is left.
+# AI behavior: No opponent decisions; no blockers.
+# Failure modes: WIN = Evolving Wilds and the land it finds make the Lynx 4/5. LOSE = playing Plains, or Wilds without using it, makes a 2/3 that deals two.
+# Card roles: Evolving Wilds - two landfalls from one land drop. Plains - the obvious land drop, one landfall.
+
+[metadata]
+Name:Fresh Ground
+Goal:Win
+Turns:1
+Difficulty:Easy
+Order:3
+Description:Four life to take. Steppe Lynx grows with each land you put down, and you have one land drop left.
+Solution:Evolving Wilds and the Plains it found were two landfalls, so the Lynx hit as a 4/5.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=4
+humanlandsplayed=0
+humanhand=Evolving Wilds;Plains
+humanbattlefield=Steppe Lynx
+humanlibrary=Plains;Plains
+ailibrary=Island

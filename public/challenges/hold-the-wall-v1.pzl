@@ -1,0 +1,27 @@
+# Design Narrative
+# Mechanic: A pump spell is an instant: cast it after blockers on the opponent's turn.
+# Forcing: At three life, Wall of Wood (0/3) blocking a 6/6 trampler lets three through; +4/+4 makes the Wall absorb all six.
+# AI behavior: The opponent attacks with its only creature.
+# Failure modes: WIN = Titanic Growth on the blocking Wall during their combat. LOSE = casting it on your own turn (it ends), or blocking without it.
+# Card roles: Titanic Growth - the instant. Wall of Wood - the blocker. Colossal Dreadmaw - the trampling attacker.
+
+[metadata]
+Name:Hold the Wall
+Goal:Survive
+Turns:2
+Difficulty:Medium
+Order:6
+Description:You are at three. Their Dreadmaw attacks next turn, and it tramples over your Wall.
+Solution:Titanic Growth waited for the block: a 4/7 Wall took all six damage and nothing trampled over.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=3
+AILife=20
+humanlandsplayed=1
+humanhand=Titanic Growth
+humanbattlefield=Wall of Wood;Forest;Forest
+humanlibrary=Forest;Forest
+aibattlefield=Colossal Dreadmaw
+ailibrary=Forest;Forest

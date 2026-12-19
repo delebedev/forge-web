@@ -1,0 +1,27 @@
+# Design Narrative
+# Mechanic: Deathtouch wins a fight for the smallest creature.
+# Forcing: Three life; Hill Giant deals three only if the Dreadmaw cannot block it.
+# AI behavior: The opponent blocks the Giant with the Dreadmaw when it can.
+# Failure modes: WIN = Prey Upon makes Typhoid Rats fight the Dreadmaw; both die and the Giant attacks for three. LOSE = the Giant fights and dies, or both attack and the Dreadmaw blocks the Giant.
+# Card roles: Prey Upon - the fight. Typhoid Rats - deathtouch. Hill Giant - the attacker.
+
+[metadata]
+Name:Small Bite
+Goal:Win
+Turns:1
+Difficulty:Medium
+Order:10
+Description:Three life to take. One huge blocker stands between your Giant and the win.
+Solution:Prey Upon set the Rats on the Dreadmaw. Deathtouch killed it, and the Giant walked in for three.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=3
+humanlandsplayed=1
+humanhand=Prey Upon
+humanbattlefield=Hill Giant;Typhoid Rats;Forest
+humanlibrary=Forest
+aibattlefield=Colossal Dreadmaw
+ailibrary=Forest

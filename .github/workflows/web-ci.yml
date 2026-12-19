@@ -489,8 +489,8 @@ jobs:
       - ui
       - browser-runtime
     runs-on: ubuntu-24.04
-    # One smoke pass of up to 12 minutes, plus setup.
-    timeout-minutes: 25
+    # A smoke pass of up to 12 minutes and every bundled puzzle played in up to 12, plus setup.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -519,7 +519,7 @@ jobs:
       - name: Install browser
         uses: ./.github/actions/playwright-browsers
       - name: Run Browser Local smoke
-        run: python3 scripts/ci/ci-measure.py browser-local bash -eo pipefail -c 'set -o pipefail; mkdir -p browser-smoke-output; timeout 8m bun run challenge:saved:check 2>&1 | tee browser-smoke-output/smoke.log; timeout 4m bun run challenge:browser:check --smoke 2>&1 | tee browser-smoke-output/curated.log'
+        run: python3 scripts/ci/ci-measure.py browser-local bash -eo pipefail -c 'set -o pipefail; mkdir -p browser-smoke-output; timeout 8m bun run challenge:saved:check 2>&1 | tee browser-smoke-output/smoke.log; timeout 4m bun run challenge:browser:check --smoke 2>&1 | tee browser-smoke-output/curated.log; timeout 12m bun run challenge:browser:check --plays 2>&1 | tee browser-smoke-output/plays.log'
       - name: Collect runner memory
         if: ${{ !cancelled() }}
         run: |

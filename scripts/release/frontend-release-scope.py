@@ -17,7 +17,6 @@ ALLOWED_FILES = {'index.html', 'package.json', 'bun.lock', 'vite.config.ts',
                  'scripts/build/build-browser-catalog.py', 'scripts/build/test_build_browser_catalog.py',
                  'scripts/build/build-browser-release.mjs', 'scripts/build/browser-worker-source.mjs',
                  'scripts/build/browser-worker-source.d.mts',
-                 'scripts/challenges/browser-challenge-manifest.ts',
                  # The product server builds without Leyline; the pin only feeds the browser engine.
                  'leyline'}
 
@@ -26,7 +25,7 @@ ALLOWED_FILES = {'index.html', 'package.json', 'bun.lock', 'vite.config.ts',
 # server/main.ts and its imports alone (scripts/release/build-server.sh), so none of these reach
 # it. A server import of one fails test_server_frontend_inputs_match_server_imports until the file
 # is listed in SERVER_FRONTEND_INPUTS, which makes its changes a full release again.
-TOOLING_PREFIXES = ('scripts/ci/', 'scripts/dev/', 'scripts/lib/', 'tools/')
+TOOLING_PREFIXES = ('scripts/challenges/', 'scripts/ci/', 'scripts/dev/', 'scripts/lib/', 'tools/')
 
 
 def frontend_only(path):

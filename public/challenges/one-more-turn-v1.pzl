@@ -1,7 +1,7 @@
 # Design Narrative
 # Mechanic: Gain life before passing, then survive a known burn spell and a trampling attack with the correct blocker.
 # Forcing: Missionary raises life from five to nine; Wall of Omens absorbs four of Dreadmaw's six combat damage.
-# AI behavior: The opponent has one castable spell and one attacker; the objective names the hidden spell.
+# AI behavior: The opponent has one castable spell and one attacker; Telepathy shows Lava Axe on the board and the objective names it.
 # Failure modes:
 #   WIN = Missionary gains four and Wall blocks enough trample damage to survive at two.
 #   LOSE = Swords removes Dreadmaw but leaves the player at five, so Lava Axe wins.
@@ -10,6 +10,7 @@
 #   Lone Missionary - the unique strategic play, gaining four life.
 #   Wall of Omens - absorbs four combat damage from Dreadmaw.
 #   Swords to Plowshares - attractive removal that does not answer Lava Axe.
+#   Telepathy - reveals the opponent's hand.
 #   Lava Axe and Colossal Dreadmaw - the fully known opponent turn.
 # Protocol path: ETB life gain, turn transition, opponent spell, blocking, trample assignment, and survival.
 
@@ -18,7 +19,8 @@ Name:One More Turn
 Goal:Survive
 Turns:2
 Difficulty:Hard
-Description:Prepare for a revealed burn spell and trampling attack, then survive the opponent's turn.
+Order:16
+Description:You are at five. Next turn they cast Lava Axe and attack with a trampling Dreadmaw.
 Solution:Lone Missionary's four life covered the Lava Axe, and the Wall held the Dreadmaw's trample to two.
 
 [state]
@@ -27,8 +29,7 @@ ActivePhase=Main1
 HumanLife=5
 AILife=20
 humanlandsplayed=1
-
-humanbattlefield=Wall of Omens|NoETBTrigs;Plains;Plains
+humanbattlefield=Wall of Omens|NoETBTrigs;Plains;Plains;Telepathy
 humanhand=Lone Missionary;Swords to Plowshares
 humanlibrary=Plains;Plains
 aibattlefield=Colossal Dreadmaw;Mountain;Mountain;Mountain;Mountain;Mountain

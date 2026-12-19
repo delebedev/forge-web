@@ -1,0 +1,27 @@
+# Design Narrative
+# Mechanic: Wipe your own board when your creatures are worth more dead.
+# Forcing: Three life; Pyroclasm kills your three 1/1s but not the 0/3 Walls, and Zulaport drains one per death.
+# AI behavior: The Walls block the attackers they can.
+# Failure modes: WIN = Pyroclasm drains three. Attacking first and casting Pyroclasm after combat also wins through the same drain. LOSE = attacking alone: the Walls block two and one damage gets through.
+# Card roles: Zulaport Cutthroat - the drain. Pyroclasm - the wipe. Wall of Wood - blocks the attack.
+
+[metadata]
+Name:Last Rites
+Goal:Win
+Turns:1
+Difficulty:Medium
+Order:11
+Description:Three life to take. Two Walls will stop most of your attack.
+Solution:Pyroclasm killed your own three creatures, and Zulaport Cutthroat drained a life for each.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=3
+humanlandsplayed=1
+humanhand=Pyroclasm
+humanbattlefield=Zulaport Cutthroat;Mons's Goblin Raiders;Mons's Goblin Raiders;Mountain;Mountain
+humanlibrary=Mountain
+aibattlefield=Wall of Wood;Wall of Wood
+ailibrary=Forest

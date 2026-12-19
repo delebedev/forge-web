@@ -27,13 +27,13 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
     result.getByText('Lightning Bolt went straight at the opponent for their last three life.'),
   ).toBeVisible()
   await expect(result.getByText('First try')).toBeVisible()
-  await expect(result.getByRole('list', { name: '1 of 8 puzzles solved' })).toBeVisible()
+  await expect(result.getByRole('list', { name: '1 of 16 puzzles solved' })).toBeVisible()
 
-  const next = result.getByRole('button', { name: 'Next: Clear the Way' })
+  const next = result.getByRole('button', { name: 'Next: Grow for Lethal' })
   await expect(next).toBeFocused()
   await next.click()
-  await expect(page).toHaveURL(/\/challenge\/clear-the-way-v1$/)
-  await expect(hand.getByRole('button', { name: 'Cast Pacifism' })).toBeVisible({
+  await expect(page).toHaveURL(/\/challenge\/grow-for-lethal-v1$/)
+  await expect(hand.getByRole('button', { name: 'Cast Giant Growth' })).toBeVisible({
     timeout: 30_000,
   })
 
@@ -52,18 +52,18 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
   expect(await page.evaluate(() => (window as Window & { heldMiss?: boolean }).heldMiss)).toBe(
     false,
   )
-  await expect(result.getByRole('button', { name: 'Skip to Grow for Lethal' })).toBeVisible()
+  await expect(result.getByRole('button', { name: 'Skip to Fresh Ground' })).toBeVisible()
   const retry = result.getByRole('button', { name: 'Retry' })
   await expect(retry).toBeFocused()
   await retry.click()
-  await expect(hand.getByRole('button', { name: 'Cast Pacifism' })).toBeVisible({
+  await expect(hand.getByRole('button', { name: 'Cast Giant Growth' })).toBeVisible({
     timeout: 30_000,
   })
 
   // The set's dots choose a puzzle: the current one retries, another opens it.
   await expect(page.getByRole('button', { name: /^(← )?Home$/ })).toBeVisible()
-  const dots = result.getByRole('list', { name: '1 of 8 puzzles solved' })
-  const current = dots.getByRole('button', { name: 'Clear the Way' })
+  const dots = result.getByRole('list', { name: '1 of 16 puzzles solved' })
+  const current = dots.getByRole('button', { name: 'Grow for Lethal' })
   await page.getByRole('button', { name: 'Pass turn', exact: true }).click()
   await expect(current).toHaveAttribute('aria-current', 'page')
   // Every dot keeps a 44px target on the phone card, down to a 360px wide phone.
@@ -77,7 +77,7 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
   await page.setViewportSize({ width: 360, height: 800 })
   await current.click()
   await expect(result).toBeHidden()
-  await expect(hand.getByRole('button', { name: 'Cast Pacifism' })).toBeVisible({
+  await expect(hand.getByRole('button', { name: 'Cast Giant Growth' })).toBeVisible({
     timeout: 30_000,
   })
   await page.getByRole('button', { name: 'Pass turn', exact: true }).click()
@@ -86,9 +86,9 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
     expect(width, 'dot width at 360px').toBeGreaterThanOrEqual(44)
   }
   await page.setViewportSize({ width: 390, height: 844 })
-  await dots.getByRole('button', { name: 'Grow for Lethal' }).click()
-  await expect(page).toHaveURL(/\/challenge\/grow-for-lethal-v1$/)
-  await expect(hand.getByRole('button', { name: 'Cast Giant Growth' })).toBeVisible({
+  await dots.getByRole('button', { name: 'Fresh Ground' }).click()
+  await expect(page).toHaveURL(/\/challenge\/fresh-ground-v1$/)
+  await expect(hand.getByRole('button', { name: 'Play Evolving Wilds' })).toBeVisible({
     timeout: 30_000,
   })
 
@@ -96,8 +96,8 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
     await page.evaluate(() => JSON.parse(localStorage.getItem('forge:puzzles:progress') ?? '{}')),
   ).toEqual({
     'bolt-at-three-v1': { tries: 1, solved: expect.any(String) },
-    'clear-the-way-v1': { tries: 3 },
-    'grow-for-lethal-v1': { tries: 1 },
+    'grow-for-lethal-v1': { tries: 3 },
+    'fresh-ground-v1': { tries: 1 },
   })
 
   // Home leaves through the app, not a page load, so the finished game is cleared.

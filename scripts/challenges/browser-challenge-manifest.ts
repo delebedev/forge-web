@@ -22,11 +22,18 @@ function metadata(text: string): Map<string, string> {
   )
 }
 
+// Order: the place in the catalog, easy to hard; Next and the daily pick follow it. Forge ignores it.
 const challenges = readdirSync(challengesDir)
   .filter((file) => file.endsWith('.pzl'))
-  .sort()
-  .map((file) => {
-    const fields = metadata(readFileSync(resolve(challengesDir, file), 'utf8'))
+  .map((file) => ({ file, fields: metadata(readFileSync(resolve(challengesDir, file), 'utf8')) }))
+  .map(({ file, fields }) => {
+    const order = Number(fields.get('Order'))
+    assert(Number.isInteger(order) && order > 0, `${file} needs positive integer Order`)
+    return { file, fields, order }
+  })
+  .sort((a, b) => a.order - b.order)
+  .map(({ file, fields }, index, all) => {
+    assert(index === 0 || all[index - 1].order !== all[index].order, `${file} repeats an Order`)
     const turns = Number(fields.get('Turns'))
     assert(Number.isInteger(turns) && turns > 0, `${file} needs positive integer Turns`)
     const name = fields.get('Name')
