@@ -190,6 +190,19 @@ async function pick(prompt: Locator, name: string): Promise<void> {
   await ((await exact.count()) ? exact : row).first().click()
 }
 
+/** Presses Pass until the declaration prompt shows; the opponent's turn can take a while to reach it. */
+async function passUntil(page: Page, declare: Locator): Promise<void> {
+  await expect(async () => {
+    if (!(await declare.isVisible())) {
+      const pass = page.getByRole('button', { name: 'Pass', exact: true })
+      if ((await pass.isVisible()) && (await pass.isEnabled({ timeout: 500 }).catch(() => false))) {
+        await pass.click()
+      }
+    }
+    await expect(declare).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 90_000, intervals: [500] })
+}
+
 /** Plays `steps`, then passes until the puzzle ends; returns the result heading. */
 export async function playChallenge(
   page: Page,
@@ -222,19 +235,7 @@ export async function playChallenge(
       }
     } else if ('attack' in step) {
       // With nothing left to cast first, Pass moves the turn on to combat.
-      const declare = prompt.filter({ hasText: 'Declare attackers' })
-      await expect(async () => {
-        if (!(await declare.isVisible())) {
-          const pass = page.getByRole('button', { name: 'Pass', exact: true })
-          if (
-            (await pass.isVisible()) &&
-            (await pass.isEnabled({ timeout: 500 }).catch(() => false))
-          ) {
-            await pass.click()
-          }
-        }
-        await expect(declare).toBeVisible({ timeout: 2_000 })
-      }).toPass({ timeout: 60_000, intervals: [500] })
+      await passUntil(page, prompt.filter({ hasText: 'Declare attackers' }))
       const chosen = new Set<string>()
       for (const name of step.attack) {
         const options = prompt.locator('[data-option-index]').filter({ hasText: `${name} attacks` })
@@ -261,19 +262,7 @@ export async function playChallenge(
       })
     } else {
       // On the opponent's turn an instant in hand stops each step; pass until blocks are asked for.
-      const declare = prompt.filter({ hasText: 'Declare blockers' })
-      await expect(async () => {
-        if (!(await declare.isVisible())) {
-          const pass = page.getByRole('button', { name: 'Pass', exact: true })
-          if (
-            (await pass.isVisible()) &&
-            (await pass.isEnabled({ timeout: 500 }).catch(() => false))
-          ) {
-            await pass.click()
-          }
-        }
-        await expect(declare).toBeVisible({ timeout: 2_000 })
-      }).toPass({ timeout: 90_000, intervals: [500] })
+      await passUntil(page, prompt.filter({ hasText: 'Declare blockers' }))
       for (const [blocker, attacker] of step.block) {
         await page
           .getByRole('group', { name: `${blocker} blocking choices` })

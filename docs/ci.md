@@ -68,8 +68,10 @@ catalog-only configuration.
 Browser Local combines the validated browser runtime assets with the UI job's tested
 frontend distribution for the bundled-puzzle play and next-challenge
 journey and one bundled combat puzzle, on Wasm,
-the only engine runtime. The complete bundled challenge
-sweep is a local helper.
+the only engine runtime. It then plays every bundled puzzle at 390x844
+(`challenge:browser:check --plays`): each solution must end Solved and each
+puzzle's tempting wrong line must not. The full `challenge:browser:check` sweep
+(daily pick, loss and retry, load-error recovery) is a local helper.
 
 The browser-engine journeys under `e2e/engine/` (start, failure and retry paths,
 recovery diagnostics, the demo and emblems) are the `engine` suite in
@@ -237,7 +239,8 @@ the browser runtime build. Frontend source, browser-engine changes, listed specs
 and Leyline pin updates run representative proof in every suite. Server changes
 run the product suite in full and representative GRE and catalog proof. Main and
 manual runs retain the complete product, catalog and GRE suites. Browser Local
-still runs its generated and bundled startup/action smoke on both.
+still runs its generated and bundled startup/action smoke and every bundled puzzle's
+solution and wrong line on both.
 
 `e2e/suites.json` lists the specs of each CI suite. The Playwright suites, PR
 spec selection and scope classification all read it.
@@ -257,7 +260,7 @@ history expand the affected suite to full coverage.
 | Recovery                           | Urborg and Takenuma survive priority and pay for a spell  | complete recovery suite                                                           |
 | Terminal outcome                   | lethal burn                                               | full outcome and retirement cases                                                 |
 | Additional costs                   | every generated `additional cost:` case                   | complete life/kicker/offspring matrix                                             |
-| Browser Local startup and action   | existing generated/bundled puzzle smoke                   | same required smoke                                                               |
+| Browser Local startup and action   | existing generated/bundled puzzle smoke; every bundled puzzle played | same required smoke and plays                                                     |
 
 Every new or changed managed spec runs its entire regular suite file on PRs,
 without a smoke tag. This includes generated test matrices. Shared test helpers, puzzle
@@ -382,7 +385,7 @@ engine-backed browser work. Conservative path classification stays in place.
 | Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry | Product suite in the runtime lanes                             |
 | Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE suite in the runtime lanes                                 |
 | Catalog identity and representative mechanics                                            | Catalog suite in the runtime lanes, with its own configuration |
-| Browser Local startup and one generated/bundled puzzle action                            | Browser Local smoke                                            |
+| Browser Local startup, one generated/bundled puzzle action, every bundled puzzle played  | Browser Local smoke and plays                                  |
 | Browser-engine start, failure, retry and recovery paths, the demo and emblems            | Engine suite in the runtime lanes                              |
 | The Wasm module plays the JVM's games, sealed pool, draft and canary identically         | Wasm parity gate in the browser runtime checks                 |
 

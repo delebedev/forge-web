@@ -83,14 +83,12 @@ async function playEvery(): Promise<void> {
       ...(browser.browserType().name() === 'firefox' ? {} : { isMobile: true, hasTouch: true }),
     })
     const page = await context.newPage()
-    diagnostics?.attach(page)
     await open(page, id)
     const started = Date.now()
     await solve(page, id)
     const solvedMs = Date.now() - started
     await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click()
     await expect(page.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 90_000 })
-    diagnostics?.stage('miss:start', { id })
     const heading = await playChallenge(page, CHALLENGE_PLAYS[id]!.miss)
     assert.equal(heading, 'Not solved yet', `${id}: the wrong line must not solve the puzzle`)
     console.log(
