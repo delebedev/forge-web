@@ -1,6 +1,11 @@
 import * as Sentry from '@sentry/react'
 import type { ErrorEvent } from '@sentry/react'
-import type { BrowserAnalyticsContext, BrowserFailureDiagnostic } from './analytics'
+import {
+  analyticsTraffic,
+  type BrowserAnalyticsContext,
+  type BrowserFailureDiagnostic,
+  type TrafficPage,
+} from './analytics'
 
 import { browserFailureDetails, browserFailureEnvironment } from './browser-failure-details'
 import { sanitizeBrowserFailureSnapshot } from './browser-failure-snapshot'
@@ -235,7 +240,9 @@ export function setReportingUser(playerId: string | null): void {
   Sentry.setUser(playerId ? { id: playerId } : null)
 }
 
-export function sanitizeReportingEvent(event: ErrorEvent): ErrorEvent {
+/** Strips private fields from a report and tags it with the session's traffic, as analytics events are. */
+export function sanitizeReportingEvent(event: ErrorEvent, page?: TrafficPage): ErrorEvent {
+  event.tags = { ...event.tags, traffic: analyticsTraffic(page) }
   event.user = event.user?.id ? { id: event.user.id } : undefined
   delete event.extra
   if (event.contexts?.['browser_failure']) {

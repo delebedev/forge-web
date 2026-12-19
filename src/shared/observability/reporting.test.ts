@@ -250,3 +250,28 @@ test('late reports for a retired match cannot borrow replacement match versions'
     setReportingContext(undefined)
   }
 })
+
+test('an error report carries the session traffic, so operator sessions can be told from players', () => {
+  const page = (href: string) => {
+    const stored = new Map<string, string>()
+    return {
+      location: { href },
+      sessionStorage: {
+        getItem: (key: string) => stored.get(key) ?? null,
+        setItem: (key: string, value: string) => void stored.set(key, value),
+      },
+    }
+  }
+
+  const smoke = sanitizeReportingEvent(
+    { type: undefined, message: 'Worker failed during puzzle', tags: { match_id: 'match' } },
+    page('https://forgeweb.app/challenge/growth-curve-v1?traffic=smoke'),
+  )
+  expect(smoke.tags).toEqual({ match_id: 'match', traffic: 'smoke' })
+
+  const player = sanitizeReportingEvent(
+    { type: undefined },
+    page('https://forgeweb.app/challenge/growth-curve-v1'),
+  )
+  expect(player.tags).toEqual({ traffic: 'production' })
+})

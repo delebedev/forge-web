@@ -437,7 +437,9 @@ ordinary player traffic. The analytics filter removes query parameters from
 pageview URLs and excludes untaggable Core Web Vitals from these smoke sessions.
 The production smoke after each release ([CI](ci.md)) enters this way and also
 blocks the analytics host, browser error reports and replay uploads, so its guest
-game sends no events, reports or journals.
+game sends no events, reports or journals. Any other session entered this way
+still sends browser error reports; each carries the tag `traffic: smoke`
+(`production` otherwise), so counts of player errors can leave them out.
 
 Browser engine failures attach a payload-free diagnostic snapshot to the error
 report and authenticated match journal. A 32-entry command buffer stays in page
