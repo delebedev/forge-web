@@ -255,7 +255,9 @@ export async function playChallenge(
       }
       await press(page, 'Submit attackers').catch(async (error: unknown) => {
         // A lethal attack can end the puzzle before the submit settles.
-        if (!(await result(page).isVisible())) throw error
+        if (!(await result(page).isVisible())) {
+          throw error
+        }
       })
     } else {
       // On the opponent's turn an instant in hand stops each step; pass until blocks are asked for.
