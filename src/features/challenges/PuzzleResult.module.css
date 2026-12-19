@@ -79,14 +79,16 @@
   display: flex;
   justify-content: center;
   align-self: stretch;
-  /* The row spans the card's full width, padding included, so eight 44px targets fit on a phone. */
+  flex-wrap: wrap;
+  /* The rows span the card's full width, padding included, so eight 44px targets fit a row on a
+     phone; a larger set wraps onto more rows rather than shrinking a target. */
   margin: 0 calc(-1 * var(--outcome-pad-x, 0px));
   padding: 0;
   list-style: none;
 }
 .set li {
   display: flex;
-  flex: 0 1 44px;
+  flex: 0 0 44px;
   min-width: 0;
 }
 /* Each dot opens its puzzle; the target is 44px square while the dot draws 12px. */
