@@ -73,41 +73,52 @@
 }
 
 .set {
-  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 14px;
 }
 .set ol {
   display: flex;
   justify-content: center;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.set li {
+/* Each dot opens its puzzle; the target is 44px square while the dot draws 12px. */
+.set button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  font-size: 0;
+  cursor: pointer;
+}
+.set button::before {
+  content: '';
   width: 12px;
   height: 12px;
   box-sizing: border-box;
   border: 1px solid var(--public-line);
   border-radius: 50%;
 }
-.set li[data-solved='true'] {
+.set button:hover::before {
+  border-color: var(--ink);
+}
+.set button[data-solved='true']::before {
   border-color: var(--accent);
   background: var(--accent);
 }
-.set li[aria-current='step'] {
+.set button[aria-current='page']::before {
   outline: 1px solid var(--ink);
   outline-offset: 3px;
 }
-.set li span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .set p {
-  margin-top: 10px;
+  margin-top: 0;
   color: var(--muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;

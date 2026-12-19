@@ -11,6 +11,7 @@ Goal:Win
 Turns:1
 Difficulty:Medium
 Description:Both Coursers must connect. Deal with the Wall before combat.
+Solution:Pacifism kept the Wall from blocking, and both Coursers connected for six.
 
 [state]
 ActivePlayer=Human

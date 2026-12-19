@@ -9,7 +9,7 @@ import {
 
 const first = 'bolt-at-three-v1'
 // A fixed day whose daily puzzle is neither the one played here nor the one after it, so
-// victory always offers Another challenge.
+// victory always offers Next.
 const today = new Date('2026-01-01T12:00:00Z')
 const daily = dailyBrowserChallengeId(today)
 assert.notEqual(daily, first)

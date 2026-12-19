@@ -4,6 +4,7 @@ Goal:Win
 Turns:1
 Difficulty:Hard
 Description:Pump the creature whose attack trigger multiplies its power across the team.
+Solution:Scale Up made the Beastmaster a 6/4, its attack gave the others +6/+6, and one block could not stop thirteen.
 
 [state]
 ActivePlayer=Human

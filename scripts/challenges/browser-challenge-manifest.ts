@@ -35,7 +35,9 @@ const challenges = readdirSync(challengesDir)
       name && fields.get('Goal') && objective,
       `${file} needs Name, Goal, Turns, and Description`,
     )
-    return { id: basename(file, '.pzl'), name, objective, turns }
+    // Solution: the line the result shows after a solve, naming the play. Forge ignores the field.
+    const solution = fields.get('Solution')
+    return { id: basename(file, '.pzl'), name, objective, ...(solution && { solution }), turns }
   })
 
 assert(challenges.length > 0, 'At least one bundled challenge is required')

@@ -20,7 +20,9 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
   await expect(page.getByRole('button', { name: 'Show the result' })).toBeVisible()
   await expect(result).toBeHidden()
   await expect(result.getByRole('heading', { name: 'Solved' })).toBeVisible({ timeout: 10_000 })
-  await expect(result.getByText('The opponent went from 3 life to 0.')).toBeVisible()
+  await expect(
+    result.getByText('Lightning Bolt went straight at the opponent for their last three life.'),
+  ).toBeVisible()
   await expect(result.getByText('First try')).toBeVisible()
   await expect(result.getByRole('list', { name: '1 of 8 puzzles solved' })).toBeVisible()
 
@@ -45,10 +47,25 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
     timeout: 30_000,
   })
 
+  // The set's dots choose a puzzle; the way out of a puzzle is Home.
+  await expect(page.getByRole('button', { name: /^(← )?Home$/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Pass turn', exact: true }).click()
+  const dots = result.getByRole('list', { name: '1 of 8 puzzles solved' })
+  await expect(dots.getByRole('button', { name: 'Clear the Way' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  await dots.getByRole('button', { name: 'Grow for Lethal' }).click()
+  await expect(page).toHaveURL(/\/challenge\/grow-for-lethal-v1$/)
+  await expect(hand.getByRole('button', { name: 'Cast Giant Growth' })).toBeVisible({
+    timeout: 30_000,
+  })
+
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem('forge:puzzles:progress') ?? '{}')),
   ).toEqual({
     'bolt-at-three-v1': { tries: 1, solved: expect.any(String) },
     'clear-the-way-v1': { tries: 2 },
+    'grow-for-lethal-v1': { tries: 1 },
   })
 })

@@ -18,6 +18,7 @@ export function PuzzleResult({
   next,
   onNext,
   onRetry,
+  onOpen,
   retryDisabled = false,
 }: {
   challengeId: string
@@ -29,6 +30,8 @@ export function PuzzleResult({
   next: { id: string; name: string }
   onNext: () => void
   onRetry: () => void
+  /** Opens a puzzle of the set by id: the dots are the way to choose one. */
+  onOpen: (id: string) => void
   retryDisabled?: boolean
 }) {
   const index = BROWSER_CHALLENGES.findIndex((challenge) => challenge.id === challengeId)
@@ -44,9 +47,11 @@ export function PuzzleResult({
         {daily ? 'Daily puzzle' : `Puzzle ${index + 1} of ${BROWSER_CHALLENGES.length}`} · {name}
       </p>
       <h2 id="match-outcome">{solved ? 'Solved' : 'Not solved yet'}</h2>
-      <p id="match-outcome-detail" className={styles.how}>
-        {how}
-      </p>
+      {how && (
+        <p id="match-outcome-detail" className={styles.how}>
+          {how}
+        </p>
+      )}
       {solved && solve && (
         <p className={styles.tries}>
           {!solve.firstSolve
@@ -94,21 +99,27 @@ export function PuzzleResult({
       <div className={styles.set}>
         <ol aria-label={`${solvedCount} of ${BROWSER_CHALLENGES.length} puzzles solved`}>
           {BROWSER_CHALLENGES.map((challenge) => (
-            <li
-              key={challenge.id}
-              title={challenge.name}
-              data-solved={Boolean(progress[challenge.id]?.solved)}
-              aria-current={challenge.id === challengeId ? 'step' : undefined}
-            >
-              <span>
+            <li key={challenge.id}>
+              <button
+                type="button"
+                title={challenge.name}
+                data-solved={Boolean(progress[challenge.id]?.solved)}
+                aria-current={challenge.id === challengeId ? 'page' : undefined}
+                aria-describedby={progress[challenge.id]?.solved ? 'puzzle-solved-mark' : undefined}
+                onClick={() => (challenge.id === challengeId ? onRetry() : onOpen(challenge.id))}
+              >
                 {challenge.name}
-                {progress[challenge.id]?.solved ? ', solved' : ''}
-              </span>
+              </button>
             </li>
           ))}
         </ol>
+        <span id="puzzle-solved-mark" hidden>
+          Solved
+        </span>
         <p aria-hidden="true">
-          {solvedCount} of {BROWSER_CHALLENGES.length} solved
+          {solvedCount === BROWSER_CHALLENGES.length
+            ? `All ${solvedCount} solved`
+            : `${solvedCount} of ${BROWSER_CHALLENGES.length} solved`}
           {daily && solved ? ' · a new daily tomorrow' : ''}
         </p>
       </div>

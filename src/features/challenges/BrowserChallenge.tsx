@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from '@shared/router'
 import { useBoardSnapshot, useGreSessionSnapshot } from '@engine/runtime/hooks'
 import { greSession } from '@engine/runtime/gre-session'
@@ -137,36 +137,9 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
     }
   }, [gameOutcome, next])
 
-  // The opponent's life when this game began, to say how a lethal line got there.
-  const startLife = useRef({ launch: -1, life: 0 })
-  const opponentLife = board.opponent?.lifeTotal
-  useEffect(() => {
-    if (
-      !gameOutcome &&
-      board.gameStateId > 0 &&
-      opponentLife !== undefined &&
-      startLife.current.launch !== session.launchKey
-    ) {
-      startLife.current = { launch: session.launchKey, life: opponentLife }
-    }
-  }, [board.gameStateId, gameOutcome, opponentLife, session.launchKey])
-
+  /** After a solve, the puzzle's authored line naming the play; after a miss, its objective. */
   function howItEnded(): string {
-    const objective = position?.objective ?? ''
-    if (outcome !== 'win') {
-      return objective
-    }
-    const opponent = board.opponent
-    if (opponent && opponent.lifeTotal <= 0) {
-      const from = startLife.current.life
-      return from > opponent.lifeTotal
-        ? `The opponent went from ${from} life to ${opponent.lifeTotal}.`
-        : 'The opponent ran out of life.'
-    }
-    if (opponent && opponent.libraryCount === 0) {
-      return 'The opponent had to draw from an empty library.'
-    }
-    return objective
+    return outcome === 'win' ? (position?.solution ?? '') : (position?.objective ?? '')
   }
 
   function retry() {
@@ -207,8 +180,8 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         browserStatus={session.browserStatus}
         browserError={session.browserError}
         onMatchStarted={(id) => greSession.recordMatchId(id)}
-        onBackToPlay={nextChallenge}
-        backLabel="Another challenge"
+        onBackToPlay={() => navigate('/')}
+        backLabel="Home"
         onPlayAgain={retry}
         fullGameHref="/play/game"
         winHoldMs={WIN_HOLD_MS}
@@ -225,6 +198,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
               next={next}
               onNext={nextChallenge}
               onRetry={() => void retry()}
+              onOpen={(id) => navigate(browserChallengePath(id))}
             />
           )
         }

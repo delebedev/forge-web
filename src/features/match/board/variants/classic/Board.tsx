@@ -226,6 +226,15 @@ export function Board({
     winHoldMs > 0 &&
     revealedOutcome !== outcome
   const presentationLagging = board.presentation?.lagging ?? false
+  // What won is what the held board points at: the opponent's life, their empty library, or the life the
+  // player kept.
+  const winHold = !holdingWin
+    ? undefined
+    : (board.opponent?.lifeTotal ?? 1) <= 0
+      ? 'life'
+      : board.opponent?.libraryCount === 0
+        ? 'library'
+        : 'survived'
   useEffect(() => {
     if (!holdingWin) {
       return
@@ -553,8 +562,8 @@ export function Board({
       data-commander-game={board.commanderGame || undefined}
       data-decision={showPrompt ? board.prompt?.kind : undefined}
       data-decision-surface={surface}
-      data-has-stack={!view.hideStack && board.stack.length > 0}
-      data-has-combat={combat.length > 0}
+      data-has-stack={!holdingWin && !view.hideStack && board.stack.length > 0}
+      data-has-combat={!holdingWin && combat.length > 0}
       data-has-priority={inputEnabled && board.canPass}
       style={
         {
@@ -575,6 +584,7 @@ export function Board({
       data-stack={board.stackCount}
       data-presentation-seq={board.presentation?.seq}
       data-presentation-motion={turnMotion ? 'turn' : undefined}
+      data-win-hold={winHold}
     >
       <ZoneMotionLayer
         key={board.motionGeneration}
@@ -908,8 +918,10 @@ export function Board({
           ref={canvasRef}
           query={puzzle ? UPRIGHT_PHONE_QUERY : PHONE_BOARD_QUERY}
           columns={Math.max(selfCreatures.length, opponentCreatures.length)}
-          focus={call}
-          keepSize={(!view.hideStack && board.stack.length > 0) || combat.length > 0}
+          focus={holdingWin ? undefined : call}
+          keepSize={
+            !holdingWin && ((!view.hideStack && board.stack.length > 0) || combat.length > 0)
+          }
         >
           <section
             className={cx(styles.lane, styles.landLane, styles.opponentLands)}
@@ -1074,8 +1086,9 @@ export function Board({
       <ArrowLayer arrows={arrows} />
 
       <div className={styles.decisionColumn} ref={decisionColumnRef}>
-        <CombatSummary groups={combat} />
-        {!view.hideStack && (
+        {/* A held win shows the resting board: no strip from the combat or stack that just ended. */}
+        {!holdingWin && <CombatSummary groups={combat} />}
+        {!view.hideStack && !holdingWin && (
           <StackPanel
             cards={board.stack}
             compact={embedded}
@@ -1096,7 +1109,7 @@ export function Board({
         <div className={styles.decisionTray}>{promptDock}</div>
       )}
 
-      {interactive && !replay && surface !== 'tray' && (
+      {interactive && !replay && surface !== 'tray' && !holdingWin && (
         <TurnBanner turnNumber={board.turnNumber} yours={yourTurn} />
       )}
       <CardPreview card={hoveredCard} hideCardArt={view.hideCardArt} replay={replay} />

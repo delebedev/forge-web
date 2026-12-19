@@ -43,7 +43,8 @@ Challenges in desktop navigation.
 - `/challenges/:id` selects a curated fixture and starts it.
 - `/dev/puzzle/:id` preserves direct access to any existing fixture.
 Each fixture's `[metadata]` section supplies the name, engine goal, turn limit, and supporting
-description. The launcher also accepts editable puzzle text. Validation loads
+description. A bundled fixture's `Solution:` line names the winning play; the
+result shows it after a solve, and Forge ignores the field. The launcher also accepts editable puzzle text. Validation loads
 the exact text in a dedicated browser worker. Editing the text clears any
 earlier validation, and a validated candidate can be played directly.
 

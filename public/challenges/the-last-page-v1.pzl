@@ -4,6 +4,7 @@ Goal:Win
 Turns:1
 Difficulty:Medium
 Description:Order the two draw spells so the opponent draws from an empty library.
+Solution:Divination milled the opponent's last four cards through Psychic Corrosion, and Words of Wisdom made them draw from an empty library.
 
 [state]
 ActivePlayer=Human

@@ -275,6 +275,13 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 .decisionColumn:has([data-prompt]) > [data-zone='stack'] { flex: 1 1 auto; }
 .decisionColumn:has([data-zone='stack']) > [data-prompt] { flex-shrink: 0; max-height: 72%; }
 
+/* A held win points at what won: the opponent's life total, their empty library, or the life the player kept. */
+[data-win-hold='life'] .oppBox .lifeReading { border-color: var(--accent); box-shadow: 0 0 0 5px #eb947c33; }
+[data-win-hold='life'] .oppBox .lifeTotal { color: var(--accent); }
+[data-win-hold='library'] .oppBox [data-zone='library'] span { color: var(--accent); font-size: 1.4em; }
+[data-win-hold='library'] .oppBox [data-zone='library'] small { color: var(--accent); }
+[data-win-hold='survived'] .selfBox .lifeReading { border-color: var(--accent); box-shadow: 0 0 0 5px #eb947c33; }
+[data-win-hold='survived'] .selfBox .lifeTotal { color: var(--accent); }
 .lifeDelta { position: absolute; left: calc(100% + 2px); top: -6px; color: var(--ink); font: 600 15px var(--public-body); pointer-events: none; animation: life-delta 1600ms ease-out both; }
 .lifeDelta[data-damage-recipient] { color: #ff896e; font-size: 20px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px black, 0 0 5px black; }
 @keyframes life-delta { 0% { opacity: 0; translate: 0 8px; } 15%, 60% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -9px; } }
@@ -412,6 +419,10 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard[data-challenge='true'] .matchState > * + * { margin-left: 0; }
   .arenaBoard[data-challenge='true'] .priorityStatus { top: calc(var(--phone-top-h) + 56px); }
   .arenaBoard[data-challenge='true'] .outcomeActions { flex-wrap: wrap; }
+  /* A held win with an empty hand gives the hand's room to the board, so its cards are at their full size. */
+  .arenaBoard[data-win-hold]:not(:has([data-zone='hand'][data-owner='self'] button)) .centerBoard { margin-bottom: calc(var(--phone-dock-h) + 12px); }
+  /* Room for the puzzle set's eight 44px dots. */
+  .arenaBoard[data-challenge='true'] .outcomeBanner { width: calc(100% - 20px); padding: 32px 24px; }
   .arenaBoard[data-challenge='true'] .outcomeActions button,
   .arenaBoard[data-challenge='true'] .outcomeActions a { min-width: 0; }
 }
