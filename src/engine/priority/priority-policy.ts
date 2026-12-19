@@ -38,10 +38,10 @@ const STOP_KEYS: Record<number, string> = {
   [StopType.FirstStrikeDamageStep]: 'firststrike',
 }
 
-/** Only explicit transient stops are highlighted as player commitments. */
+/** The persistent stops for the match: the steps the game pauses at whenever the player can act. */
 export function stopsOf(settings: SettingsMessage): Set<StepKey> {
   const stops = new Set<StepKey>()
-  for (const raw of settings.transientStops ?? []) {
+  for (const raw of settings.stops ?? []) {
     if (raw.status !== SettingStatus.Set) {
       continue
     }

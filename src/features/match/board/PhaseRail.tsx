@@ -27,7 +27,7 @@ const PHASES = [
   { name: 'Ending', phases: ['End', 'Ending'], steps: [['end', 'End step']] },
 ]
 
-/** Five turn phases, with exact stops scoped to either player's next occurrence. */
+/** Five turn phases, with the match's stops for each step on either player's turn. */
 export function PhaseRail({
   seat,
   taking,
@@ -78,7 +78,7 @@ export function PhaseRail({
             </summary>
             <div className={styles.stopMenu}>
               <strong>{phase.name} stops</strong>
-              <span className={styles.hint}>Pause at the next selected step.</span>
+              <span className={styles.hint}>Pause at these steps whenever you can act.</span>
               <div className={styles.stopGrid}>
                 <span /> <span>Your turn</span> <span>Opponent</span>
                 {phase.steps.map(([key, label]) => (
