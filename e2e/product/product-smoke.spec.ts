@@ -106,8 +106,11 @@ test('public header fits upright phones without wrapping a link', async ({ page 
       await page.goto(path)
       const nav = page.getByRole('navigation', { name: 'Main navigation' })
       await expect(nav.getByRole('link').first()).toBeVisible({ timeout: 10_000 })
-      if (path === '/') {
+      // The widest link appears once the session check answers.
+      if (path === '/' || path === '/about') {
         await expect(nav.getByRole('link', { name: 'Sign in to save decks' })).toBeVisible()
+      }
+      if (path === '/') {
         await expect(nav.getByRole('link', { name: /^Daily puzzle/ })).toBeInViewport({ ratio: 1 })
         await expect(page.getByRole('link', { name: 'Play a game' })).toBeInViewport({ ratio: 1 })
         await page.screenshot({ path: testInfo.outputPath(`home-phone-${width}.png`) })

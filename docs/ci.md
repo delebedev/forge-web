@@ -247,16 +247,17 @@ Playwright file/line selectors. Template calls select every generated case at
 that location. Missing or ambiguous representatives and missing comparison
 history expand the affected suite to full coverage.
 
-| Claim                              | PR case                                                  | Main regression coverage                                                          |
-| ---------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Real login and persisted session   | email code login persists after reload                   | all authentication cases                                                          |
-| Deck import, editing and selection | deck library controls; playable deck import and launch   | full product suite, including Draft, challenges, curated watch and local recovery |
-| Opening and action                 | first land                                               | all regular GRE cases                                                             |
-| Combat and catalog identity        | attacker submission; Jungle Lion cast and combat damage  | full catalog and GRE combat cases                                                 |
-| Recovery                           | Urborg and Takenuma survive priority and pay for a spell | complete recovery suite                                                           |
-| Terminal outcome                   | lethal burn                                              | full outcome and retirement cases                                                 |
-| Additional costs                   | every generated `additional cost:` case                  | complete life/kicker/offspring matrix                                             |
-| Browser Local startup and action   | existing generated/bundled puzzle smoke                  | same required smoke                                                               |
+| Claim                              | PR case                                                   | Main regression coverage                                                          |
+| ---------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Real login and persisted session   | email code login persists after reload                    | all authentication cases                                                          |
+| Public header on upright phones    | public header fits upright phones without wrapping a link | same case in the full product suite                                               |
+| Deck import, editing and selection | deck library controls; playable deck import and launch    | full product suite, including Draft, challenges, curated watch and local recovery |
+| Opening and action                 | first land                                                | all regular GRE cases                                                             |
+| Combat and catalog identity        | attacker submission; Jungle Lion cast and combat damage   | full catalog and GRE combat cases                                                 |
+| Recovery                           | Urborg and Takenuma survive priority and pay for a spell  | complete recovery suite                                                           |
+| Terminal outcome                   | lethal burn                                               | full outcome and retirement cases                                                 |
+| Additional costs                   | every generated `additional cost:` case                   | complete life/kicker/offspring matrix                                             |
+| Browser Local startup and action   | existing generated/bundled puzzle smoke                   | same required smoke                                                               |
 
 Every new or changed managed spec runs its entire regular suite file on PRs,
 without a smoke tag. This includes generated test matrices. Shared test helpers, puzzle
