@@ -645,10 +645,16 @@ test('Kaito phases out through the opponent turn and returns able to create a Ni
   await page.screenshot({ path: info.outputPath('cast.png') })
 
   await page.getByRole('button', { name: 'Pass turn', exact: true }).click()
+  // The first opponent-turn pause depends on the engine's default stops.
   await expect
     .poll(async () => {
       const state = await page.evaluate(() => window.__greState()!)
-      return state.activeSeat !== state.viewerSeat && state.step === 'Upkeep'
+      return Boolean(
+        state.activeSeat !== state.viewerSeat &&
+        state.prioritySeat === state.viewerSeat &&
+        state.horizon &&
+        !state.presentationLagging,
+      )
     })
     .toBe(true)
   await expect(kaito).toBeVisible()
