@@ -387,7 +387,11 @@ build is strict, with cooperative threads, and any compiler diagnostic fails
 it. `src/wasmShim/README.md` lists every class-library replacement with its
 reason, as well as the transformer and the reflection list. A class that Forge
 creates by reflection and is missing from that list fails at run time, not at
-compile time.
+compile time. The AI policies are the exception: the build keeps the no-argument
+constructor of every class `forge.ai.SpellApiToAi` maps, whatever order Leyline's
+calls reach them in, and fails naming any policy whose constructor is not in the
+module (`AiPolicyConstructors`); it prints the count it kept
+(`teavm: AI policies: ...`).
 
 Every module build ends with `wasmLicenses`, the license inventory check.
 `WasmCompile` lists the classes TeaVM compiled (`engine-wasm.wasm.classes.txt`),
