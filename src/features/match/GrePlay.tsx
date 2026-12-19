@@ -61,7 +61,7 @@ export function GrePlay({
   browserPhase = 'idle',
   browserStatus = '',
   browserError = '',
-  fullGameHref,
+  playAgainLabel,
   outcomeExtra,
   outcomeContent,
   winHoldMs,
@@ -86,7 +86,7 @@ export function GrePlay({
   browserPhase?: 'idle' | 'preparing' | 'active' | 'recovering' | 'failed' | 'lost'
   browserStatus?: string
   browserError?: string
-  fullGameHref?: string
+  playAgainLabel?: string
   outcomeExtra?: ReactNode
   outcomeContent?: ReactNode
   winHoldMs?: number
@@ -473,7 +473,11 @@ export function GrePlay({
         )}
 
         {(preparingBrowser || browserPhase === 'recovering') && browserStatus && !unsupported && (
-          <section className={cx(styles.launchError, styles.preparing)} role="status">
+          <section
+            // A warm challenge start is ready in well under 400 ms; its status fades in only after that.
+            className={cx(styles.launchError, initialConfig?.challengeId && styles.preparing)}
+            role="status"
+          >
             <strong>
               {browserPhase === 'recovering'
                 ? 'Recovering browser game'
@@ -606,20 +610,11 @@ export function GrePlay({
             }
             backLabel={
               backLabel ??
-              (fullGameHref
-                ? 'Another challenge'
-                : initialConfig?.returnPath === '/challenges'
-                  ? 'Return to Challenges'
-                  : undefined)
+              (initialConfig?.returnPath === '/challenges' ? 'Return to Challenges' : undefined)
             }
             playAgainLabel={
-              initialConfig?.gameType === 'puzzle'
-                ? fullGameHref
-                  ? 'Retry'
-                  : 'Restart'
-                : undefined
+              playAgainLabel ?? (initialConfig?.gameType === 'puzzle' ? 'Restart' : undefined)
             }
-            fullGameHref={fullGameHref}
             outcomeContent={outcomeContent}
             winHoldMs={winHoldMs}
             outcomeExtra={

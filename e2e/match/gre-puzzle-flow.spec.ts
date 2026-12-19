@@ -16,10 +16,13 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
   await hand.getByRole('button', { name: 'Cast Lightning Bolt' }).click({ timeout: 90_000 })
   await page.locator('[data-prompt]').getByRole('button', { name: 'Opponent' }).click()
 
-  // The win holds on the board until its motion has played or the player taps.
-  await expect(page.getByRole('button', { name: 'Show the result' })).toBeVisible()
+  // The win holds on the board until its motion has played; a tap on the board shows the result
+  // at once, well inside the 1.2 s hold.
+  const showResult = page.getByRole('button', { name: 'Show the result' })
+  await expect(showResult).toBeVisible()
   await expect(result).toBeHidden()
-  await expect(result.getByRole('heading', { name: 'Solved' })).toBeVisible({ timeout: 10_000 })
+  await showResult.click()
+  await expect(result.getByRole('heading', { name: 'Solved' })).toBeVisible({ timeout: 500 })
   await expect(
     result.getByText('Lightning Bolt went straight at the opponent for their last three life.'),
   ).toBeVisible()
@@ -35,10 +38,20 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
   })
 
   // Ending the turn without the line loses the puzzle; the result opens at once, on Retry.
+  await page.evaluate(() => {
+    const seen = window as Window & { heldMiss?: boolean }
+    seen.heldMiss = false
+    new MutationObserver(() => {
+      seen.heldMiss ||= document.querySelector('[aria-label="Show the result"]') !== null
+    }).observe(document.body, { childList: true, subtree: true })
+  })
   await page.getByRole('button', { name: 'Pass turn', exact: true }).click()
   await expect(result.getByRole('heading', { name: 'Not solved yet' })).toBeVisible({
     timeout: 30_000,
   })
+  expect(await page.evaluate(() => (window as Window & { heldMiss?: boolean }).heldMiss)).toBe(
+    false,
+  )
   await expect(result.getByRole('button', { name: 'Skip to Grow for Lethal' })).toBeVisible()
   const retry = result.getByRole('button', { name: 'Retry' })
   await expect(retry).toBeFocused()
@@ -47,14 +60,18 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
     timeout: 30_000,
   })
 
-  // The set's dots choose a puzzle; the way out of a puzzle is Home.
+  // The set's dots choose a puzzle: the current one retries, another opens it.
   await expect(page.getByRole('button', { name: /^(← )?Home$/ })).toBeVisible()
-  await page.getByRole('button', { name: 'Pass turn', exact: true }).click()
   const dots = result.getByRole('list', { name: '1 of 8 puzzles solved' })
-  await expect(dots.getByRole('button', { name: 'Clear the Way' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  )
+  const current = dots.getByRole('button', { name: 'Clear the Way' })
+  await page.getByRole('button', { name: 'Pass turn', exact: true }).click()
+  await expect(current).toHaveAttribute('aria-current', 'page')
+  await current.click()
+  await expect(result).toBeHidden()
+  await expect(hand.getByRole('button', { name: 'Cast Pacifism' })).toBeVisible({
+    timeout: 30_000,
+  })
+  await page.getByRole('button', { name: 'Pass turn', exact: true }).click()
   await dots.getByRole('button', { name: 'Grow for Lethal' }).click()
   await expect(page).toHaveURL(/\/challenge\/grow-for-lethal-v1$/)
   await expect(hand.getByRole('button', { name: 'Cast Giant Growth' })).toBeVisible({
@@ -65,7 +82,14 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
     await page.evaluate(() => JSON.parse(localStorage.getItem('forge:puzzles:progress') ?? '{}')),
   ).toEqual({
     'bolt-at-three-v1': { tries: 1, solved: expect.any(String) },
-    'clear-the-way-v1': { tries: 2 },
+    'clear-the-way-v1': { tries: 3 },
     'grow-for-lethal-v1': { tries: 1 },
   })
+
+  // Home leaves through the app, not a page load, so the finished game is cleared.
+  await page.evaluate(() => ((window as Window & { samePage?: boolean }).samePage = true))
+  await page.getByRole('button', { name: 'Pass turn', exact: true }).click()
+  await result.getByRole('link', { name: 'Home' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  expect(await page.evaluate(() => (window as Window & { samePage?: boolean }).samePage)).toBe(true)
 })

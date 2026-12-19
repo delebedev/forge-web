@@ -53,6 +53,24 @@ describe('puzzle progress', () => {
     expect(nextUnsolvedPuzzle(first!, allSolved).id).toBe(second!)
   })
 
+  it('keeps a solve another tab stored meanwhile', () => {
+    const storage = memoryStorage()
+    recordPuzzleStart(first!, storage)
+    // Another tab solves the second puzzle.
+    storage.values.set(
+      PUZZLE_PROGRESS_KEY,
+      JSON.stringify({
+        ...JSON.parse(storage.values.get(PUZZLE_PROGRESS_KEY)!),
+        [second!]: { tries: 1, solved: '2026-12-19' },
+      }),
+    )
+    recordPuzzleStart(first!, storage)
+    expect(JSON.parse(storage.values.get(PUZZLE_PROGRESS_KEY)!)).toEqual({
+      [first!]: { tries: 2 },
+      [second!]: { tries: 1, solved: '2026-12-19' },
+    })
+  })
+
   it('keeps progress for the page when storage is blocked', () => {
     const blocked = {
       getItem: () => {

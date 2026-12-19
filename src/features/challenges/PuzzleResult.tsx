@@ -19,7 +19,8 @@ export function PuzzleResult({
   onNext,
   onRetry,
   onOpen,
-  retryDisabled = false,
+  links,
+  onNavigate,
 }: {
   challengeId: string
   solved: boolean
@@ -32,7 +33,9 @@ export function PuzzleResult({
   onRetry: () => void
   /** Opens a puzzle of the set by id: the dots are the way to choose one. */
   onOpen: (id: string) => void
-  retryDisabled?: boolean
+  /** Ways out of the puzzle, owned by the challenge page; followed through the router, not a page load. */
+  links: { href: string; label: string }[]
+  onNavigate: (href: string) => void
 }) {
   const index = BROWSER_CHALLENGES.findIndex((challenge) => challenge.id === challengeId)
   const name = BROWSER_CHALLENGES[index]?.name ?? 'Puzzle'
@@ -69,24 +72,13 @@ export function PuzzleResult({
             <button autoFocus className={styles.primary} type="button" onClick={onNext}>
               Next: {next.name}
             </button>
-            <button
-              className={styles.secondary}
-              type="button"
-              disabled={retryDisabled}
-              onClick={onRetry}
-            >
+            <button className={styles.secondary} type="button" onClick={onRetry}>
               Retry
             </button>
           </>
         ) : (
           <>
-            <button
-              autoFocus
-              className={styles.primary}
-              type="button"
-              disabled={retryDisabled}
-              onClick={onRetry}
-            >
+            <button autoFocus className={styles.primary} type="button" onClick={onRetry}>
               Retry
             </button>
             <button className={styles.secondary} type="button" onClick={onNext}>
@@ -124,8 +116,21 @@ export function PuzzleResult({
         </p>
       </div>
       <p className={styles.links}>
-        <a href="/play/game">Play a full game</a>
-        <a href="/">Home</a>
+        {links.map((link) => (
+          <a
+            key={link.href}
+            href={link.href}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+                return
+              }
+              event.preventDefault()
+              onNavigate(link.href)
+            }}
+          >
+            {link.label}
+          </a>
+        ))}
       </p>
     </div>
   )

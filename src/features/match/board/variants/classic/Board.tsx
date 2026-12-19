@@ -94,7 +94,6 @@ export type BoardProps = {
   context?: { label: string; objective: string; turns?: number }
   backLabel?: string
   playAgainLabel?: string
-  fullGameHref?: string
   outcomeExtra?: ReactNode
   /** Replaces the result dialog's heading, detail and actions; it must hold the `match-outcome` heading. */
   outcomeContent?: ReactNode
@@ -201,7 +200,6 @@ export function Board({
   context,
   backLabel = 'Back to Play',
   playAgainLabel = 'Play Again',
-  fullGameHref,
   outcomeExtra,
   outcomeContent,
   winHoldMs = 0,
@@ -625,25 +623,20 @@ export function Board({
               <div className={styles.outcomeActions}>
                 <button
                   autoFocus
-                  className={fullGameHref ? styles.outcomePrimary : styles.outcomeSecondary}
+                  className={styles.outcomeSecondary}
                   type="button"
                   onClick={onBackToPlay}
                 >
                   {backLabel}
                 </button>
                 <button
-                  className={fullGameHref ? styles.outcomeSecondary : styles.outcomePrimary}
+                  className={styles.outcomePrimary}
                   type="button"
                   disabled={playAgainDisabled}
                   onClick={onPlayAgain}
                 >
                   {playAgainLabel}
                 </button>
-                {fullGameHref && (
-                  <a className={styles.outcomeSecondary} href={fullGameHref}>
-                    Play a full game
-                  </a>
-                )}
               </div>
             )}
             <a className={styles.outcomeCommunity} {...discordLinkProps('post-game')}>

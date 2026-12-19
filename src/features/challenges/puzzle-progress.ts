@@ -8,17 +8,20 @@ type ProgressStorage = Pick<Storage, 'getItem' | 'setItem'>
 export type PuzzleRecord = { tries: number; solved?: string }
 export type PuzzleProgress = Record<string, PuzzleRecord>
 
-let pageProgress: PuzzleProgress | null = null
+// The last progress read or written on this page, for when browser storage is unavailable.
+let pageProgress: PuzzleProgress = {}
 
+/** Read from storage on every call, so a save never overwrites what another tab stored meanwhile. */
 export function puzzleProgress(storage: ProgressStorage | null = browserStorage()): PuzzleProgress {
-  if (pageProgress) {
-    return pageProgress
-  }
   try {
-    const parsed: unknown = JSON.parse(storage?.getItem(PUZZLE_PROGRESS_KEY) ?? '{}')
+    const stored = storage?.getItem(PUZZLE_PROGRESS_KEY)
+    if (stored == null) {
+      return storage ? {} : pageProgress
+    }
+    const parsed: unknown = JSON.parse(stored)
     pageProgress = parsed && typeof parsed === 'object' ? (parsed as PuzzleProgress) : {}
   } catch {
-    pageProgress = {}
+    // Unreadable storage: keep what this page knows.
   }
   return pageProgress
 }
@@ -81,7 +84,7 @@ function browserStorage(): ProgressStorage | null {
   }
 }
 
-/** Test seam: forget the page's copy so the next read comes from storage. */
+/** Test seam: forget the page's copy of progress. */
 export function resetPuzzleProgressForTest(): void {
-  pageProgress = null
+  pageProgress = {}
 }

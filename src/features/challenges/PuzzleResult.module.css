@@ -50,10 +50,6 @@
   font: 500 15px/1.3 var(--public-body);
   cursor: pointer;
 }
-.actions button:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
 .primary {
   flex: 1 1 100%;
   border-color: transparent;
@@ -81,15 +77,22 @@
 .set ol {
   display: flex;
   justify-content: center;
-  margin: 0;
+  align-self: stretch;
+  /* The row spans the card's full width, padding included, so eight 44px targets fit on a phone. */
+  margin: 0 calc(-1 * var(--outcome-pad-x, 0px));
   padding: 0;
   list-style: none;
+}
+.set li {
+  display: flex;
+  flex: 0 1 44px;
+  min-width: 0;
 }
 /* Each dot opens its puzzle; the target is 44px square while the dot draws 12px. */
 .set button {
   display: grid;
   place-items: center;
-  width: 44px;
+  width: 100%;
   height: 44px;
   padding: 0;
   border: 0;
