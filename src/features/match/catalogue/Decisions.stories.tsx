@@ -3,7 +3,7 @@ import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test'
 import { useState } from 'react'
-import { BoardStory } from './BoardStory'
+import { BoardStory, FixtureControls } from './BoardStory'
 import {
   castingBoard,
   combatBoard,
@@ -649,14 +649,16 @@ function ClosingDecisionStory({ onLegalAction }: Pick<DecisionStoryArgs, 'onLega
   })
   return (
     <>
-      <button type="button" onClick={() => setBoard({ ...board, prompt: null })}>
-        Close the decision
-      </button>
       <BoardStory
         board={board}
         onLegalAction={onLegalAction}
         promptBinding={promptBinding(board.prompt)}
       />
+      <FixtureControls>
+        <button type="button" onClick={() => setBoard({ ...board, prompt: null })}>
+          Close the decision
+        </button>
+      </FixtureControls>
     </>
   )
 }

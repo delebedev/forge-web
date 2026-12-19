@@ -5,7 +5,7 @@ import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { STALE_ACTION_NOTICE } from '@engine/runtime/action-notice'
 import { HOLD_MS } from '../board/hold-to-inspect'
 import { TURN_BANNER_MS } from '../board/TurnBanner'
-import { BoardStory } from './BoardStory'
+import { BoardStory, FixtureControls } from './BoardStory'
 import { unpayableCostNotice } from '@engine/runtime/action-notice'
 import { OPPONENT_PLAY_HOLD_MS, OPPONENT_PLAY_SETTLE_MS } from '../board/OpponentPlay'
 import {
@@ -473,10 +473,12 @@ function ClearingBoardStory({ onLegalAction }: Pick<BoardStoryArgs, 'onLegalActi
   const [board, setBoard] = useState<BoardSnapshot>(denseCreaturesBoard)
   return (
     <>
-      <button type="button" onClick={() => setBoard({ ...combatBoard(), prompt: null })}>
-        Clear the board
-      </button>
       <BoardStory board={board} onLegalAction={onLegalAction} />
+      <FixtureControls>
+        <button type="button" onClick={() => setBoard({ ...combatBoard(), prompt: null })}>
+          Clear the board
+        </button>
+      </FixtureControls>
     </>
   )
 }

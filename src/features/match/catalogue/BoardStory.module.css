@@ -27,6 +27,13 @@
   transform: translateY(-50%);
 }
 
+/* In the top corner, over the opponent's portrait, clear of the lanes a story measures. */
+.fixtureControls[data-corner] {
+  top: 4px;
+  left: 4px;
+  transform: none;
+}
+
 .fixtureControls button {
   min-height: 36px;
   padding: 6px 12px;

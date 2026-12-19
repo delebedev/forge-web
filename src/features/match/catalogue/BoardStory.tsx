@@ -1,6 +1,6 @@
 import { useBoardInteractions } from '@features/match/board/board-interactions'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import { Board } from '@features/match/board/variants/classic/Board'
@@ -118,6 +118,15 @@ export function BoardStory({
         />
       </div>
     </main>
+  )
+}
+
+/** A story's own controls, in a corner over the board so the board keeps the whole viewport. */
+export function FixtureControls({ children }: { children: ReactNode }) {
+  return (
+    <div className={styles.fixtureControls} data-corner="" aria-label="Fixture controls">
+      {children}
+    </div>
   )
 }
 
