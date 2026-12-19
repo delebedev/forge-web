@@ -272,8 +272,10 @@ for (const viewport of phones.slice(0, 1)) {
       expect(pass.x + pass.width).toBeCloseTo(viewport.size.width - 10, 0)
       expect(control.x + control.width).toBeCloseTo(viewport.size.width - 10, 0)
 
-      const card = await box(handZone(page).first(), 'hand card')
-      expect(card.width).toBeCloseTo(59, 0)
+      // Seven cards are capped by the hand's width either way; the row it reserves is the puzzle's own:
+      // 112px here, against 129px in a match.
+      const hand = await box(page.locator('[data-zone="hand"][data-owner="self"]'), 'hand')
+      expect(hand.height).toBeCloseTo(112, 0)
     })
   })
 }
