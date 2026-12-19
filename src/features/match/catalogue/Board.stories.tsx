@@ -19,6 +19,7 @@ import {
   type CrowdedVariant,
 } from './fixtures'
 import { denseCreaturesBoard } from './dense-creatures-fixture'
+import { combatBoard } from './fixtures'
 
 type BoardStoryArgs = {
   board: BoardSnapshot
@@ -465,6 +466,47 @@ export const IdenticalTokens: Story = {
       '[data-zone="battlefield"] [data-card="Treasure"][data-controller-seat="1"]',
     )
     await expect([...treasures].map((card) => card.dataset['pileCount'])).toEqual(['3'])
+  },
+}
+
+function ClearingBoardStory({ onLegalAction }: Pick<BoardStoryArgs, 'onLegalAction'>) {
+  const [board, setBoard] = useState<BoardSnapshot>(denseCreaturesBoard)
+  return (
+    <>
+      <button type="button" onClick={() => setBoard({ ...combatBoard(), prompt: null })}>
+        Clear the board
+      </button>
+      <BoardStory board={board} onLegalAction={onLegalAction} />
+    </>
+  )
+}
+
+export const ClearingBoard: Story = {
+  render: (args) => <ClearingBoardStory onLegalAction={args.onLegalAction} />,
+  play: async ({ canvasElement }) => {
+    if (!window.matchMedia('(max-width: 600px)').matches) {
+      return
+    }
+    // Upright, a crowded board shrinks its cards; when it empties, they grow back to the room.
+    const cardWidth = () =>
+      Number.parseFloat(
+        canvasElement
+          .querySelector<HTMLElement>('[data-fill]')
+          ?.style.getPropertyValue('--canvas-card-w') ?? '',
+      )
+    await waitFor(() => expect(cardWidth()).toBe(56))
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Clear the board' }))
+    await waitFor(() => expect(cardWidth()).toBeGreaterThan(56))
+  },
+  parameters: {
+    modes: { phonePortrait: { viewport: { width: 390, height: 664 } } },
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          'On an upright phone, do battlefield cards grow back when a crowded board empties? Clear the board to switch to a quiet one.',
+      },
+    },
   },
 }
 

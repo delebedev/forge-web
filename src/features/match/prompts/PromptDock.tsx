@@ -3,7 +3,7 @@ import { DamagePrompt } from './DamagePrompt'
 import { AttackersPrompt } from './AttackersPrompt'
 import { BlockersPrompt } from './BlockersPrompt'
 import { PaymentPrompt } from './PaymentPrompt'
-import { TargetPrompt } from './TargetPrompt'
+import { TargetPrompt, isSingleTarget } from './TargetPrompt'
 import { SelectionPrompt } from './SelectionPrompt'
 import { CastingPrompt } from './CastingPrompt'
 import { ReplacementPrompt } from './ReplacementPrompt'
@@ -55,7 +55,7 @@ export function promptTitle(prompt: PromptView): string {
   const heading =
     groups.length === 0
       ? promptHeading(prompt)
-      : groups.length === 1 && groups[0]!.max === 1
+      : isSingleTarget(groups)
         ? 'Choose a target'
         : 'Choose targets'
   return `${heading}${prompt.source ? ` for ${prompt.source.name}` : ''}`

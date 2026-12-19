@@ -2,10 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test'
+import { useState } from 'react'
 import { BoardStory } from './BoardStory'
 import {
   castingBoard,
   combatBoard,
+  crowdedBoard,
   numericInputBoard,
   openingHandBoard,
   replacementBoard,
@@ -629,6 +631,78 @@ export const Combat: Story = {
       description: {
         story:
           'Can a player recognize the selected attacker, its recipient, and the commit action? Fixture callbacks report the supplied attacker identity without resolving combat.',
+      },
+    },
+  },
+}
+
+function ClosingDecisionStory({ onLegalAction }: Pick<DecisionStoryArgs, 'onLegalAction'>) {
+  const [board, setBoard] = useState<BoardSnapshot>(() => {
+    // A combat on a board crowded enough that its fitted view shrinks the cards.
+    const combat = combatBoard()
+    const crowded = crowdedBoard('dense support')
+    return {
+      ...combat,
+      battlefield: [...combat.battlefield, ...crowded.battlefield],
+      opponentBattlefield: crowded.opponentBattlefield,
+    }
+  })
+  return (
+    <>
+      <button type="button" onClick={() => setBoard({ ...board, prompt: null })}>
+        Close the decision
+      </button>
+      <BoardStory
+        board={board}
+        onLegalAction={onLegalAction}
+        promptBinding={promptBinding(board.prompt)}
+      />
+    </>
+  )
+}
+
+export const ClosingDecision: Story = {
+  render: (args) => <ClosingDecisionStory onLegalAction={args.onLegalAction} />,
+  play: async ({ canvasElement }) => {
+    if (!window.matchMedia('(max-width: 600px)').matches) {
+      return
+    }
+    // Upright, a docked decision zooms to its lanes without Fit board; closing it returns the whole board.
+    const canvas = within(canvasElement)
+    const view = canvas.getByRole('group', { name: 'Battlefield view' })
+    await expectTrayOnScreen(canvasElement, 'attackers')
+    const attacker = canvasElement.querySelector<HTMLElement>(
+      '[data-zone="battlefield"][data-owner="self"] [data-card="Raging Goblin"]',
+    )!
+    // Fitted, this crowded board draws its cards below 56px; focused, the attacker is readable and in view.
+    await waitFor(async () => {
+      const box = attacker.getBoundingClientRect()
+      const bounds = view.getBoundingClientRect()
+      await expect({
+        inView: box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1,
+        readable: box.width >= 56,
+      }).toEqual({ inView: true, readable: true })
+    })
+    const focused = attacker.getBoundingClientRect().width
+    await expect(canvas.queryByRole('button', { name: 'Fit board' })).not.toBeInTheDocument()
+    await userEvent.click(canvas.getByRole('button', { name: 'Close the decision' }))
+    await waitFor(async () => {
+      const box = view.querySelector('[data-pan-zoom-content]')!.getBoundingClientRect()
+      const bounds = view.getBoundingClientRect()
+      await expect({
+        whole: box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1,
+        smaller: attacker.getBoundingClientRect().width < focused,
+      }).toEqual({ whole: true, smaller: true })
+    })
+    await expect(canvas.queryByRole('button', { name: 'Fit board' })).not.toBeInTheDocument()
+  },
+  parameters: {
+    modes: { phonePortrait },
+    controls: { disable: true },
+    docs: {
+      description: {
+        story:
+          "On an upright phone, does the board zoom to a docked decision's lanes and return to the whole board when the decision closes?",
       },
     },
   },
