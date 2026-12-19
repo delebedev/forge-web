@@ -1,0 +1,26 @@
+# Design Narrative
+# Mechanic: Spend mana to make more mana before casting the burn.
+# Forcing: Three Mountains; Seething Song turns three into five red, exactly Bolt plus Blaze for X=3.
+# AI behavior: The opponent has no responses.
+# Failure modes: WIN = Seething Song, Lightning Bolt, Blaze X=3. LOSE = Bolt and Blaze X=1 without Song (four), or Song and Blaze X=4 (four).
+# Card roles: Seething Song - the ritual. Lightning Bolt and Blaze - the burn.
+
+[metadata]
+Name:All In
+Goal:Win
+Turns:1
+Difficulty:Medium
+Order:8
+Description:Six life to burn and three Mountains to do it with.
+Solution:Seething Song turned three mana into five: Lightning Bolt for three, then Blaze with X=3.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=6
+humanlandsplayed=1
+humanhand=Seething Song;Lightning Bolt;Blaze
+humanbattlefield=Mountain;Mountain;Mountain
+humanlibrary=Mountain
+ailibrary=Island

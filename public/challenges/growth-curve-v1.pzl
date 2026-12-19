@@ -3,7 +3,8 @@ Name:Growth Curve
 Goal:Win
 Turns:1
 Difficulty:Medium
-Description:Grow Cloudfin Raptor through two increasingly large creatures before attacking.
+Order:7
+Description:Two life to take. Your Raptor flies, but it has no power yet.
 Solution:Memnite and then Runeclaw Bear each evolved the Raptor, and it flew over the Gorger for two.
 
 [state]
@@ -12,7 +13,6 @@ ActivePhase=Main1
 HumanLife=20
 AILife=2
 humanlandsplayed=1
-
 humanbattlefield=Cloudfin Raptor;Forest;Forest
 humanhand=Memnite;Runeclaw Bear
 humanlibrary=Island

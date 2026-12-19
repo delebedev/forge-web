@@ -90,8 +90,12 @@ export const JOBS = [
     job: 'browser-local',
     scope: 'full',
     assets: true,
-    cost: 'needs browser assets: saved and bundled puzzle smoke in Chromium',
-    commands: ['bun run challenge:saved:check', 'bun run challenge:browser:check --smoke'],
+    cost: 'needs browser assets: saved puzzle smoke, then every bundled puzzle played at phone size in Chromium (about 5 minutes)',
+    commands: [
+      'bun run challenge:saved:check',
+      'bun run challenge:browser:check --smoke',
+      'bun run challenge:browser:check --plays',
+    ],
   },
   {
     lane: 'journeys',

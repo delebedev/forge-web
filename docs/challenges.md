@@ -27,7 +27,19 @@ today's puzzle.
 Bundled challenges have one authored catalog: `public/challenges/*.pzl`.
 `bun run challenge:manifest` derives the frontend manifest from each file's
 metadata, and builds reject a stale manifest. Do not maintain a parallel
-TypeScript list.
+TypeScript list. Each file's `Order:` sets its place in the catalog, an easy to
+hard curve that Next, the dots and the daily pick follow; Forge ignores the
+field.
+
+A bundled puzzle is built for a phone: one idea, a tempting line that does not
+win, at most about four permanents a side and four cards in hand.
+`scripts/challenges/challenge-plays.ts` records each puzzle's solution and that
+wrong line as board gestures. `bun run challenge:browser:check --plays` plays
+both for every puzzle at 390x844 against the browser engine: the solution must
+end Solved and the wrong line Not solved yet. CI runs it in the Browser Local
+lane, so a new puzzle needs an entry there. The AI's choices can be random; a
+wrong line must lose whatever it picks (Forge's default AI counters a spell of
+mana value 1 only some of the time, for example).
 
 ## Retired generated puzzles
 

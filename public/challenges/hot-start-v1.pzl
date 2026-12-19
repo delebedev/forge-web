@@ -1,0 +1,26 @@
+# Design Narrative
+# Mechanic: Cast the prowess creature before the spell that triggers prowess.
+# Forcing: Shock deals two and a hasty Swiftspear attacks; four needs prowess on the attack.
+# AI behavior: No blockers; the opponent has no responses.
+# Failure modes: WIN = Swiftspear, then Shock to the face, then a 2/3 attack. LOSE = Shock first leaves a 1/2 attacker: three damage.
+# Card roles: Monastery Swiftspear - haste and prowess. Shock - two damage and the prowess trigger.
+
+[metadata]
+Name:Hot Start
+Goal:Win
+Turns:1
+Difficulty:Easy
+Order:4
+Description:Four life to take with two red mana and nothing on your side of the board.
+Solution:Swiftspear came down first, so Shock triggered prowess: two to the face and a 2/3 attack made four.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=4
+humanlandsplayed=1
+humanhand=Monastery Swiftspear;Shock
+humanbattlefield=Mountain;Mountain
+humanlibrary=Mountain
+ailibrary=Island

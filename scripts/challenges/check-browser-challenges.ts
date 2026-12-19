@@ -3,6 +3,7 @@ import { devices, expect, type Page } from '@playwright/test'
 import { launchEngineBrowser } from '../lib/engine-browser'
 import { preview } from 'vite'
 import { browserSmokeDiagnostics } from '../dev/browser-smoke-diagnostics'
+import { CHALLENGE_PLAYS, playChallenge } from './challenge-plays'
 import {
   BROWSER_CHALLENGES,
   browserChallengePath,
@@ -45,34 +46,6 @@ async function open(page: Page, id: string): Promise<void> {
   )
 }
 
-async function cast(page: Page, card: string, target: string): Promise<void> {
-  diagnostics?.stage('cast:start', { card, target })
-  await page
-    .locator('[data-zone="hand"][data-owner="self"]')
-    .getByRole('button', { name: `Cast ${card}` })
-    .click()
-  diagnostics?.stage('cast:submitted', { card })
-  await page.locator('[data-prompt]').getByRole('button', { name: target, exact: true }).click()
-  diagnostics?.stage('target:submitted', { target })
-}
-
-async function castWithoutTarget(page: Page, card: string): Promise<void> {
-  await page
-    .locator('[data-zone="hand"][data-owner="self"]')
-    .getByRole('button', { name: `Cast ${card}` })
-    .click()
-}
-
-async function attackWithAll(page: Page): Promise<void> {
-  await expect(page.locator('[data-prompt]')).toContainText('Declare attackers', {
-    timeout: 30_000,
-  })
-  for (const attacker of await page.locator('[data-prompt] [data-option-index]').all()) {
-    await attacker.click()
-  }
-  await page.getByRole('button', { name: 'Submit attackers' }).click()
-}
-
 async function victory(page: Page): Promise<void> {
   diagnostics?.stage('victory:wait')
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Solved' })).toBeVisible({
@@ -86,65 +59,46 @@ async function victory(page: Page): Promise<void> {
 }
 
 async function solve(page: Page, id: string): Promise<void> {
-  if (id === 'bolt-at-three-v1') {
-    await cast(page, 'Lightning Bolt', 'Opponent')
-  } else if (id === 'grow-for-lethal-v1') {
-    await cast(page, 'Giant Growth', 'Grizzly Bears')
-    diagnostics?.stage('attackers:wait')
-    await expect(page.locator('[data-prompt]')).toContainText('Declare attackers', {
-      timeout: 30_000,
-    })
-    await page.locator('[data-prompt] [data-option-index]').first().click()
-    diagnostics?.stage('attacker:selected')
-    await page.getByRole('button', { name: 'Submit attackers' }).click()
-    diagnostics?.stage('attackers:submitted')
-  } else if (id === 'clear-the-way-v1') {
-    await cast(page, 'Pacifism', 'Wall of Omens')
-    await attackWithAll(page)
-  } else if (id === 'growth-curve-v1') {
-    await castWithoutTarget(page, 'Memnite')
-    await castWithoutTarget(page, 'Runeclaw Bear')
-    await attackWithAll(page)
-  } else if (id === 'lead-from-the-front-v1') {
-    await cast(page, 'Scale Up', 'Wild Beastmaster')
-    await attackWithAll(page)
-  } else if (id === 'the-last-page-v1') {
-    await castWithoutTarget(page, 'Divination')
-    await castWithoutTarget(page, 'Words of Wisdom')
-  } else if (id === 'open-mana-v1') {
-    await page
-      .locator('[data-zone="hand"][data-owner="self"]')
-      .getByRole('button', { name: 'Cast Defense Grid' })
-      .click()
-    const resolveAll = page.getByRole('button', { name: 'Resolve all' })
-    const bolt = page
-      .locator('[data-zone="hand"][data-owner="self"]')
-      .getByRole('button', { name: 'Cast Lightning Bolt' })
-    await Promise.race([
-      resolveAll.waitFor({ state: 'visible', timeout: 30_000 }),
-      bolt.waitFor({ state: 'visible', timeout: 30_000 }),
-    ])
-    if (await resolveAll.isVisible()) {
-      await resolveAll.click()
-    }
-    await cast(page, 'Lightning Bolt', 'Opponent')
-  } else if (id === 'one-more-turn-v1') {
-    await page
-      .locator('[data-zone="hand"][data-owner="self"]')
-      .getByRole('button', { name: 'Cast Lone Missionary' })
-      .click()
-    await expect(page.locator('[data-prompt]')).toContainText('Declare blockers', {
-      timeout: 60_000,
-    })
-    await page
-      .getByRole('group', { name: 'Wall of Omens blocking choices' })
-      .getByRole('button', { name: 'Block Colossal Dreadmaw' })
-      .click()
-    await page.getByRole('button', { name: 'Submit blockers' }).click()
-  } else {
-    assert.fail(`No browser solution for ${id}`)
-  }
+  const play = CHALLENGE_PLAYS[id]
+  assert(play, `No browser solution for ${id}`)
+  diagnostics?.stage('solve:start', { id })
+  await playChallenge(page, play.solution, (step) => diagnostics?.stage('step', { step }))
   await victory(page)
+}
+
+/**
+ * Every bundled puzzle on a 390x844 touch screen: its solution ends Solved, then after Retry its
+ * tempting wrong line ends Not solved yet. A puzzle that the wrong line also solves fails here.
+ */
+async function playEvery(): Promise<void> {
+  const ids = BROWSER_CHALLENGES.map((challenge) => challenge.id)
+  assert.deepEqual(
+    Object.keys(CHALLENGE_PLAYS).sort(),
+    [...ids].sort(),
+    'CHALLENGE_PLAYS must cover every bundled puzzle',
+  )
+  for (const id of ids) {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      ...(browser.browserType().name() === 'firefox' ? {} : { isMobile: true, hasTouch: true }),
+    })
+    const page = await context.newPage()
+    diagnostics?.attach(page)
+    const started = Date.now()
+    await open(page, id)
+    await solve(page, id)
+    const solvedMs = Date.now() - started
+    await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click()
+    await expect(page.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 90_000 })
+    diagnostics?.stage('miss:start', { id })
+    const heading = await playChallenge(page, CHALLENGE_PLAYS[id]!.miss)
+    assert.equal(heading, 'Not solved yet', `${id}: the wrong line must not solve the puzzle`)
+    console.log(`${id}: solution solved, wrong line not solved (${solvedMs} ms)`)
+    await context.close()
+  }
+  console.log(
+    `${ids.length} bundled puzzles: every solution wins and every wrong line loses at 390x844.`,
+  )
 }
 
 async function qualify(): Promise<void> {
@@ -243,6 +197,8 @@ try {
     await context.close()
     diagnostics?.stage('complete')
     console.log('Browser-local cast, creature target, combat, and victory passed.')
+  } else if (process.argv.includes('--plays')) {
+    await playEvery()
   } else {
     await qualify()
   }

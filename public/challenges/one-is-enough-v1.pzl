@@ -1,0 +1,27 @@
+# Design Narrative
+# Mechanic: Deathtouch makes one damage lethal, so a trampler assigns the rest to the player.
+# Forcing: Five life behind a 0/8 Wall; the Dreadmaw tramples over only what exceeds lethal damage.
+# AI behavior: The Wall blocks the Dreadmaw.
+# Failure modes: WIN = Basilisk Collar equipped: one damage to the Wall, five to the player. LOSE = Giant Growth makes a 9/9 that tramples one over; three Forests cannot pay for Collar, equip and Growth.
+# Card roles: Basilisk Collar - deathtouch. Giant Growth - the tempting pump. Wall of Stone - the blocker.
+
+[metadata]
+Name:One Is Enough
+Goal:Win
+Turns:1
+Difficulty:Hard
+Order:15
+Description:Five life behind a 0/8 Wall. Your Dreadmaw tramples, but not over that.
+Solution:With deathtouch, one damage was lethal to the Wall, so the Dreadmaw trampled five over it.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=5
+humanlandsplayed=1
+humanhand=Basilisk Collar;Giant Growth
+humanbattlefield=Colossal Dreadmaw;Forest;Forest;Forest
+humanlibrary=Forest
+aibattlefield=Wall of Stone
+ailibrary=Mountain

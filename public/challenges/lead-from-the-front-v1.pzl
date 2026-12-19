@@ -3,7 +3,8 @@ Name:Lead from the Front
 Goal:Win
 Turns:1
 Difficulty:Hard
-Description:Pump the creature whose attack trigger multiplies its power across the team.
+Order:12
+Description:Thirteen life to take with three attackers, one pump spell and one big blocker in the way.
 Solution:Scale Up made the Beastmaster a 6/4, its attack gave the others +6/+6, and one block could not stop thirteen.
 
 [state]
@@ -12,7 +13,6 @@ ActivePhase=Main1
 HumanLife=20
 AILife=13
 humanlandsplayed=1
-
 humanbattlefield=Wild Beastmaster;Eager Cadet;Mons's Goblin Raiders;Forest
 humanhand=Scale Up
 humanlibrary=Forest
