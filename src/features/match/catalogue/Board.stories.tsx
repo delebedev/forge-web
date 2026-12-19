@@ -92,10 +92,12 @@ function layoutProblems(board: HTMLElement): string[] {
 export const Midgame: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByRole('group', { name: 'Your counters' })).toHaveTextContent('Energy 3')
-    await expect(canvas.getByRole('group', { name: "Opponent's counters" })).toHaveTextContent(
-      'Poison 2',
-    )
+    await expect(
+      canvas.getByRole('group', { name: 'Your counters and designations' }),
+    ).toHaveTextContent('Energy 3')
+    await expect(
+      canvas.getByRole('group', { name: "Opponent's counters and designations" }),
+    ).toHaveTextContent('Poison 2')
     // At every size this story renders in, the hand is on screen and no plate covers a permanent.
     await waitFor(() => expect(layoutProblems(canvasElement)).toEqual([]))
     const trigger = canvasElement.querySelector<HTMLButtonElement>(
@@ -131,7 +133,7 @@ export const Midgame: Story = {
       card,
       inspected,
       canvasElement.querySelector<HTMLElement>('[data-card="Lightning Bolt"]')!,
-      canvas.getByRole('group', { name: 'Your counters' }),
+      canvas.getByRole('group', { name: 'Your counters and designations' }),
       canvas.getByRole('navigation', { name: 'Turn phases' }),
     ].filter((surface) => getComputedStyle(surface).userSelect !== 'none')
     await expect(unselectable).toEqual([])
@@ -399,12 +401,12 @@ export const MixedSupport: Story = {
 export const Crowded: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const counters = canvas.getByRole('group', { name: 'Your counters' })
-    await expect(counters).toHaveTextContent('Poison 8Energy 1200Experience 2400')
+    const counters = canvas.getByRole('group', { name: 'Your counters and designations' })
+    await expect(counters).toHaveTextContent('Poison 8 Energy 1200 Experience 2400')
     const note = canvas.getByText('2 tapped lands', { exact: true })
     const life = canvasElement.querySelector('[data-player="self"] [data-life]')!
     await expect(note.getBoundingClientRect().bottom).toBeLessThan(life.getBoundingClientRect().top)
-    const totals = counters.querySelectorAll('span')
+    const totals = counters.querySelectorAll('button')
     await expect(totals[totals.length - 1]!.getBoundingClientRect().top).toBeGreaterThan(
       totals[0]!.getBoundingClientRect().top,
     )

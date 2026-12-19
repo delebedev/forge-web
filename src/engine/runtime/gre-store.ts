@@ -400,7 +400,13 @@ export class GreStore {
     ) {
       return cached.value
     }
-    const value = buildBoardProjection(state, this.cardMeta, gated, this.state)
+    const value = buildBoardProjection(
+      state,
+      this.cardMeta,
+      gated,
+      this.state,
+      state.commanderDamage,
+    )
     this.projectionCache = { state, current: this.state, cardMeta: this.cardMeta, gated, value }
     return value
   }
@@ -418,7 +424,13 @@ export class GreStore {
     ) {
       return cached.value
     }
-    return buildBoardProjection(this.state, this.cardMeta, gated, this.state)
+    return buildBoardProjection(
+      this.state,
+      this.cardMeta,
+      gated,
+      this.state,
+      this.state.commanderDamage,
+    )
   }
 
   /** The state the board draws: the cursor's step, or the newest if it is level. */
@@ -727,6 +739,8 @@ export class GreStore {
       collector: BrowserReplayCollector
       batches: GreFrameBatch[]
       request: GREToClientMessage
+      /** The saved match's messages before the resync, which alone hold its commander damage. */
+      history?: readonly GREToClientMessage[]
     },
   ): void {
     this.clearSession()
@@ -741,6 +755,12 @@ export class GreStore {
     this.setDwellPolicy(humanDwellPolicy())
     this.events.emit('gameStarted', config, config.matchId)
     if (recovered) {
+      // Only the saved stream holds the damage dealt before the resync; without it the totals are
+      // unknown, even on the first turn. Seeded first, so every state the resync draws carries it.
+      this.state = {
+        ...this.state,
+        commanderDamage: recovered.history ? commanderDamageOf(recovered.history) : null,
+      }
       for (const batch of recovered.batches) {
         this.applyBatch(batch)
       }
@@ -1555,3 +1575,12 @@ export class GreStore {
 }
 
 export const greStore = new GreStore()
+
+/** The commander damage a saved stream dealt, folded from its first frame. */
+function commanderDamageOf(messages: readonly GREToClientMessage[]): GameState['commanderDamage'] {
+  return messages.reduce<GameState>(
+    (state, message) =>
+      message.gameStateMessage ? applyGsm(state, message.gameStateMessage) : state,
+    EMPTY_GAME_STATE,
+  ).commanderDamage
+}

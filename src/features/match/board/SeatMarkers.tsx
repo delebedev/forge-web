@@ -1,0 +1,105 @@
+import { Popover } from '@base-ui/react/popover'
+import type { SeatMarker } from '@engine/state/seat-state'
+import { artCropUrl } from '@shared/cards/scryfall'
+import styles from './variants/classic/Board.module.css'
+
+/** Upright, chips sit three to a row; a chip that shows a word takes two of them. */
+const PHONE_COLUMNS = 3
+
+/**
+ * Everything the stream says about a player as opposed to a card: designations, seat-owned counts,
+ * counters on the player and commander damage to them. One chip each; hovering or tapping a chip
+ * explains it.
+ */
+export function SeatMarkers({
+  owner,
+  markers,
+  hideCardArt,
+}: {
+  owner: string
+  markers: readonly SeatMarker[]
+  hideCardArt: boolean
+}) {
+  if (markers.length === 0) {
+    return null
+  }
+  const wide = markers.filter((marker) => !hasNumber(marker)).length
+  const rows = Math.max(wide, Math.ceil((markers.length + wide) / PHONE_COLUMNS))
+  return (
+    <div
+      className={styles.seatMarkers}
+      role="group"
+      aria-label={`${owner} counters and designations`}
+      data-rows={rows}
+    >
+      {markers.map((marker) => (
+        <Popover.Root key={marker.key}>
+          <Popover.Trigger
+            openOnHover
+            delay={150}
+            className={styles.seatMarker}
+            data-marker={marker.kind}
+            data-wide={hasNumber(marker) ? undefined : ''}
+            aria-label={
+              marker.kind === 'designation'
+                ? `${owner} designation: ${markerText(marker)}`
+                : markerText(marker)
+            }
+            aria-description={marker.description}
+          >
+            <span className={styles.markerIcon} aria-hidden="true">
+              {marker.imageUrl && !hideCardArt ? (
+                <img src={artCropUrl(marker.imageUrl)} alt="" />
+              ) : marker.icon ? (
+                <i className={marker.icon} />
+              ) : (
+                marker.label[0]
+              )}
+            </span>
+            {(!marker.imageUrl || !hasNumber(marker)) && (
+              <span className={styles.markerLabel} aria-hidden="true">
+                {marker.label}{' '}
+              </span>
+            )}
+            {hasNumber(marker) && (
+              <strong aria-hidden="true">
+                {marker.unknown ? '?' : marker.value}
+                {marker.threshold != null && <small>/{marker.threshold}</small>}
+              </strong>
+            )}
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner
+              className={styles.markerPositioner}
+              side="top"
+              sideOffset={8}
+              collisionPadding={8}
+            >
+              <Popover.Popup className={styles.markerPopup}>
+                <strong>{markerText(marker)}</strong>
+                <span>{marker.description}</span>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ))}
+    </div>
+  )
+}
+
+function hasNumber(marker: SeatMarker): boolean {
+  return marker.value != null || marker.unknown === true
+}
+
+/** "Poison 3", "Ascend 8 of 10", "City's blessing", "Commander damage from Kenrith 7 of 21". */
+export function markerText(marker: SeatMarker): string {
+  if (marker.unknown) {
+    return `${marker.name} unknown`
+  }
+  if (marker.value == null) {
+    return marker.name
+  }
+  return marker.threshold == null
+    ? `${marker.name} ${marker.value}`
+    : `${marker.name} ${marker.value} of ${marker.threshold}`
+}

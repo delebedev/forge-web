@@ -1,0 +1,263 @@
+import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
+import { AnnotationType, type AnnotationInfo } from '../generated/gre'
+import { DESIGNATION_TYPE_COMMANDER, type CommanderDamage } from './commander-damage'
+import { counterTotals } from './permanent-state'
+import type { CardMeta } from './gre-view-types'
+
+/** Seat ids are 1 and 2; larger ids are object instances, as in `commanderTaxes`. */
+const MAX_SEAT_ID = 2
+/** A commander that deals this much combat damage to a player makes them lose (CR 704.6c). */
+export const COMMANDER_DAMAGE_LIMIT = 21
+
+function isSeatId(id: number): boolean {
+  return id > 0 && id <= MAX_SEAT_ID
+}
+
+/**
+ * One piece of a player's own state, shown on that player's plate: a seat designation, a
+ * seat-owned ability-word count, a counter on the player, or a commander's combat damage to them.
+ */
+export type SeatMarker = {
+  /** Unique per seat: the row family and its identity. */
+  key: string
+  kind: 'designation' | 'count' | 'counter' | 'commanderDamage'
+  /** The full name, for the accessible label and the inspection view. */
+  name: string
+  /** The short text that fits a plate chip. */
+  label: string
+  /** A mana-font class, or null for a letter mark. */
+  icon: string | null
+  /** The number; null for a state without one, or a total that is not known. */
+  value: number | null
+  /** A number the plate cannot know, such as commander damage dealt before a restored game. */
+  unknown?: boolean
+  /** The count at which the state is reached, when the row carries one. */
+  threshold: number | null
+  /** Art for a marker that names a card, such as a commander or a companion. */
+  imageUrl?: string
+  /** What it is, in a sentence or two, for the chip's explanation. */
+  description: string
+}
+
+/** How the plate shows a kind of row; a kind the core starts sending needs only an entry here. */
+type MarkerStyle = { name: string; label: string; icon: string | null; description: string }
+
+/**
+ * Seat designations by `DesignationType`. Commander (1) is left out: its card is the commander
+ * tile and command zone. A type with no entry is not shown, so the plate never guesses a name.
+ */
+const DESIGNATIONS: ReadonlyMap<number, MarkerStyle & { countWord?: string }> = new Map([
+  [
+    6,
+    {
+      name: "City's blessing",
+      label: 'Blessing',
+      icon: 'ms ms-ability-ascend',
+      countWord: 'Ascend',
+      description:
+        "You have the city's blessing for the rest of the game. Cards with ascend check for it.",
+    },
+  ],
+  [
+    7,
+    {
+      name: 'Companion',
+      label: 'Companion',
+      icon: 'ms ms-ability-companion',
+      description:
+        'This player revealed a companion. Once per game they may pay {3} to put it into their hand.',
+    },
+  ],
+  [
+    21,
+    {
+      name: 'Speed',
+      label: 'Speed',
+      icon: null,
+      description:
+        "Speed rises by 1, up to 4, the first time in each of this player's turns that an opponent loses life. Max speed abilities work at 4.",
+    },
+  ],
+  [
+    25,
+    {
+      name: 'Enduring story',
+      label: 'Story',
+      icon: null,
+      countWord: 'Storied',
+      description:
+        'You have an enduring story for the rest of the game. Cards with storied check for it.',
+    },
+  ],
+])
+
+/** Seat-owned ability-word counts with a known icon; any other name shows with a letter mark. */
+const COUNT_ICONS: ReadonlyMap<string, string> = new Map([
+  ['Ascend', 'ms ms-ability-ascend'],
+  ['Delirium', 'ms ms-ability-delirium'],
+])
+
+/** Counters on a player by the counter's name; any other kind shows with a letter mark. */
+const COUNTERS: ReadonlyMap<string, Pick<MarkerStyle, 'icon' | 'description'>> = new Map([
+  [
+    'Poison',
+    {
+      icon: 'ms ms-ability-toxic',
+      description: 'A player with ten or more poison counters loses.',
+    },
+  ],
+  ['Energy', { icon: 'ms ms-energy', description: 'Energy pays for costs that show {E}.' }],
+])
+
+/**
+ * Every marker each seat has, from the rows that carry a player's own state: seat `Designation`
+ * rows, `AbilityWordActive` rows a seat owns that carry a `value`, `Counter` rows on a seat, and
+ * the commander damage folded from earlier frames. Ordered commander damage, designations,
+ * counts, counters.
+ */
+export function seatMarkers(
+  annotations: Iterable<AnnotationInfo>,
+  cardMeta: Map<number, CardMeta>,
+  commanderDamage: readonly CommanderDamage[] | null = [],
+): Map<number, SeatMarker[]> {
+  const rows = [...annotations]
+  const markers = new Map<number, SeatMarker[]>()
+  const add = (seat: number, marker: SeatMarker) =>
+    markers.set(seat, [...(markers.get(seat) ?? []), marker])
+
+  for (const hit of commanderDamage ?? unknownCommanderDamage(rows)) {
+    const meta = cardMeta.get(hit.grpId)
+    const commander = meta?.name ?? 'A commander'
+    const known = hit.damage != null
+    add(hit.recipientSeatId, {
+      key: `commanderDamage:${hit.commanderSeatId}:${hit.grpId}`,
+      kind: 'commanderDamage',
+      name: `Commander damage from ${commander}`,
+      label: commander,
+      icon: 'ms ms-commander',
+      value: hit.damage,
+      unknown: !known,
+      threshold: COMMANDER_DAMAGE_LIMIT,
+      imageUrl: meta?.imageUrl ?? undefined,
+      description: `${
+        known
+          ? `${commander} has dealt ${hit.damage} combat damage to this player.`
+          : `The combat damage ${commander} dealt this player before the game was restored is not known.`
+      } ${COMMANDER_DAMAGE_LIMIT} combat damage from one commander loses the game.`,
+    })
+  }
+
+  const gained = new Map<number, Set<string>>()
+  for (const row of rows) {
+    if (!annotationHasType(row, AnnotationType.Designation)) {
+      continue
+    }
+    const designationType = annotationDetailInt(row, 'DesignationType')
+    const style = DESIGNATIONS.get(designationType)
+    for (const seat of (row.affectedIds ?? []).filter(isSeatId)) {
+      if (!style) {
+        continue
+      }
+      if (style.countWord) {
+        gained.set(seat, (gained.get(seat) ?? new Set()).add(style.countWord))
+      }
+      const value = annotationDetail(row, 'value') ? annotationDetailInt(row, 'value') : null
+      const meta = cardMeta.get(annotationDetailInt(row, 'grpid'))
+      add(seat, {
+        key: `designation:${designationType}`,
+        kind: 'designation',
+        name: meta?.name ? `${style.name}: ${meta.name}` : style.name,
+        label: style.label,
+        icon: style.icon,
+        value,
+        threshold: null,
+        imageUrl: meta?.imageUrl ?? undefined,
+        description: style.description,
+      })
+    }
+  }
+
+  for (const row of rows) {
+    const seat = row.affectorId ?? 0
+    const word = annotationDetail(row, 'AbilityWordName')?.valueString?.[0]
+    if (
+      !annotationHasType(row, AnnotationType.AbilityWordActive) ||
+      !isSeatId(seat) ||
+      !word ||
+      !annotationDetail(row, 'value') ||
+      gained.get(seat)?.has(word)
+    ) {
+      continue
+    }
+    const threshold = annotationDetail(row, 'threshold')
+      ? annotationDetailInt(row, 'threshold')
+      : null
+    const name = wordLabel(word)
+    const goal = [...DESIGNATIONS.values()].find((style) => style.countWord === word)
+    add(seat, {
+      key: `count:${word}`,
+      kind: 'count',
+      name,
+      label: name,
+      icon: COUNT_ICONS.get(word) ?? null,
+      value: annotationDetailInt(row, 'value'),
+      threshold,
+      description:
+        goal && threshold != null
+          ? `At ${threshold}, this player gets the ${goal.name.toLowerCase()} for the rest of the game.`
+          : `This player's ${name.toLowerCase()} count.`,
+    })
+  }
+
+  for (const [seat, counters] of counterTotals(rows)) {
+    if (!isSeatId(seat)) {
+      continue
+    }
+    for (const counter of counters) {
+      const style = COUNTERS.get(counter.name)
+      add(seat, {
+        key: `counter:${counter.type}`,
+        kind: 'counter',
+        name: counter.name,
+        label: counter.name,
+        icon: style?.icon ?? null,
+        value: counter.count,
+        threshold: null,
+        description: style?.description ?? `${counter.name} counters on this player.`,
+      })
+    }
+  }
+  return markers
+}
+
+/** `NumberOfCreaturesYouControl` reads as "Number of creatures you control". */
+function wordLabel(word: string): string {
+  const spaced = word.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
+}
+
+/**
+ * When the totals are not known, each commander's damage to its owner's opponent, as unknown. A
+ * commander is named by the seat and card of its seat-scoped `Designation` row.
+ */
+function unknownCommanderDamage(rows: readonly AnnotationInfo[]) {
+  const commanders = new Map<string, { commanderSeatId: number; grpId: number }>()
+  for (const row of rows) {
+    const grpId = annotationDetailInt(row, 'grpid')
+    if (
+      !annotationHasType(row, AnnotationType.Designation) ||
+      annotationDetailInt(row, 'DesignationType') !== DESIGNATION_TYPE_COMMANDER ||
+      grpId <= 0
+    ) {
+      continue
+    }
+    for (const seat of (row.affectedIds ?? []).filter(isSeatId)) {
+      commanders.set(`${seat}:${grpId}`, { commanderSeatId: seat, grpId })
+    }
+  }
+  return [...commanders.values()].map((commander) => ({
+    ...commander,
+    recipientSeatId: MAX_SEAT_ID + 1 - commander.commanderSeatId,
+    damage: null,
+  }))
+}

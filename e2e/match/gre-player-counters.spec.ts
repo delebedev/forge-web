@@ -24,8 +24,11 @@ test(`player counters stay near life and emblem inspection remains available`, a
   const text = base
   await startCountersMatch(page, text)
   readyForVideo.add(page)
-  const yours = page.getByRole('group', { name: 'Your counters', exact: true })
-  const theirs = page.getByRole('group', { name: "Opponent's counters", exact: true })
+  const yours = page.getByRole('group', { name: 'Your counters and designations', exact: true })
+  const theirs = page.getByRole('group', {
+    name: "Opponent's counters and designations",
+    exact: true,
+  })
 
   await expect(yours).toContainText('Poison 3')
 
@@ -97,7 +100,7 @@ test(`energy acquisition and payment update player totals`, async ({ page }, inf
   const text = readFileSync('leyline/data/puzzles/player-energy-pummeler.pzl', 'utf8')
   await startCountersMatch(page, text)
   readyForVideo.add(page)
-  const counters = page.getByRole('group', { name: 'Your counters', exact: true })
+  const counters = page.getByRole('group', { name: 'Your counters and designations', exact: true })
   await expect(counters).toHaveCount(0)
   await runGreAcceptanceSteps(
     page,
@@ -179,7 +182,9 @@ test(`Ascend count gives way to a lasting city's blessing`, async ({ page }, inf
     'off',
   )
   readyForVideo.add(page)
-  const progress = page.getByRole('group', { name: 'Your designation progress', exact: true })
+  const progress = page
+    .getByRole('group', { name: 'Your counters and designations', exact: true })
+    .getByRole('button', { name: /^Ascend / })
   const blessing = page.getByRole('button', {
     name: "Your designation: City's blessing",
     exact: true,
@@ -202,7 +207,9 @@ test(`Ascend count gives way to a lasting city's blessing`, async ({ page }, inf
   await expect(blessing).toBeVisible()
   await expect(progress).toHaveCount(0)
   await expect(
-    page.getByRole('group', { name: "Opponent's designation progress", exact: true }),
+    page
+      .getByRole('group', { name: "Opponent's counters and designations", exact: true })
+      .getByRole('button', { name: /^Ascend / }),
   ).toHaveCount(0)
   // Targeting leaves Ornithopter's inspection open; moving inspection through the tile closes it.
   await page.mouse.move(0, 0)

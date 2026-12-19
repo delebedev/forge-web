@@ -49,8 +49,26 @@
 .dungeonMark { display: grid; place-items: center; height: 100%; color: var(--ink); font: 500 24px var(--public-body); }
 .emblemTile strong { position: absolute; bottom: 0; left: 0; right: 0; padding: 2px 0; background: #161816a8; color: #efdfbc; font-size: 9px; font-weight: 500; }
 .playerIdentity { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'life name' 'life status'; align-items: center; column-gap: 14px; min-height: 68px; }
-.playerCounters { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
-.playerCounters strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+/* A player's own state: one chip per designation, count, counter or commander's damage, read like the zone counts. */
+.seatMarkers { display: flex; flex-wrap: wrap; gap: 4px; }
+.seatMarker {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 22px; padding: 0 7px 0 3px; box-sizing: border-box;
+  border: 1px solid #efeee82e; border-radius: 11px; background: #efeee808; color: var(--muted); font: 12px/1 var(--public-body); cursor: pointer;
+}
+.seatMarker:hover, .seatMarker:focus-visible { border-color: var(--accent); outline: none; color: var(--ink); }
+.markerIcon { display: grid; flex: 0 0 16px; place-items: center; width: 16px; height: 16px; overflow: hidden; border-radius: 50%; color: #efdfbc; font: 600 10px/1 var(--public-body); }
+.markerIcon i { font-size: 12px; }
+.markerIcon img { width: 100%; height: 100%; object-fit: cover; }
+.markerLabel { white-space: nowrap; }
+.seatMarker strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.seatMarker small { color: var(--muted); font-size: 10px; font-weight: 400; }
+.markerPositioner { z-index: 190; }
+.markerPopup {
+  display: grid; gap: 3px; max-width: min(260px, calc(100vw - 16px)); padding: 8px 10px; box-sizing: border-box;
+  border: 1px solid var(--public-line); border-radius: 4px; background: var(--public-surface); color: var(--public-muted);
+  font: 400 12px/1.4 var(--public-body); box-shadow: 0 8px 18px #0000004d;
+}
+.markerPopup strong { color: var(--public-text); font-weight: 500; }
 .avatar { grid-area: name; align-self: end; color: var(--muted); font-size: 13px; font-weight: 500; }
 /* Life is a medallion: the ring says whose turn it is, the numeral never moves. */
 .lifeReading {
@@ -309,10 +327,12 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard {
     --phone-status-h: 144px; --phone-opp-hand-h: 0px;
     --phone-top-h: 0px;
-    --phone-chrome-h: calc(var(--phone-top-h) + var(--phone-status-h) + var(--phone-opp-hand-h));
-    --phone-plate-note-h: 0px; --phone-plate-mana-h: 0px; --phone-plate-counters-h: 0px; --phone-plate-progress-h: 0px; --phone-plate-dungeon-h: 0px;
+    --phone-opp-marker-rows: 0;
+    --phone-opp-markers-h: max(0px, calc((var(--phone-opp-marker-rows) - 1) * 26px));
+    --phone-chrome-h: calc(var(--phone-top-h) + var(--phone-status-h) + var(--phone-opp-markers-h) + var(--phone-opp-hand-h));
+    --phone-plate-note-h: 0px; --phone-plate-mana-h: 0px; --phone-plate-markers-h: 0px; --phone-plate-dungeon-h: 0px;
     --phone-plate-zones-h: 26px;
-    --phone-plate-h: calc((52px + var(--phone-plate-zones-h) + var(--phone-plate-note-h) + var(--phone-plate-mana-h) + var(--phone-plate-counters-h) + var(--phone-plate-progress-h) + var(--phone-plate-dungeon-h)) * var(--board-player-panel-scale, .75) / .75);
+    --phone-plate-h: calc((52px + var(--phone-plate-zones-h) + var(--phone-plate-note-h) + var(--phone-plate-mana-h) + var(--phone-plate-markers-h) + var(--phone-plate-dungeon-h)) * var(--board-player-panel-scale, .75) / .75);
     --phone-dock-h: max(92px, calc(var(--phone-plate-h) + 14px));
     --phone-hand-reserve: calc(var(--phone-dock-h) + var(--hand-ideal-w) * 1.4 + 68px);
   }
@@ -321,8 +341,20 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard:has(.oppHandShelf [data-card]) { --phone-opp-hand-h: 100px; }
   .arenaBoard:has(.selfBox > .resourceNote) { --phone-plate-note-h: 22px; }
   .arenaBoard:has(.selfBox > [data-mana-pool]) { --phone-plate-mana-h: 37px; }
-  .arenaBoard:has(.selfBox > .playerCounters) { --phone-plate-counters-h: 24px; }
-  .arenaBoard:has(.selfBox > .playerCounters ~ .playerCounters) { --phone-plate-progress-h: 24px; }
+  /* Upright, a plate's chips sit three to a row: icon and number, or icon and the whole word over two places.
+     Each row (`data-rows`, packed the same way) adds to the plate's reserve. */
+  .arenaBoard .seatMarkers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; }
+  .arenaBoard .seatMarker { padding-right: 4px; }
+  .arenaBoard .seatMarker[data-wide] { grid-column: span 2; }
+  .arenaBoard .seatMarker:has(strong) .markerLabel { display: none; }
+  .arenaBoard:has(.selfBox > .seatMarkers) { --phone-plate-markers-h: 26px; }
+  .arenaBoard:has(.selfBox > .seatMarkers[data-rows='2']) { --phone-plate-markers-h: 52px; }
+  .arenaBoard:has(.selfBox > .seatMarkers:not([data-rows='1'], [data-rows='2'])) { --phone-plate-markers-h: 78px; }
+  /* The opponent's plate grows down with its rows of chips: the status line and the lanes move with it. The
+     status band has room for one row; a puzzle's shorter band has none. */
+  .arenaBoard:has(.oppBox > .seatMarkers) { --phone-opp-marker-rows: 1; }
+  .arenaBoard:has(.oppBox > .seatMarkers[data-rows='2']) { --phone-opp-marker-rows: 2; }
+  .arenaBoard:has(.oppBox > .seatMarkers:not([data-rows='1'], [data-rows='2'])) { --phone-opp-marker-rows: 3; }
   .arenaBoard:has(.selfBox > .dungeonProgress) { --phone-plate-dungeon-h: 40px; }
   .arenaBoard { --rail-left: 0px; --rail-right: 0px; }
   /* Beside a support group, three land piles at full support size overflow their half, and a tapped one then
@@ -354,10 +386,10 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard .statusCluster { top: calc(var(--phone-top-h) + 8px); right: 10px; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; max-width: calc(50% - 10px); }
   .arenaBoard .reportBug { padding: 9px 2px; }
   /* One status line under both the opponent's plate and the controls, however many rows the controls wrap to. */
-  .arenaBoard .matchState { top: calc(var(--phone-top-h) + 124px); left: 10px; right: 158px; display: block; max-width: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .arenaBoard .matchState { top: calc(var(--phone-top-h) + var(--phone-opp-markers-h) + 124px); left: 10px; right: 158px; display: block; max-width: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .arenaBoard .matchState > * + * { margin-left: 8px; }
-  .arenaBoard .priorityStatus { top: calc(var(--phone-top-h) + 124px); right: 10px; bottom: auto; width: 144px; font-size: 12px; line-height: 1.5; }
-  .arenaBoard .oppHandShelf { top: calc(var(--phone-top-h) + var(--phone-status-h) + 4px); left: 8px; right: 8px; }
+  .arenaBoard .priorityStatus { top: calc(var(--phone-top-h) + var(--phone-opp-markers-h) + 124px); right: 10px; bottom: auto; width: 144px; font-size: 12px; line-height: 1.5; }
+  .arenaBoard .oppHandShelf { top: calc(var(--phone-top-h) + var(--phone-status-h) + var(--phone-opp-markers-h) + 4px); left: 8px; right: 8px; }
   .arenaBoard .centerBoard { width: calc(100% - 16px); margin: var(--phone-chrome-h) 8px var(--phone-hand-reserve); gap: 6px; }
   .arenaBoard .handShelf { bottom: var(--phone-dock-h); left: 8px; right: 8px; }
   .arenaBoard .handGroup { grid-template-columns: minmax(0, 1fr) auto; }
@@ -396,6 +428,7 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
      needs, gives its room to the battlefield. */
   .arenaBoard[data-challenge='true'] {
     --phone-top-h: 100px; --phone-status-h: 86px;
+    --phone-opp-markers-h: calc(var(--phone-opp-marker-rows) * 26px);
     /* A puzzle's hand is a card or three: a smaller one gives its room to the battlefield. */
     --hand-ideal-w: calc(80px * var(--board-hand-scale, .85) / .85);
     --phone-hand-reserve: calc(var(--phone-dock-h) + var(--hand-ideal-w) * 1.4 + 24px);

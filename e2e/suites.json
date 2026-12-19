@@ -35,6 +35,7 @@
     "e2e/match/gre-known-opponent-hand.spec.ts",
     "e2e/match/gre-warp.spec.ts",
     "e2e/match/gre-player-counters.spec.ts",
+    "e2e/match/gre-seat-state.spec.ts",
     "e2e/match/gre-mana-payment.spec.ts",
     "e2e/match/gre-triggered-payment.spec.ts",
     "e2e/match/gre-protection-mixed.spec.ts",

@@ -4,6 +4,7 @@ import type { DungeonView } from '@engine/state/dungeon-view'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from '@shared/cards/scryfall'
 import { ManaPool } from './ManaPool'
+import { SeatMarkers } from './SeatMarkers'
 import type { ZoneViewerSource } from './types'
 import styles from './variants/classic/Board.module.css'
 
@@ -52,9 +53,6 @@ export function PlayerPlate({
   onHover?: (card: CardView | null) => void
 }) {
   const owner = seat === 'self' ? 'Your' : "Opponent's"
-  const designations = player?.designations ?? []
-  const gained = designations.filter((designation) => designation.gained)
-  const progress = designations.filter((designation) => !designation.gained && designation.progress)
   const life = player?.lifeTotal ?? '–'
   const [change, setChange] = useState({ life, delta: 0, showLifeChange })
   if (change.life !== life || change.showLifeChange !== showLifeChange) {
@@ -85,13 +83,12 @@ export function PlayerPlate({
       data-active={active}
       data-has-priority={priority}
     >
-      {(emblems.length > 0 || commanders.length > 0 || dungeon?.name || gained.length > 0) && (
+      {(emblems.length > 0 || commanders.length > 0 || dungeon?.name) && (
         <div
           className={styles.emblemTiles}
           role="group"
           aria-label={tileGroupLabel(owner, {
             commander: commanders.length > 0,
-            designation: gained.length > 0,
             dungeon: Boolean(dungeon?.name),
             emblem: emblems.length > 0,
           })}
@@ -121,33 +118,6 @@ export function PlayerPlate({
                 </span>
               ) : null}
               <strong>Commander</strong>
-            </button>
-          ))}
-          {gained.map((designation) => (
-            <button
-              key={designation.designationType}
-              className={styles.emblemTile}
-              aria-label={`${owner} designation: ${designation.name}`}
-              onClick={() => onHover?.(designation.card)}
-              onMouseEnter={() => onHover?.(designation.card)}
-              onMouseLeave={(event) => {
-                if (!event.currentTarget.matches(':focus')) {
-                  onHover?.(null)
-                }
-              }}
-              onFocus={() => onHover?.(designation.card)}
-              onBlur={(event) => {
-                if (!event.currentTarget.matches(':hover')) {
-                  onHover?.(null)
-                }
-              }}
-            >
-              <span className={styles.emblemImage}>
-                <span className={styles.dungeonMark} aria-hidden="true">
-                  {designation.name[0]}
-                </span>
-              </span>
-              <strong>{designation.tileLabel}</strong>
             </button>
           ))}
           {dungeon?.name && (
@@ -240,34 +210,7 @@ export function PlayerPlate({
         </span>
       </div>
       <ManaPool owner={owner} pool={player?.manaPool} />
-      {(player?.counters?.length ?? 0) > 0 && (
-        <div className={styles.playerCounters} role="group" aria-label={`${owner} counters`}>
-          {player?.counters?.map((counter) => (
-            <span key={counter.type}>
-              {counter.name} <strong>{counter.count}</strong>
-            </span>
-          ))}
-        </div>
-      )}
-      {progress.length > 0 && (
-        <div
-          className={styles.playerCounters}
-          role="group"
-          aria-label={`${owner} designation progress`}
-        >
-          {progress.map((designation) => (
-            <span
-              key={designation.designationType}
-              title={`${designation.name} at ${designation.progress!.threshold}`}
-            >
-              {designation.abilityWord}{' '}
-              <strong>
-                {designation.progress!.value}/{designation.progress!.threshold}
-              </strong>
-            </span>
-          ))}
-        </div>
-      )}
+      <SeatMarkers owner={owner} markers={player?.markers ?? []} hideCardArt={hideCardArt} />
       {dungeon && (dungeon.name || dungeon.completed.length > 0) && (
         <div className={styles.dungeonProgress}>
           {dungeon.name && (

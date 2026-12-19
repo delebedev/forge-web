@@ -110,12 +110,13 @@ export const Count: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(
-      canvas.getByRole('group', { name: 'Your designation progress' }),
+      canvas.getByRole('group', { name: 'Your counters and designations' }),
     ).toHaveTextContent('Storied 2/3')
     await expect(
-      canvas.getByRole('group', { name: "Opponent's designation progress" }),
+      canvas.getByRole('group', { name: "Opponent's counters and designations" }),
     ).toHaveTextContent('Ascend 9/10')
     await expect(canvas.queryByRole('button', { name: /designation:/ })).not.toBeInTheDocument()
+    await expect(canvas.getByRole('button', { name: 'Storied 2 of 3' })).toBeInTheDocument()
   },
 }
 
@@ -124,9 +125,8 @@ export const Designation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(
-      canvas.queryByRole('group', { name: /designation progress/ }),
+      canvas.queryByRole('button', { name: /^(Storied|Ascend) / }),
     ).not.toBeInTheDocument()
-    await expect(canvas.getByRole('group', { name: 'Your designation tiles' })).toBeInTheDocument()
     canvas.getByRole('button', { name: 'Your designation: Enduring story' }).focus()
     const story = await screen.findByRole('complementary', { name: 'Enduring story inspection' })
     await expect(story).toHaveTextContent('enduring story for the rest of the game')
@@ -141,8 +141,7 @@ export const Neither: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(
-      canvas.queryByRole('group', { name: /designation progress/ }),
+      canvas.queryByRole('group', { name: /counters and designations/ }),
     ).not.toBeInTheDocument()
-    await expect(canvas.queryByRole('group', { name: /tiles/ })).not.toBeInTheDocument()
   },
 }

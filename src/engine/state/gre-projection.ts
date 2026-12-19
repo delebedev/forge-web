@@ -23,11 +23,11 @@ import {
   visibleHandCards,
 } from './gre-zone-queries'
 import { GameObjectType, ZoneType, type Action } from '../generated/gre'
-import { counterTotals, permanentState } from './permanent-state'
+import { permanentState } from './permanent-state'
 import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
 import { emptyPlayer } from './gre-view'
 import { dungeonCardView, dungeonViews, type DungeonView } from './dungeon-view'
-import { seatDesignations } from './seat-designations'
+import { seatMarkers } from './seat-state'
 
 export type BoardProjection = {
   hand: CardView[]
@@ -75,12 +75,15 @@ export type BoardProjection = {
  *  `actionsInFlight`: while a submit is pending, every actions-derived view
  *  (legal actions, pass availability, per-card playable flags) reads as if
  *  the server had sent zero actions — matching the old "clear this.actions on
- *  submit" behaviour, without destroying the accumulator's own action list. */
+ *  submit" behaviour, without destroying the accumulator's own action list.
+ *  `commanderDamage` is a game-long total, not part of a state a resync restates: the board passes
+ *  `state.commanderDamage`, and a comparison of two states leaves it out. */
 export function buildBoardProjection(
   state: GameState,
   cardMeta: Map<number, CardMeta>,
   actionsInFlight: boolean,
   current: GameState = state,
+  commanderDamage: GameState['commanderDamage'] = [],
 ): BoardProjection {
   const { tables, turn, viewerSeatId } = state
   const actions: Action[] = actionsInFlight ? [] : current.actions
@@ -90,12 +93,10 @@ export function buildBoardProjection(
     current === state
       ? visibleRows
       : viewerAnnotations(current, [...current.persistentAnnotations.values()])
-  const counters = counterTotals(visibleRows)
-  const designations = seatDesignations(visibleRows)
+  const markers = seatMarkers(visibleRows, cardMeta, commanderDamage)
   const players = playerViews(tables, viewerSeatId, turn, cardMeta, visibleRows).map((player) => ({
     ...player,
-    counters: counters.get(player.seatId) ?? [],
-    designations: designations.get(player.seatId) ?? [],
+    markers: markers.get(player.seatId) ?? [],
   }))
   const viewer = players.find((player) => player.isViewer) ?? emptyPlayer(viewerSeatId)
   const opponent = players.find((player) => !player.isViewer) ?? null
