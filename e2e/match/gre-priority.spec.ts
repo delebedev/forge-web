@@ -330,6 +330,11 @@ test.describe('priority flow demos', () => {
   async function openFlow(page: Page, puzzle: string) {
     await authenticateShell(page)
     await startPuzzleGame(page, puzzle)
+    await readyFlow(page)
+  }
+
+  /** Wait for the match controls and, when recording, start the demo video. */
+  async function readyFlow(page: Page) {
     await expect(page.getByRole('button', { name: 'Full control', exact: true })).toBeVisible()
     if (recordDemos) {
       await expect
@@ -459,6 +464,7 @@ test.describe('priority flow demos', () => {
     test.setTimeout(240_000)
     await authenticateShell(page)
     await startScenario(page, 'lasting-phase-stops')
+    await readyFlow(page)
     const ownUpkeep = page.getByRole('button', { name: 'Your Upkeep stop', exact: true })
     // The engine's default stops show as set.
     await page.getByTitle('Set stops in Ending', { exact: true }).click()
