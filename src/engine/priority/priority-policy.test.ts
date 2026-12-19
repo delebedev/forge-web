@@ -1,16 +1,16 @@
 import { expect, test } from 'bun:test'
 import { fullControlOf, stopsOf, yieldingOf } from './priority-policy'
 
-test('explicit stops preserve phase and turn scope, ignoring baseline preferences', () => {
+test('lasting stops preserve phase and turn scope, ignoring one-shot stops', () => {
   expect(
     stopsOf({
-      stops: [{ stopType: 3, appliesTo: 3, status: 1 }],
-      transientStops: [
+      stops: [
         { stopType: 1, appliesTo: 2, status: 1 },
         { stopType: 11, appliesTo: 3, status: 1 },
         { stopType: 10, appliesTo: 1, status: 1 },
         { stopType: 2, appliesTo: 3, status: 2 },
       ],
+      transientStops: [{ stopType: 3, appliesTo: 3, status: 1 }],
     }),
   ).toEqual(new Set(['opponent:upkeep', 'self:firststrike', 'self:end', 'opponent:end']))
 })

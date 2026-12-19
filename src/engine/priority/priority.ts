@@ -49,7 +49,7 @@ export class PriorityController {
     }
     await this.store.setPrioritySettings(
       {
-        transientStops: [
+        stops: [
           {
             stopType,
             appliesTo: scope === 'self' ? SettingScope.Team : SettingScope.Opponents,

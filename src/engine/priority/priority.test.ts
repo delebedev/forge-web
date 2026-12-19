@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test'
 import type { GreFrameSink, GreFrameSource } from '@engine/runtime/gre-frame-source'
-import { GameStateType } from '@engine/generated/gre'
+import {
+  GameStateType,
+  GREMessageType,
+  SettingScope,
+  SettingStatus,
+  StopType,
+} from '@engine/generated/gre'
 import { GreStore } from '@engine/runtime/gre-store'
 import { NO_DWELL } from '@engine/state/presentation-policy'
 import { PriorityController } from './priority'
@@ -114,26 +120,42 @@ test('a replacement source never receives the previous match yield pass', async 
   expect(replacement.sent).toHaveLength(0)
 })
 
-test('scoped stop is acknowledged by settings and cleared on source reset', async () => {
+test('a rail stop is a lasting stop: acknowledged, kept past its step, restored on reconnect', async () => {
   const { source, controller } = priorityHarness()
   let publications = 0
   controller.subscribe(() => {
     publications += 1
   })
+  const opponentUpkeep = {
+    stopType: StopType.UpkeepStep,
+    appliesTo: SettingScope.Opponents,
+    status: SettingStatus.Set,
+  }
   await controller.toggleStop('opponent:upkeep')
-  await expectSettingsRequest(source, 0, {
-    settings: { transientStops: [{ stopType: 1, appliesTo: 2, status: 1 }] },
-  })
+  await expectSettingsRequest(source, 0, { settings: { stops: [opponentUpkeep] } })
   expect(controller.uiSnapshot().stops.size).toBe(0)
-  acknowledgeSettings(source, { transientStops: [{ stopType: 1, appliesTo: 2, status: 1 }] })
+  acknowledgeSettings(source, { stops: [opponentUpkeep] })
   expect(controller.uiSnapshot().stops).toEqual(new Set(['opponent:upkeep']))
   expect(publications).toBeGreaterThan(0)
+  // The engine reports a reached step by clearing one-shot stops; lasting stops stay.
+  acknowledgeSettings(source, {
+    stops: [opponentUpkeep],
+    transientStops: [{ stopType: 1, appliesTo: 2, status: 2 }],
+  })
+  expect(controller.uiSnapshot().stops).toEqual(new Set(['opponent:upkeep']))
   await controller.toggleStop('opponent:upkeep')
   await expectSettingsRequest(source, 1, {
-    settings: { transientStops: [{ status: 2 }] },
+    settings: { stops: [{ stopType: 1, appliesTo: 2, status: 2 }] },
   })
   source.sink!.onReset()
   expect(controller.uiSnapshot().stops.size).toBe(0)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      { type: GREMessageType.ConnectResp, connectResp: { settings: { stops: [opponentUpkeep] } } },
+    ],
+  })
+  expect(controller.uiSnapshot().stops).toEqual(new Set(['opponent:upkeep']))
 })
 
 test('full control and yield cancellation send bounded settings requests', async () => {
