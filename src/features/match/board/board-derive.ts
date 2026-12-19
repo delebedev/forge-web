@@ -24,17 +24,23 @@ export type BoardLanes = {
   permanents: CardView[]
 }
 
-/** Splits one battlefield into the board's three visual lanes. */
+/**
+ * Splits one battlefield into the board's three visual lanes by what each permanent is now. A
+ * creature goes to the creature lane whatever else it is, since that is where attackers and
+ * blockers are found: a land creature, an animated land, an artifact or enchantment creature and
+ * a crewed vehicle all sit there, and return to their own lane when the effect ends. Any other
+ * land goes to the land lane; everything else to the permanents lane.
+ */
 export function lanesOf(cards: CardView[]): BoardLanes {
   const lands: CardView[] = []
   const creatures: CardView[] = []
   const permanents: CardView[] = []
 
   for (const card of cards) {
-    if (isLand(card)) {
-      lands.push(card)
-    } else if (isCreature(card)) {
+    if (isCreature(card)) {
       creatures.push(card)
+    } else if (isLand(card)) {
+      lands.push(card)
     } else {
       permanents.push(card)
     }

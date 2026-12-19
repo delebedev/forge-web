@@ -104,6 +104,16 @@ test('a mana-source mark is part of the tile description', () => {
   )
 })
 
+test('a permanent with two card types names both when its art is hidden', () => {
+  const arbor = {
+    ...concealed,
+    faceDown: false,
+    name: 'Dryad Arbor',
+    typeLine: 'Land Creature — Forest Dryad',
+  }
+  expect(renderToStaticMarkup(<Card card={arbor} variant="board" />)).toContain('LAND CREATURE')
+})
+
 test('an attacker names the permanent it attacks, and the permanent counts its attackers', () => {
   const attacker = { ...concealed, faceDown: false, attacking: true }
   const html = renderToStaticMarkup(

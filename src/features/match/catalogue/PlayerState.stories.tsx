@@ -9,6 +9,7 @@ import { boardView } from '@features/match/board/board-view'
 import { BoardStory } from './BoardStory'
 
 const ART = {
+  dryadArbor: 'https://cards.scryfall.io/normal/front/e/3/e3ddbebf-72cd-4d1b-ba0d-d94934654ab7.jpg',
   liliana: 'https://cards.scryfall.io/normal/front/e/f/efbb7256-9337-4183-8bda-a419f3f2c501.jpg',
   ragingGoblin:
     'https://cards.scryfall.io/normal/front/3/4/3480927c-10da-4817-9954-10aea2bc7100.jpg',
@@ -138,10 +139,34 @@ function splitAttackBoard() {
   })
 }
 
+/** Dryad Arbor is a land and a creature: it sits with Raging Goblin and its banner names both. */
+function creatureLandBoard() {
+  const fixture = createFixture()
+  return fixture.board({
+    battlefield: [
+      fixture.card('Dryad Arbor', {
+        pt: '1/1',
+        type: 'Land Creature — Forest Dryad',
+        art: ART.dryadArbor,
+        rules:
+          '(Dryad Arbor isn’t a spell, it’s affected by summoning sickness, and it has “{T}: Add {G}.”)',
+      }),
+      fixture.card('Raging Goblin', {
+        pt: '1/1',
+        type: 'Creature — Goblin Berserker',
+        art: ART.ragingGoblin,
+      }),
+      fixture.land('Forest'),
+      fixture.land('Forest'),
+    ],
+  })
+}
+
 const BOARDS = {
   plate: () => plateBoard(),
   plateRestored: () => plateBoard(true),
   splitAttack: splitAttackBoard,
+  creatureLand: creatureLandBoard,
 }
 type PlayerStateArgs = { scene: keyof typeof BOARDS; onLegalAction: ReturnType<typeof fn> }
 
@@ -251,5 +276,15 @@ export const SplitAttack: Story = {
     await expect(
       canvasElement.querySelector('[data-card="Liliana of the Veil"]'),
     ).toHaveAccessibleDescription(/Attacked by 2 creatures/)
+  },
+}
+
+export const CreatureLand: Story = {
+  args: { scene: 'creatureLand' },
+  play: async ({ canvasElement }) => {
+    const arbor = canvasElement.querySelector('[data-card="Dryad Arbor"]')!
+    const goblin = canvasElement.querySelector('[data-card="Raging Goblin"]')!
+    await expect(arbor.closest('section')).toBe(goblin.closest('section'))
+    await expect(arbor.closest('section')).toHaveAttribute('aria-label', 'Your creatures')
   },
 }
