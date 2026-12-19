@@ -122,7 +122,8 @@ class FrontendScopeTest(unittest.TestCase):
             git('add', '.')
             git('commit', '-qm', 'base')
             base = git('rev-parse', 'HEAD')
-            for path in ['scripts/ci/ci-lanes.mjs', 'scripts/dev/story-shots.mjs',
+            for path in ['scripts/challenges/check-browser-challenges.ts', 'scripts/ci/ci-lanes.mjs',
+                         'scripts/dev/story-shots.mjs',
                          'scripts/lib/playwright-ports.ts', 'tools/browser-driver/executor.ts']:
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text('tooling')
