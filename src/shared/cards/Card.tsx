@@ -105,6 +105,7 @@ export function Card({
     actionChrome && manaHint && styles.manaHint,
     card.tapped && styles.tap,
     card.attacking && styles.attacking,
+    card.attackedBy != null && styles.attacked,
     payPreview > 0 && styles.payPreview,
     motion === 'zone' && styles.motionZone,
     motion === 'cast' && styles.motionCast,
@@ -162,6 +163,24 @@ export function Card({
         </div>
       </div>
       {card.tapped && <i className={cx('ms ms-tap', styles.tapGlyph)} aria-hidden="true" />}
+      {card.attackTargetName && (
+        <span
+          className={styles.attackTarget}
+          role="img"
+          aria-label={`Attacks ${card.attackTargetName}`}
+        >
+          → {card.attackTargetName}
+        </span>
+      )}
+      {card.attackedBy != null && (
+        <span
+          className={styles.attackedMark}
+          role="img"
+          aria-label={`Attacked by ${card.attackedBy} creature${card.attackedBy === 1 ? '' : 's'}`}
+        >
+          Attacked{card.attackedBy > 1 ? ` ×${card.attackedBy}` : ''}
+        </span>
+      )}
       {pileCount > 1 && (
         <span className={styles.pileCount} aria-hidden="true">
           ×{pileCount}

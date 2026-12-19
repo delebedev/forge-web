@@ -445,6 +445,18 @@
   line-height: 1.25;
 }
 .tile.attacking { box-shadow: 0 0 0 2px var(--accent), 0 6px 16px #0005; }
+/* An attack on a permanent rather than a player: the attacker names its target below itself, and the target
+   carries the attack's red ring and a count, so blockers can tell a planeswalker's attackers from the player's. */
+.tile.attacked { box-shadow: 0 0 0 2px #d2553f, 0 6px 16px #0005; }
+/* The marks sit just outside the tile; its art and frame keep their own clipping. */
+.tile.attacked, .tile:has(.attackTarget) { overflow: visible; }
+.attackTarget, .attackedMark {
+  position: absolute; left: 50%; z-index: 5; max-width: calc(100% + 24px); padding: 1px 6px; overflow: hidden;
+  border-radius: 7px; background: #d2553f; color: #fff; font: 600 10px/13px var(--public-body, sans-serif);
+  white-space: nowrap; text-overflow: ellipsis; transform: translateX(-50%); pointer-events: none;
+}
+.attackTarget { top: calc(100% + 3px); }
+.attackedMark { top: -7px; }
 
 .mini { --card-w: var(--card-face-width-mini); border-radius: 8px; }
 .preview { --card-w: var(--preview-card-w, var(--card-face-width-inspection)); }

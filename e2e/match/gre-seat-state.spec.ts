@@ -76,6 +76,43 @@ humanbattlefield=Isamaru, Hound of Konda|IsCommander;Plains;Plains`,
   await page.screenshot({ path: info.outputPath('seat-state-plates.png') })
 })
 
+test('an attacker shows the planeswalker it attacks through combat', async ({ page }, info) => {
+  test.setTimeout(360_000)
+  await startPuzzle(
+    page,
+    puzzle(
+      'Attack targets',
+      `humanhand=Mountain
+humanbattlefield=Raging Goblin;Raging Goblin;Mountain
+aibattlefield=Liliana of the Veil|Counters:LOYALTY=3`,
+    ),
+  )
+  // Full control stops at every combat step, so the marks can be read while blocks are declared.
+  await page.getByRole('button', { name: 'Full control', exact: true }).click({ timeout: 60_000 })
+  await expect(
+    page.getByRole('button', { name: 'Full control · On', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await runGreAcceptanceSteps(page, {
+    steps: [{ pass_until: { prompt: 'DeclareAttackersReq', max_passes: 6 } }],
+  })
+  await runGreAcceptanceSteps(page, {
+    steps: [
+      {
+        attack: {
+          cards: ['Raging Goblin'],
+          target: { side: 'opponent', zone: 'battlefield', card: 'Liliana of the Veil' },
+        },
+      },
+    ],
+  })
+  const marks = page.getByRole('img', { name: 'Attacks Liliana of the Veil', exact: true })
+  await expect(marks).toHaveCount(1)
+  await expect(page.getByRole('img', { name: 'Attacked by 1 creature', exact: true })).toBeVisible()
+  await runGreAcceptanceSteps(page, { steps: [{ pass_until: { phase: 'DeclareBlock' } }] })
+  await expect(marks).toHaveCount(1)
+  await page.screenshot({ path: info.outputPath('attack-target.png') })
+})
+
 // A recovered game cannot total the commander damage dealt before it unless the recovery hands
 // over the saved stream; each commander then reads unknown, never 0.
 test('a recovered Commander game shows commander damage as unknown, never 0', async ({

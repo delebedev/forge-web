@@ -3,6 +3,9 @@ declare const styles: {
   readonly "artBox": string
   readonly "artLabel": string
   readonly "attachment": string
+  readonly "attackTarget": string
+  readonly "attacked": string
+  readonly "attackedMark": string
   readonly "attacking": string
   readonly "card": string
   readonly "cardArt": string

@@ -103,3 +103,16 @@ test('a mana-source mark is part of the tile description', () => {
     'aria-description="Tap for mana. 1 loyalty activation left this turn"',
   )
 })
+
+test('an attacker names the permanent it attacks, and the permanent counts its attackers', () => {
+  const attacker = { ...concealed, faceDown: false, attacking: true }
+  const html = renderToStaticMarkup(
+    <Card card={{ ...attacker, attackTargetName: 'Liliana of the Veil' }} variant="board" />,
+  )
+  expect(html).toContain('aria-label="Attacks Liliana of the Veil"')
+  expect(renderToStaticMarkup(<Card card={attacker} variant="board" />)).not.toContain('Attacks')
+  const walker = { ...concealed, faceDown: false, typeLine: 'Planeswalker', attackedBy: 2 }
+  expect(renderToStaticMarkup(<Card card={walker} variant="board" />)).toContain(
+    'aria-label="Attacked by 2 creatures"',
+  )
+})
