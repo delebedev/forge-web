@@ -364,8 +364,8 @@ yield it holds the loop about 4 s, past its 2 s limit, and with it 0.1 to 0.4 s.
 matrix. `-PwasmReflectionExclude=<class>` builds a module with one class left
 out of the reflection list, into `build/wasm-control` (never the shipped
 `build/wasm`); the gate must then fail, which is its negative control. Leave out `forge.game.GameState`, whose `applyGameOnThread` starts
-every puzzle. Leaving out `forge.game.keyword.SimpleKeyword` is no control: the gate
-still passed, so the module keeps that constructor by another route.
+every puzzle. A class from one of Forge's reflection tables, or an EventBus
+subscriber, fails the build itself (`ReflectedClasses`), so it makes no gate control.
 The module writes Leyline's slf4j warnings to `console.log` and its slf4j
 errors to `console.error` (Forge's tinylog writes both to `console.log`); a warning on `console.error` fails the
 game it arrived in.
@@ -385,13 +385,17 @@ it reaches with TeaVM 0.17.1 from Maven Central into `build/wasm/`:
 `engine-wasm-runtime.js`. The release build picks them up from there. The
 build is strict, with cooperative threads, and any compiler diagnostic fails
 it. `src/wasmShim/README.md` lists every class-library replacement with its
-reason, as well as the transformer and the reflection list. A class that Forge
-creates by reflection and is missing from that list fails at run time, not at
-compile time. The AI policies are the exception: the build keeps the no-argument
-constructor of every class `forge.ai.SpellApiToAi` maps, whatever order Leyline's
-calls reach them in, and fails naming any policy whose constructor is not in the
-module (`AiPolicyConstructors`); it prints the count it kept
-(`teavm: AI policies: ...`).
+reason, as well as the transformer and the reflection list. Forge creates
+classes by reflection from five tables: effects (`ApiType`), AI policies
+(`SpellApiToAi`), triggers (`TriggerType`), replacements (`ReplacementType`) and
+keywords (`Keyword`). The build reads each table's class literals, keeps every
+class's constructor reachable by reflection whatever order Leyline's calls reach
+them in, and fails naming any class whose constructor the module cannot reach
+by reflection. It checks every EventBus subscriber the engine registers the
+same way (`ReflectedClasses`), and prints what it kept
+(`teavm: reflected classes kept: ...`). A named member read by reflection
+(`StaticData`'s print sheets, `GameState.applyGameOnThread`, the copilot
+snapshot's fields) is not checked: one missing fails at run time.
 
 Every module build ends with `wasmLicenses`, the license inventory check.
 `WasmCompile` lists the classes TeaVM compiled (`engine-wasm.wasm.classes.txt`),

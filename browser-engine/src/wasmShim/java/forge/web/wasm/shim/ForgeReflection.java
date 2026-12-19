@@ -5,13 +5,20 @@ import org.teavm.extension.spi.reflection.SimpleReflectionPolicy;
  * replacements, keywords), Guava EventBus {@code @Subscribe} methods, the {@code IGuiGame} proxy, Leyline's keyword
  * ability ids, and named members read or called by reflection: {@code StaticData}'s print-sheet fields (sealed and
  * draft), {@code GameState.applyGameOnThread} (puzzle start) and the copilot snapshot's fields and methods.
- * {@code forge.wasm.reflectionExclude} leaves classes out, for the parity gate's negative control.
+ * {@link ReflectedClasses} fails the build when a class one of Forge's tables maps, or a registered EventBus
+ * subscriber, is not reflectable here. {@code forge.wasm.reflectionExclude} leaves classes out, for the parity
+ * gate's negative control and to show that check failing.
  */
 public class ForgeReflection extends SimpleReflectionPolicy {
     /** Abstract classes excluded: a reflectable abstract constructor makes TeaVM treat the class as instantiable
      *  and try to emit bodies for its unimplemented interface methods (KeywordInstance.getTitle). */
     private ClassPolicy concrete(String pk) {
         return selectClasses(inPackage(pk, true).and(c -> !ABSTRACT.test(c)).and(c -> !EXCLUDED.contains(c.name())));
+    }
+    /** The {@code @Subscribe} methods of a package's classes, except those left out on purpose. */
+    private void subscribers(String pk) {
+        selectClasses(inPackage(pk, true).and(c -> !EXCLUDED.contains(c.name())))
+                .reflectableMethods(withAnnotation("com.google.common.eventbus.Subscribe"));
     }
     /** One class's members, unless it is left out on purpose. */
     private ClassPolicy member(String name) {
@@ -27,13 +34,13 @@ public class ForgeReflection extends SimpleReflectionPolicy {
         concrete("forge.game.replacement").reflectableMembers(named("<init>"));
         concrete("forge.game.keyword").reflectableMembers(named("<init>")); // Keyword.getInstance
         // Guava EventBus discovers subscribers via getDeclaredMethods + @Subscribe.
-        selectPackage("forge", true).reflectableMethods(withAnnotation("com.google.common.eventbus.Subscribe"));
+        subscribers("forge");
         // Leyline: HeadlessGuiBase answers the human-seat GUI interface with a dynamic proxy.
         proxyGroup("forge.gui.interfaces.IGuiGame");
         // Leyline: keyword ability ids are enumerated from the object's public int fields.
         selectClass("leyline.game.data.KeywordAbilityIds").reflectablePublicFields();
         // Leyline subscribes to Forge's EventBus as well.
-        selectPackage("leyline", true).reflectableMethods(withAnnotation("com.google.common.eventbus.Subscribe"));
+        subscribers("leyline");
         // Forge Web: BrowserPrintSheets installs lazily built print sheets into StaticData (sealed and draft).
         member("forge.StaticData").reflectableFields(namedEither("printSheets", "blockDataFolder"));
         // Leyline: puzzles start through GameState.applyGameOnThread; the copilot snapshot reads and writes these.
