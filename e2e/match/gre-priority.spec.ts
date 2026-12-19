@@ -455,64 +455,63 @@ test.describe('priority flow demos', () => {
     await finishFrame(page, info)
   })
 
-  test('own upkeep and opponent end stops pause independently then expire', async ({
-    page,
-  }, info) => {
-    await openFlow(page, 'priority-flow-last-spell')
-    await page.getByTitle('Set stops in Beginning', { exact: true }).click()
-    await page.getByRole('button', { name: 'Your Upkeep stop', exact: true }).click()
-    await expect(
-      page.getByRole('button', { name: 'Your Upkeep stop', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true')
-    if (recordDemos) {
-      await page.waitForTimeout(1_000)
-    }
+  test('a rail stop pauses at every occurrence until it is cleared', async ({ page }, info) => {
+    test.setTimeout(240_000)
+    await authenticateShell(page)
+    await startScenario(page, 'lasting-phase-stops')
+    const ownUpkeep = page.getByRole('button', { name: 'Your Upkeep stop', exact: true })
+    // The engine's default stops show as set.
     await page.getByTitle('Set stops in Ending', { exact: true }).click()
-    await page.getByRole('button', { name: 'Opponent End step stop', exact: true }).click()
     await expect(
       page.getByRole('button', { name: 'Opponent End step stop', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true')
-    if (recordDemos) {
-      await page.waitForTimeout(1_000)
-    }
     await page.getByTitle('Set stops in Ending', { exact: true }).click()
-    await castBear(page)
-    await expect
-      .poll(
-        async () => {
-          const s = await page.evaluate(() => window.__greState()!)
-          return (
-            s.activeSeat !== s.viewerSeat && s.step === 'End' && s.prioritySeat === s.viewerSeat
+    await page.getByTitle('Set stops in Beginning', { exact: true }).click()
+    await ownUpkeep.click()
+    await expect(ownUpkeep).toHaveAttribute('aria-pressed', 'true')
+    await page.getByTitle('Set stops in Beginning', { exact: true }).click()
+
+    /** Pass until the next own turn's upkeep or main phase gives us priority. */
+    async function passToNextOwnTurn(): Promise<string> {
+      const from = (await page.evaluate(() => window.__greState()!)).turn
+      for (let passes = 0; passes < 40; passes++) {
+        await expect
+          .poll(
+            async () => {
+              const s = await page.evaluate(() => window.__greState()!)
+              return Boolean(s.horizon && !s.presentationLagging && s.prioritySeat === s.viewerSeat)
+            },
+            { timeout: 30_000 },
           )
-        },
-        { timeout: 20_000 },
-      )
-      .toBe(true)
-    if (recordDemos) {
-      await page.waitForTimeout(1_500)
-    }
-    await page.getByRole('button', { name: 'Pass', exact: true }).click()
-    await expect
-      .poll(async () => {
+          .toBe(true)
         const s = await page.evaluate(() => window.__greState()!)
-        return (
-          s.activeSeat === s.viewerSeat && s.step === 'Upkeep' && s.prioritySeat === s.viewerSeat
-        )
-      })
-      .toBe(true)
-    await page.getByTitle('Set stops in Ending', { exact: true }).click()
-    await expect(
-      page.getByRole('button', { name: 'Opponent End step stop', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'false')
-    await page.getByTitle('Set stops in Ending', { exact: true }).click()
-    await page.getByRole('button', { name: 'Pass', exact: true }).click()
-    await expect
-      .poll(async () => (await page.evaluate(() => window.__greState()!)).phase)
-      .toBe('Main1')
+        if (s.activeSeat === s.viewerSeat && s.turn > from) {
+          if (s.step === 'Upkeep' || s.phase === 'Main1') {
+            return s.step === 'Upkeep' ? 'Upkeep' : 'Main1'
+          }
+        }
+        const respId = s.horizon!.respId
+        await page.getByRole('button', { name: 'Pass', exact: true }).click()
+        await expect
+          .poll(async () => (await page.evaluate(() => window.__greState()!)).horizon?.respId, {
+            timeout: 30_000,
+          })
+          .not.toBe(respId)
+      }
+      throw new Error('No own turn reached within 40 passes')
+    }
+
+    for (const _turn of [1, 2]) {
+      expect(await passToNextOwnTurn()).toBe('Upkeep')
+      await page.getByTitle('Set stops in Beginning', { exact: true }).click()
+      await expect(ownUpkeep).toHaveAttribute('aria-pressed', 'true')
+      await page.getByTitle('Set stops in Beginning', { exact: true }).click()
+    }
     await page.getByTitle('Set stops in Beginning', { exact: true }).click()
-    await expect(
-      page.getByRole('button', { name: 'Your Upkeep stop', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'false')
+    await ownUpkeep.click()
+    await expect(ownUpkeep).toHaveAttribute('aria-pressed', 'false')
+    await page.getByTitle('Set stops in Beginning', { exact: true }).click()
+    expect(await passToNextOwnTurn()).toBe('Main1')
     await finishFrame(page, info)
   })
 

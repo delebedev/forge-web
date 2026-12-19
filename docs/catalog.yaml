@@ -216,8 +216,12 @@ gre-runtime:
     notes: >
       The runtime owns automatic priority, action eligibility and control
       lifetimes. The client adopts acknowledged settings and submits Full Control,
-      scoped transient stops, Pass turn and Resolve all without local pass loops.
-      Five phase groups expose exact steps with own-turn and opponent-turn columns.
+      Pass turn and Resolve all without local pass loops. Five phase groups
+      expose exact steps with own-turn and opponent-turn columns; the phase rail
+      sets and clears the match's lasting stops and shows the engine's default
+      stops. On the current Leyline pin, opponent-turn stops are shown and
+      toggled, but the game still pauses at every opponent-turn step where you
+      can act, until the pin includes delebedev/leyline#1455.
       Reconnect restores current controls. Commands remain bound to their match
       source generation. Space passes priority and E passes the turn.
 

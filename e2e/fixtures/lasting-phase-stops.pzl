@@ -1,0 +1,23 @@
+# Design Narrative
+# Mechanic: Phase rail stops last for the match.
+# Forcing: Opt and two untapped Islands keep an instant-speed action open in every step.
+# AI behavior: An empty hand and battlefield leave only turn progression.
+# Failure modes: A stop that expires after one pause, or that keeps pausing once cleared, fails the browser assertions.
+# Card roles: Opt supplies the usable action, Islands pay for it, library lands prevent decking.
+# Protocol path: Persistent stop settings, then action requests at the stopped steps.
+[metadata]
+Name:Lasting phase stops
+Goal:Survive
+Turns:9
+Difficulty:Tutorial
+Description:Set a stop on your upkeep and watch it pause on every turn until you clear it.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+humanbattlefield=Island;Island
+humanhand=Opt
+humanlibrary=Island;Island;Island;Island;Island;Island;Island;Island
+ailibrary=Plains;Plains;Plains;Plains;Plains;Plains;Plains;Plains
