@@ -9,7 +9,7 @@ import {
 
 const first = 'bolt-at-three-v1'
 // A fixed day whose daily puzzle is neither the one played here nor the one after it, so
-// victory always offers Another challenge.
+// victory always offers Next.
 const today = new Date('2026-01-01T12:00:00Z')
 const daily = dailyBrowserChallengeId(today)
 assert.notEqual(daily, first)
@@ -50,10 +50,10 @@ try {
     .click()
   await page.locator('[data-prompt]').getByRole('button', { name: 'Opponent' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('heading', { name: 'Victory' })).toBeVisible({ timeout: 60_000 })
+  await expect(dialog.getByRole('heading', { name: 'Solved' })).toBeVisible({ timeout: 60_000 })
   await expect(dialog.getByText('Was this challenge fun?')).toHaveCount(0)
-  // Another challenge steps to the next bundled puzzle.
-  await page.getByRole('button', { name: 'Another challenge', exact: true }).click()
+  // Next steps to the next unsolved bundled puzzle.
+  await dialog.getByRole('button', { name: `Next: ${nextBrowserChallenge(first).name}` }).click()
   await expect(page).toHaveURL(new RegExp(`/challenge/${nextBrowserChallenge(first).id}$`))
   assert.deepEqual(
     requests.filter((path) => path.startsWith('/api/puzzles')),

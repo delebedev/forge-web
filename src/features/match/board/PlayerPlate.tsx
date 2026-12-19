@@ -75,12 +75,6 @@ export function PlayerPlate({
       <strong key={life} className={styles.lifeTotal} data-life={life}>
         {life}
       </strong>
-      {change.delta !== 0 && (
-        <span key={`${life}:${change.delta}`} className={styles.lifeDelta} aria-hidden="true">
-          {change.delta > 0 ? '+' : ''}
-          {change.delta}
-        </span>
-      )}
     </span>
   )
   return (
@@ -218,7 +212,16 @@ export function PlayerPlate({
       )}
       {resourceNote && <span className={styles.resourceNote}>{resourceNote}</span>}
       <div className={styles.playerIdentity}>
-        <span className={styles.avatar}>{label}</span>
+        <span className={styles.avatar}>
+          {label}
+          {/* The change follows the name, so it never covers it whatever its width. */}
+          {change.delta !== 0 && (
+            <span key={`${life}:${change.delta}`} className={styles.lifeDelta} aria-hidden="true">
+              {change.delta > 0 ? '+' : ''}
+              {change.delta}
+            </span>
+          )}
+        </span>
         {target && onTarget ? (
           <button
             className={cx(styles.lifeTarget, target.selected && styles.targetSelected)}

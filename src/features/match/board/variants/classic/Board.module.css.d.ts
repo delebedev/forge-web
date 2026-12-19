@@ -48,6 +48,7 @@ declare const styles: {
   readonly "outcomeActions": string
   readonly "outcomeBanner": string
   readonly "outcomeCommunity": string
+  readonly "outcomeHold": string
   readonly "outcomePrimary": string
   readonly "outcomeScrim": string
   readonly "outcomeSecondary": string

@@ -106,6 +106,10 @@
   text-align: center;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
 }
+/* A warm engine starts the next game in a few hundred milliseconds: only a slower start shows this. */
+.preparing { animation: preparing-in 180ms ease 400ms both; }
+@keyframes preparing-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .preparing { animation: none; } }
 .launchError strong { font: 400 32px/1.2 var(--public-display); }
 .launchError p { color: var(--public-muted); line-height: 1.6; }
 .launchError div { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }

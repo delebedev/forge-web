@@ -13,7 +13,38 @@ import {
   nextBrowserChallenge,
 } from './browser-challenges'
 import { markDailyPuzzleComplete } from './daily-progress'
+import {
+  nextUnsolvedPuzzle,
+  puzzleProgress,
+  recordPuzzleSolved,
+  recordPuzzleStart,
+} from './puzzle-progress'
+import { PuzzleResult, type PuzzleSolve } from './PuzzleResult'
 import styles from './BrowserChallenge.module.css'
+
+/** Long enough to read the last damage and the life total land; a tap shows the result sooner. */
+const WIN_HOLD_MS = 1200
+
+const puzzleTexts = new Map<string, Promise<string>>()
+
+/** A bundled puzzle's text, fetched once per page so the next puzzle can be fetched while this one ends. */
+function loadPuzzleText(id: string): Promise<string> {
+  let text = puzzleTexts.get(id)
+  if (!text) {
+    text = fetch(`/challenges/${id}.pzl`).then(async (response) => {
+      if (!response.ok) {
+        throw new Error('The challenge could not be loaded.')
+      }
+      return response.text()
+    })
+    text.catch(() => puzzleTexts.delete(id))
+    puzzleTexts.set(id, text)
+  }
+  return text
+}
+
+/** Where a puzzle's way out leads: its back button and the result's Home link. */
+const HOME = '/'
 
 export function BrowserChallenge({ challengeId }: { challengeId: string }) {
   const session = useGreSessionSnapshot()
@@ -50,13 +81,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
       if (!fixed) {
         throw new Error('This puzzle is no longer available.')
       }
-      const response = await fetch(`/challenges/${challengeId}.pzl`, {
-        signal: controller.signal,
-      })
-      if (!response.ok) {
-        throw new Error('The challenge could not be loaded.')
-      }
-      const text = await response.text()
+      const text = await loadPuzzleText(challengeId)
       if (!text.trim()) {
         throw new Error('The challenge is empty.')
       }
@@ -64,6 +89,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         return
       }
       setPosition(fixed)
+      recordPuzzleStart(fixed.id)
       telemetry.track('challenge_opened', challengeId)
       greSession.startBrowser(
         {
@@ -87,23 +113,43 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
     return () => controller.abort()
   }, [challengeId, loadAttempt, navigate])
 
-  /** The bundled challenge after this one; from an id that is not bundled, the random route. */
+  const bundled = Boolean(browserChallenge(challengeId))
+  const [solve, setSolve] = useState<{ outcome: unknown; value: PuzzleSolve } | null>(null)
+  const next = bundled ? nextUnsolvedPuzzle(challengeId, puzzleProgress()) : null
+
+  /** The next puzzle this device has not solved; from an id that is not bundled, the random route. */
   function nextChallenge(): void {
-    navigate(
-      browserChallengePath(
-        browserChallenge(challengeId) ? nextBrowserChallenge(challengeId).id : 'random',
-      ),
-    )
+    navigate(browserChallengePath(next?.id ?? 'random'))
   }
 
-  const outcome =
-    session.config?.challengeId === challengeId ? board.outcome?.viewerResult : undefined
+  const gameOutcome = session.config?.challengeId === challengeId ? board.outcome : null
+  const outcome = gameOutcome?.viewerResult
   const isDailyChallenge = challengeId === dailyBrowserChallengeId()
   useEffect(() => {
-    if (isDailyChallenge && outcome === 'win') {
-      markDailyPuzzleComplete()
+    if (!gameOutcome || outcome !== 'win') {
+      return
     }
-  }, [isDailyChallenge, outcome])
+    const solved = bundled ? recordPuzzleSolved(challengeId) : { firstSolve: false, tries: 0 }
+    const streak = isDailyChallenge ? markDailyPuzzleComplete() : undefined
+    setSolve({ outcome: gameOutcome, value: { ...solved, streak } })
+  }, [bundled, challengeId, gameOutcome, isDailyChallenge, outcome])
+  useEffect(() => {
+    // Fetch the next puzzle while this one's end plays, so Next starts the engine at once.
+    if (gameOutcome && next) {
+      void loadPuzzleText(next.id).catch(() => undefined)
+    }
+  }, [gameOutcome, next])
+
+  /** After a solve, the puzzle's authored line naming the play; after a miss, its objective. */
+  function howItEnded(): string {
+    return outcome === 'win' ? (position?.solution ?? '') : (position?.objective ?? '')
+  }
+
+  function retry() {
+    recordPuzzleStart(challengeId)
+    telemetry.track('challenge_restart', challengeId)
+    return greSession.playAgain()
+  }
 
   if (failure || !position || session.config?.challengeId !== challengeId) {
     return (
@@ -137,15 +183,33 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         browserStatus={session.browserStatus}
         browserError={session.browserError}
         onMatchStarted={(id) => greSession.recordMatchId(id)}
-        onBackToPlay={() =>
-          isDailyChallenge && outcome === 'win' ? navigate('/') : void nextChallenge()
+        onBackToPlay={() => navigate(HOME)}
+        backLabel="Home"
+        onPlayAgain={retry}
+        playAgainLabel="Retry"
+        winHoldMs={WIN_HOLD_MS}
+        outcomeContent={
+          gameOutcome &&
+          next && (
+            <PuzzleResult
+              challengeId={challengeId}
+              solved={outcome === 'win'}
+              how={howItEnded()}
+              solve={solve?.outcome === gameOutcome ? solve.value : null}
+              daily={isDailyChallenge}
+              progress={puzzleProgress()}
+              next={next}
+              onNext={nextChallenge}
+              onRetry={() => void retry()}
+              onOpen={(id) => navigate(browserChallengePath(id))}
+              links={[
+                { href: '/play/game', label: 'Play a full game' },
+                { href: HOME, label: 'Home' },
+              ]}
+              onNavigate={navigate}
+            />
+          )
         }
-        backLabel={isDailyChallenge && outcome === 'win' ? 'Done for today' : 'Another challenge'}
-        onPlayAgain={() => {
-          telemetry.track('challenge_restart', challengeId)
-          return greSession.playAgain()
-        }}
-        fullGameHref="/play/game"
       />
     </div>
   )

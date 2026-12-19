@@ -63,9 +63,9 @@ The singular `/challenge/:challengeId` route is separate. The public Daily
 Puzzle link selects one of eight bundled positions by UTC day. Bundled versioned
 IDs remain direct and shareable; any other id reports that the puzzle is no longer
 available. All positions start the pinned Forge browser worker in place. Retry
-reuses the worker and position. Another challenge steps to the next bundled
-puzzle in catalog order; `/challenge/random` does the same after the puzzle just
-played, or opens today's puzzle.
+reuses the worker and position. The result leads to the next unsolved bundled
+puzzle, and its dots open any of them; the way out is Home. `/challenge/random`
+opens the bundled puzzle after the one just played, or today's puzzle.
 
 ## Stores
 

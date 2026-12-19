@@ -8,6 +8,7 @@ declare const styles: {
   readonly "grePage": string
   readonly "headerless": string
   readonly "launchError": string
+  readonly "preparing": string
   readonly "puzzleChip": string
   readonly "tabletopShell": string
   readonly "topbar": string

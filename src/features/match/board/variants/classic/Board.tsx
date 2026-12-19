@@ -94,8 +94,11 @@ export type BoardProps = {
   context?: { label: string; objective: string; turns?: number }
   backLabel?: string
   playAgainLabel?: string
-  fullGameHref?: string
   outcomeExtra?: ReactNode
+  /** Replaces the result dialog's heading, detail and actions; it must hold the `match-outcome` heading. */
+  outcomeContent?: ReactNode
+  /** How long a win stays on the board before the result opens, once its motion has played. */
+  winHoldMs?: number
   tableControls?: ReactNode
   bugReport?: { url: string; onOpen: () => void }
 }
@@ -197,8 +200,9 @@ export function Board({
   context,
   backLabel = 'Back to Play',
   playAgainLabel = 'Play Again',
-  fullGameHref,
   outcomeExtra,
+  outcomeContent,
+  winHoldMs = 0,
   tableControls,
   bugReport,
 }: BoardProps) {
@@ -212,6 +216,34 @@ export function Board({
   const call = surface === 'dock' && board.prompt ? promptTitle(board.prompt) : undefined
   const outcome = board.outcome
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
+  // A win is first seen on the board: the result waits for the last motion, then a short hold, or a tap.
+  const [revealedOutcome, setRevealedOutcome] = useState<typeof outcome>(null)
+  const holdingWin =
+    outcome !== null &&
+    outcome.viewerResult === 'win' &&
+    winHoldMs > 0 &&
+    revealedOutcome !== outcome
+  const presentationLagging = board.presentation?.lagging ?? false
+  // What won is what the held board points at: the opponent's life, their empty library, or the life the
+  // player kept.
+  const winHold = !holdingWin
+    ? undefined
+    : (board.opponent?.lifeTotal ?? 1) <= 0
+      ? 'life'
+      : board.opponent?.libraryCount === 0
+        ? 'library'
+        : 'survived'
+  useEffect(() => {
+    if (!holdingWin) {
+      return
+    }
+    // A board that never catches up still gets its result.
+    const timer = window.setTimeout(
+      () => setRevealedOutcome(outcome),
+      presentationLagging ? winHoldMs * 3 : winHoldMs,
+    )
+    return () => window.clearTimeout(timer)
+  }, [holdingWin, outcome, presentationLagging, winHoldMs])
   const [actionCard, setActionCard] = useState<CardView | null>(null)
   const view = useBoardView()
   const motionRootRef = useRef<HTMLElement>(null)
@@ -466,7 +498,7 @@ export function Board({
 
   useEffect(() => {
     const dialog = outcomeDialogRef.current
-    if (!outcome || !interactive || !dialog) {
+    if (!outcome || !interactive || !dialog || holdingWin) {
       return
     }
     dialog.showModal()
@@ -475,7 +507,7 @@ export function Board({
         dialog.close()
       }
     }
-  }, [interactive, outcome])
+  }, [holdingWin, interactive, outcome])
 
   useEffect(() => {
     if (actionCard && actionChoices.length <= 1) {
@@ -528,8 +560,8 @@ export function Board({
       data-commander-game={board.commanderGame || undefined}
       data-decision={showPrompt ? board.prompt?.kind : undefined}
       data-decision-surface={surface}
-      data-has-stack={!view.hideStack && board.stack.length > 0}
-      data-has-combat={combat.length > 0}
+      data-has-stack={!holdingWin && !view.hideStack && board.stack.length > 0}
+      data-has-combat={!holdingWin && combat.length > 0}
       data-has-priority={inputEnabled && board.canPass}
       style={
         {
@@ -550,6 +582,7 @@ export function Board({
       data-stack={board.stackCount}
       data-presentation-seq={board.presentation?.seq}
       data-presentation-motion={turnMotion ? 'turn' : undefined}
+      data-win-hold={winHold}
     >
       <ZoneMotionLayer
         key={board.motionGeneration}
@@ -559,7 +592,15 @@ export function Board({
       />
       {/* Only for someone who played the game. A spectator has no "victory", and
           the surface hosting the feed names the decks instead. */}
-      {outcome && interactive && (
+      {outcome && interactive && holdingWin && (
+        <button
+          className={styles.outcomeHold}
+          type="button"
+          aria-label="Show the result"
+          onClick={() => setRevealedOutcome(outcome)}
+        />
+      )}
+      {outcome && interactive && !holdingWin && (
         <div className={styles.outcomeScrim} data-outcome={outcome.viewerResult} aria-live="polite">
           <dialog
             ref={outcomeDialogRef}
@@ -568,8 +609,9 @@ export function Board({
             aria-labelledby="match-outcome"
             aria-describedby={tableControls !== undefined ? undefined : 'match-outcome-detail'}
           >
-            <h2 id="match-outcome">{outcome.title}</h2>
-            {tableControls === undefined && (
+            {outcomeContent}
+            {!outcomeContent && <h2 id="match-outcome">{outcome.title}</h2>}
+            {!outcomeContent && tableControls === undefined && (
               <p id="match-outcome-detail">
                 {context?.turns && outcome.viewerResult === 'loss'
                   ? 'You did not find the win. Try again.'
@@ -577,29 +619,24 @@ export function Board({
               </p>
             )}
             {outcomeExtra}
-            {onBackToPlay && onPlayAgain && (
+            {!outcomeContent && onBackToPlay && onPlayAgain && (
               <div className={styles.outcomeActions}>
                 <button
                   autoFocus
-                  className={fullGameHref ? styles.outcomePrimary : styles.outcomeSecondary}
+                  className={styles.outcomeSecondary}
                   type="button"
                   onClick={onBackToPlay}
                 >
                   {backLabel}
                 </button>
                 <button
-                  className={fullGameHref ? styles.outcomeSecondary : styles.outcomePrimary}
+                  className={styles.outcomePrimary}
                   type="button"
                   disabled={playAgainDisabled}
                   onClick={onPlayAgain}
                 >
                   {playAgainLabel}
                 </button>
-                {fullGameHref && (
-                  <a className={styles.outcomeSecondary} href={fullGameHref}>
-                    Play a full game
-                  </a>
-                )}
               </div>
             )}
             <a className={styles.outcomeCommunity} {...discordLinkProps('post-game')}>
@@ -874,8 +911,10 @@ export function Board({
           ref={canvasRef}
           query={puzzle ? UPRIGHT_PHONE_QUERY : PHONE_BOARD_QUERY}
           columns={Math.max(selfCreatures.length, opponentCreatures.length)}
-          focus={call}
-          keepSize={(!view.hideStack && board.stack.length > 0) || combat.length > 0}
+          focus={holdingWin ? undefined : call}
+          keepSize={
+            !holdingWin && ((!view.hideStack && board.stack.length > 0) || combat.length > 0)
+          }
         >
           <section
             className={cx(styles.lane, styles.landLane, styles.opponentLands)}
@@ -1040,8 +1079,9 @@ export function Board({
       <ArrowLayer arrows={arrows} />
 
       <div className={styles.decisionColumn} ref={decisionColumnRef}>
-        <CombatSummary groups={combat} />
-        {!view.hideStack && (
+        {/* A held win shows the resting board: no strip from the combat or stack that just ended. */}
+        {!holdingWin && <CombatSummary groups={combat} />}
+        {!view.hideStack && !holdingWin && (
           <StackPanel
             cards={board.stack}
             compact={embedded}
@@ -1062,7 +1102,7 @@ export function Board({
         <div className={styles.decisionTray}>{promptDock}</div>
       )}
 
-      {interactive && !replay && surface !== 'tray' && (
+      {interactive && !replay && surface !== 'tray' && !holdingWin && (
         <TurnBanner turnNumber={board.turnNumber} yours={yourTurn} />
       )}
       <CardPreview card={hoveredCard} hideCardArt={view.hideCardArt} replay={replay} />

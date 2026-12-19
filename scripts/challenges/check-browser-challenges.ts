@@ -75,7 +75,7 @@ async function attackWithAll(page: Page): Promise<void> {
 
 async function victory(page: Page): Promise<void> {
   diagnostics?.stage('victory:wait')
-  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Victory' })).toBeVisible({
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Solved' })).toBeVisible({
     timeout: 60_000,
   })
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Retry' })).toBeVisible()
@@ -164,7 +164,8 @@ async function qualify(): Promise<void> {
   await open(page, dailyId)
   await solve(page, dailyId)
   expect(workers).toHaveLength(1)
-  await page.getByRole('dialog').getByRole('button', { name: 'Done for today' }).click()
+  await expect(page.getByRole('dialog')).toContainText('a new daily tomorrow')
+  await page.getByRole('dialog').getByRole('link', { name: 'Home' }).click()
   await expect(page).toHaveURL(new RegExp('/$'))
   await expect(
     page
@@ -180,10 +181,12 @@ async function qualify(): Promise<void> {
 
   await open(page, BROWSER_CHALLENGES[0]!.id)
   await page.getByRole('button', { name: 'Pass turn' }).click()
-  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Defeat' })).toBeVisible({
+  await expect(
+    page.getByRole('dialog').getByRole('heading', { name: 'Not solved yet' }),
+  ).toBeVisible({
     timeout: 60_000,
   })
-  await expect(page.getByRole('dialog')).toContainText('You did not find the win. Try again.')
+  await expect(page.getByRole('dialog')).toContainText('One red mana. Three life. Find the finish.')
   await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click()
   await expect(page.locator('[data-board][data-turn="1"]')).toBeVisible({ timeout: 90_000 })
   await solve(page, BROWSER_CHALLENGES[0]!.id)

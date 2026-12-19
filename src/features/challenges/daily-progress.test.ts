@@ -24,6 +24,15 @@ describe('daily puzzle completion', () => {
     expect(hasCompletedDailyPuzzle(new Date('2026-09-28T00:00:00Z'), storage)).toBe(false)
   })
 
+  it('counts consecutive days as a streak and restarts after a gap', () => {
+    const storage = memoryStorage()
+    expect(markDailyPuzzleComplete(new Date('2026-09-27T08:00:00Z'), storage)).toBe(1)
+    expect(markDailyPuzzleComplete(new Date('2026-09-27T20:00:00Z'), storage)).toBe(1)
+    expect(markDailyPuzzleComplete(new Date('2026-09-28T01:00:00Z'), storage)).toBe(2)
+    expect(markDailyPuzzleComplete(new Date('2026-09-29T23:00:00Z'), storage)).toBe(3)
+    expect(markDailyPuzzleComplete(new Date('2026-10-01T12:00:00Z'), storage)).toBe(1)
+  })
+
   it('keeps page-local completion when storage is blocked', () => {
     const blocked = {
       getItem: () => {

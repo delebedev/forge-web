@@ -18,6 +18,7 @@ Goal:Win
 Turns:1
 Difficulty:Hard
 Description:Force a known Counterspell into a fork that protects Lightning Bolt either way.
+Solution:Defense Grid left Counterspell no good answer, and Lightning Bolt resolved for the last three life.
 
 [state]
 ActivePlayer=Human

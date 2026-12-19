@@ -1,0 +1,154 @@
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.result h2 {
+  margin: 6px 0 0;
+}
+.result p {
+  margin: 0;
+}
+.eyebrow {
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+.result[data-solved='true'] h2 {
+  color: var(--accent);
+}
+.result .how {
+  max-width: 34ch;
+  margin-top: 12px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.result .tries {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 24px;
+}
+.actions button {
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 11px 18px;
+  border: 1px solid var(--public-line);
+  border-radius: 3px;
+  font: 500 15px/1.3 var(--public-body);
+  cursor: pointer;
+}
+.primary {
+  flex: 1 1 100%;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--public-bg);
+}
+.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.secondary {
+  flex: 1 1 100%;
+  background: transparent;
+  color: var(--ink);
+}
+.secondary:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.set {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  align-items: center;
+  margin-top: 14px;
+}
+.set ol {
+  display: flex;
+  justify-content: center;
+  align-self: stretch;
+  /* The row spans the card's full width, padding included, so eight 44px targets fit on a phone. */
+  margin: 0 calc(-1 * var(--outcome-pad-x, 0px));
+  padding: 0;
+  list-style: none;
+}
+.set li {
+  display: flex;
+  flex: 0 1 44px;
+  min-width: 0;
+}
+/* Each dot opens its puzzle; the target is 44px square while the dot draws 12px. */
+.set button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  font-size: 0;
+  cursor: pointer;
+}
+.set button::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--public-line);
+  border-radius: 50%;
+}
+.set button:hover::before {
+  border-color: var(--ink);
+}
+.set button[data-solved='true']::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.set button[aria-current='page']::before {
+  outline: 1px solid var(--ink);
+  outline-offset: 3px;
+}
+.set p {
+  margin-top: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.links {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 18px;
+}
+.links a {
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+.links a:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (min-width: 601px) {
+  .primary,
+  .secondary {
+    flex: 0 1 auto;
+    min-width: 150px;
+  }
+}

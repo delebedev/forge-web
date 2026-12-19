@@ -3,48 +3,56 @@
     "id": "bolt-at-three-v1",
     "name": "Bolt at Three",
     "objective": "One red mana. Three life. Find the finish.",
+    "solution": "Lightning Bolt went straight at the opponent for their last three life.",
     "turns": 1
   },
   {
     "id": "clear-the-way-v1",
     "name": "Clear the Way",
     "objective": "Both Coursers must connect. Deal with the Wall before combat.",
+    "solution": "Pacifism kept the Wall from blocking, and both Coursers connected for six.",
     "turns": 1
   },
   {
     "id": "grow-for-lethal-v1",
     "name": "Grow for Lethal",
     "objective": "The Bear needs three more power to finish this turn.",
+    "solution": "Giant Growth made the Bear a 5/5, exactly the five life the opponent had left.",
     "turns": 1
   },
   {
     "id": "growth-curve-v1",
     "name": "Growth Curve",
     "objective": "Grow Cloudfin Raptor through two increasingly large creatures before attacking.",
+    "solution": "Memnite and then Runeclaw Bear each evolved the Raptor, and it flew over the Gorger for two.",
     "turns": 1
   },
   {
     "id": "lead-from-the-front-v1",
     "name": "Lead from the Front",
     "objective": "Pump the creature whose attack trigger multiplies its power across the team.",
+    "solution": "Scale Up made the Beastmaster a 6/4, its attack gave the others +6/+6, and one block could not stop thirteen.",
     "turns": 1
   },
   {
     "id": "one-more-turn-v1",
     "name": "One More Turn",
     "objective": "Prepare for a revealed burn spell and trampling attack, then survive the opponent's turn.",
+    "solution": "Lone Missionary's four life covered the Lava Axe, and the Wall held the Dreadmaw's trample to two.",
     "turns": 2
   },
   {
     "id": "open-mana-v1",
     "name": "Open Mana",
     "objective": "Force a known Counterspell into a fork that protects Lightning Bolt either way.",
+    "solution": "Defense Grid left Counterspell no good answer, and Lightning Bolt resolved for the last three life.",
     "turns": 1
   },
   {
     "id": "the-last-page-v1",
     "name": "The Last Page",
     "objective": "Order the two draw spells so the opponent draws from an empty library.",
+    "solution": "Divination milled the opponent's last four cards through Psychic Corrosion, and Words of Wisdom made them draw from an empty library.",
     "turns": 1
   }
 ]
