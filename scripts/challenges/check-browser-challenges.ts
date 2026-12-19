@@ -84,8 +84,8 @@ async function playEvery(): Promise<void> {
     })
     const page = await context.newPage()
     diagnostics?.attach(page)
-    const started = Date.now()
     await open(page, id)
+    const started = Date.now()
     await solve(page, id)
     const solvedMs = Date.now() - started
     await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click()
@@ -93,7 +93,9 @@ async function playEvery(): Promise<void> {
     diagnostics?.stage('miss:start', { id })
     const heading = await playChallenge(page, CHALLENGE_PLAYS[id]!.miss)
     assert.equal(heading, 'Not solved yet', `${id}: the wrong line must not solve the puzzle`)
-    console.log(`${id}: solution solved, wrong line not solved (${solvedMs} ms)`)
+    console.log(
+      `${id}: solution solved, wrong line not solved (solved ${solvedMs} ms after the first tap)`,
+    )
     await context.close()
   }
   console.log(
