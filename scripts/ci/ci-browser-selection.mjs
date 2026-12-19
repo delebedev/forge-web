@@ -11,6 +11,7 @@ export const representatives = {
     ],
     'e2e/product/product-smoke.spec.ts': [
       'lobby imports a playable deck into the library and launches it',
+      'public header fits upright phones without wrapping a link',
     ],
   },
   gre: {

@@ -98,6 +98,41 @@ test('constructed setup shell renders with authenticated web user', async ({ pag
   await page.screenshot({ path: testInfo.outputPath('daily-puzzle-lobby-phone.png') })
 })
 
+// The landing page's header carries the most links; /about adds Get in touch.
+test('public header fits upright phones without wrapping a link', async ({ page }, testInfo) => {
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const path of ['/', '/about', '/roadmap', '/watch', '/no-such-page']) {
+      await page.goto(path)
+      const nav = page.getByRole('navigation', { name: 'Main navigation' })
+      await expect(nav.getByRole('link').first()).toBeVisible({ timeout: 10_000 })
+      if (path === '/') {
+        await expect(nav.getByRole('link', { name: 'Sign in to save decks' })).toBeVisible()
+        await expect(nav.getByRole('link', { name: /^Daily puzzle/ })).toBeInViewport({ ratio: 1 })
+        await expect(page.getByRole('link', { name: 'Play a game' })).toBeInViewport({ ratio: 1 })
+        await page.screenshot({ path: testInfo.outputPath(`home-phone-${width}.png`) })
+      }
+      const layout = await nav.evaluate((element) => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        // Each link's own text on one line and inside the page.
+        broken: [...element.children].flatMap((item) => {
+          const { right } = item.getBoundingClientRect()
+          const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT)
+          let lines = 0
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const range = document.createRange()
+            range.selectNodeContents(node)
+            const tops = [...range.getClientRects()].filter((rect) => rect.width > 0)
+            lines = Math.max(lines, new Set(tops.map((rect) => Math.round(rect.top))).size)
+          }
+          return lines > 1 || right > window.innerWidth ? [item.textContent] : []
+        }),
+      }))
+      expect(layout, `${path} at ${width} px`).toEqual({ scrollWidth: width, broken: [] })
+    }
+  }
+})
+
 test('development challenges launcher lists pinned puzzles', async ({ page }) => {
   await page.goto('/challenges')
 
