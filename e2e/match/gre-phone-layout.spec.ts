@@ -244,12 +244,13 @@ for (const viewport of viewports) {
   })
 }
 
-// The challenge layout is fixed-size: both phones gave the same numbers.
+// The puzzle header is fixed-size: both phones gave the same numbers.
 for (const viewport of phones.slice(0, 1)) {
   test.describe(`challenge ${viewport.name}`, () => {
     test.use({ viewport: viewport.size, isMobile: true, hasTouch: true })
 
-    // Challenge boards keep their dedicated phone layout.
+    // A puzzle board shares the phone layout; its header puts the match status beside the opponent and its
+    // hand is smaller, so the battlefield keeps the room.
     test('challenge board keeps its phone layout @cold', async ({ page }) => {
       test.setTimeout(180_000)
       await startCommanderHand(page, `phone-challenge-${viewport.size.width}`, {
@@ -261,16 +262,18 @@ for (const viewport of phones.slice(0, 1)) {
       await expect(page.getByRole('navigation', { name: 'Turn phases' })).toBeHidden()
 
       const status = await box(page.getByRole('status', { name: 'Match status' }), 'turn line')
-      expect(status.y).toBeCloseTo(154, 0)
+      const opponent = await box(page.locator('[data-player="opponent"]').first(), 'opponent')
+      expect(status.y).toBeGreaterThanOrEqual(opponent.y)
+      expect(status.y + status.height).toBeLessThanOrEqual(opponent.y + opponent.height)
       expect(status.x + status.width).toBeCloseTo(viewport.size.width - 10, 0)
 
       const pass = await box(button(page, 'Pass'), 'Pass')
       const control = await box(button(page, 'Full control'), 'Full control')
-      expect(pass.width).toBeCloseTo(150, 0)
-      expect(control.width).toBeCloseTo(150, 0)
+      expect(pass.x + pass.width).toBeCloseTo(viewport.size.width - 10, 0)
+      expect(control.x + control.width).toBeCloseTo(viewport.size.width - 10, 0)
 
       const card = await box(handZone(page).first(), 'hand card')
-      expect(card.width).toBeCloseTo(92, 0)
+      expect(card.width).toBeCloseTo(59, 0)
     })
   })
 }
