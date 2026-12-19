@@ -12,11 +12,7 @@ import {
   BrowserEngineFailure,
 } from '@engine/worker/browser-engine'
 import { beforeRuntimeReady, startStage } from '@engine/worker/browser-runtime'
-import {
-  BrowserRecoveryError,
-  hasSavedDecision,
-  replayBrowserMatch,
-} from '../worker/browser-match-recovery'
+import { BrowserRecoveryError, replayBrowserMatch } from '../worker/browser-match-recovery'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import { browserWarmupState } from '../worker/browser-release'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
@@ -56,6 +52,22 @@ export interface GreSessionSnapshot {
 }
 
 type BrowserEngineFactory = (onEvent: (event: BrowserEngineEvent) => void) => BrowserEngine
+
+/** The engine's start arguments for a game. A recovery starts the same game its start did. */
+function browserLaunch(config: GreStartConfig): Parameters<BrowserEngine['createMatch']> {
+  return [
+    config.seat1Deck ?? '',
+    config.seat2Deck ?? '',
+    config.seed!,
+    config.gameType === 'draft' || config.gameType === 'sealed'
+      ? 'constructed'
+      : (config.gameType as 'constructed' | 'commander' | 'puzzle'),
+    config.matchId,
+    config.gameType === 'puzzle'
+      ? { id: config.challengeId!, text: config.puzzleText! }
+      : undefined,
+  ]
+}
 
 function browserWarmupAnalytics() {
   const value = browserWarmupState()
@@ -439,18 +451,7 @@ export class GreSessionStore {
       }
       signal?.throwIfAborted()
       const connectedEngine = engine
-      const match = await connectedEngine.createMatch(
-        config.seat1Deck ?? '',
-        config.seat2Deck ?? '',
-        config.seed,
-        config.gameType === 'draft' || config.gameType === 'sealed'
-          ? 'constructed'
-          : config.gameType,
-        config.matchId,
-        config.gameType === 'puzzle'
-          ? { id: config.challengeId!, text: config.puzzleText! }
-          : undefined,
-      )
+      const match = await connectedEngine.createMatch(...browserLaunch(config))
       signal?.throwIfAborted()
       if (generation !== this.browserLaunchGeneration || this.browserEngine !== connectedEngine) {
         match.source.stop()
@@ -682,18 +683,14 @@ export class GreSessionStore {
     this.browserRecoveryClock = clock
     const generation = ++this.browserLaunchGeneration
     this.notify()
+    let replaying = false
     try {
       const engine = this.browserEngineFactory(this.onBrowserEvent)
       this.browserEngine = engine
       controller.signal.addEventListener('abort', () => engine.dispose(), { once: true })
-      const match = await engine.createMatch(
-        config.seat1Deck ?? '',
-        config.seat2Deck ?? '',
-        config.seed!,
-        config.gameType as 'constructed' | 'commander',
-        config.matchId,
-      )
+      const match = await engine.createMatch(...browserLaunch(config))
       controller.signal.throwIfAborted()
+      replaying = true
       const recovered = await replayBrowserMatch(engine, match, config, journal, controller.signal)
       controller.signal.throwIfAborted()
       if (generation !== this.browserLaunchGeneration || this.config !== config) {
@@ -747,7 +744,12 @@ export class GreSessionStore {
                 operation: 'recovery',
                 kind: 'replay-error',
                 lastStage: this.browserLastStage,
-                recoveryReason: error instanceof BrowserRecoveryError ? error.reason : 'other',
+                recoveryReason:
+                  error instanceof BrowserRecoveryError
+                    ? error.reason
+                    : replaying
+                      ? 'replay-threw'
+                      : 'match-start-failed',
               },
         )
       }
@@ -964,16 +966,12 @@ export class GreSessionStore {
       this.browserPhase === 'active' &&
       !this.store.gameOver &&
       !this.browserRecoveryAttempted &&
-      (this.config?.gameType === 'constructed' || this.config?.gameType === 'commander')
+      this.config?.execution === 'browser'
     ) {
       const journal = this.store.browserReplaySnapshot()
-      // A match that failed before the player's first decision has nothing to recover: start it again instead.
+      // A match that failed before the player's first decision recovers as its first request.
       this.browserRecovery =
-        journal?.context?.engineBuild &&
-        !journal.status?.truncated &&
-        (await hasSavedDecision(journal).catch(() => false))
-          ? journal
-          : null
+        journal?.context?.engineBuild && !journal.status?.truncated ? journal : null
     }
     const message = error instanceof Error ? error.message : String(error)
     const failure =

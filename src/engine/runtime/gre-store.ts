@@ -739,7 +739,8 @@ export class GreStore {
     recovered?: {
       collector: BrowserReplayCollector
       batches: GreFrameBatch[]
-      request: GREToClientMessage
+      /** The saved decision's request; null when the match failed before the first one. */
+      request: GREToClientMessage | null
       /** The saved match's messages before the resync, which alone hold its commander damage. */
       history?: readonly GREToClientMessage[]
     },
@@ -765,8 +766,10 @@ export class GreStore {
       for (const batch of recovered.batches) {
         this.applyBatch(batch)
       }
-      this.dispatch.reset()
-      this.applyBatch({ byteLength: 0, messages: [recovered.request] })
+      if (recovered.request) {
+        this.dispatch.reset()
+        this.applyBatch({ byteLength: 0, messages: [recovered.request] })
+      }
     }
     this.events.emit('sourceAttached', config, recovered?.collector)
     this.attachSource(source, false, !recovered)

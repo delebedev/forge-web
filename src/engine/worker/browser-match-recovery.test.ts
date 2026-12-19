@@ -10,11 +10,7 @@ import { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { BrowserMatchSource } from './browser-match-source'
 import { BrowserEngineFailure, type BrowserEngine } from './browser-engine'
 import type { BrowserRecoveryReason } from '@shared/observability/analytics'
-import {
-  BrowserRecoveryError,
-  hasSavedDecision,
-  replayBrowserMatch,
-} from './browser-match-recovery'
+import { BrowserRecoveryError, replayBrowserMatch } from './browser-match-recovery'
 
 const config = {
   execution: 'browser' as const,
@@ -150,14 +146,47 @@ async function fixture(
   }
 }
 
-it('offers recovery only once the player has submitted a decision', async () => {
-  expect(await hasSavedDecision((await fixture()).journal)).toBe(true)
+it('recovers a match that failed before the first decision as the same game from its first request', async () => {
   // A match that failed at its start holds only the handshake.
   const started = new BrowserReplayCollector({ ...config, matchId: 'old-match' })
   for (const bytes of await buildBootstrapMessages('old-match', 1)) {
     started.outgoing(bytes)
   }
-  expect(await hasSavedDecision(started.snapshot('failure'))).toBe(false)
+  const sent: Uint8Array[] = []
+  const source = new BrowserMatchSource({ send() {} }, 'new-match')
+  const engine = {
+    releaseId: 'same-engine',
+    failureCause: () => null,
+    sendAndWait: async (_source: unknown, bytes: Uint8Array, silent: boolean) => {
+      sent.push(bytes)
+      if (!silent && sent.length === 4) {
+        source.receiveFrame(
+          (
+            await frame([
+              { type: 7, msgId: 1, connectResp: {} },
+              {
+                type: 1,
+                gameStateId: 1,
+                gameStateMessage: { type: 1, gameStateId: 1, turnInfo: { turnNumber: 1 } },
+              },
+              request(1, 2),
+            ])
+          ).payload,
+        )
+      }
+    },
+  } as unknown as BrowserEngine
+  const recovered = await replayBrowserMatch(
+    engine,
+    { source, matchId: 'new-match' },
+    config,
+    started.snapshot('failure'),
+    AbortSignal.timeout(1000),
+  )
+  // Only the handshake, once silently and once to resync: no saved answer is sent.
+  expect(sent).toHaveLength(4)
+  expect(recovered.request).toBeNull()
+  expect(recovered.batches.flatMap((batch) => batch.messages).at(-1)?.['msgId']).toBe(2)
 })
 
 it('replays only through the previous decision and retains a complete continuation journal', async () => {
@@ -198,8 +227,8 @@ it('recovers an older-client journal whose response carries a later state id', a
     AbortSignal.timeout(1000),
   )
   expect(f.sent).toHaveLength(5)
-  expect(recovered.request['msgId']).toBe(14)
-  expect(recovered.request['gameStateId']).toBe(11)
+  expect(recovered.request!['msgId']).toBe(14)
+  expect(recovered.request!['gameStateId']).toBe(11)
 })
 
 it('accepts full state and a choice delivered after a separate connection response', async () => {
@@ -212,7 +241,7 @@ it('accepts full state and a choice delivered after a separate connection respon
     AbortSignal.timeout(1000),
   )
   expect(recovered.batches).toHaveLength(2)
-  expect(recovered.request['msgId']).toBe(14)
+  expect(recovered.request!['msgId']).toBe(14)
 })
 
 it('recovers a pending prompt that follows an answered actions request', async () => {
@@ -224,8 +253,8 @@ it('recovers a pending prompt that follows an answered actions request', async (
     f.journal,
     AbortSignal.timeout(1000),
   )
-  expect(recovered.request['msgId']).toBe(14)
-  expect(recovered.request['optionalActionMessage']).toEqual({ sourceId: 7005 })
+  expect(recovered.request!['msgId']).toBe(14)
+  expect(recovered.request!['optionalActionMessage']).toEqual({ sourceId: 7005 })
 })
 
 it('rejects a different prompt instead of enabling stale decisions', async () => {
@@ -243,14 +272,14 @@ it('refuses an incomplete prefix and an engine version change before sending', a
   await expectFailure(
     replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
     'incomplete',
-    'other',
+    'journal-truncated',
   )
   f.journal.status!.truncated = false
   f.journal.context!.engineBuild = 'other-engine'
   await expectFailure(
     replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
     'different engine',
-    'other',
+    'engine-changed',
   )
   expect(f.sent).toHaveLength(0)
 })

@@ -1340,7 +1340,7 @@ for (const [thrown, reason] of [
     ),
     'decision-differs',
   ],
-  [new Error('Replay setup broke'), 'other'],
+  [new Error('Replay setup broke'), 'match-start-failed'],
 ] as const) {
   it(`names a failed recovery replay as recovery, not a worker load (${reason}, failed engine)`, async () => {
     const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
@@ -1900,7 +1900,7 @@ it('startup copy names no engine runtime', () => {
   ).toEqual([])
 })
 
-it('offers recovery after a failure only when the journal holds a decision', async () => {
+it('offers recovery after a failure, also before the first decision', async () => {
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const config = { execution: 'browser' as const, gameType: 'commander' as const, matchId: 'm' }
   const handshake = new BrowserReplayCollector({ ...config, engineBuild: 'engine' })
@@ -1915,7 +1915,7 @@ it('offers recovery after a failure only when the journal holds a decision', asy
   const snapshot = spyOn(greStore, 'browserReplaySnapshot')
   try {
     for (const [journal, available] of [
-      [handshake, false],
+      [handshake, true],
       [decided, true],
     ] as const) {
       snapshot.mockReturnValue(journal.snapshot('failure'))

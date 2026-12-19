@@ -209,7 +209,12 @@ and `recovery_reason`: `decision-differs` (the replayed decision is not the save
 one), `resync-differs` (the replay's resync lacks full state, or its state id does
 not follow the saved match's), `state-differs` (the replayed board is not the saved
 one), `decision-request-missing` (the journal lacks the request the
-last saved answer replied to), `replayed-match-closed`, or `other`. The
+last saved answer replied to), `replayed-match-closed`, `replayed-match-failed`
+(the replayed match reported an error without an engine failure),
+`intermediate-update` (the engine sent an update while replaying silently),
+`journal-truncated`, `engine-changed` (the tab now runs another engine release),
+`match-start-failed` (the fresh match did not start) or `replay-threw` (another
+error while replaying). The
 `game-recovery` `failed` event carries the same value as `reason`, and error
 reports tag it as `failure_recovery_reason`.
 A failure also carries `exception`, the thrown class name only (the innermost Java

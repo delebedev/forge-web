@@ -142,7 +142,12 @@ export type BrowserRecoveryReason =
   | 'state-differs'
   | 'decision-request-missing'
   | 'replayed-match-closed'
-  | 'other'
+  | 'replayed-match-failed'
+  | 'intermediate-update'
+  | 'journal-truncated'
+  | 'engine-changed'
+  | 'match-start-failed'
+  | 'replay-threw'
 
 export type BrowserFailureDiagnostic = {
   snapshot?: BrowserFailureSnapshot
