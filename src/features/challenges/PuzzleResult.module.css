@@ -71,6 +71,7 @@
 .set {
   display: flex;
   flex-direction: column;
+  align-self: stretch;
   align-items: center;
   margin-top: 14px;
 }

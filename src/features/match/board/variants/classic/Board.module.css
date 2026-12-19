@@ -290,8 +290,6 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
 @keyframes life-delta { 0% { opacity: 0; translate: 0 8px; } 15%, 60% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -9px; } }
 .arenaBoard[data-presentation-motion='turn'] .matchState { animation: turn-arrive 380ms ease-out; }
 @keyframes turn-arrive { from { opacity: .4; translate: 0 -5px; } to { opacity: 1; translate: 0 0; } }
-/* On the narrowest phones the card nearly fills the width, so the dot row keeps 44px targets. */
-@media (max-width: 370px) { .arenaBoard[data-challenge='true'] .outcomeBanner { width: calc(100% - 8px); } }
 @media (prefers-reduced-motion: reduce) { .motionLayer, .lifeDelta { display: none; } .arenaBoard[data-presentation-motion='turn'] .matchState { animation: none; } }
 
 .arenaBoard[data-decision] .decisionColumn { bottom: 24px; }
@@ -427,7 +425,9 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   /* A held win with an empty hand gives the hand's room to the board, so its cards are at their full size. */
   .arenaBoard[data-win-hold]:not(:has([data-zone='hand'][data-owner='self'] button)) .centerBoard { margin-bottom: calc(var(--phone-dock-h) + 12px); }
   /* Room for the puzzle set's eight 44px dots. */
-  .arenaBoard[data-challenge='true'] .outcomeBanner { --outcome-pad-x: 24px; width: calc(100% - 16px); padding: 32px var(--outcome-pad-x); }
+  .arenaBoard[data-challenge='true'] .outcomeBanner { --outcome-pad-x: 24px; width: calc(100% - 16px); max-width: none; padding: 32px var(--outcome-pad-x); }
+  /* On the narrowest phones the card nearly fills the width, so the dot row keeps 44px targets. */
+  @media (max-width: 370px) { .arenaBoard[data-challenge='true'] .outcomeBanner { width: calc(100% - 8px); } }
   .arenaBoard[data-challenge='true'] .outcomeActions button,
   .arenaBoard[data-challenge='true'] .outcomeActions a { min-width: 0; }
 }

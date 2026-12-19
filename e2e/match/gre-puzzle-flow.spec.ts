@@ -66,6 +66,12 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
   const current = dots.getByRole('button', { name: 'Clear the Way' })
   await page.getByRole('button', { name: 'Pass turn', exact: true }).click()
   await expect(current).toHaveAttribute('aria-current', 'page')
+  // Every dot keeps a 44px target on the phone card.
+  for (const box of await dots
+    .getByRole('button')
+    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width))) {
+    expect(box).toBeGreaterThanOrEqual(44)
+  }
   await current.click()
   await expect(result).toBeHidden()
   await expect(hand.getByRole('button', { name: 'Cast Pacifism' })).toBeVisible({
