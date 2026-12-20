@@ -110,9 +110,12 @@ why it runs, its local commands and a rough cost, and notes uncommitted changes,
 does not see. It runs nothing.
 
 `bun run ci:local -- <lane> [<lane>...]` runs those lanes' commands in order and stops at
-the first failure; `--all` runs every selected lane. A lane the diff does not select still
-runs when named. `report` and `gate` have no local equivalent and say so. The
-`journeys-N` and `browser-local` lanes need the browser assets the `browser-runtime` lane
+the first failure. `--all` runs every selected local lane. You can name a local lane the
+diff does not select. Naming `report` or `gate` rejects the entire request before any
+commands run. Both require GitHub Actions results.
+
+CI also checks reload and resume in WebKit at phone size on `journeys-1`. The local lane
+skips that check. The `journeys-N` and `browser-local` lanes need the assets `browser-runtime`
 (or `bun run browser:assets`) builds, and run the server and frontend from source where CI
 uses the sealed builds. `ci-local.test.mjs` fails when a Web CI job has no lane, a lane's
 scope differs from its job's condition, or a local command is not one its job runs.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import YAML from 'yaml'
@@ -16,13 +16,12 @@ const read = (file) =>
     .flatMap((cases) => cases[file] ?? [])
     .map((title) => `test('${title}', async () => {})`)
     .join('\n')
-const explain = (kind, breadth = 'pr', paths = ['client/src/app.ts']) => ({
-  paths,
-  kind,
-  'full-scope-paths': kind === 'full' ? paths : [],
-  breadth: { product: breadth, gre: breadth, catalog: breadth },
-  'full-breadth-paths': { product: [], gre: [], catalog: [] },
-})
+function explain(path) {
+  const script = 'import json, sys, ci_scope; print(json.dumps(ci_scope.explain(sys.argv[1:])))'
+  return JSON.parse(
+    execFileSync('python3', ['-c', script, path], { cwd: 'tools/ci', encoding: 'utf8' }),
+  )
+}
 
 test('every Web CI job has one local lane with the same scope', () => {
   assert.deepEqual(JOBS.map((job) => job.job).sort(), Object.keys(workflow.jobs).sort())
@@ -78,7 +77,7 @@ test('every local command is a command its CI job runs', () => {
 })
 
 test('a light diff selects only the jobs every run starts', () => {
-  const lanes = plan(explain('web'), BASE, read)
+  const lanes = plan(explain('README.md'), BASE, read)
   assert.deepEqual(
     lanes.map((lane) => lane.lane),
     ['classify', 'ui', 'storybook', 'report', 'gate'],
@@ -91,7 +90,7 @@ test('a light diff selects only the jobs every run starts', () => {
 })
 
 test('a full diff adds the runtime builds and one journeys lane per pull request CI lane', () => {
-  const lanes = plan(explain('full', 'pr', ['server/app.ts']), BASE, read)
+  const lanes = plan(explain('client/src/app/main.ts'), BASE, read)
   const names = lanes.map((lane) => lane.lane)
   assert.deepEqual(names, [
     'classify',
@@ -110,14 +109,16 @@ test('a full diff adds the runtime builds and one journeys lane per pull request
     laneNames().filter((name) => !/^journeys-[4-6]$/.test(name)),
   )
   const server = lanes.find((lane) => lane.lane === 'server')
-  assert.equal(server.why, 'full scope: server/app.ts')
+  assert.equal(server.why, 'full scope: client/src/app/main.ts')
   const journeys = lanes.filter((lane) => lane.lane.startsWith('journeys-'))
   journeys.forEach((lane, i) => {
     assert.deepEqual(lane.commands, [
       `BREADTH_PRODUCT=pr BREADTH_GRE=pr BREADTH_CATALOG=pr node tools/ci/ci-lanes.mjs run ${i + 1}/${PR_LANES} ${BASE} --workers=1 --max-failures=2`,
     ])
-    assert.match(lane.why, /^full scope: server\/app\.ts; /)
+    assert.match(lane.why, /^full scope: client\/src\/app\/main\.ts; /)
   })
+  assert.match(journeys[0].ciExtra, /WebKit/)
+  assert.ok(journeys.slice(1).every((lane) => !lane.ciExtra))
   // The engine suite always runs in full, so some lane names it at full breadth.
   assert.ok(journeys.some((lane) => /engine full \(\d+ specs?\)/.test(lane.why)))
 })
@@ -148,6 +149,17 @@ test('an unknown lane fails before anything reads Git', () => {
   assert.match(result.stderr, /Unknown lane nope; lanes: classify, ui, storybook/)
 })
 
+test('CI-only lanes cannot produce a local pass or start earlier lanes', () => {
+  for (const names of [['report'], ['gate'], ['classify', 'gate']]) {
+    const result = spawnSync('node', ['tools/ci/ci-local.mjs', '--base', 'HEAD', ...names], {
+      encoding: 'utf8',
+    })
+    assert.equal(result.status, 2)
+    assert.match(result.stderr, new RegExp(names.at(-1) + ' is CI only'))
+    assert.equal(result.stdout, '')
+  }
+})
+
 test('lane commands run with Node, not the Bun alias of package scripts', () => {
   const env = laneEnv({
     PATH: '/private/tmp/bun-node-af24e281e:/opt/homebrew/bin:/usr/bin',
@@ -157,7 +169,7 @@ test('lane commands run with Node, not the Bun alias of package scripts', () => 
 })
 
 test('naming a journeys lane beyond the plan fails with the lane count', () => {
-  const representative = explain('full', 'pr', ['server/app.ts'])
+  const representative = explain('client/src/app/main.ts')
   assert.equal(
     namedLanes(['journeys-3', 'server'], representative, BASE, read).filter((lane) =>
       lane.lane.startsWith('journeys-'),
@@ -168,6 +180,6 @@ test('naming a journeys lane beyond the plan fails with the lane count', () => {
     () => namedLanes(['journeys-5'], representative, BASE, read),
     /^Error: journeys-5 not in this diff's plan: it runs 3 journeys lanes/,
   )
-  // At full breadth every CI lane is in the plan.
-  assert.ok(namedLanes(['journeys-6'], explain('full', 'full', ['server/app.ts']), BASE, read))
+  // Server changes widen the product suite and select all six lanes.
+  assert.ok(namedLanes(['journeys-6'], explain('server/app.ts'), BASE, read))
 })
