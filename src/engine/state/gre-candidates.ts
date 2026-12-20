@@ -157,6 +157,7 @@ export function damageAssignerCandidateView(
     totalDamage: assigner.totalDamage ?? 0,
     assignedTotal,
     assignments,
+    canIgnoreBlockers: assigner.canIgnoreBlockers === true,
   }
 }
 

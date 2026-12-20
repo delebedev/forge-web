@@ -90,6 +90,8 @@ const blockerControls = {
 const damageControls = {
   adjust: fn(() => true).mockName('adjustDamage'),
   submit: fn(async () => true).mockName('submitDamage'),
+  ignoreBlockers: fn(async () => true).mockName('ignoreBlockers'),
+  keepBlockers: fn(async () => true).mockName('keepBlockers'),
 }
 
 const paymentControls = {

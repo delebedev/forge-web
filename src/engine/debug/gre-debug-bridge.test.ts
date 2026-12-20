@@ -808,3 +808,86 @@ test('damage debug edits and submission use current bound controls and reject mi
     greStore.bindPrompt = originalBinding
   }
 })
+
+test('ignoreBlockers answers the as-though-unblocked question yes or no', async () => {
+  const { promptHarness } = await import('@engine/testing/prompt-test-harness')
+  const originalPrompt = greStore.prompt
+  const originalBinding = greStore.bindPrompt
+  const h = promptHarness({
+    publish: () => {
+      greStore.prompt = h.owner.prompt
+    },
+  })
+  greStore.bindPrompt = (view) => h.owner.bindPrompt(view)
+  installGreDebugBridge()
+  const ask = (msgId: number, blockers = [102]) => {
+    h.owner.applyFamilyRequest({
+      type: 30,
+      msgId,
+      gameStateId: msgId,
+      assignDamageReq: {
+        damageAssigners: [
+          {
+            instanceId: 101,
+            totalDamage: 7,
+            canIgnoreBlockers: true,
+            assignments: [
+              ...blockers.map((instanceId, index) => ({
+                instanceId,
+                minDamage: 2,
+                assignedDamage: index === 0 ? 7 - 2 * (blockers.length - 1) : 2,
+              })),
+              { instanceId: 2, maxDamage: 7, assignedDamage: 0 },
+            ],
+          },
+        ],
+      },
+    })
+    greStore.prompt = h.owner.prompt
+  }
+  try {
+    ask(7)
+    expect(await window.__greAct('submitDamage')).toMatchObject({ ok: false })
+    expect(await window.__greAct('ignoreBlockers', 'maybe')).toMatchObject({ ok: false })
+    expect(await window.__greAct('ignoreBlockers', 'yes')).toMatchObject({ ok: true })
+    ask(8)
+    const sentNo = await window.__greAct('ignoreBlockers', 'no')
+    expect(sentNo.ok).toBe(true)
+    expect(sentNo.local).toBeUndefined()
+    expect(h.sent.map((sent) => sent.payload)).toMatchObject([
+      {
+        assignDamageResp: {
+          assigners: [
+            {
+              assignments: [
+                { instanceId: 102, assignedDamage: 0 },
+                { instanceId: 2, assignedDamage: 7 },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        assignDamageResp: {
+          assigners: [
+            {
+              assignments: [
+                { instanceId: 102, assignedDamage: 7 },
+                { instanceId: 2, assignedDamage: 0 },
+              ],
+            },
+          ],
+        },
+      },
+    ])
+    // With several blockers, No only opens the division and sends nothing.
+    ask(9, [102, 103])
+    const opened = await window.__greActWait('ignoreBlockers', 'no')
+    expect(opened.ok).toBe(true)
+    expect(opened.local).toBe(true)
+    expect(h.sent).toHaveLength(2)
+  } finally {
+    greStore.prompt = originalPrompt
+    greStore.bindPrompt = originalBinding
+  }
+})

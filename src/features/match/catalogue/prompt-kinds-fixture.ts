@@ -91,6 +91,7 @@ export function damageAssignmentBoard(): BoardSnapshot {
     interactionKey: 1,
     kind: 'assignDamage',
     message: 'AssignDamageReq',
+    asksIgnoreBlockers: false,
     damageAssigners: [
       {
         interactionKey: 1,
@@ -99,6 +100,7 @@ export function damageAssignmentBoard(): BoardSnapshot {
         grpId: wurm.grpId,
         totalDamage: 6,
         assignedTotal: 5,
+        canIgnoreBlockers: false,
         assignments: [
           {
             interactionKey: 1,

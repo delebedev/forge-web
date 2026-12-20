@@ -14,10 +14,20 @@ export function DamagePrompt({
   cards?: CardView[]
   controls: DamageControls | null
 }) {
+  if (view.asksIgnoreBlockers) {
+    return ignoreBlockersQuestion(view, controls)
+  }
   return (
     <>
       <div className={styles.promptBody}>
-        <div className={styles.damageList}>
+        <div
+          className={styles.damageList}
+          ref={
+            view.damageAssigners.some((assigner) => assigner.canIgnoreBlockers)
+              ? focusFirstControl
+              : undefined
+          }
+        >
           {view.damageAssigners.map((assigner) => (
             <div
               key={assigner.instanceId}
@@ -101,6 +111,54 @@ export function DamagePrompt({
           onClick={() => void controls?.submit()}
         >
           Assign damage
+        </button>
+      </div>
+    </>
+  )
+}
+
+/** No unmounts the question's buttons; the division that replaces them takes the focus. */
+function focusFirstControl(list: HTMLDivElement | null) {
+  list?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+}
+
+/** Text only; the attacker's name opens the card preview on hover, like any prompt row with an instance id. */
+function ignoreBlockersQuestion(view: DamagePromptView, controls: DamageControls | null) {
+  const disabled = !controls || view.waiting
+  return (
+    <>
+      <div className={styles.promptBody}>
+        {view.damageAssigners
+          .filter((assigner) => assigner.canIgnoreBlockers)
+          .map((assigner) => (
+            <p key={assigner.instanceId} data-ignore-blockers-question={assigner.instanceId}>
+              Assign damage as though{' '}
+              <strong
+                data-instance-id={assigner.instanceId}
+                data-grp-id={assigner.grpId || undefined}
+              >
+                {assigner.name}
+              </strong>{' '}
+              weren’t blocked?
+            </p>
+          ))}
+      </div>
+      <div className={styles.promptFooter}>
+        <button
+          className={cx(styles.target, styles.done)}
+          data-ignore-blockers="yes"
+          disabled={disabled}
+          onClick={() => void controls?.ignoreBlockers()}
+        >
+          Yes
+        </button>
+        <button
+          className={styles.target}
+          data-ignore-blockers="no"
+          disabled={disabled}
+          onClick={() => void controls?.keepBlockers()}
+        >
+          No
         </button>
       </div>
     </>

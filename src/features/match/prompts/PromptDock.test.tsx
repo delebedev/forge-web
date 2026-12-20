@@ -101,6 +101,7 @@ const prompts: PromptView[] = [
     kind: 'assignDamage',
     message: 'AssignDamageReq',
     canSubmit: false,
+    asksIgnoreBlockers: false,
     damageAssigners: [
       {
         interactionKey: 4,
@@ -109,6 +110,7 @@ const prompts: PromptView[] = [
         grpId: 205,
         totalDamage: 2,
         assignedTotal: 1,
+        canIgnoreBlockers: false,
         assignments: [
           {
             interactionKey: 4,
@@ -497,6 +499,8 @@ for (const kind of [
       toggleModalOption: () => true,
       adjustModalOption: () => true,
       submitModalOptions: async () => true,
+      ignoreBlockers: async () => true,
+      keepBlockers: async () => true,
       cancel: async () => true,
     }
     const binding: PromptBinding =

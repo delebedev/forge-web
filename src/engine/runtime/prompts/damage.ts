@@ -21,6 +21,9 @@ export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
       )
     }
   }
+  // Declining to assign as though unblocked shows the division; the request stays the same.
+  let keptBlockers = false
+  const asksIgnoreBlockers = () => !keptBlockers && rows.some((row) => row.canIgnoreBlockers)
   const amount = (row: DamageAssigner, slot: DamageAssignment) =>
     draft.get(damageAssignmentKey(row.instanceId ?? 0, slot.instanceId ?? 0)) ?? 0
   const valid = () =>
@@ -46,6 +49,23 @@ export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
         })
       )
     })
+  const response = (damage: (row: DamageAssigner, slot: DamageAssignment) => number) => ({
+    type: 'AssignDamageResp_097b' as const,
+    payload: {
+      assignDamageResp: {
+        assigners: rows.map((row) => ({
+          instanceId: row.instanceId ?? 0,
+          ...(row.canIgnoreBlockers
+            ? { totalDamage: row.totalDamage ?? 0, canIgnoreBlockers: true }
+            : {}),
+          assignments: slots(row).map((slot) => ({
+            instanceId: slot.instanceId ?? 0,
+            assignedDamage: damage(row, slot),
+          })),
+        })),
+      },
+    },
+  })
   return {
     kind: 'assignDamage',
     project(context, interactionKey) {
@@ -55,7 +75,8 @@ export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
         kind: 'assignDamage',
         interactionKey,
         message: 'AssignDamageReq',
-        canSubmit: valid(),
+        canSubmit: !asksIgnoreBlockers() && valid(),
+        asksIgnoreBlockers: asksIgnoreBlockers(),
         damageAssigners: rows
           .map((row) =>
             damageAssignerCandidateView(row, draft, tables, cardMeta, viewerSeatId, interactionKey),
@@ -96,24 +117,30 @@ export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
               return true
             }),
           submit: () =>
+            scope.submit(() => (!asksIgnoreBlockers() && valid() ? response(amount) : null)),
+          // The last slot is what the attacker attacks; it takes all of the damage.
+          ignoreBlockers: () =>
             scope.submit(() =>
-              valid()
-                ? {
-                    type: 'AssignDamageResp_097b',
-                    payload: {
-                      assignDamageResp: {
-                        assigners: rows.map((row) => ({
-                          instanceId: row.instanceId ?? 0,
-                          assignments: slots(row).map((slot) => ({
-                            instanceId: slot.instanceId ?? 0,
-                            assignedDamage: amount(row, slot),
-                          })),
-                        })),
-                      },
-                    },
-                  }
+              asksIgnoreBlockers()
+                ? response((row, slot) => (slot === slots(row).at(-1) ? (row.totalDamage ?? 0) : 0))
                 : null,
             ),
+          keepBlockers: () => {
+            if (!asksIgnoreBlockers()) {
+              return Promise.resolve(false)
+            }
+            // With no blockers left, no assigns no damage.
+            if (rows.every((row) => slots(row).length === 1)) {
+              return scope.submit(() => (asksIgnoreBlockers() ? response(() => 0) : null))
+            }
+            const lone = rows.every(
+              (row) => slots(row).length === 2 && amount(row, slots(row)[1]) === 0,
+            )
+            if (lone) {
+              return scope.submit(() => (valid() ? response(amount) : null))
+            }
+            return Promise.resolve(scope.edit(() => (keptBlockers = true)))
+          },
         },
       }
     },
@@ -121,6 +148,9 @@ export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
 }
 
 export function damageInstruction(prompt: DamagePromptView): string {
+  if (prompt.asksIgnoreBlockers) {
+    return 'Choose whether it assigns its combat damage as though it weren’t blocked.'
+  }
   const assigners = prompt.damageAssigners ?? []
   const assigned = assigners.reduce((sum, assigner) => sum + assigner.assignedTotal, 0)
   const total = assigners.reduce((sum, assigner) => sum + assigner.totalDamage, 0)

@@ -307,6 +307,9 @@ export async function runGreAcceptanceSteps(
       case 'cancel_action':
         await cancelAction(page)
         break
+      case 'assign_damage':
+        await assignDamage(page, value as { as_though_unblocked: boolean })
+        break
       case 'turn_face_up':
         await turnFaceUp(page, String(value))
         break
@@ -1470,6 +1473,28 @@ async function waitForPendingOptionalAction(page: Page): Promise<boolean> {
   return satisfyPendingOptionalAction(page)
 }
 
+/** Answers the open damage request: all of it to what the attacker attacks, or the proposed division. */
+async function assignDamage(page: Page, spec: { as_though_unblocked: boolean }): Promise<void> {
+  await passUntil(page, { prompt: 'AssignDamageReq', max_passes: 12 })
+  const answer = page
+    .locator(
+      `[data-prompt] button[data-ignore-blockers="${spec.as_though_unblocked ? 'yes' : 'no'}"]`,
+    )
+    .first()
+  if (spec.as_though_unblocked || (await answer.isVisible({ timeout: 100 }).catch(() => false))) {
+    await expect(answer).toBeEnabled({ timeout: 20_000 })
+    await answer.click()
+  }
+  const submit = page.getByRole('button', { name: 'Assign damage', exact: true })
+  if (
+    !spec.as_though_unblocked &&
+    (await submit.isEnabled({ timeout: 1_000 }).catch(() => false))
+  ) {
+    await submit.click()
+  }
+  await expect(promptLocator(page, 'AssignDamageReq')).toBeHidden({ timeout: 20_000 })
+}
+
 async function respondToVisibleOptionalAction(
   page: Page,
   accept: boolean,
@@ -1512,6 +1537,14 @@ async function satisfyVisibleIncidentalPrompt(
     (await submitBlockers.isVisible({ timeout: 100 }).catch(() => false))
   ) {
     return dispatch(submitBlockers).catch(() => false)
+  }
+  // Never assign as though unblocked unless a step asks; no leads to the usual division.
+  const keepBlockers = page.locator('[data-prompt] button[data-ignore-blockers="no"]').first()
+  if (
+    !awaitedPrompts.has('AssignDamageReq') &&
+    (await keepBlockers.isEnabled({ timeout: 100 }).catch(() => false))
+  ) {
+    return dispatch(keepBlockers).catch(() => false)
   }
   const assignDamage = page.getByRole('button', { name: 'Assign damage' })
   if (
