@@ -1,6 +1,7 @@
 import type { Server, ServerWebSocket, WebSocketHandler } from 'bun'
 import { createHash, randomBytes } from 'node:crypto'
 import {
+  friendPacketStage,
   readHostClose,
   type FriendHostClose,
   type FriendRelayEvent,
@@ -80,30 +81,16 @@ function browserLogId(browserId: string): string {
   return createHash('sha256').update(browserId).digest('hex').slice(0, 12)
 }
 
-/**
- * Packets are a kind byte, then a JSON control (0) or a game frame with its 32-bit round (1).
- * The relay reads where the table is from the control kind and the frame round, never more.
- */
-const STAGE_CONTROL = /^\0\{"kind":"(loading|start|finished|vote|reset)"/
-const STAGE_OF_CONTROL: Record<string, Stage> = {
-  loading: 'loading',
-  start: 'playing',
-  finished: 'finished',
-  vote: 'finished',
-  reset: 'lobby',
-}
-
-function observe(room: Room, bytes: Buffer) {
-  if (bytes[0] === 1 && bytes.byteLength >= 5) {
-    room.games = Math.max(room.games, Math.min(bytes.readUInt32BE(1), 999))
+/** A game frame means a game started; a finished game's resent frames leave it finished. */
+function observe(room: Room, bytes: Uint8Array) {
+  const { round, stage } = friendPacketStage(bytes)
+  if (round !== undefined) {
+    room.games = Math.max(room.games, Math.min(round, 999))
     if (room.stage !== 'finished') {
       room.stage = 'playing'
     }
-  } else if (bytes[0] === 0) {
-    const kind = STAGE_CONTROL.exec(bytes.toString('latin1', 0, 24))?.[1]
-    if (kind !== undefined) {
-      room.stage = STAGE_OF_CONTROL[kind]!
-    }
+  } else if (stage !== undefined) {
+    room.stage = stage
   }
 }
 

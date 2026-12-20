@@ -2,6 +2,9 @@ import { afterEach, expect, setSystemTime, spyOn, test } from 'bun:test'
 import type { ServerWebSocket } from 'bun'
 import { createHash } from 'node:crypto'
 import {
+  FRIEND_CONTROL_PACKET,
+  FRIEND_FRAME_HEADER,
+  FRIEND_FRAME_PACKET,
   FRIEND_HOST_CLOSE,
   FriendRoomSchema,
   hostCloseReason,
@@ -62,10 +65,12 @@ const logId = (cookie: string) =>
 
 /** A host packet: a JSON control, or a game frame of `round`. */
 const control = (kind: string, fields = '') =>
-  new TextEncoder().encode(`\0{"kind":"${kind}"${fields}}`)
+  new TextEncoder().encode(
+    String.fromCharCode(FRIEND_CONTROL_PACKET) + `{"kind":"${kind}"${fields}}`,
+  )
 const frame = (round: number) => {
-  const bytes = new Uint8Array(9)
-  bytes[0] = 1
+  const bytes = new Uint8Array(FRIEND_FRAME_HEADER + 4)
+  bytes[0] = FRIEND_FRAME_PACKET
   new DataView(bytes.buffer).setUint32(1, round)
   return bytes
 }
@@ -566,6 +571,30 @@ test('every ended table says where it was and how many games started, whoever en
   await create(await browserCookie())
   await voted.hosting.closed
   expect(ended().at(-1)).toMatchObject({ reason: 'idle', stage: 'finished', games: 2 })
+
+  // Each reading is the last the relay sees before the table ends.
+  const endAfter = async (packets: Uint8Array[]) => {
+    const table = await pair()
+    for (const packet of packets) {
+      table.hosting.ws.send(packet)
+      await table.joining.receive()
+    }
+    const logged = log.lines().length
+    table.hosting.ws.close()
+    await table.joining.closed
+    return (await lines(log, logged + 1)).at(-1)
+  }
+  expect(await endAfter([control('loading')])).toMatchObject({ stage: 'loading', games: 0 })
+  expect(
+    await endAfter([control('start', ',"round":1,"format":"commander","matchId":"m"')]),
+  ).toMatchObject({ stage: 'playing', games: 0 })
+  // A guest rejoining a finished table is told so, then sent the finished game's frames again.
+  const finished = ',"round":1,"format":"commander","hostVote":null,"hostResult":"win"'
+  expect(await endAfter([frame(1), control('finished', finished), frame(1)])).toMatchObject({
+    stage: 'finished',
+    games: 1,
+    stageFrom: 'relay',
+  })
 
   // Back to the lobby after a game, then a server restart.
   const reset = await pair()

@@ -29,9 +29,11 @@ how many games started there (`games`). When the host's page closes its own
 table, its close reason gives both, plus why (`cause`: `close` for a closed tab,
 reload or navigation, `left` for Leave table, `guest-left`, `claimed`, `away`,
 `failed` for an engine failure, `protocol`), and `stageFrom` is `host`.
-Otherwise `stageFrom` is `relay`: the relay reads only each packet's kind, a
-next-game control's kind and a game frame's round. It sees a game end only when
-a player votes for the next one, so a quiet table after a game reads `playing`.
+Otherwise `stageFrom` is `relay`: the relay reads only each packet's kind byte,
+a game frame's round and the kind of a `loading`, `start`, `finished`, `vote`
+or `reset` control. It sees a game end only when a player votes for the next
+one or a guest rejoins a finished table, so a quiet table after a game reads
+`playing`.
 A host-left line without `cause` means the host's connection dropped without
 saying, for example a crash or lost network. Each line carries the number of
 open tables and tables with a guest. A table appears as a random id made only
