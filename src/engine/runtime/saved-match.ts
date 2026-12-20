@@ -1,9 +1,5 @@
 import type { GREToClientMessage } from '@engine/generated/gre'
-import {
-  replayInputs,
-  replaySlice,
-  type ReplayPlan,
-} from '@engine/worker/browser-match-recovery'
+import { replayInputs, replaySlice, type ReplayPlan } from '@engine/worker/browser-match-recovery'
 import type { GreStartConfig } from './start'
 
 /**
