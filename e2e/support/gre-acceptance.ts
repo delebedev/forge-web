@@ -1,6 +1,6 @@
 import type { GreStore } from '../../client/src/engine/runtime/gre-store'
 import { test, expect, errors, type Locator, type Page } from '@playwright/test'
-import { startPuzzleGame, waitForBrowserGameReady } from './gre-test'
+import { appLoaded, enterWarmApp, startPuzzleGame, waitForBrowserGameReady } from './gre-test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parse } from 'yaml'
@@ -98,7 +98,10 @@ export async function startAcceptanceGame(
     await startPuzzleGame(page, scenario.puzzle)
     return
   }
-  if (!/\/(?:play|match)\//.test(page.url())) {
+  // A loaded app starts the match in place and keeps its engine.
+  if (await appLoaded(page)) {
+    await enterWarmApp(page)
+  } else {
     await page.goto('/play/game')
   }
   await page.evaluate(

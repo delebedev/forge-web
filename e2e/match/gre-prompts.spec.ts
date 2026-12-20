@@ -137,20 +137,26 @@ test('opening hand mulligan redraws seven and bottoms one after keep', async ({ 
   await page.screenshot({ path: info.outputPath('opening-hand-kept.png') })
 })
 
+const openingHandScenario = loadAcceptanceSuite('mechanics-protocol').scenarios.find(
+  (entry) => entry.id === 'opening-hand-battlefield-put',
+)
+// Until the Leyline pin asks opening-hand actions in one request, there is no checklist to test.
+const openingHandChecklist = openingHandScenario?.steps.some(
+  (step) => 'opening_hand_actions' in step,
+)
+
 for (const take of [true, false]) {
   test(`opening-hand actions list each Leyline Axe selected and ${take ? 'put it onto the battlefield' : 'keep it in hand when deselected'}`, async ({
     page,
   }, info) => {
+    test.skip(!openingHandChecklist, 'The Leyline pin asks opening-hand actions one card at a time')
     const consoleErrors = collectConsoleErrors(page)
     await page.route('https://cards.scryfall.io/**', (route) => route.fulfill({ status: 204 }))
     await authenticateShell(page, `opening-hand-${take}`)
     await page.addInitScript(() =>
       localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
     )
-    const scenario = loadAcceptanceSuite('mechanics-protocol').scenarios.find(
-      (entry) => entry.id === 'opening-hand-battlefield-put',
-    )!
-    await startAcceptanceGame(page, scenario)
+    await startAcceptanceGame(page, openingHandScenario!)
     await runGreAcceptanceSteps(page, { steps: [] })
     const prompt = page.locator('[data-prompt="openingHand"]')
     await expect(prompt).toBeVisible({ timeout: 20_000 })
