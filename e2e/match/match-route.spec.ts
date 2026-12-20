@@ -69,7 +69,7 @@ test('a saved non-browser match returns to setup', async ({ page }) => {
   await expect(page).toHaveURL(/\/play\/game$/)
 })
 
-test('compatible browser match after reload keeps its ended-game controls', async ({ page }) => {
+test('a reloaded browser match with no saved match ends on the start screen', async ({ page }) => {
   await observeAdmission(page, {
     ...savedConfig,
     execution: 'browser',
@@ -77,8 +77,6 @@ test('compatible browser match after reload keeps its ended-game controls', asyn
     matchId: 'browser-route-fixture',
   })
   await page.goto('/match/constructed')
-  await expect(page.getByRole('alert')).toContainText('Local game ended')
-  await expect(page.getByRole('button', { name: 'Start again', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Back to Play', exact: true })).toBeVisible()
-  await expect(page).toHaveURL(/\/match\/constructed$/)
+  await expect(page).toHaveURL(/\/play\/game$/)
+  await expect(page.getByRole('dialog', { name: 'Game in progress' })).toBeHidden()
 })

@@ -50,7 +50,9 @@
     "e2e/match/gre-page-translation.spec.ts",
     "e2e/match/gre-puzzle-flow.spec.ts"
   ],
-  "catalog": ["e2e/engine/forge-catalog.spec.ts"],
+  "catalog": [
+    "e2e/engine/forge-catalog.spec.ts"
+  ],
   "transport": [
     "e2e/match/gre-prompt-transport.spec.ts",
     "e2e/match/gre-static-choice-transport.spec.ts",
@@ -62,6 +64,8 @@
     "e2e/engine/demo.spec.ts",
     "e2e/engine/diagnostics.spec.ts",
     "e2e/engine/emblems.spec.ts",
-    "e2e/engine/friends.spec.ts"
+    "e2e/engine/friends.spec.ts",
+    "e2e/engine/recovery.spec.ts",
+    "e2e/engine/resume.spec.ts"
   ]
 }

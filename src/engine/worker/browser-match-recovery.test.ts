@@ -12,9 +12,24 @@ import { BrowserEngineFailure, type BrowserEngine } from './browser-engine'
 import type { BrowserRecoveryReason } from '@shared/observability/analytics'
 import {
   BrowserRecoveryError,
-  hasSavedDecision,
+  journalPlan,
   replayBrowserMatch,
+  RESYNC,
+  type ReplayPlan,
 } from './browser-match-recovery'
+import type { TranscriptBundle } from '@engine/replay/gre-transcript'
+
+/** Recover game's replay of a page's journal. */
+async function replayJournal(
+  engine: BrowserEngine,
+  match: Parameters<typeof replayBrowserMatch>[1],
+  config: Parameters<typeof replayBrowserMatch>[2],
+  journal: TranscriptBundle,
+  signal: AbortSignal,
+) {
+  const plan: ReplayPlan = await journalPlan(journal)
+  return replayBrowserMatch(engine, match, config, plan, signal)
+}
 
 const config = {
   execution: 'browser' as const,
@@ -113,13 +128,24 @@ async function fixture(
   const source = new BrowserMatchSource({ send() {} }, 'new-match')
   const engine = {
     releaseId: 'same-engine',
-    sendAndWait: async (_source: unknown, bytes: Uint8Array, silent: boolean) => {
+    sendAndWait: async (_source: unknown, bytes: Uint8Array) => {
       sent.push(bytes)
-      if (!silent && sent.length === 5) {
-        const prompt = decision(next, 14)
+      // The replayed match: its opening request after the handshake, then the next decision.
+      if (sent.length === 2) {
+        source.receiveFrame(first.payload)
+      }
+      if (sent.length === 3) {
+        const prompt = decision(9, 11)
         if (diverge) {
           prompt['actionsAvailableReq'] = { actions: [{ actionType: 4 }] }
         }
+        source.receiveFrame((await frame([board(9, wrongBoard ? 19 : 20), prompt])).payload)
+        if (trailing) {
+          source.receiveFrame(update.payload)
+        }
+      }
+      if (sent.length === 5) {
+        const prompt = decision(next, 14)
         const currentBoard = board(next, wrongBoard ? 19 : 20)
         if (resync === 'diff') {
           ;(currentBoard['gameStateMessage'] as ProtoObject)['type'] = 2
@@ -150,19 +176,52 @@ async function fixture(
   }
 }
 
-it('offers recovery only once the player has submitted a decision', async () => {
-  expect(await hasSavedDecision((await fixture()).journal)).toBe(true)
+it('recovers a match that failed before the first decision as the same game from its first request', async () => {
   // A match that failed at its start holds only the handshake.
   const started = new BrowserReplayCollector({ ...config, matchId: 'old-match' })
   for (const bytes of await buildBootstrapMessages('old-match', 1)) {
     started.outgoing(bytes)
   }
-  expect(await hasSavedDecision(started.snapshot('failure'))).toBe(false)
+  const sent: Uint8Array[] = []
+  const source = new BrowserMatchSource({ send() {} }, 'new-match')
+  const engine = {
+    releaseId: 'same-engine',
+    failureCause: () => null,
+    sendAndWait: async (_source: unknown, bytes: Uint8Array) => {
+      sent.push(bytes)
+      if (sent.length === 4) {
+        source.receiveFrame(
+          (
+            await frame([
+              { type: 7, msgId: 1, connectResp: {} },
+              {
+                type: 1,
+                gameStateId: 1,
+                gameStateMessage: { type: 1, gameStateId: 1, turnInfo: { turnNumber: 1 } },
+              },
+              request(1, 2),
+            ])
+          ).payload,
+        )
+      }
+    },
+  } as unknown as BrowserEngine
+  const recovered = await replayJournal(
+    engine,
+    { source, matchId: 'new-match' },
+    config,
+    started.snapshot('failure'),
+    AbortSignal.timeout(1000),
+  )
+  // Only the handshake, once to start and once to resync: no saved answer is sent.
+  expect(sent).toHaveLength(4)
+  expect(recovered.request).toBeNull()
+  expect(recovered.batches.flatMap((batch) => batch.messages).at(-1)?.['msgId']).toBe(2)
 })
 
 it('replays only through the previous decision and retains a complete continuation journal', async () => {
   const f = await fixture()
-  const recovered = await replayBrowserMatch(
+  const recovered = await replayJournal(
     f.engine,
     f.match,
     config,
@@ -172,6 +231,10 @@ it('replays only through the previous decision and retains a complete continuati
   expect(f.sent).toHaveLength(5)
   expect(f.sent.some((bytes) => Buffer.from(bytes).equals(Buffer.from(f.final)))).toBe(false)
   expect(recovered.batches.at(-1)?.messages.at(-1)?.['msgId']).toBe(14)
+  // Everything the replayed match sent before the resync, for the client's running totals.
+  expect(recovered.history.map((message) => message.msgId ?? message.gameStateId)).toEqual([
+    3, 7, 9, 11,
+  ])
   expect(recovered.collector.snapshot('continued').responses).toHaveLength(5)
   expect(recovered.collector.snapshot('continued').matchId).toBe('new-match')
   expect(recovered.collector.snapshot('continued').responses?.slice(0, 2)).toEqual(
@@ -190,7 +253,7 @@ it('replays only through the previous decision and retains a complete continuati
 
 it('recovers an older-client journal whose response carries a later state id', async () => {
   const f = await fixture(false, false, 'full', true)
-  const recovered = await replayBrowserMatch(
+  const recovered = await replayJournal(
     f.engine,
     f.match,
     config,
@@ -198,13 +261,13 @@ it('recovers an older-client journal whose response carries a later state id', a
     AbortSignal.timeout(1000),
   )
   expect(f.sent).toHaveLength(5)
-  expect(recovered.request['msgId']).toBe(14)
-  expect(recovered.request['gameStateId']).toBe(11)
+  expect(recovered.request!['msgId']).toBe(14)
+  expect(recovered.request!['gameStateId']).toBe(11)
 })
 
 it('accepts full state and a choice delivered after a separate connection response', async () => {
   const f = await fixture(false, false, 'split')
-  const recovered = await replayBrowserMatch(
+  const recovered = await replayJournal(
     f.engine,
     f.match,
     config,
@@ -212,26 +275,26 @@ it('accepts full state and a choice delivered after a separate connection respon
     AbortSignal.timeout(1000),
   )
   expect(recovered.batches).toHaveLength(2)
-  expect(recovered.request['msgId']).toBe(14)
+  expect(recovered.request!['msgId']).toBe(14)
 })
 
 it('recovers a pending prompt that follows an answered actions request', async () => {
   const f = await fixture(false, false, 'full', false, 'optional')
-  const recovered = await replayBrowserMatch(
+  const recovered = await replayJournal(
     f.engine,
     f.match,
     config,
     f.journal,
     AbortSignal.timeout(1000),
   )
-  expect(recovered.request['msgId']).toBe(14)
-  expect(recovered.request['optionalActionMessage']).toEqual({ sourceId: 7005 })
+  expect(recovered.request!['msgId']).toBe(14)
+  expect(recovered.request!['optionalActionMessage']).toEqual({ sourceId: 7005 })
 })
 
 it('rejects a different prompt instead of enabling stale decisions', async () => {
   const f = await fixture(true)
   await expectFailure(
-    replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
+    replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
     'differs',
     'decision-differs',
   )
@@ -241,16 +304,16 @@ it('refuses an incomplete prefix and an engine version change before sending', a
   const f = await fixture()
   f.journal.status!.truncated = true
   await expectFailure(
-    replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
+    replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
     'incomplete',
-    'other',
+    'journal-truncated',
   )
   f.journal.status!.truncated = false
   f.journal.context!.engineBuild = 'other-engine'
   await expectFailure(
-    replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
+    replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
     'different engine',
-    'other',
+    'engine-changed',
   )
   expect(f.sent).toHaveLength(0)
 })
@@ -259,7 +322,7 @@ it('rejects a changed board even when legal choices match', async () => {
   for (const pending of ['actions', 'optional'] as const) {
     const f = await fixture(false, true, 'full', false, pending)
     await expectFailure(
-      replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
+      replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
       'differs',
       'state-differs',
     )
@@ -270,7 +333,7 @@ it('requires a connection resync, full state and the next state id before enabli
   for (const resync of ['diff', 'no-connect', 'skipped-id'] as const) {
     const f = await fixture(false, false, resync)
     await expectFailure(
-      replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
+      replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
       'differs',
       'resync-differs',
     )
@@ -287,7 +350,7 @@ it('names a journal without the answered request', async () => {
     }
   }
   await expectFailure(
-    replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
+    replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
     'request is missing',
     'decision-request-missing',
   )
@@ -303,7 +366,7 @@ it('names a replayed match that closes mid-replay', async () => {
     await f.match.source.flush()
   }
   await expectFailure(
-    replayBrowserMatch(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
+    replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
     'closed',
     'replayed-match-closed',
   )
@@ -325,7 +388,7 @@ it('reports the engine failure when the replayed match errors', async () => {
       f.match.source.receiveError()
     },
   })
-  const error = await replayBrowserMatch(
+  const error = await replayJournal(
     f.engine,
     f.match,
     config,
@@ -338,12 +401,80 @@ it('reports the engine failure when the replayed match errors', async () => {
   expect(error).toBe(engineFailure)
 })
 
+it('names a replayed match that errors without an engine failure', async () => {
+  const f = await fixture()
+  const send = f.engine.sendAndWait.bind(f.engine)
+  Object.assign(f.engine, {
+    failureCause: () => null,
+    sendAndWait: async (...args: Parameters<BrowserEngine['sendAndWait']>) => {
+      await send(...args)
+      f.match.source.receiveError()
+    },
+  })
+  await expectFailure(
+    replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
+    'failed',
+    'replayed-match-failed',
+  )
+})
+
+it('handshakes again where the saved match resynced, so later ids line up', async () => {
+  const f = await fixture()
+  // A resumed match: its journal holds the replay's handshake and the resync's.
+  const resumed = new BrowserReplayCollector({ ...config, matchId: 'old-match' })
+  const bootstrap = await buildBootstrapMessages('old-match', 1)
+  bootstrap.forEach((bytes) => resumed.outgoing(bytes))
+  resumed.incoming((await frame([request(3, 7)])).messages)
+  const answer = await buildGreWrapper({
+    type: 15,
+    gameStateId: 3,
+    respId: 7,
+    performActionResp: { actions: [{ actionType: 5 }] },
+  })
+  resumed.outgoing(answer)
+  bootstrap.forEach((bytes) => resumed.outgoing(bytes))
+  resumed.incoming((await frame([request(9, 11)])).messages)
+  resumed.outgoing(f.final)
+  const plan = await journalPlan(resumed.snapshot('failure'))
+  expect(plan.prefix).toEqual([answer, RESYNC])
+
+  const sent: Uint8Array[] = []
+  const source = new BrowserMatchSource({ send() {} }, 'new-match')
+  const resync = (state: number) =>
+    frame([
+      { type: 7, msgId: state, connectResp: {} },
+      { type: 1, gameStateId: state, gameStateMessage: { type: 1, gameStateId: state } },
+    ])
+  const engine = {
+    releaseId: 'same-engine',
+    failureCause: () => null,
+    sendAndWait: async (_source: unknown, bytes: Uint8Array) => {
+      sent.push(bytes)
+      if (sent.length === 5 || sent.length === 7) {
+        source.receiveFrame((await resync(sent.length === 5 ? 5 : 6)).payload)
+      }
+    },
+  } as unknown as BrowserEngine
+  const recovered = await replayBrowserMatch(
+    engine,
+    { source, matchId: 'new-match' },
+    config,
+    { ...plan, target: null },
+    AbortSignal.timeout(1000),
+  )
+  // The start's handshake, the answer, the saved resync, and the replay's own resync.
+  expect(sent).toHaveLength(7)
+  // The saved resync's board is history: the replay resynced where the saved match did.
+  expect(recovered.history.map((message) => message.gameStateId)).toEqual([undefined, 5])
+  expect(recovered.batches.flatMap((batch) => batch.messages).at(-1)?.gameStateId).toBe(6)
+})
+
 it('aborts before advancing saved input', async () => {
   const f = await fixture()
   const abort = new AbortController()
   abort.abort(new Error('Cancelled'))
   await expectFailure(
-    replayBrowserMatch(f.engine, f.match, config, f.journal, abort.signal),
+    replayJournal(f.engine, f.match, config, f.journal, abort.signal),
     'Cancelled',
   )
   expect(f.sent).toHaveLength(0)

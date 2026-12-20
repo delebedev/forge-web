@@ -333,14 +333,9 @@ for (const format of ['Constructed', 'Commander'] as const) {
         (event) => event.name === 'browser-lifecycle' && event.data?.['match_id'] === after.matchId,
       )
       .map((event) => event.data?.['stage'])
+    // The engine came online while the stopped panel showed, before the recovery began.
     expect(stages).toEqual(
-      expect.arrayContaining([
-        'retry',
-        'worker-online',
-        'catalog-ready',
-        'match-started',
-        'board-ready',
-      ]),
+      expect.arrayContaining(['retry', 'catalog-ready', 'match-started', 'board-ready']),
     )
     expect(stages.indexOf('match-started')).toBeLessThan(stages.indexOf('board-ready'))
     const recoveryEvents = events.filter(

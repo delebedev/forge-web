@@ -61,6 +61,8 @@ import { GreDiagnostics } from './gre-diagnostics'
 import { GameAnalytics } from './gre-game-analytics'
 import { boardWeight, type BoardWeight } from '@engine/state/board-weight'
 import { GreReplayRecorder } from './gre-replay-recorder'
+import { GreMatchSaver } from './gre-match-saver'
+import { savedMatches, type SavedMatchStorage } from './saved-match'
 import { GreStoreEvents } from './gre-store-events'
 import { GreDispatch, type GreDecisionHorizon } from './gre-dispatch'
 import { greMessageTypeLabel } from '@engine/state/gre-labels'
@@ -143,11 +145,14 @@ export interface GreStoreDependencies {
   retiredReplays: RetiredReplayDeliveries
   /** Live browser matches a finished game ends; the page's localStorage when absent. */
   liveMatches?: LiveMatchMarkers
+  /** Where the browser match is saved as it is played; nothing is saved when absent. */
+  savedMatches?: SavedMatchStorage
 }
 
 const pageDependencies: GreStoreDependencies = {
   report: reportDiagnostic,
   retiredReplays: retiredReplayDeliveries,
+  savedMatches,
 }
 
 /** What `page-exit` and `left` report about the match; no prompt text, cards or amounts. */
@@ -169,7 +174,8 @@ export class GreStore {
       boardWeight(this.state.tables, this.viewerSeatId),
     )
     this.replay = new GreReplayRecorder(dependencies, () => this.publish())
-    this.events = new GreStoreEvents([this.diagnostics, this.analytics, this.replay])
+    this.saver = new GreMatchSaver(dependencies.savedMatches ?? null)
+    this.events = new GreStoreEvents([this.diagnostics, this.analytics, this.replay, this.saver])
   }
   connected = false
   status = 'idle'
@@ -283,6 +289,8 @@ export class GreStore {
   private readonly diagnostics = new GreDiagnostics()
   private readonly analytics: GameAnalytics
   private readonly replay: GreReplayRecorder
+  /** Saves the browser match as it is played, for a resume after the page goes away. */
+  readonly saver: GreMatchSaver
   private readonly events: GreStoreEvents
   private dispatch = new GreDispatch({
     sessionGeneration: () => this.sourceGeneration,
@@ -739,8 +747,9 @@ export class GreStore {
     recovered?: {
       collector: BrowserReplayCollector
       batches: GreFrameBatch[]
-      request: GREToClientMessage
-      /** The saved match's messages before the resync, which alone hold its commander damage. */
+      /** The saved decision's request; null when the match failed before the first one. */
+      request: GREToClientMessage | null
+      /** Every GRE message the rebuilt match sent before its resync, oldest first; alone holds its commander damage. */
       history?: readonly GREToClientMessage[]
     },
   ): void {
@@ -762,14 +771,33 @@ export class GreStore {
         ...this.state,
         commanderDamage: recovered.history ? commanderDamageOf(recovered.history) : null,
       }
+      this.foldHistory(recovered.history ?? [])
       for (const batch of recovered.batches) {
         this.applyBatch(batch)
       }
-      this.dispatch.reset()
-      this.applyBatch({ byteLength: 0, messages: [recovered.request] })
+      if (recovered.request) {
+        this.dispatch.reset()
+        this.applyBatch({ byteLength: 0, messages: [recovered.request] })
+      }
     }
     this.events.emit('sourceAttached', config, recovered?.collector)
     this.attachSource(source, false, !recovered)
+  }
+
+  /**
+   * Rebuilds what the client sums over a match (the game log) from a rebuilt match's earlier
+   * messages, without showing them: the board comes from the resync that follows.
+   */
+  private foldHistory(history: readonly GREToClientMessage[]): void {
+    let state = this.state
+    for (const message of history) {
+      const gsm = message.gameStateMessage
+      if (gsm) {
+        const next = applyGsm(state, gsm)
+        this.gameLog.append(state, next, isFullFrame(state, gsm))
+        state = next
+      }
+    }
   }
 
   reportingContext(): ReportingMatchContext | undefined {

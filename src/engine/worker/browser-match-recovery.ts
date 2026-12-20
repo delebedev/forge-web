@@ -27,82 +27,159 @@ export class BrowserRecoveryError extends Error {
   }
 }
 
-interface JournalInput {
-  seq: number
-  bytes: Uint8Array
-  gre: ClientToGREMessage
+/**
+ * Where the match's client handshook again (a resume, or a Recover, made the engine send the whole
+ * board again, renumbered): a replay handshakes there too, so later ids line up.
+ */
+export const RESYNC = 'resync'
+export type ReplayInput = Uint8Array | typeof RESYNC
+
+type SentInput = { input: ReplayInput; gre: ClientToGREMessage | null }
+
+/** The player's GRE message in sent bytes; null for the handshake and other match messages. */
+export async function greInput(bytes: Uint8Array): Promise<ClientToGREMessage | null> {
+  const input = await sentInput(bytes)
+  return input === RESYNC ? null : input
 }
 
-/** The player's GRE messages in the journal, in order. */
-async function journalInputs(journal: TranscriptBundle): Promise<JournalInput[]> {
-  const greType = ClientToMatchServiceMessageType.ClientToGremessage
-  const inputs: JournalInput[] = []
-  for (const event of journal.events ?? []) {
-    if (
-      event.direction !== 'inbound' ||
-      !isRecord(event.message) ||
-      typeof event.message['payload'] !== 'string'
-    ) {
-      continue
+/** A GRE message, the start of a handshake, or null for the rest of a handshake. */
+async function sentInput(bytes: Uint8Array): Promise<ClientToGREMessage | typeof RESYNC | null> {
+  const outer = await decodeMessage('ClientToMatchServiceMessage', bytes)
+  const type = outer['clientToMatchServiceMessageType']
+  if (type === ClientToMatchServiceMessageType.AuthenticateRequest) {
+    return RESYNC
+  }
+  if (type !== ClientToMatchServiceMessageType.ClientToGremessage) {
+    return null
+  }
+  return decodeMessage('ClientToGREMessage', outer['payload'] as Uint8Array)
+}
+
+/**
+ * What a replay sends for each message the client sent, in order: its GRE messages, a resync for
+ * each handshake after the first (the replay makes its own first), null for the rest.
+ */
+export async function replayInputs(sent: Uint8Array[]): Promise<(SentInput | null)[]> {
+  const inputs: (SentInput | null)[] = []
+  let handshakes = 0
+  for (const bytes of sent) {
+    const input = await sentInput(bytes)
+    if (input === RESYNC) {
+      inputs.push(handshakes++ > 0 ? { input, gre: null } : null)
+    } else {
+      inputs.push(input ? { input: bytes, gre: input } : null)
     }
-    const bytes = Uint8Array.from(atob(event.message['payload']), (c) => c.charCodeAt(0))
-    const outer = await decodeMessage('ClientToMatchServiceMessage', bytes)
-    if (outer['clientToMatchServiceMessageType'] !== greType) {
-      continue
-    }
-    const gre = await decodeMessage('ClientToGREMessage', outer['payload'] as Uint8Array)
-    inputs.push({ seq: event.seq, bytes, gre })
   }
   return inputs
 }
 
-const lastDecision = (inputs: JournalInput[]) =>
-  [...inputs].reverse().find((input) => (input.gre.respId ?? 0) > 0)
+/** The replay inputs of `inputs[from, to)`. */
+export const replaySlice = (inputs: (SentInput | null)[], from: number, to?: number) =>
+  inputs.slice(from, to).flatMap((sent) => (sent ? [sent.input] : []))
 
-/** True when the journal holds a submitted decision, the one thing recovery can rebuild up to. */
-export async function hasSavedDecision(journal: TranscriptBundle): Promise<boolean> {
-  return lastDecision(await journalInputs(journal)) != null
+const sentEvents = (journal: TranscriptBundle) =>
+  (journal.events ?? []).flatMap((event) =>
+    event.direction === 'inbound' &&
+    isRecord(event.message) &&
+    typeof event.message['payload'] === 'string'
+      ? [
+          {
+            seq: event.seq,
+            bytes: Uint8Array.from(atob(event.message['payload']), (c) => c.charCodeAt(0)),
+          },
+        ]
+      : [],
+  )
+
+/** Every message the client sent, in order, as the journal keeps them. */
+export function journalPayloads(journal: TranscriptBundle): Uint8Array[] {
+  return sentEvents(journal).map((event) => event.bytes)
 }
 
-/** Rebuild only through the request preceding the final submitted response. */
-export async function replayBrowserMatch(
-  engine: BrowserEngine,
-  match: BrowserMatch,
-  config: GreStartConfig,
-  journal: TranscriptBundle,
-  signal: AbortSignal,
-) {
-  if (
-    journal.status?.truncated ||
-    !journal.context?.engineBuild ||
-    engine.releaseId !== journal.context.engineBuild
-  ) {
-    throw new BrowserRecoveryError(
-      'The saved match is incomplete or uses a different engine version.',
-      'other',
-    )
+/**
+ * What a replay rebuilds and checks: the inputs replayed first, the request the player then
+ * answered with the board it was given on, and the inputs sent after it once that board checks
+ * out. A match that ended before the player's first answer has no target.
+ */
+export type ReplayPlan = {
+  engineBuild: string | undefined
+  viewerSeatId: number
+  prefix: ReplayInput[]
+  target: { request: GREToClientMessage; stateId: number; fingerprint: string } | null
+  tail: ReplayInput[]
+}
+
+/** Recover game rebuilds through the request the player last answered: that answer is undone. */
+export async function journalPlan(journal: TranscriptBundle): Promise<ReplayPlan> {
+  if (journal.status?.truncated) {
+    throw new BrowserRecoveryError('The saved match is incomplete.', 'journal-truncated')
   }
-  const inputs = await journalInputs(journal)
-  const last = lastDecision(inputs)
-  if (!last) {
-    throw new BrowserRecoveryError('No saved decision is available to recover.', 'other')
+  const events = sentEvents(journal)
+  const inputs = await replayInputs(events.map((event) => event.bytes))
+  let lastIndex = inputs.length - 1
+  while (lastIndex >= 0 && !((inputs[lastIndex]?.gre?.respId ?? 0) > 0)) {
+    lastIndex--
   }
+  const last = lastIndex < 0 ? null : inputs[lastIndex]!.gre!
+  const lastSeq = lastIndex < 0 ? -Infinity : events[lastIndex]!.seq
   const expected = (journal.events ?? [])
-    .filter((event) => event.direction === 'outbound' && event.seq < last.seq)
+    .filter((event) => event.direction === 'outbound' && event.seq < lastSeq)
     .flatMap((event) => journal.batches[event.batchIndex]?.messages ?? [])
     .filter(isGreMessage)
   // msgId alone identifies the request. Journals from older clients can carry a response state
   // id taken from an update that followed the request.
-  const target = [...expected].reverse().find((message) => message.msgId === last.gre.respId)
-  if (!target) {
+  const request = last
+    ? [...expected].reverse().find((message) => message.msgId === last.respId)
+    : null
+  if (last && !request) {
     throw new BrowserRecoveryError(
       'The saved decision request is missing.',
       'decision-request-missing',
     )
   }
+  return {
+    engineBuild: journal.context?.engineBuild,
+    viewerSeatId: journal.viewerSeatId,
+    prefix: replaySlice(inputs, 0, Math.max(lastIndex, 0)),
+    target: request
+      ? {
+          request,
+          stateId: expected.reduce(
+            (latest, message) => Math.max(latest, message.gameStateId ?? 0),
+            0,
+          ),
+          fingerprint: stateFingerprint(expected),
+        }
+      : null,
+    tail: [],
+  }
+}
+
+/**
+ * Rebuild through the plan's target, check it, send the tail, and hand back the board for the
+ * store. `history` is every GRE message the replay delivered before the resync, so the client can
+ * rebuild what it sums over a game (commander damage, the game log); `batches` are the resync and
+ * the tail's frames; `request` is the target request when there is no tail to answer it.
+ */
+export async function replayBrowserMatch(
+  engine: BrowserEngine,
+  match: BrowserMatch,
+  config: GreStartConfig,
+  plan: ReplayPlan,
+  signal: AbortSignal,
+  onProgress: (done: number, total: number) => void = () => {},
+) {
+  if (!plan.engineBuild || engine.releaseId !== plan.engineBuild) {
+    throw new BrowserRecoveryError(
+      'The saved match uses a different engine version.',
+      'engine-changed',
+    )
+  }
+  const target = plan.target
   const connectType = GREMessageType.ConnectResp
   const collector = new BrowserReplayCollector(config)
   let hydrating = false
+  const history: GREToClientMessage[] = []
   const batches: GreFrameBatch[] = []
   let failure: Error | null = null
   match.source.start({
@@ -114,18 +191,19 @@ export async function replayBrowserMatch(
     onError: () => {
       // An engine that failed reports its own failure, not a replay error.
       failure =
-        engine.failureCause() ?? new BrowserRecoveryError('The replayed match failed.', 'other')
+        engine.failureCause() ??
+        new BrowserRecoveryError('The replayed match failed.', 'replayed-match-failed')
     },
     onBatch: (batch) => {
       if (batch.authenticated) {
         return
       }
-      if (!hydrating) {
-        failure = new BrowserRecoveryError('Replay delivered an intermediate update.', 'other')
-        return
-      }
-      batches.push(batch)
       collector.incoming(batch.messages)
+      if (hydrating) {
+        batches.push(batch)
+      } else {
+        history.push(...batch.messages)
+      }
     },
   })
   function assertHealthy() {
@@ -133,39 +211,60 @@ export async function replayBrowserMatch(
       throw failure
     }
   }
-  const bootstrap = await buildBootstrapMessages(match.matchId, journal.viewerSeatId)
-  const prefix = inputs.filter((input) => input.seq < last.seq)
-  signal.throwIfAborted()
-  for (const bytes of [...bootstrap, ...prefix.map((input) => input.bytes)]) {
-    signal.throwIfAborted()
-    await engine.sendAndWait(match.source, bytes, true)
-    assertHealthy()
-  }
-  signal.throwIfAborted()
-  // Fresh handshake routing keeps the continuation journal replayable under its new match id.
-  for (const bytes of bootstrap) {
-    collector.outgoing(bytes)
-  }
-  const savedInputs = new Map(prefix.map((input) => [input.seq, input.bytes]))
-  // Keep the known history for diagnostics; only the final resync hydrates the board.
-  for (const event of journal.events ?? []) {
-    if (event.seq >= last.seq) {
-      break
-    }
-    if (event.direction === 'outbound') {
-      collector.incoming((journal.batches[event.batchIndex]?.messages ?? []).filter(isGreMessage))
-    } else if (event.direction === 'inbound') {
-      const bytes = savedInputs.get(event.seq)
-      if (bytes) {
-        collector.outgoing(bytes)
-      }
-    }
-  }
-  hydrating = true
-  for (const bytes of bootstrap) {
+  const send = async (bytes: Uint8Array) => {
     signal.throwIfAborted()
     collector.outgoing(bytes)
     await engine.sendAndWait(match.source, bytes)
+    assertHealthy()
+  }
+  const bootstrap = await buildBootstrapMessages(match.matchId, plan.viewerSeatId)
+  const total = 1 + plan.prefix.length + plan.tail.length
+  let done = 0
+  const replay = async (inputs: ReplayInput[]) => {
+    for (const input of inputs) {
+      for (const bytes of input === RESYNC ? bootstrap : [input]) {
+        await send(bytes)
+      }
+      onProgress(++done, total)
+    }
+    await match.source.flush()
+    assertHealthy()
+  }
+  const decision = (message: GREToClientMessage) =>
+    Object.fromEntries(
+      Object.entries(message).filter(([field]) => field !== 'gameStateId' && field !== 'msgId'),
+    )
+  // ponytail: the final decision verifies continuity; hidden state needs an engine checksum.
+  const differs = (reason: BrowserRecoveryReason) =>
+    new BrowserRecoveryError('The recovered decision differs from the saved match.', reason)
+  await replay([RESYNC, ...plan.prefix])
+  // The replayed match must stand where the saved one did when the player answered: the same
+  // request, state id and board. The answer and later inputs follow before any resync, so they
+  // answer the requests they were given.
+  if (target) {
+    const request = [...history].reverse().find((message) => message.type === target.request.type)
+    if (
+      !request ||
+      JSON.stringify(decision(request)) !== JSON.stringify(decision(target.request))
+    ) {
+      throw differs('decision-differs')
+    }
+    const stateId = history.reduce(
+      (latest, message) => Math.max(latest, message.gameStateId ?? 0),
+      0,
+    )
+    if (stateId !== target.stateId) {
+      throw differs('resync-differs')
+    }
+    if (target.fingerprint !== stateFingerprint(history)) {
+      throw differs('state-differs')
+    }
+  }
+  await replay(plan.tail)
+  // A second handshake makes the engine send the whole board again: the resync.
+  hydrating = true
+  for (const bytes of bootstrap) {
+    await send(bytes)
   }
   await match.source.flush()
   assertHealthy()
@@ -175,31 +274,19 @@ export async function replayBrowserMatch(
   const resync =
     resyncIndex < 0 ? [] : batches.slice(resyncIndex).flatMap((batch) => batch.messages)
   const full = resync.find((message) => message.gameStateMessage?.type === GameStateType.Full)
-  const request = resync.find((message) => message.type === target.type)
-  const decision = (message: GREToClientMessage) =>
-    Object.fromEntries(
-      Object.entries(message).filter(([field]) => field !== 'gameStateId' && field !== 'msgId'),
-    )
-  // ponytail: the final decision verifies continuity; hidden state needs an engine checksum.
-  const differs = (reason: BrowserRecoveryReason) =>
-    new BrowserRecoveryError('The recovered decision differs from the saved match.', reason)
-  if (!full) {
-    throw differs('resync-differs')
-  }
-  if (!request || JSON.stringify(decision(request)) !== JSON.stringify(decision(target))) {
-    throw differs('decision-differs')
-  }
-  const savedState = expected.reduce(
+  const lastStateId = history.reduce(
     (latest, message) => Math.max(latest, message.gameStateId ?? 0),
     0,
   )
-  if (full.gameStateId !== request.gameStateId || request.gameStateId !== savedState + 1) {
+  if (!full || full.gameStateId !== lastStateId + 1) {
     throw differs('resync-differs')
   }
-  if (stateFingerprint(expected) !== stateFingerprint(batches.flatMap((batch) => batch.messages))) {
-    throw differs('state-differs')
-  }
-  return { collector, batches, request }
+  // The request open after the replay, as the resync sent it again.
+  const request =
+    target && plan.tail.length === 0
+      ? (resync.find((message) => message.type === target.request.type) ?? null)
+      : null
+  return { collector, history, batches, request }
 }
 
 /** Journal messages are stored decoded GRE messages; the journal itself is untyped JSON. */
@@ -213,11 +300,17 @@ function isGreMessage(value: unknown): value is GREToClientMessage {
  * the pending decision is another kind of prompt.
  */
 function stateFingerprint(messages: GREToClientMessage[]): string {
-  const state = messages.reduce<GameState>(
-    (state, message) =>
-      message.gameStateMessage ? applyGsm(state, message.gameStateMessage) : state,
-    EMPTY_GAME_STATE,
+  return fingerprintState(
+    messages.reduce<GameState>(
+      (state, message) =>
+        message.gameStateMessage ? applyGsm(state, message.gameStateMessage) : state,
+      EMPTY_GAME_STATE,
+    ),
   )
+}
+
+/** The board a game state shows, as `stateFingerprint` compares it. */
+export function fingerprintState(state: GameState): string {
   // Inspectable cards read hidden zones, where an incremental stream keeps what a full state omits.
   const { inspectableCards: _inspectable, ...board } = buildBoardProjection(state, new Map(), false)
   return JSON.stringify(
