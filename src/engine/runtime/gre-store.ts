@@ -35,6 +35,7 @@ import {
   stepFacts,
   viewerTeamId,
   type GameState,
+  STEP_RING_CAPACITY,
 } from '@engine/state/gre-accumulator'
 import {
   COLLAPSE_AFTER_STEPS,
@@ -1241,8 +1242,8 @@ export class GreStore {
     // every later GSM while retaining the full feed in annotationHistory.
     const step = this.steps.push(this.state, this.state.annotations, stepFacts(gsm, wasFull))
     const oldest = this.steps.all[0]
-    // Keep only the same window as the step ring. A snapshot or seek
-    // invalidates both pending motion and the prior board coordinates.
+    // A snapshot or seek invalidates both pending motion and the prior board
+    // coordinates.
     if (wasFull) {
       this.motionGeneration++
       // The first live arrival can contain hits after its snapshot. A replay
@@ -1250,12 +1251,13 @@ export class GreStore {
       this.openingBatch = this.source?.canSend === true
       this.damageSteps = []
     } else {
-      if (oldest) {
-        this.damageSteps = this.damageSteps.filter((entry) => entry.seq >= oldest.seq)
-      }
+      // A hit outlives its step. A burst can evict steps before the board shows
+      // them, and the board still plays each hit once as its cursor passes it.
       const hints = presentationHints(step).filter((h) => h.kind === 'damage' && h.amount)
       if (hints.length) {
-        this.damageSteps.push({ seq: step.seq, hints })
+        this.damageSteps = [...this.damageSteps, { seq: step.seq, hints }].slice(
+          -STEP_RING_CAPACITY,
+        )
       }
     }
     if (this.shownSeq != null && oldest && this.shownSeq < oldest.seq) {
