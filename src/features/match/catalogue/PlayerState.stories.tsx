@@ -171,7 +171,11 @@ export const PlateWithoutArt: Story = {
     ] as const) {
       const chip = await plate.findByRole('button', { name })
       await expect(chip.querySelector('img')).toBeNull()
-      await expect(chip.innerText).toContain(window.innerWidth <= 600 ? phoneLabel : label)
+      // The visible text is the mark, then exactly one of the two labels, then the total.
+      const visible = window.innerWidth <= 600 ? phoneLabel : label
+      await expect(chip.innerText.replace(/\s+/g, ' ')).toMatch(
+        new RegExp(`^${label[0]} ?${visible} \\d`),
+      )
     }
     for (const chip of canvasElement.querySelectorAll<HTMLElement>('[data-marker]')) {
       await expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth)

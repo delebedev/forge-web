@@ -28,9 +28,9 @@ export type SeatMarker = {
   unknown?: boolean
   /** The count at which the state is reached, when the row carries one. */
   threshold: number | null
-  /** Art for a marker that names a card, such as a commander or a companion. */
   /** A one-word label for an upright phone, where the full one does not fit. */
   shortLabel?: string
+  /** Art for a marker that names a card, such as a commander or a companion. */
   imageUrl?: string
   /** What it is, in a sentence or two, for the chip's explanation. */
   description: string
