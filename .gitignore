@@ -55,6 +55,6 @@ node_modules/
 .claude/scheduled_tasks.lock
 .claude/worktrees/
 
-# Generated design review evidence
-.impeccable/review/
-
+# Local browser tooling and design reviews
+.mcp.json
+.impeccable/

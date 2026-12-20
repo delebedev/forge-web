@@ -23,7 +23,7 @@ Read only the guides relevant to the change. See `docs/` for individual features
 
 | Change                                | Read                                                                                     |
 | ------------------------------------- | ---------------------------------------------------------------------------------------- |
-| UI and player-facing copy             | [Design](DESIGN.md) and [terminology](CONTEXT.md)                                        |
+| UI and player-facing copy             | [Design](docs/design.md) and [terminology](docs/terminology.md)                          |
 | Components, imports, generated types  | [Architecture constraints](docs/architecture-constraints.md)                             |
 | State, routes, transports             | [Ownership](docs/architecture.md#ownership) and [route map](docs/frontend-routes.md)     |
 | Gameplay prompts                      | [Prompt families and interaction lifetime](docs/adr/006-family-owned-prompt-controls.md) |
