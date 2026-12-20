@@ -78,7 +78,7 @@ humanbattlefield=Isamaru, Hound of Konda|IsCommander;Plains;Plains`,
 
 test('an attacker shows the planeswalker it attacks through combat', async ({ page }, info) => {
   test.setTimeout(360_000)
-  await startPuzzle(
+  await startSeatPuzzle(
     page,
     puzzle(
       'Attack targets',
@@ -105,9 +105,12 @@ aibattlefield=Liliana of the Veil|Counters:LOYALTY=3`,
       },
     ],
   })
-  const marks = page.getByRole('img', { name: 'Attacks Liliana of the Veil', exact: true })
+  const marks = page.locator('[aria-description="Attacks Liliana of the Veil"]')
   await expect(marks).toHaveCount(1)
-  await expect(page.getByRole('img', { name: 'Attacked by 1 creature', exact: true })).toBeVisible()
+  await expect(marks).toContainText('→ Liliana of the Veil')
+  await expect(
+    page.locator('[data-card="Liliana of the Veil"]').first(),
+  ).toHaveAccessibleDescription(/Attacked by 1 creature/)
   await runGreAcceptanceSteps(page, { steps: [{ pass_until: { phase: 'DeclareBlock' } }] })
   await expect(marks).toHaveCount(1)
   await page.screenshot({ path: info.outputPath('attack-target.png') })

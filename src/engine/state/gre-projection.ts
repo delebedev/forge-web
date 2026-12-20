@@ -23,7 +23,7 @@ import {
   visibleHandCards,
 } from './gre-zone-queries'
 import { GameObjectType, ZoneType, type Action } from '../generated/gre'
-import { withAttackTargets } from './attack-targets'
+import { withAttackTargets } from './combat-view'
 import { permanentState } from './permanent-state'
 import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
 import { emptyPlayer } from './gre-view'

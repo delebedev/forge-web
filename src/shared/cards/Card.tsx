@@ -164,20 +164,12 @@ export function Card({
       </div>
       {card.tapped && <i className={cx('ms ms-tap', styles.tapGlyph)} aria-hidden="true" />}
       {card.attackTargetName && (
-        <span
-          className={styles.attackTarget}
-          role="img"
-          aria-label={`Attacks ${card.attackTargetName}`}
-        >
+        <span className={styles.attackTarget} aria-hidden="true">
           → {card.attackTargetName}
         </span>
       )}
       {card.attackedBy != null && (
-        <span
-          className={styles.attackedMark}
-          role="img"
-          aria-label={`Attacked by ${card.attackedBy} creature${card.attackedBy === 1 ? '' : 's'}`}
-        >
+        <span className={styles.attackedMark} aria-hidden="true">
           Attacked{card.attackedBy > 1 ? ` ×${card.attackedBy}` : ''}
         </span>
       )}
@@ -357,6 +349,10 @@ export function Card({
     'aria-description':
       [
         actionChrome && manaHint && isTile ? 'Tap for mana' : null,
+        isTile && card.attackTargetName ? `Attacks ${card.attackTargetName}` : null,
+        isTile && card.attackedBy != null
+          ? `Attacked by ${card.attackedBy} creature${card.attackedBy === 1 ? '' : 's'}`
+          : null,
         isTile && loyaltyUses != null
           ? `${loyaltyUses} loyalty ${loyaltyUses === 1 ? 'activation' : 'activations'} left this turn`
           : null,

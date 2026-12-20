@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import { AnnotationType, type AnnotationInfo } from '@engine/generated/gre'
-import { withAttackTargets } from '@engine/state/attack-targets'
+import { withAttackTargets } from '@engine/state/combat-view'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import { seatMarkers } from '@engine/state/seat-state'
 import { createFixture } from './fixture-builder'
@@ -245,10 +245,11 @@ export const PlateRestored: Story = {
 export const SplitAttack: Story = {
   args: { scene: 'splitAttack' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(canvas.getAllByRole('img', { name: 'Attacks Liliana of the Veil' })).toHaveLength(
-      2,
-    )
-    await expect(canvas.getByRole('img', { name: 'Attacked by 2 creatures' })).toBeVisible()
+    await expect(
+      canvasElement.querySelectorAll('[aria-description="Attacks Liliana of the Veil"]'),
+    ).toHaveLength(2)
+    await expect(
+      canvasElement.querySelector('[data-card="Liliana of the Veil"]'),
+    ).toHaveAccessibleDescription(/Attacked by 2 creatures/)
   },
 }
