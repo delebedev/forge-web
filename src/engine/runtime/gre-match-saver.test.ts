@@ -4,6 +4,7 @@ import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
 import type { GREToClientMessage } from '@engine/generated/gre'
 import { GreMatchSaver } from './gre-match-saver'
+import { RESYNC } from '@engine/worker/browser-match-recovery'
 import { MemorySavedMatches, savedPlan } from './saved-match'
 
 const config = {
@@ -42,15 +43,23 @@ it('saves each input as it is sent and checkpoints each answer', async () => {
     gameStateId: 6,
     performActionResp: { actions: [{ actionType: 5 }] },
   })
+  const after = await buildGreWrapper({
+    type: 15,
+    gameStateId: 9,
+    performActionResp: { actions: [{ actionType: 5 }] },
+  })
   bootstrap.forEach((bytes) => saver.framesSent(bytes))
   saver.framesSent(keep)
   saver.framesFolded([request])
   saver.framesSent(answer)
   saver.framesSent(later)
+  // A resume handshakes again; the engine renumbers from there, so a replay must resync there too.
+  bootstrap.forEach((bytes) => saver.framesSent(bytes))
+  saver.framesSent(after)
   await saver.settled()
 
   const saved = (await storage.load())!
-  expect(saved.inputs).toHaveLength(bootstrap.length + 3)
+  expect(saved.inputs).toHaveLength(2 * bootstrap.length + 4)
   expect(saved.checkpoint).toMatchObject({
     inputCount: bootstrap.length + 1,
     request,
@@ -58,7 +67,11 @@ it('saves each input as it is sent and checkpoints each answer', async () => {
   })
   // The replay sends its own handshake, then rebuilds to the answer and checks it.
   const plan = await savedPlan(saved)
-  expect(plan).toMatchObject({ engineBuild: 'engine-a', prefix: [keep], tail: [answer, later] })
+  expect(plan).toMatchObject({
+    engineBuild: 'engine-a',
+    prefix: [keep],
+    tail: [answer, later, RESYNC, after],
+  })
   expect(plan.target?.request).toEqual(request)
 
   saver.sessionFinished()
@@ -113,4 +126,27 @@ it('private matches are not saved', async () => {
   )
   await saver.settled()
   expect(await storage.load()).toBeNull()
+})
+
+it('stops saving, and leaves the save alone, once another page replaces it', async () => {
+  const resume = spyOn(analytics, 'trackGameResume').mockImplementation(() => {})
+  spies.push(resume)
+  const storage = new MemorySavedMatches()
+  const saver = new GreMatchSaver(storage)
+  saver.sourceAttached(config)
+  await saver.settled()
+  // Another tab starts a game of its own.
+  const other = { ...(await storage.load())!, attemptId: 'attempt-2' }
+  await storage.begin(other, [])
+  const input = await buildGreWrapper({
+    type: 15,
+    gameStateId: 2,
+    performActionResp: { actions: [{ actionType: 5 }] },
+  })
+  saver.framesSent(input)
+  saver.framesSent(input)
+  await saver.settled()
+
+  expect(await storage.load()).toMatchObject({ attemptId: 'attempt-2', inputs: [] })
+  expect(resume).not.toHaveBeenCalled()
 })

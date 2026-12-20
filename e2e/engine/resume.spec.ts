@@ -178,3 +178,22 @@ test('a match saved by another engine release ends on the start screen', async (
   expect(fresh.diagnostics.errorCount).toBe(0)
   await expect(page.getByRole('dialog', { name: 'Game in progress' })).toBeHidden()
 })
+
+test('a resumed match keeps its phase rail stops', async ({ page }) => {
+  test.setTimeout(900_000)
+  const before = await playTo(page, CASES[0]!)
+  // The phone layout keeps a second, hidden rail; the visible one is the turn phases navigation.
+  const rail = page
+    .getByRole('navigation', { name: 'Turn phases' })
+    .getByTitle('Set stops in Beginning', { exact: true })
+  const ownUpkeep = page.getByRole('button', { name: 'Your Upkeep stop', exact: true })
+  await rail.click()
+  await expect(ownUpkeep).toHaveAttribute('aria-pressed', 'false')
+  await ownUpkeep.click()
+  await expect(ownUpkeep).toHaveAttribute('aria-pressed', 'true')
+  await rail.click()
+  await page.reload()
+  await expectSameMatch(page, before)
+  await rail.click()
+  await expect(ownUpkeep).toHaveAttribute('aria-pressed', 'true')
+})

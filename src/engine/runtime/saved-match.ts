@@ -1,5 +1,9 @@
 import type { GREToClientMessage } from '@engine/generated/gre'
-import { greInput, type ReplayPlan } from '@engine/worker/browser-match-recovery'
+import {
+  replayInputs,
+  replaySlice,
+  type ReplayPlan,
+} from '@engine/worker/browser-match-recovery'
 import type { GreStartConfig } from './start'
 
 /**
@@ -37,10 +41,19 @@ export type SavedMatch = SavedMatchMeta & {
   inputs: Uint8Array[]
 }
 
+/** Another page replaced or removed the match this page was saving: it stops saving. */
+export class SavedMatchReplaced extends Error {
+  constructor() {
+    super('Another page replaced the saved match.')
+    this.name = 'SavedMatchReplaced'
+  }
+}
+
 export interface SavedMatchStorage {
   load(): Promise<SavedMatch | null>
   /** Replaces whatever was saved with a new match and its inputs so far. */
   begin(meta: SavedMatchMeta, inputs: Uint8Array[]): Promise<void>
+  /** Throws `SavedMatchReplaced` when the saved match is no longer `attemptId`'s; so does `update`. */
   append(attemptId: string, index: number, bytes: Uint8Array): Promise<void>
   update(meta: SavedMatchMeta): Promise<void>
   /** Removes the saved match, or only the one `attemptId` names. */
@@ -50,24 +63,16 @@ export interface SavedMatchStorage {
 /**
  * The replay that resumes a saved match: the player's inputs before their last answer, the
  * board that answer was given on to check, and the answer and later inputs sent once it checks
- * out. Handshake messages are left out; the replay sends its own.
+ * out. The replay makes its own handshakes, at the first and wherever the client resynced.
  */
 export async function savedPlan(saved: SavedMatch): Promise<ReplayPlan> {
   const checkpoint = saved.checkpoint
   const split = checkpoint ? Math.min(checkpoint.inputCount, saved.inputs.length) : 0
-  const gameInputs = async (inputs: Uint8Array[]) => {
-    const kept: Uint8Array[] = []
-    for (const bytes of inputs) {
-      if (await greInput(bytes)) {
-        kept.push(bytes)
-      }
-    }
-    return kept
-  }
+  const inputs = await replayInputs(saved.inputs)
   return {
     engineBuild: saved.config.engineBuild,
     viewerSeatId: 1,
-    prefix: await gameInputs(saved.inputs.slice(0, split)),
+    prefix: replaySlice(inputs, 0, split),
     target: checkpoint
       ? {
           request: checkpoint.request,
@@ -75,7 +80,7 @@ export async function savedPlan(saved: SavedMatch): Promise<ReplayPlan> {
           fingerprint: checkpoint.fingerprint,
         }
       : null,
-    tail: await gameInputs(saved.inputs.slice(split)),
+    tail: replaySlice(inputs, split),
   }
 }
 
@@ -150,11 +155,25 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
   }
 
   append(attemptId: string, index: number, bytes: Uint8Array): Promise<void> {
-    return this.write((_meta, inputs) => inputs.put(bytes, [attemptId, index]))
+    return this.writeOwn(attemptId, (_meta, inputs) => inputs.put(bytes, [attemptId, index]))
   }
 
   update(meta: SavedMatchMeta): Promise<void> {
-    return this.write((metaStore) => metaStore.put(meta, CURRENT))
+    return this.writeOwn(meta.attemptId, (metaStore) => metaStore.put(meta, CURRENT))
+  }
+
+  /** Writes in the transaction that checks the saved match is still `attemptId`'s. */
+  private async writeOwn(
+    attemptId: string,
+    run: (meta: IDBObjectStore, inputs: IDBObjectStore) => void,
+  ): Promise<void> {
+    const tx = (await this.open()).transaction([META, INPUTS], 'readwrite')
+    const current = (await request(tx.objectStore(META).get(CURRENT))) as SavedMatchMeta | undefined
+    if (current?.attemptId !== attemptId) {
+      throw new SavedMatchReplaced()
+    }
+    run(tx.objectStore(META), tx.objectStore(INPUTS))
+    await done(tx)
   }
 
   async remove(attemptId?: string): Promise<void> {
@@ -169,43 +188,37 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
   }
 }
 
-/** For tests and browsers without IndexedDB. */
+/** In-memory storage for tests. */
 export class MemorySavedMatches implements SavedMatchStorage {
   saved: SavedMatch | null = null
-  fail: Error | null = null
 
-  private check(): void {
-    if (this.fail) {
-      throw this.fail
+  private own(attemptId: string): SavedMatch {
+    if (this.saved?.attemptId !== attemptId) {
+      throw new SavedMatchReplaced()
     }
+    return this.saved
   }
 
   async load(): Promise<SavedMatch | null> {
-    this.check()
     return this.saved && { ...this.saved, inputs: [...this.saved.inputs] }
   }
 
   async begin(meta: SavedMatchMeta, inputs: Uint8Array[]): Promise<void> {
-    this.check()
     this.saved = { ...meta, inputs: [...inputs] }
   }
 
   async append(attemptId: string, index: number, bytes: Uint8Array): Promise<void> {
-    this.check()
-    if (this.saved?.attemptId === attemptId && index === this.saved.inputs.length) {
-      this.saved.inputs.push(bytes)
+    const saved = this.own(attemptId)
+    if (index === saved.inputs.length) {
+      saved.inputs.push(bytes)
     }
   }
 
   async update(meta: SavedMatchMeta): Promise<void> {
-    this.check()
-    if (this.saved?.attemptId === meta.attemptId) {
-      this.saved = { ...meta, inputs: this.saved.inputs }
-    }
+    this.saved = { ...meta, inputs: this.own(meta.attemptId).inputs }
   }
 
   async remove(attemptId?: string): Promise<void> {
-    this.check()
     if (!attemptId || this.saved?.attemptId === attemptId) {
       this.saved = null
     }

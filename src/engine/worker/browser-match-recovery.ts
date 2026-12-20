@@ -27,56 +27,74 @@ export class BrowserRecoveryError extends Error {
   }
 }
 
-interface JournalInput {
-  seq: number
-  bytes: Uint8Array
-  gre: ClientToGREMessage
-}
+/**
+ * Where the match's client handshook again (a resume, or a Recover, made the engine send the whole
+ * board again, renumbered): a replay handshakes there too, so later ids line up.
+ */
+export const RESYNC = 'resync'
+export type ReplayInput = Uint8Array | typeof RESYNC
+
+type SentInput = { input: ReplayInput; gre: ClientToGREMessage | null }
 
 /** The player's GRE message in sent bytes; null for the handshake and other match messages. */
 export async function greInput(bytes: Uint8Array): Promise<ClientToGREMessage | null> {
+  const input = await sentInput(bytes)
+  return input === RESYNC ? null : input
+}
+
+/** A GRE message, the start of a handshake, or null for the rest of a handshake. */
+async function sentInput(bytes: Uint8Array): Promise<ClientToGREMessage | typeof RESYNC | null> {
   const outer = await decodeMessage('ClientToMatchServiceMessage', bytes)
-  if (
-    outer['clientToMatchServiceMessageType'] !== ClientToMatchServiceMessageType.ClientToGremessage
-  ) {
+  const type = outer['clientToMatchServiceMessageType']
+  if (type === ClientToMatchServiceMessageType.AuthenticateRequest) {
+    return RESYNC
+  }
+  if (type !== ClientToMatchServiceMessageType.ClientToGremessage) {
     return null
   }
   return decodeMessage('ClientToGREMessage', outer['payload'] as Uint8Array)
 }
 
-/** Every message the client sent, in order, as the journal keeps them. */
-export function journalPayloads(journal: TranscriptBundle): Uint8Array[] {
-  return (journal.events ?? []).flatMap((event) =>
-    event.direction === 'inbound' &&
-    isRecord(event.message) &&
-    typeof event.message['payload'] === 'string'
-      ? [Uint8Array.from(atob(event.message['payload']), (c) => c.charCodeAt(0))]
-      : [],
-  )
-}
-
-/** The player's GRE messages in the journal, in order. */
-async function journalInputs(journal: TranscriptBundle): Promise<JournalInput[]> {
-  const inputs: JournalInput[] = []
-  for (const event of journal.events ?? []) {
-    if (
-      event.direction !== 'inbound' ||
-      !isRecord(event.message) ||
-      typeof event.message['payload'] !== 'string'
-    ) {
-      continue
-    }
-    const bytes = Uint8Array.from(atob(event.message['payload']), (c) => c.charCodeAt(0))
-    const gre = await greInput(bytes)
-    if (gre) {
-      inputs.push({ seq: event.seq, bytes, gre })
+/**
+ * What a replay sends for each message the client sent, in order: its GRE messages, a resync for
+ * each handshake after the first (the replay makes its own first), null for the rest.
+ */
+export async function replayInputs(sent: Uint8Array[]): Promise<(SentInput | null)[]> {
+  const inputs: (SentInput | null)[] = []
+  let handshakes = 0
+  for (const bytes of sent) {
+    const input = await sentInput(bytes)
+    if (input === RESYNC) {
+      inputs.push(handshakes++ > 0 ? { input, gre: null } : null)
+    } else {
+      inputs.push(input ? { input: bytes, gre: input } : null)
     }
   }
   return inputs
 }
 
-const lastDecision = (inputs: JournalInput[]) =>
-  [...inputs].reverse().find((input) => (input.gre.respId ?? 0) > 0)
+/** The replay inputs of `inputs[from, to)`. */
+export const replaySlice = (inputs: (SentInput | null)[], from: number, to?: number) =>
+  inputs.slice(from, to).flatMap((sent) => (sent ? [sent.input] : []))
+
+const sentEvents = (journal: TranscriptBundle) =>
+  (journal.events ?? []).flatMap((event) =>
+    event.direction === 'inbound' &&
+    isRecord(event.message) &&
+    typeof event.message['payload'] === 'string'
+      ? [
+          {
+            seq: event.seq,
+            bytes: Uint8Array.from(atob(event.message['payload']), (c) => c.charCodeAt(0)),
+          },
+        ]
+      : [],
+  )
+
+/** Every message the client sent, in order, as the journal keeps them. */
+export function journalPayloads(journal: TranscriptBundle): Uint8Array[] {
+  return sentEvents(journal).map((event) => event.bytes)
+}
 
 /**
  * What a replay rebuilds and checks: the inputs replayed first, the request the player then
@@ -86,9 +104,9 @@ const lastDecision = (inputs: JournalInput[]) =>
 export type ReplayPlan = {
   engineBuild: string | undefined
   viewerSeatId: number
-  prefix: Uint8Array[]
+  prefix: ReplayInput[]
   target: { request: GREToClientMessage; stateId: number; fingerprint: string } | null
-  tail: Uint8Array[]
+  tail: ReplayInput[]
 }
 
 /** Recover game rebuilds through the request the player last answered: that answer is undone. */
@@ -96,9 +114,14 @@ export async function journalPlan(journal: TranscriptBundle): Promise<ReplayPlan
   if (journal.status?.truncated) {
     throw new BrowserRecoveryError('The saved match is incomplete.', 'journal-truncated')
   }
-  const inputs = await journalInputs(journal)
-  const last = lastDecision(inputs)
-  const lastSeq = last?.seq ?? -Infinity
+  const events = sentEvents(journal)
+  const inputs = await replayInputs(events.map((event) => event.bytes))
+  let lastIndex = inputs.length - 1
+  while (lastIndex >= 0 && !((inputs[lastIndex]?.gre?.respId ?? 0) > 0)) {
+    lastIndex--
+  }
+  const last = lastIndex < 0 ? null : inputs[lastIndex]!.gre!
+  const lastSeq = lastIndex < 0 ? -Infinity : events[lastIndex]!.seq
   const expected = (journal.events ?? [])
     .filter((event) => event.direction === 'outbound' && event.seq < lastSeq)
     .flatMap((event) => journal.batches[event.batchIndex]?.messages ?? [])
@@ -106,7 +129,7 @@ export async function journalPlan(journal: TranscriptBundle): Promise<ReplayPlan
   // msgId alone identifies the request. Journals from older clients can carry a response state
   // id taken from an update that followed the request.
   const request = last
-    ? [...expected].reverse().find((message) => message.msgId === last.gre.respId)
+    ? [...expected].reverse().find((message) => message.msgId === last.respId)
     : null
   if (last && !request) {
     throw new BrowserRecoveryError(
@@ -117,7 +140,7 @@ export async function journalPlan(journal: TranscriptBundle): Promise<ReplayPlan
   return {
     engineBuild: journal.context?.engineBuild,
     viewerSeatId: journal.viewerSeatId,
-    prefix: inputs.filter((input) => input.seq < lastSeq).map((input) => input.bytes),
+    prefix: replaySlice(inputs, 0, Math.max(lastIndex, 0)),
     target: request
       ? {
           request,
@@ -195,11 +218,13 @@ export async function replayBrowserMatch(
     assertHealthy()
   }
   const bootstrap = await buildBootstrapMessages(match.matchId, plan.viewerSeatId)
-  const total = bootstrap.length + plan.prefix.length + plan.tail.length
+  const total = 1 + plan.prefix.length + plan.tail.length
   let done = 0
-  const replay = async (inputs: Uint8Array[]) => {
-    for (const bytes of inputs) {
-      await send(bytes)
+  const replay = async (inputs: ReplayInput[]) => {
+    for (const input of inputs) {
+      for (const bytes of input === RESYNC ? bootstrap : [input]) {
+        await send(bytes)
+      }
       onProgress(++done, total)
     }
     await match.source.flush()
@@ -212,7 +237,7 @@ export async function replayBrowserMatch(
   // ponytail: the final decision verifies continuity; hidden state needs an engine checksum.
   const differs = (reason: BrowserRecoveryReason) =>
     new BrowserRecoveryError('The recovered decision differs from the saved match.', reason)
-  await replay([...bootstrap, ...plan.prefix])
+  await replay([RESYNC, ...plan.prefix])
   // The replayed match must stand where the saved one did when the player answered: the same
   // request, state id and board. The answer and later inputs follow before any resync, so they
   // answer the requests they were given.

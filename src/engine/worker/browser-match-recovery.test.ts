@@ -14,6 +14,7 @@ import {
   BrowserRecoveryError,
   journalPlan,
   replayBrowserMatch,
+  RESYNC,
   type ReplayPlan,
 } from './browser-match-recovery'
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
@@ -398,6 +399,74 @@ it('reports the engine failure when the replayed match errors', async () => {
     (error: unknown) => error,
   )
   expect(error).toBe(engineFailure)
+})
+
+it('names a replayed match that errors without an engine failure', async () => {
+  const f = await fixture()
+  const send = f.engine.sendAndWait.bind(f.engine)
+  Object.assign(f.engine, {
+    failureCause: () => null,
+    sendAndWait: async (...args: Parameters<BrowserEngine['sendAndWait']>) => {
+      await send(...args)
+      f.match.source.receiveError()
+    },
+  })
+  await expectFailure(
+    replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
+    'failed',
+    'replayed-match-failed',
+  )
+})
+
+it('handshakes again where the saved match resynced, so later ids line up', async () => {
+  const f = await fixture()
+  // A resumed match: its journal holds the replay's handshake and the resync's.
+  const resumed = new BrowserReplayCollector({ ...config, matchId: 'old-match' })
+  const bootstrap = await buildBootstrapMessages('old-match', 1)
+  bootstrap.forEach((bytes) => resumed.outgoing(bytes))
+  resumed.incoming((await frame([request(3, 7)])).messages)
+  const answer = await buildGreWrapper({
+    type: 15,
+    gameStateId: 3,
+    respId: 7,
+    performActionResp: { actions: [{ actionType: 5 }] },
+  })
+  resumed.outgoing(answer)
+  bootstrap.forEach((bytes) => resumed.outgoing(bytes))
+  resumed.incoming((await frame([request(9, 11)])).messages)
+  resumed.outgoing(f.final)
+  const plan = await journalPlan(resumed.snapshot('failure'))
+  expect(plan.prefix).toEqual([answer, RESYNC])
+
+  const sent: Uint8Array[] = []
+  const source = new BrowserMatchSource({ send() {} }, 'new-match')
+  const resync = (state: number) =>
+    frame([
+      { type: 7, msgId: state, connectResp: {} },
+      { type: 1, gameStateId: state, gameStateMessage: { type: 1, gameStateId: state } },
+    ])
+  const engine = {
+    releaseId: 'same-engine',
+    failureCause: () => null,
+    sendAndWait: async (_source: unknown, bytes: Uint8Array) => {
+      sent.push(bytes)
+      if (sent.length === 5 || sent.length === 7) {
+        source.receiveFrame((await resync(sent.length === 5 ? 5 : 6)).payload)
+      }
+    },
+  } as unknown as BrowserEngine
+  const recovered = await replayBrowserMatch(
+    engine,
+    { source, matchId: 'new-match' },
+    config,
+    { ...plan, target: null },
+    AbortSignal.timeout(1000),
+  )
+  // The start's handshake, the answer, the saved resync, and the replay's own resync.
+  expect(sent).toHaveLength(7)
+  // The saved resync's board is history: the replay resynced where the saved match did.
+  expect(recovered.history.map((message) => message.gameStateId)).toEqual([undefined, 5])
+  expect(recovered.batches.flatMap((batch) => batch.messages).at(-1)?.gameStateId).toBe(6)
 })
 
 it('aborts before advancing saved input', async () => {

@@ -3,8 +3,9 @@ import { applyGsm, EMPTY_GAME_STATE, type GameState } from '@engine/state/gre-ac
 import type { BrowserReplayCollector } from '@engine/replay/browser-replay-collector'
 import { trackGameResume } from '@shared/observability/analytics'
 import { fingerprintState, greInput, journalPayloads } from '@engine/worker/browser-match-recovery'
+import { browserContext } from './browser-context'
 import type { GreStoreObserver } from './gre-store-events'
-import type { SavedMatchMeta, SavedMatchStorage } from './saved-match'
+import { SavedMatchReplaced, type SavedMatchMeta, type SavedMatchStorage } from './saved-match'
 import type { GreStartConfig } from './start'
 
 /** Requests kept by message id for the next answer's checkpoint; answers name a recent one. */
@@ -14,7 +15,7 @@ const KEPT_REQUESTS = 64
  * Saves the browser match as it is played: every input as it is sent, and with each answer the
  * request it answered and the board it was given on. Nothing waits for `pagehide`, which a phone
  * often never sends. A write that fails stops saving the match and drops what was saved, so a
- * resume never starts from a journal with a gap.
+ * resume never starts from a journal with a gap. A save another page replaced stops saving too.
  */
 export class GreMatchSaver implements Required<
   Pick<GreStoreObserver, 'sourceAttached' | 'framesFolded' | 'framesSent' | 'sessionFinished'>
@@ -151,20 +152,18 @@ export class GreMatchSaver implements Required<
           return
         }
         this.meta = null
-        trackGameResume(
-          'save-failed',
-          {
-            execution: 'browser',
-            attemptId: meta.attemptId,
-            matchId: meta.config.matchId,
-            gameType: meta.config.gameType ?? 'constructed',
-          },
-          {
+        if (error instanceof SavedMatchReplaced) {
+          // Another page started or let go of a match: the save is theirs now.
+          return
+        }
+        const context = browserContext(meta.config)
+        if (context) {
+          trackGameResume('save-failed', context, {
             reason: 'save-failed',
             error: error instanceof Error ? error.name : 'unknown',
             inputs: this.inputCount,
-          },
-        )
+          })
+        }
         await this.storage!.remove(meta.attemptId).catch(() => {})
       }
     })

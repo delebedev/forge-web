@@ -1,0 +1,25 @@
+import { authStore } from '@shared/auth/auth'
+import type { BrowserAnalyticsContext } from '@shared/observability/analytics'
+import type { GreStartConfig } from './start'
+
+/** The analytics context of a browser match's events; null for a match that is not one. */
+export function browserContext(
+  config: GreStartConfig | null,
+  engineBuild?: string,
+): BrowserAnalyticsContext | null {
+  if (config?.execution !== 'browser' || !config.attemptId || !config.matchId || !config.gameType) {
+    return null
+  }
+  return {
+    execution: 'browser',
+    attemptId: config.attemptId,
+    matchId: config.matchId,
+    gameType: config.gameType,
+    accountId: authStore.player?.id,
+    deckId: config.deckId,
+    frontendBuild: config.frontendBuild,
+    engineBuild: engineBuild || config.engineBuild,
+    seed: config.seed,
+    ...(config.autoRetry ? { autoRetry: true } : {}),
+  }
+}

@@ -91,6 +91,16 @@ it('does not report a match another open tab is still playing', async () => {
   expect(tab.markers.read()).toHaveLength(1)
 })
 
+it('knows a match another open tab is still playing', async () => {
+  const origin = fakeOrigin()
+  const tab = playing(origin)
+  const other = new LiveMatchMarkers(origin.page().marker)
+  expect(await other.runningElsewhere('attempt-1')).toBe(true)
+  tab.close(false)
+  expect(await other.runningElsewhere('attempt-1')).toBe(false)
+  expect(await tab.markers.runningElsewhere('attempt-1')).toBe(false)
+})
+
 it('reports a match whose page died without pagehide once no open tab claims it', async () => {
   const origin = fakeOrigin()
   // A discarded tab, a crash or a killed mobile tab fires no pagehide.

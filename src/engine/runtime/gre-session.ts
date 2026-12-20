@@ -31,6 +31,7 @@ import type { BrowserEngineEvent } from '../worker/browser-match-source'
 import { BrowserProgressWatchdog } from '../worker/browser-progress-watchdog'
 import { greStore, type GreStore } from './gre-store'
 import { liveMatchMarkers, type LiveMatchMarkers } from './browser-match-marker'
+import { browserContext } from './browser-context'
 import { attemptVisibility } from './page-visibility'
 import { reactNavigate } from '@shared/router'
 import {
@@ -45,7 +46,6 @@ import {
 } from '@shared/observability/analytics'
 import { reportBrowserFailure } from '@shared/observability/reporting'
 import { browserFailureDetails } from '@shared/observability/browser-failure-details'
-import { authStore } from '@shared/auth/auth'
 import { liveRelease } from '@shared/release/live-release'
 import type { GreGameType, GreStartConfig } from './start'
 
@@ -566,7 +566,10 @@ export class GreSessionStore {
       recovery.compileFrom = now
     }
     if (event.event === 'error') {
-      void this.failBrowser(event.data)
+      // A rebuild reports its engine's failure itself: as a failed recovery, or a resume that ends.
+      if (!this.browserRecoveryController) {
+        void this.failBrowser(event.data)
+      }
       return
     }
     if (event.event === 'ai-timeout') {
@@ -796,6 +799,18 @@ export class GreSessionStore {
     await this.saved?.remove(saved.attemptId).catch(() => {})
   }
 
+  /** The player sees the offer of `saved`. */
+  offerShown(saved: SavedMatch): void {
+    const context = this.browserContext(saved.config)
+    if (context) {
+      trackGameResume('offered', context, {
+        via: 'offer',
+        turn: saved.turn,
+        ageMs: Date.now() - saved.savedAt,
+      })
+    }
+  }
+
   /** The saved match this browser can resume, when the page is not already playing it. */
   async resumableMatch(): Promise<SavedMatch | null> {
     const saved = await this.saved?.load().catch(() => null)
@@ -806,7 +821,8 @@ export class GreSessionStore {
       await this.saved?.remove(saved.attemptId).catch(() => {})
       return null
     }
-    return saved
+    // A match another tab is still playing is not offered here.
+    return (await this.markers.runningElsewhere(saved.attemptId)) ? null : saved
   }
 
   /** A reloaded match page resumes its saved match, or ends on the start screen. */
@@ -897,6 +913,8 @@ export class GreSessionStore {
     try {
       const engine = this.recoveryEngine ?? this.browserEngineFactory(this.onBrowserEvent)
       this.recoveryEngine = null
+      // The failed engine, or one a deck check left on the page, would sit idle beside it.
+      this.browserEngine?.dispose()
       this.browserEngine = engine
       controller.signal.addEventListener('abort', () => engine.dispose(), { once: true })
       const match = await engine.createMatch(...browserLaunch(config))
@@ -1054,6 +1072,9 @@ export class GreSessionStore {
       this.store.clearSession()
       this.config = config
       this.browserRecovery = null
+      // Start again plays on a fresh engine; the one warmed for Recover would sit idle beside it.
+      this.recoveryEngine?.dispose()
+      this.recoveryEngine = null
       this.browserRecoveryAttempted = false
       this.browserRecovered = false
       this.browserPhase = 'idle'
@@ -1364,26 +1385,7 @@ export class GreSessionStore {
   }
 
   private browserContext(config = this.config): BrowserAnalyticsContext | null {
-    if (
-      config?.execution !== 'browser' ||
-      !config.attemptId ||
-      !config.matchId ||
-      !config.gameType
-    ) {
-      return null
-    }
-    return {
-      execution: 'browser',
-      attemptId: config.attemptId,
-      matchId: config.matchId,
-      gameType: config.gameType,
-      accountId: authStore.player?.id,
-      deckId: config.deckId,
-      frontendBuild: config.frontendBuild,
-      engineBuild: this.browserEngineBuild || config.engineBuild,
-      seed: config.seed,
-      ...(config.autoRetry ? { autoRetry: true } : {}),
-    }
+    return browserContext(config, this.browserEngineBuild)
   }
 
   /**

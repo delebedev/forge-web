@@ -22,6 +22,7 @@ import { BrowserChallenge } from '@features/challenges/BrowserChallenge'
 import { AppShell } from '@shell/AppShell'
 import { ReloadNotice } from '@shell/ReloadNotice'
 import { ResumeOffer } from '@shell/ResumeOffer'
+import noticeStyles from '@shell/ReloadNotice.module.css'
 import { lazy, Suspense } from 'react'
 import { GameSetupRoute } from '@features/game-setup/GameSetupRoute'
 import { LimitedRoute } from '@features/limited/LimitedRoute'
@@ -46,9 +47,11 @@ export function ShellRoot() {
   return (
     <>
       <ShellRoute />
-      {!friends && <ReloadNotice />}
-      {!friends && router.route !== 'match' && router.route !== 'browser-challenge' && (
-        <ResumeOffer />
+      {!friends && (
+        <div className={noticeStyles.notices}>
+          <ReloadNotice />
+          {router.route !== 'match' && router.route !== 'browser-challenge' && <ResumeOffer />}
+        </div>
       )}
     </>
   )

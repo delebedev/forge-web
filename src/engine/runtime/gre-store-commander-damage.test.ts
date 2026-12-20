@@ -86,17 +86,26 @@ async function recover(withHistory: boolean, turnNumber = 5) {
     ...(withHistory ? { history } : {}),
   })
   // The board draws `snapshot()`, the step the display cursor is on.
-  return store.snapshot().viewer?.markers?.find((marker) => marker.kind === 'commanderDamage')
+  return store.snapshot()
 }
 
+const commanderDamage = (snapshot: Awaited<ReturnType<typeof recover>>) =>
+  snapshot.viewer?.markers?.find((marker) => marker.kind === 'commanderDamage')
+
 test('a recovered match rebuilds commander damage from the saved stream', async () => {
-  expect(await recover(true)).toMatchObject({ value: 6, threshold: 21 })
+  expect(commanderDamage(await recover(true))).toMatchObject({ value: 6, threshold: 21 })
 })
 
 test('a recovered match without the saved stream shows commander damage as unknown, never 0', async () => {
-  expect(await recover(false)).toMatchObject({ value: null, unknown: true })
+  expect(commanderDamage(await recover(false))).toMatchObject({ value: null, unknown: true })
 })
 
 test('a match recovered on its first turn without the saved stream shows it as unknown too', async () => {
-  expect(await recover(false, 1)).toMatchObject({ value: null, unknown: true })
+  expect(commanderDamage(await recover(false, 1))).toMatchObject({ value: null, unknown: true })
+})
+
+test('a recovered match rebuilds its game log from the saved stream', async () => {
+  // The turn 4 hit is in the log only when the replay hands its history over.
+  expect((await recover(true)).gameLog!.map((entry) => entry.turn)).toContain(4)
+  expect((await recover(false)).gameLog!.map((entry) => entry.turn)).not.toContain(4)
 })

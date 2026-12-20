@@ -186,6 +186,21 @@ export class LiveMatchMarkers {
     }
   }
 
+  /** Whether another open page still runs the match: it answers the ping within its window. */
+  async runningElsewhere(attemptId: string): Promise<boolean> {
+    const channel = this.page.channel
+    if (!channel || this.live.has(attemptId)) {
+      return false
+    }
+    let alive = false
+    channel.listen((message) => {
+      alive ||= message.type === 'alive' && message.attemptIds.includes(attemptId)
+    })
+    channel.post({ type: 'ping', attemptIds: [attemptId] })
+    await this.page.wait(PING_MS)
+    return alive
+  }
+
   /**
    * Reports each marker whose page is gone as `browser-lifecycle` stage `lost`, then removes it.
    * A marker its page did not mark gone (a discard, a crash, a killed mobile tab, or a match still
