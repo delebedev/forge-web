@@ -81,7 +81,10 @@ function browserLogId(browserId: string): string {
   return createHash('sha256').update(browserId).digest('hex').slice(0, 12)
 }
 
-/** A game frame means a game started; a finished game's resent frames leave it finished. */
+/**
+ * A game frame means a game started; a frame after a `vote` or `finished` reading belongs to the
+ * game that ended, so the table stays finished.
+ */
 function observe(room: Room, bytes: Uint8Array) {
   const { round, stage } = friendPacketStage(bytes)
   if (round !== undefined) {

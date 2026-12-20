@@ -588,9 +588,9 @@ test('every ended table says where it was and how many games started, whoever en
   expect(
     await endAfter([control('start', ',"round":1,"format":"commander","matchId":"m"')]),
   ).toMatchObject({ stage: 'playing', games: 0 })
-  // A guest rejoining a finished table is told so, then sent the finished game's frames again.
-  const finished = ',"round":1,"format":"commander","hostVote":null,"hostResult":"win"'
-  expect(await endAfter([frame(1), control('finished', finished), frame(1)])).toMatchObject({
+  // A late frame from the game that ended leaves the table finished.
+  const vote = ',"choice":"rematch","round":1'
+  expect(await endAfter([frame(1), control('vote', vote), frame(1)])).toMatchObject({
     stage: 'finished',
     games: 1,
     stageFrom: 'relay',
