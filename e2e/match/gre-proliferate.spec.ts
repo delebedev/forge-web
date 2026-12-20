@@ -18,8 +18,11 @@ test('browser proliferate changes chosen card and player counters and continues'
   const creature = page.locator(
     '[data-zone="battlefield"][data-owner="self"] [data-card="Bloated Contaminator"]',
   )
-  const yours = page.getByRole('group', { name: 'Your counters', exact: true })
-  const theirs = page.getByRole('group', { name: "Opponent's counters", exact: true })
+  const yours = page.getByRole('group', { name: 'Your counters and designations', exact: true })
+  const theirs = page.getByRole('group', {
+    name: "Opponent's counters and designations",
+    exact: true,
+  })
   await expect(creature.locator('[data-pt]')).toHaveAttribute('data-pt', '5/5')
   await expect(yours).toContainText('Poison 1')
   await expect(theirs).toContainText('Poison 1')

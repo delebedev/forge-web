@@ -66,29 +66,6 @@ test('diff replaces counter totals, ignores deltas, and retires deleted relation
   expect(deleted.battlefield[0]?.counters).toEqual([])
 })
 
-test('player counters use current persistent totals and retire with zero, deletion or full replacement', () => {
-  const poison = { ...counter(20, 3, 5), affectedIds: [1] }
-  const energy = { ...counter(21, 35, 2), affectedIds: [2] }
-  const state = applyGsm(initial(), { persistentAnnotations: [poison, energy] })
-  expect(project(state).viewer.counters).toEqual([{ type: 3, name: 'Poison', count: 5 }])
-  expect(project(state).opponent?.counters).toEqual([{ type: 35, name: 'Energy', count: 2 }])
-  expect(project({ ...state, viewerSeatId: 2 }).viewer.counters).toEqual([
-    { type: 35, name: 'Energy', count: 2 },
-  ])
-  const updated = applyGsm(state, {
-    annotations: [{ ...poison, id: 22, type: [16] }],
-    persistentAnnotations: [{ ...poison, details: counter(20, 3, 6).details }],
-  })
-  expect(project(updated).viewer.counters?.[0]?.count).toBe(6)
-  const removed = applyGsm(updated, {
-    persistentAnnotations: [{ ...poison, details: counter(20, 3, 0).details }],
-    diffDeletedPersistentAnnotationIds: [21],
-  })
-  expect(project(removed).viewer.counters).toEqual([])
-  expect(project(removed).opponent?.counters).toEqual([])
-  expect(project(applyGsm(state, { type: GameStateType.Full })).viewer.counters).toEqual([])
-})
-
 test('projects active packed keyword grants and retires them without duplicating printed keywords', () => {
   const state = applyGsm(initial(), {
     gameObjects: [

@@ -48,7 +48,7 @@ descriptor that differs from the pinned Leyline proto. The same command writes
 `generated/gre.ts`: enum constants (`ZoneType.Hand`) and message types are
 generated, never hand-written, so a renamed pin value fails `tsc`. New code uses
 them; a few hand-written enum numbers remain in `presentation-policy.ts`,
-`target-spec.ts`, `game-log.ts`, `seat-designations.ts` and the prompt families
+`target-spec.ts`, `game-log.ts`, `seat-state.ts` and the prompt families
 pending migration, and gain no new ones. REST/DTO types are `z.infer` types of the
 Zod schemas in `server/contract/wire-schemas.ts` (`@contract/wire-schemas`), the single product HTTP contract.
 [HTTP contract authoring](http-contract.md) owns field presence, numbers and the

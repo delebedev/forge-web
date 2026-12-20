@@ -84,7 +84,7 @@ to the pull request.
 ## Screenshot loop
 
 `bun run shots` screenshots stories from a running Storybook at named viewports
-(`desktop`, `laptop`, `phone`, `landscape`, `tablet`) and is the quickest way to
+(`desktop`, `laptop`, `phone`, `landscape`, `tablet`, or a desktop size such as `1280x800`) and is the quickest way to
 judge a visual change, including at sizes CI does not render. Capture a baseline
 before the change, then compare:
 

@@ -36,6 +36,11 @@ declare const styles: {
   readonly "lifeReading": string
   readonly "lifeTarget": string
   readonly "lifeTotal": string
+  readonly "longLabel": string
+  readonly "markerIcon": string
+  readonly "markerLabel": string
+  readonly "markerPopup": string
+  readonly "markerPositioner": string
   readonly "matchContext": string
   readonly "matchState": string
   readonly "motionBack": string
@@ -56,14 +61,16 @@ declare const styles: {
   readonly "phaseDivider": string
   readonly "phaseOrb": string
   readonly "playerBox": string
-  readonly "playerCounters": string
   readonly "playerIdentity": string
   readonly "playerStatus": string
   readonly "priorityStatus": string
   readonly "reportBug": string
   readonly "resourceNote": string
   readonly "ringMark": string
+  readonly "seatMarker": string
+  readonly "seatMarkers": string
   readonly "selfBox": string
+  readonly "shortLabel": string
   readonly "statusCluster": string
   readonly "supportCompact": string
   readonly "supportLinks": string

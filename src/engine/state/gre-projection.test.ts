@@ -887,3 +887,33 @@ test('marked damage follows the object and clears when the core clears it', () =
     undefined,
   )
 })
+
+test("a player's speed and companion reach their plate", () => {
+  const state = applyGsm(EMPTY_GAME_STATE, {
+    type: GameStateType.Full,
+    gameStateId: 1,
+    players: [{ systemSeatNumber: 1 }, { systemSeatNumber: 2 }],
+    persistentAnnotations: [
+      {
+        id: 1,
+        type: [AnnotationType.Designation],
+        affectorId: 1,
+        affectedIds: [1],
+        details: [
+          { key: 'DesignationType', valueInt32: [21] },
+          { key: 'value', valueInt32: [3] },
+        ],
+      },
+      {
+        id: 2,
+        type: [AnnotationType.Designation],
+        affectorId: 2,
+        affectedIds: [2],
+        details: [{ key: 'DesignationType', valueInt32: [7] }],
+      },
+    ],
+  })
+  const board = buildBoardProjection(state, new Map(), false)
+  expect(board.viewer.markers).toMatchObject([{ name: 'Speed', value: 3 }])
+  expect(board.opponent?.markers).toMatchObject([{ name: 'Companion' }])
+})

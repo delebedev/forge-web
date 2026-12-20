@@ -10,6 +10,7 @@
  *   annotations accumulate across frames, keyed by id.
  * - `outcome` uses `??=` semantics: the first result wins.
  */
+import { foldCommanderDamage, type CommanderDamage } from './commander-damage'
 import { outcomeFromResults, type GameOutcome } from './gre-outcome'
 import { isLiveTargetSpec } from './target-spec'
 import { annotationHasType } from './gre-records'
@@ -35,6 +36,12 @@ export type GameState = {
   annotations: AnnotationInfo[]
   /** Accumulated across frames; pruned by explicit row or layered-effect retirement. */
   persistentAnnotations: Map<number, AnnotationInfo>
+  /**
+   * Combat damage each commander has dealt each player, folded from every frame's `DamageDealt`
+   * rows. No frame restates it, so a Full frame keeps it and only a new game clears it. Null when
+   * the stream joined the game after its first turn: the damage dealt before is not known.
+   */
+  commanderDamage: readonly CommanderDamage[] | null
   actions: Action[]
   pendingActionsMsgId: number
   /** A response repeats its request's state id, even after later state updates. */
@@ -44,6 +51,13 @@ export type GameState = {
   startingHandSeen: boolean
   viewerSeatId: number
 }
+
+/**
+ * The commander damage of a state no frame has reached. Its first frame shows whether the stream
+ * began with the game (totals start at none) or joined it later (totals unknown). A recovery that
+ * seeds the totals replaces it, so its resync does not read as a late join.
+ */
+const NO_FRAME_YET: readonly CommanderDamage[] = Object.freeze([])
 
 export const EMPTY_GAME_STATE: GameState = {
   gameStateId: 0,
@@ -58,6 +72,7 @@ export const EMPTY_GAME_STATE: GameState = {
   },
   annotations: [],
   persistentAnnotations: new Map(),
+  commanderDamage: NO_FRAME_YET,
   actions: [],
   pendingActionsMsgId: 0,
   pendingActionsGameStateId: 0,
@@ -97,6 +112,13 @@ export function applyGsm(state: GameState, gsm: GameStateMessage): GameState {
   )
   const turn = mergeTurn(state.turn, gsm)
   const annotations = gsm.annotations ?? []
+  const joinedLate = state.commanderDamage === NO_FRAME_YET && (gsm.turnInfo?.turnNumber ?? 0) > 1
+  const commanderDamage = foldCommanderDamage(
+    joinedLate ? null : state.commanderDamage === NO_FRAME_YET ? [] : state.commanderDamage,
+    annotations,
+    [...state.persistentAnnotations.values(), ...persistentAnnotations.values()],
+    [state.tables, tables],
+  )
   const gameStateId = gsm.gameStateId || state.gameStateId
   const startingHandSeen =
     state.startingHandSeen || zoneCount(tables, ZoneType.Hand, state.viewerSeatId) >= 7
@@ -116,6 +138,7 @@ export function applyGsm(state: GameState, gsm: GameStateMessage): GameState {
     turn,
     annotations,
     persistentAnnotations,
+    commanderDamage,
     startingHandSeen,
     gameOver: state.gameOver || gameOverNow,
     outcome,

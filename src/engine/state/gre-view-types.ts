@@ -1,4 +1,4 @@
-import type { SeatDesignation } from './seat-designations'
+import type { SeatMarker } from './seat-state'
 import type {
   ActionType,
   CastingTimeOptionType,
@@ -325,8 +325,8 @@ export type PlayerView = {
   seatId: number
   teamId: number
   lifeTotal: number
-  counters?: CardCounter[]
-  designations?: SeatDesignation[]
+  /** Designations, counts, counters and commander damage on this player, in plate order. */
+  markers?: SeatMarker[]
   manaPool?: FloatingMana[]
   startingLifeTotal: number
   handCount: number

@@ -166,11 +166,14 @@ gre-runtime:
   seat-designations:
     status: wired
     notes: >
-      Each player plate shows its Ascend or Storied count against the threshold,
-      then the city's blessing or the enduring story as an inspectable tile that
-      stays for the rest of the game. Ascend is verified through the browser
-      engine; Storied is covered by authored states until the pinned engine
-      publishes it. Monarch, initiative and day/night are outside this slice.
+      One reader turns every player-level row into chips on that player's
+      plate: seat designations (City's blessing, Companion, Speed, the enduring
+      story), Ascend and Storied counts against their threshold, player counters
+      (poison, energy, experience) and commander damage, which the client sums
+      from combat damage dealt by each commander. Every chip explains itself on
+      hover or tap. After a recovery the client cannot total, commander damage
+      reads unknown. A new designation needs only a label and an icon. Monarch
+      and initiative wait for their protocol shape; day/night is outside this slice.
 
   combat-and-targeting:
     status: works

@@ -10,7 +10,13 @@ import { targetingInstruction } from '@engine/runtime/prompts/targeting'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { buildBoardProjection } from '@engine/state/gre-projection'
-import { CastingTimeOptionType, ManaColor, MulliganType } from '@engine/generated/gre'
+import { seatMarkers } from '@engine/state/seat-state'
+import {
+  AnnotationType,
+  CastingTimeOptionType,
+  ManaColor,
+  MulliganType,
+} from '@engine/generated/gre'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 import type { CardMeta, CastingOptionCandidate } from '@engine/state/gre-view-types'
 import {
@@ -171,8 +177,8 @@ export function midgameBoard(): BoardSnapshot {
       action('Play Forest', { card: forest }),
     ],
   })
-  snapshot.viewer = { ...snapshot.viewer, counters: [{ type: 35, name: 'Energy', count: 3 }] }
-  snapshot.opponent = { ...snapshot.opponent!, counters: [{ type: 3, name: 'Poison', count: 2 }] }
+  snapshot.viewer = { ...snapshot.viewer, markers: playerCounters(1, [[35, 3]]) }
+  snapshot.opponent = { ...snapshot.opponent!, markers: playerCounters(2, [[3, 2]]) }
   return snapshot
 }
 
@@ -232,11 +238,11 @@ export function crowdedBoard(variant: CrowdedVariant = 'hand and stack'): BoardS
   const base = midgameBoard()
   base.viewer = {
     ...base.viewer,
-    counters: [
-      { type: 3, name: 'Poison', count: 8 },
-      { type: 35, name: 'Energy', count: 1200 },
-      { type: 175, name: 'Experience', count: 2400 },
-    ],
+    markers: playerCounters(1, [
+      [3, 8],
+      [35, 1200],
+      [175, 2400],
+    ]),
   }
   const beast = base.battlefield.find((candidate) => candidate.name === 'Questing Beast')!
   const wall = base.opponentBattlefield.find((candidate) => candidate.name === 'Wall of Omens')!
@@ -1307,4 +1313,18 @@ export function paymentPreviewBoard(badged = false): BoardSnapshot {
     }),
     ...(badged ? { manaSourceHints: hinted.map((source) => source.instanceId) } : {}),
   }
+}
+
+/** Plate markers for counters on a player, read from `Counter` rows as the board reads them. */
+export function playerCounters(seat: number, counters: Array<[type: number, count: number]>) {
+  const rows = counters.map(([type, count], index) => ({
+    id: 9000 + index,
+    type: [AnnotationType.Counter],
+    affectedIds: [seat],
+    details: [
+      { key: 'count', valueInt32: [count] },
+      { key: 'counter_type', valueInt32: [type] },
+    ],
+  }))
+  return seatMarkers(rows, new Map()).get(seat) ?? []
 }

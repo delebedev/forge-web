@@ -59,8 +59,15 @@ if (stories.length === 0) {
 }
 const names = values.viewports.split(',')
 for (const name of names) {
+  // Any other desktop size is named by its dimensions, such as 1280x800.
+  const size = /^(\d+)x(\d+)$/.exec(name)
+  if (size) {
+    viewports[name] ??= { width: Number(size[1]), height: Number(size[2]) }
+  }
   if (!viewports[name]) {
-    throw new Error(`Unknown viewport ${name}; use ${Object.keys(viewports).join(', ')}`)
+    throw new Error(
+      `Unknown viewport ${name}; use ${Object.keys(viewports).join(', ')} or a size like 1280x800`,
+    )
   }
 }
 
