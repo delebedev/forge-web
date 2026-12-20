@@ -12,7 +12,7 @@
 #   n/a       — not applicable
 #
 # Ground truth: docs/architecture.md, docs/frontend-routes.md, the code under
-# src/, and the e2e suites. GRE (Game Rules Engine) is the match protocol
+# client/src/, and the e2e suites. GRE (Game Rules Engine) is the match protocol
 # between the board and the browser-local pinned Leyline runtime; the product
 # server owns accounts, saved decks, courses and replays.
 #
@@ -34,7 +34,7 @@ account:
     status: works
     notes: >
       Email-code (passwordless) auth owned by the product server. authStore
-      (src/shared/auth/auth.ts) probes /api/auth/me on startup;
+      (client/src/shared/auth/auth.ts) probes /api/auth/me on startup;
       LoginPage handles the code flow. Session is a cookie set server-side.
 
   profile:
@@ -47,17 +47,17 @@ decks:
   precon-and-saved-decks:
     status: works
     notes: >
-      decksStore (src/features/decks/decks-store.ts) lists precons + user-owned
-      decks. DecksView (src/features/decks/) shows list + detail pane;
+      decksStore (client/src/features/decks/decks-store.ts) lists precons + user-owned
+      decks. DecksView (client/src/features/decks/) shows list + detail pane;
       DeckEditor.tsx builds/edits constructed decks (card search, land
       controls, stats bar); DeckImportDialog.tsx is a view over the shared
-      pasted-deck check (src/shared/cards/decklist-check.ts), which parses
+      pasted-deck check (client/src/shared/cards/decklist-check.ts), which parses
       Arena/MTGO/.dck text in the browser engine.
 
   draft-sealed-pools:
     status: works
     notes: >
-      SavedPools.tsx (src/features/limited/) shows saved draft/sealed
+      SavedPools.tsx (client/src/features/limited/) shows saved draft/sealed
       pools for re-opening in the limited deck builder.
 
 
@@ -119,7 +119,7 @@ game-modes:
   sealed:
     status: partial
     notes: >
-      sealedStore (src/features/limited/sealed-store.ts) opens six boosters in
+      sealedStore (client/src/features/limited/sealed-store.ts) opens six boosters in
       the browser engine and saves the pool as a course document. The player
       builds a deck and plays against a copy of it; sealed has no pod opponents.
 
@@ -145,7 +145,7 @@ gre-runtime:
   board-presentation:
     status: works
     notes: >
-      GrePlay.tsx + src/features/match/board/* (Card, StackPanel,
+      GrePlay.tsx + client/src/features/match/board/* (Card, StackPanel,
       SideRail, PhaseRail, HandFan, OppHandFan, ArrowLayer, CardPreview,
       ActionButton). Lands-left battlefield, inline life totals, opponent
       hand fan, hidden-zone chips, hover/focus card inspection with adjacent
@@ -200,7 +200,7 @@ gre-runtime:
   prompts:
     status: works
     notes: >
-      PromptDock.tsx (src/features/match/prompts/) renders targets,
+      PromptDock.tsx (client/src/features/match/prompts/) renders targets,
       fixed-total distribution, attackers, blockers, assign-damage, group (scry/surveil),
       order (click-to-order), selectN, search, casting options, optional
       actions, grouped search, replacement order, and mulligan. Headings and instructions are player-facing;
@@ -263,10 +263,10 @@ ux:
   diagnostics:
     status: partial
     notes: >
-      GreDiagnostics (src/engine/runtime/gre-diagnostics.ts), owned by runtime/gre-store.ts:
+      GreDiagnostics (client/src/engine/runtime/gre-diagnostics.ts), owned by runtime/gre-store.ts:
       message log, traffic stats, message type histogram. No dedicated
       dev-mode panel component renders it; it is surfaced today through
-      window.__greState() (src/engine/debug/gre-debug-bridge.ts) for agent/debug
+      window.__greState() (client/src/engine/debug/gre-debug-bridge.ts) for agent/debug
       tooling rather than an in-app view.
 
 

@@ -34,7 +34,7 @@ test('logout clears the session', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page).toHaveURL(/\/login/)
   // Logout is a same-framework transition now that /login is React-owned
-  // too (see src/shared/auth/auth.ts, setAuthNavigator) — assert the
+  // too (see client/src/shared/auth/auth.ts, setAuthNavigator) — assert the
   // page actually re-rendered into the login form, not just that the URL
   // bar changed underneath a frozen tree.
   await expect(page.getByTestId('auth-email')).toBeVisible()

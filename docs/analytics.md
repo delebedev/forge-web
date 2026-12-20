@@ -8,7 +8,7 @@ The tracker collects Core Web Vitals through Umami's `data-performance` opt-in.
 The tracker URL carries the deployed Umami version as a cache-busting marker;
 bump it when Umami upgrades. The analytics filter URL has a separate marker;
 bump it whenever that filter changes. The filter reports a pathname as the
-production route pattern it matches in `src/app/routes.ts`, such as
+production route pattern it matches in `client/src/app/routes.ts`, such as
 `/watch/:replayId` or `/challenge/:challengeId`, and any other path as
 `/not-found`. Performance payloads pass through the
 same production-host filter and URL normalization as pageviews and custom
@@ -132,20 +132,20 @@ Every custom event carries `release`, `rollout`, `traffic`, and `device_id`. Mat
 events carry `match_id` and `deck_id` when a persisted deck launched the match.
 Deck events use IDs, formats, counts, and operation names rather than deck or
 card names. Import rejection causes are the bounded categories in
-`src/shared/cards/decklist-rejection.ts`; the error text, which quotes card names
+`client/src/shared/cards/decklist-rejection.ts`; the error text, which quotes card names
 and lines, stays in the dialog. Names the engine could not resolve are counted by
-the bounded kinds in `src/shared/cards/unresolved-card-names.ts`: `alchemy_prefix`
+the bounded kinds in `client/src/shared/cards/unresolved-card-names.ts`: `alchemy_prefix`
 (an `A-` rebalanced name the catalog lacks), `close_match` (the dialog offered a
 suggestion), `non_ascii` (no suggestion, a letter outside ASCII) and `other`. The
 names themselves and the suggested cards are never sent. A recheck the dialog runs after the
 player accepts a suggestion or leaves names out is not reported as another
 rejection; the recovery itself is the `deck-import-unresolved` event. The
 `deck-paste` recovery counts accumulate until the dialog closes or is reset.
-The dialog's check (`src/shared/cards/decklist-check.ts`) gives its events a
+The dialog's check (`client/src/shared/cards/decklist-check.ts`) gives its events a
 `source`, where the list was pasted: `setup` (the import dialog on `/play/game`) or
 `decks` (the import dialog in Decks). `deck-paste`
 also carries `format`, the dialect the text was written in, from the closed set in
-`src/shared/cards/decklist-dialect.ts`: `forge`, `tagged`, `arena`, `x-count`,
+`client/src/shared/cards/decklist-dialect.ts`: `forge`, `tagged`, `arena`, `x-count`,
 `mtgo` or `other`. A pasted link is refused before the engine sees it, with cause
 `link` and `link_host`, the deck site from the same file's closed set (`archidekt`,
 `moxfield`, `mtggoldfish`, `tappedout`, `scryfall`, `deckstats`, `aetherhub`,
@@ -266,7 +266,7 @@ challenge link (`GrePlay`), or when Draft, Sealed or a deck check would start
 the engine (a deck check still shows its generic check error). `capability` names the first missing feature (`worker`, `wasm`,
 `wasm-gc` or `subtle-crypto`); Umami's own fields give
 the browser, OS and device. `device_class` (`desktopBrowser` in
-`src/engine/worker/browser-runtime.ts`) is `mobile` for
+`client/src/engine/worker/browser-runtime.ts`) is `mobile` for
 `navigator.userAgentData.mobile`, an Android, iPhone, iPad or iPod user agent,
 or more than one touch point with a Macintosh user agent (iPadOS) or a coarse
 primary pointer (an Android tablet asking for desktop sites); otherwise

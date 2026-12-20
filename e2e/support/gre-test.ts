@@ -9,7 +9,10 @@ import {
   type TestInfo,
 } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
-import type { GreDebugResult, GreDebugWindow } from '../../src/engine/debug/gre-debug-contract'
+import type {
+  GreDebugResult,
+  GreDebugWindow,
+} from '../../client/src/engine/debug/gre-debug-contract'
 import { stubCardArt } from './card-art'
 import { signIn } from './sign-in'
 

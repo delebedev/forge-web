@@ -30,16 +30,16 @@ Mana: https://github.com/andrewgioia/mana
   Font: SIL Open Font License 1.1. CSS, LESS, and Sass: MIT. See the dependency's
   README.md. Mana, tap, and card type symbols are copyright Wizards of the Coast.
 Libre Baskerville: SIL Open Font License 1.1.
-  Full notice: src/shared/cards/fonts/LibreBaskerville-OFL.txt.
+  Full notice: client/src/shared/cards/fonts/LibreBaskerville-OFL.txt.
 Roboto Condensed: SIL Open Font License 1.1.
-  Full notice: src/shared/cards/fonts/RobotoCondensed-OFL.txt.
+  Full notice: client/src/shared/cards/fonts/RobotoCondensed-OFL.txt.
 
 Sounds
 ------
 Kenney Casino Audio 1.1 and Interface Sounds 1.0: CC0.
   Copyright Kenney Vleugels. Original notices:
-  public/sounds/kenney/casino-license.txt
-  public/sounds/kenney/interface-license.txt
+  client/public/sounds/kenney/casino-license.txt
+  client/public/sounds/kenney/interface-license.txt
   Cue mapping: docs/board-sounds.md.
 
 Browser engine, Wasm build

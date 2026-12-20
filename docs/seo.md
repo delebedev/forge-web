@@ -2,7 +2,7 @@
 
 `bun run build` produces route-specific HTML for the public pages (including the roadmap), login and
 constructed and limited setup, plus `private.html`, `404.html`, `sitemap.xml` and
-`seo-routes.conf`. `src/app/seo.ts` owns metadata for both initial HTML and
+`seo-routes.conf`. `client/src/app/seo.ts` owns metadata for both initial HTML and
 client navigation. The introduction inside `#app` is readable without
 JavaScript. An inline script in `<head>` marks the document before first paint,
 so a visitor running JavaScript sees the plain background, not the introduction,
@@ -27,7 +27,7 @@ development-only and return 404 in production.
 
 ## Serving the build
 
-Use `deploy/nginx.conf` as the static edge's server configuration, with `dist/`
+The [nginx example](examples/nginx.conf) serves a self-hosted build with `dist/`
 mounted at `/usr/share/nginx/html` and the product server at `backend:8080`.
 The generated `seo-routes.conf` must be included inside the server block.
 It serves public pages directly, preserves private SPA deep links, redirects
@@ -58,7 +58,7 @@ Console. Staging hosts should require access or send a host-wide
 
 ## Social preview artwork
 
-`public/og-image.png` was created with OpenAI image generation on October 16,
+`client/public/og-image.png` was created with OpenAI image generation on October 16,
 2026 for Forge Web. It uses the current charcoal and clay palette, the geometric
 brand mark, and original abstract card backs. No external card artwork was used.
-Its 1730 × 909 dimensions and description live in `src/app/seo.ts`.
+Its 1730 × 909 dimensions and description live in `client/src/app/seo.ts`.

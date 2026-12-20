@@ -1,5 +1,5 @@
 name: Nightly wide Wasm parity
-# The wide Wasm parity run (scripts/engine/wasm-parity-wide.ts) on a new seed every night: seeded games
+# The wide Wasm parity run (browser-engine/tools/wasm-parity-wide.ts) on a new seed every night: seeded games
 # from every deck and puzzle, played on the JVM twice and in the Wasm module, sorted into pass, module
 # and jvm-flaky. It fails on any `module` verdict. Never a required check or a release gate: a nightly
 # signal read the next morning; see docs/ci.md.
@@ -50,13 +50,13 @@ jobs:
         run: bun install --frozen-lockfile
       - uses: ./.github/actions/forge-maven
       - name: Prepare pinned Forge dependencies
-        run: node scripts/dev/bootstrap.mjs --prepare-only
+        run: node tools/dev/bootstrap.mjs --prepare-only
       - name: Choose the seed
         id: seed
         env:
           INPUT_SEED: ${{ inputs.seed }}
         run: |
-          # A new matrix each night; scripts/engine/wasm-parity-matrix.ts checks the seed's range.
+          # A new matrix each night; browser-engine/tools/wasm-parity-matrix.ts checks the seed's range.
           # The whole-number check keeps a dispatch input from writing other step outputs.
           seed="${INPUT_SEED:-$(( $(date -u +%s) / 86400 ))}"
           [[ "$seed" =~ ^[0-9]+$ ]] || { echo "Seed must be a whole number: $seed" >&2; exit 1; }

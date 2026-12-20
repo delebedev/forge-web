@@ -1,0 +1,518 @@
+#!/usr/bin/env python3
+"""Deployment evidence, a release-note draft, and one public entry per day."""
+import argparse
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import time
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / 'tools/release/notes'
+REPO = 'delebedev/forge-web'
+MODEL = 'deepseek/deepseek-v4.1-flash'
+SHA = re.compile(r'[0-9a-f]{40}\Z')
+TAG = re.compile(r'deploy-[0-9]+\Z')
+REASONING_EFFORT = 'medium'
+MAX_TOKENS = 128000
+# Seconds per OpenRouter request; a medium-effort draft takes about 60.
+REQUEST_TIMEOUT = 300
+
+
+def run(*args, cwd=ROOT):
+    return subprocess.check_output(args, cwd=cwd, text=True).strip()
+
+
+def gh(*args):
+    return run('gh', *args, '--repo', REPO)
+
+
+def api(path):
+    return json.loads(run('gh', 'api', path))
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, indent=2) + '\n')
+
+
+def releases():
+    pages = json.loads(run('gh', 'api', '--paginate', '--slurp', f'repos/{REPO}/releases'))
+    return [r for page in pages for r in page if TAG.fullmatch(r['tag_name'])]
+
+
+def asset(tag, name):
+    if not TAG.fullmatch(tag):
+        raise ValueError('Invalid deployment tag')
+    with tempfile.TemporaryDirectory() as directory:
+        gh('release', 'download', tag, '--pattern', name, '--dir', directory)
+        return json.loads((Path(directory) / name).read_text())
+
+
+def pin(revision, path='leyline'):
+    return run('git', 'rev-parse', f'{revision}:{path}')
+
+
+def present(repo, sha):
+    if not SHA.fullmatch(sha):
+        raise ValueError('Invalid source SHA')
+    if subprocess.run(['git', 'cat-file', '-e', f'{sha}^{{commit}}'], cwd=repo, capture_output=True).returncode:
+        run('git', 'fetch', '--no-tags', 'origin', sha, cwd=repo)
+
+
+def changes(repo, before, after, label):
+    if before == after:
+        return []
+    for sha in (before, after):
+        present(repo, sha)
+    if run('git', 'rev-parse', '--is-shallow-repository', cwd=repo) == 'true':
+        run('git', 'fetch', '--no-tags', '--unshallow', 'origin', before, after, cwd=repo)
+    if subprocess.run(['git', 'merge-base', before, after], cwd=repo, capture_output=True).returncode:
+        raise ValueError('Source histories have no common baseline')
+    # First-parent history lists each landed change once; a merged pull request
+    # contributes its merge commit, not every commit from its branch.
+    rows = run('git', 'log', '--first-parent', '--left-right', '--cherry-pick', '--reverse',
+               '--format=%m%H%x09%s', f'{before}...{after}', cwd=repo)
+    result = []
+    for row in rows.splitlines():
+        marked_sha, title = row.split('\t', 1)
+        removed, sha = marked_sha[0] == '<', marked_sha[1:]
+        diff = run('git', 'show', '--format=', '--no-color', '--no-ext-diff', '--no-renames', '--diff-merges=first-parent',
+                   *(['-R'] if removed else []), sha, cwd=repo)
+        match = re.search(r'\(#(\d+)\)$', title) or re.match(r'Merge pull request #(\d+) ', title)
+        pr = {}
+        if match:
+            owner = 'delebedev/leyline' if label == 'leyline' else REPO
+            pr = api(f'repos/{owner}/pulls/{match[1]}')
+            if title.startswith('Merge pull request') and pr.get('title'):
+                title = f"{pr['title']} (#{match[1]})"
+        result.append({'id': f'{label}:{sha[:8]}', 'title': ('Removed deployed change: ' if removed else '') + title,
+                       'removed': removed, 'revision': sha,
+                       'pr': pr.get('html_url'), 'description': pr.get('body', ''),
+                       'files': run('git', 'diff-tree', '--no-commit-id', '--name-only', '-r',
+                                    '--diff-merges=first-parent', sha, cwd=repo).splitlines(),
+                       'diff': diff[:24000], 'diff_truncated': len(diff) > 24000})
+    return result
+
+
+def contains(repo, tip, revision):
+    result = subprocess.run(['git', 'merge-base', '--is-ancestor', revision, tip], cwd=repo, capture_output=True)
+    if result.returncode > 1:
+        raise ValueError(f'Cannot compare {revision} with {tip}')
+    return result.returncode == 0
+
+
+def new_changes(repo, label, before, after):
+    # A change already reachable from a baseline tip reached players then, whichever
+    # side carries it now; a removal still reachable from a deployed tip still ships.
+    found = [item for old, new in zip(before, after) for item in changes(repo, old, new, label)]
+    for tip in set(before + after) if found else ():
+        present(repo, tip)
+    items, seen = [], set()
+    for item in found:
+        tips = after if item['removed'] else before
+        if item['id'] not in seen and not any(contains(repo, tip, item['revision']) for tip in tips):
+            seen.add(item['id'])
+            items.append(item)
+    return items
+
+
+def collect(deployment, base=None):
+    # Python 3.8 runners use the system timezone database.
+    previous_timezone = os.environ.get('TZ')
+    try:
+        os.environ['TZ'] = 'Europe/London'
+        time.tzset()
+        day = datetime.fromisoformat(deployment['deployed_at'].replace('Z', '+00:00')).astimezone().date().isoformat()
+    finally:
+        if previous_timezone is None:
+            os.environ.pop('TZ', None)
+        else:
+            os.environ['TZ'] = previous_timezone
+        time.tzset()
+    bootstrap = json.loads((DATA / 'bootstrap.json').read_text())
+    published = [r for r in releases() if not r['draft']]
+    previous = []
+    prior_headlines = []
+    same_day = []
+    for release in published:
+        manifest = asset(release['tag_name'], 'manifest.json')
+        if manifest['day'] < day:
+            previous.append(manifest)
+            prior_headlines.append((manifest['day'], manifest['run_id'], re.findall(r'^### (.+)$', release['body'], re.M)))
+        elif manifest['day'] == day:
+            same_day.append((manifest['run_id'], release['body'], release['tag_name'], manifest))
+    baseline = max(previous, key=lambda m: (m['day'], m['run_id'])) if previous else bootstrap
+    if base:
+        baseline = base if isinstance(base, dict) else {'frontend': base, 'backend': base, 'day': '0001-01-01'}
+    if baseline['day'] > day:
+        raise ValueError('Deployment predates notes checkpoint; supply an explicit baseline')
+    # The frontend and backend ship separately: a frontend-only release leaves the
+    # backend behind, so each side is diffed from its own baseline. The browser runtime
+    # ships in the frontend bundle, so the Leyline pin of each side counts as well.
+    sides = ('frontend', 'backend')
+    items = new_changes(ROOT, 'web', [baseline[side] for side in sides], [deployment[side] for side in sides])
+    items += new_changes(ROOT / 'leyline', 'leyline', [pin(baseline[side]) for side in sides],
+                         [pin(deployment[side]) for side in sides])
+    latest = max(same_day, key=lambda entry: entry[0]) if same_day else None
+    carried = re.findall(r'^[-*] (.+)$', latest[1], re.M) if latest else (bootstrap['bullets'] if bootstrap['day'] == day else [])
+    if latest:
+        announced = announcements(latest[3], asset(latest[2], 'draft.json')['candidate'], carried)
+        for item in items:
+            if item['id'] in announced:
+                item['announced_in'] = announced[item['id']]
+    for index, text in enumerate(carried):
+        items.append({'id': f'carried:{index}', 'title': text, 'evidence': 'Previously published public entry for this day'})
+    headlines = [headline for _, _, values in sorted(prior_headlines, reverse=True) for headline in values]
+    headlines += re.findall(r'^### (.+)$', (DATA / 'history.md').read_text(), re.M)
+    baseline = {key: baseline[key] for key in ('day', 'frontend', 'backend', 'run_id', 'deployed_at', 'kind') if key in baseline}
+    return {'schema': 1, 'day': day, **deployment, 'baseline': baseline,
+            'changes': items, 'recent_headlines': list(dict.fromkeys(headlines))[:7],
+            'carried_headline': re.findall(r'^### (.+)$', latest[1] if latest else (DATA / 'history.md').read_text(), re.M)[0]}
+
+
+def announcements(manifest, candidate, carried):
+    """Map each change an earlier same-day entry cited to the carried IDs of its bullets.
+
+    Today's inventory lists those changes again; the carried bullets already announce
+    them, so they need no second bullet. A citation of an earlier carried ID resolves
+    through that entry's own announcements, so the mapping survives any number of
+    same-day deployments."""
+    inherited = {}
+    for item in manifest['changes']:
+        for carried_id in item.get('announced_in', []):
+            inherited.setdefault(carried_id, []).append(item['id'])
+    result = {}
+    for bullet in candidate['bullets']:
+        text = bullet['text'].strip()
+        if text not in carried:
+            continue
+        target = f'carried:{carried.index(text)}'
+        for source in bullet['sources']:
+            for change in inherited.get(source, []) if source.startswith('carried:') else [source]:
+                if target not in result.setdefault(change, []):
+                    result[change].append(target)
+    return result
+
+
+CANDIDATE_FIELDS = {'headline', 'bullets', 'coverage'}
+
+
+def validate_candidate(candidate, manifest):
+    if set(candidate) != CANDIDATE_FIELDS:
+        raise ValueError(f'Unexpected candidate fields: missing {sorted(CANDIDATE_FIELDS - set(candidate))}, '
+                         f'extra {sorted(set(candidate) - CANDIDATE_FIELDS)}')
+    def text(value, field):
+        if not isinstance(value, str):
+            problem = 'is not a string'
+        elif not value.strip():
+            problem = 'is empty'
+        elif '\n' in value:
+            problem = 'contains a newline'
+        elif len(value) > TEXT_LIMIT:
+            problem = f'is {len(value)} characters, over the {TEXT_LIMIT} limit'
+        else:
+            return
+        raise ValueError(f'{field} {problem}')
+    text(candidate['headline'], 'headline')
+    ids = {item['id'] for item in manifest['changes']}
+    coverage = candidate['coverage']
+    if len(coverage) != len(ids) or {row['id'] for row in coverage} != ids:
+        raise ValueError(f'Coverage must have exactly one row per ID: {sorted(ids)}')
+    audiences = {}
+    for row in coverage:
+        if row['audience'] not in ('player', 'internal', 'uncertain'):
+            raise ValueError('Invalid audience')
+        text(row['fact'], f"coverage {row['id']} fact"); text(row['reason'], f"coverage {row['id']} reason")
+        audiences[row['id']] = row['audience']
+    covered = set()
+    for number, bullet in enumerate(candidate['bullets'], 1):
+        text(bullet['text'], f'bullet {number} text')
+        if not bullet['sources'] or any(audiences.get(source) != 'player' for source in bullet['sources']):
+            raise ValueError(f'Bullet cites an internal, uncertain or absent source: {bullet}')
+        covered.update(bullet['sources'])
+    carried = {i for i in ids if i.startswith('carried:')}
+    texts = {bullet['text'].strip() for bullet in candidate['bullets']}
+    covered.update(item['id'] for item in manifest['changes'] if item['id'] in carried and item['title'].strip() in texts)
+    if not carried <= covered:
+        raise ValueError(f'Public bullets must retain earlier published changes and cite these missing carried IDs: {sorted(carried - covered)}')
+    # A player change is announced by a bullet that cites it, or by the carried
+    # bullets of an earlier entry for this day (its announced_in IDs, retained above).
+    announced = {item['id'] for item in manifest['changes'] if item.get('announced_in')}
+    unannounced = sorted(i for i, audience in audiences.items()
+                         if audience == 'player' and i not in carried | covered | announced)
+    if unannounced:
+        raise ValueError(f'Every player change needs a public bullet that cites it; uncited player IDs: {unannounced}')
+
+
+def normalize_candidate(candidate):
+    # Surrounding whitespace, such as a trailing newline, is harmless model noise;
+    # strip it rather than spend the retry. Inner newlines and length still fail.
+    def strip(value):
+        return value.strip() if isinstance(value, str) else value
+    if 'headline' in candidate:
+        candidate['headline'] = strip(candidate['headline'])
+    for bullet in candidate.get('bullets', []):
+        bullet['text'] = strip(bullet.get('text'))
+    for row in candidate.get('coverage', []):
+        row['fact'], row['reason'] = strip(row.get('fact')), strip(row.get('reason'))
+    return candidate
+
+
+RETRY_GUIDANCE = ('Correct the complete JSON. Every carried change stays in a public bullet that cites its carried ID. '
+                  'Every change classified player is cited by a public bullet, unless its announced_in lists the '
+                  'carried bullets that already announce it. '
+                  'When a newer change in the evidence made a carried statement outdated, rewrite that bullet to the '
+                  'current state and cite both the carried ID and the newer change ID; never drop it.')
+TEXT_LIMIT = 600
+EVIDENCE_BUDGET = 600000
+
+
+def model_evidence(manifest):
+    # Every change keeps its title, files and PR link; a large backlog shortens
+    # each diff and description excerpt until the packet fits the budget.
+    for limit in (4000, 2000, 1000, 500):
+        packet = dict(manifest)
+        packet['changes'] = []
+        for item in manifest['changes']:
+            compact = dict(item)
+            if 'diff' in compact:
+                compact['diff'] = item['diff'][:limit]
+                compact['diff_truncated'] = item['diff_truncated'] or len(item['diff']) > limit
+            if 'description' in compact:
+                description = item['description'] or ''
+                compact['description'] = description[:limit]
+                compact['description_truncated'] = len(description) > limit
+            packet['changes'].append(compact)
+        if len(json.dumps(packet)) <= EVIDENCE_BUDGET:
+            break
+    return packet
+
+
+def response_schema(manifest):
+    ids = [item['id'] for item in manifest['changes']]
+    def obj(properties):
+        return {'type': 'object', 'properties': properties, 'required': list(properties), 'additionalProperties': False}
+    string = {'type': 'string'}
+    identifier = {'type': 'string', 'enum': ids}
+    bullet = obj({'text': string, 'sources': {'type': 'array', 'items': identifier}})
+    coverage = obj({'audience': {'type': 'string', 'enum': ['player', 'internal', 'uncertain']},
+                    'fact': string, 'reason': string})
+    return {'type': 'json_schema', 'json_schema': {'name': 'release_notes', 'strict': True,
+            'schema': obj({'headline': string, 'bullets': {'type': 'array', 'items': bullet},
+                           'coverage': obj({identifier: coverage for identifier in ids})})}}
+
+
+def model_candidate(model, manifest):
+    started = time.monotonic()
+    result, candidate, attempts = {}, None, []
+    try:
+        payload = {'model': model, 'messages': [
+            {'role': 'system', 'content': (DATA / 'prompt.md').read_text()},
+            {'role': 'user', 'content': json.dumps({'evidence': model_evidence(manifest), 'editorial_examples': json.loads((DATA / 'taste.json').read_text())})}],
+            # Reasoning tokens count against max_tokens; the budget leaves room for the JSON after them.
+            'response_format': response_schema(manifest), 'max_tokens': MAX_TOKENS,
+            'reasoning': {'effort': REASONING_EFFORT},
+            'provider': {'require_parameters': True}}
+        for attempt in range(2):
+            request = urllib.request.Request('https://openrouter.ai/api/v1/chat/completions',
+                data=json.dumps(payload).encode(), headers={'Authorization': 'Bearer ' + os.environ['OPEN_ROUTER_API_KEY'],
+                'Content-Type': 'application/json', 'HTTP-Referer': 'https://forgeweb.app', 'X-Title': 'Forge Web release notes'})
+            # Two attempts at REQUEST_TIMEOUT fit the notes job's timeout-minutes (release-notes.yml).
+            with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+                result = json.load(response)
+            attempts.append({'usage': result.get('usage', {}), 'response': result.get('choices', [])})
+            content = result['choices'][0]['message']['content']
+            if not content:
+                raise ValueError(f"Empty reply (finish_reason {result['choices'][0].get('finish_reason')})")
+            candidate = json.loads(content)
+            try:
+                # A reply of the wrong shape (a bare list, a bullet without sources) is the
+                # model's mistake like any other: it goes to the retry, not out as a crash.
+                if not isinstance(candidate, dict):
+                    raise ValueError(f'The reply must be one JSON object, not a {type(candidate).__name__}')
+                try:
+                    if isinstance(candidate.get('coverage'), dict):
+                        candidate['coverage'] = [{'id': key, **value} for key, value in candidate['coverage'].items()]
+                    normalize_candidate(candidate)
+                    validate_candidate(candidate, manifest)
+                except (KeyError, TypeError, AttributeError) as error:
+                    raise ValueError(f'Malformed candidate: {type(error).__name__} {error}') from error
+                return {'model': model, 'candidate': candidate, 'usage': result.get('usage', {}),
+                        'total_cost': sum(a['usage'].get('cost', 0) for a in attempts), 'attempts': attempts,
+                        'seconds': round(time.monotonic() - started, 2)}
+            except ValueError as error:
+                attempts[-1]['error'] = str(error)
+                if attempt:
+                    raise
+                payload['messages'] += [{'role': 'assistant', 'content': content},
+                    {'role': 'user', 'content': f'Validation failed: {error}. {RETRY_GUIDANCE}'}]
+    except Exception as error:
+        # Name every attempt's failure in the error; generate() prints it with the rejected candidate.
+        if not attempts or 'error' in attempts[-1] and attempts[-1]['error'] != str(error):
+            attempts.append({'usage': {}})  # The request itself failed.
+        attempts[-1].setdefault('error', str(error))
+        reasons = [f"attempt {n}: {a['error']}" for n, a in enumerate(attempts, 1) if 'error' in a]
+        return {'model': model, 'error': '; '.join(reasons), 'usage': result.get('usage', {}),
+                'total_cost': sum(a['usage'].get('cost', 0) for a in attempts), 'attempts': attempts,
+                'raw_candidate': candidate, 'seconds': round(time.monotonic() - started, 2)}
+
+
+def entry(day, candidate):
+    return f"## {day}\n\n### {candidate['headline']}\n\n" + ''.join(f"- {b['text']}\n" for b in candidate['bullets'])
+
+
+def generate(manifest, output):
+    output.mkdir(parents=True, exist_ok=True)
+    write_json(output / 'manifest.json', manifest)
+    evidence = model_evidence(manifest)
+    write_json(output / 'model-evidence.json', evidence)
+    if len(json.dumps(evidence)) > EVIDENCE_BUDGET:
+        raise ValueError('Evidence exceeds draft budget; publish the backlog in smaller verified bundles')
+    if any(not item['id'].startswith('carried:') for item in manifest['changes']):
+        result = model_candidate(MODEL, manifest)
+    else:
+        candidate = {'headline': manifest.get('carried_headline', 'No new player changes'),
+                     'bullets': [{'text': item['title'], 'sources': [item['id']]} for item in manifest['changes']],
+                     'coverage': [{'id': item['id'], 'audience': 'player', 'fact': item['title'],
+                                   'reason': 'Previously published copy retained unchanged.'} for item in manifest['changes']]}
+        result = {'model': MODEL, 'skipped': 'No shipped changes', 'usage': {}, 'total_cost': 0, 'seconds': 0,
+                  'candidate': candidate}
+    write_json(output / 'draft.json', result)
+    if 'error' in result:
+        # The runner's files do not survive it, so the log keeps the rejected draft:
+        # each attempt's error and the last candidate, built only from public sources.
+        print('Rejected draft:\n' + json.dumps({'errors': [a.get('error') for a in result.get('attempts', [])],
+                                                'candidate': result.get('raw_candidate')}, indent=2), flush=True)
+        raise ValueError('Draft failed; the rejected draft is printed above: ' + result['error'])
+    validate_candidate(result['candidate'], manifest)
+    (output / 'draft.md').write_text(entry(manifest['day'], result['candidate']))
+    return result
+
+
+def publication_snapshot(manifest, candidate):
+    fields = ('schema', 'day', 'frontend', 'backend', 'run_id', 'deployed_at', 'kind')
+    public = {key: manifest[key] for key in fields if key in manifest}
+    public['baseline'] = {key: value for key, value in manifest.get('baseline', {}).items() if key in fields}
+    public['changes'] = [{'id': item['id'], **({'title': item['title']} if item['id'].startswith('carried:') else {}),
+                          **({'announced_in': item['announced_in']} if item.get('announced_in') else {})}
+                         for item in manifest['changes']]
+    draft = {'candidate': {'headline': candidate['headline'],
+        'bullets': [{'text': bullet['text'], 'sources': bullet['sources']} for bullet in candidate['bullets']],
+        'coverage': [
+        {'id': row['id'], 'audience': row['audience'], 'fact': 'Source classified.', 'reason': 'Source classified.'}
+        for row in candidate['coverage']]}}
+    return public, draft
+
+
+def ensure_tag(tag, sha):
+    # A release created with a target commit needs the workflows permission whenever the
+    # default branch has since changed a workflow, and the Actions token cannot hold it.
+    # Creating the tag ref first and releasing that tag needs only contents: write.
+    try:
+        ref = api(f'repos/{REPO}/git/ref/tags/{tag}')
+    except subprocess.CalledProcessError:
+        run('gh', 'api', '--method', 'POST', f'repos/{REPO}/git/refs', '-f', f'ref=refs/tags/{tag}', '-f', f'sha={sha}')
+        return
+    if ref['object']['sha'] != sha:
+        raise ValueError(f'Tag {tag} points at {ref["object"]["sha"]}, not the deployed frontend {sha}')
+
+
+def draft(deployment, output, base=None, reuse_existing=False):
+    run_info = api(f"repos/{REPO}/actions/runs/{deployment['run_id']}")
+    if (run_info['conclusion'] != 'success' or run_info['head_branch'] != 'main'
+            or run_info['path'] != '.github/workflows/publish-web.yml'
+            or run_info['head_sha'] != deployment['frontend']):
+        raise ValueError('Notes require a successful main deployment of this frontend SHA')
+    tag = f"deploy-{deployment['run_id']}"
+    existing = next((r for r in releases() if r['tag_name'] == tag), None)
+    if existing and reuse_existing:
+        output.mkdir(parents=True, exist_ok=True)
+        (output / 'draft.md').write_text(existing['body'])
+        print(f'Reusing generated notes for {tag}')
+        return
+    if existing and not existing['draft']:
+        raise ValueError('Published release is immutable to regeneration; create a new deployment draft')
+    if base is None and existing:
+        base = asset(tag, 'manifest.json')['baseline']
+    manifest = collect(deployment, base)
+    generate(manifest, output)
+    if any(r['tag_name'] == tag for r in releases()):
+        gh('release', 'edit', tag, '--notes-file', str(output / 'draft.md'))
+    else:
+        ensure_tag(tag, deployment['frontend'])
+        gh('release', 'create', tag, '--verify-tag', '--draft', '--title', manifest['day'], '--notes-file', str(output / 'draft.md'))
+    public = output / 'public'
+    public.mkdir(exist_ok=True)
+    manifest_snapshot, draft_snapshot = publication_snapshot(manifest, json.loads((output / 'draft.json').read_text())['candidate'])
+    write_json(public / 'manifest.json', manifest_snapshot)
+    write_json(public / 'draft.json', draft_snapshot)
+    gh('release', 'upload', tag, str(public / 'manifest.json'), str(public / 'draft.json'), '--clobber')
+    print(f'Draft {tag}: {output / "draft.md"}')
+
+
+def feed(tag, output):
+    manifest = asset(tag, 'manifest.json')
+    candidate = asset(tag, 'draft.json')['candidate']
+    validate_candidate(candidate, manifest)
+    if not candidate['bullets']:
+        print('No player changes; public feed unchanged')
+        return
+    all_releases = releases()
+    entries = {}
+    for release in all_releases:
+        if release['draft'] or release['tag_name'] == tag:
+            continue
+        other = asset(release['tag_name'], 'manifest.json')
+        day = other['day']
+        if day == manifest['day'] and other['run_id'] > manifest['run_id']:
+            raise ValueError('A newer deployment for this day was already published')
+        if day not in entries or entries[day][0] < other['run_id']:
+            entries[day] = (other['run_id'], release['body'])
+    selected = entry(manifest['day'], candidate)
+    entries[manifest['day']] = (manifest['run_id'], selected)
+    history = re.split(r'(?=^## )', (DATA / 'history.md').read_text(), flags=re.M)
+    for block in history:
+        if block.strip():
+            entries.setdefault(block.splitlines()[0][3:], (0, block))
+    output.mkdir(parents=True, exist_ok=True)
+    (output / 'selected.md').write_text(selected)
+    (output / 'whats-new.md').write_text('\n\n'.join(entries[day][1].strip() for day in sorted(entries, reverse=True)) + '\n')
+    print(f'Ready: {output / "whats-new.md"}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='command', required=True)
+    draft_parser = sub.add_parser('draft')
+    draft_parser.add_argument('--deployment', type=Path, required=True)
+    draft_parser.add_argument('--base')
+    draft_parser.add_argument('--reuse-existing', action='store_true')
+    draft_parser.add_argument('--output', type=Path, required=True)
+    feed_parser = sub.add_parser('feed')
+    feed_parser.add_argument('--tag', required=True)
+    feed_parser.add_argument('--output', type=Path, required=True)
+    feedback = sub.add_parser('feedback')
+    feedback.add_argument('kind', choices=['like', 'dislike', 'bs'])
+    feedback.add_argument('--text', required=True)
+    feedback.add_argument('--reason', required=True)
+    args = parser.parse_args()
+    if args.command == 'draft':
+        deployment = json.loads(args.deployment.read_text())
+        required = {'frontend', 'backend', 'run_id', 'deployed_at', 'kind'}
+        if set(deployment) != required:
+            raise ValueError('Unexpected deployment fields')
+        draft(deployment, args.output.resolve(), args.base, args.reuse_existing)
+    elif args.command == 'feed':
+        feed(args.tag, args.output.resolve())
+    else:
+        examples = json.loads((DATA / 'taste.json').read_text())
+        examples.append({'kind': args.kind, 'text': args.text, 'reason': args.reason})
+        write_json(DATA / 'taste.json', examples)
+
+
+if __name__ == '__main__':
+    main()

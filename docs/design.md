@@ -18,7 +18,7 @@ Primary clay marks an available commitment, active priority and combat links. It
 
 **The Action Accent Rule.** Use clay for commitments, priority, combat and legal-action cues outside the hand. Use soft yellow for playable hand-card rings. Use off-white boundaries and explicit selection marks to distinguish selection from availability.
 
-The board uses a quiet radial tonal gradient. Card faces, mana symbols, state colors and card backs keep their own semantics; the interface palette does not recolor them. Shared colors and typefaces live in [public-theme.css](../src/shell/public-theme.css) and apply to the root, `.public-theme` and `[data-board]`.
+The board uses a quiet radial tonal gradient. Card faces, mana symbols, state colors and card backs keep their own semantics; the interface palette does not recolor them. Shared colors and typefaces live in [public-theme.css](../client/src/shell/public-theme.css) and apply to the root, `.public-theme` and `[data-board]`.
 
 ## Typography
 
@@ -48,11 +48,11 @@ Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or lar
 
 **The Visible Commitment Rule.** Scroll decision choices inside their body. Keep the decision heading and commitment footer outside that scrolling area.
 
-`src/features/match/board/variants/classic/Board.module.css` owns board geometry. Component CSS Modules own cards, hands, stack, prompts, previews and drawers. Avoid another global board skin or broad descendant overrides.
+`client/src/features/match/board/variants/classic/Board.module.css` owns board geometry. Component CSS Modules own cards, hands, stack, prompts, previews and drawers. Avoid another global board skin or broad descendant overrides.
 
 ## Elevation & Depth
 
-Open space, tonal contrast and thin lines define the resting table. Card shadows and slight tap rotation distinguish physical objects. Previews, zone drawers and dialogs use soft shadows to rise above the table. Ordinary stack and docked prompt surfaces stay transparent; a tray rises over a dimmed table, and dialogs remain appropriate for outcomes and ambiguous action choices. Component styles define shadows. The [presentation policy](../src/engine/state/presentation-policy.ts) sets card travel times.
+Open space, tonal contrast and thin lines define the resting table. Card shadows and slight tap rotation distinguish physical objects. Previews, zone drawers and dialogs use soft shadows to rise above the table. Ordinary stack and docked prompt surfaces stay transparent; a tray rises over a dimmed table, and dialogs remain appropriate for outcomes and ambiguous action choices. Component styles define shadows. The [presentation policy](../client/src/engine/state/presentation-policy.ts) sets card travel times.
 
 Motion follows presentation snapshots and protocol-derived moves. Card travel starts from the previous measured visible card position when available, with zone anchors as fallbacks. Missing endpoints produce no travel. Hidden moves use card backs. Battlefield controller changes move the visible card between its measured positions on each side. Draw, cast, resolution and zone changes have short semantic durations; tap, damage, counters, turn changes and signed life deltas add brief feedback. Presentation does not hold a pending decision or a full-state replacement. Reduced motion removes travel and life-delta effects, disables the related animations and uses no presentation dwell. Inspection remains available.
 
@@ -66,9 +66,9 @@ Use small corner radii on controls and surfaces. Keep each card’s outline. Sep
 
 Shared primary actions use clay with dark text, at least 48px high. The pass action is the one filled shape on the table: 58px, full width of the action dock, with the secondary pass controls as outlined buttons beneath it. Prompt choices are at least 44px high, with a subtle baseline and full boundary on hover/selection. Selected choices use a light outline, tinted surface and explicit state mark; disabled actions fade and do not accept submission. Inputs use the neutral field tint, a fine line, comfortable padding and visible labels. Keyboard focus on interactive controls uses an off-white outline (2px, offset 4px).
 
-`src/shared/ui/Button.tsx` owns primary, secondary and danger button styles for public forms and deck management. Regular buttons have a 48px minimum height; compact deck controls have a 36px minimum. Gameplay actions and prompt choices keep their own components because their state and sizing come from the match interface.
+`client/src/shared/ui/Button.tsx` owns primary, secondary and danger button styles for public forms and deck management. Regular buttons have a 48px minimum height; compact deck controls have a 36px minimum. Gameplay actions and prompt choices keep their own components because their state and sizing come from the match interface.
 
-`src/shared/ui/Field.tsx` owns native text, multiline and select controls for login, deck management and deck-import dialogs. Labels and context-specific sizing stay with each form. `src/shared/ui/Modal.tsx` owns shared dialog focus, dismissal and focus return; dialog contents keep their feature-local layout.
+`client/src/shared/ui/Field.tsx` owns native text, multiline and select controls for login, deck management and deck-import dialogs. Labels and context-specific sizing stay with each form. `client/src/shared/ui/Modal.tsx` owns shared dialog focus, dismissal and focus return; dialog contents keep their feature-local layout.
 
 **The Engine Authority Rule.** Bind gestures and buttons to the exact supplied legal action or prompt candidate. Never infer legality from artwork, card names, visual state or a mana estimate.
 
@@ -78,7 +78,7 @@ Single-action cards can click or drag to submit that action. Cards with several 
 
 ### Cards and inspection
 
-Shared portrait widths live in `src/shared/cards/card-sizes.css`: 52px for the
+Shared portrait widths live in `client/src/shared/cards/card-sizes.css`: 52px for the
 non-hand action rail, 98px as a thumbnail sample, 132px as a hand sample,
 160px for stack and public-zone cards, and 220px for default inspection and deck
 hover cards. Hand widths remain adaptive (96–178px before overlap constraints);

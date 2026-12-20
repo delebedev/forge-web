@@ -13,6 +13,7 @@ prompt remains open for the scenario.
 
 ## Layout
 
+- `challenges/` — browser checks and video tooling for bundled puzzles.
 - `match/` — GRE gameplay and match-route specs.
 - `engine/` — browser-engine and catalog specs.
 - `product/` — account, deck, course, challenge, replay and screenshot journeys.
@@ -21,7 +22,7 @@ prompt remains open for the scenario.
 - `fixtures/` — puzzles and other scenario inputs.
 - `server-parity/` — the HTTP contract suite against the product server.
 
-`suites.json` lists the specs of each CI suite. A new spec joins one suite there, or the dedicated-config list in `scripts/ci/ci-browser-selection.test.mjs`; otherwise the manifest check fails.
+`suites.json` lists the specs of each CI suite. A new spec joins one suite there, or the dedicated-config list in `tools/ci/ci-browser-selection.test.mjs`; otherwise the manifest check fails.
 
 ## In scope
 

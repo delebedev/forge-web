@@ -1,8 +1,9 @@
+import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test'
 
-import { reserveManagedPorts } from './scripts/lib/playwright-ports'
-import { assertReleaseShipsWasm, requestedEngineBrowser } from './scripts/lib/engine-browser'
+import { reserveManagedPorts } from './tools/lib/playwright-ports'
+import { assertReleaseShipsWasm, requestedEngineBrowser } from './tools/lib/engine-browser'
 
 const suite = process.env['FORGE_WEB_PLAYWRIGHT_SUITE']
 
@@ -90,8 +91,9 @@ function makeSmokeConfig({
   const stateDir =
     process.env['FORGE_WEB_PLAYWRIGHT_STATE_DIR'] ??
     `/tmp/forge-web-${name}-${webPort}-${process.pid}-${Date.now()}-state`
+  const frontendDist = process.env['FORGE_WEB_FRONTEND_DIST']
   const serverCommand = process.env['FORGE_WEB_SERVER_DIST']
-    ? 'bash scripts/ci/run-ci-server.sh'
+    ? 'bash tools/ci/run-ci-server.sh'
     : 'bun server/main.ts'
   const serverLog = `/tmp/forge-web-${name}-${webPort}-${process.pid}-web.log`
   const journeyBrowser = requestedEngineBrowser()
@@ -156,7 +158,8 @@ function makeSmokeConfig({
       ...(builtFrontendPort
         ? [
             {
-              command: `${process.env['FORGE_WEB_FRONTEND_DIST'] ? '' : 'bun run build && '}LEYLINE_WEBDOOR_URL=http://127.0.0.1:${webPort} node node_modules/vite/bin/vite.js preview --outDir ${process.env['FORGE_WEB_FRONTEND_DIST'] ?? 'dist'} --host 127.0.0.1 --port ${builtFrontendPort} --strictPort`,
+              command: `${frontendDist ? '' : 'bun run build && '}LEYLINE_WEBDOOR_URL=http://127.0.0.1:${webPort} node node_modules/vite/bin/vite.js preview --outDir "$PREVIEW_DIST" --host 127.0.0.1 --port ${builtFrontendPort} --strictPort`,
+              env: { PREVIEW_DIST: resolve(frontendDist ?? 'dist') },
               url: `http://127.0.0.1:${builtFrontendPort}`,
               timeout: 60_000,
               reuseExistingServer: false,
@@ -234,7 +237,7 @@ const engineBenchBase = makeSmokeConfig({
  */
 function engineProject() {
   if (suite === 'engine' || suite === 'engine-bench') {
-    assertReleaseShipsWasm('public/browser-engine/release.json')
+    assertReleaseShipsWasm('client/public/browser-engine/release.json')
   }
   const browser = process.env['FORGE_WEB_ENGINE_BROWSER'] ? requestedEngineBrowser() : 'chrome'
   return {

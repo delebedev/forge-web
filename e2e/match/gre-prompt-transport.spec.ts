@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs'
-import { httpCardMeta } from '../../src/shared/api/http-test-fixtures'
+import { httpCardMeta } from '../../client/src/shared/api/http-test-fixtures'
 import { expect, test } from '../support/gre-test'
 
 // An authored in-page frame source exercises the same prompt consumer as the worker.

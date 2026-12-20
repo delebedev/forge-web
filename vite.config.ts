@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
-import { seo } from './scripts/build/seo'
+import { cssModuleTypes } from './client/tools/css-module-types'
+import { seo } from './client/tools/seo'
 import { defineConfig, type Connect, type Plugin } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
 import { execSync } from 'node:child_process'
@@ -20,7 +21,7 @@ function gitSha(): string {
 
 /**
  * Writes the build's revision to `/version.json`, the file an open tab reads to learn that the
- * site moved to a newer release (src/shared/release/live-release.ts).
+ * site moved to a newer release (client/src/shared/release/live-release.ts).
  */
 function releaseVersion(): Plugin {
   const source = JSON.stringify({ revision: gitSha() })
@@ -69,7 +70,7 @@ function devPuzzles(): Plugin {
 }
 
 /**
- * Serves the brotli-encoded release objects as the edge does (deploy/nginx.conf): encoded as
+ * Serves the brotli-encoded release objects as the edge does (docs/examples/nginx.conf): encoded as
  * stored, with `Content-Encoding: br` and their content's type.
  */
 function brotliReleaseObjects(): Plugin {
@@ -97,21 +98,33 @@ function brotliReleaseObjects(): Plugin {
 }
 
 export default defineConfig({
+  root: fileURLToPath(new URL('./client', import.meta.url)),
+  publicDir: fileURLToPath(new URL('./client/public', import.meta.url)),
+  envDir: import.meta.dirname,
   define: {
     __GIT_SHA__: JSON.stringify(gitSha()),
   },
-  plugins: [react(), devPuzzles(), brotliReleaseObjects(), releaseVersion(), seo()],
+  plugins: [
+    react(),
+    cssModuleTypes(),
+    devPuzzles(),
+    brotliReleaseObjects(),
+    releaseVersion(),
+    seo(),
+  ],
   resolve: {
     alias: {
-      '@app': fileURLToPath(new URL('./src/app', import.meta.url)),
-      '@engine': fileURLToPath(new URL('./src/engine', import.meta.url)),
-      '@features': fileURLToPath(new URL('./src/features', import.meta.url)),
-      '@shell': fileURLToPath(new URL('./src/shell', import.meta.url)),
-      '@shared': fileURLToPath(new URL('./src/shared', import.meta.url)),
+      '@app': fileURLToPath(new URL('./client/src/app', import.meta.url)),
+      '@engine': fileURLToPath(new URL('./client/src/engine', import.meta.url)),
+      '@features': fileURLToPath(new URL('./client/src/features', import.meta.url)),
+      '@shell': fileURLToPath(new URL('./client/src/shell', import.meta.url)),
+      '@shared': fileURLToPath(new URL('./client/src/shared', import.meta.url)),
       '@contract': fileURLToPath(new URL('./server/contract', import.meta.url)),
     },
   },
   build: {
+    outDir: '../dist',
+    emptyOutDir: true,
     sourcemap: process.env['FORGE_WEB_PRIVATE_SOURCEMAPS'] === 'true' ? 'hidden' : false,
     // Chunk splitting for better caching
     rollupOptions: {

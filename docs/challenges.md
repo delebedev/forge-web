@@ -24,7 +24,7 @@ in local storage (`forge:puzzles:progress`). The way out of a puzzle is Home.
 `/challenge/random` opens the bundled puzzle after the one just played, or
 today's puzzle.
 
-Bundled challenges have one authored catalog: `public/challenges/*.pzl`.
+Bundled challenges have one authored catalog: `client/public/challenges/*.pzl`.
 `bun run challenge:manifest` derives the frontend manifest from each file's
 metadata, and builds reject a stale manifest. Do not maintain a parallel
 TypeScript list. Each file's `Order:` sets its place in the catalog, an easy to
@@ -33,7 +33,7 @@ field.
 
 A bundled puzzle is built for a phone: one idea, a tempting line that does not
 win, at most about four permanents a side and four cards in hand.
-`scripts/challenges/challenge-plays.ts` records each puzzle's solution and that
+`e2e/challenges/challenge-plays.ts` records each puzzle's solution and that
 wrong line as board gestures. `bun run challenge:browser:check --plays` plays
 both for every puzzle at 390x844 against the browser engine: the solution must
 end Solved and the wrong line Not solved yet. CI runs it in the Browser Local

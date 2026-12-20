@@ -1,4 +1,4 @@
-import { managedPorts } from '../../scripts/lib/playwright-ports'
+import { managedPorts } from '../../tools/lib/playwright-ports'
 import { expect, test, type Route } from '@playwright/test'
 
 test.use({ baseURL: `http://127.0.0.1:${managedPorts({ preview: 15164 }).preview}` })

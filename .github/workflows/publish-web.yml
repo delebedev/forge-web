@@ -25,7 +25,7 @@ jobs:
       - uses: actions/github-script@v7
         with:
           script: |
-            const { waitForMainCi } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/ci-proof.mjs`)
+            const { waitForMainCi } = await import(`${process.env.GITHUB_WORKSPACE}/tools/ci/ci-proof.mjs`)
             await waitForMainCi(github, context, core)
 
   publish:
@@ -70,7 +70,7 @@ jobs:
 
       - uses: ./.github/actions/forge-maven
       - name: Prepare pinned Forge dependencies
-        run: node scripts/dev/bootstrap.mjs --prepare-only
+        run: node tools/dev/bootstrap.mjs --prepare-only
 
       - name: Classify release against production
         id: scope
@@ -94,7 +94,7 @@ jobs:
               output.write(f"base={live['base']}\nbackend={live['backend']}\n")
           PY
           backend=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["backend"])' "$RUNNER_TEMP/forge-web-live.json")
-          kind=$(python3 scripts/release/frontend-release-scope.py --classify . "$backend")
+          kind=$(python3 tools/release/frontend-release-scope.py --classify . "$backend")
           printf 'kind=%s\n' "$kind" >> "$GITHUB_OUTPUT"
           printf 'Release class: %s\n' "$kind" >> "$GITHUB_STEP_SUMMARY"
 
@@ -108,7 +108,7 @@ jobs:
         run: |
           test -n "$VITE_SENTRY_DSN"
           bun run release:build
-          node scripts/release/check-release-assets.mjs dist
+          node tools/release/check-release-assets.mjs dist
 
       - name: Upload private source maps
         env:
@@ -146,7 +146,7 @@ jobs:
         run: |
           bun run runtime:check
           bun run server:build:release
-          bash scripts/release/build-full-release.sh "$RUNNER_TEMP/forge-web-full"
+          bash tools/release/build-full-release.sh "$RUNNER_TEMP/forge-web-full"
 
       - name: Publish full release
         if: steps.scope.outputs.kind == 'full'

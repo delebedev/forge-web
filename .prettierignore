@@ -1,5 +1,5 @@
 leyline/
-src/engine/generated/
+client/src/engine/generated/
 **/*.module.css.d.ts
 
 browser-engine/build/

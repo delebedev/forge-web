@@ -1,5 +1,5 @@
 import { manaAction, manaSettled, manaSource } from './gre-mana'
-import type { LegalAction } from '../../src/engine/state/gre-view-types'
+import type { LegalAction } from '../../client/src/engine/state/gre-view-types'
 import { expect, test } from 'bun:test'
 import type { Locator, Page } from '@playwright/test'
 import {
@@ -10,13 +10,13 @@ import {
   Visibility,
   ZoneType,
   type AnnotationInfo,
-} from '../../src/engine/generated/gre'
-import type { TranscriptBundle } from '../../src/engine/replay/gre-transcript'
+} from '../../client/src/engine/generated/gre'
+import type { TranscriptBundle } from '../../client/src/engine/replay/gre-transcript'
 import {
   diffGameState,
   fullGameState,
   type GameStateFrameFields,
-} from '../../src/engine/testing/gre-test-frames'
+} from '../../client/src/engine/testing/gre-test-frames'
 import { historicalStackResult } from './gre-resolution-history'
 import { promptJournalMatches, staticChoiceLocator } from './gre-acceptance-prompt'
 import { countNamedCards } from './gre-acceptance-zone-count'

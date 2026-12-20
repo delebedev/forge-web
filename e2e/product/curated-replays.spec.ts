@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { test, readyForVideo, recordDemos } from '../support/demo-test'
-import { CURATED_REPLAYS } from '../../src/features/replay/curated-replays'
-import { readFileSync } from 'node:fs'
+import { CURATED_REPLAYS } from '../../client/src/features/replay/curated-replays'
 
 async function publicViewer(page: Page) {
   await page.route('**/api/auth/me', (route) => route.fulfill({ status: 401, body: '{}' }))
@@ -68,7 +67,9 @@ test('full games rotate after the outcome, pause while hidden, and stop on unmou
   await page.clock.install()
   const first = CURATED_REPLAYS[0]!
   const next = CURATED_REPLAYS[1]!
-  const bundle = JSON.parse(readFileSync(`public${first.url}`, 'utf8')) as {
+  const response = await page.request.get(first.url)
+  expect(response.ok()).toBe(true)
+  const bundle = (await response.json()) as {
     batches: { messages: unknown[] }[]
   }
   const frames = bundle.batches.reduce((sum, batch) => sum + batch.messages.length, 0)

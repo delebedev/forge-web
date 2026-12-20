@@ -4,9 +4,9 @@ import { test, recordDemos, readyForVideo } from '../support/demo-test'
 import { startScenario } from '../support/gre-scenario'
 import { runGreAcceptanceSteps } from '../support/gre-acceptance'
 import { readBrowserJournal } from '../support/gre-browser-observations'
-import { isRecord } from '../../src/engine/state/gre-records'
+import { isRecord } from '../../client/src/engine/state/gre-records'
 import { asArray, asNumber } from '../support/untyped-reads'
-import { decodeMessage, enumValue } from '../../src/engine/wire/gre-proto'
+import { decodeMessage, enumValue } from '../../client/src/engine/wire/gre-proto'
 
 // Separate mono-color offers must remain distinguishable without rewriting their payloads.
 for (const [color, name] of [

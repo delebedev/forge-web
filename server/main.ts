@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { starterDecks } from '../content/decks/bun-starter-decks.ts'
 import { startHttpServer } from './app.ts'
 import { CourseRecordStore } from './course-records.ts'
 import { devEmailSender, resendEmailSender } from './auth/email.ts'
@@ -11,13 +12,13 @@ import {
   resolveServerConfig,
 } from './platform/config.ts'
 import { openPlayerDatabase } from './platform/db.ts'
-import { DeckStore, loadStarterDecks, starterDeckSeeder } from './decks.ts'
+import { DeckStore, starterDeckSeeder } from './decks.ts'
 import { FriendRelay } from './friends.ts'
 import { backendRelease } from './platform/http.ts'
 import { Logger, configureLogging } from './platform/log.ts'
 import { MatchReplayStore } from './replays/store.ts'
 import { closeErrorReporting, installErrorReporting } from './platform/reporting.ts'
-import { cardImagesFile, starterDeckFiles } from './platform/resources.ts'
+import { cardImagesFile } from './platform/resources.ts'
 
 const env = process.env
 
@@ -61,7 +62,10 @@ const auth = new WebAuth({
     loginWindowMs: web.rateLimitWindowMs,
   },
   fixedLoginCode: web.loginCode.trim() || null,
-  onPlayerCreated: starterDeckSeeder(decks, loadStarterDecks(starterDeckFiles)),
+  onPlayerCreated: starterDeckSeeder(
+    decks,
+    starterDecks.map(({ request }) => request),
+  ),
 })
 const friends = web.friendsPreviewOrigin ? new FriendRelay(web.friendsPreviewOrigin) : null
 const server = startHttpServer(

@@ -1,5 +1,6 @@
 # Frontend Data Flow
 
+The [client](../client/) owns the board, pages and browser worker.
 All gameplay runs in a browser worker through the pinned Leyline runtime.
 The product server in `server/` owns accounts, saved decks, course records,
 roadmap votes and replay uploads. It builds without Leyline, Forge
@@ -8,7 +9,8 @@ pairs two browser sockets and forwards binary packets. The host worker runs both
 human seats and each client receives one GRE projection.
 The engine is compiled to WasmGC and has one runtime; a browser that cannot run it
 is told to update, and a failed start shows a retryable error. The worker, its
-module and the release manifest are described in `browser-engine/README.md`.
+module and the release manifest are described in the [engine guide](../browser-engine/README.md).
+See [ADR 011](adr/011-repository-layout.md) for shared content and build tools.
 
 ```mermaid
 graph TB
@@ -40,27 +42,27 @@ graph TB
 
 ## Ownership
 
-| Frontend home                                               | Owner                                                                                                                           |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `src/app`                                                   | Mounting, route table and resolver, page metadata                                                                               |
-| `src/shell`                                                 | Lobby and public page chrome, shared public theme                                                                               |
-| `src/features/*`                                            | Feature UI, state stores, and feature-specific React hooks; `features/match` owns the game board                                |
-| `src/shared/api`, `auth`, `cards`, `ui`, `router.tsx`       | HTTP contracts/client, cross-feature authentication, card utilities and visuals, generic UI, and the router store               |
-| `src/shared/observability`                                  | Analytics, error reporting, telemetry, session replay and failure snapshots                                                     |
-| `src/engine/wire`, `state`, `runtime`, `priority`, `replay` | GRE wire codec, projected state, match lifecycle, priority policy, and replay formatting                                        |
-| `src/engine/worker`                                         | Browser worker host: release assets, the worker and its command table, worker lifecycle and recycling, recovery and diagnostics |
-| `src/engine/debug`, `testing`                               | The GRE debug bridge, and test-only frame and prompt helpers                                                                    |
-| `src/engine/generated`                                      | Generated GRE message descriptor                                                                                                |
+| Frontend home                                                      | Owner                                                                                                                           |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `client/src/app`                                                   | Mounting, route table and resolver, page metadata                                                                               |
+| `client/src/shell`                                                 | Lobby and public page chrome, shared public theme                                                                               |
+| `client/src/features/*`                                            | Feature UI, state stores, and feature-specific React hooks; `features/match` owns the game board                                |
+| `client/src/shared/api`, `auth`, `cards`, `ui`, `router.tsx`       | HTTP contracts/client, cross-feature authentication, card utilities and visuals, generic UI, and the router store               |
+| `client/src/shared/observability`                                  | Analytics, error reporting, telemetry, session replay and failure snapshots                                                     |
+| `client/src/engine/wire`, `state`, `runtime`, `priority`, `replay` | GRE wire codec, projected state, match lifecycle, priority policy, and replay formatting                                        |
+| `client/src/engine/worker`                                         | Browser worker host: release assets, the worker and its command table, worker lifecycle and recycling, recovery and diagnostics |
+| `client/src/engine/debug`, `testing`                               | The GRE debug bridge, and test-only frame and prompt helpers                                                                    |
+| `client/src/engine/generated`                                      | Generated GRE message descriptor                                                                                                |
 
 - `server/` is the product server, TypeScript on Bun. `server/main.ts` is the entry point; releases ship
   it compiled by `bun build --compile` as one binary, embedding migrations, starter decks and
-  `server/assets/card-images.sqlite`.
+  `content/card-images.sqlite`.
   The database remains `<resolved stateDir>/player.db`.
   The server imports nothing from Leyline; only `browser-engine/`
   builds against the Leyline composite build and launches games.
   A Leyline pin change therefore ships as a frontend release.
   A tab left open across a release learns of it from `/version.json`, which every build writes
-  with its revision (`src/shared/release/live-release.ts`): it shows a reload notice outside a
+  with its revision (`client/src/shared/release/live-release.ts`): it shows a reload notice outside a
   running game, and a game start in that tab reloads it onto the live release before asking
   for engine files the site may no longer serve; the reloaded page starts the saved setup.
   A tab reloads for a start at most once per revision it was on, so a `/version.json` that
@@ -125,7 +127,7 @@ graph TB
   instructions, and response details. Exact-view typed bindings stay outside
   serializable board snapshots. [ADR-006](adr/006-family-owned-prompt-controls.md)
   owns composition and the change scope for adding a family.
-- `src/features/challenges/ChallengesView.tsx` owns the development launcher and
+- `client/src/features/challenges/ChallengesView.tsx` owns the development launcher and
   resolves curated challenge identities. It passes puzzle identity, label,
   objective, and return path into `greSession`; the normal `GrePlay` board owns
   every puzzle interaction and terminal state.

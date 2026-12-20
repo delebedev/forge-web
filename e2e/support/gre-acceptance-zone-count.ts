@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
-import type { greStore as greStoreShape } from '../../src/engine/runtime/gre-store'
-import { GameObjectType } from '../../src/engine/generated/gre'
+import type { greStore as greStoreShape } from '../../client/src/engine/runtime/gre-store'
+import { GameObjectType } from '../../client/src/engine/generated/gre'
 
 type VisibleCard = { name: string; count?: number; objectType?: number; faceDown?: boolean }
 

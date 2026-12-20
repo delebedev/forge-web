@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import { ZoneType } from '../../src/engine/generated/gre'
-import type { GreStore } from '../../src/engine/runtime/gre-store'
-import type { CardView } from '../../src/engine/state/gre-view-types'
+import { ZoneType } from '../../client/src/engine/generated/gre'
+import type { GreStore } from '../../client/src/engine/runtime/gre-store'
+import type { CardView } from '../../client/src/engine/state/gre-view-types'
 
 export type SelectionSpec = { side?: string; zone: string; cards: string[] }
 type SelectionSide = 'ours' | 'opponent'
