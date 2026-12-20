@@ -53,6 +53,13 @@ export function startHttpServer(
 ) {
   const { hostname, port } = options
   const friends = options.friends ?? null
+  const playerOf = (req: Request) => {
+    try {
+      return sessionPlayer(services.auth, req)?.playerId ?? null
+    } catch {
+      return null
+    }
+  }
   const { routes, fetch } = serveRoutes<FriendSocketData>(
     {
       ...productRoutes(services),
@@ -62,18 +69,9 @@ export function startHttpServer(
             'Cache-Control': 'no-store',
           }),
       },
-      ...friends?.routes(),
+      ...friends?.routes(playerOf),
     },
-    {
-      ...options,
-      playerOf: (req) => {
-        try {
-          return sessionPlayer(services.auth, req)?.playerId ?? null
-        } catch {
-          return null
-        }
-      },
-    },
+    { ...options, playerOf },
   )
   if (friends === null) {
     return Bun.serve<FriendSocketData>({ hostname, port, routes, fetch })
@@ -85,7 +83,13 @@ export function startHttpServer(
     fetch: (req, server) => {
       const url = new URL(req.url)
       if (friends.matches(url)) {
-        return friends.upgrade(req, url, server, clientIp(req, server, options.trustProxyHeaders))
+        return friends.upgrade(
+          req,
+          url,
+          server,
+          clientIp(req, server, options.trustProxyHeaders),
+          playerOf(req),
+        )
       }
       return fetch(req, server)
     },

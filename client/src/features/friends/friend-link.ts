@@ -1,5 +1,8 @@
 import { z } from 'zod'
 import {
+  FRIEND_CONTROL_PACKET,
+  FRIEND_FRAME_HEADER,
+  FRIEND_FRAME_PACKET,
   FRIEND_HOST_CLOSE,
   FriendRelayEventSchema,
   hostCloseReason,
@@ -59,13 +62,15 @@ export type Incoming = Packet | FriendRelayEvent
 // travel in binary packets. Bind frames to a round so old sends cannot cross games.
 export function packetBytes(packet: Packet): ArrayBuffer {
   if (packet.kind === 'frame') {
-    const data = new Uint8Array(5 + packet.bytes.length)
-    data[0] = 1
+    const data = new Uint8Array(FRIEND_FRAME_HEADER + packet.bytes.length)
+    data[0] = FRIEND_FRAME_PACKET
     new DataView(data.buffer).setUint32(1, packet.round)
-    data.set(packet.bytes, 5)
+    data.set(packet.bytes, FRIEND_FRAME_HEADER)
     return data.buffer
   }
-  return new TextEncoder().encode('\0' + JSON.stringify(Message.parse(packet))).buffer
+  return new TextEncoder().encode(
+    String.fromCharCode(FRIEND_CONTROL_PACKET) + JSON.stringify(Message.parse(packet)),
+  ).buffer
 }
 
 export function readPacket(data: string | ArrayBuffer): Incoming {
@@ -73,10 +78,14 @@ export function readPacket(data: string | ArrayBuffer): Incoming {
     return FriendRelayEventSchema.parse(JSON.parse(data))
   }
   const bytes = new Uint8Array(data)
-  if (bytes[0] === 1 && bytes.length > 5) {
-    return { kind: 'frame', round: new DataView(data).getUint32(1), bytes: bytes.subarray(5) }
+  if (bytes[0] === FRIEND_FRAME_PACKET && bytes.length > FRIEND_FRAME_HEADER) {
+    return {
+      kind: 'frame',
+      round: new DataView(data).getUint32(1),
+      bytes: bytes.subarray(FRIEND_FRAME_HEADER),
+    }
   }
-  if (bytes[0] !== 0) {
+  if (bytes[0] !== FRIEND_CONTROL_PACKET) {
     throw new Error('Unsupported friend message')
   }
   return Message.parse(JSON.parse(new TextDecoder().decode(bytes.subarray(1))))

@@ -1,6 +1,10 @@
 import { afterEach, expect, setSystemTime, spyOn, test } from 'bun:test'
 import type { ServerWebSocket } from 'bun'
+import { createHash } from 'node:crypto'
 import {
+  FRIEND_CONTROL_PACKET,
+  FRIEND_FRAME_HEADER,
+  FRIEND_FRAME_PACKET,
   FRIEND_HOST_CLOSE,
   FriendRoomSchema,
   hostCloseReason,
@@ -53,6 +57,22 @@ function expectAnonymous(log: ReturnType<typeof relayLog>, secrets: string[]) {
   for (const secret of [...secrets, '127.0.0.1', 'friend_session', '/api/friends']) {
     expect(text).not.toContain(secret)
   }
+}
+
+/** How the log names a browser: a hash of its relay cookie, never the cookie. */
+const logId = (cookie: string) =>
+  createHash('sha256').update(cookie.split('=')[1]!).digest('hex').slice(0, 12)
+
+/** A host packet: a JSON control, or a game frame of `round`. */
+const control = (kind: string, fields = '') =>
+  new TextEncoder().encode(
+    String.fromCharCode(FRIEND_CONTROL_PACKET) + `{"kind":"${kind}"${fields}}`,
+  )
+const frame = (round: number) => {
+  const bytes = new Uint8Array(FRIEND_FRAME_HEADER + 4)
+  bytes[0] = FRIEND_FRAME_PACKET
+  new DataView(bytes.buffer).setUint32(1, round)
+  return bytes
 }
 
 async function browserCookie() {
@@ -305,13 +325,36 @@ test('logs an anonymous lifecycle for create, join, rejoin and host departure', 
   const table = (await lines(log, 4))[0]?.['table']
   expect(table).toMatch(/^[0-9a-f]{8}$/)
   expect(log.lines()).toEqual([
-    { message: 'Table created', table, open: 1, withGuest: 0 },
-    { message: 'Guest joined', table, rejoin: false, afterS: 0, open: 1, withGuest: 1 },
-    { message: 'Guest joined', table, rejoin: true, afterS: 61, open: 1, withGuest: 1 },
+    { message: 'Table created', table, host: logId(host), open: 1, withGuest: 0 },
+    {
+      message: 'Guest joined',
+      table,
+      host: logId(host),
+      guest: logId(guest),
+      rejoin: false,
+      afterS: 0,
+      open: 1,
+      withGuest: 1,
+    },
+    {
+      message: 'Guest joined',
+      table,
+      host: logId(host),
+      guest: logId(guest),
+      rejoin: true,
+      afterS: 61,
+      open: 1,
+      withGuest: 1,
+    },
     {
       message: 'Table ended',
       table,
       reason: 'host-left',
+      host: logId(host),
+      guest: logId(guest),
+      stage: 'lobby',
+      games: 0,
+      stageFrom: 'relay',
       durationS: 61,
       guestJoined: true,
       rejoins: 1,
@@ -364,12 +407,17 @@ test('a host close reason tells a finished table from an abandoned one, and noth
     stage: 'playing',
     cause: 'close',
     games: 2,
+    stageFrom: 'host',
   })
   const silent = await ended(1000, '')
-  expect(silent).toMatchObject({ message: 'Table ended', reason: 'host-left' })
-  for (const field of ['stage', 'cause', 'games']) {
-    expect(silent).not.toHaveProperty(field)
-  }
+  expect(silent).toMatchObject({
+    message: 'Table ended',
+    reason: 'host-left',
+    stage: 'lobby',
+    games: 0,
+    stageFrom: 'relay',
+  })
+  expect(silent).not.toHaveProperty('cause')
 })
 
 test('logs why a table ended and which creations were refused', async () => {
@@ -467,4 +515,124 @@ test('logs an idle end when a joined pair stops relaying', async () => {
     rejoins: 0,
     open: 0,
   })
+})
+
+test('every ended table says where it was and how many games started, whoever ended it', async () => {
+  start()
+  using log = relayLog()
+  const ended = () => log.lines().filter(({ message }) => message === 'Table ended')
+  const pair = async () => {
+    const host = await browserCookie()
+    const guest = await browserCookie()
+    const { code } = await create(host)
+    const hosting = socket(code, host)
+    await hosting.receive()
+    const joining = socket(code, guest)
+    await joining.receive()
+    await joining.receive()
+    await hosting.receive()
+    return { hosting, joining }
+  }
+
+  // An unjoined invite and a replaced one never reached a game.
+  const host = await browserCookie()
+  const unused = await create(host)
+  setSystemTime(unused.expiresAt)
+  await create(host)
+  await create(host)
+  expect(ended().map(({ reason, stage, games }) => [reason, stage, games])).toEqual([
+    ['invite-expired', 'lobby', 0],
+    ['replaced', 'lobby', 0],
+  ])
+
+  // Loading, then the first game; the friend never keeps, and the host leaves without a reason.
+  const opening = await pair()
+  opening.hosting.ws.send(control('loading'))
+  await opening.joining.receive()
+  opening.hosting.ws.send(frame(1))
+  await opening.joining.receive()
+  const logged = log.lines().length
+  opening.hosting.ws.close()
+  await opening.joining.closed
+  expect((await lines(log, logged + 1)).at(-1)).toMatchObject({
+    reason: 'host-left',
+    stage: 'playing',
+    games: 1,
+    stageFrom: 'relay',
+  })
+
+  // Two games, then a vote for another, then a quiet table.
+  const voted = await pair()
+  for (const packet of [frame(1), frame(2), control('vote', ',"choice":"rematch","round":2')]) {
+    voted.joining.ws.send(packet)
+    await voted.hosting.receive()
+  }
+  setSystemTime(Date.now() + 10 * 60_000)
+  await create(await browserCookie())
+  await voted.hosting.closed
+  expect(ended().at(-1)).toMatchObject({ reason: 'idle', stage: 'finished', games: 2 })
+
+  // Each reading is the last the relay sees before the table ends.
+  const endAfter = async (packets: Uint8Array[]) => {
+    const table = await pair()
+    for (const packet of packets) {
+      table.hosting.ws.send(packet)
+      await table.joining.receive()
+    }
+    const logged = log.lines().length
+    table.hosting.ws.close()
+    await table.joining.closed
+    return (await lines(log, logged + 1)).at(-1)
+  }
+  expect(await endAfter([control('loading')])).toMatchObject({ stage: 'loading', games: 0 })
+  expect(
+    await endAfter([control('start', ',"round":1,"format":"commander","matchId":"m"')]),
+  ).toMatchObject({ stage: 'playing', games: 0 })
+  // A late frame from the game that ended leaves the table finished.
+  const vote = ',"choice":"rematch","round":1'
+  expect(await endAfter([frame(1), control('vote', vote), frame(1)])).toMatchObject({
+    stage: 'finished',
+    games: 1,
+    stageFrom: 'relay',
+  })
+
+  // Back to the lobby after a game, then a server restart.
+  const reset = await pair()
+  for (const packet of [frame(3), control('reset')]) {
+    reset.hosting.ws.send(packet)
+    await reset.joining.receive()
+  }
+  relay.stop()
+  await reset.hosting.closed
+  expect(ended().at(-1)).toMatchObject({ reason: 'shutdown', stage: 'lobby', games: 3 })
+  expect(ended().every(({ stage, games }) => stage !== undefined && games !== undefined)).toBe(true)
+})
+
+test('signed-in players are named by account, so a returning host counts once', async () => {
+  start()
+  using log = relayLog()
+  const hostAccount = await server.signIn()
+  const guestAccount = await server.signIn()
+  const host = await browserCookie()
+  const guest = await browserCookie()
+  const { code } = await create(`${host}; ${hostAccount.cookie}`)
+  const hosting = socket(code, `${host}; ${hostAccount.cookie}`)
+  await hosting.receive()
+  const joining = socket(code, `${guest}; ${guestAccount.cookie}`)
+  await joining.receive()
+  await hosting.receive()
+  hosting.ws.close()
+  await joining.closed
+  const players = {
+    host: logId(host),
+    hostAccount: hostAccount.playerId,
+    guest: logId(guest),
+    guestAccount: guestAccount.playerId,
+  }
+  const [created, joined, ended] = await lines(log, 3)
+  expect(created).toMatchObject({ host: players.host, hostAccount: players.hostAccount })
+  expect(created).not.toHaveProperty('guest')
+  expect(joined).toMatchObject(players)
+  expect(ended).toMatchObject(players)
+  expectAnonymous(log, [code, host.split('=')[1]!, guest.split('=')[1]!])
 })

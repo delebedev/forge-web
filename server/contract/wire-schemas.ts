@@ -110,6 +110,41 @@ export const FriendHostCloseSchema = z.object({
 })
 export type FriendHostClose = z.infer<typeof FriendHostCloseSchema>
 
+/**
+ * Peer packets between the two browsers: a kind byte, then a JSON control (0) or a GRE frame
+ * after its big-endian 32-bit round (1).
+ */
+export const FRIEND_CONTROL_PACKET = 0
+export const FRIEND_FRAME_PACKET = 1
+export const FRIEND_FRAME_HEADER = 5
+
+type FriendStage = FriendHostClose['stage']
+const STAGE_CONTROL = /^\0\{"kind":"(loading|start|finished|vote|reset)"/
+const STAGE_OF_CONTROL: Record<string, FriendStage> = {
+  loading: 'loading',
+  start: 'playing',
+  finished: 'finished',
+  vote: 'finished',
+  reset: 'lobby',
+}
+
+/**
+ * What one peer packet says about where its table is, for the relay's log: a game frame's round,
+ * or the stage a `loading`, `start`, `finished`, `vote` or `reset` control moves the table to.
+ * It reads the kind byte, the round and a control's leading `kind`, never more.
+ */
+export function friendPacketStage(bytes: Uint8Array): { round?: number; stage?: FriendStage } {
+  if (bytes[0] === FRIEND_FRAME_PACKET && bytes.byteLength >= FRIEND_FRAME_HEADER) {
+    return { round: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(1) }
+  }
+  if (bytes[0] !== FRIEND_CONTROL_PACKET) {
+    return {}
+  }
+  const head = String.fromCharCode(...bytes.subarray(0, 24))
+  const kind = STAGE_CONTROL.exec(head)?.[1]
+  return kind === undefined ? {} : { stage: STAGE_OF_CONTROL[kind] }
+}
+
 export function hostCloseReason({ stage, cause, games }: FriendHostClose): string {
   return `${stage} ${cause} ${games}`
 }

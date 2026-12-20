@@ -23,16 +23,26 @@ match marker.
 Usage of private tables is counted only from the relay's server log. It writes
 INFO lines when a table is created, a guest joins or rejoins, a table ends (with
 its reason, duration, whether a guest ever joined, and relayed message and byte
-totals) and a creation is refused (busy host, rate limit, capacity). When the
-host's page closes its own table, its close reason adds where the table was
-(`stage`: lobby, loading, playing or finished), why (`cause`: `close` for a
-closed tab, reload or navigation, `left` for Leave table, `guest-left`,
-`claimed`, `away`, `failed` for an engine failure, `protocol`) and how many
-games started there (`games`). A host-left line without them means the host's
-connection dropped without saying, for example a crash or lost network. Each line
-carries the number of open tables and tables with a guest. A table appears as a
-random id made only for these lines. Lines never carry invite codes, socket
-paths, browser session cookies, client addresses or game content.
+totals) and a creation is refused (busy host, rate limit, capacity). Every ended
+line says where the table was (`stage`: lobby, loading, playing or finished) and
+how many games started there (`games`). When the host's page closes its own
+table, its close reason gives both, plus why (`cause`: `close` for a closed tab,
+reload or navigation, `left` for Leave table, `guest-left`, `claimed`, `away`,
+`failed` for an engine failure, `protocol`), and `stageFrom` is `host`.
+Otherwise `stageFrom` is `relay`: the relay reads only each packet's kind byte,
+a game frame's round and the kind of a `loading`, `start`, `finished`, `vote`
+or `reset` control. It sees a game end only when a player votes for the next
+one or a guest rejoins a finished table, so a quiet table after a game reads
+`playing`.
+A host-left line without `cause` means the host's connection dropped without
+saying, for example a crash or lost network. Each line carries the number of
+open tables and tables with a guest. A table appears as a random id made only
+for these lines. Created, joined and ended lines name the host's browser
+(`host`), and joined and ended lines the guest's (`guest`), by the first 12 hex
+digits of a SHA-256 of its relay cookie, so returning browsers are countable; a
+signed-in player adds the account UUID (`hostAccount`, `guestAccount`). Lines
+never carry invite codes, socket paths, browser session cookies, client
+addresses or game content.
 
 Session replay and heatmaps use Umami's recorder for every new browser's first
 session in full, and for a stable 10% sample of all other browser sessions. A
