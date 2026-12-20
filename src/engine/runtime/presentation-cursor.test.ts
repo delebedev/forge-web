@@ -12,6 +12,7 @@ import {
   TAP_DWELL_MS,
 } from '@engine/state/presentation-policy'
 import { STEP_RING_CAPACITY } from '@engine/state/gre-accumulator'
+import { pendingHits } from '@features/match/board/DamageNumbers'
 import { ActionType, GameObjectType, ZoneType } from '@engine/generated/gre'
 
 /**
@@ -423,20 +424,22 @@ test('a hit survives a live burst that evicts its step before the board shows it
     details: [{ key: 'damage', valueInt32: [2] }],
   }
   source.sink!.onBatch({ byteLength: 0, messages: [frame(1, false)] })
-  // The board holds the tap while the hit and a whole opponent turn arrive behind it.
+  // The board holds a tap, then the hit and a whole opponent turn arrive behind it.
+  source.sink!.onBatch({ byteLength: 0, messages: [frame(2, true, [TAP_ANNOTATION])] })
+  const shownBefore = store.snapshot().presentation!.seq
   source.sink!.onBatch({
     byteLength: 0,
     messages: [
-      frame(2, true, [TAP_ANNOTATION]),
       frame(3, true, [hit]),
       ...Array.from({ length: STEP_RING_CAPACITY + 4 }, (_, i) => frame(i + 4, true)),
     ],
   })
   jest.advanceTimersByTime(TAP_DWELL_MS + 60)
 
-  const presentation = store.snapshot().presentation
-  expect(presentation?.seq).toBeGreaterThan(2)
-  expect(presentation?.damageSteps).toEqual([
-    { seq: 2, hints: [{ kind: 'damage', amount: 2, affectedIds: [100] }] },
+  // The board's next frame is past the evicted step, and it still plays the hit.
+  const presentation = store.snapshot().presentation!
+  expect(presentation.seq).toBeGreaterThan(shownBefore + 1)
+  expect(pendingHits(presentation, shownBefore)).toEqual([
+    { kind: 'damage', amount: 2, affectedIds: [100] },
   ])
 })

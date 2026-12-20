@@ -1222,8 +1222,8 @@ export class GreStore {
     // every later GSM while retaining the full feed in annotationHistory.
     const step = this.steps.push(this.state, this.state.annotations, stepFacts(gsm, wasFull))
     const oldest = this.steps.all[0]
-    // Keep only the same window as the step ring. A snapshot or seek
-    // invalidates both pending motion and the prior board coordinates.
+    // A snapshot or seek invalidates both pending motion and the prior board
+    // coordinates.
     if (wasFull) {
       this.motionGeneration++
       // The first live arrival can contain hits after its snapshot. A replay
