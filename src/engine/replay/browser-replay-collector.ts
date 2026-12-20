@@ -32,8 +32,9 @@ export class BrowserReplayCollector {
   private retainedSize: number | undefined
   /** Where the AI's time limit cut it off; null once one may be missing. */
   private aiCuts: number[] | null = []
-  /** The journal `seq` each cut arrived after; 0 for cuts continued from a replayed match. */
+  /** The journal `seq` each cut arrived after; a replay's cuts sit where the replay ended. */
   private aiCutsAt: number[] = []
+  private aiCutsReplayed = 0
 
   constructor(
     config: GreStartConfig,
@@ -95,10 +96,14 @@ export class BrowserReplayCollector {
     this.aiCutsAt.push(this.seq)
   }
 
-  /** A rebuilt match continues the cuts of the one it replays; null when they are unknown. */
+  /**
+   * A rebuilt match continues the cuts of the one it replays, once the replay has sent its inputs;
+   * null when they are unknown.
+   */
   continueAiCuts(cuts: readonly number[] | null): void {
     this.aiCuts = cuts ? [...cuts] : null
-    this.aiCutsAt = (cuts ?? []).map(() => 0)
+    this.aiCutsAt = (cuts ?? []).map(() => this.seq)
+    this.aiCutsReplayed = cuts?.length ?? 0
   }
 
   diagnostic(snapshot: BrowserFailureSnapshot): void {
@@ -155,7 +160,13 @@ export class BrowserReplayCollector {
         seat2Deck: this.config.seat2Deck,
         frontendBuild: this.config.frontendBuild,
         engineBuild: this.config.engineBuild,
-        ...(this.aiCuts ? { aiCuts: [...this.aiCuts], aiCutsAt: [...this.aiCutsAt] } : {}),
+        ...(this.aiCuts
+          ? {
+              aiCuts: [...this.aiCuts],
+              aiCutsAt: [...this.aiCutsAt],
+              aiCutsReplayed: this.aiCutsReplayed,
+            }
+          : {}),
       },
     }
   }

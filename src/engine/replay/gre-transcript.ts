@@ -51,6 +51,8 @@ export type TranscriptContext = {
   aiCuts?: number[]
   /** The journal `seq` each of `aiCuts` arrived after, so a replay that stops early keeps its own. */
   aiCutsAt?: number[]
+  /** How many of `aiCuts`, from the start, a rebuilt match carried over from its replay. */
+  aiCutsReplayed?: number
 }
 
 export type TranscriptEvent = {

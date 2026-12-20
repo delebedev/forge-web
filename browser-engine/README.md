@@ -360,9 +360,10 @@ typed without accents), which must match line for line, and a monitor report
 an interrupt it received meanwhile still pending), which must match too. The gate also starts every puzzle in `e2e/fixtures`, `public/challenges` and `leyline/data/puzzles`, the ones the browser journeys and the bundled challenges start, and plays each up to its first prompt for seat 1; those frames must match too. The AI limit is
 600 s on both sides, far past any decision, and any `ai-timeout` fails the game.
 `wasmParity` also runs the AI replay check (`bun run engine:wasm-ai-replay`,
-`scripts/engine/wasm-ai-replay.ts`): one AI-vs-AI game played to turn 20 on the AI's real clock and on one
-running many times as fast, each replayed with the other's cuts, must send the same frames as its
-recording; replayed without the cuts, it must not.
+`scripts/engine/wasm-ai-replay.ts`): one AI-vs-AI game is played to turn 20 on the AI's real clock and
+on one running many times as fast, and the two must differ. Each recording is then replayed with its own
+cuts on the other clock and must send the same frames. `--without-cuts`, a manual check outside the gate,
+replays without them and must fail.
 One `ai-limit` row instead plays an AI-vs-AI game at a 1 s limit on each side
 on its own; each side must report an `ai-timeout` and play 20 more frames. A
 `late-ai` row is a puzzle the JVM records as usual; the module replays it with

@@ -126,11 +126,15 @@ export type ReplayPlan = {
 
 /**
  * The AI cuts made before the input at `seq`: the replay stops there, and the cuts after it belong
- * to the play it undoes. Null when they are unknown.
+ * to the play it undoes. Null when they are unknown, also when `seq` lies inside a replay this
+ * match was rebuilt by: the cuts it carried over are not placed among its inputs.
  */
 function cutsBefore(journal: TranscriptBundle, seq: number): number[] | null {
-  const { aiCuts, aiCutsAt } = journal.context ?? {}
+  const { aiCuts, aiCutsAt, aiCutsReplayed = 0 } = journal.context ?? {}
   if (!aiCuts || aiCutsAt?.length !== aiCuts.length) {
+    return null
+  }
+  if (aiCutsReplayed > 0 && aiCutsAt[0]! >= seq) {
     return null
   }
   return aiCuts.filter((_cut, index) => aiCutsAt[index]! < seq)
@@ -208,7 +212,6 @@ export async function replayBrowserMatch(
   const target = plan.target
   const connectType = GREMessageType.ConnectResp
   const collector = new BrowserReplayCollector(config)
-  collector.continueAiCuts(plan.aiCuts)
   let hydrating = false
   const history: GREToClientMessage[] = []
   const batches: GreFrameBatch[] = []
@@ -298,6 +301,8 @@ export async function replayBrowserMatch(
     }
   }
   await replay(plan.tail)
+  // The replayed cuts sit where the replay ends: it emits none of its own.
+  collector.continueAiCuts(plan.aiCuts)
   if (plan.aiCuts) {
     // The recorded match is rebuilt; later decisions are the device's own.
     if (await engine.liveAiClock()) {

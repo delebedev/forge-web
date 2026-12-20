@@ -506,10 +506,11 @@ it('handshakes again where the saved match resynced, so later ids line up', asyn
 
 it('carries only the AI cuts made before the answer Recover undoes', async () => {
   const journal = new BrowserReplayCollector({ ...config, matchId: 'old-match' })
+  // A resumed match: its replay carried cut 2 over.
+  const bootstrap = await buildBootstrapMessages('old-match', 1)
+  bootstrap.forEach((bytes) => journal.outgoing(bytes))
   journal.continueAiCuts([2])
-  for (const bytes of await buildBootstrapMessages('old-match', 1)) {
-    journal.outgoing(bytes)
-  }
+  bootstrap.forEach((bytes) => journal.outgoing(bytes))
   journal.aiCut(5)
   journal.incoming((await frame([request(3, 7)])).messages)
   journal.outgoing(
@@ -529,6 +530,25 @@ it('carries only the AI cuts made before the answer Recover undoes', async () =>
   expect(
     (await journalPlan({ ...journal.snapshot('failure'), context })).aiCuts,
   ).toBeNull()
+})
+
+it('does not place carried-over AI cuts when Recover undoes an answer the replay sent', async () => {
+  const journal = new BrowserReplayCollector({ ...config, matchId: 'old-match' })
+  const bootstrap = await buildBootstrapMessages('old-match', 1)
+  bootstrap.forEach((bytes) => journal.outgoing(bytes))
+  journal.incoming((await frame([request(3, 7)])).messages)
+  // The replay resent the saved answer; the cuts it carried over may have followed it.
+  journal.outgoing(
+    await buildGreWrapper({
+      type: 15,
+      gameStateId: 3,
+      respId: 7,
+      performActionResp: { actions: [{ actionType: 5 }] },
+    }),
+  )
+  journal.continueAiCuts([2, 8])
+  bootstrap.forEach((bytes) => journal.outgoing(bytes))
+  expect((await journalPlan(journal.snapshot('failure'))).aiCuts).toBeNull()
 })
 
 it('aborts before advancing saved input', async () => {
