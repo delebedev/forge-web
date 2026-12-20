@@ -10,6 +10,7 @@ import { ENGINE_WORKER } from '../support/engine-worker'
 import { recordAnalytics } from '../support/engine-runtime'
 import { stubCardArt } from '../support/card-art'
 import { signIn } from '../support/sign-in'
+import { horizon } from '../support/engine-match'
 
 // The second-game test waits for the hand's art to load; no test reaches the live CDN.
 test.beforeEach(({ page }) => stubCardArt(page))
@@ -429,13 +430,15 @@ test('background suspension survives and refresh resumes the local match', async
     getAdvice: () => page.evaluate(() => window.__greBrowserAdvice()) as Promise<CopilotProposal>,
   })
   expect(progressed.decisions).toHaveLength(1)
+  // The AI plays on after the answer; the save stands at the player's next decision.
+  await horizon(page)
   const position = await page.evaluate(() => window.__greState!()!.positionKey)
   await page.reload()
-  // The saved match replays to the same position, as a new local match.
+  // The saved match replays to the same position.
   await expect
     .poll(() => page.evaluate(() => window.__greState?.()?.positionKey), { timeout: 240_000 })
     .toBe(position)
-  expect(await page.evaluate(() => window.__greState!()!.matchId)).not.toBe(firstMatchId)
+  expect(await page.evaluate(() => window.__greState!()!.matchId)).toBe(firstMatchId)
   await expect(page.getByRole('alert')).toBeHidden()
   expect(gameplayRequests).toEqual([])
   await cdp.detach()
