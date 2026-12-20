@@ -3,9 +3,20 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { useState } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { LegalAction } from '@engine/state/gre-view-types'
-import { THINKING_LABEL, THINKING_SHOW_AFTER_MS } from '@features/match/board/opponent-thinking'
-import { BoardStory } from './BoardStory'
-import { interruptedBoard, midgameBoard, opponentDecidingBoard, outcomeBoard } from './fixtures'
+import type { PromptBinding } from '@engine/runtime/prompts/family'
+import {
+  FRIEND_THINKING_LABEL,
+  THINKING_LABEL,
+  THINKING_SHOW_AFTER_MS,
+} from '@features/match/board/opponent-thinking'
+import { BoardStory, FixtureControls } from './BoardStory'
+import {
+  interruptedBoard,
+  midgameBoard,
+  openingHandBoard,
+  opponentDecidingBoard,
+  outcomeBoard,
+} from './fixtures'
 import styles from './BoardStory.module.css'
 
 const meta = {
@@ -130,5 +141,119 @@ export const OpponentThinking: Story = {
     await expect(canvas.queryByText('Catching up…')).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: 'Opponent decides' }))
     await expect(canvas.getByText(THINKING_LABEL)).toBeVisible()
+  },
+}
+
+type OpeningStage = 'friend first' | 'your hand' | 'game started'
+
+/** A friend table before the first turn: the friend decides, then the viewer, then the game starts. */
+function FriendOpeningFixture({ friend }: { friend: boolean }) {
+  const [stage, setStage] = useState<OpeningStage>('friend first')
+  const [opening] = useState(openingHandBoard)
+  const waiting: BoardSnapshot = { ...opening, prompt: null, gameStateId: opening.gameStateId + 1 }
+  const board =
+    stage === 'your hand'
+      ? opening
+      : stage === 'game started'
+        ? { ...midgameBoard(), gameStateId: opening.gameStateId + 3 }
+        : waiting
+  const view = opening.prompt
+  const binding: PromptBinding | null =
+    stage === 'your hand' && view?.kind === 'mulligan'
+      ? {
+          kind: 'mulligan',
+          view,
+          controls: {
+            keep: async () => {
+              setStage('friend first')
+              return true
+            },
+            mulligan: async () => true,
+          },
+        }
+      : null
+  return (
+    <>
+      <BoardStory
+        board={board}
+        promptBinding={binding}
+        onLegalAction={() => {}}
+        tableControls={friend ? <button type="button">Leave table</button> : undefined}
+      />
+      <FixtureControls>
+        <button type="button" onClick={() => setStage('your hand')}>
+          Friend decides
+        </button>
+        <button type="button" onClick={() => setStage('game started')}>
+          Friend keeps
+        </button>
+      </FixtureControls>
+    </>
+  )
+}
+
+const FRIEND_OPENING_HEADING = 'Your friend is choosing their opening hand'
+
+export const FriendOpeningWait: Story = {
+  name: 'Friend opening wait',
+  args: { board: openingHandBoard() },
+  render: () => <FriendOpeningFixture friend />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'While a friend decides on their opening hand, does the waiting player see it where their own opening hand is asked, with time visibly passing, and after keeping, that the keep was taken?',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    // The panel fades in.
+    const heading = await canvas.findByRole('heading', { name: FRIEND_OPENING_HEADING })
+    await waitFor(() => expect(heading).toBeVisible())
+    await expect(canvas.getByText('You choose yours next.')).toBeVisible()
+    await expect(canvas.queryByText(THINKING_LABEL)).toBeNull()
+    await expect(canvas.queryByText(FRIEND_THINKING_LABEL)).toBeNull()
+    await canvas.findByText('0:01', undefined, { timeout: 2500 })
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Friend decides' }))
+    await expect(canvas.queryByRole('heading', { name: FRIEND_OPENING_HEADING })).toBeNull()
+    await userEvent.click(canvas.getByRole('button', { name: 'Keep hand' }))
+    await canvas.findByRole('heading', { name: FRIEND_OPENING_HEADING })
+    await waitFor(() => expect(canvas.getByText('Hand kept')).toBeVisible())
+    await expect(canvas.getByText('0:00')).toBeVisible()
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Friend keeps' }))
+    await waitFor(() =>
+      expect(canvas.queryByRole('heading', { name: FRIEND_OPENING_HEADING })).toBeNull(),
+    )
+    // The game names the other player as the friend, never as the opponent.
+    await expect(canvas.getByRole('navigation', { name: 'Turn phases' })).toHaveAttribute(
+      'data-friend',
+      'true',
+    )
+    await expect(canvas.queryByText('Opponent’s turn')).toBeNull()
+  },
+}
+
+export const OpeningWaitAgainstAi: Story = {
+  name: 'Opening wait against the AI',
+  args: { board: openingHandBoard() },
+  render: () => <FriendOpeningFixture friend={false} />,
+  parameters: {
+    docs: {
+      description: {
+        story: 'Against the AI the board before the first turn keeps its plain status line.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText(THINKING_LABEL, undefined, { timeout: 4000 })
+    await expect(canvas.queryByRole('heading', { name: FRIEND_OPENING_HEADING })).toBeNull()
+    await userEvent.click(canvas.getByRole('button', { name: 'Friend keeps' }))
+    await expect(canvas.getByRole('navigation', { name: 'Turn phases' })).not.toHaveAttribute(
+      'data-friend',
+    )
   },
 }

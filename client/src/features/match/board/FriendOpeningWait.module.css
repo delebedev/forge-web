@@ -1,0 +1,103 @@
+/* Where the opening-hand panel is asked, at the same size, so the waiting player looks at the same place. */
+.panel {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--hand-ideal-w) * 1.4 + 64px);
+  z-index: 160;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(400px, calc(100% - 24px));
+  box-sizing: border-box;
+  padding: 26px 28px 24px;
+  border: 1px solid #efeee81f;
+  border-top: 2px solid var(--public-muted);
+  border-radius: 6px;
+  background: linear-gradient(180deg, #33302d 0, #292725 132px);
+  box-shadow: 0 30px 70px #000000a8;
+  color: var(--ink);
+  font-family: var(--public-body);
+  text-align: center;
+  transform: translateX(-50%);
+  animation: wait-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.panel h2 {
+  margin: 0;
+  font: 500 24px/1.2 var(--public-body);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.panel p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.panel .kept {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.panel .kept::before {
+  content: '✓ ';
+}
+.panel .elapsed {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--public-line);
+  font-size: 12.5px;
+}
+.elapsed time {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.mark {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink);
+  animation: wait-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes wait-pulse {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes wait-in {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .mark {
+    animation: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .panel {
+    padding: 20px 18px 18px;
+    gap: 12px;
+  }
+  .panel h2 {
+    font-size: 20px;
+  }
+}

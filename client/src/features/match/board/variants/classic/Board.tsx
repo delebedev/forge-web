@@ -56,6 +56,7 @@ import { OppHandFan } from '../../OppHandFan'
 import { PhaseRail } from '../../PhaseRail'
 import { PlayerPlate } from '../../PlayerPlate'
 import { thinkingInputOf, useOpponentThinking } from '../../opponent-thinking'
+import { FriendOpeningWait, useKeptHand, waitingForFriendOpening } from '../../FriendOpeningWait'
 import { StackPanel, stackTargetNames } from '../../StackPanel'
 import { ZoneMotionLayer } from '../../ZoneMotionLayer'
 import type { ZoneViewerSource } from '../../types'
@@ -400,7 +401,12 @@ export function Board({
   const motionFor = (instanceId: number): PresentationMotionKind | undefined =>
     board.presentation?.hints.find((hint) => hint.affectedIds.includes(instanceId))?.kind
   const turnMotion = board.presentation?.hints.some((hint) => hint.kind === 'turn')
-  const thinking = useOpponentThinking(thinkingInputOf(board, interactive && !replay))
+  // Only a friend table has table controls: the other player is the viewer's friend.
+  const friendTable = tableControls !== undefined
+  const thinking = useOpponentThinking(thinkingInputOf(board, interactive && !replay), friendTable)
+  const [openingBinding, keptHand] = useKeptHand(promptBinding ?? null, board.turnNumber)
+  const friendOpening = friendTable && interactive && !replay && waitingForFriendOpening(board)
+  const theirTurn = friendTable ? 'Your friend’s turn' : 'Opponent’s turn'
   const canEndMatch =
     interactive &&
     Boolean(board.currentMatchId) &&
@@ -537,7 +543,7 @@ export function Board({
   const promptDock = board.prompt && (
     <PromptDock
       prompt={board.prompt}
-      binding={promptBinding}
+      binding={openingBinding}
       cards={[
         ...board.battlefield,
         ...board.opponentBattlefield,
@@ -714,8 +720,8 @@ export function Board({
             ? `Turn ${board.turnNumber}`
             : board.prompt?.kind === 'mulligan'
               ? 'Opening hand'
-              : tableControls && board.hand.length
-                ? 'Your friend is choosing an opening hand'
+              : friendOpening
+                ? 'Opening hand'
                 : 'Preparing game'}
         </span>
         <strong>
@@ -724,7 +730,7 @@ export function Board({
             : interactive
               ? yourTurn
                 ? 'Your turn'
-                : 'Opponent’s turn'
+                : theirTurn
               : yourTurn
                 ? 'Near side'
                 : 'Far side'}
@@ -738,6 +744,7 @@ export function Board({
       </div>
       <PhaseRail
         seat={yourTurn ? 'self' : 'opponent'}
+        friend={friendTable}
         taking={board.turnNumber > 0}
         phaseName={board.phaseName}
         stepName={board.stepName}
@@ -1103,7 +1110,7 @@ export function Board({
       )}
 
       {interactive && !replay && surface !== 'tray' && !holdingWin && (
-        <TurnBanner turnNumber={board.turnNumber} yours={yourTurn} />
+        <TurnBanner turnNumber={board.turnNumber} yours={yourTurn} theirs={theirTurn} />
       )}
       <CardPreview card={hoveredCard} hideCardArt={view.hideCardArt} replay={replay} />
       {interactive && !replay && !hoveredCard && !board.prompt && !view.hideStack && (
@@ -1112,7 +1119,8 @@ export function Board({
           targets={opponentPlay ? stackTargets.get(opponentPlay.instanceId) : undefined}
         />
       )}
-      {interactive && !board.gameOver && !board.prompt && (
+      {friendOpening && <FriendOpeningWait kept={keptHand} />}
+      {interactive && !board.gameOver && !board.prompt && !friendOpening && (
         <div className={cx(styles.priorityStatus, thinking && styles.thinking)} role="status">
           {thinking && <span className={styles.thinkingMark} aria-hidden="true" />}
           {priorityStatusText(board, canRespond, thinking)}
