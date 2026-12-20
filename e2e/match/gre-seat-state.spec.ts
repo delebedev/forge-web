@@ -127,11 +127,9 @@ test('a land creature sits with the creatures', async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath('land-creature.png') })
 })
 
-// A recovered game cannot total the commander damage dealt before it unless the recovery hands
-// over the saved stream; each commander then reads unknown, never 0.
-test('a recovered Commander game shows commander damage as unknown, never 0', async ({
-  page,
-}, info) => {
+// A recovery hands over the replayed stream, so the commander damage dealt before it is known:
+// no commander reads unknown.
+test('a recovered Commander game keeps its commander damage known', async ({ page }, info) => {
   test.setTimeout(600_000)
   page.setDefaultTimeout(30_000)
   await page.addInitScript(() =>
@@ -162,24 +160,9 @@ test('a recovered Commander game shows commander damage as unknown, never 0', as
   await pass.click()
   await page.getByRole('button', { name: 'Recover game', exact: true }).click({ timeout: 120_000 })
   await page.getByRole('button', { name: 'Continue game', exact: true }).click({ timeout: 245_000 })
-  // The recovery restores the game but not the damage dealt before it, so each commander's total
-  // on each plate reads unknown, never 0.
-  for (const owner of ['Your', "Opponent's"]) {
-    const plate = page.getByRole('group', {
-      name: `${owner} counters and designations`,
-      exact: true,
-    })
-    await expect(
-      plate.getByRole('button', { name: /^Commander damage from .+ unknown$/ }),
-    ).toHaveCount(1)
-  }
-  await expect(page.getByRole('button', { name: /^Commander damage from .+ of 21$/ })).toHaveCount(
-    0,
-  )
-  await page
-    .getByRole('button', { name: /^Commander damage from .+ unknown$/ })
-    .first()
-    .click()
-  await expect(page.getByRole('dialog')).toContainText('before the game was restored is not known')
+  // No commander has dealt damage yet, and none reads unknown.
+  await expect(page.getByRole('button', { name: 'Continue game', exact: true })).toBeHidden()
+  await expect.poll(() => page.evaluate(() => window.__greState?.()?.gsId ?? 0)).toBeGreaterThan(0)
+  await expect(page.getByRole('button', { name: /^Commander damage from / })).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('commander-recovered.png') })
 })
