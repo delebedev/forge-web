@@ -1,0 +1,154 @@
+# Worker and release reference
+
+Start with the [browser engine overview](README.md) for the path from the board
+to Forge and back. This page describes startup, the two JavaScript boundaries,
+and where to look when a worker stalls or fails.
+
+## Release manifest
+
+`bun run browser:assets` writes schema 2
+`client/public/browser-engine/release.json`. It maps logical file names to
+same-origin, content-addressed URLs. `runtimes.wasm` names the worker
+(`web/engine-wasm-worker.js`), the module (`wasm/engine-wasm.wasm.br`), its
+TeaVM loader (`wasm/engine-wasm-runtime.js`), and the startup assets. The
+top-level `startupAssets` lists the same set. The card index used by the deck
+UI loads separately. See the [release builder](tools/build-browser-release.mjs).
+
+The signed-in lobby can warm the browser's HTTP cache for the startup set with
+up to three concurrent downloads. Save-Data disables warmup. Play still
+downloads what it needs after a warmup failure.
+See [browser release loading](../client/src/engine/worker/browser-release.ts).
+
+The [object builder](tools/browser-release-objects.mjs) Brotli-encodes the
+module, image map, indexes, and catalog archive. Both the outer catalog ZIP and
+its inner `cardsfolder.zip` use stored entries so Brotli can compress repeated
+text across card scripts. A Brotli entry's `bytes` and `sha256` describe its
+stored file. `contentBytes` and `contentSha256` describe its decoded body.
+
+[Release verification](../tools/release/check-release-assets.mjs) checks files
+at their logical paths before publishing. Hosting uses their object URLs.
+Revalidate HTML and `release.json` and serve `/browser-engine/objects/` as
+public, long-lived, immutable content. Serve the stored `.br` objects with
+`Content-Encoding: br`, `Vary: Accept-Encoding`, and the content's media type
+(`application/wasm` for the module). Keep the objects for the current and
+previous manifests available during cutover.
+See the [nginx example](../docs/examples/nginx.conf).
+
+## Worker startup
+
+The [browser preflight](../client/src/engine/worker/browser-runtime.ts) checks
+for WasmGC and exnref exception handling (`try_table`). TeaVM's loader can
+still reject the full module if a feature it uses, such as string builtins,
+is unavailable.
+
+The page starts the classic worker from its object URL and passes the manifest
+in `initialize`. The worker verifies release assets by size and SHA-256,
+including a fetch of its script during initialization. Its loader runs from
+the verified bytes. The worker gives TeaVM the verified, decoded module buffer
+and releases its reference once the module loads. For Brotli assets, an
+encoded body at this point indicates missing `Content-Encoding: br`.
+
+Startup progresses through `worker-online`, `initializing`, `release-ready`,
+`module-verified`, `runtime-ready`, `facade-ready`,
+`catalog-download-start`, `catalog-assets-ready`, and `initialized`. Startup
+failures before `runtime-ready` are in the module or its loading path. Later
+initialization failures are in catalog setup. `initialized` and the
+`initialize` reply carry the catalog version.
+
+The worker writes the archive and available indexes to the module's in-memory
+filesystem under `/str/`. It checks the catalog manifest's hashes against
+the verified release entries. The module installs the catalog and the worker
+removes the input files. Empty index paths tell the module to build the
+indexes it needs. The engine has its files by then and runs gameplay with
+no network access. See [catalog initialization](../client/src/engine/worker/wasm-worker/engine-worker.ts).
+
+## Page to worker
+
+[The command table](../client/src/engine/worker/engine-commands.ts) defines the
+typed commands, export arguments, and reply decoding. Protocol 3 carries a seat
+on each match frame and send. The worker rejects a different protocol with a
+refresh error before reading its commands.
+
+- The page posts `{ type, id, ...args }`. Commands queue in order, with a
+  `command-start` when each starts and a `reply` with its result or error.
+  `heartbeat` and `failure-diagnostic` bypass the queue.
+- Once the catalog is ready, `metadata` can also bypass a running command.
+  This lets the page name newly visible cards while the AI is still working.
+  If the lookup outlasts that command, it gets `command-start` then and the
+  next command waits for it. A lookup on an idle queue runs in order.
+- `start` posts `started` on launch or replies with `deckRejected` when
+  the deck fails validation. Match traffic arrives as `frame` messages
+  carrying `{ matchId, seat, payload }`, with the payload transferred from
+  the worker as a `Uint8Array`. `closed` and `match-error` can arrive
+  separately from command replies.
+- The page reuses a worker for up to five valid match starts and replaces it
+  before the next start or after a runtime failure. Deck rejection leaves
+  the count unchanged. In a friends match the host's worker emits one stream
+  per seat. The guest receives seat 2's stream without loading the catalog
+  or module. The host keeps an ordered, size-limited journal of both seats'
+  inputs in memory.
+
+## Worker to Wasm
+
+[The module adapter](../client/src/engine/worker/wasm-worker/engine-module.ts)
+defines the loader and export types. In order, it runs the loader with
+`importScripts`, calls `TeaVM.wasmGC.load(verifiedBytes)`, starts the
+runtime with `main([])`, and registers the two callbacks with
+`setListener(events, frames)`. Events carry two strings. The frame callback
+gets the match id, seat, and a fresh `Int8Array`. Use `Int8Array` for file
+writes and GRE messages sent into the module because TeaVM bulk-copies that
+type. Other typed arrays cross element by element.
+
+Command exports return promises of strings. A handled failure emits
+`error` and resolves to `""`. A Wasm trap rejects the call and makes the
+adapter fail subsequent commands with the same cause.
+`failureDiagnostic()` is synchronous and reads the receive phase and
+elapsed time without taking the match lock. The module reports real
+`loadedCards` and null Java heap metrics because the host runtime manages
+the WasmGC heap.
+
+Serialize command calls except for the worker's `metadata` path. TeaVM
+switches between Java threads at suspension points. Metadata can materialize
+cards behind catalog monitors that a suspended `receive` leaves free.
+Suspending while holding those monitors or iterating the mutable catalog
+across a suspension can break this arrangement.
+
+`receive` returns the random stream's position at arrival. The page compares
+it during recovery. In replay mode, `start` takes the recorded AI deadline
+check numbers and uses those cuts in place of time limits. After replay,
+`liveAiClock` switches back to the clock. It reports `unrepeatable` if the
+AI read an unjournaled clock during replay. See
+[match recovery](../client/src/engine/worker/browser-match-recovery.ts).
+
+## Timeouts and progress
+
+The [worker](../client/src/engine/worker/wasm-worker/engine-worker.ts)
+handles individual asset fetches. The
+[page host](../client/src/engine/worker/browser-engine.ts) owns the start
+and command budgets, automatic restart, and worker retirement.
+[Runtime settings](../client/src/engine/worker/browser-runtime.ts) define the
+initialization and AI budgets.
+
+| Signal | Effect |
+| --- | --- |
+| Download bytes | Reset the 60 s initialization idle timer. Download progress extends initialization up to 540 s, excluding module compilation. |
+| Transient asset failure | Retry a network failure, 15 s without a byte, or retryable HTTP status after 1 s, then 4 s. Three stalls and the delays take 50 s, before the page's idle timer fires. A digest mismatch fails immediately. |
+| `module-compiling` | Report every 10 s while compiling the verified module. Compile time has its own four-minute limit, with a 15 s host allowance. An exhausted compile budget or asset stall reports its cause and skips the automatic restart. |
+| New game state | Reset the active `send` command's 60 s deadline. The page sends a heartbeat every 10 s during play and fails after 60 s unanswered. The board can fail after 180 s with no progress while the player has nothing to do. |
+| `busy` | A long synchronous resolution, such as creating many tokens, can emit these marks at most every 5 s from zone changes, static ability checks, and replacement scans. Marks count as heartbeats and extend command and board deadlines for up to 300 s without a frame or reply. |
+
+Forge checks its own deadline as it searches and returns the best choice
+it has when time expires. The browser gives a decision 15 s and receives
+`ai-timeout` for the match when a check reaches that limit. The future that
+runs the search executes inline in the module, so these checks enforce the
+limit. The [yield shim](src/wasmShim/java/forge/web/wasm/shim/Shim.java)
+checks the monotonic clock at frame emission and at AI deadline checks and
+returns to the event loop after 100 ms at one of those points. Work between
+checks can run longer. `busy` marks let a synchronous resolution report
+progress without suspending inside it. The host reports stretches of
+15 s or longer as `busy-wait` once a frame or reply arrives.
+
+Before retiring a failed worker, the page allows one second for a
+`failure-diagnostic` reply. A worker stuck in synchronous code can miss that
+deadline. The snapshot or its unavailable status goes with the failure report
+and replay journal. See [diagnostics and telemetry](../docs/analytics.md).
