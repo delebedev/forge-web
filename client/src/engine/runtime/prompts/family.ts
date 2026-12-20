@@ -209,6 +209,8 @@ export interface PromptFamily {
   readonly continuation?: {
     key: string
     automaticResponse(context: PromptContext): PromptResponse | null
+    /** What the automatic response waits for; a confirmation unless the family says otherwise. */
+    automaticUntil?(context: PromptContext): 'request' | 'confirmation' | 'state'
   }
   project(context: PromptContext, interactionKey: number): FamilyView
   bind(view: PromptView, scope: FamilyScope | null): PromptBinding | null

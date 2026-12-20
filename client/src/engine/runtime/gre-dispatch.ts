@@ -146,7 +146,10 @@ export class GreDispatch {
         model = optionalActionPrompt(message)
         break
       case GREMessageType.ActionsAvailableReq:
-        model = openingHandPrompt(message)
+        model = openingHandPrompt(
+          message,
+          this.family?.continuing === 'request' ? this.family.model : null,
+        )
         break
       case GREMessageType.SearchReq:
       case GREMessageType.SearchFromGroupsReq:
@@ -205,7 +208,7 @@ export class GreDispatch {
       void this.continueFamily(
         next,
         () => next.model.continuation!.automaticResponse(this.familyContext()),
-        'confirmation',
+        next.model.continuation.automaticUntil?.(this.familyContext()) ?? 'confirmation',
       ).catch((error: unknown) => this.host.log(`Prompt continuation failed: ${String(error)}`))
     }
   }
