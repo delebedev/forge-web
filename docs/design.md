@@ -1,104 +1,16 @@
----
-name: Forge Web
-description: A desktop tabletop with warm charcoal surfaces, card art and restrained clay actions.
-colors:
-  primary: "#eb947c"
-  primary-hover: "#f5ad96"
-  neutral-bg: "#1b1a19"
-  neutral-surface: "#292725"
-  neutral-text: "#efeee8"
-  neutral-muted: "#b0ada7"
-  neutral-line: "#efeee82b"
-  neutral-field: "#efeee808"
-  error: "#ffb4a6"
-typography:
-  body:
-    fontFamily: "DM Sans, sans-serif"
-    fontSize: "15px"
-    lineHeight: 1.6
-  title:
-    fontFamily: "DM Sans, sans-serif"
-    fontSize: "24px"
-    fontWeight: 500
-    lineHeight: 1.15
-    letterSpacing: "-.035em"
-  card-name:
-    fontFamily: "Libre Baskerville, Georgia, serif"
-    fontSize: "17px"
-    fontWeight: 700
-    lineHeight: 1.15
-  card-type:
-    fontFamily: "Libre Baskerville, Georgia, serif"
-    fontSize: "13px"
-    fontWeight: 700
-    lineHeight: 1.05
-  card-stat:
-    fontFamily: "Libre Baskerville, Georgia, serif"
-    fontSize: "21px"
-    fontWeight: 700
-    lineHeight: 1.1
-  card-rules:
-    fontFamily: "Roboto Condensed, Arial Narrow, sans-serif"
-    fontSize: "14px"
-    fontWeight: 500
-    lineHeight: 1.3
-  life:
-    fontFamily: "DM Sans, sans-serif"
-    fontSize: "38px"
-    fontWeight: 500
-    lineHeight: 1
-    letterSpacing: "-.04em"
-  action:
-    fontFamily: "DM Sans, sans-serif"
-    fontSize: "14px"
-    fontWeight: 600
-    lineHeight: 1.4
-rounded:
-  control: "3px"
-  surface: "4px"
-  card: "5px"
-spacing:
-  tight: "8px"
-  control: "12px"
-  row: "16px"
-  surface: "24px"
-components:
-  button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.neutral-bg}"
-    typography: "{typography.action}"
-    rounded: "{rounded.surface}"
-    padding: "12px 22px"
-  button-primary-hover:
-    backgroundColor: "{colors.primary-hover}"
-  choice:
-    backgroundColor: "transparent"
-    textColor: "{colors.neutral-text}"
-    rounded: "{rounded.control}"
-    padding: "12px"
-  input:
-    backgroundColor: "{colors.neutral-field}"
-    textColor: "{colors.neutral-text}"
-    rounded: "{rounded.surface}"
-    padding: "13px 14px"
----
+# Forge Web design
 
-# Design System: Forge Web
+Keep the battlefield in view while the player makes a decision. At a glance,
+they should see both life totals, whose turn it is, the current phase and
+what they can do next. Keep the primary action visible as choices scroll.
 
-## Overview
+Use warm charcoal for the table, off-white for text and clay for actions.
+Card art supplies most of the color. Keep names and game state readable
+when artwork is unavailable.
 
-**Creative North Star: "The spatial tabletop"**
-
-A spatial tabletop in warm charcoal. Card art supplies most of the color; off-white text and clay actions organize attention. The interface uses DM Sans throughout, open battlefield space and compact controls. Shared shell colors follow the same theme.
-
-This records the implemented desktop system. PRODUCT.md owns product truth; .impeccable/gameplay.md owns the gameplay brief. The former green-and-gold, serif card-room direction is superseded.
-
-**Key Characteristics:**
-
-- Facing creature rows with supporting permanents behind them.
-- An adaptive hand at the lower edge, the seats' plates on a left rail and the stack, docked decisions and pass controls on a right rail.
-- Card choices shown as the cards themselves, in a tray over the table.
-- Visible state and exact choices, with hover and keyboard focus for deeper inspection.
+Preserve keyboard shortcuts and visible focus. A player should be able to
+find essential information without hovering. Check a changed interaction
+in a game as well as in any [Storybook examples](storybook.md) that cover it.
 
 ## Colors
 
@@ -106,13 +18,13 @@ Primary clay marks an available commitment, active priority and combat links. It
 
 **The Action Accent Rule.** Use clay for commitments, priority, combat and legal-action cues outside the hand. Use soft yellow for playable hand-card rings. Use off-white boundaries and explicit selection marks to distinguish selection from availability.
 
-The board uses a quiet radial tonal gradient. Card faces, mana symbols, state colors and card backs keep their own semantics; the interface palette does not recolor them. Shared tokens live in `src/shell/public-theme.css` and apply to the root, `.public-theme` and `[data-board]`.
+The board uses a quiet radial tonal gradient. Card faces, mana symbols, state colors and card backs keep their own semantics; the interface palette does not recolor them. Shared colors and typefaces live in [public-theme.css](../src/shell/public-theme.css) and apply to the root, `.public-theme` and `[data-board]`.
 
 ## Typography
 
 DM Sans is both display and body type, with a sans-serif fallback. Google Fonts supplies weights 400–700. Interface hierarchy uses scale, weight and spacing rather than a separate display face. Composed card faces use locally bundled Libre Baskerville Bold for names, type lines and statistics, and Roboto Condensed Medium for rules and chapter prose. DM Sans carries card state and metadata. Card lettering stays local to the face rather than changing interface typography. Names, types and statistics scale with card width up to their documented sizes. Names shrink to fit the space left by the mana cost, down to 6px; only smaller available space uses an ellipsis. Short rules blocks center vertically within the available text area. Rules scale with card width up to 14px. Dense rules fit down to about 79% of that size with tighter leading and a 4px thumbnail floor, remaining scrollable when the small face cannot contain them. The 98px landing face is a thumbnail for inspection, not a prose reading surface.
 
-Body text uses the frontmatter body role. Decision headings use title; life totals use life with tabular numerals. Stack names and action labels are compact (13–14px). Secondary game labels are smaller (10–13px). Outcome headings expand with available space (32–48px). These compact game labels are contextual, not a default body size for new pages.
+Use tabular numerals for life totals so the digits stay aligned as life changes. Stack names and action labels are compact (13–14px). Secondary game labels are smaller (10–13px). Outcome headings expand with available space (32–48px). These compact game labels are contextual, not a default body size for new pages.
 
 **The Card Art Rule.** Let card art carry richness. Use compact interface text for identity and state; inspect the full face for rules text.
 
@@ -140,13 +52,13 @@ Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or lar
 
 ## Elevation & Depth
 
-Open space, tonal contrast and thin lines define the resting table. Card shadows and slight tap rotation distinguish physical objects. Previews, zone drawers and dialogs use soft shadows to rise above the table. Ordinary stack and docked prompt surfaces stay transparent; a tray rises over a dimmed table, and dialogs remain appropriate for outcomes and ambiguous action choices. Exact elevation and motion values are in `.impeccable/design.json`.
+Open space, tonal contrast and thin lines define the resting table. Card shadows and slight tap rotation distinguish physical objects. Previews, zone drawers and dialogs use soft shadows to rise above the table. Ordinary stack and docked prompt surfaces stay transparent; a tray rises over a dimmed table, and dialogs remain appropriate for outcomes and ambiguous action choices. Component styles define shadows. The [presentation policy](../src/engine/state/presentation-policy.ts) sets card travel times.
 
 Motion follows presentation snapshots and protocol-derived moves. Card travel starts from the previous measured visible card position when available, with zone anchors as fallbacks. Missing endpoints produce no travel. Hidden moves use card backs. Battlefield controller changes move the visible card between its measured positions on each side. Draw, cast, resolution and zone changes have short semantic durations; tap, damage, counters, turn changes and signed life deltas add brief feedback. Presentation does not hold a pending decision or a full-state replacement. Reduced motion removes travel and life-delta effects, disables the related animations and uses no presentation dwell. Inspection remains available.
 
 ## Shapes
 
-Controls use small corners; surfaces are softly squared and cards keep their own outline. The frontmatter records the recurring control, surface and card radii. A thin border or underline generally separates controls and lists. Card badges and mana symbols may be circular; this does not establish pill-shaped navigation as a global pattern.
+Use small corner radii on controls and surfaces. Keep each card’s outline. Separate controls and list items with thin borders or underlines. Card badges and mana symbols can be circular.
 
 ## Components
 
@@ -200,19 +112,15 @@ Public-zone inspection opens a right-side drawer with a persistent title/count/c
 
 Replay reuses the board and names seats near/far. Known cards, zones, stack and recorded decisions remain inspectable with inert game handlers. Playback gets its own reserved footer (64px), with play/pause, stepping, scrub position and next-stack navigation. It does not borrow the live game's action dock. Keep transport clear of the hand; preserve transcript visibility boundaries. The replay route remains governed by existing feature flags.
 
-## Do's and Don'ts
+## Board checks
 
-- Do keep both life totals, current turn/phase and required decisions visible at the supported desktop sizes.
-- Do preserve the board/list relationship for exact targets and use keyboard focus as an inspection path.
-- Do keep component geometry in its owning CSS Module and shared color/type tokens in public-theme.css.
-- Do retain useful text and known metadata when artwork is missing.
-- Don't reintroduce green-and-gold felt, heritage display serifs, glass or decorative glow as the interface theme.
-- Don't label tapped lands as floating mana or infer a true mana pool.
-- Don't expose hidden card faces or make replay/spectator inspection perform game actions.
-- Don't describe mobile, portrait or unbounded card counts as verified by this desktop pass.
+- Check that targets on the board match the choices in the list and can be inspected with keyboard focus.
+- Display the engine's mana pool separately from the lands tapped for payment.
+- Keep hidden cards concealed. Inspecting a card during replay or spectating must never submit a game action.
+- Report the viewports and card counts actually checked.
 
 ## Sound
 
 Board audio follows a quiet tabletop palette with short card handling, restrained
 impacts and sparse attention cues. Board options owns sound enablement and volume.
-[Board sounds](docs/board-sounds.md) owns event choices, grouping and asset replacement.
+See [Board sounds](board-sounds.md) for event choices, grouping and asset replacement.

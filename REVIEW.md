@@ -25,7 +25,8 @@ browser presents them.
 - Read the `AGENTS.md` routing for each touched owner. The usual authorities
   are `docs/architecture-constraints.md` (constraints C1 to C11),
   `docs/architecture.md`, `docs/frontend-routes.md`, ADR-006 for prompts,
-  `DESIGN.md` and `CONTEXT.md` for UI and player-facing copy,
+  the [design guide](docs/design.md) and [terminology](docs/terminology.md)
+  for UI and player-facing copy,
   `docs/http-contract.md` for REST contracts, `docs/database-migrations.md` for
   schema changes, and `docs/analytics.md` for tracking and replay.
 
@@ -133,8 +134,8 @@ simpler or harder to change if the next hundred changes followed this pattern.
 
 ### Product and documentation
 
-- Player-facing terms that diverge from `CONTEXT.md`, or UI structure that
-  diverges from `DESIGN.md`.
+- Player-facing copy that conflicts with the [glossary](docs/terminology.md)
+  or UI structure that conflicts with the [design guide](docs/design.md).
 - An authority the change made inaccurate, including a `docs/catalog.yaml`
   status that no longer matches player-visible behavior.
 - Comments that narrate history or restate the code.

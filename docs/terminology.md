@@ -1,4 +1,4 @@
-# Forge Web
+# Forge Web terminology
 
 Forge Web is a browser game for playing Magic, watching matches, and solving puzzles. These terms describe its player experience and support workflow.
 

@@ -89,6 +89,18 @@ investigating a specific issue.
 Draft runs in the product browser suite; Sealed remains
 parked without an active browser journey.
 
+## Replay memory test
+
+`bun run test` runs the [replay lifecycle test](../src/engine/replay/browser-replay-lifecycle.test.ts)
+once, in a separate Bun process with `BUN_JSC_useConcurrentJIT=false`. On Bun
+1.3.11, concurrent compilation can keep extra collectors alive through native
+roots. The exact cause is unresolved. Synchronous compilation keeps the JIT
+enabled and the weak-reference assertions intact. Other tests and production
+use Bun's defaults.
+
+The main run saves its results in `test-results/unit/junit.xml` before the
+isolated run writes `test-results/junit.xml`.
+
 ## Local CI lanes
 
 `bun run ci:local` (`scripts/ci/ci-local.mjs`) prints the lanes Web CI would run for a
