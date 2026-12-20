@@ -729,9 +729,8 @@ export class GreStore {
       // unknown, even on the first turn. Seeded first, so every state the resync draws carries it.
       this.state = {
         ...this.state,
-        commanderDamage: recovered.history ? commanderDamageOf(recovered.history) : null,
+        commanderDamage: recovered.history ? this.foldHistory(recovered.history) : null,
       }
-      this.foldHistory(recovered.history ?? [])
       for (const batch of recovered.batches) {
         this.applyBatch(batch)
       }
@@ -744,11 +743,8 @@ export class GreStore {
     this.attachSource(source, false, !recovered)
   }
 
-  /**
-   * Rebuilds what the client sums over a match (the game log) from a rebuilt match's earlier
-   * messages, without showing them: the board comes from the resync that follows.
-   */
-  private foldHistory(history: readonly GREToClientMessage[]): void {
+  /** Restore the log and commander damage in one pass. Only the resync sets the board. */
+  private foldHistory(history: readonly GREToClientMessage[]): GameState['commanderDamage'] {
     let state = this.state
     for (const message of history) {
       const gsm = message.gameStateMessage
@@ -758,6 +754,7 @@ export class GreStore {
         state = next
       }
     }
+    return state.commanderDamage
   }
 
   reportingContext(): ReportingMatchContext | undefined {
@@ -1570,12 +1567,3 @@ export const greStore = new GreStore({
   ...pageDependencies,
   annotationHistory: import.meta.env.DEV ? new AnnotationHistory() : undefined,
 })
-
-/** The commander damage a saved stream dealt, folded from its first frame. */
-function commanderDamageOf(messages: readonly GREToClientMessage[]): GameState['commanderDamage'] {
-  return messages.reduce<GameState>(
-    (state, message) =>
-      message.gameStateMessage ? applyGsm(state, message.gameStateMessage) : state,
-    EMPTY_GAME_STATE,
-  ).commanderDamage
-}
