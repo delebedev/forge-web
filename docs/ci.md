@@ -73,12 +73,10 @@ the only engine runtime. It then plays every bundled puzzle at 390x844
 puzzle's tempting wrong line must not. The full `challenge:browser:check` sweep
 (daily pick, loss and retry, load-error recovery) is a local helper.
 
-The browser-engine journeys under `e2e/engine/` (start, failure and retry paths,
-recovery diagnostics, the demo and emblems) are the `engine` suite in
-`e2e/suites.json`, run in full by the runtime lanes (see
-above); the live telemetry check stays local. No CI workflow runs Firefox or WebKit;
-[local iteration](local-iteration.md#engine-journeys-in-other-browsers) runs the
-journeys in other browsers and emulated devices.
+The runtime lanes run the full [engine suite](../e2e/suites.json) in Chromium.
+The first lane also checks that a [constructed match resumes after a reload](../e2e/engine/resume.spec.ts)
+in WebKit at iPhone size. See [local iteration](local-iteration.md#engine-journeys-in-other-browsers)
+to run the journeys in Firefox, WebKit or an emulated device.
 
 Screenshot and video authoring, live telemetry delivery and additional device
 viewports remain explicit local helpers. The live telemetry check sends real events to
