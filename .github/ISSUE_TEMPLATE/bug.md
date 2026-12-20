@@ -4,31 +4,25 @@ about: Something a player sees go wrong
 labels: bug
 ---
 
-<!-- Title: what the player sees, not the cause. -->
+<!-- Title the issue with the symptom the player sees. Keep player data private. -->
 
-**Symptom:** <!-- one sentence, from the player's view -->
+- **Impact:** <!-- blocks play | wrong game state | cosmetic -->
+- **Owner:** <!-- module or symbol, if known -->
 
-**Repro** · <!-- head --> · Web `<sha>` · core `<sha>` · Forge `<sha>`
-1. Board: <!-- puzzle handle or one-line board -->
-2. <!-- action -->
+## Repro
+
+<!-- Record the build you tested once. For a local build, check git rev-parse HEAD
+and git submodule status --recursive. Mark unknown revisions rather than guessing. -->
+- Tested on: <!-- environment --> · Web `<sha>` · Leyline `<sha>` · Forge `<sha>`
+- Start: <!-- puzzle or minimal board -->
+- Steps: <!-- actions through the first wrong result -->
 - Expected:
 - Actual:
-- Control: <!-- the same board without the trigger behaves normally -->
+- Control: <!-- What happens if you remove the suspected trigger? Omit if untested. -->
 
-<!-- More cases: repeat the Repro block as **Repro B — <name>**. -->
+## Evidence and limits
 
-**Owner:** <!-- seam or module --> · **Impact:** <!-- blocks play | wrong game state | cosmetic -->
-
-<details><summary>Mechanism</summary>
-
-<!-- Suspected path with file or symbol. Say whether it is confirmed or a hypothesis. -->
-
-</details>
-
-<details><summary>Evidence and limits</summary>
-
-- Reproduced: <!-- where and how -->
-- Not verified: <!-- platforms, the original report's match, any deployed fix -->
+- Reproduced: <!-- test or run that demonstrates the failure, or "reported only" -->
+- Mechanism: <!-- confirmed cause or labelled hypothesis with file or symbol, if known -->
+- Not verified:
 - Related: <!-- issues or pull requests -->
-
-</details>
