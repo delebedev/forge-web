@@ -385,7 +385,17 @@ async function dispatch(verb: string, args: (string | number)[]): Promise<GreDeb
       const controls = binding?.kind === 'assignDamage' ? binding.controls : null
       const answer =
         a0 === 'yes' ? controls?.ignoreBlockers() : a0 === 'no' ? controls?.keepBlockers() : false
-      return (await answer) ? ok() : err('ignoreBlockers <yes|no> — no damage question is open')
+      if (!(await answer)) {
+        return err('ignoreBlockers <yes|no> — no damage question is open')
+      }
+      // No with several blockers only opens the division; nothing goes to the server.
+      const after = greStore.prompt
+      return ok(
+        after?.kind === 'assignDamage' &&
+          after.interactionKey === p?.interactionKey &&
+          !after.asksIgnoreBlockers &&
+          !after.waiting,
+      )
     }
     case 'group': {
       if (p?.kind !== 'group') {

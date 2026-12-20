@@ -820,7 +820,7 @@ test('ignoreBlockers answers the as-though-unblocked question yes or no', async 
   })
   greStore.bindPrompt = (view) => h.owner.bindPrompt(view)
   installGreDebugBridge()
-  const ask = (msgId: number) => {
+  const ask = (msgId: number, blockers = [102]) => {
     h.owner.applyFamilyRequest({
       type: 30,
       msgId,
@@ -832,7 +832,11 @@ test('ignoreBlockers answers the as-though-unblocked question yes or no', async 
             totalDamage: 7,
             canIgnoreBlockers: true,
             assignments: [
-              { instanceId: 102, minDamage: 2, assignedDamage: 7 },
+              ...blockers.map((instanceId, index) => ({
+                instanceId,
+                minDamage: 2,
+                assignedDamage: index === 0 ? 7 - 2 * (blockers.length - 1) : 2,
+              })),
               { instanceId: 2, maxDamage: 7, assignedDamage: 0 },
             ],
           },
@@ -847,7 +851,9 @@ test('ignoreBlockers answers the as-though-unblocked question yes or no', async 
     expect(await window.__greAct('ignoreBlockers', 'maybe')).toMatchObject({ ok: false })
     expect(await window.__greAct('ignoreBlockers', 'yes')).toMatchObject({ ok: true })
     ask(8)
-    expect(await window.__greAct('ignoreBlockers', 'no')).toMatchObject({ ok: true })
+    const sentNo = await window.__greAct('ignoreBlockers', 'no')
+    expect(sentNo.ok).toBe(true)
+    expect(sentNo.local).toBeUndefined()
     expect(h.sent.map((sent) => sent.payload)).toMatchObject([
       {
         assignDamageResp: {
@@ -874,6 +880,12 @@ test('ignoreBlockers answers the as-though-unblocked question yes or no', async 
         },
       },
     ])
+    // With several blockers, No only opens the division and sends nothing.
+    ask(9, [102, 103])
+    const opened = await window.__greActWait('ignoreBlockers', 'no')
+    expect(opened.ok).toBe(true)
+    expect(opened.local).toBe(true)
+    expect(h.sent).toHaveLength(2)
   } finally {
     greStore.prompt = originalPrompt
     greStore.bindPrompt = originalBinding
