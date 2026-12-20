@@ -98,6 +98,27 @@ test('artifact creatures stay with the creatures', () => {
   expect(lanes.permanents).toHaveLength(0)
 })
 
+test('a permanent that is a creature now sits with the creatures, whatever else it is', () => {
+  const lanes = lanesOf([
+    permanent('Dryad Arbor', { typeLine: 'Land Creature — Forest Dryad' }),
+    permanent("Mishra's Factory", { typeLine: 'Artifact Creature Land — Assembly-Worker' }),
+    permanent('Hopeful Initiate', { typeLine: 'Creature — Human Warrior' }),
+    permanent('Nyx-Fleece Ram', { typeLine: 'Enchantment Creature — Sheep' }),
+    permanent("Smuggler's Copter", { typeLine: 'Artifact Creature — Vehicle' }),
+    permanent('Mutavault', { typeLine: 'Land' }),
+    permanent('Parked Copter', { typeLine: 'Artifact — Vehicle' }),
+  ])
+  expect(lanes.creatures.map((card) => card.name)).toEqual([
+    'Dryad Arbor',
+    "Mishra's Factory",
+    'Hopeful Initiate',
+    'Nyx-Fleece Ram',
+    "Smuggler's Copter",
+  ])
+  expect(lanes.lands.map((card) => card.name)).toEqual(['Mutavault'])
+  expect(lanes.permanents.map((card) => card.name)).toEqual(['Parked Copter'])
+})
+
 test('printed basic-land names cannot override current creature types', () => {
   const creature = permanent('Forest', { typeLine: 'Creature', faceDown: true })
   const forest = permanent('Grizzly Bears', { typeLine: 'Land — Forest', faceDown: true })

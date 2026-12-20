@@ -129,6 +129,7 @@
   font-family: var(--public-body, sans-serif);
   font-size: 0.45rem;
   letter-spacing: 0.18em;
+  text-align: center;
 }
 .card.withArt .artLabel { display: none; }
 .typeLine, .rulesText {

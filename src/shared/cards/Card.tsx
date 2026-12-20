@@ -5,6 +5,7 @@ import type { PresentationMotionKind } from '@engine/state/presentation-policy'
 import { counterIcon, keywordIcons, parseManaSymbols } from './mana'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from './scryfall'
+import { cardTypesLabel } from './card-types'
 import { ComposedCardBody, cardBodyFromView } from './ComposedCardBody'
 import styles from './Card.module.css'
 
@@ -129,7 +130,7 @@ export function Card({
   const keywords = keywordIcons(
     (card.keywords ?? []).map((keyword) => ({ keyword, text: keyword })),
   )
-  const artLabel = card.faceDown ? 'FACE DOWN' : artKind(card)
+  const artLabel = card.faceDown ? 'FACE DOWN' : cardTypesLabel(card.typeLine, 'SPELL')
   const showFullText = variant === 'hand' || variant === 'preview'
   // Excludes `preview`, which prints the type line through `showFullText`.
   const showCompactText = variant !== 'mini' && variant !== 'preview'
@@ -454,22 +455,6 @@ function cardColor(card: CardView): string {
     return MANA_COLORS['W']!
   }
   return MANA_COLORS['C']!
-}
-
-function artKind(card: CardView): string {
-  if (/\bland\b/i.test(card.typeLine)) {
-    return 'LAND'
-  }
-  if (/\bcreature\b/i.test(card.typeLine)) {
-    return 'CREATURE'
-  }
-  if (/\binstant\b/i.test(card.typeLine)) {
-    return 'INSTANT'
-  }
-  if (/\bsorcery\b/i.test(card.typeLine)) {
-    return 'SORCERY'
-  }
-  return 'SPELL'
 }
 
 /**

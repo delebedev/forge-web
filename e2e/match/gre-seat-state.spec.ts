@@ -116,6 +116,17 @@ aibattlefield=Liliana of the Veil|Counters:LOYALTY=3`,
   await page.screenshot({ path: info.outputPath('attack-target.png') })
 })
 
+test('a land creature sits with the creatures', async ({ page }, info) => {
+  test.setTimeout(240_000)
+  await startSeatPuzzle(page, puzzle('Land creature', 'humanbattlefield=Dryad Arbor;Forest;Forest'))
+  const creatures = page.getByRole('region', { name: 'Your creatures', exact: true })
+  await expect(creatures.locator('[data-card="Dryad Arbor"]')).toBeVisible()
+  await expect(creatures.locator('[data-card="Dryad Arbor"]')).toContainText(
+    /CREATURE LAND|LAND CREATURE/,
+  )
+  await page.screenshot({ path: info.outputPath('land-creature.png') })
+})
+
 // A recovered game cannot total the commander damage dealt before it unless the recovery hands
 // over the saved stream; each commander then reads unknown, never 0.
 test('a recovered Commander game shows commander damage as unknown, never 0', async ({

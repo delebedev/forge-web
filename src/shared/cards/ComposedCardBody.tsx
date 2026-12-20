@@ -3,6 +3,7 @@ import type { CardFaceView, CardView } from '@engine/state/gre-view-types'
 import { parseManaSymbols } from './mana'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from './scryfall'
+import { cardTypesLabel } from './card-types'
 import 'keyrune/css/keyrune.css'
 import './card-typography.css'
 import './card-sizes.css'
@@ -391,7 +392,7 @@ function CardArt({
 }) {
   return (
     <div className={cx(styles.artBox, compact && styles.compactArt)}>
-      <span className={styles.noArt}>{cardKind(card.typeLine)}</span>
+      <span className={styles.noArt}>{cardTypesLabel(card.typeLine, 'CARD')}</span>
       {card.imageUrl && (
         <img
           src={artCropUrl(card.imageUrl)}
@@ -881,25 +882,6 @@ function isProgressionCard(card: CardView): boolean {
 
 function normalizeRulesText(text: string): string {
   return text.replace(/\\n/g, '\n').replace(/\r\n?/g, '\n').trim()
-}
-
-function cardKind(typeLine: string): string {
-  return (
-    [
-      'Creature',
-      'Land',
-      'Instant',
-      'Sorcery',
-      'Artifact',
-      'Enchantment',
-      'Planeswalker',
-      'Battle',
-      'Dungeon',
-      'Plane',
-    ]
-      .find((type) => new RegExp(`\\b${type}\\b`, 'i').test(typeLine))
-      ?.toUpperCase() ?? 'CARD'
-  )
 }
 
 function renderRulesText(text: string): ReactNode[] {
