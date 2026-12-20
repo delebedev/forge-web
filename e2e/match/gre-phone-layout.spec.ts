@@ -88,6 +88,8 @@ async function handCardPoints(page: Page): Promise<Point[]> {
 }
 
 async function expectHandReachable(page: Page): Promise<void> {
+  // A warm page keeps the last test's pointer, and a hovered card rises over its neighbours.
+  await page.mouse.move(0, 0)
   const points = await handCardPoints(page)
   for (const [index, point] of points.entries()) {
     await expectTopmostAt(handZone(page).nth(index), point, `hand card ${index + 1}`)
