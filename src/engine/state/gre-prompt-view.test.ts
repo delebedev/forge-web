@@ -32,6 +32,7 @@ describe('promptHeading', () => {
           interactionKey: 1,
           kind: 'assignDamage',
           damageAssigners: [],
+          asksIgnoreBlockers: false,
           message: 'AssignDamageReq',
         }),
       ),

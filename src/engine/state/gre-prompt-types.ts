@@ -40,6 +40,8 @@ export type UnsupportedPromptView = PromptPresentation & { kind: 'unsupported' }
 export type DamagePromptView = PromptPresentation & {
   kind: 'assignDamage'
   damageAssigners: DamageAssignerCandidate[]
+  /** Asks first whether the attacker assigns its damage as though it weren't blocked. */
+  asksIgnoreBlockers: boolean
 }
 
 export type AttackersPromptView = PromptPresentation & {

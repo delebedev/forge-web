@@ -138,6 +138,7 @@ test('Damage assignment selector labels blockers and defender slots', () => {
   ).toEqual({
     interactionKey: 7,
     instanceId: 300,
+    canIgnoreBlockers: false,
     grpId: 700,
     name: 'Charging Monstrosaur',
     totalDamage: 5,

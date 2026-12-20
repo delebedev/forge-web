@@ -230,6 +230,8 @@ export type DamageAssignerCandidate = {
   totalDamage: number
   assignedTotal: number
   assignments: DamageAssignmentCandidate[]
+  /** It may assign all of its damage to what it attacks, as though it weren't blocked: the last assignment. */
+  canIgnoreBlockers: boolean
 }
 
 export type GroupCandidate = {

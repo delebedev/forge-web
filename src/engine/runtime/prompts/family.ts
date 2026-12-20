@@ -58,6 +58,10 @@ export type DamageControls = {
     delta: number,
   ): boolean
   submit(): Promise<boolean>
+  /** All of the damage to what the attacker attacks, as though it weren't blocked. */
+  ignoreBlockers(): Promise<boolean>
+  /** Divide the damage among the blockers; a lone blocker takes it all at once. */
+  keepBlockers(): Promise<boolean>
 }
 
 export type MulliganControls = { keep(): Promise<boolean>; mulligan(): Promise<boolean> }
