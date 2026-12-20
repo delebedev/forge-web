@@ -775,6 +775,10 @@ export class GreSessionStore {
       this.notify()
       return true
     }
+    if (context && outcome.error instanceof BrowserEngineFailure) {
+      // An engine crash is reported as every other one is, with its diagnostic.
+      this.reportFailure(outcome.error, outcome.diagnostic, context, this.store.reportingContext())
+    }
     return this.endResume(
       config,
       outcome.diagnostic.recoveryReason ??

@@ -2125,7 +2125,12 @@ describe('resuming a saved browser match', () => {
     const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
     const resume = spyOn(analytics, 'trackGameResume')
     let onEvent: (event: BrowserEngineEvent) => void = () => {}
-    const failure = new Error('The local engine stopped unexpectedly.')
+    const failure = new BrowserEngineFailure('The local engine stopped unexpectedly.', {
+      category: 'runtime',
+      operation: 'match',
+      kind: 'engine-error',
+      lastStage: 'match-started',
+    })
     // The worker dies during the replay: its error event arrives, then the replay rejects.
     const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(() => {
       onEvent({ event: 'error', data: failure, at: 0 })
@@ -2139,6 +2144,7 @@ describe('resuming a saved browser match', () => {
       createMatch: () => Promise.resolve({ matchId: config.matchId, source: {} }),
       dispose: () => {},
       diagnostics: () => ({ failed: true, disposed: false }),
+      failureCause: () => null,
       fetchCardMeta: () => Promise.resolve(new Map()),
     } as unknown as BrowserEngine
     const session = new GreSessionStore(
@@ -2163,6 +2169,9 @@ describe('resuming a saved browser match', () => {
       expect.objectContaining({ attemptId: 'attempt-saved' }),
       expect.objectContaining({ via: 'reload' }),
     )
+    // The crash is reported once, as every engine failure is.
+    expect(reportFailure).toHaveBeenCalledTimes(1)
+    expect(reportFailure.mock.calls[0]![0]).toBe(failure)
     expect(saved.saved).toBeNull()
   })
 
@@ -2173,6 +2182,69 @@ describe('resuming a saved browser match', () => {
     const session = reloaded(saved)
     expect(session.snapshot()).toMatchObject({ browserPhase: 'idle', config: null })
     expect((await session.resumableMatch())?.attemptId).toBe('attempt-saved')
+  })
+
+  it('does not offer a match another open tab is still playing', async () => {
+    path = '/play/game'
+    const origin = fakeOrigin()
+    // The other tab started this match and still answers for it.
+    new LiveMatchMarkers(origin.page().marker).set({
+      attemptId: 'attempt-saved',
+      matchId: 'browser-saved',
+      gameType: 'constructed',
+    })
+    const saved = new MemorySavedMatches()
+    saved.saved = savedMatch()
+    const session = new GreSessionStore(undefined, undefined, {
+      store: greStore,
+      reportFailure,
+      markers: new LiveMatchMarkers(origin.page().marker),
+      saved,
+    })
+    expect(await session.resumableMatch()).toBeNull()
+    expect(saved.saved).not.toBeNull()
+  })
+
+  it('a rebuild disposes the engine it replaces', async () => {
+    path = '/play/game'
+    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+    const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(() =>
+      Promise.resolve({ collector: undefined, batches: [], request: null, history: [] } as never),
+    )
+    const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+    spies.push(navigate, replay, connect)
+    const engines: { disposed: boolean }[] = []
+    const engine = () => {
+      const made = {
+        disposed: false,
+        releaseId: 'engine-a',
+        createMatch: () => Promise.resolve({ matchId: config.matchId, source: {} }),
+        dispose: () => {
+          made.disposed = true
+        },
+        diagnostics: () => ({ failed: false, disposed: false }),
+        fetchCardMeta: () => Promise.resolve(new Map()),
+      }
+      engines.push(made)
+      return made as unknown as BrowserEngine
+    }
+    const saved = new MemorySavedMatches()
+    saved.saved = savedMatch()
+    const session = new GreSessionStore(undefined, engine, {
+      store: greStore,
+      reportFailure,
+      markers: new LiveMatchMarkers(fakeOrigin().page().marker),
+      saved,
+    })
+    // An engine a deck check left on the page.
+    const idle = engine()
+    ;(session as unknown as { browserEngine: unknown }).browserEngine = idle
+
+    expect(await session.resumeSaved(saved.saved, 'offer')).toBe(true)
+    expect(engines).toHaveLength(2)
+    expect(engines[0]!.disposed).toBe(true)
+    expect(engines[1]!.disposed).toBe(false)
+    session.clear()
   })
 
   it('letting a saved match go leaves it and forgets it', async () => {

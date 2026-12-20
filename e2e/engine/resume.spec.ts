@@ -107,6 +107,10 @@ async function resumeAfterReload(page: Page, info: TestInfo, game: Case) {
   }
   info.annotations.push({ type: 'resume', description: JSON.stringify(result) })
   console.log(`resume-result ${JSON.stringify(result)}`)
+  // Played on past the resume's own handshake, the match resumes on a second reload too.
+  const again = await state(page)
+  await page.reload()
+  await expectSameMatch(page, again)
 }
 
 for (const game of CASES) {
