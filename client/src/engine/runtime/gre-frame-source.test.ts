@@ -1,3 +1,4 @@
+import { AnnotationHistory } from './annotation-history'
 import type { PromptBinding } from './prompts/family'
 import { viewFor } from '@engine/testing/prompt-test-harness'
 import { httpCardMeta } from '@shared/api/http-test-fixtures'
@@ -182,38 +183,30 @@ test('a batch folds every message it carries and publishes exactly once', async 
   expect(publications).toBe(1)
 })
 
-test('annotation telemetry includes each published persistent annotation once', async () => {
-  const store = await freshStore()
-  const source = new FakeSource()
-  store.attachSource(source)
-
-  source.sink!.onBatch({
-    byteLength: 0,
-    messages: [
-      {
-        type: 1,
-        gameStateId: 1,
-        gameStateMessage: {
-          type: GameStateType.Full,
-          gameStateId: 1,
+test('only the debug store retains annotations, with the same board and game log', async () => {
+  const normal = await freshStore()
+  const debug = await freshStore({ annotationHistory: new AnnotationHistory() })
+  for (const store of [normal, debug]) {
+    const source = new FakeSource()
+    store.attachSource(source)
+    source.sink!.onBatch({
+      byteLength: 0,
+      messages: [
+        fullGameState(1, {
+          players: [{ systemSeatNumber: 1, lifeTotal: 20 }],
           annotations: [{ id: 1, type: [34] }],
           persistentAnnotations: [{ id: 2, type: [26] }],
-        },
-      },
-    ],
-  })
-  source.sink!.onBatch({
-    byteLength: 0,
-    messages: [
-      {
-        type: 1,
-        gameStateId: 2,
-        gameStateMessage: { gameStateId: 2, annotations: [{ id: 3, type: [16] }] },
-      },
-    ],
-  })
+        }),
+        diffGameState(2, { annotations: [{ id: 3, type: [16] }] }),
+      ],
+    })
+  }
 
-  expect(store.annotationHistory.map(({ seq, types }) => [seq, types])).toEqual([
+  expect(normal.gameStateId).toBe(2)
+  expect(normal.snapshot()).toEqual(debug.snapshot())
+  expect(normal.annotationHistory).toEqual([])
+  // A persistent annotation appears only on the frame that published it.
+  expect(debug.annotationHistory.map(({ seq, types }) => [seq, types])).toEqual([
     [0, [34]],
     [0, [26]],
     [1, [16]],
@@ -221,7 +214,7 @@ test('annotation telemetry includes each published persistent annotation once', 
 })
 
 test('annotation telemetry outlives the bounded presentation ring', async () => {
-  const store = await freshStore()
+  const store = await freshStore({ annotationHistory: new AnnotationHistory() })
   const source = new FakeSource()
   store.attachSource(source)
 
@@ -241,6 +234,9 @@ test('annotation telemetry outlives the bounded presentation ring', async () => 
   expect(store.annotationHistory).toHaveLength(40)
   expect(store.annotationHistory[0]?.seq).toBe(0)
   expect(store.annotationHistory[39]?.seq).toBe(39)
+
+  store.clearSession()
+  expect(store.annotationHistory).toEqual([])
 })
 
 test('a current action horizon routes once while the board cursor trails', async () => {

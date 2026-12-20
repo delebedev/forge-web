@@ -13,7 +13,10 @@ import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 class Source implements GreFrameSource {
   readonly canSend = false
   readonly isOpen = true
-  start(_sink: GreFrameSink): void {}
+  sink!: GreFrameSink
+  start(sink: GreFrameSink): void {
+    this.sink = sink
+  }
   stop(): void {}
   send(): void {}
 }
@@ -65,7 +68,7 @@ const resync = (turnNumber: number) =>
     persistentAnnotations: commanderRows,
   })
 
-async function recover(withHistory: boolean, turnNumber = 5) {
+async function recover(saved?: GREToClientMessage[], turnNumber = 5, live?: GREToClientMessage) {
   Object.defineProperty(globalThis, 'location', {
     configurable: true,
     value: new URL('http://localhost'),
@@ -79,12 +82,16 @@ async function recover(withHistory: boolean, turnNumber = 5) {
     engineBuild: 'engine-test',
     fetchCardMeta: async () => new Map(),
   }
-  store.connectSource(new Source(), config, {
+  const source = new Source()
+  store.connectSource(source, config, {
     collector: new BrowserReplayCollector(config),
     batches: [{ byteLength: 0, messages: [resync(turnNumber)] }],
     request: resync(turnNumber),
-    ...(withHistory ? { history } : {}),
+    history: saved,
   })
+  if (live) {
+    source.sink.onBatch({ byteLength: 0, messages: [live] })
+  }
   // The board draws `snapshot()`, the step the display cursor is on.
   return store.snapshot()
 }
@@ -93,19 +100,31 @@ const commanderDamage = (snapshot: Awaited<ReturnType<typeof recover>>) =>
   snapshot.viewer?.markers?.find((marker) => marker.kind === 'commanderDamage')
 
 test('a recovered match rebuilds commander damage from the saved stream', async () => {
-  expect(commanderDamage(await recover(true))).toMatchObject({ value: 6, threshold: 21 })
+  expect(commanderDamage(await recover(history))).toMatchObject({ value: 6, threshold: 21 })
 })
 
 test('a recovered match without the saved stream shows commander damage as unknown, never 0', async () => {
-  expect(commanderDamage(await recover(false))).toMatchObject({ value: null, unknown: true })
+  expect(commanderDamage(await recover())).toMatchObject({ value: null, unknown: true })
 })
 
 test('a match recovered on its first turn without the saved stream shows it as unknown too', async () => {
-  expect(commanderDamage(await recover(false, 1))).toMatchObject({ value: null, unknown: true })
+  expect(commanderDamage(await recover(undefined, 1))).toMatchObject({ value: null, unknown: true })
+})
+
+test('an empty stream starts at zero only when the resync is on turn one', async () => {
+  expect(commanderDamage(await recover([], 1))).toBeUndefined()
+  expect(commanderDamage(await recover([], 5))).toMatchObject({ value: null, unknown: true })
+})
+
+test('the first live hit adds to the saved damage exactly once', async () => {
+  const next = message(6, { type: GameStateType.Diff, gameStateId: 4, annotations: [hit] })
+  const snapshot = await recover(history, 5, next)
+  expect(commanderDamage(snapshot)).toMatchObject({ value: 12 })
+  expect(snapshot.turnNumber).toBe(6)
 })
 
 test('a recovered match rebuilds its game log from the saved stream', async () => {
   // The turn 4 hit is in the log only when the replay hands its history over.
-  expect((await recover(true)).gameLog!.map((entry) => entry.turn)).toContain(4)
-  expect((await recover(false)).gameLog!.map((entry) => entry.turn)).not.toContain(4)
+  expect((await recover(history)).gameLog!.map((entry) => entry.turn)).toContain(4)
+  expect((await recover()).gameLog!.map((entry) => entry.turn)).not.toContain(4)
 })

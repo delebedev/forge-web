@@ -1,5 +1,5 @@
 import type { MessageTypeEntry, TrafficStats } from '@engine/state/gre-view-types'
-import type { GreAnnotationEvidence } from '@engine/runtime/gre-store'
+import type { GreAnnotationEvidence } from '@engine/runtime/annotation-history'
 import type { GreStartConfig } from '@engine/runtime/start'
 
 export type GreDebugPrompt = {
