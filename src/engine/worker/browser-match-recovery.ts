@@ -103,10 +103,41 @@ export function journalPayloads(journal: TranscriptBundle): Uint8Array[] {
  */
 export type ReplayPlan = {
   engineBuild: string | undefined
+  /**
+   * Where the AI's time limit cut the recorded match off; the replay cuts the same decisions
+   * whatever the device's speed. Null for a journal without them: the replay then runs on the
+   * clock, and the checks below end it if a decision came out differently.
+   */
+  aiCuts: number[] | null
   viewerSeatId: number
   prefix: ReplayInput[]
-  target: { request: GREToClientMessage; stateId: number; fingerprint: string } | null
+  target: {
+    request: GREToClientMessage
+    stateId: number
+    fingerprint: string
+    /**
+     * Where the engine's random stream stood when the answer arrived, null when unknown: a stream
+     * that moved elsewhere is another game, also while the board still looks the same.
+     */
+    random: number | null
+  } | null
   tail: ReplayInput[]
+}
+
+/**
+ * The AI cuts made before the input at `seq`: the replay stops there, and the cuts after it belong
+ * to the play it undoes. Null when they are unknown, also when `seq` lies inside a replay this
+ * match was rebuilt by: the cuts it carried over are not placed among its inputs.
+ */
+function cutsBefore(journal: TranscriptBundle, seq: number): number[] | null {
+  const { aiCuts, aiCutsAt, aiCutsReplayed = 0 } = journal.context ?? {}
+  if (!aiCuts || aiCutsAt?.length !== aiCuts.length) {
+    return null
+  }
+  if (aiCutsReplayed > 0 && aiCutsAt[0]! >= seq) {
+    return null
+  }
+  return aiCuts.filter((_cut, index) => aiCutsAt[index]! < seq)
 }
 
 /** Recover game rebuilds through the request the player last answered: that answer is undone. */
@@ -122,10 +153,10 @@ export async function journalPlan(journal: TranscriptBundle): Promise<ReplayPlan
   }
   const last = lastIndex < 0 ? null : inputs[lastIndex]!.gre!
   const lastSeq = lastIndex < 0 ? -Infinity : events[lastIndex]!.seq
-  const expected = (journal.events ?? [])
+  const answered = (journal.events ?? [])
     .filter((event) => event.direction === 'outbound' && event.seq < lastSeq)
-    .flatMap((event) => journal.batches[event.batchIndex]?.messages ?? [])
-    .filter(isGreMessage)
+    .map((event) => journal.batches[event.batchIndex])
+  const expected = answered.flatMap((batch) => batch?.messages ?? []).filter(isGreMessage)
   // msgId alone identifies the request. Journals from older clients can carry a response state
   // id taken from an update that followed the request.
   const request = last
@@ -139,6 +170,8 @@ export async function journalPlan(journal: TranscriptBundle): Promise<ReplayPlan
   }
   return {
     engineBuild: journal.context?.engineBuild,
+    // Before the first answer, every cut led up to the request the replay stops at.
+    aiCuts: cutsBefore(journal, last ? lastSeq : Infinity),
     viewerSeatId: journal.viewerSeatId,
     prefix: replaySlice(inputs, 0, Math.max(lastIndex, 0)),
     target: request
@@ -149,6 +182,7 @@ export async function journalPlan(journal: TranscriptBundle): Promise<ReplayPlan
             0,
           ),
           fingerprint: stateFingerprint(expected),
+          random: journal.events?.find((event) => event.seq === lastSeq)?.random ?? null,
         }
       : null,
     tail: [],
@@ -214,7 +248,7 @@ export async function replayBrowserMatch(
   const send = async (bytes: Uint8Array) => {
     signal.throwIfAborted()
     collector.outgoing(bytes)
-    await engine.sendAndWait(match.source, bytes)
+    collector.inputArrived(bytes, await engine.sendAndWait(match.source, bytes))
     assertHealthy()
   }
   const bootstrap = await buildBootstrapMessages(match.matchId, plan.viewerSeatId)
@@ -259,8 +293,22 @@ export async function replayBrowserMatch(
     if (target.fingerprint !== stateFingerprint(history)) {
       throw differs('state-differs')
     }
+    // The board shows the visible zones only: a shuffle or an AI's random pick can differ with
+    // the board still the same, and would show up turns later. The engine waits for the answer
+    // here, so its stream stands where it stood when the answer arrived.
+    if (target.random != null && (await engine.randomPosition()) !== target.random) {
+      throw differs('random-differs')
+    }
   }
   await replay(plan.tail)
+  // The replayed cuts sit where the replay ends: it emits none of its own.
+  collector.continueAiCuts(plan.aiCuts)
+  if (plan.aiCuts) {
+    // The recorded match is rebuilt; later decisions are the device's own.
+    if (await engine.liveAiClock()) {
+      throw differs('ai-search-unrepeatable')
+    }
+  }
   // A second handshake makes the engine send the whole board again: the resync.
   hydrating = true
   for (const bytes of bootstrap) {

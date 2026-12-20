@@ -24,6 +24,13 @@ export interface GreStoreObserver {
   framesFolded?(messages: GREToClientMessage[], ready: boolean): void
   /** Bytes the client sent to the source. */
   framesSent?(bytes: Uint8Array): void
+  /**
+   * The engine took `bytes` with its random stream at `random`, when known. A message that answers
+   * a request finds the engine waiting for it, so a replay of the same game stands there too.
+   */
+  inputArrived?(bytes: Uint8Array, random: number | undefined): void
+  /** The engine's AI time limit cut a decision off at check `ordinal`; a replay must cut there too. */
+  aiCut?(ordinal: number): void
   /** The player answered a decision request: an action or a prompt response, not a settings change. */
   responseSent?(): void
   /** A game-state message was folded; `turn` is the turn now shown. */

@@ -5,7 +5,12 @@ import { trackGameResume } from '@shared/observability/analytics'
 import { fingerprintState, greInput, journalPayloads } from '@engine/worker/browser-match-recovery'
 import { browserContext } from './browser-context'
 import type { GreStoreObserver } from './gre-store-events'
-import { SavedMatchReplaced, type SavedMatchMeta, type SavedMatchStorage } from './saved-match'
+import {
+  SavedMatchReplaced,
+  type SavedCheckpoint,
+  type SavedMatchMeta,
+  type SavedMatchStorage,
+} from './saved-match'
 import type { GreStartConfig } from './start'
 
 /** Requests kept by message id for the next answer's checkpoint; answers name a recent one. */
@@ -18,13 +23,19 @@ const KEPT_REQUESTS = 64
  * resume never starts from a journal with a gap. A save another page replaced stops saving too.
  */
 export class GreMatchSaver implements Required<
-  Pick<GreStoreObserver, 'sourceAttached' | 'framesFolded' | 'framesSent' | 'sessionFinished'>
+  Pick<
+    GreStoreObserver,
+    'sourceAttached' | 'framesFolded' | 'framesSent' | 'inputArrived' | 'aiCut' | 'sessionFinished'
+  >
 > {
   private readonly storage: SavedMatchStorage | null
   private meta: SavedMatchMeta | null = null
   private inputCount = 0
   private state: GameState = EMPTY_GAME_STATE
   private stateId = 0
+  /** Where the engine's random stream stood as each sent message arrived. */
+  private readonly arrived = new WeakMap<Uint8Array, number>()
+  private answer: { bytes: Uint8Array; checkpoint: SavedCheckpoint } | null = null
   private readonly requests = new Map<number, GREToClientMessage>()
   private writes: Promise<void> = Promise.resolve()
 
@@ -39,6 +50,7 @@ export class GreMatchSaver implements Required<
     this.meta = null
     this.state = EMPTY_GAME_STATE
     this.stateId = 0
+    this.answer = null
     this.requests.clear()
     if (
       !this.storage ||
@@ -72,6 +84,12 @@ export class GreMatchSaver implements Required<
       savedAt: now,
       turn: this.state.turn?.turnNumber ?? 0,
       checkpoint: null,
+      // A rebuilt match carries the cuts it was rebuilt with, unless they are unknown.
+      ...(history
+        ? history.context?.aiCuts
+          ? { aiCuts: history.context.aiCuts }
+          : {}
+        : { aiCuts: [] }),
     }
     this.meta = meta
     this.enqueue(meta, () => this.storage!.begin(meta, inputs))
@@ -99,16 +117,47 @@ export class GreMatchSaver implements Required<
       if (!request) {
         return
       }
+      const random = this.arrived.get(bytes)
       meta.checkpoint = {
         inputCount: index,
         request,
         stateId,
         fingerprint: fingerprintState(state),
+        ...(random != null ? { random } : {}),
       }
+      this.answer = { bytes, checkpoint: meta.checkpoint }
       meta.turn = state.turn?.turnNumber ?? meta.turn
       meta.savedAt = Date.now()
       await this.storage!.update(meta)
     })
+  }
+
+  /** The answer's position usually arrives first; one that comes after its checkpoint completes it. */
+  inputArrived(bytes: Uint8Array, random: number | undefined): void {
+    if (random == null) {
+      return
+    }
+    this.arrived.set(bytes, random)
+    const meta = this.meta
+    const answer = this.answer
+    if (
+      meta &&
+      answer?.bytes === bytes &&
+      meta.checkpoint === answer.checkpoint &&
+      answer.checkpoint.random == null
+    ) {
+      answer.checkpoint.random = random
+      this.enqueue(meta, () => this.storage!.update(meta))
+    }
+  }
+
+  aiCut(ordinal: number): void {
+    const meta = this.meta
+    if (!meta?.aiCuts) {
+      return
+    }
+    meta.aiCuts.push(ordinal)
+    this.enqueue(meta, () => this.storage!.update(meta))
   }
 
   sessionFinished(): void {

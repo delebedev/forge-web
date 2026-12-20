@@ -20,6 +20,7 @@ export type WasmEngine = EngineExports & {
   semanticsCanary(): string
   monitorCanary(): Promise<string>
   stallNextAiCheck(ms: number): void
+  scaleAiClock(factor: number): void
 }
 
 type TeaVMGlobal = {
@@ -148,12 +149,16 @@ export interface GameSpec {
   puzzleText?: string
   inputs?: GameInput[]
   aiTimeoutSeconds: number
+  /** Replay these recorded AI cuts (a run's `aiCuts`) instead of reading the clock; absent plays live. */
+  aiCuts?: number[]
   /** Fail the game when no frame arrives for this long. */
   stallMs?: number
   /** End the game once this many frames have arrived, keeping only those; it then counts as completed. */
   untilFrames?: number
   /** End the game, as completed, once this many frames have arrived after its first `ai-timeout`. */
   framesAfterAiTimeout?: number
+  /** End the game, as completed, at the first frame of a later turn, keeping the frames before it. */
+  untilTurn?: number
 }
 
 export interface GameRun {
@@ -163,6 +168,10 @@ export interface GameRun {
   result: string
   completed: boolean
   aiTimeouts: string[]
+  /** The engine's `ai-cut` numbers: the checks where the AI's time limit cut a decision off. */
+  aiCuts: number[]
+  /** The last turn a frame showed. */
+  turn: number
   errors: string[]
   ms: number
   /** The longest time the module held the event loop: how late a 20 ms timer ran, at worst. */
@@ -193,6 +202,21 @@ const clientGreMessage = greRoot.lookupType('wotc.mtgo.gre.external.messaging.Cl
 const clientGreType = greRoot.lookupEnum(
   'wotc.mtgo.gre.external.messaging.ClientToMatchServiceMessageType',
 ).values.ClientToGremessage
+
+/** The highest turn number the frame's game states carry, or 0. */
+export function frameTurn(payload: string): number {
+  const message = serviceMessage.decode(Buffer.from(payload, 'base64')) as unknown as {
+    greToClientEvent?: {
+      greToClientMessages?: { gameStateMessage?: { turnInfo?: { turnNumber?: number } } }[]
+    }
+  }
+  return Math.max(
+    0,
+    ...(message.greToClientEvent?.greToClientMessages ?? []).map(
+      (gre) => gre.gameStateMessage?.turnInfo?.turnNumber ?? 0,
+    ),
+  )
+}
 
 /** The message id of the prompt a client message answers (its `respId`), or 0 when it answers none. */
 export function answeredPrompt(payload: string): number {
@@ -323,6 +347,8 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     result: '',
     completed: false,
     aiTimeouts: [],
+    aiCuts: [],
+    turn: 0,
     errors: [],
     ms: 0,
     longestBusyMs: 0,
@@ -352,8 +378,20 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
   const completedSeats = new Set<number>()
   node.onFrame = (matchId, payload, seat) => {
     if (matchId === spec.matchId) {
-      if (spec.untilFrames !== undefined && run.frames.length >= spec.untilFrames) {
+      if (
+        (spec.untilFrames !== undefined && run.frames.length >= spec.untilFrames) ||
+        (spec.untilTurn !== undefined && completed)
+      ) {
         return
+      }
+      if (spec.untilTurn !== undefined && seat !== 2) {
+        const turn = frameTurn(payload)
+        if (turn > spec.untilTurn) {
+          completed = true
+          settle()
+          return
+        }
+        run.turn = Math.max(run.turn, turn)
       }
       const frames = seat === 2 ? run.guestFrames : run.frames
       frames.push(payload)
@@ -381,6 +419,9 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
   }
   node.onEvent = (event, data) => {
     switch (event) {
+      case 'ai-cut':
+        run.aiCuts.push(Number(data))
+        break
       case 'ai-timeout':
         run.aiTimeouts.push(data)
         firstAiTimeoutAt ??= run.frames.length
@@ -428,6 +469,8 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     spec.puzzleText ?? '',
     spec.aiTimeoutSeconds,
     spec.humanVsHuman ?? false,
+    spec.aiCuts !== undefined,
+    spec.aiCuts?.join(',') ?? '',
   )
   if (!response || response.includes('deckRejected')) {
     clearInterval(watchdog)

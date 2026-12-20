@@ -14,6 +14,8 @@ export class GreReplayRecorder implements Required<
     | 'sourceAttached'
     | 'framesFolded'
     | 'framesSent'
+    | 'inputArrived'
+    | 'aiCut'
     | 'cardMetadata'
     | 'failureRetained'
     | 'sessionFinished'
@@ -59,6 +61,14 @@ export class GreReplayRecorder implements Required<
   framesSent(bytes: Uint8Array): void {
     this.collector?.outgoing(bytes)
     this.streamer?.observed()
+  }
+
+  inputArrived(bytes: Uint8Array, random: number | undefined): void {
+    this.collector?.inputArrived(bytes, random)
+  }
+
+  aiCut(ordinal: number): void {
+    this.collector?.aiCut(ordinal)
   }
 
   cardMetadata(cards: Iterable<CardMeta>): void {

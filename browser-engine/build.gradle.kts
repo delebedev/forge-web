@@ -375,9 +375,18 @@ val wasmParityReplay by tasks.registering(Exec::class) {
     doFirst { out.get().asFile.deleteRecursively() }
 }
 
+// A replayed match must reach the same game whatever the device's speed: scripts/engine/wasm-ai-replay.ts.
+val wasmAiReplay by tasks.registering(Exec::class) {
+    description = "Plays one AI-vs-AI game on the AI's real and a scaled clock; each replays on the other with the same frames."
+    dependsOn(wasmModule, "catalogIndex")
+    mustRunAfter(wasmParityReplay)
+    workingDir(repository)
+    commandLine("node", "scripts/engine/wasm-ai-replay.ts", "--module", wasmOutput.get().asFile.absolutePath)
+}
+
 tasks.register<JavaExec>("wasmParity") {
     description = "Wasm parity gate: the module must play every game of wasm-parity/games.tsv as the JVM does."
-    dependsOn(wasmParityReplay)
+    dependsOn(wasmParityReplay, wasmAiReplay)
     classpath = wasmParityClassPath
     mainClass.set("forge.web.wasm.parity.WasmParityKt")
     args(

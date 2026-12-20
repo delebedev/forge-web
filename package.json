@@ -42,6 +42,7 @@
     "engine:wasm": "./leyline/gradlew -p browser-engine wasmModule",
     "engine:wasm-play": "node scripts/engine/wasm-play.ts",
     "engine:wasm-parity": "./leyline/gradlew -p browser-engine wasmParity",
+    "engine:wasm-ai-replay": "./leyline/gradlew -p browser-engine wasmAiReplay",
     "engine:wasm-parity-wide": "node scripts/engine/wasm-parity-wide.ts",
     "product:smoke": "bun scripts/dev/run-product-smoke.ts",
     "production:smoke": "bun scripts/release/production-smoke.ts",

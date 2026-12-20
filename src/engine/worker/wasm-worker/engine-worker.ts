@@ -205,6 +205,8 @@ function runtimeEvent(event: string, value: string) {
   } else if (event === 'ai-timeout') {
     // The match the engine was running, so the host never counts it for another one.
     report(event, { ...JSON.parse(value), matchId: startingMatchId ?? activeMatchId })
+  } else if (event === 'ai-cut') {
+    report(event, { ordinal: Number(value), matchId: startingMatchId ?? activeMatchId })
   } else {
     report(event, value)
   }
@@ -522,7 +524,11 @@ async function run<K extends Exclude<EngineCommandType, 'initialize'>>(
   if (!answer) {
     throw new Error(command.failure ?? `Engine ${type} failed; see engine error`)
   }
-  return command.answer === 'json' ? JSON.parse(answer) : undefined
+  return command.answer === 'json'
+    ? JSON.parse(answer)
+    : command.answer === 'text'
+      ? answer
+      : undefined
 }
 
 async function execute(data: CommandMessage): Promise<unknown> {

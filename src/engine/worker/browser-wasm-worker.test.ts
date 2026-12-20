@@ -438,9 +438,24 @@ test('start passes the AI limit, 0 without one, and the engine reports AI expiri
     aiTimeoutSeconds: 15,
   })
   expect((await worker.settled(3))?.result).toEqual({ matchId: 'n' })
+  // A replay passes its recorded AI cuts; an empty list still replays them, with none to make.
+  worker.send({
+    type: 'start',
+    id: 4,
+    deck1: 'a',
+    deck2: 'b',
+    seed: 7,
+    matchId: 'o',
+    aiCuts: [4, 9],
+  })
+  await worker.settled(4)
+  worker.send({ type: 'start', id: 5, deck1: 'a', deck2: 'b', seed: 7, matchId: 'p', aiCuts: [] })
+  await worker.settled(5)
   expect(worker.calls.filter((call) => call[0] === 'start')).toEqual([
-    ['start', 'a', 'b', 7, 'm', 'constructed', '', '', 0, false],
-    ['start', 'a', 'b', 7, 'n', 'constructed', '', '', 15, false],
+    ['start', 'a', 'b', 7, 'm', 'constructed', '', '', 0, false, false, ''],
+    ['start', 'a', 'b', 7, 'n', 'constructed', '', '', 15, false, false, ''],
+    ['start', 'a', 'b', 7, 'o', 'constructed', '', '', 0, false, true, '4,9'],
+    ['start', 'a', 'b', 7, 'p', 'constructed', '', '', 0, false, true, ''],
   ])
   worker.emit('ai-timeout', JSON.stringify({ decision: 'attack', seconds: 15 }))
   expect(worker.events.at(-1)).toMatchObject({
@@ -471,9 +486,12 @@ test('frames leave as transferred bytes and a send reaches the module as an Int8
 })
 
 test('each command calls its module export with its arguments and reads its answer', async () => {
-  // Every export records its call and answers per the table: JSON, or "ok".
+  // Every export records its call and answers per the table: JSON, text, or "ok".
   const answers: Record<string, string> = {
-    receive: 'ok',
+    // The random stream's position when the message arrived.
+    receive: '17',
+    liveAiClock: 'ok',
+    randomPosition: '23',
     receiveSilently: 'ok',
     detachSeat: 'ok',
     metadata: JSON.stringify({
@@ -502,12 +520,14 @@ test('each command calls its module export with its arguments and reads its answ
   const worker = await wasmWorker({ engine })
   await worker.initialize()
   const cases: [Record<string, unknown>, unknown[], unknown][] = [
-    [{ type: 'send', seat: 1, payload: new Uint8Array([1, 2]) }, ['receive', [1, 2], 1], undefined],
+    [{ type: 'send', seat: 1, payload: new Uint8Array([1, 2]) }, ['receive', [1, 2], 1], '17'],
     [
       { type: 'send', seat: 1, payload: new Uint8Array([3]), silent: true },
       ['receiveSilently', [3]],
-      undefined,
+      'ok',
     ],
+    [{ type: 'live-ai-clock' }, ['liveAiClock'], 'ok'],
+    [{ type: 'random-position' }, ['randomPosition'], '23'],
     [
       { type: 'metadata', ids: [7, 8] },
       ['metadata', '7,8'],

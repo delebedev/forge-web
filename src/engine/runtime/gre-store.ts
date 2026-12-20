@@ -682,6 +682,11 @@ export class GreStore {
           }
         }
       },
+      onInputArrived: (bytes, random) => {
+        if (this.sourceGeneration === generation) {
+          this.events.emit('inputArrived', bytes, random)
+        }
+      },
       onReset: () => {
         if (this.sourceGeneration !== generation) {
           return
@@ -1013,6 +1018,13 @@ export class GreStore {
   /** The browser engine cut an AI decision off at its time limit in `matchId`. */
   recordAiTimeout(matchId: string): void {
     this.analytics.recordAiTimeout(matchId)
+  }
+
+  /** Where the browser engine's AI time limit cut the current match off, for its replay. */
+  recordAiCut(matchId: string, ordinal: number): void {
+    if (matchId === this.currentMatchId) {
+      this.events.emit('aiCut', ordinal)
+    }
   }
 
   /** AI decisions the browser engine cut off at its time limit in `matchId`. */

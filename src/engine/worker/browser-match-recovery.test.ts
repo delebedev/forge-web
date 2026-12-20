@@ -62,7 +62,11 @@ async function fixture(
   resync: 'full' | 'diff' | 'no-connect' | 'split' | 'skipped-id' = 'full',
   trailing = false,
   pending: 'actions' | 'optional' = 'actions',
+  // Where the engine's random stream stood as each answer arrived: recorded, and in the replay the
+  // same or moved on.
+  stream?: 'same' | 'moved',
 ) {
+  const recordedRandom = (position: number) => (stream ? position : undefined)
   // The pending decision: another actions request, or a prompt of another kind such as a land's
   // pay-life entry choice.
   const decision = (state: number, msg: number): ProtoObject =>
@@ -119,15 +123,19 @@ async function fixture(
   }
   collector.incoming(first.messages)
   collector.outgoing(response)
+  collector.inputArrived(response, recordedRandom(30))
   collector.incoming(second.messages)
   if (trailing) {
     collector.incoming(update.messages)
   }
   collector.outgoing(final)
+  collector.inputArrived(final, recordedRandom(40))
   const sent: Uint8Array[] = []
   const source = new BrowserMatchSource({ send() {} }, 'new-match')
   const engine = {
     releaseId: 'same-engine',
+    liveAiClock: async () => {},
+    randomPosition: async () => recordedRandom(stream === 'moved' ? 41 : 40),
     sendAndWait: async (_source: unknown, bytes: Uint8Array) => {
       sent.push(bytes)
       // The replayed match: its opening request after the handshake, then the next decision.
@@ -186,6 +194,7 @@ it('recovers a match that failed before the first decision as the same game from
   const source = new BrowserMatchSource({ send() {} }, 'new-match')
   const engine = {
     releaseId: 'same-engine',
+    liveAiClock: async () => {},
     failureCause: () => null,
     sendAndWait: async (_source: unknown, bytes: Uint8Array) => {
       sent.push(bytes)
@@ -329,6 +338,30 @@ it('rejects a changed board even when legal choices match', async () => {
   }
 })
 
+it('rejects a replay whose random stream moved elsewhere while the board looks the same', async () => {
+  const same = await fixture(false, false, 'full', false, 'actions', 'same')
+  const plan = await journalPlan(same.journal)
+  expect(plan.target?.random).toBe(40)
+  await replayBrowserMatch(same.engine, same.match, config, plan, AbortSignal.timeout(1000))
+  const moved = await fixture(false, false, 'full', false, 'actions', 'moved')
+  await expectFailure(
+    replayJournal(moved.engine, moved.match, config, moved.journal, AbortSignal.timeout(1000)),
+    'differs',
+    'random-differs',
+  )
+})
+
+it('rejects a replay that reached an AI search its recorded cuts do not cover', async () => {
+  const f = await fixture()
+  const plan = { ...(await journalPlan(f.journal)), aiCuts: [] }
+  f.engine.liveAiClock = async () => true
+  await expectFailure(
+    replayBrowserMatch(f.engine, f.match, config, plan, AbortSignal.timeout(1000)),
+    'differs',
+    'ai-search-unrepeatable',
+  )
+})
+
 it('requires a connection resync, full state and the next state id before enabling choices', async () => {
   for (const resync of ['diff', 'no-connect', 'skipped-id'] as const) {
     const f = await fixture(false, false, resync)
@@ -364,6 +397,7 @@ it('names a replayed match that closes mid-replay', async () => {
     await send(...args)
     f.match.source.receiveClose()
     await f.match.source.flush()
+    return undefined
   }
   await expectFailure(
     replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),
@@ -448,6 +482,7 @@ it('handshakes again where the saved match resynced, so later ids line up', asyn
   const engine = {
     releaseId: 'same-engine',
     failureCause: () => null,
+    liveAiClock: async () => '',
     sendAndWait: async (_source: unknown, bytes: Uint8Array) => {
       sent.push(bytes)
       if (sent.length === 5 || sent.length === 7) {
@@ -467,6 +502,51 @@ it('handshakes again where the saved match resynced, so later ids line up', asyn
   // The saved resync's board is history: the replay resynced where the saved match did.
   expect(recovered.history.map((message) => message.gameStateId)).toEqual([undefined, 5])
   expect(recovered.batches.flatMap((batch) => batch.messages).at(-1)?.gameStateId).toBe(6)
+})
+
+it('carries only the AI cuts made before the answer Recover undoes', async () => {
+  const journal = new BrowserReplayCollector({ ...config, matchId: 'old-match' })
+  // A resumed match: its replay carried cut 2 over.
+  const bootstrap = await buildBootstrapMessages('old-match', 1)
+  bootstrap.forEach((bytes) => journal.outgoing(bytes))
+  journal.continueAiCuts([2])
+  bootstrap.forEach((bytes) => journal.outgoing(bytes))
+  journal.aiCut(5)
+  journal.incoming((await frame([request(3, 7)])).messages)
+  journal.outgoing(
+    await buildGreWrapper({
+      type: 15,
+      gameStateId: 3,
+      respId: 7,
+      performActionResp: { actions: [{ actionType: 5 }] },
+    }),
+  )
+  // The AI's turn after the answer is undone with it.
+  journal.aiCut(11)
+  expect(journal.snapshot('failure').context?.aiCuts).toEqual([2, 5, 11])
+  expect((await journalPlan(journal.snapshot('failure'))).aiCuts).toEqual([2, 5])
+  // A journal without their positions does not say which cuts the replay reaches.
+  const { aiCutsAt: _at, ...context } = journal.snapshot('failure').context!
+  expect((await journalPlan({ ...journal.snapshot('failure'), context })).aiCuts).toBeNull()
+})
+
+it('does not place carried-over AI cuts when Recover undoes an answer the replay sent', async () => {
+  const journal = new BrowserReplayCollector({ ...config, matchId: 'old-match' })
+  const bootstrap = await buildBootstrapMessages('old-match', 1)
+  bootstrap.forEach((bytes) => journal.outgoing(bytes))
+  journal.incoming((await frame([request(3, 7)])).messages)
+  // The replay resent the saved answer; the cuts it carried over may have followed it.
+  journal.outgoing(
+    await buildGreWrapper({
+      type: 15,
+      gameStateId: 3,
+      respId: 7,
+      performActionResp: { actions: [{ actionType: 5 }] },
+    }),
+  )
+  journal.continueAiCuts([2, 8])
+  bootstrap.forEach((bytes) => journal.outgoing(bytes))
+  expect((await journalPlan(journal.snapshot('failure'))).aiCuts).toBeNull()
 })
 
 it('aborts before advancing saved input', async () => {

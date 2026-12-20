@@ -44,6 +44,15 @@ export type TranscriptContext = {
   seat2Deck?: string
   frontendBuild?: string
   engineBuild?: string
+  /**
+   * The engine's numbers of the checks where the AI's time limit cut a decision off, in order; a
+   * replay cuts there instead of reading the clock. Absent when they are not all known.
+   */
+  aiCuts?: number[]
+  /** The journal `seq` each of `aiCuts` arrived after, so a replay that stops early keeps its own. */
+  aiCutsAt?: number[]
+  /** How many of `aiCuts`, from the start, a rebuilt match carried over from its replay. */
+  aiCutsReplayed?: number
 }
 
 export type TranscriptEvent = {
@@ -54,6 +63,11 @@ export type TranscriptEvent = {
   batchIndex: number
   messages?: unknown[]
   message?: unknown
+  /**
+   * For a client message: how many draws the engine's random stream had made when the message
+   * arrived, when known. One that answers a request finds the engine waiting for it.
+   */
+  random?: number
 }
 
 export type TranscriptStatus = {

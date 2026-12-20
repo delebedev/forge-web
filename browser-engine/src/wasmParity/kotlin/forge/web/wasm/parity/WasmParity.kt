@@ -221,7 +221,8 @@ private fun recordGame(
         seat: Int = 1,
     ) {
         inputs.append(frames.size()).append('\t').append(Base64.getEncoder().encodeToString(bytes)).append('\t').append(seat).append('\n')
-        check(BrowserRuntime.receive(bytes, seat) == "ok") { "${game.name}: seat $seat receive failed" }
+        // `receive` answers the random stream position, and "" on failure.
+        check(BrowserRuntime.receive(bytes, seat).isNotEmpty()) { "${game.name}: seat $seat receive failed" }
     }
     send(authenticate())
     send(connect(matchId, 1))

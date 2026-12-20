@@ -20,6 +20,8 @@ export type SavedCheckpoint = {
   /** The highest game state id the player had seen. */
   stateId: number
   fingerprint: string
+  /** Where the engine's random stream stood when the answer arrived, when known. */
+  random?: number
 }
 
 export type SavedMatchMeta = {
@@ -30,6 +32,8 @@ export type SavedMatchMeta = {
   savedAt: number
   turn: number
   checkpoint: SavedCheckpoint | null
+  /** Where the AI's time limit cut it off (see `ReplayPlan.aiCuts`); absent when unknown. */
+  aiCuts?: number[]
 }
 
 export type SavedMatch = SavedMatchMeta & {
@@ -67,6 +71,7 @@ export async function savedPlan(saved: SavedMatch): Promise<ReplayPlan> {
   const inputs = await replayInputs(saved.inputs)
   return {
     engineBuild: saved.config.engineBuild,
+    aiCuts: saved.aiCuts ?? null,
     viewerSeatId: 1,
     prefix: replaySlice(inputs, 0, split),
     target: checkpoint
@@ -74,6 +79,7 @@ export async function savedPlan(saved: SavedMatch): Promise<ReplayPlan> {
           request: checkpoint.request,
           stateId: checkpoint.stateId,
           fingerprint: checkpoint.fingerprint,
+          random: checkpoint.random ?? null,
         }
       : null,
     tail: replaySlice(inputs, split),
