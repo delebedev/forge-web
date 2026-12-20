@@ -164,7 +164,8 @@ for (const take of [true, false]) {
     expect(await axes.count()).toBeGreaterThan(0)
     for (const axe of await axes.all()) {
       await expect(axe).toHaveAttribute('aria-pressed', 'true')
-      await expect(axe.locator('strong[data-instance-id]')).toHaveText('Leyline Axe')
+      await expect(axe).toHaveAttribute('data-instance-id', /^\d+$/)
+      await expect(axe.locator('strong')).toHaveText('Leyline Axe')
       await expect(axe).toContainText('battlefield')
     }
     await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
