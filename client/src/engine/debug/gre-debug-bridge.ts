@@ -539,6 +539,34 @@ async function dispatch(verb: string, args: (string | number)[]): Promise<GreDeb
         ? ok()
         : err('Search choice is stale or unavailable')
     }
+    case 'openingHand': {
+      // Takes exactly the named cards' actions (name or instance id); none named declines them all.
+      if (p?.kind !== 'openingHand') {
+        return err('No opening-hand actions request is open')
+      }
+      const matches = (action: { instanceId: number; name: string }, arg: string | number) =>
+        typeof arg === 'number'
+          ? action.instanceId === arg
+          : action.name.toLowerCase() === arg.toLowerCase()
+      const missing = args.find((arg) => !p.openingHandActions.some((a) => matches(a, arg)))
+      if (missing != null) {
+        return err(`opening-hand action not offered: ${missing}`)
+      }
+      for (const action of p.openingHandActions) {
+        const take = args.some((arg) => matches(action, arg))
+        const binding = greStore.bindPrompt(greStore.prompt)
+        if (
+          take !== action.selected &&
+          !(binding?.kind === 'openingHand' && binding.controls?.toggle(action.index))
+        ) {
+          return err('Opening-hand actions request is stale or unavailable')
+        }
+      }
+      const binding = greStore.bindPrompt(greStore.prompt)
+      return binding?.kind === 'openingHand' && (await binding.controls?.submit())
+        ? ok()
+        : err('Opening-hand actions request is stale or unavailable')
+    }
     case 'submitSearch': {
       const binding = greStore.bindPrompt(p)
       return binding?.kind === 'search' && (await binding.controls?.submit())

@@ -337,8 +337,8 @@ pressing Leave and closing the tab compare directly:
   ([ADR-006](adr/006-family-owned-prompt-controls.md)) facing the player:
   `mulligan`, `attackers`, `blockers`, `assignDamage`, `payCosts`, `targets`,
   `selectN`, `castingOptions`, `cardNameInput`, `numericInput`, `search`,
-  `group`, `order`, `distribution`, `replacement`, `optionalAction` or
-  `unsupported`; `priority` for plain priority with no prompt; `none` when the
+  `group`, `order`, `distribution`, `replacement`, `optionalAction`,
+  `openingHand` or `unsupported`; `priority` for plain priority with no prompt; `none` when the
   player is not the one deciding. Never prompt text, card names or amounts.
 
 Read a match whose last event is `page-exit` with nothing after it as abandoned:

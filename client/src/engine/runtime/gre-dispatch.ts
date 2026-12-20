@@ -8,6 +8,7 @@ import { selectionPrompt } from './prompts/selection'
 import { castingPrompt } from './prompts/casting'
 import { replacementPrompt } from './prompts/replacement'
 import { optionalActionPrompt } from './prompts/optional-action'
+import { openingHandPrompt } from './prompts/opening-hand'
 import { numericPrompt } from './prompts/numeric'
 import { cardNamePrompt } from './prompts/card-name'
 import { searchPrompt } from './prompts/search'
@@ -144,6 +145,12 @@ export class GreDispatch {
       case GREMessageType.OptionalActionMessage:
         model = optionalActionPrompt(message)
         break
+      case GREMessageType.ActionsAvailableReq:
+        model = openingHandPrompt(
+          message,
+          this.family?.continuing === 'request' ? this.family.model : null,
+        )
+        break
       case GREMessageType.SearchReq:
       case GREMessageType.SearchFromGroupsReq:
         model = searchPrompt(message)
@@ -201,7 +208,7 @@ export class GreDispatch {
       void this.continueFamily(
         next,
         () => next.model.continuation!.automaticResponse(this.familyContext()),
-        'confirmation',
+        next.model.continuation.automaticUntil?.(this.familyContext()) ?? 'confirmation',
       ).catch((error: unknown) => this.host.log(`Prompt continuation failed: ${String(error)}`))
     }
   }

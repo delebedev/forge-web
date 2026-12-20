@@ -2,7 +2,12 @@ import { viewFor } from '@engine/testing/prompt-test-harness'
 import type { CastingControls } from '@engine/runtime/prompts/family'
 import { expect, test } from 'bun:test'
 import type { CardView, LegalAction } from '@engine/state/gre-view-types'
-import { ActionType, CastingTimeOptionType, type GREToClientMessage } from '@engine/generated/gre'
+import {
+  ActionType,
+  CastingTimeOptionType,
+  GREMessageType,
+  type GREToClientMessage,
+} from '@engine/generated/gre'
 
 Object.defineProperty(globalThis, 'location', {
   configurable: true,
@@ -886,6 +891,62 @@ test('ignoreBlockers answers the as-though-unblocked question yes or no', async 
     expect(opened.ok).toBe(true)
     expect(opened.local).toBe(true)
     expect(h.sent).toHaveLength(2)
+  } finally {
+    greStore.prompt = originalPrompt
+    greStore.bindPrompt = originalBinding
+  }
+})
+
+test('openingHand takes exactly the named cards and declines the rest', async () => {
+  const { promptHarness } = await import('@engine/testing/prompt-test-harness')
+  const originalPrompt = greStore.prompt
+  const originalBinding = greStore.bindPrompt
+  const h = promptHarness({
+    publish: () => {
+      greStore.prompt = h.owner.prompt
+    },
+  })
+  h.cardMeta.set(201, { grpId: 201, name: 'Leyline Axe' })
+  h.cardMeta.set(202, { grpId: 202, name: 'Sphinx of Foresight' })
+  greStore.bindPrompt = (view) => h.owner.bindPrompt(view)
+  installGreDebugBridge()
+  const axe = {
+    actionType: ActionType.OpeningHandAction,
+    instanceId: 101,
+    grpId: 201,
+    abilityGrpId: 901,
+  }
+  const sphinx = {
+    actionType: ActionType.OpeningHandAction,
+    instanceId: 102,
+    grpId: 202,
+    abilityGrpId: 902,
+  }
+  const ask = (msgId: number, offered = [axe, sphinx]) => {
+    h.owner.applyFamilyRequest({
+      type: GREMessageType.ActionsAvailableReq,
+      msgId,
+      gameStateId: msgId,
+      actionsAvailableReq: { actions: [...offered, { actionType: ActionType.Pass }] },
+    })
+    greStore.prompt = h.owner.prompt
+  }
+  try {
+    ask(7)
+    expect(await window.__greAct('openingHand', 'Island')).toMatchObject({ ok: false })
+    expect(h.sent).toHaveLength(0)
+    expect(await window.__greAct('openingHand', 'leyline axe')).toMatchObject({ ok: true })
+    // The request sent again with the deselected Sphinx is answered with a pass.
+    ask(8, [sphinx])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    h.owner.retireFamilyStateWait()
+    ask(9)
+    expect(await window.__greAct('openingHand')).toMatchObject({ ok: true })
+    expect(h.sent.map((sent) => sent.payload.performActionResp?.actions)).toEqual([
+      [axe],
+      [{ actionType: ActionType.Pass }],
+      [{ actionType: ActionType.Pass }],
+    ])
   } finally {
     greStore.prompt = originalPrompt
     greStore.bindPrompt = originalBinding

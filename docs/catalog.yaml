@@ -203,7 +203,7 @@ gre-runtime:
       PromptDock.tsx (client/src/features/match/prompts/) renders targets,
       fixed-total distribution, attackers, blockers, assign-damage, group (scry/surveil),
       order (click-to-order), selectN, search, casting options, optional
-      actions, grouped search, replacement order, and mulligan. Headings and instructions are player-facing;
+      actions, opening-hand actions, grouped search, replacement order, and mulligan. Headings and instructions are player-facing;
       casting modes use localized ability text, costs, availability, and
       bounded-selection rules while protocol identity stays data-only.
 

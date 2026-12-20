@@ -1,4 +1,5 @@
 import { AnnotationHistory } from './annotation-history'
+import { isOpeningHandRequest } from './prompts/opening-hand'
 import { noCardMeta } from './gre-card-meta'
 import type { LiveMatchMarkers } from './browser-match-marker'
 import type { BoardWeightAnalytics } from '@shared/observability/analytics'
@@ -1083,6 +1084,12 @@ export class GreStore {
         this.applyGsmPayload(message)
         break
       case GREMessageType.ActionsAvailableReq:
+        if (isOpeningHandRequest(message)) {
+          this.dispatch.applyFamilyRequest(message)
+          this.requestMissingMeta()
+          this.log('ActionsAvailableReq opening hand')
+          break
+        }
         this.state = applyActions(this.state, message)
         this.dispatch.retireForPriority(this.state.actions.length > 0)
         this.submittingActionOwner = null

@@ -21,6 +21,7 @@ import type {
   OrderPromptView,
   ReplacementPromptView,
   OptionalActionPromptView,
+  OpeningHandPromptView,
   SearchPromptView,
   PromptView,
 } from '@engine/state/gre-prompt-types'
@@ -83,6 +84,7 @@ export type FamilyView =
   | DistributionPromptView
   | ReplacementPromptView
   | OptionalActionPromptView
+  | OpeningHandPromptView
 export type PaymentControls = {
   pay(candidate: PayCostCandidate): Promise<boolean>
   finish(): Promise<boolean>
@@ -122,6 +124,11 @@ export type DistributionControls = {
 }
 export type ReplacementControls = { choose(replacementEffectId: number): Promise<boolean> }
 export type OptionalActionControls = { respond(accept: boolean): Promise<boolean> }
+export type OpeningHandControls = {
+  /** Selects or deselects the action at this index of the request. */
+  toggle(index: number): boolean
+  submit(): Promise<boolean>
+}
 export type SelectionControls = {
   toggle(candidate: SelectNCandidate): boolean
   submit(): Promise<boolean>
@@ -161,6 +168,7 @@ export type PromptBinding =
       view: OptionalActionPromptView
       controls: OptionalActionControls | null
     }
+  | { kind: 'openingHand'; view: OpeningHandPromptView; controls: OpeningHandControls | null }
   | { kind: 'distribution'; view: DistributionPromptView; controls: DistributionControls | null }
   | { kind: 'group'; view: GroupPromptView; controls: GroupControls | null }
   | { kind: 'order'; view: OrderPromptView; controls: OrderControls | null }
@@ -201,6 +209,8 @@ export interface PromptFamily {
   readonly continuation?: {
     key: string
     automaticResponse(context: PromptContext): PromptResponse | null
+    /** What the automatic response waits for; a confirmation unless the family says otherwise. */
+    automaticUntil?(context: PromptContext): 'request' | 'confirmation' | 'state'
   }
   project(context: PromptContext, interactionKey: number): FamilyView
   bind(view: PromptView, scope: FamilyScope | null): PromptBinding | null
