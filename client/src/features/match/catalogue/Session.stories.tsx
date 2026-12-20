@@ -9,6 +9,7 @@ import {
   THINKING_LABEL,
   THINKING_SHOW_AFTER_MS,
 } from '@features/match/board/opponent-thinking'
+import { keptOpeningIn } from '@features/match/board/FriendOpeningWait'
 import { BoardStory, FixtureControls } from './BoardStory'
 import {
   interruptedBoard,
@@ -155,14 +156,21 @@ function friendTurn(gameStateId: number): BoardSnapshot {
 /** A friend table before the first turn: the friend decides, then the viewer, then the game starts. */
 function FriendOpeningFixture({ friend }: { friend: boolean }) {
   const [stage, setStage] = useState<OpeningStage>('friend first')
-  const [opening] = useState(openingHandBoard)
+  const [opening] = useState(() => {
+    // A keep stored by an earlier story run would otherwise show at once.
+    sessionStorage.clear()
+    return openingHandBoard()
+  })
+  const [mount, setMount] = useState(0)
+  const [match, setMatch] = useState(opening.currentMatchId)
   const waiting: BoardSnapshot = { ...opening, prompt: null, gameStateId: opening.gameStateId + 1 }
-  const board =
+  const staged =
     stage === 'your hand'
       ? opening
       : stage === 'game started'
         ? friendTurn(opening.gameStateId + 3)
         : waiting
+  const board = { ...staged, currentMatchId: match }
   const view = opening.prompt
   const binding: PromptBinding | null =
     stage === 'your hand' && view?.kind === 'mulligan'
@@ -181,6 +189,7 @@ function FriendOpeningFixture({ friend }: { friend: boolean }) {
   return (
     <>
       <BoardStory
+        key={mount}
         board={board}
         promptBinding={binding}
         onLegalAction={() => {}}
@@ -192,6 +201,15 @@ function FriendOpeningFixture({ friend }: { friend: boolean }) {
         </button>
         <button type="button" onClick={() => setStage('game started')}>
           Friend keeps
+        </button>
+        <button type="button" onClick={() => setMount((n) => n + 1)}>
+          Remount board
+        </button>
+        <button type="button" onClick={() => setMatch(`${opening.currentMatchId}-next`)}>
+          Next match
+        </button>
+        <button type="button" onClick={() => setMatch(opening.currentMatchId)}>
+          First match
         </button>
       </FixtureControls>
     </>
@@ -230,6 +248,15 @@ export const FriendOpeningWait: Story = {
     await waitFor(() => expect(canvas.getByText('Hand kept')).toBeVisible())
     await expect(canvas.getByText('0:00')).toBeVisible()
 
+    // The keep outlives a remount (or a reload), and belongs to this match only.
+    await userEvent.click(canvas.getByRole('button', { name: 'Remount board' }))
+    await waitFor(() => expect(canvas.getByText('Hand kept')).toBeVisible())
+    await userEvent.click(canvas.getByRole('button', { name: 'Next match' }))
+    await waitFor(() => expect(canvas.getByText('You choose yours next.')).toBeVisible())
+    await expect(canvas.queryByText('Hand kept')).toBeNull()
+    await userEvent.click(canvas.getByRole('button', { name: 'First match' }))
+    await waitFor(() => expect(canvas.getByText('Hand kept')).toBeVisible())
+
     await userEvent.click(canvas.getByRole('button', { name: 'Friend keeps' }))
     await waitFor(() =>
       expect(canvas.queryByRole('heading', { name: FRIEND_OPENING_HEADING })).toBeNull(),
@@ -241,6 +268,8 @@ export const FriendOpeningWait: Story = {
     )
     await expect(canvas.getByLabelText('Match status')).toHaveTextContent('Your friend’s turn')
     await expect(canvas.queryByText('Opponent’s turn')).toBeNull()
+    // Play started: the stored keep is gone, so a later remount cannot claim it.
+    await expect(keptOpeningIn()).toBeNull()
   },
 }
 
