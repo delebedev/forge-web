@@ -820,12 +820,21 @@ test('a cast that chooses more than a mode keeps the casting heading', () => {
   expect(promptInstruction(viewFor(owner, 'castingOptions'))).toBe('Choose a casting option.')
 })
 
-test('a cast from outside the hand and the stack names the spell; one from the stack does not', () => {
+test('optional costs of a spell outside the hand and the stack name it; other requests do not', () => {
   const { owner, tables, cardMeta } = promptHarness()
   tables.zones.set(4, { zoneId: 4, type: ZoneType.Exile, ownerSeatId: 0, objectInstanceIds: [300] })
   tables.zones.set(5, { zoneId: 5, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [301] })
   tables.objects.set(300, { instanceId: 300, type: GameObjectType.Card, grpId: 42, zoneId: 4 })
+  tables.zones.set(6, { zoneId: 6, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [302] })
+  tables.zones.set(7, {
+    zoneId: 7,
+    type: ZoneType.Battlefield,
+    ownerSeatId: 0,
+    objectInstanceIds: [303],
+  })
   tables.objects.set(301, { instanceId: 301, type: GameObjectType.Card, grpId: 42, zoneId: 5 })
+  tables.objects.set(302, { instanceId: 302, type: GameObjectType.Card, grpId: 42, zoneId: 6 })
+  tables.objects.set(303, { instanceId: 303, type: GameObjectType.Card, grpId: 42, zoneId: 7 })
   cardMeta.set(42, { grpId: 42, name: 'Burst Lightning' })
   const kicker = (affectedId: number): GREToClientMessage => ({
     type: 46,
@@ -843,8 +852,34 @@ test('a cast from outside the hand and the stack names the spell; one from the s
   expect(promptHeading(exiled)).toBe('Choose how to cast Burst Lightning')
   expect(exiled.source).toEqual({ instanceId: 300, name: 'Burst Lightning' })
 
-  owner.applyFamilyRequest(kicker(301))
-  const stacked = viewFor(owner, 'castingOptions')
-  expect(promptHeading(stacked)).toBe('Choose how to cast')
-  expect(stacked.source).toBeUndefined()
+  // On the stack or in hand, the table already shows the spell.
+  for (const id of [301, 302]) {
+    owner.applyFamilyRequest(kicker(id))
+    const shown = viewFor(owner, 'castingOptions')
+    expect(promptHeading(shown)).toBe('Choose how to cast')
+    expect(shown.source).toBeUndefined()
+  }
+
+  // A mana choice for an ability activated on the battlefield is not a cast.
+  owner.applyFamilyRequest({
+    type: 46,
+    msgId: 32,
+    castingTimeOptionsReq: {
+      castingTimeOptionReq: [
+        {
+          ctoId: 1,
+          castingTimeOptionType: CastingTimeOptionType.ManaType,
+          affectedId: 303,
+          selectManaTypeReq: { manaColors: [6, 2] },
+        },
+      ],
+    },
+  })
+  const activation = viewFor(owner, 'castingOptions')
+  expect(promptHeading(activation)).toBe('Choose how to cast')
+  expect(activation.source).toBeUndefined()
+
+  // A mode choice keeps its own heading.
+  owner.applyFamilyRequest(modeChoice(300, 1))
+  expect(promptHeading(viewFor(owner, 'castingOptions'))).toBe('Choose a mode for Burst Lightning')
 })

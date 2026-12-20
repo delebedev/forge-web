@@ -245,16 +245,25 @@ function modeChoice(options: readonly CastingOptionCandidate[]): CastingOptionCa
   return rows.length === 1 && rows[0]!.optionType === CastingTimeOptionType.Modal ? rows[0]! : null
 }
 
+const OPTIONAL_COSTS = new Set<number>([
+  CastingTimeOptionType.Kicker,
+  CastingTimeOptionType.AdditionalCost,
+  CastingTimeOptionType.OptionalCost,
+])
+
 /**
- * The spell being cast while it waits outside the hand and the stack, such as a card cascade
- * exiled: the table does not show it, so the prompt names it and shows its card.
+ * The spell whose optional costs are asked while it waits outside the hand and the stack, such
+ * as a card cascade exiled: the table does not show it, so the prompt names it and shows its
+ * card. Only a spell has optional costs; an activation's mana choice names no card.
  */
 function spellOffTable(
   options: readonly CastingTimeOptionReq[],
   tables: GreTables,
   cardMeta: ReadonlyMap<number, CardMeta>,
 ): { instanceId: number; name: string } | undefined {
-  const instanceId = options.find((raw) => raw.affectedId)?.affectedId ?? 0
+  const instanceId =
+    options.find((raw) => raw.affectedId && OPTIONAL_COSTS.has(raw.castingTimeOptionType ?? 0))
+      ?.affectedId ?? 0
   const object = tables.objects.get(instanceId)
   const zone = tables.zones.get(object?.zoneId ?? 0)?.type
   const name = cardMeta.get(object?.grpId ?? 0)?.name
