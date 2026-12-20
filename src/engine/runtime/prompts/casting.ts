@@ -4,6 +4,7 @@ import {
   CastingTimeOptionType,
   GameObjectType,
   ParameterType,
+  ZoneType,
   type CastingTimeOptionReq,
   type CastingTimeOptionsResp,
   type GREToClientMessage,
@@ -61,15 +62,17 @@ export function castingPrompt(message: GREToClientMessage): PromptFamily | null 
           )!,
         )
         .filter(Boolean)
+      const spell = isVote ? undefined : spellOffTable(options, tables, cardMeta)
       const view: CastingPromptView = {
         kind: 'castingOptions',
         interactionKey,
         message:
           (!isVote && modeChoiceHeading(castingOptions, options, tables, cardMeta)) ||
-          'CastingTimeOptionsReq',
+          (spell ? `Choose how to cast ${spell.name}` : 'CastingTimeOptionsReq'),
         isVote,
         canCancel,
         castingOptions,
+        ...(spell ? { source: spell } : {}),
       }
       return { ...view, instruction: castingInstruction({ ...view, waiting: context.waiting }) }
     },
@@ -240,6 +243,40 @@ export function castingPrompt(message: GREToClientMessage): PromptFamily | null 
 function modeChoice(options: readonly CastingOptionCandidate[]): CastingOptionCandidate | null {
   const rows = options.filter((option) => option.optionType !== CastingTimeOptionType.Done)
   return rows.length === 1 && rows[0]!.optionType === CastingTimeOptionType.Modal ? rows[0]! : null
+}
+
+/** Rows only a spell being cast has. */
+const SPELL_COSTS = new Set<number>([
+  CastingTimeOptionType.Kicker,
+  CastingTimeOptionType.AdditionalCost,
+  CastingTimeOptionType.OptionalCost,
+  CastingTimeOptionType.ChooseOrCost,
+])
+
+/**
+ * The spell whose costs are chosen while it waits outside the hand and the stack, such as a card
+ * cascade exiled: the table does not show it, so the prompt names it and shows its card. An
+ * activation's mana choice names no card.
+ */
+function spellOffTable(
+  options: readonly CastingTimeOptionReq[],
+  tables: GreTables,
+  cardMeta: ReadonlyMap<number, CardMeta>,
+): { instanceId: number; name: string } | undefined {
+  const instanceId =
+    options.find((raw) => raw.affectedId && SPELL_COSTS.has(raw.castingTimeOptionType ?? 0))
+      ?.affectedId ?? 0
+  const object = tables.objects.get(instanceId)
+  const zone = tables.zones.get(object?.zoneId ?? 0)?.type
+  const name = cardMeta.get(object?.grpId ?? 0)?.name
+  return object &&
+    object.type !== GameObjectType.Ability &&
+    name &&
+    zone != null &&
+    zone !== ZoneType.Hand &&
+    zone !== ZoneType.Stack
+    ? { instanceId, name }
+    : undefined
 }
 
 /** Names the spell, or the card whose triggered or activated ability chooses its mode. */

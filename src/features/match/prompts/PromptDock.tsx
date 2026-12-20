@@ -188,6 +188,7 @@ export function PromptDock({
       ) : prompt.kind === 'castingOptions' ? (
         <CastingPrompt
           view={prompt}
+          cards={faces}
           controls={
             binding?.kind === 'castingOptions' && binding.view === prompt ? binding.controls : null
           }

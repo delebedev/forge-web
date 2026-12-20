@@ -1,7 +1,8 @@
 import type { CastingPromptView } from '@engine/state/gre-prompt-types'
 import type { CastingControls } from '@engine/runtime/prompts/family'
 import { manaColorLabel } from '@engine/state/gre-labels'
-import { ChoiceLabel } from './ChoiceLabel'
+import type { CardView } from '@engine/state/gre-view-types'
+import { ChoiceFace, ChoiceLabel } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
 
@@ -10,13 +11,22 @@ const PHYREXIAN_MANA_COLOR = 6
 export function CastingPrompt({
   view,
   controls,
+  cards = [],
 }: {
   view: CastingPromptView
   controls: CastingControls | null
+  cards?: CardView[]
 }) {
+  // Set only for a spell the table does not show, such as a card cascade exiled.
+  const spell = view.source && cards.find((card) => card.instanceId === view.source?.instanceId)
   return (
     <>
       <div className={styles.promptBody}>
+        {spell && (
+          <div className={styles.castingSpell} data-instance-id={spell.instanceId}>
+            <ChoiceFace card={spell} />
+          </div>
+        )}
         <div className={styles.targetList}>
           {(view.castingOptions ?? []).map((option, optionIndex) => {
             if (option.manaColors.length > 0) {

@@ -594,3 +594,41 @@ test('a tray shows a library card it can inspect as a card face', () => {
   expect(html).toContain('data-surface="tray"')
   expect(html).toMatch(/data-instance-id="109"[^>]*>[\s\S]*Basic Land/)
 })
+
+test('a casting choice for a spell the table does not show names it and shows its card', () => {
+  const burst: CardView = {
+    instanceId: 120,
+    grpId: 0,
+    name: 'Burst Lightning',
+    typeLine: 'Instant',
+    manaCost: '{R}',
+    powerToughness: '',
+    imageUrl: '',
+    tapped: false,
+    attacking: false,
+    playableLand: false,
+    playableSpell: false,
+    playableActivation: false,
+    controllerSeatId: 1,
+  }
+  const casting = (source?: { instanceId: number; name: string }): PromptView => ({
+    interactionKey: 40,
+    kind: 'castingOptions',
+    message: source ? `Choose how to cast ${source.name}` : 'CastingTimeOptionsReq',
+    castingOptions: [],
+    canCancel: true,
+    ...(source ? { source } : {}),
+  })
+
+  const exiled = renderToStaticMarkup(
+    <PromptDock prompt={casting({ instanceId: 120, name: 'Burst Lightning' })} cards={[burst]} />,
+  )
+  expect(exiled).toContain('Choose how to cast Burst Lightning</h2>')
+  expect(exiled).toMatch(/data-instance-id="120"><span aria-hidden="true">[\s\S]*Instant/)
+
+  // A cast from hand: the spell is on the stack, so the panel is unchanged.
+  const fromHand = renderToStaticMarkup(<PromptDock prompt={casting()} cards={[burst]} />)
+  expect(fromHand).toContain('Choose how to cast</h2>')
+  expect(fromHand).not.toContain('data-instance-id="120"')
+  expect(fromHand).not.toContain('Instant')
+})
