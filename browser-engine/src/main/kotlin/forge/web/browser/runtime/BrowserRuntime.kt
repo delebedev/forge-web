@@ -286,6 +286,9 @@ object BrowserRuntime {
      */
     private const val AI_VS_AI = "ai-vs-ai"
 
+    /** Advice draws from a stream of its own, seeded alike each time. */
+    private const val ADVICE_SEED = 0L
+
     @JvmStatic
     /**
      * Delivers a client message. Answers where the match's random stream stood when it arrived (-1 before the match
@@ -368,8 +371,28 @@ object BrowserRuntime {
     private fun requireCatalog(version: String) =
         require(version == repository().catalogVersion) { "The card catalog changed since this pool was generated" }
 
+    /**
+     * Advice runs the AI for the player on the live game. It draws from its own random stream and outside the cut
+     * journal, so asking for it leaves the match's random stream and AI cut numbers where a replay, which never
+     * asks, finds them.
+     */
     @JvmStatic
-    fun advice(): String = guarded { json.encodeToString(checkNotNull(handle).copilotProposal()) }
+    fun advice(): String =
+        guarded {
+            // Only a thread that shares the match's stream can move it; restoring it then keeps it the last set.
+            val stream = MyRandom.getRandom()
+            val shared = stream === MyRandom.lastSet()
+            if (shared) {
+                MyRandom.setRandom(java.util.Random(ADVICE_SEED))
+            }
+            try {
+                AITimeoutTracker.outsideJournal { json.encodeToString(checkNotNull(handle).copilotProposal()) }
+            } finally {
+                if (shared) {
+                    MyRandom.setRandom(stream)
+                }
+            }
+        }
 
     /** Where the match's random stream stands, as [receive] answers it; for a replay that stops at a request. */
     @JvmStatic
