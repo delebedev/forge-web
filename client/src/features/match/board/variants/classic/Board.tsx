@@ -404,7 +404,11 @@ export function Board({
   // Only a friend table has table controls: the other player is the viewer's friend.
   const friendTable = tableControls !== undefined
   const thinking = useOpponentThinking(thinkingInputOf(board, interactive && !replay), friendTable)
-  const [openingBinding, keptHand] = useKeptHand(promptBinding ?? null, board.turnNumber)
+  const [openingBinding, keptHand] = useKeptHand(
+    promptBinding ?? null,
+    board.turnNumber,
+    board.currentMatchId,
+  )
   const friendOpening = friendTable && interactive && !replay && waitingForFriendOpening(board)
   const theirTurn = friendTable ? 'Your friend’s turn' : 'Opponent’s turn'
   const canEndMatch =

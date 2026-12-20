@@ -8,21 +8,39 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { viewerHasDecision } from './board-derive'
+import { thinkingInputOf } from './opponent-thinking'
 import styles from './FriendOpeningWait.module.css'
 
 /** Before the first turn, the viewer has a hand and nothing to answer: the friend is deciding. */
 export function waitingForFriendOpening(board: BoardSnapshot): boolean {
-  return (
-    board.connected &&
-    !board.connectionClose &&
-    !board.gameOver &&
-    !board.status.includes('error') &&
-    board.gameStateId > 0 &&
-    board.turnNumber === 0 &&
-    board.hand.length > 0 &&
-    !viewerHasDecision(board)
-  )
+  const { live, awaitingPlayer } = thinkingInputOf(board, true)
+  return live && !awaitingPlayer && board.turnNumber === 0 && board.hand.length > 0
+}
+
+/**
+ * The match whose opening hand this tab kept, so a remount or a reload before the first turn still says so. One slot:
+ * a later match replaces it, and it clears once play starts.
+ */
+const KEPT_KEY = 'forge-web.friend-opening-kept'
+
+export function keptOpeningIn(): string | null {
+  try {
+    return sessionStorage.getItem(KEPT_KEY)
+  } catch {
+    return null
+  }
+}
+
+function recordKept(matchId: string | null): void {
+  try {
+    if (matchId === null) {
+      sessionStorage.removeItem(KEPT_KEY)
+    } else {
+      sessionStorage.setItem(KEPT_KEY, matchId)
+    }
+  } catch {
+    // Storage unavailable: the keep lasts as long as this board.
+  }
 }
 
 /**
@@ -32,12 +50,14 @@ export function waitingForFriendOpening(board: BoardSnapshot): boolean {
 export function useKeptHand(
   binding: PromptBinding | null,
   turnNumber: number,
+  matchId: string,
 ): [PromptBinding | null, boolean] {
-  const [kept, setKept] = useState(false)
+  const [keptIn, setKeptIn] = useState(keptOpeningIn)
   const started = turnNumber > 0
   useEffect(() => {
     if (started) {
-      setKept(false)
+      recordKept(null)
+      setKeptIn(null)
     }
   }, [started])
   const recorded = useMemo((): PromptBinding | null => {
@@ -45,6 +65,11 @@ export function useKeptHand(
       return binding
     }
     const controls = binding.controls
+    const setKept = (kept: boolean) => {
+      const value = kept ? matchId : null
+      recordKept(value)
+      setKeptIn(value)
+    }
     return {
       ...binding,
       controls: {
@@ -64,8 +89,8 @@ export function useKeptHand(
         },
       },
     }
-  }, [binding])
-  return [recorded, kept]
+  }, [binding, matchId])
+  return [recorded, !started && keptIn === matchId]
 }
 
 /** Whole seconds since mount, counted up once a second. */

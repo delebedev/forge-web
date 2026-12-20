@@ -1,4 +1,5 @@
-/* Where the opening-hand panel is asked, at the same size, so the waiting player looks at the same place. */
+/* Where the opening-hand panel is asked, at the same size, so the waiting player looks at the same place: keep
+   bottom, width and the box in step with .promptPanel[data-prompt='mulligan'] in PromptDock.module.css. */
 .panel {
   position: absolute;
   left: 50%;

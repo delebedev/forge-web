@@ -391,8 +391,8 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   /* One status line under both the opponent's plate and the controls, however many rows the controls wrap to. */
   .arenaBoard .matchState { top: calc(var(--phone-top-h) + var(--phone-opp-markers-h) + 100px); left: 10px; right: 158px; display: block; max-width: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .arenaBoard .matchState > * + * { margin-left: 8px; }
-  /* The phase rail above the hand says whose turn it is; this narrow line keeps the turn and step. */
-  .arenaBoard:not([data-challenge='true']) .matchState > strong { display: none; }
+  /* The phase rail above the hand shows whose turn it is; this narrow line shows the turn and step and keeps the owner for screen readers. */
+  .arenaBoard:not([data-challenge='true']) .matchState > strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* The opponent's commander or emblem tiles hang below their plate, on this line's left end: the line starts after them. */
   .arenaBoard:not([data-challenge='true']):has(.oppBox > .emblemTiles) .matchState { left: 78px; }
   .arenaBoard:not([data-challenge='true']):has(.oppBox > .emblemTiles > :nth-child(2)) .matchState { left: 140px; }

@@ -146,6 +146,12 @@ export const OpponentThinking: Story = {
 
 type OpeningStage = 'friend first' | 'your hand' | 'game started'
 
+/** The first turn of play, the other player's. */
+function friendTurn(gameStateId: number): BoardSnapshot {
+  const board = midgameBoard()
+  return { ...board, gameStateId, activeSeatId: board.opponentSeatId }
+}
+
 /** A friend table before the first turn: the friend decides, then the viewer, then the game starts. */
 function FriendOpeningFixture({ friend }: { friend: boolean }) {
   const [stage, setStage] = useState<OpeningStage>('friend first')
@@ -155,7 +161,7 @@ function FriendOpeningFixture({ friend }: { friend: boolean }) {
     stage === 'your hand'
       ? opening
       : stage === 'game started'
-        ? { ...midgameBoard(), gameStateId: opening.gameStateId + 3 }
+        ? friendTurn(opening.gameStateId + 3)
         : waiting
   const view = opening.prompt
   const binding: PromptBinding | null =
@@ -212,9 +218,10 @@ export const FriendOpeningWait: Story = {
     const heading = await canvas.findByRole('heading', { name: FRIEND_OPENING_HEADING })
     await waitFor(() => expect(heading).toBeVisible())
     await expect(canvas.getByText('You choose yours next.')).toBeVisible()
+    await canvas.findByText('0:01', undefined, { timeout: 2500 })
+    // A second of quiet is past the thinking line's delay: the panel replaces it.
     await expect(canvas.queryByText(THINKING_LABEL)).toBeNull()
     await expect(canvas.queryByText(FRIEND_THINKING_LABEL)).toBeNull()
-    await canvas.findByText('0:01', undefined, { timeout: 2500 })
 
     await userEvent.click(canvas.getByRole('button', { name: 'Friend decides' }))
     await expect(canvas.queryByRole('heading', { name: FRIEND_OPENING_HEADING })).toBeNull()
@@ -232,6 +239,7 @@ export const FriendOpeningWait: Story = {
       'data-friend',
       'true',
     )
+    await expect(canvas.getByLabelText('Match status')).toHaveTextContent('Your friend’s turn')
     await expect(canvas.queryByText('Opponent’s turn')).toBeNull()
   },
 }
@@ -255,5 +263,6 @@ export const OpeningWaitAgainstAi: Story = {
     await expect(canvas.getByRole('navigation', { name: 'Turn phases' })).not.toHaveAttribute(
       'data-friend',
     )
+    await expect(canvas.getByLabelText('Match status')).toHaveTextContent('Opponent’s turn')
   },
 }
