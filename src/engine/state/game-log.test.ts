@@ -548,3 +548,34 @@ test('an explicit opening play belongs to its actor, even when bundled into the 
   log.append(board, board, true)
   expect(log.snapshot(meta).map((row) => row.text)).toEqual(['Opponent plays Island.'])
 })
+
+test('names the objects a player chose for an effect, such as a chosen pile', () => {
+  const choice = (id: number, seat: number, value: number, domain?: number): AnnotationInfo => ({
+    id,
+    type: [AnnotationType.ChoiceResult],
+    affectorId: 100,
+    affectedIds: [seat],
+    details: [
+      { key: 'Choice_Value', valueInt32: [value] },
+      ...(domain == null ? [] : [{ key: 'Choice_Domain', valueInt32: [domain] }]),
+      { key: 'Choice_Sentiment', valueInt32: [1] },
+    ],
+  })
+  const log = new GameLog()
+  const chosen = applyGsm(initial, {
+    gameStateId: 2,
+    gameObjects: [
+      { instanceId: 110, grpId: 904, visibility: Visibility.Public },
+      { instanceId: 111, grpId: 902, visibility: Visibility.Public },
+      { instanceId: 112, grpId: 901, visibility: Visibility.Private, viewers: [2] },
+    ],
+    annotations: [choice(10, 2, 110), choice(11, 2, 111), choice(12, 2, 112), choice(13, 2, 3, 6)],
+  })
+  log.append(initial, chosen, false)
+  const empty = applyGsm(chosen, { gameStateId: 3, annotations: [choice(14, 1, -1)] })
+  log.append(chosen, empty, false)
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+    'Opponent chooses Island, Soul Warden and a card for Shock.',
+    'You choose nothing for Shock.',
+  ])
+})

@@ -42,6 +42,15 @@ export type GameEvent =
       card: CardReference | null
     }
   | LifeEvent
+  | ChoiceEvent
+
+/** Objects a player chose for one effect, from its object `ChoiceResult` rows; empty when nothing was chosen. */
+type ChoiceEvent = {
+  kind: 'choice'
+  seatId: number
+  source: CardReference | null
+  cards: Array<CardReference | null>
+}
 
 const CAST_ACTIONS = new Set<number>([
   ActionType.Cast,
@@ -177,9 +186,28 @@ export function projectGameEvents(previous: GameState, state: GameState): GameEv
     visibleCard(previous, id, state) ??
     visibleCard(state, resolveId(frameIds, id), previous)
   const sourceCard = (id: number) => eventCard(id) ?? eventCard(abilitySources.get(id) ?? 0)
+  const choices = new Map<string, ChoiceEvent>()
   for (const annotation of annotations) {
     const affector = annotation.affectorId ?? 0
     const affected = annotation.affectedIds ?? []
+    if (annotationHasType(annotation, AnnotationType.ChoiceResult)) {
+      // Static-list choices (a color, a type) carry Choice_Domain and are not object choices.
+      const seatId = affected[0] ?? 0
+      if (seatId && !annotationDetail(annotation, 'Choice_Domain')) {
+        const key = `${affector}:${seatId}`
+        let choice = choices.get(key)
+        if (!choice) {
+          choice = { kind: 'choice', seatId, source: sourceCard(affector), cards: [] }
+          choices.set(key, choice)
+          events.push(choice)
+        }
+        const value = annotationDetailInt(annotation, 'Choice_Value')
+        if (value > 0) {
+          choice.cards.push(eventCard(value))
+        }
+      }
+      continue
+    }
     if (annotationHasType(annotation, AnnotationType.UserActionTaken)) {
       const verb = actionVerb(annotationDetailInt(annotation, 'actionType'))
       if (verb) {
