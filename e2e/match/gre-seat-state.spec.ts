@@ -118,7 +118,7 @@ aibattlefield=Liliana of the Veil|Counters:LOYALTY=3`,
 
 test('a land creature sits with the creatures', async ({ page }, info) => {
   test.setTimeout(240_000)
-  await startPuzzle(page, puzzle('Land creature', 'humanbattlefield=Dryad Arbor;Forest;Forest'))
+  await startSeatPuzzle(page, puzzle('Land creature', 'humanbattlefield=Dryad Arbor;Forest;Forest'))
   const creatures = page.getByRole('region', { name: 'Your creatures', exact: true })
   await expect(creatures.locator('[data-card="Dryad Arbor"]')).toBeVisible()
   await expect(creatures.locator('[data-card="Dryad Arbor"]')).toContainText(
