@@ -4,6 +4,7 @@ import { AnnotationType, type AnnotationInfo } from '@engine/generated/gre'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import { seatMarkers } from '@engine/state/seat-state'
 import { createFixture } from './fixture-builder'
+import { boardView } from '@features/match/board/board-view'
 import { BoardStory } from './BoardStory'
 
 const ART = {
@@ -135,18 +136,6 @@ export const Plate: Story = {
       theirs.getByRole('button', { name: "Commander damage from Atraxa, Praetors' Voice 9 of 21" }),
     ).toBeVisible()
     await expect(theirs.getByRole('button', { name: 'Poison 6' })).toBeVisible()
-    // Without their art, partners' totals stay apart by their names, or initials on a phone.
-    const group = canvasElement.querySelector('[aria-label="Your counters and designations"]')!
-    if (!group.querySelector('img')) {
-      for (const [name, initial] of [
-        ['Commander damage from Tymna the Weaver 12 of 21', 'T'],
-        ["Commander damage from Kraum, Ludevic's Opus 7 of 21", 'K'],
-      ] as const) {
-        await expect(plate.getByRole('button', { name }).innerText).toMatch(
-          new RegExp(`^${initial}`),
-        )
-      }
-    }
   },
 }
 
@@ -168,6 +157,29 @@ export const PlateExplained: Story = {
 }
 
 /** After a recovery that could not rebuild the totals, commander damage reads unknown, never 0. */
+export const PlateWithoutArt: Story = {
+  play: async ({ canvasElement }) => {
+    boardView.setHideCardArt(true)
+    const plate = within(
+      within(canvasElement).getByRole('group', { name: 'Your counters and designations' }),
+    )
+    // Without their art, partners' totals stay apart by name, on a phone as on a desktop.
+    for (const [name, label] of [
+      ['Commander damage from Tymna the Weaver 12 of 21', 'Tymna'],
+      ["Commander damage from Kraum, Ludevic's Opus 7 of 21", 'Kraum'],
+    ] as const) {
+      const chip = await plate.findByRole('button', { name })
+      await expect(chip.querySelector('img')).toBeNull()
+      await expect(chip).toHaveTextContent(label)
+      await expect(chip.innerText).toContain(label)
+    }
+    for (const chip of canvasElement.querySelectorAll<HTMLElement>('[data-marker]')) {
+      await expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth)
+      await expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth)
+    }
+  },
+}
+
 export const PlateRestored: Story = {
   args: { scene: 'plateRestored' },
   play: async ({ canvasElement }) => {

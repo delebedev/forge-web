@@ -128,8 +128,9 @@ export function seatMarkers(
       key: `commanderDamage:${hit.commanderSeatId}:${hit.grpId}`,
       kind: 'commanderDamage',
       name: `Commander damage from ${commander}`,
-      label: commander,
-      icon: 'ms ms-commander',
+      // A short name, so partners stay apart on a phone when their art is hidden.
+      label: meta?.name ? meta.name.split(/[ ,]/)[0]! : 'Commander',
+      icon: null,
       value: hit.damage,
       unknown: !known,
       threshold: COMMANDER_DAMAGE_LIMIT,

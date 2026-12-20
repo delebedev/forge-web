@@ -23,8 +23,8 @@ export function SeatMarkers({
   if (markers.length === 0) {
     return null
   }
-  const wide = markers.filter((marker) => !hasNumber(marker)).length
-  const rows = Math.max(wide, Math.ceil((markers.length + wide) / PHONE_COLUMNS))
+  const wideCount = markers.filter((marker) => wide(marker, hideCardArt)).length
+  const rows = Math.max(wideCount, Math.ceil((markers.length + wideCount) / PHONE_COLUMNS))
   return (
     <div
       className={styles.seatMarkers}
@@ -39,7 +39,7 @@ export function SeatMarkers({
             delay={150}
             className={styles.seatMarker}
             data-marker={marker.kind}
-            data-wide={hasNumber(marker) ? undefined : ''}
+            data-wide={wide(marker, hideCardArt) ? '' : undefined}
             aria-label={
               marker.kind === 'designation'
                 ? `${owner} designation: ${markerText(marker)}`
@@ -50,10 +50,9 @@ export function SeatMarkers({
             <span className={styles.markerIcon} aria-hidden="true">
               {art(marker, hideCardArt) ? (
                 <img src={artCropUrl(marker.imageUrl!)} alt="" />
-              ) : marker.icon && marker.kind !== 'commanderDamage' ? (
+              ) : marker.icon ? (
                 <i className={marker.icon} />
               ) : (
-                // A commander without its art: partners stay apart by their initials.
                 marker.label[0]
               )}
             </span>
@@ -91,6 +90,14 @@ export function SeatMarkers({
 /** Whether the chip draws its card's art, which then stands in for the card's name. */
 function art(marker: SeatMarker, hideCardArt: boolean): boolean {
   return marker.imageUrl != null && !hideCardArt
+}
+
+/**
+ * A chip that shows a word as well as its mark takes two columns on a phone: a designation, or a
+ * card's total with its art hidden, where the card's short name stands in for the art.
+ */
+function wide(marker: SeatMarker, hideCardArt: boolean): boolean {
+  return !hasNumber(marker) || (marker.imageUrl != null && hideCardArt)
 }
 
 function hasNumber(marker: SeatMarker): boolean {

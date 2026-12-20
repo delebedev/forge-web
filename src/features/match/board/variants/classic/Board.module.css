@@ -346,7 +346,7 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard .seatMarkers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; }
   .arenaBoard .seatMarker { padding-right: 4px; }
   .arenaBoard .seatMarker[data-wide] { grid-column: span 2; }
-  .arenaBoard .seatMarker:has(strong) .markerLabel { display: none; }
+  .arenaBoard .seatMarker:has(strong):not([data-wide]) .markerLabel { display: none; }
   .arenaBoard:has(.selfBox > .seatMarkers) { --phone-plate-markers-h: 26px; }
   .arenaBoard:has(.selfBox > .seatMarkers[data-rows='2']) { --phone-plate-markers-h: 52px; }
   .arenaBoard:has(.selfBox > .seatMarkers:not([data-rows='1'], [data-rows='2'])) { --phone-plate-markers-h: 78px; }
