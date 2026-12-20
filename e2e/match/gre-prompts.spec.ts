@@ -163,6 +163,10 @@ for (const take of [true, false]) {
     }
     await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
     if (take) {
+      await axes.first().locator('strong').hover()
+      await expect(
+        page.getByRole('complementary', { name: 'Leyline Axe inspection' }),
+      ).toBeVisible()
       await page.screenshot({ path: info.outputPath('opening-hand-choice.png') })
     }
     const offered = await axes.count()
