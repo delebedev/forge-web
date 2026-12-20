@@ -4,14 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PLAYWRIGHT_CLI, playwrightEnv } from '../lib/playwright-env'
 
-const [suite, ...args] = Bun.argv.slice(2)
-if (!suite) {
+const [command, ...args] = Bun.argv.slice(2)
+if (!command) {
   console.error('usage: bun run e2e <suite> [playwright args]')
   process.exit(1)
 }
 
-const inspectOnly = args.some((arg) => ['--help', '-h', '--list'].includes(arg))
-const catalogRun = suite === 'forge-catalog' && !inspectOnly
+const catalogRun = command === 'forge-catalog:smoke'
+const suite = catalogRun ? 'forge-catalog' : command
 const env = playwrightEnv(suite)
 const temporary = (name: string) => mkdtempSync(join(tmpdir(), `forge-web-${name}-`))
 
