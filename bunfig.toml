@@ -2,7 +2,7 @@
 bun = true
 
 [test]
-root = "./src"
+root = "./client/src"
 
 [test.reporter]
 junit = "test-results/junit.xml"

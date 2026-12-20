@@ -1,13 +1,9 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import {
-  DeckStore,
-  OUT_OF_DATE_DECK_SAVE,
-  loadStarterDecks,
-  starterDeckSeeder,
-  type DeckRequest,
-} from './decks.ts'
-import { starterDeckFiles } from './platform/resources.ts'
-import { testAuth, testDatabase, testServer } from './test/test-support.ts'
+import { fileURLToPath } from 'node:url'
+import { starterDecks } from '../content/decks/bun-starter-decks.ts'
+import { parseStarterDeck } from '../content/decks/starter-decks.ts'
+import { DeckStore, OUT_OF_DATE_DECK_SAVE, starterDeckSeeder, type DeckRequest } from './decks.ts'
+import { TEST_LOGIN_CODE, testAuth, testDatabase, testServer } from './test/test-support.ts'
 
 let server: ReturnType<typeof testServer>
 afterEach(() => server?.stop())
@@ -105,7 +101,7 @@ describe('DeckStore', () => {
 })
 
 test('starter decks are complete and seed in order at signup', async () => {
-  const starters = loadStarterDecks(starterDeckFiles)
+  const starters = starterDecks.map(({ request }) => request)
   expect(starters.map((starter) => [starter.name, starter.format])).toEqual([
     ['Pauper Green Stompy', 'Timeless'],
     ['Pauper Red Burn', 'Timeless'],
@@ -118,9 +114,7 @@ test('starter decks are complete and seed in order at signup', async () => {
     ['Vivi - Spellslinger', 'Commander'],
     ["Y'shtola - Spell Control", 'Commander'],
   ])
-  expect(() => loadStarterDecks([{ name: 'Short', text: '59 Forest' }])).toThrow(
-    'Invalid starter deck size: Short',
-  )
+  expect(() => parseStarterDeck('Short', '59 Forest')).toThrow('Invalid starter deck size: Short')
   const db = testDatabase()
   const decks = new DeckStore(db)
   server = testServer({
@@ -133,4 +127,50 @@ test('starter decks are complete and seed in order at signup', async () => {
     await server.request('/api/decks', { headers: { Cookie: cookie } })
   ).json()) as { name: string }[]
   expect(listed.map((saved) => saved.name)).toEqual(starters.map((starter) => starter.name))
+})
+
+test('the starter inventory loads every bundled deck from its declared file', async () => {
+  const directory = new URL('../content/decks/', import.meta.url)
+  const files = Array.from(new Bun.Glob('**/*.txt').scanSync({ cwd: fileURLToPath(directory) }))
+  expect(starterDecks.map(({ file }) => file).sort()).toEqual(files.sort())
+  for (const { file, text } of starterDecks) {
+    expect(text).toBe(await Bun.file(new URL(file, directory)).text())
+  }
+})
+
+test('the dev seeder backfills missing decks without replacing existing ones', async () => {
+  server = testServer()
+  const email = 'dev-seed-test@example.test'
+  const { playerId } = await server.signIn(email)
+  const store = server.services.decks
+  const existing = store.create(playerId, deck(playerId, { name: 'Pauper Green Stompy' }))
+
+  async function seed() {
+    const child = Bun.spawn(
+      [process.execPath, fileURLToPath(new URL('../tools/dev/seed-dev.mjs', import.meta.url))],
+      {
+        env: {
+          ...process.env,
+          FORGE_WEB_DEV_URL: server.base,
+          FORGE_WEB_DEV_EMAIL: email,
+          FORGE_WEB_DEV_CODE: TEST_LOGIN_CODE,
+        },
+        stdout: 'ignore',
+        stderr: 'pipe',
+      },
+    )
+    expect(await new Response(child.stderr).text()).toBe('')
+    expect(await child.exited).toBe(0)
+  }
+
+  await seed()
+  const saved = store.list(playerId)
+  expect(saved[0]).toEqual(existing)
+  const missing = starterDecks
+    .filter(({ request }) => request.name !== existing.name)
+    .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
+    .map(({ request }) => ({ ...request, playerId, id: expect.any(String) }))
+  expect(saved.slice(1)).toEqual(missing)
+  await seed()
+  expect(store.list(playerId)).toEqual(saved)
 })

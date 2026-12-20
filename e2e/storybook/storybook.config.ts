@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test'
-import { reserveManagedPorts } from '../../scripts/lib/playwright-ports'
+import { reserveManagedPorts } from '../../tools/lib/playwright-ports'
 
 const port = reserveManagedPorts({ frontend: 14241 }).frontend
 

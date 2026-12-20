@@ -7,7 +7,7 @@ for the route/store map.
 ## Constraints
 
 ### C1. File Budget: 500 LOC
-A production file in `src/` or `server/` stays under 500 lines; split it when
+A production file in `client/src/` or `server/` stays under 500 lines; split it when
 approaching. No lint enforces this, and about a dozen files are already over it
 (`gre-store.ts`, `gre-session.ts`, `browser-engine.ts` among them): a change does
 not grow one of them, and puts what it adds in a new module.
@@ -52,8 +52,9 @@ them; a few hand-written enum numbers remain in `presentation-policy.ts`,
 pending migration, and gain no new ones. REST/DTO types are `z.infer` types of the
 Zod schemas in `server/contract/wire-schemas.ts` (`@contract/wire-schemas`), the single product HTTP contract.
 [HTTP contract authoring](http-contract.md) owns field presence, numbers and the
-server parity suite. Generate CSS-module declarations with `bun run css:types`; don't
-hand-edit `*.module.css.d.ts` files.
+server parity suite. Bootstrap, Vite and type checks generate ignored
+`*.module.css.d.ts` files beside their stylesheets. Run `bun run css:types` to
+refresh them manually.
 
 ### C7. No Inline Constants
 Counter colors, phase names, timeouts, breakpoints → named constants.
@@ -63,7 +64,7 @@ Board leaves (`Card.tsx`, `StackPanel.tsx`, `ActionButton.tsx`, etc.)
 receive data via props. Only containers (`GrePlay.tsx`, view-level
 components) read stores through the `useSyncExternalStore` seam
 (`engine/runtime/hooks.ts`, feature-local hook modules, and
-`src/features/match/priority-runtime.ts`). Keeps leaves testable without mocking
+`client/src/features/match/priority-runtime.ts`). Keeps leaves testable without mocking
 and out of the subscription graph.
 
 ### C9. Module Boundaries
@@ -77,7 +78,7 @@ The SEO plugin bundles page sources through the Vite config, which does not
 resolve these aliases. Files it reaches, such as `app/seo.ts` and the pages it
 renders, use relative imports; an alias there breaks `bun run build`.
 
-UI code (`src/features`, `src/shared`, `src/app`, `src/shell`) reads the engine's
+UI code (`client/src/features`, `client/src/shared`, `client/src/app`, `client/src/shell`) reads the engine's
 view surface (`gre-view-types`, `gre-prompt-types`, `@engine/generated/gre`,
 `gre-labels`). It does not import `gre-tables`, `gre-legal-actions`,
 `gre-candidates` or `gre-card-view` under `engine/state/`; that is enforced by

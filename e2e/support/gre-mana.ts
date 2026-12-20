@@ -1,13 +1,13 @@
 import { expect, type Page } from '@playwright/test'
 import { completionState } from './gre-action-completion'
 import type { ActionCompletionState } from './action-completion'
-import { ActionType, ZoneType } from '../../src/engine/generated/gre'
-import { manaColorLabel } from '../../src/engine/state/gre-labels'
+import { ActionType, ZoneType } from '../../client/src/engine/generated/gre'
+import { manaColorLabel } from '../../client/src/engine/state/gre-labels'
 import {
   legalActionIdentityKey,
   legalActionKey,
   type LegalAction,
-} from '../../src/engine/state/gre-view-types'
+} from '../../client/src/engine/state/gre-view-types'
 
 export type ManaStep = { card: string; ability_index?: number; color?: string }
 

@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 /**
- * Standalone Playwright config for the demo reel. It starts no servers: scripts/dev/demo-reel.ts
+ * Standalone Playwright config for the demo reel. It starts no servers: tools/dev/demo-reel.ts
  * starts the product server and Vite for the chosen worktree and passes REEL_BASE_URL.
  * Chromium runs headed so the recording shows the page as a player's browser renders it.
  */

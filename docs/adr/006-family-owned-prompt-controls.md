@@ -1,6 +1,6 @@
 # ADR-006: Family-owned prompt controls
 
-Every supported interactive prompt has one family under `src/engine/runtime/prompts/`.
+Every supported interactive prompt has one family under `client/src/engine/runtime/prompts/`.
 The family owns request interpretation, offered identities, local drafts,
 constraints, serializable projection, instruction text, and response details.
 `GreDispatch` owns the active interaction, request envelope, source generation,

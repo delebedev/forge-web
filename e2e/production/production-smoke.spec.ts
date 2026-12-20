@@ -11,7 +11,7 @@
  * `board`. Only network failures are retried, once.
  */
 import { expect, test, type Page } from '@playwright/test'
-import type { BrowserReleaseAsset } from '../../src/engine/worker/browser-release'
+import type { BrowserReleaseAsset } from '../../client/src/engine/worker/browser-release'
 import {
   objectProblem,
   startupObjects,

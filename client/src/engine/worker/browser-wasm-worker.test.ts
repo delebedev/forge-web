@@ -1,0 +1,1024 @@
+import { expect, test } from 'bun:test'
+import { createHash } from 'node:crypto'
+import { createContext, runInContext } from 'node:vm'
+import { brotliCompressSync } from 'node:zlib'
+import { workerSource } from '../../../../browser-engine/tools/browser-worker-source.mjs'
+import { ENGINE_RUNTIME, startStage } from './browser-runtime'
+import { WORKER_PROTOCOL } from './engine-commands'
+import type { BrowserFailureStage } from '@shared/observability/analytics'
+import { browserFailureDetails } from '@shared/observability/browser-failure-details'
+
+type WorkerEvent = { event: string; data?: unknown }
+type FakeEngine = Record<string, (...args: never[]) => unknown>
+
+// The worker as released, compiled once for every test.
+const WORKER_SOURCE = workerSource()
+
+const WASM_MAGIC = [0x00, 0x61, 0x73, 0x6d]
+const RAW_MODULE = new Uint8Array([...WASM_MAGIC, 1, 0, 0, 0, ...new Array<number>(4096).fill(7)])
+const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+const text = (value: string) => new TextEncoder().encode(value)
+// Bytes on both sides of 0x80, which a text encoding would change.
+const ARCHIVE = new Uint8Array([0x00, 0x41, 0x7f, 0x80, 0x9f, 0xc3, 0xff])
+
+// The fake module's loader, shaped like TeaVM's: `load` rejects bytes that are not Wasm, as a
+// compiler would, and answers the exports the test controls through `fake.engine`.
+const FAKE_LOADER = `
+globalThis.TeaVM = {
+  wasmGC: {
+    async load(bytes) {
+      if (!(bytes instanceof Uint8Array)) throw new TypeError('expected bytes')
+      if (bytes[0] !== 0 || bytes[1] !== 0x61 || bytes[2] !== 0x73 || bytes[3] !== 0x6d) {
+        throw new WebAssembly.CompileError('expected magic word 00 61 73 6d')
+      }
+      fake.moduleBytes = bytes.byteLength
+      if (fake.compileHangs) return new Promise(() => {})
+      // A slow compile: done once the worker has reported it twice.
+      while (fake.compileTicks && fake.compileTicks() < 2) await new Promise((r) => setTimeout(r, 1))
+      return { exports: fake.engine }
+    },
+  },
+}`
+
+type Fixture = {
+  /** The module's content; it is stored brotli-encoded. */
+  module?: Uint8Array
+  /** The stored module's hash, else its own. */
+  moduleSha?: string
+  archiveSha?: string
+  cardNamesSha?: string
+  engine?: FakeEngine
+  /** Deliver each asset in chunks of this size. */
+  chunkBytes?: number
+  /** Deliver `.br` assets as stored, as a server that sends no `Content-Encoding: br` does. */
+  undecodedDelivery?: boolean
+  /**
+   * How the network fails the given request of an asset (0 the first): `drop` loses the
+   * connection after half the body, `stall` stops sending after half until the request is aborted,
+   * `refuse` fails the request, and a number is the status the server answers.
+   */
+  network?: (path: string, request: number) => 'drop' | 'stall' | 'refuse' | number | undefined
+  /** The loader never settles, as a browser that compiles the module far too slowly. */
+  compileHangs?: boolean
+  /** The loader settles only after the worker's second compile tick, as a slow compile. */
+  compileSlow?: boolean
+}
+
+async function wasmWorker(options: Fixture = {}) {
+  // The content of each `.br` asset; `files` holds what is stored.
+  const contents: Record<string, Uint8Array> = {
+    'catalog/card-images.json.br': text('{"0:island":["island.jpg"]}'),
+    'wasm/engine-wasm.wasm.br': options.module ?? RAW_MODULE,
+  }
+  const files: Record<string, Uint8Array> = {
+    'web/engine-wasm-worker.js': text('worker'),
+    'wasm/engine-wasm-runtime.js': text(FAKE_LOADER),
+    ...Object.fromEntries(
+      Object.entries(contents).map(([path, content]) => [
+        path,
+        new Uint8Array(brotliCompressSync(content)),
+      ]),
+    ),
+    'catalog/cards.bin': ARCHIVE,
+    'catalog/card-index.bin': text('index'),
+    'catalog/card-names.bin': text('names'),
+  }
+  files['catalog/manifest.json'] = text(
+    JSON.stringify({
+      archive: {
+        file: 'cards.bin',
+        sha256: options.archiveSha ?? sha256(files['catalog/cards.bin']!),
+        bytes: 7,
+      },
+      index: { file: 'card-index.bin', sha256: sha256(files['catalog/card-index.bin']!), bytes: 5 },
+      cardNames: {
+        file: 'card-names.bin',
+        sha256: options.cardNamesSha ?? sha256(files['catalog/card-names.bin']!),
+        bytes: 5,
+      },
+    }),
+  )
+  const assets = Object.entries(files).map(([path, bytes]) => ({
+    path,
+    url: `/browser-engine/objects/${path}`,
+    bytes: bytes.byteLength,
+    sha256:
+      path === 'wasm/engine-wasm.wasm.br' ? (options.moduleSha ?? sha256(bytes)) : sha256(bytes),
+    ...(contents[path]
+      ? {
+          contentBytes: contents[path].byteLength,
+          contentSha256:
+            path === 'wasm/engine-wasm.wasm.br' && options.moduleSha
+              ? options.moduleSha
+              : sha256(contents[path]),
+        }
+      : {}),
+  }))
+  const events: WorkerEvent[] = []
+  const transfers: unknown[][] = []
+  const calls: unknown[][] = []
+  let served = 0
+  const requests: Record<string, number> = {}
+  // The worker's timers, run at once; `delays` records each one's delay.
+  const delays: number[] = []
+  const fake: Record<string, unknown> = {
+    compileHangs: options.compileHangs ?? false,
+    compileTicks: options.compileSlow
+      ? () => events.filter((e) => e.event === 'module-compiling').length
+      : undefined,
+    engine: {
+      main: (args: unknown[]) => calls.push(['main', args]),
+      setListener: (listener: unknown, frames: unknown) => {
+        fake['listener'] = listener
+        fake['frames'] = frames
+      },
+      // The module takes a file as an Int8Array.
+      addFile: (path: string, bytes: Int8Array) => {
+        expect(bytes).toBeInstanceOf(Int8Array)
+        fake[path] = Array.from(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength))
+        calls.push(['addFile', path, bytes.length])
+      },
+      removeFile: (path: string) => calls.push(['removeFile', path]),
+      failureDiagnostic: () => JSON.stringify({ runtime: 'available', heapUsed: 42 }),
+      initialize: async (...args: unknown[]) => {
+        calls.push(['initialize', ...args])
+        return 'catalog-1'
+      },
+      start: async (...args: unknown[]) => {
+        calls.push(['start', ...args])
+        return JSON.stringify({ matchId: args[3] })
+      },
+      receive: async (payload: unknown, seat: number) => {
+        calls.push(['receive', payload, seat])
+        return 'true'
+      },
+      ...options.engine,
+    },
+  }
+  const context = createContext({
+    fake,
+    URL: { createObjectURL: () => 'blob:loader', revokeObjectURL() {} },
+    crypto,
+    TextEncoder,
+    TextDecoder,
+    Uint8Array,
+    Int8Array,
+    Blob,
+    Response,
+    ReadableStream,
+    AbortController,
+    WebAssembly,
+    performance,
+    setTimeout: (handler: () => void, ms: number) => {
+      delays.push(ms)
+      // A stall timer fires only once the body has stopped; give the stream time to stop.
+      return setTimeout(handler, ms >= 10_000 ? 20 : 0)
+    },
+    clearTimeout,
+    // A 10 s interval ticks every 5 ms, so a compile held for a few ticks still ends quickly.
+    setInterval: (handler: () => void, ms: number) => {
+      delays.push(ms)
+      return setInterval(handler, ms >= 10_000 ? 5 : 0)
+    },
+    clearInterval,
+    postMessage: (event: WorkerEvent, transfer?: unknown[]) => {
+      events.push(event)
+      transfers.push(transfer ?? [])
+    },
+    fetch: async (url: string, init?: RequestInit) => {
+      const asset = assets.find((entry) => entry.url === url)
+      if (!asset) {
+        return new Response('', { status: 404 })
+      }
+      const request = requests[asset.path] ?? 0
+      requests[asset.path] = request + 1
+      const failure = options.network?.(asset.path, request)
+      if (failure === 'refuse') {
+        throw new TypeError('Failed to fetch')
+      }
+      if (typeof failure === 'number') {
+        return new Response('', { status: failure })
+      }
+      // The browser decodes a `.br` asset sent with `Content-Encoding: br`.
+      const decoded = !options.undecodedDelivery && contents[asset.path]
+      const bytes = decoded || files[asset.path]!
+      const size = options.chunkBytes ?? bytes.byteLength
+      served += bytes.byteLength
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            const end = failure ? bytes.byteLength >> 1 : bytes.byteLength
+            for (let offset = 0; offset < end; offset += size) {
+              controller.enqueue(bytes.slice(offset, Math.min(offset + size, end)))
+            }
+            if (failure === 'drop') {
+              controller.error(new TypeError('network error'))
+            } else if (failure === 'stall') {
+              init?.signal?.addEventListener('abort', () =>
+                controller.error(new DOMException('The operation was aborted.', 'AbortError')),
+              )
+            } else {
+              controller.close()
+            }
+          },
+        }),
+        decoded ? { headers: { 'Content-Encoding': 'br' } } : undefined,
+      )
+    },
+  })
+  context['importScripts'] = () => runInContext(FAKE_LOADER, context)
+  runInContext(await WORKER_SOURCE, context)
+  const send = (command: Record<string, unknown>) => {
+    context['command'] = command
+    runInContext('onmessage({ data: command })', context)
+  }
+  const reply = (id: number) =>
+    events.find((e) => e.event === 'reply' && (e.data as { id: number }).id === id)?.data as
+      { id: number; result?: unknown; error?: string } | undefined
+  const settled = async (id: number) => {
+    for (let i = 0; i < 200 && !reply(id); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 1))
+    }
+    return reply(id)
+  }
+  const release = {
+    schemaVersion: 2,
+    releaseId: 'wasm-release',
+    assets,
+    startupAssets: [],
+    runtimes: {
+      wasm: {
+        worker: 'web/engine-wasm-worker.js',
+        startupAssets: [],
+        module: 'wasm/engine-wasm.wasm.br',
+        loader: 'wasm/engine-wasm-runtime.js',
+      },
+    },
+  }
+  const initialize = async (extra: Record<string, unknown> = {}) => {
+    send({
+      type: 'initialize',
+      id: 1,
+      generation: 1,
+      release,
+      protocol: WORKER_PROTOCOL,
+      moduleCompileLimitMs: ENGINE_RUNTIME.moduleCompileLimitMs,
+      ...extra,
+    })
+    return settled(1)
+  }
+  const names = () => events.map((e) => e.event)
+  // The host's stage for each worker mark, as `BrowserEngine` records it.
+  const stages: Record<string, BrowserFailureStage> = {
+    initializing: 'initializing',
+    'release-ready': 'release-ready',
+    'module-verified': 'module-verified',
+    'runtime-ready': 'runtime-ready',
+    'facade-ready': 'engine-ready',
+  }
+  const lastStage = () => stages[[...names()].reverse().find((name) => name in stages)!]!
+  const fallback = () =>
+    startStage({ operation: 'initialize', category: 'runtime', lastStage: lastStage() })
+  const emit = (event: string, data: string) =>
+    (fake['listener'] as (event: string, data: string) => void)(event, data)
+  const frame = (matchId: string, seat: number, bytes: Int8Array) =>
+    (fake['frames'] as (matchId: string, seat: number, bytes: Int8Array) => void)(
+      matchId,
+      seat,
+      bytes,
+    )
+  return {
+    events,
+    transfers,
+    frame,
+    calls,
+    fake,
+    send,
+    settled,
+    initialize,
+    names,
+    fallback,
+    emit,
+    served: () => served,
+    requests,
+    delays,
+    release,
+  }
+}
+
+test('the Wasm worker announces itself and initializes in the contract order', async () => {
+  const worker = await wasmWorker()
+
+  expect(worker.events[0]).toMatchObject({
+    event: 'worker-online',
+    data: { runtimeReady: true, runtimeVersion: 'wasm' },
+  })
+  expect((await worker.initialize())?.result).toBe('catalog-1')
+
+  const lifecycle = worker
+    .names()
+    .filter((name) => !['download-progress', 'module-progress'].includes(name))
+  expect(lifecycle).toEqual([
+    'worker-online',
+    'command-start',
+    'initializing',
+    'release-ready',
+    'module-verified',
+    'runtime-ready',
+    'facade-ready',
+    'catalog-download-start',
+    'catalog-assets-ready',
+    'initialized',
+    'reply',
+  ])
+  const progress = worker.events.filter((e) => e.event === 'module-progress')
+  expect(progress.length).toBeGreaterThan(0)
+  const { loadedBytes, totalBytes } = progress.at(-1)!.data as Record<string, number>
+  expect(loadedBytes).toBe(totalBytes)
+  expect(worker.names().indexOf('module-progress')).toBeLessThan(
+    worker.names().indexOf('runtime-ready'),
+  )
+  expect(worker.fake['moduleBytes']).toBe(RAW_MODULE.byteLength)
+  // Every finished body reports the total at once, so the host's count is never short.
+  const downloaded = worker.events.filter((e) => e.event === 'download-progress')
+  expect((downloaded.at(-1)!.data as { bytes: number }).bytes).toBe(worker.served())
+  expect(worker.calls).toEqual([
+    ['main', []],
+    ['addFile', '/str/cards.bin', 7],
+    ['addFile', '/str/card-index.bin', 5],
+    ['addFile', '/str/card-names.bin', 5],
+    [
+      'initialize',
+      '/str/cards.bin',
+      expect.stringMatching(/^\/files\/browser-engine\//),
+      '/str/card-index.bin',
+      expect.any(String),
+      true,
+      '/str/card-names.bin',
+    ],
+    ['removeFile', '/str/cards.bin'],
+    ['removeFile', '/str/card-index.bin'],
+    ['removeFile', '/str/card-names.bin'],
+  ])
+  expect(worker.fake['/str/cards.bin']).toEqual(Array.from(ARCHIVE))
+})
+
+test('a page of an older message format is refused before any download', async () => {
+  const worker = await wasmWorker()
+  worker.send({ type: 'initialize', id: 1, generation: 1, release: worker.release })
+
+  expect((await worker.settled(1))?.error).toContain('Refresh and retry')
+  expect(worker.served()).toBe(0)
+})
+
+test('a card-name index that fails its check leaves the engine to build it', async () => {
+  const worker = await wasmWorker({ cardNamesSha: '0'.repeat(64) })
+
+  expect((await worker.initialize())?.result).toBe('catalog-1')
+  expect(worker.names()).toContain('card-name-index-unavailable')
+  expect(worker.calls.find((call) => call[0] === 'initialize')?.[6]).toBe('')
+})
+
+test('a module that fails its hash never reaches the compiler', async () => {
+  const worker = await wasmWorker({ moduleSha: '0'.repeat(64) })
+
+  expect((await worker.initialize())?.error).toContain(
+    'Release asset mismatch: wasm/engine-wasm.wasm.br',
+  )
+  expect(worker.fake['moduleBytes']).toBeUndefined()
+  expect(worker.names()).not.toContain('runtime-ready')
+  expect(worker.fallback()).toBe('module-compile')
+})
+
+test('a brotli asset served without its content encoding names the missing header', async () => {
+  const worker = await wasmWorker({ undecodedDelivery: true })
+
+  expect((await worker.initialize())?.error).toContain(
+    'arrived without Content-Encoding: br: catalog/card-images.json.br',
+  )
+  expect(worker.names()).not.toContain('runtime-ready')
+  worker.send({ type: 'failure-diagnostic' })
+  const diagnostic = worker.events.at(-1)!.data as Record<string, unknown>
+  expect(diagnostic['initializationResources']).toMatchObject({
+    firstFailure: { path: '/catalog/card-images.json.br', kind: 'decode' },
+  })
+})
+
+test('a module that does not compile fails before runtime-ready, a module failure', async () => {
+  const notWasm = new Uint8Array(RAW_MODULE.byteLength).fill(1)
+  const worker = await wasmWorker({ module: notWasm })
+
+  expect((await worker.initialize())?.error).toContain('CompileError')
+  expect(worker.names()).not.toContain('runtime-ready')
+  expect(worker.fallback()).toBe('module-compile')
+})
+
+test('a catalog that fails its check fails after runtime-ready, a catalog failure', async () => {
+  const worker = await wasmWorker({ archiveSha: 'f'.repeat(64) })
+
+  expect((await worker.initialize())?.error).toContain('Catalog checksum mismatch: cards.bin')
+  expect(worker.names()).toContain('runtime-ready')
+  expect(worker.names()).not.toContain('initialized')
+  expect(worker.fallback()).toBe('catalog-init')
+})
+
+test('start passes the AI limit, 0 without one, and the engine reports AI expiries', async () => {
+  const worker = await wasmWorker()
+  await worker.initialize()
+
+  worker.send({ type: 'start', id: 2, deck1: 'a', deck2: 'b', seed: 7, matchId: 'm' })
+  await worker.settled(2)
+  worker.send({
+    type: 'start',
+    id: 3,
+    deck1: 'a',
+    deck2: 'b',
+    seed: 7,
+    matchId: 'n',
+    aiTimeoutSeconds: 15,
+  })
+  expect((await worker.settled(3))?.result).toEqual({ matchId: 'n' })
+  // A replay passes its recorded AI cuts; an empty list still replays them, with none to make.
+  worker.send({
+    type: 'start',
+    id: 4,
+    deck1: 'a',
+    deck2: 'b',
+    seed: 7,
+    matchId: 'o',
+    aiCuts: [4, 9],
+  })
+  await worker.settled(4)
+  worker.send({ type: 'start', id: 5, deck1: 'a', deck2: 'b', seed: 7, matchId: 'p', aiCuts: [] })
+  await worker.settled(5)
+  expect(worker.calls.filter((call) => call[0] === 'start')).toEqual([
+    ['start', 'a', 'b', 7, 'm', 'constructed', '', '', 0, false, false, ''],
+    ['start', 'a', 'b', 7, 'n', 'constructed', '', '', 15, false, false, ''],
+    ['start', 'a', 'b', 7, 'o', 'constructed', '', '', 0, false, true, '4,9'],
+    ['start', 'a', 'b', 7, 'p', 'constructed', '', '', 0, false, true, ''],
+  ])
+  worker.emit('ai-timeout', JSON.stringify({ decision: 'attack', seconds: 15 }))
+  expect(worker.events.at(-1)).toMatchObject({
+    event: 'ai-timeout',
+    data: { decision: 'attack', seconds: 15 },
+  })
+})
+
+test('frames leave as transferred bytes and a send reaches the module as an Int8Array', async () => {
+  const worker = await wasmWorker()
+  await worker.initialize()
+  const frame = new Int8Array([0, 1, -1])
+  worker.frame('n', 2, frame)
+  expect(worker.events.at(-1)).toMatchObject({ event: 'frame', data: { matchId: 'n', seat: 2 } })
+  const payload = (worker.events.at(-1)!.data as { payload: Uint8Array }).payload
+  expect(payload).toBeInstanceOf(Uint8Array)
+  expect([...payload]).toEqual([0, 1, 255])
+  expect(worker.transfers.at(-1)).toEqual([frame.buffer])
+
+  const bytes = new Uint8Array([9, 8, 7, 200]).subarray(1)
+  worker.send({ type: 'send', seat: 2, id: 2, payload: bytes })
+  expect((await worker.settled(2))?.error).toBeUndefined()
+  const received = worker.calls.find((call) => call[0] === 'receive')![1] as Int8Array
+  expect(received).toBeInstanceOf(Int8Array)
+  expect([...received]).toEqual([8, 7, -56])
+  expect(received.buffer).toBe(bytes.buffer)
+  expect(worker.calls.find((call) => call[0] === 'receive')![2]).toBe(2)
+})
+
+test('each command calls its module export with its arguments and reads its answer', async () => {
+  // Every export records its call and answers per the table: JSON, text, or "ok".
+  const answers: Record<string, string> = {
+    // The random stream's position when the message arrived.
+    receive: '17',
+    liveAiClock: 'ok',
+    randomPosition: '23',
+    receiveSilently: 'ok',
+    detachSeat: 'ok',
+    metadata: JSON.stringify({
+      7: { name: 'Island', isToken: false },
+      8: { name: 'Elf Token', isToken: true },
+    }),
+    decklist: '{"cards":1}',
+    validatePuzzle: '{"valid":true}',
+    advice: '{"hint":"attack"}',
+    draft: '{"pack":1}',
+    draftComplete: '{"deck":1}',
+    sealed: '{"pool":1}',
+    memory: '{"heapUsed":5}',
+    close: 'ok',
+  }
+  const calls: unknown[][] = []
+  const engine = Object.fromEntries(
+    Object.entries(answers).map(([name, answer]) => [
+      name,
+      async (...args: unknown[]) => {
+        calls.push([name, ...args.map((arg) => (arg instanceof Int8Array ? [...arg] : arg))])
+        return answer
+      },
+    ]),
+  )
+  const worker = await wasmWorker({ engine })
+  await worker.initialize()
+  const cases: [Record<string, unknown>, unknown[], unknown][] = [
+    [{ type: 'send', seat: 1, payload: new Uint8Array([1, 2]) }, ['receive', [1, 2], 1], '17'],
+    [
+      { type: 'send', seat: 1, payload: new Uint8Array([3]), silent: true },
+      ['receiveSilently', [3]],
+      'ok',
+    ],
+    [{ type: 'live-ai-clock' }, ['liveAiClock'], 'ok'],
+    [{ type: 'random-position' }, ['randomPosition'], '23'],
+    [
+      { type: 'metadata', ids: [7, 8] },
+      ['metadata', '7,8'],
+      {
+        7: { name: 'Island', imageUrl: 'island.jpg' },
+        8: { name: 'Elf Token', imageUrl: null },
+      },
+    ],
+    [
+      { type: 'decklist', text: '1 Island', gameType: 'limited', import: true },
+      ['decklist', '1 Island', 'limited', true],
+      { cards: 1 },
+    ],
+    [
+      { type: 'decklist', text: '1 Island', import: false },
+      ['decklist', '1 Island', '', false],
+      { cards: 1 },
+    ],
+    [{ type: 'validate-puzzle', text: 'p' }, ['validatePuzzle', 'p'], { valid: true }],
+    [{ type: 'detach-guest' }, ['detachSeat', 2], undefined],
+    [{ type: 'advice' }, ['advice'], { hint: 'attack' }],
+    [{ type: 'draft', request: { a: 1 } }, ['draft', '{"a":1}'], { pack: 1 }],
+    [{ type: 'draft-complete', request: { b: 2 } }, ['draftComplete', '{"b":2}'], { deck: 1 }],
+    [{ type: 'sealed', request: { c: 3 } }, ['sealed', '{"c":3}'], { pool: 1 }],
+    [{ type: 'memory' }, ['memory'], { heapUsed: 5, memoryMeasurementAvailable: true }],
+    [{ type: 'close' }, ['close'], undefined],
+  ]
+  let id = 2
+  for (const [message, call, result] of cases) {
+    worker.send({ ...message, id })
+    const reply = await worker.settled(id++)
+    expect(reply?.error).toBeUndefined()
+    expect(reply?.result).toEqual(result)
+    expect(calls.at(-1)).toEqual(call)
+  }
+  expect(worker.names()).toContain('memory')
+})
+
+test('a failed command reports the engine error; a trap fails every later command', async () => {
+  let outcome: 'reported' | 'trap' = 'reported'
+  const worker = await wasmWorker({
+    engine: {
+      receive: async () => {
+        if (outcome === 'trap') {
+          throw new WebAssembly.RuntimeError('unreachable')
+        }
+        worker.emit('error', 'java.lang.IllegalStateException: bad action')
+        return ''
+      },
+    },
+  })
+  await worker.initialize()
+
+  worker.send({ type: 'send', seat: 1, id: 2, payload: new Uint8Array([1]) })
+  expect((await worker.settled(2))?.error).toBe('java.lang.IllegalStateException: bad action')
+  outcome = 'trap'
+  worker.send({ type: 'send', seat: 1, id: 3, payload: new Uint8Array([1]) })
+  expect((await worker.settled(3))?.error).toContain('RuntimeError: unreachable')
+  worker.send({ type: 'start', id: 4, deck1: 'a', deck2: 'b', matchId: 'm' })
+  expect((await worker.settled(4))?.error).toContain('RuntimeError: unreachable')
+  expect(worker.calls.filter((call) => call[0] === 'start')).toEqual([])
+})
+
+test('heartbeats and failure diagnostics bypass a long engine call', async () => {
+  let finish!: () => void
+  const worker = await wasmWorker({
+    engine: {
+      // An AI turn whose promise resolves in a later task, as the module's commands do.
+      receive: () =>
+        new Promise<string>((resolve) => {
+          finish = () => resolve('true')
+        }),
+    },
+  })
+  await worker.initialize()
+
+  worker.send({ type: 'send', seat: 1, id: 3, payload: new Uint8Array([1]) })
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  worker.send({ type: 'heartbeat', nonce: 41 })
+  worker.send({ type: 'failure-diagnostic' })
+
+  expect(worker.events.filter((e) => e.event === 'heartbeat')).toEqual([
+    expect.objectContaining({ data: { nonce: 41 } }),
+  ])
+  expect(worker.events.at(-1)).toMatchObject({
+    event: 'failure-diagnostic',
+    data: { runtime: 'available', heapUsed: 42 },
+  })
+  expect(worker.names().filter((name) => name === 'reply')).toHaveLength(1)
+  finish()
+  expect((await worker.settled(3))?.error).toBeUndefined()
+})
+
+async function started(worker: Awaited<ReturnType<typeof wasmWorker>>, id: number) {
+  const begun = () =>
+    worker.events.some((e) => e.event === 'command-start' && (e.data as { id: number }).id === id)
+  for (let i = 0; i < 200 && !begun(); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1))
+  }
+}
+
+test('metadata is answered while an AI turn holds the queue, but waits for the catalog', async () => {
+  let finish!: () => void
+  const worker = await wasmWorker({
+    engine: {
+      receive: () =>
+        new Promise<string>((resolve) => {
+          finish = () => resolve('true')
+        }),
+      metadata: async () => JSON.stringify({ 7: { name: 'Island', isToken: false } }),
+    },
+  })
+  // While the catalog installs, metadata queues behind initialize.
+  const initialized = worker.initialize()
+  worker.send({ type: 'metadata', id: 2, ids: [7] })
+  await initialized
+  expect((await worker.settled(2))?.error).toBeUndefined()
+
+  worker.send({ type: 'send', seat: 1, id: 3, payload: new Uint8Array([1]) })
+  await started(worker, 3)
+  worker.send({ type: 'metadata', id: 4, ids: [7] })
+  const island = { 7: { name: 'Island', imageUrl: 'island.jpg' } }
+  expect((await worker.settled(4))?.result).toEqual(island)
+  const ids = (event: string) =>
+    worker.events.filter((e) => e.event === event).map((e) => (e.data as { id: number }).id)
+  expect(ids('command-start')).toEqual([1, 2, 3])
+  expect(ids('reply')).not.toContain(3)
+  finish()
+  expect((await worker.settled(3))?.error).toBeUndefined()
+
+  // On an idle queue, metadata is a queued command again, so the page times it.
+  worker.send({ type: 'metadata', id: 5, ids: [7] })
+  expect((await worker.settled(5))?.result).toEqual(island)
+  expect(ids('command-start')).toEqual([1, 2, 3, 5])
+})
+
+test('a lookup still unanswered when the send ends starts before the next command', async () => {
+  let finish!: () => void
+  let answer!: () => void
+  const worker = await wasmWorker({
+    engine: {
+      receive: () =>
+        new Promise<string>((resolve) => {
+          finish = () => resolve('true')
+        }),
+      metadata: () =>
+        new Promise<string>((resolve) => {
+          answer = () => resolve(JSON.stringify({ 7: { name: 'Island', isToken: false } }))
+        }),
+    },
+  })
+  await worker.initialize()
+
+  worker.send({ type: 'send', seat: 1, id: 3, payload: new Uint8Array([1]) })
+  await started(worker, 3)
+  worker.send({ type: 'metadata', id: 4, ids: [7] })
+  worker.send({ type: 'memory', id: 5 })
+  finish()
+  await worker.settled(3)
+  await started(worker, 4)
+  answer()
+  await worker.settled(5)
+  const order = worker.events
+    .filter((e) => e.event === 'command-start' || e.event === 'reply')
+    .map((e) => `${e.event} ${(e.data as { id: number }).id}`)
+  expect(order.slice(-6)).toEqual([
+    'command-start 3',
+    'reply 3',
+    'command-start 4',
+    'reply 4',
+    'command-start 5',
+    'reply 5',
+  ])
+})
+
+test('a metadata failure during a send keeps each engine error with its own command', async () => {
+  let finish!: () => void
+  const worker = await wasmWorker({
+    engine: {
+      receive: () => {
+        worker.emit('error', 'send stack')
+        return new Promise<string>((resolve) => {
+          finish = () => resolve('')
+        })
+      },
+      metadata: async () => {
+        worker.emit('error', 'metadata stack')
+        return ''
+      },
+    },
+  })
+  await worker.initialize()
+
+  worker.send({ type: 'send', seat: 1, id: 3, payload: new Uint8Array([1]) })
+  await started(worker, 3)
+  worker.send({ type: 'metadata', id: 4, ids: [7] })
+  expect((await worker.settled(4))?.error).toBe('metadata stack')
+  finish()
+  expect((await worker.settled(3))?.error).toBe('send stack')
+})
+
+test('a module that cannot answer a diagnostic reports it unavailable', async () => {
+  const worker = await wasmWorker({
+    engine: {
+      failureDiagnostic: () => {
+        throw new WebAssembly.RuntimeError('unreachable')
+      },
+    },
+  })
+  await worker.initialize()
+
+  worker.send({ type: 'failure-diagnostic' })
+  expect(worker.events.at(-1)).toMatchObject({
+    event: 'failure-diagnostic',
+    data: { runtime: 'unavailable' },
+  })
+})
+
+test('a command answering an empty string or nothing has failed', async () => {
+  let answer: unknown = false
+  const worker = await wasmWorker({ engine: { receive: async () => answer } })
+  await worker.initialize()
+
+  for (const [id, value] of [
+    [2, false],
+    [3, null],
+    [4, undefined],
+    [5, ''],
+  ] as const) {
+    answer = value
+    worker.send({ type: 'send', seat: 1, id, payload: new Uint8Array([1]) })
+    expect((await worker.settled(id))?.error).toContain('Game action failed')
+  }
+  answer = 'ok'
+  worker.send({ type: 'send', seat: 1, id: 6, payload: new Uint8Array([1]) })
+  expect((await worker.settled(6))?.error).toBeUndefined()
+})
+
+test('module progress is throttled and ends with the whole module', async () => {
+  // Many small chunks, as a slow connection delivers them.
+  const worker = await wasmWorker({ chunkBytes: 2 })
+  await worker.initialize()
+
+  const progress = worker.events.filter((e) => e.event === 'module-progress')
+  expect(RAW_MODULE.byteLength / 2).toBeGreaterThan(10)
+  expect(progress.length).toBeLessThanOrEqual(2)
+  expect(progress.at(-1)!.data).toEqual({
+    loadedBytes: RAW_MODULE.byteLength,
+    totalBytes: RAW_MODULE.byteLength,
+  })
+})
+
+test('module progress counts decoded bytes against the decoded size, not the encoded one', async () => {
+  // Chunks smaller than the stored size, so the first report comes before loading passes it.
+  const stored = brotliCompressSync(RAW_MODULE).byteLength
+  expect(stored).toBeGreaterThan(8)
+  expect(stored).toBeLessThan(RAW_MODULE.byteLength)
+  const worker = await wasmWorker({ chunkBytes: 8 })
+
+  expect((await worker.initialize())?.result).toBe('catalog-1')
+  const progress = worker.events.filter((e) => e.event === 'module-progress')
+  expect(progress.at(-1)!.data).toEqual({
+    loadedBytes: RAW_MODULE.byteLength,
+    totalBytes: RAW_MODULE.byteLength,
+  })
+  // The total is the decoded size from the first event, so the share never goes backwards.
+  for (const { data } of progress) {
+    expect((data as Record<string, number>)['totalBytes']).toBe(RAW_MODULE.byteLength)
+  }
+})
+
+test('an AI expiry names the match the engine was running, also during start', async () => {
+  const worker = await wasmWorker({
+    engine: {
+      start: async (...args: unknown[]) => {
+        worker.emit('ai-timeout', JSON.stringify({ decision: 'mulligan', seconds: 15 }))
+        return JSON.stringify({ matchId: args[3] })
+      },
+    },
+  })
+  await worker.initialize()
+
+  worker.send({ type: 'start', id: 2, deck1: 'a', deck2: 'b', matchId: 'm', aiTimeoutSeconds: 15 })
+  await worker.settled(2)
+  worker.emit('ai-timeout', JSON.stringify({ decision: 'attack', seconds: 15 }))
+  expect(worker.events.filter((e) => e.event === 'ai-timeout').map((e) => e.data)).toEqual([
+    { decision: 'mulligan', seconds: 15, matchId: 'm' },
+    { decision: 'attack', seconds: 15, matchId: 'm' },
+  ])
+})
+
+test('release downloads count as download progress', async () => {
+  const worker = await wasmWorker({ chunkBytes: 512 })
+  await worker.initialize()
+  const progress = worker.events.filter((e) => e.event === 'download-progress')
+  expect(progress.length).toBeGreaterThan(0)
+  expect((progress[0]!.data as { bytes: number }).bytes).toBeGreaterThan(0)
+})
+
+test("a failed start's diagnostic names its first failed asset and nothing private", async () => {
+  const worker = await wasmWorker({ moduleSha: '0'.repeat(64) })
+  expect((await worker.initialize())?.error).toContain('Release asset mismatch')
+  worker.send({ type: 'failure-diagnostic' })
+  const diagnostic = worker.events.at(-1)!.data as Record<string, unknown>
+  expect(diagnostic['initializationResources']).toMatchObject({
+    started: 4,
+    completed: 3,
+    firstFailure: { path: '/wasm/engine-wasm.wasm.br', kind: 'integrity' },
+  })
+})
+
+test('a failed command names the thrown class whether or not the stack repeats it', async () => {
+  const stacks = {
+    chromium: 'TypeError: Failed to fetch\n    at advice (worker.js:1:2)',
+    gecko: 'advice@worker.js:1:2\n',
+    empty: '',
+  }
+  for (const [engine, stack] of Object.entries(stacks)) {
+    const worker = await wasmWorker({
+      engine: {
+        advice: async () => {
+          throw Object.assign(new TypeError('Failed to fetch'), { stack })
+        },
+      },
+    })
+    await worker.initialize()
+    worker.send({ type: 'advice', id: 2 })
+    const error = String((await worker.settled(2))?.error)
+    expect({ engine, line: error.split('\n', 1)[0] }).toEqual({
+      engine,
+      line: 'TypeError: Failed to fetch',
+    })
+    expect(
+      browserFailureDetails(Object.assign(new Error(error), { name: 'BrowserEngineFailure' }))
+        .exceptionClass,
+    ).toBe('TypeError')
+  }
+})
+
+test('a download the network drops or refuses is fetched again after a pause', async () => {
+  const worker = await wasmWorker({
+    network: (path, request) =>
+      path === 'catalog/cards.bin' ? (['drop', 'refuse'] as const)[request] : undefined,
+  })
+  expect((await worker.initialize())?.result).toBe('catalog-1')
+  expect(worker.requests['catalog/cards.bin']).toBe(3)
+  expect(worker.events.filter((e) => e.event === 'asset-retry').map((e) => e.data)).toEqual([
+    { path: 'catalog/cards.bin', attempt: 1, kind: 'fetch' },
+    { path: 'catalog/cards.bin', attempt: 2, kind: 'fetch' },
+  ])
+  expect(worker.delays).toContain(1_000)
+  expect(worker.delays).toContain(4_000)
+  // The archive the engine receives is whole, not a dropped attempt's half.
+  expect(worker.fake['/str/cards.bin']).toEqual(Array.from(ARCHIVE))
+})
+
+test('a download that stalls is aborted after 15 s without a byte and fetched again', async () => {
+  const worker = await wasmWorker({
+    network: (path, request) =>
+      path === 'wasm/engine-wasm.wasm.br' && request === 0 ? 'stall' : undefined,
+  })
+  expect((await worker.initialize())?.result).toBe('catalog-1')
+  expect(worker.delays).toContain(15_000)
+  expect(worker.events.find((e) => e.event === 'asset-retry')?.data).toEqual({
+    path: 'wasm/engine-wasm.wasm.br',
+    attempt: 1,
+    kind: 'stall',
+  })
+})
+
+test('a download that stalls on every attempt fails the start, naming the stall', async () => {
+  const worker = await wasmWorker({
+    network: (path) => (path === 'catalog/cards.bin' ? 'stall' : undefined),
+  })
+  const error = (await worker.initialize())?.error
+  expect(error?.split('\n', 1)[0]).toBe(
+    'Error: The game download stalled: no data for 15 s (catalog/cards.bin). ' +
+      'Check your connection and start a new game.',
+  )
+  expect(worker.requests['catalog/cards.bin']).toBe(3)
+  // The host does not restart a start that failed this way; the reply says why.
+  expect(worker.events.find((e) => e.event === 'reply')?.data).toMatchObject({ stalled: true })
+  // Three stalls and the pauses between them end before the host's idle deadline would.
+  expect(worker.delays).toEqual(expect.arrayContaining([15_000, 1_000, 4_000]))
+  expect(3 * 15_000 + 1_000 + 4_000).toBeLessThan(ENGINE_RUNTIME.initializationTimeoutMs)
+  worker.send({ type: 'failure-diagnostic' })
+  const diagnostic = worker.events.at(-1)!.data as Record<string, unknown>
+  expect(diagnostic['initializationResources']).toMatchObject({
+    retried: 2,
+    firstFailure: { path: '/catalog/cards.bin', kind: 'stall' },
+  })
+})
+
+test('a page from before the compile limit still starts; a page of another protocol is refused', async () => {
+  const older = await wasmWorker()
+  expect((await older.initialize({ moduleCompileLimitMs: undefined }))?.result).toBe('catalog-1')
+  expect(older.names()).toContain('runtime-ready')
+  const stale = await wasmWorker()
+  expect((await stale.initialize({ protocol: WORKER_PROTOCOL - 1 }))?.error).toContain(
+    'This page is older than the game engine. Refresh and retry.',
+  )
+  expect(stale.names()).not.toContain('release-ready')
+})
+
+test('a slow compile reports itself until it finishes, and runtime-ready says how long it took', async () => {
+  const worker = await wasmWorker({ compileSlow: true })
+  expect((await worker.initialize())?.error).toBeUndefined()
+  const names = worker.names()
+  const ticks = worker.events.filter((e) => e.event === 'module-compiling')
+  expect(ticks.length).toBeGreaterThanOrEqual(2)
+  expect(names.indexOf('module-verified')).toBeLessThan(names.indexOf('module-compiling'))
+  expect(names.lastIndexOf('module-compiling')).toBeLessThan(names.indexOf('runtime-ready'))
+  expect(typeof (ticks[0]!.data as { elapsedMs: unknown }).elapsedMs).toBe('number')
+  expect(worker.delays).toContain(10_000)
+  const ready = worker.events.find((e) => e.event === 'runtime-ready')!.data as {
+    compileMs: number
+  }
+  expect(Number.isSafeInteger(ready.compileMs)).toBe(true)
+  // The ticks stop with the compile.
+  const count = ticks.length
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(worker.events.filter((e) => e.event === 'module-compiling')).toHaveLength(count)
+})
+
+test('a module the browser does not compile in time fails the start, naming the cause', async () => {
+  const worker = await wasmWorker({ compileHangs: true })
+  const reply = (await worker.initialize()) as { error?: string; compileTimedOut?: boolean }
+  expect(reply.error?.split('\n', 1)[0]).toBe(
+    'Error: This browser did not prepare the game engine within 4 minutes, so games cannot ' +
+      'start in it on this device. Try another browser, such as Chrome.',
+  )
+  // The host classifies the failure and does not restart it.
+  expect(reply.compileTimedOut).toBe(true)
+  expect(worker.names()).not.toContain('runtime-ready')
+  expect(worker.fallback()).toBe('module-compile')
+  expect(worker.delays).toContain(ENGINE_RUNTIME.moduleCompileLimitMs!)
+  worker.send({ type: 'failure-diagnostic' })
+  const diagnostic = worker.events.at(-1)!.data as Record<string, unknown>
+  expect(diagnostic['initializationResources']).toMatchObject({ started: 4, completed: 4 })
+
+  // The worker takes the limit the host passes.
+  const shorter = await wasmWorker({ compileHangs: true })
+  const short = (await shorter.initialize({ moduleCompileLimitMs: 120_000 })) as { error?: string }
+  expect(short.error).toContain('within 2 minutes')
+  expect(shorter.delays).toContain(120_000)
+  expect(shorter.delays).not.toContain(ENGINE_RUNTIME.moduleCompileLimitMs!)
+
+  // A page from before the limit existed sends none and gets ENGINE_RUNTIME's.
+  const older = await wasmWorker({ compileHangs: true })
+  const fallback = (await older.initialize({ moduleCompileLimitMs: undefined })) as {
+    compileTimedOut?: boolean
+  }
+  expect(fallback.compileTimedOut).toBe(true)
+  expect(older.delays).toContain(ENGINE_RUNTIME.moduleCompileLimitMs!)
+})
+
+test('an answer a retry cannot cure fails at once; a server error is retried', async () => {
+  const missing = await wasmWorker({
+    network: (path) => (path === 'catalog/cards.bin' ? 404 : undefined),
+  })
+  expect((await missing.initialize())?.error).toContain(
+    'Asset download failed: catalog/cards.bin (404)',
+  )
+  expect(missing.requests['catalog/cards.bin']).toBe(1)
+
+  const busy = await wasmWorker({
+    network: (path, request) => (path === 'catalog/cards.bin' && request === 0 ? 503 : undefined),
+  })
+  expect((await busy.initialize())?.result).toBe('catalog-1')
+  expect(busy.events.find((e) => e.event === 'asset-retry')?.data).toEqual({
+    path: 'catalog/cards.bin',
+    attempt: 1,
+    kind: 'http',
+    status: 503,
+  })
+})
+
+test('a download the network fails three times fails the start with the original error', async () => {
+  const refused = await wasmWorker({
+    network: (path) => (path === 'catalog/cards.bin' ? 'refuse' : undefined),
+  })
+  const reply = (await refused.initialize()) as { error?: string; stalled?: boolean }
+  expect(reply.error?.split('\n', 1)[0]).toBe('TypeError: Failed to fetch')
+  expect(reply.stalled).toBeUndefined()
+  expect(refused.requests['catalog/cards.bin']).toBe(3)
+
+  const busy = await wasmWorker({
+    network: (path) => (path === 'catalog/cards.bin' ? 503 : undefined),
+  })
+  expect((await busy.initialize())?.error).toContain(
+    'Asset download failed: catalog/cards.bin (503)',
+  )
+  expect(busy.requests['catalog/cards.bin']).toBe(3)
+})

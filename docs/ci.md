@@ -91,7 +91,7 @@ parked without an active browser journey.
 
 ## Replay memory test
 
-`bun run test` runs the [replay lifecycle test](../src/engine/replay/browser-replay-lifecycle.test.ts)
+`bun run test` runs the [replay lifecycle test](../client/src/engine/replay/browser-replay-lifecycle.test.ts)
 once, in a separate Bun process with `BUN_JSC_useConcurrentJIT=false`. On Bun
 1.3.11, concurrent compilation can keep extra collectors alive through native
 roots. The exact cause is unresolved. Synchronous compilation keeps the JIT
@@ -103,7 +103,7 @@ isolated run writes `test-results/junit.xml`.
 
 ## Local CI lanes
 
-`bun run ci:local` (`scripts/ci/ci-local.mjs`) prints the lanes Web CI would run for a
+`bun run ci:local` (`tools/ci/ci-local.mjs`) prints the lanes Web CI would run for a
 pull request from this branch: the commits since the merge base with `origin/main`
 (`--base <rev>` picks another base). It reads the same selection as the `Classify changes`
 job (`ci_scope.py --explain`) and the runtime lane plan (`ci-lanes.mjs`), so each
@@ -126,41 +126,43 @@ request body which lanes ran and which were skipped, with why.
 ## Engine cache
 
 The engine build and the Wasm parity gate depend only on the engine's inputs, so Web CI keeps
-their results in the Actions cache (`scripts/ci/engine-cache.mjs`). A frontend or tooling
+their results in the Actions cache (`tools/ci/engine-cache.mjs`). A frontend or tooling
 change that still runs the browser jobs, a re-run and the push after such a pull request
 skip TeaVM, the catalog and, where it runs, the gate.
 
 **Engine key** (`browser-engine-v1-<hash>`), every input of `browserAssets` before its release
 step, read from the checkout after Java is set up (the TeaVM version comes with the version catalog):
 
-| input                                                    | why                                                                                                                                                                           |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Leyline pin (`HEAD:leyline`), checked out at that commit | the engine, its harness, decks, puzzles, Gradle wrapper and Leyline's library versions                                                                                        |
-| Forge pin (`leyline` `HEAD:forge`)                       | card scripts and resources for the catalog, the Forge jars                                                                                                                    |
-| `browser-engine/` (Git tree)                             | sources of every source set, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, the version catalog (TeaVM, Kotlin, ASM), `wasm-licenses.tsv`, the parity matrix |
-| `scripts/build/build-browser-catalog.py`                 | `browserCatalog`                                                                                                                                                              |
-| `server/assets/card-images.sqlite`                       | the catalog's card image map                                                                                                                                                  |
-| `scripts/dev/bootstrap.mjs`                              | prepares the Forge jars the build resolves                                                                                                                                    |
-| JDK vendor and runtime version                           | the build JDK; TeaVM compiles JDK classes its class library lacks from it                                                                                                     |
-| Python version                                           | the catalog script's zip and gzip output                                                                                                                                      |
-| OS and architecture                                      | the runner                                                                                                                                                                    |
-| `ENGINE_BUILD` (the workflow's build command)            | Gradle properties such as `-PwasmOptimization` shape the module                                                                                                               |
+| input                                                    | why                                                                                                          |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Leyline pin (`HEAD:leyline`), checked out at that commit | the engine, its harness, decks, puzzles, Gradle wrapper and Leyline's library versions                       |
+| Forge pin (`leyline` `HEAD:forge`)                       | card scripts and resources for the catalog, the Forge jars                                                   |
+| `browser-engine/` (Git tree)                             | Gradle build, engine sources, licenses and versions. Excludes `tools/`, `src/wasmParity/` and `wasm-parity/` |
+| `browser-engine/tools/build-browser-catalog.py`          | `browserCatalog`                                                                                             |
+| `content/card-images.sqlite`                             | the catalog's card image map                                                                                 |
+| `tools/dev/bootstrap.mjs`                                | prepares the Forge jars the build resolves                                                                   |
+| JDK vendor and runtime version                           | the build JDK; TeaVM compiles JDK classes its class library lacks from it                                    |
+| Python version                                           | the catalog script's zip and gzip output                                                                     |
+| OS and architecture                                      | the runner                                                                                                   |
+| `ENGINE_BUILD` (the workflow's build command)            | Gradle properties such as `-PwasmOptimization` shape the module                                              |
 
 A committed input that differs from `HEAD`, a Leyline checkout off its pin or a missing tool
 fails the key step, and the job builds fresh.
 
 The entry holds `browser-engine/build/wasm/engine-wasm.wasm.gz`, its loader,
-`public/browser-engine/catalog/` and the release step's brotli encodings of them
+`client/public/browser-engine/catalog/` and the release step's brotli encodings of them
 (`browser-engine/build/release-brotli/`, kept by content), with a manifest of each file's size and SHA-256 and the key.
 `Verify restored engine` rejects an entry whose key, files or hashes differ from the manifest,
 deletes what it restored and lets the full build run. On a verified hit the `Browser runtime`
 job skips Gradle, the Forge preparation and the build, and runs only the release step
-(`scripts/build/build-browser-release.mjs`): the worker from this tree's sources and
+(`browser-engine/tools/build-browser-release.mjs`): the worker from this tree's sources and
 `release.json` with this commit. A fresh build saves its entry after the upload.
 
-**Parity key** (`<engine key>-parity-<hash>`): the engine key plus `scripts/engine/wasm-parity.ts`,
-`scripts/engine/wasm-engine-node.ts`, `src/engine/generated/messages.json`, `e2e/fixtures/`,
-`public/challenges/`, `bun.lock` (protobufjs), the Node version and `PARITY_COMMAND`. A gate
+**Parity key** (`<engine key>-parity-<hash>`): the engine key plus
+`browser-engine/src/wasmParity/`, `browser-engine/wasm-parity/`,
+`browser-engine/tools/wasm-parity.ts`, `browser-engine/tools/wasm-ai-replay.ts`,
+`browser-engine/tools/wasm-engine-node.ts`, `client/src/engine/generated/messages.json`, `e2e/fixtures/`,
+`client/public/challenges/`, `bun.lock` (protobufjs), the Node version and `PARITY_COMMAND`. A gate
 that passed stores `{key, verdict: pass, run}`; a failed gate stores nothing. With a stored pass
 the `Wasm parity gate` step prints `reused verdict from <key>` and ends.
 
@@ -209,7 +211,7 @@ main when a dispatched Web CI run on the pin branch finishes its gate, on a
 keeps one open pull request, `Pin Leyline main <sha>`, on `automation/leyline-pin`.
 Each update rebuilds that branch as one commit on current main and lists the
 Leyline pull requests in the range. The commit also regenerates the GRE
-descriptor (`src/engine/generated/messages.json`) from that Leyline's upstream
+descriptor (`client/src/engine/generated/messages.json`) from that Leyline's upstream
 proto and rename map, as `bun run gre:proto` does. The `Server (Bun)` job runs
 `bun run gre:proto:check` and fails when the committed descriptor differs from
 the pinned proto. A Forge Web main merge also rebuilds it, so
@@ -243,7 +245,7 @@ Release starts by merging the latest green pin pull request.
 
 ## PR browser proof
 
-`scripts/ci/ci_scope.py` decides from the changed paths which jobs run and the
+`tools/ci/ci_scope.py` decides from the changed paths which jobs run and the
 breadth of each browser suite; the breadth applies to the runtime lanes. Docs, styles, stories, unit tests, release-notes
 tooling, CODEOWNERS and workflows other than Web CI run only the UI, Storybook and
 script checks. Any other change runs the source checks, the Bun server build and
@@ -257,7 +259,7 @@ solution and wrong line on both.
 `e2e/suites.json` lists the specs of each CI suite. The Playwright suites, PR
 spec selection and scope classification all read it.
 
-`scripts/ci/ci-browser-selection.mjs` resolves the following authored test calls to
+`tools/ci/ci-browser-selection.mjs` resolves the following authored test calls to
 Playwright file/line selectors. Template calls select every generated case at
 that location. Missing or ambiguous representatives and missing comparison
 history expand the affected suite to full coverage.
@@ -294,11 +296,11 @@ PR workloads; no measured latency saving is claimed before a current burst sampl
 
 Six `Runtime (journeys-N)` jobs (three on a pull request whose product, GRE and catalog suites
 all run representative cases; the changes job chooses with `ci-lane-count.mjs`) share every spec of the product, GRE, catalog and engine
-suites and the curated replay journeys. `scripts/ci/ci-lanes.mjs` bins whole spec files by
-their measured seconds (`scripts/ci/journey-seconds.json`, from one full run's Playwright
+suites and the curated replay journeys. `tools/ci/ci-lanes.mjs` bins whole spec files by
+their measured seconds (`tools/ci/journey-seconds.json`, from one full run's Playwright
 reports): longest first, into the lightest lane that already runs that suite while it stays
 within an even share, else into the lightest lane. A spec with no measurement counts 30
-seconds. Refresh the file with `node scripts/ci/ci-lanes.mjs measure <run> <timings.json>...`
+seconds. Refresh the file with `node tools/ci/ci-lanes.mjs measure <run> <timings.json>...`
 when the lanes drift apart. Fewer, fuller lanes pay the per-job setup (checkout, install,
 artifact download, browser) six times instead of thirteen, and each lane still ends before
 the parity gate. On a representative pull request most lane time is the engine specs and

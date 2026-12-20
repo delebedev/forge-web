@@ -5,9 +5,9 @@ import { resolveTo } from '../support/gre-actions'
 import { readBrowserJournal } from '../support/gre-browser-observations'
 import { startScenario } from '../support/gre-scenario'
 import { authenticateShell, expect } from '../support/gre-test'
-import { isRecord } from '../../src/engine/state/gre-records'
+import { isRecord } from '../../client/src/engine/state/gre-records'
 import { asArray } from '../support/untyped-reads'
-import { decodeMessage, enumValue } from '../../src/engine/wire/gre-proto'
+import { decodeMessage, enumValue } from '../../client/src/engine/wire/gre-proto'
 
 for (const choice of ['no-mana-free', 'mana-free', 'mana-paid'] as const) {
   const paidMana = choice !== 'no-mana-free'

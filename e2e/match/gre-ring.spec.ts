@@ -1,4 +1,4 @@
-import { transcriptFrames } from '../../src/engine/replay/gre-transcript'
+import { transcriptFrames } from '../../client/src/engine/replay/gre-transcript'
 import { readBrowserJournal } from '../support/gre-browser-observations'
 import { test } from '../support/demo-test'
 import { authenticateShell, expect, startPuzzleGame } from '../support/gre-test'

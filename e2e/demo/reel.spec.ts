@@ -1,9 +1,9 @@
 /**
  * Demo reel scenes. Each scene is one test: a fresh browser context plays one real game moment
  * at a human pace and leaves `<REEL_OUT>/<profile>/<NN>-<id>.webm` plus a `.json` sidecar that
- * tells scripts/dev/demo-reel.ts where to trim the clip and what captions to burn in.
+ * tells tools/dev/demo-reel.ts where to trim the clip and what captions to burn in.
  *
- * Run through `bun scripts/dev/demo-reel.ts`; see its header.
+ * Run through `bun tools/dev/demo-reel.ts`; see its header.
  */
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

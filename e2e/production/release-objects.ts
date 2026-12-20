@@ -4,8 +4,11 @@
  * of the object the loader accepts. A brotli object is usable only decoded, so its stored bytes
  * mean the edge sent it without `Content-Encoding: br`.
  */
-import type { BrowserRelease, BrowserReleaseAsset } from '../../src/engine/worker/browser-release'
-import { bodyForm } from '../../src/engine/worker/release-asset'
+import type {
+  BrowserRelease,
+  BrowserReleaseAsset,
+} from '../../client/src/engine/worker/browser-release'
+import { bodyForm } from '../../client/src/engine/worker/release-asset'
 
 export type ReleaseManifest = BrowserRelease & { frontendCommit?: string }
 

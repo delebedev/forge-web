@@ -7,7 +7,7 @@ both the product server and the browser engine read it; neither asks
 
 ## What the index is
 
-`server/assets/card-images.sqlite` holds one row per artwork
+`content/card-images.sqlite` holds one row per artwork
 identity:
 
 - `card_images(lookup_name, is_token, normal_url, back_url)` — the primary key
@@ -31,7 +31,7 @@ gets a combined-name row pointing at its first face.
   illustration for Arena's `A-` rebalanced names, which Scryfall does not
   publish; only the artwork is borrowed, and the rebalanced face keeps its own
   name, mana cost and rules.
-- **Browser engine:** `scripts/build/build-browser-catalog.py` projects the same
+- **Browser engine:** `browser-engine/tools/build-browser-catalog.py` projects the same
   database into `card-images.json.gz` during `bun run browser:assets` (released
   brotli-encoded as `card-images.json.br`), adds the
   same `A-` aliases, and the browser release manifest hashes the result. The
@@ -68,13 +68,13 @@ bun run browser:assets
 ```
 
 `bun run cards:index` downloads the current Oracle bulk file, streams it, and
-rewrites `server/assets/card-images.sqlite` atomically. To reuse an
+rewrites `content/card-images.sqlite` atomically. To reuse an
 already-downloaded file instead of downloading again, pass `--input` with a
 `.jsonl.gz` bulk file or a JSON array of Oracle cards, plus the export's own
 publication date:
 
 ```bash
-bun scripts/build/build-card-image-index.ts --input /path/oracle-cards-20261122220157.jsonl.gz \
+bun content/tools/build-card-image-index.ts --input /path/oracle-cards-20261122220157.jsonl.gz \
   --source-updated-at 2026-11-22T22:01:57.207+00:00
 ```
 
@@ -94,8 +94,8 @@ release manifest from the new file.
 ## Verifying a refresh
 
 ```bash
-bun test scripts/build/build-card-image-index.test.ts
-sqlite3 server/assets/card-images.sqlite \
+bun test content/tools/build-card-image-index.test.ts
+sqlite3 content/card-images.sqlite \
   "select count(*) from card_images; select * from metadata;"
 ```
 

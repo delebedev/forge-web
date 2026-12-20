@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
-import { AllowCancel } from '../../src/engine/generated/gre'
-import { isRecord } from '../../src/engine/state/gre-records'
-import type { TranscriptBundle } from '../../src/engine/replay/gre-transcript'
+import { AllowCancel } from '../../client/src/engine/generated/gre'
+import { isRecord } from '../../client/src/engine/state/gre-records'
+import type { TranscriptBundle } from '../../client/src/engine/replay/gre-transcript'
 import { readBrowserJournal } from './gre-browser-observations'
 
 const PROMPTS: Record<string, { selector: string; field: string }> = {

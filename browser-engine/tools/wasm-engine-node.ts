@@ -1,0 +1,499 @@
+// Loads the WasmGC engine in Node (Bun cannot validate the module) through the same exports the browser worker uses.
+// See browser-engine/README.md, "Wasm module interface".
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { brotliDecompressSync, gunzipSync } from 'node:zlib'
+
+import protobuf from 'protobufjs'
+
+import messagesDescriptor from '../../client/src/engine/generated/messages.json' with { type: 'json' }
+import type { EngineExports } from '../../client/src/engine/worker/wasm-worker/engine-module'
+
+export type EngineEvent = { event: string; data: string }
+
+type Listener = (event: string, data: string) => void
+
+/** The worker's exports, and the canaries only the parity gate calls. */
+export type WasmEngine = EngineExports & {
+  semanticsCanary(): string
+  monitorCanary(): Promise<string>
+  stallNextAiCheck(ms: number): void
+  scaleAiClock(factor: number): void
+}
+
+type TeaVMGlobal = {
+  TeaVM: {
+    wasmGC: {
+      load(src: Uint8Array): Promise<{ exports: WasmEngine }>
+    }
+  }
+}
+
+interface CatalogManifest {
+  archive: { file: string; sha256: string }
+  index: { file: string; sha256: string }
+  cardNames: { file: string; sha256: string }
+}
+
+const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+
+function catalogFile(dir: string, name: string, expected: string): Uint8Array {
+  let bytes: Uint8Array = readFileSync(path.join(dir, name))
+  // After a release build the catalog manifest names the release's brotli files.
+  if (name.endsWith('.gz')) {
+    bytes = gunzipSync(bytes)
+  } else if (name.endsWith('.br')) {
+    bytes = brotliDecompressSync(bytes)
+  }
+  if (sha256(bytes) !== expected) {
+    throw new Error(`Catalog checksum mismatch: ${name}`)
+  }
+  return bytes
+}
+
+/**
+ * One loaded module with its catalog installed. Events go to `onEvent` and frames to `onFrame`
+ * until replaced; a frame's payload is base64, the form the journals and digests use.
+ */
+export class NodeEngine {
+  onEvent: Listener = () => {}
+  onFrame: (matchId: string, payload: string, seat: number) => void = () => {}
+  catalogVersion = ''
+  timings = { loadMs: 0, initializeMs: 0 }
+
+  readonly engine: WasmEngine
+
+  private constructor(engine: WasmEngine) {
+    this.engine = engine
+  }
+
+  static async load(moduleDir: string, catalogDir: string): Promise<NodeEngine> {
+    const loadStarted = performance.now()
+    await import(pathToFileURL(path.resolve(moduleDir, 'engine-wasm-runtime.js')).href)
+    const bytes = readFileSync(path.resolve(moduleDir, 'engine-wasm.wasm'))
+    const { exports } = await (globalThis as unknown as TeaVMGlobal).TeaVM.wasmGC.load(bytes)
+    exports.main([])
+    const node = new NodeEngine(exports)
+    exports.setListener(
+      (event, data) => node.onEvent(event, data),
+      (matchId, seat, bytes) =>
+        node.onFrame(
+          matchId,
+          Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64'),
+          seat,
+        ),
+    )
+    node.timings.loadMs = performance.now() - loadStarted
+
+    const manifest = JSON.parse(
+      readFileSync(path.join(catalogDir, 'manifest.json'), 'utf8'),
+    ) as CatalogManifest
+    const files = {
+      archive: ['/str/catalog.zip', manifest.archive],
+      index: ['/str/catalog-index.json', manifest.index],
+      cardNames: ['/str/cardsfolder.index', manifest.cardNames],
+    } as const
+    for (const [virtual, entry] of Object.values(files)) {
+      const bytes = catalogFile(catalogDir, entry.file, entry.sha256)
+      exports.addFile(virtual, new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength))
+    }
+    let failure = ''
+    node.onEvent = (event, data) => {
+      if (event === 'error') {
+        failure = data
+      }
+    }
+    const initializeStarted = performance.now()
+    node.catalogVersion = await exports.initialize(
+      files.archive[0],
+      `/files/browser-engine/${manifest.archive.sha256}`,
+      files.index[0],
+      manifest.archive.sha256,
+      true,
+      files.cardNames[0],
+    )
+    node.timings.initializeMs = performance.now() - initializeStarted
+    for (const [virtual] of Object.values(files)) {
+      exports.removeFile(virtual)
+    }
+    if (!node.catalogVersion) {
+      throw new Error(`Catalog initialization failed: ${failure}`)
+    }
+    return node
+  }
+}
+
+export interface GameInput {
+  /**
+   * How many frames the recorder had seen when it sent this message. The replay waits for that many only for a
+   * message that answers no prompt; see {@link InputFeed}.
+   */
+  afterFrames: number
+  /** The client message in base64, as the parity recorder's inputs file holds it. */
+  payload: string
+  seat?: number
+}
+
+export interface GameSpec {
+  deck1: string
+  deck2: string
+  seed: number
+  matchId: string
+  /** `ai-vs-ai` needs no inputs beyond the bootstrap; `constructed` and `puzzle` replay `inputs` for seat 1. */
+  gameType: 'ai-vs-ai' | 'constructed' | 'commander' | 'puzzle'
+  humanVsHuman?: boolean
+  /** For `puzzle`: its id and text (the decks are then empty). */
+  puzzleId?: string
+  puzzleText?: string
+  inputs?: GameInput[]
+  aiTimeoutSeconds: number
+  /** Replay these recorded AI cuts (a run's `aiCuts`) instead of reading the clock; absent plays live. */
+  aiCuts?: number[]
+  /** Fail the game when no frame arrives for this long. */
+  stallMs?: number
+  /** End the game once this many frames have arrived, keeping only those; it then counts as completed. */
+  untilFrames?: number
+  /** End the game, as completed, once this many frames have arrived after its first `ai-timeout`. */
+  framesAfterAiTimeout?: number
+  /** End the game, as completed, at the first frame of a later turn, keeping the frames before it. */
+  untilTurn?: number
+}
+
+export interface GameRun {
+  frames: string[]
+  guestFrames: string[]
+  /** The engine's `result` event; empty for AI-vs-AI, which ends on `MatchCompleted`. */
+  result: string
+  completed: boolean
+  aiTimeouts: string[]
+  /** The engine's `ai-cut` numbers: the checks where the AI's time limit cut a decision off. */
+  aiCuts: number[]
+  /** The last turn a frame showed. */
+  turn: number
+  errors: string[]
+  ms: number
+  /** The longest time the module held the event loop: how late a 20 ms timer ran, at worst. */
+  longestBusyMs: number
+  /** Each stretch over a second without a yield: its length and the frames that arrived before and during it. */
+  longStretches: { ms: number; fromFrame: number; toFrame: number }[]
+}
+
+const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
+
+const greRoot = protobuf.Root.fromJSON(messagesDescriptor as protobuf.INamespace)
+const serviceMessage = greRoot.lookupType(
+  'wotc.mtgo.gre.external.messaging.MatchServiceToClientMessage',
+)
+
+/** True for the match room's `MatchCompleted` frame, the last frame of every match. */
+export function isMatchCompleted(payload: string): boolean {
+  const message = serviceMessage.toObject(serviceMessage.decode(Buffer.from(payload, 'base64')), {
+    enums: String,
+  })
+  return message.matchGameRoomStateChangedEvent?.gameRoomInfo?.stateType === 'MatchCompleted'
+}
+
+const clientMessage = greRoot.lookupType(
+  'wotc.mtgo.gre.external.messaging.ClientToMatchServiceMessage',
+)
+const clientGreMessage = greRoot.lookupType('wotc.mtgo.gre.external.messaging.ClientToGREMessage')
+const clientGreType = greRoot.lookupEnum(
+  'wotc.mtgo.gre.external.messaging.ClientToMatchServiceMessageType',
+).values.ClientToGremessage
+
+/** The highest turn number the frame's game states carry, or 0. */
+export function frameTurn(payload: string): number {
+  const message = serviceMessage.decode(Buffer.from(payload, 'base64')) as unknown as {
+    greToClientEvent?: {
+      greToClientMessages?: { gameStateMessage?: { turnInfo?: { turnNumber?: number } } }[]
+    }
+  }
+  return Math.max(
+    0,
+    ...(message.greToClientEvent?.greToClientMessages ?? []).map(
+      (gre) => gre.gameStateMessage?.turnInfo?.turnNumber ?? 0,
+    ),
+  )
+}
+
+/** The message id of the prompt a client message answers (its `respId`), or 0 when it answers none. */
+export function answeredPrompt(payload: string): number {
+  const message = clientMessage.decode(Buffer.from(payload, 'base64')) as unknown as {
+    clientToMatchServiceMessageType: number
+    payload: Uint8Array
+  }
+  if (message.clientToMatchServiceMessageType !== clientGreType) {
+    return 0
+  }
+  return (clientGreMessage.decode(message.payload) as unknown as { respId: number }).respId
+}
+
+/** The ids of the GRE messages a frame carries. */
+function messageIds(payload: string): number[] {
+  const message = serviceMessage.decode(Buffer.from(payload, 'base64')) as unknown as {
+    greToClientEvent?: { greToClientMessages?: { msgId: number }[] }
+  }
+  return (message.greToClientEvent?.greToClientMessages ?? []).map((gre) => gre.msgId)
+}
+
+/**
+ * Releases recorded client messages to the module in order. An answer goes once the module has emitted the prompt
+ * it answers (its `respId`), whichever frame carried it. The recorder's frame count is not a key for answers: it
+ * counts the JVM's deliveries, and the JVM's threads may split one delivery that the single-threaded module sends
+ * as one frame, so a count can name a frame the module never emits. A message that answers no prompt (the
+ * bootstrap, a concede) goes once the module has emitted as many frames as the recorder had seen.
+ */
+export class InputFeed {
+  private readonly inputs: GameInput[]
+  private readonly prompts: number[]
+  private readonly lastAnswer: number
+  private readonly seen = new Map<number, Set<number>>([
+    [1, new Set()],
+    [2, new Set()],
+  ])
+  private frames = 0
+  private next = 0
+
+  constructor(inputs: GameInput[]) {
+    this.inputs = inputs
+    this.prompts = inputs.map((input) => answeredPrompt(input.payload))
+    this.lastAnswer = this.prompts.reduce((last, prompt, index) => (prompt ? index : last), -1)
+  }
+
+  /** Notes a frame the module emitted. */
+  frame(payload: string, seat = 1) {
+    this.frames++
+    // Once no answer is left to send, the frames need no decoding (an AI-vs-AI game sends only its bootstrap).
+    if (this.next > this.lastAnswer) {
+      return
+    }
+    for (const id of messageIds(payload)) {
+      this.seen.get(seat)?.add(id)
+    }
+  }
+
+  /** The messages now due, in recorded order; each is returned once. */
+  due(): GameInput[] {
+    const due: GameInput[] = []
+    while (this.next < this.inputs.length && this.ready(this.next)) {
+      due.push(this.inputs[this.next++])
+    }
+    return due
+  }
+
+  /** What the next message waits for, for a stall report; empty once every message went. */
+  waiting(): string {
+    if (this.next >= this.inputs.length) {
+      return ''
+    }
+    const prompt = this.prompts[this.next]
+    const input = `input ${this.next + 1} of ${this.inputs.length}`
+    return prompt
+      ? `${input} waits for prompt ${prompt} (recorded after frame ${this.inputs[this.next].afterFrames})`
+      : `${input} waits for frame ${this.inputs[this.next].afterFrames}`
+  }
+
+  private ready(index: number): boolean {
+    const prompt = this.prompts[index]
+    const input = this.inputs[index]
+    return prompt
+      ? this.seen.get(input.seat ?? 1)?.has(prompt) === true
+      : this.frames >= input.afterFrames
+  }
+}
+
+/** The client's authenticate and connect messages for seat 1, as `client/src/engine/wire/gre-bootstrap.ts` builds them. */
+function bootstrapMessages(matchId: string, seat: number): Uint8Array[] {
+  const type = (name: string) => greRoot.lookupType(`wotc.mtgo.gre.external.messaging.${name}`)
+  const value = (enumName: string, name: string) =>
+    greRoot.lookupEnum(`wotc.mtgo.gre.external.messaging.${enumName}`).values[name]
+  const encode = (name: string, message: Record<string, unknown>) =>
+    type(name).encode(type(name).create(message)).finish()
+  const wrap = (name: string, payload: Uint8Array) =>
+    encode('ClientToMatchServiceMessage', {
+      requestId: 1,
+      clientToMatchServiceMessageType: value('ClientToMatchServiceMessageType', name),
+      payload,
+    })
+  const connectGre = encode('ClientToGREMessage', {
+    type: value('ClientMessageType', 'ConnectReq_097b'),
+    systemSeatId: seat,
+    connectReq: {},
+  })
+  return [
+    wrap(
+      'AuthenticateRequest_f487',
+      encode('AuthenticateRequest', {
+        clientId: 'forge-web-gre-1',
+        playerName: 'Web Player',
+        inactivityTimeoutMs: 0,
+      }),
+    ),
+    wrap(
+      'ClientToMatchDoorConnectRequest_f487',
+      encode('ClientToMatchDoorConnectRequest', { matchId, clientToGreMessageBytes: connectGre }),
+    ),
+  ]
+}
+
+/** Plays one game through `start` and `receive` and resolves when the engine reports the result. */
+export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRun> {
+  const { engine } = node
+  const run: GameRun = {
+    frames: [],
+    guestFrames: [],
+    result: '',
+    completed: false,
+    aiTimeouts: [],
+    aiCuts: [],
+    turn: 0,
+    errors: [],
+    ms: 0,
+    longestBusyMs: 0,
+    longStretches: [],
+  }
+  const inputs = spec.inputs ?? []
+  const feed = new InputFeed(inputs)
+  let settle: () => void = () => {}
+  const finished = new Promise<void>((resolve) => {
+    settle = resolve
+  })
+  let pending = Promise.resolve()
+  const send = (payload: string, seat = 1) => {
+    pending = pending.then(async () => {
+      const bytes = Buffer.from(payload, 'base64')
+      await engine.receive(new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), seat)
+    })
+  }
+  const sendDue = () => {
+    for (const { payload, seat } of feed.due()) {
+      send(payload, seat)
+    }
+  }
+  let lastFrameAt = performance.now()
+  let firstAiTimeoutAt: number | undefined
+  let completed = false
+  const completedSeats = new Set<number>()
+  node.onFrame = (matchId, payload, seat) => {
+    if (matchId === spec.matchId) {
+      if (
+        (spec.untilFrames !== undefined && run.frames.length >= spec.untilFrames) ||
+        (spec.untilTurn !== undefined && completed)
+      ) {
+        return
+      }
+      if (spec.untilTurn !== undefined && seat !== 2) {
+        const turn = frameTurn(payload)
+        if (turn > spec.untilTurn) {
+          completed = true
+          settle()
+          return
+        }
+        run.turn = Math.max(run.turn, turn)
+      }
+      const frames = seat === 2 ? run.guestFrames : run.frames
+      frames.push(payload)
+      feed.frame(payload, seat)
+      lastFrameAt = performance.now()
+      if (
+        run.frames.length === spec.untilFrames ||
+        (spec.framesAfterAiTimeout !== undefined &&
+          firstAiTimeoutAt !== undefined &&
+          run.frames.length >= firstAiTimeoutAt + spec.framesAfterAiTimeout)
+      ) {
+        completed = true
+        settle()
+      } else if (isMatchCompleted(payload)) {
+        // A watched AI-vs-AI match sends no `result`; its last frame is the outcome.
+        completedSeats.add(seat)
+        if (completedSeats.size === (spec.humanVsHuman ? 2 : 1)) {
+          completed = true
+          settle()
+        }
+      } else {
+        sendDue()
+      }
+    }
+  }
+  node.onEvent = (event, data) => {
+    switch (event) {
+      case 'ai-cut':
+        run.aiCuts.push(Number(data))
+        break
+      case 'ai-timeout':
+        run.aiTimeouts.push(data)
+        firstAiTimeoutAt ??= run.frames.length
+        break
+      case 'result':
+        run.result = data
+        break
+      case 'match-error':
+      case 'error':
+        run.errors.push(data)
+        settle()
+        break
+    }
+  }
+  const started = performance.now()
+  // A timer runs only when the module yields, so its largest gap is the longest stretch without a yield.
+  let tick = performance.now()
+  let tickFrames = 0
+  const busy = setInterval(() => {
+    const now = performance.now()
+    run.longestBusyMs = Math.max(run.longestBusyMs, now - tick)
+    if (now - tick > 1000) {
+      run.longStretches.push({ ms: now - tick, fromFrame: tickFrames, toFrame: run.frames.length })
+    }
+    tick = now
+    tickFrames = run.frames.length
+  }, 20)
+  const stallMs = spec.stallMs ?? 120_000
+  const watchdog = setInterval(() => {
+    if (performance.now() - lastFrameAt > stallMs) {
+      const waiting = feed.waiting()
+      run.errors.push(
+        `stalled: no frame for ${stallMs} ms after ${run.frames.length} frames${waiting ? `; ${waiting}` : ''}`,
+      )
+      settle()
+    }
+  }, 1_000)
+  const response = await engine.start(
+    spec.deck1,
+    spec.deck2,
+    spec.seed,
+    spec.matchId,
+    spec.gameType,
+    spec.puzzleId ?? '',
+    spec.puzzleText ?? '',
+    spec.aiTimeoutSeconds,
+    spec.humanVsHuman ?? false,
+    spec.aiCuts !== undefined,
+    spec.aiCuts?.join(',') ?? '',
+  )
+  if (!response || response.includes('deckRejected')) {
+    clearInterval(watchdog)
+    clearInterval(busy)
+    throw new Error(`start failed: ${response || run.errors.join('\n')}`)
+  }
+  if (inputs.length === 0) {
+    for (const seat of spec.humanVsHuman ? [1, 2] : [1]) {
+      for (const message of bootstrapMessages(spec.matchId, seat)) {
+        send(base64(message), seat)
+      }
+    }
+  } else {
+    sendDue()
+  }
+  await finished
+  run.completed = completed
+  clearInterval(watchdog)
+  clearInterval(busy)
+  await pending
+  await engine.close()
+  run.ms = performance.now() - started
+  return run
+}
+
+export const framesDigest = (frames: string[]) => sha256(Buffer.from(frames.join('\n')))

@@ -10,7 +10,7 @@ Bring a deck or pick a starter and play against Forge's AI. No account required.
 
 [TeaVM](https://teavm.org/) compiles the rules engine and AI to WebAssembly.
 They run in a Web Worker alongside [Leyline](https://github.com/delebedev/leyline),
-which translates between Forge and the React board.
+which translates between Forge and the [React board](client/).
 
 ```mermaid
 flowchart LR

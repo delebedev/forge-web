@@ -1,9 +1,9 @@
 # Frontend Route Map
 
-One React root renders every route. `src/app/main.ts` loads `src/app/mount.tsx`,
+One React root renders every route. `client/src/app/main.ts` loads `client/src/app/mount.tsx`,
 which installs the route resolver and mounts `RouterProvider` and `ShellRoot`.
-`resolveRoute` in `src/app/routes.ts` matches `location.pathname` against its
-`ROUTES` table; `src/shared/router.tsx` owns the router store and `useRouter`,
+`resolveRoute` in `client/src/app/routes.ts` matches `location.pathname` against its
+`ROUTES` table; `client/src/shared/router.tsx` owns the router store and `useRouter`,
 and `ShellRoot` dispatches on the resolved route name. Entering or leaving a
 private table uses a full page load to isolate recording. For other routes
 navigation is client-side.
@@ -71,18 +71,18 @@ opens the bundled puzzle after the one just played, or today's puzzle.
 
 Each store is a plain TypeScript class with an explicit `subscribe`/`notify`
 shape, read by React through a `createExternalStore` + `useSyncExternalStore`
-seams (`src/engine/runtime/hooks.ts`, feature-local hook modules, and `src/features/match/priority-runtime.ts`).
+seams (`client/src/engine/runtime/hooks.ts`, feature-local hook modules, and `client/src/features/match/priority-runtime.ts`).
 Single-writer pattern — one store owns each signal.
 
-| Store | File | Owns | Drives |
-|---|---|---|---|
-| `authStore` | `src/shared/auth/auth.ts` | Cookie session state, player identity | Auth gate, API credentials |
-| `greStore` | `src/engine/runtime/gre-store.ts` | GRE state, prompts, actions, connection status | GRE board, diagnostics |
-| `greSession` | `src/engine/runtime/gre-session.ts` | Active match config, resume/leave lifecycle | `MatchRoute`, `DevLoader`, cross-route launch |
-| `draftStore` | `src/features/limited/draft-store.ts` | Pack, pool, round/pick, draft phase | `DraftPicking`, `LimitedDeckBuilder` |
-| `sealedStore` | `src/features/limited/sealed-store.ts` | Pool, sealed phase | `LimitedDeckBuilder` |
-| `decksStore` | `src/features/decks/decks-store.ts` | Account-scoped library, complete selected deck, filters, save/delete aftermath | `DecksView`, `DeckEditor` |
-| `challengesStore` | `src/features/challenges/challenges-store.ts` | Curated challenge list and selection | `ChallengesView` |
+| Store             | File                                                 | Owns                                                                           | Drives                                        |
+| ----------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------- |
+| `authStore`       | `client/src/shared/auth/auth.ts`                     | Cookie session state, player identity                                          | Auth gate, API credentials                    |
+| `greStore`        | `client/src/engine/runtime/gre-store.ts`             | GRE state, prompts, actions, connection status                                 | GRE board, diagnostics                        |
+| `greSession`      | `client/src/engine/runtime/gre-session.ts`           | Active match config, resume/leave lifecycle                                    | `MatchRoute`, `DevLoader`, cross-route launch |
+| `draftStore`      | `client/src/features/limited/draft-store.ts`         | Pack, pool, round/pick, draft phase                                            | `DraftPicking`, `LimitedDeckBuilder`          |
+| `sealedStore`     | `client/src/features/limited/sealed-store.ts`        | Pool, sealed phase                                                             | `LimitedDeckBuilder`                          |
+| `decksStore`      | `client/src/features/decks/decks-store.ts`           | Account-scoped library, complete selected deck, filters, save/delete aftermath | `DecksView`, `DeckEditor`                     |
+| `challengesStore` | `client/src/features/challenges/challenges-store.ts` | Curated challenge list and selection                                           | `ChallengesView`                              |
 
 ## Navigation flows
 
@@ -217,7 +217,7 @@ surface.
 
 ### Commander import and persistence
 
-The shared check in `src/shared/cards/decklist-check.ts` owns parsing, commander
+The shared check in `client/src/shared/cards/decklist-check.ts` owns parsing, commander
 selection, validation, errors, and pending requests; `DeckImportDialog.tsx` renders
 it for lobby and library imports.
 The library opens the editor with the resolved deck. The lobby requires a playable
@@ -230,7 +230,7 @@ for Commander decks (see `docs/architecture.md`). The parser returns
 mainboard, sideboard and commandZone independently; companions remain rejected.
 A 100-card list without a commander section whose one or two sideboard cards can
 be commanders reads them as its commanders (`commandersFromSideboard` in
-`src/shared/cards/parse-decklist.ts`), the layout many exports use.
+`client/src/shared/cards/parse-decklist.ts`), the layout many exports use.
 POST /api/decks creates an account deck, PUT /api/decks/{deckId} updates it in
 place. Reads return commandZone. The editor preserves and displays commanders
 while editing the mainboard. Copy Decklist includes every persisted section.
@@ -244,7 +244,7 @@ are provisioned with the ordinary dev seed command.
 
 ## Curated watch
 
-The landing table and `/watch` play allowlisted complete games from `public/replays/` through `TranscriptFrameSource` and the production board. They do not initialize the browser engine. Each game starts from normal opening hands and plays through its terminal outcome. After a short result dwell, the next game starts automatically. Public viewing has no playback controls, timeline, picker or live-status claim. Card inspection stays available. Playback and pending rotation pause when the page or table is hidden, and stop on unmount. The current matchup's `Play these decks` link opens `/play/game?replay=<known-id>` for a fresh game using those complete decks. The operator file picker, arbitrary `?src` loading and full playback controls remain development-only at `/play/replay`. Exact deck inputs and provenance live in `docs/curated-replays.md`.
+The landing table and `/watch` play allowlisted complete games from `client/public/replays/` through `TranscriptFrameSource` and the production board. They do not initialize the browser engine. Each game starts from normal opening hands and plays through its terminal outcome. After a short result dwell, the next game starts automatically. Public viewing has no playback controls, timeline, picker or live-status claim. Card inspection stays available. Playback and pending rotation pause when the page or table is hidden, and stop on unmount. The current matchup's `Play these decks` link opens `/play/game?replay=<known-id>` for a fresh game using those complete decks. The operator file picker, arbitrary `?src` loading and full playback controls remain development-only at `/play/replay`. Exact deck inputs and provenance live in `docs/curated-replays.md`.
 
 ## Private tables
 

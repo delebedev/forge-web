@@ -3,22 +3,29 @@ import {
   GREMessageType,
   ZoneType,
   type GREToClientMessage,
-} from '../../src/engine/generated/gre'
+} from '../../client/src/engine/generated/gre'
 import {
   transcriptCardMeta,
   transcriptFrames,
   type TranscriptBundle,
-} from '../../src/engine/replay/gre-transcript'
-import { viewerAnnotations } from '../../src/engine/state/game-events'
-import { applyGsm, EMPTY_GAME_STATE, type GameState } from '../../src/engine/state/gre-accumulator'
-import { EMPTY_ID_CHAIN, processIdChanges } from '../../src/engine/state/gre-id-chain'
-import { buildBoardProjection, type BoardProjection } from '../../src/engine/state/gre-projection'
+} from '../../client/src/engine/replay/gre-transcript'
+import { viewerAnnotations } from '../../client/src/engine/state/game-events'
+import {
+  applyGsm,
+  EMPTY_GAME_STATE,
+  type GameState,
+} from '../../client/src/engine/state/gre-accumulator'
+import { EMPTY_ID_CHAIN, processIdChanges } from '../../client/src/engine/state/gre-id-chain'
+import {
+  buildBoardProjection,
+  type BoardProjection,
+} from '../../client/src/engine/state/gre-projection'
 import {
   annotationDetail,
   annotationDetailInt,
   annotationHasType,
-} from '../../src/engine/state/gre-records'
-import { stackEntryCount, visibleHandCards } from '../../src/engine/state/gre-zone-queries'
+} from '../../client/src/engine/state/gre-records'
+import { stackEntryCount, visibleHandCards } from '../../client/src/engine/state/gre-zone-queries'
 import { countNamedCards } from './gre-acceptance-zone-count'
 import type { Condition } from './gre-acceptance'
 

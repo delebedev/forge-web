@@ -1,0 +1,103 @@
+interface StarterDeckEntry {
+  file: string
+  preview?: { color: string; cover: string; description: string }
+}
+
+const inventory: StarterDeckEntry[] = [
+  {
+    file: 'Pauper Green Stompy.txt',
+    preview: { color: 'G', cover: 'Llanowar Elves', description: 'Mana elves and big creatures.' },
+  },
+  {
+    file: 'Pauper Red Burn.txt',
+    preview: {
+      color: 'R',
+      cover: 'Lightning Bolt',
+      description: 'Fast threats and direct damage.',
+    },
+  },
+  {
+    file: 'Pauper Blue Tempo.txt',
+    preview: {
+      color: 'U',
+      cover: 'Delver of Secrets',
+      description: 'Stay ahead with evasive threats and answers.',
+    },
+  },
+  {
+    file: 'Pauper White Lifegain.txt',
+    preview: {
+      color: 'W',
+      cover: 'Soul Warden',
+      description: 'Grow your board and your life total.',
+    },
+  },
+  {
+    file: 'Pauper Black Sacrifice.txt',
+    preview: {
+      color: 'B',
+      cover: 'Carrion Feeder',
+      description: 'Turn small creatures into lasting advantage.',
+    },
+  },
+  { file: 'commander/Atraxa - Counter Growth.txt' },
+  { file: 'commander/Krenko - Goblin Swarm.txt' },
+  { file: 'commander/Teval - Graveyard Lands.txt' },
+  { file: 'commander/Vivi - Spellslinger.txt' },
+  { file: "commander/Y'shtola - Spell Control.txt" },
+]
+
+interface StarterCard {
+  cardName: string
+  quantity: number
+}
+
+/** Reads the sections of a bundled list and checks the main deck and commander size. */
+export function parseStarterDeck(name: string, text: string) {
+  const sections: Record<string, StarterCard[]> = {}
+  let section = 'deck'
+  for (const line of text.split(/\r?\n/).map((row) => row.trim())) {
+    if (line === '') {
+      continue
+    }
+    if (line.startsWith('[') && line.endsWith(']')) {
+      section = line.slice(1, -1).toLowerCase()
+      if (!['commander', 'deck', 'sideboard'].includes(section)) {
+        throw new Error(`Unsupported starter section: ${line}`)
+      }
+      continue
+    }
+    const row = /^(\d+)\s+(.+)$/.exec(line)
+    if (!row) {
+      throw new Error(`Invalid starter row: ${line}`)
+    }
+    ;(sections[section] ??= []).push({ cardName: row[2]!, quantity: Number(row[1]) })
+  }
+  const mainDeck = sections['deck'] ?? []
+  const commandZone = sections['commander'] ?? []
+  const totalCards = [...mainDeck, ...commandZone].reduce((sum, card) => sum + card.quantity, 0)
+  if (totalCards !== (commandZone.length > 0 ? 100 : 60)) {
+    throw new Error(`Invalid starter deck size: ${name}`)
+  }
+  return {
+    request: {
+      name,
+      format: commandZone.length > 0 ? 'Commander' : 'Timeless',
+      mainDeck,
+      sideboard: sections['sideboard'] ?? [],
+      commandZone,
+    },
+    totalCards,
+  }
+}
+
+export function loadStarterDecks(readList: (file: string) => string | undefined) {
+  return inventory.map(({ file, preview }) => {
+    const text = readList(file)
+    if (text === undefined) {
+      throw new Error(`Missing starter deck: ${file}`)
+    }
+    const name = file.slice(file.lastIndexOf('/') + 1, -4)
+    return { file, text, preview, ...parseStarterDeck(name, text) }
+  })
+}

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
-import type { TranscriptBundle } from '../../src/engine/replay/gre-transcript'
-import { decodeMessage, enumValue } from '../../src/engine/wire/gre-proto'
+import type { TranscriptBundle } from '../../client/src/engine/replay/gre-transcript'
+import { decodeMessage, enumValue } from '../../client/src/engine/wire/gre-proto'
 export function collectConsoleErrors(page: Page): string[] {
   const errors: string[] = []
   page.on('console', (msg) => {

@@ -60,16 +60,16 @@ tasks.test {
 // The card catalog archive, its manifest and the image map, from the pinned Forge resources. The index tasks
 // read the archive and add their entries to the manifest.
 val browserCatalog by tasks.registering(Exec::class) {
-    description = "Writes the catalog archive, its manifest and the card image map to public/browser-engine/catalog."
+    description = "Writes the catalog archive, its manifest and the card image map to client/public/browser-engine/catalog."
     workingDir(repository)
-    commandLine("python3", "scripts/build/build-browser-catalog.py")
+    commandLine("python3", "browser-engine/tools/build-browser-catalog.py")
 }
 
 tasks.register<JavaExec>("catalogIndex") {
     dependsOn(tasks.classes, browserCatalog)
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("forge.web.browser.catalog.BrowserCatalogIndex")
-    args(repository.dir("public/browser-engine/catalog").asFile.absolutePath)
+    args(repository.dir("client/public/browser-engine/catalog").asFile.absolutePath)
     maxHeapSize = "512m"
 }
 
@@ -77,7 +77,7 @@ tasks.register<JavaExec>("cardIndex") {
     dependsOn(tasks.classes, browserCatalog)
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("forge.web.browser.catalog.BrowserCardIndex")
-    args(repository.dir("public/browser-engine/catalog").asFile.absolutePath)
+    args(repository.dir("client/public/browser-engine/catalog").asFile.absolutePath)
     maxHeapSize = "1g"
 }
 
@@ -298,14 +298,14 @@ val wasmModule by tasks.registering(JavaExec::class) {
     finalizedBy(wasmLicenses)
 }
 
-// Everything the browser loads, in public/browser-engine: `bun run browser:assets`, which `release:build` and
+// Everything the browser loads, in client/public/browser-engine: `bun run browser:assets`, which `release:build` and
 // Web CI run. The release script adds the worker and writes release.json over the catalog, the indexes and
 // the module this build compiled.
 tasks.register<Exec>("browserAssets") {
     description = "Builds the catalog, its indexes, the Wasm module, the worker and release.json."
     dependsOn("catalogIndex", "cardIndex", wasmModule, wasmLicenses)
     workingDir(repository)
-    commandLine("node", "scripts/build/build-browser-release.mjs")
+    commandLine("node", "browser-engine/tools/build-browser-release.mjs")
 }
 
 // Wasm parity gate: `bun run engine:wasm-parity`. The JVM recorder plays wasm-parity/games.tsv through
@@ -329,10 +329,10 @@ fun JavaExec.wasmParityRecording(dir: String) {
     val out = wasmParityRoot.map { it.dir(dir) }
     args(
         "record",
-        repository.dir("public/browser-engine/catalog").asFile.absolutePath,
+        repository.dir("client/public/browser-engine/catalog").asFile.absolutePath,
         repository.dir("leyline/data/decks").asFile.absolutePath,
         // -PwasmParityGames=<file> runs another matrix: for iteration, or a wide matrix
-        // (scripts/engine/wasm-parity-matrix.ts).
+        // (browser-engine/tools/wasm-parity-matrix.ts).
         providers
             .gradleProperty("wasmParityGames")
             .map { file(it).absolutePath }
@@ -341,7 +341,7 @@ fun JavaExec.wasmParityRecording(dir: String) {
         out.get().asFile.absolutePath,
         // Every puzzle the browser journeys and the bundled challenges can start, played to its first prompt.
         repository.dir("e2e/fixtures").asFile.absolutePath,
-        repository.dir("public/challenges").asFile.absolutePath,
+        repository.dir("client/public/challenges").asFile.absolutePath,
         repository.dir("leyline/data/puzzles").asFile.absolutePath,
     )
     // -PwasmParityKeepGoing=true skips a game the JVM cannot start or finish instead of failing; for wide matrices.
@@ -364,7 +364,7 @@ val wasmParityReplay by tasks.registering(Exec::class) {
     val out = wasmParityRoot.map { it.dir("wasm") }
     commandLine(
         "node",
-        "scripts/engine/wasm-parity.ts",
+        "browser-engine/tools/wasm-parity.ts",
         "--jvm",
         wasmParityRoot.get().dir("jvm").asFile.absolutePath,
         "--out",
@@ -375,13 +375,13 @@ val wasmParityReplay by tasks.registering(Exec::class) {
     doFirst { out.get().asFile.deleteRecursively() }
 }
 
-// A replayed match must reach the same game whatever the device's speed: scripts/engine/wasm-ai-replay.ts.
+// A replayed match must reach the same game whatever the device's speed: browser-engine/tools/wasm-ai-replay.ts.
 val wasmAiReplay by tasks.registering(Exec::class) {
     description = "Plays one AI-vs-AI game on the AI's real and a scaled clock; each replays on the other with the same frames."
     dependsOn(wasmModule, "catalogIndex")
     mustRunAfter(wasmParityReplay)
     workingDir(repository)
-    commandLine("node", "scripts/engine/wasm-ai-replay.ts", "--module", wasmOutput.get().asFile.absolutePath)
+    commandLine("node", "browser-engine/tools/wasm-ai-replay.ts", "--module", wasmOutput.get().asFile.absolutePath)
 }
 
 tasks.register<JavaExec>("wasmParity") {

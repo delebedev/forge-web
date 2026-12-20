@@ -3,7 +3,7 @@ import { test, readyForVideo } from '../support/demo-test'
 import { startScenario } from '../support/gre-scenario'
 import { passUntil, runGreAcceptanceSteps } from '../support/gre-acceptance'
 import { castSpell } from '../support/gre-actions'
-import type { GreStore } from '../../src/engine/runtime/gre-store'
+import type { GreStore } from '../../client/src/engine/runtime/gre-store'
 
 test('a creature that loses all abilities drops its keyword badges and help until the effect ends', async ({
   page,

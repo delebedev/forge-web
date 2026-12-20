@@ -282,56 +282,11 @@ export function deckRoutes(auth: WebAuth, decks: DeckStore): Routes {
   }
 }
 
-/** Reads `[Commander]`, `[Deck]` and `[Sideboard]` sections of `<quantity> <name>` rows. */
-export function parseStarterDeck(name: string, text: string): DeckRequest {
-  const sections: Record<string, DeckCard[]> = {}
-  let section = 'deck'
-  for (const line of text.split(/\r?\n/).map((row) => row.trim())) {
-    if (line === '') {
-      continue
-    }
-    if (line.startsWith('[') && line.endsWith(']')) {
-      section = line.slice(1, -1).toLowerCase()
-      if (!['commander', 'deck', 'sideboard'].includes(section)) {
-        throw new Error(`Unsupported starter section: ${line}`)
-      }
-      continue
-    }
-    const row = /^(\d+)\s+(.+)$/.exec(line)
-    if (!row) {
-      throw new Error(`Invalid starter row: ${line}`)
-    }
-    ;(sections[section] ??= []).push({ cardName: row[2]!, quantity: Number(row[1]) })
+/** Checks starter lists at startup and saves them inside the signup transaction. */
+export function starterDeckSeeder(decks: DeckStore, starters: Omit<DeckRequest, 'playerId'>[]) {
+  for (const deck of starters) {
+    validateDeck({ ...deck, playerId: '' })
   }
-  const commandZone = sections['commander'] ?? []
-  return {
-    playerId: '',
-    name,
-    format: commandZone.length === 0 ? 'Timeless' : 'Commander',
-    mainDeck: sections['deck'] ?? [],
-    sideboard: sections['sideboard'] ?? [],
-    commandZone,
-  }
-}
-
-/** Starter lists checked at startup; seeding runs inside the signup transaction. */
-export function loadStarterDecks(files: { name: string; text: string }[]): DeckRequest[] {
-  return files.map(({ name, text }) => {
-    const deck = parseStarterDeck(name, text)
-    const count = [...deck.mainDeck, ...deck.commandZone].reduce(
-      (sum, card) => sum + card.quantity,
-      0,
-    )
-    if (count !== (deck.commandZone.length > 0 ? 100 : 60)) {
-      throw new Error(`Invalid starter deck size: ${name}`)
-    }
-    validateDeck(deck)
-    return deck
-  })
-}
-
-/** Seeds each starter list for a new player; it runs inside the signup transaction. */
-export function starterDeckSeeder(decks: DeckStore, starters: DeckRequest[]) {
   return (player: { playerId: string }) => {
     for (const deck of starters) {
       decks.create(player.playerId, { ...deck, playerId: player.playerId })

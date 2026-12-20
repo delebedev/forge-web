@@ -48,8 +48,8 @@ jobs:
           node-version: 24
       - name: Check CI and release selection
         run: |-
-          node --test scripts/ci/ci-proof.test.mjs scripts/ci/leyline-pin.test.mjs scripts/ci/runtime-artifact.test.mjs scripts/ci/engine-cache.test.mjs
-          for group in build ci release; do python3 -m unittest discover -s "scripts/$group" -p "test_*.py"; done
+          node --test tools/ci/ci-proof.test.mjs tools/ci/leyline-pin.test.mjs tools/ci/runtime-artifact.test.mjs tools/ci/engine-cache.test.mjs
+          for group in browser-engine/tools tools/ci tools/release; do python3 -m unittest discover -s "$group" -p "test_*.py" || exit; done
       - name: Find successful merged PR run
         id: candidate
         if: github.event_name == 'push'
@@ -57,7 +57,7 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const { findPrRun } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/ci-proof.mjs`)
+            const { findPrRun } = await import(`${process.env.GITHUB_WORKSPACE}/tools/ci/ci-proof.mjs`)
             return await findPrRun(github, context)
       - name: Download tested tree proof
         id: download
@@ -79,7 +79,7 @@ jobs:
           script: |
             const { readFileSync } = await import('node:fs')
             const { execFileSync } = await import('node:child_process')
-            const { reusableProof } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/ci-proof.mjs`)
+            const { reusableProof } = await import(`${process.env.GITHUB_WORKSPACE}/tools/ci/ci-proof.mjs`)
             let reuse = false
             if (context.eventName === 'push' && process.env.DOWNLOAD === 'success') {
               try {
@@ -100,10 +100,10 @@ jobs:
           suites=(product gre catalog)
           declare -A suite_breadth
           if [[ "$GITHUB_EVENT_NAME" == 'pull_request' ]]; then
-            kind=$(python3 scripts/ci/ci_scope.py . "$BASE_SHA")
-            breadth=$(python3 scripts/ci/ci_scope.py . "$BASE_SHA" --breadth)
+            kind=$(python3 tools/ci/ci_scope.py . "$BASE_SHA")
+            breadth=$(python3 tools/ci/ci_scope.py . "$BASE_SHA" --breadth)
             for suite in "${suites[@]}"; do
-              suite_breadth[$suite]=$(python3 scripts/ci/ci_scope.py . "$BASE_SHA" "--breadth=$suite")
+              suite_breadth[$suite]=$(python3 tools/ci/ci_scope.py . "$BASE_SHA" "--breadth=$suite")
             done
           else
             kind=full
@@ -123,7 +123,7 @@ jobs:
           BREADTH_PRODUCT: ${{ steps.scope.outputs.breadth-product }}
           BREADTH_GRE: ${{ steps.scope.outputs.breadth-gre }}
           BREADTH_CATALOG: ${{ steps.scope.outputs.breadth-catalog }}
-        run: node scripts/ci/ci-lane-count.mjs "$GITHUB_EVENT_NAME" "$BREADTH_PRODUCT" "$BREADTH_GRE" "$BREADTH_CATALOG" >> "$GITHUB_OUTPUT"
+        run: node tools/ci/ci-lane-count.mjs "$GITHUB_EVENT_NAME" "$BREADTH_PRODUCT" "$BREADTH_GRE" "$BREADTH_CATALOG" >> "$GITHUB_OUTPUT"
   ui:
     name: UI (TypeScript)
     needs: changes
@@ -143,20 +143,20 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Check
-        run: python3 scripts/ci/ci-measure.py ui-check bash -eo pipefail -c 'bun run check && node --test scripts/ci/ci-browser-selection.test.mjs scripts/ci/ci-lanes.test.mjs scripts/ci/ci-local.test.mjs scripts/ci/ci-workflow.test.mjs'
+        run: python3 tools/ci/ci-measure.py ui-check bash -eo pipefail -c 'bun run check && node --test tools/ci/ci-browser-selection.test.mjs tools/ci/ci-lanes.test.mjs tools/ci/ci-local.test.mjs tools/ci/ci-workflow.test.mjs'
       - name: Build
-        run: python3 scripts/ci/ci-measure.py ui-build bash -eo pipefail -c 'bun run build:ci'
+        run: python3 tools/ci/ci-measure.py ui-build bash -eo pipefail -c 'bun run build:ci'
       - name: Install browser
         uses: ./.github/actions/playwright-browsers
       - name: Check browser driver
-        run: python3 scripts/ci/ci-measure.py ui-driver bash -eo pipefail -c 'node --test --experimental-strip-types tools/browser-driver/executor.browser.test.ts && bun x tsc -p tools/browser-driver/tsconfig.json'
+        run: python3 tools/ci/ci-measure.py ui-driver bash -eo pipefail -c 'node --test --experimental-strip-types tools/browser-driver/executor.browser.test.ts && bun x tsc -p tools/browser-driver/tsconfig.json'
       - name: Check public SEO
-        run: python3 scripts/ci/ci-measure.py ui-seo bash -eo pipefail -c 'bun run seo:check'
+        run: python3 tools/ci/ci-measure.py ui-seo bash -eo pipefail -c 'bun run seo:check'
       - name: Check authored transport without an engine
-        run: python3 scripts/ci/ci-measure.py ui-transport bash -eo pipefail -c 'bun run e2e transport --workers=1 --output=test-results/transport'
+        run: python3 tools/ci/ci-measure.py ui-transport bash -eo pipefail -c 'bun run e2e transport --workers=1 --output=test-results/transport'
       - name: Seal frontend
         run: |-
-          node scripts/ci/runtime-artifact.mjs seal frontend dist
+          node tools/ci/runtime-artifact.mjs seal frontend dist
           tar -czf frontend.tgz dist
       - uses: actions/upload-artifact@v4
         with:
@@ -202,9 +202,9 @@ jobs:
       - name: Install browser
         uses: ./.github/actions/playwright-browsers
       - name: Build Storybook
-        run: python3 scripts/ci/ci-measure.py storybook-build bash -eo pipefail -c 'bun run build-storybook'
+        run: python3 tools/ci/ci-measure.py storybook-build bash -eo pipefail -c 'bun run build-storybook'
       - name: Render built stories
-        run: python3 scripts/ci/ci-measure.py storybook-render bash -eo pipefail -c 'bun x playwright test -c e2e/storybook/storybook.config.ts --output=test-results/storybook'
+        run: python3 tools/ci/ci-measure.py storybook-render bash -eo pipefail -c 'bun x playwright test -c e2e/storybook/storybook.config.ts --output=test-results/storybook'
       - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
@@ -237,14 +237,14 @@ jobs:
           git -C leyline submodule update --init --depth 1 proto/upstream
           bun run gre:proto:check
       - name: Build and validate Bun server
-        run: python3 scripts/ci/ci-measure.py server bash -eo pipefail -c 'bun run server:check && bun run server:build:release && bun run server:build && bun run runtime:check --no-build'
+        run: python3 tools/ci/ci-measure.py server bash -eo pipefail -c 'bun run server:check && bun run server:build:release && bun run server:build && bun run runtime:check --no-build'
       - name: Seal server distribution
         run: |-
-          node scripts/ci/runtime-artifact.mjs seal server server/build/install/server
+          node tools/ci/runtime-artifact.mjs seal server server/build/install/server
           mkdir -p runtime-artifacts
           tar -czf runtime-artifacts/server.tgz -C server/build/install server
       - name: Check server HTTP parity
-        run: python3 scripts/ci/ci-measure.py server-parity bash -eo pipefail -c 'FORGE_WEB_SERVER_DIST=server/build/install/server bun run server:parity'
+        run: python3 tools/ci/ci-measure.py server-parity bash -eo pipefail -c 'FORGE_WEB_SERVER_DIST=server/build/install/server bun run server:parity'
       - uses: actions/upload-artifact@v4
         with:
           name: runtime-server
@@ -288,12 +288,12 @@ jobs:
       # missing entry or one that fails its manifest builds fresh, as does a dispatch with fresh-engine.
       # The key-coverage test needs this job's recursive checkout and Java; the other checks run in Classify changes.
       - name: Check engine cache key
-        run: node --test scripts/ci/engine-cache.test.mjs
+        run: node --test tools/ci/engine-cache.test.mjs
       - name: Compute engine cache key
         id: engine-key
         if: github.event_name != 'workflow_dispatch' || !inputs.fresh-engine
         continue-on-error: true
-        run: node scripts/ci/engine-cache.mjs key engine >> "$GITHUB_OUTPUT"
+        run: node tools/ci/engine-cache.mjs key engine >> "$GITHUB_OUTPUT"
       - name: Restore built engine
         id: engine-restore
         if: steps.engine-key.outputs.key
@@ -304,7 +304,7 @@ jobs:
             browser-engine/build/wasm/engine-wasm-runtime.js
             browser-engine/build/release-brotli
             browser-engine/build/engine-cache.json
-            public/browser-engine/catalog
+            client/public/browser-engine/catalog
           key: ${{ steps.engine-key.outputs.key }}
       - name: Verify restored engine
         id: engine-cache
@@ -312,7 +312,7 @@ jobs:
         env:
           KEY: ${{ steps.engine-key.outputs.key }}
         run: |-
-          if node scripts/ci/engine-cache.mjs verify "$KEY"; then
+          if node tools/ci/engine-cache.mjs verify "$KEY"; then
             echo hit=true >> "$GITHUB_OUTPUT"
             echo "Engine restored from $KEY" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -332,29 +332,29 @@ jobs:
         if: steps.engine-cache.outputs.hit != 'true'
       - name: Prepare pinned Forge dependencies
         if: steps.engine-cache.outputs.hit != 'true'
-        run: python3 scripts/ci/ci-measure.py prepare bash -eo pipefail -c 'node scripts/dev/bootstrap.mjs --prepare-only'
+        run: python3 tools/ci/ci-measure.py prepare bash -eo pipefail -c 'node tools/dev/bootstrap.mjs --prepare-only'
       # JVM checks run in browser-runtime-test so runtime lanes start as soon as the artifact exists.
       # The same command as the published release (`release:build`); it fails without the Wasm module.
       - name: Build browser runtime
         if: steps.engine-cache.outputs.hit != 'true'
-        run: python3 scripts/ci/ci-measure.py browser bash -eo pipefail -c "$ENGINE_BUILD"
+        run: python3 tools/ci/ci-measure.py browser bash -eo pipefail -c "$ENGINE_BUILD"
       - name: Record built engine for the cache
         if: steps.engine-cache.outputs.hit != 'true' && steps.engine-key.outputs.key
         env:
           KEY: ${{ steps.engine-key.outputs.key }}
-        run: node scripts/ci/engine-cache.mjs seal "$KEY"
+        run: node tools/ci/engine-cache.mjs seal "$KEY"
       # The release step of `browser:assets`: the worker from this tree's sources and release.json.
       - name: Assemble browser runtime from the cached engine
         if: steps.engine-cache.outputs.hit == 'true'
-        run: python3 scripts/ci/ci-measure.py browser-release bash -eo pipefail -c 'node scripts/build/build-browser-release.mjs'
-      # The publishers' check (scripts/release/check-release-assets.mjs): each asset at its plain path.
+        run: python3 tools/ci/ci-measure.py browser-release bash -eo pipefail -c 'node browser-engine/tools/build-browser-release.mjs'
+      # The publishers' check (tools/release/check-release-assets.mjs): each asset at its plain path.
       - name: Check release assets
-        run: node scripts/release/check-release-assets.mjs public
+        run: node tools/release/check-release-assets.mjs client/public
       - name: Seal browser runtime
         run: |-
-          node scripts/ci/runtime-artifact.mjs seal browser public/browser-engine
+          node tools/ci/runtime-artifact.mjs seal browser client/public/browser-engine
           mkdir -p runtime-artifacts
-          tar -czf runtime-artifacts/browser.tgz -C public browser-engine
+          tar -czf runtime-artifacts/browser.tgz -C client/public browser-engine
       - uses: actions/upload-artifact@v4
         with:
           name: runtime-browser
@@ -411,7 +411,7 @@ jobs:
         id: parity-key
         if: github.event_name != 'workflow_dispatch' || !inputs.fresh-engine
         continue-on-error: true
-        run: node scripts/ci/engine-cache.mjs key parity >> "$GITHUB_OUTPUT"
+        run: node tools/ci/engine-cache.mjs key parity >> "$GITHUB_OUTPUT"
       - name: Restore Wasm parity verdict
         if: steps.parity-key.outputs.key
         uses: actions/cache/restore@v4
@@ -429,9 +429,9 @@ jobs:
         run: bun install --frozen-lockfile
       - uses: ./.github/actions/forge-maven
       - name: Prepare pinned Forge dependencies
-        run: python3 scripts/ci/ci-measure.py prepare-test bash -eo pipefail -c 'node scripts/dev/bootstrap.mjs --prepare-only'
+        run: python3 tools/ci/ci-measure.py prepare-test bash -eo pipefail -c 'node tools/dev/bootstrap.mjs --prepare-only'
       - name: Check browser runtime
-        run: python3 scripts/ci/ci-measure.py browser-check bash -eo pipefail -c './leyline/gradlew -p browser-engine check -Pkotlin.compiler.execution.strategy=in-process'
+        run: python3 tools/ci/ci-measure.py browser-check bash -eo pipefail -c './leyline/gradlew -p browser-engine check -Pkotlin.compiler.execution.strategy=in-process'
       # Runtime lanes do not need this job, so they never wait for the gate; the CI gate does.
       # The gate compiles its own module and indexes the catalog first, unless it reuses a stored pass.
       - name: Wasm parity gate
@@ -439,13 +439,13 @@ jobs:
         env:
           KEY: ${{ steps.parity-key.outputs.key }}
         run: |-
-          if [[ -n "$KEY" ]] && reused=$(node scripts/ci/engine-cache.mjs verdict-check "$KEY"); then
+          if [[ -n "$KEY" ]] && reused=$(node tools/ci/engine-cache.mjs verdict-check "$KEY"); then
             echo "$reused" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          python3 scripts/ci/ci-measure.py wasm-parity bash -eo pipefail -c "$PARITY_COMMAND"
+          python3 tools/ci/ci-measure.py wasm-parity bash -eo pipefail -c "$PARITY_COMMAND"
           if [[ -n "$KEY" ]]; then
-            node scripts/ci/engine-cache.mjs verdict-write "$KEY"
+            node tools/ci/engine-cache.mjs verdict-write "$KEY"
             echo passed=true >> "$GITHUB_OUTPUT"
           fi
       # A failed gate's recordings: the JVM's frames and the messages it sent, and the module's frames. A JVM run
@@ -516,13 +516,13 @@ jobs:
           tar -xzf frontend.tgz
           mkdir -p ci-runtime
           tar -xzf runtime-artifacts/browser.tgz -C ci-runtime
-          node scripts/ci/runtime-artifact.mjs verify frontend dist
-          node scripts/ci/runtime-artifact.mjs verify browser ci-runtime/browser-engine
+          node tools/ci/runtime-artifact.mjs verify frontend dist
+          node tools/ci/runtime-artifact.mjs verify browser ci-runtime/browser-engine
           cp -a ci-runtime/browser-engine dist/browser-engine
       - name: Install browser
         uses: ./.github/actions/playwright-browsers
       - name: Run Browser Local smoke
-        run: python3 scripts/ci/ci-measure.py browser-local bash -eo pipefail -c 'set -o pipefail; mkdir -p browser-smoke-output; timeout 8m bun run challenge:saved:check 2>&1 | tee browser-smoke-output/smoke.log; timeout 4m bun run challenge:browser:check --smoke 2>&1 | tee browser-smoke-output/curated.log; timeout 12m bun run challenge:browser:check --plays 2>&1 | tee browser-smoke-output/plays.log'
+        run: python3 tools/ci/ci-measure.py browser-local bash -eo pipefail -c 'set -o pipefail; mkdir -p browser-smoke-output; timeout 8m bun run challenge:saved:check 2>&1 | tee browser-smoke-output/smoke.log; timeout 4m bun run challenge:browser:check --smoke 2>&1 | tee browser-smoke-output/curated.log; timeout 12m bun run challenge:browser:check --plays 2>&1 | tee browser-smoke-output/plays.log'
       - name: Collect runner memory
         if: ${{ !cancelled() }}
         run: |
@@ -556,7 +556,7 @@ jobs:
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
   # The runtime lanes of every full-scope run. Six lanes (three on a representative pull request) share every product, GRE, catalog and engine spec and the curated replays, binned by measured
-  # seconds (scripts/ci/ci-lanes.mjs); engine specs and the curated replays always run in full.
+  # seconds (tools/ci/ci-lanes.mjs); engine specs and the curated replays always run in full.
   runtime:
     name: Runtime (${{ matrix.lane }})
     needs:
@@ -601,11 +601,11 @@ jobs:
           mkdir -p ci-runtime
           tar -xzf runtime-artifacts/server.tgz -C ci-runtime
           tar -xzf frontend.tgz
-          node scripts/ci/runtime-artifact.mjs verify server ci-runtime/server
-          node scripts/ci/runtime-artifact.mjs verify frontend dist
+          node tools/ci/runtime-artifact.mjs verify server ci-runtime/server
+          node tools/ci/runtime-artifact.mjs verify frontend dist
           tar -xzf runtime-artifacts/browser.tgz -C ci-runtime
-          node scripts/ci/runtime-artifact.mjs verify browser ci-runtime/browser-engine
-          cp -a ci-runtime/browser-engine public/browser-engine
+          node tools/ci/runtime-artifact.mjs verify browser ci-runtime/browser-engine
+          cp -a ci-runtime/browser-engine client/public/browser-engine
       - name: Install browser
         uses: ./.github/actions/playwright-browsers
       - name: Run browser journeys
@@ -622,7 +622,7 @@ jobs:
             *) echo "Unknown runtime lane: $LANE" >&2; exit 1 ;;
           esac
           # Each suite in the lane writes its own output directory (Playwright clears it).
-          python3 scripts/ci/ci-measure.py "$LANE" node scripts/ci/ci-lanes.mjs run "$SHARD" "$BASE_SHA" --workers=1 --max-failures=2
+          python3 tools/ci/ci-measure.py "$LANE" node tools/ci/ci-lanes.mjs run "$SHARD" "$BASE_SHA" --workers=1 --max-failures=2
       # iOS phones lose the most matches to a page that goes away: one reload resume runs in WebKit
       # at phone size, on the first lane only.
       - name: Install WebKit
@@ -720,7 +720,7 @@ jobs:
             }
             writeFileSync(`${process.env.RUNNER_TEMP}/ci-metadata.json`, JSON.stringify(metadata))
       - name: Summarise validation and resources
-        run: python3 scripts/ci/ci_report.py ci-results "$RUNNER_TEMP/ci-metadata.json" >> "$GITHUB_STEP_SUMMARY"
+        run: python3 tools/ci/ci_report.py ci-results "$RUNNER_TEMP/ci-metadata.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish test results
         uses: EnricoMi/publish-unit-test-result-action@v2
         if: ${{ !cancelled() && needs.changes.outputs.run-tests == 'true' }}
@@ -766,7 +766,7 @@ jobs:
           script: |
             const { writeFileSync } = await import('node:fs')
             const { execFileSync } = await import('node:child_process')
-            const { assertGate } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/ci-proof.mjs`)
+            const { assertGate } = await import(`${process.env.GITHUB_WORKSPACE}/tools/ci/ci-proof.mjs`)
             const reused = process.env.RUN_TESTS === 'false'
             assertGate(JSON.parse(process.env.JOBS), reused, process.env.SCOPE, process.env.BREADTH)
             const proof = {

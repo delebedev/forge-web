@@ -16,7 +16,8 @@ bin/
 .gradle/
 .kotlin/
 dist/
-public/browser-engine/
+/client/public/browser-engine/
+/client/src/**/*.module.css.d.ts
 *.local
 *storybook.log
 storybook-static/

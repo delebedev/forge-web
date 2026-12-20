@@ -40,7 +40,7 @@ object BrowserCardIndex {
 
     @JvmStatic
     fun main(args: Array<String>) {
-        val directory = File(args.firstOrNull() ?: "public/browser-engine/catalog")
+        val directory = File(args.firstOrNull() ?: "client/public/browser-engine/catalog")
         val root = Files.createTempDirectory("browser-card-index-").toFile()
         try {
             val version = BrowserRuntime.initialize(File(directory, "catalog.zip").absolutePath, root.path)

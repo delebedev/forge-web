@@ -1,8 +1,8 @@
 import { expect, type Page } from '@playwright/test'
 import { test, readyForVideo } from '../support/demo-test'
 import { writeFile } from 'node:fs/promises'
-import type { TranscriptBundle } from '../../src/engine/replay/gre-transcript'
-import { decodeMessage } from '../../src/engine/wire/gre-proto'
+import type { TranscriptBundle } from '../../client/src/engine/replay/gre-transcript'
+import { decodeMessage } from '../../client/src/engine/wire/gre-proto'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { signIn } from '../support/sign-in'
 

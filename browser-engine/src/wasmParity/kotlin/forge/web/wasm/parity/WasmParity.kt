@@ -30,7 +30,7 @@ import kotlin.system.exitProcess
 /**
  * The JVM half of the Wasm parity gate. `record` plays the game matrix through [BrowserRuntime], the entry
  * the Wasm module exports, with Leyline's scripted seat on each human seat, and writes every game's frames
- * and the client messages it sent. `scripts/engine/wasm-parity.ts` replays those messages through the module.
+ * and the client messages it sent. `browser-engine/tools/wasm-parity.ts` replays those messages through the module.
  * `compare` then checks the two.
  *
  * ```
@@ -375,7 +375,7 @@ private fun completed(frames: List<ByteArray>): Boolean {
         message.matchGameRoomStateChangedEvent.gameRoomInfo.stateType == MatchGameRoomStateType.MatchCompleted
 }
 
-/** The client's authenticate message, as `src/engine/wire/gre-bootstrap.ts` builds it. */
+/** The client's authenticate message, as `client/src/engine/wire/gre-bootstrap.ts` builds it. */
 private fun authenticate(): ByteArray =
     ClientToMatchServiceMessage
         .newBuilder()
@@ -496,7 +496,7 @@ private class Frames {
  * Compares two recordings: the JVM's and the module's, or two JVM recordings (the control). With [verdicts], also
  * writes one line per game: its name and `identical`, `bytes` (same up to annotation order and ids),
  * `differs <frame>` or `failed <outcome>`, and one each for `canary`, `monitor` and `limited` (`identical` or
- * `differs`), which the wide run (scripts/engine/wasm-parity-wide.ts) reads.
+ * `differs`), which the wide run (browser-engine/tools/wasm-parity-wide.ts) reads.
  */
 private fun compare(
     jvm: File,

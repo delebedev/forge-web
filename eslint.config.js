@@ -14,11 +14,11 @@ const ignored = [
   'dist/**',
   'server/build/**',
   'browser-engine/build/**',
-  'public/browser-engine/**',
+  'client/public/browser-engine/**',
   'test-results/**',
   'playwright-report/**',
   'storybook-static/**',
-  'src/engine/generated/**',
+  'client/src/engine/generated/**',
   '**/*.module.css.d.ts',
 ]
 
@@ -39,13 +39,15 @@ export default [
     files: [
       'eslint.config.js',
       '*.config.{js,mjs,cjs}',
-      'scripts/**/*.{js,mjs,cjs}',
+      'client/tools/**/*.{js,mjs,cjs}',
+      'browser-engine/tools/**/*.{js,mjs,cjs}',
+      'content/tools/**/*.{js,mjs,cjs}',
       'tools/**/*.{js,mjs,cjs}',
     ],
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['public/**/*.js'],
+    files: ['client/public/**/*.js'],
     languageOptions: { globals: globals.browser },
   },
   js.configs.recommended,
@@ -79,7 +81,7 @@ export default [
     // Type-aware correctness rules run only where the parser can resolve a
     // project: the app, the end-to-end suite, and the browser driver each have
     // their own tsconfig.
-    files: ['src/**/*.{ts,tsx}', 'e2e/**/*.ts', 'tools/browser-driver/**/*.ts'],
+    files: ['client/src/**/*.{ts,tsx}', 'e2e/**/*.ts', 'tools/browser-driver/**/*.ts'],
     languageOptions: {
       parserOptions: {
         projectService: true,
@@ -97,7 +99,7 @@ export default [
     // Only the two classic hook rules. The plugin's `recommended` set also
     // carries the React Compiler rules, which are a separate decision — this app
     // does not run the compiler.
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['client/src/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
     rules: {
       'react-hooks/rules-of-hooks': 'error',
@@ -109,10 +111,10 @@ export default [
     // The UI reads the engine's view surface (view and prompt types, constants, labels), not the
     // protocol tables, legal-action derivation or view builders behind it.
     files: [
-      'src/features/**/*.{ts,tsx}',
-      'src/shared/**/*.{ts,tsx}',
-      'src/app/**/*.{ts,tsx}',
-      'src/shell/**/*.{ts,tsx}',
+      'client/src/features/**/*.{ts,tsx}',
+      'client/src/shared/**/*.{ts,tsx}',
+      'client/src/app/**/*.{ts,tsx}',
+      'client/src/shell/**/*.{ts,tsx}',
     ],
     rules: {
       'no-restricted-imports': [

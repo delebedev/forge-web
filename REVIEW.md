@@ -118,7 +118,7 @@ Before accepting a new component, hook, helper or special case, find the
 existing owner of that responsibility. Flag:
 
 - a capability the repository already has, re-implemented under a new name,
-  including a public form control or dialog that bypasses `src/shared/ui/`;
+  including a public form control or dialog that bypasses `client/src/shared/ui/`;
 - one rule or state transition encoded in two owners;
 - a wrapper, abstraction or option with one caller and no invariant to own;
 - defensive or compatibility branches for states no caller produces.
@@ -148,7 +148,7 @@ simpler or harder to change if the next hundred changes followed this pattern.
   extensibility, or a design-smell label without a concrete cost.
 - Issues the change neither introduces nor exposes.
 - Mobile or tablet layout, unless the PR targets it.
-- Generated or third-party content: `src/engine/generated/`,
+- Generated or third-party content: `client/src/engine/generated/`,
   `*.module.css.d.ts`, and `leyline/` submodule internals (review only the pin
   change and its stated reason). Review `bun.lock` only for dependency changes
   the manifest does not explain.

@@ -1,5 +1,5 @@
 /**
- * Human-paced helpers for the demo reel (see scripts/dev/demo-reel.ts).
+ * Human-paced helpers for the demo reel (see tools/dev/demo-reel.ts).
  *
  * Only roles, accessible names and the documented data attributes of
  * docs/e2e-selectors.md select anything. Pointer targets come from the

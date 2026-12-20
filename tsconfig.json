@@ -16,11 +16,11 @@
     "noEmit": true,
     "resolveJsonModule": true,
     "paths": {
-      "@app/*": ["./src/app/*"],
-      "@engine/*": ["./src/engine/*"],
-      "@features/*": ["./src/features/*"],
-      "@shell/*": ["./src/shell/*"],
-      "@shared/*": ["./src/shared/*"],
+      "@app/*": ["./client/src/app/*"],
+      "@engine/*": ["./client/src/engine/*"],
+      "@features/*": ["./client/src/features/*"],
+      "@shell/*": ["./client/src/shell/*"],
+      "@shared/*": ["./client/src/shared/*"],
       "@contract/*": ["./server/contract/*"]
     },
 
@@ -34,5 +34,5 @@
     "noImplicitReturns": true,
     "noPropertyAccessFromIndexSignature": true
   },
-  "include": ["src"]
+  "include": ["client/src"]
 }

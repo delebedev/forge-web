@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { decodeMessage } from '../../src/engine/wire/gre-proto'
+import { decodeMessage } from '../../client/src/engine/wire/gre-proto'
 import { FriendRoomSchema } from '../../server/contract/wire-schemas'
-import { readPacket } from '../../src/features/friends/friend-link'
+import { readPacket } from '../../client/src/features/friends/friend-link'
 import { authenticateShell, handZone } from '../support/gre-test'
 import { ENGINE_WORKER } from '../support/engine-worker'
 

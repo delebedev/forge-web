@@ -30,8 +30,8 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            scripts/ci
-            scripts/build
+            tools/ci
+            client/tools
       # The pin commit carries the GRE descriptor; protobufjs at the version
       # package.json pins regenerates it without installing the whole project.
       - name: Install protobufjs
@@ -39,6 +39,6 @@ jobs:
       - uses: actions/github-script@v7
         with:
           script: |
-            const { updatePin } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/leyline-pin.mjs`)
+            const { updatePin } = await import(`${process.env.GITHUB_WORKSPACE}/tools/ci/leyline-pin.mjs`)
             const { default: protobuf } = await import(`${process.env.RUNNER_TEMP}/gre/node_modules/protobufjs/index.js`)
             await updatePin(github, context, core, protobuf)

@@ -11,7 +11,8 @@ For changes spanning Forge Web and Leyline, use the
 [coupled fix workflow](#coupled-leyline-fixes).
 
 Use `git worktree list` and the PR head branch to identify the checkout. Read
-that checkout's `AGENTS.md`, not another branch's copy. Run commands from its root.
+that checkout's `AGENTS.md`, not another branch's copy. Run commands from its root. The Vite app lives in `client/` and builds to
+`dist/` at the repository root.
 
 ### Prerequisites
 
@@ -115,7 +116,7 @@ that device's viewport, touch and user agent. Emulation proves layout and code
 paths, not a device's memory or speed. CI runs the engine journeys in Chromium
 only (`docs/ci.md`).
 
-`node scripts/dev/limited-timing.mjs --runs 3` times a full FDN draft, its bot decks
+`node tools/dev/limited-timing.mjs --runs 3` times a full FDN draft, its bot decks
 and a sealed pool on cold workers in desktop Chrome after `bun run browser:assets`.
 
 ## Engine benchmark

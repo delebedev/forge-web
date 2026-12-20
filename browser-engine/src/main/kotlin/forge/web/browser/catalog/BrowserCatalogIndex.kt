@@ -18,7 +18,7 @@ import java.util.zip.GZIPOutputStream
 object BrowserCatalogIndex {
     @JvmStatic
     fun main(args: Array<String>) {
-        val directory = File(args.firstOrNull() ?: "public/browser-engine/catalog")
+        val directory = File(args.firstOrNull() ?: "client/public/browser-engine/catalog")
         val archive = File(directory, "catalog.zip")
         val resourceSha256 = sha256(archive)
         val root = Files.createTempDirectory("browser-catalog-index-")

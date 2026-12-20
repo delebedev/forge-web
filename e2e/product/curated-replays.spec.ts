@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { test, readyForVideo, recordDemos } from '../support/demo-test'
-import { CURATED_REPLAYS } from '../../src/features/replay/curated-replays'
+import { CURATED_REPLAYS } from '../../client/src/features/replay/curated-replays'
 import { readFileSync } from 'node:fs'
 
 async function publicViewer(page: Page) {

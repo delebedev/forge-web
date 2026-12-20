@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test'
 import type { DeckView } from '../../server/contract/wire-schemas'
 import { checkDeck, expect, test } from '../support/gre-test'
-import { dailyBrowserChallengePath } from '../../src/features/challenges/browser-challenges'
-import { curatedReplay } from '../../src/features/replay/curated-replays'
+import { dailyBrowserChallengePath } from '../../client/src/features/challenges/browser-challenges'
+import { curatedReplay } from '../../client/src/features/replay/curated-replays'
 import { uniqueEmail } from '../support/sign-in'
 
 async function signIn(page: Page): Promise<string> {

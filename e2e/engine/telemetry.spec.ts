@@ -1,4 +1,4 @@
-import { managedPorts } from '../../scripts/lib/playwright-ports'
+import { managedPorts } from '../../tools/lib/playwright-ports'
 import { expect, test, type Route } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { ENGINE_WORKER } from '../support/engine-worker'

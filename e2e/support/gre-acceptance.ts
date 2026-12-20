@@ -1,4 +1,4 @@
-import type { GreStore } from '../../src/engine/runtime/gre-store'
+import type { GreStore } from '../../client/src/engine/runtime/gre-store'
 import { test, expect, errors, type Locator, type Page } from '@playwright/test'
 import { startPuzzleGame } from './gre-test'
 import { readFileSync } from 'node:fs'
@@ -23,7 +23,11 @@ import {
   type StaticChoiceSpec,
 } from './gre-acceptance-prompt'
 import { zoneCount, type ZoneCountSpec } from './gre-acceptance-zone-count'
-import { ActionType, AnnotationType, CastingTimeOptionType } from '../../src/engine/generated/gre'
+import {
+  ActionType,
+  AnnotationType,
+  CastingTimeOptionType,
+} from '../../client/src/engine/generated/gre'
 import { activateMana, manaSource, type ManaStep } from './gre-mana'
 
 export type RawSuite = {

@@ -1,7 +1,7 @@
 import type { Preview } from '@storybook/react-vite'
 import { expect } from 'storybook/test'
-import '../src/app/app.css'
-import '../src/shared/cards/mana.css'
+import '../client/src/app/app.css'
+import '../client/src/shared/cards/mana.css'
 import './preview.css'
 
 const productRequests: string[] = []

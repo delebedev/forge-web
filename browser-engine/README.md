@@ -3,11 +3,11 @@
 This directory builds the pinned Forge engine, with Leyline's protocol layer, for
 the browser: a WasmGC module compiled with TeaVM that the page runs in one Web
 Worker, the card catalog and its indexes, and the release manifest. The page's
-side (worker host, recycling, recovery) is `src/engine/worker/`; where it sits in
+side (worker host, recycling, recovery) is `client/src/engine/worker/`; where it sits in
 the data flow is [`docs/architecture.md`](../docs/architecture.md). There is one
 runtime; a browser without WasmGC and exnref exception handling (`try_table`) is
 told to update before Play starts (`browserPreflight` in
-`src/engine/worker/browser-support.ts`).
+`client/src/engine/worker/browser-support.ts`).
 
 Browser-local gameplay needs no server match slot, gameplay API request, or
 WebSocket; the product shell, release assets, and card art still load over HTTP.
@@ -21,7 +21,7 @@ qualification target; Edge is best-effort.
 
 ## Release manifest
 
-`bun run browser:assets` writes schema-2 `public/browser-engine/release.json`, which
+`bun run browser:assets` writes schema-2 `client/public/browser-engine/release.json`, which
 `release:build` ships. It maps each logical file to a content-addressed URL and
 lists the same-origin startup set: the worker, the Wasm module and its loader,
 and the selected catalog files. The lobby and worker read only this manifest,
@@ -41,7 +41,7 @@ non-fatal and Play retries through ordinary HTTP caching.
 
 The release ships every gzip file the build writes (the module, the image map
 and the catalog's indexes) brotli-encoded instead, as `.br` at quality 11 with a
-16 MB window (`scripts/build/browser-release-objects.mjs`), and points the
+16 MB window (`browser-engine/tools/browser-release-objects.mjs`), and points the
 catalog manifest's entries at them. The catalog archive and its inner
 `cardsfolder.zip` are written with stored entries and ship the same way as
 `catalog.zip.br`: one brotli stream over the stored archive is about a quarter
@@ -50,13 +50,13 @@ describe the stored file, `contentBytes` and `contentSha256` the content.
 
 Each asset is written twice: at its object URL, which the site serves, and at
 `browser-engine/<path>`, where the publishers verify it before cutover.
-`scripts/release/check-release-assets.mjs` applies that verification to the
+`tools/release/check-release-assets.mjs` applies that verification to the
 build in CI and before publishing.
 
 Hosting: revalidate HTML and `release.json`; serve `/browser-engine/objects/` as
 public, long-lived, immutable content, and `.wasm` as `application/wasm`. Serve
 a `.br` object as stored, with `Content-Encoding: br`, `Vary: Accept-Encoding`
-and its content's type (`deploy/nginx.conf`; Vite does the same in development
+and its content's type (`docs/examples/nginx.conf`; Vite does the same in development
 and preview), so the browser decodes it before the page or worker sees it. Keep
 the objects of the current and the previous manifest, so stale tabs work
 through one deployment. Roll back by atomically restoring the preceding
@@ -65,10 +65,10 @@ application root.
 ## Wasm worker contract
 
 The Wasm worker is a classic Web Worker script at `web/engine-wasm-worker.js`,
-compiled from `src/engine/worker/wasm-worker/engine-worker.ts` and what it
-imports (`scripts/build/browser-worker-source.mjs`). Its commands, with each
+compiled from `client/src/engine/worker/wasm-worker/engine-worker.ts` and what it
+imports (`browser-engine/tools/browser-worker-source.mjs`). Its commands, with each
 one's message, module export and answer, are the table in
-`src/engine/worker/engine-commands.ts`, which the page's `BrowserEngine` is
+`client/src/engine/worker/engine-commands.ts`, which the page's `BrowserEngine` is
 typed from:
 
 - Commands arrive as `{ type, id, ...args }` and run one at a time in order.
@@ -140,7 +140,7 @@ typed from:
   launching, else the active one. The host counts only the expiries of its
   current attempt's match (see "AI limit" under the module interface).
 - Timeouts: `initialize` has a 60 s deadline (`ENGINE_RUNTIME` in
-  `src/engine/worker/browser-runtime.ts`). Every downloaded byte restarts it,
+  `client/src/engine/worker/browser-runtime.ts`). Every downloaded byte restarts it,
   and downloads may stretch `initialize` to 540 s, so the 60 s effectively
   counts from the end of the module download. A start that fails reports which
   deadline fired (`idle` or `ceiling`), the bytes it received and how long
@@ -294,7 +294,7 @@ its end.
 
 Bootstrap normally with `bun run bootstrap`; Leyline and this build both use
 Java 21. `bun run browser:assets` (Gradle's `browserAssets`) builds everything
-the browser loads under `public/browser-engine/`: the catalog and its indexes,
+the browser loads under `client/public/browser-engine/`: the catalog and its indexes,
 the Wasm module, the worker and the release manifest. `release:build` and Web
 CI run the same command.
 This directory is a standalone Gradle build over the Leyline composite build;
@@ -326,7 +326,7 @@ bun run engine:wasm-parity-wide -- --seed 2  # the wide run: seeded games from e
 The wide run widens the gate's games rather than its checks. Most module faults
 so far were a class-library or compiled path that only some game reaches, so it
 draws seeded AI-vs-AI and scripted-seat games over every deck, plus puzzles
-played to the end (`scripts/engine/wasm-parity-matrix.ts`; the same seed writes
+played to the end (`browser-engine/tools/wasm-parity-matrix.ts`; the same seed writes
 the same matrix), and runs the parity gate on them with
 `-PwasmParityKeepGoing=true`, which skips a game the JVM itself cannot start or
 finish (`jvm/skipped.tsv`). It also records the matrix on the JVM a second time
@@ -357,10 +357,10 @@ which must match answer for answer, and a canary report (Java exceptions as
 the module implements them, card names folded without accents, a decklist
 typed without accents), which must match line for line, and a monitor report
 (a thread blocked on a held `synchronized` monitor enters it once released, with
-an interrupt it received meanwhile still pending), which must match too. The gate also starts every puzzle in `e2e/fixtures`, `public/challenges` and `leyline/data/puzzles`, the ones the browser journeys and the bundled challenges start, and plays each up to its first prompt for seat 1; those frames must match too. The AI limit is
+an interrupt it received meanwhile still pending), which must match too. The gate also starts every puzzle in `e2e/fixtures`, `client/public/challenges` and `leyline/data/puzzles`, the ones the browser journeys and the bundled challenges start, and plays each up to its first prompt for seat 1; those frames must match too. The AI limit is
 600 s on both sides, far past any decision, and any `ai-timeout` fails the game.
 `wasmParity` also runs the AI replay check (`bun run engine:wasm-ai-replay`,
-`scripts/engine/wasm-ai-replay.ts`): one AI-vs-AI game is played to turn 20 on the AI's real clock and
+`browser-engine/tools/wasm-ai-replay.ts`): one AI-vs-AI game is played to turn 20 on the AI's real clock and
 on one running many times as fast, and the two must differ. Each recording is then replayed with its own
 cuts on the other clock and must send the same frames. `--without-cuts`, a manual check outside the gate,
 replays without them and must fail.
@@ -391,7 +391,7 @@ and is run by hand when the reflection list or the gate changes.
 The gate builds and indexes the catalog itself and compiles the module. Web CI
 reuses a stored pass, and the build's module and catalog, when none of their
 inputs changed (`docs/ci.md`, "Engine cache"); a change to this build that
-reads a new input adds it to `scripts/ci/engine-cache.mjs`.
+reads a new input adds it to `tools/ci/engine-cache.mjs`.
 
 `wasmModule` compiles `forge.web.wasm.WasmEngine` (`src/wasm`) and everything
 it reaches with TeaVM 0.17.1 from Maven Central into `build/wasm/`:

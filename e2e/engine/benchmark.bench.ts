@@ -1,7 +1,7 @@
 /**
  * One benchmark run: a fresh browser profile plays the same seeded Constructed mirror match from
  * the lobby to its result, then a second tab in the same profile starts the match again to time
- * a warm start. `scripts/dev/engine-benchmark.ts` runs this repeatedly and aggregates the results.
+ * a warm start. `tools/dev/engine-benchmark.ts` runs this repeatedly and aggregates the results.
  *
  * The copilot picks every decision for the player, so a run needs no person. Equal turn, game
  * state and frame counts across runs show that the runs played the same game.
@@ -11,7 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
-import { completedRun, type EngineBenchmarkRun } from '../../scripts/lib/engine-browser'
+import { completedRun, type EngineBenchmarkRun } from '../../tools/lib/engine-browser'
 import { WorkerHeapProbe } from '../support/worker-heap'
 import { signIn } from '../support/sign-in'
 
