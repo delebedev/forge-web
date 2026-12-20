@@ -156,22 +156,22 @@ export const PlateExplained: Story = {
   },
 }
 
-/** After a recovery that could not rebuild the totals, commander damage reads unknown, never 0. */
+/** With card art hidden, partners' totals stay apart by name, on a desktop and on a phone. */
 export const PlateWithoutArt: Story = {
+  parameters: { modes: { phonePortrait: { viewport: { width: 390, height: 844 } } } },
   play: async ({ canvasElement }) => {
     boardView.setHideCardArt(true)
     const plate = within(
       within(canvasElement).getByRole('group', { name: 'Your counters and designations' }),
     )
     // Without their art, partners' totals stay apart by name, on a phone as on a desktop.
-    for (const [name, label] of [
-      ['Commander damage from Tymna the Weaver 12 of 21', 'Tymna'],
-      ["Commander damage from Kraum, Ludevic's Opus 7 of 21", 'Kraum'],
+    for (const [name, label, phoneLabel] of [
+      ['Commander damage from Tymna the Weaver 12 of 21', 'Tymna the Weaver', 'Tymna'],
+      ["Commander damage from Kraum, Ludevic's Opus 7 of 21", 'Kraum', 'Kraum'],
     ] as const) {
       const chip = await plate.findByRole('button', { name })
       await expect(chip.querySelector('img')).toBeNull()
-      await expect(chip).toHaveTextContent(label)
-      await expect(chip.innerText).toContain(label)
+      await expect(chip.innerText).toContain(window.innerWidth <= 600 ? phoneLabel : label)
     }
     for (const chip of canvasElement.querySelectorAll<HTMLElement>('[data-marker]')) {
       await expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth)
@@ -180,6 +180,7 @@ export const PlateWithoutArt: Story = {
   },
 }
 
+/** After a recovery that could not rebuild the totals, commander damage reads unknown, never 0. */
 export const PlateRestored: Story = {
   args: { scene: 'plateRestored' },
   play: async ({ canvasElement }) => {

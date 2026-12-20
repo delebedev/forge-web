@@ -60,6 +60,7 @@
 .markerIcon i { font-size: 12px; }
 .markerIcon img { width: 100%; height: 100%; object-fit: cover; }
 .markerLabel { white-space: nowrap; }
+.shortLabel { display: none; }
 .seatMarker strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .seatMarker small { color: var(--muted); font-size: 10px; font-weight: 400; }
 .markerPositioner { z-index: 190; }
@@ -347,6 +348,8 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard .seatMarker { padding-right: 4px; }
   .arenaBoard .seatMarker[data-wide] { grid-column: span 2; }
   .arenaBoard .seatMarker:has(strong):not([data-wide]) .markerLabel { display: none; }
+  .arenaBoard .seatMarker .shortLabel { display: inline; }
+  .arenaBoard .seatMarker:has(.shortLabel) .longLabel { display: none; }
   .arenaBoard:has(.selfBox > .seatMarkers) { --phone-plate-markers-h: 26px; }
   .arenaBoard:has(.selfBox > .seatMarkers[data-rows='2']) { --phone-plate-markers-h: 52px; }
   .arenaBoard:has(.selfBox > .seatMarkers:not([data-rows='1'], [data-rows='2'])) { --phone-plate-markers-h: 78px; }

@@ -36,6 +36,7 @@ declare const styles: {
   readonly "lifeReading": string
   readonly "lifeTarget": string
   readonly "lifeTotal": string
+  readonly "longLabel": string
   readonly "markerIcon": string
   readonly "markerLabel": string
   readonly "markerPopup": string
@@ -69,6 +70,7 @@ declare const styles: {
   readonly "seatMarker": string
   readonly "seatMarkers": string
   readonly "selfBox": string
+  readonly "shortLabel": string
   readonly "statusCluster": string
   readonly "supportCompact": string
   readonly "supportLinks": string

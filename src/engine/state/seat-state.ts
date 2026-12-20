@@ -29,6 +29,8 @@ export type SeatMarker = {
   /** The count at which the state is reached, when the row carries one. */
   threshold: number | null
   /** Art for a marker that names a card, such as a commander or a companion. */
+  /** A one-word label for an upright phone, where the full one does not fit. */
+  shortLabel?: string
   imageUrl?: string
   /** What it is, in a sentence or two, for the chip's explanation. */
   description: string
@@ -128,8 +130,9 @@ export function seatMarkers(
       key: `commanderDamage:${hit.commanderSeatId}:${hit.grpId}`,
       kind: 'commanderDamage',
       name: `Commander damage from ${commander}`,
-      // A short name, so partners stay apart on a phone when their art is hidden.
-      label: meta?.name ? meta.name.split(/[ ,]/)[0]! : 'Commander',
+      // With art hidden the name stands in for it: before any epithet, and one word on a phone.
+      label: meta?.name ? meta.name.split(',')[0]! : 'Commander',
+      shortLabel: meta?.name ? shortName(meta.name) : 'Commander',
       icon: null,
       value: hit.damage,
       unknown: !known,
@@ -256,4 +259,10 @@ function unknownCommanderDamage(rows: readonly AnnotationInfo[]) {
     recipientSeatId: MAX_SEAT_ID + 1 - commander.commanderSeatId,
     damage: null,
   }))
+}
+
+/** A card's first word that is not an article: 'Tymna the Weaver' reads Tymna. */
+function shortName(name: string): string {
+  const words = name.split(',')[0]!.split(' ')
+  return words.find((word) => !['A', 'An', 'The'].includes(word)) ?? words[0]!
 }

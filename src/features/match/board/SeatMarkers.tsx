@@ -58,7 +58,14 @@ export function SeatMarkers({
             </span>
             {(!art(marker, hideCardArt) || !hasNumber(marker)) && (
               <span className={styles.markerLabel} aria-hidden="true">
-                {marker.label}{' '}
+                {marker.shortLabel ? (
+                  <>
+                    <span className={styles.longLabel}>{marker.label}</span>
+                    <span className={styles.shortLabel}>{marker.shortLabel}</span>
+                  </>
+                ) : (
+                  marker.label
+                )}{' '}
               </span>
             )}
             {hasNumber(marker) && (
