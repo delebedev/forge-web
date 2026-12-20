@@ -13,7 +13,10 @@ import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 class Source implements GreFrameSource {
   readonly canSend = false
   readonly isOpen = true
-  start(_sink: GreFrameSink): void {}
+  sink!: GreFrameSink
+  start(sink: GreFrameSink): void {
+    this.sink = sink
+  }
   stop(): void {}
   send(): void {}
 }
@@ -61,11 +64,11 @@ const history = [
 const resync = (turnNumber: number) =>
   message(turnNumber, {
     type: GameStateType.Full,
-    gameStateId: 4,
+    gameStateId: 3,
     persistentAnnotations: commanderRows,
   })
 
-async function recover(saved?: GREToClientMessage[], turnNumber = 5) {
+async function recover(saved?: GREToClientMessage[], turnNumber = 5, live?: GREToClientMessage) {
   Object.defineProperty(globalThis, 'location', {
     configurable: true,
     value: new URL('http://localhost'),
@@ -79,12 +82,16 @@ async function recover(saved?: GREToClientMessage[], turnNumber = 5) {
     engineBuild: 'engine-test',
     fetchCardMeta: async () => new Map(),
   }
-  store.connectSource(new Source(), config, {
+  const source = new Source()
+  store.connectSource(source, config, {
     collector: new BrowserReplayCollector(config),
     batches: [{ byteLength: 0, messages: [resync(turnNumber)] }],
     request: resync(turnNumber),
     history: saved,
   })
+  if (live) {
+    source.sink.onBatch({ byteLength: 0, messages: [live] })
+  }
   // The board draws `snapshot()`, the step the display cursor is on.
   return store.snapshot()
 }
@@ -109,11 +116,9 @@ test('an empty stream starts at zero only when the resync is on turn one', async
   expect(commanderDamage(await recover([], 5))).toMatchObject({ value: null, unknown: true })
 })
 
-test('a second hit in the saved stream counts once and leaves the board at resync', async () => {
-  const snapshot = await recover(
-    [...history, message(5, { type: GameStateType.Diff, gameStateId: 3, annotations: [hit] })],
-    6,
-  )
+test('the first live hit adds to the saved damage exactly once', async () => {
+  const next = message(6, { type: GameStateType.Diff, gameStateId: 4, annotations: [hit] })
+  const snapshot = await recover(history, 5, next)
   expect(commanderDamage(snapshot)).toMatchObject({ value: 12 })
   expect(snapshot.turnNumber).toBe(6)
 })
