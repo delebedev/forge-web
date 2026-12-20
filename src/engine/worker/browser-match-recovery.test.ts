@@ -527,9 +527,7 @@ it('carries only the AI cuts made before the answer Recover undoes', async () =>
   expect((await journalPlan(journal.snapshot('failure'))).aiCuts).toEqual([2, 5])
   // A journal without their positions does not say which cuts the replay reaches.
   const { aiCutsAt: _at, ...context } = journal.snapshot('failure').context!
-  expect(
-    (await journalPlan({ ...journal.snapshot('failure'), context })).aiCuts,
-  ).toBeNull()
+  expect((await journalPlan({ ...journal.snapshot('failure'), context })).aiCuts).toBeNull()
 })
 
 it('does not place carried-over AI cuts when Recover undoes an answer the replay sent', async () => {
