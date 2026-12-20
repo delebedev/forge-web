@@ -23,6 +23,8 @@ export type BoardStoryProps = {
   promptBinding?: PromptBinding | null
   /** Hand cards drag as in a game; a drop submits nothing, since the story has no drop zone. */
   dragToPlay?: boolean
+  /** A friend table's controls; their presence makes the board a friend table. */
+  tableControls?: ReactNode
 }
 
 function setBoardView(view: BoardViewSnapshot): void {
@@ -43,6 +45,7 @@ export function BoardStory({
   onLegalAction,
   promptBinding,
   dragToPlay = false,
+  tableControls,
 }: BoardStoryProps) {
   const view = useBoardView()
   const [hoveredCard, setHoveredCard] = useState<CardView | null>(null)
@@ -115,6 +118,7 @@ export function BoardStory({
           onBackToPlay={() => {}}
           bugReport={{ url: '#report', onOpen: () => {} }}
           onPlayAgain={() => {}}
+          tableControls={tableControls}
         />
       </div>
     </main>

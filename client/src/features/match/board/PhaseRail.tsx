@@ -36,6 +36,7 @@ export function PhaseRail({
   stops,
   interactive,
   spectating = false,
+  friend = false,
   onToggleStop,
 }: {
   seat: 'self' | 'opponent'
@@ -46,6 +47,8 @@ export function PhaseRail({
   interactive: boolean
   /** A replay or watched game has no "you": the head names the side instead. */
   spectating?: boolean
+  /** A friend table names the other player's turn as the friend's. */
+  friend?: boolean
   onToggleStop: (key: string) => void
 }) {
   const current = PHASES.findIndex(
@@ -57,6 +60,7 @@ export function PhaseRail({
       data-seat={seat}
       data-taking={taking}
       data-spectating={spectating || undefined}
+      data-friend={friend || undefined}
       aria-label="Turn phases"
     >
       {PHASES.map((phase, index) => {

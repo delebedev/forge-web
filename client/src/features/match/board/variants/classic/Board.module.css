@@ -389,9 +389,14 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard .statusCluster { top: calc(var(--phone-top-h) + 8px); right: 10px; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; max-width: calc(50% - 10px); }
   .arenaBoard .reportBug { padding: 9px 2px; }
   /* One status line under both the opponent's plate and the controls, however many rows the controls wrap to. */
-  .arenaBoard .matchState { top: calc(var(--phone-top-h) + var(--phone-opp-markers-h) + 124px); left: 10px; right: 158px; display: block; max-width: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .arenaBoard .matchState { top: calc(var(--phone-top-h) + var(--phone-opp-markers-h) + 100px); left: 10px; right: 158px; display: block; max-width: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .arenaBoard .matchState > * + * { margin-left: 8px; }
-  .arenaBoard .priorityStatus { top: calc(var(--phone-top-h) + var(--phone-opp-markers-h) + 124px); right: 10px; bottom: auto; width: 144px; font-size: 12px; line-height: 1.5; }
+  /* The phase rail above the hand shows whose turn it is; this narrow line shows the turn and step and keeps the owner for screen readers. */
+  .arenaBoard:not([data-challenge='true']) .matchState > strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* The opponent's commander or emblem tiles hang below their plate, on this line's left end: the line starts after them. */
+  .arenaBoard:not([data-challenge='true']):has(.oppBox > .emblemTiles) .matchState { left: 78px; }
+  .arenaBoard:not([data-challenge='true']):has(.oppBox > .emblemTiles > :nth-child(2)) .matchState { left: 140px; }
+  .arenaBoard .priorityStatus { top: calc(var(--phone-top-h) + var(--phone-opp-markers-h) + 100px); right: 10px; bottom: auto; width: 144px; font-size: 12px; line-height: 1.5; }
   .arenaBoard .oppHandShelf { top: calc(var(--phone-top-h) + var(--phone-status-h) + var(--phone-opp-markers-h) + 4px); left: 8px; right: 8px; }
   .arenaBoard .centerBoard { width: calc(100% - 16px); margin: var(--phone-chrome-h) 8px var(--phone-hand-reserve); gap: 6px; }
   .arenaBoard .handShelf { bottom: var(--phone-dock-h); left: 8px; right: 8px; }
@@ -468,4 +473,9 @@ button.zone:hover small { color: var(--ink); text-decoration: underline; text-un
   .arenaBoard[data-challenge='true'] .outcomeActions a { min-width: 0; }
 }
 /* On the narrowest phones the card nearly fills the width, so the dot row keeps 44px targets. */
-@media (max-width: 370px) { .arenaBoard[data-challenge='true'] .outcomeBanner { width: calc(100% - 8px); } }
+@media (max-width: 370px) {
+  .arenaBoard[data-challenge='true'] .outcomeBanner { width: calc(100% - 8px); }
+  /* The narrowest phones give the status line the room the right column can spare. */
+  .arenaBoard:not([data-challenge='true']) .matchState { right: 132px; }
+  .arenaBoard:not([data-challenge='true']) .priorityStatus { width: 118px; }
+}

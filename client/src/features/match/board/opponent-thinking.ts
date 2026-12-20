@@ -28,6 +28,9 @@ export const THINKING_STILL_AFTER_MS = 6000
 
 export const THINKING_LABEL = 'Opponent is thinking'
 export const STILL_THINKING_LABEL = 'Opponent is still thinking'
+/** At a friend table the other player is the viewer's friend. */
+export const FRIEND_THINKING_LABEL = 'Your friend is thinking'
+export const FRIEND_STILL_THINKING_LABEL = 'Your friend is still thinking'
 
 export type ThinkingInput = {
   /** A live match the viewer plays in: connected, started, not failed and not over. */
@@ -107,15 +110,18 @@ export function thinkingDueAt(state: ThinkingState): number | null {
   }
 }
 
-export function thinkingLabelOf(state: ThinkingState): string | null {
+export function thinkingLabelOf(state: ThinkingState, friend = false): string | null {
   if (state.phase !== 'shown') {
     return null
+  }
+  if (friend) {
+    return state.still ? FRIEND_STILL_THINKING_LABEL : FRIEND_THINKING_LABEL
   }
   return state.still ? STILL_THINKING_LABEL : THINKING_LABEL
 }
 
 /** The indicator's wording for the current board, or null while it is hidden. */
-export function useOpponentThinking(input: ThinkingInput): string | null {
+export function useOpponentThinking(input: ThinkingInput, friend = false): string | null {
   const [state, setState] = useState<ThinkingState>(THINKING_IDLE)
   const latest = useRef(input)
   latest.current = input
@@ -144,5 +150,5 @@ export function useOpponentThinking(input: ThinkingInput): string | null {
     return () => clearTimeout(timer)
   }, [state])
 
-  return thinkingLabelOf(state)
+  return thinkingLabelOf(state, friend)
 }

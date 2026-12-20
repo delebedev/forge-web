@@ -24,7 +24,16 @@ export function turnAnnouncement(
  * when the turn number goes up while the board is watched, never on first paint or a resync to the
  * same turn, and it never takes the pointer.
  */
-export function TurnBanner({ turnNumber, yours }: { turnNumber: number; yours: boolean }) {
+export function TurnBanner({
+  turnNumber,
+  yours,
+  theirs = 'Opponent’s turn',
+}: {
+  turnNumber: number
+  yours: boolean
+  /** How the other player's turn reads: a friend table names the friend. */
+  theirs?: string
+}) {
   const previous = useRef<number | null>(null)
   const [shown, setShown] = useState<TurnAnnouncement | null>(null)
 
@@ -55,7 +64,7 @@ export function TurnBanner({ turnNumber, yours }: { turnNumber: number; yours: b
       role="status"
       style={{ animationDuration: `${TURN_BANNER_MS}ms` }}
     >
-      <strong>{shown.yours ? 'Your turn' : 'Opponent’s turn'}</strong>
+      <strong>{shown.yours ? 'Your turn' : theirs}</strong>
       <span>Turn {shown.turn}</span>
     </div>
   )

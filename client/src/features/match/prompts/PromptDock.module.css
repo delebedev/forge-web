@@ -177,6 +177,7 @@ strong > .choiceIdentity, span > .choiceIdentity { margin: 0 0 0 8px; font-weigh
 .promptPanel[data-aside] .asideToggle { position: static; border-color: var(--accent); color: var(--ink); }
 
 /* Opening hand. */
+/* The friend opening wait (FriendOpeningWait.module.css) copies this panel's bottom, width and box: keep them in step. */
 .promptPanel[data-prompt='mulligan'] {
   position: absolute; left: 50%; bottom: calc(var(--hand-ideal-w) * 1.4 + 64px); width: min(400px, calc(100% - 24px)); box-sizing: border-box; gap: 16px; padding: 26px 28px 28px;
   border: 1px solid #efeee81f; border-top: 2px solid var(--accent); border-radius: 6px; background: linear-gradient(180deg, #33302d 0, #292725 132px);
