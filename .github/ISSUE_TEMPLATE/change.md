@@ -6,25 +6,21 @@ labels: enhancement
 
 ## Current behaviour
 
-<!-- What happens today and why it matters. Separate what already works from
-what is missing. Name the owning code. -->
+<!-- What already works? Where does it fall short, and for whom? -->
 
 ## Proposal
 
-<!-- The change and the seam that owns it. Rejected alternatives in one line each. -->
+<!-- Name the change, the code that owns it and any alternatives you ruled out. -->
 
 ## Grounding
 
-<!-- How we know the target behaviour: Comprehensive Rules number, Forge script
-or behaviour, protocol doc, puzzle. Mark anything inferred or still open.
-Delete when this is not a rules or protocol question. -->
+<!-- For rules or protocol changes, cite the rule, Forge script, protocol doc or
+puzzle. Mark inferences. Otherwise omit this section. -->
 
 ## Done when
 
-<!-- Observable checks, each provable by a test, puzzle or head run. Pull
-requests write one Claim per item they finish. -->
+<!-- One observable outcome per item. Each becomes a PR claim with a test or scenario. -->
 
 ## Out of scope
 
-<!-- Related behaviour this does not cover. "Expected to close #N" for issues
-this change should fix. -->
+<!-- What stays unchanged? Link any follow-up issues. Omit if empty. -->

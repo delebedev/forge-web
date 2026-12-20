@@ -22,13 +22,13 @@ the wrong move.
 Describe the outcome for players or contributors. Use `Closes #123` for a
 completed issue and `Refs #123` for work that covers part of it.
 
+- Under **Tested**, list the Web commit and [local CI lanes](docs/ci.md#local-ci-lanes)
+  you ran. If you changed the Leyline pin, include the revision you tested.
 - Write one **Claim** per outcome or completed **Done when** item. Name the
-  test, browser scenario or attachment that demonstrates it and the commit
-  you checked. If you changed the Leyline pin, include the revision you tested.
+  test, browser scenario or attachment that demonstrates it.
 - For a bug fix, show the same check failing before and passing after, or
   explain why the comparison was unavailable.
-- List the [local CI lanes](docs/ci.md#local-ci-lanes) you ran. Under
-  **Not verified**, note gaps and explain any skipped lanes.
+- Under **Not verified**, note gaps and explain any skipped lanes.
 
 Include a captioned screenshot or short video when it helps a reviewer see
 the result. For comparisons, use the same scenario and viewport. Use local
