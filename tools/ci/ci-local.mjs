@@ -232,7 +232,9 @@ function printPlan(selected, context) {
     if (lane.ciOnly) {
       console.log(`  no local equivalent: ${lane.ciOnly}`)
     }
-    if (lane.ciExtra) console.log(`  CI only: ${lane.ciExtra}`)
+    if (lane.ciExtra) {
+      console.log(`  CI only: ${lane.ciExtra}`)
+    }
     if (lane.assets && !assets) {
       console.log(
         `  missing ${BROWSER_ASSETS}: run the browser-runtime lane or bun run browser:assets first`,
@@ -304,7 +306,9 @@ function runLanes(names, selected, everything) {
     } else {
       console.log(`\n== ${name}`)
     }
-    if (lane.ciExtra) console.log(`CI only: ${lane.ciExtra}`)
+    if (lane.ciExtra) {
+      console.log(`CI only: ${lane.ciExtra}`)
+    }
     if (lane.assets && !existsSync(BROWSER_ASSETS)) {
       console.error(
         `ci:local: ${name} needs ${BROWSER_ASSETS}; run the browser-runtime lane or bun run browser:assets first`,
