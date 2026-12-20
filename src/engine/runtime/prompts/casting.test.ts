@@ -852,6 +852,26 @@ test('optional costs of a spell outside the hand and the stack name it; other re
   expect(promptHeading(exiled)).toBe('Choose how to cast Burst Lightning')
   expect(exiled.source).toEqual({ instanceId: 300, name: 'Burst Lightning' })
 
+  // An either/or additional cost is a spell's too.
+  owner.applyFamilyRequest({
+    type: 46,
+    msgId: 33,
+    castingTimeOptionsReq: {
+      castingTimeOptionReq: [
+        {
+          ctoId: 1,
+          castingTimeOptionType: CastingTimeOptionType.ChooseOrCost,
+          affectedId: 300,
+          selectNReq: { ids: [1, 2] },
+        },
+      ],
+    },
+  })
+  expect(viewFor(owner, 'castingOptions').source).toEqual({
+    instanceId: 300,
+    name: 'Burst Lightning',
+  })
+
   // On the stack or in hand, the table already shows the spell.
   for (const id of [301, 302]) {
     owner.applyFamilyRequest(kicker(id))
