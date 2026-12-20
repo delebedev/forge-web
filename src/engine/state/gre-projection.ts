@@ -23,6 +23,7 @@ import {
   visibleHandCards,
 } from './gre-zone-queries'
 import { GameObjectType, ZoneType, type Action } from '../generated/gre'
+import { withAttackTargets } from './combat-view'
 import { permanentState } from './permanent-state'
 import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
 import { emptyPlayer } from './gre-view'
@@ -129,6 +130,21 @@ export function buildBoardProjection(
     ? targetSpecAbilityIds(visibleRows)
     : new Map<number, Set<number>>()
   const decorate = permanentState(visibleRows, cardMeta, tables.objects)
+  const [battlefield = [], opponentBattlefield = []] = withAttackTargets([
+    cardsInZone(tables, ZoneType.Battlefield, viewerSeatId, actions, cardMeta, viewerSeatId).map(
+      decorate,
+    ),
+    opponentSeatId > 0
+      ? cardsInZone(
+          tables,
+          ZoneType.Battlefield,
+          opponentSeatId,
+          actions,
+          cardMeta,
+          viewerSeatId,
+        ).map(decorate)
+      : [],
+  ])
 
   return {
     hand: cardsInZone(tables, ZoneType.Hand, viewerSeatId, actions, cardMeta),
@@ -151,14 +167,7 @@ export function buildBoardProjection(
     dungeonCard: dungeonCardView(dungeon, viewerSeatId),
     opponentDungeon,
     opponentDungeonCard: dungeonCardView(opponentDungeon, opponentSeatId),
-    battlefield: cardsInZone(
-      tables,
-      ZoneType.Battlefield,
-      viewerSeatId,
-      actions,
-      cardMeta,
-      viewerSeatId,
-    ).map(decorate),
+    battlefield,
     graveyard: cardsInZone(
       tables,
       ZoneType.Graveyard,
@@ -195,17 +204,7 @@ export function buildBoardProjection(
       opponentSeatId > 0
         ? visibleHandCards(current.tables, opponentSeatId, viewerSeatId, cardMeta)
         : [],
-    opponentBattlefield:
-      opponentSeatId > 0
-        ? cardsInZone(
-            tables,
-            ZoneType.Battlefield,
-            opponentSeatId,
-            actions,
-            cardMeta,
-            viewerSeatId,
-          ).map(decorate)
-        : [],
+    opponentBattlefield,
     opponentGraveyard:
       opponentSeatId > 0
         ? cardsInZone(tables, ZoneType.Graveyard, opponentSeatId, actions, cardMeta, viewerSeatId)

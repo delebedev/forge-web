@@ -105,6 +105,7 @@ export function Card({
     actionChrome && manaHint && styles.manaHint,
     card.tapped && styles.tap,
     card.attacking && styles.attacking,
+    card.attackedBy != null && styles.attacked,
     payPreview > 0 && styles.payPreview,
     motion === 'zone' && styles.motionZone,
     motion === 'cast' && styles.motionCast,
@@ -162,6 +163,16 @@ export function Card({
         </div>
       </div>
       {card.tapped && <i className={cx('ms ms-tap', styles.tapGlyph)} aria-hidden="true" />}
+      {card.attackTargetName && (
+        <span className={styles.attackTarget} aria-hidden="true">
+          → {card.attackTargetName}
+        </span>
+      )}
+      {card.attackedBy != null && (
+        <span className={styles.attackedMark} aria-hidden="true">
+          Attacked{card.attackedBy > 1 ? ` ×${card.attackedBy}` : ''}
+        </span>
+      )}
       {pileCount > 1 && (
         <span className={styles.pileCount} aria-hidden="true">
           ×{pileCount}
@@ -338,6 +349,10 @@ export function Card({
     'aria-description':
       [
         actionChrome && manaHint && isTile ? 'Tap for mana' : null,
+        isTile && card.attackTargetName ? `Attacks ${card.attackTargetName}` : null,
+        isTile && card.attackedBy != null
+          ? `Attacked by ${card.attackedBy} creature${card.attackedBy === 1 ? '' : 's'}`
+          : null,
         isTile && loyaltyUses != null
           ? `${loyaltyUses} loyalty ${loyaltyUses === 1 ? 'activation' : 'activations'} left this turn`
           : null,

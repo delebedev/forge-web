@@ -17,7 +17,10 @@ export function CombatSummary({ groups }: { groups: CombatGroup[] }) {
       <ul>
         {groups.map(({ attacker, blockers }) => (
           <li key={attacker.instanceId}>
-            <strong>{combatName(attacker)}</strong>
+            <strong>
+              {combatName(attacker)}
+              {attacker.attackTargetName && ` → ${attacker.attackTargetName}`}
+            </strong>
             <span>
               {blockers.length > 0
                 ? `Blocked by ${blockers.map(combatName).join(', ')}`

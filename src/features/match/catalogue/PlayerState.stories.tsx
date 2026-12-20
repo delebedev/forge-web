@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import { AnnotationType, type AnnotationInfo } from '@engine/generated/gre'
+import { withAttackTargets } from '@engine/state/combat-view'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import { seatMarkers } from '@engine/state/seat-state'
 import { createFixture } from './fixture-builder'
@@ -8,6 +9,9 @@ import { boardView } from '@features/match/board/board-view'
 import { BoardStory } from './BoardStory'
 
 const ART = {
+  liliana: 'https://cards.scryfall.io/normal/front/e/f/efbb7256-9337-4183-8bda-a419f3f2c501.jpg',
+  ragingGoblin:
+    'https://cards.scryfall.io/normal/front/3/4/3480927c-10da-4817-9954-10aea2bc7100.jpg',
   tymna: 'https://cards.scryfall.io/normal/front/b/c/bc7cbe9b-324e-42b8-94e2-36e91cb32163.jpg',
   kraum: 'https://cards.scryfall.io/normal/front/5/5/557fcd17-6cb3-414a-b2b1-ea9ae32e5aec.jpg',
   atraxa: 'https://cards.scryfall.io/normal/front/d/0/d0d33d52-3d28-4635-b985-51e126289259.jpg',
@@ -93,9 +97,51 @@ function plateBoard(restored = false) {
   }
 }
 
+/** The opponent attacks your Liliana with two goblins and you with a third. */
+function splitAttackBoard() {
+  const fixture = createFixture()
+  const liliana = {
+    ...fixture.card('Liliana of the Veil', {
+      id: 300,
+      type: 'Legendary Planeswalker — Liliana',
+      art: ART.liliana,
+    }),
+    counters: [{ type: 7, name: 'Loyalty', count: 3 }],
+  }
+  const goblin = (id: number, attackTargetId: number) => ({
+    ...fixture.card('Raging Goblin', {
+      id,
+      pt: '1/1',
+      type: 'Creature — Goblin Berserker',
+      art: ART.ragingGoblin,
+      owner: 'opponent',
+      attacking: true,
+    }),
+    attackTargetId,
+  })
+  const [battlefield = [], opponentBattlefield = []] = withAttackTargets([
+    [liliana, fixture.land('Swamp'), fixture.land('Swamp')],
+    [
+      goblin(401, 300),
+      goblin(402, 300),
+      goblin(403, 1),
+      fixture.land('Mountain', { owner: 'opponent' }),
+    ],
+  ])
+  return fixture.board({
+    battlefield,
+    opponentBattlefield,
+    phase: 'Combat',
+    step: 'DeclareBlock',
+    activeSeat: 'opponent',
+    priority: 'self',
+  })
+}
+
 const BOARDS = {
   plate: () => plateBoard(),
   plateRestored: () => plateBoard(true),
+  splitAttack: splitAttackBoard,
 }
 type PlayerStateArgs = { scene: keyof typeof BOARDS; onLegalAction: ReturnType<typeof fn> }
 
@@ -193,5 +239,17 @@ export const PlateRestored: Story = {
       canvas.getByRole('button', { name: 'Commander damage from Tymna the Weaver unknown' }),
     ).toBeVisible()
     await expect(canvas.queryByRole('button', { name: /Commander damage .* 0 of 21/ })).toBeNull()
+  },
+}
+
+export const SplitAttack: Story = {
+  args: { scene: 'splitAttack' },
+  play: async ({ canvasElement }) => {
+    await expect(
+      canvasElement.querySelectorAll('[aria-description="Attacks Liliana of the Veil"]'),
+    ).toHaveLength(2)
+    await expect(
+      canvasElement.querySelector('[data-card="Liliana of the Veil"]'),
+    ).toHaveAccessibleDescription(/Attacked by 2 creatures/)
   },
 }

@@ -76,6 +76,9 @@ export function cardView(
     ...(object.damage ? { damage: object.damage } : {}),
     tapped: object.isTapped === true,
     attacking: object.attackState === AttackState.Attacking,
+    ...(object.attackState === AttackState.Attacking && object.attackInfo?.targetId
+      ? { attackTargetId: object.attackInfo.targetId }
+      : {}),
     blocked:
       object.blockState === BlockState.Blocked
         ? true

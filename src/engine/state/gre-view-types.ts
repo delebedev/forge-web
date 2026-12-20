@@ -76,6 +76,12 @@ export type CardView = {
   damage?: number
   tapped: boolean
   attacking: boolean
+  /** What this attacker attacks: a player's seat or a planeswalker or battle instance. */
+  attackTargetId?: number
+  /** The permanent this attacker attacks; absent when it attacks a player. */
+  attackTargetName?: string
+  /** How many creatures attack this permanent. */
+  attackedBy?: number
   /** Confirmed combat state, absent until blockers have been declared. */
   blocked?: boolean
   blocking?: number[]
