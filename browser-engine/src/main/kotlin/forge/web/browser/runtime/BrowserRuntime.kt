@@ -188,7 +188,10 @@ object BrowserRuntime {
             if (!replayAiCuts) {
                 AITimeoutTracker.journalCuts(recordCut)
             } else {
-                AITimeoutTracker.replayCuts(recordCut, aiCuts.split(',').filter { it.isNotBlank() }.map { it.trim().toLong() }.toLongArray())
+                AITimeoutTracker.replayCuts(
+                    recordCut,
+                    aiCuts.split(',').filter { it.isNotBlank() }.map { it.trim().toLong() }.toLongArray(),
+                )
             }
             val variant = gameType.trim().lowercase()
             require(
@@ -289,12 +292,12 @@ object BrowserRuntime {
     /** Advice draws from a stream of its own, seeded alike each time. */
     private const val ADVICE_SEED = 0L
 
-    @JvmStatic
     /**
      * Delivers a client message. Answers where the match's random stream stood when it arrived (-1 before the match
      * seeds it): a message that answers a request finds the match waiting for it, so that position is the same in a
      * replay that reached the same game.
      */
+    @JvmStatic
     fun receive(
         payload: ByteArray,
         seat: Int = 1,

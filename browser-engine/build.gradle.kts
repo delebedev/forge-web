@@ -377,7 +377,7 @@ val wasmParityReplay by tasks.registering(Exec::class) {
 
 // A replayed match must reach the same game whatever the device's speed: scripts/engine/wasm-ai-replay.ts.
 val wasmAiReplay by tasks.registering(Exec::class) {
-    description = "Plays one AI-vs-AI game on the AI's real clock and on a scaled one, each replayed on the other: frames and random stream must match."
+    description = "Plays one AI-vs-AI game on the AI's real and a scaled clock; each replays on the other with the same frames."
     dependsOn(wasmModule, "catalogIndex")
     mustRunAfter(wasmParityReplay)
     workingDir(repository)
