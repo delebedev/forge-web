@@ -30,10 +30,12 @@ test.beforeEach(async ({ page }) => {
 const CASES: Case[] = [
   { name: 'puzzle growth-curve-v1', start: { puzzle: 'growth-curve-v1' }, turn: 1 },
   { name: 'constructed turn 2', start: { format: 'Constructed', seed: 42 }, turn: 2 },
+  // The player's advice runs by turn 5 here; it must leave the match's random stream alone.
+  { name: 'constructed turn 5', start: { format: 'Constructed', seed: 42 }, turn: 5 },
 ]
 
 /** The wider proof set, run with RESUME_PROOF=1: longer games for the resume time. */
-const PROOF_CASES: Case[] = [5, 10, 20].map((turn) => ({
+const PROOF_CASES: Case[] = [10, 20].map((turn) => ({
   name: `constructed turn ${turn}`,
   start: { format: 'Constructed', seed: 42 },
   turn,

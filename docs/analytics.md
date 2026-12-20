@@ -213,8 +213,11 @@ one), `decision-request-missing` (the journal lacks the request the
 last saved answer replied to), `replayed-match-closed`, `replayed-match-failed`
 (the replayed match reported an error without an engine failure),
 `journal-truncated`, `engine-changed` (the tab now runs another engine release),
-`match-start-failed` (the fresh match did not start) or `replay-threw` (another
-error while replaying). The
+`match-start-failed` (the fresh match did not start), `random-differs` (the
+engine's random stream stood elsewhere when the replayed answer arrived, also
+with the board the same), `ai-search-unrepeatable` (the replay reached an AI
+search whose time limit the saved AI cuts do not record) or `replay-threw`
+(another error while replaying). The
 `game-recovery` `failed` event carries the same value as `reason`, and error
 reports tag it as `failure_recovery_reason`.
 A browser match is saved in IndexedDB as it is played (each input as it is sent,

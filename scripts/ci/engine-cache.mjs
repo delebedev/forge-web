@@ -16,10 +16,11 @@ export const ENGINE_PATHS = [
   'server/assets/card-images.sqlite',
   'scripts/dev/bootstrap.mjs',
 ]
-// What the parity gate reads beyond the engine build: the replay script and what it imports, the puzzles the
+// What the parity gate reads beyond the engine build: the replay scripts and what they import, the puzzles the
 // recorder starts (Leyline's decks and puzzles come with its pin) and the lockfile that pins protobufjs.
 export const PARITY_PATHS = [
   'scripts/engine/wasm-parity.ts',
+  'scripts/engine/wasm-ai-replay.ts',
   'scripts/engine/wasm-engine-node.ts',
   'src/engine/generated/messages.json',
   'e2e/fixtures',

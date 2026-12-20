@@ -49,6 +49,8 @@ export type TranscriptContext = {
    * replay cuts there instead of reading the clock. Absent when they are not all known.
    */
   aiCuts?: number[]
+  /** The journal `seq` each of `aiCuts` arrived after, so a replay that stops early keeps its own. */
+  aiCutsAt?: number[]
 }
 
 export type TranscriptEvent = {

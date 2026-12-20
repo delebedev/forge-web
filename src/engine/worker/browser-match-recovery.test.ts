@@ -482,6 +482,7 @@ it('handshakes again where the saved match resynced, so later ids line up', asyn
   const engine = {
     releaseId: 'same-engine',
     failureCause: () => null,
+    liveAiClock: async () => '',
     sendAndWait: async (_source: unknown, bytes: Uint8Array) => {
       sent.push(bytes)
       if (sent.length === 5 || sent.length === 7) {
@@ -501,6 +502,33 @@ it('handshakes again where the saved match resynced, so later ids line up', asyn
   // The saved resync's board is history: the replay resynced where the saved match did.
   expect(recovered.history.map((message) => message.gameStateId)).toEqual([undefined, 5])
   expect(recovered.batches.flatMap((batch) => batch.messages).at(-1)?.gameStateId).toBe(6)
+})
+
+it('carries only the AI cuts made before the answer Recover undoes', async () => {
+  const journal = new BrowserReplayCollector({ ...config, matchId: 'old-match' })
+  journal.continueAiCuts([2])
+  for (const bytes of await buildBootstrapMessages('old-match', 1)) {
+    journal.outgoing(bytes)
+  }
+  journal.aiCut(5)
+  journal.incoming((await frame([request(3, 7)])).messages)
+  journal.outgoing(
+    await buildGreWrapper({
+      type: 15,
+      gameStateId: 3,
+      respId: 7,
+      performActionResp: { actions: [{ actionType: 5 }] },
+    }),
+  )
+  // The AI's turn after the answer is undone with it.
+  journal.aiCut(11)
+  expect(journal.snapshot('failure').context?.aiCuts).toEqual([2, 5, 11])
+  expect((await journalPlan(journal.snapshot('failure'))).aiCuts).toEqual([2, 5])
+  // A journal without their positions does not say which cuts the replay reaches.
+  const { aiCutsAt: _at, ...context } = journal.snapshot('failure').context!
+  expect(
+    (await journalPlan({ ...journal.snapshot('failure'), context })).aiCuts,
+  ).toBeNull()
 })
 
 it('aborts before advancing saved input', async () => {

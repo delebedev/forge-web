@@ -226,8 +226,15 @@ is empty. `receive` and `receiveSilently` take the client message as an
 `Int8Array` (any other typed array is copied one element at a time). `receive` also takes the seat number.
 `detachSeat(2)` detaches a guest so that a fresh bootstrap can reconnect to the same match. `aiTimeoutSeconds`
 is a whole number, with 0 meaning Forge's default. No export
-answers a JS boolean: `receive` and `receiveSilently` answer `"ok"` and `close`
-answers `"closed"`, as `BrowserRuntime` does, and each answers `""` on failure. `start` also accepts
+answers a JS boolean: `receive` answers where the match's random stream stood when
+the message arrived (`"-1"` before the match seeds it), `receiveSilently` answers `"ok"` and `close`
+answers `"closed"`, as `BrowserRuntime` does, and each answers `""` on failure.
+A replay compares the position `receive` answers for the answer it rebuilds with the recorded one.
+`start`'s last two arguments, `replayAiCuts` and `aiCuts` (comma-separated check numbers), replay a
+recorded match's AI cuts: until `liveAiClock()`, the AI is cut exactly there and the clock is not read.
+`liveAiClock()` hands the AI back to the clock and answers `"unrepeatable"` when the replay reached an AI
+wait the cuts do not record, `"ok"` otherwise. `randomPosition()` answers the stream's position now.
+`start` also accepts
 a `humanVsHuman` flag for two-human Constructed and Commander matches and
 the game type `ai-vs-ai`, in which both seats are AI players and the connected
 client only watches. The product does not offer it; the Node harness
@@ -248,7 +255,8 @@ suspends inside them, or iterates those maps across a suspension, breaks this.
 `failureDiagnostic()` is synchronous and returns the snapshot JSON the worker posts as `failure-diagnostic`. The worker calls it from the
 `failure-diagnostic` handler, outside the queue. The module also exports a
 synchronous `semanticsCanary()`, which only the parity gate calls (the worker
-does not); it loads every card. The gate also calls `monitorCanary()`, a
+does not); it loads every card. The gate's AI replay check also calls `scaleAiClock(factor)`, which makes
+the AI's clock run `factor` times as fast, as on a slower device. The gate also calls `monitorCanary()`, a
 promise of the monitor hand-off report, and `stallNextAiCheck(ms)`, which makes
 the AI's next deadline check sleep that long, once.
 
@@ -257,7 +265,8 @@ JVM does. `frames(matchId, seat, bytes)` receives each frame as a fresh `Int8Arr
 `events(event, data)` receives the rest, both strings: `resources-installed`,
 `card-database-ready`, `catalog-ready`, `materialized-cards`, `replay-step`, `closed`, `result`, `match-error` and `error`. Two are new:
 `ai-timeout` (JSON `{ "decision": kind, "seconds": limit }`), once per
-expired AI decision, see the AI limit below; and `busy` (empty), at most every
+expired AI decision, see the AI limit below; `ai-cut` (the number of the AI check the clock cut off,
+which a host saves and passes back to `start` to replay the match); and `busy` (empty), at most every
 5 s while a long step runs, also in the middle of a command (Busy marks above).
 
 Yielding. Every command runs on its own cooperative engine thread, and its
@@ -350,6 +359,10 @@ typed without accents), which must match line for line, and a monitor report
 (a thread blocked on a held `synchronized` monitor enters it once released, with
 an interrupt it received meanwhile still pending), which must match too. The gate also starts every puzzle in `e2e/fixtures`, `public/challenges` and `leyline/data/puzzles`, the ones the browser journeys and the bundled challenges start, and plays each up to its first prompt for seat 1; those frames must match too. The AI limit is
 600 s on both sides, far past any decision, and any `ai-timeout` fails the game.
+`wasmParity` also runs the AI replay check (`bun run engine:wasm-ai-replay`,
+`scripts/engine/wasm-ai-replay.ts`): one AI-vs-AI game played to turn 20 on the AI's real clock and on one
+running many times as fast, each replayed with the other's cuts, must send the same frames as its
+recording; replayed without the cuts, it must not.
 One `ai-limit` row instead plays an AI-vs-AI game at a 1 s limit on each side
 on its own; each side must report an `ai-timeout` and play 20 more frames. A
 `late-ai` row is a puzzle the JVM records as usual; the module replays it with

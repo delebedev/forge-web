@@ -54,7 +54,10 @@ it('saves each input as it is sent and checkpoints each answer', async () => {
   saver.framesSent(answer)
   // The engine took the answer with its random stream 17 draws in.
   saver.inputArrived(answer, 17)
+  // The AI's clock cut its decisions off at the engine's checks 4 and 9.
+  saver.aiCut(4)
   saver.framesSent(later)
+  saver.aiCut(9)
   // A resume handshakes again; the engine renumbers from there, so a replay must resync there too.
   bootstrap.forEach((bytes) => saver.framesSent(bytes))
   saver.framesSent(after)
@@ -78,6 +81,9 @@ it('saves each input as it is sent and checkpoints each answer', async () => {
   expect(plan.target?.request).toEqual(request)
   // A replay that reaches the board with the random stream elsewhere has reached another game.
   expect(plan.target?.random).toBe(17)
+  // A resume cuts the AI where the saved match did, whatever the device's speed.
+  expect(saved.aiCuts).toEqual([4, 9])
+  expect(plan.aiCuts).toEqual([4, 9])
 
   saver.sessionFinished()
   await saver.settled()

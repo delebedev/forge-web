@@ -2176,6 +2176,38 @@ describe('resuming a saved browser match', () => {
     expect(saved.saved).toBeNull()
   })
 
+  it('starts the resumed match with the saved AI cuts', async () => {
+    const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(() =>
+      Promise.resolve({ collector: undefined, batches: [], request: null, history: [] } as never),
+    )
+    const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+    spies.push(replay, connect)
+    const launches: unknown[][] = []
+    const engine = {
+      releaseId: 'engine-a',
+      createMatch: (...args: unknown[]) => {
+        launches.push(args)
+        return Promise.resolve({ matchId: config.matchId, source: {} })
+      },
+      dispose: () => {},
+      diagnostics: () => ({ failed: false, disposed: false }),
+      fetchCardMeta: () => Promise.resolve(new Map()),
+    } as unknown as BrowserEngine
+    const saved = new MemorySavedMatches()
+    saved.saved = savedMatch({ aiCuts: [4, 9] })
+    const session = new GreSessionStore(undefined, () => engine, {
+      store: greStore,
+      reportFailure,
+      markers: new LiveMatchMarkers(fakeOrigin().page().marker),
+      saved,
+    })
+    await settle(session)
+
+    expect(launches).toHaveLength(1)
+    expect(launches[0]!.at(-1)).toEqual([4, 9])
+    session.clear()
+  })
+
   it('a reload away from the match page leaves the saved match for the offer', async () => {
     path = '/play/game'
     const saved = new MemorySavedMatches()

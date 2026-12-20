@@ -124,6 +124,18 @@ export type ReplayPlan = {
   tail: ReplayInput[]
 }
 
+/**
+ * The AI cuts made before the input at `seq`: the replay stops there, and the cuts after it belong
+ * to the play it undoes. Null when they are unknown.
+ */
+function cutsBefore(journal: TranscriptBundle, seq: number): number[] | null {
+  const { aiCuts, aiCutsAt } = journal.context ?? {}
+  if (!aiCuts || aiCutsAt?.length !== aiCuts.length) {
+    return null
+  }
+  return aiCuts.filter((_cut, index) => aiCutsAt[index]! < seq)
+}
+
 /** Recover game rebuilds through the request the player last answered: that answer is undone. */
 export async function journalPlan(journal: TranscriptBundle): Promise<ReplayPlan> {
   if (journal.status?.truncated) {
@@ -154,7 +166,8 @@ export async function journalPlan(journal: TranscriptBundle): Promise<ReplayPlan
   }
   return {
     engineBuild: journal.context?.engineBuild,
-    aiCuts: journal.context?.aiCuts ?? null,
+    // Before the first answer, every cut led up to the request the replay stops at.
+    aiCuts: cutsBefore(journal, last ? lastSeq : Infinity),
     viewerSeatId: journal.viewerSeatId,
     prefix: replaySlice(inputs, 0, Math.max(lastIndex, 0)),
     target: request
