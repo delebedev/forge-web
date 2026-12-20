@@ -402,14 +402,19 @@ export const Crowded: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const counters = canvas.getByRole('group', { name: 'Your counters and designations' })
-    await expect(counters).toHaveTextContent('Poison 8 Energy 1200 Experience 2400')
+    await expect(
+      within(counters)
+        .getAllByRole('button')
+        .map((chip) => chip.getAttribute('aria-label')),
+    ).toEqual(['Poison 8', 'Energy 1200', 'Experience 2400'])
     const note = canvas.getByText('2 tapped lands', { exact: true })
     const life = canvasElement.querySelector('[data-player="self"] [data-life]')!
     await expect(note.getBoundingClientRect().bottom).toBeLessThan(life.getBoundingClientRect().top)
-    const totals = counters.querySelectorAll('button')
-    await expect(totals[totals.length - 1]!.getBoundingClientRect().top).toBeGreaterThan(
-      totals[0]!.getBoundingClientRect().top,
-    )
+    // Large totals stay whole: no chip clips its number or runs past the screen.
+    for (const chip of counters.querySelectorAll('button')) {
+      await expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth)
+      await expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth)
+    }
     const stack = canvas.getByRole('complementary', { name: 'Stack' })
     const entries = stack.querySelectorAll<HTMLElement>('[tabindex="0"]')
     await expect(entries.length).toBeGreaterThan(0)

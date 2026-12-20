@@ -135,6 +135,18 @@ export const Plate: Story = {
       theirs.getByRole('button', { name: "Commander damage from Atraxa, Praetors' Voice 9 of 21" }),
     ).toBeVisible()
     await expect(theirs.getByRole('button', { name: 'Poison 6' })).toBeVisible()
+    // Without their art, partners' totals stay apart by their names, or initials on a phone.
+    const group = canvasElement.querySelector('[aria-label="Your counters and designations"]')!
+    if (!group.querySelector('img')) {
+      for (const [name, initial] of [
+        ['Commander damage from Tymna the Weaver 12 of 21', 'T'],
+        ["Commander damage from Kraum, Ludevic's Opus 7 of 21", 'K'],
+      ] as const) {
+        await expect(plate.getByRole('button', { name }).innerText).toMatch(
+          new RegExp(`^${initial}`),
+        )
+      }
+    }
   },
 }
 

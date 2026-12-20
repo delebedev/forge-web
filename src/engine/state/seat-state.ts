@@ -1,17 +1,12 @@
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
 import { AnnotationType, type AnnotationInfo } from '../generated/gre'
-import { DESIGNATION_TYPE_COMMANDER, type CommanderDamage } from './commander-damage'
+import type { CommanderDamage } from './commander-damage'
+import { DESIGNATION_TYPE_COMMANDER, isSeatId, MAX_SEAT_ID } from './gre-constants'
 import { counterTotals } from './permanent-state'
 import type { CardMeta } from './gre-view-types'
 
-/** Seat ids are 1 and 2; larger ids are object instances, as in `commanderTaxes`. */
-const MAX_SEAT_ID = 2
 /** A commander that deals this much combat damage to a player makes them lose (CR 704.6c). */
 export const COMMANDER_DAMAGE_LIMIT = 21
-
-function isSeatId(id: number): boolean {
-  return id > 0 && id <= MAX_SEAT_ID
-}
 
 /**
  * One piece of a player's own state, shown on that player's plate: a seat designation, a

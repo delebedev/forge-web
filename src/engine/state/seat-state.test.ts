@@ -287,6 +287,27 @@ test("counts each commander's combat damage to a player, and only combat damage 
   expect(plates(again, meta).viewer?.[0]?.value).toBe(9)
 })
 
+test('two copies of the same commander, one per player, keep separate totals', () => {
+  const both = applyGsm(
+    EMPTY_GAME_STATE,
+    gsm(70, {
+      type: 1,
+      turnInfo: { turnNumber: 1, phase: 1, activePlayer: 1, priorityPlayer: 1 },
+      gameObjects: [
+        { instanceId: 500, grpId: KENRITH, ownerSeatId: 2, controllerSeatId: 1, zoneId: 28 },
+        { instanceId: 600, grpId: KENRITH, ownerSeatId: 1, controllerSeatId: 1, zoneId: 28 },
+      ],
+      persistentAnnotations: [...commander(70, 2, 500, KENRITH), ...commander(72, 1, 600, KENRITH)],
+    }),
+  )
+  // Seat 1 controls both: its own Kenrith and the one it took from seat 2.
+  const hit = applyGsm(both, gsm(71, { annotations: [damage(500, 2, 3), damage(600, 2, 4)] }))
+  expect(hit.commanderDamage).toEqual([
+    { commanderSeatId: 2, grpId: KENRITH, recipientSeatId: 2, damage: 3 },
+    { commanderSeatId: 1, grpId: KENRITH, recipientSeatId: 2, damage: 4 },
+  ])
+})
+
 test('a commander that changes zones and returns adds to the same total', () => {
   const first = applyGsm(commanderGame(), gsm(71, { annotations: [damage(500, 1, 5)] }))
   // It dies, goes to the command zone and is cast again as a new instance.

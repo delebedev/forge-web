@@ -48,15 +48,16 @@ export function SeatMarkers({
             aria-description={marker.description}
           >
             <span className={styles.markerIcon} aria-hidden="true">
-              {marker.imageUrl && !hideCardArt ? (
-                <img src={artCropUrl(marker.imageUrl)} alt="" />
-              ) : marker.icon ? (
+              {art(marker, hideCardArt) ? (
+                <img src={artCropUrl(marker.imageUrl!)} alt="" />
+              ) : marker.icon && marker.kind !== 'commanderDamage' ? (
                 <i className={marker.icon} />
               ) : (
+                // A commander without its art: partners stay apart by their initials.
                 marker.label[0]
               )}
             </span>
-            {(!marker.imageUrl || !hasNumber(marker)) && (
+            {(!art(marker, hideCardArt) || !hasNumber(marker)) && (
               <span className={styles.markerLabel} aria-hidden="true">
                 {marker.label}{' '}
               </span>
@@ -85,6 +86,11 @@ export function SeatMarkers({
       ))}
     </div>
   )
+}
+
+/** Whether the chip draws its card's art, which then stands in for the card's name. */
+function art(marker: SeatMarker, hideCardArt: boolean): boolean {
+  return marker.imageUrl != null && !hideCardArt
 }
 
 function hasNumber(marker: SeatMarker): boolean {

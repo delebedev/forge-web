@@ -197,11 +197,9 @@ test(`Ascend count gives way to a lasting city's blessing`, async ({ page }, inf
   await expect(blessing).toBeVisible()
   await expect(progress).toHaveCount(0)
   await blessing.click()
-  await expect(
-    page.getByRole('complementary', { name: "City's blessing inspection", exact: true }),
-  ).toContainText("city's blessing for the rest of the game")
+  await expect(page.getByRole('dialog')).toContainText("city's blessing for the rest of the game")
   await page.screenshot({ path: info.outputPath(`ascend-blessing.png`) })
-  await page.getByRole('button', { name: 'Board options', exact: true }).focus()
+  await page.keyboard.press('Escape')
 
   await runGreAcceptanceSteps(page, { steps: steps.slice(blessed) }, { fullControl: true })
   await expect(blessing).toBeVisible()
@@ -211,10 +209,5 @@ test(`Ascend count gives way to a lasting city's blessing`, async ({ page }, inf
       .getByRole('group', { name: "Opponent's counters and designations", exact: true })
       .getByRole('button', { name: /^Ascend / }),
   ).toHaveCount(0)
-  // Targeting leaves Ornithopter's inspection open; moving inspection through the tile closes it.
-  await page.mouse.move(0, 0)
-  await blessing.focus()
-  await page.getByRole('button', { name: 'Board options', exact: true }).focus()
-  await expect(page.getByRole('complementary', { name: /inspection$/ })).toHaveCount(0)
   await page.screenshot({ path: info.outputPath(`ascend-blessing-kept.png`) })
 })

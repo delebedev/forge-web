@@ -1,12 +1,10 @@
 import { annotationDetailInt, annotationHasType } from './gre-records'
 import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 import type { GreTables } from './gre-tables'
+import { DESIGNATION_TYPE_COMMANDER, isSeatId, MAX_SEAT_ID } from './gre-constants'
 
-/** Commander (CR 903.3), the `DesignationType` on a commander's seat and object rows. */
-export const DESIGNATION_TYPE_COMMANDER = 1
 /** `DamageDealt` `type` for combat damage. */
 const COMBAT_DAMAGE = 1
-const MAX_SEAT_ID = 2
 
 /**
  * Combat damage one commander has dealt one player over the game (CR 903.10a). A commander is
@@ -56,7 +54,7 @@ export function foldCommanderDamage(
     for (const id of row.affectedIds ?? []) {
       if (id > MAX_SEAT_ID) {
         commanders.set(id, grpId)
-      } else if (id > 0 && grpId > 0) {
+      } else if (isSeatId(id) && grpId > 0) {
         owners.set(grpId, id)
       }
     }
@@ -66,12 +64,14 @@ export function foldCommanderDamage(
     const source = hit.affectorId ?? 0
     const recipientSeatId = hit.affectedIds?.[0] ?? 0
     const grpId = commanders.get(source)
-    if (!grpId || recipientSeatId <= 0 || recipientSeatId > MAX_SEAT_ID) {
+    if (!grpId || !isSeatId(recipientSeatId)) {
       continue
     }
+    // The object's owner first: when both players' commander is the same card, the seat rows
+    // name one grpId twice, and only the object tells the two commanders apart.
     const commanderSeatId =
-      owners.get(grpId) ??
       tables.map((table) => table.objects.get(source)?.ownerSeatId).find((seat) => seat) ??
+      owners.get(grpId) ??
       0
     const damage = annotationDetailInt(hit, 'damage')
     const index = next.findIndex(

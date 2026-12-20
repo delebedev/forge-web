@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, screen, within } from 'storybook/test'
+import { expect, fn, screen, userEvent, within } from 'storybook/test'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { buildBoardProjection } from '@engine/state/gre-projection'
 import { GameStateType, type AnnotationInfo, type GameStateMessage } from '@engine/generated/gre'
@@ -127,12 +127,18 @@ export const Designation: Story = {
     await expect(
       canvas.queryByRole('button', { name: /^(Storied|Ascend) / }),
     ).not.toBeInTheDocument()
-    canvas.getByRole('button', { name: 'Your designation: Enduring story' }).focus()
-    const story = await screen.findByRole('complementary', { name: 'Enduring story inspection' })
-    await expect(story).toHaveTextContent('enduring story for the rest of the game')
-    canvas.getByRole('button', { name: "Opponent's designation: City's blessing" }).focus()
-    await screen.findByRole('complementary', { name: "City's blessing inspection" })
-    canvas.getByRole('button', { name: 'Board options' }).focus()
+    await userEvent.click(canvas.getByRole('button', { name: 'Your designation: Enduring story' }))
+    await expect(await screen.findByRole('dialog')).toHaveTextContent(
+      'enduring story for the rest of the game',
+    )
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(
+      canvas.getByRole('button', { name: "Opponent's designation: City's blessing" }),
+    )
+    await expect(await screen.findByRole('dialog')).toHaveTextContent(
+      "the city's blessing for the rest of the game",
+    )
+    await userEvent.keyboard('{Escape}')
   },
 }
 

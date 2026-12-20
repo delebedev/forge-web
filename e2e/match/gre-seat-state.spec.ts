@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { test, readyForVideo } from '../support/demo-test'
 import { authenticateShell, expect } from '../support/gre-test'
 import { runGreAcceptanceSteps } from '../support/gre-acceptance'
+import { startPuzzle } from '../support/gre-scenario'
 import { ENGINE_WORKER } from '../support/engine-worker'
 
 function puzzle(name: string, state: string) {
@@ -23,30 +24,12 @@ ailibrary=Swamp;Swamp;Swamp;Swamp
 `
 }
 
-async function startPuzzle(page: Page, text: string) {
+async function startSeatPuzzle(page: Page, text: string) {
   await page.addInitScript(() => {
     localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true')
   })
   await authenticateShell(page)
-  await page.goto('/play/game?traffic=smoke')
-  await page.evaluate(
-    async ({ text }) => {
-      const path = '/src/engine/runtime/gre-session.ts'
-      const { greSession } = await import(path)
-      greSession.startBrowser({
-        execution: 'browser',
-        gameType: 'puzzle',
-        returnPath: '/play/game',
-        challengeId: 'seat-state',
-        puzzleText: text,
-      })
-    },
-    { text },
-  )
-  await page.waitForURL(/\/match\/puzzle/)
-  await expect
-    .poll(() => page.evaluate(() => window.__greState?.()?.horizon), { timeout: 240_000 })
-    .toBeTruthy()
+  await startPuzzle(page, 'seat-state', text)
   readyForVideo.add(page)
 }
 
@@ -57,7 +40,7 @@ const theirs = (page: Page) =>
 
 test('commander damage, speed and the companion reach the plates', async ({ page }, info) => {
   test.setTimeout(480_000)
-  await startPuzzle(
+  await startSeatPuzzle(
     page,
     puzzle(
       'Seat state',
@@ -128,15 +111,24 @@ test('a recovered Commander game shows commander damage as unknown, never 0', as
   await pass.click()
   await page.getByRole('button', { name: 'Recover game', exact: true }).click({ timeout: 120_000 })
   await page.getByRole('button', { name: 'Continue game', exact: true }).click({ timeout: 245_000 })
-  // Without the saved stream each commander reads unknown; with it the totals are rebuilt (none
-  // dealt yet). Either way no total reads 0.
-  await expect(pass).toBeVisible({ timeout: 60_000 })
-  const totals = page.getByRole('button', { name: /^Commander damage from / })
-  const labels = await totals.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
-  await info.attach('commander-damage-labels', { body: JSON.stringify(labels) })
-  expect(labels.filter((label) => / 0 of 21$/.test(label ?? ''))).toEqual([])
-  if (labels.length > 0) {
-    await totals.first().click()
+  // The recovery restores the game but not the damage dealt before it, so each commander's total
+  // on each plate reads unknown, never 0.
+  for (const owner of ['Your', "Opponent's"]) {
+    const plate = page.getByRole('group', {
+      name: `${owner} counters and designations`,
+      exact: true,
+    })
+    await expect(
+      plate.getByRole('button', { name: /^Commander damage from .+ unknown$/ }),
+    ).toHaveCount(1)
   }
+  await expect(page.getByRole('button', { name: /^Commander damage from .+ of 21$/ })).toHaveCount(
+    0,
+  )
+  await page
+    .getByRole('button', { name: /^Commander damage from .+ unknown$/ })
+    .first()
+    .click()
+  await expect(page.getByRole('dialog')).toContainText('before the game was restored is not known')
   await page.screenshot({ path: info.outputPath('commander-recovered.png') })
 })
