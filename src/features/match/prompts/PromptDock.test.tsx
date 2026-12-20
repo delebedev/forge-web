@@ -621,10 +621,7 @@ test('a casting choice for a spell the table does not show names it and shows it
   })
 
   const exiled = renderToStaticMarkup(
-    <PromptDock
-      prompt={casting({ instanceId: 120, name: 'Burst Lightning' })}
-      cards={[burst]}
-    />,
+    <PromptDock prompt={casting({ instanceId: 120, name: 'Burst Lightning' })} cards={[burst]} />,
   )
   expect(exiled).toContain('Choose how to cast Burst Lightning</h2>')
   expect(exiled).toMatch(/data-instance-id="120"><span aria-hidden="true">[\s\S]*Instant/)
