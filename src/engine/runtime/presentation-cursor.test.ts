@@ -413,3 +413,30 @@ test('priority can overtake damage without losing it or replaying it across rese
   expect(store.snapshot().motionGeneration).not.toBe(generation)
   expect(store.snapshot().presentation?.damageSteps).toEqual([])
 })
+
+test('a hit survives a live burst that evicts its step before the board shows it', async () => {
+  const { store, source } = await boardWith(TAP_DWELL, true)
+  const hit = {
+    id: 10,
+    type: [AnnotationType.DamageDealt],
+    affectedIds: [100],
+    details: [{ key: 'damage', valueInt32: [2] }],
+  }
+  source.sink!.onBatch({ byteLength: 0, messages: [frame(1, false)] })
+  // The board holds the tap while the hit and a whole opponent turn arrive behind it.
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      frame(2, true, [TAP_ANNOTATION]),
+      frame(3, true, [hit]),
+      ...Array.from({ length: STEP_RING_CAPACITY + 4 }, (_, i) => frame(i + 4, true)),
+    ],
+  })
+  jest.advanceTimersByTime(TAP_DWELL_MS + 60)
+
+  const presentation = store.snapshot().presentation
+  expect(presentation?.seq).toBeGreaterThan(2)
+  expect(presentation?.damageSteps).toEqual([
+    { seq: 2, hints: [{ kind: 'damage', amount: 2, affectedIds: [100] }] },
+  ])
+})
