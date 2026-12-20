@@ -2,6 +2,7 @@ declare const styles: {
   readonly "asideToggle": string
   readonly "blockerGroup": string
   readonly "blockerList": string
+  readonly "castingSpell": string
   readonly "choiceArt": string
   readonly "choiceFace": string
   readonly "choiceFilter": string

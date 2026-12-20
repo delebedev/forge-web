@@ -14,6 +14,7 @@ import {
 import {
   CastingTimeOptionType,
   GameObjectType,
+  ZoneType,
   type ClientToGREMessage,
   type GREToClientMessage,
 } from '@engine/generated/gre'
@@ -817,4 +818,33 @@ test('a cast that chooses more than a mode keeps the casting heading', () => {
   owner.applyFamilyRequest(request)
   expect(promptHeading(viewFor(owner, 'castingOptions'))).toBe('Choose how to cast')
   expect(promptInstruction(viewFor(owner, 'castingOptions'))).toBe('Choose a casting option.')
+})
+
+test('a cast from outside the hand and the stack names the spell; one from the stack does not', () => {
+  const { owner, tables, cardMeta } = promptHarness()
+  tables.zones.set(4, { zoneId: 4, type: ZoneType.Exile, ownerSeatId: 0, objectInstanceIds: [300] })
+  tables.zones.set(5, { zoneId: 5, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [301] })
+  tables.objects.set(300, { instanceId: 300, type: GameObjectType.Card, grpId: 42, zoneId: 4 })
+  tables.objects.set(301, { instanceId: 301, type: GameObjectType.Card, grpId: 42, zoneId: 5 })
+  cardMeta.set(42, { grpId: 42, name: 'Burst Lightning' })
+  const kicker = (affectedId: number): GREToClientMessage => ({
+    type: 46,
+    msgId: 31,
+    castingTimeOptionsReq: {
+      castingTimeOptionReq: [
+        { ctoId: 1, castingTimeOptionType: CastingTimeOptionType.Kicker, affectedId },
+        { ctoId: 0, castingTimeOptionType: CastingTimeOptionType.Done, affectedId },
+      ],
+    },
+  })
+
+  owner.applyFamilyRequest(kicker(300))
+  const exiled = viewFor(owner, 'castingOptions')
+  expect(promptHeading(exiled)).toBe('Choose how to cast Burst Lightning')
+  expect(exiled.source).toEqual({ instanceId: 300, name: 'Burst Lightning' })
+
+  owner.applyFamilyRequest(kicker(301))
+  const stacked = viewFor(owner, 'castingOptions')
+  expect(promptHeading(stacked)).toBe('Choose how to cast')
+  expect(stacked.source).toBeUndefined()
 })

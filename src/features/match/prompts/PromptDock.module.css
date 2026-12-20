@@ -117,6 +117,9 @@ strong > .choiceIdentity, span > .choiceIdentity { margin: 0 0 0 8px; font-weigh
 .promptPanel[data-surface='tray'] label { display: grid; gap: 8px; width: min(420px, 100%); margin-inline: auto; color: var(--muted); font-size: 13px; text-align: left; }
 .promptPanel[data-surface='tray'] [role='alert'] { margin: 10px 0 0; color: var(--public-error); font-size: 13px; }
 
+/* The spell a casting choice is for, when the table does not show it. */
+.castingSpell { display: flex; justify-content: center; margin-bottom: 16px; }
+
 /* Card choices: the printed face is the control, its name the caption. */
 .faceRow { display: flex; flex-flow: row wrap; justify-content: center; align-items: flex-start; gap: 20px 16px; width: 100%; }
 .faceRow[data-count='5'], .faceRow[data-count='6'], .groupCards[data-count='5'], .groupCards[data-count='6'] { --face-w: clamp(108px, 16cqh, 158px); }
