@@ -54,7 +54,10 @@ new match and seed.
 Play with trusted friends. The host browser holds the full simulation, including
 both hands and lists. The guest receives its own projection, public metadata and
 the name of any offered deck. Checking a pasted guest list sends it to the host.
-The relay can read traffic and does not persist it. No ranked results are recorded.
+The relay can read traffic and does not persist it. Its log line for each table
+names each browser by a hash of its relay cookie, a signed-in player by account
+id, and where the table ended: the host's close reason, or else the last
+next-game control kind and kind 1 round the relay passed on. No ranked results are recorded.
 Host departure or a server restart ends the table. A disconnected guest may
 return for ten minutes. After that the host can claim an informal win.
 

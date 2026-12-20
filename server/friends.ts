@@ -1,5 +1,5 @@
 import type { Server, ServerWebSocket, WebSocketHandler } from 'bun'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import {
   readHostClose,
   type FriendHostClose,
@@ -22,6 +22,9 @@ const SESSION_TOKEN = /^[0-9a-f]{64}$/
 type Role = 'host' | 'guest'
 type EndReason = 'host-left' | 'guest-gone' | 'idle' | 'invite-expired' | 'replaced' | 'shutdown'
 type Socket = ServerWebSocket<FriendSocketData>
+type Stage = FriendHostClose['stage']
+/** The signed-in account behind a request, if any. */
+export type PlayerOf = (req: Request) => string | null
 
 interface Room {
   code: string
@@ -32,6 +35,10 @@ interface Room {
   bytes: number
   hostBrowserId: string
   guestBrowserId: string | null
+  hostAccount: string | null
+  guestAccount: string | null
+  stage: Stage
+  games: number
   host: Socket | null
   guest: Socket | null
   expiresAt: number
@@ -43,6 +50,7 @@ export interface FriendSocketData {
   room: Room
   role: Role
   browserId: string
+  account: string | null
   lastPong: number
   budgetStart: number
   messages: number
@@ -52,7 +60,9 @@ export interface FriendSocketData {
 const NO_STORE = { 'Cache-Control': 'no-store' }
 /**
  * Anonymous table lifecycle for usage counts. `table` is a random id that exists only for log
- * correlation; lines never carry invite codes, socket paths, cookies or client addresses.
+ * correlation; lines never carry invite codes, socket paths, cookies or client addresses. `host`
+ * and `guest` are a one-way hash of each browser's relay cookie, so a returning browser counts
+ * once; `hostAccount` and `guestAccount` are the signed-in account's id, as error reports carry it.
  */
 const log = new Logger('forge.web.server.friends.FriendRelay')
 
@@ -63,6 +73,38 @@ function control(socket: Socket, event: FriendRelayEvent) {
 function friendBrowserId(req: Request): string | null {
   const token = cookie(req, FRIEND_SESSION_COOKIE)
   return token !== undefined && SESSION_TOKEN.test(token) ? token : null
+}
+
+/** The cookie lets its browser take its table back, so the log carries only a hash of it. */
+function browserLogId(browserId: string): string {
+  return createHash('sha256').update(browserId).digest('hex').slice(0, 12)
+}
+
+/**
+ * Packets are a kind byte, then a JSON control (0) or a game frame with its 32-bit round (1).
+ * The relay reads where the table is from the control kind and the frame round, never more.
+ */
+const STAGE_CONTROL = /^\0\{"kind":"(loading|start|finished|vote|reset)"/
+const STAGE_OF_CONTROL: Record<string, Stage> = {
+  loading: 'loading',
+  start: 'playing',
+  finished: 'finished',
+  vote: 'finished',
+  reset: 'lobby',
+}
+
+function observe(room: Room, bytes: Buffer) {
+  if (bytes[0] === 1 && bytes.byteLength >= 5) {
+    room.games = Math.max(room.games, Math.min(bytes.readUInt32BE(1), 999))
+    if (room.stage !== 'finished') {
+      room.stage = 'playing'
+    }
+  } else if (bytes[0] === 0) {
+    const kind = STAGE_CONTROL.exec(bytes.toString('latin1', 0, 24))?.[1]
+    if (kind !== undefined) {
+      room.stage = STAGE_OF_CONTROL[kind]!
+    }
+  }
 }
 
 export class FriendRelay {
@@ -86,7 +128,7 @@ export class FriendRelay {
     return origin === null ? url.host === this.originHost : origin === this.origin
   }
 
-  routes(): Routes {
+  routes(playerOf: PlayerOf = () => null): Routes {
     return {
       '/api/friends/status': {
         GET: ({ req, url }) => {
@@ -147,6 +189,10 @@ export class FriendRelay {
             bytes: 0,
             hostBrowserId: browserId,
             guestBrowserId: null,
+            hostAccount: playerOf(req),
+            guestAccount: null,
+            stage: 'lobby',
+            games: 0,
             host: null,
             guest: null,
             expiresAt,
@@ -154,7 +200,12 @@ export class FriendRelay {
             guestLeftAt: null,
           }
           this.rooms.set(code, room)
-          log.info('Table created', { table: room.logId, ...this.counts() })
+          log.info('Table created', {
+            table: room.logId,
+            host: browserLogId(browserId),
+            hostAccount: room.hostAccount ?? undefined,
+            ...this.counts(),
+          })
           this.timer ??= setInterval(() => this.tick(), PING_MS).unref()
           const invite: FriendRoom = { code, expiresAt }
           return json(invite, 201, NO_STORE)
@@ -172,6 +223,7 @@ export class FriendRelay {
     url: URL,
     server: Server<FriendSocketData>,
     ip: string,
+    account: string | null = null,
   ): Response | undefined {
     if (req.method !== 'GET' || req.headers.get('Origin') !== this.origin) {
       return empty(404, NO_STORE)
@@ -195,7 +247,16 @@ export class FriendRelay {
         role !== null &&
         server.upgrade(req, {
           headers: NO_STORE,
-          data: { room, role, browserId, lastPong: now, budgetStart: now, messages: 0, bytes: 0 },
+          data: {
+            room,
+            role,
+            browserId,
+            account,
+            lastPong: now,
+            budgetStart: now,
+            messages: 0,
+            bytes: 0,
+          },
         })
       ) {
         return undefined
@@ -211,7 +272,7 @@ export class FriendRelay {
     idleTimeout: 90,
     sendPings: false,
     open: (socket) => {
-      const { room, role, browserId } = socket.data
+      const { room, role, browserId, account } = socket.data
       const now = Date.now()
       if (this.availableRole(room, browserId, now) !== role) {
         socket.close(4002, 'Room unavailable')
@@ -222,11 +283,13 @@ export class FriendRelay {
       if (role === 'guest' && room.host !== null) {
         const since = room.guestLeftAt ?? room.createdAt
         room.guestBrowserId = browserId
+        room.guestAccount = account
         room.guestLeftAt = null
         room.lastTraffic = now
         room.joins++
         log.info('Guest joined', {
           table: room.logId,
+          ...this.players(room),
           rejoin: room.joins > 1,
           afterS: seconds(now - since),
           ...this.counts(),
@@ -251,6 +314,7 @@ export class FriendRelay {
       }
       room.messages++
       room.bytes += bytes.byteLength
+      observe(room, bytes)
       this.expire(room, now)
       const peer = role === 'host' ? room.guest : room.host
       if (peer !== null && peer.readyState === WebSocket.OPEN) {
@@ -379,6 +443,15 @@ export class FriendRelay {
     return { open: this.rooms.size, withGuest }
   }
 
+  private players(room: Room) {
+    return {
+      host: browserLogId(room.hostBrowserId),
+      hostAccount: room.hostAccount ?? undefined,
+      guest: room.guestBrowserId === null ? undefined : browserLogId(room.guestBrowserId),
+      guestAccount: room.guestAccount ?? undefined,
+    }
+  }
+
   private end(
     room: Room,
     why: EndReason,
@@ -397,7 +470,10 @@ export class FriendRelay {
     log.info('Table ended', {
       table: room.logId,
       reason: why,
-      ...said,
+      ...this.players(room),
+      // The host's own close says where its table was; otherwise the relay's reading of its packets.
+      ...(said ?? { stage: room.stage, games: room.games }),
+      stageFrom: said ? 'host' : 'relay',
       durationS: seconds(Date.now() - room.createdAt),
       guestJoined: room.joins > 0,
       rejoins: Math.max(0, room.joins - 1),
