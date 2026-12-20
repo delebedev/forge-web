@@ -8,6 +8,7 @@ import { selectionPrompt } from './prompts/selection'
 import { castingPrompt } from './prompts/casting'
 import { replacementPrompt } from './prompts/replacement'
 import { optionalActionPrompt } from './prompts/optional-action'
+import { openingHandPrompt } from './prompts/opening-hand'
 import { numericPrompt } from './prompts/numeric'
 import { cardNamePrompt } from './prompts/card-name'
 import { searchPrompt } from './prompts/search'
@@ -143,6 +144,9 @@ export class GreDispatch {
         break
       case GREMessageType.OptionalActionMessage:
         model = optionalActionPrompt(message)
+        break
+      case GREMessageType.ActionsAvailableReq:
+        model = openingHandPrompt(message)
         break
       case GREMessageType.SearchReq:
       case GREMessageType.SearchFromGroupsReq:

@@ -14,6 +14,7 @@ const KIND_HEADINGS: Record<string, string> = {
   search: 'Search your library',
   replacement: 'Choose what happens first',
   optionalAction: 'Optional action',
+  openingHand: 'Opening hand actions',
   numericInput: 'Choose X',
   cardNameInput: 'Choose a card name',
   mulligan: 'Your opening hand',
@@ -156,6 +157,14 @@ export function promptOptionSummaries(prompt: PromptView): unknown[] {
       }))
     case 'optionalAction':
       return ['accept', 'decline']
+    case 'openingHand':
+      return prompt.openingHandActions.map((action) => ({
+        idx: action.index,
+        iid: action.instanceId,
+        name: action.name,
+        ability: action.abilityText,
+        selected: action.selected,
+      }))
     case 'numericInput':
       return [{ value: prompt.numericValue, min: prompt.numericMin, max: prompt.numericMax }]
     case 'mulligan':

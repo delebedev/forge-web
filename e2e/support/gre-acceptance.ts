@@ -1,6 +1,6 @@
 import type { GreStore } from '../../client/src/engine/runtime/gre-store'
 import { test, expect, errors, type Locator, type Page } from '@playwright/test'
-import { startPuzzleGame } from './gre-test'
+import { startPuzzleGame, waitForBrowserGameReady } from './gre-test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parse } from 'yaml'
@@ -42,6 +42,9 @@ export type RawScenario = {
   run?: string
   expect?: string
   web?: { skip?: string }
+  /** A constructed start from these decks instead of a puzzle, e.g. `30 Leyline Axe`. */
+  deck?: string[]
+  opponent_deck?: string[]
   steps: RawStep[]
   headless?: { full_control?: boolean }
 }
@@ -79,8 +82,39 @@ export function loadAcceptanceScenarios(suiteName: string): RawScenario[] {
 }
 
 export async function runGreAcceptanceScenario(page: Page, scenario: RawScenario): Promise<void> {
-  await startPuzzleGame(page, scenario.puzzle)
+  await startAcceptanceGame(page, scenario)
   await runGreAcceptanceSteps(page, scenario)
+}
+
+/** A seed whose opening hands are fixed, so a deck start deals the same hand each run. */
+export const ACCEPTANCE_DECK_SEED = 1
+
+/** Starts the scenario's puzzle, or a constructed game from its decks. */
+export async function startAcceptanceGame(
+  page: Page,
+  scenario: Pick<RawScenario, 'puzzle' | 'deck' | 'opponent_deck'>,
+): Promise<void> {
+  if (!scenario.deck) {
+    await startPuzzleGame(page, scenario.puzzle)
+    return
+  }
+  if (!/\/(?:play|match)\//.test(page.url())) {
+    await page.goto('/play/game')
+  }
+  await page.evaluate(
+    async (config) => {
+      const modulePath = '/src/engine/runtime/gre-session.ts'
+      const { greSession } = await import(modulePath)
+      greSession.startBrowser(config)
+    },
+    {
+      gameType: 'constructed',
+      seat1Deck: scenario.deck.join('\n'),
+      seat2Deck: (scenario.opponent_deck ?? ['60 Plains']).join('\n'),
+      seed: ACCEPTANCE_DECK_SEED,
+    },
+  )
+  await waitForBrowserGameReady(page)
 }
 
 /** Execute a scenario after another entry point has already launched its puzzle. */
@@ -307,6 +341,9 @@ export async function runGreAcceptanceSteps(
         break
       case 'optional_action':
         await optionalAction(page, value as { accept: boolean })
+        break
+      case 'opening_hand_actions':
+        await openingHandActions(page, value as { take: string[] })
         break
       case 'cancel_action':
         await cancelAction(page)
@@ -1068,6 +1105,30 @@ async function clickVisibleCard(card: Locator): Promise<void> {
   await card.click()
 }
 
+/** Takes every action of the named cards and deselects the rest, then submits. */
+async function openingHandActions(page: Page, spec: { take: string[] }): Promise<void> {
+  const prompt = page.locator('[data-prompt="openingHand"]')
+  await expect(prompt).toBeVisible({ timeout: 20_000 })
+  const actions = prompt.locator('button[data-opening-hand-action]')
+  const names = await actions.locator('strong').allTextContents()
+  const unknown = spec.take.filter((name) => !names.includes(name))
+  if (unknown.length) {
+    throw new Error(
+      `Opening-hand actions request offers no ${unknown.join(', ')}: ${names.join(', ')}`,
+    )
+  }
+  for (const [index, name] of names.entries()) {
+    const action = actions.nth(index)
+    const take = spec.take.includes(name)
+    if ((await action.getAttribute('aria-pressed')) !== String(take)) {
+      await action.click()
+      await expect(action).toHaveAttribute('aria-pressed', String(take))
+    }
+  }
+  await prompt.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(prompt).toBeHidden({ timeout: 20_000 })
+}
+
 async function optionalAction(page: Page, spec: { accept: boolean }): Promise<void> {
   if (await respondToVisibleOptionalAction(page, spec.accept)) {
     return
@@ -1522,6 +1583,15 @@ async function satisfyVisibleIncidentalPrompt(
   awaitedPrompts: ReadonlySet<string> = new Set(),
   dispatch: ControlDispatch = clickControl,
 ): Promise<boolean> {
+  // Which opening-hand actions to take is the scenario's call; never guess it.
+  if (
+    await page
+      .locator('[data-prompt="openingHand"]')
+      .isVisible({ timeout: 100 })
+      .catch(() => false)
+  ) {
+    throw new Error('Unscripted opening-hand actions request; add an opening_hand_actions step')
+  }
   if (
     !awaitedPrompts.has('OptionalActionMessage') &&
     (await respondToVisibleOptionalAction(page, true, dispatch))

@@ -8,6 +8,7 @@ import { SelectionPrompt } from './SelectionPrompt'
 import { CastingPrompt } from './CastingPrompt'
 import { ReplacementPrompt } from './ReplacementPrompt'
 import { OptionalActionPrompt } from './OptionalActionPrompt'
+import { OpeningHandPrompt } from './OpeningHandPrompt'
 import { DistributionPrompt } from './DistributionPrompt'
 import { OrderPrompt } from './OrderPrompt'
 import { GroupPrompt } from './GroupPrompt'
@@ -38,6 +39,7 @@ export function promptSurface(prompt: PromptView): PromptSurface {
     case 'replacement':
     case 'castingOptions':
     case 'optionalAction':
+    case 'openingHand':
     case 'numericInput':
     case 'cardNameInput':
       return 'tray'
@@ -248,6 +250,13 @@ export function PromptDock({
           view={prompt}
           controls={
             binding?.kind === 'optionalAction' && binding.view === prompt ? binding.controls : null
+          }
+        />
+      ) : prompt.kind === 'openingHand' ? (
+        <OpeningHandPrompt
+          view={prompt}
+          controls={
+            binding?.kind === 'openingHand' && binding.view === prompt ? binding.controls : null
           }
         />
       ) : prompt.kind === 'distribution' ? (

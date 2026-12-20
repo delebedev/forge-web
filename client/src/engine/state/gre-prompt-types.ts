@@ -152,6 +152,23 @@ export type OptionalActionPromptView = PromptPresentation & {
   choiceLabels?: { accept: string; decline: string }
 }
 
+/** One opening-hand action: the hand card and its ability, selected until the player deselects it. */
+export type OpeningHandActionCandidate = {
+  index: number
+  instanceId: number
+  grpId: number
+  abilityGrpId: number
+  name: string
+  /** The ability's text; empty until the card's metadata arrives. */
+  abilityText: string
+  selected: boolean
+}
+
+export type OpeningHandPromptView = PromptPresentation & {
+  kind: 'openingHand'
+  openingHandActions: OpeningHandActionCandidate[]
+}
+
 export type PromptView =
   | DamagePromptView
   | MulliganPromptView
@@ -171,3 +188,4 @@ export type PromptView =
   | DistributionPromptView
   | ReplacementPromptView
   | OptionalActionPromptView
+  | OpeningHandPromptView
