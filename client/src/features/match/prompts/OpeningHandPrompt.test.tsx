@@ -62,9 +62,11 @@ test('each action is a toggle showing its selection, and Done submits', () => {
   }
 })
 
-test('the card name carries its instance id for the hover preview, beside the ability text; no card art', () => {
+test('each row carries its card for the hover and focus preview, beside the ability text; no card art', () => {
+  const [axe, sphinx] = buttons(OpeningHandPrompt({ view, controls: null }))
+  expect([axe!.props['data-instance-id'], sphinx!.props['data-instance-id']]).toEqual([101, 102])
   const html = renderToStaticMarkup(<OpeningHandPrompt view={view} controls={null} />)
-  expect(html).toContain('<strong data-instance-id="101" data-grp-id="201">Leyline Axe</strong>')
+  expect(html).toContain('<strong>Leyline Axe</strong>')
   expect(html).toContain('Reveal this card from your opening hand.')
   expect(html).not.toContain('<img')
 })

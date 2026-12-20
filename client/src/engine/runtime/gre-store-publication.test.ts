@@ -1,5 +1,6 @@
 import { viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
+import { ActionType, GREMessageType } from '@engine/generated/gre'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import { diffGameState, fullGameState } from '../testing/gre-test-frames'
 
@@ -386,4 +387,34 @@ test('gather edits publish the committed draft through the bound interface', asy
   expect(bound.controls.adjust(bound.view.gatherCounterCandidates![0]!, 1)).toBe(true)
   expect(seen).toEqual([1])
   unsubscribe()
+})
+
+test('an opening-hand actions request opens its checklist, never priority actions', async () => {
+  const { store, source } = await publicationHarness()
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      {
+        type: GREMessageType.ActionsAvailableReq,
+        msgId: 7,
+        gameStateId: 40,
+        prompt: { promptId: 114 },
+        actionsAvailableReq: {
+          actions: [
+            {
+              actionType: ActionType.OpeningHandAction,
+              instanceId: 101,
+              grpId: 201,
+              abilityGrpId: 901,
+            },
+            { actionType: ActionType.Pass },
+          ],
+        },
+      },
+    ],
+  })
+  expect(viewFor(store, 'openingHand').openingHandActions).toMatchObject([
+    { index: 0, instanceId: 101, selected: true },
+  ])
+  expect(store.snapshot().legalActions).toEqual([])
 })
