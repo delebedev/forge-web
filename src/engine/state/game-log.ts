@@ -97,6 +97,17 @@ function logParts(event: GameEvent, viewer: number): LogPart[][] {
       const totals = ` (${before} → ${after}).`
       return [source ? [change, ' from ', source, totals] : [change, totals]]
     }
+    case 'choice': {
+      const self = event.seatId === viewer
+      const chosen: LogPart[] = event.cards.length
+        ? event.cards.flatMap((card, index) => [
+            ...(index === 0 ? [] : [index === event.cards.length - 1 ? ' and ' : ', ']),
+            card ?? 'a card',
+          ])
+        : ['nothing']
+      const source: LogPart[] = event.source ? [' for ', event.source] : []
+      return [[self ? 'You choose ' : 'Opponent chooses ', ...chosen, ...source, '.']]
+    }
   }
 }
 
