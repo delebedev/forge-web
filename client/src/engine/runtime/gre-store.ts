@@ -1,3 +1,4 @@
+import { AnnotationHistory } from './annotation-history'
 import { noCardMeta } from './gre-card-meta'
 import type { LiveMatchMarkers } from './browser-match-marker'
 import type { BoardWeightAnalytics } from '@shared/observability/analytics'
@@ -20,7 +21,6 @@ import {
   GameObjectType,
   GREMessageType,
   ZoneType,
-  type AnnotationInfo,
   type ClientToGREMessage,
   type GREToClientMessage,
   type SettingsMessage,
@@ -90,50 +90,6 @@ const META_FETCH_DELAY_MS = 50
 /** GRE message types that request a player decision. */
 const DECISION_REQUEST_TYPES = new Set([2, 11, 15, 17, 22, 26, 28, 30, 34, 36, 42, 44, 45, 46])
 
-export type GreAnnotationEvidence = {
-  seq: number
-  gsId: number
-  phase: string
-  turn: number
-  types: Array<number | string>
-  details: Record<string, Array<boolean | number | string>>
-}
-
-function debugAnnotationDetails(annotation: AnnotationInfo): GreAnnotationEvidence['details'] {
-  const result: GreAnnotationEvidence['details'] = {}
-  for (const detail of annotation.details ?? []) {
-    if (typeof detail.key !== 'string') {
-      continue
-    }
-    result[detail.key] = [
-      ...(detail.valueUint32 ?? []),
-      ...(detail.valueInt32 ?? []),
-      ...(detail.valueUint64 ?? []),
-      ...(detail.valueInt64 ?? []),
-      ...(detail.valueBool ?? []),
-      ...(detail.valueString ?? []),
-      ...(detail.valueFloat ?? []),
-      ...(detail.valueDouble ?? []),
-    ]
-  }
-  return result
-}
-
-function debugAnnotation(
-  annotation: AnnotationInfo,
-  seq: number,
-  state: GameState,
-): GreAnnotationEvidence {
-  return {
-    seq,
-    gsId: state.gameStateId,
-    phase: phaseLabel(state.turn.phase),
-    turn: state.turn.turnNumber,
-    types: annotation.type ?? [],
-    details: debugAnnotationDetails(annotation),
-  }
-}
-
 export type { GameOutcome } from '@engine/state/gre-outcome'
 export type { GreGameType, GreStartConfig } from './start'
 
@@ -147,6 +103,7 @@ export interface GreStoreDependencies {
   liveMatches?: LiveMatchMarkers
   /** Where the browser match is saved as it is played; nothing is saved when absent. */
   savedMatches?: SavedMatchStorage
+  annotationHistory?: AnnotationHistory
 }
 
 const pageDependencies: GreStoreDependencies = {
@@ -187,8 +144,6 @@ export class GreStore {
   private state: GameState = EMPTY_GAME_STATE
   /** Bounded history of folded frames, consumed by the presentation cursor. */
   private steps = new StepRing()
-  /** Annotation evidence from the current source, independent of presentation eviction. */
-  private annotations: GreAnnotationEvidence[] = []
   private gameLog = new GameLog()
   /** Why the last submitted action came back unchanged; shown until the player acts or the turn ends. */
   private readonly actionNotice = new ActionNotices()
@@ -325,8 +280,8 @@ export class GreStore {
   get trafficStats(): TrafficStats {
     return this.diagnostics.trafficStats
   }
-  get annotationHistory(): GreAnnotationEvidence[] {
-    return [...this.annotations]
+  get annotationHistory() {
+    return this.dependencies.annotationHistory?.snapshot() ?? []
   }
 
   get prompt(): PromptView | null {
@@ -993,7 +948,7 @@ export class GreStore {
     this.steps.reset()
     this.motionGeneration++
     this.damageSteps = []
-    this.annotations = []
+    this.dependencies.annotationHistory?.reset()
     this.gameLog.reset()
     this.actionNotice.clear()
     this.shownSeq = null
@@ -1276,10 +1231,9 @@ export class GreStore {
     // so id mappings learned before it no longer describe anything.
     this.idChain = processIdChanges(wasFull ? EMPTY_ID_CHAIN : this.idChain, this.state.annotations)
     this.gameLog.append(previousState, this.state, wasFull)
-    const publishedAnnotations = [...this.state.annotations, ...(gsm.persistentAnnotations ?? [])]
     // Persistent rows describe ongoing state, not a new visual event. Keeping
     // them out of the step prevents a counter/attachment from pulsing again on
-    // every later GSM while retaining the full feed in annotationHistory.
+    // every later GSM.
     const step = this.steps.push(this.state, this.state.annotations, stepFacts(gsm, wasFull))
     const oldest = this.steps.all[0]
     // A snapshot or seek invalidates both pending motion and the prior board
@@ -1304,11 +1258,7 @@ export class GreStore {
       this.shownSeq = oldest.seq
       this.projectionCache = null
     }
-    this.annotations.push(
-      ...publishedAnnotations.map((annotation) =>
-        debugAnnotation(annotation, step.seq, step.state),
-      ),
-    )
+    this.dependencies.annotationHistory?.record(step, gsm.persistentAnnotations)
     if (
       this.source?.canSend &&
       hasNewStackAbility(step) &&
@@ -1616,7 +1566,10 @@ export class GreStore {
   }
 }
 
-export const greStore = new GreStore()
+export const greStore = new GreStore({
+  ...pageDependencies,
+  annotationHistory: import.meta.env.DEV ? new AnnotationHistory() : undefined,
+})
 
 /** The commander damage a saved stream dealt, folded from its first frame. */
 function commanderDamageOf(messages: readonly GREToClientMessage[]): GameState['commanderDamage'] {
