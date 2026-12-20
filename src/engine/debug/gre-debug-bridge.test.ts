@@ -808,3 +808,74 @@ test('damage debug edits and submission use current bound controls and reject mi
     greStore.bindPrompt = originalBinding
   }
 })
+
+test('ignoreBlockers answers the as-though-unblocked question yes or no', async () => {
+  const { promptHarness } = await import('@engine/testing/prompt-test-harness')
+  const originalPrompt = greStore.prompt
+  const originalBinding = greStore.bindPrompt
+  const h = promptHarness({
+    publish: () => {
+      greStore.prompt = h.owner.prompt
+    },
+  })
+  greStore.bindPrompt = (view) => h.owner.bindPrompt(view)
+  installGreDebugBridge()
+  const ask = (msgId: number) => {
+    h.owner.applyFamilyRequest({
+      type: 30,
+      msgId,
+      gameStateId: msgId,
+      assignDamageReq: {
+        damageAssigners: [
+          {
+            instanceId: 101,
+            totalDamage: 7,
+            canIgnoreBlockers: true,
+            assignments: [
+              { instanceId: 102, minDamage: 2, assignedDamage: 7 },
+              { instanceId: 2, maxDamage: 7, assignedDamage: 0 },
+            ],
+          },
+        ],
+      },
+    })
+    greStore.prompt = h.owner.prompt
+  }
+  try {
+    ask(7)
+    expect(await window.__greAct('submitDamage')).toMatchObject({ ok: false })
+    expect(await window.__greAct('ignoreBlockers', 'maybe')).toMatchObject({ ok: false })
+    expect(await window.__greAct('ignoreBlockers', 'yes')).toMatchObject({ ok: true })
+    ask(8)
+    expect(await window.__greAct('ignoreBlockers', 'no')).toMatchObject({ ok: true })
+    expect(h.sent.map((sent) => sent.payload)).toMatchObject([
+      {
+        assignDamageResp: {
+          assigners: [
+            {
+              assignments: [
+                { instanceId: 102, assignedDamage: 0 },
+                { instanceId: 2, assignedDamage: 7 },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        assignDamageResp: {
+          assigners: [
+            {
+              assignments: [
+                { instanceId: 102, assignedDamage: 7 },
+                { instanceId: 2, assignedDamage: 0 },
+              ],
+            },
+          ],
+        },
+      },
+    ])
+  } finally {
+    greStore.prompt = originalPrompt
+    greStore.bindPrompt = originalBinding
+  }
+})

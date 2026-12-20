@@ -20,7 +20,14 @@ export function DamagePrompt({
   return (
     <>
       <div className={styles.promptBody}>
-        <div className={styles.damageList}>
+        <div
+          className={styles.damageList}
+          ref={
+            view.damageAssigners.some((assigner) => assigner.canIgnoreBlockers)
+              ? focusFirstControl
+              : undefined
+          }
+        >
           {view.damageAssigners.map((assigner) => (
             <div
               key={assigner.instanceId}
@@ -108,6 +115,11 @@ export function DamagePrompt({
       </div>
     </>
   )
+}
+
+/** No unmounts the question's buttons; the division that replaces them takes the focus. */
+function focusFirstControl(list: HTMLDivElement | null) {
+  list?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
 }
 
 /** Text only; the attacker's name opens the card preview on hover, like any prompt row with an instance id. */

@@ -208,6 +208,13 @@ test('no shows the division among several blockers and sends nothing yet', async
   expect(h.sent).toHaveLength(0)
   const divided = bindingFor(h.owner, 'assignDamage')
   expect(divided.view.asksIgnoreBlockers).toBe(false)
+  // No's button is gone; the division's first enabled control takes the focus.
+  const focused: string[] = []
+  const focusRef = findRef(DamagePrompt(divided))
+  focusRef!({
+    querySelector: (selector: string) => ({ focus: () => focused.push(selector) }),
+  })
+  expect(focused).toEqual(['button:not(:disabled)'])
   expect(divided.view.instruction).toContain('7 of 7 damage assigned')
   expect(await divided.controls.ignoreBlockers()).toBe(false)
   const submit = buttons(DamagePrompt(divided)).at(-1)!
@@ -260,6 +267,34 @@ test('no with a lone blocker assigns all of the damage to it at once', async () 
   })
 })
 
+test('submit sends nothing while the question is open', async () => {
+  const h = promptHarness()
+  h.owner.applyFamilyRequest(
+    ignorable([
+      { instanceId: 102, assignedDamage: 4 },
+      { instanceId: 103, assignedDamage: 3 },
+      { instanceId: 2, assignedDamage: 0 },
+    ]),
+  )
+  const b = bindingFor(h.owner, 'assignDamage')
+  expect(b.view.canSubmit).toBe(false)
+  expect(await b.controls.submit()).toBe(false)
+  expect(h.sent).toHaveLength(0)
+})
+
+test('no with no blockers left assigns no damage at once', async () => {
+  const h = promptHarness()
+  h.owner.applyFamilyRequest(ignorable([{ instanceId: 2, assignedDamage: 0 }]))
+  expect(await bindingFor(h.owner, 'assignDamage').controls.keepBlockers()).toBe(true)
+  expect(h.sent[0]).toMatchObject({
+    payload: {
+      assignDamageResp: {
+        assigners: [{ instanceId: 101, assignments: [{ instanceId: 2, assignedDamage: 0 }] }],
+      },
+    },
+  })
+})
+
 test('an ordinary damage request does not ask', () => {
   const h = promptHarness()
   h.owner.applyFamilyRequest({
@@ -276,3 +311,23 @@ test('an ordinary damage request does not ask', () => {
     'weren’t blocked',
   )
 })
+
+/** The first callback ref in a rendered tree. */
+function findRef(node: unknown): ((element: unknown) => void) | null {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findRef(child)
+      if (found) {
+        return found
+      }
+    }
+    return null
+  }
+  if (!node || typeof node !== 'object' || !('props' in node)) {
+    return null
+  }
+  const props = (node as { props: { ref?: unknown; children?: unknown } }).props
+  return typeof props.ref === 'function'
+    ? (props.ref as (element: unknown) => void)
+    : findRef(props.children)
+}

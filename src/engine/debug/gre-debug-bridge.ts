@@ -380,6 +380,13 @@ async function dispatch(verb: string, args: (string | number)[]): Promise<GreDeb
         ? ok()
         : err('Damage assignment unavailable')
     }
+    case 'ignoreBlockers': {
+      const binding = greStore.bindPrompt(p)
+      const controls = binding?.kind === 'assignDamage' ? binding.controls : null
+      const answer =
+        a0 === 'yes' ? controls?.ignoreBlockers() : a0 === 'no' ? controls?.keepBlockers() : false
+      return (await answer) ? ok() : err('ignoreBlockers <yes|no> — no damage question is open')
+    }
     case 'group': {
       if (p?.kind !== 'group') {
         return err('No group prompt active')

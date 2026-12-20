@@ -75,7 +75,7 @@ export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
         kind: 'assignDamage',
         interactionKey,
         message: 'AssignDamageReq',
-        canSubmit: valid(),
+        canSubmit: !asksIgnoreBlockers() && valid(),
         asksIgnoreBlockers: asksIgnoreBlockers(),
         damageAssigners: rows
           .map((row) =>
@@ -116,7 +116,8 @@ export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
               draft.set(damageAssignmentKey(assigner.instanceId, assignment.instanceId), next)
               return true
             }),
-          submit: () => scope.submit(() => (valid() ? response(amount) : null)),
+          submit: () =>
+            scope.submit(() => (!asksIgnoreBlockers() && valid() ? response(amount) : null)),
           // The last slot is what the attacker attacks; it takes all of the damage.
           ignoreBlockers: () =>
             scope.submit(() =>
@@ -127,6 +128,10 @@ export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
           keepBlockers: () => {
             if (!asksIgnoreBlockers()) {
               return Promise.resolve(false)
+            }
+            // With no blockers left, no assigns no damage.
+            if (rows.every((row) => slots(row).length === 1)) {
+              return scope.submit(() => (asksIgnoreBlockers() ? response(() => 0) : null))
             }
             const lone = rows.every(
               (row) => slots(row).length === 2 && amount(row, slots(row)[1]) === 0,
