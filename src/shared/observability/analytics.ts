@@ -103,6 +103,8 @@ export type BrowserFailureOperation =
   | 'progress'
   | 'match'
   | 'send'
+  | 'live-ai-clock'
+  | 'random-position'
   | 'detach-guest'
   | 'recovery'
 
@@ -141,6 +143,8 @@ export type BrowserRecoveryReason =
   | 'decision-differs'
   | 'resync-differs'
   | 'state-differs'
+  | 'random-differs'
+  | 'ai-search-unrepeatable'
   | 'decision-request-missing'
   | 'replayed-match-closed'
   | 'replayed-match-failed'

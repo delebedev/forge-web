@@ -34,6 +34,8 @@ export interface GreFrameSink {
   onReset(): void
   onClose(close?: GreSourceClose): void
   onError(error?: unknown, phase?: GreFailurePhase): void
+  /** The engine took a client message with its random stream at `random`, when known. */
+  onInputArrived?(bytes: Uint8Array, random: number | undefined): void
 }
 
 export interface GreFrameSource {

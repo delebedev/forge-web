@@ -38,7 +38,11 @@ export type EngineExports = {
     puzzleText: string,
     aiTimeoutSeconds: number,
     humanVsHuman: boolean,
+    replayAiCuts: boolean,
+    aiCuts: string,
   ): Promise<string>
+  liveAiClock(): Promise<string>
+  randomPosition(): Promise<string>
   receive(payload: Int8Array, seat: number): Promise<string>
   receiveSilently(payload: Int8Array): Promise<string>
   detachSeat(seat: number): Promise<string>

@@ -23,6 +23,12 @@ import {
   type BrowserMatchHost,
 } from './browser-match-source'
 
+/** An engine's random stream position answer: a draw count, or undefined when it is unknown. */
+function streamPosition(answer: unknown): number | undefined {
+  const position = Number(answer)
+  return Number.isSafeInteger(position) && position >= 0 ? position : undefined
+}
+
 export class BrowserEngineFailure extends Error {
   readonly diagnostic: BrowserFailureDiagnostic
 
@@ -245,8 +251,23 @@ export class BrowserEngine implements BrowserMatchHost {
     gameType: 'constructed' | 'commander' | 'puzzle' = 'constructed',
     matchId?: string,
     puzzle?: { id: string; text: string },
+    /** A replay's recorded AI cuts; see `liveAiClock`. */
+    aiCuts?: number[] | null,
   ): Promise<BrowserMatch> {
-    return this.scheduleMatch(() => this.launch(deck1, deck2, seed, gameType, matchId, puzzle))
+    return this.scheduleMatch(() =>
+      this.launch(deck1, deck2, seed, gameType, matchId, puzzle, undefined, aiCuts),
+    )
+  }
+
+  /** Ends a replay started with recorded AI cuts: the AI's time limit is the clock's again. */
+  /** True when the replay reached an AI search whose clock its cuts do not record: it may be another game. */
+  async liveAiClock(): Promise<boolean> {
+    return (await this.request('live-ai-clock', {})) === 'unrepeatable'
+  }
+
+  /** Where the match's random stream stands; undefined when the engine cannot tell. */
+  async randomPosition(): Promise<number | undefined> {
+    return streamPosition(await this.request('random-position', {}))
   }
 
   createFriendMatch(
@@ -265,7 +286,9 @@ export class BrowserEngine implements BrowserMatchHost {
       })
       return {
         ...match,
-        receiveGuest: (frame) => this.sendForSeat(match.source, frame, 2),
+        receiveGuest: async (frame) => {
+          await this.sendForSeat(match.source, frame, 2)
+        },
         detachGuest: async () => {
           this.assertCurrentSource(match.source)
           await this.request('detach-guest', {})
@@ -355,18 +378,26 @@ export class BrowserEngine implements BrowserMatchHost {
 
   send(source: BrowserMatchSource, bytes: Uint8Array): void {
     this.assertCurrentSource(source)
-    void this.sendAndWait(source, bytes).catch((error: unknown) => {
-      // Retiring a match, such as the recycle before a new one, rejects its unanswered
-      // sends. That ends the old match only; the engine has not failed.
-      if (source !== this.currentSource || source.isRetired) {
-        return
-      }
-      this.fail(error instanceof Error ? error : new Error(String(error)))
-    })
+    void this.sendAndWait(source, bytes).then(
+      (random) => source.inputArrived(bytes, random),
+      (error: unknown) => {
+        // Retiring a match, such as the recycle before a new one, rejects its unanswered
+        // sends. That ends the old match only; the engine has not failed.
+        if (source !== this.currentSource || source.isRetired) {
+          return
+        }
+        this.fail(error instanceof Error ? error : new Error(String(error)))
+      },
+    )
   }
 
-  async sendAndWait(source: BrowserMatchSource, bytes: Uint8Array, silent = false): Promise<void> {
-    return this.sendForSeat(source, bytes, 1, silent)
+  /** Resolves with where the match's random stream stood when the message arrived, when known. */
+  async sendAndWait(
+    source: BrowserMatchSource,
+    bytes: Uint8Array,
+    silent = false,
+  ): Promise<number | undefined> {
+    return streamPosition(await this.sendForSeat(source, bytes, 1, silent))
   }
 
   private async sendForSeat(
@@ -374,7 +405,7 @@ export class BrowserEngine implements BrowserMatchHost {
     bytes: Uint8Array,
     seat: 1 | 2,
     silent = false,
-  ): Promise<void> {
+  ): Promise<unknown> {
     this.assertCurrentSource(source)
     const friend = this.friendMatch
     // Friends recovery can replay both seats in order. The journal belongs only to this live host.
@@ -387,7 +418,7 @@ export class BrowserEngine implements BrowserMatchHost {
         friend.journalBytesRemaining = 0
       }
     }
-    await this.request(
+    return this.request(
       'send',
       { payload: bytes, seat, ...(silent ? { silent: true } : {}) },
       friend ? undefined : bytes,
@@ -417,6 +448,7 @@ export class BrowserEngine implements BrowserMatchHost {
     matchId?: string,
     puzzle?: { id: string; text: string },
     friend?: FriendMatchState,
+    aiCuts?: number[] | null,
   ): Promise<BrowserMatch> {
     await this.ready(this.matches >= this.policy.maxMatchesPerWorker)
 
@@ -444,6 +476,7 @@ export class BrowserEngine implements BrowserMatchHost {
       ...(this.selection?.aiTimeoutSeconds != null
         ? { aiTimeoutSeconds: this.selection.aiTimeoutSeconds }
         : {}),
+      ...(aiCuts ? { aiCuts } : {}),
     })
     const rejected = isRecord(launch) ? deckRejectionOf(launch) : null
     if (rejected) {

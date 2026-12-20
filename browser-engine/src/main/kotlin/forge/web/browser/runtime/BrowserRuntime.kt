@@ -2,6 +2,7 @@ package forge.web.browser.runtime
 
 import forge.StaticData
 import forge.util.AITimeoutTracker
+import forge.util.MyRandom
 import forge.web.browser.cards.BrowserDecks
 import forge.web.browser.limited.BrowserLimited
 import forge.web.browser.limited.DraftRequest
@@ -38,6 +39,7 @@ object BrowserRuntime {
 
     @Volatile
     private var replaying = false
+    private var position: () -> Long = { -1L }
 
     /** Whether the current match was started with its own AI limit; only such a match reports expiries. */
     @Volatile private var reportAiTimeouts = false
@@ -157,7 +159,14 @@ object BrowserRuntime {
         }
     }
 
-    /** Launches a match; [aiTimeoutSeconds] is the AI's time limit per decision, 0 for Forge's default. */
+    /**
+     * Launches a match; [aiTimeoutSeconds] is the AI's time limit per decision, 0 for Forge's default.
+     *
+     * The AI's limit is the one input a replay cannot take from the seed and the player's messages: a slower or faster
+     * device would cut different decisions off. Every cut is reported as `ai-cut` with its number. A match that
+     * replays a recorded one sets [replayAiCuts] and passes the recorded numbers as [aiCuts], comma-separated: until
+     * [liveAiClock], the AI is cut exactly there and the clock is not read.
+     */
     @JvmStatic
     fun start(
         deck1: String,
@@ -169,10 +178,18 @@ object BrowserRuntime {
         puzzleText: String,
         aiTimeoutSeconds: Int,
         humanVsHuman: Boolean = false,
+        replayAiCuts: Boolean = false,
+        aiCuts: String = "",
     ): String =
         guarded {
             require(aiTimeoutSeconds >= 0) { "AI time limit must not be negative" }
             check(handle == null) { "A match is already running" }
+            val recordCut = { ordinal: Long -> emit("ai-cut", ordinal.toString()) }
+            if (!replayAiCuts) {
+                AITimeoutTracker.journalCuts(recordCut)
+            } else {
+                AITimeoutTracker.replayCuts(recordCut, aiCuts.split(',').filter { it.isNotBlank() }.map { it.trim().toLong() }.toLongArray())
+            }
             val variant = gameType.trim().lowercase()
             require(
                 variant == "constructed" || variant == "commander" || variant == "puzzle" || variant == AI_VS_AI,
@@ -206,6 +223,10 @@ object BrowserRuntime {
                     File(root, "puzzles"),
                 )
             val config = runtimeConfig(stableMatchId, deck1, deck2, variant, puzzleId, puzzleText, humanVsHuman)
+            // The match seeds its stream on its own thread once the handshake starts it; until then the last stream set
+            // is an earlier match's. One match runs at a time, so the stream set after this is this one's.
+            val earlier = MyRandom.lastSet()
+            position = { MyRandom.lastSet().takeIf { it !== earlier }?.let { MyRandom.callCount(it) } ?: -1L }
             val launched =
                 runtime.launch(
                     MatchRuntimeLaunch(
@@ -266,13 +287,19 @@ object BrowserRuntime {
     private const val AI_VS_AI = "ai-vs-ai"
 
     @JvmStatic
+    /**
+     * Delivers a client message. Answers where the match's random stream stood when it arrived (-1 before the match
+     * seeds it): a message that answers a request finds the match waiting for it, so that position is the same in a
+     * replay that reached the same game.
+     */
     fun receive(
         payload: ByteArray,
         seat: Int = 1,
     ): String =
         guarded {
+            val at = position()
             BrowserDiagnostics.receive { checkNotNull(handle).receive(seat, payload) }
-            "ok"
+            at.toString()
         }
 
     @JvmStatic
@@ -344,11 +371,27 @@ object BrowserRuntime {
     @JvmStatic
     fun advice(): String = guarded { json.encodeToString(checkNotNull(handle).copilotProposal()) }
 
+    /** Where the match's random stream stands, as [receive] answers it; for a replay that stops at a request. */
+    @JvmStatic
+    fun randomPosition(): String = guarded { position().toString() }
+
+    /**
+     * Ends a replay started with recorded `aiCuts`: from here the clock cuts the AI again, and each cut is reported.
+     * `unrepeatable` when the replay reached an AI search whose clock the cuts do not record, so it may be another game.
+     */
+    @JvmStatic
+    fun liveAiClock(): String =
+        guarded {
+            AITimeoutTracker.liveCuts()
+            if (AITimeoutTracker.replayReadUnjournaledClock()) "unrepeatable" else "ok"
+        }
+
     @JvmStatic
     fun close(): String =
         guarded {
             handle?.close()
             handle = null
+            AITimeoutTracker.stopJournal()
             "closed"
         }
 

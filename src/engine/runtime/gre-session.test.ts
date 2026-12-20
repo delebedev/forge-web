@@ -462,6 +462,7 @@ it('reloads a start in a tab on an older release, and the reloaded page starts t
       'constructed',
       reloaded.config!.matchId,
       undefined,
+      undefined,
     )
     expect(lifecycle).toHaveBeenCalledWith(
       'retry',

@@ -67,8 +67,14 @@ export interface GreSessionSnapshot {
 
 type BrowserEngineFactory = (onEvent: (event: BrowserEngineEvent) => void) => BrowserEngine
 
-/** The engine's start arguments for a game. A recovery starts the same game its start did. */
-function browserLaunch(config: GreStartConfig): Parameters<BrowserEngine['createMatch']> {
+/**
+ * The engine's start arguments for a game. A recovery starts the same game its start did, with
+ * the AI cuts it replays.
+ */
+function browserLaunch(
+  config: GreStartConfig,
+  aiCuts?: number[] | null,
+): Parameters<BrowserEngine['createMatch']> {
   return [
     config.seat1Deck ?? '',
     config.seat2Deck ?? '',
@@ -80,6 +86,7 @@ function browserLaunch(config: GreStartConfig): Parameters<BrowserEngine['create
     config.gameType === 'puzzle'
       ? { id: config.challengeId!, text: config.puzzleText! }
       : undefined,
+    aiCuts,
   ]
 }
 
@@ -586,6 +593,21 @@ export class GreSessionStore {
       }
       return
     }
+    if (event.event === 'ai-cut') {
+      // A replay's cuts are the recorded ones and come back with its collector.
+      const matchId = isRecord(event.data) ? event.data['matchId'] : undefined
+      const ordinal = isRecord(event.data) ? event.data['ordinal'] : undefined
+      if (
+        this.browserPhase !== 'recovering' &&
+        typeof matchId === 'string' &&
+        matchId === this.config?.matchId &&
+        typeof ordinal === 'number' &&
+        Number.isSafeInteger(ordinal)
+      ) {
+        this.store.recordAiCut(matchId, ordinal)
+      }
+      return
+    }
     if (event.event === 'busy') {
       // The engine is inside a long step; the board waits for it like the engine host does.
       this.browserWatchdog?.busy()
@@ -921,11 +943,14 @@ export class GreSessionStore {
       this.browserEngine?.dispose()
       this.browserEngine = engine
       controller.signal.addEventListener('abort', () => engine.dispose(), { once: true })
-      const match = await engine.createMatch(...browserLaunch(config))
+      // The plan comes first: the match starts with the recorded AI cuts.
+      const plan = await makePlan()
+      // An abort while the plan was read has already disposed the engine.
+      controller.signal.throwIfAborted()
+      const match = await engine.createMatch(...browserLaunch(config, plan.aiCuts))
       controller.signal.throwIfAborted()
       replaying = true
       const replayFrom = performance.now()
-      const plan = await makePlan()
       const recovered = await replayBrowserMatch(
         engine,
         match,

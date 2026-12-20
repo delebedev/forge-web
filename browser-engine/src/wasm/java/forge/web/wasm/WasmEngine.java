@@ -13,7 +13,7 @@ import org.teavm.jso.core.JSString;
 
 /**
  * The WasmGC module's exports: {@code BrowserRuntime}'s facade methods, each returning a promise, plus file and listener
- * plumbing, and the parity gate's {@code semanticsCanary}, {@code monitorCanary} and {@code stallNextAiCheck}.
+ * plumbing, and the parity gate's {@code semanticsCanary}, {@code monitorCanary}, {@code stallNextAiCheck} and {@code scaleAiClock}.
  * See browser-engine/README.md, "Wasm module interface".
  */
 public final class WasmEngine {
@@ -97,6 +97,15 @@ public final class WasmEngine {
         forge.web.wasm.shim.Shim.stallNextAiCheck(ms);
     }
 
+    /**
+     * For the AI replay check: runs the AI's clock {@code factor} times as fast, as on a device that much slower; 1 is
+     * real time. Every AI time read goes through that clock, so a replay that still reads it decides otherwise.
+     */
+    @JSExport
+    public static void scaleAiClock(int factor) {
+        forge.util.AITimeoutTracker.scaleClock(factor);
+    }
+
     @JSExport
     public static String failureDiagnostic() {
         return BrowserRuntime.failureDiagnostic();
@@ -115,8 +124,19 @@ public final class WasmEngine {
     @JSExport
     public static JSPromise<JSString> start(
             String deck1, String deck2, int seed, String matchId, String gameType, String puzzleId, String puzzleText,
-            int aiTimeoutSeconds, boolean humanVsHuman) {
-        return async(() -> BrowserRuntime.start(deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText, aiTimeoutSeconds, humanVsHuman));
+            int aiTimeoutSeconds, boolean humanVsHuman, boolean replayAiCuts, String aiCuts) {
+        return async(() -> BrowserRuntime.start(
+                deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText, aiTimeoutSeconds, humanVsHuman, replayAiCuts, aiCuts));
+    }
+
+    @JSExport
+    public static JSPromise<JSString> liveAiClock() {
+        return async(BrowserRuntime::liveAiClock);
+    }
+
+    @JSExport
+    public static JSPromise<JSString> randomPosition() {
+        return async(BrowserRuntime::randomPosition);
     }
 
     /** The payload arrives as an Int8Array; TeaVM copies any other typed array one element at a time. */

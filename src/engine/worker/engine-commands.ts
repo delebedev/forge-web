@@ -27,8 +27,15 @@ export type EngineCommandMessages = {
     puzzleText?: string
     /** Whole seconds; absent keeps Forge's default. */
     aiTimeoutSeconds?: number
+    /**
+     * A replay's recorded AI cuts (`ai-cut` events): the AI is cut there, not by the clock, until
+     * `live-ai-clock`. Absent for a new match, whose cuts the engine reports.
+     */
+    aiCuts?: number[]
   }
   send: { payload: Uint8Array; seat: 1 | 2; silent?: true }
+  'live-ai-clock': Record<string, never>
+  'random-position': Record<string, never>
   'detach-guest': Record<string, never>
   metadata: { ids: number[] }
   decklist: { text: string; gameType?: string; import: boolean }
@@ -58,7 +65,8 @@ export const WORKER_PROTOCOL = 3
  */
 export type EngineCommand<M> = {
   call: (message: M) => EngineCall
-  answer: 'json' | 'ok'
+  /** `text`: the answer as the engine gave it. */
+  answer: 'json' | 'ok' | 'text'
   failure?: string
 }
 
@@ -80,6 +88,8 @@ export const ENGINE_COMMANDS: {
       // 0 keeps Forge's default.
       m.aiTimeoutSeconds ?? 0,
       m.humanVsHuman === true,
+      m.aiCuts != null,
+      m.aiCuts?.join(',') ?? '',
     ],
     answer: 'json',
     failure: 'Match launch failed; see engine error',
@@ -88,9 +98,12 @@ export const ENGINE_COMMANDS: {
   send: {
     call: (m) =>
       m.silent ? ['receiveSilently', int8(m.payload)] : ['receive', int8(m.payload), m.seat],
-    answer: 'ok',
+    // Where the match's random stream stood when the message arrived; see `random-position`.
+    answer: 'text',
     failure: 'Game action failed',
   },
+  'live-ai-clock': { call: () => ['liveAiClock'], answer: 'text' },
+  'random-position': { call: () => ['randomPosition'], answer: 'text' },
   'detach-guest': { call: () => ['detachSeat', 2], answer: 'ok' },
   metadata: { call: (m) => ['metadata', m.ids.join(',')], answer: 'json' },
   decklist: {

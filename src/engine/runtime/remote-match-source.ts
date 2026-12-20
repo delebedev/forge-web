@@ -54,6 +54,13 @@ export class RemoteMatchSource implements GreFrameSource {
     this.sendBytes(bytes)
   }
 
+  /** The engine took `bytes` with its random stream at `random`, when known. */
+  inputArrived(bytes: Uint8Array, random: number | undefined): void {
+    if (!this.retired) {
+      this.sink?.onInputArrived?.(bytes, random)
+    }
+  }
+
   receiveFrame(bytes: Uint8Array): void {
     if (this.retired || this.closed) {
       return

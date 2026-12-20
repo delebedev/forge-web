@@ -62,7 +62,11 @@ async function fixture(
   resync: 'full' | 'diff' | 'no-connect' | 'split' | 'skipped-id' = 'full',
   trailing = false,
   pending: 'actions' | 'optional' = 'actions',
+  // Where the engine's random stream stood as each answer arrived: recorded, and in the replay the
+  // same or moved on.
+  stream?: 'same' | 'moved',
 ) {
+  const recordedRandom = (position: number) => (stream ? position : undefined)
   // The pending decision: another actions request, or a prompt of another kind such as a land's
   // pay-life entry choice.
   const decision = (state: number, msg: number): ProtoObject =>
@@ -119,15 +123,19 @@ async function fixture(
   }
   collector.incoming(first.messages)
   collector.outgoing(response)
+  collector.inputArrived(response, recordedRandom(30))
   collector.incoming(second.messages)
   if (trailing) {
     collector.incoming(update.messages)
   }
   collector.outgoing(final)
+  collector.inputArrived(final, recordedRandom(40))
   const sent: Uint8Array[] = []
   const source = new BrowserMatchSource({ send() {} }, 'new-match')
   const engine = {
     releaseId: 'same-engine',
+    liveAiClock: async () => {},
+    randomPosition: async () => recordedRandom(stream === 'moved' ? 41 : 40),
     sendAndWait: async (_source: unknown, bytes: Uint8Array) => {
       sent.push(bytes)
       // The replayed match: its opening request after the handshake, then the next decision.
@@ -186,6 +194,7 @@ it('recovers a match that failed before the first decision as the same game from
   const source = new BrowserMatchSource({ send() {} }, 'new-match')
   const engine = {
     releaseId: 'same-engine',
+    liveAiClock: async () => {},
     failureCause: () => null,
     sendAndWait: async (_source: unknown, bytes: Uint8Array) => {
       sent.push(bytes)
@@ -329,6 +338,30 @@ it('rejects a changed board even when legal choices match', async () => {
   }
 })
 
+it('rejects a replay whose random stream moved elsewhere while the board looks the same', async () => {
+  const same = await fixture(false, false, 'full', false, 'actions', 'same')
+  const plan = await journalPlan(same.journal)
+  expect(plan.target?.random).toBe(40)
+  await replayBrowserMatch(same.engine, same.match, config, plan, AbortSignal.timeout(1000))
+  const moved = await fixture(false, false, 'full', false, 'actions', 'moved')
+  await expectFailure(
+    replayJournal(moved.engine, moved.match, config, moved.journal, AbortSignal.timeout(1000)),
+    'differs',
+    'random-differs',
+  )
+})
+
+it('rejects a replay that reached an AI search its recorded cuts do not cover', async () => {
+  const f = await fixture()
+  const plan = { ...(await journalPlan(f.journal)), aiCuts: [] }
+  f.engine.liveAiClock = async () => true
+  await expectFailure(
+    replayBrowserMatch(f.engine, f.match, config, plan, AbortSignal.timeout(1000)),
+    'differs',
+    'ai-search-unrepeatable',
+  )
+})
+
 it('requires a connection resync, full state and the next state id before enabling choices', async () => {
   for (const resync of ['diff', 'no-connect', 'skipped-id'] as const) {
     const f = await fixture(false, false, resync)
@@ -364,6 +397,7 @@ it('names a replayed match that closes mid-replay', async () => {
     await send(...args)
     f.match.source.receiveClose()
     await f.match.source.flush()
+    return undefined
   }
   await expectFailure(
     replayJournal(f.engine, f.match, config, f.journal, AbortSignal.timeout(1000)),

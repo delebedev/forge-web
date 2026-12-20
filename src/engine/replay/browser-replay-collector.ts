@@ -16,6 +16,7 @@ export class BrowserReplayCollector {
   private readonly batches: { messages: unknown[] }[] = []
   private readonly responses: unknown[] = []
   private readonly events: TranscriptEvent[] = []
+  private readonly sent = new WeakMap<Uint8Array, TranscriptEvent>()
   private readonly cards: Record<string, Partial<CardMeta>> = {}
   private readonly startedAt = performance.now()
   private bytes = 0
@@ -29,6 +30,8 @@ export class BrowserReplayCollector {
   private readonly maxBytes: number
   private readonly responseReserveBytes: number
   private retainedSize: number | undefined
+  /** Where the AI's time limit cut it off; null once one may be missing. */
+  private aiCuts: number[] | null = []
 
   constructor(
     config: GreStartConfig,
@@ -62,15 +65,36 @@ export class BrowserReplayCollector {
       return
     }
     this.responses.push(message)
-    this.events.push({
+    const event: TranscriptEvent = {
       seq: ++this.seq,
       timeMs: this.timeMs(),
       direction: 'inbound',
       seatId: 1,
       batchIndex: Math.max(0, this.batches.length - 1),
       message,
-    })
+    }
+    this.events.push(event)
+    this.sent.set(bytes, event)
     this.retainedSize = undefined
+  }
+
+  /** The engine took `bytes` with its random stream at `random`; see `TranscriptEvent.random`. */
+  inputArrived(bytes: Uint8Array, random: number | undefined): void {
+    const event = this.sent.get(bytes)
+    if (event && random != null) {
+      event.random = random
+      this.retainedSize = undefined
+    }
+  }
+
+  /** The AI's time limit cut a decision off at the engine's check `ordinal`. */
+  aiCut(ordinal: number): void {
+    this.aiCuts?.push(ordinal)
+  }
+
+  /** A rebuilt match continues the cuts of the one it replays; null when they are unknown. */
+  continueAiCuts(cuts: readonly number[] | null): void {
+    this.aiCuts = cuts ? [...cuts] : null
   }
 
   diagnostic(snapshot: BrowserFailureSnapshot): void {
@@ -127,6 +151,7 @@ export class BrowserReplayCollector {
         seat2Deck: this.config.seat2Deck,
         frontendBuild: this.config.frontendBuild,
         engineBuild: this.config.engineBuild,
+        ...(this.aiCuts ? { aiCuts: [...this.aiCuts] } : {}),
       },
     }
   }

@@ -77,9 +77,21 @@ async function resumeAfterReload(page: Page, info: TestInfo, game: Case) {
   const before = await playTo(page, game)
   const path = new URL(page.url()).pathname
   await page.screenshot({ path: info.outputPath('before.png') })
+  const throttle = Number(process.env['RESUME_CPU_THROTTLE'] ?? 0)
+  if (throttle > 1) {
+    // A phone-class CPU for the resume only (Chromium).
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle })
+  }
   const began = Date.now()
   await page.reload()
-  await expectSameMatch(page, before)
+  try {
+    await expectSameMatch(page, before)
+  } catch (error) {
+    const failed = (await events(true)).filter((event) => event.name === 'game-resume')
+    console.log(`resume-events ${JSON.stringify(failed)}`)
+    throw error
+  }
   const resumeMs = Date.now() - began
   expect(new URL(page.url()).pathname).toBe(path)
   // Where the time went: the engine's start (compile included), then the replay.
