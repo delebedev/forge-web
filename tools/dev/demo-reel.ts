@@ -59,7 +59,7 @@ import {
 import { createServer } from 'node:net'
 import { stripVTControlCharacters } from 'node:util'
 import { homedir, tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 const REEL_ROOT = resolve(import.meta.dir, '..', '..')
 const LOCK = '/tmp/forge-web-proof.lock'
@@ -121,22 +121,27 @@ function mainCheckout(): string {
   return listing.split('\n')[0]!.replace(/^worktree /, '')
 }
 
+// The two revisions in a comparison can have different Vite roots.
+function engineAssets(checkout: string): string {
+  const client = join(checkout, 'client')
+  const root = existsSync(join(client, 'index.html')) ? client : checkout
+  return join(root, 'public', 'browser-engine')
+}
+
 // ---- preflight ---------------------------------------------------------------------------
 if (!existsSync(join(worktree, 'node_modules'))) {
   throw new Error(
     `${worktree} has no node_modules: run \`bun install\` there (or create it with \`just ws\`)`,
   )
 }
-const assets = join(worktree, 'client/public', 'browser-engine')
+const assets = engineAssets(worktree)
 if (!existsSync(join(assets, 'release.json'))) {
-  const source = resolve(
-    expandHome(arg('assets') ?? join(mainCheckout(), 'client/public', 'browser-engine')),
-  )
+  const source = resolve(expandHome(arg('assets') ?? engineAssets(mainCheckout())))
   if (!existsSync(join(source, 'release.json'))) {
     throw new Error(`No browser-engine assets in ${assets} or ${source}; pass --assets <dir>`)
   }
   console.log(`copying engine assets ${source} -> ${assets}`)
-  mkdirSync(join(worktree, 'client/public'), { recursive: true })
+  mkdirSync(dirname(assets), { recursive: true })
   // `cp -c` clones on APFS; fall back to a plain recursive copy elsewhere.
   if (spawnSync('cp', ['-cR', source, assets]).status !== 0) {
     cpSync(source, assets, { recursive: true })

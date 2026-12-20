@@ -10,15 +10,17 @@ if (!suite) {
   process.exit(1)
 }
 
+const inspectOnly = args.some((arg) => ['--help', '-h', '--list'].includes(arg))
+const catalogRun = suite === 'forge-catalog' && !inspectOnly
 const env = playwrightEnv(suite)
 const temporary = (name: string) => mkdtempSync(join(tmpdir(), `forge-web-${name}-`))
 
 // Product runs discard their database. Catalog runs retain both the database and
 // artifacts so a failed catalog check can be inspected after Playwright exits.
-if (suite === 'product' || suite === 'forge-catalog') {
+if (suite === 'product' || catalogRun) {
   env['FORGE_WEB_PLAYWRIGHT_STATE_DIR'] = temporary(suite)
 }
-if (suite === 'forge-catalog') {
+if (catalogRun) {
   env['FORGE_CATALOG_OUTPUT_DIR'] = temporary('forge-catalog-artifacts')
 }
 
@@ -33,7 +35,7 @@ try {
   })
   process.exitCode = await proc.exited
 
-  if (suite === 'forge-catalog') {
+  if (catalogRun) {
     const state = env['FORGE_WEB_PLAYWRIGHT_STATE_DIR']!
     console.log(`Forge catalog state: ${state}`)
     console.log(`Forge catalog artifacts: ${env['FORGE_CATALOG_OUTPUT_DIR']}`)
