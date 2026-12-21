@@ -244,7 +244,9 @@ const scenes: SceneDef[] = [
       const prompt = page.locator('[data-prompt="selectN"]')
       await prompt.waitFor({ state: 'visible', timeout: 15_000 })
       await snapshot(scene, 'cleanup')
-      await press(scene, handNamed(scene, 'Mountain'), { read: 3500 })
+      await press(scene, prompt.getByRole('button', { name: 'Mountain', exact: true }), {
+        read: 3500,
+      })
       await snapshot(scene, 'picked')
       await press(scene, prompt.getByRole('button', { name: /^Confirm(?: \(1\))?$/ }))
       await showsResult(scene, 'Discarding the Mountain', handNamed(scene, 'Mountain'), 'hidden')

@@ -243,10 +243,10 @@ test('Zurgo offers Dash by name and returns to hand when chosen', async ({ page 
     .click()
   const dialog = page.getByRole('dialog', { name: 'Choose an action for Zurgo Bellstriker' })
   await expect(dialog.locator('[data-alternative-cost="false"]')).toHaveAccessibleName(
-    'Cast Zurgo Bellstriker',
+    'Cast Zurgo Bellstriker · {R}',
   )
   await expect(dialog.locator('[data-alternative-keyword="dash"]')).toHaveAccessibleName(
-    'Cast Zurgo Bellstriker (Dash)',
+    'Cast Zurgo Bellstriker (Dash) · {1}{R}',
   )
   await page.screenshot({ path: info.outputPath('dash-offer.png') })
   await dialog.getByRole('button', { name: 'Cancel' }).click()
