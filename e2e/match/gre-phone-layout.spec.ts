@@ -191,6 +191,56 @@ for (const viewport of viewports) {
         await expect(handZone(page)).toHaveCount(6)
         await expect(lands).toHaveAccessibleDescription('1 tapped land')
       })
+
+      test('a restored graphics context draws the same board and play continues @cold', async ({
+        page,
+      }) => {
+        await startCommanderHand(page, 'phone-context-restore')
+        const board = page.locator('canvas#board')
+        await board.evaluate(
+          (canvas: HTMLCanvasElement) =>
+            new Promise<void>((resolve) => {
+              const context = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
+              canvas.addEventListener('webglcontextrestored', () => resolve(), { once: true })
+              canvas.addEventListener('webglcontextlost', () => context.restoreContext(), {
+                once: true,
+              })
+              context.loseContext()
+            }),
+        )
+        await expect(page.locator('[data-renderer]')).toHaveAttribute('data-renderer', 'three')
+        await expect(board).toHaveCount(1)
+        const lands = page.getByRole('region', { name: 'Your lands' })
+        await handZone(page).nth(1).tap()
+        await expect(handZone(page)).toHaveCount(6)
+        await expect(lands).toHaveAccessibleDescription('1 tapped land')
+        await expect(page.locator('[data-renderer]')).toHaveAttribute('data-renderer', 'three')
+      })
+
+      // Browsers that drop the board stylesheet's nested rules leave its timings unset.
+      test('a board without its motion timings still animates play without errors @cold', async ({
+        page,
+      }) => {
+        const errors: string[] = []
+        page.on('pageerror', (error) => errors.push(error.message))
+        await page.addInitScript(() =>
+          document.addEventListener('DOMContentLoaded', () => {
+            const style = document.createElement('style')
+            style.textContent = `.tabletop-surface {
+              --speed: initial !important; --place: initial !important;
+              --deal: initial !important; --lift: initial !important;
+            }`
+            document.head.append(style)
+          }),
+        )
+        await startCommanderHand(page, 'phone-unset-timings')
+        await handZone(page).nth(1).tap()
+        await expect(handZone(page)).toHaveCount(6)
+        await expect(page.getByRole('region', { name: 'Your lands' })).toHaveAccessibleDescription(
+          '1 tapped land',
+        )
+        expect(errors).toEqual([])
+      })
     }
 
     // Both phones run at 664 px tall here, so the second adds nothing.

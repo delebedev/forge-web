@@ -19,7 +19,12 @@ import { createPresentation } from './motion'
 import { createFeedback } from './feedback'
 import { createTable, drawFace } from './engine'
 import { createSeats } from './seats'
+import { cssTime } from './animation'
+import { track } from '@shared/observability/analytics'
 import template from './surface.html?raw'
+
+// A browser without WebGL fails every mount alike. Report it once per page.
+let unavailableReported = false
 
 // React owns the route, chrome and the live decision. The renderer owns the
 // lifetime of the canvas and its matching, keyboard-accessible card targets.
@@ -44,16 +49,46 @@ export function mountSurface(
     ),
   )
   let world: ReturnType<typeof createBoard> | undefined
+  let lost: ReturnType<typeof setTimeout> | undefined
   try {
     if (!fallback) {
       world = createBoard(game, reduced)
-      game.querySelector('canvas')?.addEventListener('webglcontextlost', onContextLoss, { signal })
+      const canvas = game.querySelector('canvas')!
+      // The browser usually restores a lost context, and the same board draws
+      // again. Switch to the card buttons only if it does not come back.
+      canvas.addEventListener(
+        'webglcontextlost',
+        () => {
+          track('board-graphics', { case: 'lost' })
+          clearTimeout(lost)
+          lost = setTimeout(() => {
+            track('board-graphics', { case: 'fallback' })
+            onContextLoss()
+          }, 3000)
+        },
+        { signal },
+      )
+      canvas.addEventListener(
+        'webglcontextrestored',
+        () => {
+          clearTimeout(lost)
+          track('board-graphics', { case: 'restored' })
+          refresh()
+        },
+        { signal },
+      )
+      signal.addEventListener('abort', () => clearTimeout(lost))
     }
   } catch {
     // Keep the same decisions available on browsers without WebGL.
     world = undefined
+    if (!unavailableReported) {
+      unavailableReported = true
+      track('board-graphics', { case: 'unavailable' })
+    }
   }
   body.dataset['renderer'] = world ? 'three' : 'dom'
+  byId('graphics').hidden = !!world
   const table = createTable()
   const feedback = createFeedback(silent, signal)
   let scene: Scene
@@ -125,8 +160,8 @@ export function mountSurface(
     const style = getComputedStyle(body)
     world?.sync(
       body.dataset['cardArt'] === 'off' ? (id) => ({ ...find(id), art: '' }) : find,
-      parseFloat(style.getPropertyValue('--lift')),
-      parseFloat(style.getPropertyValue('--speed')),
+      parseFloat(style.getPropertyValue('--lift')) || 14,
+      cssTime(style.getPropertyValue('--speed'), 180),
       {
         handScale: view.handScale / BOARD_VIEW_DEFAULTS.handScale,
         cardScale: view.cardScale / BOARD_VIEW_DEFAULTS.cardScale,

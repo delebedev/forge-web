@@ -424,6 +424,11 @@ header,#table { transition:opacity var(--place), filter var(--place) }
   #own-zones { font-size:12px; left:calc(82px - var(--rail)) }
 }
 
+#graphics {
+  position:absolute; top:72px; left:50%; transform:translateX(-50%); z-index:4;
+  pointer-events:none; width:max-content; max-width:min(92%,460px); text-align:center; text-wrap:balance;
+  padding:4px 10px; background:#191815ec; border-radius:4px; color:var(--ink); font-size:13px;
+}
 #announcement {
   position:absolute; top:51%; left:50%; transform:translate(-50%,-50%); z-index:4;
   pointer-events:none; width:max-content; max-width:68%; text-align:center; text-wrap:balance;
