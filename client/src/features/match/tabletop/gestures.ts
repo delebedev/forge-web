@@ -87,9 +87,13 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
 
   const game = byId('game')
   function hit(x: number, y: number, skip?: HTMLElement | null) {
-    return input.world
-      ? input.world.hit(x, y, skip)
-      : document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-id]')
+    // Native scrolling can finish before the canvas receives its scroll
+    // event. Non-overlapping slots in a scrolling lane follow the browser.
+    const slot = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-id]')
+    if (slot && slot !== skip && slot.matches('[data-scroll] > :not([data-moving])')) {
+      return slot
+    }
+    return input.world ? input.world.hit(x, y, skip) : slot
   }
 
   function canAttackPlayer(id: number) {

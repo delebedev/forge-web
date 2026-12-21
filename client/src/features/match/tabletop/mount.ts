@@ -442,7 +442,8 @@ export function mountSurface(
       refresh()
     }
   })
-  for (const row of field.querySelectorAll('.row')) {
+  for (const row of field.querySelectorAll('.row,.lands')) {
+    resize.observe(row)
     row.addEventListener(
       'scroll',
       () => {

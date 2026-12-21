@@ -237,10 +237,11 @@ export function layoutRow(
     },
   )
   const count = items.reduce((n, item) => n + item.share, 0)
-  // Keep crowded creature rows independently scrollable. The browser moves
+  // Keep crowded battlefield rows independently scrollable. The browser moves
   // the same buttons used by keyboard focus, touch, combat and the camera.
-  const stride = options.wide ? 78 : 62
-  const overflow = row.classList.contains('row') && count * stride > lane.width
+  const small = row.classList.contains('lands')
+  const stride = small ? 48 : options.wide ? 78 : 62
+  const overflow = (small || row.classList.contains('row')) && count * stride > lane.width
   row.toggleAttribute('data-scroll', overflow)
   const scroll = overflow ? row.scrollLeft : 0
   const stock = overflow ? new DOMRect(lane.left, lane.top, count * stride, lane.height) : lane
@@ -257,7 +258,10 @@ export function layoutRow(
       const base = pose(stock, host.kind, slot, count, host.card, options, gap)
       if (overflow) {
         base.x = lane.left + (slot + 0.5) * stride - scroll
-        base.clipped = base.x + base.w / 2 < lane.left || base.x - base.w / 2 > lane.right
+        // Small lanes sit beside other live controls. Don't paint a
+        // scrolled-out land or artifact across the next lane's buttons.
+        const edge = small ? 0 : base.w / 2
+        base.clipped = base.x + edge < lane.left || base.x - edge > lane.right
       }
       return base
     }
