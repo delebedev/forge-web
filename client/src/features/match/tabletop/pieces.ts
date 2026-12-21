@@ -137,6 +137,13 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
   const hand = kind === 'hand'
   const offset = index - (length - 1) / 2
   const classes = [card.tapped && 'tapped', card.sick && 'sick'].filter(Boolean).join(' ')
+  const style = [
+    hand && '--index:' + offset + ';--arc:' + offset ** 2 * 3,
+    // Only a session recording, which has no canvas, paints this printed face.
+    !dom && card.art && '--print:url("' + card.view.imageUrl + '")',
+  ]
+    .filter(Boolean)
+    .join(';')
   // Canvas text has no accessibility tree. Put the painted face's text
   // in the actual button and use it as its accessible name.
   const identity =
@@ -192,7 +199,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
     card.id +
     '"' +
     (dom ? ' data-description="' + escape(label) + '" aria-label="' + escape(label) + '"' : '') +
-    (hand ? ' style="--index:' + offset + ';--arc:' + offset ** 2 * 3 + '"' : '') +
+    (style ? ' style="' + escape(style) + '"' : '') +
     '>' +
     details +
     originTag(card) +

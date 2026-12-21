@@ -234,6 +234,27 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 &[data-renderer=three] #game button[data-id] {
   position:absolute; margin:0; max-width:none; max-height:none; transform:none;
 }
+/* A session recording replays without scripts, so the canvas stays empty. Its
+   buttons already sit where the board drew each card: paint the printed face there. */
+@media (scripting:none) {
+  &[data-renderer=three] #game button[data-id] {
+    container-type:size;
+    &::before {
+      content:''; position:absolute; inset:0; border-radius:5px;
+      background:var(--print,var(--card-stock)) top/cover; box-shadow:0 0 0 1px var(--line),0 4px 10px #0007;
+    }
+    /* The board turns a tapped card sideways but keeps an attacker upright. */
+    @container (orientation:landscape) {
+      &.tapped::before { inset:auto; left:50%; top:50%; width:100cqh; height:100cqw; translate:-50% -50%; rotate:90deg }
+    }
+    &:is(.attacking,[data-blocking])::before { box-shadow:0 0 0 2px var(--warm) }
+    &:is(.selected,.possible)::before { box-shadow:0 0 0 2px var(--available) }
+  }
+  &[data-card-art=off] #game button[data-id] {
+    &::before { background:var(--card-stock) }
+    .card-label { inset:6px; width:auto; height:auto; clip-path:none; white-space:normal; font-size:11px; line-height:1.2 }
+  }
+}
 
 & #crossing svg,& #attackers button::after { display:none }
 & #near { gap:var(--gap) }
