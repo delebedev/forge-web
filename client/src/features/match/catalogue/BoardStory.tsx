@@ -1,10 +1,8 @@
-import { useBoardInteractions } from '@features/match/board/board-interactions'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import type { CardView, LegalAction } from '@engine/state/gre-view-types'
-import { Board } from '@features/match/board/variants/classic/Board'
-import { READ_ONLY_INTERACTIONS } from '@features/match/board/read-only-interactions'
+import type { LegalAction } from '@engine/state/gre-view-types'
+import { Board } from '@features/match/tabletop/Board'
 import {
   BOARD_VIEW_DEFAULTS,
   BOARD_WIDTHS,
@@ -12,7 +10,6 @@ import {
   type BoardViewSnapshot,
 } from '@features/match/board/board-view'
 import { useBoardView } from '@features/match/board/BoardSettings'
-import { currentZoneViewer, type ZoneViewerState } from '@features/match/board/types'
 import styles from './BoardStory.module.css'
 
 export type BoardStoryProps = {
@@ -21,9 +18,6 @@ export type BoardStoryProps = {
   replay?: boolean
   onLegalAction: (action: LegalAction) => void
   promptBinding?: PromptBinding | null
-  /** Hand cards drag as in a game; a drop submits nothing, since the story has no drop zone. */
-  dragToPlay?: boolean
-  /** A friend table's controls; their presence makes the board a friend table. */
   tableControls?: ReactNode
 }
 
@@ -44,12 +38,9 @@ export function BoardStory({
   replay = false,
   onLegalAction,
   promptBinding,
-  dragToPlay = false,
   tableControls,
 }: BoardStoryProps) {
   const view = useBoardView()
-  const [hoveredCard, setHoveredCard] = useState<CardView | null>(null)
-  const [zoneViewer, setZoneViewer] = useState<ZoneViewerState>(null)
   const width = BOARD_WIDTHS[view.width].px
 
   useEffect(() => {
@@ -58,37 +49,6 @@ export function BoardStory({
     return () => setBoardView(previous)
   }, [])
 
-  const boardInteractions = useBoardInteractions(
-    board.prompt,
-    false,
-    promptBinding ?? null,
-    dragToPlay ? onLegalAction : null,
-  )
-  const interactions = {
-    ...READ_ONLY_INTERACTIONS,
-    boardCardState: boardInteractions.boardCardState,
-    declaredAttackers: boardInteractions.declaredAttackers,
-    blockAssignments: boardInteractions.blockAssignments,
-    notice: boardInteractions.notice,
-    ...(dragToPlay
-      ? { drag: boardInteractions.drag, startHandDrag: boardInteractions.startHandDrag }
-      : {}),
-  }
-
-  useEffect(() => {
-    if (!dragToPlay) {
-      return
-    }
-    const move = (event: PointerEvent) => boardInteractions.moveDrag(event)
-    const end = (event: PointerEvent) => boardInteractions.endDrag(event, null)
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', end)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', end)
-    }
-  }, [dragToPlay, boardInteractions])
-
   return (
     <main className={styles.canvas}>
       <div className={styles.frame} style={width ? { width } : undefined}>
@@ -96,25 +56,20 @@ export function BoardStory({
           board={board}
           interactive={interactive}
           replay={replay}
-          embedded={false}
-          interactions={interactions}
-          stops={new Set<string>()}
-          canRespond={false}
-          passing={false}
-          onToggleStop={() => {}}
-          onPassPriority={() => {}}
-          onResolveAll={() => {}}
-          onEndTurn={() => {}}
-          onLegalAction={onLegalAction}
-          promptBinding={promptBinding}
-          hoveredCard={hoveredCard}
-          onHover={setHoveredCard}
-          zoneViewer={currentZoneViewer(zoneViewer, board)}
-          onOpenZone={(title, source) =>
-            setZoneViewer({ title, source, matchId: board.currentMatchId })
+          commands={
+            interactive && !replay
+              ? {
+                  binding: promptBinding ?? null,
+                  play: onLegalAction,
+                  pass: () => {},
+                  resolveAll: () => {},
+                  endTurn: () => {},
+                }
+              : undefined
           }
-          onCloseZone={() => setZoneViewer(null)}
-          dropZoneRef={() => {}}
+          stops={new Set<string>()}
+          onToggleStop={() => {}}
+          onFullControl={() => {}}
           onBackToPlay={() => {}}
           bugReport={{ url: '#report', onOpen: () => {} }}
           onPlayAgain={() => {}}

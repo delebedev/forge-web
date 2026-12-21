@@ -1,0 +1,234 @@
+import {
+  CanvasTexture,
+  ExtrudeGeometry,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  type Scene,
+  Shape,
+  SRGBColorSpace,
+} from 'three'
+import { paint, type cardStyle } from './paint'
+import type { Card } from './cards'
+
+import type { Gesture } from './gestures'
+import type { Base, Pose } from './layout'
+import type { Motion } from './animation'
+function cardEdge() {
+  const shape = new Shape()
+  const r = 0.05
+  shape.moveTo(-0.5 + r, -0.5)
+  shape.lineTo(0.5 - r, -0.5)
+  shape.quadraticCurveTo(0.5, -0.5, 0.5, -0.5 + r)
+  shape.lineTo(0.5, 0.5 - r)
+  shape.quadraticCurveTo(0.5, 0.5, 0.5 - r, 0.5)
+  shape.lineTo(-0.5 + r, 0.5)
+  shape.quadraticCurveTo(-0.5, 0.5, -0.5, 0.5 - r)
+  shape.lineTo(-0.5, -0.5 + r)
+  shape.quadraticCurveTo(-0.5, -0.5, -0.5 + r, -0.5)
+  return new ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 4 }).translate(
+    0,
+    0,
+    -1.25,
+  )
+}
+
+function contactMap() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 192
+  const ctx = canvas.getContext('2d')!
+  for (let i = 0; i < 30; i++) {
+    ctx.fillStyle = 'rgba(0,0,0,.05)'
+    ctx.beginPath()
+    ctx.roundRect(13 + i, 13 + i, 166 - i * 2, 166 - i * 2, 25 - i * 0.55)
+    ctx.fill()
+  }
+  return new CanvasTexture(canvas)
+}
+
+export type Model = {
+  group: Group
+  face: Mesh<PlaneGeometry, MeshBasicMaterial>
+  shadow: Mesh<PlaneGeometry, MeshBasicMaterial>
+}
+export type Placed = Model & { base: Base; unit: number }
+export type Piece = Placed & {
+  el: HTMLElement
+  card: Card
+  kind: string
+  current?: Pose
+  motion?: Motion | null
+  key?: string
+  selected?: boolean
+  lastFrame?: number
+  returning?: boolean
+  holdUntil?: number
+  copies?: Mesh[]
+  combatPosition?: Pose
+}
+
+export function meshes(
+  scene: Scene,
+  nodes: Map<string, Piece>,
+  images: Map<string, HTMLImageElement | null | undefined>,
+  dpr: number,
+) {
+  const quad = new PlaneGeometry()
+  const edge = cardEdge()
+  const stock = new MeshBasicMaterial({ color: 0x564f42 })
+  const shade = contactMap()
+  function makeNode() {
+    const group = new Group()
+    const face = new Mesh(quad, new MeshBasicMaterial({ alphaTest: 0.5 }))
+    const shadow = new Mesh(
+      quad,
+      new MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false }),
+    )
+    group.add(new Mesh(edge, stock), face)
+    scene.add(group, shadow)
+    return { group, face, shadow }
+  }
+
+  function surface(
+    node: Piece,
+    drag: Gesture | null,
+    palette: ReturnType<typeof cardStyle>,
+    paintKey: number,
+    hovered?: Card,
+  ) {
+    const { card, el, kind, base, face } = node
+    const art = images.get(card.art)
+    const payment = (drag?.hand ? nodes.get('hand/' + drag.id)?.card : hovered)?.payment
+    const paying = payment?.length
+      ? el.dataset['count'] && card.pileIds
+        ? card.pileIds.filter((id) => payment.includes(id)).length
+        : Number(payment.includes(card.id))
+      : 0
+    if (paying) {
+      el.dataset['payCount'] = String(paying)
+    } else if (el.dataset['payCount']) {
+      delete el.dataset['payCount']
+    }
+    const mark = paying
+      ? 'paired'
+      : drag?.el === el || el.classList.contains('selected')
+        ? 'selected'
+        : drag?.hover === el
+          ? 'hover'
+          : el.classList.contains('possible') ||
+              (kind === 'support' && el.classList.contains('source'))
+            ? 'possible'
+            : el.classList.contains('paired')
+              ? 'paired'
+              : 'normal'
+    const w = Math.round(base.w * dpr * 1.15),
+      h = Math.round(base.h * dpr * 1.15)
+    const key = [
+      w,
+      h,
+      mark,
+      paying,
+      base.exposed,
+      card.name,
+      card.face.manaCost,
+      card.outsideOffer?.cost,
+      card.outsideOffer?.name,
+      card.art,
+      art?.naturalWidth,
+      card.power,
+      card.toughness,
+      card.damage,
+      card.counters?.map((c) => c.type + ':' + c.count).join(),
+      card.tapped,
+      card.sick,
+      card.value,
+      kind,
+      card.modifiers?.some((m) => m.warning),
+      card.attachedTo,
+      card.identity,
+      card.doors.map((d) => Number(d.unlocked)).join(''),
+      card.tax,
+      card.face.layout,
+      card.phasedOut,
+      card.view.ringBearer,
+      el.dataset['count'],
+      card.type,
+      card.keywords.join(),
+      paintKey,
+    ].join('/')
+    if (node.key === key) {
+      return
+    }
+    // The rim of each lower card shares the face texture, without another
+    // pick target or another texture allocation.
+    if (kind === 'land') {
+      const layers = Math.min(2, Number(el.dataset['count'] ?? 1) - 1)
+      for (const child of node.copies ?? []) {
+        node.group.remove(child)
+      }
+      node.copies = []
+      for (let i = 1; i <= layers; i++) {
+        const lower = new Mesh(quad, face.material)
+        lower.position.set(-0.13 * i, 0.045 * i, -1.5 * i)
+        node.group.add(lower)
+        node.copies.push(lower)
+      }
+    }
+    const map = new CanvasTexture(
+      paint(
+        card,
+        kind,
+        w,
+        h,
+        art,
+        mark,
+        palette,
+        Number(el.dataset['count'] ?? 1),
+        base.exposed,
+        paying,
+      ),
+    )
+    map.colorSpace = SRGBColorSpace
+    face.material.map?.dispose()
+    face.material.map = map
+    node.key = key
+  }
+
+  function release(node: Model) {
+    scene.remove(node.group, node.shadow)
+    node.face.material.map?.dispose()
+    node.face.material.dispose()
+    node.shadow.material.dispose()
+  }
+
+  function dispose() {
+    for (const resource of [edge, stock, shade, quad]) {
+      resource.dispose()
+    }
+  }
+  return { makeNode, surface, release, dispose }
+}
+
+export function loadArt(
+  url: string,
+  images: Map<string, HTMLImageElement | null | undefined>,
+  request: () => void,
+) {
+  if (!url || images.has(url)) {
+    return
+  }
+  const img = new Image()
+  img.crossOrigin = 'anonymous'
+  // Some browsers expose dimensions before there are pixels to upload.
+  // undefined is pending, null is a failed decode. Cache only a usable image.
+  images.set(url, undefined)
+  img.src = url
+  void img
+    .decode()
+    .then(
+      () => images.set(url, img),
+      () => images.set(url, null),
+    )
+    .then(request)
+}

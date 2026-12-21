@@ -84,10 +84,9 @@ for (const accept of [true, false]) {
           ],
         })
         await expect(
-          page.getByRole('region', {
-            name: 'Choose a target for Kitt Kanto, Mayhem Diva',
-            exact: true,
-          }),
+          page
+            .locator('[data-prompt="targets"]')
+            .getByRole('heading', { name: /Kitt Kanto, Mayhem Diva/ }),
         ).toBeVisible()
         const afterPayment = await page.evaluate(() => window.__greState()!)
         expect(afterPayment.activeSeat).toBe(afterPayment.viewerSeat)

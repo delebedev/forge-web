@@ -49,12 +49,8 @@ test('keyboard-only cast and target journey', async ({ page }, testInfo) => {
   await cast.focus()
   await page.keyboard.press('Enter')
 
-  const target = page.locator('[data-prompt]').getByRole('button', { name: 'Opponent' })
+  const target = page.locator('[data-prompt]').getByRole('button', { name: 'Target opponent' })
   await expect(page.locator('[data-prompt]').getByRole('heading')).toBeFocused({ timeout: 20_000 })
-  await page.keyboard.press('Tab')
-  await expect(
-    page.locator('[data-prompt]').getByRole('button', { name: 'You', exact: true }),
-  ).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(target).toBeFocused({ timeout: 20_000 })
   await page.keyboard.press('Enter')
@@ -83,11 +79,11 @@ test('playable, targeting, and outcome states have no serious accessibility viol
     .getByRole('button', { name: 'Cast Lightning Bolt' })
     .click()
   await expect(
-    page.locator('[data-prompt]').getByRole('button', { name: 'Opponent' }),
+    page.locator('[data-prompt]').getByRole('button', { name: 'Target opponent' }),
   ).toBeVisible()
   expect(await seriousAccessibilityViolations(page)).toEqual([])
 
-  await page.locator('[data-prompt]').getByRole('button', { name: 'Opponent' }).click()
+  await page.locator('[data-prompt]').getByRole('button', { name: 'Target opponent' }).click()
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Victory' })).toBeVisible({
     timeout: 60_000,
   })

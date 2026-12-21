@@ -19,8 +19,8 @@ test('a creature that loses all abilities drops its keyword badges and help unti
     page.locator(`[data-zone="battlefield"][data-owner="self"] [data-card="${name}"]`)
   const serra = ours('Serra Angel')
   const sentry = ours('Steadfast Sentry')
-  await expect(serra.getByLabel('Vigilance', { exact: true })).toBeVisible()
-  await expect(serra.getByLabel('Flying', { exact: true })).toBeVisible()
+  await expect(serra).toHaveAccessibleName(/Vigilance/)
+  await expect(serra).toHaveAccessibleName(/Flying/)
   readyForVideo.add(page)
   await page.screenshot({ path: info.outputPath('before.png'), scale: 'css' })
   const mechanics = page.getByRole('complementary', { name: 'Card mechanics' })
@@ -37,9 +37,9 @@ test('a creature that loses all abilities drops its keyword badges and help unti
   })
   await passUntil(page, { prompt: 'DeclareAttackersReq' })
   await expect(ours('Sludge Monster')).toBeVisible()
-  await expect(serra.getByLabel('Vigilance', { exact: true })).toHaveCount(0)
-  await expect(serra.getByLabel('Flying', { exact: true })).toHaveCount(0)
-  await expect(sentry.getByLabel('Vigilance', { exact: true })).toBeVisible()
+  await expect(serra).not.toHaveAccessibleName(/Vigilance/)
+  await expect(serra).not.toHaveAccessibleName(/Flying/)
+  await expect(sentry).toHaveAccessibleName(/Vigilance/)
   const help = await page.evaluate(async () => {
     const path = '/src/engine/runtime/gre-store.ts'
     const { greStore } = (await import(path)) as { greStore: GreStore }
@@ -60,12 +60,12 @@ test('a creature that loses all abilities drops its keyword badges and help unti
   await page.mouse.move(5, 5)
   await page.screenshot({ path: info.outputPath('slimed.png'), scale: 'css' })
 
-  const attack = page.getByRole('button', { name: 'Serra Angel attacks Opponent', exact: true })
+  const attack = serra
   await attack.click()
   await expect(attack).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: 'Submit attackers', exact: true }).click()
+  await page.getByRole('button', { name: 'Attack 1', exact: true }).click()
   await expect(serra).toHaveAttribute('data-tapped', 'true')
-  await expect(serra.getByLabel('Vigilance', { exact: true })).toHaveCount(0)
+  await expect(serra).not.toHaveAccessibleName(/Vigilance/)
   await page.mouse.move(5, 5)
   await page.screenshot({ path: info.outputPath('attacking.png'), scale: 'css' })
 
@@ -75,9 +75,9 @@ test('a creature that loses all abilities drops its keyword badges and help unti
     target: { card: 'Sludge Monster', side: 'ours' },
     until: { zone_contains: { side: 'ours', zone: 'hand', card: 'Sludge Monster' } },
   })
-  await expect(serra.getByLabel('Vigilance', { exact: true })).toBeVisible()
-  await expect(serra.getByLabel('Flying', { exact: true })).toBeVisible()
-  await expect(sentry.getByLabel('Vigilance', { exact: true })).toBeVisible()
+  await expect(serra).toHaveAccessibleName(/Vigilance/)
+  await expect(serra).toHaveAccessibleName(/Flying/)
+  await expect(sentry).toHaveAccessibleName(/Vigilance/)
   await page.mouse.move(5, 5)
   await page.screenshot({ path: info.outputPath('restored.png'), scale: 'css' })
   expect((await page.evaluate(() => window.__greState()!)).diagnostics.errorCount).toBe(0)

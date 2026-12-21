@@ -98,8 +98,13 @@ export async function selectionButtons(
   card: string,
 ): Promise<Locator> {
   const name = card.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const label = new RegExp(`^${name}(?: · -?\\d+ toward total)?$`, 'i')
-  const named = prompt.getByRole('button', { name: label }).filter({ visible: true })
+  // A direct battlefield pick includes combat stats and keywords in the
+  // accessible name. Scope to actual offered, toggleable cards by identity.
+  const label = new RegExp('^' + name + '(?:$|, | · )', 'i')
+  const named = prompt
+    .getByRole('button', { name: label })
+    .and(page.locator('[aria-pressed]'))
+    .filter({ visible: true })
   await expect(named.first()).toBeVisible({ timeout: 20_000 })
   const { board, options } = await selectionContext(page, named)
   const ids = selectionInstanceIds(board, scope, card, options)

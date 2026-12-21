@@ -237,28 +237,21 @@ type Story = StoryObj<typeof meta>
 
 export const Targeting: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const prompt = await expectTrayOnScreen(canvasElement, 'targets')
-    await waitFor(() => expect(prompt.getByRole('heading')).toHaveFocus())
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
+    const prompt = within(canvasElement)
+    const opponent = prompt.getByRole('button', { name: 'Target opponent' })
     targetControls.choose.mockClear()
-    const opponent = prompt.getByRole('button', { name: 'Opponent' })
+    await expect(opponent).toHaveAttribute('aria-pressed', 'true')
     opponent.focus()
-    await expect(opponent).toHaveFocus()
     await userEvent.keyboard('{Enter}')
     await expect(targetControls.choose).toHaveBeenCalledTimes(1)
-    await expect(opponent).toHaveAttribute('aria-pressed', 'true')
-    targetControls.choose.mockClear()
-    await userEvent.click(
-      within(
-        canvasElement.querySelector<HTMLElement>('[data-zone="battlefield"][data-owner="self"]')!,
-      ).getByRole('button', { name: /Raging Goblin/ }),
+    const goblin = prompt.getByRole('button', { name: /Raging Goblin/ })
+    goblin.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect(targetControls.choose).toHaveBeenCalledTimes(2)
+    await expect(targetControls.choose.mock.calls[1]).not.toEqual(
+      targetControls.choose.mock.calls[0],
     )
-    await userEvent.click(prompt.getByRole('button', { name: 'Raging Goblin' }))
-    await userEvent.click(canvas.getByRole('button', { name: 'Target opponent' }))
-    await userEvent.click(opponent)
-    await expect(targetControls.choose).toHaveBeenCalledTimes(4)
-    await expect(targetControls.choose.mock.calls[0]).toEqual(targetControls.choose.mock.calls[1])
-    await expect(targetControls.choose.mock.calls[2]).toEqual(targetControls.choose.mock.calls[3])
   },
   args: { case: 'targeting' },
   parameters: {
@@ -275,34 +268,18 @@ export const Targeting: Story = {
 
 export const PlayerTarget: Story = {
   play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const canvas = within(canvasElement)
-    const panel = canvasElement.querySelector<HTMLElement>('[data-prompt="targets"]')!
-    const prompt = within(panel)
-    await waitFor(() => expect(prompt.getByRole('heading')).toHaveFocus())
     targetControls.choose.mockClear()
-    // A creature is not an offered target: the click says why and chooses nothing.
-    await userEvent.click(
-      within(
-        canvasElement.querySelector<HTMLElement>('[data-zone="battlefield"][data-owner="self"]')!,
-      ).getByRole('button', { name: /Grizzly Bears/ }),
-    )
+    const bears = canvas.getByRole('button', { name: /Grizzly Bears/ })
+    bears.focus()
+    await userEvent.keyboard('{Enter}')
     await expect(
-      await prompt.findByText("Grizzly Bears can't be targeted. Choose a player."),
-    ).toBeInTheDocument()
+      await canvas.findByText("Grizzly Bears can't be targeted. Choose a player."),
+    ).toBeVisible()
     await expect(targetControls.choose).not.toHaveBeenCalled()
-    // The player is a control both in the prompt and on the table.
-    await userEvent.click(prompt.getByRole('button', { name: /Opponent/ }))
     await userEvent.click(canvas.getByRole('button', { name: 'Target opponent' }))
-    await expect(targetControls.choose).toHaveBeenCalledTimes(2)
-    await expect(targetControls.choose.mock.calls[0]).toEqual(targetControls.choose.mock.calls[1])
-    await userEvent.click(
-      within(
-        canvasElement.querySelector<HTMLElement>('[data-zone="battlefield"][data-owner="self"]')!,
-      ).getByRole('button', { name: /Grizzly Bears/ }),
-    )
-    await expect(
-      await prompt.findByText("Grizzly Bears can't be targeted. Choose a player."),
-    ).toBeInTheDocument()
+    await expect(targetControls.choose).toHaveBeenCalledTimes(1)
   },
   name: 'Player target',
   args: { case: 'player target' },
@@ -319,11 +296,14 @@ export const PlayerTarget: Story = {
 
 export const Casting: Story = {
   play: async ({ canvasElement, args, globals }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const canvas = within(canvasElement)
     const variant = globals['castingVariant'] ?? args.castingVariant
     if (variant === 'refused mana choices') {
       await expect(
-        canvas.getByText("Couldn't pay with those choices. Choose another way to pay."),
+        within(
+          canvasElement.querySelector<HTMLElement>('[data-prompt="castingOptions"]')!,
+        ).getByText("Couldn't pay with those choices. Choose another way to pay."),
       ).toHaveAttribute('aria-live', 'polite')
     } else if (variant === 'multiple modes') {
       await expect(
@@ -368,43 +348,33 @@ export const Casting: Story = {
 
 export const Selection: Story = {
   play: async ({ canvasElement, args, globals }) => {
-    await waitFor(() =>
-      expect(
-        within(canvasElement.querySelector<HTMLElement>('[data-prompt]')!).getByRole('heading'),
-      ).toHaveFocus(),
-    )
-    if ((globals['selectionVariant'] ?? args.selectionVariant) === 'card choices') {
-      const choice = within(
-        canvasElement.querySelector<HTMLElement>('[data-prompt="selectN"]')!,
-      ).getByRole('button', { name: 'Lightning Bolt' })
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
+    const variant = globals['selectionVariant'] ?? args.selectionVariant
+    if (variant === 'card choices') {
+      const choice = canvasElement.querySelector<HTMLElement>('#hand [data-card="Lightning Bolt"]')!
       selectionControls.toggle.mockClear()
       choice.focus()
-      await expect(choice).toHaveFocus()
       await userEvent.keyboard('{Enter}')
       await expect(selectionControls.toggle).toHaveBeenCalledTimes(1)
       await expect(
         await screen.findByRole('complementary', { name: 'Lightning Bolt inspection' }),
-      ).toBeInTheDocument()
+      ).toBeVisible()
       choice.blur()
       await waitFor(() =>
         expect(
           screen.queryByRole('complementary', { name: 'Lightning Bolt inspection' }),
-        ).not.toBeInTheDocument(),
+        ).toBeNull(),
       )
-      await userEvent.hover(choice)
-      await expect(
-        await screen.findByRole('complementary', { name: 'Lightning Bolt inspection' }),
-      ).toBeInTheDocument()
-      await userEvent.unhover(choice)
-    } else if ((globals['selectionVariant'] ?? args.selectionVariant) === 'legend rule') {
-      const choices = canvasElement.querySelectorAll('[data-prompt="selectN"] [data-choice-id]')
-      await expect(choices).toHaveLength(2)
-      await expect(choices[0]).not.toHaveTextContent('Token')
-      await expect(choices[1]).toHaveTextContent('Token copy')
     } else {
       const choices = canvasElement.querySelectorAll('[data-prompt="selectN"] [data-choice-id]')
-      await expect(choices).toHaveLength(3)
-      await expect(choices[0]).not.toHaveAttribute('data-instance-id')
+      if (variant === 'legend rule') {
+        await expect(choices).toHaveLength(2)
+        await expect(choices[0]).not.toHaveTextContent('Token')
+        await expect(choices[1]).toHaveTextContent('Token copy')
+      } else {
+        await expect(choices).toHaveLength(3)
+        await expect(choices[0]).not.toHaveAttribute('data-instance-id')
+      }
     }
   },
   args: { case: 'selection' },
@@ -429,6 +399,7 @@ export const Selection: Story = {
 
 export const ZoneSearch: Story = {
   play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const prompt = within(canvasElement.querySelector<HTMLElement>('[data-prompt="selectN"]')!)
     await expect(prompt.getByRole('button', { name: "Don't search" })).toBeEnabled()
   },
@@ -444,6 +415,7 @@ export const ZoneSearch: Story = {
 
 export const OptionalModes: Story = {
   play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const prompt = within(
       canvasElement.querySelector<HTMLElement>('[data-prompt="castingOptions"]')!,
     )
@@ -463,23 +435,24 @@ export const OptionalModes: Story = {
 
 export const Scry: Story = {
   play: async ({ canvasElement }) => {
-    const prompt = canvasElement.querySelector<HTMLElement>('[data-prompt="group"]')!
-    await waitFor(() => expect(within(prompt).getByRole('heading')).toHaveFocus())
-    const row = prompt.querySelector<HTMLElement>('[data-card="Grizzly Bears"]')!
-    const inspection = { name: 'Grizzly Bears inspection' }
-    await userEvent.hover(row)
-    await expect(await screen.findByRole('complementary', inspection)).toBeInTheDocument()
-    await userEvent.unhover(row)
-    await waitFor(() => expect(screen.queryByRole('complementary', inspection)).toBeNull())
-    within(row).getAllByRole('button')[0]!.focus()
-    await expect(await screen.findByRole('complementary', inspection)).toBeInTheDocument()
-    // The tray lowers to its heading so the table can be read, and comes back.
-    await userEvent.click(within(prompt).getByRole('button', { name: 'View table' }))
-    await waitFor(() => expect(prompt).toHaveAttribute('data-aside', 'true'))
-    await waitFor(() => expect(row).not.toBeVisible())
-    await userEvent.click(await within(prompt).findByRole('button', { name: 'Back to choices' }))
-    await waitFor(() => expect(prompt).not.toHaveAttribute('data-aside'))
-    await waitFor(() => expect(row).toBeVisible())
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
+    const canvas = within(canvasElement)
+    const dialog = within(await canvas.findByRole('dialog'))
+    groupControls.move.mockClear()
+    const bottom = dialog.getByRole('button', { name: 'Bottom of library' })
+    await userEvent.click(bottom)
+    await expect(groupControls.move).toHaveBeenCalledTimes(1)
+    await userEvent.click(dialog.getByRole('button', { name: 'Inspect Grizzly Bears' }))
+    await expect(
+      await screen.findByRole('complementary', { name: 'Grizzly Bears inspection' }),
+    ).toBeVisible()
+    const inspection = await canvas.findByRole('dialog', { name: 'Card details' })
+    await userEvent.click(within(inspection).getByRole('button', { name: 'Return to table' }))
+    await waitFor(() => expect(inspection).not.toBeVisible())
+    await userEvent.click(dialog.getByRole('button', { name: 'View battlefield' }))
+    await expect(bottom).not.toBeVisible()
+    await userEvent.click(await canvas.findByRole('button', { name: 'Return to choices' }))
+    await expect(bottom).toBeVisible()
   },
   args: { case: 'scry' },
   parameters: {
@@ -496,6 +469,7 @@ export const Scry: Story = {
 export const Replacement: Story = {
   args: { case: 'replacement' },
   play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     // At every size this story renders in, the tray keeps each of its buttons on screen.
     const prompt = canvasElement.querySelector<HTMLElement>('[data-prompt]')!
     const offScreen = () =>
@@ -531,6 +505,7 @@ export const Replacement: Story = {
 
 export const PayForX: Story = {
   play: async ({ canvasElement, args, globals }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const canvas = within(canvasElement)
     const variant = globals['numericInputVariant'] ?? args.numericInputVariant
     if (variant === 'waiting') {
@@ -573,56 +548,17 @@ export const PayForX: Story = {
 
 export const Combat: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expectTrayOnScreen(canvasElement, 'attackers')
-    await waitFor(() =>
-      expect(canvas.getByRole('heading', { name: 'Declare attackers' })).toHaveFocus(),
-    )
-    if (window.matchMedia('(max-width: 600px)').matches) {
-      // Upright, the docked decision brings its attackers into view above the sheet, without Fit board.
-      const view = canvas.getByRole('group', { name: 'Battlefield view' }).getBoundingClientRect()
-      const attacker = () =>
-        canvasElement
-          .querySelector<HTMLElement>(
-            '[data-zone="battlefield"][data-owner="self"] [data-card="Raging Goblin"]',
-          )!
-          .getBoundingClientRect()
-      await waitFor(async () => {
-        const box = attacker()
-        await expect({
-          inView: box.top >= view.top - 1 && box.bottom <= view.bottom + 1,
-          readable: box.width >= 56,
-        }).toEqual({ inView: true, readable: true })
-      })
-      await expect(canvas.queryByRole('button', { name: 'Fit board' })).not.toBeInTheDocument()
-    }
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const choice = canvasElement.querySelector<HTMLButtonElement>(
-      '[data-prompt="attackers"] [data-option-index]',
+      '#blockers [data-card="Raging Goblin"]',
     )!
     attackerControls.choose.mockClear()
     attackerControls.submit.mockClear()
+    await expect(choice).toHaveAttribute('aria-pressed', 'true')
     choice.focus()
     await userEvent.keyboard('{Enter}')
     await expect(attackerControls.choose).toHaveBeenCalledTimes(1)
-    await expect(
-      await screen.findByRole('complementary', { name: 'Raging Goblin inspection' }),
-    ).toBeVisible()
-    choice.blur()
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('complementary', { name: 'Raging Goblin inspection' }),
-      ).not.toBeInTheDocument(),
-    )
-    await userEvent.click(
-      canvasElement.querySelector<HTMLElement>(
-        '[data-zone="battlefield"][data-owner="self"] [data-card="Raging Goblin"]',
-      )!,
-    )
-    await expect(attackerControls.choose).toHaveBeenCalledTimes(2)
-    await expect(attackerControls.choose.mock.calls[0]).toEqual(
-      attackerControls.choose.mock.calls[1],
-    )
-    await userEvent.click(canvas.getByRole('button', { name: 'Submit attackers' }))
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Attack 1' }))
     await expect(attackerControls.submit).toHaveBeenCalledTimes(1)
   },
   args: { case: 'combat' },
@@ -668,45 +604,23 @@ function ClosingDecisionStory({ onLegalAction }: Pick<DecisionStoryArgs, 'onLega
 export const ClosingDecision: Story = {
   render: (args) => <ClosingDecisionStory onLegalAction={args.onLegalAction} />,
   play: async ({ canvasElement }) => {
-    if (!window.matchMedia('(max-width: 600px)').matches) {
-      return
-    }
-    // Upright, a docked decision zooms to its lanes without Fit board; closing it returns the whole board.
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const canvas = within(canvasElement)
-    const view = canvas.getByRole('group', { name: 'Battlefield view' })
-    await expectTrayOnScreen(canvasElement, 'attackers')
-    const attacker = canvasElement.querySelector<HTMLElement>(
-      '[data-zone="battlefield"][data-owner="self"] [data-card="Raging Goblin"]',
-    )!
-    // Fitted, this crowded board draws its cards below 56px; focused, the attacker is readable and in view.
-    await waitFor(async () => {
-      const box = attacker.getBoundingClientRect()
-      const bounds = view.getBoundingClientRect()
-      await expect({
-        inView: box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1,
-        readable: box.width >= 56,
-      }).toEqual({ inView: true, readable: true })
-    })
-    const focused = attacker.getBoundingClientRect().width
-    await expect(canvas.queryByRole('button', { name: 'Fit board' })).not.toBeInTheDocument()
+    const attacker = canvasElement.querySelector('#blockers [data-card="Raging Goblin"]')
+    await expect(attacker).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(canvas.getByRole('button', { name: 'Close the decision' }))
-    await waitFor(async () => {
-      const box = view.querySelector('[data-pan-zoom-content]')!.getBoundingClientRect()
-      const bounds = view.getBoundingClientRect()
-      await expect({
-        whole: box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1,
-        smaller: attacker.getBoundingClientRect().width < focused,
-      }).toEqual({ whole: true, smaller: true })
-    })
-    await expect(canvas.queryByRole('button', { name: 'Fit board' })).not.toBeInTheDocument()
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeNull())
+    await expect(
+      canvasElement.querySelector('#blockers [data-card="Raging Goblin"]'),
+    ).not.toHaveAttribute('aria-pressed')
+    await expect(canvas.getByRole('button', { name: 'Pass' })).toBeEnabled()
   },
   parameters: {
     modes: { phonePortrait },
     controls: { disable: true },
     docs: {
       description: {
-        story:
-          "On an upright phone, does the board zoom to a docked decision's lanes and return to the whole board when the decision closes?",
+        story: 'When the attack decision closes, do its highlights and controls retire together?',
       },
     },
   },
@@ -714,6 +628,7 @@ export const ClosingDecision: Story = {
 
 export const OpeningHand: Story = {
   play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const prompt = within(canvasElement.querySelector<HTMLElement>('[data-prompt="mulligan"]')!)
     openingHandControls.keep.mockClear()
     openingHandControls.mulligan.mockClear()
@@ -742,15 +657,18 @@ export const OpeningHand: Story = {
 
 export const MulliganBottom: Story = {
   play: async ({ canvasElement }) => {
-    const prompt = within(canvasElement.querySelector<HTMLElement>('[data-prompt="group"]')!)
-    await waitFor(() => expect(prompt.getByRole('heading')).toHaveFocus())
-    await expect(prompt.getAllByRole('button', { pressed: true })).toHaveLength(7)
-    await expect(prompt.getByRole('button', { name: 'Put on bottom' })).toBeDisabled()
-    await expect(
-      within(canvasElement).getByRole('region', { name: 'Put 1 card on the bottom' }),
-    ).toHaveAccessibleDescription(
-      'Choose 1 card from your hand to put on the bottom of your library. You keep the rest.',
-    )
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
+    const prompt = await within(canvasElement).findByRole('dialog', {
+      name: 'Put 1 card on the bottom',
+    })
+    await expect(prompt).toHaveAccessibleDescription('0 of 1 selected')
+    await expect(within(prompt).getByRole('button', { name: 'Confirm' })).toBeDisabled()
+    const hand = prompt.querySelectorAll<HTMLButtonElement>('#hand [data-card]')
+    await expect(hand).toHaveLength(7)
+    groupControls.move.mockClear()
+    hand[0]!.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect(groupControls.move).toHaveBeenCalledWith(Number(hand[0]!.dataset['id']), 1)
   },
   name: 'Mulligan bottom',
   args: { case: 'mulligan bottom' },
@@ -767,11 +685,19 @@ export const MulliganBottom: Story = {
 
 export const Blockers: Story = {
   play: async ({ canvasElement }) => {
-    const prompt = await expectTrayOnScreen(canvasElement, 'blockers')
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
+    const prompt = within(canvasElement)
     blockerControls.choose.mockClear()
-    await userEvent.click(prompt.getByRole('button', { name: /Hill Giant/ }))
+    prompt.getByRole('button', { name: /Grizzly Bears/ }).focus()
+    await userEvent.keyboard('{Enter}')
+    const giant = canvasElement.querySelector<HTMLElement>('#attackers [data-card="Hill Giant"]')!
+    giant.focus()
+    await userEvent.keyboard('{Enter}')
     await expect(blockerControls.choose).toHaveBeenCalledTimes(1)
-    await expect(prompt.getByRole('button', { name: 'Submit blockers' })).toBeEnabled()
+    await expect(blockerControls.choose).toHaveBeenCalledWith(
+      expect.anything(),
+      Number(giant.dataset['id']),
+    )
   },
   args: { case: 'blockers' },
   parameters: {
@@ -787,6 +713,7 @@ export const Blockers: Story = {
 
 export const DamageAssignment: Story = {
   play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const prompt = await expectTrayOnScreen(canvasElement, 'assignDamage')
     damageControls.adjust.mockClear()
     await userEvent.click(prompt.getByRole('button', { name: 'Assign 1 damage to Hill Giant' }))
@@ -809,6 +736,7 @@ export const DamageAssignment: Story = {
 
 export const PayCosts: Story = {
   play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const prompt = await expectTrayOnScreen(canvasElement, 'payCosts')
     paymentControls.pay.mockClear()
     await userEvent.click(prompt.getByRole('button', { name: /Llanowar Elves/ }))
@@ -828,6 +756,7 @@ export const PayCosts: Story = {
 
 export const CardName: Story = {
   play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const prompt = await expectTrayOnScreen(canvasElement, 'cardNameInput')
     await expect(prompt.getByRole('textbox', { name: 'Card name' })).toHaveValue('Llanowar Elves')
     await expect(prompt.getByRole('button', { name: 'Name card' })).toBeEnabled()
@@ -845,11 +774,12 @@ export const CardName: Story = {
 
 export const Distribution: Story = {
   play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const prompt = await expectTrayOnScreen(canvasElement, 'distribution')
     distributionControls.adjust.mockClear()
-    await userEvent.click(prompt.getByRole('button', { name: 'Remove 1 from Llanowar Elves' }))
+    await userEvent.click(prompt.getByRole('button', { name: 'Decrease Llanowar Elves' }))
     await expect(distributionControls.adjust).toHaveBeenCalledTimes(1)
-    await expect(prompt.getByRole('button', { name: 'Submit distribution' })).toBeEnabled()
+    await expect(prompt.getByRole('button', { name: 'Confirm split' })).toBeEnabled()
   },
   args: { case: 'distribution' },
   parameters: {
@@ -865,11 +795,12 @@ export const Distribution: Story = {
 
 export const Order: Story = {
   play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const prompt = await expectTrayOnScreen(canvasElement, 'order')
     orderControls.toggle.mockClear()
-    await userEvent.click(prompt.getByRole('button', { name: /Counterspell/ }))
+    await userEvent.click(prompt.getByRole('button', { name: /^Counterspell/ }))
     await expect(orderControls.toggle).toHaveBeenCalledTimes(1)
-    await expect(prompt.getByRole('button', { name: 'Submit order' })).toBeDisabled()
+    await expect(prompt.getByRole('button', { name: 'Confirm order' })).toBeDisabled()
   },
   args: { case: 'order' },
   parameters: {

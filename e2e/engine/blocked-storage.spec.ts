@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { FriendRoomSchema } from '../../server/contract/wire-schemas'
+import { endMatch } from '../support/engine-match'
 import { handZone } from '../support/gre-test'
 import { stubCardArt } from '../support/card-art'
 
@@ -64,7 +65,7 @@ for (const failure of ['blocked', 'full'] as const) {
     await expect(handZone(page).first()).toBeVisible()
     await page.screenshot({ path: info.outputPath(`game-${failure}.png`) })
 
-    await page.getByRole('button', { name: /End Match/, exact: true }).click()
+    await endMatch(page)
     await page.waitForURL(/\/play\/game/)
     await expect(decks.getByRole('button', { name: chosen })).toHaveAttribute(
       'aria-pressed',

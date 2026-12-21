@@ -1,3 +1,4 @@
+import { endMatch } from '../support/engine-match'
 import type { Page } from '@playwright/test'
 import type { DeckView } from '../../server/contract/wire-schemas'
 import { checkDeck, expect, test } from '../support/gre-test'
@@ -289,7 +290,7 @@ test('lobby selects a ready-made deck and starts a mirrored game', async ({ page
   await expect(page.getByRole('region', { name: 'Battlefield', exact: true })).toBeVisible()
   await waitForLocalBoard(page)
   await expectReadinessPairedWithAttempt(journeyEvents)
-  await page.getByRole('button', { name: '← End Match', exact: true }).click()
+  await endMatch(page)
   await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Commander', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -362,7 +363,7 @@ test('lobby resolves a case-insensitive commander name, persists it and launches
     '[Commander]\n1 Kenrith, the Returned King\n[Deck]\n99 Plains',
   )
   await waitForLocalBoard(page)
-  await page.getByRole('button', { name: '← End Match', exact: true }).click()
+  await endMatch(page)
   const imported = (await (await page.request.get('/api/decks')).json()).find(
     (deck: { name: string }) => deck.name === 'Kenrith',
   )
@@ -591,7 +592,7 @@ test('return to game resumes a local match and stays hidden after leaving and wa
   await expect(page).toHaveURL(/\/match\/commander$/)
   await waitForLocalBoard(page)
   expect(await savedMatchId()).toBe(matchId)
-  await page.getByRole('button', { name: '← End Match', exact: true }).click()
+  await endMatch(page)
   await expect(page.getByRole('link', { name: 'Return to game' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Forge Web home' }).click()
   await expect(page.getByRole('region', { name: 'Continuous gameplay' })).toBeVisible()

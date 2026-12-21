@@ -1,0 +1,110 @@
+import type { CardView } from '@engine/state/gre-view-types'
+import { GameObjectType } from '@engine/generated/gre'
+import type { TargetPromptView } from '@engine/state/gre-prompt-types'
+import type { BoardArrow } from '@engine/state/arrow-view'
+import { card } from './cards'
+
+/** An ability without a source card remains a text entry. */
+export function isRenderableStackCard(card: CardView): boolean {
+  const kind = card.objectType ?? 0
+  if (kind === GameObjectType.Ability || kind === GameObjectType.TriggerHolder) {
+    return false
+  }
+  if (kind > 0) {
+    return true
+  }
+  return Boolean(card.imageUrl || card.typeLine || card.manaCost || card.powerToughness)
+}
+
+/**
+ * Names the confirmed targets of each stack entry from its TargetSpec arrows,
+ * in target-group order. Players read from the viewer's side.
+ */
+export function stackTargetNames(
+  arrows: BoardArrow[],
+  cards: CardView[],
+  replay = false,
+): Map<number, string[]> {
+  const names = new Map(cards.map((card) => [String(card.instanceId), card.name]))
+  const byEntry = new Map<number, string[]>()
+  for (const arrow of arrows) {
+    if (arrow.kind !== 'targetSpec') {
+      continue
+    }
+    const name =
+      arrow.to === 'self'
+        ? replay
+          ? 'Near side'
+          : 'You'
+        : arrow.to === 'opponent'
+          ? replay
+            ? 'Far side'
+            : 'Opponent'
+          : names.get(arrow.to) || 'Hidden card'
+    const entryId = Number(arrow.from)
+    byEntry.set(entryId, [...(byEntry.get(entryId) ?? []), name])
+  }
+  return byEntry
+}
+
+/** "Target" or "Targets", as the stack and the opponent's play label the names that follow. */
+export function targetLabel(names: readonly string[]): string {
+  return names.length === 1 ? 'Target' : 'Targets'
+}
+
+/** Only the engine knows the next resolution and which modes were chosen. */
+export function stackEntries(
+  cards: CardView[],
+  viewerSeatId: number,
+  targets = new Map<number, string[]>(),
+  targeting?: TargetPromptView,
+  spectator = false,
+) {
+  return cards
+    .filter((c) => c.objectType !== GameObjectType.TriggerHolder)
+    .map((c, i) => {
+      const ability = c.objectType === GameObjectType.Ability
+      const source = card(c.sourceCard ?? c)
+      const emblem = ability && c.sourceCard?.objectType === GameObjectType.Emblem
+      const mine = c.controllerSeatId === viewerSeatId
+      const active =
+        targeting?.source?.instanceId === c.instanceId
+          ? targeting.targetingAbilityGrpIds
+          : undefined
+      const modes =
+        c.abilityModes
+          ?.filter((m) => c.targetedModeGrpIds?.includes(m.grpId) || active?.includes(m.grpId))
+          .map((m) => 'Chosen mode: ' + m.text) ?? []
+      const names = targets.get(c.instanceId)
+      const target = names?.length ? targetLabel(names) + ': ' + names.join(', ') : ''
+      const detail = [...modes, ...(c.triggeredBy ?? []), target].filter(Boolean).join(' · ')
+      const label = ability ? c.rulesText || 'Ability' : c.name
+      const owner = mine ? (spectator ? 'Near side' : 'You') : spectator ? 'Far side' : 'Opponent'
+      const order = i === 0 ? 'Resolves next' : 'Stack position ' + (i + 1)
+      const context = [
+        order,
+        owner,
+        c.copy ? 'Copy' : '',
+        emblem ? 'Emblem ability' : '',
+        ability ? label : '',
+        detail,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+      return {
+        id: c.instanceId,
+        pending: !!(c.detailsPending || source.view.detailsPending),
+        source,
+        mine,
+        owner,
+        ability,
+        emblem,
+        copy: !!c.copy,
+        detail,
+        label,
+        context,
+        target,
+        hasFace: isRenderableStackCard(c) || !!c.sourceCard,
+      }
+    })
+}

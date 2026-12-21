@@ -147,6 +147,9 @@ export default defineConfig({
     // Minification
     minify: 'esbuild',
   },
+  // A late dependency discovery reloads the page and interrupts the local
+  // game that first opens a player marker or mana tooltip.
+  optimizeDeps: { include: ['@base-ui/react/popover', '@base-ui/react/tooltip', 'three'] },
   server: {
     allowedHosts,
     proxy: {

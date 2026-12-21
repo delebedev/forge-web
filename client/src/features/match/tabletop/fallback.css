@@ -1,0 +1,35 @@
+/* The buttons are also the cards if a graphics context is unavailable
+   or lost. Let the browser scroll each lane independently. */
+.tabletop-surface[data-renderer=dom] {
+  :is(.row, .lands, #choices, #hand) {
+    min-width:0; overflow:auto hidden; touch-action:pan-x; justify-content:safe center;
+    padding-inline:5px; gap:6px; scrollbar-width:thin;
+  }
+  #game [data-id] { touch-action:pan-x; min-width:64px; max-width:122px }
+  #game .lands button {
+    width:clamp(62px,10vw,90px); height:min(85%,76px); margin:0;
+  }
+  #game .lands .tile { inset:0; transform:none }
+  .lands em {
+    position:absolute; inset:auto 0 0; padding:3px 1px; background:#171614df; overflow-wrap:anywhere;
+  }
+  .tile svg, .tile small {
+    position:absolute; inset:0 auto auto 0; padding:1px; background:#171614e6; color:var(--ink);
+  }
+  .tile svg { width:19px; height:19px }
+  .tile small { left:auto; right:0 }
+  .tapped .crop { opacity:.5 }
+  #hand button { height:90%; width:auto; aspect-ratio:63/88; transform:none }
+  #hand .origin { top:0 }
+  #palm { min-width:0 }
+  &[data-deal=front] #hand {
+    flex-wrap:wrap; align-content:center; overflow:visible;
+    max-width:calc(var(--choice-space) * 1.55); margin:auto;
+  }
+  &[data-deal=front] #game #hand button {
+    width:min(22%,calc(var(--choice-space) * .32)); height:auto;
+    min-width:0; max-width:none;
+  }
+  &[data-deal=front] #hand .selected::after { top:0 }
+
+}

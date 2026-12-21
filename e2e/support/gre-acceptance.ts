@@ -131,7 +131,13 @@ export async function runGreAcceptanceSteps(
   await keepOpeningHandIfPrompt(page)
   const fullControl = page.getByRole('button', { name: 'Full control', exact: true })
   if (options.fullControl ?? scenario.headless?.full_control) {
-    await expect(page.getByRole('button', { name: /^Full control(?: · On)?$/ })).toBeVisible({
+    const setting = page.getByRole('button', { name: /^Full control(?: · On)?$/ })
+    const menuButton = page.getByRole('button', { name: 'Board options', exact: true })
+    const openMenu = !(await setting.isVisible()) && (await menuButton.isVisible())
+    if (openMenu) {
+      await menuButton.click()
+    }
+    await expect(setting).toBeVisible({
       timeout: 20_000,
     })
     if (await fullControl.isVisible()) {
@@ -140,6 +146,9 @@ export async function runGreAcceptanceSteps(
     await expect(
       page.getByRole('button', { name: 'Full control · On', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true')
+    if (openMenu) {
+      await menuButton.click()
+    }
   }
   const baseline = { annotationSeq: -1 }
 
@@ -229,7 +238,9 @@ export async function runGreAcceptanceSteps(
         for (const targetSpec of value as Array<Record<string, unknown>>) {
           await target(page, targetSpec)
         }
-        const submitTargets = page.getByRole('button', { name: 'Submit targets' })
+        const submitTargets = page
+          .locator('[data-prompt="targets"]')
+          .getByRole('button', { name: /^(?:Confirm(?: \(\d+\))?|Submit targets)$/ })
         await expect
           .poll(
             async () => {
@@ -313,7 +324,7 @@ export async function runGreAcceptanceSteps(
       }
       case 'group_keep': {
         await expect(promptLocator(page, 'GroupReq')).toBeVisible({ timeout: 20_000 })
-        const submit = page.getByRole('button', { name: 'Submit groups', exact: true })
+        const submit = page.getByRole('button', { name: 'Done', exact: true })
         await expect(submit).toBeEnabled({ timeout: 20_000 })
         await submit.click()
         break
@@ -625,7 +636,25 @@ async function expectCondition(
     }
     case 'zone_contains': {
       const zone = value as { side: string; zone: string; card: string }
-      await expect(zoneLocator(page, zone.side, zone.zone, zone.card).first()).toBeVisible({
+      const card = zoneLocator(page, zone.side, zone.zone, zone.card).first()
+      if (['graveyard', 'exile', 'sideboard'].includes(zone.zone)) {
+        await expect(card).toBeAttached({ timeout: 20_000 })
+        // Public zone contents live in the player's drawer. Inspect them through
+        // the board when the current decision leaves the drawer accessible.
+        const opener = page.getByRole('button', {
+          name: zone.side === 'ours' ? /^Your zones,/ : /^Opponent zones,/,
+        })
+        if ((await opener.isVisible()) && (await opener.isEnabled())) {
+          await opener.click()
+          await expect(card).toBeVisible()
+          await page
+            .getByRole('dialog', { name: /zones$/ })
+            .getByRole('button', { name: 'Return to table' })
+            .click()
+        }
+        break
+      }
+      await expect(card).toBeVisible({
         timeout: 20_000,
       })
       break
@@ -730,6 +759,9 @@ async function conditionMet(
     }
     case 'zone_contains': {
       const zone = value as { side: string; zone: string; card: string }
+      if (['graveyard', 'exile', 'sideboard'].includes(zone.zone)) {
+        return (await zoneLocator(page, zone.side, zone.zone, zone.card).count()) > 0
+      }
       return zoneLocator(page, zone.side, zone.zone, zone.card)
         .first()
         .isVisible({ timeout: 100 })
@@ -818,7 +850,8 @@ function terminalOutcome(page: Page, kind: 'winner' | 'loser', value: unknown) {
 }
 
 // A selection's submit button; an optional one answered empty reads "Choose none" or names the skip.
-const SUBMIT_SELECTION = /^(?:Submit (?:selection|cost)|Choose none|Don't search)$/
+const SUBMIT_SELECTION =
+  /^(?:Confirm(?: \(\d+\))?|Submit (?:selection|cost)|Pay cost|Choose none|Don't search)$/
 
 async function playLand(page: Page, card: string): Promise<void> {
   const locator = actionLocator(page, 'play_land', card).first()
@@ -956,7 +989,9 @@ async function modalChoice(page: Page, spec: ModalChoice): Promise<void> {
   const choices = prompt.locator('button[data-cto-id][data-grp-id]')
   const indices = modalIndices(spec)
   // An optional mode choice with nothing chosen reads "Continue with no mode".
-  const submit = prompt.getByRole('button', { name: /^(?:Submit modes|Continue with no mode)$/ })
+  const submit = prompt.getByRole('button', {
+    name: /^(?:Submit modes(?: \(\d+\))?|Continue without modes|Continue with no mode)$/,
+  })
   const staged = await submit.isVisible()
   if (!staged && indices.length !== 1) {
     throw new Error('A single-choice prompt cannot accept multiple modes')
@@ -1100,6 +1135,9 @@ async function turnFaceUp(page: Page, card: string): Promise<void> {
 }
 
 async function clickVisibleCard(card: Locator): Promise<void> {
+  // The native focus target is already at the destination during travel.
+  // Pointer picking follows the visible face, including a hand reflow.
+  await expect(card).not.toHaveAttribute('data-moving', '')
   if ((await card.getAttribute('data-attached-to')) != null) {
     // Attached cards expose their top strip until hover raises them above the host.
     await card.click({ position: { x: 10, y: 10 } })
@@ -1243,7 +1281,7 @@ async function selectCost(page: Page, spec: SelectionSpec): Promise<void> {
     targets.push(prompt.locator(`[data-instance-id="${id}"][aria-pressed="true"]`))
     await target.and(instance).click()
   }
-  const submit = prompt.getByRole('button', { name: 'Submit targets' })
+  const submit = prompt.getByRole('button', { name: /^(?:Confirm(?: \(\d+\))?|Submit targets)$/ })
   await expect
     .poll(
       async () => {
@@ -1300,7 +1338,7 @@ async function searchCards(
       .first()
       .click()
   }
-  const submit = prompt.getByRole('button', { name: 'Submit search', exact: true })
+  const submit = prompt.getByRole('button', { name: /^Confirm \(\d+\)$/ })
   await expect(submit).toBeEnabled({ timeout: 20_000 })
   await submit.click()
 }
@@ -1352,12 +1390,12 @@ async function orderCards(page: Page, cards: string[]): Promise<void> {
   for (const card of cards) {
     const locator = prompt
       .getByRole('button', { name: card })
-      .filter({ hasNotText: 'Submit order' })
+      .filter({ hasNotText: 'Confirm order' })
       .first()
     await expect(locator).toBeVisible({ timeout: 20_000 })
     await locator.click()
   }
-  const submit = page.getByRole('button', { name: 'Submit order', exact: true })
+  const submit = page.getByRole('button', { name: 'Confirm order', exact: true })
   await expect(submit).toBeEnabled({ timeout: 20_000 })
   await submit.click()
 }
@@ -1369,7 +1407,18 @@ export async function target(page: Page, targetSpec: unknown): Promise<void> {
         ? 'Opponent'
         : 'You'
       : String((targetSpec as Record<string, unknown>)['card'])
-  const locator = page.locator('[data-prompt]').getByRole('button', { name: label }).first()
+  const prompt = page.locator('[data-prompt="targets"]')
+  const locator =
+    typeof targetSpec === 'string'
+      ? prompt
+          .getByRole('button', {
+            name:
+              targetSpec === 'opponent'
+                ? /^(?:Opponent|Target opponent)$/
+                : /^(?:You|Target yourself)$/,
+          })
+          .first()
+      : prompt.getByRole('button', { name: label }).first()
   await expect(locator).toBeVisible({ timeout: 20_000 })
   await locator.click()
 }
@@ -1389,10 +1438,10 @@ async function distribute(
     await expect(row).toBeVisible({ timeout: 20_000 })
     const assigned = Number(await row.locator('strong').textContent())
     for (let amount = assigned; amount < assignment.amount; amount += 1) {
-      await row.getByRole('button', { name: `Assign 1 to ${assignment.card}` }).click()
+      await row.getByRole('button', { name: `Increase ${assignment.card}` }).click()
     }
   }
-  const submit = prompt.getByRole('button', { name: 'Submit distribution' })
+  const submit = prompt.getByRole('button', { name: 'Confirm split' })
   await expect(submit).toBeEnabled()
   await submit.click()
   await expect(prompt).toBeHidden()
@@ -1439,11 +1488,18 @@ export async function resolveStack(page: Page, following: RawStep[] = []): Promi
 
 async function attackAll(page: Page): Promise<void> {
   await expect(promptLocator(page, 'DeclareAttackersReq')).toBeVisible({ timeout: 20_000 })
+  const all = page.getByRole('button', { name: 'All attack', exact: true })
+  if (await all.isVisible()) {
+    await all.click()
+  }
   const attackers = await page.locator('[data-option-index]').all()
   for (const attacker of attackers) {
     await attacker.click()
   }
-  await page.getByRole('button', { name: 'Submit attackers' }).click()
+  await page
+    .locator('[data-prompt="attackers"]')
+    .getByRole('button', { name: /^(?:Attack \d+|No attacks|Submit attackers)$/ })
+    .click()
 }
 
 async function attack(page: Page, spec: AttackSpec): Promise<void> {
@@ -1452,6 +1508,21 @@ async function attack(page: Page, spec: AttackSpec): Promise<void> {
     const attackerId = await battlefieldInstanceId(page, 'ours', card)
     if (attackerId == null) {
       throw new Error(`Attacker not found on battlefield: ${card}`)
+    }
+    const piece = page.locator(
+      `[data-prompt="attackers"] [data-zone="battlefield"] [data-instance-id="${attackerId}"]`,
+    )
+    if (await piece.isVisible()) {
+      await piece.click()
+      if (await page.getByRole('heading', { name: 'Attack with ' + card }).isVisible()) {
+        if (typeof spec.target === 'object') {
+          const target = await battlefieldInstanceId(page, spec.target.side, spec.target.card)
+          await page.locator(`[data-instance-id="${target}"]`).click()
+        } else {
+          await page.locator('[data-player="opponent"]').click()
+        }
+      }
+      continue
     }
     let attackers = page.locator(`[data-option-index][data-instance-id="${attackerId}"]`)
     if (typeof spec.target === 'string') {
@@ -1474,7 +1545,10 @@ async function attack(page: Page, spec: AttackSpec): Promise<void> {
     await expect(attacker).toBeVisible({ timeout: 20_000 })
     await attacker.click()
   }
-  await page.getByRole('button', { name: 'Submit attackers' }).click()
+  await page
+    .locator('[data-prompt="attackers"]')
+    .getByRole('button', { name: /^(?:Attack \d+|No attacks|Submit attackers)$/ })
+    .click()
 }
 
 async function clickPass(
@@ -1601,14 +1675,18 @@ async function satisfyVisibleIncidentalPrompt(
   ) {
     return true
   }
-  const submitAttackers = page.getByRole('button', { name: 'Submit attackers' })
+  const submitAttackers = page
+    .locator('[data-prompt="attackers"]')
+    .getByRole('button', { name: /^(?:Attack \d+|No attacks|Submit attackers)$/ })
   if (
     !awaitedPrompts.has('DeclareAttackersReq') &&
     (await submitAttackers.isVisible({ timeout: 100 }).catch(() => false))
   ) {
     return dispatch(submitAttackers).catch(() => false)
   }
-  const submitBlockers = page.getByRole('button', { name: 'Submit blockers' })
+  const submitBlockers = page
+    .locator('[data-prompt="blockers"]')
+    .getByRole('button', { name: /^(?:Confirm|No blocks|Submit blockers)$/ })
   if (
     !awaitedPrompts.has('DeclareBlockersReq') &&
     (await submitBlockers.isVisible({ timeout: 100 }).catch(() => false))
@@ -1623,7 +1701,9 @@ async function satisfyVisibleIncidentalPrompt(
   ) {
     return dispatch(keepBlockers).catch(() => false)
   }
-  const assignDamage = page.getByRole('button', { name: 'Assign damage' })
+  const assignDamage = page
+    .locator('[data-prompt="assignDamage"]')
+    .getByRole('button', { name: /^(?:Confirm|Assign damage)$/ })
   if (
     !awaitedPrompts.has('AssignDamageReq') &&
     (await assignDamage.isEnabled({ timeout: 100 }).catch(() => false))
@@ -1637,7 +1717,9 @@ async function satisfyVisibleIncidentalPrompt(
   ) {
     return dispatch(gameOrder).catch(() => false)
   }
-  const submitGroups = page.getByRole('button', { name: /^(Submit groups|Put on bottom)$/ })
+  const submitGroups = page
+    .locator('[data-prompt="group"]')
+    .getByRole('button', { name: /^(Done|Confirm|Submit groups|Put on bottom)$/ })
   if (
     !awaitedPrompts.has('GroupReq') &&
     (await submitGroups.isEnabled({ timeout: 100 }).catch(() => false))
@@ -1770,8 +1852,8 @@ function visiblePlayerCard(page: Page, card: string, zone: string | undefined, s
     zone === 'hand'
       ? `[data-zone="hand"][data-owner="self"] [data-card]${suffix}`
       : zone === 'battlefield'
-        ? `[data-zone="battlefield"][data-owner="self"] [data-card]${suffix}`
-        : `[data-zone="hand"][data-owner="self"] [data-card]${suffix}, [data-zone="battlefield"][data-owner="self"] [data-card]${suffix}`
+        ? `[data-zone="battlefield"] [data-controller="self"][data-card]${suffix}`
+        : `[data-zone="hand"][data-owner="self"] [data-card]${suffix}, [data-zone="battlefield"] [data-controller="self"][data-card]${suffix}`
   return page.locator(selector, { hasText: card })
 }
 
@@ -1806,8 +1888,8 @@ function zoneLocator(page: Page, side: string, zone: string, card: string) {
   if (zone === 'battlefield') {
     const selector =
       side === 'opponent'
-        ? '[data-zone="battlefield"][data-owner="opponent"] [data-card]'
-        : '[data-zone="battlefield"][data-owner="self"] [data-card]'
+        ? '[data-zone="battlefield"] [data-controller="opponent"][data-card]'
+        : '[data-zone="battlefield"] [data-controller="self"][data-card]'
     return page.locator(selector, { hasText: visibleCard })
   }
   if (zone === 'hand' && side === 'ours') {
@@ -1853,14 +1935,16 @@ type BlockAssignment = { blocker: string; attacker: string }
 async function block(page: Page, spec: BlockAssignment | BlockAssignment[]): Promise<void> {
   await expect(promptLocator(page, 'DeclareBlockersReq')).toBeVisible({ timeout: 20_000 })
   for (const assignment of Array.isArray(spec) ? spec : [spec]) {
-    const group = page.getByRole('group', { name: assignment.blocker }).first()
-    await expect(group).toBeVisible({ timeout: 20_000 })
-    await group.getByRole('button', { name: assignment.attacker }).first().click()
+    await zoneLocator(page, 'ours', 'battlefield', assignment.blocker).first().click()
+    await zoneLocator(page, 'opponent', 'battlefield', assignment.attacker).first().click()
     await expect
       .poll(async () => (await page.evaluate(() => window.__greState()!)).prompt?.waiting)
       .not.toBe(true)
   }
-  await page.getByRole('button', { name: 'Submit blockers' }).click()
+  await page
+    .locator('[data-prompt="blockers"]')
+    .getByRole('button', { name: /^(?:Confirm|No blocks|Submit blockers)$/ })
+    .click()
 }
 
 async function stackSize(page: Page): Promise<string> {

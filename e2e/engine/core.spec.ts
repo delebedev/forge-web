@@ -10,7 +10,7 @@ import { ENGINE_WORKER } from '../support/engine-worker'
 import { recordAnalytics } from '../support/engine-runtime'
 import { stubCardArt } from '../support/card-art'
 import { signIn } from '../support/sign-in'
-import { horizon } from '../support/engine-match'
+import { endMatch, horizon } from '../support/engine-match'
 
 // The second-game test waits for the hand's art to load; no test reaches the live CDN.
 test.beforeEach(({ page }) => stubCardArt(page))
@@ -69,7 +69,7 @@ test('browser play is the lazy default and opens both shared match formats', asy
   await page.waitForURL(/\/match\/commander/)
   await waitForBoard(page)
   await page.screenshot({ path: info.outputPath('commander-opening.png') })
-  await page.getByRole('button', { name: /End Match/, exact: true }).click()
+  await endMatch(page)
   await page.waitForURL(/\/play\/game/)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.screenshot({ path: info.outputPath('lobby-1440x900.png') })
@@ -157,23 +157,12 @@ test('browser bootstrap stays visible and a second local game keeps its card cat
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   await expect.poll(() => page.evaluate(() => window.__greState()?.hand.length ?? 0)).toBe(7)
   const hand = page.locator('[data-zone="hand"][data-owner="self"]')
-  await expect
-    .poll(() =>
-      hand.evaluate(
-        (zone) =>
-          Array.from(zone.querySelectorAll('img')).filter(
-            (image) =>
-              image.complete &&
-              image.naturalWidth > 0 &&
-              getComputedStyle(image).visibility === 'visible',
-          ).length,
-      ),
-    )
-    .toBe(7)
+  await expect(hand.locator('[data-card]')).toHaveCount(7)
+  await expect(page.locator('[data-board] canvas[data-art]')).toHaveAttribute('data-art', 'ready')
   await page.screenshot({ path: info.outputPath('local-art-second-game.png') })
   await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Opening hand', exact: true })).toBeHidden()
-  await page.getByRole('button', { name: /End Match/, exact: true }).click()
+  await endMatch(page)
   await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible()
 })
 

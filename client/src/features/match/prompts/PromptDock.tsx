@@ -69,6 +69,7 @@ export function PromptDock({
   cards = [],
   inspectableCards = [],
   onHover,
+  onInspect,
   notice = null,
 }: {
   prompt: PromptView | null
@@ -77,6 +78,7 @@ export function PromptDock({
   /** Further cards the viewer may inspect, such as library cards; used only for the hover and focus preview. */
   inspectableCards?: CardView[]
   onHover?: (card: CardView | null) => void
+  onInspect?: (card: CardView) => void
   /**
    * Why the last answer did not happen. A live region rather than a status, so a prompt's own status stays the only
    * one; it stays mounted so its text is announced.
@@ -90,11 +92,12 @@ export function PromptDock({
   // Looking at the table sets a tray aside for this decision only; the next decision opens in full.
   const [asideKey, setAsideKey] = useState<number | null>(null)
 
+  const interactive = !!binding
   useEffect(() => {
-    if (interactionKey != null) {
+    if (interactionKey != null && interactive) {
       headingRef.current?.focus()
     }
-  }, [interactionKey])
+  }, [interactionKey, interactive])
 
   if (!prompt) {
     return null
@@ -103,9 +106,9 @@ export function PromptDock({
   const cardFor = (id: number) =>
     cards.find((card) => card.instanceId === id) ??
     inspectableCards.find((card) => card.instanceId === id)
-  const inspect = (target: EventTarget | null) => {
+  const inspection = (target: EventTarget | null) => {
     const element = target instanceof Element ? target.closest('[data-instance-id]') : null
-    onHover?.(cardFor(Number(element?.getAttribute('data-instance-id'))) ?? null)
+    return element ? cardFor(Number(element.getAttribute('data-instance-id'))) : undefined
   }
   const surface = promptSurface(prompt)
   const aside = surface === 'tray' && asideKey === prompt.interactionKey
@@ -114,9 +117,18 @@ export function PromptDock({
 
   return (
     <section
-      onMouseOver={(event) => inspect(event.target)}
+      onClickCapture={(event) => {
+        if (interactive || !onInspect) {
+          return
+        }
+        const card = inspection(event.target)
+        if (card) {
+          onInspect(card)
+        }
+      }}
+      onMouseOver={(event) => onHover?.(inspection(event.target) ?? null)}
       onMouseLeave={() => onHover?.(null)}
-      onFocusCapture={(event) => inspect(event.target)}
+      onFocusCapture={(event) => onHover?.(inspection(event.target) ?? null)}
       onBlurCapture={() => onHover?.(null)}
       className={styles.promptPanel}
       data-prompt={prompt.kind}

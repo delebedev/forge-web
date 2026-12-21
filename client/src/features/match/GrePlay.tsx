@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { priority } from '@engine/priority/priority'
-import { canRespondOf } from '@engine/priority/priority-derive'
 import { recordCourseResult } from '@shared/api/course-records'
 import {
   currentBrowserPreflight,
@@ -15,15 +14,11 @@ import { StaleActionError } from '@engine/runtime/action-notice'
 import type { LegalAction } from '@engine/state/gre-view-types'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
 import type { GreStartConfig } from '@engine/runtime/start'
-import { useCardInspection } from './board/use-card-inspection'
 import { authStore } from '@shared/auth/auth'
 import { prepareBugReport, trackBugReportOpen } from '@shared/feedback'
 import { cx } from '@shared/react/cx'
-import { useBoardSounds } from './board/use-board-sounds'
-import { useBoardInteractions } from './board/board-interactions'
-import { Board } from './board/variants/classic/Board'
+import { Board } from './tabletop/Board'
 import { usePrioritySnapshot } from './priority-runtime'
-import { libraryViewerIdentityChanged, zoneLibraryTop, type ZoneViewerSource } from './board/types'
 import styles from './GrePlay.module.css'
 import { BrowserStoppedPanel } from './BrowserStoppedPanel'
 
@@ -96,7 +91,6 @@ export function GrePlay({
   tableControls?: ReactNode
   backLabel?: string
 }) {
-  useBoardSounds(!spectator)
   const board = useBoardSnapshot()
   const waitingForBrowserState = browserPhase === 'active' && board.gameStateId === 0
   const preparingBrowser = browserPhase === 'preparing' || waitingForBrowserState
@@ -105,13 +99,13 @@ export function GrePlay({
   const showRecoveryNotice = browserRecovered && acknowledgedRecovery !== initialConfig?.matchId
 
   const interactive = !spectator
-  const inputEnabled =
+  const sessionActive =
     interactive &&
     !showRecoveryNotice &&
     board.connected &&
     !board.gameOver &&
-    !board.connectionClose &&
-    board.presentation?.lagging !== true
+    !board.connectionClose
+  const inputEnabled = sessionActive && board.presentation?.lagging !== true
   const embedded = !showDeckConfig || board.connected
   const startLabel = board.gameOver
     ? (board.outcome?.title ?? 'Game over')
@@ -123,8 +117,6 @@ export function GrePlay({
 
   const [seat1Deck, setSeat1Deck] = useState('60 Plains')
   const [seat2Deck, setSeat2Deck] = useState('60 Plains')
-  const { zoneViewer, setZoneViewer, visibleZoneViewer, visibleHoveredCard, setHoveredCard } =
-    useCardInspection(board)
   const [launchError, setLaunchError] = useState<LaunchError | null>(null)
   // A browser that cannot run the engine never starts one, also when a stopped match restarts;
   // the panel below says why.
@@ -171,7 +163,6 @@ export function GrePlay({
   const courseUnsaved = !!initialConfig?.courseEvent && board.gameOver && !courseResult
   const courseOutcomeUnknown =
     courseUnsaved && (!board.outcome?.viewerResult || board.outcome.viewerResult === 'unknown')
-  const dropZoneElRef = useRef<HTMLElement | null>(null)
   const autoStartSent = useRef<number | null>(null)
   const puzzle = initialConfig?.puzzleText ?? ''
   const reportContext = greSession.config
@@ -268,114 +259,20 @@ export function GrePlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart, initialConfig, launchKey])
 
-  // Holds the latest values the two mount-only listener effects below need, so
-  // registering them doesn't churn on every GRE message (they arrive at a high
-  // rate once a match is live).
-  const latest = useRef({
-    autoStart,
-    initialConfig,
-    inputEnabled,
-    gameOver: board.gameOver,
-    canPass: board.canPass,
-    zoneViewerOpen: visibleZoneViewer != null,
-  })
-  latest.current = {
-    autoStart,
-    initialConfig,
-    inputEnabled,
-    gameOver: board.gameOver,
-    canPass: board.canPass,
-    zoneViewerOpen: visibleZoneViewer != null,
-  }
-
-  // Keyboard: Space = pass/resolve, E = pass turn. Ignored while typing or when
-  // a control is focused (so it never double-fires with a focused button).
-  useEffect(() => {
-    function handleKey(event: KeyboardEvent) {
-      const { inputEnabled: canInput, gameOver, canPass, zoneViewerOpen } = latest.current
-      if (event.key === 'Escape') {
-        setHoveredCard(null)
+  // Only the host binds commands. Replays and recovery states receive none.
+  const commands = inputEnabled
+    ? {
+        binding: greStore.bindPrompt(board.prompt),
+        play: playLegalAction,
+        pass: () => void greStore.passPriority(),
+        resolveAll: () => void priority.resolveAll(),
+        endTurn: () => void priority.passToEndOfTurn(),
       }
-      if (zoneViewerOpen && event.key === 'Escape') {
-        event.preventDefault()
-        setZoneViewer(null)
-        return
-      }
-      if (!canInput || gameOver) {
-        return
-      }
-      const el = event.target as HTMLElement | null
-      if (el && /^(INPUT|TEXTAREA|BUTTON|SELECT)$/.test(el.tagName)) {
-        return
-      }
-      if (event.metaKey || event.ctrlKey || event.altKey) {
-        return
-      }
-      if (event.code === 'Space') {
-        if (!canPass || priority.passing) {
-          return
-        }
-        event.preventDefault()
-        void greStore.passPriority()
-      } else if (event.key === 'e' || event.key === 'E') {
-        if (!canPass) {
-          return
-        }
-        event.preventDefault()
-        void priority.passToEndOfTurn()
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [setHoveredCard, setZoneViewer])
-
-  const promptBinding = inputEnabled ? greStore.bindPrompt(board.prompt) : null
-  const boardInteractions = useBoardInteractions(
-    board.prompt,
-    board.gameOver,
-    promptBinding,
-    playLegalAction,
-  )
-
-  useEffect(() => {
-    function moveDrag(event: PointerEvent) {
-      boardInteractions.moveDrag(event)
-    }
-    function endDrag(event: PointerEvent) {
-      boardInteractions.endDrag(event, dropZoneElRef.current)
-    }
-    window.addEventListener('pointermove', moveDrag)
-    window.addEventListener('pointerup', endDrag)
-    return () => {
-      window.removeEventListener('pointermove', moveDrag)
-      window.removeEventListener('pointerup', endDrag)
-    }
-  }, [boardInteractions])
+    : undefined
 
   function startConfiguredGame(): void {
     greSession.startBrowser({ seat1Deck, seat2Deck, gameType: 'constructed' })
   }
-
-  function openZone(zoneTitle: string, source: ZoneViewerSource): void {
-    setZoneViewer({
-      title: zoneTitle,
-      source,
-      matchId: board.currentMatchId,
-      libraryInstanceId: zoneLibraryTop(source, board)?.instanceId,
-    })
-    setHoveredCard(null)
-  }
-
-  const { libraryTop, opponentLibraryTop } = board
-  useEffect(() => {
-    const tops = { libraryTop, opponentLibraryTop }
-    if (!zoneViewer || !libraryViewerIdentityChanged(zoneViewer, tops)) {
-      return
-    }
-    const top = zoneLibraryTop(zoneViewer.source, tops)
-    setHoveredCard(null)
-    setZoneViewer(top ? { ...zoneViewer, libraryInstanceId: top.instanceId } : null)
-  }, [libraryTop, opponentLibraryTop, zoneViewer, setHoveredCard, setZoneViewer])
 
   const Container = spectator ? 'div' : 'main'
   return (
@@ -584,29 +481,14 @@ export function GrePlay({
           <Board
             board={board}
             interactive={interactive}
-            inputEnabled={inputEnabled}
-            embedded={embedded}
-            interactions={boardInteractions}
+            commands={commands}
             stops={priorityState.stops}
-            canRespond={canRespondOf(greStore.authoritativeSnapshot())}
-            passing={priorityState.passing}
+            onStopPassing={
+              sessionActive && priorityState.passing ? () => void priority.cancelYield() : undefined
+            }
             fullControl={priorityState.fullControl}
             onFullControl={(enabled) => void priority.setFullControl(enabled)}
-            onCancelYield={() => void priority.cancelYield()}
             onToggleStop={(key) => void priority.toggleStop(key)}
-            onPassPriority={() => void greStore.passPriority()}
-            onResolveAll={() => void priority.resolveAll()}
-            onEndTurn={() => void priority.passToEndOfTurn()}
-            onLegalAction={playLegalAction}
-            promptBinding={promptBinding}
-            hoveredCard={visibleHoveredCard}
-            onHover={setHoveredCard}
-            zoneViewer={visibleZoneViewer}
-            onOpenZone={openZone}
-            onCloseZone={() => setZoneViewer(null)}
-            dropZoneRef={(el) => {
-              dropZoneElRef.current = el
-            }}
             onBackToPlay={onBackToPlay ? leaveGame : undefined}
             onPlayAgain={onPlayAgain ? restartGame : undefined}
             playAgainDisabled={courseUnsaved}

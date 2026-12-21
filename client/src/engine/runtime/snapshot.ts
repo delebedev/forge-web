@@ -9,6 +9,7 @@ import type { GameLogEntry } from '@engine/state/game-log'
 
 export type BoardPresentation = {
   seq: number
+  /** The board is behind the live decision, including an ability held at the latest step. */
   lagging: boolean
   newStackAbility?: boolean
   hints: PresentationHint[]

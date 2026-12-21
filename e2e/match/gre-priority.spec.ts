@@ -4,6 +4,7 @@ import {
   authenticateShell,
   expect,
   handZone,
+  openGameLog,
   promptZone,
   startPuzzleGame,
 } from '../support/gre-test'
@@ -104,10 +105,10 @@ test('Menace explains insufficient blockers and accepts two before continued pla
   await page.keyboard.press('Escape')
   readyForVideo.add(page)
   await runGreAcceptanceSteps(page, { steps: [{ pass_until: { prompt: 'DeclareBlockersReq' } }] })
-  await page
-    .getByRole('group', { name: 'Walking Corpse blocking choices', exact: true })
-    .getByRole('button', { name: 'Block Phyrexian Fleshgorger', exact: true })
-    .click()
+  const firstBlocker = page.locator('[data-zone="battlefield"] [data-card="Walking Corpse"]')
+  const attacker = page.locator('[data-zone="battlefield"] [data-card="Phyrexian Fleshgorger"]')
+  await firstBlocker.click()
+  await attacker.click()
   await expect
     .poll(async () => (await page.evaluate(() => window.__greState()!)).prompt?.waiting)
     .not.toBe(true)
@@ -117,25 +118,21 @@ test('Menace explains insufficient blockers and accepts two before continued pla
   await page.screenshot({ path: info.outputPath('menace-one-draft.png') })
   const blockers = page.locator('[data-prompt="blockers"]')
   await expect(blockers).toContainText('Phyrexian Fleshgorger needs more blockers')
-  await expect(page.getByRole('button', { name: 'Submit blockers', exact: true })).toBeDisabled()
-  const firstBlocker = page
-    .getByRole('group', { name: 'Walking Corpse blocking choices', exact: true })
-    .getByRole('button', { name: 'Block Phyrexian Fleshgorger', exact: true })
+  await expect(blockers.getByRole('button', { name: /^(No blocks|Confirm)$/ })).toBeDisabled()
   await firstBlocker.click()
   await expect(blockers).not.toContainText('needs more blockers')
-  await expect(page.getByRole('button', { name: 'Submit blockers', exact: true })).toBeEnabled()
+  await expect(blockers.getByRole('button', { name: /^(No blocks|Confirm)$/ })).toBeEnabled()
   await page.screenshot({ path: info.outputPath('menace-zero-ready.png') })
   await firstBlocker.click()
+  await attacker.click()
   await expect(blockers).toContainText('Phyrexian Fleshgorger needs more blockers')
-  await expect(page.getByRole('button', { name: 'Submit blockers', exact: true })).toBeDisabled()
-  await page
-    .getByRole('group', { name: 'Grizzly Bears blocking choices', exact: true })
-    .getByRole('button', { name: 'Block Phyrexian Fleshgorger', exact: true })
-    .click()
+  await expect(blockers.getByRole('button', { name: /^(No blocks|Confirm)$/ })).toBeDisabled()
+  await page.locator('[data-zone="battlefield"] [data-card="Grizzly Bears"]').click()
+  await attacker.click()
   await expect(blockers).not.toContainText('needs more blockers')
-  await expect(page.getByRole('button', { name: 'Submit blockers', exact: true })).toBeEnabled()
+  await expect(blockers.getByRole('button', { name: /^(No blocks|Confirm)$/ })).toBeEnabled()
   await page.screenshot({ path: info.outputPath('menace-two-ready.png') })
-  await page.getByRole('button', { name: 'Submit blockers', exact: true }).click()
+  await blockers.getByRole('button', { name: /^(No blocks|Confirm)$/ }).click()
   const suite = loadAcceptanceSuite('menace-block-declaration')
   await runGreAcceptanceSteps(page, { steps: suite.scenarios[0]!.steps.slice(5) })
   if (recordDemos) {
@@ -156,7 +153,7 @@ test('Venture completes Lost Mine and enters it again', async ({ page }, info) =
   await runGreAcceptanceSteps(page, { steps: scenario!.steps.slice(0, 7) })
   const dungeon = page.getByRole('button', { name: /Your dungeon: Lost Mine of Phandelver/ })
   await expect(dungeon).toBeVisible()
-  const dungeonArt = dungeon.getByRole('img', { name: 'Lost Mine of Phandelver art' })
+  const dungeonArt = dungeon.getByRole('img', { name: 'Lost Mine of Phandelver' })
   await expect(dungeonArt).toHaveAttribute('src', /cards\.scryfall\.io\/art_crop\//)
   if (recordDemos) {
     await expect
@@ -178,14 +175,16 @@ test('Venture completes Lost Mine and enters it again', async ({ page }, info) =
   }
   await dungeon.click()
   await page.mouse.move(500, 300)
-  await expect(fullDungeon).toBeVisible()
+  await expect(
+    page.getByRole('dialog').getByRole('img', { name: 'Lost Mine of Phandelver' }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dungeon).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(fullDungeon).not.toBeVisible()
   await runGreAcceptanceSteps(page, { steps: scenario!.steps.slice(7) })
   await expect(dungeon).toBeVisible()
-  await expect(page.locator('[data-player="self"]')).toContainText(
-    'Completed: Lost Mine of Phandelver',
-  )
+  await expect(page.getByText('Completed: Lost Mine of Phandelver', { exact: true })).toBeVisible()
   await page.screenshot({ path: info.outputPath('venture-reentry.png') })
 })
 
@@ -240,31 +239,32 @@ test('Eldrazi Confluence repeats its token mode three times', async ({ page }, i
   }
   await handZone(page).filter({ hasText: 'Eldrazi Confluence' }).click()
   const add = promptZone(page).getByRole('button', {
-    name: /^Add Create a 1\/1 colorless Eldrazi Scion/,
+    name: /^Create a 1\/1 colorless Eldrazi Scion/,
   })
+  const mode = promptZone(page)
+    .getByRole('group', { name: /^mode / })
+    .filter({ has: page.getByRole('button', { name: /Decrease mode/ }) })
   await add.click()
-  await expect(promptZone(page).getByText('1 selected · choose 3–3')).toBeVisible()
+  await expect(promptZone(page).getByRole('button', { name: 'Submit modes (1)' })).toBeVisible()
   if (recordDemos) {
     await page.waitForTimeout(1000)
   }
   await add.click()
-  await expect(promptZone(page).getByText('2 selected · choose 3–3')).toBeVisible()
+  await expect(promptZone(page).getByRole('button', { name: 'Submit modes (2)' })).toBeVisible()
   if (recordDemos) {
     await page.waitForTimeout(1000)
   }
   await add.click()
-  await expect(promptZone(page).getByText('3 selected · choose 3–3')).toBeVisible()
+  await expect(promptZone(page).getByRole('button', { name: 'Submit modes (3)' })).toBeVisible()
   await expect(add).toBeDisabled()
-  const remove = promptZone(page).getByRole('button', {
-    name: /^Remove one Create a 1\/1 colorless Eldrazi Scion/,
-  })
+  const remove = mode.getByRole('button', { name: /Decrease mode/ }).and(page.locator(':enabled'))
   await remove.click()
-  await expect(promptZone(page).getByText('2 selected · choose 3–3')).toBeVisible()
+  await expect(promptZone(page).getByRole('button', { name: 'Submit modes (2)' })).toBeVisible()
   await add.click()
   if (recordDemos) {
     await page.waitForTimeout(1000)
   }
-  await promptZone(page).getByRole('button', { name: 'Submit modes', exact: true }).click()
+  await promptZone(page).getByRole('button', { name: 'Submit modes (3)', exact: true }).click()
   // Three identical Scion tokens share one pile that counts them.
   const scions = page.locator(
     '[data-zone="battlefield"][data-owner="self"] [data-card="Eldrazi Scion Token"]',
@@ -298,7 +298,7 @@ test('Curtains activated ability appears during a passing transform puzzle', asy
     await expect(
       page.locator('[data-zone="stack"]').getByText('Concealing Curtains').first(),
     ).toBeVisible({ timeout: 20_000 })
-    await expect(page.locator('[data-zone="stack"] [data-instance-id="100"]')).toBeVisible({
+    await expect(page.locator('[data-zone="stack"] [data-source-id="100"]')).toBeVisible({
       timeout: 20_000,
     })
     await runGreAcceptanceSteps(page, { steps: scenario.steps.slice(2) })
@@ -427,7 +427,7 @@ test.describe('priority flow demos', () => {
       await page.waitForTimeout(1_500)
     }
     await handZone(page).filter({ hasText: 'Shock' }).click()
-    await promptZone(page).getByRole('button', { name: 'Opponent', exact: true }).click()
+    await promptZone(page).getByRole('button', { name: 'Target opponent', exact: true }).click()
     await expect
       .poll(async () => (await page.evaluate(() => window.__greState()!)).stack.length)
       .toBe(2)
@@ -660,8 +660,8 @@ test('Kaito phases out through the opponent turn and returns able to create a Ni
   await expect(kaito).toBeVisible()
   await expect(kaito).toHaveAttribute('data-phased-out', 'true')
   await expect(kaito).toHaveAttribute('data-instance-id', identity!)
-  await expect(kaito.getByText('Phased out', { exact: true })).toBeVisible()
-  await expect(kaito.getByRole('img', { name: '3 Loyalty counters', exact: true })).toBeVisible()
+  await expect(kaito).toHaveAccessibleName(/phased out/i)
+  await expect(kaito).toHaveAttribute('data-counter-count', '3')
   await kaito.hover()
   const inspection = page.getByRole('complementary', { name: 'Kaito Shizuki inspection' })
   await expect(inspection).toBeVisible()
@@ -669,6 +669,10 @@ test('Kaito phases out through the opponent turn and returns able to create a Ni
     () => window.__greState()!.diagnostics.traffic.sentMessages,
   )
   await kaito.click()
+  await expect(
+    page.getByRole('dialog').getByRole('complementary', { name: 'Kaito Shizuki inspection' }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
   await kaito.press('Tab')
   await kaito.focus()
   await expect(kaito).toBeFocused()
@@ -677,6 +681,10 @@ test('Kaito phases out through the opponent turn and returns able to create a Ni
   await expect(kaito).toHaveCSS('outline-offset', '4px')
   await expect(inspection).toBeVisible()
   await kaito.press('Enter')
+  await expect(
+    page.getByRole('dialog').getByRole('complementary', { name: 'Kaito Shizuki inspection' }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
   expect(await page.evaluate(() => window.__greState()!.diagnostics.traffic.sentMessages)).toBe(
     sentBefore,
   )
@@ -706,8 +714,8 @@ test('Kaito phases out through the opponent turn and returns able to create a Ni
     .toBe(true)
   await expect(kaito).toHaveAttribute('data-instance-id', identity!)
   await expect(kaito).not.toHaveAttribute('data-phased-out', 'true')
-  await expect(kaito.getByText('Phased out', { exact: true })).toHaveCount(0)
-  await expect(kaito.getByRole('img', { name: '3 Loyalty counters', exact: true })).toBeVisible()
+  await expect(kaito).not.toHaveAccessibleName(/phased out/i)
+  await expect(kaito).toHaveAttribute('data-counter-count', '3')
   await page.mouse.move(30, 300)
   await page.waitForTimeout(recordDemos ? 1_500 : 100)
   await page.screenshot({ path: info.outputPath('phased-in.png') })
@@ -753,8 +761,8 @@ test('keyword icons retire after source removal without clearing surviving grant
   const printed = page.locator(
     '[data-zone="battlefield"][data-owner="self"] [data-card="Healer\'s Hawk"]',
   )
-  await expect(recipient.getByLabel('Flying', { exact: true })).toBeVisible()
-  await expect(recipient.getByLabel('Haste', { exact: true })).toBeVisible()
+  await expect(recipient).toHaveAccessibleName(/Flying/)
+  await expect(recipient).toHaveAccessibleName(/Haste/)
   if (recordDemos) {
     await page.waitForTimeout(1500)
   }
@@ -763,13 +771,13 @@ test('keyword icons retire after source removal without clearing surviving grant
     await page.waitForTimeout(1500)
   }
   await page.screenshot({ path: info.outputPath('source-removed.png') })
-  await expect(recipient.getByLabel('Flying', { exact: true })).toHaveCount(0)
-  await expect(recipient.getByLabel('Haste', { exact: true })).toBeVisible()
-  await expect(printed.getByLabel('Flying', { exact: true })).toBeVisible()
+  await expect(recipient).not.toHaveAccessibleName(/Flying/)
+  await expect(recipient).toHaveAccessibleName(/Haste/)
+  await expect(printed).toHaveAccessibleName(/Flying/)
   await runGreAcceptanceSteps(page, { steps: scenario.steps.slice(4, 8) })
-  await expect(recipient.getByLabel('Haste', { exact: true })).toHaveCount(0)
-  await expect(printed.getByLabel('Flying', { exact: true })).toBeVisible()
-  await expect(recipient.getByLabel('Vigilance', { exact: true })).toBeVisible()
+  await expect(recipient).not.toHaveAccessibleName(/Haste/)
+  await expect(printed).toHaveAccessibleName(/Flying/)
+  await expect(recipient).toHaveAccessibleName(/Vigilance/)
   if (recordDemos) {
     await page.waitForTimeout(1500)
   }
@@ -801,18 +809,18 @@ test('keyword icons remain retired across full-state rebuilds', async ({ page })
     '[data-zone="battlefield"][data-owner="self"] [data-card="Healer\'s Hawk"]',
   )
   await expect(recipient).toBeVisible()
-  await expect(recipient.getByLabel('Flying', { exact: true })).toBeVisible()
-  await expect(recipient.getByLabel('Haste', { exact: true })).toBeVisible()
+  await expect(recipient).toHaveAccessibleName(/Flying/)
+  await expect(recipient).toHaveAccessibleName(/Haste/)
   await page.getByRole('button', { name: 'Step forward', exact: true }).click()
   await expect(recipient).toBeVisible()
-  await expect(recipient.getByLabel('Flying', { exact: true })).toHaveCount(0)
-  await expect(recipient.getByLabel('Haste', { exact: true })).toBeVisible()
-  await expect(printed.getByLabel('Flying', { exact: true })).toBeVisible()
+  await expect(recipient).not.toHaveAccessibleName(/Flying/)
+  await expect(recipient).toHaveAccessibleName(/Haste/)
+  await expect(printed).toHaveAccessibleName(/Flying/)
   await page.getByRole('button', { name: 'Step forward', exact: true }).click()
   await expect(recipient).toBeVisible()
-  await expect(recipient.getByLabel('Haste', { exact: true })).toHaveCount(0)
-  await expect(recipient.getByLabel('Vigilance', { exact: true })).toBeVisible()
-  await expect(printed.getByLabel('Flying', { exact: true })).toBeVisible()
+  await expect(recipient).not.toHaveAccessibleName(/Haste/)
+  await expect(recipient).toHaveAccessibleName(/Vigilance/)
+  await expect(printed).toHaveAccessibleName(/Flying/)
 })
 
 test('Siege resolves, takes combat damage, and casts its transformed face', async ({
@@ -857,9 +865,7 @@ test('required graveyard cost cancels and can be completed on retry', async ({ p
   await handZone(page).filter({ hasText: 'Cobbled Lancer' }).click()
   const selection = page.locator('[data-prompt="selectN"]')
   await expect(selection).toBeVisible()
-  await expect(
-    selection.getByRole('button', { name: 'Submit selection', exact: true }),
-  ).toBeDisabled()
+  await expect(selection.getByRole('button', { name: 'Pay cost', exact: true })).toBeDisabled()
   await page.screenshot({ path: info.outputPath('selection-required-cost.png') })
   await selection.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(selection).toHaveCount(0)
@@ -880,7 +886,7 @@ test('required graveyard cost cancels and can be completed on retry', async ({ p
   }
   await handZone(page).filter({ hasText: 'Cobbled Lancer' }).click()
   await selection.getByRole('button', { name: /^Grizzly Bears/ }).click()
-  await selection.getByRole('button', { name: 'Submit selection', exact: true }).click()
+  await selection.getByRole('button', { name: 'Pay cost', exact: true }).click()
   const victory = page.getByRole('heading', { name: 'Victory', exact: true })
   await expect(victory).toHaveCount(1)
   await expect(victory).toBeVisible()
@@ -907,8 +913,7 @@ test(`game log explains a visible burn spell`, async ({ page }, info) => {
   await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
   readyForVideo.add(page)
   await castSpell(page, { card: 'Shock', target: 'opponent', until: { opponent_life: 18 } })
-  await page.getByRole('button', { name: 'Game log', exact: true }).click()
-  const log = page.getByRole('dialog', { name: 'Game log', exact: true })
+  const log = await openGameLog(page)
   await expect(log).toContainText('You cast Shock.')
   await expect(log).toContainText('2 damage to opponent.')
   await expect(log).toContainText('Opponent loses 2 life (20 → 18).')
@@ -919,7 +924,7 @@ test(`game log explains a visible burn spell`, async ({ page }, info) => {
   }
   await page.keyboard.press('Escape')
   await expect(log).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Game log', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Board options', exact: true })).toBeFocused()
 })
 
 test('phyrexian casting offers mixed life and mana payment', async ({ page }, info) => {
@@ -986,12 +991,14 @@ for (const choice of [
     const casting = page.locator('[data-prompt="castingOptions"]')
     const kicker = casting.locator('[data-option-type="3"]')
     await expect(kicker).toBeVisible()
+    const plain = casting.getByRole('button', {
+      name: 'Cast without an additional cost',
+      exact: true,
+    })
+    await expect(plain).toBeInViewport({ ratio: 0.99 })
+    await expect(kicker).toBeInViewport({ ratio: 0.99 })
     await expect(casting.locator('[data-mana-choice]')).toHaveCount(0)
-    await (
-      choice.kicker
-        ? kicker
-        : casting.getByRole('button', { name: 'Cast without an additional cost', exact: true })
-    ).click()
+    await (choice.kicker ? kicker : plain).click()
     const groups = casting.locator('[data-mana-choice]')
     await expect(groups).toHaveCount(choice.symbols)
     for (let symbol = 0; symbol < choice.symbols; symbol++) {
@@ -1091,10 +1098,10 @@ test(`mixed stack shows and resolves the first entry`, async ({ page }, info) =>
   await cast(page, { type: 'cast', card: 'Bloodbraid Elf' })
   const entries = page
     .getByRole('complementary', { name: 'Stack', exact: true })
-    .getByRole('listitem')
+    .getByRole('button')
   await expect(entries).toHaveCount(2)
-  await expect(entries.first()).toContainText('Ability')
-  await expect(entries.first()).toContainText('Resolves next')
+  await expect(entries.first()).toContainText('Cascade')
+  await expect(entries.first()).toHaveAccessibleName(/Resolves next/)
   await expect(entries.nth(1)).toContainText('Bloodbraid Elf')
   await page.mouse.move(24, 90)
   await page.screenshot({ path: info.outputPath('cascade-first.png'), scale: 'css' })
@@ -1105,7 +1112,7 @@ test(`mixed stack shows and resolves the first entry`, async ({ page }, info) =>
   await cast(page, { type: 'cast', card: 'Llanowar Elves', zone: 'exile' })
   await expect(entries).toHaveCount(2)
   await expect(entries.first()).toContainText('Llanowar Elves')
-  await expect(entries.first()).toContainText('Resolves next')
+  await expect(entries.first()).toHaveAccessibleName(/Resolves next/)
   await expect(entries.nth(1)).toContainText('Bloodbraid Elf')
   await page.mouse.move(24, 90)
   await page.screenshot({ path: info.outputPath('new-spell-first.png'), scale: 'css' })
@@ -1118,7 +1125,7 @@ test(`mixed stack shows and resolves the first entry`, async ({ page }, info) =>
   await expect(battlefield.locator('[data-card="Bloodbraid Elf"]')).toHaveCount(0)
   await expect(entries).toHaveCount(1)
   await expect(entries.first()).toContainText('Bloodbraid Elf')
-  await expect(entries.first()).toContainText('Resolves next')
+  await expect(entries.first()).toHaveAccessibleName(/Resolves next/)
   await page.screenshot({ path: info.outputPath('first-spell-resolved.png'), scale: 'css' })
   if (recordDemos) {
     await page.waitForTimeout(1500)
@@ -1163,18 +1170,20 @@ test(`Red protection excludes its creature from red spell targets`, async ({ pag
   }
   await colors.getByRole('button', { name: 'Red', exact: true }).click()
   await resolveTo(page, { prompt: 'GroupReq' }, () =>
-    colors.getByRole('button', { name: 'Submit selection', exact: true }).click(),
+    colors.getByRole('button', { name: /^Confirm(?: \(1\))?$/ }).click(),
   )
   await resolveTo(page, { stack_empty: true }, () =>
-    page.getByRole('button', { name: 'Submit groups', exact: true }).click(),
+    page.getByRole('button', { name: 'Done', exact: true }).click(),
   )
   await castSpell(page, { card: 'Shock', until: { prompt: 'SelectTargetsReq' } })
   const targets = page.locator('[data-prompt="targets"]')
-  await expect(targets.getByRole('button', { name: /Grizzly Bears/ })).toHaveCount(0)
+  await expect(
+    targets.getByRole('button', { name: /Grizzly Bears/ }).and(page.locator('[aria-pressed]')),
+  ).toHaveCount(0)
   const legal = targets.getByRole('button', { name: /Centaur Courser/ })
   await expect(legal).toBeEnabled()
-  await expect(legal.locator('img')).toHaveCount(1)
-  await expect(legal.locator('img')).toBeHidden()
+  await expect(legal).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
   await page.mouse.move(24, 90)
   await page.screenshot({ path: info.outputPath('protected-target-excluded.png'), scale: 'css' })
   if (recordDemos) {
@@ -1193,7 +1202,7 @@ test(`Red protection excludes its creature from red spell targets`, async ({ pag
   await expect(
     page.locator('[data-zone="battlefield"][data-owner="opponent"] [data-card="Centaur Courser"]'),
   ).toBeVisible()
-  await page.getByRole('button', { name: 'Game log', exact: true }).click()
+  await openGameLog(page)
   await expect(
     page.getByText('Shock deals 2 damage to Centaur Courser.', { exact: true }),
   ).toBeVisible()
@@ -1238,7 +1247,7 @@ test(`Colorless protection choice resolves with its counter`, async ({ page }, i
         { prompt: 'DeclareAttackersReq' },
       ],
     },
-    () => colors.getByRole('button', { name: 'Submit selection', exact: true }).click(),
+    () => colors.getByRole('button', { name: /^Confirm(?: \(1\))?$/ }).click(),
   )
   await expect(
     page.locator(
@@ -1264,9 +1273,11 @@ test(`Single Combat keeps the selected second creature`, async ({ page }, info) 
   await castSpell(page, { card: 'Single Combat', until: { prompt: 'SelectNReq' } })
   const choices = page.locator('[data-prompt="selectN"]')
   await expect(choices.locator('[data-choice-id]').first()).toHaveText(/Grizzly Bears/)
-  const chosen = choices.getByRole('button', { name: /Centaur Courser/ })
+  const chosen = choices
+    .getByRole('button', { name: /^Centaur Courser/ })
+    .and(page.locator('[aria-pressed]'))
   await expect(chosen).toBeEnabled()
-  await expect(chosen.locator('img')).toBeHidden()
+  await expect(chosen.locator('img:visible')).toHaveCount(0)
   await chosen.click()
   await expect(chosen).toHaveAttribute('aria-pressed', 'true')
   await page.mouse.move(24, 90)
@@ -1283,7 +1294,7 @@ test(`Single Combat keeps the selected second creature`, async ({ page }, info) 
         { prompt: 'DeclareAttackersReq' },
       ],
     },
-    () => choices.getByRole('button', { name: 'Submit selection', exact: true }).click(),
+    () => choices.getByRole('button', { name: /^Confirm(?: \(1\))?$/ }).click(),
   )
   await expect(
     page.locator('[data-zone="battlefield"][data-owner="self"] [data-card="Centaur Courser"]'),
@@ -1309,10 +1320,14 @@ test(`Dragon's Disciple accepts the selected second Dragon`, async ({ page }, in
   readyForVideo.add(page)
   await castSpell(page, { card: "Dragon's Disciple", until: { prompt: 'SelectNReq' } })
   const choices = page.locator('[data-prompt="selectN"]')
-  await expect(choices.locator('[data-choice-id]').first()).toHaveText(/Shivan Dragon/)
-  const chosen = choices.getByRole('button', { name: /Volcanic Dragon/ })
+  await expect(choices.locator('[data-instance-id][aria-pressed]').first()).toHaveText(
+    /Shivan Dragon/,
+  )
+  const chosen = choices
+    .getByRole('button', { name: /^Volcanic Dragon/ })
+    .and(page.locator('[aria-pressed]'))
   await expect(chosen).toBeEnabled()
-  await expect(chosen.locator('img')).toBeHidden()
+  await expect(chosen.locator('img:visible')).toHaveCount(0)
   await chosen.click()
   await expect(chosen).toHaveAttribute('aria-pressed', 'true')
   await page.mouse.move(24, 90)
@@ -1330,7 +1345,7 @@ test(`Dragon's Disciple accepts the selected second Dragon`, async ({ page }, in
         },
       ],
     },
-    () => choices.getByRole('button', { name: 'Submit selection', exact: true }).click(),
+    () => choices.getByRole('button', { name: /^Confirm(?: \(1\))?$/ }).click(),
   )
   await expect(handZone(page).filter({ hasText: 'Shivan Dragon' })).toBeVisible()
   await expect(handZone(page).filter({ hasText: 'Volcanic Dragon' })).toBeVisible()
@@ -1395,13 +1410,14 @@ for (const choice of [
           })),
         ],
       },
-      () => choices.getByRole('button', { name: 'Submit selection', exact: true }).click(),
+      () => choices.getByRole('button', { name: /^Confirm(?: \(1\))?$/ }).click(),
     )
     for (const card of choice.discarded) {
       await expect(handZone(page).filter({ hasText: card })).toHaveCount(0)
     }
-    await page.getByTitle('Your graveyard', { exact: true }).click()
-    const graveyard = page.getByRole('dialog', { name: /Your Graveyard/ })
+    await page.getByRole('button', { name: /^Your zones,/ }).click()
+    const zones = page.getByRole('dialog', { name: 'Your zones' })
+    const graveyard = zones.locator('[data-owner="self"][data-zone="graveyard"]')
     for (const card of choice.discarded) {
       await expect(graveyard.locator(`[data-card="${card}"]`)).toBeVisible()
     }
@@ -1410,7 +1426,7 @@ for (const choice of [
     if (recordDemos) {
       await page.waitForTimeout(1500)
     }
-    await graveyard.getByRole('button', { name: 'Close Your Graveyard', exact: true }).click()
+    await zones.getByRole('button', { name: 'Return to table', exact: true }).click()
     await resolveTo(page, { zone_count: { side: 'ours', zone: 'battlefield', count: 3 } }, () =>
       runGreAcceptanceSteps(page, { steps: [{ play_land: 'Forest' }] }),
     )

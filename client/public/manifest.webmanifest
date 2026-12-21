@@ -1,7 +1,7 @@
 {
   "name": "Forge Web",
   "short_name": "Forge Web",
-  "description": "Watch live AI games, import a supported deck and play Magic: The Gathering against AI in your browser. Desktop is the best experience.",
+  "description": "Watch live AI games, import a supported deck and play Magic: The Gathering against AI in your browser.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0c10",

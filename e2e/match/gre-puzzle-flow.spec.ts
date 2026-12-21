@@ -14,7 +14,10 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
   const hand = page.locator('[data-zone="hand"][data-owner="self"]')
   const result = page.getByRole('dialog')
   await hand.getByRole('button', { name: 'Cast Lightning Bolt' }).click({ timeout: 90_000 })
-  await page.locator('[data-prompt]').getByRole('button', { name: 'Opponent' }).click()
+  await page
+    .locator('[data-prompt]')
+    .getByRole('button', { name: 'Target opponent', exact: true })
+    .click()
 
   // The win holds on the board until its motion has played; a tap on the board shows the result
   // at once, well inside the 1.2 s hold.
@@ -61,7 +64,9 @@ test('a solved puzzle leads to the next one, and a missed one to Retry @cold', a
   })
 
   // The set's dots choose a puzzle: the current one retries, another opens it.
-  await expect(page.getByRole('button', { name: /^(← )?Home$/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Board options' }).click()
+  await expect(page.getByRole('button', { name: 'Home', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
   const dots = result.getByRole('list', { name: '1 of 16 puzzles solved' })
   const current = dots.getByRole('button', { name: 'Grow for Lethal' })
   await page.getByRole('button', { name: 'Pass turn', exact: true }).click()

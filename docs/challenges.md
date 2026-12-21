@@ -72,7 +72,7 @@ earlier validation, and a validated candidate can be played directly.
 
 A challenge starts `greSession` with a puzzle initial state plus
 `label`, `objective`, and `/challenges` return context. The normal
-`/match/puzzle` route renders `GrePlay`, the classic `Board`, and `PromptDock`.
+`/match/puzzle` route renders `GrePlay` and the same tabletop board as a regular match.
 `greStore` remains the only board state and action owner.
 
 Candidate play passes its validated text into the same launch path. Restart

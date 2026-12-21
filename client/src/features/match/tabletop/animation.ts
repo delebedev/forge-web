@@ -1,0 +1,84 @@
+import type { Pose } from './layout'
+import type { Piece } from './meshes'
+import type { Gesture } from './gestures'
+export type Motion = {
+  start: number
+  from: Pose
+  to: Pose
+  duration?: number
+  arrival?: boolean
+  dealing?: boolean
+}
+// Open a little space at the thumb. Keep the original slots fixed for
+// picking, so the neighbours moving out of the way cannot change the pick.
+export function inHand(
+  node: Piece,
+  now: number,
+  drag: Gesture,
+  rect: DOMRect,
+  reduced: MediaQueryList,
+  request: () => void,
+): Pose {
+  const { base, el } = node
+  const held = drag.el === el
+  const dx = base.x - drag.slot
+  const offset = Math.sign(dx) * Math.max(0, 19 - Math.abs(dx) * 0.1)
+  const yaw = base.yaw - Math.sign(dx) * 0.055
+  const margin = (base.w * Math.cos(yaw) + base.h * Math.abs(Math.sin(yaw))) / 2 + 3
+  const target: Pose = held
+    ? {
+        x: Math.max(
+          rect.left + base.w * 0.77,
+          Math.min(rect.right - base.w * 0.77, drag.lift ? drag.x : base.x),
+        ),
+        y: drag.lift
+          ? Math.max(rect.top + base.h * 0.8, drag.y - base.h * 0.63)
+          : base.y - base.h * 0.57,
+        z: 118,
+        pitch: 0.24,
+        yaw: 0,
+        roll: drag.lift
+          ? Math.max(-0.13, Math.min(0.13, (drag.x - base.x) / 700))
+          : base.yaw * 0.24,
+        fit: drag.lift ? 1.14 : 1.32,
+      }
+    : {
+        ...base,
+        x: Math.max(rect.left + margin, Math.min(rect.right - margin, base.x + offset)),
+        yaw,
+      }
+  if (reduced.matches || !node.current) {
+    return target
+  }
+  const weight =
+    1 - Math.exp(-Math.max(1, now - (node.lastFrame ?? now - 16)) / (held && drag.lift ? 16 : 34))
+  const p: Pose = { ...base }
+  for (const key of ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'fit'] as const) {
+    const fallback = key === 'fit' ? 1 : 0
+    const dest = target[key] ?? fallback
+    const diff = dest - (node.current[key] ?? fallback)
+    p[key] = dest
+    if (Math.abs(diff) > (['x', 'y', 'z'].includes(key) ? 0.25 : 0.002)) {
+      p[key] -= diff * (1 - weight)
+      request()
+    }
+  }
+  return p
+}
+
+export function interpolate(motion: Motion, now: number, speed: number) {
+  const t = Math.min(1, Math.max(0, (now - motion.start) / (motion.duration ?? speed)))
+  const u = motion.dealing ? t * t * (3 - 2 * t) : 1 - (1 - t) ** 3
+  const pose = { ...motion.to }
+  for (const key of ['x', 'y', 'z', 'yaw', 'pitch', 'roll'] as const) {
+    pose[key] = (motion.from[key] || 0) * (1 - u) + (motion.to[key] || 0) * u
+  }
+  pose.fit = (motion.from.fit ?? 1) * (1 - u) + (motion.to.fit ?? 1) * u
+  if (motion.dealing) {
+    const arc = Math.sin(t * Math.PI)
+    pose.z += 42 * arc
+    pose.pitch = (pose.pitch ?? 0) + 0.16 * arc
+    pose.roll = (pose.roll ?? 0) - 0.07 * arc
+  }
+  return { t, pose }
+}

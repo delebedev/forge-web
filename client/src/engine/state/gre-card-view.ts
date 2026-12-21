@@ -75,6 +75,7 @@ export function cardView(
     ...(object.isCopy === true ? { copy: true } : {}),
     ...(object.damage ? { damage: object.damage } : {}),
     tapped: object.isTapped === true,
+    ...(object.hasSummoningSickness ? { hasSummoningSickness: true } : {}),
     attacking: object.attackState === AttackState.Attacking,
     ...(object.attackState === AttackState.Attacking && object.attackInfo?.targetId
       ? { attackTargetId: object.attackInfo.targetId }

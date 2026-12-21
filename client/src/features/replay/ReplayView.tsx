@@ -26,9 +26,7 @@ import {
 } from '@engine/replay/gre-transcript'
 import { createExternalStore } from '@shared/react/create-external-store'
 import { cx } from '@shared/react/cx'
-import { Board } from '@features/match/board/variants/classic/Board'
-import { useCardInspection } from '@features/match/board/use-card-inspection'
-import { READ_ONLY_INTERACTIONS } from '@features/match/board/read-only-interactions'
+import { Board } from '@features/match/tabletop/Board'
 import { buildReplayTimeline, nextStackRun, type ReplayTimeline } from './replay-timeline'
 import type { CuratedReplay } from './curated-replays'
 import styles from './ReplayView.module.css'
@@ -76,16 +74,11 @@ export function ReplayView({
   const [started, setStarted] = useState(false)
   const [misses, setMisses] = useState(0)
   const [idle, setIdle] = useState(false)
-  const { setZoneViewer, visibleZoneViewer, visibleHoveredCard, setHoveredCard } =
-    useCardInspection(board)
-
   const load = useCallback(
     async (raw: unknown) => {
       const generation = ++loadGeneration.current
       try {
         const bundle = parseTranscriptBundle(raw)
-        setHoveredCard(null)
-        setZoneViewer(null)
         sourceRef.current?.stop()
         let completed = false
         const source = new TranscriptFrameSource(bundle, {
@@ -134,7 +127,7 @@ export function ReplayView({
         setError(cause instanceof Error ? cause.message : 'Could not read that transcript')
       }
     },
-    [store, curated, setHoveredCard, setZoneViewer],
+    [store, curated],
   )
 
   useEffect(() => {
@@ -265,29 +258,7 @@ export function ReplayView({
       className={cx(styles.stage, curated && styles.continuous)}
       aria-label={curated ? 'Game table' : 'Match replay'}
     >
-      <Board
-        board={board}
-        interactive={false}
-        replay
-        embedded={curated != null}
-        interactions={READ_ONLY_INTERACTIONS}
-        stops={new Set<string>()}
-        canRespond={false}
-        passing={false}
-        onToggleStop={() => {}}
-        onPassPriority={() => {}}
-        onResolveAll={() => {}}
-        onEndTurn={() => {}}
-        onLegalAction={() => {}}
-        hoveredCard={visibleHoveredCard}
-        onHover={setHoveredCard}
-        zoneViewer={visibleZoneViewer}
-        onOpenZone={(title, source) =>
-          setZoneViewer({ title, source, matchId: board.currentMatchId })
-        }
-        onCloseZone={() => setZoneViewer(null)}
-        dropZoneRef={() => {}}
-      />
+      <Board board={board} interactive={false} replay />
 
       {!started && !curated && (
         <div className={styles.curtain}>

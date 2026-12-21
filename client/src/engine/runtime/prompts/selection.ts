@@ -95,6 +95,7 @@ export function selectionPrompt(message: GREToClientMessage): PromptFamily | nul
 
       const view: SelectionPromptView = {
         kind: 'selectN',
+        ...(isCost && { payingCost: true }),
         interactionKey,
         message: triggerOrder
           ? 'Order your triggered abilities'

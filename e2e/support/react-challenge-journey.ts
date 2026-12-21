@@ -35,13 +35,13 @@ export async function solveLethalBoltWithPointer(
     .click()
   const stack = page.getByRole('complementary', { name: 'Stack' })
   await expect(stack).toHaveAttribute('data-count', '1')
-  await expect(stack.getByRole('strong').filter({ hasText: /^Lightning Bolt$/ })).toBeVisible()
-  await expect(stack.getByText(/Choose targets|Resolves next/)).toBeVisible()
+  const spell = stack.getByRole('button', { name: /Lightning Bolt.*Resolves next/ })
+  await expect(spell).toBeVisible()
   if (options.stepDelayMs) {
     await page.waitForTimeout(options.stepDelayMs)
   }
 
-  const target = page.locator('[data-prompt]').getByRole('button', { name: 'Opponent' })
+  const target = page.locator('[data-prompt]').getByRole('button', { name: 'Target opponent' })
   await expect(target).toBeVisible({ timeout: 20_000 })
   await target.click()
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Victory' })).toBeVisible({

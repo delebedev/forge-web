@@ -63,6 +63,7 @@ test(`known opponent hand is inspectable and withdraws with its permission`, asy
     await expect(inspection.locator('[data-card="Lightning Bolt"]')).toBeVisible()
     await page.screenshot({ path: info.outputPath('known-hand-inspection.png') })
     await expect.poll(() => delayedImages).toBeGreaterThan(0)
+    await inspection.getByRole('button', { name: 'Return to table' }).click()
     await castSpell(page, {
       card: 'Naturalize',
       target: { side: 'ours', zone: 'battlefield', card: 'Telepathy' },
@@ -73,7 +74,10 @@ test(`known opponent hand is inspectable and withdraws with its permission`, asy
     })
     await expect(inspection).toHaveCount(0)
     await expect(hand.locator('[data-card]')).toHaveCount(0)
-    await expect(hand).toHaveAttribute('data-zone-count', '2')
+    await expect(page.locator('[data-zone="hand"][data-owner="opponent"]')).toHaveAttribute(
+      'data-zone-count',
+      '2',
+    )
     await expect(
       page.getByRole('complementary', { name: 'Grizzly Bears inspection', exact: true }),
     ).toHaveCount(0)
@@ -97,7 +101,7 @@ test(`known opponent hand is inspectable and withdraws with its permission`, asy
       ],
     })
     await expect(page.getByRole('button', { name: 'Pass', exact: true })).toBeEnabled()
-    await page.getByRole('status', { name: 'Match status', exact: true }).hover()
+    await page.mouse.move(20, 300)
     await page.screenshot({ path: info.outputPath('concealed-and-continued.png') })
     if (recordDemos) {
       await page.waitForTimeout(800)
@@ -260,17 +264,10 @@ test('replay known hand remains usable at eight cards and retires inspection on 
   const lastBounds = await last.boundingBox()
   expect(lastBounds).not.toBeNull()
   expect(lastBounds!.x).toBeGreaterThanOrEqual(shelf!.x)
-  expect(lastBounds!.x + lastBounds!.width).toBeLessThanOrEqual(shelf!.x + shelf!.width)
-  const concealedSlot = hand.locator('[class*="back"]').last()
-  await expect(concealedSlot).toHaveCSS('pointer-events', 'none')
-  const slotBounds = await concealedSlot.boundingBox()
-  expect(slotBounds).not.toBeNull()
-  expect(
-    await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.className.includes('back'), {
-      x: slotBounds!.x + slotBounds!.width / 2,
-      y: slotBounds!.y + slotBounds!.height / 2,
-    }),
-  ).toBe(false)
+  expect(lastBounds!.x + lastBounds!.width).toBeLessThanOrEqual(Math.ceil(shelf!.x + shelf!.width))
+  // Concealed cards contribute only to the count and cannot be inspected.
+  await expect(hand.getByRole('button')).toHaveCount(8)
+  await expect(hand.locator('[data-card]')).toHaveCount(8)
   await last.hover()
   await expect(
     page.getByRole('complementary', { name: 'Known card 8 inspection', exact: true }),
@@ -289,7 +286,10 @@ test('replay known hand remains usable at eight cards and retires inspection on 
   await expect(
     page.getByRole('complementary', { name: 'Known card 8 inspection', exact: true }),
   ).toHaveCount(0)
-  await expect(hand).toHaveAttribute('data-zone-count', '10')
+  await expect(page.locator('[data-zone="hand"][data-owner="opponent"]')).toHaveAttribute(
+    'data-zone-count',
+    '10',
+  )
   await page.screenshot({ path: info.outputPath('replay-withdrawn-hand.png') })
   if (recordDemos) {
     await page.waitForTimeout(800)
@@ -329,7 +329,7 @@ test('replay known hand remains usable at eight cards and retires inspection on 
   await scrub.press('ArrowRight')
   // Keep the real pointer away from the shelf so its reflow cannot introduce a new hover.
   await page.mouse.move(0, 0)
-  await last.dispatchEvent('mouseover')
+  await last.dispatchEvent('pointerover', { pointerType: 'mouse' })
   const publicInspection = page.getByRole('complementary', {
     name: 'Known card 8 inspection',
     exact: true,

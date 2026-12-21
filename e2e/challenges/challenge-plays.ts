@@ -18,7 +18,7 @@ const choose = (option: string): PlayStep => ({ click: option, prompt: true })
 
 export const CHALLENGE_PLAYS: Record<string, ChallengePlay> = {
   'bolt-at-three-v1': {
-    solution: [cast('Lightning Bolt'), choose('Opponent')],
+    solution: [cast('Lightning Bolt'), choose('Target opponent')],
     miss: [],
   },
   'grow-for-lethal-v1': {
@@ -69,7 +69,7 @@ export const CHALLENGE_PLAYS: Record<string, ChallengePlay> = {
           'Evolving Wilds — Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.',
       },
       choose('Plains'),
-      choose('Submit search'),
+      choose('Confirm (1)'),
       { attack: ['Steppe Lynx'] },
     ],
     miss: [{ click: 'Play Plains' }, { attack: ['Steppe Lynx'] }],
@@ -78,12 +78,12 @@ export const CHALLENGE_PLAYS: Record<string, ChallengePlay> = {
     solution: [
       cast('Monastery Swiftspear'),
       cast('Shock'),
-      choose('Opponent'),
+      choose('Target opponent'),
       { attack: ['Monastery Swiftspear'] },
     ],
     miss: [
       cast('Shock'),
-      choose('Opponent'),
+      choose('Target opponent'),
       cast('Monastery Swiftspear'),
       { attack: ['Monastery Swiftspear'] },
     ],
@@ -119,21 +119,21 @@ export const CHALLENGE_PLAYS: Record<string, ChallengePlay> = {
     solution: [
       cast('Seething Song'),
       cast('Lightning Bolt'),
-      choose('Opponent'),
+      choose('Target opponent'),
       cast('Blaze'),
       choose('Increase X'),
       choose('Increase X'),
       choose('Increase X'),
       choose('Choose X = 3'),
-      choose('Opponent'),
+      choose('Target opponent'),
     ],
     miss: [
       cast('Lightning Bolt'),
-      choose('Opponent'),
+      choose('Target opponent'),
       cast('Blaze'),
       choose('Increase X'),
       choose('Choose X = 1'),
-      choose('Opponent'),
+      choose('Target opponent'),
     ],
   },
   'last-rites-v1': {
@@ -145,9 +145,9 @@ export const CHALLENGE_PLAYS: Record<string, ChallengePlay> = {
       cast('Act of Treason'),
       choose('Colossal Dreadmaw'),
       cast('Fling'),
-      choose('Opponent'),
+      choose('Target opponent'),
       choose('Colossal Dreadmaw'),
-      choose('Submit selection'),
+      choose('Pay cost'),
     ],
     miss: [
       cast('Act of Treason'),
@@ -179,6 +179,7 @@ function result(page: Page): Locator {
 async function press(scope: Page | Locator, name: string): Promise<void> {
   const button = scope.getByRole('button', { name, exact: true }).first()
   await expect(button).toBeEnabled({ timeout: 60_000 })
+  await expect(button).not.toHaveAttribute('data-moving', '')
   await button.click()
 }
 
@@ -186,8 +187,13 @@ async function press(scope: Page | Locator, name: string): Promise<void> {
 async function pick(prompt: Locator, name: string): Promise<void> {
   const exact = prompt.getByRole('button', { name, exact: true })
   const row = prompt.getByRole('button', { name: new RegExp(`^${RegExp.escape(name)}`) })
-  await expect(exact.or(row).first()).toBeEnabled({ timeout: 60_000 })
-  await ((await exact.count()) ? exact : row).first().click()
+  // Other permanents remain inspectable between target groups. Wait for
+  // the actual offer, not just a visible button with the same card name.
+  const actionable = prompt.locator('button:not([data-piece]), button[aria-pressed]')
+  const option = exact.or(row).and(actionable).first()
+  await expect(option).toBeEnabled({ timeout: 60_000 })
+  await expect(option).not.toHaveAttribute('data-moving', '')
+  await option.click()
 }
 
 /** Presses Pass until the declaration prompt shows; the opponent's turn can take a while to reach it. */
@@ -238,14 +244,18 @@ export async function playChallenge(
       await passUntil(page, prompt.filter({ hasText: 'Declare attackers' }))
       const chosen = new Set<string>()
       for (const name of step.attack) {
-        const options = prompt.locator('[data-option-index]').filter({ hasText: `${name} attacks` })
+        const options = prompt
+          .getByRole('region', { name: 'Your creatures' })
+          .locator('[aria-pressed][data-card="' + name + '"]')
         const count = await options.count()
         let picked = false
         for (let i = 0; i < count && !picked; i++) {
           const option = options.nth(i)
           const key = `${await option.getAttribute('data-instance-id')}`
           if (!chosen.has(key) && (await option.getAttribute('aria-pressed')) !== 'true') {
+            await expect(option).not.toHaveAttribute('data-moving', '')
             await option.click()
+            await expect(option).toHaveAttribute('aria-pressed', 'true')
             chosen.add(key)
             picked = true
           }
@@ -254,7 +264,7 @@ export async function playChallenge(
           throw new Error(`No attacker option for ${name}`)
         }
       }
-      await press(page, 'Submit attackers').catch(async (error: unknown) => {
+      await press(prompt, 'Attack ' + step.attack.length).catch(async (error: unknown) => {
         // A lethal attack can end the puzzle before the submit settles.
         if (!(await result(page).isVisible())) {
           throw error
@@ -264,12 +274,21 @@ export async function playChallenge(
       // On the opponent's turn an instant in hand stops each step; pass until blocks are asked for.
       await passUntil(page, prompt.filter({ hasText: 'Declare blockers' }))
       for (const [blocker, attacker] of step.block) {
-        await page
-          .getByRole('group', { name: `${blocker} blocking choices` })
-          .getByRole('button', { name: `Block ${attacker}` })
+        await prompt
+          .getByRole('region', { name: 'Your creatures' })
+          .locator('[data-card="' + blocker + '"]')
           .click()
+        const target = prompt.locator('[data-choice]').filter({ hasText: attacker })
+        if (await target.isVisible()) {
+          await target.click()
+        } else {
+          await prompt
+            .getByRole('region', { name: 'Opponent creatures' })
+            .locator('[data-card="' + attacker + '"]')
+            .click()
+        }
       }
-      await press(page, 'Submit blockers')
+      await press(prompt, 'Confirm')
     }
   }
   // Pass priority, empty combat steps and the turn until the puzzle reports a result.
@@ -279,13 +298,7 @@ export async function playChallenge(
     if (Date.now() > deadline) {
       throw new Error('The puzzle reported no result')
     }
-    for (const name of [
-      'Resolve all',
-      'Submit blockers',
-      'Submit attackers',
-      'Pass turn',
-      'Pass',
-    ]) {
+    for (const name of ['Resolve all', 'No blocks', 'No attacks', 'Pass turn', 'Pass']) {
       const button = page.getByRole('button', { name, exact: true }).first()
       if (
         (await button.isVisible()) &&

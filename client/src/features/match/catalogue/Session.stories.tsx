@@ -10,6 +10,7 @@ import {
   THINKING_SHOW_AFTER_MS,
 } from '@features/match/board/opponent-thinking'
 import { keptOpeningIn } from '@features/match/board/FriendOpeningWait'
+import { Board } from '@features/match/tabletop/Board'
 import { BoardStory, FixtureControls } from './BoardStory'
 import {
   interruptedBoard,
@@ -31,6 +32,34 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+function Passing({ board }: { board: BoardSnapshot }) {
+  const [passing, setPassing] = useState(true)
+  return (
+    <main className={styles.canvas}>
+      <div className={styles.frame}>
+        <Board
+          board={board}
+          interactive
+          onStopPassing={passing ? () => setPassing(false) : undefined}
+        />
+      </div>
+    </main>
+  )
+}
+
+// The stack presentation can hold the command binding while yields are live.
+export const StopPassing: Story = {
+  args: { board: midgameBoard() },
+  render: ({ board }) => <Passing board={board} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const stop = await canvas.findByRole('button', { name: 'Stop passing' })
+    await userEvent.click(stop)
+    await waitFor(() => expect(stop).not.toBeVisible())
+    await expect(canvas.queryByRole('button', { name: 'Pass turn' })).toBeNull()
+  },
+}
+
 export const Interrupted: Story = {
   args: { board: interruptedBoard() },
   parameters: {
@@ -46,7 +75,7 @@ export const Interrupted: Story = {
 export const MatchOutcome: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const dialog = within(canvas.getByRole('dialog'))
+    const dialog = within(await canvas.findByRole('dialog'))
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Back to Play' })).toHaveFocus())
     await userEvent.tab()
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Play Again' })).toHaveFocus())
@@ -126,7 +155,7 @@ export const OpponentThinking: Story = {
     await canvas.findByText(THINKING_LABEL, undefined, { timeout: 4000 })
     await userEvent.click(canvas.getByRole('button', { name: 'Give priority' }))
     await waitFor(() => expect(canvas.queryByText(THINKING_LABEL)).toBeNull())
-    await expect(canvas.getByText('Your priority')).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: 'Resolve' })).toBeEnabled()
 
     const started = performance.now()
     await userEvent.click(canvas.getByRole('button', { name: 'Opponent decides' }))

@@ -1,0 +1,27 @@
+.seatMarkers { display: flex; flex-wrap: wrap; gap: 4px; }
+.seatMarker {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0; height: 22px; padding: 0 7px 0 3px; box-sizing: border-box;
+  border: 1px solid #efeee82e; border-radius: 11px; background: #efeee808; color: var(--muted); font: 12px/1 var(--public-body); cursor: pointer;
+}
+.seatMarker:hover, .seatMarker:focus-visible { border-color: var(--accent); outline: none; color: var(--ink); }
+.markerIcon { display: grid; flex: 0 0 16px; place-items: center; width: 16px; height: 16px; overflow: hidden; border-radius: 50%; color: #efdfbc; font: 600 10px/1 var(--public-body); }
+.markerIcon i { font-size: 12px; }
+.markerIcon img { width: 100%; height: 100%; object-fit: cover; }
+.markerLabel { white-space: nowrap; }
+.shortLabel { display: none; }
+.seatMarker strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.seatMarker small { color: var(--muted); font-size: 10px; font-weight: 400; }
+.markerPositioner { z-index: 190; }
+.markerPopup {
+  display: grid; gap: 3px; max-width: min(260px, calc(100vw - 16px)); padding: 8px 10px; box-sizing: border-box;
+  border: 1px solid var(--public-line); border-radius: 4px; background: var(--public-surface); color: var(--public-muted);
+  font: 400 12px/1.4 var(--public-body); box-shadow: 0 8px 18px #0000004d;
+}
+.markerPopup strong { color: var(--public-text); font-weight: 500; }
+
+@media (max-width:919px),(max-height:589px) {
+ .seatMarker { padding-right:4px }
+ .seatMarker:has(strong):not([data-wide]) .markerLabel { display:none }
+ .seatMarker .shortLabel { display:inline }
+ .seatMarker:has(.shortLabel) .longLabel { display:none }
+}

@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+ <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3.2"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+ <symbol id="i-swap" viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4"/></symbol>
+ <symbol id="i-retry" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2.4 8.2M3 4v6h6"/></symbol>
+ <symbol id="i-tune" viewBox="0 0 24 24"><path d="M2 7h4m6 0h10m-20 10h10m6 0h4"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
+ <symbol id="i-block" viewBox="0 0 24 24"><path d="M3.5 5 12 2l8.5 3v6q0 6-8.5 11-8.5-5-8.5-11Z"/><path d="m8.5 11.5 2.5 2.6 5-5.1"/></symbol>
+ <symbol id="i-attack" viewBox="0 0 24 24"><path d="M3 3l4 1 11 11-3 3L4 7ZM14 19l5-5m-2.5 2.5 5 5M10 14l-4 4-2-2 4-4M14 8l4-4 3-1-1 4-4 4M4 14l6 6m-3-3-5 5"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+ <symbol id="i-right" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+ <symbol id="i-tap" viewBox="0 0 24 24"><path d="M4 18V8Q4 4 8 4h8v8m-5-5 5 5 5-5M6 20h12"/></symbol>
+</svg>
+<div id="game">
+  <header>
+    <button class="seat enemy" id="opponent" data-player="opponent" disabled><b id="enemy-life"></b><span><span id="rival">Opponent</span><small id="timing">Combat</small></span></button>
+    <button id="enemy-zones" class="zones" aria-label="Opponent zones"></button>
+  </header>
+  <div id="table">
+  <div id="enemy-info" class="seat-info"></div>
+  <section id="field" aria-label="Battlefield lanes">
+    <div class="score">
+      <div class="land-row">
+        <button class="pile-toggle" id="far-toggle" aria-controls="far" hidden><svg viewBox="0 0 24 24"><path d="M8 6 2 12l6 6m8-12 6 6-6 6"/></svg></button>
+        <div id="far" role="region" aria-label="Opponent lands" data-owner="opponent" data-zone="battlefield" class="lands"></div>
+      </div>
+      <div id="enemy-supports" role="group" aria-label="Opponent other permanents" data-owner="opponent" data-zone="battlefield" class="lands supports"></div>
+    </div>
+    <div class="row" id="attackers" role="region" aria-label="Opponent creatures" data-owner="opponent" data-zone="battlefield"></div>
+    <div id="announcement" role="status" hidden></div>
+    <div id="crossing" aria-hidden="true"><span></span><svg><use href="#i-attack"/></svg><span></span></div>
+    <div class="row" id="blockers" role="region" aria-label="Your creatures" data-owner="self" data-zone="battlefield"></div>
+    <div id="stack" role="complementary" data-zone="stack" aria-live="polite" aria-label="Stack" hidden></div>
+    <svg id="links" aria-hidden="true">
+     <defs><filter id="arrow-light" filterUnits="userSpaceOnUse" x="-32" y="-32" width="125%" height="125%"><feGaussianBlur stdDeviation="3.8"/></filter></defs>
+     <g id="connections"></g>
+    </svg>
+    <div id="near" class="score">
+      <button id="player" data-player="self" aria-label="You" class="seat"><b id="human-life"></b><small>You</small></button>
+      <div class="land-row">
+        <button class="pile-toggle" id="lands-toggle" aria-controls="lands" hidden><svg viewBox="0 0 24 24"><path d="M8 6 2 12l6 6m8-12 6 6-6 6"/></svg></button>
+        <div id="lands" role="region" aria-label="Your lands" data-owner="self" data-zone="battlefield" class="lands"></div>
+      </div>
+      <div id="own-supports" role="group" aria-label="Your other permanents" data-owner="self" data-zone="battlefield" class="lands supports"></div>
+      <button id="own-zones" class="zones" aria-label="Your zones"></button>
+      <button id="look" aria-label="Inspect a card"><svg><use href="#i-search"/></svg></button>
+    </div>
+  </section>
+  <div id="own-info" class="seat-info"></div>
+  </div>
+  <div id="answers" hidden></div>
+  <div id="preview" aria-hidden="true">
+    <div id="lens"></div>
+    <div id="lens-effects"></div>
+  </div>
+  <aside id="plays" aria-label="Recent plays"></aside>
+  <div id="keys"><kbd>← →</kbd> Cards · <kbd>I</kbd> Inspect<br><kbd>Z</kbd> Zones · <kbd>R</kbd> Replay</div>
+  <div id="prompt">
+    <div id="decision" aria-live="polite">
+      <h1 id="headline"></h1>
+      <div role="status" id="hint"></div>
+    </div>
+    <section id="palm" aria-label="Hand">
+      <div id="hand"></div>
+      <div id="choices" hidden></div>
+      <div id="assign" hidden></div>
+    </section>
+    <footer>
+      <button id="end-turn" hidden>Pass turn</button>
+      <button id="decline" hidden></button>
+      <button id="mulligan" hidden>Mulligan</button>
+      <button id="confirm" disabled></button>
+      <button id="return-prompt" hidden>Return to hand</button>
+    </footer>
+    <div id="under-hand">
+    <button id="view-board" class="view-board" hidden><svg><use href="#i-eye"/></svg>View board</button></div>
+  </div>
+  <div id="drop-guide" aria-live="polite" hidden></div>
+</div>
+<dialog id="inspect" aria-label="Card details">
+  <div id="detail"></div>
+  <button id="dismiss">Return to table</button>
+</dialog>
+<dialog id="zones" aria-labelledby="zone-title">
+  <h1 id="zone-title"></h1>
+  <div id="zone-list"></div>
+  <button id="back-to-game">Return to table</button>
+</dialog>

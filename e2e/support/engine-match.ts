@@ -61,3 +61,14 @@ export async function startGame(page: Page, game: GameStart): Promise<void> {
   }
   await horizon(page)
 }
+
+export async function endMatch(page: Page) {
+  const view = page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'View battlefield', exact: true })
+  if (await view.isVisible()) {
+    await view.click()
+  }
+  await page.getByRole('button', { name: 'Board options', exact: true }).click({ timeout: 10_000 })
+  await page.getByRole('button', { name: 'End Match', exact: true }).click()
+}

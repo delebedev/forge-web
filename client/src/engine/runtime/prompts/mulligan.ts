@@ -34,6 +34,10 @@ export function mulliganPrompt(message: GREToClientMessage): PromptFamily | null
         message: 'Opening hand',
         canSubmit: true,
         result,
+        ...(request.mulliganType === MulliganType.London && {
+          bottomOnKeep: Math.max(0, count - (request.freeMulliganCount ?? 0)),
+          freeRedraw: (request.freeMulliganCount ?? 0) > count,
+        }),
         ...(count > 0 && { mulligans: count }),
       }
       return { ...view, instruction: mulliganInstruction({ ...view, waiting: context.waiting }) }

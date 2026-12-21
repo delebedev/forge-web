@@ -1,3 +1,4 @@
+import { endMatch } from '../support/engine-match'
 import { expect, type Page } from '@playwright/test'
 import { test, readyForVideo } from '../support/demo-test'
 import { writeFile } from 'node:fs/promises'
@@ -81,7 +82,7 @@ test('feedback and an injected worker failure retain replayable diagnostics', as
     .not.toBeFalsy()
   const feedbackReplay = await exportReplay(page, feedbackMatchId)
 
-  await page.getByRole('button', { name: /End Match/, exact: true }).click()
+  await endMatch(page)
   await page.waitForURL(/\/play\/game/)
   const failedMatchId = await startBrowserGame(page)
   const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))
@@ -104,7 +105,7 @@ test('feedback and an injected worker failure retain replayable diagnostics', as
   await page.waitForURL(/\/play\/game/)
   const retryMatchId = await startBrowserGame(page)
   expect(retryMatchId).not.toBe(failedMatchId)
-  await page.getByRole('button', { name: /End Match/, exact: true }).click()
+  await endMatch(page)
 
   const replayPath = info.outputPath(`${feedbackMatchId}.greplay.json`)
   await writeFile(replayPath, JSON.stringify(feedbackReplay, null, 2))
@@ -409,7 +410,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
           .map((event) => event.data?.['outcome']),
       ).toEqual(['started', 'cancelled'])
     } else {
-      await page.getByRole('button', { name: /End Match/, exact: true }).click()
+      await endMatch(page)
     }
     expect(gameplayRequests).toEqual([])
     await writeFile(

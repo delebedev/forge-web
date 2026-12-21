@@ -75,6 +75,7 @@ export type CardView = {
   /** Damage marked on the permanent this turn. Set only when above zero. */
   damage?: number
   tapped: boolean
+  hasSummoningSickness?: boolean
   attacking: boolean
   /** What this attacker attacks: a player's seat or a planeswalker or battle instance. */
   attackTargetId?: number

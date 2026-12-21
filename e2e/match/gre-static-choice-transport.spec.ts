@@ -126,7 +126,7 @@ test('static choice filtering preserves hidden selections and resets for a repla
   })
   const prompt = page.locator('[data-prompt="selectN"]')
   const query = prompt.getByRole('searchbox', { name: 'Filter choices' })
-  const submit = prompt.getByRole('button', { name: 'Submit selection', exact: true })
+  const submit = prompt.getByRole('button', { name: /^(?:Done|Confirm \(\d+\))$/ })
   await expect(prompt.getByRole('button', { name: 'Elf', exact: true })).toBeVisible()
   await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
   readyForVideo.add(page)

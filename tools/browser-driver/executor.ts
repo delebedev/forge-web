@@ -150,6 +150,10 @@ async function click(
     )
   }
   try {
+    if (await control.evaluate((el) => el.hasAttribute('data-moving'))) {
+      await control.and(page.locator(':not([data-moving])')).waitFor({ state: 'visible', timeout })
+      await requireHorizon(page, expected.matchId, expected.horizon)
+    }
     await control.click({ timeout })
   } catch (_error) {
     if (expected.deadline != null && Date.now() >= expected.deadline) {
@@ -240,6 +244,7 @@ async function cardAction(
   const card = page.locator(
     `[data-card][data-instance-id="${proposal.card.instanceId}"][data-action-tuples~="${tuple}"]`,
   )
+  const menu = await card.and(page.locator('[aria-haspopup="dialog"]')).isVisible()
   await click(
     page,
     expected,
@@ -249,10 +254,11 @@ async function cardAction(
     actions,
   )
 
-  const chooser = page.locator('dialog[open]')
-  if (!(await chooser.isVisible({ timeout: 150 }).catch(() => false))) {
+  if (!menu) {
     return
   }
+  const chooser = page.locator('dialog[open]')
+  await chooser.waitFor({ state: 'visible', timeout: VISIBLE_INTERACTION_TIMEOUT_MS })
   const exactKeys = await chooser
     .locator('[data-action-key]')
     .evaluateAll((elements) =>
@@ -392,17 +398,37 @@ async function executePrompt(
           proposal,
           expected,
           [target.instanceId],
-          (id) => `[data-instance-id="${id}"]`,
+          (id) => `button[data-instance-id="${id}"][aria-pressed]`,
           actions,
         )
       }
       return
     }
     case 'submit_targets':
-      return promptButton(page, proposal, expected, 'Submit targets', actions)
-    case 'select_n':
+      return promptButton(page, proposal, expected, /^Confirm(?: \(\d+\))?$/, actions)
+    case 'select_n': {
+      // Trigger ordering has an explicit automatic response. Zero also
+      // occurs in ordinary choice lists, where it must stay a real choice.
+      const automatic = 'Let the game order them'
+      if (
+        ids.length === 1 &&
+        ids[0] === 0 &&
+        (await page
+          .locator('[data-prompt="selectN"]')
+          .getByRole('button', { name: automatic, exact: true })
+          .isVisible())
+      ) {
+        return promptButton(page, proposal, expected, automatic, actions)
+      }
       await choicesById(page, proposal, expected, ids, (id) => `[data-choice-id="${id}"]`, actions)
-      return promptButton(page, proposal, expected, /Submit (selection|cost)/, actions)
+      return promptButton(
+        page,
+        proposal,
+        expected,
+        /^(?:Confirm(?: \(\d+\))?|Choose none|Done)$/,
+        actions,
+      )
+    }
     case 'pay_cost':
       await choicesById(
         page,
@@ -412,7 +438,7 @@ async function executePrompt(
         (id) => `[data-instance-id="${id}"]`,
         actions,
       )
-      return promptButton(page, proposal, expected, /Done paying|Submit cost/, actions)
+      return promptButton(page, proposal, expected, /^(?:Done paying|Pay cost)$/, actions)
     case 'search':
       await choicesById(
         page,
@@ -422,7 +448,7 @@ async function executePrompt(
         (id) => `[data-instance-id="${id}"]`,
         actions,
       )
-      return promptButton(page, proposal, expected, 'Submit search', actions)
+      return promptButton(page, proposal, expected, /^(?:Confirm \(\d+\)|Fail to find)$/, actions)
     case 'optional_action':
       return click(
         page,
@@ -441,87 +467,85 @@ async function executePrompt(
     case 'attack': {
       const opponentSeat = proposal.seat === 1 ? 2 : 1
       const opponentRecipient = `[data-recipient$=":${opponentSeat}:0"]`
-      if (ids.length > 1) {
-        const pending = page
-          .locator(
-            ids
-              .map(
-                (id) =>
-                  `[data-option-index][data-instance-id="${id}"]${opponentRecipient}[aria-pressed="false"]`,
-              )
-              .join(','),
-          )
-          .first()
-        if (await pending.isVisible().catch(() => false)) {
-          return click(
+      const offered = (id: number) =>
+        page.locator(`[data-prompt="attackers"] [data-instance-id="${id}"]${opponentRecipient}`)
+      if (!ids.length) {
+        throw new DriverFailure('driver_unsupported', 'Attack proposal has no attackers')
+      }
+      for (const id of ids) {
+        const attacker = await exactControl(offered(id), 'attacker:' + id)
+        if (ids.length > 1 && (await attacker.getAttribute('aria-pressed')) === 'true') {
+          continue
+        }
+        const choosePlayer = (await attacker.getAttribute('data-defenders')) === 'multiple'
+        await click(page, expected, attacker, 'attack:' + id, proposal.intent, actions)
+        if (choosePlayer) {
+          await click(
             page,
             expected,
-            pending,
-            `attack:${await pending.getAttribute('data-instance-id')}`,
+            page.locator('[data-prompt="attackers"] [data-player="opponent"]:enabled'),
+            'defender:' + opponentSeat,
             proposal.intent,
             actions,
           )
         }
-        return promptButton(page, proposal, expected, 'Submit attackers', actions)
+        return
       }
-      await choicesById(
+      return promptButton(
         page,
         proposal,
         expected,
-        ids,
-        (id) => `[data-option-index][data-instance-id="${id}"]${opponentRecipient}`,
+        /^(?:Attack \d+|No attacks|Submit attackers)$/,
         actions,
       )
-      return
     }
     case 'submit_attackers':
-      return promptButton(page, proposal, expected, 'Submit attackers', actions)
-    case 'block': {
-      if (proposal.blocks.length === 0) {
-        return promptButton(page, proposal, expected, 'Submit blockers', actions)
-      }
-      let pending: (typeof proposal.blocks)[number] | undefined
-      for (const assignment of proposal.blocks) {
-        const selected = await page
-          .locator(
-            `[role="group"][data-instance-id="${assignment.blocker.instanceId}"] button[data-instance-id="${assignment.attacker.instanceId}"]`,
-          )
-          .getAttribute('aria-pressed')
-          .catch(() => null)
-        if (selected !== 'true') {
-          pending = assignment
-          break
-        }
-      }
-      if (!pending) {
-        return promptButton(page, proposal, expected, 'Submit blockers', actions)
-      }
-      const group = page.locator(`[role="group"][data-instance-id="${pending.blocker.instanceId}"]`)
-      await click(
+      return promptButton(
         page,
+        proposal,
         expected,
-        group.locator(`button[data-instance-id="${pending.attacker.instanceId}"]`),
-        `block:${pending.blocker.instanceId}:${pending.attacker.instanceId}`,
-        proposal.intent,
+        /^(?:Attack \d+|No attacks|Submit attackers)$/,
         actions,
       )
-      return
+    case 'block': {
+      for (const { blocker, attacker } of proposal.blocks) {
+        const from = blocker.instanceId,
+          to = attacker.instanceId
+        const source = page.locator(
+          `[data-prompt="blockers"] [data-piece="blocker"][data-instance-id="${from}"][aria-pressed]`,
+        )
+        await exactControl(source, 'blocker:' + from)
+        const prior = await source.getAttribute('data-blocking')
+        if (prior === String(to)) {
+          continue
+        }
+        await click(page, expected, source, 'blocker:' + from, proposal.intent, actions)
+        // Removing a different block is a complete engine decision.
+        if (prior) {
+          return
+        }
+        const target = page.locator(
+          `[data-prompt="blockers"] [data-piece="attacker"][data-instance-id="${to}"][aria-pressed]`,
+        )
+        await click(page, expected, target, 'block:' + from + ':' + to, proposal.intent, actions)
+        return
+      }
+      return promptButton(page, proposal, expected, /^(?:Confirm|No blocks)$/, actions)
     }
     case 'unblock':
       if (ids.length !== 1) {
         throw new DriverFailure('driver_unsupported', 'Unblock requires one blocker identity')
       }
-      await choicesById(
+      return choicesById(
         page,
         proposal,
         expected,
         ids,
-        (id) => `[role="group"][data-instance-id="${id}"] button[aria-pressed="true"]`,
+        (id) => `[data-piece="blocker"][data-instance-id="${id}"][data-blocking]`,
         actions,
       )
-      return
     case 'submit_blockers':
-      return promptButton(page, proposal, expected, 'Submit blockers', actions)
+      return promptButton(page, proposal, expected, /^(?:Confirm|No blocks)$/, actions)
     case 'modal': {
       if (proposal.ctoId == null) {
         throw new DriverFailure('driver_unsupported', 'Modal proposal is missing ctoId')
@@ -536,7 +560,7 @@ async function executePrompt(
       )
       const submit = page
         .locator('[data-prompt]')
-        .getByRole('button', { name: /^(?:Submit modes|Continue with no mode)$/ })
+        .getByRole('button', { name: /^(?:Submit modes \(\d+\)|Continue without modes)$/ })
       if (await submit.isVisible().catch(() => false)) {
         await click(page, expected, submit, 'button:Submit modes', proposal.intent, actions)
       }
@@ -597,7 +621,7 @@ async function executePrompt(
         (id) => `[data-instance-id="${id}"]`,
         actions,
       )
-      return promptButton(page, proposal, expected, 'Submit order', actions)
+      return promptButton(page, proposal, expected, 'Confirm order', actions)
     case 'distribute':
       return executeDistribution(page, proposal, expected, actions)
     case 'assign_damage':
@@ -611,6 +635,22 @@ async function executePrompt(
       }
       for (const assignment of proposal.groupAssignments) {
         for (const instanceId of assignment.instanceIds) {
+          const kept = page.locator(
+            `[data-prompt="group"] [data-piece="hand"][data-instance-id="${instanceId}"][data-group-zone-type]`,
+          )
+          if (await kept.isVisible()) {
+            const options = (await kept.getAttribute('data-group-options'))?.split(' ')
+            if (!options?.includes(assignment.zoneType + '/' + assignment.subZoneType)) {
+              throw new DriverFailure('ui_missing', 'Card does not offer the requested destination')
+            }
+            const matches =
+              Number(await kept.getAttribute('data-group-zone-type')) === assignment.zoneType &&
+              Number(await kept.getAttribute('data-group-sub-zone-type')) === assignment.subZoneType
+            if (!matches) {
+              await click(page, expected, kept, 'group:' + instanceId, proposal.intent, actions)
+            }
+            continue
+          }
           const destination = page.locator(
             `[data-prompt="group"] [data-instance-id="${instanceId}"] button[data-group-zone-type="${assignment.zoneType}"][data-group-sub-zone-type="${assignment.subZoneType}"]`,
           )
@@ -630,7 +670,7 @@ async function executePrompt(
           }
         }
       }
-      return promptButton(page, proposal, expected, /^(Submit groups|Put on bottom)$/, actions)
+      return promptButton(page, proposal, expected, /^(?:Confirm|Done)$/, actions)
     case 'auto_tap':
     case 'choose_starting_player':
     case 'perform':
@@ -880,7 +920,7 @@ async function executeDistribution(
     }
     const delta = amount.amount - value
     for (let index = 0; index < Math.abs(delta); index += 1) {
-      const label = new RegExp(`^${delta > 0 ? 'Assign' : 'Remove'} 1 (to|from) `)
+      const label = delta > 0 ? /^Increase / : /^Decrease /
       await click(
         page,
         expected,
@@ -891,7 +931,7 @@ async function executeDistribution(
       )
     }
   }
-  return promptButton(page, proposal, expected, 'Submit distribution', actions)
+  return promptButton(page, proposal, expected, 'Confirm split', actions)
 }
 
 export async function executeProposal(

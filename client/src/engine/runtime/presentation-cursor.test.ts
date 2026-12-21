@@ -123,6 +123,9 @@ test('stack abilities are shown in order before the next decision', async () => 
       }),
     ],
   })
+  // The animation can mask a decision even at the newest sequence number.
+  expect(store.snapshot().stack.map((card) => card.instanceId)).toEqual([107])
+  expect(store.snapshot().presentation?.lagging).toBe(true)
   source.sink!.onBatch({
     byteLength: 0,
     messages: [
@@ -162,6 +165,7 @@ test('stack abilities are shown in order before the next decision', async () => 
   jest.advanceTimersByTime(STACK_ABILITY_DWELL_MS + 60)
   expect(store.snapshot().stack).toEqual([])
   expect(store.snapshot().prompt?.kind).toBe('attackers')
+  expect(store.snapshot().presentation?.lagging).toBe(false)
 })
 
 test('replay holds consecutive stack abilities before a later decision', async () => {

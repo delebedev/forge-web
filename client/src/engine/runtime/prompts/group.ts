@@ -20,6 +20,7 @@ export function groupPrompt(message: GREToClientMessage): PromptFamily | null {
   if (!req) {
     return null
   }
+  const grouping = req.context
   const ids = req.instanceIds ?? []
   const groupType = req.groupType ?? 0
   const specs: GroupSpecification[] = req.groupSpecs ?? []
@@ -49,6 +50,7 @@ export function groupPrompt(message: GREToClientMessage): PromptFamily | null {
     const view: GroupPromptView = {
       kind: 'group',
       interactionKey,
+      ...(grouping != null && { context: grouping }),
       message: piles
         ? specs.length === 2
           ? 'Separate into two piles'

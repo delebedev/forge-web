@@ -154,6 +154,7 @@ test('signed-out friends keep private hands through guest reload and agree to ex
     for (const page of [host, guest]) {
       await expect(page.locator('[data-board]')).toHaveAttribute('data-turn', '1')
     }
+    await button(guest, 'Board options').click()
     await button(guest, 'Concede').click()
     await button(guest, 'Concede game').click()
     await expect(guest.getByRole('dialog', { name: 'Defeat' })).toBeVisible()

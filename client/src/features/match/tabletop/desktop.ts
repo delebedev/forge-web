@@ -1,0 +1,207 @@
+import type { Card } from './cards'
+import type { Scene } from './projection'
+import { playLine, modifierNote } from './reader'
+import type { ById } from './dom'
+
+export function desktop(
+  byId: ById,
+  wide: MediaQueryList,
+  lookup: (id: number) => Card | undefined,
+  render: (host: HTMLElement, card: Card) => () => void,
+  open: (card: Card) => void,
+  blocked: () => boolean,
+  signal: AbortSignal,
+  replay: () => void,
+  payment: (card?: Card) => void,
+) {
+  const game = byId('game')
+  const plays = byId('plays')
+  let view: Scene, previous: Card | undefined, unmount: (() => void) | undefined
+  function clear() {
+    byId('preview').setAttribute('aria-hidden', 'true')
+    unmount?.()
+    byId('lens-effects').replaceChildren()
+    unmount = undefined
+    previous = undefined
+    payment()
+  }
+  function show(card?: Card) {
+    if (card === previous) {
+      return
+    }
+    clear()
+    if (card) {
+      byId('preview').removeAttribute('aria-hidden')
+      previous = card
+      if (card.payment?.length) {
+        payment(card)
+      }
+      byId('lens-effects').append(...(card.modifiers ?? []).map(modifierNote))
+      const face = document.createElement('div')
+      byId('lens').replaceChildren(face)
+      unmount = render(face, card)
+    }
+  }
+  function inspect(e: Event) {
+    if (
+      !wide.matches ||
+      !view ||
+      game.inert ||
+      view.phase === 'bottom' ||
+      view.phase === 'mulligan'
+    ) {
+      return
+    }
+    const el = (e.target as HTMLElement).closest<HTMLElement>(
+      '[data-id],[data-stack-id],[data-card-id],.seat-info [data-instance-id]',
+    )
+    if (!el) {
+      if (!(e.target as Element).closest('#preview,#answers [data-instance-id]')) {
+        show()
+      }
+      return
+    }
+    const id = Number(el.dataset['id'] ?? el.dataset['cardId'] ?? el.dataset['instanceId'])
+    const spell = Number(el.dataset['stackId'])
+    show(view.stack.find((s) => s.id === spell)?.source ?? lookup(id))
+  }
+  // Tab moves between controls. Arrows browse the focused row without
+  // making a play. Leave Space and Enter on buttons to native activation.
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (
+        !wide.matches ||
+        !view ||
+        game.inert ||
+        blocked() ||
+        e.defaultPrevented ||
+        e.altKey ||
+        e.metaKey ||
+        e.ctrlKey ||
+        document.querySelector(
+          'dialog[open], [aria-label="Board options"][aria-expanded="true"], [role="dialog"][aria-label="Game log"]',
+        ) ||
+        view.choice ||
+        (view.busy && !view.readOnly) ||
+        ['done', 'bottom', 'mulligan', 'loading', 'error'].includes(view.phase)
+      ) {
+        return
+      }
+      const focus = e.target as HTMLElement
+      if (!game.contains(focus) && (view.readOnly || focus !== document.body)) {
+        return
+      }
+      if (focus.closest('input,textarea,select,[contenteditable]')) {
+        return
+      }
+      if (e.key === 'Tab' && !e.shiftKey && view.phase === 'target' && focus.id === 'headline') {
+        const first = game.querySelector<HTMLElement>('.possible:enabled')
+        if (first) {
+          e.preventDefault()
+          first.focus()
+        }
+        return
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const here = focus.closest<HTMLElement>('[data-piece],[data-stack-id]')
+        const row = here?.closest('#hand') ?? here?.parentElement ?? byId('hand')
+        const cards = Array.from(
+          row.querySelectorAll<HTMLButtonElement>(
+            'button:is([data-piece],[data-stack-id]):enabled',
+          ),
+        )
+        if (!cards.length) {
+          return
+        }
+        e.preventDefault()
+        const i = here ? cards.findIndex((el) => el === here) : e.key === 'ArrowRight' ? -1 : 0
+        cards[(i + (e.key === 'ArrowRight' ? 1 : -1) + cards.length) % cards.length].focus()
+        return
+      }
+      if (e.repeat) {
+        return
+      }
+      const key = e.key.toLowerCase()
+      if (key === 'i' && previous) {
+        e.preventDefault()
+        open(previous)
+        return
+      }
+      if (key === 'r') {
+        e.preventDefault()
+        replay()
+        return
+      }
+      if (focus.closest('button,a,summary,[role=button]') && key !== 'z') {
+        return
+      }
+      const id =
+        key === 'z'
+          ? e.shiftKey
+            ? 'enemy-zones'
+            : 'own-zones'
+          : key === ' ' && view.phase === 'priority'
+            ? 'confirm'
+            : key === 'e' && view.phase === 'priority'
+              ? view.stack.length
+                ? 'end-turn'
+                : 'decline'
+              : undefined
+      if (!id) {
+        return
+      }
+      const control = byId(id)
+      if (control.hidden || control.matches(':disabled')) {
+        return
+      }
+      e.preventDefault()
+      control.click()
+    },
+    { signal },
+  )
+  // A replay can restore a card beneath a stationary pointer. Refresh
+  // that hover unless the keyboard is inspecting a piece on the table.
+  game.addEventListener('pointerover', (event) => {
+    if (!game.contains(document.activeElement)) {
+      inspect(event)
+    }
+  })
+  game.addEventListener('pointermove', inspect)
+  game.addEventListener('pointerleave', () => show())
+  game.addEventListener('focusout', (e) => {
+    if (!game.contains(e.relatedTarget as Node | null)) {
+      show()
+    }
+  })
+  game.addEventListener('focusin', (event) => {
+    const item = event.target
+    // Native focus can leave just the edge of a tile visible.
+    if (item instanceof HTMLElement && item.matches('[data-scroll] > :focus-visible')) {
+      item.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+    inspect(event)
+  })
+  return {
+    clear,
+    preview: show,
+    update(s: Scene) {
+      view = s
+      if (!wide.matches || s.phase === 'mulligan' || s.phase === 'bottom') {
+        plays.replaceChildren()
+        delete plays.dataset['entries']
+        return clear()
+      }
+      const history = s.history?.slice(-4) ?? []
+      const key = history.map((h) => h.id + ' ' + h.text).join('/')
+      if (plays.dataset['entries'] !== key) {
+        plays.dataset['entries'] = key
+        plays.replaceChildren(...history.map(playLine))
+      }
+      const id = previous?.id
+      if (id != null) {
+        show(lookup(id) ?? s.stack.find((item) => item.source.id === id)?.source)
+      }
+    },
+  }
+}

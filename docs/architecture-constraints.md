@@ -60,7 +60,7 @@ refresh them manually.
 Counter colors, phase names, timeouts, breakpoints → named constants.
 
 ### C8. Leaf Components: Props, Not Store Reads
-Board leaves (`Card.tsx`, `StackPanel.tsx`, `ActionButton.tsx`, etc.)
+Board leaves (`CardPreview.tsx`, `SeatMarkers.tsx` and tabletop controls)
 receive data via props. Only containers (`GrePlay.tsx`, view-level
 components) read stores through the `useSyncExternalStore` seam
 (`engine/runtime/hooks.ts`, feature-local hook modules, and

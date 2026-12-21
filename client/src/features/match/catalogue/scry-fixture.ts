@@ -1,7 +1,7 @@
 import { groupInstruction } from '@engine/runtime/prompts/group'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { GroupPromptView } from '@engine/state/gre-prompt-types'
-import { ZoneType } from '@engine/generated/gre'
+import { SubZoneType, ZoneType } from '@engine/generated/gre'
 import { createFixture } from './fixture-builder'
 
 /** Scry 1 after Wall of Runes: the looked-at card sits in the library, in no board zone. */
@@ -23,7 +23,7 @@ export function scryBoard(): BoardSnapshot {
     index,
     label,
     zoneType: ZoneType.Library,
-    subZoneType: index,
+    subZoneType: index === 0 ? SubZoneType.Top : SubZoneType.Bottom,
     lowerBound: 0,
     upperBound: 1,
     count: index === 0 ? 1 : 0,

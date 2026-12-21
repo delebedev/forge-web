@@ -8,11 +8,7 @@ import 'keyrune/css/keyrune.css'
 import './card-typography.css'
 import './card-sizes.css'
 import styles from './ComposedCardBody.module.css'
-
-const RULES_FONT_SCALES = [1, 13 / 14, 12 / 14, 11 / 14]
-const MIN_RULES_FONT_SIZE = 4
-const MIN_CARD_NAME_SIZE = 6
-const CARD_NAME_FIT_STEP = 0.25
+import { fitCardText } from './card-text-fit'
 
 type CardAffinity = 'white' | 'blue' | 'black' | 'red' | 'green' | 'multicolor' | 'colorless'
 type CardMaterial = 'ordinary' | 'artifact' | 'land'
@@ -165,40 +161,7 @@ function CardName({ name, manaCost }: { name: string; manaCost: string }) {
   const ref = useRef<HTMLSpanElement>(null)
 
   useLayoutEffect(() => {
-    const title = ref.current
-    const bar = title?.parentElement
-    if (!title || !bar) {
-      return
-    }
-    const fit = () => {
-      title.style.removeProperty('font-size')
-      const range = document.createRange()
-      range.selectNodeContents(title)
-      const available = title.getBoundingClientRect().width - 1
-      const textWidth = range.getBoundingClientRect().width
-      let size = parseFloat(getComputedStyle(title).fontSize)
-      if (textWidth > available && available > 0) {
-        size = Math.max(MIN_CARD_NAME_SIZE, (size * available) / textWidth)
-        title.style.fontSize = `${size}px`
-        while (range.getBoundingClientRect().width > available && size > MIN_CARD_NAME_SIZE) {
-          size = Math.max(MIN_CARD_NAME_SIZE, size - CARD_NAME_FIT_STEP)
-          title.style.fontSize = `${size}px`
-        }
-      }
-    }
-    let active = true
-    void document.fonts?.ready.then(() => {
-      if (active) {
-        fit()
-      }
-    })
-    fit()
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit)
-    observer?.observe(bar)
-    return () => {
-      active = false
-      observer?.disconnect()
-    }
+    return ref.current ? fitCardText(ref.current, 'title') : undefined
   }, [name, manaCost])
 
   return (
@@ -533,39 +496,7 @@ function RulesBox({
   const ref = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
-    const box = ref.current
-    if (!box) {
-      return
-    }
-    const fit = () => {
-      box.style.removeProperty('font-size')
-      const baseSize = parseFloat(getComputedStyle(box).fontSize)
-      for (const scale of RULES_FONT_SCALES) {
-        box.dataset['density'] = scale < 1 ? 'compact' : 'comfortable'
-        box.style.fontSize = `${Math.max(MIN_RULES_FONT_SIZE, baseSize * scale)}px`
-        if (box.scrollHeight <= box.clientHeight + 1) {
-          return
-        }
-      }
-    }
-    let active = true
-    void document.fonts?.ready.then(() => {
-      if (active) {
-        fit()
-      }
-    })
-    fit()
-    if (typeof ResizeObserver === 'undefined') {
-      return () => {
-        active = false
-      }
-    }
-    const observer = new ResizeObserver(fit)
-    observer.observe(box)
-    return () => {
-      active = false
-      observer.disconnect()
-    }
+    return ref.current ? fitCardText(ref.current, 'rules') : undefined
   }, [text])
 
   return (

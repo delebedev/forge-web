@@ -49,7 +49,7 @@ test(`modal cancellation preserves resources and permits a repeated-mode retry`,
   for (let selection = 0; selection < 3; selection++) {
     await addMode.click()
   }
-  const submitModes = casting.getByRole('button', { name: 'Submit modes', exact: true })
+  const submitModes = casting.getByRole('button', { name: /^Submit modes \(3\)$/ })
   await expect(submitModes).toBeEnabled()
   await page.screenshot({ path: info.outputPath('repeated-modes.png'), scale: 'css' })
   if (recordDemos) {

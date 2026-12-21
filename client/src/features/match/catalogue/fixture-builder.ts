@@ -1,4 +1,4 @@
-import { ActionType } from '@engine/generated/gre'
+import { ActionType, GameObjectType } from '@engine/generated/gre'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { BoardArrow } from '@engine/state/arrow-view'
 import type { CardView, LegalAction, MechanicHelp, PlayerView } from '@engine/state/gre-view-types'
@@ -72,6 +72,7 @@ export function createFixture(startId = 100) {
       instanceId: options.id ?? ++nextId,
       grpId: options.grpId ?? 0,
       name,
+      ...(/^Token\b/.test(options.type ?? '') ? { objectType: GameObjectType.Token } : {}),
       typeLine: options.type ?? (options.pt ? 'Creature' : 'Instant'),
       manaCost: options.mana ?? '',
       powerToughness: options.pt ?? '',

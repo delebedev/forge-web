@@ -42,6 +42,14 @@ so they survive restyling and recomposition.
 | `data-tapped` | Card | `true` when tapped |
 | `data-phased-out` | Card | `true` while phased out, omitted when phased in |
 | `data-zone-count` | Hidden zone summary | Observable card count without exposing identities |
+| `data-piece` | Table card | Slot on the near or far side, such as `hand`, `land`, `attacker` (far creature), `blocker` (near creature), `attachment` or `support`. A slot does not imply a combat assignment. |
+| `data-controller` | Table card | `self` or `opponent` even when the card sits on the other side |
+| `data-attached-to` | Attachment | Host instance id |
+| `data-counter-count` | Planeswalker or battle | Current loyalty or defense |
+| `data-moving` | Table card | Present during travel, including while another card moves through the same fan |
+| `data-art` | Table canvas | `ready` after the visible art has settled |
+| `data-source-id` | Stack item | Source card instance id when distinct from the stack id |
+| `data-from`, `data-to` | Board connection | Source and destination ids or player endpoints |
 | `data-action-types` | Actionable card | Space-separated legal action types |
 | `data-action-tuples` | Actionable card | Space-separated per-action `type:alternative[:ability]`, `type:ability:id` and `type:keyword:key[:ability]` tuples. Match one tuple to keep constraints on the same offer. |
 | `data-action-key` | Exact action control | Canonical `LegalAction` identity |
@@ -50,7 +58,13 @@ so they survive restyling and recomposition.
 | `data-source-zone` | Action control | GRE `zoneType` of the action's source |
 | `data-alternative-keyword` | Exact cast control | Alternative keyword key such as `jump_start`, or `unknown` for an unresolved alternative. Missing on ordinary casts. |
 | `data-alternative-cost` | Exact action control | `true` when the action carries an alternative cost |
-| `data-prompt` | Prompt container | Prompt kind, e.g. `select-targets`, `declare-attackers` |
+| `data-prompt` | Prompt container | Prompt kind, e.g. `targets`, `attackers` |
+| `data-choice-id` | Selectable answer | Prompt's choice id or card instance id |
+| `data-choice` | Block assignment | Offered attacker repeated within reach of the hand |
+| `data-target-index` | Target | Target group index |
+| `data-blocking` | Assigned blocker | Attacker instance id |
+| `data-defenders` | Attacker | `multiple` when the player can choose a defender |
+| `data-group-options` | Opening hand card | Available destinations as space-separated zone/sub-zone pairs |
 | `data-damage-assigner-id` | Combat damage assigner | GRE instance id of the attacker assigning damage |
 | `data-damage-recipient-id` | Combat damage recipient | GRE instance id of the blocker or defending player |
 | `data-assigned-damage` | Combat damage recipient | Current staged damage amount |
@@ -94,6 +108,6 @@ the `Restart` and `Return to Challenges` buttons.
 
 ## Applying it
 
-Board leaves receive these attributes as props from their container rather than
-deriving them, which keeps the contract stable when components are split or
-recomposed.
+Use the same identities for the visible card, the focusable control and the
+engine action. Select the current prompt before matching a choice. A preview
+or a card in a different zone can share its name.

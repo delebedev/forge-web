@@ -45,6 +45,16 @@ bun run dev --host 127.0.0.1 --port 5173 --strictPort
 Open [the local app](http://127.0.0.1:5173) and sign in as
 `player@example.test` with code `123456`.
 
+### Review the tabletop board
+
+The app, development games, puzzles and replays use the same board in
+`client/src/features/match/tabletop/`. With browser assets built, open a
+[full game](http://127.0.0.1:5173/dev/game) or [a puzzle](http://127.0.0.1:5173/dev/puzzle/siege-zendikar).
+Use `/dev/puzzle/<slug>` for other puzzles. Try attacking Liliana in
+`planeswalker-combat-destroy`, kicking a spell in `kicker-burst-lethal` or
+choosing a room in `venture-lost-mine`. Check the next decision or result.
+The match session owns timing, commands and recovery in every case.
+
 ### Edit and troubleshoot
 
 - If sign-in or deck loading fails, check `/api/health` on both ports. If you change

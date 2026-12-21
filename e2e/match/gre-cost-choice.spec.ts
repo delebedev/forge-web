@@ -139,7 +139,7 @@ for (const kick of [true, false]) {
     const prompt = page.locator('[data-prompt="castingOptions"]')
     const kicker = prompt.locator('button[data-option-type="3"]')
     await expect(kicker).toContainText('Kicker')
-    await expect(kicker).toContainText('{4}')
+    await expect(kicker.getByRole('img', { name: '4', exact: true }).first()).toBeVisible()
     await page.screenshot({ path: info.outputPath('kicker-cost-choices.png') })
     await runGreAcceptanceSteps(
       page,
@@ -149,7 +149,7 @@ for (const kick of [true, false]) {
             choose: {
               optional_cost: 'kicker',
               label: kick
-                ? (await kicker.textContent())!.trim()
+                ? (await kicker.getAttribute('aria-label'))!
                 : 'Cast without an additional cost',
             },
           },
@@ -189,7 +189,7 @@ test(`offspring cost: Forge title pays and creates a token copy`, async ({ page 
   await startScenario(page, 'offspring-cost-choice')
   await runGreAcceptanceSteps(page, { steps: [{ cast: 'Coruscation Mage' }] })
   const offspring = page.locator('[data-prompt="castingOptions"] button[data-option-type="5"]')
-  await expect(offspring).toHaveText('Offspring {2}')
+  await expect(offspring).toContainText('Offspring {2}')
   await page.screenshot({ path: info.outputPath('offspring-cost-choice.png') })
   await runGreAcceptanceSteps(
     page,
@@ -215,7 +215,9 @@ test(`offspring cost: Forge title pays and creates a token copy`, async ({ page 
   const mages = battlefield.locator('[data-card="Coruscation Mage"]')
   await expect(mages).toHaveCount(2)
   await expect(mages.locator('[data-pt="1/1"]')).toHaveCount(1)
-  await expect(page.getByText('4 tapped lands', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Your lands' })).toHaveAccessibleDescription(
+    '4 tapped lands',
+  )
   await page.screenshot({ path: info.outputPath('offspring-cost-paid.png') })
 })
 
@@ -240,11 +242,11 @@ test('Zurgo offers Dash by name and returns to hand when chosen', async ({ page 
     .locator('[data-zone="hand"][data-owner="self"] [data-card="Zurgo Bellstriker"]')
     .click()
   const dialog = page.getByRole('dialog', { name: 'Choose an action for Zurgo Bellstriker' })
-  await expect(dialog.locator('[data-alternative-cost="false"]')).toContainText(
-    'Cast Zurgo Bellstriker',
+  await expect(dialog.locator('[data-alternative-cost="false"]')).toHaveAccessibleName(
+    'Cast Zurgo Bellstriker · {R}',
   )
-  await expect(dialog.locator('[data-alternative-keyword="dash"]')).toContainText(
-    'Cast Zurgo Bellstriker (Dash)',
+  await expect(dialog.locator('[data-alternative-keyword="dash"]')).toHaveAccessibleName(
+    'Cast Zurgo Bellstriker (Dash) · {1}{R}',
   )
   await page.screenshot({ path: info.outputPath('dash-offer.png') })
   await dialog.getByRole('button', { name: 'Cancel' }).click()
@@ -272,6 +274,7 @@ test('Foretell finds the offered exile cast on a later turn without turning the 
   const offer = page.locator(
     '[data-non-hand-action][data-source-zone="6"] [data-card="Face-down card"]',
   )
+  await expect(offer.getByText('Depart the Realm', { exact: true })).toBeVisible()
   await expect(offer).toHaveAccessibleName(/Cast Depart the Realm \(Foretell\) from exile/)
   await runGreAcceptanceSteps(page, { steps: scenario.steps.slice(fromExile) })
 })

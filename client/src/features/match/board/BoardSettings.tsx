@@ -92,7 +92,8 @@ export function BoardSettings({ links }: { links?: ReactNode } = {}) {
       }
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !document.querySelector('dialog:modal')) {
+        rootRef.current?.querySelector('button')?.focus()
         setOpen(false)
       }
     }
@@ -113,13 +114,31 @@ export function BoardSettings({ links }: { links?: ReactNode } = {}) {
         title="Board options"
         onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
-        ⚙
+        <svg
+          aria-hidden="true"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        >
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
       </button>
 
       {open && (
         <div className={styles.menu} role="group" aria-label="Board options">
           {links && (
-            <div className={styles.links}>
+            <div
+              className={styles.links}
+              onClick={(event) => {
+                if ((event.target as Element).closest('[data-close-options],a')) {
+                  rootRef.current?.querySelector('button')?.focus()
+                  setOpen(false)
+                }
+              }}
+            >
               {links}
               <div className={styles.rule} />
             </div>
@@ -154,21 +173,22 @@ export function BoardSettings({ links }: { links?: ReactNode } = {}) {
             </button>
           </div>
           <div className={styles.rule} />
-          <p className={styles.group}>Width</p>
-          <div className={styles.choices} role="radiogroup" aria-label="Width">
-            {(Object.keys(BOARD_WIDTHS) as BoardWidth[]).map((id) => (
-              <button
-                key={id}
-                className={cx(styles.choice, view.width === id && styles.chosen)}
-                role="radio"
-                aria-checked={view.width === id}
-                onClick={() => boardView.setWidth(id)}
-              >
-                {BOARD_WIDTHS[id].label}
-              </button>
-            ))}
+          <div className={styles.wideOnly}>
+            <p className={styles.group}>Width</p>
+            <div className={styles.choices} role="radiogroup" aria-label="Width">
+              {(Object.keys(BOARD_WIDTHS) as BoardWidth[]).map((id) => (
+                <button
+                  key={id}
+                  className={cx(styles.choice, view.width === id && styles.chosen)}
+                  role="radio"
+                  aria-checked={view.width === id}
+                  onClick={() => boardView.setWidth(id)}
+                >
+                  {BOARD_WIDTHS[id].label}
+                </button>
+              ))}
+            </div>
           </div>
-
           <RangeSetting
             label="Card size"
             value={view.cardScale}
@@ -196,16 +216,17 @@ export function BoardSettings({ links }: { links?: ReactNode } = {}) {
             initial={BOARD_VIEW_DEFAULTS.handOverlap}
             onChange={boardView.setHandOverlap}
           />
-          <RangeSetting
-            label="Preview size"
-            value={view.previewScale}
-            min={CARD_SCALE_MIN}
-            max={CARD_SCALE_MAX}
-            step={CARD_SCALE_STEP}
-            initial={BOARD_VIEW_DEFAULTS.previewScale}
-            onChange={boardView.setPreviewScale}
-          />
-
+          <div className={styles.wideOnly}>
+            <RangeSetting
+              label="Preview size"
+              value={view.previewScale}
+              min={CARD_SCALE_MIN}
+              max={CARD_SCALE_MAX}
+              step={CARD_SCALE_STEP}
+              initial={BOARD_VIEW_DEFAULTS.previewScale}
+              onChange={boardView.setPreviewScale}
+            />
+          </div>
           <RangeSetting
             label="Player panel size"
             value={view.playerPanelScale}

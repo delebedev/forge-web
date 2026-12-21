@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { BoardPresentation } from '@engine/runtime/snapshot'
-import styles from './variants/classic/Board.module.css'
+import styles from './DamageNumbers.module.css'
 
 const FLOAT_MS = 1600
 
@@ -69,11 +69,9 @@ export function HitLabels({ hits }: { hits: Hit[] }) {
 // Keep numbers alive for the life-delta animation even after the next frame arrives.
 export function DamageNumbers({
   rootRef,
-  previous,
   presentation,
 }: {
   rootRef: RefObject<HTMLElement | null>
-  previous: RefObject<Map<string, DOMRect>>
   presentation?: BoardPresentation
 }) {
   const [hits, setHits] = useState<Hit[]>([])
@@ -104,9 +102,9 @@ export function DamageNumbers({
         const card = root.querySelector<HTMLElement>(
           `[data-zone="battlefield"] [data-card][data-instance-id="${id}"]`,
         )
-        return card?.getClientRects().length
-          ? card.getBoundingClientRect()
-          : previous.current.get('battlefield:' + id)
+        // The presentation is committed before the surface replaces its
+        // rows, so a lethal hit still has the departing card's rectangle.
+        return card?.getClientRects().length ? card.getBoundingClientRect() : undefined
       },
     )
     if (!next.length) {
@@ -118,7 +116,7 @@ export function DamageNumbers({
       setHits((current) => current.filter((hit) => !next.includes(hit)))
     }, FLOAT_MS)
     timers.current.add(timer)
-  }, [presentation, rootRef, previous])
+  }, [presentation, rootRef])
   return hits.length ? (
     <div className={styles.motionLayer} aria-hidden="true">
       <HitLabels hits={hits} />

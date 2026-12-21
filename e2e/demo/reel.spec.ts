@@ -71,11 +71,22 @@ async function showsResult(
 const lifeOf = (scene: Scene, player: 'self' | 'opponent', life: number) =>
   scene.page.locator(`[data-player="${player}"] [data-life="${life}"]`)
 
-/** A single-target row submits itself on click; otherwise the prompt waits for "Submit targets". */
+async function enableFullControl(scene: Scene) {
+  const menu = button(scene, 'Board options')
+  if (scene.profile.touch) {
+    await press(scene, menu)
+  }
+  await press(scene, button(scene, 'Full control'))
+  if (scene.profile.touch) {
+    await press(scene, menu)
+  }
+}
+
+/** A single target can submit automatically. */
 async function submitTargetsIfPending(scene: Scene) {
   const submit = scene.page
     .locator('[data-prompt="targets"]')
-    .getByRole('button', { name: 'Submit targets', exact: true })
+    .getByRole('button', { name: 'Confirm', exact: true })
   await beat(scene, 800)
   if (await submit.isVisible().catch(() => false)) {
     await press(scene, submit)
@@ -108,14 +119,8 @@ const scenes: SceneDef[] = [
       const grouping = page.locator('[data-prompt="group"]')
       await grouping.waitFor({ state: 'visible', timeout: 15_000 })
       await setCaption(scene, 'Mulligan: choose a card for the bottom')
-      await press(
-        scene,
-        grouping
-          .locator('[data-instance-id]')
-          .first()
-          .getByRole('button', { name: 'Bottom of library' }),
-      )
-      await press(scene, grouping.getByRole('button', { name: 'Put on bottom' }))
+      await press(scene, grouping.locator('[data-instance-id]').first())
+      await press(scene, grouping.getByRole('button', { name: 'Confirm', exact: true }))
       await showsResult(scene, 'Keeping six cards', () =>
         expect(page.locator('[data-zone="hand"][data-owner="self"] [data-card]')).toHaveCount(6, {
           timeout: RESULT_TIMEOUT,
@@ -144,7 +149,7 @@ const scenes: SceneDef[] = [
       const { page } = scene
       await startPuzzle(page, 'demo-bolt-creature')
       await begin(scene, 'Full control: spells wait on the stack')
-      await press(scene, button(scene, 'Full control'))
+      await enableFullControl(scene)
       await setCaption(scene, 'Targeted spell')
       await press(scene, handNamed(scene, 'Lightning Bolt'))
       const prompt = page.locator('[data-prompt="targets"]')
@@ -176,15 +181,10 @@ const scenes: SceneDef[] = [
       const grouping = page.locator('[data-prompt="group"]')
       await grouping.waitFor({ state: 'visible', timeout: 15_000 })
       await snapshot(scene, 'group')
-      await press(
-        scene,
-        grouping
-          .locator('[data-instance-id]')
-          .first()
-          .getByRole('button', { name: 'Library / Bottom' }),
-        { read: 3000 },
-      )
-      await press(scene, grouping.getByRole('button', { name: 'Submit groups' }))
+      await press(scene, grouping.getByRole('button', { name: 'Bottom of library' }), {
+        read: 3000,
+      })
+      await press(scene, grouping.getByRole('button', { name: 'Done', exact: true }))
       await showsResult(scene, 'Finishing the scry', grouping, 'hidden')
       await showsResult(
         scene,
@@ -222,7 +222,7 @@ const scenes: SceneDef[] = [
       const prompt = page.locator('[data-prompt="search"]')
       await prompt.waitFor({ state: 'visible', timeout: 15_000 })
       await press(scene, prompt.getByRole('button', { name: 'Lightning Bolt' }), { read: 3500 })
-      await press(scene, prompt.getByRole('button', { name: 'Submit search' }))
+      await press(scene, prompt.getByRole('button', { name: 'Confirm (1)' }))
       await showsResult(
         scene,
         'Lightning Bolt reaching the hand',
@@ -244,9 +244,11 @@ const scenes: SceneDef[] = [
       const prompt = page.locator('[data-prompt="selectN"]')
       await prompt.waitFor({ state: 'visible', timeout: 15_000 })
       await snapshot(scene, 'cleanup')
-      await press(scene, prompt.getByRole('button', { name: 'Mountain' }).first(), { read: 3500 })
+      await press(scene, prompt.getByRole('button', { name: 'Mountain', exact: true }), {
+        read: 3500,
+      })
       await snapshot(scene, 'picked')
-      await press(scene, prompt.getByRole('button', { name: 'Submit selection', exact: true }))
+      await press(scene, prompt.getByRole('button', { name: /^Confirm(?: \(1\))?$/ }))
       await showsResult(scene, 'Discarding the Mountain', handNamed(scene, 'Mountain'), 'hidden')
       await beat(scene, 1500)
     },
@@ -285,7 +287,7 @@ const scenes: SceneDef[] = [
       await submitTargetsIfPending(scene)
       const optional = page.locator('[data-prompt="optionalAction"]')
       await optional.waitFor({ state: 'visible', timeout: 15_000 })
-      await press(scene, optional.getByRole('button', { name: 'Accept', exact: true }), {
+      await press(scene, optional.getByRole('button', { name: 'Command zone', exact: true }), {
         read: 3500,
       })
       await showsResult(
@@ -306,10 +308,10 @@ const scenes: SceneDef[] = [
       await startPuzzle(page, 'double-block-damage-assign')
       await begin(scene, 'Declare attackers')
       const prompt = page.locator('[data-prompt="attackers"]')
-      await press(scene, prompt.getByRole('button', { name: 'Craw Wurm attacks Opponent' }), {
+      await press(scene, onBattlefield(scene, 'Craw Wurm', 'self'), {
         read: 3000,
       })
-      await press(scene, prompt.getByRole('button', { name: 'Submit attackers' }))
+      await press(scene, prompt.getByRole('button', { name: 'Attack 1', exact: true }))
       const assign = page.locator('[data-prompt="assignDamage"]')
       await assign.waitFor({ state: 'visible', timeout: 15_000 })
       await setCaption(scene, 'Combat damage assignment: split six damage')
@@ -350,13 +352,16 @@ const scenes: SceneDef[] = [
       await startPuzzle(page, 'declare-blockers')
       await begin(scene, 'Declare blockers')
       const prompt = page.locator('[data-prompt="blockers"]')
-      await press(scene, prompt.getByRole('button', { name: 'Block Juggernaut' }).nth(0), {
-        read: 3000,
-      })
-      await press(scene, prompt.getByRole('button', { name: 'Block Juggernaut' }).nth(1), {
-        read: PACE.step,
-      })
-      await press(scene, prompt.getByRole('button', { name: 'Submit blockers' }))
+      const blockers = prompt
+        .getByRole('region', { name: 'Your creatures' })
+        .getByRole('button', { name: /^Centaur Courser/ })
+      const attacker = onBattlefield(scene, 'Juggernaut', 'opponent')
+      await expect(blockers).toHaveCount(2)
+      for (const blocker of await blockers.all()) {
+        await press(scene, blocker, { read: PACE.step })
+        await press(scene, attacker, { read: PACE.step })
+      }
+      await press(scene, prompt.getByRole('button', { name: 'Confirm', exact: true }))
       await snapshot(scene, 'after-block')
       await showsResult(
         scene,
@@ -374,7 +379,7 @@ const scenes: SceneDef[] = [
       const { page } = scene
       await startPuzzle(page, 'counterspell-response')
       await begin(scene, 'A spell is on the stack: respond')
-      await press(scene, button(scene, 'Full control'))
+      await enableFullControl(scene)
       await press(scene, handNamed(scene, 'Counterspell'))
       const prompt = page.locator('[data-prompt="targets"]')
       await prompt.waitFor({ state: 'visible', timeout: 15_000 })

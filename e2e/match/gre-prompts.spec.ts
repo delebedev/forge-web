@@ -28,17 +28,21 @@ test('handles GroupReq scry selection', async ({ page }, info) => {
     ],
   })
 
-  await expect(page.locator('[data-card="Grizzly Bears"]').first()).toBeVisible({ timeout: 20_000 })
+  await expect(
+    page.locator('[data-prompt="group"] [data-card="Grizzly Bears"]').first(),
+  ).toBeVisible({ timeout: 20_000 })
   await page
-    .locator('[data-card="Grizzly Bears"]')
+    .locator('[data-prompt="group"] [data-card="Grizzly Bears"]')
     .first()
-    .getByRole('button', { name: /Library \/ Bottom/ })
+    .getByRole('button', { name: 'Bottom of library' })
     .click()
-  await expect(page.getByRole('button', { name: 'Submit groups' })).toBeEnabled({ timeout: 10_000 })
+  await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeEnabled({
+    timeout: 10_000,
+  })
   await page.screenshot({ path: info.outputPath('grouping-chosen.png') })
-  await page.getByRole('button', { name: 'Submit groups' }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
 
-  await expect(page.getByRole('heading', { name: /Arrange cards/ })).toBeHidden({ timeout: 20_000 })
+  await expect(page.locator('[data-prompt="group"]')).toBeHidden({ timeout: 20_000 })
   await expect(
     page
       .locator('[data-zone="battlefield"][data-owner="self"] [data-card]')
@@ -66,14 +70,14 @@ test('ordering controls stage a complete top order and retire after submission',
   await startPuzzleGame(page, scenario.puzzle)
   await runGreAcceptanceSteps(page, { steps: scenario.steps.slice(0, ordering) })
   const prompt = page.locator('[data-prompt="order"]')
-  const submit = prompt.getByRole('button', { name: 'Submit order', exact: true })
+  const submit = prompt.getByRole('button', { name: 'Confirm order', exact: true })
   await expect(submit).toBeDisabled()
   await expect(prompt).toContainText('Choose an order')
-  await prompt.getByRole('button', { name: 'Forest' }).click()
+  await prompt.getByRole('button', { name: 'Forest', exact: true }).click()
   await expect(submit).toBeDisabled()
-  await prompt.getByRole('button', { name: 'Island' }).click()
-  await expect(prompt.getByRole('button', { name: 'Forest' })).toContainText('1')
-  await expect(prompt.getByRole('button', { name: 'Island' })).toContainText('2')
+  await prompt.getByRole('button', { name: 'Island', exact: true }).click()
+  await expect(prompt.getByRole('button', { name: 'Forest', exact: true })).toContainText('1')
+  await expect(prompt.getByRole('button', { name: 'Island', exact: true })).toContainText('2')
   await expect(submit).toBeEnabled()
   await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
   await page.screenshot({ path: info.outputPath('ordering-chosen.png') })
@@ -121,10 +125,10 @@ test('opening hand mulligan redraws seven and bottoms one after keep', async ({ 
   const selected = grouping.locator('[data-instance-id]').first()
   const bottomedIid = Number(await selected.getAttribute('data-instance-id'))
   expect(bottomedIid).toBeGreaterThan(0)
-  const bottom = selected.getByRole('button', { name: 'Bottom of library' })
+  const bottom = selected
   await bottom.click()
   await expect(bottom).toHaveAttribute('aria-pressed', 'true')
-  await grouping.getByRole('button', { name: 'Put on bottom' }).click()
+  await grouping.getByRole('button', { name: 'Confirm' }).click()
   await expect(grouping).toBeHidden()
   await expect
     .poll(() => page.evaluate(() => window.__greState()!.actions.length))
@@ -139,24 +143,19 @@ test('opening hand mulligan redraws seven and bottoms one after keep', async ({ 
 
 const openingHandScenario = loadAcceptanceSuite('mechanics-protocol').scenarios.find(
   (entry) => entry.id === 'opening-hand-battlefield-put',
-)
-// Until the Leyline pin asks opening-hand actions in one request, there is no checklist to test.
-const openingHandChecklist = openingHandScenario?.steps.some(
-  (step) => 'opening_hand_actions' in step,
-)
+)!
 
 for (const take of [true, false]) {
   test(`opening-hand actions list each Leyline Axe selected and ${take ? 'put it onto the battlefield' : 'keep it in hand when deselected'}`, async ({
     page,
   }, info) => {
-    test.skip(!openingHandChecklist, 'The Leyline pin asks opening-hand actions one card at a time')
     const consoleErrors = collectConsoleErrors(page)
     await page.route('https://cards.scryfall.io/**', (route) => route.fulfill({ status: 204 }))
     await authenticateShell(page, `opening-hand-${take}`)
     await page.addInitScript(() =>
       localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
     )
-    await startAcceptanceGame(page, openingHandScenario!)
+    await startAcceptanceGame(page, openingHandScenario)
     await runGreAcceptanceSteps(page, { steps: [] })
     const prompt = page.locator('[data-prompt="openingHand"]')
     await expect(prompt).toBeVisible({ timeout: 20_000 })
@@ -183,16 +182,10 @@ for (const take of [true, false]) {
         { expect: { all: [{ phase: 'MAIN1' }] } },
       ],
     })
-    // Identical permanents share one stacked card, so count the hand instead.
-    const axesInHand = page
-      .locator('[data-zone="hand"][data-owner="self"] [data-card]')
-      .filter({ hasText: 'Leyline Axe' })
-    await expect(axesInHand).toHaveCount(take ? 0 : offered)
-    await expect(
-      page
-        .locator('[data-zone="battlefield"][data-owner="self"] [data-card]')
-        .filter({ hasText: 'Leyline Axe' }),
-    ).toHaveCount(take ? 1 : 0)
+    const copies = (zone: 'hand' | 'battlefield') =>
+      page.locator(`[data-zone="${zone}"][data-owner="self"] [data-card="Leyline Axe"]`)
+    await expect(copies('hand')).toHaveCount(take ? 0 : offered)
+    await expect(copies('battlefield')).toHaveCount(take ? offered : 0)
     await page.screenshot({
       path: info.outputPath(take ? 'opening-hand-taken.png' : 'opening-hand-declined.png'),
     })

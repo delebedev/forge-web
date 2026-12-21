@@ -1,0 +1,159 @@
+import { isLand } from '@features/match/board/board-derive'
+import { CardPreview } from '@features/match/board/CardPreview'
+import { type TableFrame } from './session'
+import { turnDecision } from './turns'
+import type { Card } from './cards'
+import { ComposedCardBody } from '@shared/cards/ComposedCardBody'
+import '@shared/cards/mana.css'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+
+import { controls } from './actions'
+import { project, type Scene } from './projection'
+
+export function drawFace(
+  container: HTMLElement,
+  card: Card,
+  inspect?: { replay: boolean; hideCardArt: boolean },
+): () => void {
+  const root = createRoot(container)
+  root.render(
+    inspect
+      ? createElement(CardPreview, { ...inspect, card: card.view })
+      : createElement(ComposedCardBody, { card: card.face, decorativeArt: true }),
+  )
+  // A table update can dispose a face during the parent React commit.
+  return () => queueMicrotask(() => root.unmount())
+}
+
+export function createTable() {
+  let frame: TableFrame
+  let scene: Scene
+  const { binding, ...actions } = controls(
+    () => frame,
+    () => scene,
+  )
+  const opening = new Map<number, number>()
+  let mulligans = 0
+
+  function update(next: TableFrame) {
+    const { board, commands, onStopPassing } = next
+    const prompt = board.prompt
+    if (frame?.board.motionGeneration !== board.motionGeneration) {
+      opening.clear()
+      mulligans = 0
+    }
+    frame = next
+    const decision = board.gameOver ? 'done' : commands ? turnDecision(board) : 'watch'
+    if (decision === 'mulligan' && prompt?.kind === 'mulligan') {
+      opening.clear()
+      const deal = [...board.hand].sort((a, b) => Number(isLand(b)) - Number(isLand(a)))
+      deal.forEach((c, i) => opening.set(c.instanceId, i))
+      mulligans = prompt.mulligans ?? 0
+    }
+    scene = project(
+      { ...board, passing: !!onStopPassing },
+      decision,
+      board.outcome?.title ||
+        board.actionNotice ||
+        prompt?.instruction ||
+        prompt?.message ||
+        board.phaseName,
+      mulligans,
+      decision === 'select' && prompt?.kind === 'selectN' && prompt.canCancel && !board.actionNotice
+        ? actions.paymentHint()
+        : undefined,
+      next.spectator || next.replay,
+      next.friend,
+    )
+    scene.readOnly = !commands
+    // Only rank the original deal. Subsequent draws stay in arrival order.
+    if (opening.size) {
+      const rank = (c: Card) => opening.get(c.id) ?? opening.size
+      scene.hand.sort((a, b) => rank(a) - rank(b))
+    }
+    return scene
+  }
+  return {
+    ...actions,
+    update,
+    keep() {
+      const b = binding()
+      if (b?.kind !== 'mulligan') {
+        return
+      }
+      return b.controls?.keep()
+    },
+    respond(accept: boolean) {
+      const b = binding()
+      if (b?.kind !== 'optionalAction') {
+        return
+      }
+      return b.controls?.respond(accept)
+    },
+    mulligan() {
+      const b = binding()
+      if (b?.kind !== 'mulligan') {
+        return
+      }
+      return b.controls?.mulligan()
+    },
+    toggle(id: number) {
+      const b = binding()
+      if (b?.kind === 'selectN') {
+        const candidate = b.view.selectNCandidates.find((c) => c.instanceId === id)
+        if (candidate) {
+          b.controls?.toggle(candidate)
+        }
+        return
+      }
+      if (b?.kind !== 'group' || b.view.mulliganBottom == null) {
+        return
+      }
+      const bottom = b.view.mulliganBottom
+      const keep = b.view.groupSpecs.find((g) => g.index !== bottom)
+      const row = b.view.groupCandidates.find((c) => c.instanceId === id)
+      if (!keep || !row) {
+        return
+      }
+      return b.controls?.move(id, row.selectedGroup === bottom ? keep.index : bottom)
+    },
+    passRest() {
+      if (!scene.busy && scene.canPass && !scene.passing) {
+        if (scene.stack.length) {
+          frame.commands?.resolveAll()
+        } else {
+          frame.commands?.endTurn()
+        }
+      }
+    },
+    endTurn() {
+      if (!scene.busy && scene.canPass && !scene.passing) {
+        frame.commands?.endTurn()
+      }
+    },
+    cancelPass() {
+      frame.onStopPassing?.()
+    },
+    attackAll() {
+      const b = binding()
+      if (b?.kind !== 'attackers' || !scene.canAttackAll) {
+        return
+      }
+      return b.controls?.all()
+    },
+    attack(id: number, recipient: string) {
+      const b = binding()
+      if (b?.kind !== 'attackers') {
+        return
+      }
+      const rows = b.view.attackers.filter(
+        (a) => a.attackerInstanceId === id && a.damageRecipientKey === recipient,
+      )
+      if (rows.length !== 1) {
+        return
+      }
+      return b.controls?.choose(rows[0]!)
+    },
+  }
+}

@@ -29,7 +29,10 @@ test(`Bribery offers opponent creatures and continues after transfer`, async ({ 
   }
   await page.screenshot({ path: info.outputPath('opponent-search.png') })
   await expect(search.getByRole('button', { name: 'Centaur Courser', exact: true })).toBeEnabled()
+  await expect(search.getByRole('button', { name: /^Forest/ })).toHaveCount(0)
+  await search.getByRole('button', { name: 'Show all' }).click()
   await expect(search.getByRole('button', { name: /^Forest/ })).toHaveCount(4)
+  await expect(search.getByRole('button', { name: /^Forest/ }).first()).toBeDisabled()
   await expect(search.getByRole('button', { name: 'Island', exact: true })).toHaveCount(0)
   await runGreAcceptanceSteps(
     page,

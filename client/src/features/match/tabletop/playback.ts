@@ -1,0 +1,245 @@
+import type { Scene } from './projection'
+import type { MotionFrame } from './motion'
+import type { createTimeline } from './timeline'
+import type { createFeedback } from './feedback'
+
+type Beat = { ms: number; label?: string; kind?: string }
+type Frame = { scene: Scene; motion: MotionFrame; at: number; beat?: Beat }
+const key = (s: Scene) => s.links.map((a) => a.from + '>' + a.to).join('/')
+
+// Labels follow visible events. They never delay an answer or consume
+// priority, even if the store presents a cast and the response together.
+function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Beat | undefined {
+  if (scene.spectator || scene.phase === 'done') {
+    return
+  }
+  const { timing } = motion
+  const top = scene.stack[0]
+  const other = !scene.myTurn
+  if (prev?.turn && scene.turn !== prev.turn) {
+    return {
+      ms: 900,
+      kind: 'turn',
+      label: (other ? scene.rival + '’s turn' : 'Your turn') + ' · ' + scene.turn,
+    }
+  }
+  if (top && !top.pending && !top.mine && !prev?.stack.some((c) => c.id === top.id && !c.pending)) {
+    return {
+      ms: 1200,
+      kind: 'cast',
+      label: top.copy
+        ? scene.rival + '’s copy of ' + top.source.name
+        : top.ability
+          ? top.source.name + ' · Ability'
+          : scene.rival + ' casts ' + top.source.name,
+    }
+  }
+  if (!prev || scene.phase !== 'watch') {
+    return
+  }
+  if (
+    scene.links.length &&
+    key(scene) !== key(prev) &&
+    scene.stack.every((c) => scene.links.some((a) => a.from === c.id))
+  ) {
+    return { ms: timing.resolve }
+  }
+  if (prev.stack[0] && !prev.stack[0].mine && !scene.stack.some((c) => c.id === prev.stack[0].id)) {
+    return {
+      ms: timing.resolve,
+      kind: 'result',
+      label:
+        scene.history?.at(-1)?.id !== prev.history?.at(-1)?.id
+          ? scene.history?.at(-1)?.text
+          : undefined,
+    }
+  }
+  const land = scene.enemyLands.find((c) => !prev.enemyLands.some((p) => p.id === c.id))
+  if (land) {
+    return { ms: timing.land + 300, kind: 'land', label: scene.rival + ' plays ' + land.name }
+  }
+  if (motion.strikes.length) {
+    return { ms: timing.combat }
+  }
+  if (
+    other &&
+    scene.attackers.some(
+      (c) => c.attacking && !prev.attackers.some((p) => p.id === c.id && p.attacking),
+    )
+  ) {
+    return { ms: timing.ability, kind: 'attack', label: scene.rival + ' attacks' }
+  }
+  if (!other && scene.pairs.length && !prev.pairs.length && prev.phase !== 'block') {
+    return { ms: timing.tap, kind: 'block', label: scene.rival + ' blocks' }
+  }
+  if (
+    other &&
+    scene.enemyLands.some(
+      (c) => c.tapped && prev.enemyLands.some((p) => p.id === c.id && !p.tapped),
+    )
+  ) {
+    return { ms: timing.tap }
+  }
+  if (other && scene.history?.at(-1)?.id !== prev.history?.at(-1)?.id) {
+    return { ms: timing.resolve, kind: 'event', label: scene.history?.at(-1)?.text }
+  }
+  return undefined
+}
+
+// Keep one bounded passage between player decisions. Only public projections
+// reach this layer. Playback has no worker, store or command bindings.
+export function createPlayback(
+  game: HTMLElement,
+  timeline: ReturnType<typeof createTimeline>,
+  audio: ReturnType<typeof createFeedback>,
+  draw: (s: Scene) => void,
+  reduced: MediaQueryList,
+  onRecap: (available: boolean) => void,
+) {
+  const surface = game.parentElement!
+  let pending: MotionFrame | undefined, live: Frame | undefined
+  let recording: Frame[] = [],
+    clip: Frame[] = []
+  let latest: Scene | undefined
+  let replaying = false
+  // Only a manual recap can have a timer. Live frames arrive already paced
+  // by the match store, including the final frame before player priority.
+  let timer: number | undefined
+  let announceTimer: number | undefined
+  function interrupt() {
+    clearTimeout(timer)
+    timer = undefined
+    clearTimeout(announceTimer)
+    if (replaying) {
+      game.inert = false
+      delete surface.dataset['replay']
+      replaying = false
+    }
+    timeline.reset()
+  }
+  function reset() {
+    interrupt()
+    recording = []
+    clip = []
+    live = undefined
+    latest = undefined
+    pending = undefined
+    onRecap(false)
+  }
+  function paint(frame: Frame) {
+    if (document.hidden) {
+      return
+    }
+    const beat = frame.beat
+    if (beat?.label) {
+      clearTimeout(announceTimer)
+      timeline.announce(beat.kind, beat.label)
+      announceTimer = window.setTimeout(() => timeline.announce(), beat.ms)
+    }
+    timeline.animate(frame.motion, frame.scene)
+    draw(frame.scene)
+    if (!replaying) {
+      audio.play(frame.motion.cues)
+    }
+  }
+  function restore() {
+    if (!latest) {
+      return
+    }
+    timeline.sync(latest)
+    onRecap(!reduced.matches && !latest.busy && !!clip.length)
+    draw(latest)
+  }
+  function replay() {
+    if (!clip.length || !live || live.scene.busy || game.inert || reduced.matches) {
+      return
+    }
+    interrupt()
+    audio.stop()
+    game.inert = true
+    surface.dataset['replay'] = 'true'
+    replaying = true
+    timeline.sync(clip[0].scene)
+    draw(clip[0].scene)
+    function advance(i: number) {
+      const frame = clip[i]
+      if (!frame) {
+        interrupt()
+        restore()
+        return
+      }
+      paint(frame)
+      timer = window.setTimeout(() => advance(i + 1), frame.beat?.ms ?? 410)
+    }
+    timer = window.setTimeout(() => advance(1), 180)
+  }
+  function stage(frame: MotionFrame) {
+    if (pending) {
+      frame.cues = [...new Set([...pending.cues, ...frame.cues])]
+      frame.transfers.unshift(...pending.transfers)
+      if (!frame.strikes.length) {
+        frame.strikes = pending.strikes
+      }
+    }
+    pending = frame
+  }
+  function present(scene: Scene) {
+    const motion = pending
+    pending = undefined
+    // Background tabs still receive authoritative decisions. Restore the
+    // latest snapshot without replaying old transfers or sound on return.
+    latest = scene
+    if (document.hidden) {
+      return
+    }
+    if (!motion || scene.recordedPrompt) {
+      timeline.sync(scene)
+      draw(scene)
+      return
+    }
+    const prev = live
+    const now = performance.now()
+    if (replaying && !scene.readOnly && scene.decisionKey === prev?.scene.decisionKey) {
+      live = { scene, motion, at: now }
+      return
+    }
+    if (replaying) {
+      interrupt()
+    }
+    const beat = beatFor(prev?.scene, scene, motion)
+    const frame = { scene, motion, at: now, beat }
+    live = frame
+    if (game.inert) {
+      draw(scene)
+      return
+    }
+    if (prev && !prev.scene.busy && prev.scene.phase !== 'done') {
+      recording = [{ ...prev, at: now - 150 }]
+    }
+    if (recording.length < 64) {
+      recording.push(frame)
+    }
+    if (!scene.busy && prev?.scene.busy) {
+      clip = recording.some(
+        (f) =>
+          f.beat || f.motion.transfers.length || f.motion.strikes.length || f.scene.stack.length,
+      )
+        ? recording
+        : []
+      recording = []
+    }
+    onRecap(!reduced.matches && !scene.busy && !!clip.length)
+    paint(frame)
+  }
+  return {
+    replay,
+    stage,
+    present,
+    interrupt,
+    restore,
+    reset,
+    get replaying() {
+      return replaying
+    },
+  }
+}
