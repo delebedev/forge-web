@@ -162,3 +162,18 @@ export function matchesLegalAction(action: Action, view: LegalAction, tables: Gr
 export function passAction(actions: Action[]): Action | undefined {
   return actions.find((a) => a.actionType === ActionType.Pass)
 }
+
+/**
+ * The questions of a cast offered while an effect resolves, such as cascade or suspend's last
+ * counter: "Cast it without paying its mana cost?" (1134), or the granting card's own wording
+ * (7445, 8369, 13194). Passing declines the cast.
+ */
+const FREE_CAST_OFFER_PROMPTS = new Set([1134, 7445, 8369, 13194])
+
+/** Whether these actions offer a free cast whose pass gives it up, rather than a response window. */
+export function isFreeCastOffer(actions: Action[], promptId: number): boolean {
+  return (
+    FREE_CAST_OFFER_PROMPTS.has(promptId) &&
+    actions.some((a) => a.actionType === ActionType.Cast && !a.manaCost?.length)
+  )
+}

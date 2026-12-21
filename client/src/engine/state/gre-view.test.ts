@@ -575,3 +575,62 @@ test("a modal spell's option label never borrows the text of an ability that sha
   expect(view.label).toBe('Choose a mode')
   expect(view.modalOptions.map((option) => option.label)).toEqual(['Draw a card.'])
 })
+
+test('an optional action that costs something is titled with that cost', () => {
+  const gixTables: GreTables = {
+    objects: new Map([
+      [300, { instanceId: 300, type: 1, grpId: 77 }],
+      [301, { instanceId: 301, type: 3, grpId: 7701, parentId: 300 }],
+    ]),
+    zones: new Map(),
+    players: new Map(),
+  }
+  const gix = new Map<number, CardMeta>([
+    [
+      77,
+      {
+        grpId: 77,
+        name: 'Gix, Yawgmoth Praetor',
+        abilities: {
+          7701: { text: 'Its controller may pay 1 life. If they do, they draw a card.' },
+        },
+      },
+    ],
+  ])
+  const ask = (promptId: number, second?: number) =>
+    optionalActionPresentation(
+      {
+        prompt: {
+          promptId,
+          parameters: [
+            { parameterName: 'CardId', type: 2 as ParameterType, numberValue: 300 },
+            ...(second == null
+              ? []
+              : [{ parameterName: 'CardId', type: 2 as ParameterType, numberValue: second }]),
+          ],
+        },
+        optionalActionMessage: { sourceId: 301 },
+      },
+      gixTables,
+      gix,
+    )
+
+  expect(ask(3003)).toEqual({
+    title: 'Pay 1 life?',
+    detail: 'Its controller may pay 1 life. If they do, they draw a card.',
+    choiceLabels: { accept: 'Pay 1 life', decline: 'Don’t pay' },
+  })
+  expect(ask(2233).title).toBe('Pay 2 life?')
+  expect(ask(2248).title).toBe('Pay 3 life?')
+  expect(ask(8167, 5).title).toBe('Pay 5 life?')
+  expect(ask(1151).title).toBe('Pay 1 energy?')
+  expect(ask(1150).choiceLabels).toEqual({ accept: 'Pay 2 energy', decline: 'Don’t pay' })
+  expect(ask(1001).title).toBe('Draw a card?')
+  expect(ask(6356, 3).title).toBe('Draw 3 cards?')
+  expect(ask(6030).title).toBe('Mill 2 cards?')
+  expect(ask(14697, 6).title).toBe('Mill 6 cards?')
+  expect(ask(8606).title).toBe('Discard your hand?')
+  expect(ask(12211, 300).title).toBe('Sacrifice Gix, Yawgmoth Praetor?')
+  // A count prompt without its count falls back to the generic question.
+  expect(ask(8167).title).toBe('Optional action for Gix, Yawgmoth Praetor')
+})

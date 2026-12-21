@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test'
 import type { GreTables } from './gre-tables'
-import { deriveLegalActions, passAction, selectManaAction } from './gre-legal-actions'
+import {
+  deriveLegalActions,
+  isFreeCastOffer,
+  passAction,
+  selectManaAction,
+} from './gre-legal-actions'
 import { applyGsmToTables, objectLabel, objectZoneType } from './gre-tables'
 import { legalActionKey, type CardMeta } from './gre-view-types'
 import { cardsInZone, zoneCount } from './gre-zone-queries'
@@ -679,4 +684,19 @@ test("A cast offer carries the permanents the engine's automatic payment taps, o
   )
   expect(cast?.payWith).toEqual([502, 501])
   expect(play?.payWith).toBeUndefined()
+})
+
+test('a free cast offered while an effect resolves is told apart from a response window', () => {
+  const freeCast: Action = { actionType: ActionType.Cast, instanceId: 7, alternativeGrpId: 149 }
+  const pass: Action = { actionType: ActionType.Pass }
+  for (const promptId of [1134, 7445, 8369, 13194]) {
+    expect(isFreeCastOffer([freeCast, pass], promptId)).toBe(true)
+  }
+  // The ordinary priority window: the same actions with another question.
+  expect(isFreeCastOffer([freeCast, pass], 2)).toBe(false)
+  expect(isFreeCastOffer([freeCast, pass], 0)).toBe(false)
+  // A cast that still costs mana is not the free offer.
+  const paid: Action = { ...freeCast, manaCost: [{ color: [4], count: 1 }] }
+  expect(isFreeCastOffer([paid, pass], 1134)).toBe(false)
+  expect(isFreeCastOffer([pass], 1134)).toBe(false)
 })

@@ -46,6 +46,8 @@ export type GameState = {
   pendingActionsMsgId: number
   /** A response repeats its request's state id, even after later state updates. */
   pendingActionsGameStateId: number
+  /** The question the actions request asks, such as a free cast offered while an effect resolves. */
+  actionsPromptId: number
   gameOver: boolean
   outcome: GameOutcome | null
   startingHandSeen: boolean
@@ -76,6 +78,7 @@ export const EMPTY_GAME_STATE: GameState = {
   actions: [],
   pendingActionsMsgId: 0,
   pendingActionsGameStateId: 0,
+  actionsPromptId: 0,
   gameOver: false,
   outcome: null,
   startingHandSeen: false,
@@ -152,6 +155,7 @@ export function applyActions(state: GameState, message: GREToClientMessage): Gam
     actions: message.actionsAvailableReq?.actions ?? [],
     pendingActionsMsgId: message.msgId ?? 0,
     pendingActionsGameStateId: message.gameStateId || state.gameStateId,
+    actionsPromptId: message.prompt?.promptId ?? 0,
   }
 }
 

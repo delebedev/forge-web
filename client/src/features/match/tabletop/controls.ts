@@ -3,6 +3,7 @@ import { blockHint } from './block-tap'
 import { type ById, escape, icon } from './dom'
 import type { Scene } from './projection'
 import type { Card } from './cards'
+import { freeCastOffer } from './free-cast'
 type Context = {
   scene: Scene
   selected: number | null
@@ -26,7 +27,12 @@ export function drawControls(
     delete secondary.dataset['optionalResponse']
   }
   const endTurn = byId('end-turn')
-  endTurn.hidden = looking || scene.phase !== 'priority' || !scene.stack.length || scene.passing
+  endTurn.hidden =
+    looking ||
+    scene.phase !== 'priority' ||
+    !scene.stack.length ||
+    scene.passing ||
+    scene.freeCast.length > 0
   endTurn.disabled = scene.busy || !scene.canPass
   confirmButton.hidden = viewingBoard || scene.readOnly || scene.phase === 'done'
   byId('mulligan').hidden = true
@@ -225,6 +231,19 @@ export function drawControls(
       )
     } else if (scene.phase === 'done') {
       display('Game over', '', 'Result', 'check', false)
+    } else if (scene.freeCast.length) {
+      const offer = freeCastOffer(scene.freeCast.map((o) => o.action.cardName))
+      if (!scene.passing && offer.single) {
+        alternative(offer.decline, scene.canPass && !scene.busy)
+      }
+      display(
+        offer.title,
+        offer.detail,
+        offer.single ? offer.accept : offer.decline,
+        offer.single ? 'check' : 'right',
+        offer.single || (scene.canPass && !scene.passing),
+        !offer.single,
+      )
     } else {
       const casting = scene.stack.length > 0
       if (!scene.passing) {

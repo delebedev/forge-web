@@ -177,6 +177,10 @@ export function project(
     ownCommand: (board.commandZone ?? []).map(card),
     enemyCommand: (board.opponentCommandZone ?? []).map(card),
     actions,
+    // A cast offered while an effect resolves: passing gives it up.
+    freeCast: board.freeCastOffer
+      ? actions.filter((o) => o.actionType === ActionType.Cast && !o.action.manaCost)
+      : [],
     otherActions: actions.filter((o) => !visible.has(o.id)),
     outcome: board.outcome,
     source: prompt?.source?.name || top?.source.name,
