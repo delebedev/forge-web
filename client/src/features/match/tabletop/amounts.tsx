@@ -32,7 +32,7 @@ export function Amounts({
         : 'Done paying'
       : 'Confirm split'
   const hint = rows
-    ? [view.source?.name, total + ' / ' + limit + (costs ? ' counters' : ' assigned')]
+    ? [view.source?.name, total + ' / ' + limit + (costs ? ' counters' : distributed(b))]
         .filter(Boolean)
         .join(' · ')
     : view.instruction
@@ -112,4 +112,9 @@ export function Amounts({
         ))}
     </Decision>
   )
+}
+
+function distributed(b: AmountBinding) {
+  const unit = b.kind === 'distribution' ? b.view.unit : undefined
+  return (unit ? ' ' + unit : '') + ' assigned'
 }

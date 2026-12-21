@@ -6,6 +6,7 @@ import { type TableBoard } from './session'
 import { type turnDecision, turnFacts } from './turns'
 import { offerOf } from './casting'
 import { ActionType } from '@engine/generated/gre'
+import { submitsNoTargets, targetCountText } from '@engine/runtime/prompts/targeting'
 import { legalActionKey, type CardView } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { stackEntries, stackTargetNames } from './stack'
@@ -143,10 +144,11 @@ export function project(
     hand: board.hand.map(heldCard),
     pairs,
     legal,
-    targetProgress: target?.targetGroups
-      ?.filter((g) => g.max > 1 || target.targetGroups!.length > 1)
-      .map((g) => g.selected + ' / ' + (g.min === g.max ? g.max : g.min + '–' + g.max))
-      .join(' · '),
+    targetProgress:
+      target?.targetGroups && (target.targetGroups.length > 1 || target.targetGroups[0]!.max > 1)
+        ? [target.abilityText, targetCountText(target.targetGroups) + '.'].filter(Boolean).join(' ')
+        : undefined,
+    targetsNone: !!target && submitsNoTargets(target),
     chosenSelf: target?.candidates.some(
       (c) => c.isPlayer && c.selected && c.targetInstanceId === board.viewerSeatId,
     ),

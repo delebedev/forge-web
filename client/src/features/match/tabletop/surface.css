@@ -443,6 +443,10 @@ header,#table { transition:opacity var(--place), filter var(--place) }
     #confirm,#decline { flex:1; font-size:var(--action-size); padding:0 7px }
   }
   #drop-guide { grid-area:3 / 3 }
+  /* A target prompt quotes its ability, so it grows upward from the confirm. */
+  &[data-phase=target] #prompt:not([role=dialog]) #decision {
+    align-self:end; margin-bottom:calc(var(--action-height) + 14px)
+  }
   &[data-deal=front] #prompt { grid-area:1 / 1 / 4 / 4; --choice-space:min(39dvh,22vw) }
 }
 
