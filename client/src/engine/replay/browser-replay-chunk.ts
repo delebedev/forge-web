@@ -37,13 +37,16 @@ export function prepareReplayChunk(
   const events = source.events ?? []
   const cards = Object.entries(source.cards).filter(([key]) => !cursor.cards.has(key))
   const bundle = (eventCount: number, cardCount: number): TranscriptBundle => {
-    const selected = events
-      .slice(0, eventCount)
-      .map((event) =>
-        shift === ZERO_BASE
-          ? event
-          : { ...event, seq: event.seq + shift.seq, batchIndex: event.batchIndex + shift.batches },
-      )
+    const selected = events.slice(0, eventCount).map((event) =>
+      shift === ZERO_BASE
+        ? event
+        : {
+            ...event,
+            seq: event.seq + shift.seq,
+            // An answer names its batch; one before any stored batch names the first, as at the start.
+            batchIndex: Math.max(0, event.batchIndex + shift.batches),
+          },
+    )
     const batchCount = selected.filter((event) => event.direction === 'outbound').length
     const responseCount = selected.filter((event) => event.direction === 'inbound').length
     const final = eventCount === events.length && cardCount === cards.length

@@ -154,7 +154,8 @@ test('a resumed match continues the stored journal after its acknowledged prefix
   // The stored prefix is untouched; the resync and later play follow it in one sequence.
   expect(server.events.slice(0, stored.length)).toEqual(stored)
   expectUnbroken(server)
-  expect(server.events[stored.length]!.direction).toBe('inbound')
+  // The rebuild's handshake answers the last stored batch, as the lost turn's answer would have.
+  expect(server.events[stored.length]).toMatchObject({ direction: 'inbound', batchIndex: 2 })
   expect(continuedBatch(server, stored.length)).toEqual({ messages: [{ resync: 4 }] })
   expect(server.batches.at(-1)).toEqual({ messages: [{ turn: 5 }] })
   expect(server.events.at(-1)!.direction).toBe('inbound')
@@ -216,6 +217,26 @@ test('a recovery continues after a request its retired delivery committed unansw
   expect(server.events.slice(0, stored.length)).toEqual(stored)
   expect(server.events[6]!.seq).toBe(7)
   expect(continuedBatch(server, 6)).toEqual({ messages: [{ resync: 3 }] })
+})
+
+test('a journal stored without engine frames continues with batch indices inside it', async () => {
+  const server = new JournalServer()
+  const records = pageRecords()
+  const reports: string[] = []
+  // Only the opening handshake reached the server before the page went.
+  const first = collector()
+  first.outgoing(new Uint8Array([0]))
+  expect(await streamer(first, server, records, reports).flush()).toBe(true)
+  expect(server.batches).toHaveLength(0)
+
+  const resumed = rebuilt(2)
+  expect(await streamer(resumed, server, records, reports).flush()).toBe(true)
+
+  expect(reports).toEqual([])
+  expectUnbroken(server)
+  expect(server.events[1]).toMatchObject({ direction: 'inbound', batchIndex: 0 })
+  expect(server.batches).toEqual([{ messages: [{ resync: 2 }] }])
+  expect(server.events.every((event) => event.batchIndex < server.batches.length)).toBe(true)
 })
 
 test('a rebuilt match uploads whole when the server acknowledged nothing', async () => {
