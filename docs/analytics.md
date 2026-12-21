@@ -249,8 +249,8 @@ cut off at that limit in the current match: `game-complete` carries the count as
 zero. A recovered match counts only the expiries after its replay; the failed
 match's own `failed` event carries the earlier ones. A launch deck the
 engine refuses ends the attempt with `failed`, `reason=deck-rejected` and
-`operation=start`; it sends no failure report. A start in a tab left on an older release ends the
-same way with `reason=stale-release` and reloads the tab; the reloaded page starts the same
+`operation=start`; it sends no failure report. A start in a tab left on an older release, or refused by
+the live engine as an older page, ends the same way with `reason=stale-release` and reloads the tab; the reloaded page starts the same
 setup as a new attempt that begins with `retry` and `reason=release-reload`. The attempt
 and startup stages also carry bounded `warmup` (`none`, `partial`, `complete`,
 or `failed`), aggregate `warmup_bytes`, and `warmup_duration_ms`. Segment

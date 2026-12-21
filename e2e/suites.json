@@ -66,6 +66,7 @@
     "e2e/engine/emblems.spec.ts",
     "e2e/engine/friends.spec.ts",
     "e2e/engine/recovery.spec.ts",
-    "e2e/engine/resume.spec.ts"
+    "e2e/engine/resume.spec.ts",
+    "e2e/engine/stale-page.spec.ts"
   ]
 }

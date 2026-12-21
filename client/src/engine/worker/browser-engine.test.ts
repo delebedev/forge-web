@@ -781,6 +781,21 @@ describe('BrowserEngine', () => {
     engine.dispose()
   })
 
+  it('classifies a start the live worker refused as from an older page', async () => {
+    const worker = new FakeWorker()
+    worker.failNextInitialize = true
+    worker.initializeFailure = { stalePage: true }
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+    )
+    const failure = (await engine
+      .createMatch('a', 'b', 42)
+      .catch((error: unknown) => error)) as BrowserEngineFailure
+    expect(failure.diagnostic).toMatchObject({ kind: 'stale-page', operation: 'initialize' })
+    engine.dispose()
+  })
+
   it('times out an unresponsive worker and can start a fresh game', async () => {
     const first = new FakeWorker()
     first.respond = false

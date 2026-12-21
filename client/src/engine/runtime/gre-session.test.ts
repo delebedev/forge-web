@@ -3,6 +3,7 @@ import { BROWSER_STATUS, GreSessionStore, playerFailureText } from './gre-sessio
 import { parseGreMatchConfig } from './gre-match'
 import { BrowserDeckRejected, BrowserEngine, BrowserEngineFailure } from '../worker/browser-engine'
 import type { BrowserEngineEvent } from '../worker/browser-match-source'
+import { STALE_PAGE_REFUSAL } from '../worker/engine-commands'
 import type { BrowserFailureDiagnostic } from '@shared/observability/analytics'
 import type { GreStore } from './gre-store'
 import { offlineGreStore } from '../testing/offline-match'
@@ -594,6 +595,109 @@ it('a stale tab that cannot remember the start across a reload starts in place',
     lifecycle.mockRestore()
     navigate.mockRestore()
     engine.dispose()
+    storage.restore()
+  }
+})
+
+/** The live engine's answer to a page of an older protocol, which the page's release check missed. */
+function stalePageRefusal(engine: BrowserEngine) {
+  return spyOn(engine, 'createMatch').mockImplementation(() => {
+    engine.dispose()
+    return Promise.reject(
+      new BrowserEngineFailure(STALE_PAGE_REFUSAL, {
+        category: 'runtime',
+        operation: 'initialize',
+        kind: 'stale-page',
+        lastStage: 'worker-online',
+      }),
+    )
+  })
+}
+
+it('a page the live engine refuses reloads once and continues the start there', async () => {
+  const storage = tabStorage()
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  const reload = mock((_asked?: boolean) => true)
+  const engine = new BrowserEngine(() => {})
+  let created = 0
+  const createMatch = stalePageRefusal(engine)
+  const session = new GreSessionStore(
+    null,
+    () => {
+      created++
+      return engine
+    },
+    { store: greStore, reportFailure, release: { reloadBeforeStart: () => false, reload } },
+  )
+  try {
+    session.startBrowser({ gameType: 'commander', seat1Deck: '99 Island', seat2Deck: '99 Forest' })
+    const first = session.config!
+    const failure = await session.connectBrowser(first).catch((error: unknown) => error)
+
+    expect(failure).toMatchObject({ name: 'AbortError' })
+    expect(reload.mock.calls).toEqual([[]])
+    expect(created).toBe(1)
+    expect(reportFailure).not.toHaveBeenCalled()
+    expect(session.snapshot()).toMatchObject({
+      browserStatus: 'Forge Web was updated. Reloading to start your game…',
+      browserError: '',
+    })
+    const reloaded = new GreSessionStore(undefined, () => engine, {
+      store: greStore,
+      reportFailure,
+      release: { reloadBeforeStart: () => false, reload },
+    })
+    expect(reloaded.config).toMatchObject({ gameType: 'commander', seat1Deck: '99 Island' })
+    expect(reloaded.config!.attemptId).not.toBe(first.attemptId)
+  } finally {
+    session.clear()
+    createMatch.mockRestore()
+    lifecycle.mockRestore()
+    navigate.mockRestore()
+    storage.restore()
+  }
+})
+
+it('a page refused again after its reload offers one reload, not a restart that is refused too', async () => {
+  const storage = tabStorage()
+  const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+  const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  // The tab already reloaded from this revision, so the automatic reload is refused.
+  const reload = mock((asked?: boolean) => asked === true)
+  const engine = new BrowserEngine(() => {})
+  let created = 0
+  const createMatch = stalePageRefusal(engine)
+  const session = new GreSessionStore(
+    null,
+    () => {
+      created++
+      return engine
+    },
+    { store: greStore, reportFailure, release: { reloadBeforeStart: () => false, reload } },
+  )
+  try {
+    session.startBrowser({ gameType: 'commander', seat1Deck: '99 Island', seat2Deck: '99 Forest' })
+    const failure = await session.connectBrowser(session.config!).catch((error: unknown) => error)
+
+    // The start fails with the refusal, which the launch panel answers with Reload page.
+    expect(failure).toMatchObject({ diagnostic: { kind: 'stale-page' } })
+    expect(created).toBe(1)
+    expect(createMatch).toHaveBeenCalledTimes(1)
+    expect(session.snapshot()).toMatchObject({
+      browserPhase: 'failed',
+      browserError: STALE_PAGE_REFUSAL,
+    })
+    expect(storage.values.has('forge:gre:resumeAfterReload')).toBe(false)
+
+    session.reloadOutdatedPage()
+    expect(reload.mock.calls.at(-1)).toEqual([true])
+    expect(storage.values.get('forge:gre:resumeAfterReload')).toBe(session.config!.attemptId)
+  } finally {
+    session.clear()
+    createMatch.mockRestore()
+    lifecycle.mockRestore()
+    navigate.mockRestore()
     storage.restore()
   }
 })

@@ -4,7 +4,7 @@ import { createContext, runInContext } from 'node:vm'
 import { brotliCompressSync } from 'node:zlib'
 import { workerSource } from '../../../../browser-engine/tools/browser-worker-source.mjs'
 import { ENGINE_RUNTIME, startStage } from './browser-runtime'
-import { WORKER_PROTOCOL } from './engine-commands'
+import { STALE_PAGE_REFUSAL, WORKER_PROTOCOL } from './engine-commands'
 import type { BrowserFailureStage } from '@shared/observability/analytics'
 import { browserFailureDetails } from '@shared/observability/browser-failure-details'
 
@@ -234,7 +234,7 @@ async function wasmWorker(options: Fixture = {}) {
   }
   const reply = (id: number) =>
     events.find((e) => e.event === 'reply' && (e.data as { id: number }).id === id)?.data as
-      { id: number; result?: unknown; error?: string } | undefined
+      { id: number; result?: unknown; error?: string; stalePage?: true } | undefined
   const settled = async (id: number) => {
     for (let i = 0; i < 200 && !reply(id); i++) {
       await new Promise((resolve) => setTimeout(resolve, 1))
@@ -367,7 +367,9 @@ test('a page of an older message format is refused before any download', async (
   const worker = await wasmWorker()
   worker.send({ type: 'initialize', id: 1, generation: 1, release: worker.release })
 
-  expect((await worker.settled(1))?.error).toContain('Refresh and retry')
+  const reply = await worker.settled(1)
+  expect(reply?.stalePage).toBe(true)
+  expect(reply?.error).toContain(STALE_PAGE_REFUSAL)
   expect(worker.served()).toBe(0)
 })
 
@@ -926,9 +928,9 @@ test('a page from before the compile limit still starts; a page of another proto
   expect((await older.initialize({ moduleCompileLimitMs: undefined }))?.result).toBe('catalog-1')
   expect(older.names()).toContain('runtime-ready')
   const stale = await wasmWorker()
-  expect((await stale.initialize({ protocol: WORKER_PROTOCOL - 1 }))?.error).toContain(
-    'This page is older than the game engine. Refresh and retry.',
-  )
+  const refusal = await stale.initialize({ protocol: WORKER_PROTOCOL - 1 })
+  expect(refusal?.stalePage).toBe(true)
+  expect(refusal?.error).toContain(STALE_PAGE_REFUSAL)
   expect(stale.names()).not.toContain('release-ready')
 })
 

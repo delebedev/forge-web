@@ -54,8 +54,16 @@ export type EngineCommandType = keyof EngineCommandMessages
  * The page-worker message format. A page loaded before a release keeps its code but fetches the
  * new release's worker, which refuses a page of another format instead of misreading it. Protocol 3
  * carries the seat on match frames and sends.
+ *
+ * The refusal is the `initialize` reply with `stalePage: true` and {@link STALE_PAGE_REFUSAL} as its
+ * error. Every later worker keeps both: the page reloads on the flag, and a page from before the
+ * flag shows the text as it is.
  */
 export const WORKER_PROTOCOL = 3
+
+/** The worker's answer to a page of another protocol; such a page shows it as the failure. */
+export const STALE_PAGE_REFUSAL =
+  'Forge Web was updated since this page opened. Reload the page to play.'
 
 /**
  * How the worker runs a command: the module export and its arguments, and how the module's
