@@ -63,7 +63,9 @@ export function castingPrompt(message: GREToClientMessage): PromptFamily | null 
         )
         .filter(Boolean)
       const spell = isVote ? undefined : spellOffTable(options, tables, cardMeta)
+      const modeSourceId = options.find((option) => option.modalReq)?.affectedId
       const view: CastingPromptView = {
+        ...(modeSourceId && { modeSourceId }),
         kind: 'castingOptions',
         interactionKey,
         message:

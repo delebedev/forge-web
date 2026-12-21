@@ -1,3 +1,4 @@
+import type { GroupingContext } from '@engine/generated/gre'
 import type {
   AttackCandidate,
   BlockCandidate,
@@ -31,6 +32,8 @@ export type MulliganPromptView = PromptPresentation & {
   result: string
   /** Mulligans already taken this game, when any. */
   mulligans?: number
+  bottomOnKeep?: number
+  freeRedraw?: boolean
 }
 
 export type GameOverPromptView = PromptPresentation & { kind: 'gameOver'; result?: string }
@@ -84,6 +87,7 @@ export type SelectionPromptView = PromptPresentation & {
 
 export type CastingPromptView = PromptPresentation & {
   kind: 'castingOptions'
+  modeSourceId?: number
   isVote?: boolean
   canCancel?: boolean
   castingOptions: CastingOptionCandidate[]
@@ -118,6 +122,7 @@ export type SearchPromptView = PromptPresentation & {
 
 export type GroupPromptView = PromptPresentation & {
   kind: 'group'
+  context?: GroupingContext
   groupCandidates: GroupCandidate[]
   groupSpecs: GroupSpecCandidate[]
   /** The groups are piles with no destination zone, such as Fact or Fiction's. */
