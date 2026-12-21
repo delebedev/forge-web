@@ -51,6 +51,7 @@ export function GrePlay({
   onBackToPlay,
   onPlayAgain,
   onRecoverBrowser,
+  onReloadPage,
   browserRecovered = false,
   browserRecoveryFailed = false,
   browserPhase = 'idle',
@@ -76,6 +77,8 @@ export function GrePlay({
   onBackToPlay?: () => void | Promise<unknown>
   onPlayAgain?: () => void | Promise<unknown>
   onRecoverBrowser?: () => Promise<unknown>
+  /** The live engine refused this page as older; reloads it to continue the start. */
+  onReloadPage?: () => void
   browserRecovered?: boolean
   browserRecoveryFailed?: boolean
   browserPhase?: 'idle' | 'preparing' | 'active' | 'recovering' | 'failed' | 'lost'
@@ -433,14 +436,22 @@ export function GrePlay({
             <strong>
               {launchError.deckRejected
                 ? "This deck can't be played"
-                : 'Browser game could not start'}
+                : launchError.pageOutdated
+                  ? 'Forge Web was updated'
+                  : 'Browser game could not start'}
             </strong>
             <p>{launchError.message}</p>
             <div>
-              {!launchError.deckRejected && (
-                <button type="button" onClick={restartGame}>
-                  Retry in browser
+              {launchError.pageOutdated && onReloadPage ? (
+                <button type="button" onClick={onReloadPage}>
+                  Reload page
                 </button>
+              ) : (
+                !launchError.deckRejected && (
+                  <button type="button" onClick={restartGame}>
+                    Retry in browser
+                  </button>
+                )
               )}
               {onBackToPlay && (
                 <button type="button" onClick={leaveGame}>

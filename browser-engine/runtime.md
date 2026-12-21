@@ -66,8 +66,9 @@ no network access. See [catalog initialization](../client/src/engine/worker/wasm
 
 [The command table](../client/src/engine/worker/engine-commands.ts) defines the
 typed commands, export arguments, and reply decoding. Protocol 3 carries a seat
-on each match frame and send. The worker rejects a different protocol with a
-refresh error before reading its commands.
+on each match frame and send. The worker rejects a different protocol before reading its commands:
+the `initialize` reply carries `stalePage: true` and a reload message. Later workers keep both, so
+the page reloads onto the live release and a page from before the flag shows the message.
 
 - The page posts `{ type, id, ...args }`. Commands queue in order, with a
   `command-start` when each starts and a `reply` with its result or error.
@@ -129,13 +130,13 @@ and command budgets, automatic restart, and worker retirement.
 [Runtime settings](../client/src/engine/worker/browser-runtime.ts) define the
 initialization and AI budgets.
 
-| Signal | Effect |
-| --- | --- |
-| Download bytes | Reset the 60 s initialization idle timer. Download progress extends initialization up to 540 s, excluding module compilation. |
-| Transient asset failure | Retry a network failure, 15 s without a byte, or retryable HTTP status after 1 s, then 4 s. Three stalls and the delays take 50 s, before the page's idle timer fires. A digest mismatch fails immediately. |
-| `module-compiling` | Report every 10 s while compiling the verified module. Compile time has its own four-minute limit, with a 15 s host allowance. An exhausted compile budget or asset stall reports its cause and skips the automatic restart. |
-| New game state | Reset the active `send` command's 60 s deadline. The page sends a heartbeat every 10 s during play and fails after 60 s unanswered. The board can fail after 180 s with no progress while the player has nothing to do. |
-| `busy` | A long synchronous resolution, such as creating many tokens, can emit these marks at most every 5 s from zone changes, static ability checks, and replacement scans. Marks count as heartbeats and extend command and board deadlines for up to 300 s without a frame or reply. |
+| Signal                  | Effect                                                                                                                                                                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Download bytes          | Reset the 60 s initialization idle timer. Download progress extends initialization up to 540 s, excluding module compilation.                                                                                                                                                   |
+| Transient asset failure | Retry a network failure, 15 s without a byte, or retryable HTTP status after 1 s, then 4 s. Three stalls and the delays take 50 s, before the page's idle timer fires. A digest mismatch fails immediately.                                                                     |
+| `module-compiling`      | Report every 10 s while compiling the verified module. Compile time has its own four-minute limit, with a 15 s host allowance. An exhausted compile budget or asset stall reports its cause and skips the automatic restart.                                                    |
+| New game state          | Reset the active `send` command's 60 s deadline. The page sends a heartbeat every 10 s during play and fails after 60 s unanswered. The board can fail after 180 s with no progress while the player has nothing to do.                                                         |
+| `busy`                  | A long synchronous resolution, such as creating many tokens, can emit these marks at most every 5 s from zone changes, static ability checks, and replacement scans. Marks count as heartbeats and extend command and board deadlines for up to 300 s without a frame or reply. |
 
 Forge checks its own deadline as it searches and returns the best choice
 it has when time expires. The browser gives a decision 15 s and receives

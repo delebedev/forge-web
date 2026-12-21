@@ -1,3 +1,4 @@
+import { localStore } from '@shared/browser-storage'
 import { SOUND_CUES, SOUND_DEFAULT_VOLUME, type SoundCue } from './sound-cues'
 
 const VOLUME_KEY = 'forge.soundVolume'
@@ -9,15 +10,11 @@ const BATCH_WINDOW_MS = 35
 export type SoundPreferences = { muted: boolean; volume: number }
 
 function loadPreferences(): SoundPreferences {
-  try {
-    const stored = localStorage.getItem(VOLUME_KEY)
-    const volume = stored == null ? SOUND_DEFAULT_VOLUME : Number(stored)
-    return {
-      muted: localStorage.getItem(MUTED_KEY) === '1',
-      volume: Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : SOUND_DEFAULT_VOLUME,
-    }
-  } catch {
-    return { muted: false, volume: SOUND_DEFAULT_VOLUME }
+  const stored = localStore.getItem(VOLUME_KEY)
+  const volume = stored == null ? SOUND_DEFAULT_VOLUME : Number(stored)
+  return {
+    muted: localStore.getItem(MUTED_KEY) === '1',
+    volume: Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : SOUND_DEFAULT_VOLUME,
   }
 }
 
@@ -75,12 +72,8 @@ export class BoardAudio {
     if (preferences.muted || preferences.volume === 0) {
       this.stop()
     }
-    try {
-      localStorage.setItem(MUTED_KEY, preferences.muted ? '1' : '0')
-      localStorage.setItem(VOLUME_KEY, String(preferences.volume))
-    } catch {
-      // The preference remains usable when browser storage is unavailable.
-    }
+    localStore.setItem(MUTED_KEY, preferences.muted ? '1' : '0')
+    localStore.setItem(VOLUME_KEY, String(preferences.volume))
     for (const listener of this.listeners) {
       listener()
     }

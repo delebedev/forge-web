@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import type { CardFaceView, CardView } from '@engine/state/gre-view-types'
+import type { CardFaceView, CardView, ChosenValue } from '@engine/state/gre-view-types'
 import { parseManaSymbols } from './mana'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from './scryfall'
@@ -25,6 +25,8 @@ interface CardBodyBase {
   frame: CardAffinity
   material: CardMaterial
   stateLabels: string[]
+  /** What the permanent remembers choosing, shown above its rules text. */
+  chosenValues?: ChosenValue[]
 }
 
 export interface OrdinaryCardBody extends CardBodyBase {
@@ -209,7 +211,9 @@ function OrdinaryBody({ card, decorativeArt }: BodyProps<OrdinaryCardBody>) {
     <>
       <CardArt card={card} decorative={decorativeArt} />
       <TypeLine card={card} />
-      <RulesBox text={card.rulesText}>{renderRulesText(card.rulesText)}</RulesBox>
+      <RulesBox text={card.rulesText} chosen={card.chosenValues}>
+        {renderRulesText(card.rulesText)}
+      </RulesBox>
       {card.powerToughness && <ValueBadge>{card.powerToughness}</ValueBadge>}
     </>
   )
@@ -253,7 +257,11 @@ function BattleBody({
     <>
       <CardArt card={card} compact={Boolean(faceRules)} decorative={decorativeArt} />
       <TypeLine card={card} />
-      <RulesBox text={`${card.rulesText}\n${faceRules}`} expanded={Boolean(faceRules)}>
+      <RulesBox
+        text={`${card.rulesText}\n${faceRules}`}
+        expanded={Boolean(faceRules)}
+        chosen={card.chosenValues}
+      >
         {renderRulesText(card.rulesText)}
         {card.reverseFace && (
           <FaceCue face={card.reverseFace} label="Defeated face" rulesText={faceRules} />
@@ -287,7 +295,11 @@ function TwoFacedBody({
     <>
       <CardArt card={card} compact={Boolean(faceRules)} decorative={decorativeArt} />
       <TypeLine card={card} />
-      <RulesBox text={`${card.rulesText}\n${faceRules}`} expanded={Boolean(faceRules)}>
+      <RulesBox
+        text={`${card.rulesText}\n${faceRules}`}
+        expanded={Boolean(faceRules)}
+        chosen={card.chosenValues}
+      >
         {renderRulesText(card.rulesText)}
         {card.reverseFace && (
           <FaceCue face={card.reverseFace} label="Other face" rulesText={faceRules} />
@@ -337,7 +349,9 @@ function SupplementalBody({ card, decorativeArt }: BodyProps<SupplementalCardBod
     <>
       <CardArt card={card} compact decorative={decorativeArt} />
       <TypeLine card={card} />
-      <RulesBox text={card.rulesText}>{renderRulesText(card.rulesText)}</RulesBox>
+      <RulesBox text={card.rulesText} chosen={card.chosenValues}>
+        {renderRulesText(card.rulesText)}
+      </RulesBox>
     </>
   )
 }
@@ -472,10 +486,12 @@ function RulesBox({
   children,
   text,
   expanded = false,
+  chosen,
 }: {
   children: ReactNode
   text: string
   expanded?: boolean
+  chosen?: ChosenValue[]
 }) {
   const ref = useRef<HTMLDivElement>(null)
 
@@ -485,6 +501,15 @@ function RulesBox({
 
   return (
     <div ref={ref} className={cx(styles.rulesBox, expanded && styles.expandedRules)}>
+      {chosen?.length ? (
+        <div className={styles.chosenValues}>
+          {chosen.map(({ kind, label }) => (
+            <span key={`${kind}-${label}`} aria-label={`Chosen ${kind}: ${label}`}>
+              {label}
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div className={styles.rulesText}>{children}</div>
     </div>
   )
@@ -557,6 +582,7 @@ export function cardBodyFromView(card: CardView): ComposedCardBodyModel {
     frame: cardAffinity(card),
     material: cardMaterial(card.typeLine),
     stateLabels: cardStateLabels(card),
+    chosenValues: card.chosenValues,
   }
   const saga = /(?:^|\s|—)Saga(?:$|\s)/i.test(card.typeLine) ? parseSagaRulesText(rulesText) : null
   const progression = isProgressionCard(card) ? parseProgressionRulesText(rulesText) : null

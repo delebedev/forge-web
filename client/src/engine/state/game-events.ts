@@ -2,12 +2,14 @@ import {
   ActionType,
   AnnotationType,
   GameObjectType,
+  StaticList,
   Visibility,
   type AnnotationInfo,
 } from '../generated/gre'
 import type { GameState } from './gre-accumulator'
 import { EMPTY_ID_CHAIN, processIdChanges, resolveId, type IdChain } from './gre-id-chain'
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
+import { staticChoiceLabel } from './gre-candidates'
 import { abilitySourceGrpId, type Zone } from './gre-tables'
 import { objectVisibleToViewer } from './gre-zone-queries'
 
@@ -44,12 +46,16 @@ export type GameEvent =
   | LifeEvent
   | ChoiceEvent
 
-/** Objects a player chose for one effect, from its object `ChoiceResult` rows; empty when nothing was chosen. */
+/**
+ * What a player chose for one effect, from its `ChoiceResult` rows: objects, or named values such
+ * as a creature type, a color or a number. Empty when nothing was chosen.
+ */
 type ChoiceEvent = {
   kind: 'choice'
   seatId: number
   source: CardReference | null
-  cards: Array<CardReference | null>
+  chosen: Array<CardReference | string | null>
+  random?: boolean
 }
 
 const CAST_ACTIONS = new Set<number>([
@@ -64,6 +70,32 @@ const CAST_ACTIONS = new Set<number>([
   ActionType.CastOmen,
 ])
 const PLAY_ACTIONS = new Set<number>([ActionType.Play, ActionType.PlayMdfc])
+
+/**
+ * The named value of a `ChoiceResult` row, undefined for an object row and null for a value with no
+ * name to show. `Choice_Domain` names a static list, or is the string `number` for a chosen number;
+ * a row with `Choice_Options` and no domain is a number chosen at random.
+ */
+function namedChoice(
+  annotation: AnnotationInfo,
+): { kind: 'named' | 'random'; value: CardReference | string } | null | undefined {
+  const domain = annotationDetail(annotation, 'Choice_Domain')
+  const value = annotationDetailInt(annotation, 'Choice_Value')
+  if (domain?.valueString?.[0] === 'number') {
+    return { kind: 'named', value: String(value) }
+  }
+  const list = domain?.valueInt32?.[0]
+  if (list == null) {
+    return annotationDetail(annotation, 'Choice_Options')
+      ? { kind: 'random', value: String(value) }
+      : undefined
+  }
+  if (list === StaticList.CardNames) {
+    return { kind: 'named', value: { grpId: value } }
+  }
+  const label = staticChoiceLabel(value, list, new Map())
+  return label === 'Option' ? null : { kind: 'named', value: label }
+}
 
 export function actionVerb(actionType: number): ActionVerb | null {
   return CAST_ACTIONS.has(actionType)
@@ -191,19 +223,25 @@ export function projectGameEvents(previous: GameState, state: GameState): GameEv
     const affector = annotation.affectorId ?? 0
     const affected = annotation.affectedIds ?? []
     if (annotationHasType(annotation, AnnotationType.ChoiceResult)) {
-      // Static-list choices (a color, a type) carry Choice_Domain and are not object choices.
       const seatId = affected[0] ?? 0
-      if (seatId && !annotationDetail(annotation, 'Choice_Domain')) {
-        const key = `${affector}:${seatId}`
+      const named = namedChoice(annotation)
+      if (seatId && named !== null) {
+        // Objects and named values of one effect are separate lines.
+        const key = `${affector}:${seatId}:${named === undefined ? 'object' : named.kind}`
         let choice = choices.get(key)
         if (!choice) {
-          choice = { kind: 'choice', seatId, source: sourceCard(affector), cards: [] }
+          choice = { kind: 'choice', seatId, source: sourceCard(affector), chosen: [] }
+          if (named?.kind === 'random') {
+            choice.random = true
+          }
           choices.set(key, choice)
           events.push(choice)
         }
         const value = annotationDetailInt(annotation, 'Choice_Value')
-        if (value > 0) {
-          choice.cards.push(eventCard(value))
+        if (named) {
+          choice.chosen.push(named.value)
+        } else if (value > 0) {
+          choice.chosen.push(eventCard(value))
         }
       }
       continue

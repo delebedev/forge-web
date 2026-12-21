@@ -249,8 +249,10 @@ cut off at that limit in the current match: `game-complete` carries the count as
 zero. A recovered match counts only the expiries after its replay; the failed
 match's own `failed` event carries the earlier ones. A launch deck the
 engine refuses ends the attempt with `failed`, `reason=deck-rejected` and
-`operation=start`; it sends no failure report. A start in a tab left on an older release ends the
-same way with `reason=stale-release` and reloads the tab; the reloaded page starts the same
+`operation=start`; it sends no failure report. A start in a tab left on an older release, or refused by
+the live engine as an older page, ends the same way with `reason=stale-release` and reloads the tab
+(an engine refusal adds `kind=stale-page`; a page still refused after that reload ends with
+`failed`, `reason=runtime`, `kind=stale-page` and offers Reload page); the reloaded page starts the same
 setup as a new attempt that begins with `retry` and `reason=release-reload`. The attempt
 and startup stages also carry bounded `warmup` (`none`, `partial`, `complete`,
 or `failed`), aggregate `warmup_bytes`, and `warmup_duration_ms`. Segment
@@ -274,7 +276,8 @@ gone. Before that, releases also sent `reason` and `wasm_share`, and
 engine is told to update: on Play (`GameSetupRoute`), in a match view such as a
 challenge link (`GrePlay`), or when Draft, Sealed or a deck check would start
 the engine (a deck check still shows its generic check error). `capability` names the first missing feature (`worker`, `wasm`,
-`wasm-gc` or `subtle-crypto`); Umami's own fields give
+`wasm-gc`, `wasm-cast` or `subtle-crypto`; `wasm-cast` is iOS 18.4 or 18.5,
+whose WebKit fails the engine's casts and is told to update iOS); Umami's own fields give
 the browser, OS and device. `device_class` (`desktopBrowser` in
 `client/src/engine/worker/browser-runtime.ts`) is `mobile` for
 `navigator.userAgentData.mobile`, an Android, iPhone, iPad or iPod user agent,

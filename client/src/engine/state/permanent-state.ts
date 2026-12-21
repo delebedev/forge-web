@@ -1,6 +1,12 @@
 import { enumName } from '@engine/wire/gre-proto'
 import { GRANTED_KEYWORDS, lostKeywords, reconcileEffectiveKeywords } from './effective-keywords'
-import { annotationDetail, annotationDetailInts, annotationHasType } from './gre-records'
+import { staticChoiceLabel } from './gre-candidates'
+import {
+  annotationDetail,
+  annotationDetailInt,
+  annotationDetailInts,
+  annotationHasType,
+} from './gre-records'
 import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 import type { GameObject } from './gre-tables'
 import {
@@ -8,6 +14,7 @@ import {
   type CardCounter,
   type CardMeta,
   type CardView,
+  type ChosenValue,
   type MechanicHelp,
 } from './gre-view-types'
 
@@ -43,7 +50,15 @@ export function permanentState(
   const bearerSeats = new Map<number, number>()
   const solved = new Set<number>()
   const unlockedRoomDoors = new Map<number, Set<number>>()
+  const chosenValues = new Map<number, ChosenValue[]>()
   for (const annotation of persistent) {
+    const chosen = chosenValue(annotation)
+    if (chosen && annotation.affectorId) {
+      chosenValues.set(annotation.affectorId, [
+        ...(chosenValues.get(annotation.affectorId) ?? []),
+        chosen,
+      ])
+    }
     const affected = (annotation.affectedIds ?? []).filter((id) => id > 0)
     if (annotationHasType(annotation, AnnotationType.Attachment)) {
       const source = annotation.affectorId ?? 0
@@ -134,6 +149,7 @@ export function permanentState(
         ringBearer:
           card.controllerSeatId > 0 && bearerSeats.get(card.instanceId) === card.controllerSeatId,
         solved: solved.has(card.instanceId),
+        chosenValues: chosenValues.get(card.instanceId),
         roomDoors: card.roomDoors?.map((door, index) => ({
           ...door,
           unlocked: unlockedRoomDoors.get(card.instanceId)?.has(index) === true,
@@ -152,6 +168,25 @@ export function permanentState(
     const decorated = decorate(card)
     return card.hiddenFace ? { ...decorated, hiddenFace: decorate(card.hiddenFace) } : decorated
   }
+}
+
+/** `LinkInfo` 3: the creature type or colour a permanent remembers choosing. */
+function chosenValue(annotation: AnnotationInfo): ChosenValue | null {
+  if (
+    !annotationHasType(annotation, AnnotationType.LinkInfo) ||
+    annotationDetailInt(annotation, 'LinkType') !== 3
+  ) {
+    return null
+  }
+  const kind = annotationDetail(annotation, 'ChooseLinkType')?.valueString?.[0]
+  const ids = annotation.affectedIds ?? []
+  if (kind === 'Type' && ids.length === 2) {
+    return { kind: 'type', label: staticChoiceLabel(ids[1]!, 5, new Map()) }
+  }
+  if (kind === 'Color' && ids.length === 1) {
+    return { kind: 'color', label: staticChoiceLabel(ids[0]!, 1, new Map()) }
+  }
+  return null
 }
 
 export function counterTotals(annotations: Iterable<AnnotationInfo>): Map<number, CardCounter[]> {

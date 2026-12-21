@@ -814,7 +814,11 @@ export class BrowserEngine implements BrowserMatchHost {
           this.failureFor(
             String(data.data['error']),
             operation,
-            data.data['compileTimedOut'] === true ? 'compile-timeout' : 'command-error',
+            data.data['stalePage'] === true
+              ? 'stale-page'
+              : data.data['compileTimedOut'] === true
+                ? 'compile-timeout'
+                : 'command-error',
             undefined,
             undefined,
             data.data['stalled'] === true ? { downloadStalled: true } : {},

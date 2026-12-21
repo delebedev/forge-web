@@ -19,6 +19,7 @@
     "e2e/match/gre-mulligan.spec.ts",
     "e2e/match/gre-recovery.spec.ts",
     "e2e/match/gre-priority.spec.ts",
+    "e2e/match/gre-named-choice-log.spec.ts",
     "e2e/match/gre-sounds.spec.ts",
     "e2e/match/gre-cost-choice.spec.ts",
     "e2e/match/gre-activation-state.spec.ts",
@@ -58,12 +59,14 @@
     "e2e/product/course-result.spec.ts"
   ],
   "engine": [
+    "e2e/engine/blocked-storage.spec.ts",
     "e2e/engine/core.spec.ts",
     "e2e/engine/demo.spec.ts",
     "e2e/engine/diagnostics.spec.ts",
     "e2e/engine/emblems.spec.ts",
     "e2e/engine/friends.spec.ts",
     "e2e/engine/recovery.spec.ts",
-    "e2e/engine/resume.spec.ts"
+    "e2e/engine/resume.spec.ts",
+    "e2e/engine/stale-page.spec.ts"
   ]
 }

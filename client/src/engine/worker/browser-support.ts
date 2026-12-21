@@ -1,5 +1,5 @@
 import { trackEngineUnsupported } from '@shared/observability/analytics'
-import { engineDeviceClass, wasmEngineSupported } from './browser-runtime'
+import { engineDeviceClass, faultyWasmCastVersion, wasmEngineSupported } from './browser-runtime'
 
 export type BrowserCapabilities = {
   secureContext: boolean
@@ -8,12 +8,14 @@ export type BrowserCapabilities = {
   wasm: boolean
   /** WebAssembly with garbage collection and exception handling, which the engine is built for. */
   wasmEngine: boolean
+  /** The iOS version whose WebKit fails the engine's casts (`faultyWasmCastVersion`), or null. */
+  faultyWasmCasts: string | null
   subtleCrypto: boolean
 }
 
 export type BrowserPreflightFailure = {
   reason: 'insecure-context' | 'missing-engine-apis' | 'missing-required-apis'
-  capability: 'secure-context' | 'worker' | 'wasm' | 'wasm-gc' | 'subtle-crypto'
+  capability: 'secure-context' | 'worker' | 'wasm' | 'wasm-gc' | 'wasm-cast' | 'subtle-crypto'
   message: string
 }
 
@@ -49,6 +51,16 @@ export function browserPreflight(
   if (!capabilities.wasmEngine) {
     return { reason: 'missing-engine-apis', capability: 'wasm-gc', message: UPDATE_BROWSER }
   }
+  if (capabilities.faultyWasmCasts) {
+    return {
+      reason: 'missing-engine-apis',
+      capability: 'wasm-cast',
+      message:
+        `iOS ${capabilities.faultyWasmCasts} has a WebAssembly fault, fixed in iOS 18.6, that stops ` +
+        'the game engine from starting. Update in Settings > General > Software Update, then ' +
+        'reopen this page.',
+    }
+  }
   if (!capabilities.subtleCrypto) {
     return {
       reason: 'missing-required-apis',
@@ -66,6 +78,7 @@ export function currentBrowserPreflight(): BrowserPreflightFailure | null {
     worker: typeof Worker !== 'undefined',
     wasm: typeof WebAssembly !== 'undefined',
     wasmEngine: wasmEngineSupported(),
+    faultyWasmCasts: faultyWasmCastVersion(),
     subtleCrypto: typeof crypto !== 'undefined' && crypto.subtle != null,
   })
 }

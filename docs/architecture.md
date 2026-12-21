@@ -65,8 +65,12 @@ graph TB
   with its revision (`client/src/shared/release/live-release.ts`): it shows a reload notice outside a
   running game, and a game start in that tab reloads it onto the live release before asking
   for engine files the site may no longer serve; the reloaded page starts the saved setup.
-  A tab reloads for a start at most once per revision it was on, so a `/version.json` that
-  keeps disagreeing never loops.
+  When that check misses (it failed, timed out or the page is a cached copy), the live engine
+  worker refuses a page of an older protocol with a `stalePage` reply, and the start reloads the
+  same way. A tab reloads for a start at most once per revision it was on, so a `/version.json`
+  that keeps disagreeing never loops; a page still refused after it offers a Reload page button.
+  A browser reuses a `no-cache` page without asking the server when the player goes back to it
+  or a phone restores the tab, so such a tab can bring back an old release at any time.
   - `platform/`: configuration, the product database and [schema migrations](database-migrations.md),
     HTTP routing and errors, logging, error reporting, rate limits and embedded resources.
   - `contract/`: [the HTTP contract](http-contract.md), shared with the frontend.
@@ -120,7 +124,7 @@ graph TB
   `gre-store-events.ts` and never write its fields.
   React reads it through `engine/runtime/hooks.ts`.
   Stack zone membership is top-first. The board projection preserves this order, and the stack panel marks its first visible entry as the next to resolve. When a zone row trails new ability objects, the accumulator preserves their incoming batch order above older entries until explicit membership arrives. Object refreshes retain that fallback order; deletion, stack exit and full state replacement retire it.
-  Its `state/game-log.ts` fold retains at most 100 gameplay events for the board's Game log drawer. It reads transient action, transfer and damage annotations, object `ChoiceResult` rows (the objects a player chose for an effect; rows with a `Choice_Domain` are static-list choices and are left out), plus authoritative life totals. Card references enter history only when visible to the viewer in that frame. Full snapshots do not invent events, recovery discards events beyond a rolled-back boundary, and an explicit source reset or new match clears the history. Same-match reconnects retain it.
+  Its `state/game-log.ts` fold retains at most 100 gameplay events for the board's Game log drawer. It reads transient action, transfer and damage annotations, `ChoiceResult` rows (the objects a player chose for an effect, and named values: a static-list value such as a creature type, colour or card name, a chosen number, or a number chosen at random; a static list with no names to show, such as counter types, is left out), plus authoritative life totals. Card references enter history only when visible to the viewer in that frame. Full snapshots do not invent events, recovery discards events beyond a rolled-back boundary, and an explicit source reset or new match clears the history. Same-match reconnects retain it.
 - `runtime/gre-dispatch.ts` owns prompt lifetime, response correlation, source
   guards, waiting, rejection, retirement, and publication. Every interactive
   family under `runtime/prompts/` owns its request, draft, constraints, projected

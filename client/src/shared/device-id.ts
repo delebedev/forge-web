@@ -1,3 +1,5 @@
+import { forgetPageWritesForTest, localStore } from '@shared/browser-storage'
+
 const DEVICE_ID_KEY = 'forge.deviceId'
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -16,17 +18,11 @@ export function deviceId(): string {
   if (cached) {
     return cached
   }
-  try {
-    cached = localStorage.getItem(DEVICE_ID_KEY)
-    if (!cached || !UUID_V4.test(cached)) {
-      created = true
-      cached = crypto.randomUUID()
-      localStorage.setItem(DEVICE_ID_KEY, cached)
-    }
-  } catch {
+  cached = localStore.getItem(DEVICE_ID_KEY)
+  if (!cached || !UUID_V4.test(cached)) {
     created = true
-    storage = 'memory'
-    cached ??= crypto.randomUUID()
+    cached = crypto.randomUUID()
+    storage = localStore.setItem(DEVICE_ID_KEY, cached) ? 'persistent' : 'memory'
   }
   return cached
 }
@@ -60,6 +56,7 @@ export function firstDeviceSession(session: Pick<Storage, 'getItem' | 'setItem'>
 
 /** Forgets the id this page holds, as a new page load would. */
 export function resetDeviceIdForTest(): void {
+  forgetPageWritesForTest()
   cached = null
   created = false
   storage = 'persistent'

@@ -781,6 +781,21 @@ describe('BrowserEngine', () => {
     engine.dispose()
   })
 
+  it('classifies a start the live worker refused as from an older page', async () => {
+    const worker = new FakeWorker()
+    worker.failNextInitialize = true
+    worker.initializeFailure = { stalePage: true }
+    const engine = new BrowserEngine(
+      () => {},
+      () => worker as unknown as Worker,
+    )
+    const failure = (await engine
+      .createMatch('a', 'b', 42)
+      .catch((error: unknown) => error)) as BrowserEngineFailure
+    expect(failure.diagnostic).toMatchObject({ kind: 'stale-page', operation: 'initialize' })
+    engine.dispose()
+  })
+
   it('times out an unresponsive worker and can start a fresh game', async () => {
     const first = new FakeWorker()
     first.respond = false
@@ -1744,6 +1759,16 @@ it('keeps a failed recovery replay operation and kind through sanitization', () 
     commands: [],
   })
   expect(snapshot).toMatchObject({ failureOperation: 'recovery', failureKind: 'replay-error' })
+})
+
+it('keeps a start refused as from an older page through sanitization', () => {
+  const snapshot = sanitizeBrowserFailureSnapshot({
+    runtime: 'wasm',
+    failureOperation: 'initialize',
+    failureKind: 'stale-page',
+    commands: [],
+  })
+  expect(snapshot).toMatchObject({ failureKind: 'stale-page' })
 })
 
 it('keeps limited command names through sanitization', () => {

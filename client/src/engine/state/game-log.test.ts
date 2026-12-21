@@ -5,7 +5,10 @@ import type { CardMeta } from './gre-view-types'
 import {
   ActionType,
   AnnotationType,
+  CardColor,
   GameObjectType,
+  StaticList,
+  SubType,
   Visibility,
   ZoneType,
   type AnnotationInfo,
@@ -576,6 +579,69 @@ test('names the objects a player chose for an effect, such as a chosen pile', ()
   log.append(chosen, empty, false)
   expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
     'Opponent chooses Island, Soul Warden and a card for Shock.',
+    'Opponent chooses Black for Shock.',
     'You choose nothing for Shock.',
   ])
+})
+
+test('names a creature type, colors, a card name and numbers a player chose', () => {
+  const row = (
+    id: number,
+    seat: number,
+    value: number,
+    extra: AnnotationInfo['details'] = [],
+  ): AnnotationInfo => ({
+    id,
+    type: [AnnotationType.ChoiceResult],
+    affectorId: 100,
+    affectedIds: [seat],
+    details: [{ key: 'Choice_Value', valueInt32: [value] }, ...(extra ?? [])],
+  })
+  const list = (domain: number) => [{ key: 'Choice_Domain', valueInt32: [domain] }]
+  const log = new GameLog()
+  const steps = [
+    [row(10, 2, SubType.Elf, list(StaticList.SubTypes))],
+    [
+      row(11, 1, CardColor.White, list(StaticList.Colors)),
+      row(12, 1, CardColor.Blue, list(StaticList.Colors)),
+    ],
+    [row(13, 2, 902, list(StaticList.CardNames))],
+    [row(14, 2, 7, [{ key: 'Choice_Domain', valueString: ['number'] }])],
+    [row(15, 2, 3, [{ key: 'Choice_Options', valueInt32: [1] }])],
+    // A list without names to show gets no line.
+    [row(16, 2, 2, list(StaticList.CounterTypes))],
+  ]
+  let state = initial
+  for (const [index, annotations] of steps.entries()) {
+    const next = applyGsm(state, { gameStateId: index + 2, annotations })
+    log.append(state, next, false)
+    state = next
+  }
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([
+    'Opponent chooses Elf for Shock.',
+    'You choose White and Blue for Shock.',
+    'Opponent chooses Soul Warden for Shock.',
+    'Opponent chooses 7 for Shock.',
+    'Opponent chooses 3 at random for Shock.',
+  ])
+})
+
+test('logs a random-number row as a number chosen at random, never as a card', () => {
+  // protocol: ChoiceResult.random-number: no Choice_Domain, Choice_Options 1, sentiment 5.
+  const randomNumber: AnnotationInfo = {
+    id: 20,
+    type: [AnnotationType.ChoiceResult],
+    affectorId: 100,
+    affectedIds: [2],
+    details: [
+      { key: 'Choice_Value', valueInt32: [4] },
+      { key: 'Choice_Options', valueInt32: [1] },
+      { key: 'Choice_Sentiment', valueInt32: [5] },
+    ],
+  }
+  const log = new GameLog()
+  log.append(initial, applyGsm(initial, { gameStateId: 2, annotations: [randomNumber] }), false)
+  const lines = log.snapshot(meta).map((entry) => entry.text)
+  expect(lines).toEqual(['Opponent chooses 4 at random for Shock.'])
+  expect(lines.join('\n')).not.toContain('card')
 })

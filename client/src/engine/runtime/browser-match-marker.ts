@@ -2,6 +2,7 @@ import {
   trackBrowserLifecycle,
   type BrowserAnalyticsContext,
 } from '@shared/observability/analytics'
+import { localStore } from '@shared/browser-storage'
 import { loadGreMatchConfig } from './gre-match'
 
 /**
@@ -58,15 +59,9 @@ export type PageArrival = {
 }
 
 function windowPage(): MarkerPage {
-  let storage: MarkerStorage | null = null
-  try {
-    storage = typeof localStorage === 'undefined' ? null : localStorage
-  } catch {
-    // Storage blocked by the browser: no marker.
-  }
   const broadcast = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL)
   return {
-    storage,
+    storage: localStore,
     channel: broadcast && {
       post: (message) => broadcast.postMessage(message),
       listen: (listener) =>
@@ -128,15 +123,12 @@ export class LiveMatchMarkers {
     }
   }
 
+  // Blocked or full storage keeps the marker for this page only; the next page load finds none.
   private write(markers: LiveMatchMarker[]): void {
-    try {
-      if (markers.length > 0) {
-        this.page.storage?.setItem(STORAGE_KEY, JSON.stringify(markers))
-      } else {
-        this.page.storage?.removeItem(STORAGE_KEY)
-      }
-    } catch {
-      // A full or blocked storage loses the marker, not the game.
+    if (markers.length > 0) {
+      this.page.storage?.setItem(STORAGE_KEY, JSON.stringify(markers))
+    } else {
+      this.page.storage?.removeItem(STORAGE_KEY)
     }
   }
 
@@ -271,12 +263,7 @@ export function pageArrival(): PageArrival {
   const navigation = globalThis.performance?.getEntriesByType?.('navigation')[0] as
     PerformanceNavigationTiming | undefined
   const discarded = (globalThis.document as { wasDiscarded?: boolean } | undefined)?.wasDiscarded
-  let sessionAttemptId: string | undefined
-  try {
-    sessionAttemptId = loadGreMatchConfig()?.attemptId
-  } catch {
-    // Storage blocked by the browser.
-  }
+  const sessionAttemptId = loadGreMatchConfig()?.attemptId
   return {
     ...(sessionAttemptId ? { sessionAttemptId } : {}),
     ...(navigation?.type ? { navigation: navigation.type } : {}),
