@@ -10,7 +10,7 @@ import {
   encodedPromptHarness,
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
-import { type Action, type ClientToGREMessage } from '@engine/generated/gre'
+import { AllowCancel, type Action, type ClientToGREMessage } from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 
 test('payment actions preserve the request envelope and exact server action', async () => {
@@ -334,4 +334,95 @@ test('gather instruction retains the selected total in shared prompt chrome', ()
       }),
     ),
   ).toContain('1 of 2 counters selected')
+})
+
+function optionalPaymentDispatch(allowCancel: AllowCancel) {
+  const sent: { type: string; payload: ClientToGREMessage }[] = []
+  const tables: GreTables = {
+    objects: new Map([
+      [50, { instanceId: 50, grpId: 500, type: 1, zoneId: 28 }],
+      [60, { instanceId: 60, grpId: 900, type: 3, zoneId: 27, parentId: 50 }],
+    ]),
+    zones: new Map([
+      [27, { zoneId: 27, type: 4, ownerSeatId: 0, objectInstanceIds: [60] }],
+      [28, { zoneId: 28, type: 3, ownerSeatId: 0, objectInstanceIds: [50] }],
+    ]),
+    players: new Map(),
+  }
+  const dispatch = new GreDispatch(
+    dispatchHost({
+      tables: () => tables,
+      cardMeta: () =>
+        new Map([
+          [
+            500,
+            {
+              grpId: 500,
+              name: 'Smothering Tithe',
+              abilities: {
+                900: {
+                  text: 'Whenever an opponent draws a card, that player may pay {2}. If the player doesn’t, you create a Treasure token.',
+                },
+              },
+            },
+          ],
+        ]),
+      sendGreResponse: (type, payload) => {
+        sent.push({ type, payload })
+        return Promise.resolve(true)
+      },
+    }),
+  )
+  dispatch.applyFamilyRequest({
+    type: 36,
+    msgId: 90,
+    gameStateId: 91,
+    allowCancel,
+    prompt: { promptId: 11, parameters: [{ parameterName: 'Cost', type: 3, stringValue: 'o2' }] },
+    payCostsReq: {
+      manaCost: [{ color: [7], count: 2, objectId: 50 }],
+      paymentActions: {
+        actions: [{ actionType: 15, instanceId: 70, grpId: 71, abilityGrpId: 1001 }],
+      },
+      autoTapActionsReq: {},
+    },
+  })
+  dispatch.refreshPendingPrompts()
+  return { dispatch, sent }
+}
+
+test('an optional payment names its cost and source and explains what declining does', () => {
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue)
+  expect(viewFor(dispatch, 'payCosts')).toMatchObject({
+    message: 'Pay {2} for Smothering Tithe?',
+    source: { instanceId: 50, name: 'Smothering Tithe' },
+    optional: { cost: '{2}', declineLabel: 'Don’t pay' },
+    instruction:
+      'Whenever an opponent draws a card, that player may pay {2}. If the player doesn’t, you create a Treasure token.',
+    payCostCandidates: [],
+  })
+})
+
+test('declining an optional payment cancels without a respId; paying finishes the request', async () => {
+  const declined = optionalPaymentDispatch(AllowCancel.Continue)
+  expect(await bindingFor(declined.dispatch, 'payCosts').controls.decline()).toBe(true)
+  expect(declined.sent).toEqual([{ type: 'CancelActionReq_097b', payload: { gameStateId: 91 } }])
+
+  const paid = optionalPaymentDispatch(AllowCancel.Continue)
+  expect(await bindingFor(paid.dispatch, 'payCosts').controls.finish()).toBe(true)
+  expect(paid.sent).toEqual([
+    {
+      type: 'PerformActionResp_097b',
+      payload: { gameStateId: 91, respId: 90, performActionResp: { actions: [{ actionType: 5 }] } },
+    },
+  ])
+})
+
+test('a payment that abandons the spell on cancel is not optional and cannot be declined', async () => {
+  const { dispatch, sent } = optionalPaymentDispatch(AllowCancel.Abort)
+  const view = viewFor(dispatch, 'payCosts')
+  expect(view.optional).toBeUndefined()
+  expect(view.message).toBe('Pay costs')
+  expect(await bindingFor(dispatch, 'payCosts').controls.decline()).toBe(false)
+  expect(sent).toEqual([])
 })

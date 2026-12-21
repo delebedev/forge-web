@@ -82,6 +82,7 @@ test('bound payment finish does not require a selection-ready flag', () => {
         adjust: () => false,
         submit: async () => false,
         cancel: async () => false,
+        decline: async () => false,
       }}
     />,
   )

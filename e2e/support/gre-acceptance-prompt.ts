@@ -53,6 +53,12 @@ export function promptLocator(page: Page, type: string): Locator {
   if (type === 'PayCostsReq') {
     return page.locator('[data-prompt="payCosts"], [data-prompt="selectN"]')
   }
+  if (type === 'OptionalActionMessage') {
+    // An optional payment ("unless pays", ward) may arrive as a payment the player can decline.
+    return page.locator(
+      '[data-prompt="optionalAction"], [data-prompt="payCosts"]:has([data-optional-response])',
+    )
+  }
   return page.locator(`[data-prompt="${selector}"]`)
 }
 
