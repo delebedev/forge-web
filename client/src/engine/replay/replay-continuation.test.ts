@@ -3,7 +3,13 @@ import { pageStorage } from '@shared/browser-storage'
 import { BrowserReplayCollector } from './browser-replay-collector'
 import { BrowserReplayStreamer, type ReplayClock } from './browser-replay-streamer'
 import type { TranscriptEvent } from './gre-transcript'
-import { storedBases, storedDeliveryRecords, type DeliveryRecords } from './replay-continuation'
+import {
+  inFlight,
+  storedBases,
+  storedDeliveryRecords,
+  ZERO_BASE,
+  type DeliveryRecords,
+} from './replay-continuation'
 import { RetiredReplayDeliveries } from './retired-replay-deliveries'
 
 const MATCH = 'browser-continuation'
@@ -81,13 +87,30 @@ function play(journal: BrowserReplayCollector, from: number, to: number) {
   }
 }
 
-/** The same match rebuilt after a reload or a recovery: the replay through `turns`, then its resync. */
+/**
+ * The same match rebuilt after a reload or a recovery: the replay through `turns`, then its
+ * resync, the handshake it sends and the full board that answers it.
+ */
 function rebuilt(turns: number) {
   const journal = collector()
   play(journal, 1, turns)
   journal.markResume()
+  journal.outgoing(new Uint8Array([0]))
   journal.incoming([{ resync: turns }])
   return journal
+}
+
+/** The stored batch the first engine frames after `stored` events name. */
+function continuedBatch(server: JournalServer, stored: number) {
+  const frames = server.events.slice(stored).find((event) => event.direction === 'outbound')!
+  return server.batches[frames.batchIndex]
+}
+
+/** The stored sequence numbers run 1, 2, 3, ... without a gap. */
+function expectUnbroken(server: JournalServer) {
+  expect(server.events.map((event) => event.seq)).toEqual(
+    server.events.map((_, index) => index + 1),
+  )
 }
 
 function streamer(
@@ -130,11 +153,9 @@ test('a resumed match continues the stored journal after its acknowledged prefix
   expect(reports).toEqual([])
   // The stored prefix is untouched; the resync and later play follow it in one sequence.
   expect(server.events.slice(0, stored.length)).toEqual(stored)
-  expect(server.events.map((event) => event.seq)).toEqual(
-    Array.from({ length: server.events.length }, (_, index) => index + 1),
-  )
-  const resync = server.events[stored.length]!
-  expect(server.batches[resync.batchIndex]).toEqual({ messages: [{ resync: 4 }] })
+  expectUnbroken(server)
+  expect(server.events[stored.length]!.direction).toBe('inbound')
+  expect(continuedBatch(server, stored.length)).toEqual({ messages: [{ resync: 4 }] })
   expect(server.batches.at(-1)).toEqual({ messages: [{ turn: 5 }] })
   expect(server.events.at(-1)!.direction).toBe('inbound')
   expect(server.events.at(-2)!.batchIndex).toBe(server.batches.length - 1)
@@ -168,12 +189,8 @@ test('a recovery continues after a request its retired delivery left unanswered'
   expect(server.refusals).toEqual(['gap'])
   expect(reports).toEqual([])
   expect(server.events.slice(0, stored.length)).toEqual(stored)
-  expect(server.events.map((event) => event.seq)).toEqual(
-    Array.from({ length: server.events.length }, (_, index) => index + 1),
-  )
-  expect(server.batches[server.events[stored.length]!.batchIndex]).toEqual({
-    messages: [{ resync: 3 }],
-  })
+  expectUnbroken(server)
+  expect(continuedBatch(server, stored.length)).toEqual({ messages: [{ resync: 3 }] })
 })
 
 test('a recovery continues after a request its retired delivery committed unanswered', async () => {
@@ -198,23 +215,82 @@ test('a recovery continues after a request its retired delivery committed unansw
   expect(reports).toEqual([])
   expect(server.events.slice(0, stored.length)).toEqual(stored)
   expect(server.events[6]!.seq).toBe(7)
-  expect(server.batches[server.events[6]!.batchIndex]).toEqual({ messages: [{ resync: 3 }] })
+  expect(continuedBatch(server, 6)).toEqual({ messages: [{ resync: 3 }] })
 })
 
-test('delivery records keep only well-formed positions, deduplicated, in-flight first', () => {
+test('a rebuilt match uploads whole when the server acknowledged nothing', async () => {
+  const server = new JournalServer()
+  const records = pageRecords()
+  const reports: string[] = []
+  const first = collector()
+  play(first, 1, 2)
+  server.hold = true
+  const lost = streamer(first, server, records, reports)
+  const flushing = lost.flush('left')
+  await Bun.sleep(0)
+  lost.handOff()
+  expect(await flushing).toBe(false)
+  server.hold = false
+
+  const resumed = rebuilt(2)
+  expect(await streamer(resumed, server, records, reports).flush()).toBe(true)
+
+  expect(server.refusals).toEqual(['gap'])
+  expect(reports).toEqual([])
+  expect(server.events).toEqual(resumed.snapshot('test').events!)
+  expect(server.batches).toHaveLength(3)
+})
+
+test('a guessed end stays a guess until the server acknowledges it', async () => {
+  const server = new JournalServer()
+  const records = pageRecords()
+  const reports: string[] = []
+  const first = collector()
+  play(first, 1, 2)
+  expect(await streamer(first, server, records, reports).flush()).toBe(true)
+  const acked = records.read(MATCH)!.acked!
+  // A request that never arrived, then a second page that goes before its own is answered.
+  records.write(MATCH, { acked, pending: [{ seq: 9, batches: 5, responses: 4 }] })
+  server.hold = true
+  const second = streamer(rebuilt(2), server, records, reports)
+  const flushing = second.flush()
+  await Bun.sleep(0)
+  second.handOff()
+  expect(await flushing).toBe(false)
+  server.hold = false
+  expect(records.read(MATCH)!.acked).toEqual(acked)
+
+  const third = rebuilt(2)
+  play(third, 3, 3)
+  expect(await streamer(third, server, records, reports).flush()).toBe(true)
+  expect(reports).toEqual([])
+  expect(server.refusals.every((reason) => reason === 'gap')).toBe(true)
+  expectUnbroken(server)
+  expect(server.batches.at(-1)).toEqual({ messages: [{ turn: 3 }] })
+})
+
+test('delivery records keep only well-formed positions, deduplicated, in flight first', () => {
   const storage = pageStorage(() => null)
+  const one = { seq: 2, batches: 1, responses: 1 }
+  const two = { seq: 4, batches: 2, responses: 2 }
   storage.setItem(
     'forgeweb:replay-delivery',
     JSON.stringify([
-      [MATCH, { acked: { seq: 2, batches: 1, responses: 1 }, pending: { seq: -1 } }],
-      ['browser-other', { acked: { seq: 4, batches: 2, responses: 2 } }],
+      [MATCH, { acked: one, pending: [{ seq: -1 }, two, one] }],
+      ['browser-other', { pending: [two] }],
     ]),
   )
   const records = storedDeliveryRecords(storage)
-  expect(storedBases(records.read(MATCH))).toEqual([{ seq: 2, batches: 1, responses: 1 }])
+  expect(storedBases(records.read(MATCH))).toEqual([two, one])
+  // Nothing acknowledged: the whole journal is the last resort.
+  expect(storedBases(records.read('browser-other'))).toEqual([two, ZERO_BASE])
   expect(storedBases(records.read('browser-missing'))).toEqual([])
-  const same = { seq: 4, batches: 2, responses: 2 }
-  expect(storedBases({ acked: same, pending: { ...same } })).toEqual([same])
-  storage.setItem('forgeweb:replay-delivery', '{not json')
+  expect(inFlight({ acked: one, pending: [two] }, one)).toEqual({ acked: one, pending: [one, two] })
+  for (let index = 0; index < 9; index++) {
+    records.write(`browser-${index}`, { acked: one })
+  }
   expect(records.read(MATCH)).toBeNull()
+  expect(records.read('browser-8')).toEqual({ acked: one, pending: [] })
+  storage.setItem('forgeweb:replay-delivery', '{not json')
+  expect(records.read('browser-8')).toBeNull()
 })

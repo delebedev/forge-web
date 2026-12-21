@@ -9,9 +9,11 @@ import {
 } from './browser-replay-chunk'
 import {
   deliveryRecords,
+  inFlight,
   offsetBase,
   storedBases,
   ZERO_BASE,
+  type DeliveryRecord,
   type DeliveryRecords,
   type ReplayBase,
 } from './replay-continuation'
@@ -91,6 +93,8 @@ export class BrowserReplayStreamer {
   private shift: ReplayBase = ZERO_BASE
   /** Other ends the stored journal may have (a request in flight may never have arrived). */
   private alternatives: ReplayBase[] = []
+  /** What this tab knows of the stored journal: a guessed end stays pending until acknowledged. */
+  private known: DeliveryRecord = {}
 
   constructor(
     collector: BrowserReplayCollector,
@@ -111,27 +115,21 @@ export class BrowserReplayStreamer {
     this.retired = retired
     this.report = report
     this.records = records
-    const [stored, ...alternatives] = storedBases(records.read(matchId))
-    if (collector.resumePoint && stored) {
-      this.alternatives = alternatives
-      this.continueFrom(stored)
-    }
+    this.known = (collector.resumePoint && records.read(matchId)) || {}
+    this.alternatives = storedBases(this.known)
+    this.continueFrom(this.alternatives.shift() ?? ZERO_BASE)
     this.schedule(FLUSH_INTERVAL_MS)
   }
 
   /**
    * A rebuilt match replays from its start, so its own numbering would conflict with the journal
-   * the server holds: its resync and later play go as the events after `stored` instead.
+   * the server holds: its resync and later play go as the events after `stored` instead, or the
+   * whole journal when nothing is stored.
    */
   private continueFrom(stored: ReplayBase): void {
-    const resume = this.collector!.resumePoint!
+    const resume = stored.seq ? this.collector!.resumePoint! : ZERO_BASE
     this.cursor = { ...resume, cards: new Set() }
     this.shift = offsetBase(stored, resume, -1)
-  }
-
-  private record(acked: ReplayBase, pending?: ReplayBase): void {
-    const [stored, inFlight] = [acked, pending].map((base) => base && offsetBase(base, this.shift))
-    this.records.write(this.matchId, { acked: stored, ...(inFlight ? { pending: inFlight } : {}) })
   }
 
   private schedule(delay: number): void {
@@ -373,7 +371,7 @@ export class BrowserReplayStreamer {
         // The exact body survives uncertain commits. Expanding a retry with new events
         // would conflict with a server that committed the original request.
         const chunk = this.pending
-        this.record(this.cursor, chunk.cursor)
+        this.records.write(this.matchId, inFlight(this.known, offsetBase(chunk.cursor, this.shift)))
         let response: Response
         let acknowledgement: string
         this.requestAbort = new AbortController()
@@ -430,7 +428,8 @@ export class BrowserReplayStreamer {
           return this.failed('acknowledgement')
         }
         this.cursor = chunk.cursor
-        this.record(this.cursor)
+        this.known = { acked: offsetBase(this.cursor, this.shift) }
+        this.records.write(this.matchId, this.known)
         this.alternatives = []
         this.pending = null
         this.failure = null

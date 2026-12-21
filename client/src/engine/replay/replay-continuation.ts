@@ -9,11 +9,12 @@ export interface ReplayBase {
 
 /**
  * Where a match's upload stands on the server, kept beyond the page: `acked`, the prefix the
- * server acknowledged; `pending`, the prefix a request in flight commits if it arrives.
+ * server acknowledged (none: nothing); `pending`, the prefixes requests in flight commit if they
+ * arrived, newest first.
  */
 export interface DeliveryRecord {
   acked?: ReplayBase
-  pending?: ReplayBase
+  pending?: ReplayBase[]
 }
 
 export interface DeliveryRecords {
@@ -63,7 +64,7 @@ export function storedDeliveryRecords(storage: PageStorage = localStore): Delive
       return record
         ? {
             ...(isBase(record.acked) ? { acked: record.acked } : {}),
-            ...(isBase(record.pending) ? { pending: record.pending } : {}),
+            pending: Array.isArray(record.pending) ? record.pending.filter(isBase) : [],
           }
         : null
     },
@@ -77,19 +78,26 @@ export function storedDeliveryRecords(storage: PageStorage = localStore): Delive
 
 export const deliveryRecords = storedDeliveryRecords()
 
+const same = (a: ReplayBase, b: ReplayBase) =>
+  a.seq === b.seq && a.batches === b.batches && a.responses === b.responses
+
 /**
- * Where the stored journal may end, most likely first: the prefix a request in flight
- * committed, else the acknowledged one. Empty when nothing is known about the server's journal.
+ * Where the stored journal may end, most likely first: what requests in flight committed, else
+ * the acknowledged prefix. Empty when the tab knows nothing of the match's journal.
  */
 export function storedBases(record: DeliveryRecord | null): ReplayBase[] {
-  const bases = [record?.pending, record?.acked].filter((base) => base != null)
-  return bases.filter(
-    (base, index) =>
-      bases.findIndex(
-        (other) =>
-          other.seq === base.seq &&
-          other.batches === base.batches &&
-          other.responses === base.responses,
-      ) === index,
-  )
+  if (!record) {
+    return []
+  }
+  const bases = [...(record.pending ?? []), record.acked ?? ZERO_BASE]
+  return bases.filter((base, index) => bases.findIndex((other) => same(other, base)) === index)
+}
+
+/**
+ * The record while a request that would end the journal at `pending` is in flight. Ends the tab
+ * has not confirmed stay: an earlier page's request may still be the one that arrived.
+ */
+export function inFlight(known: DeliveryRecord, pending: ReplayBase): DeliveryRecord {
+  const earlier = (known.pending ?? []).filter((base) => !same(base, pending))
+  return { ...known, pending: [pending, ...earlier].slice(0, 4) }
 }
