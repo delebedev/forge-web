@@ -178,9 +178,12 @@ export function Choices({
               }))
             : b.view.selectNCandidates
   const chosen = rows.filter((c) => c.selected || c.position != null).length
+  const textChoices = rows.every((c) => c.staticChoice && c.name.trim())
   const hasOthers = rows.some((c) => c.sought === false)
   const visible = rows.filter(
-    (c) => (all || c.sought !== false) && (c.selected || matchesCardName(c.name, query)),
+    (c) =>
+      (all || c.sought !== false) &&
+      ((!textChoices && c.selected) || matchesCardName(c.name, query)),
   )
   // Partition the display only. Selection and responses use the original IDs.
   if (search && all) {
@@ -376,12 +379,13 @@ export function Choices({
               {rows.length > 8 && (
                 <input
                   type="search"
-                  aria-label="Filter by card name"
-                  placeholder="Card name"
+                  aria-label={textChoices ? 'Filter choices' : 'Filter by card name'}
+                  placeholder={textChoices ? 'Filter choices' : 'Card name'}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
               )}
+              {query && <button onClick={() => setQuery('')}>Clear filter</button>}
               {hasOthers && (
                 <button aria-pressed={all} onClick={() => setAll(!all)}>
                   {all ? 'Eligible only' : 'Show all'}
@@ -390,7 +394,15 @@ export function Choices({
             </div>
           )}
           <div className="pick-scroll">
-            {!visible.length && <p>{query ? 'No matching cards' : 'No eligible cards'}</p>}
+            {!visible.length && (
+              <p role="status">
+                {textChoices && query
+                  ? 'No matching choices. Clear the filter to see all choices.'
+                  : query
+                    ? 'No matching cards'
+                    : 'No eligible cards'}
+              </p>
+            )}
             {groups.map((g) => (
               <section key={g?.groupId ?? 0}>
                 {g?.label && (
@@ -400,7 +412,7 @@ export function Choices({
                 )}
                 <div
                   className="pick-list"
-                  data-text={rows.every((c) => c.staticChoice) || undefined}
+                  data-text={textChoices || undefined}
                   data-count={visible.length}
                 >
                   {visible.filter((c) => !g || g.groupId === c.groupId).map(option)}
