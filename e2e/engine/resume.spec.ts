@@ -114,7 +114,9 @@ async function storedJournal(page: Page, after: number): Promise<number> {
   const stored = (replay as TranscriptBundle | null)!
   const events = stored.events ?? []
   expect(events.map((event) => event.seq)).toEqual(events.map((_, index) => index + 1))
-  expect(events.every((event) => event.batchIndex < stored.batches.length)).toBe(true)
+  // Answers sent before the engine's first frames, such as the opening handshake, name batch 0.
+  const named = (index: number) => index >= 0 && index < Math.max(stored.batches.length, 1)
+  expect(events.every((event) => named(event.batchIndex))).toBe(true)
   return events.at(-1)!.seq
 }
 
