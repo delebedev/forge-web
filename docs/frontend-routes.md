@@ -29,6 +29,7 @@ navigation is client-side.
 | `/decks`                   | `DecksView`                    | account | Deck browser: list + detail pane + filters                                                                                 |
 | `/decks/:deckId`           | `DecksView`                    | account | Auto-select a deck by its stable ID                                                                                        |
 | `/match/:matchId`          | `MatchRoute` → `GrePlay`       | no      | Active GRE match route with stored launch config                                                                           |
+| `/dev/board`               | `BoardReview`                  | review  | Seeded interactions and read-only moments in the [opt-in preview](local-iteration.md#review-a-decision-on-another-screen) |
 | `/dev/puzzle/:puzzleId`    | `DevLoader`                    | dev     | Auto-boot puzzle                                                                                                           |
 | `/dev/game`                | `DevLoader`                    | dev     | Auto-boot constructed with default deck                                                                                    |
 | `/*`                       | `NotFoundPage`                 | no      | 404 fallback                                                                                                               |

@@ -130,6 +130,11 @@ export function LandingPage({
               <a className="public-primary" href="/play/game" onClick={follow}>
                 Play a game
               </a>
+              {import.meta.env.MODE === 'board-review' && (
+                <a className={styles.inviteFriend} href="/dev/board">
+                  Board review
+                </a>
+              )}
               {friendsAvailable && (
                 <a className={styles.inviteFriend} href="/play/friends">
                   Invite a friend
