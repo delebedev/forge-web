@@ -65,11 +65,7 @@ export function mountSurface(
   const field = byId('field')
   const inspect = byId('inspect')
 
-  const pieces = createPieces(
-    byId,
-    refresh,
-    !world ? (host, c) => drawFace(signal, host, c) : undefined,
-  )
+  const pieces = createPieces(byId, refresh, !world ? drawFace : undefined)
   const { find } = pieces
   let view = BOARD_VIEW_DEFAULTS
   let replayView = false
@@ -78,34 +74,20 @@ export function mountSurface(
     () => scene,
     pieces.lookup,
     (host, card) =>
-      drawFace(signal, host, card, {
+      drawFace(host, card, {
         replay: replayView,
         hideCardArt: view.hideCardArt,
       }),
   )
   const { showCard, showZones } = reader
-  const seats = createSeats(
-    byId,
-    body,
-    showCard,
-    showZones,
-    (c) => desktopView.preview(c),
-    (shown, id, key) => {
-      if (scene === shown && !game.inert && !menu && !viewingBoard) {
-        table.play(id, key)
-      }
-    },
-  )
+  const seats = createSeats(byId, body, showCard, showZones, (shown, id, key) => {
+    if (scene === shown && !game.inert && !menu && !viewingBoard) {
+      table.play(id, key)
+    }
+  })
   const timeline = createTimeline(byId, {
     world: () => world,
     reduced,
-    activateSpell(id, source, context) {
-      if (!scene.readOnly && !scene.busy && !looking && scene.targets.includes(id)) {
-        void table.target(id)
-      } else {
-        showCard(source, context)
-      }
-    },
   })
   function drawLinks(pointer?: Gesture) {
     drawConnections(byId, scene, pointer, !world)
@@ -391,8 +373,8 @@ export function mountSurface(
     byId,
     wide,
     pieces.lookup,
-    (card) =>
-      drawFace(signal, byId('lens'), card, {
+    (host, card) =>
+      drawFace(host, card, {
         replay: replayView,
         hideCardArt: view.hideCardArt,
       }),
@@ -418,6 +400,17 @@ export function mountSurface(
         return looking
       },
       activate: (id) => void activate(id),
+      spell(id, target) {
+        const entry = scene.stack.find((s) => s.id === id)
+        if (!entry) {
+          return
+        }
+        if (target) {
+          void table.target(id)
+        } else {
+          showCard(entry.source, entry.context)
+        }
+      },
       optionsFor,
       assigned: (id) => !!assigned(id),
       inspect: (id) => showCard(find(id)),

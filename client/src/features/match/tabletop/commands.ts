@@ -13,6 +13,8 @@ export function bindCommands(
   seat: (id: 'self' | 'opponent') => void,
 ) {
   const confirmButton = byId('confirm')
+  const stopsPassing = (button: HTMLElement, scene: Scene) =>
+    button.id === 'decline' && scene.passing && ['priority', 'watch'].includes(scene.phase)
   // The same thumb position can mean Cancel, Confirm, then Pass in rapid
   // succession. A press belongs to the decision visible when it began.
   let pressedCommand: {
@@ -42,10 +44,16 @@ export function bindCommands(
       if (button.disabled || blocked || button.hidden) {
         return
       }
+      // Stop passing stays the same action across intermediate stack frames.
+      // A release after yielding ends must not start another yield.
+      const stopping = stopsPassing(button, scene)
       if (
         event.detail &&
         (pressedCommand?.button !== button ||
-          pressedCommand.scene.decisionKey !== scene.decisionKey ||
+          pressedCommand.scene.passing !== scene.passing ||
+          (stopping
+            ? !stopsPassing(button, pressedCommand.scene)
+            : pressedCommand.scene.decisionKey !== scene.decisionKey) ||
           pressedCommand.selected !== selected ||
           pressedCommand.looking !== looking ||
           (lastCommand?.button === button &&
@@ -60,7 +68,7 @@ export function bindCommands(
         return seat(button.id === 'player' ? 'self' : 'opponent')
       }
       if (button.id === 'decline') {
-        if (scene.passing && ['priority', 'watch'].includes(scene.phase)) {
+        if (stopping) {
           return void table.cancelPass()
         }
         if (scene.phase === 'priority') {

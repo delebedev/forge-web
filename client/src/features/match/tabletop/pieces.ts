@@ -18,6 +18,9 @@ export const allCards = (scene: Scene) => [
   ...scene.ownSupports,
   ...scene.enemyLands,
   ...scene.ownLands,
+  ...scene.knownHand,
+  ...scene.enemyCommand,
+  ...[scene.ownDetails, scene.enemyDetails].flatMap((d) => [...d.top, ...d.emblems, ...d.dungeon]),
 ]
 export const optionsFor = (scene: Scene, id: number) =>
   scene.phase === 'attack'

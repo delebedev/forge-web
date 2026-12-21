@@ -1,6 +1,5 @@
 import { linkTarget } from './connections'
 import type { MotionFrame, Strike } from './motion'
-import type { Card } from './cards'
 import type { World } from './scene'
 import type { Arrival } from './layout'
 import type { Scene } from './projection'
@@ -10,11 +9,9 @@ export function createTimeline(
   {
     world: currentWorld,
     reduced,
-    activateSpell,
   }: {
     world: () => World | undefined
     reduced: MediaQueryList
-    activateSpell: (id: number, c: Card, context: string) => void
   },
 ) {
   const field = byId('field')
@@ -126,7 +123,6 @@ export function createTimeline(
       }
       el.append(info)
       el.dataset['stackId'] = String(entry.id)
-      el.onclick = () => activateSpell(entry.id, source, context)
       stackPanel.append(el)
     }
   }

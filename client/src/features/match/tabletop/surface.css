@@ -223,6 +223,13 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   min-width:0; padding-inline:0; overflow:auto hidden; overscroll-behavior-x:contain;
   scrollbar-width:thin; scrollbar-color:var(--secondary) transparent;
   &, [data-id] {touch-action:pan-x}
+  @media (pointer:coarse) {
+    scrollbar-width:none;
+    &::before {
+      content:''; pointer-events:none; position:sticky; left:0; align-self:flex-end;
+      height:2px; flex:0 0 100%; background:linear-gradient(#c6bcb396 0 0) var(--progress) 0 / var(--thumb) 100% no-repeat #c6bcb31e;
+    }
+  }
 }
 &[data-renderer=three] #game button[data-id] {
   position:absolute; margin:0; max-width:none; max-height:none; transform:none;
@@ -431,6 +438,8 @@ header,#table { transition:opacity var(--place), filter var(--place) }
 .land-row { display:flex; flex:3; height:100%; align-items:center; justify-content:flex-start; min-width:0 }
 @media (max-width:700px) {
   #near:has(.supports:not(:empty)) #look { display:none }
+  #near:has(.supports:not(:empty)) .zone-counts { display:grid; text-align:left; row-gap:2px }
+  #near:has(.supports:not(:empty)) .zone-counts .separator { display:none }
 }
 .pile-toggle { order:1; z-index:2; flex:0 0 44px; height:44px; color:var(--ink) }
 .land-row:has(.lands:not(:empty)) { min-width:62px }

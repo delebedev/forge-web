@@ -24,7 +24,6 @@ function seat(mine: boolean, commanders: CardView[] = [], exile: CardView[] = []
     seat: mine ? ('own' as const) : ('enemy' as const),
     inspect: () => {},
     open: () => {},
-    preview: () => {},
     play: () => {},
     hideArt: false,
   }

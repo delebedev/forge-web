@@ -10,6 +10,7 @@ import {
   THINKING_SHOW_AFTER_MS,
 } from '@features/match/board/opponent-thinking'
 import { keptOpeningIn } from '@features/match/board/FriendOpeningWait'
+import { Board } from '@features/match/tabletop/Board'
 import { BoardStory, FixtureControls } from './BoardStory'
 import {
   interruptedBoard,
@@ -30,6 +31,34 @@ const meta = {
 
 export default meta
 type Story = StoryObj<typeof meta>
+
+function Passing({ board }: { board: BoardSnapshot }) {
+  const [passing, setPassing] = useState(true)
+  return (
+    <main className={styles.canvas}>
+      <div className={styles.frame}>
+        <Board
+          board={board}
+          interactive
+          onStopPassing={passing ? () => setPassing(false) : undefined}
+        />
+      </div>
+    </main>
+  )
+}
+
+// The stack presentation can hold the command binding while yields are live.
+export const StopPassing: Story = {
+  args: { board: midgameBoard() },
+  render: ({ board }) => <Passing board={board} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const stop = await canvas.findByRole('button', { name: 'Stop passing' })
+    await userEvent.click(stop)
+    await waitFor(() => expect(stop).not.toBeVisible())
+    await expect(canvas.queryByRole('button', { name: 'Pass turn' })).toBeNull()
+  },
+}
 
 export const Interrupted: Story = {
   args: { board: interruptedBoard() },

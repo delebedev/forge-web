@@ -244,6 +244,11 @@ export function layoutRow(
   const overflow = (small || row.classList.contains('row')) && count * stride > lane.width
   row.toggleAttribute('data-scroll', overflow)
   const scroll = overflow ? row.scrollLeft : 0
+  if (overflow) {
+    const extent = count * stride
+    row.style.setProperty('--thumb', Math.max(12, (100 * lane.width) / extent) + '%')
+    row.style.setProperty('--progress', Math.min(100, (100 * scroll) / (extent - lane.width)) + '%')
+  }
   const stock = overflow ? new DOMRect(lane.left, lane.top, count * stride, lane.height) : lane
   // Rows are emitted back to front, ending each group with its host.
   let column = 0

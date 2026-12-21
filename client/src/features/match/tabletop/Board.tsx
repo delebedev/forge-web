@@ -28,7 +28,7 @@ export type BoardProps = {
   commands?: Commands
   interactive: boolean
   replay?: boolean
-  passing?: boolean
+  onStopPassing?: () => void
   stops?: Set<string>
   fullControl?: boolean
   onToggleStop?: (key: string) => void
@@ -108,7 +108,7 @@ export function Board({
   commands,
   interactive,
   replay = false,
-  passing,
+  onStopPassing,
   stops,
   fullControl,
   onToggleStop,
@@ -215,7 +215,7 @@ export function Board({
   const frame = {
     board,
     commands: friend && commands ? { ...commands, binding } : commands,
-    passing,
+    onStopPassing,
     replay,
     spectator: !interactive,
     view,

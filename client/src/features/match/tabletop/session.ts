@@ -17,12 +17,12 @@ export type Commands = {
   pass(): void
   resolveAll(): void
   endTurn(): void
-  cancelYield(): void
 }
 export type TableFrame = {
   board: BoardSnapshot
   commands?: Commands
-  passing?: boolean
+  // Cancelling a yield changes a session setting even while the stack is playing back.
+  onStopPassing?: () => void
   replay?: boolean
   spectator?: boolean
   friend?: boolean

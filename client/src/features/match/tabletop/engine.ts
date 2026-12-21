@@ -12,7 +12,6 @@ import { controls } from './actions'
 import { project, type Scene } from './projection'
 
 export function drawFace(
-  signal: AbortSignal,
   container: HTMLElement,
   card: Card,
   inspect?: { replay: boolean; hideCardArt: boolean },
@@ -23,7 +22,8 @@ export function drawFace(
       ? createElement(CardPreview, { ...inspect, card: card.view })
       : createElement(ComposedCardBody, { card: card.face, decorativeArt: true }),
   )
-  return () => (signal.aborted ? queueMicrotask(() => root.unmount()) : root.unmount())
+  // A table update can dispose a face during the parent React commit.
+  return () => queueMicrotask(() => root.unmount())
 }
 
 export function createTable() {
@@ -37,7 +37,7 @@ export function createTable() {
   let mulligans = 0
 
   function update(next: TableFrame) {
-    const { board, commands, passing } = next
+    const { board, commands, onStopPassing } = next
     const prompt = board.prompt
     if (frame?.board.motionGeneration !== board.motionGeneration) {
       opening.clear()
@@ -52,7 +52,7 @@ export function createTable() {
       mulligans = prompt.mulligans ?? 0
     }
     scene = project(
-      { ...board, passing },
+      { ...board, passing: !!onStopPassing },
       decision,
       board.outcome?.title ||
         board.actionNotice ||
@@ -119,7 +119,7 @@ export function createTable() {
       return b.controls?.move(id, row.selectedGroup === bottom ? keep.index : bottom)
     },
     passRest() {
-      if (!scene.busy && scene.canPass && !frame.passing) {
+      if (!scene.busy && scene.canPass && !scene.passing) {
         if (scene.stack.length) {
           frame.commands?.resolveAll()
         } else {
@@ -128,14 +128,12 @@ export function createTable() {
       }
     },
     endTurn() {
-      if (!scene.busy && scene.canPass && !frame.passing) {
+      if (!scene.busy && scene.canPass && !scene.passing) {
         frame.commands?.endTurn()
       }
     },
     cancelPass() {
-      if (frame.passing) {
-        frame.commands?.cancelYield()
-      }
+      frame.onStopPassing?.()
     },
     attackAll() {
       const b = binding()

@@ -7,7 +7,7 @@ export function desktop(
   byId: ById,
   wide: MediaQueryList,
   lookup: (id: number) => Card | undefined,
-  render: (card: Card) => () => void,
+  render: (host: HTMLElement, card: Card) => () => void,
   open: (card: Card) => void,
   blocked: () => boolean,
   signal: AbortSignal,
@@ -37,7 +37,9 @@ export function desktop(
         payment(card)
       }
       byId('lens-effects').append(...(card.modifiers ?? []).map(modifierNote))
-      unmount = render(card)
+      const face = document.createElement('div')
+      byId('lens').replaceChildren(face)
+      unmount = render(face, card)
     }
   }
   function inspect(e: Event) {
@@ -51,17 +53,15 @@ export function desktop(
       return
     }
     const el = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-id],[data-stack-id],[data-card-id]',
+      '[data-id],[data-stack-id],[data-card-id],.seat-info [data-instance-id]',
     )
     if (!el) {
-      if (
-        !(e.target as Element).closest('#preview,.seat-info button,#answers [data-instance-id]')
-      ) {
+      if (!(e.target as Element).closest('#preview,#answers [data-instance-id]')) {
         show()
       }
       return
     }
-    const id = Number(el.dataset['id'] ?? el.dataset['cardId'])
+    const id = Number(el.dataset['id'] ?? el.dataset['cardId'] ?? el.dataset['instanceId'])
     const spell = Number(el.dataset['stackId'])
     show(view.stack.find((s) => s.id === spell)?.source ?? lookup(id))
   }
@@ -160,7 +160,8 @@ export function desktop(
     },
     { signal },
   )
-  game.addEventListener('pointerover', inspect)
+  // Layout changes under a stationary mouse also fire pointerover. Only
+  // actual motion should replace a card selected with the keyboard.
   game.addEventListener('pointermove', inspect)
   game.addEventListener('pointerleave', () => show())
   game.addEventListener('focusout', (e) => {
@@ -168,7 +169,14 @@ export function desktop(
       show()
     }
   })
-  game.addEventListener('focusin', inspect)
+  game.addEventListener('focusin', (event) => {
+    const item = event.target
+    // Native focus can leave just the edge of a tile visible.
+    if (item instanceof HTMLElement && item.matches('[data-scroll] > :focus-visible')) {
+      item.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+    inspect(event)
+  })
   return {
     clear,
     preview: show,
@@ -187,16 +195,7 @@ export function desktop(
       }
       const id = previous?.id
       if (id != null) {
-        const seatCards = [s.ownDetails, s.enemyDetails].flatMap((d) => [
-          ...d.top,
-          ...d.emblems,
-          ...d.dungeon,
-        ])
-        show(
-          lookup(id) ??
-            s.stack.find((item) => item.source.id === id)?.source ??
-            [...s.knownHand, ...s.enemyCommand, ...seatCards].find((card) => card.id === id),
-        )
+        show(lookup(id) ?? s.stack.find((item) => item.source.id === id)?.source)
       }
     },
   }

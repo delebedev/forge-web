@@ -11,6 +11,7 @@ export type Gesture = {
   startY: number
   x: number
   y: number
+  spell?: 'inspect' | 'target'
   timer?: number
   drag?: boolean
   lift?: boolean
@@ -29,6 +30,7 @@ type Input = {
   readonly looking: boolean
   name(id: number): string
   activate(id: number): void
+  spell(id: number, target: boolean): void
   inspect(id: number): void
   optionsFor(id: number): number[]
   assigned(id: number): boolean
@@ -86,6 +88,14 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
   )
 
   const game = byId('game')
+  function canTargetSpell(id: number) {
+    return (
+      !input.scene.readOnly &&
+      !input.scene.busy &&
+      !input.looking &&
+      input.scene.targets.includes(id)
+    )
+  }
   function hit(x: number, y: number, skip?: HTMLElement | null) {
     // Native scrolling can finish before the canvas receives its scroll
     // event. Non-overlapping slots in a scrolling lane follow the browser.
@@ -175,18 +185,21 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       releaseGesture()
       return
     }
-    if ((event.target as Element).closest('#answers,button:not([data-id])')) {
+    const target = event.target as Element
+    if (target.closest('#answers,button:not([data-id],[data-stack-id])')) {
       return
     }
-    const el = hit(event.clientX, event.clientY)
+    const spell = target.closest<HTMLButtonElement>('[data-stack-id]')
+    const el = spell ?? hit(event.clientX, event.clientY)
     if (!el || event.button !== 0 || !event.isPrimary) {
       return
     }
     cardPress = true
     el.setPointerCapture(event.pointerId)
-    const id = Number(el.dataset['id'])
+    const id = Number(el.dataset['stackId'] ?? el.dataset['id'])
     gesture = {
       id,
+      spell: spell ? (canTargetSpell(id) ? 'target' : 'inspect') : undefined,
       el,
       x: event.clientX,
       y: event.clientY,
@@ -218,7 +231,13 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     }
     current.timer = window.setTimeout(() => {
       releaseGesture()
-      input.inspect(id)
+      if (current.spell) {
+        if (el.isConnected) {
+          input.spell(id, false)
+        }
+      } else {
+        input.inspect(id)
+      }
     }, 420)
   })
   game.addEventListener('pointermove', (event) => {
@@ -231,6 +250,9 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     }
     clearTimeout(p.timer)
     p.drag = true
+    if (p.spell) {
+      return
+    }
     if (p.hand) {
       return moveInHand(p, event.clientX, event.clientY)
     }
@@ -260,6 +282,20 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     if (!p || event.pointerId !== p.pointer) {
       return
     }
+    if (p.spell) {
+      releaseGesture()
+      // Stack buttons survive priority changes. Never promote an inspection
+      // to a target if an answer becomes available under the player's finger.
+      if (
+        !p.drag &&
+        p.el.isConnected &&
+        !p.el.matches(':disabled') &&
+        p.el.contains(document.elementFromPoint(event.clientX, event.clientY))
+      ) {
+        input.spell(p.id, p.spell === 'target' && canTargetSpell(p.id))
+      }
+      return
+    }
     if (p.hand) {
       const play = canDrop(p, event.clientX, event.clientY)
       if (play) {
@@ -284,8 +320,14 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     }
   })
   game.addEventListener('click', (event) => {
-    const el = (event.target as Element).closest<HTMLElement>('[data-id]')
-    if (el && event.detail === 0) {
+    if (event.detail !== 0) {
+      return
+    }
+    const el = (event.target as Element).closest<HTMLElement>('[data-id],[data-stack-id]')
+    if (el?.dataset['stackId']) {
+      const id = Number(el.dataset['stackId'])
+      input.spell(id, canTargetSpell(id))
+    } else if (el) {
       input.activate(Number(el.dataset['id']))
     }
   })

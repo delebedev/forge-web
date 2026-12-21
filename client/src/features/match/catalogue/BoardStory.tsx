@@ -64,12 +64,10 @@ export function BoardStory({
                   pass: () => {},
                   resolveAll: () => {},
                   endTurn: () => {},
-                  cancelYield: () => {},
                 }
               : undefined
           }
           stops={new Set<string>()}
-          passing={false}
           onToggleStop={() => {}}
           onFullControl={() => {}}
           onBackToPlay={() => {}}

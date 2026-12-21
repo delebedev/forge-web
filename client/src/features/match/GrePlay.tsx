@@ -96,13 +96,13 @@ export function GrePlay({
   const showRecoveryNotice = browserRecovered && acknowledgedRecovery !== initialConfig?.matchId
 
   const interactive = !spectator
-  const inputEnabled =
+  const sessionActive =
     interactive &&
     !showRecoveryNotice &&
     board.connected &&
     !board.gameOver &&
-    !board.connectionClose &&
-    board.presentation?.lagging !== true
+    !board.connectionClose
+  const inputEnabled = sessionActive && board.presentation?.lagging !== true
   const embedded = !showDeckConfig || board.connected
   const startLabel = board.gameOver
     ? (board.outcome?.title ?? 'Game over')
@@ -264,7 +264,6 @@ export function GrePlay({
         pass: () => void greStore.passPriority(),
         resolveAll: () => void priority.resolveAll(),
         endTurn: () => void priority.passToEndOfTurn(),
-        cancelYield: () => void priority.cancelYield(),
       }
     : undefined
 
@@ -473,7 +472,9 @@ export function GrePlay({
             interactive={interactive}
             commands={commands}
             stops={priorityState.stops}
-            passing={priorityState.passing}
+            onStopPassing={
+              sessionActive && priorityState.passing ? () => void priority.cancelYield() : undefined
+            }
             fullControl={priorityState.fullControl}
             onFullControl={(enabled) => void priority.setFullControl(enabled)}
             onToggleStop={(key) => void priority.toggleStop(key)}

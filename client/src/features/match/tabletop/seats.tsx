@@ -16,7 +16,6 @@ type SeatProps = {
   inspect: Inspect
   hideArt: boolean
   open: Zones
-  preview: (card: Card) => void
   play: (scene: Scene, id: number, key: string) => void
 }
 function Icon({ card, hideArt }: { card: Card; hideArt: boolean }) {
@@ -24,7 +23,7 @@ function Icon({ card, hideArt }: { card: Card; hideArt: boolean }) {
     <img alt={card.name} loading="lazy" draggable={false} src={card.art} />
   ) : null
 }
-export function SeatInfo({ scene, seat, inspect, hideArt, open, preview, play }: SeatProps) {
+export function SeatInfo({ scene, seat, inspect, hideArt, open, play }: SeatProps) {
   const mine = seat === 'own'
   const owner = mine ? 'Your' : "Opponent's"
   const info = scene[`${seat}Details`]
@@ -35,12 +34,6 @@ export function SeatInfo({ scene, seat, inspect, hideArt, open, preview, play }:
         aria-label={label}
         data-card={card.name}
         data-instance-id={card.id}
-        onPointerEnter={(e) => {
-          if (e.pointerType === 'mouse') {
-            preview(card)
-          }
-        }}
-        onFocus={() => preview(card)}
         onClick={() => inspect(card, value)}
       >
         <Icon card={card} hideArt={hideArt} />
@@ -119,12 +112,6 @@ export function SeatInfo({ scene, seat, inspect, hideArt, open, preview, play }:
               aria-label={'Inspect ' + c.name + " in opponent's hand"}
               data-card={c.name}
               data-instance-id={c.id}
-              onPointerEnter={(e) => {
-                if (e.pointerType === 'mouse') {
-                  preview(c)
-                }
-              }}
-              onFocus={() => preview(c)}
               onClick={() => open(seat, true)}
             >
               <Icon card={c} hideArt={hideArt} />
@@ -212,7 +199,6 @@ export function createSeats(
   body: HTMLElement,
   inspect: Inspect,
   open: Zones,
-  preview: (card: Card) => void,
   play: SeatProps['play'],
 ) {
   const root = createRoot(byId('zone-list'))
@@ -255,7 +241,7 @@ export function createSeats(
           : '') +
         '>Hand ' +
         count +
-        '</span> · <span data-zone="library" data-owner="' +
+        '</span><span class="separator"> · </span><span data-zone="library" data-owner="' +
         (own ? 'self' : 'opponent') +
         '" data-count="' +
         deck +
@@ -268,7 +254,7 @@ export function createSeats(
     const hideArt = body.dataset['cardArt'] === 'off'
     root.render(
       seats.map((seat) => {
-        const props = { scene, seat, inspect, hideArt, open, preview, play }
+        const props = { scene, seat, inspect, hideArt, open, play }
         return (
           <div key={seat}>
             <ZoneList {...props} />

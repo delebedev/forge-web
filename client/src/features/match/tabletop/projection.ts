@@ -118,6 +118,12 @@ export function project(
       board.gameStateId,
       phase,
       prompt?.interactionKey,
+      // A continuation can change Cancel into Confirm without a new request.
+      target?.canSubmit,
+      target?.candidates
+        .filter((c) => c.selected)
+        .map((c) => c.targetInstanceId)
+        .join(','),
       ...offers.map(legalActionKey),
     ].join('/'),
     message,

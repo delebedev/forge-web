@@ -200,7 +200,18 @@ export const MixedSupport: Story = {
       '3',
     )
     await expect(group.querySelector('[data-card="Clue"]')).toHaveAttribute('data-pile-count', '2')
-    await expect(visibleTargets(root, '[data-piece="support"]')).toEqual([])
+    // In portrait these permanents share the row with lands. Each must
+    // come into view and be hittable when the player moves focus to it.
+    const cards = group.querySelectorAll<HTMLElement>('[data-piece="support"]')
+    await expect(cards).toHaveLength(7)
+    for (const card of [...cards, cards[0]!]) {
+      card.focus()
+      await waitFor(() => {
+        const b = card.getBoundingClientRect()
+        const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)
+        return expect(card.contains(hit)).toBe(true)
+      })
+    }
   },
 }
 export const Crowded: Story = {
