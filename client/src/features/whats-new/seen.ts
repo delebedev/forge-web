@@ -3,42 +3,24 @@ export const SEEN_KEY_PREFIX = 'forge:whats-new:last-seen:'
 
 type SeenStorage = Pick<Storage, 'getItem' | 'setItem'>
 
-/** Account-local publication markers with an in-memory fallback for blocked storage. */
+/** Account-local publication markers; blocked storage keeps them for the page. */
 export class WhatsNewSeenState {
-  private readonly pageSeen = new Set<string>()
-  private readonly storage: SeenStorage | null
+  private readonly storage: SeenStorage
 
-  constructor(storage: SeenStorage | null = localStore) {
+  constructor(storage: SeenStorage = localStore) {
     this.storage = storage
   }
 
   hasSeen(accountId: string, latestDate: string): boolean {
-    const marker = `${accountId}:${latestDate}`
-    if (this.pageSeen.has(marker)) {
-      return true
-    }
-    try {
-      const seen = this.storage?.getItem(this.keyForAccount(accountId))
-      if (seen && seen >= latestDate) {
-        this.pageSeen.add(marker)
-        return true
-      }
-    } catch {
-      // In-memory state remains available when browser storage is blocked.
-    }
-    return false
+    const seen = this.storage.getItem(this.keyForAccount(accountId))
+    return Boolean(seen && seen >= latestDate)
   }
 
   markSeen(accountId: string, latestDate: string): void {
     const key = this.keyForAccount(accountId)
-    this.pageSeen.add(`${accountId}:${latestDate}`)
-    try {
-      const previous = this.storage?.getItem(key)
-      if (!previous || previous < latestDate) {
-        this.storage?.setItem(key, latestDate)
-      }
-    } catch {
-      // Cross-reload suppression is unavailable, but the current page stays safe.
+    const previous = this.storage.getItem(key)
+    if (!previous || previous < latestDate) {
+      this.storage.setItem(key, latestDate)
     }
   }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { pageStorage } from '@shared/browser-storage'
 import { SEEN_KEY_PREFIX, WhatsNewSeenState } from './seen'
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -33,14 +34,9 @@ describe('what’s new seen state', () => {
   })
 
   it('falls back to page-local suppression when storage throws', () => {
-    const blocked = {
-      getItem: () => {
-        throw new Error('blocked')
-      },
-      setItem: () => {
-        throw new Error('blocked')
-      },
-    }
+    const blocked = pageStorage(() => {
+      throw new Error('blocked')
+    })
     const seen = new WhatsNewSeenState(blocked)
 
     expect(() => seen.markSeen('account-a', '2026-09-06')).not.toThrow()

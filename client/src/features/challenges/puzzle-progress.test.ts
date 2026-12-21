@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
+import { pageStorage } from '@shared/browser-storage'
 import { BROWSER_CHALLENGES } from './browser-challenges'
 import {
   PUZZLE_PROGRESS_KEY,
@@ -6,7 +7,6 @@ import {
   puzzleProgress,
   recordPuzzleSolved,
   recordPuzzleStart,
-  resetPuzzleProgressForTest,
 } from './puzzle-progress'
 
 function memoryStorage() {
@@ -21,8 +21,6 @@ function memoryStorage() {
 const [first, second, third] = BROWSER_CHALLENGES.map((challenge) => challenge.id)
 
 describe('puzzle progress', () => {
-  beforeEach(resetPuzzleProgressForTest)
-
   it('counts tries until the first solve, then keeps that count', () => {
     const storage = memoryStorage()
     recordPuzzleStart(first!, storage)
@@ -35,7 +33,6 @@ describe('puzzle progress', () => {
     recordPuzzleStart(first!, storage)
     expect(recordPuzzleSolved(first!, new Date(), storage)).toEqual({ firstSolve: false, tries: 3 })
 
-    resetPuzzleProgressForTest()
     expect(JSON.parse(storage.values.get(PUZZLE_PROGRESS_KEY)!)).toEqual({
       [first!]: { tries: 3, solved: '2026-12-19' },
     })
@@ -72,14 +69,9 @@ describe('puzzle progress', () => {
   })
 
   it('keeps progress for the page when storage is blocked', () => {
-    const blocked = {
-      getItem: () => {
-        throw new Error('blocked')
-      },
-      setItem: () => {
-        throw new Error('blocked')
-      },
-    }
+    const blocked = pageStorage(() => {
+      throw new Error('blocked')
+    })
     recordPuzzleStart(second!, blocked)
     expect(recordPuzzleSolved(second!, new Date(), blocked)).toEqual({ firstSolve: true, tries: 1 })
     expect(puzzleProgress(blocked)[second!]?.solved).toBeTruthy()

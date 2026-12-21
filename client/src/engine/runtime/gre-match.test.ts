@@ -1,5 +1,7 @@
-import { expect, it } from 'bun:test'
-import { parseGreMatchConfig } from './gre-match'
+import { afterEach, describe, expect, it } from 'bun:test'
+import { forgetPageWritesForTest } from '@shared/browser-storage'
+import { replaceBrowserStorage, STORAGE_FAILURES } from '@shared/testing/storage-failures'
+import { loadGreMatchConfig, parseGreMatchConfig, saveGreMatchConfig } from './gre-match'
 import type { GreStartConfig } from './start'
 
 it('restores authored local puzzle context for an honest restart', () => {
@@ -71,5 +73,25 @@ it('retires a historical local puzzle without embedded content', () => {
         }),
       ),
     ).toBeNull()
+  }
+})
+
+describe('match config without browser storage', () => {
+  let restore = () => {}
+  afterEach(() => {
+    restore()
+    forgetPageWritesForTest()
+  })
+
+  for (const [failure, open] of Object.entries(STORAGE_FAILURES)) {
+    it(`hands the match config to the game route when ${failure}`, () => {
+      restore = replaceBrowserStorage(open)
+      saveGreMatchConfig({
+        execution: 'browser',
+        seat1Deck: '20 Mountain',
+        gameType: 'constructed',
+      })
+      expect(loadGreMatchConfig()?.seat1Deck).toBe('20 Mountain')
+    })
   }
 })
