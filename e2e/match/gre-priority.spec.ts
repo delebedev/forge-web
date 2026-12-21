@@ -992,12 +992,14 @@ for (const choice of [
     const casting = page.locator('[data-prompt="castingOptions"]')
     const kicker = casting.locator('[data-option-type="3"]')
     await expect(kicker).toBeVisible()
+    const plain = casting.getByRole('button', {
+      name: 'Cast without an additional cost',
+      exact: true,
+    })
+    await expect(plain).toBeInViewport({ ratio: 0.99 })
+    await expect(kicker).toBeInViewport({ ratio: 0.99 })
     await expect(casting.locator('[data-mana-choice]')).toHaveCount(0)
-    await (
-      choice.kicker
-        ? kicker
-        : casting.getByRole('button', { name: 'Cast without an additional cost', exact: true })
-    ).click()
+    await (choice.kicker ? kicker : plain).click()
     const groups = casting.locator('[data-mana-choice]')
     await expect(groups).toHaveCount(choice.symbols)
     for (let symbol = 0; symbol < choice.symbols; symbol++) {

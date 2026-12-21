@@ -76,7 +76,7 @@
 .mana-abilities .pay-symbols { gap:6px; margin-top:6px }
 #answers .pay-symbols button { font-size:20px; min-width:98px; min-height:62px; width:100%; margin:6px auto }
 #answers .pay-symbols button[aria-pressed=true] { border-color:var(--chosen); background:color-mix(in srgb,var(--available) 19%,var(--stock)) }
-.cast-layout:has([data-option-type]) .decision-body { max-width:min(94%,540px); margin:auto; display:grid; gap:var(--gap) }
+.casting:not([data-compare]) .decision-body:has([data-option-type]) { max-width:min(94%,540px); margin:auto; display:grid; gap:var(--gap) }
 @media(max-width:600px) {
   #answers .cast-versions[data-count="3"] .cast-version { min-width:0; width:29vw }
   .cast-versions[data-count="3"] { gap:2vw }
