@@ -339,7 +339,8 @@ export function selectNCandidateView(
   }
 }
 
-function staticChoiceLabel(
+/** The name of a value from a static list, or `Option` for a list without names. */
+export function staticChoiceLabel(
   id: number,
   staticList: number,
   cardMeta: Map<number, CardMeta>,

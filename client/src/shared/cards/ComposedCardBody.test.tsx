@@ -61,6 +61,22 @@ test('renders ordinary rules text, inline mana, and power/toughness', () => {
   expect(html).toContain('1/1')
 })
 
+test('draws a remembered choice above the rules text', () => {
+  const card: OrdinaryCardBody = {
+    ...base,
+    layout: 'ordinary',
+    name: 'Cavern of Souls',
+    typeLine: 'Land',
+    rulesText: 'As Cavern of Souls enters, choose a creature type.',
+    chosenValues: [{ kind: 'type', label: 'Bear' }],
+  }
+
+  const html = renderToStaticMarkup(<ComposedCardBody card={card} />)
+
+  expect(html).toContain('aria-label="Chosen type: Bear"')
+  expect(html.indexOf('Chosen type: Bear')).toBeLessThan(html.indexOf('As Cavern of Souls'))
+})
+
 test('renders catalog set symbols and rarity while suppressing missing and hidden identities', () => {
   const card = view({ name: 'A Creature', typeLine: 'Creature — Elf Druid', setCode: ' DOM ' })
   for (const [rarity, cssClass, label] of [

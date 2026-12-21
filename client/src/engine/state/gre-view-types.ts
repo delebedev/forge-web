@@ -108,6 +108,8 @@ export type CardView = {
   ringAbilities?: number
   limitedAbilities?: { text: string; usesRemaining: number }[]
   solved?: boolean
+  /** A type or colour the permanent remembers choosing, such as Cavern of Souls' creature type. */
+  chosenValues?: ChosenValue[]
   mechanicHelp?: MechanicHelp[]
   /** Ordered faces for a Room card. The first face is its left door. */
   roomDoors?: Array<{ grpId: number; name: string; manaCost: string; unlocked: boolean }>
@@ -470,4 +472,9 @@ export type MessageTypeEntry = {
   time: string
   direction: 'in' | 'out'
   type: string
+}
+
+export interface ChosenValue {
+  kind: 'type' | 'color'
+  label: string
 }
