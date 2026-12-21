@@ -160,8 +160,13 @@ export function desktop(
     },
     { signal },
   )
-  // Layout changes under a stationary mouse also fire pointerover. Only
-  // actual motion should replace a card selected with the keyboard.
+  // A replay can restore a card beneath a stationary pointer. Refresh
+  // that hover unless the keyboard is inspecting a piece on the table.
+  game.addEventListener('pointerover', (event) => {
+    if (!game.contains(document.activeElement)) {
+      inspect(event)
+    }
+  })
   game.addEventListener('pointermove', inspect)
   game.addEventListener('pointerleave', () => show())
   game.addEventListener('focusout', (e) => {

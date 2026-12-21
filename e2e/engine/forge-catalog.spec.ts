@@ -282,6 +282,9 @@ test('renders a keyword-created Clue with a catalog identity and metadata', asyn
     },
   })
 
+  await expect(
+    page.locator('[data-zone="battlefield"][data-owner="self"] [data-card="Clue Token"]'),
+  ).toBeVisible()
   const runtimeClue = await page.evaluate(async () => {
     const modulePath = '/src/engine/runtime/gre-store.ts'
     const { greStore } = await import(modulePath)
@@ -306,7 +309,9 @@ test('renders a keyword-created Clue with a catalog identity and metadata', asyn
   await expect(
     page.getByRole('complementary', { name: 'Clue Token inspection', exact: true }),
   ).toContainText('Artifact')
-  const clueImage = clueCard.getByRole('img', { name: clue.name, exact: true })
+  const clueImage = page
+    .getByRole('complementary', { name: 'Clue Token inspection', exact: true })
+    .locator('img')
   await expect(clueImage).toBeVisible()
   await expect
     .poll(
@@ -414,6 +419,10 @@ test('casts both halves of a split card with their own names and costs', async (
   ).toBeVisible()
   const castGone = firstChooser.getByRole('button', { name: 'Cast Gone · {2}{R}', exact: true })
   await expect(castGone).toBeVisible()
+  await expect(castGone).toContainText('Return target creature')
+  await expect(
+    firstChooser.getByRole('button', { name: 'Cast Dead · {R}', exact: true }),
+  ).toContainText('2 damage')
   await page.screenshot({ path: testInfo.outputPath('split-actions-desktop.png'), fullPage: true })
   await castGone.click()
   await resolveTo(
@@ -422,7 +431,7 @@ test('casts both halves of a split card with their own names and costs', async (
     async () => {
       await page
         .locator('[data-prompt="targets"]')
-        .getByRole('button', { name: 'Grizzly Bears', exact: true })
+        .locator('[data-card="Grizzly Bears"][aria-pressed]')
         .click()
     },
   )
@@ -447,7 +456,7 @@ test('casts both halves of a split card with their own names and costs', async (
     async () => {
       await page
         .locator('[data-prompt="targets"]')
-        .getByRole('button', { name: 'Walking Corpse', exact: true })
+        .locator('[data-card="Walking Corpse"][aria-pressed]')
         .click()
     },
   )
@@ -497,24 +506,15 @@ test('casts one Room door and unlocks the other from the battlefield', async ({
   const battlefieldRoom = page.locator(
     '[data-zone="battlefield"][data-owner="self"] [data-card="Surgical Suite // Hospital Room"]',
   )
-  await expect(battlefieldRoom.getByLabel('Surgical Suite: unlocked')).toBeVisible()
-  await expect(battlefieldRoom.getByLabel('Hospital Room: locked')).toBeVisible()
+  await expect(battlefieldRoom).toHaveAccessibleDescription(/Surgical Suite unlocked/)
+  await expect(battlefieldRoom).toHaveAccessibleDescription(/Hospital Room locked/)
   await expect(
     page.locator('[data-zone="battlefield"][data-owner="self"] [data-card="Walking Corpse"]'),
   ).toBeVisible()
 
   await battlefieldRoom.click()
-  await expect
-    .poll(
-      async () =>
-        battlefieldRoom
-          .getByLabel('Hospital Room: unlocked')
-          .isVisible()
-          .catch(() => false),
-      { timeout: 20_000 },
-    )
-    .toBe(true)
-  await expect(battlefieldRoom.getByLabel('Surgical Suite: unlocked')).toBeVisible()
+  await expect(battlefieldRoom).toHaveAccessibleName(/Hospital Room unlocked/, { timeout: 20_000 })
+  await expect(battlefieldRoom).toHaveAccessibleName(/Surgical Suite unlocked/)
   await page.screenshot({ path: testInfo.outputPath('room-doors-desktop.png'), fullPage: true })
 
   const state = await page.evaluate(() => window.__greState()!)
@@ -543,10 +543,12 @@ test('specializes Ambergris and completes its immediate combat trigger', async (
   await ambergris.click()
   const colorPrompt = page.locator('[data-prompt="selectN"]')
   await colorPrompt.getByRole('button', { name: 'Black', exact: true }).click()
-  await colorPrompt.getByRole('button', { name: 'Submit selection', exact: true }).click()
+  await colorPrompt.getByRole('button', { name: 'Confirm (1)', exact: true }).click()
 
   const discardPrompt = page.locator('[data-prompt="selectN"]')
-  const discardSwamp = discardPrompt.getByRole('button', { name: 'Swamp', exact: true })
+  const discardSwamp = discardPrompt
+    .locator('[data-zone="hand"]')
+    .getByRole('button', { name: 'Swamp', exact: true })
   await expect(discardSwamp).toBeVisible({ timeout: 10_000 })
   const paymentState = await page.evaluate(() => window.__greState()!)
   await attachState(testInfo, 'specialize-payment', paymentState)
@@ -562,7 +564,7 @@ test('specializes Ambergris and completes its immediate combat trigger', async (
       },
     },
     async () => {
-      await discardPrompt.getByRole('button', { name: 'Submit selection', exact: true }).click()
+      await discardPrompt.getByRole('button', { name: 'Confirm', exact: true }).click()
     },
   )
 
@@ -579,10 +581,8 @@ test('specializes Ambergris and completes its immediate combat trigger', async (
   await passToCombat.click()
   await runSteps(page, [{ pass_until: { prompt: { type: 'DeclareAttackersReq' } } }])
   await expect(attackers).toBeVisible({ timeout: 20_000 })
-  await attackers
-    .getByRole('button', { name: /Ambergris, Agent of Tyranny attacks Opponent/ })
-    .click()
-  await attackers.getByRole('button', { name: 'Submit attackers', exact: true }).click()
+  await specialized.click()
+  await attackers.getByRole('button', { name: 'Attack 1', exact: true }).click()
   await runSteps(page, [{ pass_until: { prompt: { type: 'OptionalActionMessage' } } }])
 
   const optional = page.locator('[data-prompt="optionalAction"]')
@@ -595,7 +595,7 @@ test('specializes Ambergris and completes its immediate combat trigger', async (
   await optional.getByRole('button', { name: 'Accept', exact: true }).click()
   await page
     .locator('[data-prompt="targets"]')
-    .getByRole('button', { name: 'Grizzly Bears', exact: true })
+    .locator('[data-card="Grizzly Bears"][aria-pressed]')
     .click()
 
   const bears = page.locator(
@@ -649,7 +649,7 @@ test('uses readable paid-mode labels and submits its target', async ({ page }, t
 
   const target = page
     .locator('[data-prompt="targets"]')
-    .getByRole('button', { name: 'Grizzly Bears', exact: true })
+    .locator('[data-card="Grizzly Bears"][aria-pressed]')
   await expect(target).toBeVisible()
   await resolveTo(
     page,
@@ -684,7 +684,7 @@ test('activates Goblin Fireslinger and clicks its emitted player target', async 
   await fireslinger.click()
 
   const targetPrompt = page.locator('[data-prompt="targets"]')
-  const opponent = targetPrompt.getByRole('button', { name: 'Opponent', exact: true })
+  const opponent = targetPrompt.getByRole('button', { name: 'Target opponent', exact: true })
   await expect(opponent).toBeVisible()
   await expect(targetPrompt.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
   const promptState = await page.evaluate(() => window.__greState()!.prompt)
@@ -725,7 +725,7 @@ test('searches the emitted library choices through the visible prompt', async ({
       ],
     },
     async () => {
-      await search.getByRole('button', { name: 'Submit search', exact: true }).click()
+      await search.getByRole('button', { name: 'Confirm (2)', exact: true }).click()
     },
   )
 
@@ -807,13 +807,15 @@ async function runSteps(page: Page, steps: RawScenario['steps']): Promise<void> 
 
 async function attackWith(page: Page, name: string): Promise<void> {
   const prompt = page.getByRole('heading', { name: /Declare attackers/ })
-  const attackers = page.locator('[data-prompt="attackers"] [data-option-index]', { hasText: name })
+  const attackers = page.locator(
+    `[data-prompt="attackers"] [data-owner="self"] [data-card="${name}"][aria-pressed]`,
+  )
   for (let step = 0; step < 36; step += 1) {
     if (await prompt.isVisible().catch(() => false)) {
       if ((await attackers.count()) > 0) {
         break
       }
-      await page.getByRole('button', { name: 'Submit attackers' }).click()
+      await page.getByRole('button', { name: 'No attacks', exact: true }).click()
       continue
     }
     if (await answerSelection(page)) {
@@ -851,7 +853,7 @@ async function attackWith(page: Page, name: string): Promise<void> {
   for (let index = 0; index < count; index += 1) {
     await attackers.nth(index).click()
   }
-  await page.getByRole('button', { name: 'Submit attackers' }).click()
+  await page.getByRole('button', { name: `Attack ${count}`, exact: true }).click()
   await passUntilOpponentDamaged(page, lifeBefore)
 }
 
@@ -861,7 +863,7 @@ async function answerSelection(page: Page): Promise<boolean> {
     return false
   }
   await prompt.locator('[data-choice-id]').first().click()
-  const submit = prompt.getByRole('button', { name: 'Submit selection' })
+  const submit = prompt.getByRole('button', { name: 'Confirm (1)', exact: true })
   await expect(submit).toBeEnabled({ timeout: 10_000 })
   await submit.click()
   await expect(prompt).toBeHidden({ timeout: 20_000 })

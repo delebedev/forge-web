@@ -131,7 +131,13 @@ export async function runGreAcceptanceSteps(
   await keepOpeningHandIfPrompt(page)
   const fullControl = page.getByRole('button', { name: 'Full control', exact: true })
   if (options.fullControl ?? scenario.headless?.full_control) {
-    await expect(page.getByRole('button', { name: /^Full control(?: · On)?$/ })).toBeVisible({
+    const setting = page.getByRole('button', { name: /^Full control(?: · On)?$/ })
+    const menuButton = page.getByRole('button', { name: 'Board options', exact: true })
+    const openMenu = !(await setting.isVisible()) && (await menuButton.isVisible())
+    if (openMenu) {
+      await menuButton.click()
+    }
+    await expect(setting).toBeVisible({
       timeout: 20_000,
     })
     if (await fullControl.isVisible()) {
@@ -140,6 +146,9 @@ export async function runGreAcceptanceSteps(
     await expect(
       page.getByRole('button', { name: 'Full control · On', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true')
+    if (openMenu) {
+      await menuButton.click()
+    }
   }
   const baseline = { annotationSeq: -1 }
 

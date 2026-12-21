@@ -110,12 +110,20 @@ function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
       }
       const other =
         type === Action.CastAdventure || type === Action.CastOmen || type === Action.CastRight
+      // A split spell can expose two ordinary Cast actions. The group
+      // identifies the offered half even when the action type is identical.
+      const faces = face.layout === 'split' ? face.faces : face.layout === 'room' ? face.doors : []
+      const offered = offer.action.grpId && faces.find((f) => f.grpId === offer.action.grpId)
       const part =
-        face.layout === 'split' && (other || type === Action.CastLeft || type === Action.Cast)
+        offered ||
+        (face.layout === 'split' && (other || type === Action.CastLeft || type === Action.Cast)
           ? face.faces[other ? 1 : 0]
-          : face.layout === 'two-faced' && (type === Action.CastMdfc || type === Action.PlayMdfc)
-            ? face.reverseFace
-            : undefined
+          : face.layout === 'room' &&
+              (type === Action.CastLeftRoom || type === Action.CastRightRoom)
+            ? face.doors[type === Action.CastRightRoom ? 1 : 0]
+            : face.layout === 'two-faced' && (type === Action.CastMdfc || type === Action.PlayMdfc)
+              ? face.reverseFace
+              : undefined)
       if (part) {
         return {
           title: part.name,
@@ -157,7 +165,10 @@ function spellVersions(face: Face, { view, controls, base, note }: CastProps): V
       return {
         option: first,
         group: mode.grpId,
-        label: mode.label,
+        label:
+          mode.additionalCost && mode.additionalCost !== '{0}'
+            ? mode.label + ' · Additional cost ' + mode.additionalCost
+            : mode.label,
         title: mode.weight
           ? mode.weight + ' paws'
           : (named?.[1] ?? (mode.additionalCost ? '' : 'Mode ' + (i + 1))),
@@ -326,7 +337,11 @@ export function CastSheet({
                 <button
                   type="button"
                   className="cast-version"
-                  aria-label={label ?? option?.label ?? offer?.action.label}
+                  aria-label={
+                    label ??
+                    option?.label ??
+                    [offer?.action.label, cost].filter(Boolean).join(' · ')
+                  }
                   {...(offer && offerAttributes(offer))}
                   {...(option && optionAttributes(option, group))}
                   aria-pressed={selected}
