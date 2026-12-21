@@ -19,8 +19,8 @@ import { createPresentation } from './motion'
 import { createFeedback } from './feedback'
 import { createTable, drawFace } from './engine'
 import { createSeats } from './seats'
-import { cssTime } from './animation'
-import { track } from '@shared/observability/analytics'
+import { BOARD_DEFAULTS, cssTime } from './animation'
+import { trackBoardGraphics } from '@shared/observability/analytics'
 import template from './surface.html?raw'
 
 // A browser without WebGL fails every mount alike. Report it once per page.
@@ -50,6 +50,7 @@ export function mountSurface(
   )
   let world: ReturnType<typeof createBoard> | undefined
   let lost: ReturnType<typeof setTimeout> | undefined
+  let unavailable = false
   try {
     if (!fallback) {
       world = createBoard(game, reduced)
@@ -59,10 +60,10 @@ export function mountSurface(
       canvas.addEventListener(
         'webglcontextlost',
         () => {
-          track('board-graphics', { case: 'lost' })
+          trackBoardGraphics('lost')
           clearTimeout(lost)
           lost = setTimeout(() => {
-            track('board-graphics', { case: 'fallback' })
+            trackBoardGraphics('fallback')
             onContextLoss()
           }, 3000)
         },
@@ -72,7 +73,7 @@ export function mountSurface(
         'webglcontextrestored',
         () => {
           clearTimeout(lost)
-          track('board-graphics', { case: 'restored' })
+          trackBoardGraphics('restored')
           refresh()
         },
         { signal },
@@ -82,13 +83,19 @@ export function mountSurface(
   } catch {
     // Keep the same decisions available on browsers without WebGL.
     world = undefined
+    unavailable = true
     if (!unavailableReported) {
       unavailableReported = true
-      track('board-graphics', { case: 'unavailable' })
+      trackBoardGraphics('unavailable')
     }
   }
   body.dataset['renderer'] = world ? 'three' : 'dom'
-  byId('graphics').hidden = !!world
+  // The notice sits over the opponent's lands, so it explains the layout and then leaves.
+  byId('graphics').hidden = !unavailable
+  if (unavailable) {
+    const notice = setTimeout(() => (byId('graphics').hidden = true), 8000)
+    signal.addEventListener('abort', () => clearTimeout(notice))
+  }
   const table = createTable()
   const feedback = createFeedback(silent, signal)
   let scene: Scene
@@ -160,8 +167,8 @@ export function mountSurface(
     const style = getComputedStyle(body)
     world?.sync(
       body.dataset['cardArt'] === 'off' ? (id) => ({ ...find(id), art: '' }) : find,
-      parseFloat(style.getPropertyValue('--lift')) || 14,
-      cssTime(style.getPropertyValue('--speed'), 180),
+      parseFloat(style.getPropertyValue('--lift')) || BOARD_DEFAULTS.lift,
+      cssTime(style.getPropertyValue('--speed'), BOARD_DEFAULTS.speed),
       {
         handScale: view.handScale / BOARD_VIEW_DEFAULTS.handScale,
         cardScale: view.cardScale / BOARD_VIEW_DEFAULTS.cardScale,

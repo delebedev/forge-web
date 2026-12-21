@@ -25,7 +25,8 @@
   --life:550 24px/1 var(--public-body);
   --decision-size:20px;
 
-  /* Scene measurements use px for spacing and lift, ms for durations. */
+  /* Scene measurements use px for spacing and lift, ms for durations.
+     BOARD_DEFAULTS in animation.ts repeats them for browsers that drop these rules. */
   --gap:12px;
   --radius:6px;
   --action-height:52px;

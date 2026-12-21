@@ -1,4 +1,4 @@
-import { cssTime, inHand, interpolate } from './animation'
+import { BOARD_DEFAULTS, cssTime, inHand, interpolate } from './animation'
 import { zoneTransfers } from './transfers'
 import { loadArt, meshes, type Piece, type Placed } from './meshes'
 import { combatAnimation } from './combat'
@@ -124,8 +124,8 @@ export function createBoard(
       cancelAnimationFrame(frame)
     }
     frame = undefined
-    // A detached, empty or context-less board draws nothing until the next sync.
-    if (disposed || !rect?.width || !rect.height || renderer.getContext().isContextLost()) {
+    // A detached or empty board has no table to draw on until the next sync.
+    if (disposed || !rect?.width || !rect.height) {
       return
     }
     let ready = true,
@@ -213,7 +213,10 @@ export function createBoard(
         request()
       }
     }
-    renderer.render(scene, camera)
+    // The context can be lost before its event arrives. Draw again once it is restored.
+    if (!renderer.getContext().isContextLost()) {
+      renderer.render(scene, camera)
+    }
     canvas.dataset['drag'] = drag?.el.dataset['id'] ?? ''
     canvas.dataset['moving'] = String(frame != null)
     canvas.dataset['art'] = ready ? (missing ? 'missing' : 'ready') : 'loading'
@@ -233,9 +236,9 @@ export function createBoard(
       paintKey++
     }
     palette = next
-    const choiceGap = parseFloat(style.getPropertyValue('--gap')) || 12
-    const place = cssTime(style.getPropertyValue('--place'), 210)
-    const deal = cssTime(style.getPropertyValue('--deal'), 310)
+    const choiceGap = parseFloat(style.getPropertyValue('--gap')) || BOARD_DEFAULTS.gap
+    const place = cssTime(style.getPropertyValue('--place'), BOARD_DEFAULTS.place)
+    const deal = cssTime(style.getPropertyValue('--deal'), BOARD_DEFAULTS.deal)
     options = settings
     lift = height
     speed = duration
@@ -386,12 +389,13 @@ export function createBoard(
       const [source] = gone
       const [target] = arrivals
       if (gone.length === 1 && target.kind === 'land' && source.card.name === target.card.name) {
-        const fit =
-          ((source.current!.fit ?? 1) * source.base.w * source.unit) / (target.base.w * target.unit)
+        // A card drawn while the board had no size has never been placed.
+        const from = source.current ?? source.base
+        const fit = ((from.fit ?? 1) * source.base.w * source.unit) / (target.base.w * target.unit)
         target.motion = {
           start,
           duration: place,
-          from: { ...source.current!, fit },
+          from: { ...from, fit },
           to: target.base,
         }
       }

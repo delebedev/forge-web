@@ -66,6 +66,9 @@ export function inHand(
   return p
 }
 
+/** The `.tabletop-surface` measurements in `surface.css` (px and ms). Change them together. */
+export const BOARD_DEFAULTS = { gap: 12, lift: 14, speed: 180, place: 210, deal: 310 }
+
 /** A CSS time in ms. Minifiers may rewrite `180ms` as `.18s`; unset or unknown keeps `fallback`. */
 export function cssTime(value: string, fallback: number) {
   const time = parseFloat(value)
