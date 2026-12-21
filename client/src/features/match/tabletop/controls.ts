@@ -1,4 +1,5 @@
 import { markTarget } from './pieces'
+import { blockHint } from './block-tap'
 import { type ById, escape, icon } from './dom'
 import type { Scene } from './projection'
 import type { Card } from './cards'
@@ -283,7 +284,7 @@ export function drawControls(
   } else if (selected != null) {
     display(
       find(selected!).name,
-      reach ? 'Pick from the row below.' : 'Tap an attacker to block it.',
+      blockHint(scene, selected, reach),
       'Cancel',
       'x',
       true,
@@ -292,7 +293,7 @@ export function drawControls(
   } else if (n) {
     display(
       n + (n === 1 ? ' blocker' : ' blockers'),
-      'Tap a blocker again to free it.',
+      blockHint(scene, null, reach),
       'Confirm',
       'block',
       scene.canSubmit,

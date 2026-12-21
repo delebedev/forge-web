@@ -1,7 +1,7 @@
 import { bindCommands } from './commands'
 import { BOARD_VIEW_DEFAULTS } from '@features/match/board/board-view'
 import { unofferedTargetNotice } from './target-notice'
-import { blockTap, blockerFull } from './block-tap'
+import { blockTap, blockerFull, dragTargets } from './block-tap'
 import type { OfferMenu } from './casting'
 import { desktop } from './desktop'
 import { surfaceElements } from './dom'
@@ -408,7 +408,7 @@ export function mountSurface(
           showCard(entry.source, entry.context)
         }
       },
-      optionsFor,
+      optionsFor: (id) => dragTargets(scene, id),
       assigned: (id) => blockerFull(scene, id),
       inspect: (id) => showCard(find(id)),
       name: (id) => find(id).name,

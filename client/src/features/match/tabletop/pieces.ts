@@ -22,7 +22,7 @@ export const allCards = (scene: Scene) => [
   ...scene.enemyCommand,
   ...[scene.ownDetails, scene.enemyDetails].flatMap((d) => [...d.top, ...d.emblems, ...d.dungeon]),
 ]
-export const optionsFor = (scene: Scene, id: number) =>
+export const optionsFor = (scene: Pick<Scene, 'phase' | 'attackOptions' | 'legal'>, id: number) =>
   scene.phase === 'attack'
     ? scene.attackOptions.flatMap((o) => (o.from === id && typeof o.to === 'number' ? [o.to] : []))
     : scene.legal.filter(([from]) => from === id).map(([, to]) => to)
