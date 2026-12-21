@@ -1,12 +1,16 @@
-import { describe, expect, it } from 'bun:test'
+import { afterEach, describe, expect, it } from 'bun:test'
 import type { DeckDetail } from '@shared/api/contracts'
 import { DEFAULT_GRE_OPPONENT_DECK, DEFAULT_GRE_PLAYER_DECK } from './gre-match'
 import {
   challengeToGreStartConfig,
   devDefaultGreStartConfig,
   gameSetupToGreStartConfig,
+  loadStoredDeck,
   puzzleToGreStartConfig,
+  saveStoredDeck,
 } from './gre-launch'
+import { forgetPageWritesForTest } from '@shared/browser-storage'
+import { replaceBrowserStorage, STORAGE_FAILURES } from '@shared/testing/storage-failures'
 
 function deck(content: string | null): DeckDetail {
   return {
@@ -118,4 +122,20 @@ it('keeps challenge context and returns dev play to the launcher', () => {
     label: 'Find lethal',
     objective: 'Win this turn.',
   })
+})
+
+describe('stored deck without browser storage', () => {
+  let restore = () => {}
+  afterEach(() => {
+    restore()
+    forgetPageWritesForTest()
+  })
+
+  for (const [failure, open] of Object.entries(STORAGE_FAILURES)) {
+    it(`keeps the chosen deck for the page when ${failure}`, () => {
+      restore = replaceBrowserStorage(open)
+      expect(() => saveStoredDeck('forge:test:deck', deck('20 Mountain'))).not.toThrow()
+      expect(loadStoredDeck('forge:test:deck')?.content).toBe('20 Mountain')
+    })
+  }
 })

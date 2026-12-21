@@ -10,28 +10,28 @@ navigation is client-side.
 
 ## Routes
 
-| Path | Component | Auth? | Purpose |
-|---|---|---|---|
-| `/` | `LandingPage` | no | Public homepage with curated full-game replay |
-| `/about` | `AboutPage` | no | Marketing/info page |
-| `/roadmap` | `RoadmapPage` | no | Curated public feature board; voting needs an account |
-| `/login` | `LoginPage` | no | Login/signup forms, replay backdrop |
-| `/play/friends` | `Friends` | no | Invite a friend from Home or Play on an enabled origin. Create a table, choose a format and optionally lend a second deck. |
-| `/play/friend#<code>` | `Friends` | no | Claim a seat or reconnect in the same browser. The invite code stays in the fragment. |
-| `/play/game` | `GameSetupRoute` → `GameSetup` | no | Constructed setup: deck, format, opponent; saved decks need an account |
-| `/play/limited` | `LimitedRoute` → `LimitedView` | account | Draft/sealed mode picker, `?mode=draft\|sealed` |
-| `/challenges` | `ChallengesView` | dev | Curated puzzle browser; production returns 404 |
-| `/challenges/:challengeId` | `ChallengesView` → `GrePlay` | dev | Launch a curated puzzle on the standard match route |
-| `/challenge/:challengeId` | `BrowserChallenge` → `GrePlay` | no | Daily bundled puzzle rotation and the sixteen bundled puzzles, easy to hard by `Order:` |
-| `/watch` | `CuratedWatch` | no | Curated full-game replays with automatic playback and card inspection |
-| `/watch/:replayId` | `CuratedWatch` | no | Allowlisted static replay; fresh-game deck handoff |
-| `/play/replay` | `ReplayView` | dev | Local operator transcript viewer with completeness and submitted-choice inspection; production returns 404 |
-| `/decks` | `DecksView` | account | Deck browser: list + detail pane + filters |
-| `/decks/:deckId` | `DecksView` | account | Auto-select a deck by its stable ID |
-| `/match/:matchId` | `MatchRoute` → `GrePlay` | no | Active GRE match route with stored launch config |
-| `/dev/puzzle/:puzzleId` | `DevLoader` | dev | Auto-boot puzzle |
-| `/dev/game` | `DevLoader` | dev | Auto-boot constructed with default deck |
-| `/*` | `NotFoundPage` | no | 404 fallback |
+| Path                       | Component                      | Auth?   | Purpose                                                                                                                    |
+| -------------------------- | ------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `/`                        | `LandingPage`                  | no      | Public homepage with curated full-game replay                                                                              |
+| `/about`                   | `AboutPage`                    | no      | Marketing/info page                                                                                                        |
+| `/roadmap`                 | `RoadmapPage`                  | no      | Curated public feature board; voting needs an account                                                                      |
+| `/login`                   | `LoginPage`                    | no      | Login/signup forms, replay backdrop                                                                                        |
+| `/play/friends`            | `Friends`                      | no      | Invite a friend from Home or Play on an enabled origin. Create a table, choose a format and optionally lend a second deck. |
+| `/play/friend#<code>`      | `Friends`                      | no      | Claim a seat or reconnect in the same browser. The invite code stays in the fragment.                                      |
+| `/play/game`               | `GameSetupRoute` → `GameSetup` | no      | Constructed setup: deck, format, opponent; saved decks need an account                                                     |
+| `/play/limited`            | `LimitedRoute` → `LimitedView` | account | Draft/sealed mode picker, `?mode=draft\|sealed`                                                                            |
+| `/challenges`              | `ChallengesView`               | dev     | Curated puzzle browser; production returns 404                                                                             |
+| `/challenges/:challengeId` | `ChallengesView` → `GrePlay`   | dev     | Launch a curated puzzle on the standard match route                                                                        |
+| `/challenge/:challengeId`  | `BrowserChallenge` → `GrePlay` | no      | Daily bundled puzzle rotation and the sixteen bundled puzzles, easy to hard by `Order:`                                    |
+| `/watch`                   | `CuratedWatch`                 | no      | Curated full-game replays with automatic playback and card inspection                                                      |
+| `/watch/:replayId`         | `CuratedWatch`                 | no      | Allowlisted static replay; fresh-game deck handoff                                                                         |
+| `/play/replay`             | `ReplayView`                   | dev     | Local operator transcript viewer with completeness and submitted-choice inspection; production returns 404                 |
+| `/decks`                   | `DecksView`                    | account | Deck browser: list + detail pane + filters                                                                                 |
+| `/decks/:deckId`           | `DecksView`                    | account | Auto-select a deck by its stable ID                                                                                        |
+| `/match/:matchId`          | `MatchRoute` → `GrePlay`       | no      | Active GRE match route with stored launch config                                                                           |
+| `/dev/puzzle/:puzzleId`    | `DevLoader`                    | dev     | Auto-boot puzzle                                                                                                           |
+| `/dev/game`                | `DevLoader`                    | dev     | Auto-boot constructed with default deck                                                                                    |
+| `/*`                       | `NotFoundPage`                 | no      | 404 fallback                                                                                                               |
 
 Roadmap curation and status changes are described in [roadmap.md](roadmap.md).
 
@@ -87,6 +87,7 @@ Single-writer pattern — one store owns each signal.
 ## Navigation flows
 
 ### Constructed game
+
 ```
 /play/game → pick deck (DeckPickerModal) → pick opponent → Start
   → greSession.startBrowser() → router.navigate('/match/constructed')
@@ -94,6 +95,7 @@ Single-writer pattern — one store owns each signal.
 ```
 
 ### Development challenge
+
 ```
 /challenges/:challengeId → read /dev/puzzles/{id}.pzl from the Vite dev server
   → greSession.startBrowser({puzzleText}) → router.navigate('/match/puzzle')
@@ -110,6 +112,7 @@ Editable candidates validate authored text in a dedicated browser worker. First
 validation explicitly initializes the local engine. Play launches that exact text.
 
 ### Draft
+
 ```
 /play/limited?mode=draft → pick set → Start Draft
   → draftStore.startDraft() → worker `draft` {set, seed, picks: []} → PUT /api/course-records/{event}
@@ -121,6 +124,7 @@ validation explicitly initializes the local engine. Play launches that exact tex
 ```
 
 ### Sealed
+
 ```
 /play/limited?mode=sealed → pick set → Open Packs
   → sealedStore.startSealed() → worker `sealed` {set, seed} → PUT /api/course-records/{event}
@@ -134,12 +138,14 @@ Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/cou
 ```
 
 ### Play saved deck
+
 ```
 /decks → select saved draft/sealed deck → Play button
   → hydrate both complete decks → browser-local launch → router.navigate('/match/draft')
 ```
 
 ### Constructed deck builder
+
 ```
 /decks → "New" button → DeckEditor (full-width, mode='edit')
   → search the card index → click to add
@@ -156,6 +162,7 @@ Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/cou
 ```
 
 **Key components:**
+
 - `DeckEditor.tsx` — full-width editor (CMC columns + card search + land controls + stats bar)
 - `shared/cards/decklist-check.ts` — the shared pasted-deck check: parse, unresolved-name recovery, commander selection, format rules and validation
 - `shared/cards/DeckImportDialog.tsx` — the import dialog, a view over that check
@@ -168,21 +175,26 @@ Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/cou
 
 ## Auth & persistence
 
+Read and write browser storage through `localStore` and `sessionStore`
+(`client/src/shared/browser-storage.ts`); lint rejects direct use. A browser that
+blocks storage, or a full store, keeps the value for the page instead of throwing.
+
 ### localStorage
-| Key | Purpose |
-|---|---|
-| `forge:game:playerDeck` | Last selected player deck |
-| `forge:game:opponentDeck` | Last selected opponent deck |
-| `forge:gre:priority-flag:hideStack` | Saved stack-display preference |
-| `forge.dismissedPuzzleLoadIds` | Dismissed puzzle intros |
-| `forge.deviceId` | Random device id for replay uploads and telemetry |
+
+| Key                                 | Purpose                                           |
+| ----------------------------------- | ------------------------------------------------- |
+| `forge:game:playerDeck`             | Last selected player deck                         |
+| `forge:game:opponentDeck`           | Last selected opponent deck                       |
+| `forge:gre:priority-flag:hideStack` | Saved stack-display preference                    |
+| `forge.dismissedPuzzleLoadIds`      | Dismissed puzzle intros                           |
+| `forge.deviceId`                    | Random device id for replay uploads and telemetry |
 
 ### sessionStorage
 
-| Key | Purpose |
-|---|---|
-| `forge:gre:lastMatchConfig` | Current tab's local launch config; refresh ends the game and offers restart; cleared on retirement |
-| `forge:gre:resumeAfterReload` | Attempt id of a start that reloaded the tab onto the live release; the reloaded page reads and removes it, and starts the saved config as a new attempt |
+| Key                             | Purpose                                                                                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `forge:gre:lastMatchConfig`     | Current tab's local launch config; refresh ends the game and offers restart; cleared on retirement                                                                  |
+| `forge:gre:resumeAfterReload`   | Attempt id of a start that reloaded the tab onto the live release; the reloaded page reads and removes it, and starts the saved config as a new attempt             |
 | `forge:release:startReloadFrom` | Revision the tab last reloaded from for a game start; a page still on that revision starts in place, so a disagreeing `/version.json` costs one reload per revision |
 
 Draft/sealed refresh-resume reads course state from

@@ -136,6 +136,8 @@ export const liveRelease = new LiveRelease({
     return response.ok ? response.json() : null
   },
   now: () => Date.now(),
+  // The reload guard must survive the reload, so it needs the browser's own storage or none.
+  // eslint-disable-next-line no-restricted-globals
   storage: () => (typeof sessionStorage === 'undefined' ? null : sessionStorage),
   reload: () => location.reload(),
 })

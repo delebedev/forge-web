@@ -1,4 +1,5 @@
 import { DeckDetailSchema, type DeckDetail } from '@shared/api/contracts'
+import { localStore } from '@shared/browser-storage'
 import {
   DEFAULT_GRE_OPPONENT_DECK,
   DEFAULT_GRE_PLAYER_DECK,
@@ -22,7 +23,7 @@ export type GreLaunchGameStartConfig = {
 
 export function loadStoredDeck(key: string): DeckDetail | null {
   try {
-    const raw = localStorage.getItem(key)
+    const raw = localStore.getItem(key)
     if (!raw) {
       return null
     }
@@ -35,7 +36,7 @@ export function loadStoredDeck(key: string): DeckDetail | null {
 
 /** Stores the deck's schema fields only, so cards persist by name without runtime ids. */
 export function saveStoredDeck(key: string, deck: DeckDetail): void {
-  localStorage.setItem(key, JSON.stringify(DeckDetailSchema.parse(deck)))
+  localStore.setItem(key, JSON.stringify(DeckDetailSchema.parse(deck)))
 }
 
 export function gameSetupToGreStartConfig(

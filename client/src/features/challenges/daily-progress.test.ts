@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { pageStorage } from '@shared/browser-storage'
 import {
   DAILY_PUZZLE_COMPLETED_KEY,
   hasCompletedDailyPuzzle,
@@ -34,14 +35,9 @@ describe('daily puzzle completion', () => {
   })
 
   it('keeps page-local completion when storage is blocked', () => {
-    const blocked = {
-      getItem: () => {
-        throw new Error('blocked')
-      },
-      setItem: () => {
-        throw new Error('blocked')
-      },
-    }
+    const blocked = pageStorage(() => {
+      throw new Error('blocked')
+    })
     const day = new Date('2026-10-01T12:00:00Z')
 
     expect(() => markDailyPuzzleComplete(day, blocked)).not.toThrow()
