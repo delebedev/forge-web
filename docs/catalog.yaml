@@ -145,18 +145,15 @@ gre-runtime:
   board-presentation:
     status: works
     notes: >
-      GrePlay.tsx + client/src/features/match/board/* (Card, StackPanel,
-      SideRail, PhaseRail, HandFan, OppHandFan, ArrowLayer, CardPreview,
-      ActionButton). Lands-left battlefield, inline life totals, opponent
-      hand fan, hidden-zone chips, hover/focus card inspection with adjacent
-      Forge-authored mechanic descriptions, art-forward tiles, and visual
-      tapped/attacking states. Development challenges use this same
-      presentation and prompt surface.
+      GrePlay mounts the same tabletop board for constructed games,
+      Commander, friend tables and puzzles. Replays reuse its scene without
+      commands. The card fan, battlefield and stack have focusable controls.
+      Inspect cards and their mechanic descriptions by hover, focus or hold.
 
   emblems:
     status: works
     notes: >
-      Both players have persistent creator-image emblem tiles in the left margin. Inspection
+      Both players have persistent creator-image emblem tiles beside their zones. Inspection
       shows creator identity and the emblem effect without creature stats or
       cast actions. Later triggers identify the emblem on the stack and in
       targeting after the creator leaves. Sephiroth persistence and lethal
@@ -178,20 +175,21 @@ gre-runtime:
   combat-and-targeting:
     status: works
     notes: >
-      Click creature → click target, with an arrow overlay (ArrowLayer.tsx,
-      no drag); declare attackers/blockers, assign combat damage.
+      Choose an attacker or blocker on the battlefield and tap its destination
+      or drag to it. Combat and targeting use the same arrow geometry.
+      Assign damage with controls for each recipient.
 
   stack-zone:
     status: works
     notes: >
-      StackPanel.tsx renders the literal pile with a "Resolves next" tag
-      and per-item ownership tags (Yours / Opponent's). The action dock flips
-      Pass → Resolve → Respond by context for normal and puzzle matches.
+      The next resolution appears first. Each entry shows its controller
+      and opens the source, effect and confirmed targets for inspection.
+      Player controls include Pass, Pass turn, Resolve and Resolve all.
 
   target-arrows-from-stack:
     status: works
     notes: >
-      Persistent TargetSpec annotations project one dashed blue stack→target
+      Persistent TargetSpec annotations project one stack-to-target
       arrow per affected id. The projection survives a Full frame only while
       its affector remains stack-resident; explicit deletion or stack exit
       removes it. Player targets use player-table identity; absent target DOM
