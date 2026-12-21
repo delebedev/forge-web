@@ -57,6 +57,8 @@ button:focus-visible { outline:3px solid var(--warm); outline-offset:3px }
 button:disabled { opacity:var(--disabled); cursor:default }
 button:active:not([data-id],:disabled) { scale:.97 }
 small { display:block; font:700 10px/1.25 var(--public-body); text-transform:uppercase; letter-spacing:.025em }
+/* Focus announces a new decision. Only actionable controls get a ring. */
+#headline:focus { outline:none }
 h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; font-weight:550 }
 .card-label { position:absolute; width:1px; height:1px; clip-path:inset(50%); white-space:nowrap; overflow:hidden }
 #hand > span, #hand [data-non-hand-action] {display:contents}

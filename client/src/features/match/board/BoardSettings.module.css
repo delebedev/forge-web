@@ -123,3 +123,7 @@
 .menu { width:min(320px,calc(100vw - 32px)); max-width:none; background:var(--public-surface,#262422); padding:12px; box-sizing:border-box; border-radius:6px }
 .group {font:500 13px var(--public-body); letter-spacing:0; color:var(--muted); text-transform:none}
 .choice,.option { min-height:40px; font-size:14px }
+.wideOnly { display:contents }
+@media(max-width:919px),(max-height:589px) {
+  .wideOnly { display:none }
+}
