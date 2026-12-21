@@ -48,7 +48,7 @@ try {
     .locator('[data-zone="hand"][data-owner="self"]')
     .getByRole('button', { name: 'Cast Lightning Bolt' })
     .click()
-  await page.locator('[data-prompt]').getByRole('button', { name: 'Opponent' }).click()
+  await page.getByRole('button', { name: 'Target opponent', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: 'Solved' })).toBeVisible({ timeout: 60_000 })
   await expect(dialog.getByText('Was this challenge fun?')).toHaveCount(0)
