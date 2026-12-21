@@ -134,17 +134,20 @@ export function desktopBrowser(
   if (/Android|iPhone|iPad|iPod/i.test(agent)) {
     return false
   }
-  const touch = (nav.maxTouchPoints ?? 0) > 1
-  return !(touch && (/Macintosh/.test(agent) || coarsePointer()))
+  return !(desktopModeIpad(nav) || ((nav.maxTouchPoints ?? 0) > 1 && coarsePointer()))
+}
+
+/** Whether this is iPadOS asking for desktop sites: a Macintosh user agent with touch points. */
+function desktopModeIpad(nav: DeviceNavigator): boolean {
+  return /Macintosh/.test(nav.userAgent ?? '') && (nav.maxTouchPoints ?? 0) > 1
 }
 
 /**
  * The iOS or iPadOS version whose WebKit fails valid WebAssembly casts, or null. iOS 18.4 and
  * 18.5 (WebKit bug 293113, fixed in 18.6) load the type of a function reference wrongly in their
  * optimizing tier, but only on iPhone and iPad, so the engine traps at its first hot loop. Every
- * browser on iOS runs that WebKit; iPadOS asking for desktop sites names its Safari version in a
- * Macintosh user agent, told apart from a Mac by its touch points. Earlier versions fail the
- * engine probe; a Mac runs the same version correctly.
+ * browser on iOS runs that WebKit; iPadOS asking for desktop sites names only its Safari version.
+ * Earlier versions fail the engine probe; a Mac runs the same version correctly.
  */
 export function faultyWasmCastVersion(
   nav: DeviceNavigator | undefined = globalThis.navigator as DeviceNavigator | undefined,
@@ -152,9 +155,7 @@ export function faultyWasmCastVersion(
   const agent = nav?.userAgent ?? ''
   const version =
     /(?:iPhone|iPad|iPod).* OS (\d+)_(\d+)/.exec(agent) ??
-    (/Macintosh/.test(agent) && (nav?.maxTouchPoints ?? 0) > 1
-      ? /Version\/(\d+)\.(\d+)/.exec(agent)
-      : null)
+    (nav && desktopModeIpad(nav) ? /Version\/(\d+)\.(\d+)/.exec(agent) : null)
   return version?.[1] === '18' && (version[2] === '4' || version[2] === '5')
     ? `18.${version[2]}`
     : null
