@@ -146,7 +146,7 @@ export function project(
     legal,
     targetProgress:
       target?.targetGroups && (target.targetGroups.length > 1 || target.targetGroups[0]!.max > 1)
-        ? [target.abilityText, targetCountText(target.targetGroups) + '.'].filter(Boolean).join(' ')
+        ? [targetCountText(target.targetGroups) + '.', target.abilityText].filter(Boolean).join(' ')
         : undefined,
     targetsNone: !!target && submitsNoTargets(target),
     chosenSelf: target?.candidates.some(

@@ -185,6 +185,8 @@ footer { position:relative; z-index:5; gap:8px; padding-top:10px; grid-area:4 / 
 footer { margin-left:0 }
 
 #hint { font-size:var(--caption-size); line-height:1.25; margin-top:4px; color:var(--secondary); text-wrap:pretty; letter-spacing:-.015em }
+/* The count leads a target hint; the quoted ability gets what room is left. */
+&[data-phase=target] #hint { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
 #confirm,#dismiss {
   border-radius:var(--radius); min-height:var(--action-height); padding:0 14px; gap:10px; letter-spacing:-.025em;
   background:var(--commit); color:var(--mat); font-weight:600; white-space:nowrap; flex:none;
@@ -444,8 +446,9 @@ header,#table { transition:opacity var(--place), filter var(--place) }
   }
   #drop-guide { grid-area:3 / 3 }
   /* A target prompt quotes its ability, so it grows upward from the confirm. */
-  &[data-phase=target] #prompt:not([role=dialog]) #decision {
-    align-self:end; margin-bottom:calc(var(--action-height) + 14px)
+  &[data-phase=target] #prompt:not([role=dialog]) {
+    #decision { align-self:end; margin-bottom:calc(var(--action-height) + 14px) }
+    #hint { display:block }
   }
   &[data-deal=front] #prompt { grid-area:1 / 1 / 4 / 4; --choice-space:min(39dvh,22vw) }
 }

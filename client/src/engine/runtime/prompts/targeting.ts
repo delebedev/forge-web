@@ -173,14 +173,16 @@ function targetingAbilityText(
   return text ? abilityLead(text) : ''
 }
 
-/** "2 of up to 4 targets chosen", per target group, from the counts the request carries. */
-export function targetCountText(groups: NonNullable<TargetPromptView['targetGroups']>): string {
-  return groups
-    .map(({ min, max, selected }) => {
-      const bound = min === max ? max : min === 0 ? 'up to ' + max : min + '–' + max
-      return `${selected} of ${bound} ${max === 1 ? 'target' : 'targets'} chosen`
-    })
-    .join(' · ')
+type TargetGroup = NonNullable<TargetPromptView['targetGroups']>[number]
+
+/** "2 of up to 4 targets chosen", from the counts the request carries. */
+export function targetGroupCountText({ min, max, selected }: TargetGroup): string {
+  const bound = min === max ? max : min === 0 ? 'up to ' + max : min + '–' + max
+  return `${selected} of ${bound} ${max === 1 ? 'target' : 'targets'} chosen`
+}
+
+export function targetCountText(groups: TargetGroup[]): string {
+  return groups.map(targetGroupCountText).join(' · ')
 }
 
 /** Submitting now would choose no target at all, which the request allows. */
