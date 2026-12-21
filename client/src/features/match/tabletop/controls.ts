@@ -138,7 +138,7 @@ export function drawControls(
       const player = self || enemy
       const spell = scene.stack.some((s) => scene.targets.includes(s.id))
       const hint = scene.targetProgress
-        ? scene.targetProgress + ' targets'
+        ? scene.targetProgress
         : player
           ? scene.targets.length
             ? 'Tap a card or a life total.'
@@ -150,7 +150,8 @@ export function drawControls(
         alternative('Cancel')
       }
       if (scene.canSubmit || !scene.canCancel) {
-        display(scene.source || 'Choose target', hint, 'Confirm', 'check', scene.canSubmit)
+        const confirm = scene.targetsNone ? 'Choose none' : 'Confirm'
+        display(scene.source || 'Choose target', hint, confirm, 'check', scene.canSubmit)
       } else {
         display(scene.source || 'Choose target', hint, 'Cancel', 'x', true, true)
       }

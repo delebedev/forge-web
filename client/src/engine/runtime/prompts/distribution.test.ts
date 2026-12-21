@@ -221,3 +221,16 @@ test('explains a fixed distribution without exposing request identities', () => 
   expect(promptInstruction(prompt)).toBe('1 assigned. Assign 3 total, then submit.')
   expect(promptOptionSummaries(prompt)).toEqual([{ iid: 42, name: 'Coral Merfolk', amount: 1 }])
 })
+
+test('a counter or damage prompt names what is divided', () => {
+  for (const [promptId, heading, instruction] of [
+    [4051, 'Distribute counters', '2 counters assigned. Assign 3 counters total, then submit.'],
+    [2234, 'Distribute damage', '2 damage assigned. Assign 3 damage total, then submit.'],
+  ] as const) {
+    const { owner } = harness()
+    owner.applyFamilyRequest({ ...request(), prompt: { promptId } })
+    const prompt = owner.prompt!
+    expect(promptHeading(prompt)).toBe(heading)
+    expect(promptInstruction(prompt)).toBe(instruction)
+  }
+})

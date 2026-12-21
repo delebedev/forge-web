@@ -68,6 +68,8 @@ export type PaymentPromptView = PromptPresentation & {
 export type TargetPromptView = PromptPresentation & {
   kind: 'targets'
   targetingAbilityGrpIds?: number[]
+  /** The rules text of the ability asking for targets, when the card catalog has it. */
+  abilityText?: string
   targetGroups?: Array<{ index: number; min: number; max: number; selected: number }>
   candidates: TargetCandidate[]
   canCancel?: boolean
@@ -140,6 +142,8 @@ export type OrderPromptView = PromptPresentation & {
 
 export type DistributionPromptView = PromptPresentation & {
   kind: 'distribution'
+  /** What is divided, when the request's prompt names it. */
+  unit?: 'counters' | 'damage'
   distributionCandidates: DistributionCandidate[]
   minSelect: number
   maxSelect: number

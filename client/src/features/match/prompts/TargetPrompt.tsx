@@ -1,6 +1,7 @@
 import type { TargetPromptView } from '@engine/state/gre-prompt-types'
 import type { CardView } from '@engine/state/gre-view-types'
 import type { TargetControls } from '@engine/runtime/prompts/family'
+import { targetGroupCountText } from '@engine/runtime/prompts/targeting'
 import { ChoiceLabel, choiceCard, choiceIdentityId, objectIdentityProps } from './ChoiceLabel'
 import { cx } from '@shared/react/cx'
 import styles from './PromptDock.module.css'
@@ -30,8 +31,7 @@ export function TargetPrompt({
             {view.targetGroups.map((group) => (
               <span key={group.index}>
                 {view.targetGroups!.length > 1 ? `Selection ${group.index} · ` : ''}
-                {group.selected} /{' '}
-                {group.min === group.max ? group.max : `${group.min}–${group.max}`} targets
+                {targetGroupCountText(group)}
               </span>
             ))}
           </div>

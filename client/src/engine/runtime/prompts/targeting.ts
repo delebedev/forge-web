@@ -1,5 +1,12 @@
 import type { TargetPromptView } from '@engine/state/gre-prompt-types'
-import { AllowCancel, SelectAction, type GREToClientMessage } from '@engine/generated/gre'
+import {
+  AllowCancel,
+  GameObjectType,
+  SelectAction,
+  type GREToClientMessage,
+} from '@engine/generated/gre'
+import { abilityLead } from '@engine/state/ability-text'
+import { abilityCard } from '@engine/state/gre-view-types'
 import { objectLabel, objectIsPhasedOut } from '@engine/state/gre-tables'
 import { targetCandidateView } from '@engine/state/gre-view'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
@@ -65,6 +72,7 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
     },
     project(context, interactionKey) {
       const offered = candidates(context)
+      const abilityText = targetingAbilityText(context, sourceId, targetingAbilityGrpIds)
 
       const view: TargetPromptView = {
         kind: 'targets',
@@ -76,6 +84,7 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
               ? 'Confirming target…'
               : `Select target (${offered.length})`,
         ...(targetingAbilityGrpIds.length ? { targetingAbilityGrpIds } : {}),
+        ...(abilityText ? { abilityText } : {}),
         candidates: offered.filter(
           (candidate) => !objectIsPhasedOut(candidate.targetInstanceId, context.tables),
         ),
@@ -148,6 +157,42 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
       }
     },
   }
+}
+
+/** The catalog text of the ability the request names, or of the ability object it targets for. */
+function targetingAbilityText(
+  { tables, cardMeta }: PromptContext,
+  sourceId: number,
+  grpIds: number[],
+): string {
+  const source = tables.objects.get(sourceId)
+  const card = source?.parentId ? tables.objects.get(source.parentId) : source
+  const meta = cardMeta.get(card?.grpId ?? 0)
+  const ids = [...grpIds, source?.type === GameObjectType.Ability ? (source.grpId ?? 0) : 0]
+  const text = ids.map((id) => abilityCard(id, meta, cardMeta)?.abilities?.[id]?.text).find(Boolean)
+  return text ? abilityLead(text) : ''
+}
+
+type TargetGroup = NonNullable<TargetPromptView['targetGroups']>[number]
+
+/** "2 of up to 4 targets chosen", from the counts the request carries. */
+export function targetGroupCountText({ min, max, selected }: TargetGroup): string {
+  const bound = min === max ? max : min === 0 ? 'up to ' + max : min + '–' + max
+  return `${selected} of ${bound} ${max === 1 ? 'target' : 'targets'} chosen`
+}
+
+export function targetCountText(groups: TargetGroup[]): string {
+  return groups.map(targetGroupCountText).join(' · ')
+}
+
+/** Submitting now would choose no target at all, which the request allows. */
+export function submitsNoTargets(prompt: TargetPromptView): boolean {
+  const groups = prompt.targetGroups ?? []
+  return (
+    !!prompt.canSubmit &&
+    groups.some((group) => group.max > 0) &&
+    groups.every((group) => group.selected === 0)
+  )
 }
 
 /** Every offered target is a player, so the prompt can ask for a player by name. */

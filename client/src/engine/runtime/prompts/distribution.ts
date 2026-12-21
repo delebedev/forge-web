@@ -8,6 +8,13 @@ import type { DistributionPromptView } from '@engine/state/gre-prompt-types'
 import type { GREToClientMessage } from '@engine/generated/gre'
 import type { PromptContext, PromptFamily } from './family'
 
+// The request's prompt is the only part that says what is divided. Divided
+// prevention reuses the damage prompt; the counter prompt does not name a kind.
+const DISTRIBUTION_UNITS: Record<number, DistributionPromptView['unit']> = {
+  2234: 'damage',
+  4051: 'counters',
+}
+
 export function distributionPrompt(message: GREToClientMessage): PromptFamily | null {
   const req = message.distributionReq
   if (!req) {
@@ -20,6 +27,7 @@ export function distributionPrompt(message: GREToClientMessage): PromptFamily | 
   const minimum = Math.max(0, req.minPerTarget ?? 0)
   const minTotal = Math.max(0, req.minAmount ?? 0)
   const maxTotal = Math.max(minTotal, req.maxAmount ?? 0)
+  const unit = DISTRIBUTION_UNITS[message.prompt?.promptId ?? 0]
   const amounts = new Map(ids.map((id) => [id, minimum]))
   const total = () => Array.from(amounts.values()).reduce((sum, amount) => sum + amount, 0)
   const valid = () =>
@@ -34,7 +42,8 @@ export function distributionPrompt(message: GREToClientMessage): PromptFamily | 
     const view: DistributionPromptView = {
       kind: 'distribution',
       interactionKey,
-      message: 'Distribute the amount',
+      message: unit ? 'Distribute ' + unit : 'Distribute the amount',
+      ...(unit && { unit }),
       distributionCandidates: Array.from(amounts, ([instanceId, amount]) => {
         const grpId = context.tables.objects.get(instanceId)?.grpId ?? 0
         const isPlayer = context.tables.players.has(instanceId)
@@ -111,5 +120,6 @@ export function distributionInstruction(prompt: DistributionPromptView): string 
     return 'Waiting for the game to confirm your distribution.'
   }
   const total = prompt.distributionCandidates.reduce((sum, candidate) => sum + candidate.amount, 0)
-  return `${total} assigned. Assign ${prompt.minSelect === prompt.maxSelect ? prompt.maxSelect : `${prompt.minSelect}–${prompt.maxSelect}`} total, then submit.`
+  const unit = prompt.unit ? ' ' + prompt.unit : ''
+  return `${total}${unit} assigned. Assign ${prompt.minSelect === prompt.maxSelect ? prompt.maxSelect : `${prompt.minSelect}–${prompt.maxSelect}`}${unit} total, then submit.`
 }

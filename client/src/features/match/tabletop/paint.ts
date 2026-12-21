@@ -52,7 +52,31 @@ export function cardStyle(style: CSSStyleDeclaration) {
     rules: read('face-rules'),
   }
 }
-type Mark = 'normal' | 'possible' | 'hover' | 'paired' | 'selected'
+type Mark = 'normal' | 'possible' | 'hover' | 'paired' | 'selected' | 'chosen'
+
+/** A chosen target is 'chosen': a check like a chosen hand card's, not only a lift. */
+export function markOf(
+  el: Pick<HTMLElement, 'classList' | 'dataset'>,
+  kind: string,
+  paying: boolean,
+  dragged: boolean,
+  hovered: boolean,
+): Mark {
+  const has = (name: string) => el.classList.contains(name)
+  return paying
+    ? 'paired'
+    : has('selected') && el.dataset['targetIndex'] != null
+      ? 'chosen'
+      : dragged || has('selected')
+        ? 'selected'
+        : hovered
+          ? 'hover'
+          : has('possible') || (kind === 'support' && has('source'))
+            ? 'possible'
+            : has('paired')
+              ? 'paired'
+              : 'normal'
+}
 
 export function paint(
   card: Card,
@@ -82,6 +106,7 @@ export function paint(
     hover: ivory,
     paired: palette.paired,
     selected: palette.selected,
+    chosen: palette.selected,
   }[mark]
 
   function panel(x: number, y: number, w: number, height: number, radius: number, colour: string) {
@@ -422,9 +447,23 @@ export function paint(
   if (accent) {
     ctx.beginPath()
     ctx.roundRect(1.5, 1.5, 97, h - 3, 5)
-    ctx.lineWidth = mark === 'possible' ? 2.6 : 3
+    ctx.lineWidth = mark === 'possible' ? 2.6 : mark === 'chosen' ? 4 : 3
     ctx.strokeStyle = accent
     ctx.stroke()
+  }
+  if (mark === 'chosen') {
+    ctx.beginPath()
+    ctx.arc(50, h * 0.36, 15, 0, 2 * Math.PI)
+    ctx.fillStyle = palette.selected
+    ctx.fill()
+    ctx.lineWidth = 2.5
+    ctx.strokeStyle = graphite
+    ctx.stroke()
+    ctx.strokeStyle = '#1e1914'
+    ctx.lineWidth = 4
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.stroke(new Path2D(`M42 ${h * 0.36}l5.5 5.5l10.5 -11`))
   }
   return canvas
 }

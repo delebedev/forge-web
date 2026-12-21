@@ -9,7 +9,7 @@ import {
   Shape,
   SRGBColorSpace,
 } from 'three'
-import { paint, type cardStyle } from './paint'
+import { markOf, paint, type cardStyle } from './paint'
 import type { Card } from './cards'
 
 import type { Gesture } from './gestures'
@@ -110,18 +110,7 @@ export function meshes(
     } else if (el.dataset['payCount']) {
       delete el.dataset['payCount']
     }
-    const mark = paying
-      ? 'paired'
-      : drag?.el === el || el.classList.contains('selected')
-        ? 'selected'
-        : drag?.hover === el
-          ? 'hover'
-          : el.classList.contains('possible') ||
-              (kind === 'support' && el.classList.contains('source'))
-            ? 'possible'
-            : el.classList.contains('paired')
-              ? 'paired'
-              : 'normal'
+    const mark = markOf(el, kind, !!paying, drag?.el === el, drag?.hover === el)
     const w = Math.round(base.w * dpr * 1.15),
       h = Math.round(base.h * dpr * 1.15)
     const key = [

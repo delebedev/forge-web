@@ -13,6 +13,7 @@ import {
   type SelectAction,
 } from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
+import { submitsNoTargets, targetCountText } from './targeting'
 
 test('abortable target prompts cancel without a response id and wait for server state', async () => {
   let accepted = true
@@ -268,4 +269,63 @@ test('optional targets wait for explicit submit against the echoed envelope', as
   expect(await decodeGre(sent[1])).toMatchObject({ gameStateId: 59, respId: 41 })
   expect(dispatch.prompt).toMatchObject({ waiting: true, canSubmit: false })
   expect(sent).toHaveLength(2)
+})
+
+test('an any-number target prompt carries its ability text, the count and an empty submit', () => {
+  const text =
+    'At the beginning of each end step, if you gained life this turn, distribute up to that many +1/+1 counters among any number of other target creatures.'
+  const tables: GreTables = {
+    objects: new Map([
+      [100, { instanceId: 100, type: 1, grpId: 42 }],
+      [106, { instanceId: 106, type: 3, grpId: 700, parentId: 100 }],
+      [7, { instanceId: 7, type: 1, grpId: 43 }],
+    ]),
+    zones: new Map(),
+    players: new Map(),
+  }
+  const dispatch = new GreDispatch(
+    dispatchHost({
+      tables: () => tables,
+      cardMeta: () =>
+        new Map([
+          [42, { grpId: 42, name: 'Lathiel, the Bounteous Dawn', abilities: { 700: { text } } }],
+          [43, { grpId: 43, name: 'Grizzly Bears' }],
+        ]),
+    }),
+  )
+  const request = (selectedTargets: number): GREToClientMessage => ({
+    type: 34,
+    msgId: 11 + selectedTargets,
+    gameStateId: 4 + selectedTargets,
+    selectTargetsReq: {
+      sourceId: 106,
+      targets: [
+        {
+          targetIdx: 1,
+          minTargets: 0,
+          maxTargets: 4,
+          selectedTargets,
+          targets: [{ targetInstanceId: 7, legalAction: selectedTargets ? 2 : 1 }],
+        },
+      ],
+    },
+  })
+  dispatch.applyFamilyRequest(request(0))
+  const empty = viewFor(dispatch, 'targets')
+  expect(empty.abilityText).toBe(text)
+  expect(targetCountText(empty.targetGroups!)).toBe('0 of up to 4 targets chosen')
+  expect(submitsNoTargets(empty)).toBe(true)
+  dispatch.applyFamilyRequest(request(1))
+  const one = viewFor(dispatch, 'targets')
+  expect(targetCountText(one.targetGroups!)).toBe('1 of up to 4 targets chosen')
+  expect(submitsNoTargets(one)).toBe(false)
+})
+
+test('target counts name fixed and ranged groups', () => {
+  expect(
+    targetCountText([
+      { index: 1, min: 1, max: 1, selected: 0 },
+      { index: 2, min: 1, max: 3, selected: 2 },
+    ]),
+  ).toBe('0 of 1 target chosen · 2 of 1–3 targets chosen')
 })
