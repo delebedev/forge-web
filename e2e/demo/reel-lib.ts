@@ -20,7 +20,7 @@ export type Profile = {
   name: 'desktop' | 'phone'
   viewport: { width: number; height: number }
   touch: boolean
-  /** Device pixel ratio; video frames are recorded at viewport x this. */
+  /** Device pixel ratio for the page. Playwright records in CSS pixels. */
   scale: number
 }
 
@@ -57,7 +57,7 @@ export function puzzleText(id: string): string {
   throw new Error(`No puzzle named ${id} in ${PUZZLE_DIRS.join(', ')}`)
 }
 
-/** Pointer and tap indicators plus the lower-third caption, drawn above the app in every document. */
+/** Pointer and tap indicators plus a brief caption, drawn above the app in every document. */
 const OVERLAY = `
 (() => {
   const mount = () => {
@@ -81,11 +81,16 @@ const OVERLAY = `
     addEventListener('mousedown', (e) => { cursor.style.transform = 'scale(.7)'; ripple(e.clientX, e.clientY, '#ffd34d') }, true)
     addEventListener('mouseup', () => { cursor.style.transform = '' }, true)
     addEventListener('touchstart', (e) => { const t = e.touches[0]; if (t) ripple(t.clientX, t.clientY, '#4dd2ff') }, true)
+    let fade
     window.__reelCaption = (text) => {
+      clearTimeout(fade)
       const el = root.querySelector('#reel-caption')
       if (!text) { el.style.opacity = '0'; return }
       el.textContent = text
       el.style.opacity = '1'
+      // Keep the decision and hand clear during a phone demonstration.
+      if (window.__reelTouch) Object.assign(el.style, { top: '0', bottom: 'auto', fontSize: '16px', borderRadius: '0 0 10px 0' })
+      if (!text.startsWith('Blocked:')) fade = setTimeout(() => { el.style.opacity = '0' }, 1800)
     }
     if (window.__reelTouch) cursor.style.display = 'none'
   }
@@ -121,10 +126,7 @@ export async function openScene(
     colorScheme: 'dark',
     recordVideo: {
       dir: videoDir,
-      size: {
-        width: profile.viewport.width * profile.scale,
-        height: profile.viewport.height * profile.scale,
-      },
+      size: profile.viewport,
     },
   })
   await context.addInitScript(

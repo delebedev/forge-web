@@ -38,7 +38,7 @@
  * unlocked. The run holds /tmp/forge-web-proof.lock and waits for it to clear.
  *
  * Output (test-results/demo-reel/<label>/): desktop.mp4, phone.mp4 (H.264, 30 fps, scenes in
- * order, a lower-third caption burned into each), scenes/<viewport>/NN-id.mp4 per scene, and
+ * order, short captions burned into each), scenes/<viewport>/NN-id.mp4 per scene, and
  * manifest.json with durations, scene status and the failure text of a scene that stopped.
  * Captions are drawn into the page by the reel (ffmpeg here has no drawtext); the pointer
  * (desktop) and tap ripple (phone) are drawn the same way, so the clip shows what the viewer
