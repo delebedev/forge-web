@@ -587,12 +587,15 @@ test('specializes Ambergris and completes its immediate combat trigger', async (
 
   const optional = page.locator('[data-prompt="optionalAction"]')
   await expect(optional).toBeVisible({ timeout: 20_000 })
-  await expect(optional.getByRole('button', { name: 'Accept', exact: true })).toBeVisible()
+  // The trigger's question is a cost, so its choices name it.
+  const discardHand = optional.getByRole('button', { name: 'Discard hand', exact: true })
+  await expect(discardHand).toBeVisible()
+  await expect(optional.getByRole('button', { name: 'Keep hand', exact: true })).toBeVisible()
   await page.screenshot({
     path: testInfo.outputPath('specialize-trigger-phone.png'),
     fullPage: true,
   })
-  await optional.getByRole('button', { name: 'Accept', exact: true }).click()
+  await discardHand.click()
   await page
     .locator('[data-prompt="targets"]')
     .locator('[data-card="Grizzly Bears"][aria-pressed]')
