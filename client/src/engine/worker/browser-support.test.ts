@@ -13,6 +13,7 @@ const capable: BrowserCapabilities = {
   worker: true,
   wasm: true,
   wasmEngine: true,
+  faultyWasmCasts: null,
   subtleCrypto: true,
 }
 
@@ -59,6 +60,13 @@ it('tells a browser without WasmGC and exception handling to update', () => {
     capability: 'wasm',
     message: UPDATE_BROWSER,
   })
+})
+
+it('tells iOS 18.4 and 18.5 to update iOS rather than the browser', () => {
+  const failure = browserPreflight({ ...capable, faultyWasmCasts: '18.5' })
+  expect(failure).toMatchObject({ reason: 'missing-engine-apis', capability: 'wasm-cast' })
+  expect(failure?.message).toContain('iOS 18.5')
+  expect(failure?.message).toContain('Software Update')
 })
 
 it('reports an unsupported browser once per page, and never an insecure context', () => {

@@ -12,6 +12,7 @@ import {
 import {
   desktopBrowser,
   ENGINE_RUNTIME,
+  faultyWasmCastVersion,
   selectEngineRuntime,
   startStage,
   wasmEngineSupported,
@@ -119,6 +120,36 @@ describe('engine runtime selection', () => {
       }),
     ).toBe(false)
     expect(wasmEngineSupported({} as Pick<typeof WebAssembly, 'validate'>)).toBe(false)
+  })
+
+  it('names iOS 18.4 and 18.5, whose WebKit fails the engine casts, on every iOS browser', () => {
+    const safari = (device: string, os: string) =>
+      `Mozilla/5.0 (${device}; CPU ${device === 'iPhone' ? 'iPhone ' : ''}OS ${os} like Mac OS X) ` +
+      'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
+    expect(faultyWasmCastVersion({ userAgent: safari('iPhone', '18_5') })).toBe('18.5')
+    expect(faultyWasmCastVersion({ userAgent: safari('iPad', '18_4_1') })).toBe('18.4')
+    // An in-app browser carries no Safari version, only the OS one.
+    const inApp =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 ' +
+      '(KHTML, like Gecko) Mobile/15E148 Instagram 380.0.0'
+    expect(faultyWasmCastVersion({ userAgent: inApp })).toBe('18.5')
+    for (const os of ['18_6', '18_3', '17_5', '26_0', '18_51']) {
+      expect(faultyWasmCastVersion({ userAgent: safari('iPhone', os) })).toBeNull()
+    }
+    // iPadOS asking for desktop sites: a Macintosh user agent with touch points. A Mac on the
+    // same Safari version runs the engine correctly.
+    const desktop =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ' +
+      'Version/18.5 Safari/605.1.15'
+    expect(faultyWasmCastVersion({ userAgent: desktop, maxTouchPoints: 5 })).toBe('18.5')
+    expect(faultyWasmCastVersion({ userAgent: desktop, maxTouchPoints: 0 })).toBeNull()
+    expect(
+      faultyWasmCastVersion({
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36',
+        maxTouchPoints: 10,
+      }),
+    ).toBeNull()
+    expect(faultyWasmCastVersion(undefined)).toBeNull()
   })
 })
 
