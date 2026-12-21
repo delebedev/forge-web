@@ -122,3 +122,33 @@ test('counter sources mark a token copy beside its same-named original', () => {
   expect(describedMarkers(second!)).toEqual(['Token copy', 'Token copy'])
   expect(describedMarkers(first!)).toEqual([])
 })
+
+test('an optional payment offers to pay its cost or decline', () => {
+  const calls: string[] = []
+  const element = (
+    <PaymentPrompt
+      view={{
+        interactionKey: 17,
+        kind: 'payCosts',
+        message: 'Pay {4} for Kappa Cannoneer?',
+        canSubmit: true,
+        payCostCandidates: [],
+        optional: { cost: '{4}', declineLabel: 'Don’t pay' },
+      }}
+      controls={
+        {
+          finish: () => (calls.push('finish'), Promise.resolve(true)),
+          decline: () => (calls.push('decline'), Promise.resolve(true)),
+        } as never
+      }
+    />
+  )
+  const html = renderToStaticMarkup(element)
+  expect(html).toContain('data-optional-response="yes"')
+  expect(html).toContain('data-optional-response="no"')
+  expect(html).not.toContain('Done paying')
+  const rendered = buttons(PaymentPrompt(element.props))
+  rendered.find((button) => button.props.children === 'Pay {4}')!.props.onClick()
+  rendered.find((button) => button.props.children === 'Don’t pay')!.props.onClick()
+  expect(calls).toEqual(['finish', 'decline'])
+})

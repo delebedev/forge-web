@@ -4,7 +4,6 @@ import {
   AllowCancel,
   EffectCostType,
   GameObjectType,
-  ParameterType,
   ZoneType,
   type Action,
   type GREToClientMessage,
@@ -29,7 +28,7 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
   const actions = payment?.actions ?? []
   // A payment that prevents an effect ("unless pays", ward): declining it lets the resolution go on.
   const optional = !gather && message.allowCancel === AllowCancel.Continue
-  const cost = manaRequirementsText(req.manaCost) || costParameterText(message)
+  const cost = manaRequirementsText(req.manaCost)
   const sourceId = req.manaCost?.find((entry) => (entry.objectId ?? 0) > 0)?.objectId ?? 0
   const sources = (gather?.sources ?? []).flatMap((source) => {
     const id = source.sourceId ?? 0
@@ -80,7 +79,9 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
         kind: 'payCosts',
         interactionKey,
         message: waitingFor
-          ? 'Confirming payment…'
+          ? optional && waitingFor === 'cancellation'
+            ? 'Declining payment…'
+            : 'Confirming payment…'
           : optional
             ? `Pay ${cost || 'this cost'}${sourceName ? ` for ${sourceName}` : ''}?`
             : 'Pay costs',
@@ -195,18 +196,6 @@ export function paymentPrompt(message: GREToClientMessage): PromptFamily | null 
       }
     },
   }
-}
-
-/** The `Cost` parameter's mana symbols, `o2oR` as `{2}{R}`. */
-function costParameterText(message: GREToClientMessage): string {
-  const value = message.prompt?.parameters?.find(
-    (entry) => entry.parameterName === 'Cost' && entry.type === ParameterType.NonLocalizedString,
-  )?.stringValue
-  return (value ?? '')
-    .split('o')
-    .filter(Boolean)
-    .map((symbol) => `{${symbol}}`)
-    .join('')
 }
 
 /**

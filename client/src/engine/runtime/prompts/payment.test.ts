@@ -336,12 +336,14 @@ test('gather instruction retains the selected total in shared prompt chrome', ()
   ).toContain('1 of 2 counters selected')
 })
 
-function optionalPaymentDispatch(allowCancel: AllowCancel) {
+function optionalPaymentDispatch(allowCancel: AllowCancel, abilityOnStack = true) {
   const sent: { type: string; payload: ClientToGREMessage }[] = []
   const tables: GreTables = {
     objects: new Map([
       [50, { instanceId: 50, grpId: 500, type: 1, zoneId: 28 }],
-      [60, { instanceId: 60, grpId: 900, type: 3, zoneId: 27, parentId: 50 }],
+      ...(abilityOnStack
+        ? [[60, { instanceId: 60, grpId: 900, type: 3, zoneId: 27, parentId: 50 }] as const]
+        : []),
     ]),
     zones: new Map([
       [27, { zoneId: 27, type: 4, ownerSeatId: 0, objectInstanceIds: [60] }],
@@ -425,4 +427,18 @@ test('a payment that abandons the spell on cancel is not optional and cannot be 
   expect(view.message).toBe('Pay costs')
   expect(await bindingFor(dispatch, 'payCosts').controls.decline()).toBe(false)
   expect(sent).toEqual([])
+})
+
+test('an optional payment without its ability on the stack falls back to a generic explanation', () => {
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue, false)
+  expect(viewFor(dispatch, 'payCosts')).toMatchObject({
+    message: 'Pay {2} for Smothering Tithe?',
+    instruction: 'Pay to stop the effect, or decline and let it happen.',
+  })
+})
+
+test('a declined optional payment says it is declining while the game confirms', async () => {
+  const { dispatch } = optionalPaymentDispatch(AllowCancel.Continue)
+  await bindingFor(dispatch, 'payCosts').controls.decline()
+  expect(viewFor(dispatch, 'payCosts').message).toBe('Declining payment…')
 })
