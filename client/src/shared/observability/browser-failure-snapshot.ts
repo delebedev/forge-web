@@ -229,6 +229,7 @@ export function sanitizeBrowserFailureSnapshot(value: unknown): BrowserFailureSn
       'unexpected',
       'replay-error',
       'compile-timeout',
+      'stale-page',
     ])
   }
   const output = value['lastOutput']

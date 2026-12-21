@@ -59,6 +59,7 @@ export function MatchRoute() {
         onRecoverBrowser={
           session.browserRecoveryAvailable ? () => greSession.recoverBrowser() : undefined
         }
+        onReloadPage={() => greSession.reloadOutdatedPage()}
         onMatchStarted={(id) => greSession.recordMatchId(id)}
         onBackToPlay={() => greSession.leave()}
         onPlayAgain={() => greSession.playAgain()}

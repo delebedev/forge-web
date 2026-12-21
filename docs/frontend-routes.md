@@ -191,11 +191,11 @@ blocks storage, or a full store, keeps the value for the page instead of throwin
 
 ### sessionStorage
 
-| Key                             | Purpose                                                                                                                                                             |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `forge:gre:lastMatchConfig`     | Current tab's local launch config; refresh ends the game and offers restart; cleared on retirement                                                                  |
-| `forge:gre:resumeAfterReload`   | Attempt id of a start that reloaded the tab onto the live release; the reloaded page reads and removes it, and starts the saved config as a new attempt             |
-| `forge:release:startReloadFrom` | Revision the tab last reloaded from for a game start; a page still on that revision starts in place, so a disagreeing `/version.json` costs one reload per revision |
+| Key                             | Purpose                                                                                                                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `forge:gre:lastMatchConfig`     | Current tab's local launch config; refresh ends the game and offers restart; cleared on retirement                                                                                                                        |
+| `forge:gre:resumeAfterReload`   | Attempt id of a start that reloaded the tab onto the live release; the reloaded page reads and removes it, and starts the saved config as a new attempt                                                                   |
+| `forge:release:startReloadFrom` | Revision the tab last reloaded from for a game start; a page still on that revision does not reload again, so a disagreeing `/version.json` or engine costs one reload per revision. A page on another revision clears it |
 
 Draft/sealed refresh-resume reads course state from
 `GET /api/course-records` instead of a stored session ID.

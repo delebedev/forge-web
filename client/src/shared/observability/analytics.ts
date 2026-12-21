@@ -120,6 +120,8 @@ export type BrowserFailureKind =
   | 'replay-error'
   /** The browser did not compile and instantiate the verified engine module in time. */
   | 'compile-timeout'
+  /** The release's worker refused this page as older than its protocol. */
+  | 'stale-page'
   | 'unexpected'
 
 export type BrowserFailureStage =

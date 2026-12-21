@@ -195,6 +195,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         onRecoverBrowser={
           session.browserRecoveryAvailable ? () => greSession.recoverBrowser() : undefined
         }
+        onReloadPage={() => greSession.reloadOutdatedPage()}
         onMatchStarted={(id) => greSession.recordMatchId(id)}
         onBackToPlay={() => navigate(HOME)}
         backLabel="Home"

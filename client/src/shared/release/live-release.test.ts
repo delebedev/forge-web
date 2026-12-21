@@ -119,6 +119,29 @@ describe('LiveRelease', () => {
     expect(reloads).toBe(2)
   })
 
+  test('a start the engine refuses reloads once from a revision; a reload the player asks for always does', () => {
+    const storage = tab()
+    const page = release(() => null, 'aaaaaaa', storage)
+    expect(page.subject.reload()).toBe(true)
+    // The reload brought aaaaaaa back: no second automatic reload, but the player may reload.
+    const again = release(() => null, 'aaaaaaa', storage)
+    expect(again.subject.reload()).toBe(false)
+    expect(again.subject.reload(true)).toBe(true)
+    expect(page.reloads() + again.reloads()).toBe(2)
+  })
+
+  test('an old page the tab brings back after it moved on reloads once again', async () => {
+    const storage = tab()
+    const old = release(() => ({ revision: 'bbbbbbb' }), 'aaaaaaa', storage)
+    expect(await old.subject.reloadBeforeStart()).toBe(true)
+    old.subject.reload()
+    // The reload reached bbbbbbb. Later back/forward or a restored tab shows aaaaaaa from cache.
+    release(() => ({ revision: 'bbbbbbb' }), 'bbbbbbb', storage)
+    const restored = release(() => ({ revision: 'bbbbbbb' }), 'aaaaaaa', storage)
+    expect(await restored.subject.reloadBeforeStart()).toBe(true)
+    expect(restored.subject.reload()).toBe(true)
+  })
+
   test('a reload that cannot record its guard does not happen', async () => {
     let reloads = 0
     const make = (storage: () => Pick<Storage, 'getItem' | 'setItem'> | null) =>

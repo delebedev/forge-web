@@ -45,6 +45,17 @@ export class LiveRelease {
 
   constructor(deps: LiveReleaseDeps) {
     this.deps = deps
+    // A page that did move off the revision it reloaded from forgets it: should the tab later bring
+    // that old page back (back/forward, a restored tab), its start reloads once again.
+    try {
+      const storage = deps.storage()
+      const from = storage?.getItem(START_RELOAD_KEY)
+      if (from && from !== deps.revision) {
+        storage!.setItem(START_RELOAD_KEY, '')
+      }
+    } catch {
+      // No storage: this tab never reloads for a start.
+    }
   }
 
   snapshot(): boolean {
@@ -95,30 +106,35 @@ export class LiveRelease {
    * it is, so a live revision that keeps disagreeing costs one reload, never a loop.
    */
   async reloadBeforeStart(): Promise<boolean> {
-    if (!(await this.check(true))) {
-      return false
-    }
+    return (await this.check(true)) && this.reloadedFrom() === false
+  }
+
+  /** Whether this tab already reloaded from this revision; null when it cannot remember. */
+  private reloadedFrom(): boolean | null {
     try {
       const storage = this.deps.storage()
-      return storage != null && storage.getItem(START_RELOAD_KEY) !== this.deps.revision
+      return storage == null ? null : storage.getItem(START_RELOAD_KEY) === this.deps.revision
     } catch {
-      return false
+      return null
     }
   }
 
   /**
    * Reloads the tab for a game start, remembering the revision it leaves; false, without
-   * reloading, when it cannot remember it (a reload without the guard could loop).
+   * reloading, when it cannot remember it or already reloaded from this revision (a reload without
+   * the guard could loop). A reload the player asked for (`asked`) needs no guard.
    */
-  reload(): boolean {
+  reload(asked = false): boolean {
+    if (!asked && this.reloadedFrom() !== false) {
+      return false
+    }
     try {
-      const storage = this.deps.storage()
-      if (!storage) {
+      this.deps.storage()?.setItem(START_RELOAD_KEY, this.deps.revision)
+    } catch {
+      // A reload the player asked for goes ahead unguarded.
+      if (!asked) {
         return false
       }
-      storage.setItem(START_RELOAD_KEY, this.deps.revision)
-    } catch {
-      return false
     }
     this.deps.reload()
     return true

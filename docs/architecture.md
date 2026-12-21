@@ -65,8 +65,12 @@ graph TB
   with its revision (`client/src/shared/release/live-release.ts`): it shows a reload notice outside a
   running game, and a game start in that tab reloads it onto the live release before asking
   for engine files the site may no longer serve; the reloaded page starts the saved setup.
-  A tab reloads for a start at most once per revision it was on, so a `/version.json` that
-  keeps disagreeing never loops.
+  When that check misses (it failed, timed out or the page is a cached copy), the live engine
+  worker refuses a page of an older protocol with a `stalePage` reply, and the start reloads the
+  same way. A tab reloads for a start at most once per revision it was on, so a `/version.json`
+  that keeps disagreeing never loops; a page still refused after it offers a Reload page button.
+  A browser reuses a `no-cache` page without asking the server when the player goes back to it
+  or a phone restores the tab, so such a tab can bring back an old release at any time.
   - `platform/`: configuration, the product database and [schema migrations](database-migrations.md),
     HTTP routing and errors, logging, error reporting, rate limits and embedded resources.
   - `contract/`: [the HTTP contract](http-contract.md), shared with the frontend.

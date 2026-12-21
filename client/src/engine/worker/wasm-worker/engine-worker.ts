@@ -12,6 +12,7 @@
 import type { BrowserRelease } from '../browser-release'
 import {
   ENGINE_COMMANDS,
+  STALE_PAGE_REFUSAL,
   WORKER_PROTOCOL,
   type EngineCommand,
   type EngineCommandMessages,
@@ -96,6 +97,9 @@ class DownloadStall extends Error {}
 
 /** The browser did not compile and instantiate the module in time; its reply says `compileTimedOut`. */
 class ModuleCompileTimeout extends Error {}
+
+/** The page speaks another protocol: a page from an older release. Its reply says `stalePage`. */
+class StalePage extends Error {}
 
 /** Failure text whose first line names the error class, also where stacks hold only frames. */
 function errorText(error: unknown): string {
@@ -535,7 +539,7 @@ async function execute(data: CommandMessage): Promise<unknown> {
   switch (data.type) {
     case 'initialize': {
       if (data['protocol'] !== WORKER_PROTOCOL) {
-        throw new Error('This page is older than the game engine. Refresh and retry.')
+        throw new StalePage(STALE_PAGE_REFUSAL)
       }
       initializationObservation = {
         commandId: data.id,
@@ -647,6 +651,7 @@ async function dispatch(data: CommandMessage, enqueuedAt: number) {
         error: message,
         ...(error instanceof DownloadStall ? { stalled: true } : {}),
         ...(error instanceof ModuleCompileTimeout ? { compileTimedOut: true } : {}),
+        ...(error instanceof StalePage ? { stalePage: true } : {}),
       })
     } else if (activeMatchId) {
       report('match-error', JSON.stringify([activeMatchId, message]))
