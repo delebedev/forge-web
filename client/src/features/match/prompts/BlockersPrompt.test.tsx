@@ -110,3 +110,34 @@ test('blocker groups and attacker rows mark token copies and unlabelled tokens',
   expect(describedMarkers(row(original.instanceId))).toEqual([])
   expect(row(spirit.instanceId)).not.toContain('>Token<')
 })
+
+test('unpressing one of a blocker’s blocks sends the attackers it still blocks', async () => {
+  const h = promptHarness()
+  h.owner.applyFamilyRequest({
+    type: 28,
+    msgId: 9,
+    gameStateId: 10,
+    declareBlockersReq: {
+      blockers: [
+        {
+          blockerInstanceId: 101,
+          maxAttackers: 2,
+          attackerInstanceIds: [],
+          selectedAttackerInstanceIds: [102, 103],
+        },
+      ],
+    },
+  })
+  const bound = bindingFor(h.owner, 'blockers')
+  const choices = buttons(BlockersPrompt({ view: bound.view, controls: bound.controls, cards: [] }))
+  expect(choices).toHaveLength(3)
+  choices[1]!.props.onClick()
+  await Bun.sleep(0)
+  expect(h.sent[0]).toMatchObject({
+    payload: {
+      declareBlockersResp: {
+        selectedBlockers: [{ blockerInstanceId: 101, selectedAttackerInstanceIds: [102] }],
+      },
+    },
+  })
+})

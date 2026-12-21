@@ -259,7 +259,7 @@ export function drawControls(
     }
   }
 
-  const n = scene.pairs.length
+  const n = new Set(scene.pairs.map(([from]) => from)).size
   const reach = layout === 'reach'
   if (scene.passing && (scene.phase === 'watch' || scene.phase === 'priority')) {
     alternative('Stop passing', true)

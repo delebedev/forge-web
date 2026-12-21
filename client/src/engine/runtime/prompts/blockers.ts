@@ -108,7 +108,16 @@ export function blockersPrompt(message: GREToClientMessage): PromptFamily | null
                       {
                         ...row,
                         attackerInstanceIds: [],
-                        selectedAttackerInstanceIds: attacker.selected ? [] : [attackerInstanceId],
+                        // A row names the blocker's whole selection, except that one
+                        // attacker it does not block yet is added while it has room.
+                        selectedAttackerInstanceIds: attacker.selected
+                          ? offered.attackers
+                              .filter(
+                                (other) =>
+                                  other.selected && other.attackerInstanceId !== attackerInstanceId,
+                              )
+                              .map((other) => other.attackerInstanceId)
+                          : [attackerInstanceId],
                       },
                     ],
                   },
@@ -123,8 +132,8 @@ export function blockersPrompt(message: GREToClientMessage): PromptFamily | null
 }
 
 export function blockersInstruction(prompt: BlockersPromptView): string {
-  const selected = (prompt.blockers ?? [])
-    .flatMap((blocker) => blocker.attackers)
-    .filter((attacker) => attacker.selected).length
+  const selected = (prompt.blockers ?? []).filter((blocker) =>
+    blocker.attackers.some((attacker) => attacker.selected),
+  ).length
   return `${selected} ${selected === 1 ? 'blocker' : 'blockers'} assigned. Choose what each creature blocks, then submit.`
 }

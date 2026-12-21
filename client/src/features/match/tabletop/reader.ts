@@ -67,7 +67,9 @@ export function createReader(
   }
   function showCard(card: Card, context?: string) {
     const scene = current()
-    const pair = scene.pairs.find(([from]) => from === card.id)
+    const blocking = scene.pairs
+      .filter(([from]) => from === card.id)
+      .map(([, id]) => lookup(id)?.name ?? 'an attacker')
     const defenders = scene.pairs
       .filter(([, id]) => id === card.id)
       .map(([id]) => lookup(id)?.name)
@@ -100,7 +102,7 @@ export function createReader(
       card.attachedTo && !lookup(card.attachedTo) ? 'Attached to a player' : '',
       card.damage ? stats(card) + ' · ' + card.damage + ' damage marked' : '',
       defenders.length ? 'Blocked by ' + defenders.join(', ') : '',
-      pair ? 'Blocking ' + (lookup(pair[1])?.name ?? 'an attacker') : '',
+      blocking.length ? 'Blocking ' + blocking.join(', ') : '',
     ].filter(Boolean)
     clearInspection?.()
     byId('detail').innerHTML =
