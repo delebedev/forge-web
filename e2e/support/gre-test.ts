@@ -300,24 +300,32 @@ export async function refreshAppState(page: Page): Promise<void> {
 export async function startPuzzleGame(page: Page, puzzle: string): Promise<void> {
   if (await appLoaded(page)) {
     await enterWarmApp(page)
-    await page.evaluate(async (puzzleId) => {
-      const challengePath = '/src/features/challenges/model/challenge.ts'
-      const launchPath = '/src/engine/runtime/gre-launch.ts'
-      const sessionPath = '/src/engine/runtime/gre-session.ts'
-      const [{ fetchDevPuzzle }, { puzzleToGreStartConfig }, { greSession }] = await Promise.all([
-        import(challengePath),
-        import(launchPath),
-        import(sessionPath),
-      ])
-      const content = await fetchDevPuzzle(puzzleId)
-      if (!content) {
-        throw new Error(`Puzzle content is unavailable: ${puzzleId}`)
-      }
-      greSession.startBrowser({
-        ...puzzleToGreStartConfig(puzzleId, content.challenge),
-        puzzleText: content.text,
+    await page
+      .evaluate(async (puzzleId) => {
+        const challengePath = '/src/features/challenges/model/challenge.ts'
+        const launchPath = '/src/engine/runtime/gre-launch.ts'
+        const sessionPath = '/src/engine/runtime/gre-session.ts'
+        const [{ fetchDevPuzzle }, { puzzleToGreStartConfig }, { greSession }] = await Promise.all([
+          import(challengePath),
+          import(launchPath),
+          import(sessionPath),
+        ])
+        const content = await fetchDevPuzzle(puzzleId)
+        if (!content) {
+          throw new Error(`Puzzle content is unavailable: ${puzzleId}`)
+        }
+        greSession.startBrowser({
+          ...puzzleToGreStartConfig(puzzleId, content.challenge),
+          puzzleText: content.text,
+        })
+      }, puzzle)
+      .catch((error: unknown) => {
+        // Navigation can replace the warm page before evaluate returns.
+        // Do not launch twice. The route and connected decision below still have to arrive.
+        if (!isNavigationError(error)) {
+          throw error
+        }
       })
-    }, puzzle)
   } else {
     await page.goto(`/dev/puzzle/${encodeURIComponent(puzzle)}`)
   }
