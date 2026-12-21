@@ -265,6 +265,37 @@ void test('a hidden exact action fails without clicking a visible alternative co
   await page.close()
 })
 
+void test('automatic trigger ordering is one action, without a second submission', async () => {
+  const horizon: DecisionHorizon = {
+    kind: 'selectN',
+    promptKey: '9:12',
+    gameStateId: 9,
+    respId: 12,
+  }
+  const page = await fixture(
+    '<section data-prompt="selectN"><button>Let the game order them</button><button disabled>Done</button></section>',
+    horizon,
+  )
+  const result = await executeProposal(
+    page,
+    proposal({
+      intent: 'select_n',
+      promptType: 'SelectNreq',
+      promptKey: '9:12',
+      gameStateId: 9,
+      respId: 12,
+      targets: [],
+      responseIds: [0],
+    }),
+    { matchId: 'match-1', horizon },
+  )
+  assert.deepEqual(
+    result.actions.map((action) => action.observed),
+    ['Let the game order them'],
+  )
+  await page.close()
+})
+
 void test('completes a local multi-selection before submitting the prompt', async () => {
   const promptHorizon: DecisionHorizon = {
     kind: 'selectN',

@@ -406,7 +406,20 @@ async function executePrompt(
     }
     case 'submit_targets':
       return promptButton(page, proposal, expected, /^Confirm(?: \(\d+\))?$/, actions)
-    case 'select_n':
+    case 'select_n': {
+      // Trigger ordering has an explicit automatic response. Zero also
+      // occurs in ordinary choice lists, where it must stay a real choice.
+      const automatic = 'Let the game order them'
+      if (
+        ids.length === 1 &&
+        ids[0] === 0 &&
+        (await page
+          .locator('[data-prompt="selectN"]')
+          .getByRole('button', { name: automatic, exact: true })
+          .isVisible())
+      ) {
+        return promptButton(page, proposal, expected, automatic, actions)
+      }
       await choicesById(page, proposal, expected, ids, (id) => `[data-choice-id="${id}"]`, actions)
       return promptButton(
         page,
@@ -415,6 +428,7 @@ async function executePrompt(
         /^(?:Confirm(?: \(\d+\))?|Choose none|Done)$/,
         actions,
       )
+    }
     case 'pay_cost':
       await choicesById(
         page,
