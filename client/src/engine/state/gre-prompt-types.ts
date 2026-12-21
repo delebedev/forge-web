@@ -76,6 +76,7 @@ export type TargetPromptView = PromptPresentation & {
 export type SelectionPromptView = PromptPresentation & {
   kind: 'selectN'
   selectNCandidates: SelectNCandidate[]
+  payingCost?: boolean
   minSelect?: number
   /** The submit label when an allowed empty answer declines, for example skipping an optional search. */
   declineLabel?: string

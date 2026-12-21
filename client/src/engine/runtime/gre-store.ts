@@ -553,7 +553,7 @@ export class GreStore {
     }
     return {
       seq: step.seq,
-      lagging: step.seq !== this.steps.live?.seq,
+      lagging: step.seq !== this.steps.live?.seq || this.presentingStackAbility(),
       newStackAbility: hasNewStackAbility(step),
       hints: presentationHints(step),
       openingBatch: this.openingBatch,

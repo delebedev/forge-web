@@ -396,6 +396,7 @@ test('weighted cost selection validates the aligned candidate total', async () =
   })
 
   expect(dispatch.prompt).toMatchObject({
+    payingCost: true,
     canSubmit: false,
     selectNCandidates: [
       { instanceId: 101, weight: 2 },
