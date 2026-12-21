@@ -1,6 +1,7 @@
 import { bindCommands } from './commands'
 import { BOARD_VIEW_DEFAULTS } from '@features/match/board/board-view'
 import { unofferedTargetNotice } from './target-notice'
+import { blockTap, blockerFull, dragTargets } from './block-tap'
 import type { OfferMenu } from './casting'
 import { desktop } from './desktop'
 import { surfaceElements } from './dom'
@@ -94,7 +95,6 @@ export function mountSurface(
   }
 
   const optionsFor = (id: number) => legalTargets(scene, id)
-  const assigned = (id: number) => scene.pairs.find(([from]) => from === id)
 
   for (const seat of ['own', 'enemy'] as const) {
     byId(seat + '-zones').onclick = () => showZones(seat)
@@ -290,15 +290,12 @@ export function mountSurface(
       return showCard(card)
     }
     if (scene.phase === 'block') {
-      if (selected != null && optionsFor(selected).includes(id)) {
-        return table.choose(selected, id)
-      }
-      const pair = assigned(id)
-      if (pair) {
-        return table.choose(...pair)
-      }
-      if (optionsFor(id).length) {
+      const tap = blockTap(scene, selected, id)
+      if (tap === 'select') {
         return select(id)
+      }
+      if (tap) {
+        return table.choose(...tap)
       }
     }
     if (scene.phase === 'attack') {
@@ -411,8 +408,8 @@ export function mountSurface(
           showCard(entry.source, entry.context)
         }
       },
-      optionsFor,
-      assigned: (id) => !!assigned(id),
+      optionsFor: (id) => dragTargets(scene, id),
+      assigned: (id) => blockerFull(scene, id),
       inspect: (id) => showCard(find(id)),
       name: (id) => find(id).name,
       choose: (from, to) => {

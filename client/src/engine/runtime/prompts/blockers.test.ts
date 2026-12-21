@@ -123,3 +123,25 @@ test('insufficient-blockers warnings explain the attacker and block only invalid
   expect(viewFor(h.owner, 'blockers').instruction).not.toContain('needs more blockers')
   expect(viewFor(h.owner, 'blockers').canSubmit).toBe(true)
 })
+
+test('unpressing one of several blocks keeps the others and counts blockers', async () => {
+  const h = encodedPromptHarness()
+  const request = blockerRequest(90, 91)
+  request.declareBlockersReq!.blockers = [
+    {
+      blockerInstanceId: 101,
+      maxAttackers: 3,
+      attackerInstanceIds: [104],
+      selectedAttackerInstanceIds: [100, 102],
+    },
+  ]
+  h.owner.applyFamilyRequest(request)
+  const bound = bindingFor(h.owner, 'blockers')
+  expect(bound.view.instruction).toStartWith('1 blocker assigned.')
+  expect(await bound.controls.choose(bound.view.blockers[0]!, 100)).toBe(true)
+  expect(await decodeGre(h.sent[0])).toMatchObject({
+    declareBlockersResp: {
+      selectedBlockers: [{ blockerInstanceId: 101, selectedAttackerInstanceIds: [102] }],
+    },
+  })
+})

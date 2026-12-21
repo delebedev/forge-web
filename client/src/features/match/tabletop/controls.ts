@@ -1,4 +1,5 @@
 import { markTarget } from './pieces'
+import { blockHint } from './block-tap'
 import { type ById, escape, icon } from './dom'
 import type { Scene } from './projection'
 import type { Card } from './cards'
@@ -259,7 +260,7 @@ export function drawControls(
     }
   }
 
-  const n = scene.pairs.length
+  const n = new Set(scene.pairs.map(([from]) => from)).size
   const reach = layout === 'reach'
   if (scene.passing && (scene.phase === 'watch' || scene.phase === 'priority')) {
     alternative('Stop passing', true)
@@ -281,18 +282,11 @@ export function drawControls(
   } else if (scene.phase !== 'block') {
     turnControls()
   } else if (selected != null) {
-    display(
-      find(selected!).name,
-      reach ? 'Pick from the row below.' : 'Tap an attacker to block it.',
-      'Cancel',
-      'x',
-      true,
-      true,
-    )
+    display(find(selected!).name, blockHint(scene, selected, reach), 'Cancel', 'x', true, true)
   } else if (n) {
     display(
       n + (n === 1 ? ' blocker' : ' blockers'),
-      'Tap a blocker again to free it.',
+      blockHint(scene, null, reach),
       'Confirm',
       'block',
       scene.canSubmit,
