@@ -203,13 +203,17 @@ for (const viewport of viewports) {
         const board = page.locator('canvas#board')
         await board.evaluate(
           (canvas: HTMLCanvasElement) =>
-            new Promise<void>((resolve) => {
+            new Promise<void>((resolve, reject) => {
               canvas.dataset['kept'] = 'yes'
               const context = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
               canvas.addEventListener('webglcontextrestored', () => resolve(), { once: true })
-              canvas.addEventListener('webglcontextlost', () => context.restoreContext(), {
-                once: true,
-              })
+              // Restore after the loss event has finished, as a browser would.
+              canvas.addEventListener(
+                'webglcontextlost',
+                () => setTimeout(() => context.restoreContext(), 100),
+                { once: true },
+              )
+              setTimeout(() => reject(new Error('the graphics context was not restored')), 10_000)
               context.loseContext()
             }),
         )
