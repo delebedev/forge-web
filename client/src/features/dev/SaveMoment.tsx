@@ -22,7 +22,11 @@ export default function SaveMoment({ board, puzzle }: { board: BoardSnapshot; pu
       setMessage('Hold the replay link to copy it.')
     }
   }
+  const waiting = !moment && board.presentation?.lagging === true
   function freeze() {
+    if (waiting) {
+      return
+    }
     const snapshot = freezeMoment(
       greStore.browserReplaySnapshot(),
       board,
@@ -99,18 +103,20 @@ export default function SaveMoment({ board, puzzle }: { board: BoardSnapshot; pu
         <button
           type="button"
           onClick={freeze}
-          disabled={board.presentation?.lagging}
+          aria-disabled={waiting}
           ref={(button) => {
-            if (button && !button.disabled && restoreFocus.current) {
+            if (button && restoreFocus.current) {
               button.focus()
               restoreFocus.current = false
             }
           }}
         >
-          {board.presentation?.lagging ? 'Waiting for the board…' : 'Save moment'}
+          Save moment
         </button>
       )}
-      {message && <small role="status">{message}</small>}
+      <small role="status" hidden={!waiting && !message}>
+        {waiting ? 'Waiting for the board to settle…' : message}
+      </small>
     </div>
   )
 }
