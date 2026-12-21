@@ -10,7 +10,7 @@ import { viewerAnnotations } from './game-events'
 import type { GameState } from './gre-accumulator'
 import type { BoardArrow } from './arrow-view'
 import { cardView, cardViewForAction } from './gre-card-view'
-import { deriveLegalActions, isFreeCastOffer, passAction } from './gre-legal-actions'
+import { deriveLegalActions, freeCastOfferKeys, passAction } from './gre-legal-actions'
 import type { CardMeta, CardView, LegalAction, PlayerView } from './gre-view-types'
 import {
   cardsInZone,
@@ -70,8 +70,8 @@ export type BoardProjection = {
   opponentGraveyard: CardView[]
   opponentExile: CardView[]
   canPass: boolean
-  /** The actions offer a free cast while an effect resolves; passing declines it. */
-  freeCastOffer: boolean
+  /** Keys of the casts offered for free while an effect resolves; passing declines them. */
+  freeCastOffers: string[]
 }
 
 /** Drawn cards use `state`; legal-action identity uses `current`.
@@ -218,7 +218,7 @@ export function buildBoardProjection(
           )
         : [],
     canPass: passAction(actions) != null,
-    freeCastOffer: isFreeCastOffer(actions, current.actionsPromptId),
+    freeCastOffers: freeCastOfferKeys(legalActions, current.actionsPromptId),
   }
 }
 
