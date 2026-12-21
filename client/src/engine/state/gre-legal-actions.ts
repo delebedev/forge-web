@@ -8,7 +8,7 @@ import { actionLabel, actionTypeUsesAbilityRail, castKeywordName, isRoom } from 
 import { manaRequirementsText } from './gre-labels'
 import { objectIsPhasedOut, objectLabel, objectZoneType } from './gre-tables'
 import type { GreTables } from './gre-tables'
-import { abilityCard, legalActionIdentityKey } from './gre-view-types'
+import { abilityCard, legalActionIdentityKey, legalActionKey } from './gre-view-types'
 import type { CardMeta, LegalAction, LegalActionIdentity } from './gre-view-types'
 import { manaColorLabel } from './gre-labels'
 
@@ -161,4 +161,23 @@ export function matchesLegalAction(action: Action, view: LegalAction, tables: Gr
 
 export function passAction(actions: Action[]): Action | undefined {
   return actions.find((a) => a.actionType === ActionType.Pass)
+}
+
+/**
+ * The questions of a cast offered while an effect resolves, such as cascade or suspend's last
+ * counter: "Cast it without paying its mana cost?" (1134), or the granting card's own wording
+ * (7445, 8369, 13194). Passing declines the cast.
+ */
+const FREE_CAST_OFFER_PROMPTS = new Set([1134, 7445, 8369, 13194])
+
+/**
+ * The keys of the casts offered for free while an effect resolves, where passing gives them up.
+ * Empty for an ordinary response window.
+ */
+export function freeCastOfferKeys(legalActions: LegalAction[], promptId: number): string[] {
+  return FREE_CAST_OFFER_PROMPTS.has(promptId)
+    ? legalActions
+        .filter((a) => a.actionType === ActionType.Cast && !a.manaCost)
+        .map(legalActionKey)
+    : []
 }

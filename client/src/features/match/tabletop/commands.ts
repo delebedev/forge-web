@@ -72,7 +72,8 @@ export function bindCommands(
           return void table.cancelPass()
         }
         if (scene.phase === 'priority') {
-          return void table.passRest()
+          // Declining a free cast passes this one request, never the rest of the stack.
+          return void (scene.freeCast.length ? table.pass() : table.passRest())
         }
         if (scene.phase === 'attack') {
           return void table.attackAll()
@@ -111,7 +112,12 @@ export function bindCommands(
           void table.cancel()
         }
       } else if (scene.phase === 'priority') {
-        table.pass()
+        const [offer, other] = scene.freeCast
+        if (offer && !other) {
+          void table.play(offer.id, offer.key)
+        } else {
+          table.pass()
+        }
       }
     }
   }

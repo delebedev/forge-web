@@ -39,7 +39,7 @@ account:
 
   profile:
     status: partial
-    notes: "Player identity available via authStore; no profile edit UI."
+    notes: 'Player identity available via authStore; no profile edit UI.'
 
 # ─── Deck Management ──────────────────────────────────────────────
 
@@ -59,7 +59,6 @@ decks:
     notes: >
       SavedPools.tsx (client/src/features/limited/) shows saved draft/sealed
       pools for re-opening in the limited deck builder.
-
 
 # ─── Game Modes ───────────────────────────────────────────────────
 
@@ -128,7 +127,6 @@ game-modes:
     notes: >
       Landing and /watch offer complete saved games. Playback uses static
       transcripts and starts no engine.
-
 
 # ─── GRE Match Runtime ────────────────────────────────────────────
 
@@ -226,7 +224,9 @@ gre-runtime:
       column adds or removes a pause. A stop pauses only where you have an
       action you can take.
       Reconnect restores current controls. Commands remain bound to their match
-      source generation. Space passes priority and E passes the turn.
+      source generation. Space passes priority and E passes the turn. A cast
+      offered for free while an effect resolves asks Cast or Don't cast: Space
+      casts a single offer, Don't cast passes once and Pass turn is hidden.
 
   mulligan:
     status: works
@@ -239,17 +239,16 @@ gre-runtime:
       seek/play/pause. The route follows Vite's shared development flag,
       so production returns not-found and has no replay navigation item.
 
-
 # ─── UX & Diagnostics ─────────────────────────────────────────────
 
 ux:
   keyboard-shortcuts:
     status: works
-    notes: "Space = pass/resolve, E = pass turn, plus prompt/mana shortcuts wired in GrePlay."
+    notes: 'Space = pass/resolve, E = pass turn, plus prompt/mana shortcuts wired in GrePlay.'
 
   sound-cues:
     status: works
-    notes: "Kenney tabletop cues follow displayed board events and selections. Board options owns mute, volume and Test sound; shell mute stays synchronized."
+    notes: 'Kenney tabletop cues follow displayed board events and selections. Board options owns mute, volume and Test sound; shell mute stays synchronized.'
 
   whats-new:
     status: works
@@ -267,13 +266,12 @@ ux:
       window.__greState() (client/src/engine/debug/gre-debug-bridge.ts) for agent/debug
       tooling rather than an in-app view.
 
-
 # ─── Testing ───────────────────────────────────────────────────────
 
 testing:
   unit-and-typecheck:
     status: works
-    notes: "bun run check (tsc --noEmit + bun test)."
+    notes: 'bun run check (tsc --noEmit + bun test).'
 
   gre-e2e:
     status: partial
@@ -292,8 +290,8 @@ testing:
 
   auth-smoke:
     status: works
-    notes: "e2e/product/auth-passwordless.spec.ts (auth mode in playwright.config.ts)."
+    notes: 'e2e/product/auth-passwordless.spec.ts (auth mode in playwright.config.ts).'
 
   visual-screenshots:
     status: works
-    notes: "e2e/product/screenshots.spec.ts (playwright.config.ts default + ipad projects)."
+    notes: 'e2e/product/screenshots.spec.ts (playwright.config.ts default + ipad projects).'

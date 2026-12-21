@@ -33,6 +33,7 @@ type OptionalBoardFields =
   | 'libraryTop'
   | 'opponentLibraryTop'
   | 'inspectableCards'
+  | 'freeCastOffers'
 
 /**
  * The board read-model plus what the store owns around it: connection, turn, outcome, prompt,

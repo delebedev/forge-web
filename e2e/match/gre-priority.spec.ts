@@ -1085,6 +1085,28 @@ test(`Citadel exposes the top-library cast beside the hand and pays life`, async
   }
 })
 
+test(`declining cascade's free cast passes once and leaves the spell on the stack`, async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await authenticateShell(page, 'cascade-decline-proof')
+  await startScenario(page, 'stack-cascade-bloodbraid')
+  await page.getByRole('button', { name: 'Full control', exact: true }).click()
+  await cast(page, { type: 'cast', card: 'Bloodbraid Elf' })
+  const entries = page
+    .getByRole('complementary', { name: 'Stack', exact: true })
+    .getByRole('button')
+  await expect(entries).toHaveCount(2)
+  await page.getByRole('button', { name: 'Resolve', exact: true }).click()
+  await page.getByRole('button', { name: 'Don’t cast', exact: true }).click()
+  // One pass: the cascade resolves without the cast and Bloodbraid Elf still waits on the stack.
+  await expect(entries).toHaveCount(1)
+  await expect(entries.first()).toContainText('Bloodbraid Elf')
+  await expect(page.getByRole('button', { name: 'Resolve', exact: true })).toBeVisible()
+  const battlefield = page.locator('[data-zone="battlefield"][data-owner="self"]')
+  await expect(battlefield.locator('[data-card="Llanowar Elves"]')).toHaveCount(0)
+})
+
 test(`mixed stack shows and resolves the first entry`, async ({ page }, info) => {
   test.setTimeout(120_000)
   await authenticateShell(page, 'mixed-stack-proof')
@@ -1109,7 +1131,14 @@ test(`mixed stack shows and resolves the first entry`, async ({ page }, info) =>
     await page.waitForTimeout(1500)
   }
   await page.getByRole('button', { name: 'Resolve', exact: true }).click()
-  await cast(page, { type: 'cast', card: 'Llanowar Elves', zone: 'exile' })
+  // Cascade offers the free cast as its own question, not a response window.
+  await expect(
+    page.getByRole('heading', { name: 'Cast Llanowar Elves without paying its mana cost?' }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Don’t cast', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Cast', exact: true })).toBeVisible()
+  await expect(page.locator('#end-turn')).toBeHidden()
+  await page.keyboard.press('Space')
   await expect(entries).toHaveCount(2)
   await expect(entries.first()).toContainText('Llanowar Elves')
   await expect(entries.first()).toHaveAccessibleName(/Resolves next/)
