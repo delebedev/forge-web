@@ -282,14 +282,7 @@ export function drawControls(
   } else if (scene.phase !== 'block') {
     turnControls()
   } else if (selected != null) {
-    display(
-      find(selected!).name,
-      blockHint(scene, selected, reach),
-      'Cancel',
-      'x',
-      true,
-      true,
-    )
+    display(find(selected!).name, blockHint(scene, selected, reach), 'Cancel', 'x', true, true)
   } else if (n) {
     display(
       n + (n === 1 ? ' blocker' : ' blockers'),
