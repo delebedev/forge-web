@@ -625,3 +625,23 @@ test('names a creature type, colors, a card name and numbers a player chose', ()
     'Opponent chooses 3 at random for Shock.',
   ])
 })
+
+test('logs a random-number row as a number chosen at random, never as a card', () => {
+  // protocol: ChoiceResult.random-number: no Choice_Domain, Choice_Options 1, sentiment 5.
+  const randomNumber: AnnotationInfo = {
+    id: 20,
+    type: [AnnotationType.ChoiceResult],
+    affectorId: 100,
+    affectedIds: [2],
+    details: [
+      { key: 'Choice_Value', valueInt32: [4] },
+      { key: 'Choice_Options', valueInt32: [1] },
+      { key: 'Choice_Sentiment', valueInt32: [5] },
+    ],
+  }
+  const log = new GameLog()
+  log.append(initial, applyGsm(initial, { gameStateId: 2, annotations: [randomNumber] }), false)
+  const lines = log.snapshot(meta).map((entry) => entry.text)
+  expect(lines).toEqual(['Opponent chooses 4 at random for Shock.'])
+  expect(lines.join('\n')).not.toContain('card')
+})
