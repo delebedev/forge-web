@@ -4,6 +4,7 @@ import {
   authenticateShell,
   expect,
   handZone,
+  openGameLog,
   promptZone,
   startPuzzleGame,
 } from '../support/gre-test'
@@ -912,9 +913,7 @@ test(`game log explains a visible burn spell`, async ({ page }, info) => {
   await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
   readyForVideo.add(page)
   await castSpell(page, { card: 'Shock', target: 'opponent', until: { opponent_life: 18 } })
-  await page.getByRole('button', { name: 'Board options', exact: true }).click()
-  await page.getByRole('button', { name: 'Game log', exact: true }).click()
-  const log = page.getByRole('dialog', { name: 'Game log', exact: true })
+  const log = await openGameLog(page)
   await expect(log).toContainText('You cast Shock.')
   await expect(log).toContainText('2 damage to opponent.')
   await expect(log).toContainText('Opponent loses 2 life (20 → 18).')
@@ -1203,8 +1202,7 @@ test(`Red protection excludes its creature from red spell targets`, async ({ pag
   await expect(
     page.locator('[data-zone="battlefield"][data-owner="opponent"] [data-card="Centaur Courser"]'),
   ).toBeVisible()
-  await page.getByRole('button', { name: 'Board options', exact: true }).click()
-  await page.getByRole('button', { name: 'Game log', exact: true }).click()
+  await openGameLog(page)
   await expect(
     page.getByText('Shock deals 2 damage to Centaur Courser.', { exact: true }),
   ).toBeVisible()

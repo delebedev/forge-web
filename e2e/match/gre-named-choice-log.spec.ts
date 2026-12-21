@@ -1,4 +1,4 @@
-import { authenticateShell, expect } from '../support/gre-test'
+import { authenticateShell, expect, openGameLog } from '../support/gre-test'
 import { test, recordDemos, readyForVideo } from '../support/demo-test'
 import { startScenario } from '../support/gre-scenario'
 import { runGreAcceptanceSteps } from '../support/gre-acceptance'
@@ -23,8 +23,7 @@ test('the game log and the card detail name the creature type and color the oppo
       },
     ],
   })
-  await page.getByRole('button', { name: 'Game log', exact: true }).click()
-  const log = page.getByRole('dialog', { name: 'Game log', exact: true })
+  const log = await openGameLog(page)
   await expect(log).toContainText('Heraldic Banner resolves.')
   await page.screenshot({ path: info.outputPath('named-choice-log.png'), scale: 'css' })
   await expect(log).toContainText(/Opponent chooses [A-Z][\w ]+ for Cavern of Souls\./)
@@ -67,8 +66,7 @@ test('the game log names the number chosen at random', async ({ page }, info) =>
       },
     ],
   })
-  await page.getByRole('button', { name: 'Game log', exact: true }).click()
-  const log = page.getByRole('dialog', { name: 'Game log', exact: true })
+  const log = await openGameLog(page)
   await expect(log).toContainText('Haktos the Unscarred resolves.')
   await page.screenshot({ path: info.outputPath('random-number-log.png'), scale: 'css' })
   await expect(log).toContainText(/You choose [234] at random for Haktos the Unscarred\./)

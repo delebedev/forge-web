@@ -439,4 +439,10 @@ export async function authenticateShell(page: Page, username = 'denis'): Promise
   return (await signIn(page, username)).email
 }
 
+export async function openGameLog(page: Page) {
+  await page.getByRole('button', { name: 'Board options', exact: true }).click()
+  await page.getByRole('button', { name: 'Game log', exact: true }).click()
+  return page.getByRole('dialog', { name: 'Game log', exact: true })
+}
+
 export { expect }
