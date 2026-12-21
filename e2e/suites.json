@@ -19,6 +19,7 @@
     "e2e/match/gre-mulligan.spec.ts",
     "e2e/match/gre-recovery.spec.ts",
     "e2e/match/gre-priority.spec.ts",
+    "e2e/match/gre-named-choice-log.spec.ts",
     "e2e/match/gre-sounds.spec.ts",
     "e2e/match/gre-cost-choice.spec.ts",
     "e2e/match/gre-activation-state.spec.ts",

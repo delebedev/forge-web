@@ -601,7 +601,10 @@ test('names a creature type, colors, a card name and numbers a player chose', ()
   const log = new GameLog()
   const steps = [
     [row(10, 2, SubType.Elf, list(StaticList.SubTypes))],
-    [row(11, 1, CardColor.White, list(StaticList.Colors)), row(12, 1, CardColor.Blue, list(StaticList.Colors))],
+    [
+      row(11, 1, CardColor.White, list(StaticList.Colors)),
+      row(12, 1, CardColor.Blue, list(StaticList.Colors)),
+    ],
     [row(13, 2, 902, list(StaticList.CardNames))],
     [row(14, 2, 7, [{ key: 'Choice_Domain', valueString: ['number'] }])],
     [row(15, 2, 3, [{ key: 'Choice_Options', valueInt32: [1] }])],
