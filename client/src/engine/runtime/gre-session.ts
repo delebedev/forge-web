@@ -1248,7 +1248,8 @@ export class GreSessionStore {
    * reloaded page restores the saved setup under a new attempt and starts it (constructor).
    * False, with nothing changed, when the tab cannot remember the start across the reload.
    */
-  private reloadForRelease(config: GreStartConfig): boolean {
+  /** `refused`: the live engine refused this page, rather than `/version.json` naming another release. */
+  private reloadForRelease(config: GreStartConfig, refused = false): boolean {
     if (!saveReleaseResume(config.attemptId!)) {
       return false
     }
@@ -1258,7 +1259,7 @@ export class GreSessionStore {
     }
     this.reloadingForRelease = true
     // The reload navigates once this task ends, so the event and status still go out.
-    this.trackStartRefused('stale-release', config)
+    this.trackStartRefused('stale-release', config, refused ? 'stale-page' : undefined)
     this.browserStatus = 'Forge Web was updated. Reloading to start your game…'
     this.notify()
     return true
@@ -1267,6 +1268,7 @@ export class GreSessionStore {
   private trackStartRefused(
     reason: 'deck-rejected' | 'stale-release',
     config?: GreStartConfig,
+    kind?: 'stale-page',
   ): void {
     const context = this.browserContext(config)
     if (context && this.markBrowserTerminal(context)) {
@@ -1274,6 +1276,7 @@ export class GreSessionStore {
         reason,
         operation: 'start',
         lastStage: this.browserLastStage,
+        ...(kind && { kind }),
       })
     }
   }
@@ -1319,7 +1322,7 @@ export class GreSessionStore {
       this.browserPhase === 'preparing' &&
       diagnostic.kind === 'stale-page' &&
       this.config?.execution === 'browser' &&
-      this.reloadForRelease(this.config)
+      this.reloadForRelease(this.config, true)
     ) {
       this.disposeBrowserEngine()
       return

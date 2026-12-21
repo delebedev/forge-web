@@ -639,6 +639,11 @@ it('a page the live engine refuses reloads once and continues the start there', 
     expect(reload.mock.calls).toEqual([[]])
     expect(created).toBe(1)
     expect(reportFailure).not.toHaveBeenCalled()
+    expect(lifecycle).toHaveBeenCalledWith(
+      'failed',
+      expect.anything(),
+      expect.objectContaining({ reason: 'stale-release', kind: 'stale-page' }),
+    )
     expect(session.snapshot()).toMatchObject({
       browserStatus: 'Forge Web was updated. Reloading to start your game…',
       browserError: '',
@@ -690,6 +695,11 @@ it('a page refused again after its reload offers one reload, not a restart that 
     })
     expect(storage.values.has('forge:gre:resumeAfterReload')).toBe(false)
 
+    expect(lifecycle).toHaveBeenCalledWith(
+      'failed',
+      expect.anything(),
+      expect.objectContaining({ reason: 'runtime', kind: 'stale-page' }),
+    )
     session.reloadOutdatedPage()
     expect(reload.mock.calls.at(-1)).toEqual([true])
     expect(storage.values.get('forge:gre:resumeAfterReload')).toBe(session.config!.attemptId)
