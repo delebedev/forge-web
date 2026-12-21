@@ -121,7 +121,7 @@ async function harness() {
   return { store, source, deliver }
 }
 
-test('only an unpaid cost of a chosen action explains a rejection to the player', () => {
+test('an unpaid action cost is explained; a mismatch or an unpaid target answer is not', () => {
   expect(actionNoticeFor(rejection(UNPAYABLE_COST), offer(offered), NO_NAMES)).toEqual({
     text: TAP_NOTICE,
     tapFor: 'it',
