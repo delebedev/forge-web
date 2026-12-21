@@ -241,11 +241,15 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
     container-type:size;
     &::before {
       content:''; position:absolute; inset:0; border-radius:5px;
-      background:var(--print,var(--card-stock)) top/cover; box-shadow:0 0 0 1px var(--line),0 4px 10px #0007;
+      background:var(--print,var(--card-stock)) left top/cover; box-shadow:0 0 0 1px var(--line),0 4px 10px #0007;
     }
-    /* The board turns a tapped card sideways but keeps an attacker upright. */
+    /* As on the board, a tapped land turns sideways; other tapped permanents tilt and dim. */
     @container (orientation:landscape) {
       &.tapped::before { inset:auto; left:50%; top:50%; width:100cqh; height:100cqw; translate:-50% -50%; rotate:90deg }
+    }
+    @container (orientation:portrait) {
+      &.tapped::before { rotate:19deg; filter:brightness(.7) }
+      &.tapped[data-piece=support]::before { rotate:46deg }
     }
     &:is(.attacking,[data-blocking])::before { box-shadow:0 0 0 2px var(--warm) }
     &:is(.selected,.possible)::before { box-shadow:0 0 0 2px var(--available) }
