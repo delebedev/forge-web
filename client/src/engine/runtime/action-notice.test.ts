@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import {
+  REFUSED_ANSWER_NOTICE,
   STALE_ACTION_NOTICE,
   StaleActionError,
   UNPAYABLE_MANA_CHOICE_NOTICE,
@@ -24,6 +25,8 @@ import type {
 const ILLEGAL_REQUEST = 12
 const UNPAYABLE_COST = 18 as const
 const REQ_RESP_MISMATCH = 3 as const
+const INVALID_OPTION_SELECTION = 13 as const
+const DISTRIBUTION_RESP = 42 as const
 const ACTION_CAST = 1
 const ACTION_PASS = 5
 const ACTION_MANA = 4
@@ -150,6 +153,21 @@ test('refused mana choices ask for another answer', () => {
   expect(
     actionNoticeFor(rejection(REQ_RESP_MISMATCH, CASTING_TIME_OPTIONS_RESP), offer([]), NO_NAMES),
   ).toBeNull()
+})
+
+test('any answer refused as not allowed says so', () => {
+  for (const type of [DISTRIBUTION_RESP, SELECT_TARGETS_RESP, PERFORM_ACTION_RESP]) {
+    expect(actionNoticeFor(rejection(INVALID_OPTION_SELECTION, type), offer([]), NO_NAMES)).toEqual(
+      { text: REFUSED_ANSWER_NOTICE },
+    )
+  }
+})
+
+test('a refused answer is explained until the player answers again', async () => {
+  const { store, deliver } = await harness()
+  deliver(rejection(INVALID_OPTION_SELECTION, DISTRIBUTION_RESP))
+  expect(store.snapshot().actionNotice).toBe(REFUSED_ANSWER_NOTICE)
+  expect(store.snapshot().errorCount).toBe(0)
 })
 
 test('refused mana choices show the notice instead of counting an error', async () => {

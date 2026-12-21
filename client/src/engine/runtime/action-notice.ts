@@ -36,6 +36,12 @@ export function noManaNotice(cardName: string): string {
 export const UNPAYABLE_MANA_CHOICE_NOTICE =
   "Couldn't pay with those choices. Choose another way to pay."
 
+/**
+ * The engine refused the player's answer as not allowed and asks the same question again.
+ * The refusal names no part of the answer, so neither does the notice.
+ */
+export const REFUSED_ANSWER_NOTICE = "Your last answer wasn't accepted. Choose again."
+
 /** The actions the engine offers now, and the objects they refer to. */
 export type Offer = { actions: readonly Action[]; tables: GreTables }
 
@@ -47,7 +53,8 @@ export type ActionNotice = {
 
 /**
  * Player-facing text for an `IllegalRequest`, or null when the rejection
- * needs no explanation. An unpaid cost of a chosen priority action, or of the
+ * needs no explanation. An answer refused as not allowed is asked again, and
+ * without a notice the re-sent request looks like a fresh one. An unpaid cost of a chosen priority action, or of the
  * answers to a cast's mana choices, leaves the player looking at the same
  * choices with no visible change. After a refused payment the engine offers
  * again the window the action was chosen from, so its battlefield mana sources
@@ -59,6 +66,9 @@ export function actionNoticeFor(
   cardMeta: ReadonlyMap<number, Pick<CardMeta, 'name'>>,
 ): ActionNotice | null {
   const rejection = message.illegalRequestMessage
+  if (rejection?.reason === FailureReason.InvalidOptionSelection) {
+    return { text: REFUSED_ANSWER_NOTICE }
+  }
   if (rejection?.reason !== FailureReason.UnpayableCost) {
     return null
   }
