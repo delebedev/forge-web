@@ -1,3 +1,4 @@
+import { actionTuples } from './action-tuples'
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { CardView, LegalAction } from '@engine/state/gre-view-types'
@@ -323,28 +324,7 @@ export function Card({
     'data-controller-seat': card.controllerSeatId,
     'data-pile-count': pileCount,
     'data-action-types': actionTypes?.join(' ') || undefined,
-    'data-action-tuples':
-      actions
-        ?.flatMap((action) => [
-          `${action.actionType}:${Number(action.hasAlternativeCost)}`,
-          ...(action.alternativeKeyword
-            ? [
-                `${action.actionType}:keyword:${action.alternativeKeyword}`,
-                ...(action.abilityGrpId
-                  ? [
-                      `${action.actionType}:keyword:${action.alternativeKeyword}:${action.abilityGrpId}`,
-                    ]
-                  : []),
-              ]
-            : []),
-          ...(action.abilityGrpId
-            ? [
-                `${action.actionType}:ability:${action.abilityGrpId}`,
-                `${action.actionType}:${Number(action.hasAlternativeCost)}:${action.abilityGrpId}`,
-              ]
-            : []),
-        ])
-        .join(' ') || undefined,
+    'data-action-tuples': actionTuples(actions),
     'data-tapped': card.tapped,
     'aria-label': card.phasedOut ? `${displayName}, Phased out` : (ariaLabel ?? displayName),
     'aria-description':
