@@ -147,7 +147,7 @@ export const CHALLENGE_PLAYS: Record<string, ChallengePlay> = {
       cast('Fling'),
       choose('Target opponent'),
       choose('Colossal Dreadmaw'),
-      choose('Confirm'),
+      choose('Pay cost'),
     ],
     miss: [
       cast('Act of Treason'),
@@ -187,8 +187,11 @@ async function press(scope: Page | Locator, name: string): Promise<void> {
 async function pick(prompt: Locator, name: string): Promise<void> {
   const exact = prompt.getByRole('button', { name, exact: true })
   const row = prompt.getByRole('button', { name: new RegExp(`^${RegExp.escape(name)}`) })
-  await expect(exact.or(row).first()).toBeEnabled({ timeout: 60_000 })
-  const option = ((await exact.count()) ? exact : row).first()
+  // Other permanents remain inspectable between target groups. Wait for
+  // the actual offer, not just a visible button with the same card name.
+  const actionable = prompt.locator('button:not([data-piece]), button[aria-pressed]')
+  const option = exact.or(row).and(actionable).first()
+  await expect(option).toBeEnabled({ timeout: 60_000 })
   await expect(option).not.toHaveAttribute('data-moving', '')
   await option.click()
 }
