@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, screen, userEvent, within } from 'storybook/test'
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test'
 import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
 import { buildBoardProjection } from '@engine/state/gre-projection'
 import { GameStateType, type AnnotationInfo, type GameStateMessage } from '@engine/generated/gre'
@@ -108,6 +108,10 @@ type Story = StoryObj<typeof meta>
 
 export const Count: Story = {
   play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.tabletop-surface[data-phase]')).toBeInTheDocument(),
+    )
+    await new Promise((resolve) => requestAnimationFrame(resolve))
     const canvas = within(canvasElement)
     await expect(
       canvas.getByRole('group', { name: 'Your counters and designations' }),
@@ -123,6 +127,10 @@ export const Count: Story = {
 export const Designation: Story = {
   args: { stage: 'designation' },
   play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.tabletop-surface[data-phase]')).toBeInTheDocument(),
+    )
+    await new Promise((resolve) => requestAnimationFrame(resolve))
     const canvas = within(canvasElement)
     await expect(
       canvas.queryByRole('button', { name: /^(Storied|Ascend) / }),
@@ -145,6 +153,10 @@ export const Designation: Story = {
 export const Neither: Story = {
   args: { stage: 'neither' },
   play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.tabletop-surface[data-phase]')).toBeInTheDocument(),
+    )
+    await new Promise((resolve) => requestAnimationFrame(resolve))
     const canvas = within(canvasElement)
     await expect(
       canvas.queryByRole('group', { name: /counters and designations/ }),

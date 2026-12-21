@@ -92,7 +92,8 @@ export function BoardSettings({ links }: { links?: ReactNode } = {}) {
       }
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !document.querySelector('dialog:modal')) {
+        rootRef.current?.querySelector('button')?.focus()
         setOpen(false)
       }
     }
@@ -113,13 +114,31 @@ export function BoardSettings({ links }: { links?: ReactNode } = {}) {
         title="Board options"
         onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
-        ⚙
+        <svg
+          aria-hidden="true"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        >
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
       </button>
 
       {open && (
         <div className={styles.menu} role="group" aria-label="Board options">
           {links && (
-            <div className={styles.links}>
+            <div
+              className={styles.links}
+              onClick={(event) => {
+                if ((event.target as Element).closest('[data-close-options],a')) {
+                  rootRef.current?.querySelector('button')?.focus()
+                  setOpen(false)
+                }
+              }}
+            >
               {links}
               <div className={styles.rule} />
             </div>

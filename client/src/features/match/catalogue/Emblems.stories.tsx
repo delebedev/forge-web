@@ -128,20 +128,22 @@ export const Persistent: Story = {}
 export const Trigger: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const tiles = within(canvas.getByRole('group', { name: 'Your emblem tiles' }))
-    const buttons = tiles.getAllByRole('button')
-    buttons[0]!.focus()
+    const buttons = await canvas.findAllByRole('button', { name: /^Your emblem: Sephiroth/ })
+    await expect(buttons).toHaveLength(2)
+    const [button] = buttons
+    button.focus()
     const inspection = await screen.findByRole('complementary', {
       name: 'Sephiroth, One-Winged Angel inspection',
     })
     await expect(inspection).toHaveTextContent('Whenever a creature dies')
     await expect(inspection.querySelector('[data-pt]')).not.toBeInTheDocument()
-    await userEvent.click(buttons[0]!)
-    await expect(screen.queryByRole('dialog', { name: /Emblems/ })).not.toBeInTheDocument()
-    await userEvent.click(
-      within(canvas.getByRole('group', { name: "Opponent's emblem tiles" })).getByRole('button'),
-    )
-    await expect(inspection).toHaveTextContent('Whenever a creature dies')
+    await userEvent.click(button)
+    const dialog = await canvas.findByRole('dialog')
+    await expect(dialog).toHaveTextContent('Whenever a creature dies')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Return to table' }))
+    await userEvent.click(canvas.getByRole('button', { name: /^Opponent's emblem:/ }))
+    await expect(await canvas.findByRole('dialog')).toHaveTextContent('Whenever a creature dies')
+    await userEvent.keyboard('{Escape}')
     canvas.getByRole('button', { name: 'Board options' }).focus()
   },
   args: { stage: 'trigger' },

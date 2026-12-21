@@ -1,0 +1,150 @@
+import { type Card, exileLabel } from './cards'
+import type { Scene } from './projection'
+import { type ById, escape } from './dom'
+import { stats, counterLabels } from './pieces'
+
+export function modifierNote(m: Card['modifiers'][number]) {
+  const note = document.createElement('span')
+  note.className = 'modifier-note'
+  const source = document.createElement('strong')
+  source.textContent = m.name
+  const controller = document.createElement('span')
+  controller.textContent = m.mine ? 'You control' : 'Opponent controls'
+  source.append(controller)
+  note.append(source)
+  if (m.text) {
+    note.append(m.text)
+  }
+  if (m.warning) {
+    note.dataset['warning'] = 'true'
+  }
+  return note
+}
+
+export function playLine(entry: NonNullable<Scene['history']>[number]) {
+  const line = document.createElement('p')
+  const turn = document.createElement('small')
+  turn.textContent = 'T' + entry.turn
+  line.append(turn, entry.text)
+  return line
+}
+
+// Inspection belongs to the current decision.
+// A metadata refresh can leave it open. The zones drawer can follow live play.
+export function createReader(
+  byId: ById,
+  current: () => Scene,
+  lookup: (id: number) => Card | undefined,
+  render: (host: HTMLElement, card: Card) => () => void,
+) {
+  const inspect = byId('inspect')
+  let clearInspection: (() => void) | null = null
+  byId('back-to-game').onclick = () => byId('zones').close()
+  function showZones(seat: 'own' | 'enemy', known = false) {
+    const dialog = byId('zones')
+    dialog.dataset['seat'] = seat
+    dialog.toggleAttribute('data-known', known)
+    byId('zone-title').textContent = known
+      ? 'Known opponent hand — ' + current().knownHand.length
+      : seat === 'own'
+        ? 'Your zones'
+        : 'Opponent zones'
+    if (!dialog.open) {
+      if (current().spectator) {
+        dialog.show()
+      } else {
+        dialog.showModal()
+      }
+    }
+    dialog.scrollTop = 0
+  }
+
+  function cardLink(card: Card, prefix: string) {
+    const link = document.createElement('button')
+    link.textContent = prefix + card.name
+    link.onclick = () => showCard(card)
+    return link
+  }
+  function showCard(card: Card, context?: string) {
+    const scene = current()
+    const pair = scene.pairs.find(([from]) => from === card.id)
+    const defenders = scene.pairs
+      .filter(([, id]) => id === card.id)
+      .map(([id]) => lookup(id)?.name)
+      .filter(Boolean)
+    const yours = [...scene.blockers, ...scene.ownSupports, ...scene.ownLands].some(
+      (c) => c.id === card.id,
+    )
+    const theirs = [...scene.attackers, ...scene.enemySupports, ...scene.enemyLands].some(
+      (c) => c.id === card.id,
+    )
+    const details = [
+      context,
+      card.zone,
+      card.siege && (yours || theirs) ? (yours ? 'Opponent protects' : 'You protect') : '',
+      card.identity,
+      yours ? 'You control' : theirs ? 'Opponent controls' : '',
+      ...(yours || theirs
+        ? card.keywords.filter((k) => !card.help?.some((h) => h.keyword === k))
+        : []),
+      ...(card.granted ?? []).map((k) => 'Granted ' + k),
+      ...(card.restrictions ?? []),
+      ...card.links.map(exileLabel),
+      card.outsideOffer &&
+        [card.outsideOffer.label, card.outsideOffer.cost].filter(Boolean).join(' · '),
+      card.tax ? 'Commander tax +' + card.tax : '',
+      card.tapped ? 'Tapped' : '',
+      card.sick ? 'Summoning sickness' : '',
+      ...counterLabels(card),
+      card.attackTarget ? 'Attacking ' + card.attackTarget : '',
+      card.attachedTo && !lookup(card.attachedTo) ? 'Attached to a player' : '',
+      card.damage ? stats(card) + ' · ' + card.damage + ' damage marked' : '',
+      defenders.length ? 'Blocked by ' + defenders.join(', ') : '',
+      pair ? 'Blocking ' + (lookup(pair[1])?.name ?? 'an attacker') : '',
+    ].filter(Boolean)
+    clearInspection?.()
+    byId('detail').innerHTML =
+      '<div class="reading"></div><p>' + escape(details.join(' · ')) + '</p>'
+    const host = byId('detail').firstElementChild as HTMLElement
+    clearInspection = render(host, card)
+    for (const id of [card.attachedTo, ...(card.attachments ?? [])]) {
+      const related = id && lookup(id)
+      if (!related) {
+        continue
+      }
+      const button = cardLink(related, id === card.attachedTo ? 'Attached to ' : 'Attachment · ')
+      const effect = card.modifiers?.find((m) => m.source === id)
+      if (effect) {
+        button.replaceChildren(modifierNote(effect))
+      }
+      byId('detail').append(button)
+    }
+    if (!inspect.open) {
+      inspect.showModal()
+    }
+    inspect.scrollTop = 0
+  }
+  inspect.onclose = () => {
+    clearInspection?.()
+    clearInspection = null
+  }
+  byId('dismiss').onclick = () => inspect.close()
+
+  function close() {
+    inspect.close()
+    byId('zones').close()
+  }
+  function transition(scene: Scene) {
+    inspect.close()
+    const zones = byId('zones')
+    if (
+      scene.spectator ||
+      scene.promptKind ||
+      scene.outcome ||
+      (zones.hasAttribute('data-known') && !scene.knownHand.length)
+    ) {
+      zones.close()
+    }
+  }
+  return { showCard, showZones, close, transition }
+}

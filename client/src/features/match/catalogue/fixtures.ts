@@ -337,6 +337,7 @@ export function targetingBoard(): BoardSnapshot {
       },
       {
         targetInstanceId: 1,
+        isPlayer: true,
         targetIdx: 0,
         legalAction: 1,
         name: 'You',
@@ -345,6 +346,7 @@ export function targetingBoard(): BoardSnapshot {
       },
       {
         targetInstanceId: 2,
+        isPlayer: true,
         targetIdx: 0,
         legalAction: 2,
         name: 'Opponent',

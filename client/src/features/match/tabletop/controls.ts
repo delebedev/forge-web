@@ -1,0 +1,360 @@
+import { markTarget } from './pieces'
+import { type ById, escape, icon } from './dom'
+import type { Scene } from './projection'
+import type { Card } from './cards'
+type Context = {
+  scene: Scene
+  selected: number | null
+  looking: boolean
+  viewingBoard: boolean
+  layout: string
+  front: boolean
+  find: (id: number) => Card
+}
+export function drawControls(
+  byId: ById,
+  { scene, selected, looking, viewingBoard, layout, front, find }: Context,
+) {
+  const confirmButton = byId('confirm')
+  const secondary = byId('decline')
+  if (scene.optional) {
+    confirmButton.dataset['optionalResponse'] = 'yes'
+    secondary.dataset['optionalResponse'] = 'no'
+  } else {
+    delete confirmButton.dataset['optionalResponse']
+    delete secondary.dataset['optionalResponse']
+  }
+  const endTurn = byId('end-turn')
+  endTurn.hidden = looking || scene.phase !== 'priority' || !scene.stack.length || scene.passing
+  endTurn.disabled = scene.busy || !scene.canPass
+  confirmButton.hidden = viewingBoard || scene.readOnly || scene.phase === 'done'
+  byId('mulligan').hidden = true
+  secondary.hidden = true
+  function alternative(label: string, enabled = !scene.busy) {
+    secondary.textContent = label
+    secondary.disabled = !enabled
+    secondary.hidden = false
+  }
+  const self = !looking && !!scene.targetSeats?.self
+  const attacking = scene.phase === 'attack' && selected != null
+  const enemy =
+    !looking &&
+    (!!scene.targetSeats?.opponent ||
+      (attacking && scene.attackOptions.some((a) => a.from === selected && a.to === 'opponent')))
+  for (const [id, selected] of [
+    ['player', scene.chosenSelf],
+    ['opponent', scene.chosenOpponent],
+  ] as const) {
+    if (scene.phase === 'target') {
+      byId(id).setAttribute('aria-pressed', String(!!selected))
+    } else {
+      byId(id).removeAttribute('aria-pressed')
+    }
+  }
+  byId('player').classList.toggle('chosen', !!scene.chosenSelf)
+  byId('opponent').classList.toggle('chosen', !!scene.chosenOpponent)
+  byId('opponent').setAttribute(
+    'aria-label',
+    enemy && !attacking ? 'Target opponent' : scene.enemy + ' life, ' + scene.rival,
+  )
+  byId('opponent').disabled = !enemy || scene.busy
+  byId('opponent').classList.toggle('possible', enemy)
+  byId('player').classList.toggle('possible', self)
+  byId('player').setAttribute(
+    'aria-label',
+    self ? 'Target yourself' : scene.phase === 'target' ? 'You' : 'Your life and zones',
+  )
+  for (const item of byId('stack').querySelectorAll<HTMLElement>('[data-stack-id]')) {
+    const id = Number(item.dataset['stackId'])
+    const chosen = scene.selected?.includes(id) ?? false
+    const possible = !looking && scene.targets.includes(id)
+    markTarget(item, scene, id)
+    item.classList.toggle('chosen', chosen)
+    item.classList.toggle('possible', possible)
+    if (possible) {
+      item.setAttribute('aria-pressed', String(chosen))
+    } else {
+      item.removeAttribute('aria-pressed')
+    }
+  }
+  function display(
+    headline: string,
+    hint: string,
+    label: string,
+    symbol: string,
+    active: boolean,
+    subtle = false,
+  ) {
+    byId('headline').textContent = headline
+    byId('hint').toggleAttribute('data-notice', !!scene.notice)
+    byId('hint').textContent =
+      scene.notice || (!scene.canSubmit && scene.phase === 'block' && scene.instruction) || hint
+    confirmButton.innerHTML = icon(symbol) + escape(label)
+    confirmButton.disabled = !active || (!looking && scene.busy)
+    confirmButton.classList.toggle('subtle', subtle)
+  }
+
+  function turnControls() {
+    const draw = byId('mulligan')
+    draw.hidden = scene.phase !== 'mulligan' || viewingBoard
+    draw.disabled = !scene.canMulligan || scene.busy
+    const count = scene.selected.length + ' of ' + scene.required + ' selected'
+    if (viewingBoard) {
+      byId('headline').textContent = scene.phase === 'bottom' ? 'Choose cards' : 'Opening hand'
+      byId('hint').textContent = scene.phase === 'bottom' ? count : 'No decision made yet.'
+      byId('return-prompt').textContent =
+        scene.phase === 'bottom' ? 'Return to choice' : 'Return to hand'
+    } else if (scene.phase === 'mulligan') {
+      const keep = scene.opening?.bottomOnKeep
+      const taken = scene.mulligans
+      const summary = taken
+        ? 'You have taken ' + taken + ' mulligan' + (taken === 1 ? '' : 's') + '. '
+        : ''
+      const hint = scene.opening?.freeRedraw
+        ? 'Your next mulligan is free.'
+        : keep == null
+          ? scene.opening?.result
+          : keep
+            ? 'Put ' + keep + (keep === 1 ? ' card' : ' cards') + ' on the bottom if you keep.'
+            : 'Keep all seven or mulligan to six.'
+      draw.textContent = 'Mulligan'
+      display('Keep this hand?', summary + (hint ?? ''), 'Keep hand', 'right', scene.canMulligan)
+    } else if (scene.phase === 'bottom') {
+      const title =
+        'Put ' + scene.required + ' ' + (scene.required === 1 ? 'card' : 'cards') + ' on the bottom'
+      display(
+        front ? title : 'Put ' + scene.required + ' back',
+        count,
+        'Confirm',
+        'check',
+        scene.canSubmit,
+      )
+    } else if (scene.phase === 'target') {
+      const player = self || enemy
+      const spell = scene.stack.some((s) => scene.targets.includes(s.id))
+      const hint = scene.targetProgress
+        ? scene.targetProgress + ' targets'
+        : player
+          ? scene.targets.length
+            ? 'Tap a card or a life total.'
+            : 'Tap a life total.'
+          : spell
+            ? 'Tap a spell on the stack.'
+            : 'Tap a highlighted card.'
+      if (scene.canSubmit && scene.canCancel) {
+        alternative('Cancel')
+      }
+      if (scene.canSubmit || !scene.canCancel) {
+        display(scene.source || 'Choose target', hint, 'Confirm', 'check', scene.canSubmit)
+      } else {
+        display(scene.source || 'Choose target', hint, 'Cancel', 'x', true, true)
+      }
+    } else if (scene.phase === 'damage') {
+      display(
+        'Assign damage',
+        'Adjust the damage to each blocker.',
+        'Assign damage',
+        'check',
+        scene.canSubmit,
+      )
+    } else if (scene.phase === 'select') {
+      if (scene.canCancel) {
+        alternative('Cancel')
+      }
+      display(
+        scene.paymentHint
+          ? 'Pay cost'
+          : scene.step === 'Cleanup'
+            ? 'Discard'
+            : scene.source || 'Choose cards',
+        scene.paymentHint ?? scene.message,
+        scene.payingCost
+          ? 'Pay cost'
+          : (!scene.selected.length && scene.declineSelection) || 'Confirm',
+        'check',
+        scene.canSubmit,
+      )
+    } else if (scene.optional) {
+      const { title, detail, accept, decline: label } = scene.optional
+      alternative(label)
+      display(title, detail, accept, 'check', scene.canSubmit)
+    } else if (scene.phase === 'attack') {
+      if (selected != null) {
+        display(
+          'Attack with ' + find(selected).name,
+          'Choose a highlighted defender.',
+          'Cancel',
+          'x',
+          true,
+          true,
+        )
+        return
+      }
+      const n = scene.attacking.length
+      if (scene.canAttackAll) {
+        alternative('All attack')
+      }
+      display(
+        'Declare attackers',
+        'Tap to add or remove.',
+        n ? 'Attack ' + n : 'No attacks',
+        'right',
+        scene.canSubmit,
+        !n,
+      )
+    } else if (scene.phase === 'watch') {
+      // A pass can cross several empty steps in a single paint. Keep its
+      // caption and footprint while locking input. Show a change of seat once.
+      const held = byId('headline').dataset['passing']
+      if (held === String(scene.turn)) {
+        confirmButton.disabled = true
+        return
+      }
+      display(
+        scene.myTurn ? 'Your turn' : scene.rival + '’s turn',
+        '',
+        'Pass',
+        'right',
+        false,
+        true,
+      )
+    } else if (scene.phase === 'done') {
+      display('Game over', '', 'Result', 'check', false)
+    } else {
+      const casting = scene.stack.length > 0
+      if (!scene.passing) {
+        alternative(casting ? 'Resolve all' : 'Pass turn', scene.canPass && !scene.busy)
+      }
+      const step = scene.step.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+      const title =
+        (!casting &&
+          scene.phaseName === 'Combat' &&
+          ({
+            'begin combat': 'Begin combat',
+            'declare attack': 'After attacks',
+            'declare block': 'Before damage',
+            'end combat': 'End combat',
+            'combat damage': 'After damage',
+          }[step] ||
+            'Combat')) ||
+        (scene.stack.length && 'Your response') ||
+        (scene.myTurn
+          ? { Main1: 'Your main phase', Main2: 'Second main phase' }[scene.phaseName] ||
+            scene.phaseName
+          : scene.rival + '’s turn')
+      display(
+        title,
+        casting
+          ? scene.playable.length
+            ? 'Respond or resolve.'
+            : 'Resolve the next spell or ability.'
+          : scene.playable.length
+            ? 'Tap or drag a highlighted card to play.'
+            : 'No cards to play.',
+        casting ? 'Resolve' : 'Pass',
+        'right',
+        scene.canPass && !scene.passing,
+        scene.playable.length > 0,
+      )
+    }
+  }
+
+  const n = scene.pairs.length
+  const reach = layout === 'reach'
+  if (scene.passing && (scene.phase === 'watch' || scene.phase === 'priority')) {
+    alternative('Stop passing', true)
+  }
+  const heading = byId('headline')
+  if (scene.phase === 'priority' && !scene.stack.length && !looking) {
+    heading.dataset['passing'] = String(scene.turn)
+  } else if (scene.phase !== 'watch') {
+    delete heading.dataset['passing']
+  }
+  if (scene.phase === 'choice') {
+    byId('headline').textContent = scene.source || 'Choose'
+    byId('hint').textContent = ''
+    confirmButton.disabled = true
+    return
+  }
+  if (looking) {
+    display('Inspect a card', 'Tap any card to read it.', 'Cancel', 'x', true, true)
+  } else if (scene.phase !== 'block') {
+    turnControls()
+  } else if (selected != null) {
+    display(
+      find(selected!).name,
+      reach ? 'Pick from the row below.' : 'Tap an attacker to block it.',
+      'Cancel',
+      'x',
+      true,
+      true,
+    )
+  } else if (n) {
+    display(
+      n + (n === 1 ? ' blocker' : ' blockers'),
+      'Tap a blocker again to free it.',
+      'Confirm',
+      'block',
+      scene.canSubmit,
+    )
+  } else {
+    display(
+      'Declare blockers',
+      reach ? 'Tap yours for a row of attackers.' : 'Tap yours, then theirs. Or drag.',
+      'No blocks',
+      'right',
+      scene.canSubmit,
+      true,
+    )
+  }
+}
+
+export function openingControls(byId: ById, body: HTMLElement, mode: 'off' | 'front' | 'board') {
+  const promptLayer = byId('prompt')
+  const game = byId('game')
+  const modal = mode === 'front'
+  body.dataset['deal'] = mode
+  for (const el of [game.querySelector('header')!, byId('table')]) {
+    el.inert = modal
+  }
+  byId('under-hand').hidden = !modal
+  byId('view-board').hidden = !modal
+  byId('return-prompt').hidden = mode !== 'board'
+  byId('confirm').hidden = mode === 'board'
+  byId('dismiss').textContent = modal ? 'Back to hand' : 'Return to table'
+  if (modal) {
+    promptLayer.setAttribute('role', 'dialog')
+    promptLayer.setAttribute('aria-modal', 'true')
+    promptLayer.setAttribute('aria-labelledby', 'headline')
+    promptLayer.setAttribute('aria-describedby', 'hint')
+    byId('headline').tabIndex = -1
+  } else {
+    for (const name of ['role', 'aria-modal', 'aria-labelledby', 'aria-describedby']) {
+      promptLayer.removeAttribute(name)
+    }
+  }
+}
+
+export function arrangeFooter(byId: ById, body: HTMLElement, scene: Scene, wide: boolean) {
+  // Automatic steps have no controls of their own. Keep the last decision's
+  // geometry until we know which controls the next decision actually needs.
+  const compact =
+    !scene.notice &&
+    !wide &&
+    (scene.phase === 'watch'
+      ? body.dataset['footer'] === 'compact'
+      : scene.phase === 'priority' && !scene.stack.length)
+  body.dataset['footer'] = compact ? 'compact' : 'full'
+  const player = byId('player')
+  const zones = byId('own-zones')
+  const look = byId('look')
+  const decision = byId('decision')
+  if (compact && player.parentElement !== decision) {
+    decision.prepend(player)
+    decision.append(zones, look)
+  } else if (!compact && player.parentElement === decision) {
+    byId('near').prepend(player)
+    byId('near').append(zones)
+    byId('near').append(look)
+  }
+}

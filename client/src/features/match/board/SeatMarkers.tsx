@@ -1,7 +1,7 @@
 import { Popover } from '@base-ui/react/popover'
 import type { SeatMarker } from '@engine/state/seat-state'
 import { artCropUrl } from '@shared/cards/scryfall'
-import styles from './variants/classic/Board.module.css'
+import styles from './SeatMarkers.module.css'
 
 /** Upright, chips sit three to a row; a chip that shows a word takes two of them. */
 const PHONE_COLUMNS = 3

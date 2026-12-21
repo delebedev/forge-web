@@ -1,0 +1,115 @@
+import type { PromptBinding } from '@engine/runtime/prompts/family'
+import type { CardView } from '@engine/state/gre-view-types'
+import { promptHeading } from '@engine/state/gre-prompt-view'
+import { card, type Card } from './cards'
+import { Decision, Stepper } from './decision'
+
+type AmountBinding = Extract<PromptBinding, { kind: 'numericInput' | 'distribution' | 'payCosts' }>
+
+export function Amounts({
+  binding: b,
+  cards,
+  inspect,
+  notice,
+}: {
+  binding: AmountBinding
+  cards: CardView[]
+  inspect: (c: Card) => void
+  notice?: string
+}) {
+  const { view } = b
+  const numeric = b.kind === 'numericInput' ? b.view : null
+  const costs = b.kind === 'payCosts' ? b.view : null
+  const rows =
+    b.kind === 'distribution' ? b.view.distributionCandidates : costs?.gatherCounterCandidates
+  const total = rows?.reduce((sum, c) => sum + c.amount, 0) ?? 0
+  const limit = b.kind === 'distribution' ? b.view.maxSelect : (costs?.amountToGather ?? 0)
+  const submitLabel = numeric
+    ? (numeric.numericAmount ? 'Choose ' : 'Choose X = ') + numeric.numericValue
+    : costs
+      ? rows
+        ? 'Remove counters'
+        : 'Done paying'
+      : 'Confirm split'
+  const hint = rows
+    ? [view.source?.name, total + ' / ' + limit + (costs ? ' counters' : ' assigned')]
+        .filter(Boolean)
+        .join(' · ')
+    : view.instruction
+  return (
+    <Decision
+      family={b.kind}
+      heading={promptHeading(view)}
+      kind="amount"
+      hint={hint}
+      notice={notice}
+      disabled={!b.controls || !!view.waiting}
+      cancel={
+        b.kind === 'payCosts' && rows && costs?.canCancel
+          ? () => void b.controls?.cancel()
+          : undefined
+      }
+      actions={
+        <button
+          className="cast-submit"
+          disabled={!view.canSubmit && !(costs && !rows)}
+          onClick={() =>
+            void (b.kind === 'payCosts' && !rows ? b.controls?.finish() : b.controls?.submit())
+          }
+        >
+          {submitLabel}
+        </button>
+      }
+    >
+      {b.kind === 'numericInput' && (
+        <Stepper
+          label={b.view.numericAmount ? 'amount' : 'X'}
+          value={b.view.numericValue}
+          less={b.view.decrementEnabled}
+          more={b.view.incrementEnabled}
+          adjust={(d) => b.controls?.adjust(d)}
+        />
+      )}
+      {rows?.map((c) => {
+        const gather = costs?.gatherCounterCandidates?.find(
+          (item) => item.instanceId === c.instanceId,
+        )
+        const model = !c.isPlayer && cards.find((v) => v.instanceId === c.instanceId)
+        const face = model && card(model)
+        return (
+          <div className="amount-row" data-instance-id={c.instanceId} key={c.instanceId}>
+            <button disabled={!face} onClick={() => face && inspect(face)}>
+              {face && face.art && <img src={face.art} alt="" />}
+              {c.name} {face && face.identity}
+            </button>
+            <Stepper
+              label={c.name}
+              value={c.amount}
+              less={c.amount > c.minAmount}
+              more={total < limit && (!gather || c.amount < gather.maxAmount)}
+              adjust={(delta) => {
+                if (b.kind === 'distribution') {
+                  b.controls?.adjust(c.instanceId, delta)
+                }
+                if (b.kind === 'payCosts' && gather) {
+                  b.controls?.adjust(gather, delta)
+                }
+              }}
+            />
+          </div>
+        )
+      })}
+      {b.kind === 'payCosts' &&
+        !rows &&
+        b.view.payCostCandidates?.map((c) => (
+          <button
+            key={[c.actionIndex, c.instanceId, c.abilityGrpId].join('/')}
+            className="cast-action"
+            onClick={() => void b.controls?.pay(c)}
+          >
+            {c.name}
+          </button>
+        ))}
+    </Decision>
+  )
+}

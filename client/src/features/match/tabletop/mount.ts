@@ -1,0 +1,499 @@
+import { bindCommands } from './commands'
+import { BOARD_VIEW_DEFAULTS } from '@features/match/board/board-view'
+import { unofferedTargetNotice } from './target-notice'
+import type { OfferMenu } from './casting'
+import { desktop } from './desktop'
+import { surfaceElements } from './dom'
+import { createPieces, requiresMenu, optionsFor as legalTargets } from './pieces'
+import { drawConnections } from './connections'
+import { createReader } from './reader'
+import { createBoard } from './scene'
+import type { TableFrame } from './session'
+import type { Scene } from './projection'
+import { bindGestures, type Gesture } from './gestures'
+import { arrangeFooter, drawControls, openingControls } from './controls'
+import { createPlayback } from './playback'
+import { createTimeline } from './timeline'
+import { createPresentation } from './motion'
+import { createFeedback } from './feedback'
+import { createTable, drawFace } from './engine'
+import { createSeats } from './seats'
+import template from './surface.html?raw'
+
+// React owns the route, chrome and the live decision. The renderer owns the
+// lifetime of the canvas and its matching, keyboard-accessible card targets.
+export function mountSurface(
+  body: HTMLElement,
+  silent: boolean,
+  onRecap: (available: boolean) => void,
+  fallback: boolean,
+  onContextLoss: () => void,
+) {
+  body.innerHTML = template
+  const abort = new AbortController()
+  const { signal } = abort
+  const byId = surfaceElements(body)
+  const game = byId('game')
+  const wide = matchMedia('(min-width: 920px) and (min-height: 590px)')
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  body.dataset['installed'] = String(
+    Boolean(
+      (navigator as Navigator & { standalone?: boolean }).standalone ||
+      matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches,
+    ),
+  )
+  let world: ReturnType<typeof createBoard> | undefined
+  try {
+    if (!fallback) {
+      world = createBoard(game, reduced)
+      game.querySelector('canvas')?.addEventListener('webglcontextlost', onContextLoss, { signal })
+    }
+  } catch {
+    // Keep the same decisions available on browsers without WebGL.
+    world = undefined
+  }
+  body.dataset['renderer'] = world ? 'three' : 'dom'
+  const table = createTable()
+  const feedback = createFeedback(silent, signal)
+  let scene: Scene
+  let selected: number | null = null
+  let looking = false
+  let viewingBoard = false
+  const promptLayer = byId('prompt')
+  const front = () => body.dataset['deal'] === 'front'
+  const choosing = () => ['mulligan', 'bottom'].includes(scene?.phase)
+  const field = byId('field')
+  const inspect = byId('inspect')
+
+  const pieces = createPieces(
+    byId,
+    refresh,
+    !world ? (host, c) => drawFace(signal, host, c) : undefined,
+  )
+  const { find } = pieces
+  let view = BOARD_VIEW_DEFAULTS
+  let replayView = false
+  const reader = createReader(
+    byId,
+    () => scene,
+    pieces.lookup,
+    (host, card) =>
+      drawFace(signal, host, card, {
+        replay: replayView,
+        hideCardArt: view.hideCardArt,
+      }),
+  )
+  const { showCard, showZones } = reader
+  const seats = createSeats(
+    byId,
+    body,
+    showCard,
+    showZones,
+    (c) => desktopView.preview(c),
+    (shown, id, key) => {
+      if (scene === shown && !game.inert && !menu && !viewingBoard) {
+        table.play(id, key)
+      }
+    },
+  )
+  const timeline = createTimeline(byId, {
+    world: () => world,
+    reduced,
+    activateSpell(id, source, context) {
+      if (!scene.readOnly && !scene.busy && !looking && scene.targets.includes(id)) {
+        void table.target(id)
+      } else {
+        showCard(source, context)
+      }
+    },
+  })
+  function drawLinks(pointer?: Gesture) {
+    drawConnections(byId, scene, pointer, !world)
+  }
+
+  const optionsFor = (id: number) => legalTargets(scene, id)
+  const assigned = (id: number) => scene.pairs.find(([from]) => from === id)
+
+  for (const seat of ['own', 'enemy'] as const) {
+    byId(seat + '-zones').onclick = () => showZones(seat)
+  }
+  byId('view-board').onclick = () => peek(true)
+  byId('return-prompt').onclick = () => peek(false)
+  function peek(on: boolean) {
+    if (!choosing()) {
+      return
+    }
+    releaseGesture()
+    viewingBoard = on
+    updateOpening()
+    refresh()
+    byId(on ? 'return-prompt' : 'headline').focus({ preventScroll: true })
+  }
+
+  function updateOpening() {
+    seats.render(scene)
+    const deal = choosing()
+    openingControls(byId, body, deal ? (viewingBoard ? 'board' : 'front') : 'off')
+    byId('look').hidden = deal
+  }
+  function updateBoard() {
+    if (!scene) {
+      return
+    }
+    const style = getComputedStyle(body)
+    world?.sync(
+      body.dataset['cardArt'] === 'off' ? (id) => ({ ...find(id), art: '' }) : find,
+      parseFloat(style.getPropertyValue('--lift')),
+      parseFloat(style.getPropertyValue('--speed')),
+      {
+        handScale: view.handScale / BOARD_VIEW_DEFAULTS.handScale,
+        cardScale: view.cardScale / BOARD_VIEW_DEFAULTS.cardScale,
+        spread:
+          ((wide.matches ? 0.86 : 0.78) * (1 - view.handOverlap)) /
+          (1 - BOARD_VIEW_DEFAULTS.handOverlap),
+        wide: wide.matches,
+        arrival: timeline.arrival,
+        outsideCount: choosing() ? 0 : scene.outside.length,
+        deal: choosing() && !viewingBoard,
+        front: front(),
+      },
+    )
+  }
+  function refresh() {
+    if (signal.aborted) {
+      return
+    }
+    if (!scene) {
+      return
+    }
+    const layout = wide.matches ? 'table' : 'reach'
+    body.dataset['layout'] = layout
+    pieces.mark(scene, {
+      selected,
+      looking,
+      reach: layout === 'reach',
+      assignedChoice: scene.phase === 'damage',
+    })
+    byId('look').setAttribute('aria-pressed', String(looking))
+    drawControls(byId, {
+      scene,
+      selected,
+      looking,
+      viewingBoard,
+      layout,
+      front: front(),
+      find,
+    })
+
+    arrangeFooter(byId, body, scene, wide.matches)
+    desktopView.update(scene)
+    if (!front()) {
+      promptLayer.style.setProperty('--commands', game.querySelector('footer')!.offsetWidth + 'px')
+    }
+    updateBoard()
+    drawLinks()
+  }
+
+  let menu: OfferMenu | undefined
+  function drawDecision() {
+    const answers = byId('answers')
+    answers.hidden = !scene.choice && !menu && !scene.recordedPrompt
+    table.drawChoice(
+      answers,
+      byId('assign'),
+      scene,
+      game.inert,
+      showCard,
+      (card) => {
+        if (wide.matches) {
+          desktopView.preview(card)
+        }
+      },
+      menu,
+    )
+  }
+  function receive(next: Scene) {
+    if (signal.aborted) {
+      return
+    }
+    const prev = scene
+    if (prev?.decisionKey !== next.decisionKey || prev.busy !== next.busy) {
+      releaseGesture()
+    }
+    if (prev?.phase !== next.phase) {
+      viewingBoard = false
+    }
+    scene = next
+    body.dataset['phase'] = scene.phase
+    body.dataset['busy'] = String(scene.busy)
+    if (prev?.decisionKey !== scene.decisionKey || game.inert || scene.busy) {
+      menu = undefined
+    }
+    drawDecision()
+    if (prev?.decisionKey !== scene.decisionKey) {
+      // A live drawer follows the current seat across presentation beats.
+      // A new question or a lost permission takes precedence over browsing.
+      reader.transition(scene)
+      selected = null
+      looking = false
+    }
+    updateOpening()
+    pieces.render(scene)
+    refresh()
+    if (
+      !scene.readOnly &&
+      !scene.busy &&
+      scene.promptKind &&
+      !scene.choice &&
+      !scene.optional &&
+      (prev?.promptKind !== scene.promptKind || prev.readOnly) &&
+      !game.inert &&
+      !document.querySelector('dialog[open]')
+    ) {
+      const title = byId('headline')
+      title.tabIndex = -1
+      title.focus({ preventScroll: true })
+    }
+  }
+  byId('look').onclick = () => {
+    looking = !looking
+    refresh()
+  }
+  for (const modal of [inspect, byId('zones')]) {
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) {
+        const box = modal.getBoundingClientRect()
+        if (
+          event.clientX < box.left ||
+          event.clientX > box.right ||
+          event.clientY < box.top ||
+          event.clientY > box.bottom
+        ) {
+          modal.close()
+        }
+      }
+    })
+  }
+
+  function select(id: number) {
+    selected = selected === id ? null : id
+    refresh()
+  }
+  function attack(id: number, to?: number | 'opponent') {
+    if (scene.phase !== 'attack' || scene.busy) {
+      return
+    }
+    const options = scene.attackOptions.filter((a) => a.from === id)
+    const option =
+      to != null
+        ? options.find((a) => a.to === to)
+        : options.length === 1
+          ? options[0]
+          : options.find((a) => a.selected)
+    if (option) {
+      return void table.attack(id, option.key)
+    }
+    if (to == null) {
+      select(id)
+    }
+  }
+  function activate(id: number) {
+    const card = find(id)
+    if (looking) {
+      looking = false
+      refresh()
+      return showCard(card)
+    }
+    if (card.phasedOut || scene.readOnly || scene.busy || viewingBoard || menu) {
+      return showCard(card)
+    }
+    if (scene.phase === 'block') {
+      if (selected != null && optionsFor(selected).includes(id)) {
+        return table.choose(selected, id)
+      }
+      const pair = assigned(id)
+      if (pair) {
+        return table.choose(...pair)
+      }
+      if (optionsFor(id).length) {
+        return select(id)
+      }
+    }
+    if (scene.phase === 'attack') {
+      if (selected != null && optionsFor(selected).includes(id)) {
+        return attack(selected, id)
+      }
+      if (scene.attackable.includes(id)) {
+        return attack(id)
+      }
+    }
+    if (scene.playable.includes(id) || scene.manaSources?.includes(id)) {
+      if (scene.phase === 'bottom' || scene.phase === 'select') {
+        return table.toggle(id)
+      }
+      const offers = scene.actions.filter((a) => a.id === id)
+      if (offers.length && !requiresMenu(scene, card, offers.length)) {
+        return table.play(id, offers[0].key)
+      }
+      if (offers.length) {
+        const choice = {
+          card,
+          offers,
+          close(key?: string) {
+            if (menu !== choice) {
+              return
+            }
+            menu = undefined
+            drawDecision()
+            if (key) {
+              table.play(id, key)
+            }
+          },
+        }
+        menu = choice
+        drawDecision()
+      }
+      return
+    }
+    if (scene.targets.includes(id)) {
+      return table.target(id)
+    }
+    if (scene.targetPrompt) {
+      byId('hint').textContent = unofferedTargetNotice(scene.targetPrompt, card)
+      return
+    }
+    showCard(card)
+  }
+  bindCommands(
+    byId,
+    table,
+    () => ({ scene, selected, looking, blocked: viewingBoard || !!menu }),
+    select,
+    () => {
+      looking = false
+      refresh()
+    },
+    (seat) => {
+      if (seat === 'self') {
+        if (!looking && scene.targetSeats.self) {
+          void table.target('self')
+        } else {
+          showZones('own')
+        }
+      } else if (!looking && scene.phase === 'attack' && selected != null) {
+        void attack(selected, 'opponent')
+      } else if (!looking && scene.targetSeats.opponent) {
+        void table.target('opponent')
+      }
+    },
+  )
+  const desktopView = desktop(
+    byId,
+    wide,
+    pieces.lookup,
+    (card) =>
+      drawFace(signal, byId('lens'), card, {
+        replay: replayView,
+        hideCardArt: view.hideCardArt,
+      }),
+    showCard,
+    () => !!menu || !!gestures.active || viewingBoard,
+    signal,
+    () => playback.replay(),
+    (card) => world?.preview(card),
+  )
+  const gestures = bindGestures(
+    byId,
+    {
+      get scene() {
+        return scene
+      },
+      get world() {
+        return world
+      },
+      get feedback() {
+        return feedback
+      },
+      get looking() {
+        return looking
+      },
+      activate: (id) => void activate(id),
+      optionsFor,
+      assigned: (id) => !!assigned(id),
+      inspect: (id) => showCard(find(id)),
+      name: (id) => find(id).name,
+      choose: (from, to) => {
+        if (scene.phase === 'attack') {
+          void attack(from, to)
+        } else if (typeof to === 'number') {
+          void table.choose(from, to)
+        }
+      },
+      updateBoard,
+      drawLinks,
+    },
+    signal,
+  )
+  const releaseGesture = gestures.release
+
+  const resize = new ResizeObserver(() => {
+    releaseGesture()
+    if (scene) {
+      refresh()
+    }
+  })
+  for (const row of field.querySelectorAll('.row')) {
+    row.addEventListener(
+      'scroll',
+      () => {
+        updateBoard()
+        drawLinks()
+      },
+      { signal },
+    )
+  }
+  wide.addEventListener('change', refresh, { signal })
+  resize.observe(field)
+  const playback = createPlayback(game, timeline, feedback, receive, reduced, onRecap)
+  const effects = createPresentation(feedback, playback)
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      releaseGesture()
+      if (document.hidden) {
+        playback.interrupt()
+      } else {
+        playback.restore()
+        world?.finish()
+      }
+    },
+    { signal },
+  )
+  return {
+    replay: playback.replay,
+    update(frame: TableFrame) {
+      if (signal.aborted) {
+        return
+      }
+      view = frame.view
+      replayView = !!frame.spectator
+      body.dataset['cardArt'] = view.hideCardArt ? 'off' : 'on'
+      body.dataset['hideStack'] = String(view.hideStack)
+      effects.observe(frame.board)
+      const next = table.update(frame)
+      playback.present(next)
+    },
+    dispose() {
+      abort.abort()
+      resize.disconnect()
+      releaseGesture()
+      reader.close()
+      desktopView.clear()
+      pieces.reset()
+      seats.dispose()
+      effects.reset()
+      table.dispose()
+      world?.dispose()
+    },
+  }
+}

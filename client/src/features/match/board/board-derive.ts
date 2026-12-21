@@ -70,10 +70,18 @@ export function pileKeyOf(card: CardView): string {
 /** Battlefield cards the current prompt asks about: attack, block and target candidates. */
 export function promptCandidateIds(prompt: PromptView | null | undefined): Set<number> {
   switch (prompt?.kind) {
+    case 'selectN':
+      return new Set(
+        prompt.selectNCandidates.filter((c) => !c.staticChoice).map((c) => c.instanceId),
+      )
     case 'targets':
       return new Set(prompt.candidates.map((candidate) => candidate.targetInstanceId))
     case 'attackers':
-      return new Set((prompt.attackers ?? []).map((attacker) => attacker.attackerInstanceId))
+      return new Set(
+        (prompt.attackers ?? [])
+          .flatMap((a) => [a.attackerInstanceId, a.damageRecipient?.planeswalkerInstanceId ?? 0])
+          .filter(Boolean),
+      )
     case 'blockers':
       return new Set(
         (prompt.blockers ?? []).flatMap((blocker) => [
@@ -86,7 +94,7 @@ export function promptCandidateIds(prompt: PromptView | null | undefined): Set<n
   }
 }
 
-const isMana = (action: LegalAction) =>
+export const isMana = (action: Pick<LegalAction, 'actionType'>) =>
   action.actionType === ActionType.ActivateMana || action.actionType === ActionType.FloatMana
 
 /** Cards with an offered action other than a mana ability. */
@@ -161,22 +169,12 @@ export function pilesOf(
   return piles
 }
 
-export function tappedManaCountOf(board: BoardSnapshot): number {
-  return board.battlefield.filter(isLand).filter((card) => card.tapped).length
-}
-
-/** A prompt, priority or legal action is offered to the viewer. */
 export function viewerHasDecision(
   board: Pick<BoardSnapshot, 'canPass' | 'legalActions' | 'prompt'>,
 ): boolean {
   return board.canPass || board.legalActions.length > 0 || board.prompt != null
 }
 
-export function visibleStackOf(board: BoardSnapshot): CardView[] {
-  return board.stack.length > 0 && viewerHasDecision(board) ? board.stack : []
-}
-
-/** Group across both controllers: an opponent's Aura can enchant your creature. */
 export function attachmentsOf(cards: CardView[]): Map<number, CardView[]> {
   const byId = new Map(cards.map((card) => [card.instanceId, card]))
   const groups = new Map<number, CardView[]>()

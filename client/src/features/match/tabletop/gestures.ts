@@ -1,0 +1,297 @@
+import type { World } from './scene'
+import type { Scene } from './projection'
+import type { createFeedback } from './feedback'
+import { type ById } from './dom'
+
+export type Gesture = {
+  id: number
+  el: HTMLElement
+  pointer: number
+  startX: number
+  startY: number
+  x: number
+  y: number
+  timer?: number
+  drag?: boolean
+  lift?: boolean
+  browsing?: boolean
+  committing?: boolean
+  hover?: HTMLElement | null
+  hand?: { el: HTMLElement; x: number }[]
+  slot: number
+  field: DOMRect
+}
+
+type Input = {
+  readonly world: World | undefined
+  readonly scene: Scene
+  readonly feedback: Pick<ReturnType<typeof createFeedback>, 'touch' | 'lift' | 'retreat'>
+  readonly looking: boolean
+  name(id: number): string
+  activate(id: number): void
+  inspect(id: number): void
+  optionsFor(id: number): number[]
+  assigned(id: number): boolean
+  choose(from: number, to: number | 'opponent'): void
+  updateBoard(): void
+  drawLinks(pointer?: Gesture): void
+}
+
+// Own pointer capture and the lifetime of a single drag. Intent returns
+// to the active decision owner by visible identity, never by screen slot.
+export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
+  let gesture: Gesture | null = null
+  const body = byId('game').parentElement!,
+    field = byId('field')
+  function releaseGesture() {
+    if (!gesture) {
+      return
+    }
+    clearTimeout(gesture.timer)
+    gesture.el.classList.remove('pressed')
+    gesture.hover?.classList.remove('hovered')
+    if (gesture.hand) {
+      delete body.dataset['drop']
+      byId('drop-guide').hidden = true
+    }
+    if (gesture.drag || gesture.hand) {
+      delete body.dataset['dragging']
+      input.world?.move(null)
+      input.updateBoard()
+      input.drawLinks()
+    }
+    gesture = null
+  }
+
+  // WebKit may retarget the compatibility click to the dialog or command
+  // just opened on pointerup. A card gesture already answered that press.
+  let cardPress = false
+  body.addEventListener(
+    'pointerdown',
+    () => {
+      cardPress = false
+    },
+    { capture: true, signal },
+  )
+  body.addEventListener(
+    'click',
+    (event) => {
+      if (cardPress && event.detail) {
+        event.preventDefault()
+        event.stopPropagation()
+        cardPress = false
+      }
+    },
+    { capture: true, signal },
+  )
+
+  const game = byId('game')
+  function hit(x: number, y: number, skip?: HTMLElement | null) {
+    return input.world
+      ? input.world.hit(x, y, skip)
+      : document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-id]')
+  }
+
+  function canAttackPlayer(id: number) {
+    return (
+      input.scene.phase === 'attack' &&
+      input.scene.attackOptions.some((o) => o.from === id && o.to === 'opponent')
+    )
+  }
+
+  function combatTarget(p: Gesture, x: number, y: number) {
+    if (canAttackPlayer(p.id)) {
+      const player = byId('opponent')
+      const box = player.getBoundingClientRect()
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) {
+        return player
+      }
+    }
+    const card = hit(x, y, p.el)
+    return card && input.optionsFor(p.id).includes(Number(card.dataset['id'])) ? card : null
+  }
+
+  function canDrop(p: Gesture, x: number, y: number) {
+    const r = p.field
+    return (
+      p.lift &&
+      x >= r.left &&
+      x <= r.right &&
+      y >= r.top &&
+      y < r.bottom &&
+      input.scene.playable.includes(p.id)
+    )
+  }
+
+  function moveInHand(p: Gesture, x: number, y: number) {
+    p.x = x
+    p.y = y
+    // Commit to one card as soon as the thumb starts pulling it up. A diagonal
+    // pull from an outside card should never pick up its neighbour on the way.
+    const up = p.startY - y
+    if (up > 25 || (up > 13 && !p.browsing)) {
+      p.lift = true
+    }
+    if (!p.lift && Math.abs(x - p.startX) > 2 * Math.abs(up)) {
+      const next = p.hand!.reduce((best, slot) =>
+        Math.abs(x - slot.x) < Math.abs(x - best.x) ? slot : best,
+      )
+      if (Math.abs(x - next.x) + 4 < Math.abs(x - p.slot)) {
+        input.feedback.touch()
+        p.browsing = true
+        p.el = next.el
+        p.slot = next.x
+        p.id = Number(next.el.dataset['id'])
+      }
+    }
+    if (p.lift) {
+      const ready = canDrop(p, x, y)
+      const status = ready ? 'ready' : input.scene.playable.includes(p.id) ? 'back' : 'unavailable'
+      if (body.dataset['drop'] !== status) {
+        body.dataset['drop'] = status
+        const guide = byId('drop-guide')
+        const name = input.name(p.id)
+        guide.textContent = ready
+          ? 'Release to play ' + name
+          : status === 'back'
+            ? 'Release to cancel'
+            : 'Can’t play ' + name + ' now'
+        guide.hidden = false
+      }
+    }
+    input.world?.move(p)
+  }
+
+  game.addEventListener('contextmenu', (event) => event.preventDefault())
+  game.addEventListener('pointerdown', (event) => {
+    if (!input.scene) {
+      return
+    }
+    if (gesture) {
+      releaseGesture()
+      return
+    }
+    if ((event.target as Element).closest('#answers,button:not([data-id])')) {
+      return
+    }
+    const el = hit(event.clientX, event.clientY)
+    if (!el || event.button !== 0 || !event.isPrimary) {
+      return
+    }
+    cardPress = true
+    el.setPointerCapture(event.pointerId)
+    const id = Number(el.dataset['id'])
+    gesture = {
+      id,
+      el,
+      x: event.clientX,
+      y: event.clientY,
+      field: field.getBoundingClientRect(),
+      slot: 0,
+      pointer: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+    }
+    const current = gesture
+    if (
+      input.world &&
+      !input.scene.busy &&
+      !input.scene.readOnly &&
+      input.scene.phase === 'priority' &&
+      !input.looking &&
+      el.dataset['piece'] === 'hand'
+    ) {
+      input.feedback.lift()
+      current.hand = Array.from(byId('hand').querySelectorAll<HTMLElement>('button'), (el) => {
+        const r = el.getBoundingClientRect()
+        return { el, x: r.left + r.width / 2 }
+      })
+      current.slot = current.hand.find((slot) => slot.el === el)!.x
+      current.field = field.getBoundingClientRect()
+      input.world.move(current)
+    } else {
+      input.feedback.touch()
+    }
+    current.timer = window.setTimeout(() => {
+      releaseGesture()
+      input.inspect(id)
+    }, 420)
+  })
+  game.addEventListener('pointermove', (event) => {
+    const p = gesture
+    if (!p || event.pointerId !== p.pointer) {
+      return
+    }
+    if (!p.drag && Math.hypot(event.clientX - p.startX, event.clientY - p.startY) < 9) {
+      return
+    }
+    clearTimeout(p.timer)
+    p.drag = true
+    if (p.hand) {
+      return moveInHand(p, event.clientX, event.clientY)
+    }
+    if (
+      input.looking ||
+      input.scene.busy ||
+      input.scene.readOnly ||
+      input.assigned(p.id) ||
+      (!input.optionsFor(p.id).length && !canAttackPlayer(p.id))
+    ) {
+      return
+    }
+    p.el.classList.add('pressed')
+    p.x = event.clientX
+    p.y = event.clientY
+    p.hover?.classList.remove('hovered')
+    p.hover = combatTarget(p, p.x, p.y)
+    p.hover?.classList.add('hovered')
+    if (input.world) {
+      body.dataset['dragging'] = 'true'
+    }
+    input.world?.move(p)
+    input.drawLinks(p)
+  })
+  game.addEventListener('pointerup', (event) => {
+    const p = gesture
+    if (!p || event.pointerId !== p.pointer) {
+      return
+    }
+    if (p.hand) {
+      const play = canDrop(p, event.clientX, event.clientY)
+      if (play) {
+        p.committing = true
+      } else if (p.drag) {
+        input.feedback.retreat()
+      }
+      releaseGesture()
+      if (!p.drag || play) {
+        input.activate(p.id)
+      }
+      return
+    }
+    const dropped = p.drag
+      ? combatTarget(p, event.clientX, event.clientY)
+      : hit(event.clientX, event.clientY)
+    releaseGesture()
+    if (!p.drag && dropped === p.el) {
+      input.activate(p.id)
+    } else if (p.drag && dropped && p.hover === dropped) {
+      input.choose(p.id, dropped.id === 'opponent' ? 'opponent' : Number(dropped.dataset['id']))
+    }
+  })
+  game.addEventListener('click', (event) => {
+    const el = (event.target as Element).closest<HTMLElement>('[data-id]')
+    if (el && event.detail === 0) {
+      input.activate(Number(el.dataset['id']))
+    }
+  })
+  game.addEventListener('pointercancel', releaseGesture)
+  game.addEventListener('lostpointercapture', releaseGesture)
+  window.addEventListener('blur', releaseGesture, { signal })
+  return {
+    release: releaseGesture,
+    get active() {
+      return !!gesture
+    },
+  }
+}

@@ -1,0 +1,195 @@
+import {
+  actionCardIds,
+  attachmentsOf,
+  isCreature,
+  lanesOf,
+  manaOffersOf,
+  supportKindsOf,
+  pilesOf,
+  promptCandidateIds,
+} from '@features/match/board/board-derive'
+import { GameObjectType } from '@engine/generated/gre'
+import type { TableBoard } from './session'
+import type { CardView, ExileLink } from '@engine/state/gre-view-types'
+import { cardBodyFromView } from '@shared/cards/ComposedCardBody'
+import { objectIdentityLabel } from '@features/match/prompts/ChoiceLabel'
+import { artCropUrl } from '@shared/cards/scryfall'
+
+// A caption quotes the attached card, never a rules verdict. The worker
+// exposes the link and printed text, not the continuous-effect layer.
+type Modifier = { source: number; name: string; mine: boolean; text: string; warning: boolean }
+function modifier(c: CardView, viewer: number): Modifier {
+  const lines =
+    c.faceDown || c.phasedOut
+      ? []
+      : (c.rulesText ?? '')
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter((s) => /^(?:Enchanted|Equipped|Fortified) /i.test(s))
+  return {
+    source: c.instanceId,
+    mine: c.controllerSeatId === viewer,
+    name: c.faceDown ? 'Face-down card' : c.name,
+    text: lines.join(' '),
+    warning: lines.some((s) =>
+      /\b(?:(?:can['’]t|cannot) (?:attack|block|activate|untap)|doesn['’]t untap)\b/i.test(s),
+    ),
+  }
+}
+
+export function exileLabel(link: ExileLink) {
+  const kind =
+    link.kind === 'permission' ? 'Play permission' : link.temporary ? 'Temporary exile' : 'Linked'
+  return link.name ? kind + ' · ' + link.name : kind
+}
+
+export function card(c: CardView) {
+  const stats = /^(-?\d+)\/(-?\d+)$/.exec(c.powerToughness)
+  const face = cardBodyFromView(c)
+  return {
+    view: c,
+    id: c.instanceId,
+    zone: '',
+    zoneType: undefined as number | undefined,
+    controller: c.controllerSeatId,
+    tax: c.commanderTax ?? 0,
+    name: face.name,
+    text: c.faceDown ? '' : c.rulesText,
+    type: c.faceDown ? '' : c.typeLine,
+    help: c.faceDown ? undefined : c.mechanicHelp,
+    keywords: c.faceDown ? [] : (c.keywords ?? []),
+    granted: c.grantedKeywords ?? [],
+    identity: c.faceDown ? '' : objectIdentityLabel(c),
+    links: c.exileLinks ?? [],
+    restrictions: c.faceDown
+      ? []
+      : [
+          ...(c.limitedAbilities ?? []).map((a) => a.text + ' · ' + a.usesRemaining + ' remaining'),
+          c.loyaltyActivationsRemaining != null
+            ? c.loyaltyActivationsRemaining +
+              (c.loyaltyActivationsRemaining === 1 ? ' use left' : ' uses left')
+            : '',
+          c.classLevel ? 'Level ' + c.classLevel : '',
+          c.ringBearer ? 'Ring-bearer' : '',
+          c.solved ? 'Solved' : '',
+        ].filter(Boolean),
+    face,
+    value:
+      face.layout === 'planeswalker'
+        ? face.loyalty
+        : face.layout === 'battle'
+          ? face.defense
+          : undefined,
+    siege: face.layout === 'battle' && /\bSiege\b/i.test(c.typeLine),
+    attackTarget: c.attackTargetName,
+    attackTargetId: c.attackTargetId,
+    attachedTo: c.attachedTo,
+    attachments: [] as number[],
+    modifiers: [] as Modifier[],
+    phasedOut: c.phasedOut,
+    art: c.faceDown ? '' : artCropUrl(c.imageUrl),
+    tapped: c.tapped,
+    sick: false,
+    pile: 1,
+    attacking: c.attacking,
+    damage: c.damage,
+    counters: c.counters,
+    ...(stats && { power: Number(stats[1]), toughness: Number(stats[2]) }),
+  }
+}
+export type Card = ReturnType<typeof card> & {
+  payment?: number[]
+  pileIds?: number[]
+  outsideOffer?: { name: string; label: string; cost: string; method?: string }
+}
+
+// These are the faces the viewer knows, even on the opponent's turn.
+export function seatDetails(board: TableBoard, mine: boolean) {
+  const top = mine ? board.libraryTop : board.opponentLibraryTop
+  const dungeon = mine ? board.dungeonCard : board.opponentDungeonCard
+  return {
+    pool: (mine ? board.viewer : board.opponent)?.manaPool,
+    markers: (mine ? board.viewer : board.opponent)?.markers ?? [],
+    top: top ? [card(top)] : [],
+    emblems: ((mine ? board.emblems : board.opponentEmblems) ?? []).map(card),
+    progress: mine ? board.dungeon : board.opponentDungeon,
+    dungeon: dungeon
+      ? [
+          card({
+            ...dungeon,
+            imageUrl: (mine ? board.dungeon : board.opponentDungeon)?.imageUrl || dungeon.imageUrl,
+          }),
+        ]
+      : [],
+    sideboard: mine ? board.sideboard.map(card) : [],
+  }
+}
+
+// Keep controller lanes authoritative even for cross-controller attachments.
+// Only the displayed row moves. Actions, ownership and IDs never move with it.
+export function battlefield(board: TableBoard) {
+  const attachments = attachmentsOf([...board.battlefield, ...board.opponentBattlefield])
+  const solo = new Set([
+    ...actionCardIds(board.legalActions),
+    ...promptCandidateIds(board.prompt),
+    ...attachments.keys(),
+    ...Array.from(attachments.values())
+      .flat()
+      .map((c) => c.instanceId),
+    ...board.targetArrows.flatMap((a) => [Number(a.from), Number(a.to)]),
+  ])
+  const offers = manaOffersOf(board.legalActions)
+  // Preserve one pile when all copies are valid payment hints.
+  for (const id of board.manaSourceHints ?? []) {
+    offers.set(id, (offers.get(id) ?? '') + '/hint')
+  }
+  function permanent(c: CardView) {
+    const item = card(c)
+    item.sick = !!c.hasSummoningSickness && isCreature(c)
+    item.modifiers =
+      attachments.get(c.instanceId)?.map((a) => modifier(a, board.viewerSeatId)) ?? []
+    item.attachments = item.modifiers.map((m) => m.source)
+    return item
+  }
+  // Only identical, idle tokens can share a miniature. A targeted, moving
+  // or actionable token needs its own target before anyone can choose it.
+  function tokens(row: CardView[], supports = false) {
+    const separate = new Set(solo)
+    for (const c of row) {
+      if (c.objectType !== GameObjectType.Token) {
+        separate.add(c.instanceId)
+      }
+    }
+    const piles = pilesOf(row, separate, offers)
+    const sorted = supports ? supportKindsOf(piles).flatMap((g) => g.piles) : piles
+    return sorted.map(({ card, members }) => ({
+      ...permanent(card),
+      pile: members.length,
+      pileIds: members.length > 1 ? members.map((c) => c.instanceId) : undefined,
+    }))
+  }
+  function side(cards: CardView[]) {
+    const { lands, creatures, permanents } = lanesOf(cards)
+    return {
+      creatures: tokens(creatures),
+      supports: tokens(permanents, true),
+      lands: pilesOf(lands, solo, offers).flatMap((p) =>
+        p.members.map((c, i) => ({
+          ...permanent(c),
+          pile: i === 0 ? p.members.length : 0,
+          pileIds: i === 0 && p.members.length > 1 ? p.members.map((m) => m.instanceId) : undefined,
+        })),
+      ),
+    }
+  }
+  const own = side(board.battlefield),
+    enemy = side(board.opponentBattlefield)
+  return {
+    attackers: enemy.creatures,
+    blockers: own.creatures,
+    ownSupports: own.supports,
+    enemySupports: enemy.supports,
+    ownLands: own.lands,
+    enemyLands: enemy.lands,
+  }
+}

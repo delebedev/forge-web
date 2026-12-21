@@ -1,0 +1,282 @@
+import { createRoot } from 'react-dom/client'
+import { createPortal } from 'react-dom'
+import { ManaPool } from '@features/match/board/ManaPool'
+import { SeatMarkers } from '@features/match/board/SeatMarkers'
+import { offerAttributes } from './mana'
+import { type ById } from './dom'
+import type { Scene } from './projection'
+import { type Card, exileLabel } from './cards'
+
+type Seat = 'own' | 'enemy'
+type Inspect = (c: Card, context?: string) => void
+type Zones = (seat: Seat, known?: boolean) => void
+type SeatProps = {
+  scene: Scene
+  seat: Seat
+  inspect: Inspect
+  hideArt: boolean
+  open: Zones
+  preview: (card: Card) => void
+  play: (scene: Scene, id: number, key: string) => void
+}
+function Icon({ card, hideArt }: { card: Card; hideArt: boolean }) {
+  return card.art && !hideArt ? (
+    <img alt={card.name} loading="lazy" draggable={false} src={card.art} />
+  ) : null
+}
+export function SeatInfo({ scene, seat, inspect, hideArt, open, preview, play }: SeatProps) {
+  const mine = seat === 'own'
+  const owner = mine ? 'Your' : "Opponent's"
+  const info = scene[`${seat}Details`]
+  function tile(card: Card, label: string, value: string) {
+    return (
+      <button
+        key={card.id}
+        aria-label={label}
+        data-card={card.name}
+        data-instance-id={card.id}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') {
+            preview(card)
+          }
+        }}
+        onFocus={() => preview(card)}
+        onClick={() => inspect(card, value)}
+      >
+        <Icon card={card} hideArt={hideArt} />
+        {value}
+      </button>
+    )
+  }
+  const known = scene.knownHand.slice(0, scene.enemyHandCount)
+  return (
+    <>
+      {mine &&
+        !scene.readOnly &&
+        scene.otherActions.map((offer) => (
+          <button
+            key={offer.key}
+            {...offerAttributes(offer)}
+            disabled={scene.busy}
+            onClick={() => play(scene, offer.id, offer.key)}
+          >
+            {offer.action.label}
+            {offer.cost ? ' · ' + offer.cost : ''}
+          </button>
+        ))}
+      <ManaPool owner={owner} pool={info.pool} />
+      <SeatMarkers owner={owner} markers={info.markers} hideCardArt={hideArt} />
+      {!mine &&
+        scene.enemyCommand.map((c) =>
+          tile(
+            c,
+            owner +
+              ' commander: ' +
+              c.name +
+              ', ' +
+              (c.tax ? 'commander tax {' + c.tax + '}' : 'no commander tax'),
+            c.name + (c.tax ? ' +' + c.tax : ''),
+          ),
+        )}
+      {info.dungeon.map((c) =>
+        tile(
+          c,
+          owner + ' dungeon: ' + c.name + ', ' + (info.progress?.room ?? 'entering'),
+          info.progress?.room ?? c.name,
+        ),
+      )}
+      {info.progress?.completed.length ? (
+        <span>Completed: {info.progress.completed.join(', ')}</span>
+      ) : null}
+      {info.emblems.map((c) =>
+        tile(
+          c,
+          owner + ' emblem: ' + c.name,
+          c.view.ringAbilities == null ? c.name : c.name + ' ' + c.view.ringAbilities + '/4',
+        ),
+      )}
+      {info.top.map((c) =>
+        tile(
+          c,
+          owner + ' library, ' + scene[`${seat}LibraryCount`] + ': inspect the top card',
+          'Top · ' + c.name,
+        ),
+      )}
+      {!mine && known.length > 0 && (
+        <section
+          role="region"
+          aria-label={'Opponent hand: ' + scene.enemyHandCount + ' cards'}
+          data-zone="hand"
+          data-owner="opponent"
+          data-zone-count={scene.enemyHandCount}
+        >
+          <span>
+            {known.length} known · {scene.enemyHandCount - known.length} concealed
+          </span>
+          {known.map((c) => (
+            <button
+              key={c.id}
+              aria-label={'Inspect ' + c.name + " in opponent's hand"}
+              data-card={c.name}
+              data-instance-id={c.id}
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') {
+                  preview(c)
+                }
+              }}
+              onFocus={() => preview(c)}
+              onClick={() => open(seat, true)}
+            >
+              <Icon card={c} hideArt={hideArt} />
+              {c.name}
+            </button>
+          ))}
+        </section>
+      )}
+    </>
+  )
+}
+
+export function ZoneList({ scene, seat, inspect, hideArt }: SeatProps) {
+  const mine = seat === 'own'
+  const info = scene[`${seat}Details`]
+  const progress = info.progress
+  const hand = mine ? scene.hand : scene.knownHand
+  const zones = [
+    ['Hand', mine ? hand.length : scene.enemyHandCount, hand],
+    ['Library', scene[`${seat}LibraryCount`], info.top],
+    ['Graveyard', scene[`${seat}GraveyardCount`], scene[`${seat}Graveyard`]],
+    ['Command zone', scene[`${seat}Command`].length, scene[`${seat}Command`]],
+    ['Exile', scene[`${seat}ExileCount`], scene[`${seat}Exile`]],
+    ['Sideboard', info.sideboard.length, info.sideboard],
+    ['Dungeon', info.dungeon.length, info.dungeon],
+    ['Emblems', info.emblems.length, info.emblems],
+  ] as const
+  return (
+    <div data-list={seat}>
+      {zones.map(([name, count, cards]) => {
+        if (!count && ['Command zone', 'Emblems', 'Dungeon', 'Sideboard'].includes(name)) {
+          return null
+        }
+        const zone = name === 'Command zone' ? 'command' : name.toLowerCase()
+        return (
+          <section
+            key={zone}
+            data-hand={name === 'Hand' || undefined}
+            data-zone={name === 'Hand' || name === 'Library' ? undefined : zone}
+            data-owner={mine ? 'self' : 'opponent'}
+            data-count={count}
+          >
+            <h3>
+              <span>{name}</span>
+              <b>{count}</b>
+            </h3>
+            {cards.map((c) => (
+              <button
+                key={c.id}
+                onClick={() =>
+                  inspect(c, name === 'Dungeon' ? (progress?.room ?? undefined) : undefined)
+                }
+                data-card={c.name}
+              >
+                <Icon card={c} hideArt={hideArt} />
+                {name === 'Library' ? 'Top · ' : ''}
+                {c.name}
+                {c.links.map((link, i) => (
+                  <small key={i}>{exileLabel(link)}</small>
+                ))}
+                {name === 'Dungeon' && progress?.room ? ' · ' + progress.room : ''}
+              </button>
+            ))}
+          </section>
+        )
+      })}
+      {progress?.completed.length ? <p>Completed · {progress.completed.join(', ')}</p> : null}
+      {scene.history?.length ? (
+        <section className="recent">
+          <h2>Recent plays</h2>
+          {[...scene.history].reverse().map((entry) => (
+            <p key={entry.id}>
+              <small>T{entry.turn}</small>
+              {entry.text}
+            </p>
+          ))}
+        </section>
+      ) : null}
+    </div>
+  )
+}
+
+export function createSeats(
+  byId: ById,
+  body: HTMLElement,
+  inspect: Inspect,
+  open: Zones,
+  preview: (card: Card) => void,
+  play: SeatProps['play'],
+) {
+  const root = createRoot(byId('zone-list'))
+  const seats = ['own', 'enemy'] as const
+  function render(scene: Scene) {
+    const human = byId('human-life')
+    const other = byId('enemy-life')
+    byId('player').setAttribute('aria-description', scene.human + ' life')
+    byId('opponent').setAttribute('aria-description', scene.enemy + ' life')
+    human.dataset['life'] = human.textContent = String(scene.human)
+    other.dataset['life'] = other.textContent = String(scene.enemy)
+    const { step, turn, mulligans, enemyHandCount, enemyLibraryCount, ownLibraryCount, hand } =
+      scene
+    Object.assign(body.dataset, { step, mulligans, phaseName: scene.phaseName })
+    const game = byId('game')
+    if (scene.promptKind && !scene.choice && !scene.readOnly) {
+      game.dataset['prompt'] = scene.promptKind
+    } else {
+      delete game.dataset['prompt']
+    }
+    byId('rival').textContent = scene.rival
+    byId('timing').textContent = turn ? 'Turn ' + turn : 'Opening hand'
+    body.dataset['active'] = scene.myTurn ? 'self' : 'opponent'
+
+    for (const seat of seats) {
+      const own = seat === 'own'
+      const zone = byId(seat + '-zones')
+      const count = own ? hand.length : enemyHandCount
+      const deck = own ? ownLibraryCount : enemyLibraryCount
+      const concealed = !own && !scene.knownHand.length && !!count
+      const label = zone.querySelector('.zone-counts') ?? document.createElement('span')
+      label.className = 'zone-counts'
+      if (!label.isConnected) {
+        zone.prepend(label)
+      }
+      label.innerHTML =
+        '<span' +
+        (concealed
+          ? ' data-zone="hand" data-owner="opponent" data-zone-count="' + count + '"'
+          : '') +
+        '>Hand ' +
+        count +
+        '</span> · <span data-zone="library" data-owner="' +
+        (own ? 'self' : 'opponent') +
+        '" data-count="' +
+        deck +
+        '">Deck ' +
+        deck +
+        '</span>'
+      zone.setAttribute('aria-label', (own ? 'Your' : 'Opponent') + ' zones, ' + label.textContent)
+    }
+    // The field's ResizeObserver measures the committed rows.
+    const hideArt = body.dataset['cardArt'] === 'off'
+    root.render(
+      seats.map((seat) => {
+        const props = { scene, seat, inspect, hideArt, open, preview, play }
+        return (
+          <div key={seat}>
+            <ZoneList {...props} />
+            {createPortal(<SeatInfo {...props} />, byId(seat + '-info'))}
+          </div>
+        )
+      }),
+    )
+  }
+  return { render, dispose: () => queueMicrotask(() => root.unmount()) }
+}

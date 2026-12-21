@@ -1,0 +1,277 @@
+import type { OptionalActionPromptView } from '@engine/state/gre-prompt-types'
+import { actionCardIds, isMana } from '@features/match/board/board-derive'
+import { payPreviewOf } from '@features/match/board/pay-preview'
+import { nonHandActionEntries } from '@features/match/board/non-hand-actions'
+import { type TableBoard } from './session'
+import { type turnDecision, turnFacts } from './turns'
+import { offerOf } from './casting'
+import { ActionType } from '@engine/generated/gre'
+import { legalActionKey, type CardView } from '@engine/state/gre-view-types'
+import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import { stackEntries, stackTargetNames } from './stack'
+import { card, type Card, battlefield, seatDetails } from './cards'
+export type Seat = 'self' | 'opponent'
+type Pair = [number, number]
+type Phase = ReturnType<typeof turnDecision>
+
+export function project(
+  board: TableBoard,
+  phase: Phase,
+  message: string,
+  mulligans = 0,
+  paymentHint?: string,
+  spectator = false,
+  friend = false,
+) {
+  const { prompt } = board
+  const draft = prompt?.kind === 'blockers' ? prompt : null
+  const target = phase === 'target' && prompt?.kind === 'targets' ? prompt : null
+  const legal: Pair[] = []
+  const pairs: Pair[] = []
+  if (draft) {
+    for (const row of draft.blockers) {
+      for (const a of row.attackers) {
+        const pair: Pair = [row.blockerInstanceId, a.attackerInstanceId]
+        legal.push(pair)
+        if (a.selected) {
+          pairs.push(pair)
+        }
+      }
+    }
+  } else {
+    for (const c of [...board.battlefield, ...board.opponentBattlefield]) {
+      for (const id of c.blocking ?? []) {
+        pairs.push([c.instanceId, id])
+      }
+    }
+  }
+  const offers = phase === 'priority' ? plays(board) : []
+  const heldCard = (c: CardView): Card => ({
+    ...card(c),
+    payment: payPreviewOf(offers.filter((a) => a.instanceId === c.instanceId)),
+  })
+  const outside = nonHandActionEntries(board)
+    .sort((a, b) => Number(a.zone === 'Command zone') - Number(b.zone === 'Command zone'))
+    .map((entry) => ({
+      ...heldCard(
+        board.commandZone?.find((c) => c.instanceId === entry.card.instanceId) ?? entry.card,
+      ),
+      outsideOffer: entry.actions.length === 1 ? outsideOffer(entry.actions[0]) : undefined,
+      zone: entry.zone,
+      zoneType: entry.zoneType,
+    }))
+  const faces = new Map(
+    board.nonHandActionCards.map(({ action, card: c }) => [legalActionKey(action), c]),
+  )
+  const actions = offers.map((action) => {
+    const face = faces.get(legalActionKey(action))
+    return offerOf(action, face ? card(face).face : undefined)
+  })
+  const visible = new Set(
+    [...board.hand, ...board.battlefield, ...board.opponentBattlefield].map((c) => c.instanceId),
+  )
+  for (const item of outside) {
+    visible.add(item.id)
+  }
+  const { viewer, opponent } = board
+  const group = phase === 'bottom' && prompt?.kind === 'group' ? prompt : null
+  const choices = group?.groupCandidates ?? []
+  const bottom = group?.mulliganBottom == null ? undefined : group.groupSpecs[group.mulliganBottom]
+  const names = board.stack.length
+    ? stackTargetNames(
+        board.targetArrows,
+        [
+          ...board.battlefield,
+          ...board.opponentBattlefield,
+          ...board.stack,
+          ...board.graveyard,
+          ...board.opponentGraveyard,
+          ...board.exile,
+          ...board.opponentExile,
+          ...board.hand,
+        ],
+        spectator,
+      )
+    : undefined
+  const stack = stackEntries(
+    board.stack,
+    board.viewerSeatId,
+    names,
+    prompt?.kind === 'targets' ? prompt : undefined,
+    spectator,
+  )
+  const top = stack[0]
+  const ready = phase === 'mulligan' && prompt?.kind === 'mulligan' && !prompt.waiting
+  return {
+    phase,
+    rival: friend ? 'Your friend' : 'Opponent',
+    links: board.targetArrows
+      .filter((a) => a.kind === 'targetSpec')
+      .map((a): { from: number; to: number | Seat } => ({
+        from: Number(a.from),
+        to: a.to === 'self' || a.to === 'opponent' ? a.to : Number(a.to),
+      })),
+    promptKind: prompt?.kind,
+    recordedPrompt: spectator && !board.gameOver ? prompt : null,
+    decisionKey: [
+      board.motionGeneration,
+      board.gameStateId,
+      phase,
+      prompt?.interactionKey,
+      ...offers.map(legalActionKey),
+    ].join('/'),
+    message,
+    paymentHint,
+    payingCost: prompt?.kind === 'selectN' && prompt.payingCost,
+    notice: board.actionNotice,
+    manaHints: board.manaSourceHints ?? [],
+    instruction: prompt?.instruction,
+    viewerSeatId: board.viewerSeatId,
+    spectator,
+    readOnly: false,
+    step: board.stepName,
+    stack,
+    human: board.viewer.lifeTotal,
+    enemy: board.opponent?.lifeTotal ?? 0,
+    ...battlefield(board),
+    hand: board.hand.map(heldCard),
+    pairs,
+    legal,
+    targetProgress: target?.targetGroups
+      ?.filter((g) => g.max > 1 || target.targetGroups!.length > 1)
+      .map((g) => g.selected + ' / ' + (g.min === g.max ? g.max : g.min + '–' + g.max))
+      .join(' · '),
+    chosenSelf: target?.candidates.some(
+      (c) => c.isPlayer && c.selected && c.targetInstanceId === board.viewerSeatId,
+    ),
+    chosenOpponent: target?.candidates.some(
+      (c) => c.isPlayer && c.selected && c.targetInstanceId === board.opponentSeatId,
+    ),
+    targets: target?.candidates.filter((c) => !c.isPlayer).map((c) => c.targetInstanceId) ?? [],
+    busy: phase === 'watch' || !!prompt?.waiting,
+    canSubmit: !!prompt?.canSubmit,
+    canPass: phase === 'priority' && board.canPass,
+    canCancel:
+      !prompt?.waiting &&
+      (!!target?.canCancel ||
+        (phase === 'select' && prompt?.kind === 'selectN' && !!prompt.canCancel)),
+    ...turnFacts(board),
+    passing: !!board.passing,
+    manaSources: offers.filter(isMana).map((a) => a.instanceId),
+    targetPrompt: target,
+    targetSeats: {
+      self: target?.candidates.some((c) => c.isPlayer && c.targetInstanceId === board.viewerSeatId),
+      opponent: target?.candidates.some(
+        (c) => c.isPlayer && c.targetInstanceId === board.opponentSeatId,
+      ),
+    },
+    choice: phase === 'choice' ? prompt : null,
+    history: board.gameLog?.slice(-16),
+    outside,
+    ownCommand: (board.commandZone ?? []).map(card),
+    enemyCommand: (board.opponentCommandZone ?? []).map(card),
+    actions,
+    otherActions: actions.filter((o) => !visible.has(o.id)),
+    outcome: board.outcome,
+    source: prompt?.source?.name || top?.source.name,
+    damage: prompt?.kind === 'assignDamage' ? prompt.damageAssigners : [],
+    mulligans,
+    // The optional request can name a different face or ability than the
+    // stack object. A stack label alone never describes a yes/no choice.
+    optional: prompt?.kind === 'optionalAction' ? optionalChoice(prompt, top?.source) : null,
+    canMulligan: ready,
+    bottomGroups: group,
+    required: bottom?.lowerBound ?? 0,
+    selected: target
+      ? target.candidates.filter((c) => c.selected && !c.isPlayer).map((c) => c.targetInstanceId)
+      : prompt?.kind === 'selectN'
+        ? prompt.selectNCandidates.filter((c) => c.selected).map((c) => c.instanceId)
+        : choices.filter((c) => c.selectedGroup === bottom?.index).map((c) => c.instanceId),
+    declineSelection:
+      phase === 'select' && prompt?.kind === 'selectN' && prompt.minSelect === 0
+        ? (prompt.declineLabel ?? 'Choose none')
+        : undefined,
+    playable:
+      phase === 'priority'
+        ? actionCardIds(offers)
+        : phase === 'select' && prompt?.kind === 'selectN'
+          ? prompt.selectNCandidates.map((c) => c.instanceId)
+          : choices.map((c) => c.instanceId),
+    turn: board.turnNumber,
+    phaseName: board.phaseName,
+    myTurn: board.activeSeatId === board.viewerSeatId,
+    ownDetails: seatDetails(board, true),
+    enemyDetails: seatDetails(board, false),
+    knownHand: board.opponentHand.map(card),
+    opening: prompt?.kind === 'mulligan' ? prompt : null,
+    enemyHandCount: opponent?.handCount ?? 0,
+    ownLibraryCount: viewer.libraryCount,
+    enemyLibraryCount: opponent?.libraryCount ?? 0,
+    ownGraveyardCount: viewer.graveyardCount,
+    enemyGraveyardCount: opponent?.graveyardCount ?? 0,
+    ownExileCount: viewer.exileCount,
+    enemyExileCount: opponent?.exileCount ?? 0,
+    ownGraveyard: board.graveyard.map(card),
+    enemyGraveyard: board.opponentGraveyard.map(card),
+    ownExile: board.exile.map(card),
+    enemyExile: board.opponentExile.map(card),
+  }
+}
+
+export type Scene = ReturnType<typeof project>
+// The permission names the play even when its source remains face down.
+// Never promote the permitted spell to a public face in its original zone.
+function outsideOffer(action: BoardSnapshot['legalActions'][number]) {
+  const method = action.alternativeKeyword
+  return {
+    name: action.cardName,
+    label: action.label,
+    cost: action.manaCost || '',
+    method:
+      method && method !== 'unknown'
+        ? method.charAt(0).toUpperCase() + method.slice(1).replaceAll('_', ' ')
+        : undefined,
+  }
+}
+
+// A single offered action fires on tap. Keep alternatives together, including
+// mana and non-mana abilities on the same permanent.
+export function plays(board: BoardSnapshot) {
+  const phased = new Set(
+    [...board.battlefield, ...board.opponentBattlefield]
+      .filter((c) => c.phasedOut)
+      .map((c) => c.instanceId),
+  )
+  return board.legalActions.filter(
+    (action) =>
+      action.actionType !== ActionType.Pass &&
+      action.actionType !== ActionType.None &&
+      // FloatMana with no source advertises manual payment. The player's
+      // controls are the individual ActivateMana abilities on the sources.
+      !(action.actionType === ActionType.FloatMana && !action.instanceId) &&
+      !phased.has(action.instanceId),
+  )
+}
+
+function optionalChoice(prompt: OptionalActionPromptView, source?: Card) {
+  const reverse = source?.face.layout === 'battle' && source.face.reverseFace
+  if (
+    reverse &&
+    prompt.message === 'Optional action for ' + reverse.name &&
+    !prompt.paymentCost &&
+    !prompt.choiceLabels
+  ) {
+    return {
+      title: 'Cast ' + reverse.name + '?',
+      detail: source.name + ' was defeated.',
+      accept: 'Cast',
+      decline: 'Decline',
+    }
+  }
+  return {
+    title: prompt.message,
+    detail: prompt.instruction || prompt.result,
+    accept: prompt.choiceLabels?.accept ?? (prompt.paymentCost ? 'Pay' : 'Accept'),
+    decline: prompt.choiceLabels?.decline ?? (prompt.paymentCost ? 'Don’t pay' : 'Decline'),
+  }
+}

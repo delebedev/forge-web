@@ -1,0 +1,99 @@
+.board {
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+  --dynamic-height:100dvh;
+  --table-height:var(--dynamic-height);
+  --status-clearance:0px;
+  box-sizing:border-box;
+  position:relative;
+  width:100%;
+  margin-inline:auto;
+  height:100%;
+  container-type:inline-size;
+  flex:1 1 0;
+  min-height:0;
+  isolation:isolate;
+  background:#191817;
+  color:var(--ink);
+}
+/* Standalone iOS can report a dynamic height one top inset short.
+   Keep the first interactive row clear of the status bar blur. */
+@media (orientation:portrait) {
+  .board:has(> :global(.tabletop-surface[data-installed=true])) {
+    --table-height:max(100vh,var(--dynamic-height));
+    --status-clearance:min(24px,var(--safe-top));
+  }
+}
+.report { font:500 14px var(--public-body); color:var(--muted); padding:12px 6px; text-decoration:none }
+.report:hover,.report:focus-visible { color:var(--ink); text-decoration:underline }
+.mobileReport { display:none; color:var(--accent); font:500 14px var(--public-body); padding:12px 0 }
+.options {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  position:absolute;
+  z-index:26;
+  top:calc(max(var(--safe-top) + var(--status-clearance),6px) + 9px);
+  right:max(12px,env(safe-area-inset-right,0px));
+}
+.control,.phases { position:absolute; z-index:10 }
+.control { bottom:78px; left:clamp(18px,2vw,40px) }
+.control button { font:500 14px var(--public-body); padding:8px 12px; border:1px solid var(--public-line); border-radius:4px; color:var(--muted); cursor:pointer; background:none }
+.control button[aria-pressed=true] { color:var(--accent); border-color:currentColor }
+.mobileControl, .stops {display:none}
+.phases { top:23px; left:50%; transform:translateX(-50%) }
+.board:has(:global(.tabletop-surface[data-deal=front])) :is(.phases,.control) {visibility:hidden}
+.phases nav { position:static; max-width:none; transform:none; font-size:clamp(12px,1vw,15px) }
+.phases nav::before {display:none}
+.phases nav details>div { top:calc(100% + 8px); bottom:auto }
+.actions { display:grid; gap:4px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.actions button,.stops summary {
+  background:var(--public-field,#302f2d); color:var(--ink); font:500 14px var(--public-body);
+  border:1px solid var(--public-line); border-radius:4px; min-height:44px; cursor:pointer;
+}
+.actions button[aria-pressed=true] { color:var(--accent); border-color:currentColor }
+.stops summary { box-sizing:border-box; padding:12px; margin-block:4px }
+.stops nav { position:static; display:block; transform:none; font-size:14px; white-space:normal }
+.stops nav::before { display:none }
+.stops nav details > div { position:static; width:100%; transform:none; box-shadow:none }
+.support { display:flex; align-items:center; justify-content:space-around; gap:6px; min-height:44px }
+.support a { color:var(--accent); font-size:13px }
+.thinking {position:absolute; z-index:6; top:calc(78px + var(--safe-top) + var(--status-clearance)); left:3%; color:var(--ink); background:var(--stock); font-size:14px; border-radius:5px; padding:6px 10px; pointer-events:none}
+.matchState { position:absolute; overflow:hidden; width:1px; height:1px; clip-path:inset(50%); white-space:nowrap }
+.matchContext {
+  position:absolute; z-index:7; top:86px; right:20px; max-width:calc(18% - 20px); display:grid; gap:5px;
+  font:400 14px/1.35 var(--public-body); text-align:right; color:var(--muted);
+}
+.matchContext strong { font-size:16px; color:var(--ink) }
+.turnsLeft { color:var(--accent) }
+@media(max-width:919px),(max-height:589px) {
+ .phases,.control,.report { display:none }
+ .mobileControl {display:contents}
+ .stops {display:block}
+ .mobileReport { display:block }
+ .matchContext { position:static; max-width:none; display:flex; flex-wrap:wrap; justify-content:center; padding:6px 12px; font-size:13px; align-items:baseline; text-align:center }
+ .board:has(.matchContext) { display:flex; flex-direction:column }
+ .board:has(.matchContext) .matchContext { order:-1; padding-top:max(6px,var(--safe-top) + var(--status-clearance)); padding-right:54px }
+ .board:has(.matchContext) > :global(.tabletop-surface) { flex:1; min-height:0 }
+ .matchContext strong {font-size:14px}
+ .board:has(.matchContext) :global(#game) {padding-top:0}
+}
+.outcomeHold { position: absolute; inset: 0; z-index: 200; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.outcomeScrim { position: absolute; inset: 0; z-index: 200; display: grid; place-items: center; animation: outcome-in 240ms ease; }
+.outcomeBanner { margin: auto; border: 0; width: min(460px, calc(100% - 40px)); max-height: calc(100dvh - 40px); overflow-y: auto; padding: 40px; border-radius: 4px; text-align: center; background: var(--public-surface); color: var(--ink); font-family: var(--public-body); box-shadow: 0 24px 70px #0008; }
+.outcomeBanner::backdrop { background: #11120fbe; }
+.outcomeBanner h2, .outcomeBanner p { margin: 0; }
+.outcomeBanner h2 { font: 500 clamp(32px, 4vw, 48px)/1.1 var(--public-body); letter-spacing: -.04em; text-wrap: balance; }
+.outcomeBanner p { margin-top: 16px; color: var(--muted); font-size: 15px; line-height: 1.6; }
+.outcomeActions { display: flex; justify-content: center; gap: 12px; margin-top: 28px; }
+.outcomeActions button, .outcomeActions a { box-sizing: border-box; min-width: 142px; min-height: 44px; padding: 11px 18px; border: 1px solid var(--public-line); border-radius: 3px; font: 500 14px/1.4 var(--public-body); cursor: pointer; text-decoration: none; }
+.outcomeActions .outcomePrimary { border-color: transparent; background: var(--accent); color: var(--public-bg); }
+.outcomePrimary:hover { background: var(--accent-hover); }
+.outcomeSecondary { background: transparent; color: var(--ink); }
+.outcomeSecondary:hover { border-color: var(--ink); }
+.outcomeCommunity { display: inline-block; margin-top: 20px; color: var(--muted); font-size: 13px; text-decoration: none; }
+.outcomeCommunity:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+
+@keyframes outcome-in { from { opacity:0 } }
+.outcomeActions { flex-wrap:wrap }
+@media(prefers-reduced-motion:reduce){ .outcomeScrim {animation:none} }

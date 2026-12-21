@@ -29,16 +29,11 @@ export const ReplayDecision: Story = {
       canvas.queryByRole('button', { name: /Pass|End turn|End Match|Leave Match/ }),
     ).not.toBeInTheDocument()
     await expect(board.querySelector('[data-action-key]')).not.toBeInTheDocument()
-    await userEvent.click(
-      canvasElement.querySelector<HTMLButtonElement>(
-        'button[data-zone="graveyard"][data-owner="self"]',
-      )!,
-    )
-    await expect(screen.getByRole('dialog', { name: /Your Graveyard/ })).toBeVisible()
-    await userEvent.keyboard('{Escape}')
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: /Your Graveyard/ })).not.toBeInTheDocument(),
-    )
+    await userEvent.click(await canvas.findByRole('button', { name: /^Your zones,/ }))
+    const zones = await screen.findByRole('dialog', { name: 'Your zones' })
+    await expect(within(zones).getByRole('heading', { name: /Graveyard/ })).toBeVisible()
+    await userEvent.click(within(zones).getByRole('button', { name: 'Return to table' }))
+    await expect(zones).not.toBeVisible()
   },
   name: 'Replay decision',
   args: { board: replayDecisionBoard(), replay: true, interactive: false },
@@ -66,6 +61,7 @@ export const TallStackDecision: Story = {
 }
 
 const inspectReadOnlyDecision: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
+  await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeVisible())
   const prompt = canvasElement.querySelector<HTMLElement>('[data-prompt]')!
   const choice = prompt.querySelector<HTMLButtonElement>(
     'button[data-instance-id][aria-disabled="true"]:not([disabled])',

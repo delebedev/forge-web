@@ -20,19 +20,17 @@ export const CardTravel: Story = {
     const controls = within(canvas.getByLabelText('Fixture controls'))
     await userEvent.click(controls.getByRole('button', { name: 'Step' }))
     await expect(controls.getByText('2 of 3')).toBeVisible()
-    await waitFor(async () => {
-      const sprite = canvasElement.querySelector<HTMLElement>(
-        '[data-motion-from="hand"][data-motion-to="stack"]',
-      )
-      await expect(sprite).toBeInTheDocument()
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        await expect(sprite).not.toBeVisible()
-      } else {
-        await expect(sprite).toBeVisible()
-      }
-    })
+    const bolt = await canvas.findByRole('button', { name: /Lightning Bolt.*Resolves next/ })
+    await expect(canvasElement.querySelector('#hand [data-piece]')).toBeNull()
+    await expect(bolt.getAnimations().length > 0).toBe(
+      !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    )
     await userEvent.click(controls.getByRole('button', { name: 'Step' }))
     await expect(controls.getByText('3 of 3')).toBeVisible()
+    await waitFor(() => expect(canvasElement.querySelector('#enemy-life')).toHaveTextContent('17'))
+    await waitFor(() => expect(canvasElement.querySelector('#stack')).not.toBeVisible(), {
+      timeout: 2200,
+    })
     await expect(controls.getByRole('button', { name: 'Step' })).toBeDisabled()
     await userEvent.click(controls.getByRole('button', { name: 'Reset' }))
     await expect(controls.getByText('1 of 3')).toBeVisible()

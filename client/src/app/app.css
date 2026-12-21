@@ -101,16 +101,24 @@ body {
    `shell/MatchRoute.tsx`) so the board fills the viewport with no outer
    gutter. */
 body.match-route {
-  height: 100dvh;
+  --match-height:100dvh;
+  height:var(--match-height);
   overflow: hidden;
 }
 
+/* Some installed iPhones subtract the status bar from dvh. The table owns
+   the vertical safe areas so the footer and dialogs only apply them once. */
+@media (orientation:portrait) {
+  body.match-route:has(.tabletop-surface[data-installed=true]) {
+    --match-height:max(100vh,100dvh);
+  }
+}
+
 body.match-route #app {
-  height: 100dvh;
-  min-height: 100dvh;
-  /* The page covers the whole screen (viewport-fit=cover): keep the table clear of a notch beside it when the
-     phone is on its side, and of the home indicator under it. Zero wherever the screen has no such areas. */
-  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  height:var(--match-height);
+  min-height:var(--match-height);
+  padding-block:0;
+  padding-inline:env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   overflow: hidden;
 }
 

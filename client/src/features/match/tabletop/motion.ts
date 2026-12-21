@@ -1,0 +1,250 @@
+import type { SoundCue } from '@features/match/board/sound-cues'
+import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import {
+  presentationZoneDuration,
+  type PresentationZone,
+  STACK_ABILITY_DWELL_MS,
+  TAP_DWELL_MS,
+} from '@engine/state/presentation-policy'
+import type { Presentation } from './session'
+import { GameObjectType } from '@engine/generated/gre'
+export type Strike = {
+  attacker: number
+  blockers: number[]
+  target: number | 'human-life' | 'enemy-life'
+}
+export type Transfer = {
+  from?: number
+  to?: number
+  zone: PresentationZone | 'token'
+  own: boolean
+  duration: number
+}
+
+// The presentation cursor can fold an entire resolution into the final
+// snapshot. Use visible endpoints only. An instance id can change on crossing
+// zones, so require a unique public match before joining different ids.
+function transfers(before: BoardSnapshot, after: BoardSnapshot) {
+  if (
+    !before.turnNumber ||
+    before.prompt?.kind === 'mulligan' ||
+    after.prompt?.kind === 'mulligan' ||
+    after.presentation?.openingBatch
+  ) {
+    return []
+  }
+  const moves =
+    after.presentation?.seq !== before.presentation?.seq ? (after.presentation?.moves ?? []) : []
+  const out: Transfer[] = []
+  const field = (s: BoardSnapshot) => [...s.battlefield, ...s.opponentBattlefield]
+  const visible = (s: BoardSnapshot) => [...field(s), ...s.hand]
+  const old = visible(before),
+    next = visible(after)
+  function missing(a: typeof old, b: typeof old) {
+    const ids = new Set(b.map((c) => c.instanceId))
+    return a.filter((c) => !ids.has(c.instanceId))
+  }
+  const removed = missing(old, next)
+  function origin(c: (typeof old)[number]) {
+    const possible = removed.filter(
+      (v) =>
+        v.instanceId === c.instanceId ||
+        (c.grpId > 0 && v.grpId === c.grpId && !v.faceDown && !c.faceDown),
+    )
+    const id = possible.length === 1 ? possible[0].instanceId : undefined
+    return out.some((t) => t.from === id) ? undefined : id
+  }
+  for (const own of [true, false]) {
+    const yard = own ? after.graveyard : after.opponentGraveyard
+    const exile = own ? after.exile : after.opponentExile
+    for (const [zone, cards] of [
+      ['graveyard', missing(yard, own ? before.graveyard : before.opponentGraveyard)],
+      ['exile', missing(exile, own ? before.exile : before.opponentExile)],
+      [
+        'command',
+        missing(
+          (own ? after.commandZone : after.opponentCommandZone) ?? [],
+          (own ? before.commandZone : before.opponentCommandZone) ?? [],
+        ),
+      ],
+    ] as const) {
+      for (const c of cards) {
+        const move = moves.find((m) => m.instanceId === c.instanceId && m.to === zone)
+        if (
+          move?.hidden ||
+          move?.from === 'stack' ||
+          before.stack.some((s) => s.instanceId === c.instanceId)
+        ) {
+          continue
+        }
+        const from = origin(c)
+        if (from == null) {
+          continue
+        }
+        out.push({
+          from,
+          zone,
+          own,
+          duration: presentationZoneDuration(
+            move?.category ??
+              (zone === 'exile'
+                ? 'Exile'
+                : before.hand.some((h) => h.instanceId === from)
+                  ? 'Discard'
+                  : 'Destroy'),
+          ),
+        })
+      }
+    }
+  }
+  for (const c of missing(after.hand, before.hand)) {
+    const move = moves.find((m) => m.instanceId === c.instanceId && m.to === 'hand')
+    // Cancelling a targeting draft restores the hand immediately. There
+    // is no trip from a zone button and the card can be cast again at once.
+    if (move?.from === 'stack' || before.stack.some((item) => item.instanceId === c.instanceId)) {
+      continue
+    }
+    const from = move?.hidden ? undefined : origin(c)
+    const drawn = after.viewer.libraryCount < before.viewer.libraryCount
+    if (!move && !drawn && from == null) {
+      continue
+    }
+    out.push({
+      from,
+      to: c.instanceId,
+      zone: move?.from ?? (from != null ? 'battlefield' : 'library'),
+      own: true,
+      duration: presentationZoneDuration(move?.category ?? (from != null ? 'Bounce' : 'Draw')),
+    })
+  }
+  for (const m of moves) {
+    if (m.to !== 'hand' || m.toOwnerSeatId === after.viewerSeatId || m.from !== 'battlefield') {
+      continue
+    }
+    // A concealed move carries no identity. Only use the public piece
+    // if the movement itself identifies it.
+    const source = removed.find((c) => c.instanceId === m.instanceId)
+    out.push({
+      from: source?.instanceId,
+      zone: 'hand',
+      own: false,
+      duration: presentationZoneDuration(m.category),
+    })
+  }
+  for (const c of field(after)) {
+    const prior = old.find((v) => v.instanceId === c.instanceId)
+    const change = prior && prior.controllerSeatId !== c.controllerSeatId
+    const token = !prior && c.objectType === GameObjectType.Token
+    if (!change && !token) {
+      continue
+    }
+    out.push({
+      from: prior?.instanceId,
+      to: c.instanceId,
+      zone: token ? 'token' : 'battlefield',
+      own: c.controllerSeatId === after.viewerSeatId,
+      duration: presentationZoneDuration(),
+    })
+  }
+  return out
+}
+
+export type MotionFrame = {
+  transfers: Transfer[]
+  strikes: Strike[]
+  timing: typeof timings
+  cues: SoundCue[]
+}
+type Effects = { reset(): void; stage(frame: MotionFrame): void }
+
+const timings = {
+  land: presentationZoneDuration('PlayLand'),
+  combat: 680,
+  tap: TAP_DWELL_MS,
+  cast: presentationZoneDuration('CastSpell'),
+  resolve: presentationZoneDuration('Resolve'),
+  ability: STACK_ABILITY_DWELL_MS,
+}
+
+// Damage can remove an attacker and its blocker in the same update. Keep the
+// confirmed assignments from the preceding board, never a selection draft.
+function assignments(board: BoardSnapshot) {
+  const cards = [...board.battlefield, ...board.opponentBattlefield]
+  const strikes: Strike[] = []
+  for (const c of cards) {
+    if (!c.attacking || !c.attackTargetId) {
+      continue
+    }
+    const blockers = cards
+      .filter((b) => b.blocking?.includes(c.instanceId))
+      .map((b) => b.instanceId)
+    if (c.blocked && !blockers.length) {
+      continue
+    }
+    const target =
+      c.attackTargetId === board.viewerSeatId
+        ? 'human-life'
+        : c.attackTargetId === board.opponent?.seatId
+          ? 'enemy-life'
+          : c.attackTargetId
+    strikes.push({ attacker: c.instanceId, blockers, target })
+  }
+  return strikes
+}
+
+export function createPresentation(
+  audio: Pick<Presentation, 'reset'> & { observe(board: BoardSnapshot): SoundCue[] },
+  effects: Effects,
+): Presentation {
+  let previous: BoardSnapshot | undefined
+  function reset() {
+    previous = undefined
+    effects.reset()
+    audio.reset()
+  }
+  return {
+    reset,
+    observe(live) {
+      if (document.hidden || !live.connected) {
+        return reset()
+      }
+      if (previous && previous.motionGeneration !== live.motionGeneration) {
+        reset()
+      }
+      const cues = audio.observe(live)
+      let strikes: Strike[] = []
+      const frame = live.presentation
+      if (
+        previous &&
+        previous.turnNumber === live.turnNumber &&
+        previous.stepName !== live.stepName &&
+        (live.stepName === 'CombatDamage' ||
+          (live.stepName === 'FirstStrikeDamage' && frame?.hints.some((h) => h.kind === 'damage')))
+      ) {
+        strikes = assignments(previous)
+      }
+      // A batch can end after the cast hint. A newly visible opponent
+      // spell still has a definite place in the shared picture and sound.
+      const top = live.stack[0]
+      if (
+        previous &&
+        top &&
+        top.controllerSeatId !== live.viewerSeatId &&
+        top.objectType !== GameObjectType.TriggerHolder &&
+        !previous.stack.some((c) => c.instanceId === top.instanceId)
+      ) {
+        const cue = top.objectType === GameObjectType.Ability ? 'ability' : 'cast'
+        if (!cues.includes(cue)) {
+          cues.push(cue)
+        }
+      }
+      effects.stage({
+        strikes,
+        timing: timings,
+        cues,
+        transfers: previous ? transfers(previous, live) : [],
+      })
+      previous = live
+    },
+  }
+}

@@ -158,12 +158,18 @@ function Game({ room, state }: TableProps) {
             <>
               <button
                 className={styles.control}
+                data-close-options
                 type="button"
                 onClick={() => setConfirm('concede')}
               >
                 Concede
               </button>
-              <button className={styles.control} type="button" onClick={() => setConfirm('leave')}>
+              <button
+                data-close-options
+                className={styles.control}
+                type="button"
+                onClick={() => setConfirm('leave')}
+              >
                 Leave table
               </button>
             </>

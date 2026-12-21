@@ -46,7 +46,7 @@ export const Interrupted: Story = {
 export const MatchOutcome: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const dialog = within(canvas.getByRole('dialog'))
+    const dialog = within(await canvas.findByRole('dialog'))
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Back to Play' })).toHaveFocus())
     await userEvent.tab()
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Play Again' })).toHaveFocus())
@@ -126,7 +126,7 @@ export const OpponentThinking: Story = {
     await canvas.findByText(THINKING_LABEL, undefined, { timeout: 4000 })
     await userEvent.click(canvas.getByRole('button', { name: 'Give priority' }))
     await waitFor(() => expect(canvas.queryByText(THINKING_LABEL)).toBeNull())
-    await expect(canvas.getByText('Your priority')).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: 'Resolve' })).toBeEnabled()
 
     const started = performance.now()
     await userEvent.click(canvas.getByRole('button', { name: 'Opponent decides' }))

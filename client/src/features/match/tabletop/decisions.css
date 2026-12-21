@@ -1,0 +1,180 @@
+.tabletop-surface {
+/* The same decision panel used by the full board. The tray can be set
+   aside to inspect the position without clearing a draft. */
+#answers {
+  --accent:var(--commit); --accent-hover:var(--ink); --public-bg:var(--mat); --public-text:var(--ink);
+  --muted:var(--secondary); --public-muted:var(--muted); --public-error:var(--damage);
+  --panel-border:var(--line); --public-line:var(--line);
+  --selected-bg:color-mix(in srgb,var(--available) 13%,transparent); --selected-border:var(--chosen);
+  grid-area:2 / 1 / -1 / -1; z-index:15; display:flex; align-items:end; justify-content:center;
+  container-type:size; pointer-events:none;
+}
+#answers [data-surface] { pointer-events:auto }
+#answers [data-surface=dock] { max-width:540px; max-height:75%; background:var(--stock); padding:16px }
+#answers button { display:block }
+#answers input { user-select:text; -webkit-user-select:text }
+&[data-phase=choice] #game { touch-action:pan-y }
+&:is([data-phase=choice],:has(.cast-return)) :is(#decision, footer) { visibility:hidden }
+/* Bound Three.js hit targets to their lane while a prompt covers the table. */
+&[data-phase=choice] :is(#palm,#field) { z-index:2; isolation:isolate }
+.seat.enemy > span > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block }
+.seat.enemy > span { min-width:0; max-width:76px }
+
+/* The spell, its payment and the next target have separate decisions. */
+#answers .casting {
+  --room:calc(var(--table-height) - var(--safe-top) - var(--safe-bottom) - var(--status-clearance));
+  position:fixed; margin:auto; inset:calc(var(--safe-top) + var(--status-clearance)) 0 var(--safe-bottom);
+  width:min(100%,970px); max-width:none; max-height:var(--room); border:none; padding:0;
+  background:transparent; box-shadow:none; pointer-events:auto; touch-action:pan-x pan-y; overscroll-behavior:contain;
+}
+.casting::backdrop { background:radial-gradient(ellipse,#1c1915e8,#0d0c0bf2); backdrop-filter:blur(5px) }
+.cast-layout { text-align:center }
+.casting:not([data-compare]) .cast-layout { padding:18px 0 10px }
+.casting:not([data-compare]) .cast-copy { margin-bottom:var(--gap) }
+.casting[data-compare] .cast-layout { padding:6px 0 }
+.casting fieldset { min-width:0; border:none; padding:0 }
+.casting .decision-body {width:100%;margin:0}
+.cast-versions {
+  display:flex; align-items:stretch; justify-content:safe center; gap:clamp(12px,4vw,52px);
+  padding:14px 16px 18px; overflow-x:auto; scroll-snap-type:x proximity; touch-action:pan-x pan-y;
+}
+#answers .cast-version {
+  display:flex; flex-direction:column; justify-content:flex-start;
+  width:min(43vw,calc(var(--room)*.385),298px); min-width:136px; flex:none;
+  scroll-snap-align:center; gap:var(--gap); touch-action:pan-x pan-y; position:relative;
+}
+.cast-version:focus-visible,.casting h2 { outline:none }
+.cast-face [data-density] { font-size:clamp(11px,7.5cqi,17px); line-height:1.12; text-align:left; padding:4px 5px 7px; flex-basis:39% }
+.cast-face {
+  flex:none; min-height:0; width:100%; aspect-ratio:63/88; border-radius:5px; box-shadow:0 12px 23px #000a,0 0 12px #edc7862b;
+  transition:box-shadow var(--speed)
+}
+.cast-label { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; font:600 var(--action-size)/1.16 var(--public-body); margin-top:auto }
+.cast-mana { display:inline-flex; align-items:center; gap:3px; font-size:21px; font-weight:500 }
+.casting .ms-cost { font-size:.93em; text-shadow:none; border-radius:50%; box-shadow:0 2px 1px #000b }
+.cast-version[aria-pressed=true] .cast-face,.cast-version:focus-visible .cast-face,.cast-version:active:not(:disabled) .cast-face {
+  box-shadow:0 0 0 2px var(--chosen),0 0 26px color-mix(in srgb,var(--available) 45%,transparent)
+}
+@media(hover:hover){
+  .cast-version:hover:not(:disabled) .cast-face {box-shadow:0 0 0 2px var(--available),0 0 24px color-mix(in srgb,var(--available) 34%,transparent)}
+}
+.unavailable { position:absolute; bottom:8px; padding:4px 9px; background:#141311; border-radius:2px }
+.cast-tools,.pay-symbols { display:flex; justify-content:center; align-items:center; gap:var(--gap); margin:16px auto 0 }
+#answers :where(.cast-tools button,.cast-action,.cast-submit,.pay-symbols button,.cast-return) {
+  min-height:var(--action-height); padding:10px 17px; font-size:var(--action-size); font-weight:550;
+  border-radius:var(--radius); border:1px solid var(--line); background:var(--stock); pointer-events:auto;
+}
+#answers .cast-tools button:only-child { max-width:176px }
+#answers .cast-tools button:first-child:not(.view-board) { min-width:110px }
+#answers .cast-return { margin-bottom:20px; color:var(--available) }
+#answers .cast-action { margin:6px auto; width:min(92%,420px) }
+#answers .cast-submit { background:var(--commit); color:var(--mat) }
+.pay-symbols { flex-wrap:wrap; margin:auto }
+.mana-abilities { margin:0 auto; width:min(94%,440px); display:grid; gap:16px }
+.mana-abilities legend { margin:auto; font-size:var(--body-size) }
+#answers .mana-abilities .pay-symbols button { width:clamp(44px,12vw,58px); min-width:0; padding:0; min-height:48px; font-size:26px }
+.mana-abilities .pay-symbols { gap:6px; margin-top:6px }
+#answers .pay-symbols button { font-size:20px; min-width:98px; min-height:62px; width:100%; margin:6px auto }
+#answers .pay-symbols button[aria-pressed=true] { border-color:var(--chosen); background:color-mix(in srgb,var(--available) 19%,var(--stock)) }
+.cast-layout:has([data-option-type]) .decision-body { max-width:min(94%,540px); margin:auto; display:grid; gap:var(--gap) }
+@media(max-width:600px) {
+  #answers .cast-versions[data-count="3"] .cast-version { min-width:0; width:29vw }
+  .cast-versions[data-count="3"] { gap:2vw }
+  .cast-versions[data-count="3"] .cast-mana { font-size:var(--action-size) }
+}
+
+.cast-face:has([data-layout=ordinary]) [data-density] { scrollbar-width:none }
+.cast-face:has([data-layout=ordinary] [data-density]+*) [data-density] { padding-bottom:13px }
+@media(min-width:601px) {
+  #answers .cast-versions[data-count="3"] .cast-version { width:min(27vw,calc(var(--room)*.385),275px) }
+}
+#answers .casting[data-payment] {
+  width:min(96%,420px); margin:auto auto 0; background:var(--stock); border:1px solid var(--line); border-radius:10px
+}
+.casting[data-payment]::backdrop { background:#0003; backdrop-filter:none }
+.casting[data-payment] h2 { font-size:24px; margin:0 }
+.casting[data-payment] .decision-body { display:flex; gap:10px; padding:10px 12px 0 }
+#answers .casting[data-payment] .cast-action { background:var(--mat); border-color:var(--available) }
+.casting[data-payment] .cast-tools { margin-top:0 }
+@media(min-width:900px) {
+  #answers .casting[data-payment] { margin:auto 16px 16px auto }
+}
+
+/* Choice content scrolls independently of its instruction and actions. */
+.casting[data-kind] .cast-copy p { max-width:min(92%,52ch); font-size:var(--caption-size) }
+.casting[data-kind] .decision-body { display:flex; flex-direction:column; max-height:min(58dvh,calc(var(--room) - 250px)); touch-action:pan-y }
+.pick-scroll { overflow:auto; min-height:0; touch-action:pan-y; overscroll-behavior:contain }
+.pick-filter,.pick-list { display:flex; justify-content:center; align-items:start; gap:var(--gap); flex-wrap:wrap; padding:14px 10px }
+.pick-filter { align-items:center; padding-block:4px; flex-wrap:nowrap }
+.pick-filter input { width:min(58%,300px); height:44px; padding:0 10px; font-size:16px; background:var(--stock); border:1px solid var(--line); border-radius:var(--radius) }
+.pick-filter button,.pick-read { min-height:44px; color:var(--available); font-size:var(--caption-size) }
+.pick { width:min(29vw,167px,23dvh); display:grid; grid-template-columns:minmax(0,1fr); gap:4px; min-width:0 }
+.pick-list:is([data-count="1"],[data-count="2"]) .pick { width:min(43vw,230px,28dvh) }
+#answers .pick-face { width:100%; position:relative; border-radius:var(--radius); touch-action:pan-y }
+.pick-face:has([data-layout]) { aspect-ratio:63/88 }
+.pick-face:not(:has([data-layout])) { padding:8px; min-height:62px; background:var(--stock); overflow-wrap:anywhere }
+.pick-face[aria-pressed=false]:enabled { outline:1px solid var(--available) }
+.pick-face[aria-pressed=true] { outline:2px solid var(--chosen); translate:0 -5px }
+.pick-face > small {position:absolute; z-index:2; bottom:6%; background:var(--stock); color:var(--ink); border-radius:3px; padding:4px 7px; font-size:13px; left:3%; box-shadow:0 1px 5px #100d0a99}
+.pick-face b { position:absolute; z-index:2; right:-6px; top:-6px; background:var(--chosen); color:var(--mat); width:24px; line-height:24px; border-radius:50% }
+#answers .pick-read { display:flex; gap:3px; color:var(--ink); text-wrap:balance }
+.pick-read svg { width:14px }
+.pick-move { background:var(--stock); padding:4px; border:1px solid var(--line); border-radius:var(--radius); min-height:44px; font-size:14px }
+.pick-move[aria-pressed=true] { border-color:var(--chosen); background:color-mix(in srgb,var(--available) 20%,var(--stock)) }
+
+.pick-list[data-text] .pick {width:min(94%,510px)}
+.pick-list[data-text] .pick-face {text-align:left;padding:14px 28px 14px 14px}
+.pick-list[data-text] .pick-face[aria-pressed=true] {background:var(--selected-bg)}
+
+.zones strong { display:block; color:var(--warm); font-weight:600; }
+.seat.chosen b, #stack .chosen { box-shadow:0 0 0 2px var(--chosen) }
+.cast-column { display:flex; flex-direction:column; justify-content:end; gap:10px; scroll-snap-align:center }
+.stepper { display:flex; align-items:center; justify-content:center; gap:4px; font:600 20px var(--public-body); font-variant-numeric:tabular-nums }
+.stepper strong { min-width:1.6em; text-align:center }
+#answers .stepper button { width:42px; height:44px; font-size:22px; background:var(--stock); border:1px solid var(--line); border-radius:var(--radius) }
+#answers .stepper button:disabled { opacity:.36 }
+.casting[data-kind=amount] .decision-body { margin:20px auto; max-width:490px; padding:0 12px; gap:10px; overflow:auto }
+.amount-row { display:flex; align-items:center; justify-content:space-between; gap:10px }
+#answers .amount-row > button { display:flex; gap:8px; align-items:center; text-align:left; font-size:var(--action-size); opacity:1 }
+.amount-row img { width:43px; height:52px; object-fit:cover; border-radius:var(--radius) }
+
+#answers .cast-version[aria-pressed=true]:disabled { opacity:1 }
+
+.zones { position:relative }
+.zone-event { position:absolute; pointer-events:none; bottom:100%; right:0; color:var(--ink); background:var(--stock); padding:4px 8px; border-radius:var(--radius); z-index:3 }
+#enemy-zones .zone-event { top:100%; bottom:auto }
+
+.modifier-note { display:block; width:100%; padding:8px 10px; text-align:left; font-size:var(--caption-size); line-height:1.3; color:var(--ink) }
+.modifier-note strong { display:block; color:var(--available); font-size:var(--body-size) }
+.modifier-note strong span { float:right; font-size:var(--caption-size); color:var(--secondary); font-weight:400 }
+.modifier-note[data-warning] strong { color:var(--warm) }
+#detail button:has(.modifier-note) { background:var(--stock); margin-top:8px; border-radius:var(--radius) }
+
+/* Keep help inside the named inspection on both layouts. */
+:is(#detail,#lens) aside > aside {
+  width:100%; max-height:none; overflow:visible; text-align:left;
+  --panel:var(--stock); --panel-border:var(--line); --muted:var(--ink);
+  --accent-2:var(--available); --public-radius:var(--radius); margin-top:10px
+}
+:is(#detail,#lens) aside > aside h2 { font-size:var(--body-size); letter-spacing:normal; margin:0 0 3px }
+:is(#detail,#lens) aside > aside p { font-size:14px; line-height:1.28; text-align:left; margin:0 }
+#detail:has(aside > aside) { --preview-face:32dvh }
+#inspect:has(aside > aside) { max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px) }
+
+#lens aside > aside { pointer-events:auto; max-height:44cqh; overflow:auto }
+.placement {
+  --width:min(42vw,32dvh,max(90px,calc((var(--room) - 328px)*.71)),250px);
+  display:grid; position:relative; align-self:center;
+  grid-template-columns:repeat(2,var(--width)); gap:var(--gap); margin:14px auto
+}
+#answers .placement .place { display:grid; grid-template-columns:100%; gap:10px; font-size:var(--body-size); line-height:44px; color:var(--secondary) }
+.placement .place::before { content:""; width:100%; aspect-ratio:63/88; border:1px dashed var(--line); background:#0003; border-radius:var(--radius) }
+#answers .placement .place[aria-pressed=true] { color:var(--available); font-weight:600 }
+.placement .placed {
+  position:absolute; top:0; left:0; width:var(--width); aspect-ratio:63/88;
+  --slot:0px; translate:var(--slot); touch-action:none; cursor:grab; transition:translate var(--place); box-shadow:0 8px 20px #0009
+}
+.placement[data-right=true] .placed { --slot:calc(100% + var(--gap)) }
+.placed>* { pointer-events:none }
+
+}

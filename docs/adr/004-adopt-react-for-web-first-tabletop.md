@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. [ADR-012](012-tabletop-rendering.md) revises the rendering choice for the match surface.
 
 React now owns every product area and Svelte is gone. Game rules run in the
 browser worker rather than on a server ([ADR-008](008-browser-owned-engine-and-bun-product-server.md)).

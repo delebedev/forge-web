@@ -1,0 +1,110 @@
+import type { createTable } from './engine'
+import type { Scene } from './projection'
+import { type ById } from './dom'
+
+type Press = { scene: Scene; selected: number | null; looking: boolean; blocked: boolean }
+
+export function bindCommands(
+  byId: ById,
+  table: ReturnType<typeof createTable>,
+  read: () => Press,
+  select: (id: number) => void,
+  stopLooking: () => void,
+  seat: (id: 'self' | 'opponent') => void,
+) {
+  const confirmButton = byId('confirm')
+  // The same thumb position can mean Cancel, Confirm, then Pass in rapid
+  // succession. A press belongs to the decision visible when it began.
+  let pressedCommand: {
+      button: HTMLElement
+      scene: Scene
+      selected: number | null
+      looking: boolean
+    } | null,
+    lastCommand: { button: HTMLElement; key: string; at: number } | null
+  for (const button of [
+    confirmButton,
+    byId('mulligan'),
+    byId('decline'),
+    byId('end-turn'),
+    byId('player'),
+    byId('opponent'),
+  ]) {
+    button.onpointerdown = () => {
+      const { scene, selected, looking } = read()
+      pressedCommand = { button, scene, selected, looking }
+    }
+    button.onpointercancel = () => {
+      pressedCommand = null
+    }
+    button.onclick = (event) => {
+      const { scene, selected, looking, blocked } = read()
+      if (button.disabled || blocked || button.hidden) {
+        return
+      }
+      if (
+        event.detail &&
+        (pressedCommand?.button !== button ||
+          pressedCommand.scene.decisionKey !== scene.decisionKey ||
+          pressedCommand.selected !== selected ||
+          pressedCommand.looking !== looking ||
+          (lastCommand?.button === button &&
+            lastCommand.key === scene.decisionKey &&
+            performance.now() - lastCommand.at < 250))
+      ) {
+        return
+      }
+      pressedCommand = null
+      lastCommand = { button, key: scene.decisionKey, at: performance.now() }
+      if (button.id === 'player' || button.id === 'opponent') {
+        return seat(button.id === 'player' ? 'self' : 'opponent')
+      }
+      if (button.id === 'decline') {
+        if (scene.passing && ['priority', 'watch'].includes(scene.phase)) {
+          return void table.cancelPass()
+        }
+        if (scene.phase === 'priority') {
+          return void table.passRest()
+        }
+        if (scene.phase === 'attack') {
+          return void table.attackAll()
+        }
+        if (scene.phase === 'target' || scene.phase === 'select') {
+          return void table.cancel()
+        }
+      }
+      if (button.id === 'end-turn') {
+        return table.endTurn()
+      }
+      if (looking) {
+        return stopLooking()
+      }
+      if (scene.busy) {
+        return
+      }
+      if (button.id === 'mulligan') {
+        if (scene.canMulligan) {
+          void table.mulligan()
+        }
+        return
+      }
+      if (selected != null) {
+        select(selected)
+      } else if (scene.phase === 'optional') {
+        void table.respond(button === confirmButton)
+      } else if (scene.phase === 'mulligan') {
+        void table.keep()
+      } else if (['bottom', 'block', 'attack', 'select', 'damage'].includes(scene.phase)) {
+        void table.submit()
+      } else if (scene.phase === 'target') {
+        if (scene.canSubmit) {
+          void table.submit()
+        } else {
+          void table.cancel()
+        }
+      } else if (scene.phase === 'priority') {
+        table.pass()
+      }
+    }
+  }
+}

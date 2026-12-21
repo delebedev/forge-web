@@ -1,0 +1,76 @@
+import type { Transfer } from './motion'
+import type { Piece, Model } from './meshes'
+import type { Motion } from './animation'
+
+export function zoneTransfers(
+  game: HTMLElement,
+  nodes: Map<string, Piece>,
+  release: (node: Model) => void,
+) {
+  // Stage before the rows change. Reuse the outgoing mesh until it reaches
+  // the zone, but remove it from picking along with its button.
+  const zoneLabels: Partial<Record<Transfer['zone'], string>> = {
+    hand: 'Hand',
+    library: 'Draw',
+    graveyard: 'Graveyard',
+    command: 'Command zone',
+    exile: 'Exile',
+  }
+  const exits = new Map<Piece, Motion>()
+  const incoming = new Map<number, Motion & { token: boolean }>()
+  const outgoing = new Map<number, Motion>()
+  function clearTransfers() {
+    for (const n of exits.keys()) {
+      release(n)
+    }
+    exits.clear()
+    incoming.clear()
+    outgoing.clear()
+    game.querySelectorAll('.zone-event').forEach((el) => el.remove())
+  }
+  function transfer(routes: Transfer[]) {
+    const now = performance.now()
+    for (const [i, route] of routes.entries()) {
+      const { from, to, own, zone, duration } = route
+      const source = Array.from(nodes.values()).find((n) => n.card.id === from)
+      const start = now + Math.min(i, 4) * 38
+      const anchor = game.querySelector<HTMLElement>(own ? '#own-zones' : '#enemy-zones')!
+      const box = anchor.getBoundingClientRect()
+      const edge = {
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2,
+        z: 24,
+        yaw: -0.22,
+        fit: 0.16,
+        roll: 0.5,
+      }
+      const origin = source?.current ?? source?.base ?? edge
+      if (to != null) {
+        incoming.set(to, {
+          start,
+          duration,
+          from: origin,
+          to: edge,
+          dealing: true,
+          token: zone === 'token',
+        })
+      } else if (source && from != null) {
+        outgoing.set(from, { start, duration, from: origin, to: edge, dealing: true })
+      }
+      const label = zoneLabels[zone]
+      if (!label) {
+        continue
+      }
+      const mark = document.createElement('span')
+      mark.className = 'zone-event'
+      mark.textContent = label
+      anchor.querySelector('.zone-event')?.remove()
+      anchor.append(mark)
+      mark.animate(
+        [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }],
+        { duration: duration + 550 },
+      ).onfinish = () => mark.remove()
+    }
+  }
+  return { exits, incoming, outgoing, clearTransfers, transfer }
+}

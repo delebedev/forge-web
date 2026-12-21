@@ -1,0 +1,492 @@
+import { actionTuples } from '@shared/cards/action-tuples'
+import type { Card } from './cards'
+import type { Scene } from './projection'
+import { type ById, icon, picture, escape } from './dom'
+
+export const stats = (c: Card) => (c.power == null ? '' : c.power + '/' + c.toughness)
+export function counterLabels(card: Card) {
+  return (card.counters ?? []).map(
+    (c) => c.count + ' ' + c.name + (c.count === 1 ? ' counter' : ' counters'),
+  )
+}
+export const allCards = (scene: Scene) => [
+  ...scene.attackers,
+  ...scene.blockers,
+  ...scene.hand,
+  ...(scene.outside ?? []),
+  ...scene.enemySupports,
+  ...scene.ownSupports,
+  ...scene.enemyLands,
+  ...scene.ownLands,
+]
+export const optionsFor = (scene: Scene, id: number) =>
+  scene.phase === 'attack'
+    ? scene.attackOptions.flatMap((o) => (o.from === id && typeof o.to === 'number' ? [o.to] : []))
+    : scene.legal.filter(([from]) => from === id).map(([, to]) => to)
+
+export function requiresMenu(scene: Scene, card: Card, count: number) {
+  return (
+    count > 1 ||
+    (count === 1 &&
+      card.face.layout === 'planeswalker' &&
+      scene.ownSupports.some((c) => c.id === card.id))
+  )
+}
+
+export function markTarget(el: HTMLElement, scene: Scene, id: number) {
+  const target = scene.targetPrompt?.candidates.find(
+    (c) => !c.isPlayer && c.targetInstanceId === id,
+  )
+  if (target) {
+    el.dataset['targetIndex'] = String(target.targetIdx)
+  } else {
+    delete el.dataset['targetIndex']
+  }
+}
+
+function markDecision(el: HTMLElement, scene: Scene, id: number) {
+  markTarget(el, scene, id)
+  const defenders = scene.attackOptions.filter((a) => a.from === id)
+  const player = defenders.find((a) => a.to === 'opponent')
+  if (player) {
+    el.dataset['recipient'] = player.key
+  } else {
+    delete el.dataset['recipient']
+  }
+  if (defenders.length > 1) {
+    el.dataset['defenders'] = 'multiple'
+  } else {
+    delete el.dataset['defenders']
+  }
+  const block = scene.pairs.find(([from]) => from === id)
+  if (block) {
+    el.dataset['blocking'] = String(block[1])
+  } else {
+    delete el.dataset['blocking']
+  }
+  if (scene.phase === 'select' && scene.playable.includes(id)) {
+    el.dataset['choiceId'] = String(id)
+  } else {
+    delete el.dataset['choiceId']
+  }
+  const group = scene.bottomGroups
+  const candidate = group?.groupCandidates.find((c) => c.instanceId === id)
+  const destination = group?.groupSpecs.find((g) => g.index === candidate?.selectedGroup)
+  if (destination && group) {
+    el.dataset['groupZoneType'] = String(destination.zoneType)
+    el.dataset['groupSubZoneType'] = String(destination.subZoneType)
+    el.dataset['groupOptions'] = group.groupSpecs
+      .map((g) => g.zoneType + '/' + g.subZoneType)
+      .join(' ')
+  } else {
+    delete el.dataset['groupZoneType']
+    delete el.dataset['groupSubZoneType']
+    delete el.dataset['groupOptions']
+  }
+}
+
+function originTag(card: Card) {
+  if (!card.zone) {
+    return ''
+  }
+  const offer = card.outsideOffer
+  const cost = offer?.cost
+  const special = offer?.method || (cost && cost !== card.view.manaCost)
+  const title = card.view.faceDown && offer ? offer.name : ''
+  const price = special || title ? cost : ''
+  const caption = [offer?.method || card.zone, price].filter(Boolean).join(' ')
+  return (
+    '<span class="origin">' +
+    escape(caption) +
+    (title ? '<strong>' + escape(title) + '</strong>' : '') +
+    '</span>'
+  )
+}
+
+function tile(dom: boolean, card: Card, kind: string, index: number, length: number) {
+  const label = [
+    card.name,
+    stats(card),
+    card.zone,
+    card.value != null
+      ? (card.face.layout === 'planeswalker' ? 'Loyalty ' : 'Defense ') + card.value
+      : '',
+    ...(card.modifiers ?? []).map((m) => [m.name, m.text].filter(Boolean).join(' · ')),
+    card.phasedOut ? 'phased out' : '',
+    card.attackTarget ? 'Attacking ' + card.attackTarget : '',
+    card.tax ? 'Commander tax +' + card.tax : '',
+    card.identity,
+    ...(kind === 'support' || (/\bland\b/i.test(card.type) && /\bcreature\b/i.test(card.type))
+      ? [card.type]
+      : []),
+    ...card.keywords,
+    ...(card.restrictions ?? []),
+    ...counterLabels(card),
+    card.tapped ? 'tapped' : '',
+    card.sick ? 'summoning sickness' : '',
+    card.pile > 1 ? card.pile + (kind === 'land' ? ' lands' : ' tokens') : '',
+    card.damage ? card.damage + ' damage' : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
+  const choice = kind === 'choice'
+  const hand = kind === 'hand'
+  const offset = index - (length - 1) / 2
+  const classes = [card.tapped && 'tapped', card.sick && 'sick'].filter(Boolean).join(' ')
+  // Canvas text has no accessibility tree. Put the painted face's text
+  // in the actual button and use it as its accessible name.
+  const identity =
+    escape(card.name) +
+    (stats(card) ? ', <span data-pt="' + stats(card) + '">' + stats(card) + '</span>' : '')
+  const details = !dom
+    ? '<span class="card-label">' +
+      identity +
+      escape(label.slice([card.name, stats(card)].filter(Boolean).join(', ').length)) +
+      '</span>'
+    : hand
+      ? '<span class="face"></span>'
+      : '<span class="tile">' +
+        picture(card) +
+        '<em>' +
+        escape(card.name) +
+        '</em>' +
+        (card.pile > 1 ? '<small>×' + card.pile + '</small>' : '') +
+        (card.tapped ? icon('tap') : '') +
+        '</span>'
+  const pt =
+    dom && stats(card)
+      ? '<b class="stats' + (card.damage ? ' hurt' : '') + '">' + stats(card) + '</b>'
+      : ''
+  return (
+    '<button class="' +
+    classes +
+    '" ' +
+    (choice ? 'data-choice' : 'data-piece="' + kind + '"') +
+    (choice
+      ? ''
+      : ' data-instance-id="' +
+        card.id +
+        '" data-card="' +
+        escape(card.name) +
+        '" data-controller-seat="' +
+        card.controller +
+        '" data-tapped="' +
+        card.tapped +
+        '"' +
+        (card.attachedTo ? ' data-attached-to="' + card.attachedTo + '"' : '') +
+        (card.phasedOut ? ' data-phased-out="true"' : '') +
+        (card.pile > 1 ? ' data-pile-count="' + card.pile + '"' : '') +
+        (dom && stats(card) ? ' data-pt="' + stats(card) + '"' : '')) +
+    (card.zone ? ' data-origin="' + escape(card.zone) + '"' : '') +
+    (card.value != null ? ' data-counter-count="' + card.value + '"' : '') +
+    (card.pile > 1 ? ' data-count="' + card.pile + '"' : '') +
+    ' data-id="' +
+    card.id +
+    '"' +
+    (dom ? ' data-description="' + escape(label) + '" aria-label="' + escape(label) + '"' : '') +
+    (hand ? ' style="--index:' + offset + ';--arc:' + offset ** 2 * 3 + '"' : '') +
+    '>' +
+    details +
+    originTag(card) +
+    pt +
+    '</button>'
+  )
+}
+
+type Focus = { selected: number | null; looking: boolean; reach: boolean; assignedChoice: boolean }
+
+// Keep every identity, even while the player sees only the top land.
+// The renderer and inspectors share the index of the displayed position.
+export function createPieces(
+  byId: ById,
+  refresh: () => void,
+  renderHand?: (host: HTMLElement, card: Card) => () => void,
+) {
+  const index = new Map<number, Card>()
+  function find(id: number) {
+    const card = index.get(id)
+    if (!card) {
+      throw Error('No visible card for ' + id)
+    }
+    return card
+  }
+  let handRoots: (() => void)[] = []
+  const priorRows = new Map<string, string>()
+  const expanded = new Set<string>()
+  function landRow(id: 'lands' | 'far', cards: Card[]) {
+    const toggle = byId(id + '-toggle')
+    const open = expanded.has(id)
+    toggle.hidden = !cards.some((c) => c.pile > 1)
+    toggle.setAttribute('aria-expanded', String(open))
+    toggle.setAttribute(
+      'aria-label',
+      (open ? 'Group ' : 'Expand ') + (id === 'lands' ? 'your lands' : 'opponent lands'),
+    )
+    toggle.onclick = () => {
+      if (open) {
+        expanded.delete(id)
+      } else {
+        expanded.add(id)
+      }
+      landRow(id, cards)
+      refresh()
+    }
+    const visible = open ? cards.map((c) => ({ ...c, pile: 1 })) : cards.filter((c) => c.pile !== 0)
+    byId(id).style.setProperty('--tiles', String(visible.length))
+    const tapped = cards.filter((c) => c.tapped).length
+    byId(id).setAttribute('aria-description', tapped + ' tapped land' + (tapped === 1 ? '' : 's'))
+    row(id, visible, 'land')
+  }
+
+  function row(id: string, cards: Card[], kind: string) {
+    const container = byId(id)
+    // One independent button per object. A validated attachment tree is
+    // laid out back to front in the host's lane, including nested Auras.
+    function group(c: Card, i: number, role: string): string {
+      const under = (c.attachments ?? [])
+        .map((child, j) => group(find(child), j, 'attachment'))
+        .join('')
+      return under + tile(!!renderHand, c, role, i, cards.length)
+    }
+    if (kind === 'support') {
+      const slots = cards.reduce(
+        (n, c) => n + (c.attachedTo ? 0 : c.face.layout === 'battle' ? 1.45 : 1),
+        0,
+      )
+      container.style.setProperty('--slots', String(slots || 1))
+    }
+    const tiles = cards.map((c, i) => {
+      if (kind === 'hand' || kind === 'choice') {
+        return tile(!!renderHand, c, kind, i, cards.length)
+      }
+      if (c.attachedTo && index.get(c.attachedTo)?.attachments?.includes(c.id)) {
+        return ''
+      }
+      return group(c, i, kind)
+    })
+    const count = cards.filter((c) => !c.zone).length
+    const html =
+      kind === 'hand'
+        ? '<span role="region" aria-label="Your hand: ' +
+          count +
+          (count === 1 ? ' card' : ' cards') +
+          '" data-owner="self" data-zone="hand" data-count="' +
+          count +
+          '">' +
+          tiles.slice(0, count).join('') +
+          '</span>' +
+          (count === cards.length
+            ? ''
+            : '<span role="region" aria-label="Cards outside your hand">' +
+              tiles
+                .slice(count)
+                .map(
+                  (face, i) =>
+                    '<span data-non-hand-action data-source-zone="' +
+                    cards[count + i].zoneType +
+                    '">' +
+                    face +
+                    '</span>',
+                )
+                .join('') +
+              '</span>')
+        : tiles.join('')
+    if (priorRows.get(id) !== html) {
+      if (kind === 'hand') {
+        handRoots.forEach((dispose) => dispose())
+      }
+      container.innerHTML = html
+      if (renderHand && kind === 'hand') {
+        const faces = container.querySelectorAll<HTMLElement>('.face')
+        handRoots = cards.map((card, i) => renderHand(faces[i], card))
+      }
+      priorRows.set(id, html)
+    }
+  }
+
+  function reset() {
+    expanded.clear()
+    index.clear()
+    handRoots.forEach((dispose) => dispose())
+    handRoots = []
+    priorRows.clear()
+    for (const id of ['lands', 'far']) {
+      byId(id + '-toggle').onclick = null
+    }
+  }
+  function render(scene: Scene) {
+    index.clear()
+    for (const card of allCards(scene)) {
+      index.set(card.id, card)
+    }
+    landRow('far', scene.enemyLands)
+    // In a duel a Siege faces its controller. Move only the displayed stock.
+    function supports(local: Card[], opposite: Card[]) {
+      return [...opposite.filter((c) => c.siege), ...local.filter((c) => !c.siege)]
+    }
+    row('enemy-supports', supports(scene.enemySupports, scene.ownSupports), 'support')
+    row('own-supports', supports(scene.ownSupports, scene.enemySupports), 'support')
+    row('attackers', scene.attackers, 'attacker')
+    row('blockers', scene.blockers, 'blocker')
+    landRow('lands', scene.ownLands)
+    row(
+      'hand',
+      scene.phase === 'bottom' || scene.phase === 'mulligan'
+        ? scene.hand
+        : [...scene.hand, ...(scene.outside ?? [])],
+      'hand',
+    )
+  }
+  function mark(scene: Scene, { selected, looking, reach, assignedChoice }: Focus) {
+    const possible =
+      scene.phase === 'bottom'
+        ? []
+        : selected == null
+          ? [...scene.targets, ...scene.playable, ...(scene.attackable ?? [])]
+          : optionsFor(scene, selected)
+    for (const el of byId('game').querySelectorAll<HTMLElement>('[data-piece]')) {
+      const id = Number(el.dataset['id'])
+      el.classList.toggle(
+        'possible',
+        !looking &&
+          (possible.includes(id) ||
+            (scene.phase === 'bottom' && scene.playable.includes(id)) ||
+            scene.manaHints.includes(id)),
+      )
+      el.classList.toggle(
+        'selected',
+        selected === id || !!scene.selected?.includes(id) || !!scene.attacking?.includes(id),
+      )
+      const actions = scene.actions.filter((a) => a.id === id).map((a) => a.action)
+      const card = find(id)
+      markDecision(el, scene, id)
+      if (!looking && !scene.readOnly && requiresMenu(scene, card, actions.length)) {
+        el.setAttribute('aria-haspopup', 'dialog')
+      } else {
+        el.removeAttribute('aria-haspopup')
+      }
+      el.dataset['controller'] = card.controller === scene.viewerSeatId ? 'self' : 'opponent'
+      if (el.dataset['piece'] === 'hand') {
+        const name =
+          actions.length === 1
+            ? actions[0].label
+            : actions.length > 1
+              ? 'Choose an action for ' + card.name
+              : card.zone
+                ? card.name + ' from ' + card.zone.toLowerCase()
+                : card.name
+        el.setAttribute('aria-label', name)
+        if (scene.phase === 'done') {
+          el.setAttribute('aria-disabled', 'true')
+        } else {
+          el.removeAttribute('aria-disabled')
+        }
+        const description = [
+          card.zone && !actions.length && 'Inspect only',
+          card.tax && 'Commander tax +' + card.tax,
+        ]
+          .filter(Boolean)
+          .join(', ')
+        if (description) {
+          el.setAttribute('aria-description', description)
+        } else {
+          el.removeAttribute('aria-description')
+        }
+      }
+      if (el.dataset['piece'] !== 'hand') {
+        const blockers = scene.pairs
+          .filter(([, to]) => to === id)
+          .map(([from]) => index.get(from)?.name)
+          .filter(Boolean)
+        const attackers = scene.pairs
+          .filter(([from]) => from === id)
+          .map(([, to]) => index.get(to)?.name)
+          .filter(Boolean)
+        const inbound = [...scene.attackers, ...scene.blockers].filter(
+          (c) => c.attackTargetId === id,
+        )
+        const combat = inbound.length
+          ? 'Attacked by ' +
+            inbound.length +
+            ' creature' +
+            (inbound.length === 1 ? '' : 's') +
+            ' · ' +
+            inbound.map((c) => c.name).join(', ')
+          : blockers.length
+            ? 'Blocked by ' + blockers.join(', ')
+            : attackers.length
+              ? 'Blocking ' + attackers.join(', ')
+              : card.attackTarget
+                ? 'Attacks ' + card.attackTarget
+                : ''
+        if (!looking && actions.length) {
+          el.setAttribute(
+            'aria-label',
+            (actions.length === 1 ? actions[0].label : 'Choose an action for ' + card.name) +
+              (card.view.ringBearer ? ', Ring-bearer' : ''),
+          )
+          el.setAttribute(
+            'aria-description',
+            [
+              combat,
+              scene.manaHints.includes(id) ? 'Tap for mana' : '',
+              el.textContent || card.name,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          )
+        } else {
+          if (!renderHand) {
+            el.removeAttribute('aria-label')
+          } else {
+            el.setAttribute('aria-label', el.dataset['description'] ?? card.name)
+          }
+          if (combat) {
+            el.setAttribute('aria-description', combat)
+          } else {
+            el.removeAttribute('aria-description')
+          }
+        }
+      }
+      if (!looking && !scene.readOnly && actions.length) {
+        el.dataset['actionTypes'] = actions.map((a) => a.actionType).join(' ')
+        el.dataset['actionTuples'] = actionTuples(actions)
+      } else {
+        delete el.dataset['actionTypes']
+        delete el.dataset['actionTuples']
+      }
+      const selectable = ['bottom', 'select', 'attack', 'block', 'target'].includes(scene.phase)
+      if (
+        !card.phasedOut &&
+        selectable &&
+        (possible.includes(id) ||
+          el.classList.contains('selected') ||
+          scene.legal.some(([from]) => from === id))
+      ) {
+        el.setAttribute('aria-pressed', String(el.classList.contains('selected')))
+      } else {
+        el.removeAttribute('aria-pressed')
+      }
+
+      el.classList.toggle('source', !!scene.manaSources?.includes(id))
+      el.classList.toggle('attacking', !!find(id)?.attacking || !!scene.attacking?.includes(id))
+      el.classList.toggle(
+        'paired',
+        scene.pairs.some((pair) => pair.includes(id)),
+      )
+    }
+    const near = scene.phase === 'block' && selected != null && reach && !looking
+    byId('hand').hidden = near || assignedChoice
+    byId('choices').hidden = !near
+    if (near) {
+      row(
+        'choices',
+        scene.attackers.filter((c) => possible.includes(c.id)),
+        'choice',
+      )
+    } else {
+      row('choices', [], 'choice')
+    }
+  }
+  return { render, mark, reset, find, lookup: (id: number) => index.get(id) }
+}

@@ -1,0 +1,281 @@
+import type { Card } from './cards'
+export type Arrival = { id: number; ability: boolean; start: number; duration: number }
+export type Settings = {
+  wide?: boolean
+  deal?: boolean
+  front?: boolean
+  outsideCount?: number
+  arrival?: Arrival | null
+  handScale: number
+  cardScale: number
+  spread: number
+}
+export type Pose = {
+  x: number
+  y: number
+  z: number
+  yaw: number
+  pitch?: number
+  roll?: number
+  fit?: number
+}
+export type Base = Pose & { w: number; h: number; exposed?: number; clipped?: boolean }
+
+// The title edges share a circle. Tightening the spacing also reduces the
+// angle between neighbours, so drawing a card never changes the stock size.
+function desktopHand(lane: DOMRect, i: number, count: number, options: Settings): Base {
+  const w = Math.min(lane.height * options.handScale, lane.height * 1.2, lane.width * 0.21)
+  const h = (w * 88) / 63
+  const side = options.outsideCount ?? 0
+  const hand = count - side
+  const gap = hand && side ? w * 0.16 : 0
+  const groups = Number(hand > 0) + Number(side > 0)
+  const step = Math.min(
+    w * options.spread,
+    (lane.width - groups * w - gap) / Math.max(1, count - groups),
+  )
+  const y = lane.bottom + h / 2 - w * 0.7
+  const z = 22 + i * 4
+  const pitch = 0.24
+  if (i >= hand) {
+    return {
+      x: lane.right - w / 2 - (count - i - 1) * step,
+      y,
+      w,
+      h,
+      z,
+      pitch,
+      yaw: 0,
+      exposed: i < count - 1 ? step / w : 1,
+    }
+  }
+  // On very wide screens limit the drop at the ends of a full hand.
+  const radius = Math.max(12 * w, ((hand - 1) * step) ** 2 / (3 * w))
+  const halfAngle = ((hand - 1) * step) / (2 * radius)
+  // Shift left only if the hand would overlap a card from another zone.
+  const right = lane.right - (side ? w + (side - 1) * step + gap : 0)
+  const center = Math.min(lane.left + lane.width / 2, right - w / 2 - radius * Math.sin(halfAngle))
+  const angle = ((i - (hand - 1) / 2) * step) / radius
+  return {
+    x: center + (radius - h / 2) * Math.sin(angle),
+    y: y + (radius - h / 2) * (1 - Math.cos(angle)),
+    w,
+    h,
+    z,
+    pitch,
+    yaw: -angle,
+    exposed: i < hand - 1 ? step / w : 1,
+  }
+}
+
+// Use the same stock for every battlefield miniature. The lanes set its
+// scale. A land turns sideways on tap, keeping its printed proportions.
+const miniatureHeight = 1.14
+
+// A lane reserves space between the phone controls. Card dimensions, overlaps,
+// hit testing and motion all live in the scene. CSS never transforms the meshes.
+function pose(
+  lane: DOMRect,
+  kind: string,
+  i: number,
+  count: number,
+  card: Card,
+  options: Settings,
+  choiceGap: number,
+): Base {
+  const x = lane.left + lane.width / 2
+  const y = lane.top + lane.height / 2
+  const n = i - (count - 1) / 2
+  if (kind === 'hand' && options.deal && options.wide && options.front) {
+    const w = Math.min(
+      (lane.height * 63) / 88,
+      (lane.width * 0.94 - choiceGap * (count - 1)) / count,
+    )
+    return { x: x + n * (w + choiceGap), y, w, h: (w * 88) / 63, z: 60, pitch: 0.24, yaw: 0 }
+  }
+  if (kind === 'hand' && options.deal) {
+    const columns = Math.ceil(count / 2)
+    const row = i < columns ? 0 : 1
+    const column = i - row * columns - ((row ? count - columns : columns) - 1) / 2
+    const h = Math.min(
+      (lane.height - 2 * choiceGap) / 2,
+      ((lane.width - (columns + 1) * choiceGap) * 88) / (63 * columns),
+    )
+    const w = (h * 63) / 88
+    return {
+      x: x + column * (w + choiceGap * 0.75),
+      y: y + (row - 0.5) * (h + choiceGap),
+      w,
+      h,
+      z: options.front ? 78 : 24,
+      pitch: 0.24,
+      yaw: 0,
+    }
+  }
+  if (kind === 'hand' && options.wide) {
+    return desktopHand(lane, i, count, options)
+  }
+  if (kind === 'hand') {
+    const h = Math.min(
+      lane.height,
+      options.handScale * Math.min(lane.height * 0.9, lane.width * (count > 5 ? 0.303 : 0.34)),
+    )
+    const w = (h * 63) / 88
+    const side = options.outsideCount ?? 0
+    if (side) {
+      // Same stock and scale as a hand card. Reserve one clear gap between
+      // the two groups, then share the remaining width between overlaps.
+      const hand = count - side
+      const margin = 10
+      const gap = 14
+      const room = lane.width - 2 * margin - w - (hand ? w + gap : 0)
+      const step = Math.min(w * options.spread, room / Math.max(1, count - (hand ? 2 : 1)))
+      const last = x + lane.width / 2 - margin - w / 2
+      const pos = (i - (hand - 1) / 2) * Math.min(1, 6 / Math.max(1, hand - 1))
+      if (i >= hand) {
+        return {
+          x: last - (count - i - 1) * step,
+          y,
+          w,
+          h,
+          exposed: i < count - 1 ? step / w : 1,
+          yaw: 0,
+          z: 24 + i * 4,
+          pitch: 0.18,
+        }
+      }
+      const right = last - (side - 1) * step - w - gap
+      return {
+        x: right - (hand - i - 1) * step,
+        y: y + pos * pos * 1.4,
+        w,
+        h,
+        exposed: i < hand - 1 ? step / w : 1,
+        yaw: -pos * 0.068,
+        z: 22 + i * 4,
+        pitch: 0.23,
+      }
+    }
+    const step = Math.min(
+      w * options.spread,
+      (lane.width - w - (count > 5 ? 28 : 38)) / Math.max(1, count - 1),
+    )
+    const angle = n * Math.min(1, 6 / Math.max(1, count - 1))
+    return {
+      x: x + n * step,
+      y: y + angle * angle * (count > 5 ? 1.45 : 3),
+      w,
+      h,
+      exposed: i < count - 1 ? step / w : 1,
+      yaw: -angle * (count > 5 ? 0.072 : 0.104),
+      z: 22 + i * 4,
+      pitch: 0.23,
+    }
+  }
+  if (kind === 'land') {
+    const w = Math.min(
+      (options.wide ? 70 : 45) * options.cardScale,
+      (lane.height * Math.min(0.96, 0.8 * options.cardScale)) / miniatureHeight,
+      lane.width / (count + 0.5),
+    )
+    const h = w * miniatureHeight
+    const spacing = Math.min(w * 1.35, (lane.width - w * 1.5) / Math.max(1, count - 1))
+    return {
+      x: x + n * spacing,
+      y,
+      w: card.tapped ? h : w,
+      h: card.tapped ? w : h,
+      yaw: card.tapped ? -0.07 : 0,
+      z: card.tapped ? 2 + i * 1.5 : 15,
+    }
+  }
+  const support = kind === 'support'
+  if (support && card.face.layout === 'battle') {
+    const w = Math.min((lane.width / count) * 0.95, lane.height * 1.29, 116)
+    return { x: x + (n * lane.width) / count, y, w, h: w * 0.71, z: 4, yaw: 0 }
+  }
+  const ratio = miniatureHeight
+  const gap = Math.min(support ? 5 : lane.width * 0.014, lane.width / (count * 5))
+  const widthLimit = support
+    ? 74
+    : options.wide
+      ? 148
+      : lane.width * (kind === 'blocker' ? 0.18 : 0.23)
+  const w = Math.min(
+    widthLimit * options.cardScale,
+    (lane.height * Math.min(1, 0.96 * options.cardScale)) / ratio,
+    (lane.width * 0.95 - gap * (count - 1)) / count,
+  )
+  const fit = card.tapped ? 0.86 : 1
+  return {
+    x: x + n * (support ? lane.width / count : w + gap),
+    y,
+    w: w * fit,
+    h: w * ratio * fit,
+    z: support ? 4 : 2,
+    yaw: card.tapped ? (support ? -0.8 : -0.33) : 0,
+  }
+}
+
+// Attachments buy just a strip of lane width, more while selectable.
+// Give the exposed strip its own DOM bounds for targeting, focus and arrows.
+// The whole mesh stays underneath the host for a continuous card edge.
+export function layoutRow(
+  row: HTMLElement,
+  lane: DOMRect,
+  find: (id: number) => Card,
+  options: Settings,
+  gap: number,
+) {
+  const items = Array.from(
+    row.querySelectorAll<HTMLElement>('button:is([data-piece],[data-choice])'),
+    (el) => {
+      const kind = el.dataset['piece'] || 'choice'
+      const share =
+        kind !== 'attachment' ? 1 : el.matches('.possible,.source,.selected') ? 0.68 : 0.36
+      return { el, kind, card: find(Number(el.dataset['id'])), share }
+    },
+  )
+  const count = items.reduce((n, item) => n + item.share, 0)
+  // Keep crowded creature rows independently scrollable. The browser moves
+  // the same buttons used by keyboard focus, touch, combat and the camera.
+  const stride = options.wide ? 78 : 62
+  const overflow = row.classList.contains('row') && count * stride > lane.width
+  row.toggleAttribute('data-scroll', overflow)
+  const scroll = overflow ? row.scrollLeft : 0
+  const stock = overflow ? new DOMRect(lane.left, lane.top, count * stride, lane.height) : lane
+  // Rows are emitted back to front, ending each group with its host.
+  let column = 0
+  const layout = []
+  for (let first = 0; first < items.length;) {
+    let last = first
+    while (items[last].kind === 'attachment') {
+      last++
+    }
+    const host = items[last]
+    const at = (slot: number) => {
+      const base = pose(stock, host.kind, slot, count, host.card, options, gap)
+      if (overflow) {
+        base.x = lane.left + (slot + 0.5) * stride - scroll
+        base.clipped = base.x + base.w / 2 < lane.left || base.x - base.w / 2 > lane.right
+      }
+      return base
+    }
+    for (let i = first; i <= last; i++) {
+      const { kind, el, card, share } = items[i]
+      const base = at(column)
+      column += share
+      base.z += 3 * (i - first)
+      // The exposed title strip is the focus target of an overlapped card.
+      let width = base.w * Math.min(1, base.exposed ?? 1)
+      if (i !== last) {
+        width = at(column).x - base.x
+        base.yaw = 0
+        base.h *= 0.95
+      }
+      layout.push({ kind, el, card, base, width, left: base.x - lane.x + scroll - base.w / 2 })
+    }
+    first = last + 1
+  }
+  return layout
+}

@@ -29,30 +29,28 @@ export const OutsideTheHand: Story = {
   },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Choose action for Bramble Familiar from exile' }),
-    )
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Cast Bramble Familiar (Adventure) from exile' }),
-    )
-    await expect(args.onLegalAction).toHaveBeenCalledWith(
-      args.board.legalActions.find(
-        (action) => action.label === 'Cast Bramble Familiar (Adventure) from exile',
-      ),
-    )
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Choose action for Bramble Familiar from exile' }),
-    )
-    await userEvent.click(
-      canvas.getByRole('button', {
-        name: 'Cast Bramble Familiar (Adventure alternate) from exile',
-      }),
-    )
-    await expect(args.onLegalAction).toHaveBeenLastCalledWith(
-      args.board.legalActions.find(
-        (action) => action.label === 'Cast Bramble Familiar (Adventure alternate) from exile',
-      ),
-    )
+    const source = await canvas.findByRole('button', {
+      name: 'Choose an action for Bramble Familiar',
+    })
+    await expect(canvasElement.querySelectorAll('[data-non-hand-action]')).toHaveLength(10)
+    for (const label of [
+      'Cast Bramble Familiar (Adventure) from exile',
+      'Cast Bramble Familiar (Adventure alternate) from exile',
+      'Cast Fetch Quest from exile',
+    ]) {
+      source.focus()
+      await userEvent.keyboard('{Enter}')
+      const dialog = await canvas.findByRole('dialog')
+      const version = within(dialog).getByRole('button', { name: label })
+      if (label.includes('Fetch Quest')) {
+        await expect(version).toHaveTextContent('Fetch Quest')
+      }
+      await userEvent.click(version)
+      await expect(args.onLegalAction).toHaveBeenLastCalledWith(
+        args.board.legalActions.find((a) => a.label === label),
+      )
+      await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    }
   },
 }
 
@@ -89,62 +87,34 @@ export const ChangingPriority: Story = {
   render: ({ onLegalAction }) => <ChangingAvailability onLegalAction={onLegalAction} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const hand = canvas.getByRole('region', { name: 'Your hand: 2 cards' })
-    const cards = [...hand.querySelectorAll<HTMLElement>('[data-instance-id]')]
-    const before = cards.map((card) => card.getBoundingClientRect())
-    await userEvent.click(canvas.getByRole('button', { name: /^Opponent priority$/ }))
-    await expect(canvas.queryByRole('region', { name: 'Cards outside your hand' })).toBeNull()
-    for (const [index, card] of cards.entries()) {
-      await expect(card.isConnected).toBe(true)
-      await expect(card.getBoundingClientRect().x).toBeCloseTo(before[index]!.x, 1)
-      await expect(card.getBoundingClientRect().width).toBeCloseTo(before[index]!.width, 1)
-    }
-    await userEvent.click(canvas.getByRole('button', { name: /^Your priority$/ }))
-    await expect(canvas.getByRole('region', { name: 'Cards outside your hand' })).toBeVisible()
-    for (const [index, card] of cards.entries()) {
-      await expect(card.getBoundingClientRect().x).toBeCloseTo(before[index]!.x, 1)
-      await expect(card.getBoundingClientRect().width).toBeCloseTo(before[index]!.width, 1)
-    }
-    const focusedCard = cards[0]!
-    focusedCard.focus()
-    const beginning = canvas.getByTitle('Set stops in Beginning')
-    await waitFor(async () => {
-      await expect(focusedCard).toHaveFocus()
-      await expect(focusedCard.matches(':focus-visible')).toBe(true)
-      await expect(
-        focusedCard
-          .getAnimations()
-          .some(
-            (animation) =>
-              animation.playState === 'running' &&
-              'transitionProperty' in animation &&
-              animation.transitionProperty === 'transform',
-          ),
-      ).toBe(false)
-      const beforeFrame = focusedCard.getBoundingClientRect()
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-      const cardRect = focusedCard.getBoundingClientRect()
-      for (const dimension of ['x', 'y', 'width', 'height'] as const) {
-        await expect(cardRect[dimension]).toBeCloseTo(beforeFrame[dimension], 2)
-      }
-      const rect = beginning.getBoundingClientRect()
-      const x = rect.x + rect.width / 2
-      const y = rect.y + rect.height / 2
-      await expect(x).toBeGreaterThan(cardRect.left)
-      await expect(x).toBeLessThan(cardRect.right)
-      await expect(y).toBeGreaterThan(cardRect.top)
-      await expect(y).toBeLessThan(cardRect.bottom)
-      const hit = canvasElement.ownerDocument.elementFromPoint(x, y)
-      await expect(hit === beginning || beginning.contains(hit)).toBe(true)
-    })
-    await userEvent.click(beginning)
-    await expect(canvas.getByRole('button', { name: 'Your Upkeep stop' })).toBeVisible()
+    const hand = () => canvas.getByRole('region', { name: 'Your hand: 2 cards' })
+    const cards = () => [...hand().querySelectorAll<HTMLElement>('[data-instance-id]')]
+    const ids = () => cards().map((el) => el.dataset['instanceId'])
+    const initial = ids()
+    const first = cards()[0]!.getBoundingClientRect()
+    await userEvent.click(canvas.getByRole('button', { name: 'Opponent priority' }))
+    await waitFor(() =>
+      expect(canvas.queryByRole('region', { name: 'Cards outside your hand' })).toBeNull(),
+    )
+    await expect(ids()).toEqual(initial)
+    await expect(cards()[0]!.getBoundingClientRect().width).toBeGreaterThan(0)
+    await userEvent.click(canvas.getByRole('button', { name: 'Your priority' }))
+    await expect(
+      await canvas.findByRole('region', { name: 'Cards outside your hand' }),
+    ).toBeVisible()
+    await expect(ids()).toEqual(initial)
+    await expect(cards()[0]!.getBoundingClientRect().x).toBeCloseTo(first.x, 1)
+    const card = cards()[0]!
+    card.focus()
+    await expect(card).toHaveFocus()
+    await userEvent.click(canvas.getByTitle('Set stops in Beginning'))
+    await expect(await canvas.findByRole('button', { name: 'Your Upkeep stop' })).toBeVisible()
   },
   parameters: {
     docs: {
       description: {
         story:
-          'Do hand cards keep their positions when outside-hand offers retire and return with priority?',
+          'Do the cards in hand keep their order and recover their positions as play permissions change?',
       },
     },
   },

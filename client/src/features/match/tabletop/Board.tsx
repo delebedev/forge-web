@@ -1,0 +1,440 @@
+import { DamageNumbers } from '@features/match/board/DamageNumbers'
+import { BOARD_WIDTHS, BOARD_VIEW_DEFAULTS } from '@features/match/board/board-view'
+import type { CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import { discordLinkProps } from '@shared/community'
+import {
+  FriendOpeningWait,
+  useKeptHand,
+  waitingForFriendOpening,
+} from '@features/match/board/FriendOpeningWait'
+import { BoardSettings, useBoardView } from '@features/match/board/BoardSettings'
+import { BoardConnectionDetails } from '@features/match/board/BoardConnectionDetails'
+import { GameLogDrawer } from '@features/match/board/GameLogDrawer'
+import { PhaseRail } from '@features/match/board/PhaseRail'
+import { thinkingInputOf, useOpponentThinking } from '@features/match/board/opponent-thinking'
+import { mountSurface } from './mount'
+import type { Commands, TableFrame } from './session'
+import './surface.css'
+import './seats.css'
+import './stack.css'
+import './decisions.css'
+import './fallback.css'
+import styles from './Board.module.css'
+
+export type BoardProps = {
+  board: BoardSnapshot
+  commands?: Commands
+  interactive: boolean
+  replay?: boolean
+  passing?: boolean
+  stops?: Set<string>
+  fullControl?: boolean
+  onToggleStop?: (key: string) => void
+  onFullControl?: (enabled: boolean) => void
+  onBackToPlay?: () => void
+  playAgainDisabled?: boolean
+  onPlayAgain?: () => void
+  context?: { label: string; objective: string; turns?: number }
+  backLabel?: string
+  playAgainLabel?: string
+  outcomeExtra?: ReactNode
+  /** Replaces the result dialog's heading, detail and actions; it must hold the `match-outcome` heading. */
+  outcomeContent?: ReactNode
+  /** How long a win stays on the board before the result opens, once its motion has played. */
+  winHoldMs?: number
+  tableControls?: ReactNode
+  bugReport?: { url: string; onOpen: () => void }
+}
+
+type Recap = { play: () => void }
+function Surface({
+  frame,
+  silent,
+  onRecap,
+}: {
+  frame: TableFrame
+  silent: boolean
+  onRecap: (value: Recap | null) => void
+}) {
+  const element = useRef<HTMLDivElement>(null)
+  const [fallback, setFallback] = useState(false)
+  const renderer = useRef<ReturnType<typeof mountSurface> | null>(null)
+  useLayoutEffect(() => {
+    let shown = false
+    const table = mountSurface(
+      element.current!,
+      silent,
+      (available) => {
+        if (shown === available) {
+          return
+        }
+        shown = available
+        onRecap(available ? { play: table.replay } : null)
+      },
+      fallback,
+      () => setFallback(true),
+    )
+    renderer.current = table
+    return () => {
+      if (shown) {
+        onRecap(null)
+      }
+      renderer.current = null
+      table.dispose()
+    }
+  }, [silent, onRecap, fallback])
+  useLayoutEffect(() => {
+    const table = renderer.current
+    // Nested card roots commit outside the parent React render. Only the
+    // mounted table can receive a frame after navigation or recovery.
+    queueMicrotask(() => {
+      if (table && renderer.current === table) {
+        table.update(frame)
+      }
+    })
+  }, [frame, silent, fallback])
+  return (
+    <>
+      <div className="tabletop-surface" ref={element} />
+      {!silent && <DamageNumbers rootRef={element} presentation={frame.board.presentation} />}
+    </>
+  )
+}
+
+export function Board({
+  board,
+  commands,
+  interactive,
+  replay = false,
+  passing,
+  stops,
+  fullControl,
+  onToggleStop,
+  onFullControl,
+  onBackToPlay,
+  onPlayAgain,
+  playAgainDisabled = false,
+  context,
+  backLabel = 'Back to Play',
+  playAgainLabel = 'Play Again',
+  outcomeExtra,
+  outcomeContent,
+  winHoldMs = 0,
+  tableControls,
+  bugReport,
+}: BoardProps) {
+  const view = useBoardView()
+  const [recap, setRecap] = useState<Recap | null>(null)
+  const [gameLogOpen, setGameLogOpen] = useState(false)
+  const yourTurn = board.activeSeatId === board.viewerSeatId
+  const outcome = board.outcome
+  const outcomeDialogRef = useRef<HTMLDialogElement>(null)
+  // A win is first seen on the board: the result waits for the last motion, then a short hold, or a tap.
+  const [revealedOutcome, setRevealedOutcome] = useState<typeof outcome>(null)
+  const holdingWin =
+    outcome !== null &&
+    outcome.viewerResult === 'win' &&
+    winHoldMs > 0 &&
+    revealedOutcome !== outcome
+  const presentationLagging = board.presentation?.lagging ?? false
+  // What won is what the held board points at: the opponent's life, their empty library, or the life the
+  // player kept.
+  const winHold = !holdingWin
+    ? undefined
+    : (board.opponent?.lifeTotal ?? 1) <= 0
+      ? 'life'
+      : board.opponent?.libraryCount === 0
+        ? 'library'
+        : 'survived'
+  useEffect(() => {
+    if (!holdingWin) {
+      return
+    }
+    // A board that never catches up still gets its result.
+    const timer = window.setTimeout(
+      () => setRevealedOutcome(outcome),
+      presentationLagging ? winHoldMs * 3 : winHoldMs,
+    )
+    return () => window.clearTimeout(timer)
+  }, [holdingWin, outcome, presentationLagging, winHoldMs])
+  useEffect(() => {
+    const dialog = outcomeDialogRef.current
+    if (!outcome || !interactive || !dialog || holdingWin) {
+      return
+    }
+    dialog.showModal()
+    return () => {
+      if (dialog.open) {
+        dialog.close()
+      }
+    }
+  }, [holdingWin, interactive, outcome])
+  const canEndMatch =
+    interactive &&
+    Boolean(board.currentMatchId) &&
+    !board.gameOver &&
+    board.currentGameType !== 'puzzle' &&
+    (!board.connectionClose || board.connectionClose.category === 'transient')
+
+  const friend = tableControls !== undefined
+  const friendOpening = friend && interactive && !replay && waitingForFriendOpening(board)
+  const [binding, keptHand] = useKeptHand(
+    friend ? (commands?.binding ?? null) : null,
+    board.turnNumber,
+    board.currentMatchId,
+  )
+  const phases = (
+    <PhaseRail
+      seat={yourTurn ? 'self' : 'opponent'}
+      friend={friend}
+      taking={!!board.turnNumber}
+      phaseName={board.phaseName}
+      stepName={board.stepName}
+      stops={stops ?? new Set()}
+      interactive={!!commands && !!onToggleStop}
+      spectating={!interactive}
+      onToggleStop={(key) => onToggleStop?.(key)}
+    />
+  )
+  const control = interactive && onFullControl && (
+    <button
+      type="button"
+      aria-pressed={!!fullControl}
+      disabled={!commands}
+      onClick={() => onFullControl(!fullControl)}
+    >
+      Full control{fullControl ? ' · On' : ''}
+    </button>
+  )
+  const thinking = useOpponentThinking(
+    thinkingInputOf(board, interactive && !replay && !friendOpening),
+    friend,
+  )
+  const frame = {
+    board,
+    commands: friend && commands ? { ...commands, binding } : commands,
+    passing,
+    replay,
+    spectator: !interactive,
+    view,
+    friend,
+  }
+  return (
+    <section
+      className={styles.board}
+      aria-label="Battlefield"
+      data-board="true"
+      style={
+        {
+          maxWidth: BOARD_WIDTHS[view.width].px ?? undefined,
+          '--player-scale': view.playerPanelScale / BOARD_VIEW_DEFAULTS.playerPanelScale,
+          '--preview-scale': view.previewScale / BOARD_VIEW_DEFAULTS.previewScale,
+        } as CSSProperties
+      }
+      data-challenge={context?.turns ? 'true' : undefined}
+      data-replay={replay}
+      data-commander-game={board.commanderGame || undefined}
+      data-decision={commands || replay ? board.prompt?.kind : undefined}
+      data-has-stack={!view.hideStack && board.stack.length > 0}
+      data-has-priority={Boolean(commands && board.canPass)}
+      data-turn={board.turnNumber}
+      data-phase={board.phaseName + ' ' + board.stepName}
+      data-priority={board.prioritySeatId}
+      data-stack={board.stackCount}
+      data-card-art={view.hideCardArt ? 'off' : 'on'}
+      data-presentation-seq={board.presentation?.seq}
+      data-win-hold={winHold}
+    >
+      <Surface key={board.currentMatchId} frame={frame} silent={!interactive} onRecap={setRecap} />
+      <div className={styles.phases}>{phases}</div>
+      {control && <div className={styles.control}>{control}</div>}
+      <div className={styles.options}>
+        {interactive && bugReport && (
+          <a
+            className={styles.report}
+            href={bugReport.url}
+            onClick={bugReport.onOpen}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Report a bug ↗
+          </a>
+        )}
+        <BoardSettings
+          links={
+            <>
+              {interactive && bugReport && (
+                <a
+                  className={styles.mobileReport}
+                  href={bugReport.url}
+                  onClick={bugReport.onOpen}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Report a bug ↗
+                </a>
+              )}
+              {tableControls}
+              <div className={styles.actions}>
+                {!replay && onBackToPlay && (
+                  <button data-close-options type="button" onClick={onBackToPlay}>
+                    {context
+                      ? backLabel
+                      : canEndMatch
+                        ? 'End Match'
+                        : board.gameOver || board.connectionClose
+                          ? backLabel
+                          : 'Leave Match'}
+                  </button>
+                )}
+                {!replay && context && onPlayAgain && !board.gameOver && (
+                  <button data-close-options type="button" onClick={onPlayAgain}>
+                    {playAgainLabel}
+                  </button>
+                )}
+                {interactive && recap && (
+                  <button data-close-options type="button" onClick={recap.play}>
+                    Replay last action
+                  </button>
+                )}
+                <button
+                  data-close-options
+                  type="button"
+                  aria-expanded={gameLogOpen}
+                  onClick={() => setGameLogOpen(true)}
+                >
+                  Game log
+                </button>
+                {control && <div className={styles.mobileControl}>{control}</div>}
+              </div>
+              {interactive && stops && onToggleStop && (
+                <details className={styles.stops}>
+                  <summary>Turn stops</summary>
+                  {phases}
+                </details>
+              )}
+              {interactive && (
+                <div className={styles.support}>
+                  <BoardConnectionDetails board={board} />
+                  {bugReport && (
+                    <>
+                      <a {...discordLinkProps('bug-report')}>Discord ↗</a>
+                    </>
+                  )}
+                </div>
+              )}
+            </>
+          }
+        />
+      </div>
+      {gameLogOpen && (
+        <GameLogDrawer entries={board.gameLog ?? []} onClose={() => setGameLogOpen(false)} />
+      )}
+
+      {context && (
+        <section className={styles.matchContext} aria-label="Puzzle objective">
+          <strong>{context.label}</strong>
+          <span>{context.objective}</span>
+          {context.turns && board.turnNumber > 0 && !outcome && (
+            <span className={styles.turnsLeft}>
+              {Math.max(0, context.turns - board.turnNumber + 1)}{' '}
+              {context.turns - board.turnNumber + 1 === 1 ? 'turn' : 'turns'} remaining
+            </span>
+          )}
+        </section>
+      )}
+
+      {friendOpening && <FriendOpeningWait kept={keptHand} />}
+      {thinking && (
+        <div role="status" className={styles.thinking}>
+          {thinking}
+        </div>
+      )}
+      <div className={styles.matchState} aria-label="Match status" role="status">
+        <span>
+          {board.turnNumber > 0
+            ? `Turn ${board.turnNumber}`
+            : board.prompt?.kind === 'mulligan' || friendOpening
+              ? 'Opening hand'
+              : 'Preparing game'}
+        </span>
+        <strong>
+          {board.turnNumber === 0
+            ? ''
+            : interactive
+              ? yourTurn
+                ? 'Your turn'
+                : friend
+                  ? 'Your friend’s turn'
+                  : 'Opponent’s turn'
+              : yourTurn
+                ? 'Near side'
+                : 'Far side'}
+        </strong>
+        <span>
+          {board.phaseName === '-' ? '' : board.phaseName.replace(/Main([12])/, 'Main $1')}
+          {board.stepName && board.stepName !== '-' && board.stepName !== board.phaseName
+            ? ` · ${board.stepName}`
+            : ''}
+        </span>
+      </div>
+      {/* Only for someone who played the game. A spectator has no "victory", and
+          the surface hosting the feed names the decks instead. */}
+      {outcome && interactive && holdingWin && (
+        <button
+          className={styles.outcomeHold}
+          type="button"
+          aria-label="Show the result"
+          onClick={() => setRevealedOutcome(outcome)}
+        />
+      )}
+      {outcome && interactive && !holdingWin && (
+        <div className={styles.outcomeScrim} data-outcome={outcome.viewerResult} aria-live="polite">
+          <dialog
+            ref={outcomeDialogRef}
+            className={styles.outcomeBanner}
+            onCancel={tableControls !== undefined ? (event) => event.preventDefault() : undefined}
+            aria-labelledby="match-outcome"
+            aria-describedby={tableControls !== undefined ? undefined : 'match-outcome-detail'}
+          >
+            {outcomeContent}
+            {!outcomeContent && <h2 id="match-outcome">{outcome.title}</h2>}
+            {!outcomeContent && tableControls === undefined && (
+              <p id="match-outcome-detail">
+                {context?.turns && outcome.viewerResult === 'loss'
+                  ? 'You did not find the win. Try again.'
+                  : outcome.detail}
+              </p>
+            )}
+            {outcomeExtra}
+            {!outcomeContent && onBackToPlay && onPlayAgain && (
+              <div className={styles.outcomeActions}>
+                <button
+                  autoFocus
+                  className={styles.outcomeSecondary}
+                  type="button"
+                  onClick={onBackToPlay}
+                >
+                  {backLabel}
+                </button>
+                <button
+                  className={styles.outcomePrimary}
+                  type="button"
+                  disabled={playAgainDisabled}
+                  onClick={onPlayAgain}
+                >
+                  {playAgainLabel}
+                </button>
+              </div>
+            )}
+            <a className={styles.outcomeCommunity} {...discordLinkProps('post-game')}>
+              Questions or ideas? Join the Discord ↗
+            </a>
+          </dialog>
+        </div>
+      )}
+    </section>
+  )
+}

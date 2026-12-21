@@ -1,7 +1,5 @@
 import { expect, test } from 'bun:test'
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
-import { StackPanel } from '../board/StackPanel'
+import { stackEntries } from '../tabletop/stack'
 import { crowdedBoard, tallStackDecisionBoard } from './fixtures'
 
 for (const [name, board, nextName, nextId] of [
@@ -13,10 +11,9 @@ for (const [name, board, nextName, nextId] of [
     if (nextId !== undefined) {
       expect(board.stack[0]?.instanceId).toBe(nextId)
     }
-    const html = renderToStaticMarkup(createElement(StackPanel, { cards: board.stack }))
-    const firstEntry = html.slice(html.indexOf('<li'), html.indexOf('</li>'))
-    expect(firstEntry).toContain('Resolves next')
-    expect(firstEntry).toContain(`data-card="${nextName}"`)
+    const [first] = stackEntries(board.stack, board.viewerSeatId)
+    expect(first?.context).toContain('Resolves next')
+    expect(first?.source.name).toBe(nextName)
     expect(board.stack.slice(-5).map((card) => card.instanceId)).toEqual([
       1404, 1403, 1402, 1401, 1400,
     ])
