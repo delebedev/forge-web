@@ -27,11 +27,18 @@ export function logEntriesOf(board: BoardSnapshot): ChromeLogEntry[] {
   return board.logs.map((message, index) => ({ id: index, time: '', message }))
 }
 
+function stepOf(board: Pick<BoardSnapshot, 'stepName' | 'phaseName'>) {
+  return board.stepName && board.stepName !== '-' ? board.stepName : board.phaseName
+}
+
+export function positionOf(board: Pick<BoardSnapshot, 'turnNumber' | 'stepName' | 'phaseName'>) {
+  const step = stepOf(board)
+  const label = board.turnNumber ? 'Turn ' + board.turnNumber + ' · ' + step : 'Opening hand'
+  return { step, label }
+}
+
 export function phaseSummaryOf(board: BoardSnapshot): string {
-  const phase = formatPhase(
-    board.stepName && board.stepName !== '-' ? board.stepName : board.phaseName,
-    board,
-  )
+  const phase = formatPhase(stepOf(board), board)
   const priority =
     board.prioritySeatId === board.viewerSeatId
       ? 'You'

@@ -12,6 +12,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { positionOf } from '@shell/chrome-derive'
 import { greNormalizer } from '@engine/replay/gre-enum-names'
 import { GreStore } from '@engine/runtime/gre-store'
 import { humanDwellPolicy, NO_DWELL } from '@engine/state/presentation-policy'
@@ -400,16 +401,7 @@ export function ReplayView({
             Stack ▸
           </button>
 
-          <output className={styles.readout}>
-            {board.turnNumber ? (
-              <>
-                Turn {board.turnNumber} ·{' '}
-                {board.stepName && board.stepName !== '-' ? board.stepName : board.phaseName}
-              </>
-            ) : (
-              'Opening hand'
-            )}
-          </output>
+          <output className={styles.readout}>{positionOf(board).label}</output>
 
           {started && !curated && !moment && (
             <label className={styles.file}>

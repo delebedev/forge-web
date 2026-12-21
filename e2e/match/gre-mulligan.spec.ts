@@ -113,6 +113,8 @@ test(`Commander free mulligan keeps seven before a later bottom choice`, async (
   const hand = page.locator('[data-zone="hand"][data-owner="self"] [data-card]')
   await expect(opening).toBeVisible()
   await expect(opening).toContainText('Your next mulligan is free.')
+  const deal = await readBrowserJournal(page)
+  expect(deal).not.toBeNull()
   expect(await page.evaluate(() => window.__greState()!.matchId)).toMatch(/^browser-/)
   await expect(hand).toHaveCount(7)
   await page.getByRole('button', { name: 'Board options', exact: true }).click()
@@ -160,5 +162,21 @@ test(`Commander free mulligan keeps seven before a later bottom choice`, async (
   await page.screenshot({ path: info.outputPath('after-bottom.png') })
   if (recordDemos) {
     await page.waitForTimeout(1000)
+    return
   }
+
+  // The same seven cards remain visible in replay, with no live decision controls.
+  await page.route(
+    (url) => url.pathname === '/opening.greplay.json',
+    (route) => route.fulfill({ json: deal }),
+  )
+  await page.goto('/play/replay?src=/opening.greplay.json')
+  await page.getByRole('button', { name: 'Start replay', exact: true }).click({ timeout: 10_000 })
+  const scrub = page.getByRole('slider', { name: 'Scrub' })
+  await scrub.fill((await scrub.getAttribute('max'))!)
+  const replay = page.getByRole('dialog', { name: 'Opening hand' })
+  await expect(replay).toBeVisible()
+  await expect(replay.locator('[data-zone="hand"] [data-instance-id]')).toHaveCount(7)
+  await expect(page.getByRole('button', { name: /^(Mulligan|Keep hand)$/ })).toHaveCount(0)
+  await expect(page.locator('[data-board] #answers')).toBeHidden()
 })

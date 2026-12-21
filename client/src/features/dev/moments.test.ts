@@ -63,3 +63,20 @@ test('missing, stale and truncated journals cannot silently save a different pos
     expect(freezeMoment(journal, position, [], 'abc')).toBeNull()
   }
 })
+
+test('wait for a displayed step to catch up before saving the live state', () => {
+  const showing = { ...position, presentation: { seq: 1, lagging: true, hints: [], moves: [] } }
+  expect(freezeMoment(transcript(), showing, [], 'abc')).toBeNull()
+  const settled = {
+    ...position,
+    stepName: '-',
+    phaseName: 'Main1',
+    presentation: { ...showing.presentation, lagging: false },
+  }
+  const saved = freezeMoment(transcript(), settled, [], 'abc')
+  expect(saved?.label).toBe('Turn 2 · Main1')
+  expect(saved?.review.step).toBe('Main1')
+  expect(freezeMoment(transcript(), { ...position, turnNumber: 0 }, [], 'abc')?.label).toBe(
+    'Opening hand',
+  )
+})

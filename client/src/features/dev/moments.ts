@@ -1,5 +1,6 @@
 import type { TranscriptBundle } from '@engine/replay/gre-transcript'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import { positionOf } from '@shell/chrome-derive'
 import { localStore } from '@shared/browser-storage'
 
 const indexKey = 'forge:board-review:moments'
@@ -36,13 +37,24 @@ export function freezeMoment(
   journal: TranscriptBundle | null,
   board: Pick<
     BoardSnapshot,
-    'gameStateId' | 'turnNumber' | 'stepName' | 'phaseName' | 'prompt' | 'currentMatchId'
+    | 'gameStateId'
+    | 'turnNumber'
+    | 'stepName'
+    | 'phaseName'
+    | 'prompt'
+    | 'currentMatchId'
+    | 'presentation'
   >,
   viewport: number[],
   revision: string,
   puzzle?: string,
 ): Moment | null {
-  if (!journal || journal.matchId !== board.currentMatchId || journal.status?.truncated) {
+  if (
+    board.presentation?.lagging ||
+    !journal ||
+    journal.matchId !== board.currentMatchId ||
+    journal.status?.truncated
+  ) {
     return null
   }
   const batches: TranscriptBundle['batches'] = []
@@ -79,15 +91,12 @@ export function freezeMoment(
   if (!seen) {
     return null
   }
-  const step = board.stepName && board.stepName !== '-' ? board.stepName : board.phaseName
+  const { step, label } = positionOf(board)
   return structuredClone({
     version: journal.version,
     source: 'board-review',
     viewerSeatId: journal.viewerSeatId,
-    label:
-      board.prompt?.kind === 'mulligan'
-        ? 'Opening hand'
-        : 'Turn ' + board.turnNumber + ' · ' + step,
+    label,
     batches,
     cards: journal.cards,
     review: {

@@ -1,10 +1,15 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { greStore } from '@engine/runtime/gre-store'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { freezeMoment, saveMoment, type Moment } from './moments'
 import styles from './BoardReview.module.css'
 
+function focusOnMount(link: HTMLAnchorElement | null) {
+  link?.focus()
+}
+
 export default function SaveMoment({ board, puzzle }: { board: BoardSnapshot; puzzle?: string }) {
+  const restoreFocus = useRef(false)
   const [moment, setMoment] = useState<Moment | null>(null)
   const [path, setPath] = useState('')
   const [busy, setBusy] = useState(false)
@@ -26,6 +31,7 @@ export default function SaveMoment({ board, puzzle }: { board: BoardSnapshot; pu
       puzzle,
     )
     setMessage(snapshot ? '' : 'Replay unavailable for this position.')
+    restoreFocus.current = !!snapshot
     setMoment(snapshot)
   }
   async function save(note: string) {
@@ -46,7 +52,9 @@ export default function SaveMoment({ board, puzzle }: { board: BoardSnapshot; pu
     <div className={styles.action}>
       {path ? (
         <>
-          <a href={path}>Open saved replay</a>
+          <a href={path} ref={focusOnMount}>
+            Open saved replay
+          </a>
           <button type="button" onClick={() => void copyLink()}>
             Copy link
           </button>
@@ -63,6 +71,7 @@ export default function SaveMoment({ board, puzzle }: { board: BoardSnapshot; pu
         >
           <strong>{moment.label}</strong>
           <input
+            autoFocus
             name="note"
             maxLength={240}
             placeholder="Note (optional)"
@@ -87,8 +96,18 @@ export default function SaveMoment({ board, puzzle }: { board: BoardSnapshot; pu
           </button>
         </form>
       ) : (
-        <button type="button" onClick={freeze}>
-          Save moment
+        <button
+          type="button"
+          onClick={freeze}
+          disabled={board.presentation?.lagging}
+          ref={(button) => {
+            if (button && !button.disabled && restoreFocus.current) {
+              button.focus()
+              restoreFocus.current = false
+            }
+          }}
+        >
+          {board.presentation?.lagging ? 'Waiting for the board…' : 'Save moment'}
         </button>
       )}
       {message && <small role="status">{message}</small>}
