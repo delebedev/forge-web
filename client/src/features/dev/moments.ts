@@ -50,7 +50,11 @@ export function freezeMoment(
   for (const batch of journal.batches) {
     const messages = []
     for (const message of batch.messages) {
-      const frame = message as { gameStateMessage?: { gameStateId?: number }; gameStateId?: number }
+      const frame = message as {
+        gameStateMessage?: { gameStateId?: number }
+        gameStateId?: number
+        connectResp?: { settings?: unknown }
+      }
       const state = frame.gameStateMessage?.gameStateId ?? frame.gameStateId
       if (state && state > board.gameStateId) {
         break
@@ -58,7 +62,12 @@ export function freezeMoment(
       if (state === board.gameStateId) {
         seen = true
       }
-      messages.push(message)
+      // The initial handshake also carries the deck list. Playback needs only its settings.
+      messages.push(
+        frame.connectResp
+          ? { ...frame, connectResp: { settings: frame.connectResp.settings } }
+          : message,
+      )
     }
     if (messages.length) {
       batches.push({ messages })

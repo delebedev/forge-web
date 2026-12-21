@@ -36,13 +36,17 @@ function transcript(): TranscriptBundle {
 
 test('a bookmark ends on the visible decision even in the middle of an arrival', () => {
   const journal = transcript()
+  journal.batches[0]!.messages.unshift({
+    connectResp: { settings: {}, deckMessage: { cards: [13] } },
+  })
   const saved = freezeMoment(journal, position, [402, 874], 'abc')
   journal.batches[1]!.messages.length = 0
   journal.cards['9'] = {}
   expect(saved?.batches).toEqual([
-    transcript().batches[0],
+    { messages: [{ connectResp: { settings: {} } }, { gameStateMessage: { gameStateId: 1 } }] },
     { messages: [{ gameStateMessage: { gameStateId: 2 } }, { gameStateId: 2, request: 'draw' }] },
   ])
+  expect(journal.batches[0]!.messages[0]).toHaveProperty('connectResp.deckMessage')
   expect(saved?.cards).toEqual({})
   expect(saved?.review.seed).toBe(42)
   for (const field of ['context', 'events', 'responses', 'matchId']) {
