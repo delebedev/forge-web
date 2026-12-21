@@ -143,24 +143,19 @@ test('opening hand mulligan redraws seven and bottoms one after keep', async ({ 
 
 const openingHandScenario = loadAcceptanceSuite('mechanics-protocol').scenarios.find(
   (entry) => entry.id === 'opening-hand-battlefield-put',
-)
-// Until the Leyline pin asks opening-hand actions in one request, there is no checklist to test.
-const openingHandChecklist = openingHandScenario?.steps.some(
-  (step) => 'opening_hand_actions' in step,
-)
+)!
 
 for (const take of [true, false]) {
   test(`opening-hand actions list each Leyline Axe selected and ${take ? 'put it onto the battlefield' : 'keep it in hand when deselected'}`, async ({
     page,
   }, info) => {
-    test.skip(!openingHandChecklist, 'The Leyline pin asks opening-hand actions one card at a time')
     const consoleErrors = collectConsoleErrors(page)
     await page.route('https://cards.scryfall.io/**', (route) => route.fulfill({ status: 204 }))
     await authenticateShell(page, `opening-hand-${take}`)
     await page.addInitScript(() =>
       localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
     )
-    await startAcceptanceGame(page, openingHandScenario!)
+    await startAcceptanceGame(page, openingHandScenario)
     await runGreAcceptanceSteps(page, { steps: [] })
     const prompt = page.locator('[data-prompt="openingHand"]')
     await expect(prompt).toBeVisible({ timeout: 20_000 })
@@ -187,16 +182,10 @@ for (const take of [true, false]) {
         { expect: { all: [{ phase: 'MAIN1' }] } },
       ],
     })
-    // Identical permanents share one stacked card, so count the hand instead.
-    const axesInHand = page
-      .locator('[data-zone="hand"][data-owner="self"] [data-card]')
-      .filter({ hasText: 'Leyline Axe' })
-    await expect(axesInHand).toHaveCount(take ? 0 : offered)
-    await expect(
-      page
-        .locator('[data-zone="battlefield"][data-owner="self"] [data-card]')
-        .filter({ hasText: 'Leyline Axe' }),
-    ).toHaveCount(take ? 1 : 0)
+    const copies = (zone: 'hand' | 'battlefield') =>
+      page.locator(`[data-zone="${zone}"][data-owner="self"] [data-card="Leyline Axe"]`)
+    await expect(copies('hand')).toHaveCount(take ? 0 : offered)
+    await expect(copies('battlefield')).toHaveCount(take ? offered : 0)
     await page.screenshot({
       path: info.outputPath(take ? 'opening-hand-taken.png' : 'opening-hand-declined.png'),
     })

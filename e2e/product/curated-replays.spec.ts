@@ -64,6 +64,9 @@ test('full games rotate after the outcome, pause while hidden, and stop on unmou
 }, info) => {
   test.setTimeout(60_000)
   await publicViewer(page)
+  // Exercise every replay step without making a software renderer draw all
+  // the in-between animation frames as the clock advances through a full game.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install()
   const first = CURATED_REPLAYS[0]!
   const next = CURATED_REPLAYS[1]!
