@@ -185,6 +185,8 @@ for (const viewport of viewports) {
         await startCommanderHand(page, 'phone-context-loss')
         await page.locator('canvas#board').dispatchEvent('webglcontextlost')
         await expect(page.locator('canvas#board')).toHaveCount(0)
+        // WebGL worked on this page, so the no-WebGL notice stays hidden.
+        await expect(page.getByText('3D graphics are unavailable')).toBeHidden()
         await expect(handZone(page)).toHaveCount(7)
         const lands = page.getByRole('region', { name: 'Your lands' })
         await expect(lands.getByText('Forest', { exact: true }).first()).toBeVisible()
