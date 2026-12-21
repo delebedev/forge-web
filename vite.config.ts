@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { cssModuleTypes } from './client/tools/css-module-types'
+import { boardReview } from './client/tools/board-review'
 import { seo } from './client/tools/seo'
 import { defineConfig, type Connect, type Plugin } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
@@ -107,6 +108,7 @@ export default defineConfig({
   plugins: [
     react(),
     cssModuleTypes(),
+    boardReview(),
     devPuzzles(),
     brotliReleaseObjects(),
     releaseVersion(),

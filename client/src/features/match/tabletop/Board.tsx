@@ -44,6 +44,7 @@ export type BoardProps = {
   outcomeContent?: ReactNode
   /** How long a win stays on the board before the result opens, once its motion has played. */
   winHoldMs?: number
+  extraSettings?: ReactNode
   tableControls?: ReactNode
   bugReport?: { url: string; onOpen: () => void }
 }
@@ -122,6 +123,7 @@ export function Board({
   outcomeExtra,
   outcomeContent,
   winHoldMs = 0,
+  extraSettings,
   tableControls,
   bugReport,
 }: BoardProps) {
@@ -265,6 +267,7 @@ export function Board({
         <BoardSettings
           links={
             <>
+              {extraSettings}
               {interactive && bugReport && (
                 <a
                   className={styles.mobileReport}

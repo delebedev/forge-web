@@ -55,6 +55,27 @@ Use `/dev/puzzle/<slug>` for other puzzles. Try attacking Liliana in
 choosing a room in `venture-lost-mine`. Check the next decision or result.
 The match session owns timing, commands and recovery in every case.
 
+### Review a decision on another screen
+
+Run `bun run dev --mode board-review` in place of the usual frontend command.
+Open [Board review](http://127.0.0.1:5173/dev/board) to start a seeded hand or
+a specific decision. For a built preview use `bun x vite build --mode board-review`
+and `bun x vite preview --mode board-review` together. Only the listed puzzles
+are bundled. Use a trusted local network and a dedicated output directory if
+you also build for release. Never publish this preview.
+
+In solo play, open **Board options → Save moment**, optionally describe what
+felt wrong, then choose **Save replay**. Copy the link or open it from the
+review page on the same device. The replay opens read-only at the saved
+decision. Step back to see how it happened. It preserves game messages,
+including hand contents, and the viewport, build and note. Anyone who can
+reach this preview and has the link can read it.
+
+The preview host keeps the last 12 files in `~/.cache/forge-web/moments`.
+Set `FORGE_WEB_REVIEW_DIR` to a dedicated private directory to change it.
+Links expire as older files rotate out. No review routes, fixtures or saving
+controls are enabled in a normal production build.
+
 ### Edit and troubleshoot
 
 - If sign-in or deck loading fails, check `/api/health` on both ports. If you change

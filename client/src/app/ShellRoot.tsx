@@ -33,9 +33,14 @@ import { useAuthSnapshot } from '@shared/auth/hooks'
 
 const Friends = lazy(() => import('@features/friends/Friends'))
 
-const DevLoader = import.meta.env.DEV
-  ? lazy(() => import('@features/dev/DevLoader').then((module) => ({ default: module.DevLoader })))
-  : null
+const BoardReview =
+  import.meta.env.MODE === 'board-review' ? lazy(() => import('@features/dev/BoardReview')) : null
+const DevLoader =
+  import.meta.env.DEV || import.meta.env.MODE === 'board-review'
+    ? lazy(() =>
+        import('@features/dev/DevLoader').then((module) => ({ default: module.DevLoader })),
+      )
+    : null
 
 export function ShellRoot() {
   const router = useRouter()
@@ -47,7 +52,7 @@ export function ShellRoot() {
   return (
     <>
       <ShellRoute />
-      {!friends && (
+      {!friends && route !== 'board-review' && (
         <div className={noticeStyles.notices}>
           <ReloadNotice />
           {router.route !== 'match' && router.route !== 'browser-challenge' && <ResumeOffer />}
@@ -91,6 +96,13 @@ function ShellRoute() {
   if (router.route === 'browser-challenge') {
     const id = router.params['challengeId'] ?? ''
     return <BrowserChallenge challengeId={id} />
+  }
+  if (router.route === 'board-review' && BoardReview) {
+    return (
+      <Suspense fallback={null}>
+        <BoardReview moment={router.query.get('moment')} />
+      </Suspense>
+    )
   }
   if (router.route === 'dev' && DevLoader) {
     return (

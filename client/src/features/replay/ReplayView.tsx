@@ -12,9 +12,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { positionOf } from '@shell/chrome-derive'
 import { greNormalizer } from '@engine/replay/gre-enum-names'
 import { GreStore } from '@engine/runtime/gre-store'
-import { humanDwellPolicy } from '@engine/state/presentation-policy'
+import { humanDwellPolicy, NO_DWELL } from '@engine/state/presentation-policy'
 import {
   TranscriptFrameSource,
   parseTranscriptBundle,
@@ -45,9 +46,11 @@ const STEP_MS = 200
 
 export function ReplayView({
   curated,
+  moment,
   active = true,
   onComplete,
 }: {
+  moment?: TranscriptBundle
   curated?: CuratedReplay
   active?: boolean
   onComplete?: () => void
@@ -100,9 +103,8 @@ export function ReplayView({
           source.stop()
           return
         }
-        // Replay is where dwell is safe: nothing here can be answered, so holding
-        // a frame back cannot delay anybody's decision.
-        store.setDwellPolicy(humanDwellPolicy())
+        // A saved position should land immediately, even after a long combat.
+        store.setDwellPolicy(moment ? NO_DWELL : humanDwellPolicy())
         attachTranscript(store, source)
         sourceRef.current = source
         setTimeline(nextTimeline)
@@ -111,8 +113,10 @@ export function ReplayView({
         setBundleInfo(bundle)
         setError('')
         setMisses(0)
-        setStarted(curated != null)
-        if (curated) {
+        setStarted(curated != null || !!moment)
+        if (moment) {
+          source.seek(source.frames.length)
+        } else if (curated) {
           const opening = source.frames.findIndex((frame) => {
             const message = frame.message as { gameStateMessage?: { gameObjects?: unknown[] } }
             return (message.gameStateMessage?.gameObjects?.length ?? 0) > 0
@@ -127,10 +131,14 @@ export function ReplayView({
         setError(cause instanceof Error ? cause.message : 'Could not read that transcript')
       }
     },
-    [store, curated],
+    [store, curated, moment],
   )
 
   useEffect(() => {
+    if (moment) {
+      void load(moment)
+      return
+    }
     const src =
       curated?.url ??
       (import.meta.env.DEV ? new URLSearchParams(location.search).get('src')?.trim() : null)
@@ -153,7 +161,7 @@ export function ReplayView({
         }
       })
     return () => controller.abort()
-  }, [load, curated])
+  }, [load, curated, moment])
 
   useEffect(
     () => () => {
@@ -393,11 +401,9 @@ export function ReplayView({
             Stack ▸
           </button>
 
-          <output className={styles.readout}>
-            Turn {board.turnNumber} · {board.stepName || board.phaseName}
-          </output>
+          <output className={styles.readout}>{positionOf(board).label}</output>
 
-          {started && !curated && (
+          {started && !curated && !moment && (
             <label className={styles.file}>
               Load
               <input

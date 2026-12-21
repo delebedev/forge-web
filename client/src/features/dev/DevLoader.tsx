@@ -1,8 +1,7 @@
 /**
- * Standalone dev-only bootstrap for `/dev/game` and `/dev/puzzle/:puzzleId`.
- * Renders outside `AppShell`, same as `gre-play`: it establishes a dev
- * session (if needed) then hands straight off to `greSession.start`, which
- * navigates into `/match/:matchId`.
+ * Launch /dev/game and /dev/puzzle/:puzzleId in development and board-review builds.
+ * In board-review mode, ?review starts with seed 42 and returns to /dev/board.
+ * The normal browser session owns the match after this launch.
  */
 
 import { useEffect, useState } from 'react'
@@ -30,6 +29,11 @@ export function DevLoader({
     let cancelled = false
 
     async function boot(): Promise<void> {
+      const review =
+        import.meta.env.MODE === 'board-review' &&
+        new URLSearchParams(location.search).has('review')
+          ? { seed: 42, returnPath: '/dev/board' }
+          : {}
       try {
         if (puzzleId) {
           setStatus(`Loading puzzle ${puzzleId}…`)
@@ -39,11 +43,12 @@ export function DevLoader({
           }
           greSession.startBrowser({
             ...puzzleToGreStartConfig(puzzleId, puzzle.challenge),
+            ...review,
             puzzleText: puzzle.text,
           })
         } else {
           setStatus('Starting constructed game…')
-          greSession.startBrowser(devDefaultGreStartConfig(deckQuery))
+          greSession.startBrowser({ ...devDefaultGreStartConfig(deckQuery), ...review })
         }
       } catch (e: unknown) {
         if (!cancelled) {

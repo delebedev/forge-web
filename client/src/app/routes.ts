@@ -32,6 +32,13 @@ export const ROUTES: Route[] = [
     ? [
         { pattern: '/challenges/:challengeId', component: 'challenges' },
         { pattern: '/challenges', component: 'challenges' },
+      ]
+    : []),
+  ...(import.meta.env.MODE === 'board-review'
+    ? [{ pattern: '/dev/board', component: 'board-review' }]
+    : []),
+  ...(import.meta.env.DEV || import.meta.env.MODE === 'board-review'
+    ? [
         { pattern: '/dev/puzzle/:puzzleId', component: 'dev' },
         { pattern: '/dev/game', component: 'dev' },
       ]

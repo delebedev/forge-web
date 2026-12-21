@@ -29,8 +29,9 @@ navigation is client-side.
 | `/decks`                   | `DecksView`                    | account | Deck browser: list + detail pane + filters                                                                                 |
 | `/decks/:deckId`           | `DecksView`                    | account | Auto-select a deck by its stable ID                                                                                        |
 | `/match/:matchId`          | `MatchRoute` → `GrePlay`       | no      | Active GRE match route with stored launch config                                                                           |
-| `/dev/puzzle/:puzzleId`    | `DevLoader`                    | dev     | Auto-boot puzzle                                                                                                           |
-| `/dev/game`                | `DevLoader`                    | dev     | Auto-boot constructed with default deck                                                                                    |
+| `/dev/board`               | `BoardReview`                  | review  | Seeded interactions and read-only moments in the [opt-in preview](local-iteration.md#review-a-decision-on-another-screen) |
+| `/dev/puzzle/:puzzleId`    | `DevLoader`                    | dev, review | Auto-boot puzzle                                                                                                           |
+| `/dev/game`                | `DevLoader`                    | dev, review | Auto-boot constructed with default deck                                                                                    |
 | `/*`                       | `NotFoundPage`                 | no      | 404 fallback                                                                                                               |
 
 Roadmap curation and status changes are described in [roadmap.md](roadmap.md).
@@ -43,7 +44,7 @@ to the 404 case like any other unmatched path.
 
 ```
 ShellRoot
-├─ landing, about, login, not-found, dev — standalone
+├─ landing, about, login, not-found, dev, board-review — standalone
 └─ AppShell (game, replay, match, decks, limited, challenges; only decks and limited need an account)
    ├─ TopBar or LobbyHeader (navigation, account, and match controls)
    └─ Content

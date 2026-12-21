@@ -1,0 +1,29 @@
+.page, .replay {
+  box-sizing: border-box;
+  height: 100dvh;
+  color: var(--public-text);
+  background: var(--public-bg);
+  font: 15px/1.4 var(--public-body);
+}
+.page { overflow: auto; padding: env(safe-area-inset-top) 20px env(safe-area-inset-bottom); }
+.inner { margin: 0 auto; max-width: 960px; padding: 24px 0; }
+.inner header, .replay > header, .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.inner h1 { font: 600 clamp(23px, 4vw, 32px)/1.1 var(--public-display); margin: 0; }
+.inner h2 { margin: 26px 0 12px; font-size: 18px; }
+.row { text-decoration: none; color: inherit; border-top: 1px solid var(--public-line); min-height: 48px; }
+.row span, .replay > header span { overflow-wrap: anywhere; }
+.row time, .inner footer { font-size: 12px; color: var(--public-muted); }
+.inner footer { padding: 16px 4px; border-top: 1px solid var(--public-line); }
+.inner header a, .replay > header a, .action a {
+  display: inline-flex; align-items: center; min-height: 44px;
+  color: var(--public-accent); text-decoration: none; white-space: nowrap;
+}
+.replay { display: flex; flex-direction: column; }
+.replay > header { padding: env(safe-area-inset-top) 16px 0; font-size: 14px; max-height: 20dvh; overflow: auto; flex: none; }
+.action, .action form { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 6px; }
+.action :is(form, strong, small, input, a), .action > button:first-child { grid-column: 1 / -1; }
+.action button, .action input { border: 1px solid var(--public-line); border-radius: 5px; color: var(--ink); background: transparent; min-height: 44px; font: 500 15px var(--public-body); }
+.action input { min-width: 0; padding: 0 8px; font-size: 16px; }
+.action small { color: var(--muted); line-height: 1.4; }
+.action button { cursor: pointer; }
+.action button:hover { border-color: var(--accent); }

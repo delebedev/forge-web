@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { priority } from '@engine/priority/priority'
 import { recordCourseResult } from '@shared/api/course-records'
 import {
@@ -14,13 +14,15 @@ import { StaleActionError } from '@engine/runtime/action-notice'
 import type { LegalAction } from '@engine/state/gre-view-types'
 import { useBoardSnapshot } from '@engine/runtime/hooks'
 import type { GreStartConfig } from '@engine/runtime/start'
-import { authStore } from '@shared/auth/auth'
-import { prepareBugReport, trackBugReportOpen } from '@shared/feedback'
+import { useBoardReport } from './useBoardReport'
 import { cx } from '@shared/react/cx'
 import { Board } from './tabletop/Board'
 import { usePrioritySnapshot } from './priority-runtime'
 import styles from './GrePlay.module.css'
 import { BrowserStoppedPanel } from './BrowserStoppedPanel'
+
+const SaveMoment =
+  import.meta.env.MODE === 'board-review' ? lazy(() => import('@features/dev/SaveMoment')) : null
 
 /** A play the engine stopped offering is already explained on the board. */
 function playLegalAction(action: LegalAction): void {
@@ -165,43 +167,7 @@ export function GrePlay({
     courseUnsaved && (!board.outcome?.viewerResult || board.outcome.viewerResult === 'unknown')
   const autoStartSent = useRef<number | null>(null)
   const puzzle = initialConfig?.puzzleText ?? ''
-  const reportContext = greSession.config
-  const reportAccountId = authStore.player?.id
-  const bugReport = useMemo(() => {
-    const prepared = prepareBugReport({
-      source: 'board',
-      accountId: reportAccountId,
-      matchId: reportContext?.matchId,
-      deckId: reportContext?.deckId,
-      closeCategory: board.connectionClose?.category,
-      closeCode: board.connectionClose?.code,
-      connectionStatus: board.connected ? 'connected' : 'disconnected',
-      execution: reportContext?.execution,
-      attemptId: reportContext?.attemptId,
-      frontendBuild: reportContext?.frontendBuild,
-      engineBuild: reportContext?.engineBuild,
-    })
-    return {
-      url: prepared.url,
-      onOpen: () => {
-        if (reportContext?.execution === 'browser') {
-          void greSession.uploadBrowserReplay('feedback', prepared.reportId)
-        }
-        trackBugReportOpen(prepared)
-      },
-    }
-  }, [
-    board.connected,
-    board.connectionClose?.category,
-    board.connectionClose?.code,
-    reportAccountId,
-    reportContext?.attemptId,
-    reportContext?.deckId,
-    reportContext?.engineBuild,
-    reportContext?.execution,
-    reportContext?.frontendBuild,
-    reportContext?.matchId,
-  ])
+  const bugReport = useBoardReport(board)
 
   async function startGreGame(config: GreStartConfig, signal?: AbortSignal): Promise<void> {
     const matchId = await greSession.connectBrowser(config, signal)
@@ -503,6 +469,9 @@ export function GrePlay({
             }
             backLabel={
               backLabel ??
+              (import.meta.env.MODE === 'board-review' && initialConfig?.returnPath === '/dev/board'
+                ? 'Board review'
+                : undefined) ??
               (initialConfig?.returnPath === '/challenges' ? 'Return to Challenges' : undefined)
             }
             playAgainLabel={
@@ -538,6 +507,16 @@ export function GrePlay({
                 )}
                 {outcomeExtra}
               </>
+            }
+            extraSettings={
+              SaveMoment &&
+              interactive &&
+              tableControls === undefined &&
+              !initialConfig?.privateMatch && (
+                <Suspense fallback={null}>
+                  <SaveMoment board={board} puzzle={initialConfig?.challengeId} />
+                </Suspense>
+              )
             }
             tableControls={tableControls}
             bugReport={tableControls !== undefined ? undefined : bugReport}

@@ -97,7 +97,7 @@ export function drawControls(
 
   function turnControls() {
     const draw = byId('mulligan')
-    draw.hidden = scene.phase !== 'mulligan' || viewingBoard
+    draw.hidden = scene.readOnly || scene.phase !== 'mulligan' || viewingBoard
     draw.disabled = !scene.canMulligan || scene.busy
     const count = scene.selected.length + ' of ' + scene.required + ' selected'
     if (viewingBoard) {
@@ -106,6 +106,10 @@ export function drawControls(
       byId('return-prompt').textContent =
         scene.phase === 'bottom' ? 'Return to choice' : 'Return to hand'
     } else if (scene.phase === 'mulligan') {
+      if (scene.readOnly) {
+        display('Opening hand', '', '', 'right', false)
+        return
+      }
       const keep = scene.opening?.bottomOnKeep
       const taken = scene.mulligans
       const summary = taken
