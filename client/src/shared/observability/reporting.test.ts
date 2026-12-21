@@ -267,11 +267,35 @@ test('an error report carries the session traffic, so operator sessions can be t
     { type: undefined, message: 'Worker failed during puzzle', tags: { match_id: 'match' } },
     page('https://forgeweb.app/challenge/growth-curve-v1?traffic=smoke'),
   )
-  expect(smoke.tags).toEqual({ match_id: 'match', traffic: 'smoke' })
+  expect(smoke.tags).toMatchObject({ match_id: 'match', traffic: 'smoke' })
 
   const player = sanitizeReportingEvent(
     { type: undefined },
     page('https://forgeweb.app/challenge/growth-curve-v1'),
   )
-  expect(player.tags).toEqual({ traffic: 'production' })
+  expect(player.tags).toMatchObject({ traffic: 'production' })
+})
+
+test('every error report carries the browser and OS, not the user agent', () => {
+  const userAgent =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'
+  const event = sanitizeReportingEvent(
+    {
+      type: undefined,
+      exception: { values: [{ type: 'TypeError', value: 'undefined is not an object' }] },
+      tags: { match_id: 'match' },
+      request: { url: 'https://forgeweb.app/play/game', headers: { 'User-Agent': userAgent } },
+    },
+    undefined,
+    userAgent,
+  )
+  expect(event.tags).toEqual({
+    match_id: 'match',
+    traffic: 'production',
+    browser_family: 'Safari',
+    browser_version: '18',
+    os_family: 'iOS',
+    os_version: '18.2',
+  })
+  expect(JSON.stringify(event)).not.toContain('AppleWebKit')
 })

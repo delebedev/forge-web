@@ -107,11 +107,15 @@ describe('deck import rejection analytics', () => {
     ])
     expect(Object.keys(events[0]?.data ?? {}).sort()).toEqual(
       [
+        'browser_family',
+        'browser_version',
         'cause',
         'device_id',
         'errorCount',
         'inputLength',
         'lineCount',
+        'os_family',
+        'os_version',
         'release',
         'rollout',
         'source',

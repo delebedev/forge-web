@@ -7,7 +7,8 @@ import {
   type TrafficPage,
 } from './analytics'
 
-import { browserFailureDetails, browserFailureEnvironment } from './browser-failure-details'
+import { browserFailureDetails } from './browser-failure-details'
+import { browserEnvironment } from './browser-environment'
 import { sanitizeBrowserFailureSnapshot } from './browser-failure-snapshot'
 
 const dsn = import.meta.env['VITE_SENTRY_DSN']?.trim()
@@ -167,7 +168,6 @@ export function reportBrowserFailure(
         replay_failure: replayContext?.replay_failure,
         replay_http_status: replayContext?.replay_http_status,
         execution: 'browser',
-        ...browserFailureEnvironment(globalThis.navigator?.userAgent ?? ''),
         terminal_exception: details.exceptionClass,
         failing_frame: details.failingFrame ?? 'unknown',
         runtime_loader_version: diagnostic.snapshot?.runtimeVersion ?? 'unknown',
@@ -240,9 +240,16 @@ export function setReportingUser(playerId: string | null): void {
   Sentry.setUser(playerId ? { id: playerId } : null)
 }
 
-/** Strips private fields from a report and tags it with the session's traffic, as analytics events are. */
-export function sanitizeReportingEvent(event: ErrorEvent, page?: TrafficPage): ErrorEvent {
-  event.tags = { ...event.tags, traffic: analyticsTraffic(page) }
+/**
+ * Strips private fields from a report and tags it with the session's traffic and the browser and
+ * OS (`browserEnvironment`), as analytics events are.
+ */
+export function sanitizeReportingEvent(
+  event: ErrorEvent,
+  page?: TrafficPage,
+  userAgent?: string,
+): ErrorEvent {
+  event.tags = { ...event.tags, traffic: analyticsTraffic(page), ...browserEnvironment(userAgent) }
   event.user = event.user?.id ? { id: event.user.id } : undefined
   delete event.extra
   if (event.contexts?.['browser_failure']) {

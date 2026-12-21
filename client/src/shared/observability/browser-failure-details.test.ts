@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { browserFailureDetails, browserFailureEnvironment } from './browser-failure-details'
+import { browserFailureDetails } from './browser-failure-details'
 
 test('terminal Java cause and numeric projection context survive wrappers without message text', () => {
   const error = new Error(`java.lang.IllegalStateException: Game loop terminated
@@ -38,28 +38,6 @@ Caused by: java.lang.ArithmeticException: private message
   ).toBe('TypeError')
   expect(browserFailureDetails(relayed('Error: private text')).exceptionClass).toBe('Error')
   expect(browserFailureDetails(relayed('private text')).exceptionClass).toBe('BrowserEngineFailure')
-})
-
-test('environment is limited to browser and OS family/version', () => {
-  expect(
-    browserFailureEnvironment(
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7_1) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15 private',
-    ),
-  ).toEqual({
-    browser_family: 'Safari',
-    browser_version: '18.0',
-    os_family: 'macOS',
-    os_version: '14.7.1',
-  })
-  expect(
-    browserFailureEnvironment('Windows NT 10.0 Chrome/130.0.0.0 Edg/130.0.1.2')['browser_family'],
-  ).toBe('Edge')
-  expect(browserFailureEnvironment('')).toEqual({
-    browser_family: 'unknown',
-    browser_version: 'unknown',
-    os_family: 'unknown',
-    os_version: 'unknown',
-  })
 })
 
 test('frame-only browser stacks retain Java trace messages and module-qualified frames', () => {

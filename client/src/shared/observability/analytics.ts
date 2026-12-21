@@ -1,5 +1,6 @@
 import type { BrowserFailureSnapshot } from './browser-failure-snapshot'
 import { deviceId, deviceIdOrigin } from '../device-id'
+import { browserEnvironment } from './browser-environment'
 /**
  * Umami custom event tracking.
  * Self-hosted at a.forgeweb.app; script loaded in index.html.
@@ -399,7 +400,7 @@ export function trackBrowserLifecycle(
 
 /**
  * This browser cannot run the engine, so Play shows the update screen instead of starting one.
- * `capability` names the first missing piece; Umami adds the browser, OS and device.
+ * `capability` names the first missing piece; `track` adds the browser and OS.
  */
 export function trackEngineUnsupported(detail: {
   capability: string
@@ -512,6 +513,7 @@ export function track(name: string, data: AnalyticsProps = {}): void {
       device_id: deviceId(),
       ...(accountId ? { account_id: accountId } : {}),
       ...data,
+      ...browserEnvironment(),
       release: ANALYTICS_RELEASE,
       rollout: ROLLOUT,
     }
