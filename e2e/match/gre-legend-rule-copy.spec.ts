@@ -49,7 +49,7 @@ test('legend rule marks the token copy beside its same-named original', async ({
     await page.waitForTimeout(1500)
   }
   await original.click()
-  await prompt.getByRole('button', { name: 'Submit selection' }).click()
+  await prompt.getByRole('button', { name: 'Confirm (1)', exact: true }).click()
   await runGreAcceptanceSteps(page, {
     steps: [{ expect: { stack_empty: true } }, { play_land: 'Mountain' }],
   })

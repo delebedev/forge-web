@@ -45,11 +45,11 @@ test(`Strong Back permits a free equip and continued play`, async ({ page }, inf
     },
   })
   await expect(bears.locator('[data-pt]')).toHaveText('6/6')
-  await expect(
-    page
-      .getByRole('group', { name: 'Attachments on Grizzly Bears', exact: true })
-      .locator('[data-card="Basilisk Collar"]'),
-  ).toBeVisible()
+  await expect(collar).toBeVisible()
+  await expect(collar).toHaveAttribute(
+    'data-attached-to',
+    (await bears.getAttribute('data-instance-id'))!,
+  )
   expect((await page.evaluate(() => window.__greState()!)).life.you).toBe(20)
   await handZone(page).filter({ hasText: 'Forest' }).click()
   await expect

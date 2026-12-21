@@ -35,7 +35,7 @@ test('browser mixed protection preserves artifact and color choices with separat
     await page.waitForTimeout(700)
     await choice.getByRole('button', { name: quality, exact: true }).click()
     await resolveTo(page, { stack_empty: true }, () =>
-      choice.getByRole('button', { name: 'Submit selection', exact: true }).click(),
+      choice.getByRole('button', { name: /^Confirm(?: \(\d+\))?$/ }).click(),
     )
     expect((await page.evaluate(() => window.__greState()!)).life.you).toBe(18)
     if (quality === 'Artifact') {
@@ -46,8 +46,11 @@ test('browser mixed protection preserves artifact and color choices with separat
       await cast(page, { type: 'cast', card: 'Shock' })
     }
     const targets = page.locator('[data-prompt="targets"]')
-    await expect(targets.getByRole('button', { name: /Grizzly Bears/ })).toHaveCount(0)
+    await expect(
+      targets.getByRole('button', { name: /Grizzly Bears/ }).and(page.locator('[aria-pressed]')),
+    ).toHaveCount(0)
     const legal = targets.getByRole('button', { name: /Centaur Courser/ })
+    await expect(legal).toHaveAttribute('aria-pressed', 'false')
     await expect(legal).toBeEnabled()
     await page.screenshot({ path: info.outputPath(`excluded-${quality}.png`), scale: 'css' })
     await resolveTo(page, { stack_empty: true }, () => legal.click())

@@ -42,9 +42,8 @@ export async function zoneCount(page: Page, spec: ZoneCountSpec): Promise<number
   const owner = opponent ? 'opponent' : 'self'
   const scope = `[data-zone="${spec.zone}"][data-owner="${owner}"]`
   if (spec.zone === 'library') {
-    const label = await page.locator(scope).textContent({ timeout: 2_000 })
-    const count = label?.match(/^\s*(\d+)\s*Library\s*$/)
-    return count ? Number(count[1]) : null
+    const count = await page.locator(scope).getAttribute('data-count', { timeout: 2000 })
+    return count === null ? null : Number(count)
   }
   if (spec.zone === 'hand' && opponent) {
     const count = await page
@@ -52,7 +51,12 @@ export async function zoneCount(page: Page, spec: ZoneCountSpec): Promise<number
       .getAttribute('data-zone-count', { timeout: 2_000 })
     return count == null ? null : Number(count)
   }
-  const cards = page.locator(scope + ' [data-card]')
+  // A Siege can face its controller and an Aura can be under a rival's creature.
+  const cards = page.locator(
+    spec.zone === 'battlefield'
+      ? `[data-zone="battlefield"] [data-card][data-controller="${owner}"]`
+      : scope + ' [data-card]',
+  )
   if (!spec.card && spec.zone !== 'battlefield') {
     return cards.count()
   }

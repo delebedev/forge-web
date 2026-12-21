@@ -107,7 +107,7 @@ aibattlefield=Liliana of the Veil|Counters:LOYALTY=3`,
   })
   const marks = page.locator('[aria-description="Attacks Liliana of the Veil"]')
   await expect(marks).toHaveCount(1)
-  await expect(marks).toContainText('→ Liliana of the Veil')
+  await expect(marks).toContainText('Attacking Liliana of the Veil')
   await expect(
     page.locator('[data-card="Liliana of the Veil"]').first(),
   ).toHaveAccessibleDescription(/Attacked by 1 creature/)
@@ -122,7 +122,7 @@ test('a land creature sits with the creatures', async ({ page }, info) => {
   const creatures = page.getByRole('region', { name: 'Your creatures', exact: true })
   await expect(creatures.locator('[data-card="Dryad Arbor"]')).toBeVisible()
   await expect(creatures.locator('[data-card="Dryad Arbor"]')).toContainText(
-    /CREATURE LAND|LAND CREATURE/,
+    /CREATURE LAND|LAND CREATURE/i,
   )
   await page.screenshot({ path: info.outputPath('land-creature.png') })
 })

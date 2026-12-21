@@ -36,12 +36,7 @@ test('commander returns after self-bolt and recasts from the hand-side rail with
     })
   await expect(commander).toBeVisible()
   await expect(commander).toBeEnabled()
-  await expect(
-    page
-      .getByRole('region', { name: 'Cards outside your hand' })
-      .locator('[data-source-zone="7"]')
-      .getByTitle('Commander tax {2}'),
-  ).toHaveText('+2')
+  await expect(commander).toHaveAccessibleDescription(/Commander tax \+2/)
   await page.mouse.move(640, 300)
   await page.screenshot({ path: testInfo.outputPath('commander-returned.png') })
   const before = await page.evaluate(() => window.__greState()!)
@@ -96,7 +91,7 @@ test('Commander match offers its first command-zone cast beside the hand', async
     })
   await expect(commander).toBeVisible()
   await expect(
-    page.locator('[data-player="opponent"]').getByRole('button', {
+    page.getByRole('button', {
       name: "Opponent's commander: Kenrith, the Returned King, no commander tax",
       exact: true,
     }),
@@ -104,8 +99,10 @@ test('Commander match offers its first command-zone cast beside the hand', async
   await commander.hover()
   await expect
     .poll(() =>
-      commander
+      page
+        .getByRole('complementary', { name: 'Isamaru, Hound of Konda inspection' })
         .locator('img')
+        .first()
         .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
     )
     .toBe(true)
@@ -131,10 +128,9 @@ test("both commanders show their tax, and the opponent's returns to its plate", 
   await startScenario(page, 'commander-both-seats')
 
   const rail = page.getByRole('region', { name: 'Cards outside your hand' })
-  const ownTax = rail.locator('[data-source-zone="7"]').getByTitle('Commander tax {2}')
-  await expect(ownTax).toHaveText('+2')
-  const opponentTiles = page.locator('[data-player="opponent"]')
-  const kenrith = opponentTiles.getByRole('button', {
+  const commander = rail.locator('[data-source-zone="7"]').getByRole('button')
+  await expect(commander).toHaveAccessibleDescription(/Commander tax \+2/)
+  const kenrith = page.getByRole('button', {
     name: /^Opponent's commander: Kenrith, the Returned King/,
   })
   await expect(kenrith).toHaveCount(0)
@@ -154,7 +150,10 @@ test("both commanders show their tax, and the opponent's returns to its plate", 
   await expect(kenrith).toHaveAccessibleName(
     "Opponent's commander: Kenrith, the Returned King, commander tax {4}",
   )
-  await expect(page.locator('[data-zone="graveyard"][data-owner="opponent"] span')).toHaveText('0')
+  await expect(page.locator('[data-zone="graveyard"][data-owner="opponent"]')).toHaveAttribute(
+    'data-count',
+    '0',
+  )
   // The battlefield keeps its geometry when the commander tile appears.
   expect(await lanes.boundingBox()).toEqual(lanesBefore)
   await kenrith.hover()
@@ -236,12 +235,15 @@ for (const [name, file] of [
         .getByRole('region', { name: 'Cards outside your hand' })
         .getByRole('button', { name: `${name} from command zone`, exact: true })
       await expect(commander).toBeVisible({ timeout: 20_000 })
-      await expect(commander).toBeDisabled()
+      await expect(commander).not.toHaveAttribute('data-action-types', /.+/)
       await commander.hover()
+      const preview = page.getByRole('complementary', { name: name + ' inspection', exact: true })
+      await expect(preview).toBeVisible()
       await expect
         .poll(() =>
-          commander
+          preview
             .locator('img')
+            .first()
             .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
         )
         .toBe(true)
@@ -317,7 +319,7 @@ test('starts GRE game and plays first land', { tag: '@cold' }, async ({ page }) 
   await keepOpeningHandIfPrompt(page)
 
   await expect(handZone(page).first()).toContainText('Plains', { timeout: 10_000 })
-  const playableLand = handZone(page).filter({ hasText: 'Play land' }).first()
+  const playableLand = handZone(page).and(page.locator('[data-action-types~="3"]')).first()
   await expect(playableLand).toBeVisible({ timeout: 20_000 })
 
   const landsBefore = await selfLandsZone(page).count()
@@ -338,7 +340,7 @@ test('starts GRE game and plays first land', { tag: '@cold' }, async ({ page }) 
   expect(consoleErrors).toEqual([])
 })
 
-for (const input of ['dock', 'player'] as const) {
+for (const input of ['keyboard', 'player'] as const) {
   test(`casts targeted burn spell at opponent through ${input} controls`, async ({
     page,
   }, testInfo) => {
@@ -357,16 +359,17 @@ for (const input of ['dock', 'player'] as const) {
     await startScenario(page, 'burn-controls')
     await page.getByRole('button', { name: 'Cast Shock', exact: true }).click()
 
-    const target =
-      input === 'dock'
-        ? promptZone(page).getByRole('button', { name: 'Opponent' }).first()
-        : page.getByRole('button', { name: 'Target opponent', exact: true })
+    const target = page.getByRole('button', { name: 'Target opponent', exact: true })
     await expect(target).toBeVisible({ timeout: 20_000 })
     await page.screenshot({
       path: testInfo.outputPath(`targeting-${input}-prompt.png`),
       animations: 'disabled',
     })
-    await target.click()
+    if (input === 'keyboard') {
+      await target.press('Enter')
+    } else {
+      await target.click()
+    }
 
     await passUntilOpponentDamaged(page)
     await expect(opponentLifeLocator(page)).toHaveText('18')
@@ -389,9 +392,8 @@ test('a player-only target is a visible choice and a creature click says why', a
   await page.getByRole('button', { name: 'Cast Lava Spike', exact: true }).click()
 
   const prompt = promptZone(page)
-  const row = prompt.getByRole('button', { name: 'Opponent', exact: true })
   const portrait = page.getByRole('button', { name: 'Target opponent', exact: true })
-  await expect(row).toContainText('Player', { timeout: 20_000 })
+  await expect(portrait).toBeVisible({ timeout: 20_000 })
   await expect(portrait).toBeEnabled()
 
   const instruction = await prompt.getByRole('heading').textContent()
@@ -401,7 +403,7 @@ test('a player-only target is a visible choice and a creature click says why', a
     .click()
   await expect(prompt).toContainText("Grizzly Bears can't be targeted. Choose a player.")
   await expect(prompt.getByRole('heading')).toHaveText(instruction!)
-  await expect(row).toHaveAttribute('aria-pressed', 'false')
+  await expect(portrait).toHaveAttribute('aria-pressed', 'false')
   await page.screenshot({ path: testInfo.outputPath('player-target-notice.png') })
 
   await portrait.click()
@@ -468,12 +470,10 @@ test('declares an attacker and submits combat', async ({ page }, info) => {
   await expect(page.getByRole('heading', { name: /Declare attackers/ })).toBeVisible({
     timeout: 30_000,
   })
-  const choice = promptZone(page)
-    .locator('[data-option-index]', { hasText: 'Raging Goblin' })
-    .first()
   const creature = page
     .locator('[data-zone="battlefield"][data-owner="self"] [data-card="Raging Goblin"]')
     .first()
+  const choice = creature
   await creature.click()
   await expect(choice).toHaveAttribute('aria-pressed', 'true')
   await expect(choice).toBeEnabled()
@@ -485,7 +485,7 @@ test('declares an attacker and submits combat', async ({ page }, info) => {
   await expect(choice).toBeEnabled()
   await page.mouse.move(640, 300)
   await page.screenshot({ path: info.outputPath('attackers-chosen.png') })
-  await page.getByRole('button', { name: 'Submit attackers' }).click()
+  await page.getByRole('button', { name: 'Attack 1', exact: true }).click()
 
   await passUntilOpponentDamaged(page)
   await expect(opponentLifeLocator(page)).toHaveText('19')
@@ -515,8 +515,8 @@ test('assigns trample combat damage', async ({ page }, info) => {
   await expect(page.getByRole('heading', { name: /Declare attackers/ })).toBeVisible({
     timeout: 30_000,
   })
-  await promptZone(page).locator('[data-option-index]').first().click()
-  await page.getByRole('button', { name: 'Submit attackers' }).click()
+  await promptZone(page).locator('[data-piece="blocker"][aria-pressed=false]').first().click()
+  await page.getByRole('button', { name: 'Attack 1', exact: true }).click()
 
   await runGreAcceptanceSteps(page, {
     steps: [{ pass_until: { prompt: 'AssignDamageReq', max_passes: 4 } }],
@@ -581,7 +581,7 @@ test('GRE UI screenshot states render cleanly', async ({ page }, testInfo) => {
 
   await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
   const shock = handZone(page).filter({ hasText: 'Shock' }).first()
-  await expect(shock.getByRole('img', { name: /^Set / })).toBeVisible()
+  await expect(shock).toHaveAccessibleName(/Shock/)
   await shock.focus()
   const inspection = page.getByRole('complementary', { name: 'Shock inspection' })
   const symbol = inspection.getByRole('img', { name: /^Set / })
@@ -593,7 +593,9 @@ test('GRE UI screenshot states render cleanly', async ({ page }, testInfo) => {
   await expect(shock).toBeEnabled()
   await shock.press('Enter')
   await expect(promptZone(page)).toBeVisible({ timeout: 20_000 })
-  await expect(promptZone(page).getByRole('button', { name: 'Opponent' }).first()).toBeVisible({
+  await expect(
+    promptZone(page).getByRole('button', { name: 'Target opponent' }).first(),
+  ).toBeVisible({
     timeout: 10_000,
   })
   await screenshotGreShell(page, testInfo, 'gre-target-prompt.png')

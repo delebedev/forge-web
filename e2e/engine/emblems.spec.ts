@@ -52,18 +52,17 @@ test(`emblem persists, inspects and resolves after its creator dies`, async ({ p
   await expect(page.getByRole('dialog', { name: /Emblems/ })).toHaveCount(0)
   await expect(tile).toHaveAttribute('data-instance-id', identity!)
   await page.screenshot({ path: info.outputPath(`persistent-emblem.png`) })
-  await page.getByRole('button', { name: 'Board options', exact: true }).focus()
+  const detail = page.getByRole('dialog', { name: 'Card details' })
+  await expect(detail).toContainText(effect)
+  await detail.getByRole('button', { name: 'Return to table' }).click()
+  await expect(detail).toBeHidden()
   await runGreAcceptanceSteps(page, { steps: steps.slice(shock, emblemTarget) })
   const stack = page.getByRole('complementary', { name: 'Stack', exact: true })
-  await expect(stack).toContainText('Emblem ability')
-  await expect(stack).toContainText(effect)
-  await expect(
-    page.getByRole('heading', {
-      name: 'Choose a target for Sephiroth, One-Winged Angel emblem',
-      exact: true,
-    }),
-  ).toBeVisible()
-  await expect(stack.locator(`[data-instance-id="${identity}"]`)).toBeVisible()
+  const trigger = stack.locator(`[data-source-id="${identity}"]`)
+  await expect(trigger).toBeVisible()
+  await expect(trigger).toHaveAccessibleName(/Sephiroth, One-Winged Angel.*Emblem ability/)
+  await expect(trigger).toHaveAccessibleName(new RegExp(effect))
+  await expect(page.getByRole('heading', { name: /Sephiroth, One-Winged Angel/ })).toBeVisible()
   await page.screenshot({ path: info.outputPath(`emblem-trigger.png`) })
   await runGreAcceptanceSteps(page, { steps: steps.slice(emblemTarget) })
   await expect(page.getByRole('heading', { name: 'Victory', exact: true }).first()).toBeVisible()

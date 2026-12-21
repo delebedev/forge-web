@@ -15,9 +15,11 @@ for (const zone of ['Graveyard', 'Exile'] as const) {
     readyForVideo.add(page)
     await page.getByRole('button', { name: 'Full control', exact: true }).click()
     await activate(page, { card: 'Relic of Progenitus', ability_index: 1 })
-    await page.getByTitle(`Your ${zone.toLowerCase()}`, { exact: true }).click()
-    const viewer = page.getByRole('dialog', { name: new RegExp(`Your ${zone}`) })
-    const corpse = viewer.locator('[data-card="Walking Corpse"]')
+    await page.getByRole('button', { name: /^Your zones,/ }).click()
+    const viewer = page.getByRole('dialog', { name: 'Your zones' })
+    const corpse = viewer.locator(
+      '[data-zone="' + zone.toLowerCase() + '"][data-owner="self"] [data-card="Walking Corpse"]',
+    )
     await expect(corpse).toHaveCount(zone === 'Graveyard' ? 1 : 0)
     await page.screenshot({ path: info.outputPath('before-resolution.png') })
     if (recordDemos) {
@@ -37,7 +39,7 @@ for (const zone of ['Graveyard', 'Exile'] as const) {
       await page.waitForTimeout(1000)
     }
     await expect(corpse).toHaveCount(zone === 'Graveyard' ? 0 : 1)
-    await viewer.getByRole('button', { name: `Close Your ${zone}`, exact: true }).click()
+    await viewer.getByRole('button', { name: 'Return to table', exact: true }).click()
     await castSpell(page, {
       card: 'Grizzly Bears',
       until: { zone_contains: { side: 'ours', zone: 'battlefield', card: 'Grizzly Bears' } },

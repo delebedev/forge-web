@@ -23,7 +23,16 @@ export async function completionState(page: Page): Promise<ActionCompletionState
       interaction: state.prompt?.interactionKey,
       kind: state.horizon?.kind ?? null,
       stack: state.stack.length,
-      lagging: state.presentationLagging,
+      // The engine can publish a choice before the board has committed
+      // its controls. Keep the same request boundary through that render.
+      lagging:
+        state.presentationLagging ||
+        !!(
+          state.prompt &&
+          state.horizon?.kind !== 'actions' &&
+          !state.gameOver &&
+          !document.querySelector(`[data-prompt="${state.prompt.kind}"]`)
+        ),
       waiting: state.prompt?.waiting === true,
       terminal: state.gameOver,
       connected: state.connected,

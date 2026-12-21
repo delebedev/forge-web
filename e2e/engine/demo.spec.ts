@@ -1,3 +1,4 @@
+import { endMatch } from '../support/engine-match'
 import { expect, test, type Page } from '@playwright/test'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
 import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
@@ -63,12 +64,12 @@ test('browser engine demo covers both formats and visible recovery', async ({ pa
   await page.getByRole('button', { name: 'Continue game', exact: true }).click({ timeout: 245_000 })
   await waitForDecision(page)
   await page.waitForTimeout(1_500)
-  await page.getByRole('button', { name: /End Match/, exact: true }).click()
+  await endMatch(page)
   await page.waitForURL(/\/play\/game/)
 
   await startGame(page, 'Constructed')
   await playDecisions(page, 3)
   await page.waitForTimeout(2_000)
-  await page.getByRole('button', { name: /End Match/, exact: true }).click()
+  await endMatch(page)
   await page.close()
 })

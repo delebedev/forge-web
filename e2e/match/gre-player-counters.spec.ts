@@ -48,6 +48,7 @@ test(`player counters stay near life and emblem inspection remains available`, a
   ).toContainText('Whenever a creature dies, target opponent loses 1 life and you gain 1 life.')
   await expect(theirs).toContainText(`Poison ${poison}`)
   await page.screenshot({ path: info.outputPath(`player-counters.png`) })
+  await page.getByRole('button', { name: 'Return to table' }).click()
   await page.getByRole('button', { name: 'Board options', exact: true }).focus()
   await runGreAcceptanceSteps(page, {
     steps: scenario.steps.slice(emblemCreated, creatorRemoved),
@@ -108,11 +109,12 @@ test(`energy acquisition and payment update player totals`, async ({ page }, inf
     { fullControl: true },
   )
   await expect(counters).toContainText('Energy 3')
-  const resourceNote = page.getByText('3 tapped lands', { exact: true })
-  const life = page.locator('[data-player="self"] [data-life]')
-  const noteBounds = await resourceNote.boundingBox()
-  const lifeBounds = await life.boundingBox()
-  expect(noteBounds!.y + noteBounds!.height).toBeLessThan(lifeBounds!.y)
+  const lands = page.getByRole('region', { name: 'Your lands' })
+  await expect(lands).toHaveAccessibleDescription('3 tapped lands')
+  const tapped = lands.locator('[data-tapped="true"]').first()
+  const noteBounds = await tapped.boundingBox()
+  const lifeBounds = await page.locator('[data-player="self"]').boundingBox()
+  expect(noteBounds!.x).toBeGreaterThan(lifeBounds!.x + lifeBounds!.width)
   await page.screenshot({ path: info.outputPath(`energy-added.png`) })
   await runGreAcceptanceSteps(page, {
     steps: [{ activate: 'Electrostatic Pummeler' }],

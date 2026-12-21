@@ -203,6 +203,7 @@ test('legacy stack resolution leaves the next declared blockers open', async () 
   }
   const invisible = {
     and: () => invisible,
+    getByRole: () => invisible,
     filter: () => invisible,
     first: () => invisible,
     isVisible: async () => false,
@@ -224,9 +225,13 @@ test('legacy stack resolution leaves the next declared blockers open', async () 
   }
   const board = new Locator()
   const page = {
-    locator: (selector: string) => (selector.startsWith('[data-board]') ? board : invisible),
-    getByRole: (_role: string, options: { name: string }) =>
-      options.name === 'Submit blockers' ? blockerButton : invisible,
+    locator: (selector: string) =>
+      selector.startsWith('[data-board]')
+        ? board
+        : selector === '[data-prompt="blockers"]'
+          ? { getByRole: () => blockerButton }
+          : invisible,
+    getByRole: () => invisible,
   } as unknown as Page
 
   await resolveStack(page, [{ pass_until: { prompt: 'DeclareBlockersReq', max_passes: 15 } }])
@@ -684,7 +689,9 @@ test('named zone counts distinguish matching tokens, same-name nontokens, and ot
 })
 
 test('library totals are observable but hidden identities cannot satisfy even a zero count', async () => {
-  const page = { locator: () => ({ textContent: async () => '7Library' }) } as unknown as Page
+  const page = {
+    locator: () => ({ getAttribute: async (attr: string) => (attr === 'data-count' ? '7' : null) }),
+  } as unknown as Page
   const baseline = { annotationSeq: -1 }
   const spec = { side: 'opponent', zone: 'library', count: 7 }
   expect(await conditionsMet(page, [{ zone_count: spec }], baseline)).toBe(true)

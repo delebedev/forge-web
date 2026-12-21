@@ -106,9 +106,10 @@ void test('applies one pending blocker from a complete multi-block proposal', as
   }
   const page = await fixture(
     `<section data-prompt="blockers">
-      <div role="group" data-instance-id="100"><button id="selected" data-instance-id="200" aria-pressed="true">Block A</button></div>
-      <div role="group" data-instance-id="101"><button id="pending" data-instance-id="201" aria-pressed="false">Block B</button></div>
-      <button id="submit">Submit blockers</button>
+      <button id="selected" data-piece="blocker" data-instance-id="100" data-blocking="200" aria-pressed="true">Block A</button>
+      <button id="source" data-piece="blocker" data-instance-id="101" aria-pressed="false">Block B</button>
+      <button id="pending" data-piece="attacker" data-instance-id="201" aria-pressed="false">Attacker</button>
+      <button id="submit">Confirm</button>
     </section>`,
     horizon,
   )
@@ -136,13 +137,13 @@ void test('applies one pending blocker from a complete multi-block proposal', as
 
   assert.deepEqual(
     result.actions.map((action) => action.control),
-    ['block:101:201'],
+    ['blocker:101', 'block:101:201'],
   )
   assert.deepEqual(
     await page.evaluate(
       () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
     ),
-    ['pending'],
+    ['source', 'pending'],
   )
   await page.close()
 })
@@ -200,8 +201,9 @@ void test('attacks the opposing player when an attacker can also attack a planes
   }
   const page = await fixture(
     `<section data-prompt="attackers">
-      <button id="player" data-option-index="0" data-instance-id="703" data-recipient="1:0:2:0">Attack Opponent</button>
-      <button id="planeswalker" data-option-index="0" data-instance-id="703" data-recipient="2:0:0:900">Attack Planeswalker</button>
+      <button id="attacker" data-instance-id="703" data-defenders="multiple" data-recipient="1:0:2:0">Attacker</button>
+      <button id="player" data-player="opponent">Opponent</button>
+      <button id="planeswalker" data-instance-id="900">Planeswalker</button>
     </section>`,
     horizon,
   )
@@ -220,13 +222,13 @@ void test('attacks the opposing player when an attacker can also attack a planes
 
   assert.deepEqual(
     result.actions.map((action) => action.control),
-    ['choice:703'],
+    ['attack:703', 'defender:2'],
   )
   assert.deepEqual(
     await page.evaluate(
       () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
     ),
-    ['player'],
+    ['attacker', 'player'],
   )
   await page.close()
 })
@@ -275,7 +277,7 @@ void test('completes a local multi-selection before submitting the prompt', asyn
     <section data-prompt="selectN">
       <button id="first" data-choice-id="101" data-instance-id="101">first</button>
       <button id="second" data-choice-id="102" data-instance-id="102">second</button>
-      <button id="submit">Submit selection</button>
+      <button id="submit">Confirm (2)</button>
     </section>
   `,
     promptHorizon,
@@ -311,7 +313,7 @@ void test('completes a local multi-selection before submitting the prompt', asyn
     ),
     ['first', 'second', 'submit'],
   )
-  assert.equal(result.actions.at(-1)?.control, 'button:/Submit (selection|cost)/')
+  assert.match(result.actions.at(-1)?.control ?? '', /^button:.*Confirm/)
   await page.close()
 })
 
@@ -372,7 +374,7 @@ void test('moves grouped cards by exact destination identity before submitting',
         <button id="top" data-group-zone-type="1" data-group-sub-zone-type="1" aria-pressed="true">Top</button>
         <button id="bottom" data-group-zone-type="1" data-group-sub-zone-type="2" aria-pressed="false">Bottom</button>
       </div>
-      <button id="submit">Submit groups</button>
+      <button id="submit">Done</button>
     </section>
   `,
     promptHorizon,
@@ -400,7 +402,7 @@ void test('moves grouped cards by exact destination identity before submitting',
   )
   assert.deepEqual(
     result.actions.map((action) => action.control),
-    ['group:101:1:2', 'button:/^(Submit groups|Put on bottom)$/'],
+    ['group:101:1:2', 'button:/^(?:Confirm|Done)$/'],
   )
   await page.close()
 })

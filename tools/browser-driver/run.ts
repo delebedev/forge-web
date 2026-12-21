@@ -364,6 +364,18 @@ export async function retireActiveMatch(page: Page, timeoutMs: number): Promise<
     .getByRole('button', { name: /(?:Return to Challenges|Leave Match|End Match|Back to Play)$/ })
     .filter({ visible: true })
     .first()
+  if (!(await control.isVisible())) {
+    const view = page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'View battlefield', exact: true })
+    if (await view.isVisible()) {
+      await view.click({ timeout })
+    }
+    const options = page.getByRole('button', { name: 'Board options', exact: true })
+    if ((await options.isVisible()) && (await options.getAttribute('aria-expanded')) !== 'true') {
+      await options.click({ timeout })
+    }
+  }
   if (
     !(await control
       .waitFor({ state: 'visible', timeout })

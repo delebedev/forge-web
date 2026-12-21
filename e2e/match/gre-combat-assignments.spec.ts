@@ -49,14 +49,25 @@ test('attacker can inspect confirmed opponent blocks before a legal sacrifice re
     if (recordDemos) {
       await page.waitForTimeout(2000)
     }
-    const combat = page.getByRole('region', { name: 'Combat assignments' })
-    await expect(combat).toBeVisible()
-    await expect(combat.getByRole('listitem').filter({ hasText: 'Grizzly Bears' })).toContainText(
-      'Blocked by Wall of Wood',
-    )
-    await expect(combat.getByRole('listitem').filter({ hasText: 'Hill Giant' })).toContainText(
-      'Blocked by Wall of Stone',
-    )
+    const combat = page.locator('[data-kind="block"] path[data-from]')
+    const block = async (blocker: string, attacker: string) => {
+      const id = (name: string) =>
+        page
+          .locator('[data-zone="battlefield"] [data-card="' + name + '"]')
+          .getAttribute('data-instance-id')
+      return combat.and(
+        page.locator(
+          '[data-from="' + (await id(blocker)) + '"][data-to="' + (await id(attacker)) + '"]',
+        ),
+      )
+    }
+    const bears = await block('Wall of Wood', 'Grizzly Bears')
+    const giant = await block('Wall of Stone', 'Hill Giant')
+    await expect(bears).toBeVisible()
+    await expect(giant).toBeVisible()
+    await expect(
+      page.locator('[data-zone="battlefield"] [data-card="Grizzly Bears"]'),
+    ).toHaveAccessibleDescription(/Blocked by Wall of Wood/)
     await runGreAcceptanceSteps(page, {
       steps: [
         { activate: 'Carrion Feeder' },
@@ -74,8 +85,8 @@ test('attacker can inspect confirmed opponent blocks before a legal sacrifice re
         },
       ],
     })
-    await expect(combat).not.toContainText('Grizzly Bears')
-    await expect(combat).toContainText('Blocked by Wall of Stone')
+    await expect(bears).toHaveCount(0)
+    await expect(giant).toBeVisible()
     await page.screenshot({ path: info.outputPath('sacrifice-before-damage.png') })
     if (recordDemos) {
       await page.waitForTimeout(1500)

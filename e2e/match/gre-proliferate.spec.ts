@@ -30,10 +30,10 @@ test('browser proliferate changes chosen card and player counters and continues'
   await runGreAcceptanceSteps(page, {
     steps: [{ pass_until: { prompt: 'SelectTargetsReq', max_passes: 30 } }],
   })
-  const choice = page.getByRole('region', { name: "Choose targets for Atraxa, Praetors' Voice" })
-  await choice.getByRole('button', { name: 'Bloated Contaminator', exact: true }).click()
-  await choice.getByRole('button', { name: 'Opponent', exact: true }).click()
-  await choice.getByRole('button', { name: 'Submit targets', exact: true }).click()
+  const choice = page.locator('[data-prompt="targets"]')
+  await creature.click()
+  await choice.getByRole('button', { name: 'Target opponent', exact: true }).click()
+  await choice.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(creature.locator('[data-pt]')).toHaveAttribute('data-pt', '6/6')
   await expect(theirs).toContainText('Poison 2')
   await expect(yours).toContainText('Poison 1')
