@@ -45,29 +45,3 @@ export function browserFailureDetails(error: unknown): {
       : undefined,
   }
 }
-
-/** Only browser/OS family and version leave the page; the full user agent stays local. */
-export function browserFailureEnvironment(userAgent: string): Record<string, string> {
-  const browsers = [
-    ['Edge', /Edg(?:A|iOS)?\/([\d.]+)/],
-    ['Opera', /OPR\/([\d.]+)/],
-    ['Firefox', /(?:Firefox|FxiOS)\/([\d.]+)/],
-    ['Chrome', /(?:Chrome|CriOS)\/([\d.]+)/],
-    ['Safari', /Version\/([\d.]+).*Safari/],
-  ] as const
-  const systems = [
-    ['Android', /Android ([\d.]+)/],
-    ['iOS', /(?:CPU(?: iPhone)? OS|iPhone OS) ([\d_]+)/],
-    ['macOS', /Mac OS X ([\d_]+)/],
-    ['Windows', /Windows NT ([\d.]+)/],
-    ['Linux', /Linux/],
-  ] as const
-  const browser = browsers.find(([, pattern]) => pattern.test(userAgent))
-  const system = systems.find(([, pattern]) => pattern.test(userAgent))
-  return {
-    browser_family: browser?.[0] ?? 'unknown',
-    browser_version: browser?.[1].exec(userAgent)?.[1]?.slice(0, 32) ?? 'unknown',
-    os_family: system?.[0] ?? 'unknown',
-    os_version: system?.[1].exec(userAgent)?.[1]?.replaceAll('_', '.').slice(0, 32) ?? 'unknown',
-  }
-}

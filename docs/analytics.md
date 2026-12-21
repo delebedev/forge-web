@@ -138,7 +138,13 @@ random UUID the browser keeps in localStorage, so players without an account
 can be counted and joined to their reports. Profile fields, email addresses, IP
 addresses, and deck names must never be sent.
 
-Every custom event carries `release`, `rollout`, `traffic`, and `device_id`. Match lifecycle
+Every custom event carries `release`, `rollout`, `traffic`, and `device_id`, and the
+browser and OS it came from: `browser_family` (`Chrome`, `Safari`, `Firefox`, `Edge`,
+`Opera` or `unknown`), `browser_version` (major only), `os_family` (`Android`, `iOS`,
+`macOS`, `Windows`, `ChromeOS`, `Linux` or `unknown`) and `os_version` (at most
+major.minor). Browser error reports carry the same four tags. Both are parsed in
+`client/src/shared/observability/browser-environment.ts`; the full user agent never
+leaves the page. Match lifecycle
 events carry `match_id` and `deck_id` when a persisted deck launched the match.
 Deck events use IDs, formats, counts, and operation names rather than deck or
 card names. Import rejection causes are the bounded categories in
@@ -277,8 +283,8 @@ engine is told to update: on Play (`GameSetupRoute`), in a match view such as a
 challenge link (`GrePlay`), or when Draft, Sealed or a deck check would start
 the engine (a deck check still shows its generic check error). `capability` names the first missing feature (`worker`, `wasm`,
 `wasm-gc`, `wasm-cast` or `subtle-crypto`; `wasm-cast` is iOS 18.4 or 18.5,
-whose WebKit fails the engine's casts and is told to update iOS); Umami's own fields give
-the browser, OS and device. `device_class` (`desktopBrowser` in
+whose WebKit fails the engine's casts and is told to update iOS); the browser and OS
+fields every event carries give their versions. `device_class` (`desktopBrowser` in
 `client/src/engine/worker/browser-runtime.ts`) is `mobile` for
 `navigator.userAgentData.mobile`, an Android, iPhone, iPad or iPod user agent,
 or more than one touch point with a Macintosh user agent (iPadOS) or a coarse
@@ -494,8 +500,8 @@ operator access and error-report budgets apply.
 Terminal browser reports additionally identify the innermost Java exception and
 its first stack frame, so different causes do not share a generic termination
 fingerprint. Numeric card projection context (group ID, field and value) is
-included when available. Parsed browser/OS families and versions and the worker's
-runtime loader version accompany the existing engine/frontend build identities.
+included when available. The worker's runtime loader version accompanies the browser
+and OS tags every report carries and the existing engine/frontend build identities.
 The full user agent and exception messages are not copied into these diagnostic
 fields. Version claims are the browser's advertised versions and the selected
 loader channel, not independently verified runtime builds. Existing once-per-attempt

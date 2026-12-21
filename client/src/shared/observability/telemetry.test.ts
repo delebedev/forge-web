@@ -8,6 +8,7 @@ import {
   trackGameRecovery,
   trackEngineUnsupported,
   trackLogin,
+  trackDeckDeleted,
 } from './analytics'
 import { telemetry, UmamiTelemetrySink, type TelemetrySink } from './telemetry'
 
@@ -410,4 +411,42 @@ test('runtime-ready carries how long the browser compiled the engine module', ()
     duration_ms: 140_000,
     compile_ms: 131_250,
   })
+})
+
+test('every custom event carries the browser and OS, not the user agent', () => {
+  const { events } = captureAnalytics()
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      userAgent:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15',
+    },
+  })
+  try {
+    trackGameStart({ mode: 'play', gameType: 'constructed', matchId: 'match-1' })
+    trackBrowserLifecycle('attempt', {
+      execution: 'browser',
+      attemptId: 'attempt-1',
+      matchId: 'match-1',
+      gameType: 'constructed',
+    })
+    trackDeckDeleted('deck-1')
+  } finally {
+    if (previous) {
+      Object.defineProperty(globalThis, 'navigator', previous)
+    } else {
+      Reflect.deleteProperty(globalThis, 'navigator')
+    }
+  }
+  expect(events).toHaveLength(3)
+  for (const event of events) {
+    expect(event.data).toMatchObject({
+      browser_family: 'Safari',
+      browser_version: '18',
+      os_family: 'macOS',
+      os_version: '10.15',
+    })
+    expect(JSON.stringify(event.data)).not.toContain('AppleWebKit')
+  }
 })
