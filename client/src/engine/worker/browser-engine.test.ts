@@ -1761,6 +1761,16 @@ it('keeps a failed recovery replay operation and kind through sanitization', () 
   expect(snapshot).toMatchObject({ failureOperation: 'recovery', failureKind: 'replay-error' })
 })
 
+it('keeps a start refused as from an older page through sanitization', () => {
+  const snapshot = sanitizeBrowserFailureSnapshot({
+    runtime: 'wasm',
+    failureOperation: 'initialize',
+    failureKind: 'stale-page',
+    commands: [],
+  })
+  expect(snapshot).toMatchObject({ failureKind: 'stale-page' })
+})
+
 it('keeps limited command names through sanitization', () => {
   for (const operation of ['draft', 'draft-complete', 'sealed']) {
     const snapshot = sanitizeBrowserFailureSnapshot({
