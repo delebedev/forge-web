@@ -24,11 +24,16 @@ test('a granted loyalty ability spends the shared use and explains the right emb
     page.getByRole('complementary', { name: 'Garruk, Apex Predator inspection' }),
   ).toContainText('1 activation left this turn.')
   await page.screenshot({ path: info.outputPath('loyalty.png') })
+  // The emblem allows activations on the opponent's turn. Hold the ability
+  // on the stack to inspect the cost before the next turn restores the use.
+  await page.getByRole('button', { name: 'Full control', exact: true }).click()
   await walker.click()
   const menu = page.getByRole('dialog', { name: 'Choose an action for Garruk, Apex Predator' })
   const grant = menu.locator('[data-action-type="2"]').filter({ hasText: /any player.s turn/i })
   await expect(grant).toBeVisible()
   await grant.click()
+  await expect(page.locator('[data-board]')).toHaveAttribute('data-stack', '1')
+  await expect(walker).toHaveAttribute('data-counter-count', '4')
   await expect(walker).not.toContainText('1 use left')
   await runGreAcceptanceSteps(page, { steps: [{ resolve_stack: {} }] })
   await expect(walker).toHaveAttribute('data-counter-count', '4')
