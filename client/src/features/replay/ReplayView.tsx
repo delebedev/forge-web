@@ -401,8 +401,14 @@ export function ReplayView({
           </button>
 
           <output className={styles.readout}>
-            Turn {board.turnNumber} ·{' '}
-            {board.stepName && board.stepName !== '-' ? board.stepName : board.phaseName}
+            {board.turnNumber ? (
+              <>
+                Turn {board.turnNumber} ·{' '}
+                {board.stepName && board.stepName !== '-' ? board.stepName : board.phaseName}
+              </>
+            ) : (
+              'Opening hand'
+            )}
           </output>
 
           {started && !curated && !moment && (

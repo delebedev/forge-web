@@ -112,7 +112,7 @@ export function project(
         to: a.to === 'self' || a.to === 'opponent' ? a.to : Number(a.to),
       })),
     promptKind: prompt?.kind,
-    recordedPrompt: spectator && !board.gameOver ? prompt : null,
+    recordedPrompt: spectator && phase === 'watch' ? prompt : null,
     decisionKey: [
       board.motionGeneration,
       board.gameStateId,

@@ -44,7 +44,7 @@ export function createTable() {
       mulligans = 0
     }
     frame = next
-    const decision = board.gameOver ? 'done' : commands ? turnDecision(board) : 'watch'
+    const decision = turnDecision(board, commands ? 'play' : next.replay ? 'replay' : 'watch')
     if (decision === 'mulligan' && prompt?.kind === 'mulligan') {
       opening.clear()
       const deal = [...board.hand].sort((a, b) => Number(isLand(b)) - Number(isLand(a)))

@@ -1,10 +1,23 @@
 import { ActionType, type DamageRecipient } from '@engine/generated/gre'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 
-export function turnDecision(board: BoardSnapshot) {
+export function turnDecision(board: BoardSnapshot, mode: 'play' | 'replay' | 'watch') {
   const { prompt } = board
   if (board.gameOver) {
     return 'done'
+  }
+  if (mode === 'watch') {
+    return 'watch'
+  }
+  if (prompt?.kind === 'mulligan') {
+    return 'mulligan'
+  }
+  if (prompt?.kind === 'group' && prompt.mulliganBottom != null) {
+    return 'bottom'
+  }
+  // The deal is the position under review. A generic prompt would cover the hand.
+  if (mode === 'replay') {
+    return 'watch'
   }
   if (prompt?.kind === 'targets') {
     const visible = new Set(
@@ -45,12 +58,6 @@ export function turnDecision(board: BoardSnapshot) {
   }
   if (prompt?.kind === 'assignDamage' && !prompt.asksIgnoreBlockers) {
     return 'damage'
-  }
-  if (prompt?.kind === 'mulligan') {
-    return 'mulligan'
-  }
-  if (prompt?.kind === 'group' && prompt.mulliganBottom != null) {
-    return 'bottom'
   }
   if (prompt?.kind === 'attackers') {
     // Stick with the full prompt if two offers would share one tap target.
