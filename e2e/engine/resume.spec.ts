@@ -10,6 +10,7 @@ import {
 import { stubCardArt } from '../support/card-art'
 import { recordAnalytics } from '../support/engine-runtime'
 import { signIn } from '../support/sign-in'
+import type { TranscriptBundle } from '../../client/src/engine/replay/gre-transcript'
 
 /**
  * A browser match comes back after its page goes away: a reload of the match page resumes it
@@ -74,9 +75,56 @@ async function expectSameMatch(page: Page, before: Awaited<ReturnType<typeof sta
   expect(after.diagnostics.errorCount).toBe(0)
 }
 
+/** Replay chunks the server refused on this page, across its reloads. */
+function refusedReplayChunks(page: Page): string[] {
+  const refused: string[] = []
+  page.on('response', (response) => {
+    if (/^\/api\/browser-replays\/[^/]+\/chunks$/.test(new URL(response.url()).pathname)) {
+      if (!response.ok()) {
+        refused.push(
+          `${response.status()} after seq ${response.request().headers()['x-replay-after-seq']}`,
+        )
+      }
+    }
+  })
+  return refused
+}
+
+/**
+ * The server's journal of the match once it holds more than `after` events: one unbroken sequence
+ * whose events name stored batches. Returns its last sequence number.
+ */
+async function storedJournal(page: Page, after: number): Promise<number> {
+  const matchId = await page.evaluate(() => window.__greState!()!.matchId)
+  const token = test.info().config.metadata['operatorToken'] as string
+  let replay: TranscriptBundle | null = null
+  await expect
+    .poll(
+      async () => {
+        const response = await page.request.get(
+          `/api/operator/replays/${encodeURIComponent(matchId)}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        )
+        replay = response.ok() ? ((await response.json()) as TranscriptBundle) : null
+        return replay?.events?.at(-1)?.seq ?? 0
+      },
+      { timeout: 60_000 },
+    )
+    .toBeGreaterThan(after)
+  const stored = (replay as TranscriptBundle | null)!
+  const events = stored.events ?? []
+  expect(events.map((event) => event.seq)).toEqual(events.map((_, index) => index + 1))
+  expect(events.every((event) => event.batchIndex < stored.batches.length)).toBe(true)
+  return events.at(-1)!.seq
+}
+
 async function resumeAfterReload(page: Page, info: TestInfo, game: Case) {
   const events = await recordAnalytics(page)
+  const refused = refusedReplayChunks(page)
+  // Puzzles keep no replay; a constructed match streams its journal as it is played.
+  const uploads = 'format' in game.start
   const before = await playTo(page, game)
+  const storedBefore = uploads ? await storedJournal(page, 0) : 0
   const path = new URL(page.url()).pathname
   await page.screenshot({ path: info.outputPath('before.png') })
   const throttle = Number(process.env['RESUME_CPU_THROTTLE'] ?? 0)
@@ -121,10 +169,17 @@ async function resumeAfterReload(page: Page, info: TestInfo, game: Case) {
   }
   info.annotations.push({ type: 'resume', description: JSON.stringify(result) })
   console.log(`resume-result ${JSON.stringify(result)}`)
+  // The resumed match's upload continues the journal stored before the reload.
+  const storedResumed = uploads ? await storedJournal(page, storedBefore) : 0
   // Played on past the resume's own handshake, the match resumes on a second reload too.
   const again = await state(page)
   await page.reload()
   await expectSameMatch(page, again)
+  if (uploads) {
+    await playOne(page)
+    await storedJournal(page, storedResumed)
+  }
+  expect(refused).toEqual([])
 }
 
 for (const game of CASES) {

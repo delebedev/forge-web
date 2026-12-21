@@ -1,5 +1,6 @@
 import type { BrowserReplayCollector } from './browser-replay-collector'
 import type { TranscriptBundle } from './gre-transcript'
+import { ZERO_BASE, type ReplayBase } from './replay-continuation'
 
 export const MAX_REPLAY_CHUNK_BYTES = 4 * 1024 * 1024
 const MAX_CHUNK_EVENTS = 10_000
@@ -20,19 +21,29 @@ export interface ReplayChunk {
   final: boolean
 }
 
-/** Keep global batch indices while sending only the next contiguous event prefix. */
+/**
+ * Keep global batch indices while sending only the next contiguous event prefix. `shift` numbers
+ * the events after a stored journal this collector continues; the cursor stays in its own numbering.
+ */
 export function prepareReplayChunk(
   collector: BrowserReplayCollector,
   cursor: ReplayCursor,
   reason: string,
   reportId?: string,
   maxBytes = MAX_REPLAY_CHUNK_BYTES,
+  shift: ReplayBase = ZERO_BASE,
 ): ReplayChunk {
   const source = collector.chunk(cursor.seq, cursor.batches, cursor.responses, reason, reportId)
   const events = source.events ?? []
   const cards = Object.entries(source.cards).filter(([key]) => !cursor.cards.has(key))
   const bundle = (eventCount: number, cardCount: number): TranscriptBundle => {
-    const selected = events.slice(0, eventCount)
+    const selected = events
+      .slice(0, eventCount)
+      .map((event) =>
+        shift === ZERO_BASE
+          ? event
+          : { ...event, seq: event.seq + shift.seq, batchIndex: event.batchIndex + shift.batches },
+      )
     const batchCount = selected.filter((event) => event.direction === 'outbound').length
     const responseCount = selected.filter((event) => event.direction === 'inbound').length
     const final = eventCount === events.length && cardCount === cards.length
@@ -69,7 +80,7 @@ export function prepareReplayChunk(
     body: JSON.stringify(selected),
     final: eventCount === events.length && cardCount === cards.length,
     cursor: {
-      seq: selected.events?.at(-1)?.seq ?? cursor.seq,
+      seq: events[eventCount - 1]?.seq ?? cursor.seq,
       batches: cursor.batches + selected.batches.length,
       responses: cursor.responses + (selected.responses?.length ?? 0),
       cards: new Set([...cursor.cards, ...Object.keys(selected.cards)]),

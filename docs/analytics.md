@@ -115,6 +115,13 @@ account when one was signed in. Admission limits each device, each client
 address and the whole server, because a caller can mint device ids. The server
 acknowledges sequence numbers, deduplicates retries, and stores the journal
 under the same retention and pinning policy.
+A match that resumes after a reload, or recovers in the same tab, rebuilds by
+replaying from its start, so its own numbering restarts. Its upload continues the
+stored journal instead: the tab keeps where the server's journal ends (the
+acknowledged prefix and any request in flight) in `localStorage`, and the rebuilt
+match sends its resync and later play as the events after it. The stored prefix is
+never resent or rewritten. Play between the last acknowledged chunk and the reload
+is not in the journal; the resync's full game state follows it.
 Uploads never gate game actions. A blocked upload, abruptly closed tab, or
 truncated prefix leaves an incomplete replay; client-supplied events are not
 proof that the engine accepted a submitted action. Public browser challenges

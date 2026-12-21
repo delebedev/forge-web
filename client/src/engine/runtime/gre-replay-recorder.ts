@@ -24,6 +24,8 @@ export class GreReplayRecorder implements Required<
 > {
   private collector: BrowserReplayCollector | null = null
   private streamer: BrowserReplayStreamer | null = null
+  /** The last match's delivery, which a rebuild of that match takes over. */
+  private delivery: { matchId: string; streamer: BrowserReplayStreamer | null } | null = null
   private readonly dependencies: GreStoreDependencies
   private readonly publish: () => void
 
@@ -39,6 +41,10 @@ export class GreReplayRecorder implements Required<
     if (config.privateMatch) {
       return
     }
+    // The match left delivering its last chunks; the rebuild continues its journal instead.
+    if (recovered && this.delivery?.matchId === config.matchId) {
+      this.delivery.streamer?.handOff()
+    }
     this.collector = recovered ?? new BrowserReplayCollector(config)
     this.streamer = config.challengeId
       ? null
@@ -51,6 +57,7 @@ export class GreReplayRecorder implements Required<
           this.dependencies.retiredReplays,
           this.dependencies.report,
         )
+    this.delivery = { matchId: config.matchId, streamer: this.streamer }
   }
 
   framesFolded(messages: GREToClientMessage[]): void {

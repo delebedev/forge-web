@@ -311,6 +311,7 @@ export async function replayBrowserMatch(
   }
   // A second handshake makes the engine send the whole board again: the resync.
   hydrating = true
+  collector.markResume()
   for (const bytes of bootstrap) {
     await send(bytes)
   }

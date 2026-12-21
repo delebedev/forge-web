@@ -7,6 +7,14 @@ import {
   type ReplayChunk,
   type ReplayCursor,
 } from './browser-replay-chunk'
+import {
+  deliveryRecords,
+  offsetBase,
+  storedBases,
+  ZERO_BASE,
+  type DeliveryRecords,
+  type ReplayBase,
+} from './replay-continuation'
 import { retiredReplayDeliveries, type RetiredReplayDeliveries } from './retired-replay-deliveries'
 
 const FLUSH_INTERVAL_MS = 10_000
@@ -78,6 +86,11 @@ export class BrowserReplayStreamer {
   private readonly time: ReplayClock
   private readonly retired: RetiredReplayDeliveries
   private readonly report: typeof reportDiagnostic
+  private readonly records: DeliveryRecords
+  /** Turns a rebuilt match's numbering into the stored journal's; see `continueFrom`. */
+  private shift: ReplayBase = ZERO_BASE
+  /** Other ends the stored journal may have (a request in flight may never have arrived). */
+  private alternatives: ReplayBase[] = []
 
   constructor(
     collector: BrowserReplayCollector,
@@ -87,6 +100,7 @@ export class BrowserReplayStreamer {
     time: ReplayClock = clock,
     retired: RetiredReplayDeliveries = retiredReplayDeliveries,
     report: typeof reportDiagnostic = reportDiagnostic,
+    records: DeliveryRecords = deliveryRecords,
   ) {
     this.collector = collector
     this.collection = new WeakRef(collector)
@@ -96,7 +110,28 @@ export class BrowserReplayStreamer {
     this.time = time
     this.retired = retired
     this.report = report
+    this.records = records
+    const [stored, ...alternatives] = storedBases(records.read(matchId))
+    if (collector.resumePoint && stored) {
+      this.alternatives = alternatives
+      this.continueFrom(stored)
+    }
     this.schedule(FLUSH_INTERVAL_MS)
+  }
+
+  /**
+   * A rebuilt match replays from its start, so its own numbering would conflict with the journal
+   * the server holds: its resync and later play go as the events after `stored` instead.
+   */
+  private continueFrom(stored: ReplayBase): void {
+    const resume = this.collector!.resumePoint!
+    this.cursor = { ...resume, cards: new Set() }
+    this.shift = offsetBase(stored, resume, -1)
+  }
+
+  private record(acked: ReplayBase, pending?: ReplayBase): void {
+    const [stored, inFlight] = [acked, pending].map((base) => base && offsetBase(base, this.shift))
+    this.records.write(this.matchId, { acked: stored, ...(inFlight ? { pending: inFlight } : {}) })
   }
 
   private schedule(delay: number): void {
@@ -140,7 +175,7 @@ export class BrowserReplayStreamer {
             : this.acknowledged
               ? 'acknowledged'
               : 'idle',
-      replay_ack_seq: this.cursor.seq,
+      replay_ack_seq: this.cursor.seq + this.shift.seq,
       ...(!this.busy || this.terminal ? this.failure : null),
     }
   }
@@ -182,7 +217,7 @@ export class BrowserReplayStreamer {
         failure_category: 'replay-delivery',
         execution: 'browser',
         match_id: this.matchId,
-        replay_ack_seq: this.cursor.seq,
+        replay_ack_seq: this.cursor.seq + this.shift.seq,
         ...lost,
       })
     }
@@ -208,6 +243,16 @@ export class BrowserReplayStreamer {
 
   abandon(): void {
     this.stop('abandoned')
+  }
+
+  /** A rebuilt match takes over: end without a report, leaving the record to the successor. */
+  handOff(): void {
+    if (this.terminal) {
+      return
+    }
+    this.terminal = this.stopped = true
+    this.requestAbort?.abort()
+    this.release()
   }
 
   private stop(reason: 'expired' | 'abandoned'): false {
@@ -303,6 +348,8 @@ export class BrowserReplayStreamer {
               this.cursor,
               this.reason,
               this.reportId,
+              undefined,
+              this.shift,
             )
             if (
               chunk.cursor.seq === this.cursor.seq &&
@@ -326,6 +373,7 @@ export class BrowserReplayStreamer {
         // The exact body survives uncertain commits. Expanding a retry with new events
         // would conflict with a server that committed the original request.
         const chunk = this.pending
+        this.record(this.cursor, chunk.cursor)
         let response: Response
         let acknowledgement: string
         this.requestAbort = new AbortController()
@@ -339,7 +387,7 @@ export class BrowserReplayStreamer {
               headers: {
                 'Content-Type': 'application/json',
                 [DEVICE_ID_HEADER]: deviceId(),
-                'X-Replay-After-Seq': String(this.cursor.seq),
+                'X-Replay-After-Seq': String(this.cursor.seq + this.shift.seq),
               },
               body: chunk.body,
               signal: AbortSignal.any([
@@ -356,6 +404,12 @@ export class BrowserReplayStreamer {
               this.retry(response)
               return this.failed('http', response.status)
             }
+            const next = response.status === 400 && this.alternatives.shift()
+            if (next) {
+              this.continueFrom(next)
+              this.pending = null
+              continue
+            }
             return this.end('http', response.status)
           }
           acknowledgement = (await response.text()).trim()
@@ -371,11 +425,13 @@ export class BrowserReplayStreamer {
           return false
         }
         // Only a numeric acknowledgement for this exact prefix proves commitment.
-        if (!/^\d+$/.test(acknowledgement) || Number(acknowledgement) !== chunk.cursor.seq) {
+        if (acknowledgement !== String(chunk.cursor.seq + this.shift.seq)) {
           this.retry()
           return this.failed('acknowledgement')
         }
         this.cursor = chunk.cursor
+        this.record(this.cursor)
+        this.alternatives = []
         this.pending = null
         this.failure = null
         this.failures = 0

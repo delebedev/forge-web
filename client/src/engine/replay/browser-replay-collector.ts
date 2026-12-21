@@ -3,6 +3,7 @@ import type { CardMeta } from '@engine/state/gre-view-types'
 import type { ProtoObject } from '@engine/wire/gre-proto'
 import type { GreStartConfig } from '@engine/runtime/start'
 import type { TranscriptBundle, TranscriptEvent } from './gre-transcript'
+import type { ReplayBase } from './replay-continuation'
 
 const DEFAULT_MAX_BYTES = 20_000_000
 /**
@@ -35,6 +36,8 @@ export class BrowserReplayCollector {
   /** The journal `seq` each cut arrived after; a replay's cuts sit where the replay ended. */
   private aiCutsAt: number[] = []
   private aiCutsReplayed = 0
+  /** Where a rebuilt match's resync starts; null for a match played from its start. */
+  resumePoint: ReplayBase | null = null
 
   constructor(
     config: GreStartConfig,
@@ -104,6 +107,18 @@ export class BrowserReplayCollector {
     this.aiCuts = cuts ? [...cuts] : null
     this.aiCutsAt = (cuts ?? []).map(() => this.seq)
     this.aiCutsReplayed = cuts?.length ?? 0
+  }
+
+  /**
+   * A rebuilt match is about to handshake again: what follows is the board it continues from and
+   * its own play, which an upload continuing the original journal sends.
+   */
+  markResume(): void {
+    this.resumePoint = {
+      seq: this.seq,
+      batches: this.batches.length,
+      responses: this.responses.length,
+    }
   }
 
   diagnostic(snapshot: BrowserFailureSnapshot): void {
