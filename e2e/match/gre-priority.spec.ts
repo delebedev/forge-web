@@ -864,7 +864,7 @@ test('required graveyard cost cancels and can be completed on retry', async ({ p
   await handZone(page).filter({ hasText: 'Cobbled Lancer' }).click()
   const selection = page.locator('[data-prompt="selectN"]')
   await expect(selection).toBeVisible()
-  await expect(selection.getByRole('button', { name: 'Done', exact: true })).toBeDisabled()
+  await expect(selection.getByRole('button', { name: 'Pay cost', exact: true })).toBeDisabled()
   await page.screenshot({ path: info.outputPath('selection-required-cost.png') })
   await selection.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(selection).toHaveCount(0)
@@ -885,7 +885,7 @@ test('required graveyard cost cancels and can be completed on retry', async ({ p
   }
   await handZone(page).filter({ hasText: 'Cobbled Lancer' }).click()
   await selection.getByRole('button', { name: /^Grizzly Bears/ }).click()
-  await selection.getByRole('button', { name: 'Confirm (1)', exact: true }).click()
+  await selection.getByRole('button', { name: 'Pay cost', exact: true }).click()
   const victory = page.getByRole('heading', { name: 'Victory', exact: true })
   await expect(victory).toHaveCount(1)
   await expect(victory).toBeVisible()

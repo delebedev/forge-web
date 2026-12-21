@@ -59,6 +59,7 @@ export function card(c: CardView) {
     help: c.faceDown ? undefined : c.mechanicHelp,
     keywords: c.faceDown ? [] : (c.keywords ?? []),
     granted: c.grantedKeywords ?? [],
+    doors: c.faceDown ? [] : (c.roomDoors ?? []),
     identity: c.faceDown ? '' : objectIdentityLabel(c),
     links: c.exileLinks ?? [],
     restrictions: c.faceDown

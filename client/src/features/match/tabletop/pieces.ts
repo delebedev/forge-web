@@ -116,6 +116,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
     card.attackTarget ? 'Attacking ' + card.attackTarget : '',
     card.tax ? 'Commander tax +' + card.tax : '',
     card.identity,
+    ...card.doors.map((d) => d.name + (d.unlocked ? ' unlocked' : ' locked')),
     ...(kind === 'support' || (/\bland\b/i.test(card.type) && /\bcreature\b/i.test(card.type))
       ? [card.type]
       : []),
@@ -148,7 +149,11 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
       : '<span class="tile">' +
         picture(card) +
         '<em>' +
-        escape(card.name) +
+        escape(
+          card.doors.length
+            ? card.doors.map((d) => (d.unlocked ? 'Open' : 'Locked')).join(' / ')
+            : card.name,
+        ) +
         '</em>' +
         (card.pile > 1 ? '<small>×' + card.pile + '</small>' : '') +
         (card.tapped ? icon('tap') : '') +

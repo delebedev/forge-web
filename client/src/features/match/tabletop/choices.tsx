@@ -145,7 +145,7 @@ export function Choices({
   cards,
   inspect,
   notice,
-  source,
+  source: proposedSource,
 }: {
   binding: PickBinding
   context?: GroupingContext
@@ -157,6 +157,8 @@ export function Choices({
   const [query, setQuery] = useState('')
   const [all, setAll] = useState(false)
   const { view } = b
+  // Pending triggers have separate sources. The stack top may be unrelated.
+  const source = b.kind === 'selectN' && b.view.automaticAction ? undefined : proposedSource
   const search = b.kind === 'search' ? b.view : undefined
   const group = b.kind === 'group' ? b.view : undefined
   const rows: Pick[] =

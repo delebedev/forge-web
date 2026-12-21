@@ -147,6 +147,7 @@ export function meshes(
       card.modifiers?.some((m) => m.warning),
       card.attachedTo,
       card.identity,
+      card.doors.map((d) => Number(d.unlocked)).join(''),
       card.tax,
       card.face.layout,
       card.phasedOut,

@@ -371,6 +371,18 @@ export function paint(
       panel(3, h / 2 - 12, 40, 24, 4, graphite)
       text('×' + count, 23, h / 2 + 1, 37, 'bold 18px ' + sans, ivory, 'center')
     }
+    for (const [i, door] of card.doors.entries()) {
+      const x = i ? 74 : 26
+      const y = h - 18
+      panel(x - 20, y - 15, 40, 29, 4, graphite)
+      ctx.strokeStyle = ctx.fillStyle = door.unlocked ? palette.available : ivory
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.arc(x + (door.unlocked ? 9 : 0), y - 4, 5, Math.PI, 2 * Math.PI)
+      ctx.lineTo(x + (door.unlocked ? 14 : 5), y)
+      ctx.stroke()
+      ctx.fillRect(x - 9, y - 2, 18, 12)
+    }
     if (card.phasedOut) {
       panel(2, 2, 96, h - 4, 4, 'rgba(20,20,20,.72)')
       text('Phased out', 50, h / 2, 90, 'bold 15px ' + sans)
