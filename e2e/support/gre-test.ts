@@ -271,7 +271,7 @@ async function navigateToSetup(page: Page): Promise<void> {
   })
 }
 
-function isNavigationError(error: unknown): boolean {
+export function isNavigationError(error: unknown): boolean {
   return error instanceof Error && error.message.includes('Execution context was destroyed')
 }
 
