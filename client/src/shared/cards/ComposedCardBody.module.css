@@ -214,6 +214,22 @@
   margin-block: auto;
 }
 
+.chosenValues {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4em;
+  margin-bottom: 0.3em;
+}
+
+.chosenValues span {
+  border: 1px solid var(--affinity);
+  border-radius: 999px;
+  padding: 0 0.6em;
+  font-weight: 700;
+}
+
 .rulesBox[data-density='compact'] {
   padding-top: clamp(4px, 6cqi, 18px);
   line-height: 1.18;

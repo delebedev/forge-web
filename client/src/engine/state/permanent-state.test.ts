@@ -53,6 +53,28 @@ test('projects cross-controller attachments and counter totals without altering 
   ])
 })
 
+test('a remembered type or colour stays on its permanent until the row retires', () => {
+  const linkInfo = (id: number, affectedIds: number[], kind: string): AnnotationInfo => ({
+    id,
+    type: [40],
+    affectorId: 102,
+    affectedIds,
+    details: [
+      { key: 'LinkType', valueInt32: [3] },
+      { key: 'ChooseLinkType', valueString: [kind] },
+    ],
+  })
+  const state = applyGsm(initial(), {
+    persistentAnnotations: [linkInfo(7, [6, 9], 'Type'), linkInfo(8, [5], 'Color')],
+  })
+  expect(project(state).opponentBattlefield[0]?.chosenValues).toEqual([
+    { kind: 'type', label: 'Bear' },
+    { kind: 'color', label: 'Green' },
+  ])
+  const retired = applyGsm(state, { diffDeletedPersistentAnnotationIds: [7, 8] })
+  expect(project(retired).opponentBattlefield[0]?.chosenValues).toBeUndefined()
+})
+
 test('diff replaces counter totals, ignores deltas, and retires deleted relationships', () => {
   const state = applyGsm(initial(), {
     annotations: [{ ...counter(90, 1, 1), type: [16] }],

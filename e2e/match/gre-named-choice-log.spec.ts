@@ -3,7 +3,9 @@ import { test, recordDemos, readyForVideo } from '../support/demo-test'
 import { startScenario } from '../support/gre-scenario'
 import { runGreAcceptanceSteps } from '../support/gre-acceptance'
 
-test('game log names the creature type and color the opponent chose', async ({ page }, info) => {
+test('the game log and the card detail name the creature type and color the opponent chose', async ({
+  page,
+}, info) => {
   test.setTimeout(180_000)
   await page.addInitScript(() =>
     localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
@@ -29,6 +31,18 @@ test('game log names the creature type and color the opponent chose', async ({ p
   await expect(log).toContainText(
     /Opponent chooses (White|Blue|Black|Red|Green) for Heraldic Banner\./,
   )
+  await page.keyboard.press('Escape')
+  await expect(log).toBeHidden()
+  const theirs = (name: string) =>
+    page.locator(`[data-zone="battlefield"][data-owner="opponent"] [data-card="${name}"]`)
+  await theirs('Cavern of Souls').hover()
+  const cavern = page.getByRole('complementary', { name: 'Cavern of Souls inspection' })
+  await expect(cavern.getByLabel(/^Chosen type: [A-Z][\w ]+$/)).toBeVisible()
+  await page.screenshot({ path: info.outputPath('cavern-detail.png'), scale: 'css' })
+  await theirs('Heraldic Banner').hover()
+  const banner = page.getByRole('complementary', { name: 'Heraldic Banner inspection' })
+  await expect(banner.getByLabel(/^Chosen color: (White|Blue|Black|Red|Green)$/)).toBeVisible()
+  await page.screenshot({ path: info.outputPath('banner-detail.png'), scale: 'css' })
   if (recordDemos) {
     await page.waitForTimeout(2500)
   }
