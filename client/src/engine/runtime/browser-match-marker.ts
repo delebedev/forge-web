@@ -2,6 +2,7 @@ import {
   trackBrowserLifecycle,
   type BrowserAnalyticsContext,
 } from '@shared/observability/analytics'
+import { localStore } from '@shared/browser-storage'
 import { loadGreMatchConfig } from './gre-match'
 
 /**
@@ -58,15 +59,9 @@ export type PageArrival = {
 }
 
 function windowPage(): MarkerPage {
-  let storage: MarkerStorage | null = null
-  try {
-    storage = typeof localStorage === 'undefined' ? null : localStorage
-  } catch {
-    // Storage blocked by the browser: no marker.
-  }
   const broadcast = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL)
   return {
-    storage,
+    storage: localStore,
     channel: broadcast && {
       post: (message) => broadcast.postMessage(message),
       listen: (listener) =>

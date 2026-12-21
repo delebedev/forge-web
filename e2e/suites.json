@@ -58,6 +58,7 @@
     "e2e/product/course-result.spec.ts"
   ],
   "engine": [
+    "e2e/engine/blocked-storage.spec.ts",
     "e2e/engine/core.spec.ts",
     "e2e/engine/demo.spec.ts",
     "e2e/engine/diagnostics.spec.ts",

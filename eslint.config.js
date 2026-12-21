@@ -136,4 +136,33 @@ export default [
       ],
     },
   },
+  {
+    // Blocked or full browser storage throws; `@shared/browser-storage` keeps the page working.
+    files: ['client/src/**/*.{ts,tsx}'],
+    ignores: [
+      'client/src/**/*.test.{ts,tsx}',
+      'client/src/**/*.stories.tsx',
+      'client/src/shared/browser-storage.ts',
+    ],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'localStorage', message: 'Use localStore from @shared/browser-storage.' },
+        { name: 'sessionStorage', message: 'Use sessionStore from @shared/browser-storage.' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'window',
+          property: 'localStorage',
+          message: 'Use localStore from @shared/browser-storage.',
+        },
+        {
+          object: 'window',
+          property: 'sessionStorage',
+          message: 'Use sessionStore from @shared/browser-storage.',
+        },
+      ],
+    },
+  },
 ]

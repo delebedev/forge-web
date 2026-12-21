@@ -7,6 +7,7 @@
  * directly; threading a prop per toggle would grow the board contract every
  * time an option is added.
  */
+import { localStore } from '@shared/browser-storage'
 
 /** How much width the board is given. `full` fills whatever it is rendered into. */
 export type BoardWidth = 'full' | 'laptop' | 'tablet'
@@ -52,52 +53,28 @@ export const BOARD_VIEW_DEFAULTS: BoardViewSnapshot = {
 const KEY = 'forge-web.board-view.'
 
 function loadChoice<T extends string>(name: string, allowed: readonly T[], fallback: T): T {
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY + name) : null
-    if (raw && (allowed as readonly string[]).includes(raw)) {
-      return raw as T
-    }
-  } catch {
-    // ignore unavailable storage
-  }
-  return fallback
+  const raw = localStore.getItem(KEY + name)
+  return raw && (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback
 }
 
 function saveChoice(name: string, value: string): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(KEY + name, value)
-    }
-  } catch {
-    // ignore quota / unavailable storage
-  }
+  localStore.setItem(KEY + name, value)
 }
 
 function loadScale(name: string, fallback: number): number {
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY + name) : null
-    const value = raw === null ? NaN : Number(raw)
-    if (Number.isFinite(value)) {
-      return Math.min(CARD_SCALE_MAX, Math.max(CARD_SCALE_MIN, value))
-    }
-  } catch {
-    // ignore unavailable storage
-  }
-  return fallback
+  const raw = localStore.getItem(KEY + name)
+  const value = raw === null ? NaN : Number(raw)
+  return Number.isFinite(value)
+    ? Math.min(CARD_SCALE_MAX, Math.max(CARD_SCALE_MIN, value))
+    : fallback
 }
 
 function loadOverlap(): number {
-  try {
-    const raw =
-      typeof localStorage !== 'undefined' ? localStorage.getItem(KEY + 'handOverlap') : null
-    const value = raw === null ? NaN : Number(raw)
-    if (Number.isFinite(value)) {
-      return Math.min(HAND_OVERLAP_MAX, Math.max(HAND_OVERLAP_MIN, value))
-    }
-  } catch {
-    // ignore unavailable storage
-  }
-  return BOARD_VIEW_DEFAULTS.handOverlap
+  const raw = localStore.getItem(KEY + 'handOverlap')
+  const value = raw === null ? NaN : Number(raw)
+  return Number.isFinite(value)
+    ? Math.min(HAND_OVERLAP_MAX, Math.max(HAND_OVERLAP_MIN, value))
+    : BOARD_VIEW_DEFAULTS.handOverlap
 }
 
 const WIDTHS: readonly BoardWidth[] = ['full', 'laptop', 'tablet']
@@ -205,27 +182,10 @@ const FLAG_PREFIX = 'forge:gre:priority-flag:'
 export const boardView = new BoardViewStore()
 
 function loadFlag(name: string, fallback: boolean): boolean {
-  try {
-    const raw =
-      typeof localStorage !== 'undefined' ? localStorage.getItem(FLAG_PREFIX + name) : null
-    if (raw === 'true') {
-      return true
-    }
-    if (raw === 'false') {
-      return false
-    }
-  } catch {
-    // ignore unavailable storage
-  }
-  return fallback
+  const raw = localStore.getItem(FLAG_PREFIX + name)
+  return raw === 'true' ? true : raw === 'false' ? false : fallback
 }
 
 function saveFlag(name: string, value: boolean): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(FLAG_PREFIX + name, value ? 'true' : 'false')
-    }
-  } catch {
-    // ignore quota / unavailable storage
-  }
+  localStore.setItem(FLAG_PREFIX + name, value ? 'true' : 'false')
 }

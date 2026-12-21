@@ -1,4 +1,5 @@
 import type { DeckDetail } from '@shared/api/contracts'
+import { sessionStore } from '@shared/browser-storage'
 import type { GreStartConfig } from './start'
 
 const STORAGE_KEY = 'forge:gre:lastMatchConfig'
@@ -19,54 +20,39 @@ export function deckDetailToGreDeck(deck: DeckDetail | null | undefined): string
 }
 
 export function saveGreMatchConfig(config: GreStartConfig): void {
-  if (typeof sessionStorage === 'undefined') {
-    return
-  }
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(config))
+  sessionStore.setItem(STORAGE_KEY, JSON.stringify(config))
 }
 
 export function clearGreMatchConfig(): void {
-  if (typeof sessionStorage === 'undefined') {
-    return
-  }
-  sessionStorage.removeItem(STORAGE_KEY)
+  sessionStore.removeItem(STORAGE_KEY)
 }
+
+/** Set when a saved game could not be restored; the setup page says so once. */
+export const GRE_UNAVAILABLE_KEY = 'forge:gre:unavailable'
 
 const RELEASE_RESUME_KEY = 'forge:gre:resumeAfterReload'
 
 /** Remembers the attempt a reload onto the live release interrupts; false when it cannot. */
 export function saveReleaseResume(attemptId: string): boolean {
-  try {
-    sessionStorage.setItem(RELEASE_RESUME_KEY, attemptId)
-    return true
-  } catch {
-    return false
-  }
+  return sessionStore.setItem(RELEASE_RESUME_KEY, attemptId)
 }
 
 /** Reads and forgets the attempt saved by `saveReleaseResume`. */
 export function takeReleaseResume(): string | null {
-  try {
-    const attemptId = sessionStorage.getItem(RELEASE_RESUME_KEY)
-    sessionStorage.removeItem(RELEASE_RESUME_KEY)
-    return attemptId
-  } catch {
-    return null
-  }
+  const attemptId = sessionStore.getItem(RELEASE_RESUME_KEY)
+  sessionStore.removeItem(RELEASE_RESUME_KEY)
+  return attemptId
 }
 
 export function loadGreMatchConfig(): GreStartConfig | null {
-  if (typeof sessionStorage === 'undefined') {
-    return null
-  }
-  const raw = sessionStorage.getItem(STORAGE_KEY)
+  const raw = sessionStore.getItem(STORAGE_KEY)
   if (!raw) {
     return null
   }
   const config = parseGreMatchConfig(raw)
   if (!config) {
-    sessionStorage.removeItem(STORAGE_KEY)
-    sessionStorage.setItem('forge:gre:unavailable', 'true')
+    sessionStore.removeItem(STORAGE_KEY)
+    sessionStore.setItem(GRE_UNAVAILABLE_KEY, 'true')
   }
   return config
 }

@@ -16,6 +16,8 @@ import {
   STORAGE_KEY_GAME_PLAYER,
 } from '@engine/runtime/gre-launch'
 import { greSession } from '@engine/runtime/gre-session'
+import { GRE_UNAVAILABLE_KEY } from '@engine/runtime/gre-match'
+import { localStore, sessionStore } from '@shared/browser-storage'
 import { decksStore } from '@features/decks/decks-store'
 import type { DeckDetail } from '@shared/api/contracts'
 import { COMMANDER_DECKS } from './preconstructed'
@@ -50,10 +52,10 @@ type BrowserAvailability =
 export function GameSetupRoute() {
   const auth = useAuthSnapshot()
   const [previousGameUnavailable] = useState(
-    () => sessionStorage.getItem('forge:gre:unavailable') === 'true',
+    () => sessionStore.getItem(GRE_UNAVAILABLE_KEY) === 'true',
   )
   useEffect(() => {
-    sessionStorage.removeItem('forge:gre:unavailable')
+    sessionStore.removeItem(GRE_UNAVAILABLE_KEY)
   }, [])
   const [replay] = useState(() => replaySetup(location.search))
   const [playerDeck, setPlayerDeck] = useState<DeckDetail | null>(() => {
@@ -197,11 +199,11 @@ export function GameSetupRoute() {
     if (COMMANDER_VARIANTS.includes(gt)) {
       if (playerDeck && !playerDeck.hasCommander) {
         setPlayerDeck(null)
-        localStorage.removeItem(STORAGE_KEY_GAME_PLAYER)
+        localStore.removeItem(STORAGE_KEY_GAME_PLAYER)
       }
       if (opponentDeck && !opponentDeck.hasCommander) {
         setOpponentDeck(null)
-        localStorage.removeItem(STORAGE_KEY_GAME_OPPONENT)
+        localStore.removeItem(STORAGE_KEY_GAME_OPPONENT)
       }
     }
   }

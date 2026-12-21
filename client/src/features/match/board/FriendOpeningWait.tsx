@@ -6,6 +6,7 @@
  * A game against the AI has no such wait worth showing: the AI answers at once.
  */
 import { useEffect, useMemo, useState } from 'react'
+import { sessionStore } from '@shared/browser-storage'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { thinkingInputOf } from './opponent-thinking'
@@ -24,22 +25,14 @@ export function waitingForFriendOpening(board: BoardSnapshot): boolean {
 const KEPT_KEY = 'forge-web.friend-opening-kept'
 
 export function keptOpeningIn(): string | null {
-  try {
-    return sessionStorage.getItem(KEPT_KEY)
-  } catch {
-    return null
-  }
+  return sessionStore.getItem(KEPT_KEY)
 }
 
 function recordKept(matchId: string | null): void {
-  try {
-    if (matchId === null) {
-      sessionStorage.removeItem(KEPT_KEY)
-    } else {
-      sessionStorage.setItem(KEPT_KEY, matchId)
-    }
-  } catch {
-    // Storage unavailable: the keep lasts as long as this board.
+  if (matchId === null) {
+    sessionStore.removeItem(KEPT_KEY)
+  } else {
+    sessionStore.setItem(KEPT_KEY, matchId)
   }
 }
 

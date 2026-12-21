@@ -1,3 +1,4 @@
+import { localStore } from '@shared/browser-storage'
 export const SEEN_KEY_PREFIX = 'forge:whats-new:last-seen:'
 
 type SeenStorage = Pick<Storage, 'getItem' | 'setItem'>
@@ -7,7 +8,7 @@ export class WhatsNewSeenState {
   private readonly pageSeen = new Set<string>()
   private readonly storage: SeenStorage | null
 
-  constructor(storage: SeenStorage | null = defaultStorage()) {
+  constructor(storage: SeenStorage | null = localStore) {
     this.storage = storage
   }
 
@@ -43,13 +44,5 @@ export class WhatsNewSeenState {
 
   keyForAccount(accountId: string): string {
     return `${SEEN_KEY_PREFIX}${accountId}`
-  }
-}
-
-function defaultStorage(): SeenStorage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage
-  } catch {
-    return null
   }
 }

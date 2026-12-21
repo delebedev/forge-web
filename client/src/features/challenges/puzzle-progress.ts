@@ -1,3 +1,4 @@
+import { localStore } from '@shared/browser-storage'
 import { BROWSER_CHALLENGES } from './browser-challenges'
 
 /** Which bundled puzzles this device has solved, and the tries each took. Kept in local storage only. */
@@ -12,7 +13,7 @@ export type PuzzleProgress = Record<string, PuzzleRecord>
 let pageProgress: PuzzleProgress = {}
 
 /** Read from storage on every call, so a save never overwrites what another tab stored meanwhile. */
-export function puzzleProgress(storage: ProgressStorage | null = browserStorage()): PuzzleProgress {
+export function puzzleProgress(storage: ProgressStorage | null = localStore): PuzzleProgress {
   try {
     const stored = storage?.getItem(PUZZLE_PROGRESS_KEY)
     if (stored == null) {
@@ -27,10 +28,7 @@ export function puzzleProgress(storage: ProgressStorage | null = browserStorage(
 }
 
 /** A new try at a puzzle: opening it or retrying. Tries stop counting once it is solved. */
-export function recordPuzzleStart(
-  id: string,
-  storage: ProgressStorage | null = browserStorage(),
-): void {
+export function recordPuzzleStart(id: string, storage: ProgressStorage | null = localStore): void {
   const progress = puzzleProgress(storage)
   const record = progress[id] ?? { tries: 0 }
   if (record.solved) {
@@ -43,7 +41,7 @@ export function recordPuzzleStart(
 export function recordPuzzleSolved(
   id: string,
   date = new Date(),
-  storage: ProgressStorage | null = browserStorage(),
+  storage: ProgressStorage | null = localStore,
 ): { firstSolve: boolean; tries: number } {
   const progress = puzzleProgress(storage)
   const record = progress[id] ?? { tries: 1 }
@@ -73,14 +71,6 @@ function save(progress: PuzzleProgress, storage: ProgressStorage | null): void {
     storage?.setItem(PUZZLE_PROGRESS_KEY, JSON.stringify(progress))
   } catch {
     // The page still remembers progress when browser storage is unavailable.
-  }
-}
-
-function browserStorage(): ProgressStorage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage
-  } catch {
-    return null
   }
 }
 

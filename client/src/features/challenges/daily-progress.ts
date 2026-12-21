@@ -1,3 +1,4 @@
+import { localStore } from '@shared/browser-storage'
 export const DAILY_PUZZLE_COMPLETED_KEY = 'forge:daily-puzzle:completed'
 
 type DailyStorage = Pick<Storage, 'getItem' | 'setItem'>
@@ -10,7 +11,7 @@ export function utcDay(date = new Date()): string {
 
 export function hasCompletedDailyPuzzle(
   date = new Date(),
-  storage: DailyStorage | null = browserStorage(),
+  storage: DailyStorage | null = localStore,
 ): boolean {
   const day = utcDay(date)
   if (completedThisPage === day) {
@@ -26,7 +27,7 @@ export function hasCompletedDailyPuzzle(
 /** Marks today's daily solved; the answer is the streak of consecutive UTC days it now makes. */
 export function markDailyPuzzleComplete(
   date = new Date(),
-  storage: DailyStorage | null = browserStorage(),
+  storage: DailyStorage | null = localStore,
 ): number {
   const day = utcDay(date)
   const previous = readStreak(storage)
@@ -56,12 +57,4 @@ function readStreak(storage: DailyStorage | null): { day: string; count: number 
   }
   const [day = '', count = ''] = value.split(':')
   return { day, count: Number(count) || 0 }
-}
-
-function browserStorage(): DailyStorage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage
-  } catch {
-    return null
-  }
 }
