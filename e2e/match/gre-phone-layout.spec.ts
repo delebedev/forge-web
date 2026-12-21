@@ -3,6 +3,7 @@ import { test } from '../support/demo-test'
 import { authenticateShell, expect, handZone } from '../support/gre-test'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import { startScenario } from '../support/gre-scenario'
+import { recordAnalytics } from '../support/engine-runtime'
 
 type Point = { x: number; y: number }
 type Box = { x: number; y: number; width: number; height: number }
@@ -184,12 +185,104 @@ for (const viewport of viewports) {
         await startCommanderHand(page, 'phone-context-loss')
         await page.locator('canvas#board').dispatchEvent('webglcontextlost')
         await expect(page.locator('canvas#board')).toHaveCount(0)
+        // WebGL worked on this page, so the no-WebGL notice stays hidden.
+        await expect(page.getByText('3D graphics are unavailable')).toBeHidden()
         await expect(handZone(page)).toHaveCount(7)
         const lands = page.getByRole('region', { name: 'Your lands' })
         await expect(lands.getByText('Forest', { exact: true }).first()).toBeVisible()
         await handZone(page).nth(1).tap()
         await expect(handZone(page)).toHaveCount(6)
         await expect(lands).toHaveAccessibleDescription('1 tapped land')
+      })
+
+      test('a restored graphics context draws the same board and play continues @cold', async ({
+        page,
+      }) => {
+        const recorded = await recordAnalytics(page)
+        await startCommanderHand(page, 'phone-context-restore')
+        const board = page.locator('canvas#board')
+        await board.evaluate(
+          (canvas: HTMLCanvasElement) =>
+            new Promise<void>((resolve, reject) => {
+              canvas.dataset['kept'] = 'yes'
+              const context = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
+              canvas.addEventListener('webglcontextrestored', () => resolve(), { once: true })
+              // Restore after the loss event has finished, as a browser would.
+              canvas.addEventListener(
+                'webglcontextlost',
+                () => setTimeout(() => context.restoreContext(), 100),
+                { once: true },
+              )
+              setTimeout(() => reject(new Error('the graphics context was not restored')), 10_000)
+              context.loseContext()
+            }),
+        )
+        // Outlast the board's wait for a restore, which would otherwise swap in the card layout.
+        await page.waitForTimeout(3500)
+        await expect(page.locator('[data-renderer]')).toHaveAttribute('data-renderer', 'three')
+        await expect(board).toHaveCount(1)
+        expect(await board.evaluate((canvas: HTMLCanvasElement) => canvas.dataset['kept'])).toBe(
+          'yes',
+        )
+        const lands = page.getByRole('region', { name: 'Your lands' })
+        await handZone(page).nth(1).tap()
+        await expect(handZone(page)).toHaveCount(6)
+        await expect(lands).toHaveAccessibleDescription('1 tapped land')
+        await expect(page.locator('[data-renderer]')).toHaveAttribute('data-renderer', 'three')
+        const cases = (await recorded(true))
+          .filter((event) => event.name === 'board-graphics')
+          .map((event) => event.data?.['case'])
+        expect(cases).toEqual(['lost', 'restored'])
+      })
+
+      test('a browser without WebGL explains the card layout once @cold', async ({ page }) => {
+        const recorded = await recordAnalytics(page)
+        await page.addInitScript(() => {
+          const getContext = HTMLCanvasElement.prototype.getContext
+          HTMLCanvasElement.prototype.getContext = function (
+            this: HTMLCanvasElement,
+            type: string,
+            ...rest: unknown[]
+          ) {
+            return type.startsWith('webgl') ? null : getContext.call(this, type, ...rest)
+          } as typeof getContext
+        })
+        await startCommanderHand(page, 'phone-no-webgl')
+        await expect(page.locator('[data-renderer]')).toHaveAttribute('data-renderer', 'dom')
+        await expect(
+          page.getByRole('status').filter({ hasText: '3D graphics are unavailable' }),
+        ).toBeVisible()
+        await handZone(page).nth(1).tap()
+        await expect(handZone(page)).toHaveCount(6)
+        const cases = (await recorded(true))
+          .filter((event) => event.name === 'board-graphics')
+          .map((event) => event.data?.['case'])
+        expect(cases).toEqual(['unavailable'])
+      })
+
+      // Browsers that drop the board stylesheet's nested rules leave its timings unset.
+      test('a board without its motion timings still animates play without errors @cold', async ({
+        page,
+      }) => {
+        const errors: string[] = []
+        page.on('pageerror', (error) => errors.push(error.message))
+        await page.addInitScript(() =>
+          document.addEventListener('DOMContentLoaded', () => {
+            const style = document.createElement('style')
+            style.textContent = `.tabletop-surface {
+              --speed: initial !important; --place: initial !important;
+              --deal: initial !important; --lift: initial !important;
+            }`
+            document.head.append(style)
+          }),
+        )
+        await startCommanderHand(page, 'phone-unset-timings')
+        await handZone(page).nth(1).tap()
+        await expect(handZone(page)).toHaveCount(6)
+        await expect(page.getByRole('region', { name: 'Your lands' })).toHaveAccessibleDescription(
+          '1 tapped land',
+        )
+        expect(errors).toEqual([])
       })
     }
 

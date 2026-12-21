@@ -19,6 +19,7 @@ export const EVENTS = {
   TURN_MILESTONE: 'turn-milestone',
   BROWSER_LIFECYCLE: 'browser-lifecycle',
   ENGINE_UNSUPPORTED: 'engine-unsupported',
+  BOARD_GRAPHICS: 'board-graphics',
   GAME_RECOVERY: 'game-recovery',
   GAME_RESUME: 'game-resume',
   LOGIN: 'login',
@@ -410,6 +411,14 @@ export function trackEngineUnsupported(detail: {
     capability: detail.capability,
     device_class: detail.device,
   })
+}
+
+/**
+ * The 3D board could not be created (`unavailable`), lost its graphics context (`lost`), got it
+ * back (`restored`) or gave up waiting and switched to the card layout (`fallback`).
+ */
+export function trackBoardGraphics(kind: 'unavailable' | 'lost' | 'restored' | 'fallback'): void {
+  track(EVENTS.BOARD_GRAPHICS, { case: kind })
 }
 
 export type ChallengeAnalyticsEvent =

@@ -66,8 +66,22 @@ export function inHand(
   return p
 }
 
+/** The `.tabletop-surface` measurements in `surface.css` (px and ms). Change them together. */
+export const BOARD_DEFAULTS = { gap: 12, lift: 14, speed: 180, place: 210, deal: 310 }
+
+/** A CSS time in ms. Minifiers may rewrite `180ms` as `.18s`; unset or unknown keeps `fallback`. */
+export function cssTime(value: string, fallback: number) {
+  const time = parseFloat(value)
+  if (!Number.isFinite(time)) {
+    return fallback
+  }
+  return /\ds$/.test(value.trim()) ? time * 1000 : time
+}
+
 export function interpolate(motion: Motion, now: number, speed: number) {
-  const t = Math.min(1, Math.max(0, (now - motion.start) / (motion.duration ?? speed)))
+  const duration = motion.duration ?? speed
+  // Without a usable duration, settle at once rather than produce a NaN pose.
+  const t = duration > 0 ? Math.min(1, Math.max(0, (now - motion.start) / duration)) : 1
   const u = motion.dealing ? t * t * (3 - 2 * t) : 1 - (1 - t) ** 3
   const pose = { ...motion.to }
   for (const key of ['x', 'y', 'z', 'yaw', 'pitch', 'roll'] as const) {

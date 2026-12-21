@@ -1,4 +1,4 @@
-import { inHand, interpolate } from './animation'
+import { BOARD_DEFAULTS, cssTime, inHand, interpolate } from './animation'
 import { zoneTransfers } from './transfers'
 import { loadArt, meshes, type Piece, type Placed } from './meshes'
 import { combatAnimation } from './combat'
@@ -55,7 +55,7 @@ export function createBoard(
   function onTable(x: number, y: number, z: number) {
     aim(x, y)
     plane.constant = -z
-    return ray.ray.intersectPlane(plane, new Vector3())!
+    return ray.ray.intersectPlane(plane, new Vector3())
   }
   function hit(x: number, y: number, skip?: HTMLElement | null): HTMLElement | undefined {
     if (!rect) {
@@ -90,6 +90,10 @@ export function createBoard(
   }
   function place({ base, group, shadow, unit }: Placed, p: Pose) {
     const point = onTable(p.x, p.y, p.z)
+    // A pose that misses the table (no finite position) keeps its last placement.
+    if (!point) {
+      return
+    }
     const scale = unit * (p.fit ?? 1)
     group.position.copy(point)
     group.scale.set(base.w * scale, base.h * scale, 1.15)
@@ -120,6 +124,10 @@ export function createBoard(
       cancelAnimationFrame(frame)
     }
     frame = undefined
+    // A detached or empty board has no table to draw on until the next sync.
+    if (disposed || !rect?.width || !rect.height) {
+      return
+    }
     let ready = true,
       missing = false
     for (const node of nodes.values()) {
@@ -205,7 +213,10 @@ export function createBoard(
         request()
       }
     }
-    renderer.render(scene, camera)
+    // The context can be lost before its event arrives. Draw again once it is restored.
+    if (!renderer.getContext().isContextLost()) {
+      renderer.render(scene, camera)
+    }
     canvas.dataset['drag'] = drag?.el.dataset['id'] ?? ''
     canvas.dataset['moving'] = String(frame != null)
     canvas.dataset['art'] = ready ? (missing ? 'missing' : 'ready') : 'loading'
@@ -225,13 +236,18 @@ export function createBoard(
       paintKey++
     }
     palette = next
-    const choiceGap = parseFloat(style.getPropertyValue('--gap'))
-    const place = parseFloat(style.getPropertyValue('--place'))
-    const deal = parseFloat(style.getPropertyValue('--deal'))
+    const choiceGap = parseFloat(style.getPropertyValue('--gap')) || BOARD_DEFAULTS.gap
+    const place = cssTime(style.getPropertyValue('--place'), BOARD_DEFAULTS.place)
+    const deal = cssTime(style.getPropertyValue('--deal'), BOARD_DEFAULTS.deal)
     options = settings
     lift = height
     speed = duration
     const box = canvas.getBoundingClientRect()
+    // A hidden or detached board has no table to project onto. Keep the last size.
+    if (disposed || !box.width || !box.height) {
+      clearTransfers()
+      return
+    }
     const resized = !rect || rect.width !== box.width || rect.height !== box.height
     rect = box
     if (resized) {
@@ -262,7 +278,9 @@ export function createBoard(
         choiceGap,
       ).entries()) {
         const id = (kind === 'attachment' ? 'support' : kind) + '/' + card.id
-        if (base.w < 1 || base.h < 1) {
+        const a = onTable(base.x, base.y, base.z)
+        const b = onTable(base.x + 1, base.y, base.z)
+        if (base.w < 1 || base.h < 1 || !a || !b) {
           continue
         }
         seen.add(id)
@@ -270,8 +288,7 @@ export function createBoard(
         const previous = nodes.get(id)
         const node: Piece = previous ?? { ...makeNode(), base, unit: 1, card, el, kind }
         nodes.set(id, node)
-        const a = onTable(base.x, base.y, base.z)
-        const unit = a.distanceTo(onTable(base.x + 1, base.y, base.z))
+        const unit = a.distanceTo(b)
         const regrouped =
           !!previous &&
           (node.card.attachedTo !== card.attachedTo ||
@@ -372,12 +389,13 @@ export function createBoard(
       const [source] = gone
       const [target] = arrivals
       if (gone.length === 1 && target.kind === 'land' && source.card.name === target.card.name) {
-        const fit =
-          ((source.current!.fit ?? 1) * source.base.w * source.unit) / (target.base.w * target.unit)
+        // A card drawn while the board had no size has never been placed.
+        const from = source.current ?? source.base
+        const fit = ((from.fit ?? 1) * source.base.w * source.unit) / (target.base.w * target.unit)
         target.motion = {
           start,
           duration: place,
-          from: { ...source.current!, fit },
+          from: { ...from, fit },
           to: target.base,
         }
       }
