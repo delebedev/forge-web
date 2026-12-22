@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test'
-import { midgameBoard } from '../catalogue/fixtures'
+import { combatBoard, midgameBoard } from '../catalogue/fixtures'
+import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import { mayAttack } from './attack-hint'
 import type { ById } from './dom'
 import { drawControls } from './controls'
 import { project } from './projection'
-import type { turnDecision } from './turns'
+import { turnDecision } from './turns'
 
 // Just enough of an element for the controls to write their copy into.
 function surface() {
@@ -122,4 +124,68 @@ test("a pass on the player's own turn holds the caption while the board catches 
   const on = surface()
   expect(window('', 'Main1', { mine: true, on }).headline).toBe('Your main phase')
   expect(window('', 'Main1', { mine: true, phase: 'watch', on }).headline).toBe('Your main phase')
+})
+
+test('the first main phase names combat on the pass control when a creature could attack', () => {
+  const shown = window('', 'Main1', { mine: true })
+  expect(shown.hint).toBe('Tap or drag a highlighted card to play. Go to combat to attack.')
+  expect(shown.pass.innerHTML).toContain('To combat')
+  expect(window('', 'Main1', { mine: true, playable: false }).hint).toBe(
+    'No cards to play. Go to combat to attack.',
+  )
+})
+
+test('only the first main phase promises an attack, and only for a creature that is ready', () => {
+  expect(window('', 'Main2', { mine: true }).pass.innerHTML).toContain('Pass')
+  expect(window('', 'Main2', { mine: true }).hint).not.toContain('combat')
+  expect(window('', 'Main1').hint).not.toContain('combat')
+  const board = { ...midgameBoard(), phaseName: 'Main1', stack: [] } as BoardSnapshot
+  const scene = project(board, 'priority', '')
+  const creature = scene.blockers[0]!
+  expect(mayAttack({ ...scene, myTurn: true }, creature)).toBe(true)
+  expect(mayAttack({ ...scene, myTurn: true }, { ...creature, sick: true })).toBe(false)
+  expect(mayAttack({ ...scene, myTurn: true }, { ...creature, tapped: true })).toBe(false)
+})
+
+function declaring(selected: boolean) {
+  const board = combatBoard()
+  const row = board.prompt!.kind === 'attackers' ? board.prompt!.attackers[0]! : undefined
+  const prompt = { ...board.prompt!, attackers: [{ ...row!, selected }] }
+  const scene = project({ ...board, prompt } as BoardSnapshot, turnDecision(board, 'play'), '')
+  const byId = surface()
+  drawControls(byId, {
+    scene,
+    selected: null,
+    looking: false,
+    viewingBoard: false,
+    layout: 'wide',
+    front: false,
+    find: () => {
+      throw new Error('no card selected')
+    },
+  })
+  const text = (id: string) => (byId(id) as unknown as { textContent: string }).textContent
+  const other = byId('decline') as unknown as { hidden: boolean }
+  return {
+    hint: text('hint'),
+    primary: (byId('confirm') as unknown as { innerHTML: string }).innerHTML.replace(
+      /<[^>]*>/g,
+      '',
+    ),
+    other: other.hidden ? '' : text('decline'),
+  }
+}
+
+test('declare attackers says what to tap and offers more than No attacks', () => {
+  expect(declaring(false)).toEqual({
+    hint: 'Tap a creature to attack.',
+    primary: 'No attacks',
+    other: 'Attack with all',
+  })
+})
+
+test('with an attacker chosen the window says how to change it and confirms the count', () => {
+  const chosen = declaring(true)
+  expect(chosen.hint).toBe('Tap to add or remove.')
+  expect(chosen.primary).toBe('Attack 1')
 })

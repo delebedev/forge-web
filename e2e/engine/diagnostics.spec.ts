@@ -206,7 +206,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
       })
       .not.toBeFalsy()
     await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Pass', exact: true })).toBeEnabled()
+    await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled()
     const before = await page.evaluate(() => window.__greState!()!)
     const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))!
     expect(worker, JSON.stringify(events)).toBeDefined()
@@ -235,7 +235,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
       }
       self.addEventListener('message', fail)
     }, format === 'Commander')
-    await page.getByRole('button', { name: 'Pass', exact: true }).click()
+    await page.getByRole('button', { name: /^(?:Pass|To combat)$/ }).click()
     await expect(page.getByRole('button', { name: 'Recover game', exact: true })).toBeVisible({
       timeout: 120_000,
     })
@@ -266,7 +266,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
     expect(after.diagnostics.errorCount).toBe(0)
     await page.screenshot({ path: info.outputPath('recovered.png') })
     await page.getByRole('button', { name: 'Continue game', exact: true }).click()
-    await page.getByRole('button', { name: 'Pass', exact: true }).click()
+    await page.getByRole('button', { name: /^(?:Pass|To combat)$/ }).click()
     await expect
       .poll(
         () =>
@@ -372,7 +372,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
         })
         .not.toBeFalsy()
       await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
-      await expect(page.getByRole('button', { name: 'Pass', exact: true })).toBeEnabled()
+      await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled()
       await page
         .workers()
         .find((candidate) => ENGINE_WORKER.test(candidate.url()))!

@@ -109,7 +109,7 @@ export function turnFacts(board: BoardSnapshot) {
   const attackers = board.prompt?.kind === 'attackers' ? board.prompt.attackers : []
   return {
     canAttackAll:
-      attackers.length > 1 &&
+      attackers.length > 0 &&
       new Set(attackers.map((a) => a.attackerInstanceId)).size === attackers.length &&
       new Set(attackers.map((a) => a.damageRecipientKey)).size === 1 &&
       attackers.some((a) => !a.selected),

@@ -121,6 +121,7 @@ export function mountSurface(
         replay: replayView,
         hideCardArt: view.hideCardArt,
       }),
+    () => table.pass(),
   )
   const { showCard, showZones } = reader
   const seats = createSeats(byId, body, showCard, showZones, (shown, id, key) => {

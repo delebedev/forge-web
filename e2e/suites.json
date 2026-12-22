@@ -18,6 +18,7 @@
     "e2e/match/gre-optional-shuffle.spec.ts",
     "e2e/match/gre-mulligan.spec.ts",
     "e2e/match/gre-recovery.spec.ts",
+    "e2e/match/gre-attack-discovery.spec.ts",
     "e2e/match/gre-priority.spec.ts",
     "e2e/match/gre-named-choice-log.spec.ts",
     "e2e/match/gre-sounds.spec.ts",

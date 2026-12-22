@@ -961,7 +961,7 @@ export async function executeProposal(
   const actions: VisibleInteraction[] = []
   try {
     if (proposal.intent === 'pass') {
-      const pass = page.getByRole('button', { name: /^(Pass|Resolve)$/ })
+      const pass = page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })
       await click(page, expected, pass, 'button:Pass', proposal.intent, actions)
     } else if (proposal.intent in ACTION_TYPES) {
       await cardAction(page, proposal, expected, actions)

@@ -382,7 +382,7 @@ test('auto-pays Bad Moon with Phyrexian Tower and returns control', async ({ pag
   expect(state.board.you.find((card) => card.name === 'Phyrexian Tower')?.tapped).toBe(true)
   expect(state.board.you.some((card) => card.name === 'Grizzly Bears')).toBe(false)
   expect(state.diagnostics.errorCount).toBe(0)
-  await expect(page.getByRole('button', { name: 'Pass', exact: true })).toBeEnabled({
+  await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled({
     timeout: 20_000,
   })
   expect((await page.evaluate(() => window.__greActWait('pass'))).ok).toBe(true)
@@ -576,7 +576,7 @@ test('specializes Ambergris and completes its immediate combat trigger', async (
   expect(specializedState.counts.you.graveyard).toBe(1)
   expect(specializedState.hand.map((card) => card.name)).toEqual(['Walking Corpse'])
   const attackers = page.locator('[data-prompt="attackers"]')
-  const passToCombat = page.getByRole('button', { name: 'Pass', exact: true })
+  const passToCombat = page.getByRole('button', { name: /^(?:Pass|To combat)$/ })
   await expect(passToCombat).toBeEnabled({ timeout: 10_000 })
   await passToCombat.click()
   await runSteps(page, [{ pass_until: { prompt: { type: 'DeclareAttackersReq' } } }])
@@ -605,7 +605,7 @@ test('specializes Ambergris and completes its immediate combat trigger', async (
     '[data-zone="battlefield"][data-owner="opponent"] [data-card="Grizzly Bears"]',
   )
   for (let passCount = 0; passCount < 4 && (await bears.count()) > 0; passCount += 1) {
-    const pass = page.getByRole('button', { name: /^(Pass|Resolve)$/ })
+    const pass = page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })
     await expect(pass).toBeEnabled({ timeout: 10_000 })
     const stateBefore = await page.evaluate(() => window.__greState()!.gsId)
     await pass.click()
@@ -824,7 +824,7 @@ async function attackWith(page: Page, name: string): Promise<void> {
     if (await answerSelection(page)) {
       continue
     }
-    const pass = page.getByRole('button', { name: 'Pass', exact: true })
+    const pass = page.getByRole('button', { name: /^(?:Pass|To combat)$/ })
     await expect
       .poll(
         async () =>
@@ -884,7 +884,7 @@ async function passUntilOpponentDamaged(page: Page, lifeBefore: number): Promise
     ) {
       return
     }
-    const pass = page.getByRole('button', { name: 'Pass', exact: true })
+    const pass = page.getByRole('button', { name: /^(?:Pass|To combat)$/ })
     await expect
       .poll(
         async () =>

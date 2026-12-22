@@ -4,6 +4,7 @@ import { type ById, escape, icon } from './dom'
 import type { Scene } from './projection'
 import type { Card } from './cards'
 import { freeCastOffer } from './free-cast'
+import { mayAttack } from './attack-hint'
 type Context = {
   scene: Scene
   selected: number | null
@@ -204,11 +205,11 @@ export function drawControls(
       }
       const n = scene.attacking.length
       if (scene.canAttackAll) {
-        alternative('All attack')
+        alternative('Attack with all')
       }
       display(
         'Declare attackers',
-        'Tap to add or remove.',
+        n ? 'Tap to add or remove.' : 'Tap a creature to attack.',
         n ? 'Attack ' + n : 'No attacks',
         'right',
         scene.canSubmit,
@@ -250,11 +251,11 @@ export function drawControls(
       if (!scene.passing) {
         alternative(casting ? 'Resolve all' : 'Pass turn', scene.canPass && !scene.busy)
       }
-      const { title, hint } = priorityCopy(scene)
+      const { title, hint, toCombat } = priorityCopy(scene)
       display(
         title,
         hint,
-        casting ? 'Resolve' : 'Pass',
+        casting ? 'Resolve' : toCombat ? 'To combat' : 'Pass',
         'right',
         scene.canPass && !scene.passing,
         scene.playable.length > 0,
@@ -333,11 +334,13 @@ const opponentMoments: Record<string, string> = {
  * own decision on either turn: the game waits until they act or pass.
  */
 export function priorityCopy(
-  scene: Pick<Scene, 'stack' | 'step' | 'phaseName' | 'myTurn' | 'rival' | 'playable'>,
+  scene: Pick<Scene, 'stack' | 'step' | 'phaseName' | 'myTurn' | 'rival' | 'playable'> &
+    Parameters<typeof mayAttack>[0],
 ) {
   const playable = scene.playable.length > 0
   if (scene.stack.length) {
     return {
+      toCombat: false,
       title: 'Your response',
       hint: playable ? 'Respond or resolve.' : 'Resolve the next spell or ability.',
     }
@@ -347,6 +350,7 @@ export function priorityCopy(
       opponentMoments[scene.step] ??
       (scene.phaseName === 'Main2' ? 'second main phase' : 'main phase')
     return {
+      toCombat: false,
       title: 'Your priority',
       hint:
         scene.rival +
@@ -356,13 +360,19 @@ export function priorityCopy(
         (playable ? 'Play a card, or pass to let them continue.' : 'Pass to let them continue.'),
     }
   }
+  // Only the first main phase leads straight to combat. The engine decides
+  // who can attack once it asks; this only names the step that comes next.
+  const toCombat = scene.blockers.some((c) => mayAttack(scene, c))
   return {
+    toCombat,
     title:
       (scene.phaseName === 'Combat' && (combatTitles[scene.step] ?? 'Combat')) ||
       { Upkeep: 'Your upkeep', Draw: 'Your draw step', End: 'Your end step' }[scene.step] ||
       { Main1: 'Your main phase', Main2: 'Second main phase' }[scene.phaseName] ||
       'Your turn',
-    hint: playable ? 'Tap or drag a highlighted card to play.' : 'No cards to play.',
+    hint:
+      (playable ? 'Tap or drag a highlighted card to play.' : 'No cards to play.') +
+      (toCombat ? ' Go to combat to attack.' : ''),
   }
 }
 

@@ -11,7 +11,7 @@ async function login(page: Page): Promise<void> {
 test('Urborg and Takenuma survive priority and pay for a spell', async ({ page }, info) => {
   await login(page)
   await page.goto('/dev/puzzle/urborg-takenuma-mana')
-  await expect(page.getByRole('button', { name: 'Pass', exact: true })).toBeEnabled({
+  await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled({
     timeout: 240_000,
   })
   await expect

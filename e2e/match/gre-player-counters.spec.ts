@@ -60,7 +60,7 @@ test(`player counters stay near life and emblem inspection remains available`, a
   await expect(yours).toHaveCount(0)
   await expect(theirs).toContainText(`Poison ${poison}`)
   await expect(emblem).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Pass', exact: true }).first()).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ }).first()).toBeEnabled()
   await page.screenshot({ path: info.outputPath(`poison-cleared.png`) })
 })
 
@@ -132,7 +132,7 @@ test(`energy acquisition and payment update player totals`, async ({ page }, inf
     .toBe(true)
   const prior = await page.evaluate(() => window.__greState?.()?.horizon?.respId)
   const pass = page
-    .getByRole('button', { name: /^(Pass|Resolve)$/ })
+    .getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })
     .filter({ visible: true })
     .first()
   await expect(pass).toBeEnabled()
