@@ -2352,7 +2352,16 @@ describe('resuming a saved browser match', () => {
     }
   }
 
-  it('a reloaded match page resumes its saved match straight in', async () => {
+  it.each([
+    ['/match/constructed', config],
+    ['/match/puzzle', { ...config, gameType: 'puzzle', challengeId: 'growth-curve-v1' }],
+    [
+      '/challenge/growth-curve-v1',
+      { ...config, gameType: 'puzzle', challengeId: 'growth-curve-v1' },
+    ],
+  ] as const)('a reload at %s resumes the saved match', async (route, start) => {
+    path = route
+    tab(start)
     const resume = spyOn(analytics, 'trackGameResume')
     const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(() =>
       Promise.resolve({ collector: undefined, batches: [], request: null, history: [] } as never),
@@ -2360,7 +2369,7 @@ describe('resuming a saved browser match', () => {
     const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
     spies.push(resume, replay, connect)
     const saved = new MemorySavedMatches()
-    saved.saved = savedMatch()
+    saved.saved = savedMatch({ config: start })
     const session = reloaded(saved)
     expect(session.snapshot()).toMatchObject({ browserPhase: 'recovering' })
     await settle(session)

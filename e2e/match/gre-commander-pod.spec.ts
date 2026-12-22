@@ -50,7 +50,7 @@ test('start a four-deck Commander game from desktop setup and keep the opening h
   await page.screenshot({ path: info.outputPath('four-deck-game.png') })
 })
 
-test('divide an attack across two opponents, eliminate seats 3 and 4, then win the table', async ({
+test('split an attack, reload a target choice after eliminating seat 3, and win the table', async ({
   page,
 }, info) => {
   await startPuzzleGame(page, 'commander-pod-combat')
@@ -80,12 +80,13 @@ test('divide an attack across two opponents, eliminate seats 3 and 4, then win t
   await expect(life(4, 3)).toBeVisible()
   await page.screenshot({ path: info.outputPath('three-players.png') })
 
-  async function burn(card: string, defender: number) {
+  async function burn(card: string, defender: number, onTargets?: () => Promise<void>) {
     const cast = table.locator('#hand button.possible[data-card="' + card + '"]')
     await passTo(page, cast)
     await cast.click()
     const target = table.locator('button[data-player-seat="' + defender + '"].possible')
     await expect(target).toBeEnabled()
+    await onTargets?.()
     if (card === 'Shock') {
       await table.locator('#headline').focus()
       await page.keyboard.press('Tab')
@@ -102,7 +103,31 @@ test('divide an attack across two opponents, eliminate seats 3 and 4, then win t
       await submit.click()
     }
   }
-  await burn('Lightning Bolt', 4)
+  await burn('Lightning Bolt', 4, async () => {
+    const before = await page.evaluate(() => window.__greState()!)
+    expect(before.horizon?.kind).toBe('targets')
+    await page.reload()
+    await expect
+      .poll(() => page.evaluate(() => window.__greState?.()?.positionKey), {
+        timeout: 60_000,
+      })
+      .toBe(before.positionKey)
+    await expect(table.locator('[data-seat-id]')).toHaveCount(4)
+    await expect(seat(3)).toHaveAttribute('data-eliminated', '')
+    await expect(table.locator('button[data-player-seat="3"]')).toBeDisabled()
+    for (const [id, total] of [
+      [2, 2],
+      [4, 3],
+    ] as const) {
+      await expect(life(id, total)).toBeEnabled()
+      await seat(id).locator('.zones').click()
+      const hand = page.getByRole('dialog').locator('[data-list=enemy] [data-hand]')
+      await expect(hand).toHaveAttribute('data-count', '1')
+      await expect(hand.getByRole('button')).toHaveCount(0)
+      await page.getByRole('button', { name: 'Return to table' }).click()
+    }
+    await page.screenshot({ path: info.outputPath('resumed-target.png') })
+  })
   await passTo(page, table.locator('[data-seat-id="4"][data-eliminated]'))
   await burn('Shock', 2)
   const result = page.getByRole('heading', { name: 'Victory' })
