@@ -2243,6 +2243,7 @@ describe('resuming a saved browser match', () => {
     const second = reloaded(new MemorySavedMatches())
     second.startBrowser({ gameType: 'puzzle', challengeId: 'growth-curve-v1' }, false)
     expect(reloaded(new MemorySavedMatches()).config).toBeNull()
+    second.clear()
   })
 
   it('a release reload neither spends nor resets the one reload start', () => {
