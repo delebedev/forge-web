@@ -555,7 +555,8 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-  # The runtime lanes of every full-scope run. Six lanes (three on a representative pull request) share every product, GRE, catalog and engine spec and the curated replays, binned by measured
+  # The runtime lanes of every full-scope run. Six lanes (three on a representative pull request) share
+  # the product, GRE, catalog and engine specs this run selects and the curated replays, binned by measured
   # seconds (tools/ci/ci-lanes.mjs); engine specs and the curated replays always run in full.
   runtime:
     name: Runtime (${{ matrix.lane }})
@@ -636,6 +637,8 @@ jobs:
         env:
           FORGE_WEB_ENGINE_BROWSER: webkit
           FORGE_WEB_ENGINE_DEVICE: iphone
+          # Apart from the lane's own engine report, which has the same name.
+          FORGE_CI_REPORT_DIR: test-results/ci/webkit-resume
         run: bun run e2e engine e2e/engine/resume.spec.ts -g "resumes the match \\(constructed turn 2\\)" --workers=1 --output=test-results/journeys-1-webkit-resume
       - name: Upload Playwright output
         if: ${{ !cancelled() }}

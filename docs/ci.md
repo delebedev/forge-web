@@ -7,7 +7,7 @@ gate fresh (see "Engine cache").
 
 Every pull request push runs the full set its scope selects: a full-scope pull request runs
 the Wasm parity gate (about 11 minutes) and the six runtime lanes (product, GRE, catalog and
-engine journeys, about 6 minutes each at full breadth). A newer push cancels the run before it.
+engine journeys, about 11 minutes each at full breadth). A newer push cancels the run before it.
 The runtime lanes run the changed specs and the representative cases on a pull request and
 every case on `main`; the gate fails a run whose runtime lane failed or skipped. Light-scope
 pull requests never build the runtime, so they run neither.
@@ -170,7 +170,17 @@ of Web CI unless `fresh-engine` is unset, and any run whose key step failed. Pul
 pins, so a new pin misses and builds fresh, and only a rebuild on a newer Forge Web main with the
 same pin reuses an entry.
 Entries written by a pull request are visible only to that pull request; `main`'s are visible
-to every branch. An entry is immutable: to drop a bad one, `gh cache delete <key>`.
+to every branch.
+
+A main push that reuses its pull request's proof, as after a Leyline pin merge, builds no engine
+and so saves none. The `Engine cache` workflow (`.github/workflows/engine-cache.yml`) runs after
+every Web CI run of a main push, computes both keys for current main and, for each one main has
+no entry for, builds the engine or runs the gate and saves the result. It checks out main and
+builds there: it never reads the triggering run's artifacts or a pull request's entries, so a
+pull request cannot seed what main or a release uses. A release waits for Web CI, not for this
+workflow.
+
+An entry is immutable: to drop a bad one, `gh cache delete <key>`.
 
 ## Nightly wide Wasm parity
 
@@ -292,19 +302,26 @@ PR workloads; no measured latency saving is claimed before a current burst sampl
 
 ### Runtime scheduling and cancellation
 
-Six `Runtime (journeys-N)` jobs (three on a pull request whose product, GRE and catalog suites
-all run representative cases; the changes job chooses with `ci-lane-count.mjs`) share every spec of the product, GRE, catalog and engine
-suites and the curated replay journeys. `tools/ci/ci-lanes.mjs` bins whole spec files by
-their measured seconds (`tools/ci/journey-seconds.json`, from one full run's Playwright
-reports): longest first, into the lightest lane that already runs that suite while it stays
-within an even share, else into the lightest lane. A spec with no measurement counts 30
-seconds. Refresh the file with `node tools/ci/ci-lanes.mjs measure <run> <timings.json>...`
-when the lanes drift apart. Fewer, fuller lanes pay the per-job setup (checkout, install,
-artifact download, browser) six times instead of thirteen, and each lane still ends before
-the parity gate. On a representative pull request most lane time is the engine specs and
-curated replays, which always run in full: over 20 such runs the six lanes summed about 11
-minutes of tests, and the lane holding every engine spec would have taken 9.2 minutes at the
-median and 10.4 at most, within the parity gate's 10.5, on half the runners.
+Six `Runtime (journeys-N)` jobs share the full product, GRE, catalog and engine suites and the
+curated replay journeys. A pull request whose product, GRE and catalog suites all run
+representative cases takes three; the changes job chooses with `ci-lane-count.mjs`.
+
+`tools/ci/ci-lanes.mjs` bins what this run executes, not the whole suites: each selected spec
+file, at the measured seconds of its representative cases or of the whole file
+(`tools/ci/journey-seconds.json`). Longest goes first, into the lightest lane that already runs
+that suite while it stays within an even share, else into the lightest lane. The first lane
+starts with the WebKit check's 130 seconds. A spec with no measurement counts 30 seconds. Every
+lane's job computes the same plan from the same commit and runs its own part. `bun run ci:local`
+prints each lane's expected seconds.
+
+On a representative pull request the engine suite, always in full, is most of the work: 13 to 17
+minutes of tests on one worker, depending on the runner. It spreads over the three lanes, each
+with about 6 to 8 minutes of tests and a minute of setup.
+
+Refresh the seconds from one full run when the lanes drift apart. Download its
+`test-results-runtime-*` artifacts (kept one day) and run
+`node tools/ci/ci-lanes.mjs measure "Web CI run <id> (full breadth)" <timings.json>...` with every
+lane's reports except `ci/webkit-resume/`.
 
 Within a lane each suite runs in turn with its own server, state directory and output
 directory; a failed suite does not stop the next, and the lane fails at the end. Engine

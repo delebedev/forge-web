@@ -548,3 +548,44 @@ test('the parity gate reuses only a stored pass and stores only a fresh pass', (
       steps.indexOf(named('Install build dependencies')),
   )
 })
+
+test('main fills its own engine cache under the keys Web CI reads', () => {
+  const cache = YAML.parse(readFileSync('.github/workflows/engine-cache.yml', 'utf8'))
+  // It runs from the default branch after main's Web CI, whether or not that run reused a proof.
+  assert.deepEqual(cache.on, {
+    workflow_run: { workflows: [workflow.name], types: ['completed'], branches: ['main'] },
+  })
+  assert.equal(cache.concurrency['cancel-in-progress'], false)
+  assert.deepEqual(cache.permissions, { contents: 'read' })
+  assert.deepEqual(cache.env, workflow.env)
+  const setup = (job, uses) => job.steps.find((step) => step.uses === uses).with
+  for (const [name, source] of [
+    ['engine', 'browser-runtime'],
+    ['parity', 'browser-runtime-test'],
+  ]) {
+    const job = cache.jobs[name]
+    const web = workflow.jobs[source]
+    assert.equal(job.if, "github.event.workflow_run.event == 'push'")
+    assert.equal(job['runs-on'], web['runs-on'])
+    // Main's own checkout, and no artifact of the run that triggered it.
+    assert.deepEqual(setup(job, 'actions/checkout@v4'), {
+      submodules: 'recursive',
+      'persist-credentials': false,
+    })
+    assert.ok(job.steps.every((step) => !/download-artifact/.test(step.uses ?? '')))
+    // The JDK and Node versions are key inputs; the path list is part of the cache's identity.
+    for (const uses of ['actions/setup-node@v4', 'actions/setup-java@v4']) {
+      assert.deepEqual(setup(job, uses), setup(web, uses))
+    }
+    const { path } = setup(web, 'actions/cache/restore@v4')
+    assert.equal(setup(job, 'actions/cache/restore@v4').path, path)
+    assert.equal(setup(job, 'actions/cache/restore@v4')['lookup-only'], true)
+    assert.equal(setup(job, 'actions/cache/save@v4').path, path)
+    assert.equal(setup(job, './.github/actions/gradle')['cache-read-only'], true)
+    // Everything after the lookup runs only on a miss.
+    const lookup = job.steps.findIndex((step) => step.id === 'stored')
+    for (const step of job.steps.slice(lookup + 1)) {
+      assert.equal(step.if, "steps.stored.outputs.cache-hit != 'true'")
+    }
+  }
+})

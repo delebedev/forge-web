@@ -5,8 +5,8 @@ import { resolve } from 'node:path'
 
 export const LANES = 6
 // A pull request whose product, GRE and catalog suites all run their representative cases runs this
-// many lanes: its engine specs and curated replays (always in full) fill one lane in about the time
-// of the Wasm parity check, so more lanes only take more runners.
+// many lanes. Its engine specs always run in full and take most of its 17 to 20 minutes of tests, so
+// they spread over all three; the longest spec alone fills over half a lane, so more lanes save little.
 export const PR_LANES = 3
 
 /** Lanes for a run: PR_LANES for a pull request with no suite at full breadth, otherwise LANES. */

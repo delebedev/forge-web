@@ -9,6 +9,7 @@ ALLOWED_FILES = {'package.json', 'bun.lock', 'vite.config.ts',
                  'eslint.config.js', 'playwright.config.ts', 'AGENTS.md', 'README.md',
                  'tools/release/frontend-release-scope.py', 'tools/release/test_frontend_release_scope.py',
                  '.github/workflows/publish-web.yml', '.github/workflows/web-ci.yml',
+                 '.github/workflows/engine-cache.yml',
                  # The product server builds without Leyline; the pin only feeds the browser engine.
                  'leyline'}
 

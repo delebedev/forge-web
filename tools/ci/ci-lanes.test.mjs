@@ -18,12 +18,13 @@ import {
   CURATED,
   LANES,
   PR_LANES,
+  WEBKIT_RESUME_SECONDS,
   laneCommand,
   laneCount,
   laneMatrix,
-  lanePlan,
   lanes,
   measuredSeconds,
+  selectedSpecs,
   specSeconds,
 } from './ci-lanes.mjs'
 
@@ -33,73 +34,86 @@ const read = (file) =>
     .flatMap((cases) => cases[file] ?? [])
     .map((title) => `test('${title}', async () => {})`)
     .join('\n')
-const allFiles = (plan) => plan.flatMap((lane) => Object.values(lane.suites).flat())
+const FULL = { product: 'full', gre: 'full', catalog: 'full' }
+const PR = { product: 'pr', gre: 'pr', catalog: 'pr' }
+const selectors = (plan) => plan.flatMap((lane) => lane.steps.flatMap((step) => step.selectors))
+const loads = (plan) => plan.map((lane) => lane.seconds)
+const spread = (plan) => Math.max(...loads(plan)) - Math.min(...loads(plan))
 
-test('the lanes run every journey spec and the curated replays exactly once', () => {
-  for (const count of [LANES, PR_LANES]) {
-    const plan = lanes(count)
-    assert.equal(plan.length, count)
-    assert.deepEqual([...allFiles(plan)].sort(), [...Object.values(suites).flat(), CURATED].sort())
-  }
-  const plan = lanes()
-  for (const [suite, specs] of Object.entries(suites)) {
-    for (const lane of plan) {
-      for (const file of lane.suites[suite] ?? []) {
-        assert.ok(specs.includes(file), file)
-      }
+test('the lanes of a full run hold every journey spec and the curated replays exactly once', () => {
+  const plan = lanes(LANES, selectedSpecs(FULL, []))
+  assert.equal(plan.length, LANES)
+  assert.deepEqual(selectors(plan).sort(), [...Object.values(suites).flat(), CURATED].sort())
+  for (const { suite, selectors } of plan.flatMap((lane) => lane.steps)) {
+    for (const file of selectors) {
+      assert.ok(suite === 'curated' ? file === CURATED : suites[suite].includes(file), file)
     }
   }
 })
 
-test('measured lanes stay within a short test of each other', () => {
-  const plan = lanes()
-  const loads = plan.map((lane) => lane.seconds)
+test('full lanes stay within a short test of each other', () => {
+  const plan = lanes(LANES, selectedSpecs(FULL, []))
   // A spec added since the last refresh counts 30 seconds, so it may tip one lane by that much.
-  const seconds = measuredSeconds()
-  const measured = allFiles(plan).every((file) => file in seconds)
-  assert.ok(Math.max(...loads) - Math.min(...loads) <= (measured ? 30 : 60), loads.join(' '))
+  const { seconds } = measuredSeconds()
+  const measured = selectors(plan).every((file) => file in seconds)
+  assert.ok(spread(plan) <= (measured ? 30 : 60), loads(plan).join(' '))
   // Suites stay together: no more suite starts than the old count shards had (13 and the replays).
-  const starts = plan.reduce((sum, lane) => sum + Object.keys(lane.suites).length, 0)
+  const starts = plan.reduce((sum, lane) => sum + lane.steps.length, 0)
   assert.ok(starts <= 14, String(starts))
 })
 
-test('an unmeasured spec still lands in exactly one lane', () => {
-  const plan = lanes(LANES, {})
-  assert.equal(allFiles(plan).length, Object.values(suites).flat().length + 1)
+test('a representative pull request spreads its engine specs over balanced lanes', () => {
+  const plan = lanes(PR_LANES, selectedSpecs(PR, [], read))
+  const engine = plan.map((lane) => lane.steps.find((step) => step.suite === 'engine'))
+  assert.ok(engine.every(Boolean), 'every lane runs engine specs')
+  assert.deepEqual(engine.flatMap((step) => step.selectors).sort(), [...suites.engine].sort())
+  assert.ok(spread(plan) <= 60, loads(plan).join(' '))
+  // A lane pays about a minute of setup, so this keeps it within nine minutes.
+  assert.ok(Math.max(...loads(plan)) <= 450, loads(plan).join(' '))
+  // The first lane's load counts its WebKit check.
+  const total = selectedSpecs(PR, [], read).reduce((sum, { cost }) => sum + cost, 0)
+  assert.equal(
+    loads(plan).reduce((sum, s) => sum + s, 0),
+    total + WEBKIT_RESUME_SECONDS,
+  )
 })
 
-test('a lane runs its own files in full and the selected cases of its files at pr breadth', () => {
-  const lane = {
-    suites: {
-      product: ['e2e/product/decks.spec.ts', 'e2e/product/draft.spec.ts'],
-      gre: ['e2e/match/gre-sounds.spec.ts'],
-      engine: ['e2e/engine/core.spec.ts'],
-      curated: [CURATED],
-    },
+test('an unmeasured spec still lands in exactly one lane', () => {
+  const plan = lanes(LANES, selectedSpecs(FULL, [], read, { seconds: {}, representatives: {} }))
+  assert.equal(selectors(plan).length, Object.values(suites).flat().length + 1)
+})
+
+test('pr breadth selects representative cases and whole changed specs, engine always in full', () => {
+  const measured = {
+    seconds: { 'e2e/product/draft.spec.ts': 90, 'e2e/product/decks.spec.ts': 60 },
+    representatives: { 'e2e/product/decks.spec.ts': 20 },
   }
-  const full = { product: 'full', gre: 'full', catalog: 'full' }
-  assert.deepEqual(lanePlan(lane, full, [], read), [
-    { suite: 'product', selectors: lane.suites.product },
-    { suite: 'gre', selectors: lane.suites.gre },
-    { suite: 'engine', selectors: lane.suites.engine },
-    { suite: 'curated', selectors: [CURATED] },
-  ])
-  const pr = { product: 'pr', gre: 'pr', catalog: 'pr' }
-  // decks has a representative; draft changed; nothing in gre-sounds is selected, so gre is left out.
-  assert.ok('e2e/product/decks.spec.ts' in representatives.product)
-  assert.deepEqual(lanePlan(lane, pr, ['e2e/product/draft.spec.ts'], read), [
-    {
-      suite: 'product',
-      selectors: ['e2e/product/draft.spec.ts', 'e2e/product/decks.spec.ts:1'],
-    },
-    { suite: 'engine', selectors: lane.suites.engine },
-    { suite: 'curated', selectors: [CURATED] },
-  ])
-  // A stale representative widens this lane's suite to its own files, never the whole suite.
-  const stale = () => 'nothing here'
-  assert.deepEqual(lanePlan({ suites: { product: lane.suites.product } }, pr, [], stale), [
-    { suite: 'product', selectors: lane.suites.product },
-  ])
+  const specs = selectedSpecs(PR, ['e2e/product/draft.spec.ts'], read, measured)
+  const of = (file) => specs.find((item) => item.file === file)
+  assert.deepEqual(of('e2e/product/draft.spec.ts'), {
+    suite: 'product',
+    file: 'e2e/product/draft.spec.ts',
+    selectors: ['e2e/product/draft.spec.ts'],
+    cost: 90,
+  })
+  assert.deepEqual(of('e2e/product/decks.spec.ts').selectors, ['e2e/product/decks.spec.ts:1'])
+  assert.equal(of('e2e/product/decks.spec.ts').cost, 20)
+  // Not selected at pr breadth, so in no lane.
+  assert.equal(of('e2e/match/gre-sounds.spec.ts'), undefined)
+  assert.deepEqual(
+    specs.filter(({ suite }) => suite === 'engine').flatMap((item) => item.selectors),
+    suites.engine,
+  )
+  // A changed representative spec runs whole, at its whole cost.
+  const changed = selectedSpecs(PR, ['e2e/product/decks.spec.ts'], read, measured)
+  const decks = changed.filter(({ file }) => file === 'e2e/product/decks.spec.ts')
+  assert.deepEqual(
+    decks.map(({ selectors, cost }) => [selectors, cost]),
+    [[['e2e/product/decks.spec.ts'], 60]],
+  )
+  // A stale representative widens each suite to all of its files.
+  const stale = selectedSpecs(PR, [], () => 'nothing here')
+  assert.deepEqual(stale, selectedSpecs(FULL, []))
 })
 
 test('each suite in a lane writes its own output directory', () => {
@@ -144,15 +158,35 @@ test('measured seconds sum every test attempt per spec file', () => {
       },
     ],
   }
-  assert.deepEqual(specSeconds([report]), { 'e2e/match/a.spec.ts': 3 })
+  assert.deepEqual(specSeconds([report]), {
+    seconds: { 'e2e/match/a.spec.ts': 3 },
+    representatives: {},
+  })
+  // Representative cases are also summed on their own: a template title matches its generated cases.
+  const cost = 'e2e/match/gre-cost-choice.spec.ts'
+  const spec = (title, duration) => ({
+    file: cost.slice('e2e/'.length),
+    title,
+    tests: [{ results: [{ duration }] }],
+  })
+  const specs = [
+    spec('additional cost: discard', 9000),
+    spec('additional cost: life', 11000),
+    spec('kicker', 5000),
+  ]
+  assert.deepEqual(specSeconds([{ suites: [{ specs }] }]), {
+    seconds: { [cost]: 25 },
+    representatives: { [cost]: 20 },
+  })
   assert.match(JSON.parse(readFileSync('tools/ci/journey-seconds.json', 'utf8')).source, /full/)
 })
 
 test('a lane runs every suite after one fails, fails at the end and widens on missing history', () => {
-  const index = lanes().findIndex((lane) => Object.keys(lane.suites).length >= 2) + 1
+  const full = lanes(LANES, selectedSpecs(FULL, []))
+  const index = full.findIndex((lane) => lane.steps.length >= 2) + 1
   assert.ok(index > 0)
-  const plan = lanes()[index - 1]
-  const [first, ...rest] = Object.keys(plan.suites)
+  const { steps } = full[index - 1]
+  const [first, ...rest] = steps.map(({ suite }) => suite)
   const dir = mkdtempSync(join(tmpdir(), 'ci-lanes-'))
   try {
     // A fake bun prints its arguments and fails the suite named in CI_FAIL_OUTPUT.
@@ -189,8 +223,8 @@ test('a lane runs every suite after one fails, fails at the end and widens on mi
     const widened = run({ BREADTH_PRODUCT: 'pr', BREADTH_GRE: 'pr', BREADTH_CATALOG: 'pr' })
     assert.equal(widened.status, 0)
     assert.match(widened.stderr, /Full fallback/)
-    for (const files of Object.values(plan.suites)) {
-      for (const file of files) {
+    for (const { selectors } of steps) {
+      for (const file of selectors) {
         if (file !== CURATED) {
           assert.ok(widened.stdout.includes(`${file}\n`), file)
         }
@@ -202,11 +236,10 @@ test('a lane runs every suite after one fails, fails at the end and widens on mi
 })
 
 test('only a pull request running representative cases in every suite takes fewer lanes', () => {
-  const pr = { product: 'pr', gre: 'pr', catalog: 'pr' }
-  assert.equal(laneCount('pull_request', pr), PR_LANES)
-  assert.equal(laneCount('pull_request', { ...pr, gre: 'full' }), LANES)
-  assert.equal(laneCount('push', pr), LANES)
-  assert.equal(laneCount('workflow_dispatch', pr), LANES)
+  assert.equal(laneCount('pull_request', PR), PR_LANES)
+  assert.equal(laneCount('pull_request', { ...PR, gre: 'full' }), LANES)
+  assert.equal(laneCount('push', PR), LANES)
+  assert.equal(laneCount('workflow_dispatch', PR), LANES)
   assert.equal(laneCount('pull_request', { product: '', gre: '', catalog: '' }), LANES)
   assert.deepEqual(laneMatrix(PR_LANES), [
     { lane: 'journeys-1', suite: 'journeys', shard: '1/3' },

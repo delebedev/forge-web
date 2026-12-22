@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { ENGINE_WORKER } from '../support/engine-worker'
 import {
+  answerOne,
   horizon,
   pinSeed,
   playOne,
@@ -142,13 +143,15 @@ async function recoverMidGame(page: Page, info: TestInfo, game: Case) {
   const before = current
   await page.screenshot({ path: info.outputPath('before.png') })
   await armKill(page, game.kill)
-  if (game.opening) {
-    await keep.click()
-  } else {
-    await playOne(page).catch(() => undefined)
-  }
+  // The answer kills the worker, so the board never moves on: stop driving once Recover shows.
+  const stopped = new AbortController()
   const recover = page.getByRole('button', { name: 'Recover game', exact: true })
-  await expect(recover).toBeVisible({ timeout: 120_000 })
+  await Promise.all([
+    game.opening ? keep.click() : answerOne(page, stopped.signal),
+    expect(recover)
+      .toBeVisible({ timeout: 120_000 })
+      .finally(() => stopped.abort()),
+  ])
   const began = Date.now()
   await recover.click()
   await expect(page.getByRole('button', { name: 'Continue game', exact: true })).toBeVisible({
