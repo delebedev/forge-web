@@ -103,8 +103,9 @@ for (const seats of [
     })
 
     const binding = store.bindPrompt(store.prompt)
-    if (binding?.kind !== 'blockers' || !binding.controls)
+    if (binding?.kind !== 'blockers' || !binding.controls) {
       throw new Error('Missing blocker controls')
+    }
     expect(await binding.controls.submit()).toBe(true)
     const wrapper = await decodeMessage('ClientToMatchServiceMessage', source.sent[0]!)
     const response = await decodeMessage('ClientToGREMessage', expectBytes(wrapper.payload))
