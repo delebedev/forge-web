@@ -1,12 +1,8 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { CardView } from '@engine/state/gre-view-types'
-import {
-  CardPreview,
-  HIDDEN_FACE_LABEL,
-  HIDDEN_FACE_NOTE,
-  OWN_HIDDEN_FACE_NOTE,
-} from './CardPreview'
+import { CardPreview } from './CardPreview'
+import { HIDDEN_FACE_LABEL, HIDDEN_FACE_NOTE, OWN_HIDDEN_FACE_NOTE } from './inspection'
 
 test('face-down inspection exposes neither identity nor mechanic help', () => {
   const card: CardView = {
