@@ -28,6 +28,12 @@ const TRANSFER_TEXT: Readonly<Record<string, string>> = {
   SBA_UnattachedAura: ' goes to the graveyard.',
 }
 
+const PUBLIC_ZONES: ReadonlySet<ZoneType> = new Set([
+  ZoneType.Battlefield,
+  ZoneType.Graveyard,
+  ZoneType.Exile,
+])
+
 function transferParts(event: Extract<GameEvent, { kind: 'transfer' }>, viewer: number): LogPart[] {
   const { card, category, from, to } = event
   if (from?.type === ZoneType.Graveyard && to?.type === ZoneType.Hand && to.ownerSeatId > 0) {
@@ -37,6 +43,9 @@ function transferParts(event: Extract<GameEvent, { kind: 'transfer' }>, viewer: 
       card ?? 'a card',
       self ? ' into your hand.' : ' into their hand.',
     ]
+  }
+  if (category === 'Put' && to?.type === ZoneType.Library && from && PUBLIC_ZONES.has(from.type)) {
+    return [card ?? 'A card', ' returns to the library.']
   }
   let suffix = TRANSFER_TEXT[category]
   if (category === 'Bounce' || category === 'Return') {

@@ -224,6 +224,27 @@ test('return wording follows the authoritative destination instead of the transf
   }
 })
 
+test('logs a public card put into a library, but not one put there from a hand', () => {
+  for (const [type, expected] of [
+    [ZoneType.Battlefield, 'Shock returns to the library.'],
+    [ZoneType.Graveyard, 'Shock returns to the library.'],
+    [ZoneType.Exile, 'Shock returns to the library.'],
+    [ZoneType.Hand, undefined],
+  ] as const) {
+    const log = new GameLog()
+    const next = applyGsm(initial, {
+      gameStateId: 2,
+      zones: [
+        { zoneId: 11, type, ownerSeatId: 1 },
+        { zoneId: 12, type: ZoneType.Library, ownerSeatId: 1 },
+      ],
+      annotations: [zoneTransfer(100, 11, 12, 'Put')],
+    })
+    log.append(initial, next, false)
+    expect(log.snapshot(meta)[0]?.text).toBe(expected)
+  }
+})
+
 test('includes supported cast and land-play variants while omitting mana and priority actions', () => {
   for (const action of [
     ActionType.Cast,
