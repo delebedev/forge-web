@@ -1,5 +1,6 @@
 package forge.web.wasm.parity
 
+import forge.util.AITimeoutTracker
 import forge.web.browser.runtime.BrowserCallbacks
 import forge.web.browser.runtime.BrowserRuntime
 import forge.web.browser.runtime.MonitorCanary
@@ -93,6 +94,9 @@ private const val PUZZLE_START_SEED = 1
  */
 const val AI_LIMIT = "ai-limit"
 const val LOW_AI_LIMIT_SECONDS = 1
+
+/** How many times as fast the AI's clock runs in an [AI_LIMIT] game, so that a fast machine is cut off too. */
+const val LOW_AI_LIMIT_CLOCK = 20L
 
 /**
  * A puzzle the JVM records as usual. The module replays it with its first AI decision held longer than Leyline's
@@ -193,6 +197,7 @@ private fun recordGame(
     val aiLimit = game.gameType == AI_LIMIT
     val friends = game.gameType == FRIENDS
     val puzzle = game.gameType == "puzzle" || game.gameType == LATE_AI || startOnly
+    AITimeoutTracker.scaleClock(if (aiLimit) LOW_AI_LIMIT_CLOCK else 1)
     val response =
         BrowserRuntime.start(
             if (puzzle) "" else File(decks, game.deck1).readText(),
@@ -289,7 +294,8 @@ private fun recordGame(
         send(gre(message), answeringSeat)
     }
     BrowserRuntime.close()
-    if (aiLimit && frames.aiTimeouts().isEmpty()) outcome = "no ai-timeout at a $LOW_AI_LIMIT_SECONDS s limit"
+    val atLimit = frames.aiTimeouts().any { Json.parseToJsonElement(it).jsonObject["seconds"] == JsonPrimitive(LOW_AI_LIMIT_SECONDS) }
+    if (aiLimit && !atLimit) outcome = "no ai-timeout at a $LOW_AI_LIMIT_SECONDS s limit ${frames.aiTimeouts()}"
     if (aiLimit) File(out, "${game.name}.timeouts").writeText(frames.aiTimeouts().joinToString("") { "$it\n" })
     val recorded = frames.encoded().let { if (startOnly) it.take(kept ?: it.size) else it }
     File(out, "${game.name}.frames").writeText(recorded.joinToString("\n"))

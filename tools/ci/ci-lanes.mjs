@@ -25,10 +25,6 @@ const UNMEASURED_SECONDS = 30
 // The first lane also installs WebKit and resumes a match in it (web-ci.yml).
 export const WEBKIT_RESUME_SECONDS = 130
 
-// Run together in one browser, the match page has frozen in gre-priority. The cause is under
-// investigation; remove this rule when it is fixed.
-const APART = ['e2e/match/gre-phone-layout.spec.ts', 'e2e/match/gre-priority.spec.ts']
-
 export function measuredSeconds() {
   return JSON.parse(readFileSync(SECONDS_FILE, 'utf8'))
 }
@@ -75,8 +71,8 @@ export function selectedSpecs(breadths, changed, read, measured = measuredSecond
 /**
  * Longest item first, into the lightest lane that already runs its suite and stays within an even
  * share of the total; otherwise into the lightest lane. Keeping a suite together saves suite starts
- * (a server, a Vite instance and a warm engine each). The two APART files never share a lane. Every
- * lane's job computes the same plan from the same commit, so together the lanes run each item once.
+ * (a server, a Vite instance and a warm engine each). Every lane's job computes the same plan from
+ * the same commit, so together the lanes run each item once.
  */
 export function lanes(count, items) {
   const sorted = items.toSorted((a, b) => b.cost - a.cost || a.file.localeCompare(b.file))
@@ -88,14 +84,11 @@ export function lanes(count, items) {
   const lightest = (candidates) =>
     candidates.reduce((best, bin) => (bin.seconds < best.seconds ? bin : best), candidates[0])
   for (const item of sorted) {
-    const open = APART.includes(item.file)
-      ? bins.filter((bin) => !bin.items.some(({ file }) => APART.includes(file)))
-      : bins
-    const together = open.filter(
+    const together = bins.filter(
       (bin) =>
         bin.items.some(({ suite }) => suite === item.suite) && bin.seconds + item.cost <= share,
     )
-    const bin = lightest(together.length ? together : open)
+    const bin = lightest(together.length ? together : bins)
     bin.seconds += item.cost
     bin.items.push(item)
   }

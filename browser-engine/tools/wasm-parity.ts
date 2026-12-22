@@ -21,9 +21,10 @@ const jvm = values.jvm!
 const out = values.out!
 mkdirSync(out, { recursive: true })
 
-// Must match WasmParity.kt's AI_LIMIT_SECONDS, LOW_AI_LIMIT_SECONDS and FRAMES_AFTER_AI_TIMEOUT.
+// Must match WasmParity.kt's AI_LIMIT_SECONDS, LOW_AI_LIMIT_SECONDS, LOW_AI_LIMIT_CLOCK and FRAMES_AFTER_AI_TIMEOUT.
 const AI_LIMIT_SECONDS = 600
 const LOW_AI_LIMIT_SECONDS = 1
+const LOW_AI_LIMIT_CLOCK = 20
 const FRAMES_AFTER_AI_TIMEOUT = 20
 // A late-ai row holds its first AI decision this long: past Leyline's 15 s priority wait (WasmParity.kt, LATE_AI).
 const LATE_AI_MS = 16_000
@@ -110,6 +111,7 @@ for (const game of games) {
     if (lateAi) {
       node.engine.stallNextAiCheck(LATE_AI_MS)
     }
+    node.engine.scaleAiClock(aiLimit ? LOW_AI_LIMIT_CLOCK : 1)
     const run = await playGame(node, {
       deck1: puzzle ? '' : readFileSync(path.join(values.decks!, game.deck1), 'utf8'),
       deck2: puzzle ? '' : readFileSync(path.join(values.decks!, game.deck2), 'utf8'),
@@ -149,9 +151,9 @@ for (const game of games) {
     const problems = [
       ...run.errors,
       ...(aiLimit
-        ? run.aiTimeouts.length > 0
+        ? run.aiTimeouts.some((timeout) => JSON.parse(timeout).seconds === LOW_AI_LIMIT_SECONDS)
           ? []
-          : [`no ai-timeout at a ${LOW_AI_LIMIT_SECONDS} s limit`]
+          : [`no ai-timeout at a ${LOW_AI_LIMIT_SECONDS} s limit`, ...run.aiTimeouts]
         : run.aiTimeouts.map((timeout) => `ai-timeout ${timeout}`)),
       ...(run.completed ? [] : ['no MatchCompleted frame']),
       ...(run.longestBusyMs > game.maxBusyMs
