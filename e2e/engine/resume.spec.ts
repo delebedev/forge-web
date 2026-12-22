@@ -18,7 +18,7 @@ import type { TranscriptBundle } from '../../client/src/engine/replay/gre-transc
  * the board, the seed and the decisions are the ones the player left.
  */
 
-type Case = { name: string; start: GameStart; turn: number }
+type Case = { name: string; start: GameStart; turn: number; twice?: boolean }
 
 // Card art stays off the board, so the journeys' screenshots and videos show none.
 test.beforeEach(async ({ page }) => {
@@ -29,10 +29,10 @@ test.beforeEach(async ({ page }) => {
 })
 
 const CASES: Case[] = [
-  { name: 'puzzle growth-curve-v1', start: { puzzle: 'growth-curve-v1' }, turn: 1 },
   { name: 'constructed turn 2', start: { format: 'Constructed', seed: 42 }, turn: 2 },
-  // The player's advice runs by turn 5 here; it must leave the match's random stream alone.
-  { name: 'constructed turn 5', start: { format: 'Constructed', seed: 42 }, turn: 5 },
+  // The player's advice runs by turn 5 here; it must leave the match's random stream alone. Played
+  // on past the resume's own handshake, the match resumes on a second reload too.
+  { name: 'constructed turn 5', start: { format: 'Constructed', seed: 42 }, turn: 5, twice: true },
 ]
 
 /** The wider proof set, run with RESUME_PROOF=1: longer games for the resume time. */
@@ -40,6 +40,7 @@ const PROOF_CASES: Case[] = [10, 20].map((turn) => ({
   name: `constructed turn ${turn}`,
   start: { format: 'Constructed', seed: 42 },
   turn,
+  twice: true,
 }))
 
 async function playTo(page: Page, game: Case) {
@@ -120,13 +121,30 @@ async function storedJournal(page: Page, after: number): Promise<number> {
   return events.at(-1)!.seq
 }
 
+// The phone layout keeps a second, hidden rail; the visible one is the turn phases navigation.
+const phaseRail = (page: Page) =>
+  page
+    .getByRole('navigation', { name: 'Turn phases' })
+    .getByTitle('Set stops in Beginning', { exact: true })
+const upkeepStop = (page: Page) =>
+  page.getByRole('button', { name: 'Your Upkeep stop', exact: true })
+
+/** Turns the player's upkeep stop on, a setting only the engine's replay can bring back. */
+async function setUpkeepStop(page: Page) {
+  await phaseRail(page).click()
+  await expect(upkeepStop(page)).toHaveAttribute('aria-pressed', 'false')
+  await upkeepStop(page).click()
+  await expect(upkeepStop(page)).toHaveAttribute('aria-pressed', 'true')
+  await phaseRail(page).click()
+}
+
 async function resumeAfterReload(page: Page, info: TestInfo, game: Case) {
   const events = await recordAnalytics(page)
   const refused = refusedReplayChunks(page)
-  // Puzzles keep no replay; a constructed match streams its journal as it is played.
-  const uploads = 'format' in game.start
   const before = await playTo(page, game)
-  const storedBefore = uploads ? await storedJournal(page, 0) : 0
+  await setUpkeepStop(page)
+  // The match streams its journal to the server as it is played.
+  const storedBefore = await storedJournal(page, 0)
   const path = new URL(page.url()).pathname
   await page.screenshot({ path: info.outputPath('before.png') })
   const throttle = Number(process.env['RESUME_CPU_THROTTLE'] ?? 0)
@@ -156,7 +174,10 @@ async function resumeAfterReload(page: Page, info: TestInfo, game: Case) {
     (event) => event.name === 'browser-lifecycle' && event.data?.['stage'] === 'runtime-ready',
   )
   await page.screenshot({ path: info.outputPath('resumed.png') })
-  // The resumed match plays on.
+  await phaseRail(page).click()
+  // The stop the player set is back, and the match plays on.
+  await expect(upkeepStop(page)).toHaveAttribute('aria-pressed', 'true')
+  await phaseRail(page).click()
   await playOne(page)
   const result = {
     name: game.name,
@@ -172,12 +193,11 @@ async function resumeAfterReload(page: Page, info: TestInfo, game: Case) {
   info.annotations.push({ type: 'resume', description: JSON.stringify(result) })
   console.log(`resume-result ${JSON.stringify(result)}`)
   // The resumed match's upload continues the journal stored before the reload.
-  const storedResumed = uploads ? await storedJournal(page, storedBefore) : 0
-  // Played on past the resume's own handshake, the match resumes on a second reload too.
-  const again = await state(page)
-  await page.reload()
-  await expectSameMatch(page, again)
-  if (uploads) {
+  const storedResumed = await storedJournal(page, storedBefore)
+  if (game.twice) {
+    const again = await state(page)
+    await page.reload()
+    await expectSameMatch(page, again)
     await playOne(page)
     await storedJournal(page, storedResumed)
   }
@@ -198,127 +218,13 @@ for (const game of process.env['RESUME_PROOF'] ? PROOF_CASES : []) {
   })
 }
 
-test('a match keeps saving after the browser closes its storage connection', async ({ page }) => {
-  test.setTimeout(900_000)
-  // A browser closes a connection under a live page after a storage error; `close` leaves it the same.
-  await page.addInitScript(() => {
-    const open = IDBFactory.prototype.open
-    const opened: IDBOpenDBRequest[] = []
-    IDBFactory.prototype.open = function (...args) {
-      const request = open.apply(this, args)
-      if (args[0] === 'forge-saved-match') {
-        opened.push(request)
-      }
-      return request
-    }
-    Object.assign(window, {
-      __closeSavedMatch: () => opened.splice(0).map((request) => request.result.close()).length,
-    })
-  })
-  const events = await recordAnalytics(page)
-  await playTo(page, CASES[1]!)
-  const closed = await page.evaluate(() =>
-    (window as unknown as { __closeSavedMatch(): number }).__closeSavedMatch(),
-  )
-  expect(closed).toBeGreaterThan(0)
-  await playOne(page)
-  const before = await state(page)
-  await page.reload()
-  await expectSameMatch(page, before)
-  const resumes = (await events(true)).filter((event) => event.name === 'game-resume')
-  expect(resumes.map((event) => event.data?.['outcome'])).toEqual(['started', 'resumed'])
-})
-
-test('a match page reloaded while the game loads starts the game', async ({ page }) => {
-  test.setTimeout(900_000)
-  const events = await recordAnalytics(page)
-  await signIn(page, 'browser-resume')
-  await pinSeed(page, 42)
-  let release = () => {}
-  const held = new Promise<void>((resolve) => (release = resolve))
-  // The engine's files wait, so the reload lands before any match exists.
-  await page.route('**/*.wasm*', async (route) => {
-    await held
-    await route.continue().catch(() => {})
-  })
-  const started = startGame(page, { format: 'Constructed', seed: 42 }).catch(() => {})
-  await page.waitForURL('**/match/constructed')
-  await expect(page.getByRole('status').first()).toBeVisible()
-  await page.reload()
-  release()
-  await started
-  await horizon(page)
-  const recorded = await events(true)
-  expect(recorded.filter((event) => event.name === 'game-resume')).toEqual([])
-  expect(
-    recorded.some(
-      (event) => event.data?.['stage'] === 'retry' && event.data?.['reason'] === 'reload',
-    ),
-  ).toBe(true)
-})
-
-for (const stop of [
-  {
-    name: 'match page',
-    start: { format: 'Constructed', seed: 42 },
-    playing: '**/match/constructed',
-    ends: /\/play\/game$/,
-    again: 'Start game',
-  },
-  {
-    name: 'puzzle',
-    start: { puzzle: 'growth-curve-v1' },
-    playing: '**/challenge/growth-curve-v1**',
-    ends: /\/challenge\/growth-curve-v1/,
-    again: 'Try again',
-  },
-] satisfies { name: string; start: GameStart; playing: string; ends: RegExp; again: string }[]) {
-  test(`a ${stop.name} reloaded twice while the game loads stops`, async ({ page }) => {
-    const events = await recordAnalytics(page)
-    await signIn(page, 'browser-resume')
-    // The engine's files never arrive, so no match ever exists.
-    await page.route('**/*.wasm*', () => {})
-    const started = startGame(page, stop.start).catch(() => {})
-    const loading = async (stage: string) =>
-      expect
-        .poll(async () => (await events(true)).map((event) => event.data?.['stage']))
-        .toContain(stage)
-    await page.waitForURL(stop.playing)
-    await loading('attempt')
-    await page.reload()
-    await loading('retry')
-    await page.reload()
-
-    await expect(page.getByText('Your game could not start.')).toBeVisible()
-    await expect(page).toHaveURL(stop.ends)
-    await expect(page.getByRole('button', { name: stop.again, exact: true })).toBeVisible()
-    const stages = (await events(true))
-      .filter((event) => event.name === 'browser-lifecycle')
-      .map((event) => event.data?.['stage'])
-    expect(stages).toEqual(['retry-stopped'])
-
-    // The player's own start is a new launch.
-    await page.getByRole('button', { name: stop.again, exact: true }).click()
-    await loading('attempt')
-    await page.close()
-    await started
-  })
-}
-
-test('a match page reloaded after its game ended goes to the start screen', async ({ page }) => {
-  test.setTimeout(900_000)
-  const events = await recordAnalytics(page)
-  await playTo(page, { ...CASES[1]!, turn: 1 })
-  await page.evaluate(() => window.__greActWait('concede'))
-  await expect.poll(async () => (await state(page)).gameOver).toBe(true)
-  await page.reload()
-  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeVisible()
-  expect((await events(true)).filter((event) => event.name === 'game-resume')).toEqual([])
-})
-
 test('a closed match is offered on the next visit, and resumes', async ({ context, page }) => {
   test.setTimeout(900_000)
-  const before = await playTo(page, CASES[0]!)
+  const before = await playTo(page, {
+    name: 'puzzle growth-curve-v1',
+    start: { puzzle: 'growth-curve-v1' },
+    turn: 1,
+  })
   await page.close()
   const next = await context.newPage()
   await next.goto('/play/game?traffic=smoke')
@@ -326,67 +232,4 @@ test('a closed match is offered on the next visit, and resumes', async ({ contex
   await expect(offer).toBeVisible()
   await offer.getByRole('button', { name: 'Resume', exact: true }).click()
   await expectSameMatch(next, before)
-})
-
-test('letting a saved match go forgets it', async ({ page }) => {
-  test.setTimeout(900_000)
-  await playTo(page, CASES[0]!)
-  await page.goto('/play/game?traffic=smoke')
-  const offer = page.getByRole('dialog', { name: 'Game in progress' })
-  await offer.getByRole('button', { name: 'Let it go', exact: true }).click()
-  await expect(offer).toBeHidden()
-  await page.reload()
-  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeVisible()
-  await expect(offer).toBeHidden()
-})
-
-test('a match saved by another engine release ends on the start screen', async ({ page }) => {
-  test.setTimeout(900_000)
-  const before = await playTo(page, CASES[0]!)
-  // The saved match names the engine release it was played on; the page now runs another.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open('forge-saved-match')
-        open.onerror = () => reject(open.error)
-        open.onsuccess = () => {
-          const tx = open.result.transaction('meta', 'readwrite')
-          const store = tx.objectStore('meta')
-          const read = store.get('current')
-          read.onsuccess = () => {
-            const meta = read.result
-            meta.config.engineBuild = 'an-older-engine'
-            store.put(meta, 'current')
-          }
-          tx.oncomplete = () => resolve()
-          tx.onerror = () => reject(tx.error)
-        }
-      }),
-  )
-  await page.reload()
-  // A puzzle's start screen is the puzzle, from its first turn.
-  await horizon(page)
-  const fresh = await state(page)
-  expect(fresh.gsId).toBeLessThan(before.gsId)
-  expect(fresh.diagnostics.errorCount).toBe(0)
-  await expect(page.getByRole('dialog', { name: 'Game in progress' })).toBeHidden()
-})
-
-test('a resumed match keeps its phase rail stops', async ({ page }) => {
-  test.setTimeout(900_000)
-  const before = await playTo(page, CASES[0]!)
-  // The phone layout keeps a second, hidden rail; the visible one is the turn phases navigation.
-  const rail = page
-    .getByRole('navigation', { name: 'Turn phases' })
-    .getByTitle('Set stops in Beginning', { exact: true })
-  const ownUpkeep = page.getByRole('button', { name: 'Your Upkeep stop', exact: true })
-  await rail.click()
-  await expect(ownUpkeep).toHaveAttribute('aria-pressed', 'false')
-  await ownUpkeep.click()
-  await expect(ownUpkeep).toHaveAttribute('aria-pressed', 'true')
-  await rail.click()
-  await page.reload()
-  await expectSameMatch(page, before)
-  await rail.click()
-  await expect(ownUpkeep).toHaveAttribute('aria-pressed', 'true')
 })

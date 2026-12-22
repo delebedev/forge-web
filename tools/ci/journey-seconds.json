@@ -1,11 +1,8 @@
 {
   "source": "Web CI run 51070707470 (full breadth)",
   "seconds": {
-    "e2e/engine/blocked-storage.spec.ts": 39,
     "e2e/engine/core.spec.ts": 209,
-    "e2e/engine/demo.spec.ts": 44,
     "e2e/engine/diagnostics.spec.ts": 163,
-    "e2e/engine/emblems.spec.ts": 20,
     "e2e/engine/forge-catalog.spec.ts": 156,
     "e2e/engine/friends.spec.ts": 35,
     "e2e/engine/recovery.spec.ts": 131,

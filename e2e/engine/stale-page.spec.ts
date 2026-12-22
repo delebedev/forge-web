@@ -5,22 +5,17 @@ import { stubCardArt } from '../support/card-art'
  * A tab can hold a page from an older release for days (a phone restores it from cache, or the
  * player goes back to it), while the engine files come from the live release. When the page's
  * release check misses that, the live worker refuses the page's start. The page then reloads onto
- * the live release once and continues the start there; a page that comes back still refused
- * offers one Reload page button instead of a restart the worker would refuse again.
+ * the live release once and continues the start there. gre-session.test.ts covers a page that is
+ * refused again.
  */
 
 /**
  * Makes this page speak the protocol before the live worker's, as a page from an older release
- * does. `until-reload`: only until the page reloads for a start. `until-marked`: until the test
- * marks the tab current.
+ * does, until it reloads for a start.
  */
-function olderPage(page: Page, mode: 'until-reload' | 'until-marked'): Promise<void> {
-  return page.addInitScript((mode) => {
-    const older =
-      mode === 'until-reload'
-        ? !sessionStorage.getItem('forge:release:startReloadFrom')
-        : sessionStorage.getItem('e2e:page') !== 'current'
-    if (!older) {
+function olderPage(page: Page): Promise<void> {
+  return page.addInitScript(() => {
+    if (sessionStorage.getItem('forge:release:startReloadFrom')) {
       return
     }
     const post = Worker.prototype.postMessage
@@ -32,7 +27,7 @@ function olderPage(page: Page, mode: 'until-reload' | 'until-marked'): Promise<v
         ...rest,
       )
     }
-  }, mode)
+  })
 }
 
 /** Counts the documents the tab loads from now on. */
@@ -61,33 +56,11 @@ async function startCommander(page: Page) {
 test('a page the live engine refuses reloads once and starts the game there', async ({
   page,
 }, info) => {
-  await olderPage(page, 'until-reload')
+  await olderPage(page)
   const loads = await startCommander(page)
 
   await expect(button(page, 'Keep hand')).toBeVisible({ timeout: 240_000 })
   expect(loads()).toBe(1)
   await expect(page).toHaveURL(/\/match\/commander/)
   await page.screenshot({ path: info.outputPath('after-reload-game.png') })
-})
-
-test('a page refused again after its reload offers one Reload page, which starts the game', async ({
-  page,
-}, info) => {
-  await olderPage(page, 'until-marked')
-  const loads = await startCommander(page)
-
-  const refusal = page.getByRole('alert').filter({ hasText: 'Forge Web was updated' })
-  await expect(refusal).toContainText('Reload the page to play', { timeout: 240_000 })
-  await expect(button(page, 'Reload page')).toBeVisible()
-  await expect(button(page, 'Retry in browser')).toHaveCount(0)
-  // One automatic reload, then none: the refusal stays up.
-  await page.waitForTimeout(3_000)
-  expect(loads()).toBe(1)
-  await page.screenshot({ path: info.outputPath('after-refusal.png') })
-
-  // The player's reload reaches the live release and continues the start.
-  await page.evaluate(() => sessionStorage.setItem('e2e:page', 'current'))
-  await button(page, 'Reload page').click()
-  await expect(button(page, 'Keep hand')).toBeVisible({ timeout: 240_000 })
-  expect(loads()).toBe(2)
 })
