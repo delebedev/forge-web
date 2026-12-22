@@ -189,7 +189,8 @@ test(`offspring cost: Forge title pays and creates a token copy`, async ({ page 
   await startScenario(page, 'offspring-cost-choice')
   await runGreAcceptanceSteps(page, { steps: [{ cast: 'Coruscation Mage' }] })
   const offspring = page.locator('[data-prompt="castingOptions"] button[data-option-type="5"]')
-  await expect(offspring).toContainText('Offspring {2}')
+  await expect(offspring).toHaveAccessibleName('Offspring {2}')
+  await expect(offspring.locator('.cast-label').getByRole('img', { name: '2' })).toBeVisible()
   await page.screenshot({ path: info.outputPath('offspring-cost-choice.png') })
   await runGreAcceptanceSteps(
     page,

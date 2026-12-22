@@ -5,6 +5,7 @@ import type { LegalAction } from '@engine/state/gre-view-types'
 import { midgameBoard } from '../catalogue/fixtures'
 import { card } from './cards'
 import { CastSheet, offerOf } from './casting'
+import { Cost } from './mana'
 
 test('two ways to turn a card face up show their costs as mana symbols', () => {
   const source = card(midgameBoard().battlefield[0]!)
@@ -30,5 +31,13 @@ test('two ways to turn a card face up show their costs as mana symbols', () => {
   for (const label of labels) {
     expect(label).toContain('Turn Blistering Firecat face up ')
     expect(label).not.toContain('{')
+  }
+})
+
+test('a symbol without a glyph stays readable beside the ones that have one', () => {
+  for (const text of ['{1}{G}{G/W/P}{W}', 'Cast for {1}{G}{G/W/P}{W}']) {
+    const html = renderToStaticMarkup(<Cost text={text} />)
+    expect(html.match(/<i /g)).toHaveLength(3)
+    expect(html).toContain('{G/W/P}')
   }
 })
