@@ -10,6 +10,9 @@ export type ObjectId = number
 
 export type CardCounter = { type: number; name: string; count: number }
 
+/** One of the five colours, as mana costs write it. */
+export type ColorSymbol = 'W' | 'U' | 'B' | 'R' | 'G'
+
 export type CardFaceView = {
   grpId: number
   name: string
@@ -46,6 +49,11 @@ export type CardView = {
   rarity?: string
   typeLine: string
   manaCost: string
+  /**
+   * The object's current colours, empty when it is colourless. Absent when nothing states them,
+   * such as outside a match or on a face-down card. Draw from `cardColors`, not from this.
+   */
+  colors?: ColorSymbol[]
   powerToughness: string
   loyalty?: string
   defense?: string

@@ -3,6 +3,7 @@ import type { CardFaceView, CardView, ChosenValue } from '@engine/state/gre-view
 import { parseManaSymbols } from './mana'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from './scryfall'
+import { cardColors } from './card-colors'
 import { cardTypesLabel } from './card-types'
 import 'keyrune/css/keyrune.css'
 import './card-typography.css'
@@ -769,31 +770,14 @@ export function parseProgressionRulesText(
   return { introText: intro.join('\n'), sections }
 }
 
-function cardAffinity(card: Pick<CardView, 'manaCost' | 'typeLine'>): CardAffinity {
-  const colors = new Set(card.manaCost.toUpperCase().match(/[WUBRG]/g) ?? [])
-  if (/\bland\b/i.test(card.typeLine)) {
-    const landColors: Record<string, string> = {
-      Plains: 'W',
-      Island: 'U',
-      Swamp: 'B',
-      Mountain: 'R',
-      Forest: 'G',
-    }
-    for (const [subtype, color] of Object.entries(landColors)) {
-      if (new RegExp(`\\b${subtype}\\b`, 'i').test(card.typeLine)) {
-        colors.add(color)
-      }
-    }
-  }
-  if (colors.size > 1) {
+const AFFINITIES = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' } as const
+
+function cardAffinity(card: CardView): CardAffinity {
+  const [color, ...others] = cardColors(card)
+  if (others.length > 0) {
     return 'multicolor'
   }
-  const [color] = colors
-  return (
-    ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' } as const)[
-      color as 'W' | 'U' | 'B' | 'R' | 'G'
-    ] ?? 'colorless'
-  )
+  return color ? AFFINITIES[color] : 'colorless'
 }
 
 function cardMaterial(typeLine: string): CardMaterial {
