@@ -413,10 +413,11 @@ export function mountSurface(
     byId,
     wide,
     pieces.lookup,
-    (host, card) =>
+    (host, card, offers) =>
       drawFace(host, card, {
         replay: replayView,
         hideCardArt: view.hideCardArt,
+        offers,
       }),
     showCard,
     () => !!menu || !!gestures.active || viewingBoard,

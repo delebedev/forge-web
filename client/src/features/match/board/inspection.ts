@@ -40,7 +40,11 @@ function activationHelp(card: CardView): MechanicHelp[] {
 }
 
 /** A face-down card's printed face is inspectable only when the projection supplies it. */
-export function inspectionModel(card: CardView, replay: boolean): InspectionModel {
+export function inspectionModel(
+  card: CardView,
+  replay: boolean,
+  offers: string[] = [],
+): InspectionModel {
   const hiddenFace = card.faceDown === true ? card.hiddenFace : undefined
   if (!hiddenFace) {
     const concealed = card.faceDown === true
@@ -61,6 +65,10 @@ export function inspectionModel(card: CardView, replay: boolean): InspectionMode
     shown: hiddenFace,
     name: `${hiddenFace.name} (face down)`,
     body: { ...body, stateLabels: [HIDDEN_FACE_LABEL, ...body.stateLabels] },
-    mechanicHelp: [note, ...(hiddenFace.mechanicHelp ?? [])],
+    mechanicHelp: [
+      ...offers.map((title) => ({ keyword: HIDDEN_FACE_LABEL, title, description: '' })),
+      note,
+      ...(hiddenFace.mechanicHelp ?? []),
+    ],
   }
 }

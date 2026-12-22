@@ -14,7 +14,7 @@ import { project, type Scene } from './projection'
 export function drawFace(
   container: HTMLElement,
   card: Card,
-  inspect?: { replay: boolean; hideCardArt: boolean },
+  inspect?: { replay: boolean; hideCardArt: boolean; offers?: string[] },
 ): () => void {
   const root = createRoot(container)
   root.render(

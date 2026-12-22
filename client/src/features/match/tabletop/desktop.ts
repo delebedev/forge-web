@@ -2,12 +2,22 @@ import type { Card } from './cards'
 import type { Scene } from './projection'
 import { playLine, modifierNote } from './reader'
 import type { ById } from './dom'
+import { ActionType } from '@engine/generated/gre'
+
+/** One click turns the card up and pays, and its hidden face cannot print that cost. */
+function turnUpOffers(scene: Scene, card: Card) {
+  return scene.readOnly
+    ? []
+    : scene.actions
+        .filter((o) => o.id === card.id && o.actionType === ActionType.SpecialTurnFaceUp)
+        .map((o) => o.action.label)
+}
 
 export function desktop(
   byId: ById,
   wide: MediaQueryList,
   lookup: (id: number) => Card | undefined,
-  render: (host: HTMLElement, card: Card) => () => void,
+  render: (host: HTMLElement, card: Card, offers: string[]) => () => void,
   open: (card: Card) => void,
   blocked: () => boolean,
   signal: AbortSignal,
@@ -39,7 +49,7 @@ export function desktop(
       byId('lens-effects').append(...(card.modifiers ?? []).map(modifierNote))
       const face = document.createElement('div')
       byId('lens').replaceChildren(face)
-      unmount = render(face, card)
+      unmount = render(face, card, turnUpOffers(view, card))
     }
   }
   function inspect(e: Event) {
