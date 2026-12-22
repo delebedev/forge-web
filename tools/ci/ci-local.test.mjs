@@ -148,6 +148,35 @@ test('an unknown lane fails before anything reads Git', () => {
   assert.match(result.stderr, /Unknown lane nope; lanes: classify, ui, storybook/)
 })
 
+test('naming a CI-only job rejects the whole request before a lane runs or Git is read', () => {
+  const ciOnly = JOBS.filter((job) => job.ciOnly).map((job) => job.lane)
+  assert.ok(ciOnly.length > 0)
+  for (const lane of ciOnly) {
+    for (const names of [[lane], ['classify', lane]]) {
+      const result = spawnSync('node', ['tools/ci/ci-local.mjs', ...names], {
+        encoding: 'utf8',
+        env: { ...process.env, GIT_DIR: '/nonexistent' },
+      })
+      assert.equal(result.status, 2, names.join(' '))
+      assert.match(result.stderr, new RegExp(`${lane} runs only in CI`))
+      assert.equal(result.stdout, '')
+    }
+  }
+})
+
+test('the plan names the WebKit check the first journeys lane skips', () => {
+  const webkit = workflow.jobs.runtime.steps.some(
+    (step) => step.env?.FORGE_WEB_ENGINE_BROWSER === 'webkit',
+  )
+  const journeys = plan(explain('full', 'pr', ['server/app.ts']), BASE, read).filter((lane) =>
+    lane.lane.startsWith('journeys-'),
+  )
+  assert.deepEqual(
+    journeys.map((lane) => /WebKit/.test(lane.ciExtra ?? '')),
+    journeys.map((_, i) => webkit && i === 0),
+  )
+})
+
 test('lane commands run with Node, not the Bun alias of package scripts', () => {
   const env = laneEnv({
     PATH: '/private/tmp/bun-node-af24e281e:/opt/homebrew/bin:/usr/bin',
