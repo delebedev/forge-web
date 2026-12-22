@@ -1394,9 +1394,20 @@ void test('an engine journey fails when the board never takes the answer', async
   await page.close()
 })
 
-for (const read of ['isVisible', 'isEnabled', 'getAttribute', 'textContent'] as const) {
-  void test(`a button that goes away after ${read} is a stale answer, not an endless wait`, async (t) => {
-    const page = await fixture('<button id="pass">Pass</button>', actionHorizon)
+const PASS_BUTTON = '<button id="pass">Pass</button>'
+const ATTACKER = `<section data-prompt="attackers">
+  <button id="pass" data-instance-id="703" data-recipient="1:0:2:0">Attacker</button>
+</section>`
+
+for (const [intent, body, read] of [
+  ['pass', PASS_BUTTON, 'isVisible'],
+  ['pass', PASS_BUTTON, 'isEnabled'],
+  ['pass', PASS_BUTTON, 'getAttribute'],
+  ['pass', PASS_BUTTON, 'textContent'],
+  ['attack', ATTACKER, 'isEnabled'],
+] as const) {
+  void test(`${intent}: a button that goes away after ${read} is a stale answer, not an endless wait`, async (t) => {
+    const page = await fixture(body, actionHorizon)
     const locators = Object.getPrototypeOf(page.locator('button')) as Locator
     const original = locators[read] as (...args: unknown[]) => Promise<unknown>
     t.mock.method(locators, read, async function (this: Locator, ...args: unknown[]) {
@@ -1411,7 +1422,10 @@ for (const read of ['isVisible', 'isEnabled', 'getAttribute', 'textContent'] as 
     })
 
     const outcome = await Promise.race([
-      executeProposal(page, proposal({}), { matchId: 'match-1', horizon: actionHorizon }),
+      executeProposal(page, proposal({ intent, targets: [{ instanceId: 703, kind: 'card' }] }), {
+        matchId: 'match-1',
+        horizon: actionHorizon,
+      }),
       new Promise((resolve) => setTimeout(resolve, 8000, 'hung')),
     ]).catch((error: unknown) => error)
     assert.ok(outcome instanceof DriverFailure, String(outcome))
