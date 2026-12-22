@@ -2,6 +2,23 @@ import type { Transfer } from './motion'
 import type { Piece, Model } from './meshes'
 import type { Motion } from './animation'
 
+export type Arrival = Motion & {
+  token: boolean
+  /** Drawn width of the source piece, when the move starts from one. */
+  width?: number
+}
+
+/**
+ * The first pose of an arrival drawn at a piece `width` wide. A pose's `fit`
+ * scales its own piece's size, so a card leaving a larger hand piece keeps
+ * that size at the start instead of jumping to its lane size.
+ */
+export function arrivalStart(entry: Arrival, width: number) {
+  return entry.width
+    ? { ...entry.from, fit: ((entry.from.fit ?? 1) * entry.width) / width }
+    : entry.from
+}
+
 export function zoneTransfers(
   game: HTMLElement,
   nodes: Map<string, Piece>,
@@ -17,7 +34,7 @@ export function zoneTransfers(
     exile: 'Exile',
   }
   const exits = new Map<Piece, Motion>()
-  const incoming = new Map<number, Motion & { token: boolean }>()
+  const incoming = new Map<number, Arrival>()
   const outgoing = new Map<number, Motion>()
   function clearTransfers() {
     for (const n of exits.keys()) {
@@ -53,6 +70,7 @@ export function zoneTransfers(
           to: edge,
           dealing: true,
           token: zone === 'token',
+          width: source && source.base.w * source.unit,
         })
       } else if (source && from != null) {
         outgoing.set(from, { start, duration, from: origin, to: edge, dealing: true })

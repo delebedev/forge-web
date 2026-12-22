@@ -4,6 +4,7 @@ import type { PresentationMove } from '@engine/state/presentation-policy'
 import { presentationZoneDuration } from '@engine/state/presentation-policy'
 import { createFixture } from '../catalogue/fixture-builder'
 import { transfers } from './motion'
+import { arrivalStart } from './transfers'
 
 const { board, land, card } = createFixture(9000)
 
@@ -94,4 +95,42 @@ test('a resolving permanent leaves its arrival to the stack and the lane stays s
     },
   ])
   expect(transfers(before, resolved)).toEqual([])
+})
+
+test("the player's land keeps its hand-card identity when the engine gives it a new id", () => {
+  const inHand = land('Plains', { id: 9006, grpId: 77 })
+  const played = { ...inHand, instanceId: 9007 }
+  const before = step(board({ hand: [inHand] }), 1, {})
+  const after = step(before, 2, { hand: [], battlefield: [played] })
+  expect(transfers(before, after)).toMatchObject([
+    { from: inHand.instanceId, to: played.instanceId, own: true, zone: 'battlefield' },
+  ])
+})
+
+test('a creature returned from the graveyard travels from that zone', () => {
+  const bear = card('Grizzly Bears', { id: 9008, pt: '2/2' })
+  const before = step(board({ graveyard: [bear] }), 1, {})
+  const after = step(before, 2, { graveyard: [], battlefield: [bear] }, [
+    {
+      key: '2:9008:graveyard:battlefield',
+      instanceId: bear.instanceId,
+      from: 'graveyard',
+      to: 'battlefield',
+      fromOwnerSeatId: 0,
+      toOwnerSeatId: 0,
+      card: bear,
+      hidden: false,
+    },
+  ])
+  expect(transfers(before, after)).toMatchObject([
+    { to: bear.instanceId, own: true, zone: 'battlefield' },
+  ])
+})
+
+test('an arrival from a hand piece starts at the hand piece size', () => {
+  const from = { x: 0, y: 0, z: 0, w: 100, h: 140, yaw: 0, fit: 1.1 }
+  const to = { ...from, w: 70, h: 98, fit: 1 }
+  const entry = { start: 0, duration: 300, from, to, token: false }
+  expect(arrivalStart({ ...entry, width: 100 }, 70).fit).toBeCloseTo((1.1 * 100) / 70)
+  expect(arrivalStart(entry, 70)).toBe(from)
 })

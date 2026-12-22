@@ -1,5 +1,5 @@
 import { BOARD_DEFAULTS, cssTime, inHand, interpolate } from './animation'
-import { zoneTransfers } from './transfers'
+import { arrivalStart, zoneTransfers } from './transfers'
 import { loadArt, meshes, type Piece, type Placed } from './meshes'
 import { combatAnimation } from './combat'
 import { layoutRow, type Settings, type Pose, type Base } from './layout'
@@ -360,7 +360,9 @@ export function createBoard(
           node.motion = {
             ...entry,
             to,
-            from: entry.token ? { ...base, fit: 0.08, z: 33, roll: 0.38 } : entry.from,
+            from: entry.token
+              ? { ...base, fit: 0.08, z: 33, roll: 0.38 }
+              : arrivalStart(entry, base.w * unit),
           }
         }
         node.selected = selected
