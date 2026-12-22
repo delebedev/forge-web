@@ -113,6 +113,8 @@ test('feedback after completed delivery sends a complete status-only report asso
     reason: 'completed',
     reportId: 'report-test',
   })
+  // The streamer holds a delivered journal weakly; its match owner keeps it, as here.
+  expect(journal.retainedBytes()).toBeGreaterThan(0)
 })
 
 function retiredCohort(time: Clock, retired: RetiredReplayDeliveries) {

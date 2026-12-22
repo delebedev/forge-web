@@ -16,6 +16,8 @@ const ACTION_TYPES: Readonly<Record<string, number>> = {
   cast_omen: 24,
 }
 const VISIBLE_INTERACTION_TIMEOUT_MS = 2_000
+/** Every read has a limit: the board can take a control away at any point before the press. */
+const READ = { timeout: VISIBLE_INTERACTION_TIMEOUT_MS }
 
 export class DriverFailure extends Error {
   readonly classification: FailureClassification
@@ -99,7 +101,7 @@ async function visibleEnabled(locator: Locator): Promise<Locator[]> {
   for (const item of await locator.all()) {
     if (
       (await item.isVisible().catch(() => false)) &&
-      (await item.isEnabled().catch(() => false))
+      (await item.isEnabled(READ).catch(() => false))
     ) {
       matches.push(item)
     }
@@ -133,11 +135,6 @@ async function click(
 ): Promise<void> {
   await requireHorizon(page, expected.matchId, expected.horizon)
   const control = await exactControl(locator, description)
-  const observed = (
-    (await control.getAttribute('aria-label'))?.trim() ||
-    (await control.textContent())?.trim() ||
-    description
-  ).slice(0, 160)
   const remaining = expected.deadline == null ? undefined : expected.deadline - Date.now()
   const timeout =
     remaining == null
@@ -149,8 +146,14 @@ async function click(
       'Time budget exhausted before the visible interaction',
     )
   }
+  let observed: string
   try {
-    if (await control.evaluate((el) => el.hasAttribute('data-moving'))) {
+    observed = (
+      (await control.getAttribute('aria-label', { timeout }))?.trim() ||
+      (await control.textContent({ timeout }))?.trim() ||
+      description
+    ).slice(0, 160)
+    if (await control.evaluate((el) => el.hasAttribute('data-moving'), undefined, { timeout })) {
       await control.and(page.locator(':not([data-moving])')).waitFor({ state: 'visible', timeout })
       await requireHorizon(page, expected.matchId, expected.horizon)
     }
@@ -405,7 +408,13 @@ async function executePrompt(
       return
     }
     case 'submit_targets':
-      return promptButton(page, proposal, expected, /^Confirm(?: \(\d+\))?$/, actions)
+      return promptButton(
+        page,
+        proposal,
+        expected,
+        /^(?:Confirm(?: \(\d+\))?|Choose none|Done)$/,
+        actions,
+      )
     case 'select_n': {
       // Trigger ordering has an explicit automatic response. Zero also
       // occurs in ordinary choice lists, where it must stay a real choice.
@@ -439,6 +448,9 @@ async function executePrompt(
         actions,
       )
       return promptButton(page, proposal, expected, /^(?:Done paying|Pay cost)$/, actions)
+    case 'auto_tap':
+      // The page only says to pay: the engine picks the taps, so the proposed solution is not chosen here.
+      return promptButton(page, proposal, expected, /^(?:Done paying|Pay(?: .+)?)$/, actions)
     case 'search':
       await choicesById(
         page,
@@ -474,10 +486,10 @@ async function executePrompt(
       }
       for (const id of ids) {
         const attacker = await exactControl(offered(id), 'attacker:' + id)
-        if (ids.length > 1 && (await attacker.getAttribute('aria-pressed')) === 'true') {
+        if (ids.length > 1 && (await attacker.getAttribute('aria-pressed', READ)) === 'true') {
           continue
         }
-        const choosePlayer = (await attacker.getAttribute('data-defenders')) === 'multiple'
+        const choosePlayer = (await attacker.getAttribute('data-defenders', READ)) === 'multiple'
         await click(page, expected, attacker, 'attack:' + id, proposal.intent, actions)
         if (choosePlayer) {
           await click(
@@ -515,7 +527,7 @@ async function executePrompt(
           `[data-prompt="blockers"] [data-piece="blocker"][data-instance-id="${from}"][aria-pressed]`,
         )
         await exactControl(source, 'blocker:' + from)
-        const prior = await source.getAttribute('data-blocking')
+        const prior = await source.getAttribute('data-blocking', READ)
         if (prior === String(to)) {
           continue
         }
@@ -639,13 +651,15 @@ async function executePrompt(
             `[data-prompt="group"] [data-piece="hand"][data-instance-id="${instanceId}"][data-group-zone-type]`,
           )
           if (await kept.isVisible()) {
-            const options = (await kept.getAttribute('data-group-options'))?.split(' ')
+            const options = (await kept.getAttribute('data-group-options', READ))?.split(' ')
             if (!options?.includes(assignment.zoneType + '/' + assignment.subZoneType)) {
               throw new DriverFailure('ui_missing', 'Card does not offer the requested destination')
             }
             const matches =
-              Number(await kept.getAttribute('data-group-zone-type')) === assignment.zoneType &&
-              Number(await kept.getAttribute('data-group-sub-zone-type')) === assignment.subZoneType
+              Number(await kept.getAttribute('data-group-zone-type', READ)) ===
+                assignment.zoneType &&
+              Number(await kept.getAttribute('data-group-sub-zone-type', READ)) ===
+                assignment.subZoneType
             if (!matches) {
               await click(page, expected, kept, 'group:' + instanceId, proposal.intent, actions)
             }
@@ -658,7 +672,7 @@ async function executePrompt(
             destination,
             `group:${instanceId}:${assignment.zoneType}:${assignment.subZoneType}`,
           )
-          if ((await control.getAttribute('aria-pressed')) !== 'true') {
+          if ((await control.getAttribute('aria-pressed', READ)) !== 'true') {
             await click(
               page,
               expected,
@@ -671,7 +685,6 @@ async function executePrompt(
         }
       }
       return promptButton(page, proposal, expected, /^(?:Confirm|Done)$/, actions)
-    case 'auto_tap':
     case 'choose_starting_player':
     case 'perform':
       throw new DriverFailure(
@@ -757,7 +770,7 @@ async function executeCombatDamage(
     const row = prompt.locator(
       `[data-damage-assigner-id="${assignment.assignerId}"] [data-damage-recipient-id="${assignment.recipientId}"]`,
     )
-    const currentAttribute = await row.getAttribute('data-assigned-damage')
+    const currentAttribute = await row.getAttribute('data-assigned-damage', READ)
     if (currentAttribute == null) {
       throw new DriverFailure('ui_missing', 'Combat-damage control has no current amount', {
         assignment,
@@ -790,7 +803,7 @@ async function executeCombatDamage(
         proposal.intent,
         actions,
       )
-      const updated = Number(await row.getAttribute('data-assigned-damage'))
+      const updated = Number(await row.getAttribute('data-assigned-damage', READ))
       if (updated !== current + direction) {
         throw new DriverFailure('stalled', 'Combat-damage control did not change by one', {
           assignment,
@@ -850,7 +863,7 @@ async function executeNumeric(
     .locator(
       '[data-prompt] [aria-label^="X is "], [data-prompt] [aria-label^="Amount is "], [data-prompt="numericInput"] strong[aria-label*=" is "]',
     )
-    .getAttribute('aria-label')
+    .getAttribute('aria-label', READ)
     .catch(() => null)
   if (!currentLabel) {
     if (proposal.ctoId != null) {
@@ -878,7 +891,7 @@ async function executeNumeric(
     await promptButton(page, proposal, expected, label, actions)
     const updated = await page
       .locator(`[data-prompt] [aria-label^="${prefix}"]`)
-      .getAttribute('aria-label')
+      .getAttribute('aria-label', READ)
     const next = Number(updated?.replace(prefix, ''))
     if (!Number.isFinite(next) || next === current) {
       throw new DriverFailure('stalled', `Numeric control did not advance from ${current}`)
@@ -912,7 +925,7 @@ async function executeDistribution(
     const value = Number(
       await row
         .locator('strong')
-        .textContent()
+        .textContent(READ)
         .catch(() => Number.NaN),
     )
     if (!Number.isFinite(value)) {
@@ -972,6 +985,17 @@ export async function executeProposal(
       await executePrompt(page, proposal, expected, actions)
     }
   } catch (error) {
+    if (actions.length === 0) {
+      const state = await readGreState(page)
+      if (state && !sameHorizon(state.horizon, expected.horizon)) {
+        // A control the board has moved past is stale advice, not a missing control.
+        throw new DriverFailure(
+          'advisor_unavailable',
+          'The board moved on before any visible interaction',
+          { expected: expected.horizon, actual: state.horizon, cause: String(error) },
+        )
+      }
+    }
     if (error instanceof DriverFailure) {
       throw new DriverFailure(error.classification, error.message, {
         ...error.details,

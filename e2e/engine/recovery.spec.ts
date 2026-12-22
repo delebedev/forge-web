@@ -9,6 +9,7 @@ import {
   state,
   type GameStart,
 } from '../support/engine-match'
+import { stubCardArt } from '../support/card-art'
 import { signIn } from '../support/sign-in'
 
 /**
@@ -16,6 +17,14 @@ import { signIn } from '../support/sign-in'
  * journal holds real plays and AI turns; the worker then dies on the player's next answer (or
  * while the AI acts), and the recovered match must show the board the player last answered from.
  */
+
+// Card art stays off the board, so the journeys' screenshots show none.
+test.beforeEach(async ({ page }) => {
+  await stubCardArt(page)
+  await page.addInitScript(() =>
+    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
+  )
+})
 
 type Kill = 'answer' | 'ai-turn'
 type Case = {
@@ -35,8 +44,8 @@ const CI_CASES: Case[] = [
   { name: 'puzzle growth-curve-v1', start: { puzzle: 'growth-curve-v1' }, turn: 1, kill: 'answer' },
 ]
 
-/** The wider proof set, run with RECOVERY_PROOF=1. */
-const PROOF_CASES: Case[] = [
+/** The wider set, which runs nightly and when the engine changes. */
+const NIGHTLY_CASES: Case[] = [
   {
     name: 'constructed opening hand',
     start: { format: 'Constructed', seed: 42 },
@@ -87,12 +96,12 @@ const PROOF_CASES: Case[] = [
     kill: 'answer' as const,
     openPrompt: true,
   })),
-  ...['growth-curve-v1', 'hold-the-wall-v1'].map((puzzle) => ({
-    name: `puzzle ${puzzle}`,
-    start: { puzzle },
+  {
+    name: 'puzzle hold-the-wall-v1',
+    start: { puzzle: 'hold-the-wall-v1' },
     turn: 1,
-    kill: 'answer' as const,
-  })),
+    kill: 'answer',
+  },
 ]
 
 /** The worker throws on the player's next answer, or (`ai-turn`) once the AI has had a moment to act. */
@@ -193,8 +202,8 @@ for (const game of CI_CASES) {
   })
 }
 
-for (const game of process.env['RECOVERY_PROOF'] ? PROOF_CASES : []) {
-  test(`recovery proof: ${game.name}`, async ({ page }, info) => {
+for (const game of NIGHTLY_CASES) {
+  test(`recovery proof: ${game.name}`, { tag: '@nightly' }, async ({ page }, info) => {
     test.setTimeout(1_800_000)
     await recoverMidGame(page, info, game)
   })

@@ -33,7 +33,7 @@ export const JOBS = [
     scope: 'all',
     cost: 'minutes: bun run check and the build, then Playwright Chromium',
     commands: [
-      'bun run check && node --test tools/ci/ci-browser-selection.test.mjs tools/ci/ci-lanes.test.mjs tools/ci/ci-local.test.mjs tools/ci/ci-workflow.test.mjs',
+      'bun run check && node --test tools/ci/ci-browser-selection.test.mjs tools/ci/ci-lanes.test.mjs tools/ci/ci-local.test.mjs tools/ci/ci-workflow.test.mjs tools/ci/engine-list.test.mjs',
       'bun run build:ci',
       'node --test --experimental-strip-types tools/browser-driver/executor.browser.test.ts && bun x tsc -p tools/browser-driver/tsconfig.json',
       'bun run seo:check',

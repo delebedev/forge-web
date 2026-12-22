@@ -95,8 +95,7 @@ A page test is only as good as the message it is fed. Take the message from the
 engine rather than writing it from memory, and refresh it when the engine's
 output changes.
 
-The engine suite is larger than this list today. It moves to the list in small
-pull requests, and Web CI then enforces the list and its time limit. Until then,
-rules 1 to 5 apply to every new test, and a new engine test replaces one that is
-not on the list. The shared-engine `gre` and `catalog` suites follow the same
-rules and are reviewed after the engine suite.
+Web CI enforces the list and its time limit (`tools/ci/engine-list.test.mjs`). The
+limit uses recorded seconds, so a slowdown shows when they are refreshed. The
+shared-engine `gre` and `catalog` suites follow the same rules and are reviewed
+next.

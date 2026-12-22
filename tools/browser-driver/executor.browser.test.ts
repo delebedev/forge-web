@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { chromium, type Browser, type Page } from '@playwright/test'
+import { chromium, type Browser, type Locator, type Page } from '@playwright/test'
+import { answerOne } from '../../e2e/support/engine-match.ts'
 import { DriverFailure, executeProposal } from './executor.ts'
 import { launchInput, retireActiveMatch } from './run.ts'
 import { driveMatch, requestBrowserAdvice } from './runner.ts'
@@ -93,6 +94,79 @@ void test('performs an ordinary card action by instance and action identities', 
       () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
     ),
     ['right'],
+  )
+  await page.close()
+})
+
+// The board's own prompt says Choose none; the list for cards outside it says Done.
+for (const label of ['Choose none', 'Done']) {
+  void test(`submits an optional target prompt with no targets chosen (${label})`, async () => {
+    const horizon: DecisionHorizon = {
+      kind: 'targets',
+      promptKey: '9:20',
+      gameStateId: 9,
+      respId: 20,
+    }
+    const page = await fixture(
+      `<section data-prompt="targets">
+      <button id="cancel">Cancel</button>
+      <button id="none">${label}</button>
+    </section>`,
+      horizon,
+    )
+
+    await executeProposal(
+      page,
+      proposal({
+        intent: 'submit_targets',
+        promptKey: horizon.promptKey,
+        gameStateId: horizon.gameStateId,
+        respId: horizon.respId,
+      }),
+      { matchId: 'match-1', horizon },
+    )
+
+    assert.deepEqual(
+      await page.evaluate(
+        () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
+      ),
+      ['none'],
+    )
+    await page.close()
+  })
+}
+
+void test('pays an optional cost when the advice is to tap automatically', async () => {
+  const horizon: DecisionHorizon = {
+    kind: 'payCosts',
+    promptKey: '9:20',
+    gameStateId: 9,
+    respId: 20,
+  }
+  const page = await fixture(
+    `<section data-prompt="payCosts">
+      <button id="decline">Don’t pay</button>
+      <button id="pay">Pay {2}</button>
+    </section>`,
+    horizon,
+  )
+
+  await executeProposal(
+    page,
+    proposal({
+      intent: 'auto_tap',
+      promptKey: horizon.promptKey,
+      gameStateId: horizon.gameStateId,
+      respId: horizon.respId,
+    }),
+    { matchId: 'match-1', horizon },
+  )
+
+  assert.deepEqual(
+    await page.evaluate(
+      () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
+    ),
+    ['pay'],
   )
   await page.close()
 })
@@ -1294,3 +1368,68 @@ void test('decision loop obtains local browser advice by default', async () => {
   )
   await page.close()
 })
+
+async function offerAdvice(page: Page, advice: CopilotProposal): Promise<void> {
+  await page.evaluate((value) => {
+    window.__greBrowserAdvice = async () => value
+  }, advice)
+}
+
+void test('an engine journey fails on a prompt the advisor cannot answer', async () => {
+  const page = await fixture('<button id="pass">Pass</button>', actionHorizon)
+  await offerAdvice(page, proposal({ intent: 'unrealizable' }))
+
+  await assert.rejects(
+    answerOne(page, undefined, 200),
+    /could not answer: actions \(unrealizable\)/,
+  )
+  await page.close()
+})
+
+void test('an engine journey fails when the board never takes the answer', async () => {
+  const page = await fixture('<button id="pass">Pass</button>', actionHorizon)
+  await offerAdvice(page, proposal({}))
+
+  await assert.rejects(answerOne(page, undefined, 200), /could not answer: .*did not advance/)
+  await page.close()
+})
+
+const PASS_BUTTON = '<button id="pass">Pass</button>'
+const ATTACKER = `<section data-prompt="attackers">
+  <button id="pass" data-instance-id="703" data-recipient="1:0:2:0">Attacker</button>
+</section>`
+
+for (const [intent, body, read] of [
+  ['pass', PASS_BUTTON, 'isVisible'],
+  ['pass', PASS_BUTTON, 'isEnabled'],
+  ['pass', PASS_BUTTON, 'getAttribute'],
+  ['pass', PASS_BUTTON, 'textContent'],
+  ['attack', ATTACKER, 'isEnabled'],
+] as const) {
+  void test(`${intent}: a button that goes away after ${read} is a stale answer, not an endless wait`, async (t) => {
+    const page = await fixture(body, actionHorizon)
+    const locators = Object.getPrototypeOf(page.locator('button')) as Locator
+    const original = locators[read] as (...args: unknown[]) => Promise<unknown>
+    t.mock.method(locators, read, async function (this: Locator, ...args: unknown[]) {
+      const value = await original.apply(this, args)
+      await page.evaluate(() => {
+        const runtime = (window as unknown as { fixtureRuntime: { horizon: DecisionHorizon } })
+          .fixtureRuntime
+        runtime.horizon = { kind: 'actions', promptKey: '9:12', gameStateId: 9, respId: 12 }
+        document.getElementById('pass')?.remove()
+      })
+      return value
+    })
+
+    const outcome = await Promise.race([
+      executeProposal(page, proposal({ intent, targets: [{ instanceId: 703, kind: 'card' }] }), {
+        matchId: 'match-1',
+        horizon: actionHorizon,
+      }),
+      new Promise((resolve) => setTimeout(resolve, 8000, 'hung')),
+    ]).catch((error: unknown) => error)
+    assert.ok(outcome instanceof DriverFailure, String(outcome))
+    assert.equal(outcome.classification, 'advisor_unavailable')
+    await page.close()
+  })
+}

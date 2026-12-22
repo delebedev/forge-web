@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -143,7 +143,8 @@ test('runtime dispatch executes every declared lane and rejects unknown or incon
       { lane: 'journeys-7', suite: 'journeys', shard: '7/6' },
       { lane: 'journeys-1', suite: 'journeys', shard: '2/6' },
       { lane: 'journeys-1', suite: 'journeys', shard: '1/4' },
-      { lane: 'journeys-4', suite: 'journeys', shard: '4/3' },
+      { lane: 'journeys-1', suite: 'journeys', shard: '1/3' },
+      { lane: 'journeys-3', suite: 'journeys', shard: '3/2' },
       { lane: 'journeys-1', suite: 'journeys', shard: '11/6' },
       { lane: 'journeys-1', suite: 'journeys' },
       { lane: 'journeys-1', suite: 'gre', shard: '1/6' },
@@ -586,6 +587,17 @@ test('main fills its own engine cache under the keys Web CI reads', () => {
     const lookup = job.steps.findIndex((step) => step.id === 'stored')
     for (const step of job.steps.slice(lookup + 1)) {
       assert.equal(step.if, "steps.stored.outputs.cache-hit != 'true'")
+    }
+  }
+})
+
+test('every job that installs a browser names an Ubuntu image Playwright supports', () => {
+  for (const file of readdirSync('.github/workflows')) {
+    const { jobs } = YAML.parse(readFileSync(join('.github/workflows', file), 'utf8'))
+    for (const [name, job] of Object.entries(jobs)) {
+      if (job.steps?.some((step) => step.uses === './.github/actions/playwright-browsers')) {
+        assert.equal(job['runs-on'], 'ubuntu-24.04', `${file}: ${name}`)
+      }
     }
   }
 })

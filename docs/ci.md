@@ -73,7 +73,10 @@ the only engine runtime. It then plays every bundled puzzle at 390x844
 puzzle's tempting wrong line must not. The full `challenge:browser:check` sweep
 (daily pick, loss and retry, load-error recovery) is a local helper.
 
-The runtime lanes run the full [engine suite](../e2e/suites.json) in Chromium.
+The runtime lanes run the full [engine suite](../e2e/suites.json) in Chromium. It is a fixed list
+of at most ten tests and five minutes ([ADR 013](adr/013-prove-claims-at-the-lowest-layer.md)),
+which `tools/ci/engine-list.test.mjs` enforces. Wider cases carry the `@nightly` tag and run in the
+[nightly engine journeys](#nightly-engine-journeys).
 The first lane also checks that a [constructed match resumes after a reload](../e2e/engine/resume.spec.ts)
 in WebKit at iPhone size. See [local iteration](local-iteration.md#engine-journeys-in-other-browsers)
 to run the journeys in Firefox, WebKit or an emulated device.
@@ -210,6 +213,17 @@ Before shipping a change to the TeaVM version, its optimisation level (`-PwasmOp
 or the Wasm runtime, dispatch the wide run on the branch and read its report. Those are the
 changes where it has caught real divergences. This is guidance; CI does not enforce it.
 
+## Nightly engine journeys
+
+`.github/workflows/engine-nightly.yml` runs the engine suite's `@nightly` tests at 03:47 UTC every
+night, on `workflow_dispatch`, when `main` takes a new Leyline pin or browser engine, and on a pull
+request that changes an engine journey. They cover later turns, more seeds and formats of resume
+and recovery, a stalled worker and a page frozen for over a minute.
+
+It is never a required check. Read a red night the next morning: its traces are in the
+`engine-nightly` artifact, kept 14 days. Run the set locally with
+`FORGE_WEB_ENGINE_NIGHTLY=1 bun run e2e engine`.
+
 ## Leyline pin
 
 The Leyline pin workflow (`.github/workflows/leyline-pin.yml`) checks Leyline
@@ -304,7 +318,7 @@ PR workloads; no measured latency saving is claimed before a current burst sampl
 
 Six `Runtime (journeys-N)` jobs share the full product, GRE, catalog and engine suites and the
 curated replay journeys. A pull request whose product, GRE and catalog suites all run
-representative cases takes three; the changes job chooses with `ci-lane-count.mjs`.
+representative cases takes two; the changes job chooses with `ci-lane-count.mjs`.
 
 `tools/ci/ci-lanes.mjs` bins what this run executes, not the whole suites: each selected spec
 file, at the measured seconds of its representative cases or of the whole file
@@ -316,9 +330,8 @@ starts with the WebKit check's 130 seconds. A spec with no measurement counts 30
 lane's job computes the same plan from the same commit and runs its own part. `bun run ci:local`
 prints each lane's expected seconds.
 
-On a representative pull request the engine suite, always in full, is most of the work: 13 to 17
-minutes of tests on one worker, depending on the runner. It spreads over the three lanes, each
-with about 6 to 8 minutes of tests and a minute of setup.
+A representative pull request has about six minutes of tests, half of them the engine list, plus
+WebKit's install. Its two lanes take about four minutes each and a minute of setup.
 
 Refresh the seconds from one full run when the lanes drift apart. Download its
 `test-results-runtime-*` artifacts (kept one day) and run
