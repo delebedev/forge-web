@@ -108,10 +108,11 @@ for (const shuffle of [false, true]) {
     const finalLibrary = ids(libraries.at(-1)!['objectInstanceIds'])
     const sorted = (values: (number | undefined)[]) => [...values].sort()
     if (shuffle) {
-      // The shuffle renames the whole library, sorted so that no card can be followed; the draw comes after it.
+      // The shuffle renames every library card. OldIds is sorted, so it can't be paired with NewIds; NewIds lists the
+      // new library from the top, so its first entry is the card drawn after the shuffle.
       const renamed = detail(shuffles[0]!, 'NewIds')
       expect(sorted(detail(shuffles[0]!, 'OldIds'))).toEqual(sorted(initial))
-      expect(sorted([drawnId, ...finalLibrary])).toEqual(sorted(renamed))
+      expect([drawnId, ...finalLibrary]).toEqual(renamed)
       expect(renamed.filter((id) => initial.includes(id))).toEqual([])
     } else {
       expect([drawnId, ...finalLibrary]).toEqual(intended)
