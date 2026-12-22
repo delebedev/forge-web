@@ -693,6 +693,7 @@ export const CounterType = {
   Phct220: 220,
   Phct221: 221,
   Phct222: 222,
+  Phct223: 223,
 } as const
 export type CounterType = (typeof CounterType)[keyof typeof CounterType]
 
@@ -807,6 +808,7 @@ export const FailureReason = {
   InvalidGathering: 84,
   UnexpectedMessageId: 85,
   InvalidConcession: 86,
+  InvalidNumberOfTargets: 87,
 } as const
 export type FailureReason = (typeof FailureReason)[keyof typeof FailureReason]
 
@@ -2015,6 +2017,7 @@ export const SubType = {
   PlaceholderSubType555: 555,
   PlaceholderSubType556: 556,
   PlaceholderSubType557: 557,
+  PlaceholderSubType558: 558,
 } as const
 export type SubType = (typeof SubType)[keyof typeof SubType]
 
@@ -2041,13 +2044,6 @@ export const SuperType = {
   World: 5,
 } as const
 export type SuperType = (typeof SuperType)[keyof typeof SuperType]
-
-export const TargetType = {
-  None: 0,
-  Player: 1,
-  GameObject: 2,
-} as const
-export type TargetType = (typeof TargetType)[keyof typeof TargetType]
 
 export const TeamStatus = {
   None: 0,
@@ -2423,6 +2419,8 @@ export type CLIPSConfiguration = {
   metricsFileAppend?: boolean
   logFileAppend?: boolean
   enableDynamicConstraintChecking?: boolean
+  instancesFile?: string
+  factsFile?: string
 }
 
 export type CancelActionReq = {
@@ -3800,11 +3798,6 @@ export type Target = {
   highlight?: HighlightType
 }
 
-export type TargetInfo = {
-  targetType?: TargetType
-  targetId?: number
-}
-
 export type TargetSelection = {
   targetIdx?: number
   targets?: Target[]
@@ -3815,6 +3808,7 @@ export type TargetSelection = {
   targetSourceZoneId?: number
   targetingAbilityGrpId?: number
   targetingPlayer?: number
+  requiredNumTargets?: number[]
 }
 
 export type TeamConfig = {
@@ -4217,7 +4211,6 @@ export interface GreMessageTypes {
   SubmitDeckReq: SubmitDeckReq
   SubmitDeckResp: SubmitDeckResp
   Target: Target
-  TargetInfo: TargetInfo
   TargetSelection: TargetSelection
   TeamConfig: TeamConfig
   TeamInfo: TeamInfo
