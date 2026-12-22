@@ -22,8 +22,9 @@ const BROWSER_FAILURE_BUDGET = 3
 const DIAGNOSTIC_REPORT_BUDGET = 10
 
 /**
- * Report caps for one page: three browser failures, one per attempt, and ten caught
- * diagnostics, each owned cause once. The module instance covers the page.
+ * Report caps: three browser failures, one per attempt, and ten caught diagnostics, each
+ * owned cause once. The module's instance is the page's budget; a reporter may hold its own,
+ * as contained card faults do.
  */
 export class ReportBudget {
   private browserFailures = 0
@@ -104,7 +105,10 @@ export function reportGreFailure(
   })
 }
 
-/** Additional caught failures share a page budget and retain one copy of an owned cause. */
+/**
+ * Additional caught failures share the page budget, unless a reporter passes its own, and retain
+ * one copy of an owned cause.
+ */
 export function reportDiagnostic(
   error: unknown,
   message: string,

@@ -209,6 +209,8 @@ function runtimeEvent(event: string, value: string) {
   } else if (event === 'ai-timeout') {
     // The match the engine was running, so the host never counts it for another one.
     report(event, { ...JSON.parse(value), matchId: startingMatchId ?? activeMatchId })
+  } else if (event === 'contained-fault') {
+    report(event, { ...JSON.parse(value), matchId: startingMatchId ?? activeMatchId })
   } else if (event === 'ai-cut') {
     report(event, { ordinal: Number(value), matchId: startingMatchId ?? activeMatchId })
   } else {

@@ -491,7 +491,15 @@ report and authenticated match journal. A 32-entry command buffer stays in page
 memory during play: enqueue/start/reply/error, command ID, operation, elapsed
 worker-relative time and numeric input type/state/response IDs. The latest delivered output
 keeps numeric type/state/message IDs and arrival time. No diagnostic events are
-uploaded during healthy play.
+uploaded during healthy play, apart from the contained card fault below.
+
+When the engine cannot list one card's spells or activated abilities, it leaves
+that card's actions out and the game goes on. The page then sends one warning,
+`Contained card listing fault`, tagged `failure_category: contained-fault`, the
+card's printed name (`card`), which listing failed (`listing`), the Java exception
+class (`exception_class`) and the match. The exception message is not sent. Each card
+reports once per match, and these warnings have their own ten-report page budget, so
+they never crowd out the diagnostics below.
 
 Before retiring a failed worker, the host asks the worker for one engine snapshot, which it
 reads from the module's synchronous `failureDiagnostic()` outside the serialized command

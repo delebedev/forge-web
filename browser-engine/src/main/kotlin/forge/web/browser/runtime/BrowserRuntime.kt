@@ -12,6 +12,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import leyline.ContainedFault
+import leyline.FaultContainment
 import leyline.config.CostChoicePresentation
 import leyline.config.EngineSettings
 import leyline.config.PuzzleDefinition
@@ -49,7 +51,17 @@ object BrowserRuntime {
         AITimeoutTracker.setExpiryListener { _, _, decision, _, timeoutNanos ->
             if (reportAiTimeouts) emit("ai-timeout", aiTimeout(decision, timeoutNanos))
         }
+        // A card whose action listing Leyline contained; the page reports it, since its console reaches no one.
+        FaultContainment.reporter = { emit("contained-fault", containedFault(it)) }
     }
+
+    internal fun containedFault(fault: ContainedFault): String =
+        buildJsonObject {
+            put("card", fault.card)
+            put("listing", fault.listing)
+            put("exceptionClass", fault.exceptionClass)
+            put("message", fault.message)
+        }.toString()
 
     internal fun aiTimeout(
         decision: AITimeoutTracker.Decision,

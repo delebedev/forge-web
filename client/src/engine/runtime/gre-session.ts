@@ -6,6 +6,7 @@ import {
   takeReleaseResume,
 } from './gre-match'
 import { isRecord } from '@engine/state/gre-records'
+import { ContainedFaultReporter } from './contained-faults'
 import {
   BrowserDeckRejected,
   BrowserEngine,
@@ -192,6 +193,7 @@ export class GreSessionStore {
   /** The engine Recover game will use, loading while the stopped panel shows. */
   private recoveryEngine: BrowserEngine | null = null
   private browserWatchdog: BrowserProgressWatchdog | null = null
+  private readonly containedFaults = new ContainedFaultReporter()
   private browserLaunchGeneration = 0
   private browserPhase: GreSessionSnapshot['browserPhase'] = 'idle'
   private browserStatus = ''
@@ -600,6 +602,10 @@ export class GreSessionStore {
       ) {
         this.store.recordAiTimeout(matchId)
       }
+      return
+    }
+    if (event.event === 'contained-fault') {
+      this.containedFaults.receive(event.data)
       return
     }
     if (event.event === 'ai-cut') {

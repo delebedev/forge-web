@@ -464,6 +464,19 @@ test('start passes the AI limit, 0 without one, and the engine reports AI expiri
     event: 'ai-timeout',
     data: { decision: 'attack', seconds: 15 },
   })
+  worker.emit(
+    'contained-fault',
+    JSON.stringify({
+      card: 'Centaur Courser',
+      listing: 'activated abilities',
+      exceptionClass: 'E',
+      message: null,
+    }),
+  )
+  expect(worker.events.at(-1)).toMatchObject({
+    event: 'contained-fault',
+    data: { card: 'Centaur Courser', listing: 'activated abilities', matchId: 'p' },
+  })
 })
 
 test('frames leave as transferred bytes and a send reaches the module as an Int8Array', async () => {

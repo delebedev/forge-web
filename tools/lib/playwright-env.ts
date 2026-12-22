@@ -17,6 +17,8 @@ export function playwrightEnv(
   return Object.fromEntries(
     Object.entries({
       CI: process.env['CI'],
+      // A reporting address for the Vite dev server, so a local run can check reports leaving the page.
+      VITE_SENTRY_DSN: process.env['VITE_SENTRY_DSN'],
       GITHUB_RUN_ID: process.env['GITHUB_RUN_ID'],
       GITHUB_RUN_ATTEMPT: process.env['GITHUB_RUN_ATTEMPT'],
       FORGE_WEB_SERVER_DIST: process.env['FORGE_WEB_SERVER_DIST'],
