@@ -442,7 +442,7 @@ export function createPieces(
         const inbound = [...scene.attackers, ...scene.blockers].filter(
           (c) => c.attackTargetId === id,
         )
-        const combat = inbound.length
+        const blocks = inbound.length
           ? 'Attacked by ' +
             inbound.length +
             ' creature' +
@@ -453,9 +453,10 @@ export function createPieces(
             ? 'Blocked by ' + blockers.join(', ')
             : attackers.length
               ? 'Blocking ' + attackers.join(', ')
-              : card.attackTarget
-                ? 'Attacks ' + card.attackTarget
-                : ''
+              : ''
+        const combat = [card.attackTarget && 'Attacks ' + card.attackTarget, blocks]
+          .filter(Boolean)
+          .join(' · ')
         if (!looking && actions.length) {
           el.setAttribute(
             'aria-label',

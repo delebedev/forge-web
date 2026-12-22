@@ -24,7 +24,8 @@ test('block a later opponent’s attack and counter their draw spell', async ({ 
     await expect(blocks.or(cast).or(pass).first()).toBeVisible()
     if (!blocked && (await blocks.isVisible())) {
       await expect(table.locator('[data-seat-id="3"]')).toHaveAttribute('data-active', '')
-      await expect(attacker).toBeVisible()
+      await expect(attacker).toHaveAccessibleName(/Attacking you/i)
+      await expect(attacker).toHaveAccessibleDescription(/Attacks you/i)
       await clickVisibleCard(wall)
       await expect(attacker).toHaveClass(/possible/)
       await clickVisibleCard(attacker)

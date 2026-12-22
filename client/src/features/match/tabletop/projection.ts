@@ -167,7 +167,7 @@ export function project(
     stack,
     human: board.viewer.lifeTotal,
     enemy: board.opponent?.lifeTotal ?? 0,
-    ...battlefield(board),
+    ...battlefield(board, seatNames),
     hand: board.hand.map(heldCard),
     pairs,
     legal,

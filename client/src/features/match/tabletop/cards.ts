@@ -128,7 +128,7 @@ export function seatDetails(board: TableBoard, mine: boolean) {
 
 // Keep controller lanes authoritative even for cross-controller attachments.
 // Only the displayed row moves. Actions, ownership and IDs never move with it.
-export function battlefield(board: TableBoard) {
+export function battlefield(board: TableBoard, seatNames: ReadonlyMap<number, string>) {
   const attachments = attachmentsOf([...board.battlefield, ...board.opponentBattlefield])
   const solo = new Set([
     ...actionCardIds(board.legalActions),
@@ -146,6 +146,9 @@ export function battlefield(board: TableBoard) {
   }
   function permanent(c: CardView) {
     const item = card(c)
+    if (c.attacking && c.attackTargetId != null) {
+      item.attackTarget ??= seatNames.get(c.attackTargetId)
+    }
     item.sick = !!c.hasSummoningSickness && isCreature(c)
     item.modifiers =
       attachments.get(c.instanceId)?.map((a) => modifier(a, board.viewerSeatId)) ?? []
