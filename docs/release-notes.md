@@ -38,6 +38,9 @@ Publication validates the feed on the VPS, preserves the previous bytes, replace
 it atomically and verifies the public checksum. Only then is the GitHub release
 published. If generation or validation fails, the current feed stays live and the
 notes action fails visibly. The application deployment remains successful.
+The server refuses a feed over 65,536 bytes, so the feed holds the newest whole days that
+fit; the action log names the days left out. Their full text stays in their GitHub releases,
+or in `tools/release/notes/history.md` for days before the first release.
 An internal-only day does not create an empty public entry. Retries of already-generated snapshots
 reuse stored copy without a model call.
 

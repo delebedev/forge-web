@@ -454,6 +454,24 @@ def draft(deployment, output, base=None, reuse_existing=False):
     print(f'Draft {tag}: {output / "draft.md"}')
 
 
+# The server's `notes` command refuses a larger payload.
+FEED_LIMIT = 65536
+
+
+def bounded_feed(blocks):
+    """Join {day: entry} newest first, leaving out the oldest days past FEED_LIMIT bytes.
+
+    The newest day always stays. Returns the text and the days left out."""
+    days = sorted(blocks, reverse=True)
+    text = blocks[days[0]].strip() + '\n'
+    for index, day in enumerate(days[1:], 1):
+        longer = f'{text}\n{blocks[day].strip()}\n'
+        if len(longer.encode()) > FEED_LIMIT:
+            return text, days[index:]
+        text = longer
+    return text, []
+
+
 def feed(tag, output):
     manifest = asset(tag, 'manifest.json')
     candidate = asset(tag, 'draft.json')['candidate']
@@ -480,8 +498,11 @@ def feed(tag, output):
             entries.setdefault(block.splitlines()[0][3:], (0, block))
     output.mkdir(parents=True, exist_ok=True)
     (output / 'selected.md').write_text(selected)
-    (output / 'whats-new.md').write_text('\n\n'.join(entries[day][1].strip() for day in sorted(entries, reverse=True)) + '\n')
-    print(f'Ready: {output / "whats-new.md"}')
+    text, omitted = bounded_feed({day: block for day, (_, block) in entries.items()})
+    (output / 'whats-new.md').write_text(text, encoding='utf-8')
+    if omitted:
+        print(f'Left out of the feed to fit {FEED_LIMIT} bytes: {", ".join(omitted)}')
+    print(f'Ready: {output / "whats-new.md"}, {len(text.encode())} bytes')
 
 
 def main():
