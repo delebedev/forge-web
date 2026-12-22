@@ -580,8 +580,7 @@ export function cardBodyFromView(card: CardView): ComposedCardBodyModel {
     imageUrl: card.imageUrl,
     setCode: card.setCode,
     rarity: card.rarity,
-    frame: cardAffinity(card),
-    material: cardMaterial(card.typeLine),
+    ...cardFrame(card),
     stateLabels: cardStateLabels(card),
     chosenValues: card.chosenValues,
   }
@@ -697,6 +696,7 @@ function cardFaceFromView(card: CardView): CardFaceView {
     name: card.name,
     typeLine: card.typeLine,
     manaCost: card.manaCost,
+    colors: card.colors,
     powerToughness: card.powerToughness,
     rulesText: card.rulesText ?? '',
     imageUrl: card.imageUrl,
@@ -772,7 +772,12 @@ export function parseProgressionRulesText(
 
 const AFFINITIES = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' } as const
 
-function cardAffinity(card: CardView): CardAffinity {
+/** The frame of a card, or of one of its faces drawn as a card of its own. */
+export function cardFrame(card: CardView | CardFaceView): Pick<CardBodyBase, 'frame' | 'material'> {
+  return { frame: cardAffinity(card), material: cardMaterial(card.typeLine) }
+}
+
+function cardAffinity(card: CardView | CardFaceView): CardAffinity {
   const [color, ...others] = cardColors(card)
   if (others.length > 0) {
     return 'multicolor'

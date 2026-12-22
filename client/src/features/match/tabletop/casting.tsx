@@ -6,7 +6,7 @@ import type { CastingControls } from '@engine/runtime/prompts/family'
 import { isMana } from '@features/match/board/board-derive'
 import { actionCostSuffix } from '@features/match/board/action-label'
 import { CastingPrompt } from '@features/match/prompts/CastingPrompt'
-import { ComposedCardBody } from '@shared/cards/ComposedCardBody'
+import { ComposedCardBody, cardFrame } from '@shared/cards/ComposedCardBody'
 import { Cost, Payments, ManaAbilities, offerAttributes } from './mana'
 import type { Card } from './cards'
 
@@ -89,7 +89,7 @@ function optionAttributes(option: NonNullable<Version['option']>, group = option
   }
 }
 
-function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
+export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
   const ordered = [...offers].sort(
     (a, b) =>
       Number(b.actionType === Action.CastAdventure) - Number(a.actionType === Action.CastAdventure),
@@ -112,11 +112,12 @@ function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
         type === Action.CastAdventure || type === Action.CastOmen || type === Action.CastRight
       // A split spell can expose two ordinary Cast actions. The group
       // identifies the offered half even when the action type is identical.
+      // A Cast that names no half is the whole card, such as a fused cast.
       const faces = face.layout === 'split' ? face.faces : face.layout === 'room' ? face.doors : []
       const offered = offer.action.grpId && faces.find((f) => f.grpId === offer.action.grpId)
       const part =
         offered ||
-        (face.layout === 'split' && (other || type === Action.CastLeft || type === Action.Cast)
+        (face.layout === 'split' && (other || type === Action.CastLeft)
           ? face.faces[other ? 1 : 0]
           : face.layout === 'room' &&
               (type === Action.CastLeftRoom || type === Action.CastRightRoom)
@@ -129,7 +130,13 @@ function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
           title: part.name,
           cost,
           choose,
-          face: { ...face, ...part, imageUrl: part.imageUrl || face.imageUrl, layout: 'ordinary' },
+          face: {
+            ...face,
+            ...part,
+            ...cardFrame(part),
+            imageUrl: part.imageUrl || face.imageUrl,
+            layout: 'ordinary',
+          },
         }
       }
       let version = face
