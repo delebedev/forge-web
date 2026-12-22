@@ -1012,6 +1012,38 @@ test('a pod retains eliminated seats, associates controlled cards, and filters e
   ])
   expect(fields.map((s) => s.hand.map((c) => c.instanceId))).toEqual([[201], [], [203], []])
   expect(fields.filter((s) => s.player.eliminated).map((s) => s.player.seatId)).toEqual([2])
+
+  const afterCast = applyGsm(state, {
+    gameStateId: 2,
+    zones: [
+      { zoneId: 26, type: ZoneType.Command, ownerSeatId: 0, objectInstanceIds: [301, 302, 304] },
+      {
+        zoneId: 28,
+        type: ZoneType.Battlefield,
+        ownerSeatId: 0,
+        objectInstanceIds: [101, 102, 103, 104, 403],
+      },
+    ],
+    diffDeletedInstanceIds: [303],
+    diffDeletedPersistentAnnotationIds: [1303],
+    gameObjects: [
+      {
+        instanceId: 403,
+        grpId: 703,
+        type: GameObjectType.Card,
+        ownerSeatId: 3,
+        controllerSeatId: 3,
+        zoneId: 28,
+        visibility: Visibility.Public,
+      },
+    ],
+  })
+  const third = buildBoardProjection(afterCast, meta, false).seatBoards!.find(
+    (field) => field.player.seatId === 3,
+  )!
+  expect(third.commanders).toEqual([])
+  expect(third.commanderNames).toEqual(['Commander Three'])
+  expect(third.battlefield.map((card) => card.instanceId)).toContain(403)
 })
 
 test('a solo game can finish for the viewer without declaring one of the remaining seats the winner', () => {
