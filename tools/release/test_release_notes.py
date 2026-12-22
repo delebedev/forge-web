@@ -387,6 +387,25 @@ class ReleaseNotesTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 notes.feed('deploy-20', output)
 
+    def test_oversized_history_drops_the_oldest_days_and_names_them(self):
+        manifest = {'day': '2026-12-22', 'run_id': 99, 'changes': [{'id': 'web:a'}]}
+        candidate = {'headline': 'Newest', 'bullets': [{'text': 'Newest fix.', 'sources': ['web:a']}],
+                     'coverage': [{'id': 'web:a', 'audience': 'player', 'fact': 'Fix.', 'reason': 'Visible.'}]}
+        # 10,000 characters but 30,000 bytes a day: two fit the limit, though all would by characters.
+        published = [{'tag_name': f'deploy-{day}', 'draft': False, 'body': f'## 2026-12-{day}\n\n- {"’" * 10000}'}
+                     for day in (19, 20, 21)]
+        def asset(tag, name):
+            if name == 'draft.json':
+                return {'candidate': candidate}
+            return manifest if tag == 'deploy-99' else {'day': f'2026-12-{tag[-2:]}', 'run_id': int(tag[-2:])}
+        with tempfile.TemporaryDirectory() as directory, patch.object(notes, 'releases', return_value=published), \
+                patch.object(notes, 'asset', side_effect=asset), patch('sys.stdout', new_callable=io.StringIO) as log:
+            notes.feed('deploy-99', Path(directory))
+            feed = (Path(directory) / 'whats-new.md').read_bytes()
+        self.assertLessEqual(len(feed), 65536)
+        self.assertEqual(notes.re.findall(r'^## (.+)$', feed.decode(), notes.re.M), ['2026-12-22', '2026-12-21', '2026-12-20'])
+        self.assertIn('Left out of the feed to fit 65536 bytes: 2026-12-19, 2026-10-09', log.getvalue())
+
     def test_release_tag_is_created_as_a_ref_before_the_release(self):
         sha = 'a' * 40
         missing = notes.subprocess.CalledProcessError(1, ['gh', 'api'])
