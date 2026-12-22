@@ -136,6 +136,14 @@ it('a database emptied with its connection is a storage failure, not a replaced 
   expect(await saved.load()).toMatchObject({ attemptId: 'b' })
 })
 
+it('a match replaced while its connection was closed is still a replaced match', async () => {
+  await saved.begin(meta('b'), [])
+  db.closeConnections()
+  const failure = await saved.append('a', 0, bytes(1)).catch((error: unknown) => error)
+  expect(failure).toBeInstanceOf(SavedMatchReplaced)
+  expect(await saved.load()).toMatchObject({ attemptId: 'b' })
+})
+
 it('a match another page replaced is not retried', async () => {
   await saved.begin(meta('b'), [])
   const failure = await saved.append('a', 0, bytes(1)).catch((error: unknown) => error)

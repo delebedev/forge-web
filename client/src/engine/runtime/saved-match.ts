@@ -41,10 +41,15 @@ export type SavedMatch = SavedMatchMeta & {
   inputs: Uint8Array[]
 }
 
-/** Another page replaced or removed the match this page was saving: it stops saving. */
+/**
+ * Another page replaced or removed the match this page was saving: it stops saving. `replacement`
+ * is the attempt saved in its place, if any.
+ */
 export class SavedMatchReplaced extends Error {
-  constructor() {
+  readonly replacement: string | undefined
+  constructor(replacement?: string) {
     super('Another page replaced the saved match.')
+    this.replacement = replacement
     this.name = 'SavedMatchReplaced'
   }
 }
@@ -158,9 +163,9 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
       if (error instanceof SavedMatchReplaced) {
         throw error
       }
-      // A match gone after a storage error was lost with it, not replaced by another page.
+      // No match at all after a storage error: it was lost with it, not replaced by another page.
       return attempt().catch((second: unknown) => {
-        throw second instanceof SavedMatchReplaced ? error : second
+        throw second instanceof SavedMatchReplaced && !second.replacement ? error : second
       })
     }
   }
@@ -205,7 +210,7 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
       const meta = tx.objectStore(META)
       const current = (await request(meta.get(CURRENT))) as SavedMatchMeta | undefined
       if (current?.attemptId !== attemptId) {
-        throw new SavedMatchReplaced()
+        throw new SavedMatchReplaced(current?.attemptId)
       }
       run(meta, tx.objectStore(INPUTS))
       await done(tx)
