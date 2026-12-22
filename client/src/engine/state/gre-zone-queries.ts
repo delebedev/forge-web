@@ -3,6 +3,7 @@ import {
   GameObjectType,
   ManaColor,
   ManaSpecType,
+  PlayerStatus,
   Visibility,
   ZoneType,
   type AnnotationInfo,
@@ -154,7 +155,7 @@ export function commandZoneCards(
       .filter((annotation) => annotationHasType(annotation, AnnotationType.DungeonStatus))
       .map((annotation) => annotationDetailInt(annotation, 'CurrentDungeonZCID')),
   )
-  const commanders = commanderTaxes(rows)
+  const commanders = commanderTaxes(rows, tables)
   return commanders.size === 0
     ? cards.filter(
         (card) => card.objectType === GameObjectType.Card && !dungeonIds.has(card.instanceId),
@@ -184,7 +185,10 @@ export function hasCommanderRows(annotations: Iterable<AnnotationInfo>): boolean
  * engine also emits player rows with the seat in affectedIds, so low seat ids
  * are excluded while object rows keep their card iid. `CostIncrease` is the
  * generic mana the next cast from the command zone adds (CR 903.8). */
-export function commanderTaxes(annotations: Iterable<AnnotationInfo>): Map<number, number> {
+function commanderTaxes(
+  annotations: Iterable<AnnotationInfo>,
+  tables: GreTables,
+): Map<number, number> {
   const taxes = new Map<number, number>()
   for (const annotation of annotations) {
     if (!annotationHasType(annotation, AnnotationType.Designation)) {
@@ -194,7 +198,7 @@ export function commanderTaxes(annotations: Iterable<AnnotationInfo>): Map<numbe
       continue
     }
     for (const id of annotation.affectedIds ?? []) {
-      if (id > 2) {
+      if (tables.objects.has(id)) {
         taxes.set(id, annotationDetailInt(annotation, 'CostIncrease'))
       }
     }
@@ -299,6 +303,7 @@ export function playerViews(
       return {
         seatId,
         teamId: player?.teamId ?? seatId,
+        ...(player?.status === PlayerStatus.Removed && { eliminated: true }),
         lifeTotal: player?.lifeTotal ?? 0,
         manaPool: floatingMana(
           player?.manaPool ?? [],

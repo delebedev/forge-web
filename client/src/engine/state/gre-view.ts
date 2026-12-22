@@ -1,3 +1,4 @@
+import { playerLabel } from './gre-constants'
 import { abilityLead } from './ability-text'
 import { castingOptionLabel, costChoiceLabel, zoneTypeLabel } from './gre-labels'
 import { manaRequirementText } from './gre-labels'
@@ -295,9 +296,7 @@ export function targetCandidateView(
     legalAction: value.legalAction ?? 0,
     grpId,
     name: player
-      ? targetInstanceId === viewerSeatId
-        ? 'You'
-        : 'Opponent'
+      ? playerLabel(targetInstanceId, viewerSeatId, tables.players.size)
       : objectLabel(targetInstanceId, tables, cardMeta, 'Card'),
     selected: value.legalAction === SelectAction.Unselect,
   }

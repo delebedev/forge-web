@@ -1397,6 +1397,7 @@ export class GreStore {
     const outcome = outcomeFromIntermission(
       message.intermissionReq,
       viewerTeamId(this.state.tables, this.viewerSeatId),
+      this.state.tables.players.get(this.viewerSeatId)?.status,
     )
     this.state = { ...this.state, outcome, gameOver: true, actions: [] }
     this.dispatch.reset()

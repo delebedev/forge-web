@@ -5,6 +5,9 @@ import {
   ActionType,
   GameObjectType,
   GameStateType,
+  GameStage,
+  PlayerStatus,
+  ResultType,
   Visibility,
   ZoneType,
   AnnotationType,
@@ -916,4 +919,93 @@ test("a player's speed and companion reach their plate", () => {
   const board = buildBoardProjection(state, new Map(), false)
   expect(board.viewer.markers).toMatchObject([{ name: 'Speed', value: 3 }])
   expect(board.opponent?.markers).toMatchObject([{ name: 'Companion' }])
+})
+
+test('a pod retains eliminated seats, associates controlled cards, and filters each opposing hand for the viewer', () => {
+  const seats = [1, 2, 3, 4]
+  const state = applyGsm(EMPTY_GAME_STATE, {
+    gameStateId: 1,
+    type: GameStateType.Full,
+    persistentAnnotations: [
+      {
+        id: 71,
+        type: [AnnotationType.Designation],
+        affectedIds: [3],
+        details: [
+          { key: 'DesignationType', valueInt32: [1] },
+          { key: 'grpid', valueInt32: [503] },
+        ],
+      },
+    ],
+    players: seats.map((seat) => ({
+      systemSeatNumber: seat,
+      lifeTotal: 40 - seat,
+      status: seat === 2 ? 2 : 1,
+    })),
+    zones: [
+      {
+        zoneId: 28,
+        type: ZoneType.Battlefield,
+        ownerSeatId: 0,
+        objectInstanceIds: [101, 102, 103, 104],
+      },
+      ...seats.map((seat) => ({
+        zoneId: 31 + (seat - 1) * 4,
+        type: ZoneType.Hand,
+        ownerSeatId: seat,
+        objectInstanceIds: [200 + seat],
+      })),
+    ],
+    gameObjects: seats.flatMap((seat) => [
+      {
+        instanceId: 100 + seat,
+        grpId: 500 + seat,
+        type: GameObjectType.Card,
+        zoneId: 28,
+        ownerSeatId: 1,
+        controllerSeatId: seat,
+        visibility: Visibility.Public,
+      },
+      {
+        instanceId: 200 + seat,
+        grpId: 600 + seat,
+        type: GameObjectType.Card,
+        zoneId: 31 + (seat - 1) * 4,
+        ownerSeatId: seat,
+        controllerSeatId: seat,
+        visibility: Visibility.Private,
+        viewers: seat === 3 ? [1, 3] : [seat],
+      },
+    ]),
+  })
+  const meta = new Map([[503, { grpId: 503, name: 'Commander Three' }]])
+  const fields = buildBoardProjection(state, meta, false).seatBoards!
+  expect(fields[2]?.commanderNames).toEqual(['Commander Three'])
+  expect(fields[2]?.commanders).toEqual([])
+  expect(fields.map((s) => s.player.seatId)).toEqual(seats)
+  expect(fields.map((s) => s.battlefield.map((c) => c.instanceId))).toEqual([
+    [101],
+    [102],
+    [103],
+    [104],
+  ])
+  expect(fields.map((s) => s.hand.map((c) => c.instanceId))).toEqual([[201], [], [203], []])
+  expect(fields.filter((s) => s.player.eliminated).map((s) => s.player.seatId)).toEqual([2])
+})
+
+test('a solo game can finish for the viewer without declaring one of the remaining seats the winner', () => {
+  const terminal = applyGsm(EMPTY_GAME_STATE, {
+    gameStateId: 2,
+    type: GameStateType.Full,
+    players: [1, 2, 3, 4].map((n) => ({
+      systemSeatNumber: n,
+      teamId: n,
+      status: n === 1 ? PlayerStatus.PendingLoss : PlayerStatus.InGame,
+    })),
+    gameInfo: {
+      stage: GameStage.GameOver,
+      results: [{ result: ResultType.WinLoss, winningTeamId: 0 }],
+    },
+  })
+  expect(terminal.outcome).toMatchObject({ viewerResult: 'loss', winningTeamId: 0 })
 })

@@ -343,6 +343,7 @@ export type FloatingMana = {
 }
 
 export type PlayerView = {
+  eliminated?: boolean
   seatId: number
   teamId: number
   lifeTotal: number

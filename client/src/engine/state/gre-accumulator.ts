@@ -125,7 +125,11 @@ export function applyGsm(state: GameState, gsm: GameStateMessage): GameState {
   const outcome =
     state.outcome ??
     (gameOverNow
-      ? outcomeFromResults(gameInfo.results, viewerTeamId(tables, state.viewerSeatId))
+      ? outcomeFromResults(
+          gameInfo.results,
+          viewerTeamId(tables, state.viewerSeatId),
+          tables.players.get(state.viewerSeatId)?.status,
+        )
       : null)
 
   return {

@@ -1,3 +1,4 @@
+import { playerLabel } from '@engine/state/gre-constants'
 /**
  * Owns amounts over the intersection of offered and selected target IDs.
  * Each target starts at its minimum, and a lone target at the minimum total, so a
@@ -59,9 +60,7 @@ export function distributionPrompt(message: GREToClientMessage): PromptFamily | 
           ...(isPlayer ? { isPlayer } : {}),
           grpId,
           name: isPlayer
-            ? instanceId === context.viewerSeatId
-              ? 'You'
-              : 'Opponent'
+            ? playerLabel(instanceId, context.viewerSeatId, context.tables.players.size)
             : (context.cardMeta.get(grpId)?.name ?? 'Target'),
           amount,
           minAmount: minimum,

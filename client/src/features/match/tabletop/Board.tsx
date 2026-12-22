@@ -14,6 +14,7 @@ import { BoardConnectionDetails } from '@features/match/board/BoardConnectionDet
 import { GameLogDrawer } from '@features/match/board/GameLogDrawer'
 import { PhaseRail } from '@features/match/board/PhaseRail'
 import { thinkingInputOf, useOpponentThinking } from '@features/match/board/opponent-thinking'
+import { PodSurface } from './PodSurface'
 import { mountSurface } from './mount'
 import type { Commands, TableFrame } from './session'
 import './surface.css'
@@ -249,7 +250,16 @@ export function Board({
       data-presentation-seq={board.presentation?.seq}
       data-win-hold={winHold}
     >
-      <Surface key={board.currentMatchId} frame={frame} silent={!interactive} onRecap={setRecap} />
+      {board.seatBoards ? (
+        <PodSurface key={board.currentMatchId} frame={frame} seats={board.seatBoards} />
+      ) : (
+        <Surface
+          key={board.currentMatchId}
+          frame={frame}
+          silent={!interactive}
+          onRecap={setRecap}
+        />
+      )}
       <div className={styles.phases}>{phases}</div>
       {control && <div className={styles.control}>{control}</div>}
       <div className={styles.options}>
@@ -350,7 +360,7 @@ export function Board({
       )}
 
       {friendOpening && <FriendOpeningWait kept={keptHand} />}
-      {thinking && (
+      {thinking && !board.seatBoards && (
         <div role="status" className={styles.thinking}>
           {thinking}
         </div>
@@ -371,7 +381,9 @@ export function Board({
                 ? 'Your turn'
                 : friend
                   ? 'Your friend’s turn'
-                  : 'Opponent’s turn'
+                  : board.seatBoards
+                    ? `Seat ${board.activeSeatId}’s turn`
+                    : 'Opponent’s turn'
               : yourTurn
                 ? 'Near side'
                 : 'Far side'}
