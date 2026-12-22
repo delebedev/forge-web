@@ -1570,7 +1570,7 @@ async function clickPass(
     requireStack ? '[data-board]:not([data-stack="0"])' : '[data-board]',
   )
   const pass = actionScope
-    .getByRole('button', { name: /^(Pass|Resolve)$/ })
+    .getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })
     .filter({ visible: true })
     .first()
   if (await pass.isEnabled({ timeout: 100 }).catch(() => false)) {

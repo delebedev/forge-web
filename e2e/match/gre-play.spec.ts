@@ -639,7 +639,7 @@ test('handles game over after lethal burn puzzle', async ({ page }) => {
   await expect(page.getByText('You won by game action', { exact: true })).toBeVisible({
     timeout: 10_000,
   })
-  await expect(page.getByRole('button', { name: /^(Pass|Resolve)$/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Pass turn', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Concede', exact: true })).toBeHidden()
   await expect(handZone(page).first()).toHaveAttribute('aria-disabled', 'true')
@@ -665,7 +665,7 @@ test('concede shows GRE defeat outcome', async ({ page }) => {
   await expect(page.getByText('You lost by concession', { exact: true })).toBeVisible({
     timeout: 10_000,
   })
-  await expect(page.getByRole('button', { name: /^(Pass|Resolve)$/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Back to Play', exact: true }).click()
   await expect(page).toHaveURL(/\/play\/game$/)
   expect(await page.evaluate(() => sessionStorage.getItem('forge:gre:lastMatchConfig'))).toBeNull()
@@ -740,7 +740,7 @@ async function passUntilOpponentDamaged(page: Page, lifeBefore = 20): Promise<vo
       return
     }
     const victory = page.getByRole('dialog', { name: 'Victory' })
-    const pass = page.getByRole('button', { name: /^(Pass|Resolve)$/ })
+    const pass = page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })
     await expect
       .poll(
         async () =>

@@ -891,7 +891,7 @@ test('required graveyard cost cancels and can be completed on retry', async ({ p
   await expect(victory).toHaveCount(1)
   await expect(victory).toBeVisible()
   await expect(page.locator('[data-prompt]')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^(Pass|Resolve)$/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })).toHaveCount(0)
   const completed = await page.evaluate(() => window.__greState()!)
   expect(completed.gameOver).toBe(true)
   expect(completed.outcome?.title).toBe('Victory')

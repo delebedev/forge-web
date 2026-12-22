@@ -605,7 +605,7 @@ test('specializes Ambergris and completes its immediate combat trigger', async (
     '[data-zone="battlefield"][data-owner="opponent"] [data-card="Grizzly Bears"]',
   )
   for (let passCount = 0; passCount < 4 && (await bears.count()) > 0; passCount += 1) {
-    const pass = page.getByRole('button', { name: /^(Pass|Resolve)$/ })
+    const pass = page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })
     await expect(pass).toBeEnabled({ timeout: 10_000 })
     const stateBefore = await page.evaluate(() => window.__greState()!.gsId)
     await pass.click()

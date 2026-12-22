@@ -132,7 +132,7 @@ test(`energy acquisition and payment update player totals`, async ({ page }, inf
     .toBe(true)
   const prior = await page.evaluate(() => window.__greState?.()?.horizon?.respId)
   const pass = page
-    .getByRole('button', { name: /^(Pass|Resolve)$/ })
+    .getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })
     .filter({ visible: true })
     .first()
   await expect(pass).toBeEnabled()

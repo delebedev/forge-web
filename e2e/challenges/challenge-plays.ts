@@ -298,7 +298,14 @@ export async function playChallenge(
     if (Date.now() > deadline) {
       throw new Error('The puzzle reported no result')
     }
-    for (const name of ['Resolve all', 'No blocks', 'No attacks', 'Pass turn', 'Pass']) {
+    for (const name of [
+      'Resolve all',
+      'No blocks',
+      'No attacks',
+      'Pass turn',
+      'Pass',
+      'To combat',
+    ]) {
       const button = page.getByRole('button', { name, exact: true }).first()
       if (
         (await button.isVisible()) &&
