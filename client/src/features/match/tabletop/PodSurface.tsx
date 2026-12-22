@@ -163,13 +163,9 @@ export function PodSurface({ frame, seats }: { frame: TableFrame; seats: SeatBoa
         <header>
           <div>
             <strong>{name}</strong>
-            <small>
-              {[
-                name !== label(p.seatId) && label(p.seatId),
-                p.eliminated ? 'Eliminated' : p.isActive && 'Active turn',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+            <small className="pod-seat-status">
+              {name !== label(p.seatId) && <span>{label(p.seatId)}</span>}
+              {p.eliminated ? <span>Eliminated</span> : p.isActive && <span>Active turn</span>}
             </small>
           </div>
           <button

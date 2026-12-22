@@ -349,3 +349,6 @@
 .pod-field header small:empty {
   display: none;
 }
+.pod-seat-status span + span::before {
+  content: ' · ';
+}
