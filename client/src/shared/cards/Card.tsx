@@ -1,11 +1,12 @@
 import { actionTuples } from './action-tuples'
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
-import type { CardView, LegalAction } from '@engine/state/gre-view-types'
+import type { CardView, ColorSymbol, LegalAction } from '@engine/state/gre-view-types'
 import type { PresentationMotionKind } from '@engine/state/presentation-policy'
 import { counterIcon, keywordIcons, parseManaSymbols } from './mana'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from './scryfall'
+import { cardColors } from './card-colors'
 import { cardTypesLabel } from './card-types'
 import { ComposedCardBody, cardBodyFromView } from './ComposedCardBody'
 import styles from './Card.module.css'
@@ -15,14 +16,13 @@ type Variant = 'hand' | 'board' | 'opponent' | 'mini' | 'preview'
 /** Battlefield cards render as art tiles; rules text lives in the hover preview. */
 const TILE_VARIANTS = new Set<Variant>(['board', 'opponent'])
 
-const MANA_COLORS: Record<string, string> = {
+const MANA_COLORS: Record<ColorSymbol | 'C', string> = {
   W: '#e9e1c6',
   U: '#5b8fd4',
   B: '#7a7186',
   R: '#c5543e',
   G: '#5aa05f',
   C: '#b3ada1',
-  X: '#d2ccc0',
 }
 
 export function Card({
@@ -136,7 +136,7 @@ export function Card({
   // Excludes `preview`, which prints the type line through `showFullText`.
   const showCompactText = variant !== 'mini' && variant !== 'preview'
   const showVisibleHeader = !hasArt || variant === 'preview'
-  const cardColorValue = cardColor(card)
+  const cardColorValue = MANA_COLORS[cardColors(card)[0] ?? 'C']
   const frameStyle = { '--card-color': cardColorValue } as CSSProperties
 
   function hideBrokenCardImage() {
@@ -409,32 +409,6 @@ function parseManaCost(cost: string): string[] {
   }
   const normalized = cost.replace(/o(?=[0-9WUBRGCX])/gi, '').replace(/[{}]/g, ' ')
   return normalized.split(/\s+/).flatMap((token) => token.match(/[0-9]+|X|[WUBRGC]/gi) ?? [])
-}
-
-function cardColor(card: CardView): string {
-  const cost = card.manaCost.toUpperCase()
-  for (const symbol of ['W', 'U', 'B', 'R', 'G']) {
-    if (cost.includes(symbol)) {
-      return MANA_COLORS[symbol]!
-    }
-  }
-  const text = `${card.name} ${card.typeLine}`.toLowerCase()
-  if (/mountain|goblin|dragon|bolt|fire|red/.test(text)) {
-    return MANA_COLORS['R']!
-  }
-  if (/swamp|zombie|demon|black/.test(text)) {
-    return MANA_COLORS['B']!
-  }
-  if (/forest|elf|green/.test(text)) {
-    return MANA_COLORS['G']!
-  }
-  if (/island|blue/.test(text)) {
-    return MANA_COLORS['U']!
-  }
-  if (/plains|white/.test(text)) {
-    return MANA_COLORS['W']!
-  }
-  return MANA_COLORS['C']!
 }
 
 /**

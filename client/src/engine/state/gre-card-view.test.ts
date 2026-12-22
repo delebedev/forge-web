@@ -4,7 +4,16 @@ import { cardViewForAction } from './gre-card-view'
 import { applyGsmToTables } from './gre-tables'
 import { type CardMeta } from './gre-view-types'
 import { cardsInZone } from './gre-zone-queries'
-import { ActionType, GameObjectType, ZoneType } from '../generated/gre'
+import {
+  ActionType,
+  CardColor,
+  CardType,
+  GameObjectType,
+  SubType,
+  ZoneType,
+  type GameObjectInfo,
+} from '../generated/gre'
+import { cardBodyFromView, type ComposedCardBodyModel } from '@shared/cards/ComposedCardBody'
 
 function emptyTables(): GreTables {
   return { objects: new Map(), zones: new Map(), players: new Map() }
@@ -128,4 +137,83 @@ test("A stack ability is pending while its source's details load", () => {
   expect(cardsInZone(tables, ZoneType.Stack, 1, [], new Map())[0]?.detailsPending).toBe(true)
   const loaded = new Map<number, CardMeta>([[75, { grpId: 75, name: 'Krosan Tusker' }]])
   expect(cardsInZone(tables, ZoneType.Stack, 1, [], loaded)[0]?.detailsPending).toBeUndefined()
+})
+
+test("A card is drawn in its object's current colour, else in its catalog colour", () => {
+  const meta = new Map<number, CardMeta>([
+    [10, { grpId: 10, name: 'Craw Wurm', types: 'Creature', manaCost: '{4}{G}{G}' }],
+    [11, { grpId: 11, name: 'Boros Recruit', types: 'Creature', manaCost: '{R/W}' }],
+    [12, { grpId: 12, name: 'Sol Ring', types: 'Artifact', manaCost: '{1}' }],
+    [13, { grpId: 13, name: 'Taiga', types: 'Land', subtypes: 'Mountain Forest' }],
+    [14, { grpId: 14, name: 'Forest', types: 'Basic Land', subtypes: 'Forest' }],
+  ])
+  const creature = [CardType.Creature]
+  const { White, Blue, Red, Green, Colorless } = CardColor
+  const cases: Array<[Partial<GameObjectInfo>, ComposedCardBodyModel['frame']]> = [
+    // The object's colour differs from the catalog card's.
+    [{ grpId: 10, cardTypes: creature, color: [White] }, 'white'],
+    [{ grpId: 10, cardTypes: creature, color: [White, Blue] }, 'multicolor'],
+    [{ grpId: 14, cardTypes: [CardType.Land], color: [Blue] }, 'blue'],
+    // Card types without a colour state a colourless object, however that is written.
+    [{ grpId: 10, cardTypes: creature }, 'colorless'],
+    [{ grpId: 10, cardTypes: creature, color: [] }, 'colorless'],
+    [{ grpId: 10, cardTypes: creature, color: [Colorless] }, 'colorless'],
+    // An object that states no characteristics keeps the catalog colour.
+    [{ grpId: 10 }, 'green'],
+    // Unchanged cards keep their frames.
+    [{ grpId: 10, cardTypes: creature, color: [Green] }, 'green'],
+    [{ grpId: 11, cardTypes: creature, color: [White, Red] }, 'multicolor'],
+    [{ grpId: 12, cardTypes: [CardType.Artifact] }, 'colorless'],
+    [
+      {
+        grpId: 13,
+        cardTypes: [CardType.Land],
+        subtypes: [SubType.Mountain, SubType.Forest],
+      },
+      'multicolor',
+    ],
+    [{ grpId: 13 }, 'multicolor'],
+    [{ grpId: 14 }, 'green'],
+    [{ grpId: 3, cardTypes: creature, color: [Green], isFacedown: true }, 'colorless'],
+  ]
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [
+      { zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: cases.map((_, i) => 100 + i) },
+    ],
+    gameObjects: cases.map(([object], i) => ({
+      instanceId: 100 + i,
+      zoneId: 28,
+      ownerSeatId: 1,
+      ...object,
+    })),
+  })
+  const frames = cardsInZone(tables, ZoneType.Battlefield, 1, [], meta).map(
+    (card) => cardBodyFromView(card).frame,
+  )
+  expect(frames).toEqual(cases.map(([, frame]) => frame))
+})
+
+test("An action on a card's other face is drawn in that face's colour", () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 31, type: ZoneType.Hand, ownerSeatId: 1, objectInstanceIds: [100] }],
+    gameObjects: [
+      {
+        instanceId: 100,
+        grpId: 10,
+        zoneId: 31,
+        ownerSeatId: 1,
+        cardTypes: [CardType.Creature],
+        color: [CardColor.White],
+      },
+    ],
+  })
+  const meta = new Map<number, CardMeta>([
+    [10, { grpId: 10, name: 'Front', types: 'Creature', manaCost: '{W}' }],
+    [11, { grpId: 11, name: 'Back', types: 'Sorcery', manaCost: '{B}' }],
+  ])
+  const frame = (grpId: number) =>
+    cardBodyFromView(
+      cardViewForAction({ instanceId: 100, grpId, actionType: ActionType.Cast }, tables, meta)!,
+    ).frame
+  expect([frame(10), frame(11)]).toEqual(['white', 'black'])
 })

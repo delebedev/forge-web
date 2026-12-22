@@ -5,6 +5,7 @@ import {
   ActionType,
   AttackState,
   BlockState,
+  CardColor,
   CardType,
   GameObjectType,
   ZoneType,
@@ -18,6 +19,7 @@ import type {
   CardFaceView,
   CardMeta,
   CardView,
+  ColorSymbol,
   LegalActionIdentity,
 } from './gre-view-types'
 
@@ -38,6 +40,7 @@ export function cardView(
   const meta = cardMeta.get(grpId)
   const sourceMeta = sourceGrpId ? cardMeta.get(sourceGrpId) : undefined
   const linkedFaces = linkedFaceViews(meta, cardMeta)
+  const colors = currentColors(object)
   const ability =
     object.type === GameObjectType.Ability ? sourceMeta?.abilities?.[grpId] : undefined
   const abilityModes = ability?.modalChildGrpIds?.flatMap((id) => {
@@ -56,6 +59,7 @@ export function cardView(
     setCode: meta?.setCode ?? undefined,
     rarity: meta?.rarity ?? undefined,
     manaCost: meta?.manaCost ?? '',
+    ...(colors ? { colors } : {}),
     powerToughness: powerToughness(object, meta, zoneType),
     loyalty: meta?.loyalty ?? undefined,
     defense: meta?.defense ?? undefined,
@@ -163,6 +167,10 @@ export function cardViewForAction(
     undefined,
     objectZoneType(object.instanceId, tables),
   )
+  // The object's colours are those of the face it shows, not of another face it offers.
+  if (view && grpId !== object.grpId) {
+    delete view.colors
+  }
   // An offered exile cast describes the inspected spell, not a concealed permanent.
   if (
     view &&
@@ -201,6 +209,26 @@ function currentTypeLine(object: GameObject, meta: CardMeta | undefined): string
   ].join(' ')
   const subtypes = names('SubType', object.subtypes).join(' ')
   return types && subtypes ? `${types} — ${subtypes}` : types || subtypes
+}
+
+const COLOR_SYMBOLS = new Map<number, ColorSymbol>([
+  [CardColor.White, 'W'],
+  [CardColor.Blue, 'U'],
+  [CardColor.Black, 'B'],
+  [CardColor.Red, 'R'],
+  [CardColor.Green, 'G'],
+])
+
+/**
+ * A colourless object sends no `color`, the same as an object that states no characteristics at
+ * all, such as an ability or a hidden card. Only an object that states its card types is known
+ * to be colourless.
+ */
+function currentColors(object: GameObject): ColorSymbol[] | undefined {
+  if (object.isFacedown || !object.cardTypes?.length) {
+    return undefined
+  }
+  return (object.color ?? []).flatMap((color) => COLOR_SYMBOLS.get(color) ?? [])
 }
 
 export function powerToughness(
