@@ -1,6 +1,5 @@
 import { expect, type Page } from '@playwright/test'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
-import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 
 /** Drives a browser engine match: a seeded start, the advisor's plays, and the board settling. */
 
@@ -37,21 +36,40 @@ export async function horizon(page: Page, timeout = 240_000): Promise<void> {
 export const state = (page: Page) => page.evaluate(() => window.__greState!()!)
 
 /**
- * Sends the advisor's answer to the current decision and fails when it cannot be given.
+ * Sends the advisor's answer to the current decision and fails when the board does not take it.
  * `signal` is for an answer that kills the worker: it stops the wait for a board that never moves.
  */
-export async function answerOne(page: Page, signal?: AbortSignal): Promise<void> {
-  const { terminal } = await driveMatch(page, {
-    maxActions: 1,
-    timeoutMs: 120_000,
-    progressTimeoutMs: 60_000,
-    stallLimit: 4,
-    getAdvice: () => page.evaluate(() => window.__greBrowserAdvice()) as Promise<CopilotProposal>,
-    ...(signal ? { signal } : {}),
-  })
-  if (!signal && terminal.kind === 'failure') {
-    throw new Error(`The driver could not answer: ${terminal.message}`)
+export async function answerOne(
+  page: Page,
+  signal?: AbortSignal,
+  progressTimeoutMs = 120_000,
+): Promise<void> {
+  let refused = ''
+  // The board can move on while the advisor thinks, which refuses the advice before any click.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { decisions, terminal } = await driveMatch(page, {
+      maxActions: 1,
+      timeoutMs: 2 * progressTimeoutMs,
+      progressTimeoutMs,
+      // One full wait, so a board that never moves is a failure and not a spent time budget.
+      stallLimit: 1,
+      ...(signal ? { signal } : {}),
+    })
+    if (terminal.kind === 'failure' || terminal.kind === 'interrupted') {
+      if (signal) {
+        return
+      }
+      throw new Error(`The driver could not answer: ${terminal.message}`)
+    }
+    const last = decisions.at(-1)
+    if (terminal.kind !== 'budget' || (last && !last.rejection)) {
+      return
+    }
+    refused = last
+      ? `${last.before.horizon?.kind} (${last.proposal.intent}): ${last.rejection!.message}`
+      : (terminal.message ?? terminal.kind)
   }
+  throw new Error(`The driver could not answer: ${refused}`)
 }
 
 export async function playOne(page: Page): Promise<void> {

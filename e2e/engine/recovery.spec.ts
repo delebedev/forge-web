@@ -9,6 +9,7 @@ import {
   state,
   type GameStart,
 } from '../support/engine-match'
+import { stubCardArt } from '../support/card-art'
 import { signIn } from '../support/sign-in'
 
 /**
@@ -16,6 +17,14 @@ import { signIn } from '../support/sign-in'
  * journal holds real plays and AI turns; the worker then dies on the player's next answer (or
  * while the AI acts), and the recovered match must show the board the player last answered from.
  */
+
+// Card art stays off the board, so the journeys' screenshots show none.
+test.beforeEach(async ({ page }) => {
+  await stubCardArt(page)
+  await page.addInitScript(() =>
+    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
+  )
+})
 
 type Kill = 'answer' | 'ai-turn'
 type Case = {

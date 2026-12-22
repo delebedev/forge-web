@@ -24,7 +24,8 @@ permissions:
 jobs:
   journeys:
     name: Wide engine journeys
-    runs-on: ubuntu-latest
+    # Playwright has no package list for the image behind ubuntu-latest.
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

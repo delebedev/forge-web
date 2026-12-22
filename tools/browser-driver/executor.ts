@@ -409,7 +409,7 @@ async function executePrompt(
         page,
         proposal,
         expected,
-        /^(?:Confirm(?: \(\d+\))?|Choose none)$/,
+        /^(?:Confirm(?: \(\d+\))?|Choose none|Done)$/,
         actions,
       )
     case 'select_n': {

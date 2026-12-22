@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { chromium, type Browser, type Page } from '@playwright/test'
+import { answerOne } from '../../e2e/support/engine-match.ts'
 import { DriverFailure, executeProposal } from './executor.ts'
 import { launchInput, retireActiveMatch } from './run.ts'
 import { driveMatch, requestBrowserAdvice } from './runner.ts'
@@ -97,40 +98,43 @@ void test('performs an ordinary card action by instance and action identities', 
   await page.close()
 })
 
-void test('submits an optional target prompt with no targets chosen', async () => {
-  const horizon: DecisionHorizon = {
-    kind: 'targets',
-    promptKey: '9:20',
-    gameStateId: 9,
-    respId: 20,
-  }
-  const page = await fixture(
-    `<section data-prompt="targets">
+// The board's own prompt says Choose none; the list for cards outside it says Done.
+for (const label of ['Choose none', 'Done']) {
+  void test(`submits an optional target prompt with no targets chosen (${label})`, async () => {
+    const horizon: DecisionHorizon = {
+      kind: 'targets',
+      promptKey: '9:20',
+      gameStateId: 9,
+      respId: 20,
+    }
+    const page = await fixture(
+      `<section data-prompt="targets">
       <button id="cancel">Cancel</button>
-      <button id="none">Choose none</button>
+      <button id="none">${label}</button>
     </section>`,
-    horizon,
-  )
+      horizon,
+    )
 
-  await executeProposal(
-    page,
-    proposal({
-      intent: 'submit_targets',
-      promptKey: horizon.promptKey,
-      gameStateId: horizon.gameStateId,
-      respId: horizon.respId,
-    }),
-    { matchId: 'match-1', horizon },
-  )
+    await executeProposal(
+      page,
+      proposal({
+        intent: 'submit_targets',
+        promptKey: horizon.promptKey,
+        gameStateId: horizon.gameStateId,
+        respId: horizon.respId,
+      }),
+      { matchId: 'match-1', horizon },
+    )
 
-  assert.deepEqual(
-    await page.evaluate(
-      () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
-    ),
-    ['none'],
-  )
-  await page.close()
-})
+    assert.deepEqual(
+      await page.evaluate(
+        () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
+      ),
+      ['none'],
+    )
+    await page.close()
+  })
+}
 
 void test('pays an optional cost when the advice is to tap automatically', async () => {
   const horizon: DecisionHorizon = {
@@ -1362,5 +1366,30 @@ void test('decision loop obtains local browser advice by default', async () => {
     ),
     ['pass'],
   )
+  await page.close()
+})
+
+async function offerAdvice(page: Page, advice: CopilotProposal): Promise<void> {
+  await page.evaluate((value) => {
+    window.__greBrowserAdvice = async () => value
+  }, advice)
+}
+
+void test('an engine journey fails on a prompt the advisor cannot answer', async () => {
+  const page = await fixture('<button id="pass">Pass</button>', actionHorizon)
+  await offerAdvice(page, proposal({ intent: 'unrealizable' }))
+
+  await assert.rejects(
+    answerOne(page, undefined, 200),
+    /could not answer: actions \(unrealizable\)/,
+  )
+  await page.close()
+})
+
+void test('an engine journey fails when the board never takes the answer', async () => {
+  const page = await fixture('<button id="pass">Pass</button>', actionHorizon)
+  await offerAdvice(page, proposal({}))
+
+  await assert.rejects(answerOne(page, undefined, 200), /could not answer: .*did not advance/)
   await page.close()
 })

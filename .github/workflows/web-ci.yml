@@ -555,7 +555,7 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-  # The runtime lanes of every full-scope run. Six lanes (three on a representative pull request) share
+  # The runtime lanes of every full-scope run. Six lanes (two on a representative pull request) share
   # the product, GRE, catalog and engine specs this run selects and the curated replays, binned by measured
   # seconds (tools/ci/ci-lanes.mjs); engine specs and the curated replays always run in full.
   runtime:
@@ -571,7 +571,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Six lanes, or three for a pull request that runs only representative cases (ci-lane-count.mjs).
+        # Six lanes, or two for a pull request that runs only representative cases (ci-lane-count.mjs).
         include: ${{ fromJSON(needs.changes.outputs.lanes) }}
     steps:
       - uses: actions/checkout@v4
@@ -626,7 +626,7 @@ jobs:
           python3 tools/ci/ci-measure.py "$LANE" node tools/ci/ci-lanes.mjs run "$SHARD" "$BASE_SHA" --workers=1 --max-failures=2
       # iOS phones lose the most matches to a page that goes away: one reload resume runs in WebKit
       # at phone size, on the first lane only. Turn 2 only: the WebKit page crashes now and then
-      # while playing to turn 5; Chromium resumes the turn 5 match.
+      # while playing to turn 5, which engine-nightly.yml resumes in Chromium.
       - name: Install WebKit
         if: ${{ !cancelled() && matrix.lane == 'journeys-1' }}
         uses: ./.github/actions/playwright-browsers
