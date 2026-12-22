@@ -238,11 +238,31 @@ test('logs a public card put into a library, but not one put there from a hand',
         { zoneId: 11, type, ownerSeatId: 1 },
         { zoneId: 12, type: ZoneType.Library, ownerSeatId: 1 },
       ],
-      annotations: [zoneTransfer(100, 11, 12, 'Put')],
+      annotations: [{ ...zoneTransfer(100, 11, 12, 'Put'), affectorId: 300 }],
     })
     log.append(initial, next, false)
     expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([...expected])
   }
+})
+
+test('a commander shown in the library while its owner chooses a zone is not logged as moved', () => {
+  const log = new GameLog()
+  const zones = [
+    { zoneId: 11, type: ZoneType.Battlefield, ownerSeatId: 1 },
+    { zoneId: 12, type: ZoneType.Library, ownerSeatId: 1 },
+  ]
+  const annotation = zoneTransfer(100, 11, 12, 'Put')
+  const asked = applyGsm(initial, { gameStateId: 2, zones, annotations: [annotation] })
+  log.append(initial, asked, false)
+  expect(log.snapshot(meta)).toEqual([])
+
+  const moved = applyGsm(initial, {
+    gameStateId: 3,
+    zones,
+    annotations: [{ ...annotation, affectorId: 300 }],
+  })
+  log.append(initial, moved, false)
+  expect(log.snapshot(meta).map((entry) => entry.text)).toEqual(['Shock returns to the library.'])
 })
 
 test('includes supported cast and land-play variants while omitting mana and priority actions', () => {

@@ -39,6 +39,8 @@ export type GameEvent =
   | {
       kind: 'transfer'
       category: string
+      /** False for a move no spell or ability made, such as one shown while its owner still chooses. */
+      hasSource: boolean
       from: TransferZone | undefined
       to: TransferZone | undefined
       card: CardReference | null
@@ -287,6 +289,7 @@ export function projectGameEvents(previous: GameState, state: GameState): GameEv
         events.push({
           kind: 'transfer',
           category,
+          hasSource: Boolean(annotation.affectorId),
           from: transferZone(from),
           to: transferZone(to),
           card,

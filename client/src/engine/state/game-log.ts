@@ -44,7 +44,14 @@ function transferParts(event: Extract<GameEvent, { kind: 'transfer' }>, viewer: 
       self ? ' into your hand.' : ' into their hand.',
     ]
   }
-  if (category === 'Put' && to?.type === ZoneType.Library && from && PUBLIC_ZONES.has(from.type)) {
+  // A commander shown in the library while its owner chooses a zone is a `Put` with no source.
+  if (
+    category === 'Put' &&
+    event.hasSource &&
+    to?.type === ZoneType.Library &&
+    from &&
+    PUBLIC_ZONES.has(from.type)
+  ) {
     return [card ?? 'A card', ' returns to the library.']
   }
   let suffix = TRANSFER_TEXT[category]
