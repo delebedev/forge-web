@@ -161,7 +161,6 @@
 #detail:has(aside > aside) { --preview-face:32dvh }
 #inspect:has(aside > aside) { max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px) }
 
-#lens aside > aside { pointer-events:auto; max-height:44cqh; overflow:auto }
 .placement {
   --width:min(42vw,32dvh,max(90px,calc((var(--room) - 328px)*.71)),250px);
   display:grid; position:relative; align-self:center;
