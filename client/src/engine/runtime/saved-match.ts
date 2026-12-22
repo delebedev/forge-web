@@ -130,29 +130,58 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
     return this.db
   }
 
-  private async write(run: (meta: IDBObjectStore, inputs: IDBObjectStore) => void): Promise<void> {
-    const tx = (await this.open()).transaction([META, INPUTS], 'readwrite')
-    run(tx.objectStore(META), tx.objectStore(INPUTS))
-    await done(tx)
+  /**
+   * Runs `work` in one transaction, once more on a new connection when it fails. A browser may
+   * close a connection under a live page (a storage error, a cleared site), and every later
+   * transaction on it throws. `work` puts and deletes by key, so running it twice is safe.
+   */
+  private async transact<T>(
+    mode: IDBTransactionMode,
+    work: (tx: IDBTransaction) => Promise<T>,
+  ): Promise<T> {
+    const attempt = async () => {
+      const opening = this.open()
+      const db = await opening
+      try {
+        return await work(db.transaction([META, INPUTS], mode))
+      } catch (error) {
+        if (!(error instanceof SavedMatchReplaced) && this.db === opening) {
+          this.db = null
+          db.close()
+        }
+        throw error
+      }
+    }
+    try {
+      return await attempt()
+    } catch (error) {
+      if (error instanceof SavedMatchReplaced) {
+        throw error
+      }
+      return attempt()
+    }
   }
 
-  async load(): Promise<SavedMatch | null> {
-    const tx = (await this.open()).transaction([META, INPUTS], 'readonly')
-    const meta = (await request(tx.objectStore(META).get(CURRENT))) as SavedMatchMeta | undefined
-    if (!meta) {
-      return null
-    }
-    const range = IDBKeyRange.bound([meta.attemptId, 0], [meta.attemptId, Infinity])
-    const stored = (await request(tx.objectStore(INPUTS).getAll(range))) as Uint8Array[]
-    // Inputs are written in order, so a lost write can only shorten the tail.
-    return { ...meta, inputs: stored }
+  load(): Promise<SavedMatch | null> {
+    return this.transact('readonly', async (tx) => {
+      const meta = (await request(tx.objectStore(META).get(CURRENT))) as SavedMatchMeta | undefined
+      if (!meta) {
+        return null
+      }
+      const range = IDBKeyRange.bound([meta.attemptId, 0], [meta.attemptId, Infinity])
+      const stored = (await request(tx.objectStore(INPUTS).getAll(range))) as Uint8Array[]
+      // Inputs are written in order, so a lost write can only shorten the tail.
+      return { ...meta, inputs: stored }
+    })
   }
 
   begin(meta: SavedMatchMeta, inputs: Uint8Array[]): Promise<void> {
-    return this.write((metaStore, inputStore) => {
-      metaStore.put(meta, CURRENT)
+    return this.transact('readwrite', async (tx) => {
+      const inputStore = tx.objectStore(INPUTS)
+      tx.objectStore(META).put(meta, CURRENT)
       inputStore.clear()
       inputs.forEach((bytes, index) => inputStore.put(bytes, [meta.attemptId, index]))
+      await done(tx)
     })
   }
 
@@ -165,28 +194,31 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
   }
 
   /** Writes in the transaction that checks the saved match is still `attemptId`'s. */
-  private async writeOwn(
+  private writeOwn(
     attemptId: string,
     run: (meta: IDBObjectStore, inputs: IDBObjectStore) => void,
   ): Promise<void> {
-    const tx = (await this.open()).transaction([META, INPUTS], 'readwrite')
-    const current = (await request(tx.objectStore(META).get(CURRENT))) as SavedMatchMeta | undefined
-    if (current?.attemptId !== attemptId) {
-      throw new SavedMatchReplaced()
-    }
-    run(tx.objectStore(META), tx.objectStore(INPUTS))
-    await done(tx)
+    return this.transact('readwrite', async (tx) => {
+      const meta = tx.objectStore(META)
+      const current = (await request(meta.get(CURRENT))) as SavedMatchMeta | undefined
+      if (current?.attemptId !== attemptId) {
+        throw new SavedMatchReplaced()
+      }
+      run(meta, tx.objectStore(INPUTS))
+      await done(tx)
+    })
   }
 
-  async remove(attemptId?: string): Promise<void> {
-    const db = await this.open()
-    const tx = db.transaction([META, INPUTS], 'readwrite')
-    const current = (await request(tx.objectStore(META).get(CURRENT))) as SavedMatchMeta | undefined
-    if (current && (!attemptId || current.attemptId === attemptId)) {
-      tx.objectStore(META).delete(CURRENT)
-      tx.objectStore(INPUTS).clear()
-    }
-    await done(tx)
+  remove(attemptId?: string): Promise<void> {
+    return this.transact('readwrite', async (tx) => {
+      const meta = tx.objectStore(META)
+      const current = (await request(meta.get(CURRENT))) as SavedMatchMeta | undefined
+      if (current && (!attemptId || current.attemptId === attemptId)) {
+        meta.delete(CURRENT)
+        tx.objectStore(INPUTS).clear()
+      }
+      await done(tx)
+    })
   }
 }
 
