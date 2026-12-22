@@ -8,6 +8,7 @@ import {
 } from '@engine/state/presentation-policy'
 import type { Presentation } from './session'
 import { GameObjectType } from '@engine/generated/gre'
+import { isLand } from '@features/match/board/board-derive'
 export type Strike = {
   attacker: number
   blockers: number[]
@@ -24,7 +25,7 @@ export type Transfer = {
 // The presentation cursor can fold an entire resolution into the final
 // snapshot. Use visible endpoints only. An instance id can change on crossing
 // zones, so require a unique public match before joining different ids.
-function transfers(before: BoardSnapshot, after: BoardSnapshot) {
+export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
   if (
     !before.turnNumber ||
     before.prompt?.kind === 'mulligan' ||
@@ -131,19 +132,45 @@ function transfers(before: BoardSnapshot, after: BoardSnapshot) {
       duration: presentationZoneDuration(m.category),
     })
   }
+  const onField = field(before)
   for (const c of field(after)) {
+    if (
+      onField.some(
+        (v) => v.instanceId === c.instanceId && v.controllerSeatId === c.controllerSeatId,
+      )
+    ) {
+      continue
+    }
     const prior = old.find((v) => v.instanceId === c.instanceId)
-    const change = prior && prior.controllerSeatId !== c.controllerSeatId
-    const token = !prior && c.objectType === GameObjectType.Token
-    if (!change && !token) {
+    const own = c.controllerSeatId === after.viewerSeatId
+    if (prior && prior.controllerSeatId !== c.controllerSeatId) {
+      out.push({
+        from: prior.instanceId,
+        to: c.instanceId,
+        zone: 'battlefield',
+        own,
+        duration: presentationZoneDuration(),
+      })
+      continue
+    }
+    // A land never uses the stack, so a new land came from a hand or another
+    // zone even when the cursor folded its step away. Other permanents travel
+    // only on a move from outside the stack; a resolving one arrives from the
+    // stack panel instead.
+    const move = moves.find((m) => m.instanceId === c.instanceId && m.to === 'battlefield')
+    const entered = move && move.from !== 'stack' && move.from !== 'battlefield'
+    if (before.stack.some((s) => s.instanceId === c.instanceId) || !(isLand(c) || entered)) {
+      if (!prior && c.objectType === GameObjectType.Token) {
+        out.push({ to: c.instanceId, zone: 'token', own, duration: presentationZoneDuration() })
+      }
       continue
     }
     out.push({
-      from: prior?.instanceId,
+      from: before.hand.some((h) => h.instanceId === c.instanceId) ? c.instanceId : origin(c),
       to: c.instanceId,
-      zone: token ? 'token' : 'battlefield',
-      own: c.controllerSeatId === after.viewerSeatId,
-      duration: presentationZoneDuration(),
+      zone: 'battlefield',
+      own,
+      duration: presentationZoneDuration(move?.category ?? 'PlayLand'),
     })
   }
   return out
