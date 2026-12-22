@@ -48,6 +48,7 @@ test('block a later opponent’s attack and counter their draw spell', async ({ 
       expect(library).toBeDefined()
       await clickVisibleCard(cast)
       await expect(draw).toHaveClass(/possible/)
+      await page.screenshot({ path: info.outputPath('counter-seat-three.png') })
       await draw.click()
       const confirm = table.getByRole('button', { name: 'Confirm', exact: true })
       await expect
@@ -60,9 +61,6 @@ test('block a later opponent’s attack and counter their draw spell', async ({ 
       if ((await confirm.isVisible()) && (await confirm.isEnabled())) {
         await confirm.click()
       }
-      await expect(table.locator('#stack button[data-card="Counterspell"]')).toBeVisible()
-      await expect(draw).toBeVisible()
-      await page.screenshot({ path: info.outputPath('counter-seat-three.png') })
       for (let priority = 0; priority < 4 && (await draw.isVisible()); priority++) {
         await expect
           .poll(async () => !(await draw.isVisible()) || (await pass.isVisible()))
@@ -72,6 +70,9 @@ test('block a later opponent’s attack and counter their draw spell', async ({ 
         }
       }
       await expect(draw).toHaveCount(0)
+      await expect(table.getByRole('complementary', { name: 'Recent plays' })).toContainText(
+        'Divination is countered.',
+      )
       await expect(zones).toHaveAccessibleName(new RegExp('library ' + library + '$'))
       await zones.click()
       await expect(

@@ -34,7 +34,15 @@ test('start a four-deck Commander game from desktop setup and keep the opening h
   const pod = page.locator('[data-tabletop="pod"]')
   await expect(pod.locator('[data-seat-id]')).toHaveCount(4, { timeout: 120_000 })
   await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
-  await expect(pod.locator('#confirm:enabled')).toBeVisible()
+  // The AIs can take their opening turns before the human gets a main phase.
+  await expect(
+    pod
+      .getByRole('region', { name: 'Hand', exact: true })
+      .getByRole('button', { name: /^Play / })
+      .first(),
+  ).toBeVisible({
+    timeout: 30_000,
+  })
   await expect(pod.getByRole('button', { name: /, 40 life$/ })).toHaveCount(4)
   for (const [index, commander] of commanders.entries()) {
     await expect(
