@@ -1144,7 +1144,7 @@ async function turnFaceUp(page: Page, card: string): Promise<void> {
   }
 }
 
-async function clickVisibleCard(card: Locator): Promise<void> {
+export async function clickVisibleCard(card: Locator): Promise<void> {
   // The native focus target is already at the destination during travel.
   // Pointer picking follows the visible face, including a hand reflow.
   await expect(card).not.toHaveAttribute('data-moving', '')

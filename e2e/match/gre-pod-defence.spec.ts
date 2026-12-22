@@ -1,3 +1,4 @@
+import { clickVisibleCard } from '../support/gre-acceptance'
 import { startScenario } from '../support/gre-scenario'
 import { expect, test } from '../support/gre-test'
 
@@ -24,8 +25,9 @@ test('block a later opponent’s attack and counter their draw spell', async ({ 
     if (!blocked && (await blocks.isVisible())) {
       await expect(table.locator('[data-seat-id="3"]')).toHaveAttribute('data-active', '')
       await expect(attacker).toBeVisible()
-      await wall.click()
-      await attacker.click()
+      await clickVisibleCard(wall)
+      await expect(attacker).toHaveClass(/possible/)
+      await clickVisibleCard(attacker)
       await expect(wall).toHaveAttribute(
         'data-blocking',
         (await attacker.getAttribute('data-id')) ?? '',
@@ -41,7 +43,7 @@ test('block a later opponent’s attack and counter their draw spell', async ({ 
       const counts = await zones.getAttribute('aria-label')
       const library = counts?.match(/library (\d+)$/)?.[1]
       expect(library).toBeDefined()
-      await cast.click()
+      await clickVisibleCard(cast)
       await expect(draw).toHaveClass(/possible/)
       await draw.click()
       const confirm = table.getByRole('button', { name: 'Confirm', exact: true })
@@ -52,7 +54,9 @@ test('block a later opponent’s attack and counter their draw spell', async ({ 
             !(await draw.evaluateAll((els) => els.some((el) => el.classList.contains('possible')))),
         )
         .toBe(true)
-      if ((await confirm.isVisible()) && (await confirm.isEnabled())) await confirm.click()
+      if ((await confirm.isVisible()) && (await confirm.isEnabled())) {
+        await confirm.click()
+      }
       await expect(table.locator('#stack button[data-card="Counterspell"]')).toBeVisible()
       await expect(draw).toBeVisible()
       await page.screenshot({ path: info.outputPath('counter-seat-three.png') })
@@ -60,7 +64,9 @@ test('block a later opponent’s attack and counter their draw spell', async ({ 
         await expect
           .poll(async () => !(await draw.isVisible()) || (await pass.isVisible()))
           .toBe(true)
-        if (await draw.isVisible()) await passPriority()
+        if (await draw.isVisible()) {
+          await passPriority()
+        }
       }
       await expect(draw).toHaveCount(0)
       await expect(zones).toHaveAccessibleName(new RegExp('library ' + library + '$'))
