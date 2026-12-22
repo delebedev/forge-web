@@ -1,0 +1,81 @@
+import { startScenario } from '../support/gre-scenario'
+import { expect, test } from '../support/gre-test'
+
+test('block a later opponent’s attack and counter their draw spell', async ({ page }, info) => {
+  await startScenario(page, 'pod-defence', 42)
+  const table = page.locator('[data-tabletop="pod"]')
+  const attacker = table.locator('button[data-controller-seat="3"][data-card="Craw Wurm"]')
+  const wall = table.locator('button[data-controller-seat="1"][data-card="Wall of Wood"]')
+  const blocks = table.getByRole('heading', { name: 'Declare blockers' })
+  const cast = table.locator('#hand button.possible[data-card="Counterspell"]')
+  const draw = table.locator('#stack button[data-card="Divination"]')
+  const pass = table
+    .getByRole('button', { name: /^(?:Pass|Resolve|To combat)$/ })
+    .and(table.locator('button:enabled'))
+  const passPriority = async () => {
+    const before = await page.evaluate(() => window.__greState()?.gsId)
+    await pass.click()
+    await page.waitForFunction((id) => window.__greState()?.gsId !== id, before)
+  }
+  let blocked = false
+  let countered = false
+  for (let step = 0; step < 36 && !(blocked && countered); step++) {
+    await expect(blocks.or(cast).or(pass).first()).toBeVisible()
+    if (!blocked && (await blocks.isVisible())) {
+      await expect(table.locator('[data-seat-id="3"]')).toHaveAttribute('data-active', '')
+      await expect(attacker).toBeVisible()
+      await wall.click()
+      await attacker.click()
+      await expect(wall).toHaveAttribute(
+        'data-blocking',
+        (await attacker.getAttribute('data-id')) ?? '',
+      )
+      await page.screenshot({ path: info.outputPath('wall-blocks-seat-three.png') })
+      await table.getByRole('button', { name: 'Confirm', exact: true }).click()
+      await expect(wall).toHaveCount(0)
+      await expect(table.locator('button[data-player-seat="1"]')).toHaveAccessibleName(/4 life$/)
+      blocked = true
+    } else if (!countered && (await cast.isVisible()) && (await draw.isVisible())) {
+      await expect(draw).toHaveAccessibleName(/Ghalta, Primal Hunger/)
+      const zones = table.locator('[data-seat-id="3"] button.zones')
+      const counts = await zones.getAttribute('aria-label')
+      const library = counts?.match(/library (\d+)$/)?.[1]
+      expect(library).toBeDefined()
+      await cast.click()
+      await expect(draw).toHaveClass(/possible/)
+      await draw.click()
+      const confirm = table.getByRole('button', { name: 'Confirm', exact: true })
+      await expect
+        .poll(
+          async () =>
+            ((await confirm.isVisible()) && (await confirm.isEnabled())) ||
+            !(await draw.evaluateAll((els) => els.some((el) => el.classList.contains('possible')))),
+        )
+        .toBe(true)
+      if ((await confirm.isVisible()) && (await confirm.isEnabled())) await confirm.click()
+      await expect(table.locator('#stack button[data-card="Counterspell"]')).toBeVisible()
+      await expect(draw).toBeVisible()
+      await page.screenshot({ path: info.outputPath('counter-seat-three.png') })
+      for (let priority = 0; priority < 4 && (await draw.isVisible()); priority++) {
+        await expect
+          .poll(async () => !(await draw.isVisible()) || (await pass.isVisible()))
+          .toBe(true)
+        if (await draw.isVisible()) await passPriority()
+      }
+      await expect(draw).toHaveCount(0)
+      await expect(zones).toHaveAccessibleName(new RegExp('library ' + library + '$'))
+      await zones.click()
+      await expect(
+        page
+          .getByRole('dialog')
+          .locator('[data-zone="graveyard"]')
+          .getByRole('button', { name: 'Divination' }),
+      ).toBeVisible()
+      countered = true
+    } else {
+      await passPriority()
+    }
+  }
+  expect(blocked).toBe(true)
+  expect(countered).toBe(true)
+})

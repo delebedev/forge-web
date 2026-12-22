@@ -1,0 +1,30 @@
+[metadata]
+Name:Defend against Ghalta
+Players:4
+Goal:Win
+Turns:5
+Difficulty:Easy
+HideGoal:true
+Description:Counter the draw spell and block the Wurm.
+
+[state]
+ActivePlayer=P2
+ActivePhase=Main1
+HumanLife=4
+AILife=24
+p2life=24
+p3life=24
+humancommand=Talrand, Sky Summoner|IsCommander
+humanhand=Counterspell
+humanbattlefield=Island;Island;Wall of Wood
+humanlibrary=Island;Island;Island;Island
+aicommand=Avacyn, Angel of Hope|IsCommander
+aibattlefield=Blazing Archon|Id:1;Pacifism|AttachedTo:1
+ailibrary=Plains;Plains;Plains;Plains
+p2command=Ghalta, Primal Hunger|IsCommander
+p2hand=Divination
+p2battlefield=Island;Island;Island;Craw Wurm
+p2library=Forest;Forest;Forest;Forest;Forest;Forest;Forest;Forest;Forest;Forest;Forest;Forest;Forest;Forest;Forest
+p3command=Krenko, Mob Boss|IsCommander
+p3battlefield=Blazing Archon|Id:2;Pacifism|AttachedTo:2
+p3library=Mountain;Mountain;Mountain;Mountain
