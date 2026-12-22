@@ -106,14 +106,15 @@ for (const shuffle of [false, true]) {
     const shuffles = annotations.filter((annotation) => ids(annotation['type']).includes(56))
     expect(shuffles).toHaveLength(shuffle ? 1 : 0)
     const finalLibrary = ids(libraries.at(-1)!['objectInstanceIds'])
-    const resultingOrder = shuffle
-      ? [drawnId, ...detail(shuffles[0]!, 'OldIds')]
-      : [drawnId, ...finalLibrary]
-    expect([...resultingOrder].sort()).toEqual([...initial].sort())
+    const sorted = (values: (number | undefined)[]) => [...values].sort()
     if (shuffle) {
-      expect(resultingOrder).not.toEqual(intended)
+      // The shuffle renames the whole library, sorted so that no card can be followed; the draw comes after it.
+      const renamed = detail(shuffles[0]!, 'NewIds')
+      expect(sorted(detail(shuffles[0]!, 'OldIds'))).toEqual(sorted(initial))
+      expect(sorted([drawnId, ...finalLibrary])).toEqual(sorted(renamed))
+      expect(renamed.filter((id) => initial.includes(id))).toEqual([])
     } else {
-      expect(resultingOrder).toEqual(intended)
+      expect([drawnId, ...finalLibrary]).toEqual(intended)
     }
     const choice = messages.find((message) => message['optionalActionMessage'])!
     await observation.settle()
