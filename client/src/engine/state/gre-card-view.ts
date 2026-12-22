@@ -245,8 +245,12 @@ export function actionLabel(
   zoneType = 0,
   abilityText = '',
   castKeyword?: string,
+  manaCost = '',
 ): string {
-  const name = actionType === ActionType.Cast ? castKeyword : castKeywords.get(alternativeGrpId)
+  const name =
+    actionType === ActionType.Cast || actionType === ActionType.SpecialTurnFaceUp
+      ? castKeyword
+      : castKeywords.get(alternativeGrpId)
   const suffix = name ? ` (${name})` : alternativeGrpId > 0 ? ' (Alt cost)' : ''
   const zoneSuffix = actionZoneLabel(zoneType)
   switch (actionType) {
@@ -282,6 +286,9 @@ export function actionLabel(
       return specialCardActionLabel('Cast', cardName, 'Right Room', zoneSuffix)
     case ActionType.CastOmen:
       return specialCardActionLabel('Cast', cardName, 'Omen', zoneSuffix)
+    case ActionType.SpecialTurnFaceUp:
+      // Cloak and manifest name no keyword; morph and disguise do.
+      return `Turn ${cardName ? `${cardName} ` : ''}face up${manaCost ? ` ${manaCost}` : ''}${name ? ` (${name})` : ''}${zoneSuffix}`
     case ActionType.Pass:
       return 'Pass priority'
     default:
