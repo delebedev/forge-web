@@ -12,6 +12,7 @@
     "e2e/product/whats-new.spec.ts"
   ],
   "gre": [
+    "e2e/match/gre-distribution.spec.ts",
     "e2e/match/gre-play.spec.ts",
     "e2e/match/gre-prompts.spec.ts",
     "e2e/match/gre-gavi-cycling.spec.ts",

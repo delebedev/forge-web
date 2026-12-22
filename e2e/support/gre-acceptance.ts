@@ -641,11 +641,16 @@ async function expectCondition(
       if (['graveyard', 'exile', 'sideboard'].includes(zone.zone)) {
         await expect(card).toBeAttached({ timeout: 20_000 })
         // Public zone contents live in the player's drawer. Inspect them through
-        // the board when the current decision leaves the drawer accessible.
+        // the board when the current decision leaves the drawer accessible; a
+        // finished game's result dialog covers it.
         const opener = page.getByRole('button', {
           name: zone.side === 'ours' ? /^Your zones,/ : /^Opponent zones,/,
         })
-        if ((await opener.isVisible()) && (await opener.isEnabled())) {
+        if (
+          (await opener.isVisible()) &&
+          (await opener.isEnabled()) &&
+          !(await page.getByRole('dialog', { name: /^(?:Victory|Defeat)$/ }).isVisible())
+        ) {
           await opener.click()
           await expect(card).toBeVisible()
           await page

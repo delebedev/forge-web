@@ -1,6 +1,7 @@
 /**
  * Owns amounts over the intersection of offered and selected target IDs.
- * Each target starts at its minimum; edits respect that minimum and the total
+ * Each target starts at its minimum, and a lone target at the minimum total, so a
+ * split with one legal answer opens at it; edits respect that minimum and the total
  * ceiling. Submission rechecks all amounts and total bounds under FamilyScope.
  * Viewer identity affects labels only; transport and lifetime remain outside.
  */
@@ -28,7 +29,8 @@ export function distributionPrompt(message: GREToClientMessage): PromptFamily | 
   const minTotal = Math.max(0, req.minAmount ?? 0)
   const maxTotal = Math.max(minTotal, req.maxAmount ?? 0)
   const unit = DISTRIBUTION_UNITS[message.prompt?.promptId ?? 0]
-  const amounts = new Map(ids.map((id) => [id, minimum]))
+  const start = ids.length === 1 ? Math.max(minimum, minTotal) : minimum
+  const amounts = new Map(ids.map((id) => [id, start]))
   const total = () => Array.from(amounts.values()).reduce((sum, amount) => sum + amount, 0)
   const valid = () =>
     Number.isInteger(minimum) &&
