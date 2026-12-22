@@ -12,7 +12,7 @@
     "server:parity": "mkdir -p test-results && bun test ./e2e/server-parity",
     "dev": "vite",
     "dev:seed": "bun tools/dev/seed-dev.mjs",
-    "build": "bun run challenge:manifest:check && bun run css:types && tsc && vite build",
+    "build": "bun run challenge:manifest:check && bun run css:types && tsc && vite build && bun run board:timings:check",
     "browser:assets": "./leyline/gradlew -p browser-engine browserAssets",
     "release:build": "bun run browser:assets && bun run build",
     "preview": "vite preview",
@@ -52,7 +52,8 @@
     "challenge:browser:check": "bun e2e/challenges/check-browser-challenges.ts",
     "challenge:video": "bun e2e/challenges/record-mobile-challenge.ts",
     "seo:check": "bun client/tools/check-seo.ts",
-    "build:ci": "bun run challenge:manifest:check && vite build",
+    "board:timings:check": "bun client/tools/check-board-timings.ts",
+    "build:ci": "bun run challenge:manifest:check && vite build && bun run board:timings:check",
     "challenge:saved:check": "bun e2e/challenges/check-saved-challenges.ts",
     "ci:local": "node tools/ci/ci-local.mjs",
     "cards:index": "bun content/tools/build-card-image-index.ts"

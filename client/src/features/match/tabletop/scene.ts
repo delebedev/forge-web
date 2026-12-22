@@ -260,7 +260,6 @@ export function createBoard(
     }
     const seen = new Set()
     combatLine = game.querySelector('#crossing')!.getBoundingClientRect().top
-    const arrivals: Piece[] = []
     const start = performance.now()
     for (const row of game.querySelectorAll<HTMLElement>('.row,.lands,#choices,#hand')) {
       if (row.hidden) {
@@ -298,9 +297,6 @@ export function createBoard(
         const turning = node.card.tapped !== card.tapped
         const old = previous?.base
         const oldUnit = node.unit
-        if (!old && (row.id === 'lands' || row.id === 'blockers')) {
-          arrivals.push(node)
-        }
         Object.assign(node, { card, el, kind, base, unit })
         // Alpha blending must not depend on which card was re-created last.
         node.shadow.renderOrder = i
@@ -378,26 +374,6 @@ export function createBoard(
           height: Math.min(base.h, rect.bottom - base.y + base.h / 2) + 'px',
           zIndex: Math.round(base.z),
         })
-      }
-    }
-    // Only join visible endpoints of a single confirmed play. The engine can
-    // assign a new instance ID across zones, even for the same Forest.
-    if (!dealing && !resized && !reduced.matches && arrivals.length === 1) {
-      const gone = Array.from(nodes.values()).filter(
-        (n) => n.kind === 'hand' && !seen.has('hand/' + n.card.id),
-      )
-      const [source] = gone
-      const [target] = arrivals
-      if (gone.length === 1 && target.kind === 'land' && source.card.name === target.card.name) {
-        // A card drawn while the board had no size has never been placed.
-        const from = source.current ?? source.base
-        const fit = ((from.fit ?? 1) * source.base.w * source.unit) / (target.base.w * target.unit)
-        target.motion = {
-          start,
-          duration: place,
-          from: { ...from, fit },
-          to: target.base,
-        }
       }
     }
     for (const [id, n] of nodes) {
