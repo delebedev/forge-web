@@ -176,7 +176,7 @@ test('batch seek preserves complete arrivals and lands on the exact frame inside
   const states: number[] = []
   const unsubscribe = store.subscribe(() => states.push(store.gameStateId))
   try {
-    source.seekToGameStateId(3)
+    source.seek(3)
     expect(states).toEqual([0, 2, 3])
     expect(source.position).toMatchObject({ index: 3, batchIndex: 1 })
     expect(store.hand[0]?.instanceId).toBe(102)
@@ -225,18 +225,6 @@ test('seek clamps instead of throwing at either end', async () => {
   expect(source.position.index).toBe(0)
   source.seek(99)
   expect(source.position.index).toBe(1)
-})
-
-test('seekToGameStateId lands just after the frame that carried it', async () => {
-  const bundle = bundleOf([
-    { messages: [gsm(1, [100]), gsm(2, [100, 101]), gsm(3, [100, 101, 102])] },
-  ])
-  const { store, source } = await storeWithSource(bundle)
-
-  source.seekToGameStateId(2)
-
-  expect(source.position.index).toBe(2)
-  expect(store.gameStateId).toBe(2)
 })
 
 test('a transcript source sends nothing, so the store cannot answer a prompt', async () => {

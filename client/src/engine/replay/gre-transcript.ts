@@ -302,16 +302,6 @@ export class TranscriptFrameSource implements GreFrameSource {
     this.publishPosition()
   }
 
-  /** Move to just after the first frame carrying `gameStateId`. */
-  seekToGameStateId(gameStateId: number): void {
-    const found = this.frames.findIndex(
-      (frame) => (frame.message as { gameStateId?: unknown } | null)?.gameStateId === gameStateId,
-    )
-    if (found >= 0) {
-      this.seek(found + 1)
-    }
-  }
-
   private batchEnd(start: number, limit: number): number {
     const batchIndex = this.frames[start]?.batchIndex
     let end = start + 1

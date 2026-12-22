@@ -3,7 +3,6 @@ import { CardMechanicHelp } from './CardMechanicHelp'
 import { ComposedCardBody } from '@shared/cards/ComposedCardBody'
 import { inspectionModel } from './inspection'
 import styles from './CardPreview.module.css'
-export { HIDDEN_FACE_LABEL, OWN_HIDDEN_FACE_NOTE, HIDDEN_FACE_NOTE } from './inspection'
 
 export function CardPreview({
   card,

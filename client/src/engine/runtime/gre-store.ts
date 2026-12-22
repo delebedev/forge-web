@@ -202,9 +202,6 @@ export class GreStore {
   get decisionSeatId(): number {
     return this.state.turn.decisionSeatId
   }
-  get startingHandSeen(): boolean {
-    return this.state.startingHandSeen
-  }
   get gameOver(): boolean {
     return this.state.gameOver
   }

@@ -16,12 +16,10 @@ import { isLiveTargetSpec } from './target-spec'
 import { annotationHasType } from './gre-records'
 import { applyGsmToTables, type GreTables } from './gre-tables'
 import type { TurnView } from './gre-view-types'
-import { zoneCount } from './gre-zone-queries'
 import {
   AnnotationType,
   GameStage,
   GameStateType,
-  ZoneType,
   type AnnotationInfo,
   type GameStateMessage,
   type GREToClientMessage,
@@ -50,7 +48,6 @@ export type GameState = {
   actionsPromptId: number
   gameOver: boolean
   outcome: GameOutcome | null
-  startingHandSeen: boolean
   viewerSeatId: number
 }
 
@@ -81,7 +78,6 @@ export const EMPTY_GAME_STATE: GameState = {
   actionsPromptId: 0,
   gameOver: false,
   outcome: null,
-  startingHandSeen: false,
   viewerSeatId: 1,
 }
 
@@ -123,8 +119,6 @@ export function applyGsm(state: GameState, gsm: GameStateMessage): GameState {
     [state.tables, tables],
   )
   const gameStateId = gsm.gameStateId || state.gameStateId
-  const startingHandSeen =
-    state.startingHandSeen || zoneCount(tables, ZoneType.Hand, state.viewerSeatId) >= 7
 
   const gameInfo = gsm.gameInfo
   const gameOverNow = gameInfo?.stage === GameStage.GameOver
@@ -142,7 +136,6 @@ export function applyGsm(state: GameState, gsm: GameStateMessage): GameState {
     annotations,
     persistentAnnotations,
     commanderDamage,
-    startingHandSeen,
     gameOver: state.gameOver || gameOverNow,
     outcome,
   }
