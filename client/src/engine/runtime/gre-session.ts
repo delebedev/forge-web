@@ -348,6 +348,7 @@ export class GreSessionStore {
     if (this.browserRecoveryController) {
       this.disposeBrowserEngine()
     }
+    this.dropRecoveryEngine()
     // A new game replaces the match this page held; that one is not lost.
     this.markers.clear(this.config?.attemptId)
     this.config = config
@@ -1176,9 +1177,7 @@ export class GreSessionStore {
       this.store.clearSession()
       this.config = config
       this.browserRecovery = null
-      // Start again plays on a fresh engine; the one warmed for Recover would sit idle beside it.
-      this.recoveryEngine?.dispose()
-      this.recoveryEngine = null
+      this.dropRecoveryEngine()
       this.browserRecoveryAttempted = false
       this.browserRecovered = false
       this.browserPhase = 'idle'
@@ -1261,6 +1260,11 @@ export class GreSessionStore {
     this.browserWatchdog = null
     this.browserEngine?.dispose()
     this.browserEngine = null
+    this.dropRecoveryEngine()
+  }
+
+  /** A game that does not recover runs its own engine; the one warmed for Recover would sit idle beside it. */
+  private dropRecoveryEngine(): void {
     this.recoveryEngine?.dispose()
     this.recoveryEngine = null
   }
