@@ -19,6 +19,9 @@ export type BoardStoryProps = {
   onLegalAction: (action: LegalAction) => void
   promptBinding?: PromptBinding | null
   tableControls?: ReactNode
+  /** The two ways to pass more than once, for a story that checks which the board uses. */
+  onResolveAll?: () => void
+  onEndTurn?: () => void
 }
 
 function setBoardView(view: BoardViewSnapshot): void {
@@ -39,6 +42,8 @@ export function BoardStory({
   onLegalAction,
   promptBinding,
   tableControls,
+  onResolveAll = () => {},
+  onEndTurn = () => {},
 }: BoardStoryProps) {
   const view = useBoardView()
   const width = BOARD_WIDTHS[view.width].px
@@ -62,8 +67,8 @@ export function BoardStory({
                   binding: promptBinding ?? null,
                   play: onLegalAction,
                   pass: () => {},
-                  resolveAll: () => {},
-                  endTurn: () => {},
+                  resolveAll: onResolveAll,
+                  endTurn: onEndTurn,
                 }
               : undefined
           }

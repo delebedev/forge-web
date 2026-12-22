@@ -1,0 +1,19 @@
+# Mechanic: an activation cost that removes counters from among several creatures.
+# The two sources hold different numbers, so each has its own maximum.
+[metadata]
+Name:Counters from among creatures
+Goal:Win
+Turns:3
+Difficulty:Easy
+Description:Remove two counters from your creatures to destroy Sol Ring.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+removesummoningsickness=true
+humanbattlefield=Hopeful Initiate;Grizzly Bears|Counters:P1P1=2;Coral Merfolk|Counters:P1P1=1;Plains;Plains;Plains
+humanlibrary=Plains;Plains;Plains
+aibattlefield=Sol Ring
+ailibrary=Mountain;Mountain;Mountain

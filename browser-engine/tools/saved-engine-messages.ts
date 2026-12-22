@@ -133,6 +133,55 @@ export class Player {
     await this.decision()
   }
 
+  async activate(cardName: string): Promise<void> {
+    const offers = this.store.legalActions
+    const action = offers.find(
+      (offer) => offer.actionType === ActionType.Activate && offer.cardName === cardName,
+    )
+    if (!action) {
+      throw new Error(
+        `cannot activate ${cardName}; offered: ${offers.map((o) => o.label).join(', ')}`,
+      )
+    }
+    await this.store.performLegalAction(action)
+    await this.decision()
+  }
+
+  async accept(): Promise<void> {
+    await this.prompt('optionalAction').controls.respond(true)
+    await this.decision()
+  }
+
+  /** Chooses each target by name, and confirms if the engine still waits for that. */
+  async target(...names: string[]): Promise<void> {
+    for (const name of names) {
+      const { view, controls } = this.prompt('targets')
+      const candidate = view.candidates.find((offered) => offered.name === name)
+      if (!candidate) {
+        throw new Error(`cannot target ${name}; offered: ${view.candidates.map((c) => c.name)}`)
+      }
+      await controls.choose(candidate)
+      await this.decision()
+    }
+    if (this.store.prompt?.kind === 'targets') {
+      await this.prompt('targets').controls.submit()
+      await this.decision()
+    }
+  }
+
+  async attack(attackerName: string): Promise<void> {
+    await this.passUntil('attackers')
+    const { view, controls } = this.prompt('attackers')
+    const attacker = view.attackers.find((candidate) => candidate.name === attackerName)
+    if (!attacker) {
+      throw new Error(`${attackerName} cannot attack`)
+    }
+    await controls.choose(attacker)
+    await this.decision()
+    await this.prompt('attackers').controls.submit()
+    await this.decision()
+  }
+
   /** Passes, and attacks with nothing, until the engine asks for a `kind` prompt. */
   async passUntil(kind: PromptView['kind']): Promise<void> {
     for (let passes = 0; this.store.prompt?.kind !== kind; passes++) {

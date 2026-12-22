@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { useState } from 'react'
 import { BoardStory } from './BoardStory'
-import { outsideHandBoard } from './fixtures'
+import { midgameBoard, outsideHandBoard } from './fixtures'
 import styles from './BoardStory.module.css'
 
 const meta = {
@@ -117,5 +117,21 @@ export const ChangingPriority: Story = {
           'Do the cards in hand keep their order and recover their positions as play permissions change?',
       },
     },
+  },
+}
+
+export const PassTheTurn: Story = {
+  name: 'Pass the turn',
+  args: { board: midgameBoard(), onResolveAll: fn(), onEndTurn: fn() },
+  // With a spell on the stack and without one, Pass turn has a control of its own.
+  play: async ({ args, canvasElement, mount }) => {
+    const canvas = within(canvasElement)
+    let passed = 0
+    for (const stack of [args.board.stack, []]) {
+      await mount(<BoardStory {...args} key={stack.length} board={{ ...args.board, stack }} />)
+      await userEvent.click(await canvas.findByRole('button', { name: 'Pass turn' }))
+      await expect(args.onEndTurn).toHaveBeenCalledTimes(++passed)
+    }
+    await expect(args.onResolveAll).not.toHaveBeenCalled()
   },
 }
