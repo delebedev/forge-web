@@ -10,7 +10,7 @@ export function NumericPrompt({
   view: NumericPromptView
   controls: NumericControls | null
 }) {
-  const noun = view.numericAmount ? 'amount' : 'X'
+  const noun = view.unit ?? (view.numericAmount ? 'amount' : 'X')
   return (
     <>
       <div className={styles.promptBody}>
@@ -25,7 +25,7 @@ export function NumericPrompt({
           </button>
           <strong
             aria-live="polite"
-            aria-label={`${noun === 'X' ? 'X' : 'Amount'} is ${view.numericValue}`}
+            aria-label={`${noun === 'amount' ? 'Amount' : noun} is ${view.numericValue}`}
           >
             {view.numericValue}
           </strong>
@@ -45,7 +45,9 @@ export function NumericPrompt({
           onClick={() => void controls?.submit()}
           disabled={!controls || !view.canSubmit || view.waiting}
         >
-          {view.numericAmount ? `Choose ${view.numericValue}` : `Choose X = ${view.numericValue}`}
+          {view.numericAmount || view.unit
+            ? `Choose ${view.numericValue}`
+            : `Choose X = ${view.numericValue}`}
         </button>
       </div>
     </>

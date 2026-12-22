@@ -7,11 +7,13 @@
  */
 import type { DistributionPromptView } from '@engine/state/gre-prompt-types'
 import type { GREToClientMessage } from '@engine/generated/gre'
+import { distributedUnit } from '@engine/state/ability-text'
 import type { PromptContext, PromptFamily } from './family'
+import { promptAbilityText } from './targeting'
 
-// The request's prompt is the only part that says what is divided. Divided
-// prevention reuses the damage prompt; the counter prompt does not name a kind.
-const DISTRIBUTION_UNITS: Record<number, DistributionPromptView['unit']> = {
+// Without the source ability's text, the request's prompt says what is divided.
+// Divided prevention reuses the damage prompt; the counter prompt does not name a kind.
+const DISTRIBUTION_UNITS: Record<number, string> = {
   2234: 'damage',
   4051: 'counters',
 }
@@ -25,10 +27,10 @@ export function distributionPrompt(message: GREToClientMessage): PromptFamily | 
   const ids = (req.targetIds ?? []).filter(
     (id) => Number.isInteger(id) && id > 0 && selected.has(id),
   )
+  const sourceId = req.sourceId ?? 0
   const minimum = Math.max(0, req.minPerTarget ?? 0)
   const minTotal = Math.max(0, req.minAmount ?? 0)
   const maxTotal = Math.max(minTotal, req.maxAmount ?? 0)
-  const unit = DISTRIBUTION_UNITS[message.prompt?.promptId ?? 0]
   const start = ids.length === 1 ? Math.max(minimum, minTotal) : minimum
   const amounts = new Map(ids.map((id) => [id, start]))
   const total = () => Array.from(amounts.values()).reduce((sum, amount) => sum + amount, 0)
@@ -41,6 +43,9 @@ export function distributionPrompt(message: GREToClientMessage): PromptFamily | 
     total() <= maxTotal
 
   function project(context: PromptContext, interactionKey: number): DistributionPromptView {
+    const unit =
+      distributedUnit(promptAbilityText(context, sourceId)) ??
+      DISTRIBUTION_UNITS[message.prompt?.promptId ?? 0]
     const view: DistributionPromptView = {
       kind: 'distribution',
       interactionKey,

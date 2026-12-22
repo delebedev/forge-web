@@ -37,3 +37,15 @@ export function stackAbilityRules(
   )
   return [introduction ?? abilityLead(text), ...lines].filter(Boolean).join('\n')
 }
+
+const DISTRIBUTED_COUNTERS = /\bdistribute\b[^.]*?\s(\S+ counters?) among\b/i
+const DIVIDED_DAMAGE = /\bdamage\b[^.]*?\bdivided as you choose\b/i
+
+/** What an ability's own text divides among its targets: a kind of counters, or damage. */
+export function distributedUnit(text: string): string | undefined {
+  const counters = DISTRIBUTED_COUNTERS.exec(text)?.[1]
+  if (counters) {
+    return counters.endsWith('s') ? counters : counters + 's'
+  }
+  return DIVIDED_DAMAGE.test(text) ? 'damage' : undefined
+}

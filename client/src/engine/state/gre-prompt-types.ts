@@ -72,6 +72,8 @@ export type TargetPromptView = PromptPresentation & {
   targetingAbilityGrpIds?: number[]
   /** The rules text of the ability asking for targets, when the card catalog has it. */
   abilityText?: string
+  /** What that ability divides among its targets, read from its text. */
+  distributes?: string
   targetGroups?: Array<{ index: number; min: number; max: number; selected: number }>
   candidates: TargetCandidate[]
   canCancel?: boolean
@@ -112,6 +114,8 @@ export type NumericPromptView = PromptPresentation & {
   numericStep?: number
   /** The number is an amount the effect asks for, not an X. */
   numericAmount?: boolean
+  /** What the number counts, read from the text of the ability asking for it. */
+  unit?: string
   decrementEnabled: boolean
   incrementEnabled: boolean
 }
@@ -144,8 +148,8 @@ export type OrderPromptView = PromptPresentation & {
 
 export type DistributionPromptView = PromptPresentation & {
   kind: 'distribution'
-  /** What is divided, when the request's prompt names it. */
-  unit?: 'counters' | 'damage'
+  /** What is divided: from the source ability's text, else from the request's prompt. */
+  unit?: string
   distributionCandidates: DistributionCandidate[]
   minSelect: number
   maxSelect: number

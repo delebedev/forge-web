@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { abilityLead, stackAbilityRules } from './ability-text'
+import { abilityLead, distributedUnit, stackAbilityRules } from './ability-text'
 
 test('the stack uses only the printed clause that introduces the catalog child modes', () => {
   const text = 'When this enters, ABILITY'
@@ -33,4 +33,23 @@ test('a nonmodal trigger keeps its own condition without modal metadata', () => 
     'Whenever Hoarding Ogre attacks',
   )
   expect(stackAbilityRules('ABILITY')).toBe('')
+})
+
+test('an ability names what it distributes in its own text', () => {
+  for (const [text, unit] of [
+    [
+      'At the beginning of each end step, if you gained life this turn, distribute up to that many +1/+1 counters among any number of other target creatures.',
+      '+1/+1 counters',
+    ],
+    ['Distribute two -1/-1 counters among one or two target creatures.', '-1/-1 counters'],
+    [
+      'When this enters, distribute three stun counters among any number of target creatures.',
+      'stun counters',
+    ],
+    ['It deals 4 damage divided as you choose among any number of targets.', 'damage'],
+    ['Put a +1/+1 counter on target creature.', undefined],
+    ['Draw a card. Distribute is not a word here.', undefined],
+  ] as const) {
+    expect(distributedUnit(text)).toBe(unit)
+  }
 })

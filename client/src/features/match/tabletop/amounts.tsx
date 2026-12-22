@@ -26,7 +26,7 @@ export function Amounts({
   const limit = b.kind === 'distribution' ? b.view.maxSelect : (costs?.amountToGather ?? 0)
   const optional = costs?.optional
   const submitLabel = numeric
-    ? (numeric.numericAmount ? 'Choose ' : 'Choose X = ') + numeric.numericValue
+    ? (numeric.numericAmount || numeric.unit ? 'Choose ' : 'Choose X = ') + numeric.numericValue
     : costs
       ? rows
         ? 'Remove counters'
@@ -74,7 +74,7 @@ export function Amounts({
     >
       {b.kind === 'numericInput' && (
         <Stepper
-          label={b.view.numericAmount ? 'amount' : 'X'}
+          label={b.view.unit ?? (b.view.numericAmount ? 'amount' : 'X')}
           value={b.view.numericValue}
           less={b.view.decrementEnabled}
           more={b.view.incrementEnabled}
