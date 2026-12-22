@@ -58,6 +58,8 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
     const duelSeat = byId('opponent')
     if (pod) {
       delete duelSeat.dataset['playerSeat']
+      duelSeat.disabled = true
+      duelSeat.classList.remove('possible', 'chosen')
     } else {
       duelSeat.dataset['playerSeat'] = String(scene.opponentSeatId)
     }
@@ -71,7 +73,6 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
       entry.name.title = name
       entry.el.setAttribute('aria-label', label + ', ' + name)
       entry.plate.dataset['seatName'] = name
-      entry.plate.setAttribute('aria-label', label + ', ' + name + ', ' + p.lifeTotal + ' life')
       entry.life.dataset['life'] = entry.life.textContent = String(p.lifeTotal)
       const portrait = seat.commanderPortrait || seat.commanders.find((c) => c.imageUrl)?.imageUrl
       if (portrait) {

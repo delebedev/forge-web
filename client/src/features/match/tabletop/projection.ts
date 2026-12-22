@@ -184,12 +184,6 @@ export function project(
             .join(' ')
         : undefined,
     targetsNone: !!target && submitsNoTargets(target),
-    chosenSelf: target?.candidates.some(
-      (c) => c.isPlayer && c.selected && c.targetInstanceId === board.viewerSeatId,
-    ),
-    chosenOpponent: target?.candidates.some(
-      (c) => c.isPlayer && c.selected && c.targetInstanceId === board.opponentSeatId,
-    ),
     targets: target?.candidates.filter((c) => !c.isPlayer).map((c) => c.targetInstanceId) ?? [],
     busy: phase === 'watch' || !!prompt?.waiting,
     canSubmit: !!prompt?.canSubmit,
@@ -202,12 +196,6 @@ export function project(
     passing: !!board.passing,
     manaSources: offers.filter(isMana).map((a) => a.instanceId),
     targetPrompt: target,
-    targetSeats: {
-      self: target?.candidates.some((c) => c.isPlayer && c.targetInstanceId === board.viewerSeatId),
-      opponent: target?.candidates.some(
-        (c) => c.isPlayer && c.targetInstanceId === board.opponentSeatId,
-      ),
-    },
     choice: phase === 'choice' ? prompt : null,
     history: board.gameLog?.slice(-16),
     outside,

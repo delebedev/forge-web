@@ -337,118 +337,51 @@ async function executePrompt(
   switch (proposal.intent) {
     case 'target':
     case 'untarget': {
-      const entries = Object.entries(proposal.targetGroups)
-      if (entries.length > 0) {
-        const targetCount = entries.reduce((count, [, targetIds]) => count + targetIds.length, 0)
-        if (targetCount > 1) {
-          throw new DriverFailure(
-            'driver_unsupported',
-            'Multiple target toggles require separate accepted prompt steps',
-          )
-        }
-        const onlyId = entries[0]?.[1][0]
-        const entity = proposal.targets.find((target) => target.instanceId === onlyId)
-        if (
-          entity?.kind === 'player' &&
-          (await page
-            .locator(
-              'button[data-player-seat="' +
-                entity.instanceId +
-                '"][data-target-index="' +
-                entries[0]![0] +
-                '"]',
-            )
-            .count())
-        ) {
-          await click(
-            page,
-            expected,
-            page.locator(
-              'button[data-player-seat="' +
-                entity.instanceId +
-                '"][data-target-index="' +
-                entries[0]![0] +
-                '"]',
-            ),
-            'target seat:' + entity.instanceId,
-            proposal.intent,
-            actions,
-          )
-          return
-        }
-        if (entity?.kind === 'player' && !(await page.locator('[data-tabletop="pod"]').count())) {
-          const label =
-            entity.ownerSeat === proposal.seat || entity.instanceId === proposal.seat
-              ? 'Target yourself'
-              : 'Target opponent'
-          await click(
-            page,
-            expected,
-            page.getByRole('button', { name: label, exact: true }),
-            `button:${label}`,
-            proposal.intent,
-            actions,
-          )
-          return
-        }
-        for (const [targetIndex, targetIds] of entries) {
-          await choicesById(
-            page,
-            proposal,
-            expected,
-            targetIds,
-            (id) => `[data-target-index="${targetIndex}"][data-instance-id="${id}"]`,
-            actions,
-          )
-        }
-        return
-      }
-      if (proposal.targets.length !== 1) {
+      const groups = Object.entries(proposal.targetGroups)
+      const choices = groups.flatMap(([index, ids]) => ids.map((id) => ({ index, id })))
+      if (choices.length > 1) {
         throw new DriverFailure(
           'driver_unsupported',
-          `${proposal.intent} requires one target or targetGroups`,
+          'Multiple target toggles require separate accepted prompt steps',
         )
       }
-      const target = proposal.targets[0]!
-      const seatButton = page.locator(
-        'button[data-player-seat="' + target.instanceId + '"].possible',
-      )
-      if (target.kind === 'player' && (await seatButton.count())) {
-        await click(
-          page,
-          expected,
-          seatButton,
-          'target seat:' + target.instanceId,
-          proposal.intent,
-          actions,
+      if (groups.length && !choices.length) {
+        return
+      }
+      if (!groups.length && proposal.targets.length !== 1) {
+        throw new DriverFailure(
+          'driver_unsupported',
+          proposal.intent + ' requires one target or targetGroups',
         )
-      } else if (
-        target.kind === 'player' &&
-        !(await page.locator('[data-tabletop="pod"]').count())
-      ) {
+      }
+      const group = choices[0]
+      const id = group?.id ?? proposal.targets[0]!.instanceId
+      const target = proposal.targets.find((t) => t.instanceId === id)
+      const targetIndex = group ? '[data-target-index="' + group.index + '"]' : ''
+      if (target?.kind === 'player') {
+        const plate = page.locator('button.possible[data-player-seat="' + id + '"]' + targetIndex)
+        if (await plate.count()) {
+          return click(page, expected, plate, 'target seat:' + id, proposal.intent, actions)
+        }
+        // Older duel boards expose the same control by its accessible name.
         const label =
-          target.ownerSeat === proposal.seat || target.instanceId === proposal.seat
+          target.ownerSeat === proposal.seat || id === proposal.seat
             ? 'Target yourself'
             : 'Target opponent'
-        await click(
-          page,
-          expected,
-          page.getByRole('button', { name: label, exact: true }),
-          `button:${label}`,
-          proposal.intent,
-          actions,
-        )
-      } else {
-        await choicesById(
-          page,
-          proposal,
-          expected,
-          [target.instanceId],
-          (id) => `button[data-instance-id="${id}"][aria-pressed]`,
-          actions,
-        )
+        const named = page.getByRole('button', { name: label, exact: true })
+        if (await named.count()) {
+          return click(page, expected, named, 'button:' + label, proposal.intent, actions)
+        }
       }
-      return
+      // Ambiguous board gestures use the offered row in the prompt dock.
+      return choicesById(
+        page,
+        proposal,
+        expected,
+        [id],
+        () => 'button[data-instance-id="' + id + '"]' + (targetIndex || '[aria-pressed]'),
+        actions,
+      )
     }
     case 'submit_targets':
       return promptButton(
