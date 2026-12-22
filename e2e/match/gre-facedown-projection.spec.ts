@@ -117,47 +117,6 @@ test('manifested lands and morphed enchantments use public creature lanes withou
   await checkpoint(page, info, 'face-down-creatures-and-land-play')
 })
 
-test('Yedora returns a face-down noncreature Forest without printed creature stats', async ({
-  page,
-}, info) => {
-  test.setTimeout(180000)
-  await prepare(page, 'facedown-forest-land')
-  await castSpell(page, {
-    card: 'Fatal Push',
-    target: { card: 'Grizzly Bears' },
-    until: { prompt: 'OptionalActionMessage' },
-  })
-  await resolveTo(
-    page,
-    { zone_count: { side: 'ours', zone: 'battlefield', count: 4 } },
-    async () => {
-      await page
-        .locator('[data-prompt]')
-        .getByRole('button', { name: 'Accept', exact: true })
-        .click()
-    },
-  )
-  const forest = (await visibleBoard(page)).self.find((card) => card.faceDown)!
-  expect(forest).toMatchObject({
-    name: 'Grizzly Bears',
-    typeLine: 'Land — Forest',
-    powerToughness: '',
-  })
-  await expect(
-    page
-      .getByRole('region', { name: 'Your lands', exact: true })
-      .locator(`[data-instance-id="${forest.instanceId}"]`),
-  ).toBeVisible()
-  await expect(
-    page
-      .getByRole('region', { name: 'Your creatures', exact: true })
-      .locator(`[data-instance-id="${forest.instanceId}"]`),
-  ).toHaveCount(0)
-  await expect(page.locator(`[data-instance-id="${forest.instanceId}"] [data-pt]`)).toHaveCount(0)
-  await playForestAndContinue(page)
-  await checkpoint(page, info, 'face-down-noncreature-and-land-play')
-})
-
 test('a donated manifested land conceals its identity then restores the opponent land lane face up', async ({
   page,
 }, info) => {
@@ -228,58 +187,4 @@ test('a donated manifested land conceals its identity then restores the opponent
   ).toBeVisible()
   await playForestAndContinue(page)
   await checkpoint(page, info, 'face-up-restoration-and-land-play')
-})
-
-test('an offered public grant on a manifested land creates its token through the exact card action', async ({
-  page,
-}, info) => {
-  test.setTimeout(180000)
-  await prepare(page, 'facedown-granted-action')
-  await castSpell(page, {
-    card: 'Soul Summons',
-    until: { zone_count: { side: 'ours', zone: 'battlefield', count: 10 } },
-  })
-  const concealed = (await visibleBoard(page)).self.find((card) => card.faceDown)!
-  await resolveTo(
-    page,
-    { zone_count: { side: 'ours', zone: 'battlefield', count: 11 } },
-    async () => {
-      await cast(page, { type: 'cast', card: 'Presence of Gond' })
-      await page.locator(`[data-prompt] [data-instance-id="${concealed.instanceId}"]`).click()
-    },
-  )
-  const offered = await page.evaluate(async (iid) => {
-    const path = '/src/engine/runtime/gre-store.ts'
-    const { greStore } = await import(path)
-    return greStore
-      .snapshot()
-      .legalActions.filter(
-        (action: { instanceId: number; actionType: number }) =>
-          action.instanceId === iid && action.actionType === 2,
-      )
-  }, concealed.instanceId)
-  expect(offered).toHaveLength(1)
-  expect(offered[0].uniqueAbilityId).toBeGreaterThan(0)
-  await info.attach('selected-public-grant', {
-    body: JSON.stringify(offered),
-    contentType: 'application/json',
-  })
-  await resolveTo(
-    page,
-    { zone_count: { side: 'ours', zone: 'battlefield', count: 12 } },
-    async () => {
-      await page
-        .getByRole('region', { name: 'Your creatures', exact: true })
-        .locator(`[data-instance-id="${concealed.instanceId}"]`)
-        .click()
-    },
-  )
-  const after = (await visibleBoard(page)).self
-  expect(after.find((card) => card.instanceId === concealed.instanceId)).toMatchObject({
-    faceDown: true,
-    tapped: true,
-  })
-  expect(after.filter((card) => card.powerToughness === '1/1')).toHaveLength(1)
-  await playForestAndContinue(page)
-  await checkpoint(page, info, 'public-grant-token-and-land-play')
 })

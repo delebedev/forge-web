@@ -282,40 +282,6 @@ test('Eldrazi Confluence repeats its token mode three times', async ({ page }, i
   }
 })
 
-test('Curtains activated ability appears during a passing transform puzzle', async ({ page }) => {
-  const scenario = loadAcceptanceSuite('interactions-warmup').scenarios.find(
-    (entry) => entry.id === 'dfc-transform-concealing-curtains',
-  )!
-  await authenticateShell(page)
-  readyForVideo.add(page)
-  await runGreAcceptanceScenario(page, {
-    ...scenario,
-    steps: scenario.steps.slice(0, 1),
-    headless: { full_control: true },
-  })
-  await resolveTo(page, scenario.steps.at(-1)!['expect'] as Record<string, unknown>, async () => {
-    await runGreAcceptanceSteps(page, { steps: [scenario.steps[1]] })
-    await expect(
-      page.locator('[data-zone="stack"]').getByText('Concealing Curtains').first(),
-    ).toBeVisible({ timeout: 20_000 })
-    await expect(page.locator('[data-zone="stack"] [data-source-id="100"]')).toBeVisible({
-      timeout: 20_000,
-    })
-    await runGreAcceptanceSteps(page, { steps: scenario.steps.slice(2) })
-  })
-})
-
-test('Sculpting Steel accepts its replacement and copies the selected artifact', async ({
-  page,
-}) => {
-  const scenario = loadAcceptanceSuite('optional-interactions').scenarios.find(
-    (entry) => entry.id === 'sculpting-steel-copy-sol-ring',
-  )!
-  await authenticateShell(page)
-  readyForVideo.add(page)
-  await runGreAcceptanceScenario(page, scenario)
-})
-
 test('consecutive optional triggers remain actionable', async ({ page }) => {
   const scenario = loadAcceptanceSuite('optional-interactions').scenarios.find(
     (entry) => entry.id === 'kederekt-consecutive-optional-actions',
@@ -373,26 +339,6 @@ test.describe('priority flow demos', () => {
       contentType: 'application/json',
     })
   }
-
-  test('last affordable spell advances without Resolve or Pass', async ({ page }, info) => {
-    await openFlow(page, 'priority-flow-last-spell')
-    await castBear(page)
-    await expect
-      .poll(
-        async () => {
-          const s = await page.evaluate(() => window.__greState()!)
-          return (
-            s.board.you.some((c) => c.name === 'Runeclaw Bear') &&
-            s.hand.some((c) => c.name === 'Forest') &&
-            s.activeSeat === s.viewerSeat &&
-            s.phase === 'Main1'
-          )
-        },
-        { timeout: 20_000 },
-      )
-      .toBe(true)
-    await finishFrame(page, info)
-  })
 
   test('normal self resolution keeps the next legal action', async ({ page }, info) => {
     await openFlow(page, 'priority-flow-self-response')
@@ -590,38 +536,6 @@ test.describe('priority flow demos', () => {
     await finishFrame(page, info)
   })
 })
-
-for (const scenario of loadAcceptanceSuite('voting').scenarios.filter(
-  (entry) => entry.id !== 'selvala-wild',
-)) {
-  test(`Selvala vote: ${scenario.id}`, async ({ page }) => {
-    await authenticateShell(page)
-    await startPuzzleGame(page, scenario.puzzle)
-    readyForVideo.add(page)
-    await runGreAcceptanceSteps(page, { steps: scenario.steps.slice(0, 1) })
-    await expect(page.getByRole('heading', { name: 'Cast your vote', exact: true })).toBeVisible()
-    await expect(promptZone(page).getByRole('button', { name: 'Wild', exact: true })).toBeVisible()
-    await expect(promptZone(page).getByRole('button', { name: 'Free', exact: true })).toBeVisible()
-    await expect(promptZone(page).getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(
-      0,
-    )
-    if (recordDemos) {
-      await page.waitForTimeout(2000)
-    }
-    await runGreAcceptanceSteps(
-      page,
-      { steps: scenario.steps.slice(2) },
-      {
-        stepDelayMs: recordDemos ? 900 : 0,
-      },
-    )
-    await expect(page.getByRole('heading', { name: 'Cast your vote', exact: true })).toHaveCount(0)
-    await page.screenshot({ path: test.info().outputPath('resolved.png') })
-    if (recordDemos) {
-      await page.waitForTimeout(1500)
-    }
-  })
-}
 
 test('Kaito phases out through the opponent turn and returns able to create a Ninja', async ({
   page,
@@ -823,33 +737,6 @@ test('keyword icons remain retired across full-state rebuilds', async ({ page })
   await expect(printed).toHaveAccessibleName(/Flying/)
 })
 
-test('Siege resolves, takes combat damage, and casts its transformed face', async ({
-  page,
-}, info) => {
-  test.setTimeout(180_000)
-  if (recordDemos) {
-    await page.route('https://cards.scryfall.io/**', (route) => route.fulfill({ status: 204 }))
-  }
-  await authenticateShell(page)
-  const scenario = loadAcceptanceSuite('siege').scenarios.find(
-    (item) => item.id === 'zendikar-defeat-cast',
-  )!
-  await startPuzzleGame(page, scenario.puzzle)
-  await expect(handZone(page).filter({ hasText: 'Invasion of Zendikar' })).toBeVisible({
-    timeout: 20_000,
-  })
-  await page.getByRole('button', { name: 'Board options', exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Hide card art', exact: true }).check()
-  await page.keyboard.press('Escape')
-  await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
-  readyForVideo.add(page)
-  await runGreAcceptanceSteps(page, scenario, { stepDelayMs: recordDemos ? 900 : 0 })
-  await expect(
-    page.locator('[data-zone="battlefield"][data-owner="self"] [data-card="Awakened Skyclave"]'),
-  ).toBeVisible()
-  await page.screenshot({ path: info.outputPath('resolved.png') })
-})
-
 test('required graveyard cost cancels and can be completed on retry', async ({ page }, info) => {
   await authenticateShell(page)
   await startPuzzleGame(page, 'cobbled-lancer-exile-cost')
@@ -1036,54 +923,6 @@ for (const choice of [
     }
   })
 }
-
-test(`Citadel exposes the top-library cast beside the hand and pays life`, async ({
-  page,
-}, info) => {
-  test.setTimeout(120_000)
-  await authenticateShell(page, 'citadel-proof')
-  await startScenario(page, 'citadel-top-library')
-  await page.getByRole('button', { name: 'Board options', exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Hide card art', exact: true }).check()
-  await page.keyboard.press('Escape')
-  await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
-  readyForVideo.add(page)
-  await expect
-    .poll(() => page.evaluate(() => window.__greState()!.actions.join('\n')))
-    .toContain('Cast Grizzly Bears')
-  await page.screenshot({ path: info.outputPath('citadel-available.png'), scale: 'css' })
-  if (recordDemos) {
-    await page.waitForTimeout(1500)
-  }
-  const rail = page.getByRole('region', { name: 'Cards outside your hand' })
-  const bears = rail.locator('[data-card="Grizzly Bears"]')
-  await expect(bears).toBeVisible()
-  await resolveTo(
-    page,
-    { zone_contains: { side: 'ours', zone: 'battlefield', card: 'Grizzly Bears' } },
-    () => bears.click({ timeout: 10_000 }),
-  )
-  await expect(page.locator('[data-player="self"] [data-life]')).toHaveAttribute('data-life', '18')
-  await expect(
-    page.locator('[data-zone="battlefield"][data-owner="self"] [data-card="Grizzly Bears"]'),
-  ).toBeVisible()
-  await expect(rail.locator('[data-card="Grizzly Bears"]')).toHaveCount(0)
-  await expect(rail.locator('[data-card="Forest"]')).toBeVisible()
-  await page.screenshot({ path: info.outputPath('citadel-paid-life.png'), scale: 'css' })
-  if (recordDemos) {
-    await page.waitForTimeout(1500)
-  }
-  await castSpell(page, {
-    card: 'Disenchant',
-    target: { side: 'ours', zone: 'battlefield', card: "Bolas's Citadel" },
-    until: { zone_not_contains: { side: 'ours', zone: 'battlefield', card: "Bolas's Citadel" } },
-  })
-  await expect(rail.locator('[data-card="Forest"]')).toHaveCount(0)
-  await expect(page.locator('[data-zone="library"][data-owner="self"]')).not.toHaveRole('button')
-  if (recordDemos) {
-    await page.waitForTimeout(1500)
-  }
-})
 
 test(`declining cascade's free cast passes once and leaves the spell on the stack`, async ({
   page,

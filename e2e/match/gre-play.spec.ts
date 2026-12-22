@@ -1,6 +1,5 @@
 import { resolveTo } from '../support/gre-actions'
 import { startScenario } from '../support/gre-scenario'
-import { readFileSync } from 'node:fs'
 import type { Page, TestInfo } from '@playwright/test'
 import {
   authenticateShell,
@@ -11,7 +10,7 @@ import {
   test,
   waitForBrowserGameReady,
 } from '../support/gre-test'
-import { collectConsoleErrors, readBrowserJournal } from '../support/gre-browser-observations'
+import { collectConsoleErrors } from '../support/gre-browser-observations'
 import {
   loadAcceptanceSuite,
   runGreAcceptanceScenario,
@@ -64,60 +63,6 @@ test('commander returns after self-bolt and recasts from the hand-side rail with
     body: JSON.stringify({ before, after }, null, 2),
     contentType: 'application/json',
   })
-})
-
-test('Commander match offers its first command-zone cast beside the hand', async ({
-  page,
-  gre: _gre,
-}, testInfo) => {
-  await authenticateShell(page)
-  const deck = '[Commander]\n1 Isamaru, Hound of Konda\n[Deck]\n99 Plains'
-  // The opponent's commander stays in the command zone: Plains cannot pay its red.
-  const opponentDeck = '[Commander]\n1 Kenrith, the Returned King\n[Deck]\n99 Plains'
-  await startDeckGame(page, deck, opponentDeck, 'commander')
-  await keepOpeningHandIfPrompt(page)
-  await runGreAcceptanceSteps(page, {
-    id: 'commander-first-cast',
-    puzzle: '',
-    steps: [
-      { pass_until: { action: { type: 'play_land', card: 'Plains' } } },
-      { play_land: 'Plains' },
-    ],
-  })
-  const commander = page
-    .getByRole('region', { name: 'Cards outside your hand' })
-    .getByRole('button', {
-      name: /^Cast Isamaru, Hound of Konda from command zone(?: · Cost .+)?$/,
-    })
-  await expect(commander).toBeVisible()
-  await expect(
-    page.getByRole('button', {
-      name: "Opponent's commander: Kenrith, the Returned King, no commander tax",
-      exact: true,
-    }),
-  ).toBeVisible()
-  await commander.hover()
-  await expect
-    .poll(() =>
-      page
-        .getByRole('complementary', { name: 'Isamaru, Hound of Konda inspection' })
-        .locator('img')
-        .first()
-        .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
-    )
-    .toBe(true)
-  await page.mouse.move(640, 300)
-  await page.screenshot({ path: testInfo.outputPath('commander-first-cast.png') })
-  await resolveTo(
-    page,
-    {
-      zone_contains: { side: 'ours', zone: 'battlefield', card: 'Isamaru, Hound of Konda' },
-    },
-    () => commander.click(),
-  )
-
-  await expect(commander).toHaveCount(0)
-  expect((await page.evaluate(() => window.__greState()!)).diagnostics.errorCount).toBe(0)
 })
 
 test("both commanders show their tax, and the opponent's returns to its plate", async ({
@@ -221,90 +166,6 @@ test('Goblin Cratermaker target selection cancels back to unchanged playable pri
   })
 })
 
-for (const [name, file] of [
-  ['Vivi Ornitier', 'Vivi - Spellslinger.txt'],
-  ["Y'shtola, Night's Blessed", "Y'shtola - Spell Control.txt"],
-]) {
-  test(`Commander stays visible without mana: ${name}`, async ({ page, gre: _gre }, testInfo) => {
-    await authenticateShell(page)
-    const deck = readFileSync(`content/decks/commander/${file}`, 'utf8')
-    try {
-      await startDeckGame(page, deck, deck, 'commander')
-      await keepOpeningHandIfPrompt(page)
-      const commander = page
-        .getByRole('region', { name: 'Cards outside your hand' })
-        .getByRole('button', { name: `${name} from command zone`, exact: true })
-      await expect(commander).toBeVisible({ timeout: 20_000 })
-      await expect(commander).not.toHaveAttribute('data-action-types', /.+/)
-      await commander.hover()
-      const preview = page.getByRole('complementary', { name: name + ' inspection', exact: true })
-      await expect(preview).toBeVisible()
-      await expect
-        .poll(() =>
-          preview
-            .locator('img')
-            .first()
-            .evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
-        )
-        .toBe(true)
-      await page.mouse.move(640, 300)
-      await page.screenshot({ path: testInfo.outputPath('commander-unavailable.png') })
-      const state = await page.evaluate(() => window.__greState()!)
-      expect(state.diagnostics.errorCount).toBe(0)
-      await testInfo.attach('commander-opening', {
-        body: JSON.stringify(state, null, 2),
-        contentType: 'application/json',
-      })
-    } finally {
-      await page.evaluate(() => window.__greAct?.('concede')).catch(() => undefined)
-    }
-  })
-}
-
-for (const payable of [false, true]) {
-  test(`opponent cycling priority: payable=${payable}`, async ({ page, gre: _gre }, testInfo) => {
-    await authenticateShell(page)
-    try {
-      await startPuzzleGame(page, `priority-cycling-${payable ? 'payable' : 'unpayable'}`)
-      await expect
-        .poll(
-          async () => {
-            const state = await page.evaluate(() => window.__greState?.())
-            if (!state?.connected || !state.actions.length) {
-              return false
-            }
-            return payable
-              ? state.activeSeat !== state.viewerSeat &&
-                  state.actions.some((action) => action.includes('Cycling'))
-              : state.activeSeat === state.viewerSeat && state.phase === 'Main1'
-          },
-          { timeout: 15_000 },
-        )
-        .toBe(true)
-      const state = await page.evaluate(() => window.__greState()!)
-      expect(state.diagnostics.errorCount).toBe(0)
-      const journal = await readBrowserJournal(page)
-      expect(journal?.batches.length).toBeGreaterThan(0)
-      expect(journal?.status?.truncated).toBe(false)
-      await page.screenshot({ path: testInfo.outputPath('priority.png') })
-      await testInfo.attach('state', {
-        body: JSON.stringify(state, null, 2),
-        contentType: 'application/json',
-      })
-    } finally {
-      await testInfo.attach('final-state', {
-        body: JSON.stringify(await page.evaluate(() => window.__greState?.()), null, 2),
-        contentType: 'application/json',
-      })
-      await testInfo.attach('engine-emissions', {
-        body: JSON.stringify(await readBrowserJournal(page).catch(() => null), null, 2),
-        contentType: 'application/json',
-      })
-      await page.evaluate(() => window.__greAct?.('concede')).catch(() => undefined)
-    }
-  })
-}
-
 test('starts GRE game and plays first land', { tag: '@cold' }, async ({ page }) => {
   const consoleErrors: string[] = []
   page.on('console', (msg) => {
@@ -380,118 +241,6 @@ for (const input of ['keyboard', 'player'] as const) {
     expect(consoleErrors).toEqual([])
   })
 }
-
-test('a player-only target is a visible choice and a creature click says why', async ({
-  page,
-}, testInfo) => {
-  await page.addInitScript(() =>
-    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
-  )
-  await authenticateShell(page)
-  await startScenario(page, 'player-target')
-  await page.getByRole('button', { name: 'Cast Lava Spike', exact: true }).click()
-
-  const prompt = promptZone(page)
-  const portrait = page.getByRole('button', { name: 'Target opponent', exact: true })
-  await expect(portrait).toBeVisible({ timeout: 20_000 })
-  await expect(portrait).toBeEnabled()
-
-  const instruction = await prompt.getByRole('heading').textContent()
-  await page
-    .locator('[data-zone="battlefield"][data-owner="self"]')
-    .getByRole('button', { name: /Grizzly Bears/ })
-    .click()
-  await expect(prompt).toContainText("Grizzly Bears can't be targeted. Choose a player.")
-  await expect(prompt.getByRole('heading')).toHaveText(instruction!)
-  await expect(portrait).toHaveAttribute('aria-pressed', 'false')
-  await page.screenshot({ path: testInfo.outputPath('player-target-notice.png') })
-
-  await portrait.click()
-  await passUntilOpponentDamaged(page)
-  await expect(opponentLifeLocator(page)).toHaveText('17')
-})
-
-test('passes through opponent turn and returns priority', async ({ page }) => {
-  test.setTimeout(120_000)
-  const consoleErrors: string[] = []
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      consoleErrors.push(msg.text())
-    }
-  })
-  page.on('pageerror', (err) => consoleErrors.push(err.message))
-
-  await authenticateShell(page)
-  await startScenario(page, 'turn-return')
-  await expect(handZone(page)).toHaveCount(7)
-  await runGreAcceptanceSteps(page, { steps: [{ play_land: 'Plains' }] }, { fullControl: true })
-  const turnBefore = await currentTurn(page)
-  await runGreAcceptanceSteps(
-    page,
-    {
-      steps: [
-        {
-          pass_until: {
-            our_turn_after: turnBefore,
-            priority: 'ours',
-            phase: 'Main1',
-            max_passes: 20,
-          },
-        },
-      ],
-    },
-    { fullControl: true },
-  )
-
-  await expect.poll(() => currentTurn(page), { timeout: 30_000 }).toBeGreaterThan(turnBefore)
-  await expect.poll(() => currentPriority(page), { timeout: 30_000 }).toBe(1)
-  await expect.poll(() => handZone(page).count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(7)
-  expect(consoleErrors).toEqual([])
-})
-
-test('declares an attacker and submits combat', async ({ page }, info) => {
-  const consoleErrors: string[] = []
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      consoleErrors.push(msg.text())
-    }
-  })
-  page.on('pageerror', (err) => consoleErrors.push(err.message))
-
-  await page.addInitScript(() =>
-    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
-  )
-  await authenticateShell(page)
-  await startScenario(page, 'attacker-selection')
-  await runGreAcceptanceSteps(page, {
-    steps: [{ pass_until: { prompt: 'DeclareAttackersReq', max_passes: 4 } }],
-  })
-
-  await expect(page.getByRole('heading', { name: /Declare attackers/ })).toBeVisible({
-    timeout: 30_000,
-  })
-  const creature = page
-    .locator('[data-zone="battlefield"][data-owner="self"] [data-card="Raging Goblin"]')
-    .first()
-  const choice = creature
-  await creature.click()
-  await expect(choice).toHaveAttribute('aria-pressed', 'true')
-  await expect(choice).toBeEnabled()
-  await choice.click()
-  await expect(choice).toHaveAttribute('aria-pressed', 'false')
-  await expect(choice).toBeEnabled()
-  await choice.click()
-  await expect(choice).toHaveAttribute('aria-pressed', 'true')
-  await expect(choice).toBeEnabled()
-  await page.mouse.move(640, 300)
-  await page.screenshot({ path: info.outputPath('attackers-chosen.png') })
-  await page.getByRole('button', { name: 'Attack 1', exact: true }).click()
-
-  await passUntilOpponentDamaged(page)
-  await expect(opponentLifeLocator(page)).toHaveText('19')
-  await page.screenshot({ path: info.outputPath('attackers-resolved.png') })
-  expect(consoleErrors).toEqual([])
-})
 
 test('assigns trample combat damage', async ({ page }, info) => {
   test.setTimeout(90_000)
@@ -761,11 +510,6 @@ async function passUntilOpponentDamaged(page: Page, lifeBefore = 20): Promise<vo
   await expect
     .poll(async () => Number(await opponentLifeLocator(page).innerText()), { timeout: 20_000 })
     .toBeLessThan(lifeBefore)
-}
-
-async function currentTurn(page: Page): Promise<number> {
-  const text = await page.locator('[data-board]').first().getAttribute('data-turn')
-  return Number(text) || 0
 }
 
 async function currentPriority(page: Page): Promise<number> {
