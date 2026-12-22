@@ -27,8 +27,27 @@ export function clearGreMatchConfig(): void {
   sessionStore.removeItem(STORAGE_KEY)
 }
 
-/** Set when a saved game could not be restored; the setup page says so once. */
-export const GRE_UNAVAILABLE_KEY = 'forge:gre:unavailable'
+const NOTICE_KEY = 'forge:gre:unavailable'
+
+const NOTICES = {
+  unavailable: 'Your previous game is no longer available.',
+  'not-started': 'Your game could not start.',
+}
+
+/** Leaves the next setup page, or puzzle, the reason the last game is not running. */
+export function savePreviousGameNotice(notice: keyof typeof NOTICES): void {
+  sessionStore.setItem(NOTICE_KEY, notice)
+}
+
+/** The line `savePreviousGameNotice` left, until it is cleared. */
+export function previousGameNotice(): string | null {
+  const notice = sessionStore.getItem(NOTICE_KEY)
+  return notice === 'unavailable' || notice === 'not-started' ? NOTICES[notice] : null
+}
+
+export function clearPreviousGameNotice(): void {
+  sessionStore.removeItem(NOTICE_KEY)
+}
 
 const RELEASE_RESUME_KEY = 'forge:gre:resumeAfterReload'
 
@@ -52,7 +71,7 @@ export function loadGreMatchConfig(): GreStartConfig | null {
   const config = parseGreMatchConfig(raw)
   if (!config) {
     sessionStore.removeItem(STORAGE_KEY)
-    sessionStore.setItem(GRE_UNAVAILABLE_KEY, 'true')
+    savePreviousGameNotice('unavailable')
   }
   return config
 }
@@ -80,6 +99,9 @@ export function parseGreMatchConfig(raw: string): GreStartConfig | null {
     }
     if (typeof parsed['attemptId'] === 'string') {
       config.attemptId = parsed['attemptId']
+    }
+    if (parsed['reloadStarted'] === true) {
+      config.reloadStarted = true
     }
     if (Number.isSafeInteger(parsed['seed']) && Number(parsed['seed']) >= 0) {
       config.seed = Number(parsed['seed'])

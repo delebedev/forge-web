@@ -52,11 +52,14 @@ const CONFIG = {
 
 export function LimitedView({
   mode,
+  previousGameNotice = null,
   onPlaySaved,
   onPlayMatch,
   onEditSaved,
 }: {
   mode: 'draft' | 'sealed'
+  /** Why the player's last game is not running; the setup screen says so. */
+  previousGameNotice?: string | null
   onPlaySaved?: (eventName: string) => Promise<void>
   onPlayMatch?: (launch: LimitedMatchLaunch, mode: 'draft' | 'sealed') => Promise<void>
   onEditSaved?: (eventName: string) => void
@@ -218,6 +221,7 @@ export function LimitedView({
   if (phase === 'idle') {
     return (
       <div className={styles.setupScreen}>
+        {previousGameNotice && <p role="status">{previousGameNotice}</p>}
         <div className={styles.modeToggle}>
           <button
             className={cx(styles.modeTab, mode === 'draft' && styles.active)}

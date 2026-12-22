@@ -229,6 +229,93 @@ test('a match keeps saving after the browser closes its storage connection', asy
   expect(resumes.map((event) => event.data?.['outcome'])).toEqual(['started', 'resumed'])
 })
 
+test('a match page reloaded while the game loads starts the game', async ({ page }) => {
+  test.setTimeout(900_000)
+  const events = await recordAnalytics(page)
+  await signIn(page, 'browser-resume')
+  await pinSeed(page, 42)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  // The engine's files wait, so the reload lands before any match exists.
+  await page.route('**/*.wasm*', async (route) => {
+    await held
+    await route.continue().catch(() => {})
+  })
+  const started = startGame(page, { format: 'Constructed', seed: 42 }).catch(() => {})
+  await page.waitForURL('**/match/constructed')
+  await expect(page.getByRole('status').first()).toBeVisible()
+  await page.reload()
+  release()
+  await started
+  await horizon(page)
+  const recorded = await events(true)
+  expect(recorded.filter((event) => event.name === 'game-resume')).toEqual([])
+  expect(
+    recorded.some(
+      (event) => event.data?.['stage'] === 'retry' && event.data?.['reason'] === 'reload',
+    ),
+  ).toBe(true)
+})
+
+for (const stop of [
+  {
+    name: 'match page',
+    start: { format: 'Constructed', seed: 42 },
+    playing: '**/match/constructed',
+    ends: /\/play\/game$/,
+    again: 'Start game',
+  },
+  {
+    name: 'puzzle',
+    start: { puzzle: 'growth-curve-v1' },
+    playing: '**/challenge/growth-curve-v1**',
+    ends: /\/challenge\/growth-curve-v1/,
+    again: 'Try again',
+  },
+] satisfies { name: string; start: GameStart; playing: string; ends: RegExp; again: string }[]) {
+  test(`a ${stop.name} reloaded twice while the game loads stops`, async ({ page }) => {
+    const events = await recordAnalytics(page)
+    await signIn(page, 'browser-resume')
+    // The engine's files never arrive, so no match ever exists.
+    await page.route('**/*.wasm*', () => {})
+    const started = startGame(page, stop.start).catch(() => {})
+    const loading = async (stage: string) =>
+      expect
+        .poll(async () => (await events(true)).map((event) => event.data?.['stage']))
+        .toContain(stage)
+    await page.waitForURL(stop.playing)
+    await loading('attempt')
+    await page.reload()
+    await loading('retry')
+    await page.reload()
+
+    await expect(page.getByText('Your game could not start.')).toBeVisible()
+    await expect(page).toHaveURL(stop.ends)
+    await expect(page.getByRole('button', { name: stop.again, exact: true })).toBeVisible()
+    const stages = (await events(true))
+      .filter((event) => event.name === 'browser-lifecycle')
+      .map((event) => event.data?.['stage'])
+    expect(stages).toEqual(['retry-stopped'])
+
+    // The player's own start is a new launch.
+    await page.getByRole('button', { name: stop.again, exact: true }).click()
+    await loading('attempt')
+    await page.close()
+    await started
+  })
+}
+
+test('a match page reloaded after its game ended goes to the start screen', async ({ page }) => {
+  test.setTimeout(900_000)
+  const events = await recordAnalytics(page)
+  await playTo(page, { ...CASES[1]!, turn: 1 })
+  await page.evaluate(() => window.__greActWait('concede'))
+  await expect.poll(async () => (await state(page)).gameOver).toBe(true)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeVisible()
+  expect((await events(true)).filter((event) => event.name === 'game-resume')).toEqual([])
+})
+
 test('a closed match is offered on the next visit, and resumes', async ({ context, page }) => {
   test.setTimeout(900_000)
   const before = await playTo(page, CASES[0]!)

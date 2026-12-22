@@ -295,6 +295,8 @@ export function trackBrowserLifecycle(
     | 'left'
     | 'retry'
     | 'auto-retry'
+    /** A page load found that a reload's `retry` never reached a match, and did not start another. */
+    | 'retry-stopped'
     | 'failed'
     /** A page load found the marker of a match whose page went away mid-game. */
     | 'lost'

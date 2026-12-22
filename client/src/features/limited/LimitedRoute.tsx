@@ -8,6 +8,7 @@ import { loadCourse } from '@shared/api/course-records'
 import { draftStore } from '@features/limited/draft-store'
 import { sealedStore } from '@features/limited/sealed-store'
 import { greSession } from '@engine/runtime/gre-session'
+import { usePreviousGameNotice } from '@engine/runtime/hooks'
 import { useRouter } from '@shared/router'
 import { courseMatch, type LimitedMatchLaunch } from './course'
 import { LimitedView } from './LimitedView'
@@ -35,6 +36,7 @@ async function handlePlayMatch(
 
 export function LimitedRoute() {
   const router = useRouter()
+  const previousGameNotice = usePreviousGameNotice()
   const mode = router.query.get('mode') === 'sealed' ? 'sealed' : 'draft'
 
   async function handlePlaySaved(eventName: string): Promise<void> {
@@ -55,6 +57,7 @@ export function LimitedRoute() {
   return (
     <LimitedView
       mode={mode}
+      previousGameNotice={previousGameNotice}
       onPlaySaved={handlePlaySaved}
       onPlayMatch={handlePlayMatch}
       onEditSaved={(eventName) =>

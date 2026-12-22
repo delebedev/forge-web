@@ -251,9 +251,16 @@ any other page offers it once per match (`offered`), and the player resumes it
 (`via=offer`) or lets it go (`declined`, followed by `browser-lifecycle` `left`).
 The page that went away is still reported `lost`; a `game-resume` `resumed` for
 the same attempt says it came back. `failed` carries `reason`: a replay reason
-above, `not-saved` (a reloaded match page found no saved match), `load-failed`,
+above, `not-saved` (a reloaded match page had a live match and found no save of it), `load-failed`,
 `expired`, `replay-timeout` or `engine-failed`. `save-failed` means saving stopped
-mid-match (`reason=save-failed`, `error`); that match cannot resume.
+mid-match (`reason=save-failed`, `error`), after one retry on a new storage connection; that match
+cannot resume. A match page reloaded after its match ended sends no `game-resume`. One reloaded
+before its match existed, while loading or after a failed start, starts the same setup as a new
+attempt that begins with `retry` and `reason=reload`. That happens once per launch: when the page
+goes away again before a match exists, the next load sends `retry-stopped` with `reason=reload` for
+the attempt that did not start, starts nothing and tells the player the game could not start.
+`retry-stopped` does not end an attempt: one the player reloaded has already sent `cancelled`, and
+one whose page was killed has no other end.
 A failure also carries `exception`, the thrown class name only (the innermost Java
 exception, or the JavaScript error name of a worker failure).
 The engine's AI decision limit (15 s) counts the decisions its engine

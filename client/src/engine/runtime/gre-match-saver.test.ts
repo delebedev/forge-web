@@ -1,4 +1,5 @@
-import { afterEach, expect, it, spyOn } from 'bun:test'
+import { memoryStorage, replaceBrowserStorage } from '@shared/testing/storage-failures'
+import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import * as analytics from '@shared/observability/analytics'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
 import { buildGreWrapper } from '@engine/wire/gre-proto'
@@ -160,4 +161,35 @@ it('stops saving, and leaves the save alone, once another page replaces it', asy
 
   expect(await storage.load()).toMatchObject({ attemptId: 'attempt-2', inputs: [] })
   expect(resume).not.toHaveBeenCalled()
+})
+
+describe('the tab config a reload reads', () => {
+  const KEY = 'forge:gre:lastMatchConfig'
+  let storage: Storage
+  let restore: () => void
+  beforeEach(() => {
+    storage = memoryStorage()
+    storage.setItem(KEY, JSON.stringify(config))
+    restore = replaceBrowserStorage(() => storage)
+  })
+  afterEach(() => restore())
+
+  it('goes with its finished match, also when saving it failed', async () => {
+    const saved = new MemorySavedMatches()
+    saved.begin = () => Promise.reject(new DOMException('full', 'QuotaExceededError'))
+    const saver = new GreMatchSaver(saved)
+    saver.sourceAttached(config)
+    await saver.settled()
+    expect(storage.getItem(KEY)).not.toBeNull()
+    saver.sessionFinished()
+    expect(storage.getItem(KEY)).toBeNull()
+  })
+
+  it('stays when it already names the next match', () => {
+    const saver = new GreMatchSaver(new MemorySavedMatches())
+    saver.sourceAttached(config)
+    storage.setItem(KEY, JSON.stringify({ ...config, attemptId: 'attempt-2' }))
+    saver.sessionFinished()
+    expect(storage.getItem(KEY)).not.toBeNull()
+  })
 })

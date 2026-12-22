@@ -2,6 +2,7 @@ import {
   clearGreMatchConfig,
   loadGreMatchConfig,
   saveGreMatchConfig,
+  savePreviousGameNotice,
   saveReleaseResume,
   takeReleaseResume,
 } from './gre-match'
@@ -106,8 +107,16 @@ function randomBrowserSeed(): number {
   return values[0]! % 2_147_483_648
 }
 
-/** A new attempt's identity. */
-function browserIdentity({ autoRetry: _autoRetry, ...config }: GreStartConfig): GreStartConfig {
+/**
+ * A new attempt's identity. The engine names its build once it made the attempt's match, so a
+ * stored config without one is a start, not a match.
+ */
+function browserIdentity({
+  autoRetry: _autoRetry,
+  engineBuild: _engineBuild,
+  reloadStarted: _reloadStarted,
+  ...config
+}: GreStartConfig): GreStartConfig {
   return {
     ...config,
     execution: 'browser',
@@ -223,8 +232,8 @@ export class GreSessionStore {
   } | null = null
   private browserRecoveryAttempted = false
   private browserRecovered = false
-  /** The attempt this page continues after reloading onto the live release. */
-  private releaseResumeAttemptId = ''
+  /** The attempt that continues, after a reload, a start whose game did not exist yet. */
+  private reloadedStart: { attemptId: string; reason: 'release-reload' | 'reload' } | null = null
   private readonly browserEngineFactory: BrowserEngineFactory
   private readonly store: GreStore
   private readonly reportFailure: typeof reportBrowserFailure
@@ -259,23 +268,45 @@ export class GreSessionStore {
     this.config = restored ? loadGreMatchConfig() : config
     this.browserEngineFactory = browserEngineFactory
     if (restored && this.config?.execution === 'browser' && this.config.matchId) {
-      if (this.config.attemptId && takeReleaseResume() === this.config.attemptId) {
-        // The start reloaded onto the live release before its game existed: it continues here.
+      const releaseReload =
+        this.config.attemptId != null && takeReleaseResume() === this.config.attemptId
+      // The engine names its build once it made the match; without one the page only got as far
+      // as loading, or its start failed.
+      const neverStarted =
+        !this.config.engineBuild && !this.config.privateMatch && this.onMatchPage(this.config)
+      if (neverStarted && !releaseReload && this.config.reloadStarted) {
+        // The reload's own start did not live to a match either, so another would likely end the
+        // same way (a phone out of memory kills the page each time): the player decides.
+        const context = this.browserContext()
+        if (context) {
+          trackBrowserLifecycle('retry-stopped', context, { reason: 'reload' })
+        }
+        clearGreMatchConfig()
+        savePreviousGameNotice('not-started')
+        this.config = null
+      } else if (releaseReload || neverStarted) {
+        // The page reloaded before its game existed: the start continues here.
         const {
           matchId: _matchId,
           attemptId: _attemptId,
           frontendBuild: _frontendBuild,
-          engineBuild: _engineBuild,
           ...resumed
         } = this.config
-        this.config = browserIdentity(resumed)
-        this.releaseResumeAttemptId = this.config.attemptId!
+        // Saved before the load starts, so a page killed during it still counts.
+        this.config = {
+          ...browserIdentity(resumed),
+          ...(!releaseReload || resumed.reloadStarted ? { reloadStarted: true } : {}),
+        }
+        this.reloadedStart = {
+          attemptId: this.config.attemptId!,
+          reason: releaseReload ? 'release-reload' : 'reload',
+        }
         saveGreMatchConfig(this.config)
       } else if (this.saved && !this.config.privateMatch) {
         if (this.onMatchPage(this.config)) {
-          // A reloaded match page resumes its saved match straight in.
+          // A reloaded match page resumes its saved match straight in. It says so once the save
+          // is found.
           this.browserPhase = 'recovering'
-          this.browserStatus = 'Resuming your game…'
           void this.resumeReloaded(this.config)
         } else {
           // Any other page offers the saved match instead.
@@ -357,20 +388,28 @@ export class GreSessionStore {
     }
     // A route that builds its own setup after a release reload (a challenge) starts the
     // restored game again: that start continues the reloaded attempt.
-    const resumed =
-      this.releaseResumeAttemptId !== '' &&
-      this.config?.attemptId === this.releaseResumeAttemptId &&
+    const reloaded =
+      this.reloadedStart != null &&
+      this.config?.attemptId === this.reloadedStart.attemptId &&
       this.config.gameType === config.gameType &&
       this.config.challengeId === config.challengeId
-    this.releaseResumeAttemptId = ''
+        ? this.reloadedStart
+        : null
+    this.reloadedStart = null
     // A new game replaces the match this browser saved.
     void this.saved?.remove().catch(() => {})
-    this.begin(browserIdentity(config), navigate)
+    this.begin(
+      {
+        ...browserIdentity(config),
+        ...(reloaded && this.config?.reloadStarted ? { reloadStarted: true } : {}),
+      },
+      navigate,
+    )
     const context = this.browserContext()
     if (context) {
       this.browserTerminalAttemptId = ''
-      if (resumed) {
-        trackBrowserLifecycle('retry', context, { reason: 'release-reload', cold: true })
+      if (reloaded) {
+        trackBrowserLifecycle('retry', context, { reason: reloaded.reason, cold: true })
       } else {
         trackBrowserLifecycle('attempt', context, {
           cold: this.browserEngine == null,
@@ -433,11 +472,12 @@ export class GreSessionStore {
       throw new Error('Browser match configuration is incomplete')
     }
     const generation = ++this.browserLaunchGeneration
-    if (config.attemptId === this.releaseResumeAttemptId) {
-      this.releaseResumeAttemptId = ''
+    if (this.reloadedStart && config.attemptId === this.reloadedStart.attemptId) {
+      const { reason } = this.reloadedStart
+      this.reloadedStart = null
       const context = this.browserContext(config)
       if (context) {
-        trackBrowserLifecycle('retry', context, { reason: 'release-reload', cold: true })
+        trackBrowserLifecycle('retry', context, { reason, cold: true })
         this.armBrowserExit(context)
       }
     }
@@ -511,8 +551,9 @@ export class GreSessionStore {
         match.source.stop()
         throw new DOMException('Browser match start was superseded', 'AbortError')
       }
+      const { reloadStarted: _reloadStarted, ...launched } = config
       const activeConfig = {
-        ...config,
+        ...launched,
         engineBuild: connectedEngine.releaseId,
       }
       if (this.config?.attemptId === config.attemptId) {
@@ -729,9 +770,10 @@ export class GreSessionStore {
     this.browserRecovery = null
     this.browserRecoveryAttempted = true
     this.browserRecovered = false
-    const config = browserIdentity(previous)
+    // The same match on the same build. The tab holds it only once it plays again: until then a
+    // reload has nothing to come back to.
+    const config = { ...browserIdentity(previous), engineBuild: previous.engineBuild }
     this.config = config
-    saveGreMatchConfig(config)
     this.browserStatus = 'Replaying your moves…'
     const context = this.browserContext()
     if (context) {
@@ -744,6 +786,7 @@ export class GreSessionStore {
       return false
     }
     if (outcome === 'rebuilt') {
+      saveGreMatchConfig(config)
       this.browserRecovered = true
       const context = this.browserContext()
       if (context) {
@@ -909,7 +952,12 @@ export class GreSessionStore {
         this.startBrowser(config, false)
         reactNavigate(`/challenge/${config.challengeId}`)
       } else {
-        reactNavigate(this.setupPath(this.configGameType(config)))
+        const setupPath = this.setupPath(this.configGameType(config))
+        // Only a setup page that opens now reads it; one already open would say it too late.
+        if (globalThis.location?.pathname !== setupPath.split('?')[0]) {
+          savePreviousGameNotice('unavailable')
+        }
+        reactNavigate(setupPath)
       }
     }
     return false
@@ -1082,6 +1130,7 @@ export class GreSessionStore {
    */
   reloadOutdatedPage(): void {
     if (this.config?.attemptId) {
+      saveGreMatchConfig(this.config)
       saveReleaseResume(this.config.attemptId)
     }
     this.release.reload(true)

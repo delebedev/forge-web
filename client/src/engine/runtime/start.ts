@@ -12,6 +12,8 @@ export type GreStartConfig = {
   attemptId?: string
   /** The attempt's one automatic restart on a fresh engine after its first start failed. */
   autoRetry?: boolean
+  /** A reload already started this launch again, and no match has existed since. */
+  reloadStarted?: boolean
   seed?: number
   frontendBuild?: string
   engineBuild?: string

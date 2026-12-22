@@ -472,7 +472,7 @@ it('reloads a start in a tab on an older release, and the reloaded page starts t
     )
     expect(reload).toHaveBeenCalledTimes(1)
 
-    // A later reload of that page is an ordinary refresh: nothing restarts by itself.
+    // The release reload happens once; without the match page's path, a later one is a lost game.
     expect(
       new GreSessionStore(undefined, () => engine, { store: greStore }).snapshot(),
     ).toMatchObject({ browserPhase: 'lost' })
@@ -1332,6 +1332,7 @@ it('reports a live match whose page closes or hides, capped, and where Leave lef
 })
 
 it('marks a recovered match live under its new attempt', async () => {
+  const tab = tabStorage()
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(() =>
     Promise.resolve(undefined as never),
@@ -1362,7 +1363,14 @@ it('marks a recovered match live under its new attempt', async () => {
     }
     pending.browserPhase = 'failed'
     pending.browserRecovery = new BrowserReplayCollector(session.config!).snapshot('failure')
-    expect(await session.recoverBrowser()).toBe(true)
+    tab.values.clear()
+    const recovering = session.recoverBrowser()
+    // A reload before the match plays again has nothing to come back to.
+    expect(tab.values.has('forge:gre:lastMatchConfig')).toBe(false)
+    expect(await recovering).toBe(true)
+    expect(JSON.parse(tab.values.get('forge:gre:lastMatchConfig')!).attemptId).toBe(
+      session.config!.attemptId,
+    )
     expect(session.config!.attemptId).not.toBe(failed)
     expect(markers.read()).toEqual([
       expect.objectContaining({ attemptId: session.config!.attemptId, gameType: 'constructed' }),
@@ -1372,10 +1380,12 @@ it('marks a recovered match live under its new attempt', async () => {
     connect.mockRestore()
     replay.mockRestore()
     navigate.mockRestore()
+    tab.restore()
   }
 })
 
 it('a recovery whose replay diverges ends stopped, with a fresh start that works', async () => {
+  const tab = tabStorage()
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
   const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(() =>
@@ -1419,7 +1429,9 @@ it('a recovery whose replay diverges ends stopped, with a fresh start that works
     }
     pending.browserPhase = 'failed'
     pending.browserRecovery = new BrowserReplayCollector(session.config!).snapshot('failure')
+    tab.values.clear()
     expect(await session.recoverBrowser()).toBe(false)
+    expect(tab.values.has('forge:gre:lastMatchConfig')).toBe(false)
     await Promise.resolve()
     expect(replay).toHaveBeenCalledTimes(1)
     expect(engines).toBe(1)
@@ -1445,6 +1457,7 @@ it('a recovery whose replay diverges ends stopped, with a fresh start that works
     replay.mockRestore()
     lifecycle.mockRestore()
     navigate.mockRestore()
+    tab.restore()
   }
 })
 
@@ -1763,7 +1776,7 @@ it('records cancellation while browser startup is still pending', async () => {
   }
 })
 
-it('restores a refreshed browser match as lost instead of starting it again', () => {
+it('restores a refreshed browser match as lost when the browser cannot save matches', () => {
   const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
   Object.defineProperty(globalThis, 'sessionStorage', {
     configurable: true,
@@ -1774,6 +1787,7 @@ it('restores a refreshed browser match as lost instead of starting it again', ()
           execution: 'browser',
           attemptId: 'attempt-before-refresh',
           matchId: 'browser-before-refresh',
+          engineBuild: 'engine-a',
           gameType: 'constructed',
           seat1Deck: '60 Forest',
           seat2Deck: '60 Mountain',
@@ -1950,6 +1964,7 @@ it('gives every launched match its own identity, so each replay journal has one 
 
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  const tab = tabStorage()
   const worker = new LaunchWorker()
   const session = sessionStore(
     null,
@@ -1974,10 +1989,13 @@ it('gives every launched match its own identity, so each replay journal has one 
     expect(worker.starts).toEqual([matchId])
     expect(greStore.currentMatchId).toBe(matchId)
     expect(session.snapshot().browserPhase).toBe('active')
+    expect(tab.values.has('forge:gre:lastMatchConfig')).toBe(true)
 
     worker.emit({ event: 'error', data: 'The local engine failed.', at: 0 })
     await Bun.sleep(0)
     expect(session.snapshot().browserPhase).toBe('failed')
+    // A match that failed partway leaves a reload nothing to resume.
+    expect(tab.values.has('forge:gre:lastMatchConfig')).toBe(false)
 
     // A view mounted after the failure restarts the session under a new identity, which the
     // view then launches.
@@ -2012,6 +2030,7 @@ it('gives every launched match its own identity, so each replay journal has one 
       expect.anything(),
     )
   } finally {
+    tab.restore()
     session.clear()
     navigate.mockRestore()
     lifecycle.mockRestore()
@@ -2161,6 +2180,150 @@ describe('resuming a saved browser match', () => {
     } else {
       Reflect.deleteProperty(globalThis, 'sessionStorage')
     }
+  })
+
+  /** This tab's config is `stored`; returns what the tab holds. */
+  function tab(stored: object) {
+    const { values } = tabStorage()
+    values.set('forge:gre:lastMatchConfig', JSON.stringify(stored))
+    return values
+  }
+
+  it('a page reloaded before its match existed starts the same game again', async () => {
+    const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
+    const resume = spyOn(analytics, 'trackGameResume')
+    const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+    spies.push(lifecycle, resume, connect)
+    const { engineBuild: _build, ...loading } = config
+    const values = tab({ ...loading, autoRetry: true })
+    const session = reloaded(new MemorySavedMatches())
+
+    expect(session.snapshot()).toMatchObject({ browserPhase: 'idle', browserStatus: '' })
+    expect(session.config).toMatchObject({ seat1Deck: '60 Forest', seed: 42 })
+    expect(session.config!.attemptId).not.toBe('attempt-saved')
+    expect(JSON.parse(values.get('forge:gre:lastMatchConfig')!).attemptId).toBe(
+      session.config!.attemptId,
+    )
+    await session.connectBrowser(session.config!)
+    expect(lifecycle).toHaveBeenCalledWith(
+      'retry',
+      expect.objectContaining({ attemptId: session.config!.attemptId }),
+      expect.objectContaining({ reason: 'reload' }),
+    )
+    expect(resume).not.toHaveBeenCalled()
+    session.clear()
+  })
+
+  it('a page that dies twice before its match exists is not started a third time', () => {
+    const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
+    spies.push(lifecycle)
+    const { engineBuild: _build, ...loading } = config
+    const values = tab(loading)
+    // Each page is dropped without a pagehide, as a killed one is.
+    const second = reloaded(new MemorySavedMatches())
+    expect(second.snapshot().browserPhase).toBe('idle')
+    const third = reloaded(new MemorySavedMatches())
+    expect(third.config).toBeNull()
+    expect(values.has('forge:gre:lastMatchConfig')).toBe(false)
+    expect(values.get('forge:gre:unavailable')).toBe('not-started')
+    expect(lifecycle.mock.calls).toEqual([
+      [
+        'retry-stopped',
+        expect.objectContaining({ attemptId: second.config!.attemptId }),
+        { reason: 'reload' },
+      ],
+    ])
+  })
+
+  it('a puzzle route that starts the reloaded puzzle itself counts the same reload', () => {
+    path = '/challenge/growth-curve-v1'
+    const { engineBuild: _build, ...loading } = config
+    const puzzle = { ...loading, gameType: 'puzzle' as const, challengeId: 'growth-curve-v1' }
+    tab(puzzle)
+    const second = reloaded(new MemorySavedMatches())
+    second.startBrowser({ gameType: 'puzzle', challengeId: 'growth-curve-v1' }, false)
+    expect(reloaded(new MemorySavedMatches()).config).toBeNull()
+    second.clear()
+  })
+
+  it('a release reload neither spends nor resets the one reload start', () => {
+    const { engineBuild: _build, ...loading } = config
+    const values = tab(loading)
+    values.set('forge:gre:resumeAfterReload', config.attemptId)
+    const released = reloaded(new MemorySavedMatches())
+    expect(released.config).not.toHaveProperty('reloadStarted')
+
+    const second = reloaded(new MemorySavedMatches())
+    values.set('forge:gre:resumeAfterReload', second.config!.attemptId!)
+    expect(reloaded(new MemorySavedMatches()).config).toMatchObject({ reloadStarted: true })
+    expect(reloaded(new MemorySavedMatches()).config).toBeNull()
+  })
+
+  it('a match that exists, or a new launch, may start by reload again', async () => {
+    const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+    spies.push(connect)
+    const { engineBuild: _build, ...loading } = config
+    const values = tab({ ...loading, reloadStarted: undefined })
+    const session = reloaded(new MemorySavedMatches())
+    const stored = () => JSON.parse(values.get('forge:gre:lastMatchConfig')!)
+    expect(stored()).toMatchObject({ reloadStarted: true })
+    await session.connectBrowser(session.config!)
+    expect(stored()).toMatchObject({ engineBuild: 'engine-a' })
+    expect(stored()).not.toHaveProperty('reloadStarted')
+
+    session.start({ ...loading, reloadStarted: true }, false)
+    expect(stored()).not.toHaveProperty('reloadStarted')
+    session.clear()
+  })
+
+  it('Play again is a start until its own match exists', async () => {
+    const values = tab({})
+    const session = new GreSessionStore(config, undefined, { store: greStore, saved: null })
+    await session.playAgain()
+    expect(JSON.parse(values.get('forge:gre:lastMatchConfig')!)).not.toHaveProperty('engineBuild')
+    session.clear()
+  })
+
+  it('says it is resuming only once the saved match is found', async () => {
+    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+    spies.push(navigate)
+    const values = tab(config)
+    const session = reloaded(new MemorySavedMatches())
+    const statuses = [session.snapshot().browserStatus]
+    session.subscribe(() => statuses.push(session.snapshot().browserStatus))
+    await settle(session)
+    expect(statuses.every((status) => status === '')).toBe(true)
+    // The start screen says the game is gone.
+    expect(values.get('forge:gre:unavailable')).toBe('unavailable')
+  })
+
+  it('leaves no late notice when the player is already on the setup page', async () => {
+    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+    spies.push(navigate)
+    const values = tab(config)
+    const session = reloaded(new MemorySavedMatches())
+    path = '/play/game'
+    await settle(session)
+    expect(values.has('forge:gre:unavailable')).toBe(false)
+  })
+
+  it('a puzzle that starts again after a failed resume is a start', async () => {
+    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+    spies.push(navigate)
+    path = '/challenge/puzzle-1'
+    const values = tab({
+      ...config,
+      gameType: 'puzzle',
+      challengeId: 'puzzle-1',
+      puzzleText: '[x]',
+    })
+    const session = reloaded(new MemorySavedMatches())
+    await settle(session)
+    const stored = JSON.parse(values.get('forge:gre:lastMatchConfig')!)
+    expect(stored).toMatchObject({ challengeId: 'puzzle-1' })
+    expect(stored.attemptId).not.toBe(config.attemptId)
+    expect(stored).not.toHaveProperty('engineBuild')
+    session.clear()
   })
 
   function reloaded(saved: MemorySavedMatches, releaseId = 'engine-a') {
