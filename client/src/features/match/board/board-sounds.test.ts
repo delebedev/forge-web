@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test'
+import { AnnotationType, ZoneType } from '@engine/generated/gre'
 import { GreStore } from '@engine/runtime/gre-store'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
+import { presentationHints } from '@engine/state/presentation-policy'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 import type { CardView } from '@engine/state/gre-view-types'
 import { BoardSounds } from './board-sounds'
@@ -56,6 +59,55 @@ test('draw, land, cast, and mass removal group each semantic cue once', () => {
       }),
     ).cues,
   ).toEqual(['draw', 'place', 'cast', 'remove'])
+})
+
+test('a permanent put into a library sounds like a removal; other puts are silent', () => {
+  const battlefield = 11
+  const hand = 12
+  const library = 13
+  const graveyard = 14
+  const exile = 15
+  const zones: [number, ZoneType][] = [
+    [battlefield, ZoneType.Battlefield],
+    [hand, ZoneType.Hand],
+    [library, ZoneType.Library],
+    [graveyard, ZoneType.Graveyard],
+    [exile, ZoneType.Exile],
+  ]
+  const cuesFor = (from: number, affectorId?: number) => {
+    const state = applyGsm(EMPTY_GAME_STATE, {
+      gameStateId: 2,
+      zones: zones.map(([zoneId, type]) => ({ zoneId, type, ownerSeatId: 1 })),
+    })
+    const hints = presentationHints({
+      seq: 2,
+      state,
+      annotations: [
+        {
+          type: [AnnotationType.ZoneTransfer],
+          affectorId,
+          affectedIds: [101],
+          details: [
+            { key: 'zone_src', valueInt32: [from] },
+            { key: 'zone_dest', valueInt32: [library] },
+            { key: 'category', valueString: ['Put'] },
+          ],
+        },
+      ],
+      updateType: 0,
+      decisionPending: false,
+      full: false,
+    })
+    const sounds = new BoardSounds()
+    sounds.observe(board())
+    return sounds.observe(
+      board({ gameStateId: 2, presentation: { seq: 2, lagging: false, hints, moves: [] } }),
+    ).cues
+  }
+  expect(cuesFor(battlefield, 300)).toEqual(['remove'])
+  expect([hand, graveyard, exile].map((from) => cuesFor(from, 300))).toEqual([[], [], []])
+  // A commander shown in the library while its owner chooses a zone has no affector.
+  expect(cuesFor(battlefield)).toEqual([])
 })
 
 test('metadata, repeated publications, counters, untap and phase changes are silent', () => {

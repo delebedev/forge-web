@@ -28,12 +28,6 @@ const TRANSFER_TEXT: Readonly<Record<string, string>> = {
   SBA_UnattachedAura: ' goes to the graveyard.',
 }
 
-const PUBLIC_ZONES: ReadonlySet<ZoneType> = new Set([
-  ZoneType.Battlefield,
-  ZoneType.Graveyard,
-  ZoneType.Exile,
-])
-
 function transferParts(event: Extract<GameEvent, { kind: 'transfer' }>, viewer: number): LogPart[] {
   const { card, category, from, to } = event
   if (from?.type === ZoneType.Graveyard && to?.type === ZoneType.Hand && to.ownerSeatId > 0) {
@@ -44,14 +38,7 @@ function transferParts(event: Extract<GameEvent, { kind: 'transfer' }>, viewer: 
       self ? ' into your hand.' : ' into their hand.',
     ]
   }
-  // A commander shown in the library while its owner chooses a zone is a `Put` with no source.
-  if (
-    category === 'Put' &&
-    event.hasSource &&
-    to?.type === ZoneType.Library &&
-    from &&
-    PUBLIC_ZONES.has(from.type)
-  ) {
+  if (event.publicPutIntoLibrary) {
     return [card ?? 'A card', ' returns to the library.']
   }
   let suffix = TRANSFER_TEXT[category]
