@@ -30,5 +30,6 @@ com.google.guava:guava	Apache-2.0	Guava.
 com.google.guava:failureaccess	Apache-2.0	Guava.
 com.google.protobuf:protobuf-java	BSD-3-Clause	Protocol Buffers for Java.
 org.apache.commons:commons-lang3	Apache-2.0	Apache Commons Lang. Its NOTICE file must travel with redistributions.
+org.apache.commons:commons-math3	Apache-2.0	Apache Commons Math, which Forge's AI uses to list modal choices. Its NOTICE file must travel with redistributions.
 org.slf4j:slf4j-api	MIT	SLF4J API.
 com.jcraft:jzlib	BSD-3-Clause	JZlib (BSD-style license).

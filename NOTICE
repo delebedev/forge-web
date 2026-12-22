@@ -62,8 +62,9 @@ OpenJDK: https://openjdk.org
 Libraries compiled into the module with the engine, besides Leyline, Forge,
 TeaVM and the OpenJDK sources above:
   Kotlin standard library, kotlinx.serialization (core, JSON), Guava (with
-  failureaccess), and Apache Commons Lang 3: Apache License 2.0. Commons Lang
-  ships a NOTICE file that travels with redistributions.
+  failureaccess), Apache Commons Lang 3, and Apache Commons Math 3: Apache
+  License 2.0. Commons Lang and Commons Math each ship a NOTICE file that
+  travels with redistributions.
   Protocol Buffers for Java: BSD 3-Clause.
   JZlib: BSD-style (3-clause).
   SLF4J API: MIT.

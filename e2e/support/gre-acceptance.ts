@@ -1564,7 +1564,10 @@ async function attack(page: Page, spec: AttackSpec): Promise<void> {
       await piece.click()
       if (await page.getByRole('heading', { name: 'Attack with ' + card }).isVisible()) {
         if (typeof spec.target === 'object') {
-          const target = await battlefieldInstanceId(page, spec.target.side, spec.target.card)
+          // Selecting the attacker redraws the board, which can outlast battlefieldInstanceId's short wait.
+          const target = await zoneLocator(page, spec.target.side, 'battlefield', spec.target.card)
+            .first()
+            .getAttribute('data-instance-id', { timeout: 20_000 })
           await page.locator(`[data-instance-id="${target}"]`).click()
         } else {
           await page.locator('[data-player="opponent"]').click()
