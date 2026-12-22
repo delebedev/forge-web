@@ -1,12 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { test, type Page } from '@playwright/test'
-import {
-  appLoaded,
-  enterWarmApp,
-  expect,
-  isNavigationError,
-  waitForBrowserGameReady,
-} from './gre-test'
+import type { Page } from '@playwright/test'
+import { appLoaded, enterWarmApp, startAcrossReload, waitForBrowserGameReady } from './gre-test'
 
 /**
  * Set up the real runtime; all scenario actions remain visible browser input.
@@ -54,23 +48,7 @@ export async function startPuzzle(
       },
       { name, text, seed, launch },
     )
-  try {
-    await start()
-  } catch (error) {
-    // A warm page can reload under the start, as under `enterWarmApp`, and the reload destroys
-    // the context the start runs in. Once the start reached the match route, the reloaded match
-    // route restores the saved setup and starts it; before that, the start is lost: repeat it.
-    if (!isNavigationError(error)) {
-      throw error
-    }
-    await page.waitForLoadState('load')
-    await expect.poll(() => appLoaded(page), { timeout: 20_000 }).toBe(true)
-    test.info().annotations.push({ type: 'start-reloaded', description: page.url() })
-    if (!/\/match\/puzzle/.test(page.url())) {
-      await enterWarmApp(page)
-      await start()
-    }
-  }
+  await startAcrossReload(page, start)
   await page.waitForURL(/\/match\/puzzle/, { timeout: 20_000 })
   await waitForBrowserGameReady(page)
 }

@@ -271,7 +271,7 @@ async function navigateToSetup(page: Page): Promise<void> {
   })
 }
 
-export function isNavigationError(error: unknown): boolean {
+function isNavigationError(error: unknown): boolean {
   return error instanceof Error && error.message.includes('Execution context was destroyed')
 }
 
@@ -296,36 +296,51 @@ export async function refreshAppState(page: Page): Promise<void> {
   })
 }
 
+/**
+ * Runs a match start on a loaded app. The dev server can reload the page under it, as under
+ * `enterWarmApp`, and the reload destroys the context the start runs in. Wherever the reload
+ * lands, the reloaded page runs no start of this test (a match route left by the reload ends its
+ * game), so the start repeats once from the setup route. The test notes the reload.
+ */
+export async function startAcrossReload(page: Page, start: () => Promise<unknown>): Promise<void> {
+  try {
+    await start()
+  } catch (error) {
+    if (!isNavigationError(error)) {
+      throw error
+    }
+    await page.waitForLoadState('load')
+    await expect.poll(() => appLoaded(page), { timeout: 20_000 }).toBe(true)
+    test.info().annotations.push({ type: 'start-reloaded', description: page.url() })
+    await enterWarmApp(page)
+    await start()
+  }
+}
+
 /** Starts a Leyline puzzle; a loaded app starts it in place and keeps its engine. */
 export async function startPuzzleGame(page: Page, puzzle: string): Promise<void> {
+  const start = () =>
+    page.evaluate(async (puzzleId) => {
+      const challengePath = '/src/features/challenges/model/challenge.ts'
+      const launchPath = '/src/engine/runtime/gre-launch.ts'
+      const sessionPath = '/src/engine/runtime/gre-session.ts'
+      const [{ fetchDevPuzzle }, { puzzleToGreStartConfig }, { greSession }] = await Promise.all([
+        import(challengePath),
+        import(launchPath),
+        import(sessionPath),
+      ])
+      const content = await fetchDevPuzzle(puzzleId)
+      if (!content) {
+        throw new Error(`Puzzle content is unavailable: ${puzzleId}`)
+      }
+      greSession.startBrowser({
+        ...puzzleToGreStartConfig(puzzleId, content.challenge),
+        puzzleText: content.text,
+      })
+    }, puzzle)
   if (await appLoaded(page)) {
     await enterWarmApp(page)
-    await page
-      .evaluate(async (puzzleId) => {
-        const challengePath = '/src/features/challenges/model/challenge.ts'
-        const launchPath = '/src/engine/runtime/gre-launch.ts'
-        const sessionPath = '/src/engine/runtime/gre-session.ts'
-        const [{ fetchDevPuzzle }, { puzzleToGreStartConfig }, { greSession }] = await Promise.all([
-          import(challengePath),
-          import(launchPath),
-          import(sessionPath),
-        ])
-        const content = await fetchDevPuzzle(puzzleId)
-        if (!content) {
-          throw new Error(`Puzzle content is unavailable: ${puzzleId}`)
-        }
-        greSession.startBrowser({
-          ...puzzleToGreStartConfig(puzzleId, content.challenge),
-          puzzleText: content.text,
-        })
-      }, puzzle)
-      .catch((error: unknown) => {
-        // Navigation can replace the warm page before evaluate returns.
-        // Do not launch twice. The route and connected decision below still have to arrive.
-        if (!isNavigationError(error)) {
-          throw error
-        }
-      })
+    await startAcrossReload(page, start)
   } else {
     await page.goto(`/dev/puzzle/${encodeURIComponent(puzzle)}`)
   }
