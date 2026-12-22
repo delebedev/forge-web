@@ -8,7 +8,7 @@ import {
 } from '@engine/state/presentation-policy'
 import type { Presentation } from './session'
 import { GameObjectType } from '@engine/generated/gre'
-import { isLand } from '@features/match/board/board-derive'
+import { battlefieldOf, isLand } from '@features/match/board/board-derive'
 export type Strike = {
   attacker: number
   blockers: number[]
@@ -21,15 +21,6 @@ export type Transfer = {
   own: boolean
   seatId?: number
   duration: number
-}
-
-function field(s: BoardSnapshot) {
-  return (
-    s.seatBoards?.flatMap((seat) => seat.battlefield) ?? [
-      ...s.battlefield,
-      ...s.opponentBattlefield,
-    ]
-  )
 }
 
 function seatZones(s: BoardSnapshot) {
@@ -66,7 +57,7 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
   const moves =
     after.presentation?.seq !== before.presentation?.seq ? (after.presentation?.moves ?? []) : []
   const out: Transfer[] = []
-  const visible = (s: BoardSnapshot) => [...field(s), ...s.hand]
+  const visible = (s: BoardSnapshot) => [...battlefieldOf(s), ...s.hand]
   const old = visible(before),
     next = visible(after)
   function missing(a: typeof old, b: typeof old) {
@@ -157,8 +148,8 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
       duration: presentationZoneDuration(m.category),
     })
   }
-  const onField = field(before)
-  for (const c of field(after)) {
+  const onField = battlefieldOf(before)
+  for (const c of battlefieldOf(after)) {
     if (
       onField.some(
         (v) => v.instanceId === c.instanceId && v.controllerSeatId === c.controllerSeatId,
@@ -230,7 +221,7 @@ const timings = {
 // Damage can remove an attacker and its blocker in the same update. Keep the
 // confirmed assignments from the preceding board, never a selection draft.
 function assignments(board: BoardSnapshot) {
-  const cards = field(board)
+  const cards = battlefieldOf(board)
   const strikes: Strike[] = []
   for (const c of cards) {
     if (!c.attacking || !c.attackTargetId) {

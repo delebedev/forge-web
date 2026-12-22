@@ -1,5 +1,6 @@
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { PromptView } from '@engine/state/gre-prompt-types'
+import { battlefieldOf } from './board-derive'
 import type { SoundCue } from './sound-cues'
 
 const ZONE_CUES: Record<string, SoundCue | undefined> = {
@@ -87,6 +88,8 @@ export class BoardSounds {
     const cues = new Set<SoundCue>()
     const frame = board.presentation
     if (frame && frame.seq !== previous.presentation?.seq) {
+      const cards = battlefieldOf(board)
+      const priorCards = battlefieldOf(previous)
       for (const hint of frame.hints) {
         const cue = hint.permanentPutIntoLibrary ? 'remove' : ZONE_CUES[hint.category ?? '']
         if (cue) {
@@ -97,44 +100,35 @@ export class BoardSounds {
         }
         if (hint.kind === 'tap') {
           const ids = new Set(hint.affectedIds)
-          const cards = [...board.battlefield, ...board.opponentBattlefield]
-          const prior = [...previous.battlefield, ...previous.opponentBattlefield]
           if (
             cards.some(
               (card) =>
                 ids.has(card.instanceId) &&
                 card.tapped &&
-                prior.some((old) => old.instanceId === card.instanceId && !old.tapped),
+                priorCards.some((old) => old.instanceId === card.instanceId && !old.tapped),
             )
           ) {
             cues.add('tap')
           }
         }
       }
-      const previousBattlefield = new Set(
-        [...previous.battlefield, ...previous.opponentBattlefield].map((card) => card.instanceId),
-      )
+      const previousBattlefield = new Set(priorCards.map((card) => card.instanceId))
       if (
         frame.moves.some((move) => move.to === 'battlefield') ||
-        [...board.battlefield, ...board.opponentBattlefield].some(
-          (card) => !previousBattlefield.has(card.instanceId),
-        )
+        cards.some((card) => !previousBattlefield.has(card.instanceId))
       ) {
         cues.add('place')
       }
       if (frame.newStackAbility) {
         cues.add('ability')
       }
-      for (const [current, prior] of [
-        [board.viewer, previous.viewer],
-        [board.opponent, previous.opponent],
-      ]) {
-        if (current && prior && current.seatId === prior.seatId) {
-          if (current.lifeTotal < prior.lifeTotal) {
-            cues.add('damage')
-          } else if (current.lifeTotal > prior.lifeTotal) {
-            cues.add('gain')
-          }
+      const players = (b: BoardSnapshot) =>
+        b.seatBoards?.map((s) => s.player) ?? [b.viewer, b.opponent]
+      const before = players(previous)
+      for (const current of players(board)) {
+        const prior = before.find((p) => p?.seatId === current?.seatId)
+        if (current && prior && current.lifeTotal !== prior.lifeTotal) {
+          cues.add(current.lifeTotal < prior.lifeTotal ? 'damage' : 'gain')
         }
       }
     }
