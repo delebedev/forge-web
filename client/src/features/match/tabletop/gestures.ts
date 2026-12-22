@@ -107,7 +107,9 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
   }
 
   function playerTargets(id: number) {
-    if (input.scene.phase !== 'attack') return []
+    if (input.scene.phase !== 'attack') {
+      return []
+    }
     const options = input.scene.attackOptions.filter((o) => o.from === id)
     const buttons = input.scene.seats.length
       ? Array.from(game.querySelectorAll<HTMLButtonElement>('button[data-player-seat]'))
@@ -123,7 +125,9 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
   function combatTarget(p: Gesture, x: number, y: number) {
     for (const player of playerTargets(p.id)) {
       const box = player.getBoundingClientRect()
-      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return player
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) {
+        return player
+      }
     }
     const card = hit(x, y, p.el)
     return card && input.optionsFor(p.id).includes(Number(card.dataset['id'])) ? card : null

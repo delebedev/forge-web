@@ -57,7 +57,9 @@ export function zoneTransfers(
           ? `[data-seat-id="${route.seatId}"] .zones`
           : '#enemy-zones'
       const anchor = game.querySelector<HTMLElement>(selector)
-      if (!anchor) continue
+      if (!anchor) {
+        continue
+      }
       const box = anchor.getBoundingClientRect()
       const edge = {
         x: box.left + box.width / 2,

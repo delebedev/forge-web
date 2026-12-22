@@ -410,10 +410,10 @@ export function mountSurface(
       )
       if (!looking && offered) {
         void table.target(seat, true)
-      } else if (!looking && scene.phase === 'attack' && selected != null) {
-        void attack(selected, scene.seats.length ? seat : 'opponent')
       } else if (seat === scene.viewerSeatId) {
         showZones('own')
+      } else if (!looking && scene.phase === 'attack' && selected != null) {
+        void attack(selected, scene.seats.length ? seat : 'opponent')
       }
     },
   )
@@ -487,7 +487,9 @@ export function mountSurface(
   const observedLanes = new WeakSet<Element>()
   function observeLanes() {
     for (const row of field.querySelectorAll('.row,.lands')) {
-      if (observedLanes.has(row)) continue
+      if (observedLanes.has(row)) {
+        continue
+      }
       resize.observe(row)
       observedLanes.add(row)
     }

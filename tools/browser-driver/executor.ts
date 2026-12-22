@@ -534,13 +534,16 @@ async function executePrompt(
         const piece = pod.locator('button[data-piece][data-instance-id="' + id + '"]')
         if (isPod && (await piece.count())) {
           const selected = await piece.evaluate((el) => el.classList.contains('selected'))
-          if (selected) continue
+          if (selected) {
+            continue
+          }
           const multiple = (await piece.getAttribute('data-defenders')) === 'multiple'
-          if (multiple && !recipient)
+          if (multiple && !recipient) {
             throw new DriverFailure(
               'advisor_unavailable',
               'Attacker has multiple legal defenders and no Forge recipient',
             )
+          }
           await click(page, expected, piece, 'attack:' + id, proposal.intent, actions)
           if (multiple && recipient) {
             const to = recipient.recipientId

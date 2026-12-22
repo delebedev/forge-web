@@ -224,7 +224,9 @@ for (const { lethal, split, valid } of [
 
 test('assigning trample to seat four requires lethal damage on each blocker', async () => {
   const h = encodedPromptHarness()
-  for (const id of [1, 2, 3, 4]) h.tables.players.set(id, { systemSeatNumber: id })
+  for (const id of [1, 2, 3, 4]) {
+    h.tables.players.set(id, { systemSeatNumber: id })
+  }
   const req = damageRequest()
   req.assignDamageReq!.damageAssigners = [
     {

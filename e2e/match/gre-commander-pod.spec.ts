@@ -8,7 +8,9 @@ async function passTo(page: Page, goal: Locator): Promise<void> {
     .and(page.locator('button:enabled'))
   for (let step = 0; step < 20; step++) {
     await expect(goal.or(pass).first()).toBeVisible()
-    if (await goal.isVisible()) return
+    if (await goal.isVisible()) {
+      return
+    }
     const before = await page.evaluate(() => window.__greState()?.gsId)
     await pass.click()
     await page.waitForFunction((id) => window.__greState()?.gsId !== id, before)
@@ -38,6 +40,13 @@ test('start a four-deck Commander game from desktop setup and keep the opening h
     ).toHaveText(commander)
   }
   await expect(pod.locator('#hand [data-card]').first()).toBeVisible()
+  await pod.locator('[data-seat-id="4"] .zones').click()
+  await expect(page.locator('#zone-title')).toContainText(commanders[2]!)
+  await page.getByRole('button', { name: 'Return to table' }).click()
+  await pod.locator('[data-seat-id="3"] .zones').focus()
+  await page.keyboard.press('Shift+Z')
+  await expect(page.locator('#zone-title')).toContainText(commanders[1]!)
+  await page.getByRole('button', { name: 'Return to table' }).click()
   await page.screenshot({ path: info.outputPath('four-deck-game.png') })
 })
 
@@ -77,12 +86,21 @@ test('divide an attack across two opponents, eliminate seats 3 and 4, then win t
     await cast.click()
     const target = table.locator('button[data-player-seat="' + defender + '"].possible')
     await expect(target).toBeEnabled()
-    await target.click()
+    if (card === 'Shock') {
+      await table.locator('#headline').focus()
+      await page.keyboard.press('Tab')
+      await expect(target).toBeFocused()
+      await page.keyboard.press('Enter')
+    } else {
+      await target.click()
+    }
     const submit = table
       .getByRole('button', { name: 'Confirm', exact: true })
       .and(table.locator('button:enabled'))
     await expect.poll(async () => !(await target.count()) || (await submit.isVisible())).toBe(true)
-    if (await submit.isVisible()) await submit.click()
+    if (await submit.isVisible()) {
+      await submit.click()
+    }
   }
   await burn('Lightning Bolt', 4)
   await passTo(page, table.locator('[data-seat-id="4"][data-eliminated]'))
@@ -92,4 +110,19 @@ test('divide an attack across two opponents, eliminate seats 3 and 4, then win t
   await passTo(page, result)
   expect((await page.evaluate(() => window.__greState()))?.outcome?.result).toBe('win')
   await page.screenshot({ path: info.outputPath('winner.png') })
+})
+
+test('checking your zones preserves an unassigned attack in a duel', async ({ page }) => {
+  await startPuzzleGame(page, 'planeswalker-combat-destroy')
+  const table = page.locator('[data-tabletop="duel"]')
+  await passTo(page, table.getByRole('heading', { name: 'Declare attackers' }))
+  await table.locator('[data-card="Raging Goblin"]').click()
+  await expect(table.getByRole('heading', { name: 'Attack with Raging Goblin' })).toBeVisible()
+  await table.getByRole('button', { name: 'Your life and zones' }).click()
+  const drawer = page.getByRole('dialog').filter({ hasText: 'Return to table' })
+  await expect(drawer).toBeVisible()
+  await drawer.getByRole('button', { name: 'Return to table' }).click()
+  await expect(table.getByRole('heading', { name: 'Attack with Raging Goblin' })).toBeVisible()
+  await table.locator('[data-card="Liliana of the Veil"]').click()
+  await expect(table.getByRole('button', { name: 'Attack 1' })).toBeEnabled()
 })

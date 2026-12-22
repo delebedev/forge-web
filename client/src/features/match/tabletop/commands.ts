@@ -26,7 +26,9 @@ export function bindCommands(
     lastCommand: { button: HTMLElement; key: string; at: number } | null
   const bound = new WeakSet<HTMLButtonElement>()
   function bind(button: HTMLButtonElement) {
-    if (bound.has(button)) return
+    if (bound.has(button)) {
+      return
+    }
     bound.add(button)
     button.onpointerdown = () => {
       const { scene, selected, looking } = read()
@@ -127,8 +129,9 @@ export function bindCommands(
     byId('end-turn'),
     byId('player'),
     byId('opponent'),
-  ])
+  ]) {
     bind(button)
+  }
   return () =>
     byId('game').querySelectorAll<HTMLButtonElement>('button[data-player-seat]').forEach(bind)
 }

@@ -318,13 +318,16 @@ export function createTimeline(
         lifeChange('player', scene.human - prior.human)
         if (scene.seats.length) {
           for (const { player } of scene.seats) {
-            if (player.isViewer) continue
+            if (player.isViewer) {
+              continue
+            }
             const before = prior.seats.find((s) => s.player.seatId === player.seatId)
-            if (before)
+            if (before) {
               lifeChange(
                 'opponent-' + player.seatId + '-plate',
                 player.lifeTotal - before.player.lifeTotal,
               )
+            }
           }
         } else {
           lifeChange('opponent', scene.enemy - prior.enemy)

@@ -46,6 +46,7 @@ export function drawControls(
   const self = !looking && !!scene.targetSeats?.self
   const attacking = scene.phase === 'attack' && selected != null
   const enemy =
+    !scene.seats.length &&
     !looking &&
     (!!scene.targetSeats?.opponent ||
       (attacking && scene.attackOptions.some((a) => a.from === selected && a.to === 'opponent')))
@@ -78,7 +79,9 @@ export function drawControls(
     )) {
       const id = Number(button.dataset['playerSeat'])
       const seat = scene.seats.find((s) => s.player.seatId === id)
-      if (!seat) continue
+      if (!seat) {
+        continue
+      }
       const candidate = scene.targetPrompt?.candidates.find(
         (c) => c.isPlayer && c.targetInstanceId === id,
       )
@@ -94,12 +97,21 @@ export function drawControls(
       button.disabled = (!possible || scene.busy) && !seat.player.isViewer
       button.classList.toggle('possible', possible)
       button.classList.toggle('chosen', !!candidate?.selected)
-      if (candidate) button.setAttribute('aria-pressed', String(!!candidate.selected))
-      else button.removeAttribute('aria-pressed')
-      if (canAttack) button.dataset['defenderId'] = String(id)
-      else delete button.dataset['defenderId']
-      if (candidate) button.dataset['targetIndex'] = String(candidate.targetIdx)
-      else delete button.dataset['targetIndex']
+      if (candidate) {
+        button.setAttribute('aria-pressed', String(!!candidate.selected))
+      } else {
+        button.removeAttribute('aria-pressed')
+      }
+      if (canAttack) {
+        button.dataset['defenderId'] = String(id)
+      } else {
+        delete button.dataset['defenderId']
+      }
+      if (candidate) {
+        button.dataset['targetIndex'] = String(candidate.targetIdx)
+      } else {
+        delete button.dataset['targetIndex']
+      }
     }
   }
   for (const item of byId('stack').querySelectorAll<HTMLElement>('[data-stack-id]')) {

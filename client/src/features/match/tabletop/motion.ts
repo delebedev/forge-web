@@ -86,7 +86,9 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
   const beforeZones = seatZones(before)
   for (const zones of seatZones(after)) {
     const prior = beforeZones.find((s) => s.id === zones.id)
-    if (!prior) continue
+    if (!prior) {
+      continue
+    }
     const own = zones.id === after.viewerSeatId
     for (const zone of ['graveyard', 'exile', 'command'] as const) {
       const cards = missing(zones[zone], prior[zone])
