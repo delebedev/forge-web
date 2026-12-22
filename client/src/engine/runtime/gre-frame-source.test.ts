@@ -20,6 +20,7 @@ import type { CardMeta } from '@engine/state/gre-view-types'
 import {
   ActionType,
   AutoPassOption,
+  ClientMessageType,
   GameStage,
   GameStateType,
   GREMessageType,
@@ -72,6 +73,48 @@ async function freshStore(dependencies: Partial<GreStoreDependencies> = {}) {
   })
   const { offlineGreStore } = await import('../testing/offline-match')
   return offlineGreStore(dependencies)
+}
+
+for (const seats of [
+  [1, 2],
+  [1, 2, 3, 4],
+]) {
+  test(`the defender submits no blocks as the viewer in a ${seats.length}-seat match`, async () => {
+    const store = await freshStore()
+    const source = new FakeSource()
+    source.canSend = true
+    store.attachSource(source)
+    const attacker = seats.at(-1)!
+    source.sink!.onBatch({
+      byteLength: 0,
+      messages: [
+        fullGameState(70, {
+          players: seats.map((systemSeatNumber) => ({ systemSeatNumber })),
+          turnInfo: { activePlayer: attacker, priorityPlayer: attacker, decisionPlayer: attacker },
+        }),
+        {
+          type: GREMessageType.DeclareBlockersReq,
+          systemSeatIds: [1],
+          gameStateId: 70,
+          msgId: 71,
+          declareBlockersReq: { blockers: [] },
+        },
+      ],
+    })
+
+    const binding = store.bindPrompt(store.prompt)
+    if (binding?.kind !== 'blockers' || !binding.controls)
+      throw new Error('Missing blocker controls')
+    expect(await binding.controls.submit()).toBe(true)
+    const wrapper = await decodeMessage('ClientToMatchServiceMessage', source.sent[0]!)
+    const response = await decodeMessage('ClientToGREMessage', expectBytes(wrapper.payload))
+    expect(response).toMatchObject({
+      type: ClientMessageType.SubmitBlockersReq,
+      systemSeatId: 1,
+      gameStateId: 70,
+      respId: 71,
+    })
+  })
 }
 
 test('a private guest plays and closes as seat 2 without reporting match data', async () => {
