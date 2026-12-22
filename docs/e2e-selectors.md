@@ -36,6 +36,12 @@ so they survive restyling and recomposition.
 | `data-zone` | Zone container | `hand`, `battlefield`, `stack`, `graveyard`, `exile`, `sideboard`, `library`, `command` |
 | `data-owner` | Zone container | `self` or `opponent` |
 | `data-count` | Zone container | Number of objects in the zone |
+| `data-tabletop` | Table root | `duel` or `pod` |
+| `data-seat-id` | Viewer area or pod opponent area | Seat id, retained after elimination |
+| `data-player-seat` | Player button | Seat id |
+| `data-seat-name` | Pod opponent button and its name label | Display name on the button, present without a value on the label |
+| `data-eliminated` | Pod opponent area | Present while the player is eliminated |
+| `data-active` | Pod opponent area | Present during that player's turn |
 | `data-player` | Player plate or rail | `self` or `opponent` |
 | `data-life` | Life total display | Current life |
 | `data-pt` | Creature power/toughness display | `<power>/<toughness>` |
@@ -43,6 +49,7 @@ so they survive restyling and recomposition.
 | `data-phased-out` | Card | `true` while phased out, omitted when phased in |
 | `data-zone-count` | Hidden zone summary | Observable card count without exposing identities |
 | `data-piece` | Table card | Slot on the near or far side, such as `hand`, `land`, `attacker` (far creature), `blocker` (near creature), `attachment` or `support`. A slot does not imply a combat assignment. |
+| `data-controller-seat` | Table card | Current controller's seat id |
 | `data-controller` | Table card | `self` or `opponent` even when the card sits on the other side |
 | `data-attached-to` | Attachment | Host instance id |
 | `data-counter-count` | Planeswalker or battle | Current loyalty or defense |
@@ -63,6 +70,7 @@ so they survive restyling and recomposition.
 | `data-choice` | Block assignment | Offered attacker repeated within reach of the hand |
 | `data-target-index` | Target | Target group index |
 | `data-blocking` | Assigned blocker | Attacker instance id |
+| `data-defender-id` | Offered player button or attack option | Defending player's seat id or defending permanent's instance id |
 | `data-defenders` | Attacker | `multiple` when the player can choose a defender |
 | `data-group-options` | Opening hand card | Available destinations as space-separated zone/sub-zone pairs |
 | `data-damage-assigner-id` | Combat damage assigner | GRE instance id of the attacker assigning damage |
