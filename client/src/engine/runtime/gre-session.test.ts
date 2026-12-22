@@ -1964,6 +1964,7 @@ it('gives every launched match its own identity, so each replay journal has one 
 
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const lifecycle = spyOn(analytics, 'trackBrowserLifecycle').mockImplementation(() => {})
+  const tab = tabStorage()
   const worker = new LaunchWorker()
   const session = sessionStore(
     null,
@@ -1988,10 +1989,13 @@ it('gives every launched match its own identity, so each replay journal has one 
     expect(worker.starts).toEqual([matchId])
     expect(greStore.currentMatchId).toBe(matchId)
     expect(session.snapshot().browserPhase).toBe('active')
+    expect(tab.values.has('forge:gre:lastMatchConfig')).toBe(true)
 
     worker.emit({ event: 'error', data: 'The local engine failed.', at: 0 })
     await Bun.sleep(0)
     expect(session.snapshot().browserPhase).toBe('failed')
+    // A match that failed partway leaves a reload nothing to resume.
+    expect(tab.values.has('forge:gre:lastMatchConfig')).toBe(false)
 
     // A view mounted after the failure restarts the session under a new identity, which the
     // view then launches.
@@ -2026,6 +2030,7 @@ it('gives every launched match its own identity, so each replay journal has one 
       expect.anything(),
     )
   } finally {
+    tab.restore()
     session.clear()
     navigate.mockRestore()
     lifecycle.mockRestore()

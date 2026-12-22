@@ -55,20 +55,18 @@ export function LimitedRoute() {
   }
 
   return (
-    <>
-      {previousGameUnavailable && <p role="status">Your previous game is no longer available.</p>}
-      <LimitedView
-        mode={mode}
-        onPlaySaved={handlePlaySaved}
-        onPlayMatch={handlePlayMatch}
-        onEditSaved={(eventName) =>
-          void handleEditSaved(eventName).catch((err: unknown) =>
-            (mode === 'sealed' ? sealedStore : draftStore).setError(
-              err instanceof Error ? err.message : 'Could not open this course',
-            ),
-          )
-        }
-      />
-    </>
+    <LimitedView
+      mode={mode}
+      previousGameUnavailable={previousGameUnavailable}
+      onPlaySaved={handlePlaySaved}
+      onPlayMatch={handlePlayMatch}
+      onEditSaved={(eventName) =>
+        void handleEditSaved(eventName).catch((err: unknown) =>
+          (mode === 'sealed' ? sealedStore : draftStore).setError(
+            err instanceof Error ? err.message : 'Could not open this course',
+          ),
+        )
+      }
+    />
   )
 }
