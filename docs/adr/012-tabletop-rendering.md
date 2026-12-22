@@ -17,6 +17,8 @@ Use one board in matches, puzzles, friend tables, replay and component stories. 
 - Use the store's presentation order. Visual effects may interpolate between frames. They cannot advance priority or answer prompts. A manual recap temporarily disables input. A new decision takes precedence.
 - Bind resources to the mounted match. Release listeners, pending effects, card roots and GPU resources on teardown. Treat visibility changes and replay seeks as discontinuities.
 
+In a multiplayer match, seat IDs address players and controller IDs assign permanents to lanes. The desktop table places each opponent above the shared combat line. Land piles, creature pieces, the stack, the hand, selection and inspection use the same renderer and commands at either table size. Keep eliminated seats in place while the game continues, including when an effect refers to an earlier seat.
+
 ## Alternatives
 
 Keeping both boards would require every new mechanic to ship two sets of interaction and accessibility behavior. A canvas-only board would also need independent implementations of focus, keyboard navigation and accessible names. A separate phone application would duplicate the lifecycle of a match and its saved state.

@@ -1,5 +1,5 @@
 import { type Card, exileLabel } from './cards'
-import type { Scene } from './projection'
+import { seatName, type Scene } from './projection'
 import { type ById, escape } from './dom'
 import { stats, counterLabels } from './pieces'
 import { mayAttack } from './attack-hint'
@@ -82,12 +82,21 @@ export function createReader(
     const theirs = [...scene.attackers, ...scene.enemySupports, ...scene.enemyLands].some(
       (c) => c.id === card.id,
     )
+    const controller = scene.seats.find((s) => s.player.seatId === card.controller)
     const details = [
       context,
       card.zone,
-      card.siege && (yours || theirs) ? (yours ? 'Opponent protects' : 'You protect') : '',
+      card.siege && !scene.seats.length && (yours || theirs)
+        ? yours
+          ? 'Opponent protects'
+          : 'You protect'
+        : '',
       card.identity,
-      yours ? 'You control' : theirs ? 'Opponent controls' : '',
+      yours
+        ? 'You control'
+        : theirs
+          ? (controller ? seatName(controller) : 'Opponent') + ' controls'
+          : '',
       ...(yours || theirs
         ? card.keywords.filter((k) => !card.help?.some((h) => h.keyword === k))
         : []),

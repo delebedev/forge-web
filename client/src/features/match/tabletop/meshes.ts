@@ -113,7 +113,9 @@ export function meshes(
     const mark = markOf(el, kind, !!paying, drag?.el === el, drag?.hover === el)
     const w = Math.round(base.w * dpr * 1.15),
       h = Math.round(base.h * dpr * 1.15)
+    const battlefieldCaption = (kind === 'attacker' || kind === 'blocker') && base.w >= 74
     const key = [
+      battlefieldCaption,
       w,
       h,
       mark,
@@ -176,6 +178,7 @@ export function meshes(
         Number(el.dataset['count'] ?? 1),
         base.exposed,
         paying,
+        battlefieldCaption,
       ),
     )
     map.colorSpace = SRGBColorSpace

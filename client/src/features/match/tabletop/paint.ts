@@ -89,6 +89,7 @@ export function paint(
   count = 1,
   exposed?: number,
   paying = 0,
+  battlefieldCaption = false,
 ) {
   const { ink: ivory, stock: graphite, ui: sans, title: serif } = palette
   const rules = '500 8.5px ' + palette.rules
@@ -174,6 +175,7 @@ export function paint(
     ctx.lineTo(32, h - 16)
     ctx.stroke()
   }
+  const titled = battlefieldCaption || !image?.naturalWidth
   panel(0, 0, 100, h, 6, graphite)
   if (kind === 'land') {
     if (!card.tapped) {
@@ -287,11 +289,11 @@ export function paint(
       lines.forEach((line, i) => text(line, 7, typeY + 13 + i * step, 86, rules, graphite, 'left'))
     }
   } else {
-    const titled = !image?.naturalWidth
     const top = titled ? 17 : 3
     art(3, top, 94, h - top - 3, 3)
     if (titled) {
-      text(card.name, 6, 9.5, 88, '600 12.7px ' + serif, ivory, 'left')
+      const title = card.name.split(',')[0] || card.name
+      text(title, 6, 9.5, 88, '600 12.7px ' + serif, ivory, 'left')
     }
     if (card.tapped) {
       ctx.fillStyle = 'rgba(18,17,16,.32)'
@@ -414,7 +416,7 @@ export function paint(
     }
   }
   if (card.sick) {
-    const y = 16
+    const y = kind !== 'hand' && titled ? 31 : 16
     ctx.save()
     ctx.translate(84, y)
     ctx.beginPath()

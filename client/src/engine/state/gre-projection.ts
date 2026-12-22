@@ -32,6 +32,11 @@ import { designatedCommanders, seatMarkers } from './seat-state'
 
 export type SeatBoard = {
   player: PlayerView
+  libraryTop: CardView | null
+  emblems: CardView[]
+  dungeon: DungeonView | null
+  dungeonCard: CardView | null
+  commanderPortrait?: string
   commanderNames: string[]
   battlefield: CardView[]
   commanders: CardView[]
@@ -157,11 +162,19 @@ export function buildBoardProjection(
     players.length > 2
       ? players.map((player) => {
           const id = player.seatId
+          const leaders = commanders
+            .filter((c) => c.commanderSeatId === id)
+            .map((c) => cardMeta.get(c.grpId))
           return {
             player,
-            commanderNames: commanders
-              .filter((c) => c.commanderSeatId === id)
-              .flatMap((c) => cardMeta.get(c.grpId)?.name ?? []),
+            libraryTop: visibleLibraryTop(tables, id, viewerSeatId, actions, cardMeta),
+            emblems: cardsInZone(current.tables, ZoneType.Command, id, [], cardMeta).filter(
+              (c) => c.objectType === GameObjectType.Emblem,
+            ),
+            dungeon: dungeons.get(id) ?? null,
+            dungeonCard: dungeonCardView(dungeons.get(id) ?? null, id),
+            commanderNames: leaders.flatMap((c) => c?.name ?? []),
+            commanderPortrait: leaders.find((c) => c?.imageUrl)?.imageUrl ?? undefined,
             battlefield: fields[seatIds.indexOf(id)] ?? [],
             commanders: commandZoneCards(
               current.tables,

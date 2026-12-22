@@ -97,3 +97,27 @@
 @keyframes outcome-in { from { opacity:0 } }
 .outcomeActions { flex-wrap:wrap }
 @media(prefers-reduced-motion:reduce){ .outcomeScrim {animation:none} }
+
+
+@media (min-width: 920px) and (min-height: 590px) {
+  .board[data-player-count="4"] .matchContext {
+    top: 16px;
+    left: clamp(18px, 2vw, 40px);
+    right: auto;
+    max-width: 26%;
+    text-align: left;
+    gap: 1px;
+  }
+  .matchContext summary {
+    cursor: pointer;
+    padding: 3px 0;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .matchContext details[open] {
+    padding: 6px 10px;
+    border: 1px solid var(--public-line);
+    border-radius: 4px;
+    background: var(--public-surface);
+  }
+}

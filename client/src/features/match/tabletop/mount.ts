@@ -10,7 +10,7 @@ import { drawConnections } from './connections'
 import { createReader } from './reader'
 import { createBoard } from './scene'
 import type { TableFrame } from './session'
-import type { Scene } from './projection'
+import { seatName, type Scene } from './projection'
 import { bindGestures, type Gesture } from './gestures'
 import { arrangeFooter, drawControls, openingControls } from './controls'
 import { createPlayback } from './playback'
@@ -19,6 +19,7 @@ import { createPresentation } from './motion'
 import { createFeedback } from './feedback'
 import { createTable, drawFace } from './engine'
 import { createSeats } from './seats'
+import { createOpponentFields } from './opponent-fields'
 import { BOARD_DEFAULTS, cssTime } from './animation'
 import { trackBoardGraphics } from '@shared/observability/analytics'
 import template from './surface.html?raw'
@@ -129,6 +130,11 @@ export function mountSurface(
       table.play(id, key)
     }
   })
+  const opponentFields = createOpponentFields(byId, (seat) => {
+    seats.browse(seat.player.seatId, scene)
+    showZones('enemy')
+    byId('zone-title').textContent = seatName(seat) + ' zones'
+  })
   const timeline = createTimeline(byId, {
     world: () => world,
     reduced,
@@ -157,6 +163,7 @@ export function mountSurface(
 
   function updateOpening() {
     seats.render(scene)
+    bindSeatCommands()
     const deal = choosing()
     openingControls(byId, body, deal ? (viewingBoard ? 'board' : 'front') : 'off')
     byId('look').hidden = deal
@@ -262,6 +269,8 @@ export function mountSurface(
       selected = null
       looking = false
     }
+    opponentFields(scene)
+    observeLanes()
     updateOpening()
     pieces.render(scene)
     refresh()
@@ -386,7 +395,7 @@ export function mountSurface(
     }
     showCard(card)
   }
-  bindCommands(
+  const bindSeatCommands = bindCommands(
     byId,
     table,
     () => ({ scene, selected, looking, blocked: viewingBoard || !!menu }),
@@ -396,16 +405,15 @@ export function mountSurface(
       refresh()
     },
     (seat) => {
-      if (seat === 'self') {
-        if (!looking && scene.targetSeats.self) {
-          void table.target('self')
-        } else {
-          showZones('own')
-        }
+      const offered = scene.targetPrompt?.candidates.some(
+        (c) => c.isPlayer && c.targetInstanceId === seat,
+      )
+      if (!looking && offered) {
+        void table.target(seat, true)
       } else if (!looking && scene.phase === 'attack' && selected != null) {
-        void attack(selected, 'opponent')
-      } else if (!looking && scene.targetSeats.opponent) {
-        void table.target('opponent')
+        void attack(selected, scene.seats.length ? seat : 'opponent')
+      } else if (seat === scene.viewerSeatId) {
+        showZones('own')
       }
     },
   )
@@ -476,17 +484,22 @@ export function mountSurface(
       refresh()
     }
   })
-  for (const row of field.querySelectorAll('.row,.lands')) {
-    resize.observe(row)
-    row.addEventListener(
-      'scroll',
-      () => {
-        updateBoard()
-        drawLinks()
-      },
-      { signal },
-    )
+  const observedLanes = new WeakSet<Element>()
+  function observeLanes() {
+    for (const row of field.querySelectorAll('.row,.lands')) {
+      if (observedLanes.has(row)) continue
+      resize.observe(row)
+      observedLanes.add(row)
+    }
   }
+  field.addEventListener(
+    'scroll',
+    () => {
+      updateBoard()
+      drawLinks()
+    },
+    { capture: true, signal },
+  )
   wide.addEventListener('change', refresh, { signal })
   resize.observe(field)
   const playback = createPlayback(game, timeline, feedback, receive, reduced, onRecap)

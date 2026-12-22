@@ -24,6 +24,7 @@ export function stackTargetNames(
   arrows: BoardArrow[],
   cards: CardView[],
   replay = false,
+  seats: ReadonlyMap<number, string> = new Map(),
 ): Map<number, string[]> {
   const names = new Map(cards.map((card) => [String(card.instanceId), card.name]))
   const byEntry = new Map<number, string[]>()
@@ -40,7 +41,7 @@ export function stackTargetNames(
           ? replay
             ? 'Far side'
             : 'Opponent'
-          : names.get(arrow.to) || 'Hidden card'
+          : seats.get(Number(arrow.to)) || names.get(arrow.to) || 'Hidden card'
     const entryId = Number(arrow.from)
     byEntry.set(entryId, [...(byEntry.get(entryId) ?? []), name])
   }
@@ -59,6 +60,7 @@ export function stackEntries(
   targets = new Map<number, string[]>(),
   targeting?: TargetPromptView,
   spectator = false,
+  seats: ReadonlyMap<number, string> = new Map(),
 ) {
   return cards
     .filter((c) => c.objectType !== GameObjectType.TriggerHolder)
@@ -79,7 +81,9 @@ export function stackEntries(
       const target = names?.length ? targetLabel(names) + ': ' + names.join(', ') : ''
       const detail = [...modes, ...(c.triggeredBy ?? []), target].filter(Boolean).join(' · ')
       const label = ability ? c.rulesText || 'Ability' : c.name
-      const owner = mine ? (spectator ? 'Near side' : 'You') : spectator ? 'Far side' : 'Opponent'
+      const owner =
+        seats.get(c.controllerSeatId) ??
+        (mine ? (spectator ? 'Near side' : 'You') : spectator ? 'Far side' : 'Opponent')
       const order = i === 0 ? 'Resolves next' : 'Stack position ' + (i + 1)
       const context = [
         order,

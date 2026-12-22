@@ -4,8 +4,9 @@ import { ManaPool } from '@features/match/board/ManaPool'
 import { SeatMarkers } from '@features/match/board/SeatMarkers'
 import { offerAttributes } from './mana'
 import { type ById } from './dom'
-import type { Scene } from './projection'
-import { type Card, exileLabel } from './cards'
+import { seatName, type Scene } from './projection'
+import type { SeatBoard } from '@engine/state/gre-projection'
+import { card, type Card, exileLabel } from './cards'
 
 type Seat = 'own' | 'enemy'
 type Inspect = (c: Card, context?: string) => void
@@ -203,6 +204,30 @@ export function createSeats(
 ) {
   const root = createRoot(byId('zone-list'))
   const seats = ['own', 'enemy'] as const
+  let browsing: number | undefined
+  function enemyView(scene: Scene, seat: SeatBoard): Scene {
+    const { player } = seat
+    return {
+      ...scene,
+      enemyHandCount: player.handCount,
+      enemyLibraryCount: player.libraryCount,
+      enemyGraveyardCount: player.graveyardCount,
+      enemyExileCount: player.exileCount,
+      enemyGraveyard: seat.graveyard.map(card),
+      enemyExile: seat.exile.map(card),
+      knownHand: seat.hand.map(card),
+      enemyCommand: seat.commanders.map(card),
+      enemyDetails: {
+        pool: player.manaPool,
+        markers: player.markers ?? [],
+        progress: seat.dungeon,
+        dungeon: seat.dungeonCard ? [card(seat.dungeonCard)] : [],
+        top: seat.libraryTop ? [card(seat.libraryTop)] : [],
+        emblems: seat.emblems.map(card),
+        sideboard: [],
+      },
+    }
+  }
   function render(scene: Scene) {
     const human = byId('human-life')
     const other = byId('enemy-life')
@@ -254,15 +279,48 @@ export function createSeats(
     const hideArt = body.dataset['cardArt'] === 'off'
     root.render(
       seats.map((seat) => {
-        const props = { scene, seat, inspect, hideArt, open, play }
+        const opponent = seat === 'enemy' && scene.seats.find((s) => s.player.seatId === browsing)
+        const props = {
+          scene: opponent ? enemyView(scene, opponent) : scene,
+          seat,
+          inspect,
+          hideArt,
+          open,
+          play,
+        }
         return (
           <div key={seat}>
             <ZoneList {...props} />
-            {createPortal(<SeatInfo {...props} />, byId(seat + '-info'))}
+            {(seat === 'own' || !scene.seats.length) &&
+              createPortal(<SeatInfo {...props} />, byId(seat + '-info'))}
+            {seat === 'enemy' &&
+              scene.seats
+                .filter((s) => !s.player.isViewer)
+                .map((s) =>
+                  createPortal(
+                    <>
+                      <ManaPool owner={seatName(s)} pool={s.player.manaPool} />
+                      <SeatMarkers
+                        owner={seatName(s)}
+                        markers={s.player.markers ?? []}
+                        hideCardArt={hideArt}
+                      />
+                    </>,
+                    byId('opponent-' + s.player.seatId + '-markers'),
+                    String(s.player.seatId),
+                  ),
+                )}
           </div>
         )
       }),
     )
   }
-  return { render, dispose: () => queueMicrotask(() => root.unmount()) }
+  return {
+    render,
+    browse: (id: number, scene: Scene) => {
+      browsing = id
+      render(scene)
+    },
+    dispose: () => queueMicrotask(() => root.unmount()),
+  }
 }

@@ -12,14 +12,43 @@ import { isLand } from '@features/match/board/board-derive'
 export type Strike = {
   attacker: number
   blockers: number[]
-  target: number | 'human-life' | 'enemy-life'
+  target: number | 'human-life' | 'enemy-life' | `opponent-${number}-plate`
 }
 export type Transfer = {
   from?: number
   to?: number
   zone: PresentationZone | 'token'
   own: boolean
+  seatId?: number
   duration: number
+}
+
+function field(s: BoardSnapshot) {
+  return (
+    s.seatBoards?.flatMap((seat) => seat.battlefield) ?? [
+      ...s.battlefield,
+      ...s.opponentBattlefield,
+    ]
+  )
+}
+
+function seatZones(s: BoardSnapshot) {
+  return (
+    s.seatBoards?.map((seat) => ({
+      id: seat.player.seatId,
+      graveyard: seat.graveyard,
+      exile: seat.exile,
+      command: seat.commanders,
+    })) ?? [
+      { id: s.viewerSeatId, graveyard: s.graveyard, exile: s.exile, command: s.commandZone ?? [] },
+      {
+        id: s.opponentSeatId,
+        graveyard: s.opponentGraveyard,
+        exile: s.opponentExile,
+        command: s.opponentCommandZone ?? [],
+      },
+    ]
+  )
 }
 
 // The presentation cursor can fold an entire resolution into the final
@@ -37,7 +66,6 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
   const moves =
     after.presentation?.seq !== before.presentation?.seq ? (after.presentation?.moves ?? []) : []
   const out: Transfer[] = []
-  const field = (s: BoardSnapshot) => [...s.battlefield, ...s.opponentBattlefield]
   const visible = (s: BoardSnapshot) => [...field(s), ...s.hand]
   const old = visible(before),
     next = visible(after)
@@ -55,20 +83,13 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
     const id = possible.length === 1 ? possible[0].instanceId : undefined
     return out.some((t) => t.from === id) ? undefined : id
   }
-  for (const own of [true, false]) {
-    const yard = own ? after.graveyard : after.opponentGraveyard
-    const exile = own ? after.exile : after.opponentExile
-    for (const [zone, cards] of [
-      ['graveyard', missing(yard, own ? before.graveyard : before.opponentGraveyard)],
-      ['exile', missing(exile, own ? before.exile : before.opponentExile)],
-      [
-        'command',
-        missing(
-          (own ? after.commandZone : after.opponentCommandZone) ?? [],
-          (own ? before.commandZone : before.opponentCommandZone) ?? [],
-        ),
-      ],
-    ] as const) {
+  const beforeZones = seatZones(before)
+  for (const zones of seatZones(after)) {
+    const prior = beforeZones.find((s) => s.id === zones.id)
+    if (!prior) continue
+    const own = zones.id === after.viewerSeatId
+    for (const zone of ['graveyard', 'exile', 'command'] as const) {
+      const cards = missing(zones[zone], prior[zone])
       for (const c of cards) {
         const move = moves.find((m) => m.instanceId === c.instanceId && m.to === zone)
         if (
@@ -86,6 +107,7 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
           from,
           zone,
           own,
+          ...(after.seatBoards && { seatId: zones.id }),
           duration: presentationZoneDuration(
             move?.category ??
               (zone === 'exile'
@@ -129,6 +151,7 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
       from: source?.instanceId,
       zone: 'hand',
       own: false,
+      ...(after.seatBoards && { seatId: m.toOwnerSeatId }),
       duration: presentationZoneDuration(m.category),
     })
   }
@@ -143,12 +166,14 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
     }
     const prior = old.find((v) => v.instanceId === c.instanceId)
     const own = c.controllerSeatId === after.viewerSeatId
+    const address = after.seatBoards ? { seatId: c.controllerSeatId } : {}
     if (prior && prior.controllerSeatId !== c.controllerSeatId) {
       out.push({
         from: prior.instanceId,
         to: c.instanceId,
         zone: 'battlefield',
         own,
+        ...address,
         duration: presentationZoneDuration(),
       })
       continue
@@ -161,7 +186,13 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
     const entered = move && move.from !== 'stack' && move.from !== 'battlefield'
     if (before.stack.some((s) => s.instanceId === c.instanceId) || !(isLand(c) || entered)) {
       if (!prior && c.objectType === GameObjectType.Token) {
-        out.push({ to: c.instanceId, zone: 'token', own, duration: presentationZoneDuration() })
+        out.push({
+          to: c.instanceId,
+          zone: 'token',
+          own,
+          ...address,
+          duration: presentationZoneDuration(),
+        })
       }
       continue
     }
@@ -170,6 +201,7 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
       to: c.instanceId,
       zone: 'battlefield',
       own,
+      ...address,
       duration: presentationZoneDuration(move?.category ?? 'PlayLand'),
     })
   }
@@ -196,7 +228,7 @@ const timings = {
 // Damage can remove an attacker and its blocker in the same update. Keep the
 // confirmed assignments from the preceding board, never a selection draft.
 function assignments(board: BoardSnapshot) {
-  const cards = [...board.battlefield, ...board.opponentBattlefield]
+  const cards = field(board)
   const strikes: Strike[] = []
   for (const c of cards) {
     if (!c.attacking || !c.attackTargetId) {
@@ -208,12 +240,14 @@ function assignments(board: BoardSnapshot) {
     if (c.blocked && !blockers.length) {
       continue
     }
-    const target =
+    const target: Strike['target'] =
       c.attackTargetId === board.viewerSeatId
         ? 'human-life'
-        : c.attackTargetId === board.opponent?.seatId
-          ? 'enemy-life'
-          : c.attackTargetId
+        : board.seatBoards?.some((s) => s.player.seatId === c.attackTargetId)
+          ? `opponent-${c.attackTargetId}-plate`
+          : c.attackTargetId === board.opponent?.seatId
+            ? 'enemy-life'
+            : c.attackTargetId
     strikes.push({ attacker: c.instanceId, blockers, target })
   }
   return strikes
