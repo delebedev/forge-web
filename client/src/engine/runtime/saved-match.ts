@@ -158,7 +158,10 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
       if (error instanceof SavedMatchReplaced) {
         throw error
       }
-      return attempt()
+      // A match gone after a storage error was lost with it, not replaced by another page.
+      return attempt().catch((second: unknown) => {
+        throw second instanceof SavedMatchReplaced ? error : second
+      })
     }
   }
 

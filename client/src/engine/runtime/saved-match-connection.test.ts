@@ -125,6 +125,17 @@ it('a storage error costs one retry; a second one fails that write only', async 
   expect(await saved.load()).toMatchObject({ attemptId: 'b' })
 })
 
+it('a database emptied with its connection is a storage failure, not a replaced match', async () => {
+  await saved.begin(meta('a'), [])
+  db.closeConnections()
+  db.stores.clear()
+  const failure = await saved.append('a', 0, bytes(1)).catch((error: unknown) => error)
+  expect(failure).toMatchObject({ name: 'InvalidStateError' })
+
+  await saved.begin(meta('b'), [])
+  expect(await saved.load()).toMatchObject({ attemptId: 'b' })
+})
+
 it('a match another page replaced is not retried', async () => {
   await saved.begin(meta('b'), [])
   const failure = await saved.append('a', 0, bytes(1)).catch((error: unknown) => error)
