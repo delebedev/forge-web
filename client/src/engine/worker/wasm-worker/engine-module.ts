@@ -40,6 +40,7 @@ export type EngineExports = {
     humanVsHuman: boolean,
     replayAiCuts: boolean,
     aiCuts: string,
+    additionalAiDecks: string,
   ): Promise<string>
   liveAiClock(): Promise<string>
   randomPosition(): Promise<string>

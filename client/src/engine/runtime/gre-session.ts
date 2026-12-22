@@ -89,6 +89,7 @@ function browserLaunch(
       ? { id: config.challengeId!, text: config.puzzleText! }
       : undefined,
     aiCuts,
+    config.additionalAiDecks,
   ]
 }
 

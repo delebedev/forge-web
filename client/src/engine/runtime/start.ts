@@ -19,6 +19,7 @@ export type GreStartConfig = {
   engineBuild?: string
   seat1Deck?: string
   seat2Deck?: string
+  additionalAiDecks?: string[]
   challengeId?: string
   puzzleText?: string
   turnLimit?: number

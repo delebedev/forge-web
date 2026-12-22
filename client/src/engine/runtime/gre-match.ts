@@ -118,6 +118,18 @@ export function parseGreMatchConfig(raw: string): GreStartConfig | null {
     if (typeof parsed['seat2Deck'] === 'string') {
       config.seat2Deck = parsed['seat2Deck']
     }
+    if (parsed['additionalAiDecks'] != null) {
+      const decks = parsed['additionalAiDecks']
+      if (
+        parsed['gameType'] !== 'commander' ||
+        !Array.isArray(decks) ||
+        decks.length !== 2 ||
+        !decks.every((deck) => typeof deck === 'string' && deck.trim())
+      ) {
+        return null
+      }
+      config.additionalAiDecks = decks
+    }
     if (typeof parsed['challengeId'] === 'string') {
       config.challengeId = parsed['challengeId']
     }

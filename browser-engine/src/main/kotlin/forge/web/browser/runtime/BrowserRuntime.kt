@@ -192,6 +192,7 @@ object BrowserRuntime {
         humanVsHuman: Boolean = false,
         replayAiCuts: Boolean = false,
         aiCuts: String = "",
+        additionalAiDecksJson: String = "[]",
     ): String =
         guarded {
             require(aiTimeoutSeconds >= 0) { "AI time limit must not be negative" }
@@ -210,13 +211,17 @@ object BrowserRuntime {
                 variant == "constructed" || variant == "commander" || variant == "puzzle" || variant == AI_VS_AI,
             ) { "Unsupported browser game type: $gameType" }
             val commander = variant == "commander"
+            val additionalAiDecks = json.decodeFromString<List<String>>(additionalAiDecksJson)
+            require(additionalAiDecks.isEmpty() || (commander && !humanVsHuman && additionalAiDecks.size == 2)) {
+                "A Commander pod requires one human and three AI decks"
+            }
             require(!humanVsHuman || variant == "constructed" || commander) { "Friends matches require Constructed or Commander" }
             if (variant == "puzzle") {
                 require(puzzleId.matches(Regex("[a-z0-9]+(?:-[a-z0-9]+)*")) && puzzleText.isNotBlank()) { "Puzzle definition is required" }
             } else {
                 require(puzzleId.isEmpty() && puzzleText.isEmpty()) { "Deck matches cannot include a puzzle" }
                 // An unplayable deck is a launch result, not an engine failure: no match is created.
-                BrowserDecks.rejection(listOf(deck1, deck2), commander)?.let { rejected ->
+                BrowserDecks.rejection(listOf(deck1, deck2) + additionalAiDecks, commander)?.let { rejected ->
                     return@guarded json.encodeToString(StartRejected(rejected))
                 }
             }
@@ -237,7 +242,7 @@ object BrowserRuntime {
                     checkNotNull(cards) { "Initialize the catalog first" },
                     File(root, "puzzles"),
                 )
-            val config = runtimeConfig(stableMatchId, deck1, deck2, variant, puzzleId, puzzleText, humanVsHuman)
+            val config = runtimeConfig(stableMatchId, deck1, deck2, variant, puzzleId, puzzleText, humanVsHuman, additionalAiDecks)
             // The match seeds its stream on its own thread once the handshake starts it; until then the last stream set
             // is an earlier match's. One match runs at a time, so the stream set after this is this one's.
             val earlier = MyRandom.lastSet()
@@ -285,10 +290,12 @@ object BrowserRuntime {
         puzzleId: String = "",
         puzzleText: String = "",
         humanVsHuman: Boolean = false,
+        additionalAiDecks: List<String> = emptyList(),
     ) = RuntimeMatchConfig(
         matchId = matchId,
         seat1 = deck1.takeIf { gameType != "puzzle" }?.let(DeckSource::ForgeText),
         seat2 = deck2.takeIf { gameType != "puzzle" }?.let(DeckSource::ForgeText),
+        additionalAiDecks = additionalAiDecks.map(DeckSource::ForgeText),
         gameVariant = gameType.takeIf { it == "commander" },
         puzzleDefinition = puzzleId.takeIf { gameType == "puzzle" }?.let { PuzzleDefinition(it, puzzleText) },
         spectatorMode = gameType == AI_VS_AI,

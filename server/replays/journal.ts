@@ -30,6 +30,7 @@ const contextSchema = z.object({
   seed: long.nullable().default(null),
   seat1Deck: optionalString,
   seat2Deck: optionalString,
+  additionalAiDecks: z.array(z.string()).length(2).optional(),
   frontendBuild: optionalString,
   engineBuild: optionalString,
   deviceId: optionalString,

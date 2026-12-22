@@ -27,9 +27,13 @@ export interface GameStartConfig {
   deckList?: string
   opponentMode?: AiMode
   opponentDeckList?: string
+  additionalAiDecks?: string[]
   deck1List?: string
   deck2List?: string
 }
+
+const podAvailable = import.meta.env?.DEV || import.meta.env?.MODE === 'board-review'
+type OpponentSelection = AiMode | 'pod'
 
 export function GameSetup({
   initialGameType = 'commander',
@@ -60,7 +64,13 @@ export function GameSetup({
 }) {
   const [gameType, setGameType] = useState<GameTypeId>(initialGameType)
   const [importOpen, setImportOpen] = useState(false)
-  const [aiMode, setAiMode] = useState<AiMode>(initialAiMode)
+  const [aiMode, setAiMode] = useState<OpponentSelection>(() =>
+    podAvailable &&
+    initialGameType === 'commander' &&
+    new URLSearchParams(location.search).get('pod') === '1'
+      ? 'pod'
+      : initialAiMode,
+  )
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const library = useDecksSnapshot()
@@ -71,6 +81,7 @@ export function GameSetup({
   }, [library.accountId])
   const commander = gameType === 'commander'
   const readyDecks = commander ? COMMANDER_DECKS : PRECONSTRUCTED_DECKS
+  const podDecks = COMMANDER_DECKS.filter((deck) => deck.name !== playerDeck?.name).slice(0, 3)
   const isReadyMade = (name: string) =>
     readyDecks.some((deck) => deck.name === name.replace(/^Pauper /, ''))
   const librarySizes = partitionByDeckSize(
@@ -105,6 +116,14 @@ export function GameSetup({
   }, [library.decks, playerDeck, onChooseDeck])
 
   function startConfig(): GameStartConfig {
+    if (aiMode === 'pod') {
+      return {
+        gameType: 'commander',
+        mode: 'play',
+        opponentDeckList: podDecks[0]!.content!,
+        additionalAiDecks: podDecks.slice(1).map((deck) => deck.content!),
+      }
+    }
     const random = readyDecks[Math.floor(Math.random() * readyDecks.length)]!
     return {
       gameType,
@@ -349,12 +368,20 @@ export function GameSetup({
           )}
           <label className={styles.opponent}>
             AI opponent
-            <select value={aiMode} onChange={(e) => setAiMode(e.target.value as AiMode)}>
+            <select value={aiMode} onChange={(e) => setAiMode(e.target.value as OpponentSelection)}>
               <option value="random">A random ready-made deck</option>
               <option value="mirror">Play against the same deck</option>
               <option value="pick">Choose an opponent deck</option>
+              {commander && podAvailable && <option value="pod">Play against three AIs</option>}
             </select>
           </label>
+          {aiMode === 'pod' && (
+            <ul aria-label="AI commanders">
+              {podDecks.map((deck) => (
+                <li key={deck.id}>{deck.commandZone?.[0]?.name}</li>
+              ))}
+            </ul>
+          )}
           {aiMode === 'pick' && (
             <>
               <button
@@ -373,7 +400,11 @@ export function GameSetup({
             </>
           )}
           <p className={styles.rules}>
-            {commander ? 'Commander · 40 life · Head-to-head' : 'Constructed · 20 life · 60+ cards'}
+            {aiMode === 'pod'
+              ? 'Commander · 40 life · Four players'
+              : commander
+                ? 'Commander · 40 life · Head-to-head'
+                : 'Constructed · 20 life · 60+ cards'}
           </p>
           {deckError && (
             <p role="alert" className={styles.error}>

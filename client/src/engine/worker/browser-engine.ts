@@ -41,10 +41,10 @@ export class BrowserEngineFailure extends Error {
 
 /** The engine refused a launch deck. The engine stays healthy and no match exists. */
 export class BrowserDeckRejected extends Error {
-  readonly seat: 1 | 2
+  readonly seat: number
   readonly problem: 'no-commander' | 'invalid'
 
-  constructor(seat: 1 | 2, problem: 'no-commander' | 'invalid', detail: string) {
+  constructor(seat: number, problem: 'no-commander' | 'invalid', detail: string) {
     super(deckRejectionMessage(seat, problem, detail))
     this.name = 'BrowserDeckRejected'
     this.seat = seat
@@ -52,7 +52,7 @@ export class BrowserDeckRejected extends Error {
   }
 }
 
-function deckRejectionMessage(seat: 1 | 2, problem: string, detail: string): string {
+function deckRejectionMessage(seat: number, problem: string, detail: string): string {
   if (problem === 'no-commander') {
     return seat === 1
       ? 'Your deck has no commander. Open it in Decks and choose a commander, or pick another deck.'
@@ -69,7 +69,7 @@ function deckRejectionOf(launch: Record<string, unknown>): BrowserDeckRejected |
   if (!isRecord(rejected)) {
     return null
   }
-  const seat = rejected['seat'] === 2 ? 2 : 1
+  const seat = Number(rejected['seat'])
   const problem = rejected['problem'] === 'no-commander' ? 'no-commander' : 'invalid'
   return new BrowserDeckRejected(seat, problem, String(rejected['detail'] ?? ''))
 }
@@ -253,9 +253,20 @@ export class BrowserEngine implements BrowserMatchHost {
     puzzle?: { id: string; text: string },
     /** A replay's recorded AI cuts; see `liveAiClock`. */
     aiCuts?: number[] | null,
+    additionalAiDecks?: string[],
   ): Promise<BrowserMatch> {
     return this.scheduleMatch(() =>
-      this.launch(deck1, deck2, seed, gameType, matchId, puzzle, undefined, aiCuts),
+      this.launch(
+        deck1,
+        deck2,
+        seed,
+        gameType,
+        matchId,
+        puzzle,
+        undefined,
+        aiCuts,
+        additionalAiDecks,
+      ),
     )
   }
 
@@ -449,6 +460,7 @@ export class BrowserEngine implements BrowserMatchHost {
     puzzle?: { id: string; text: string },
     friend?: FriendMatchState,
     aiCuts?: number[] | null,
+    additionalAiDecks?: string[],
   ): Promise<BrowserMatch> {
     await this.ready(this.matches >= this.policy.maxMatchesPerWorker)
 
@@ -477,6 +489,7 @@ export class BrowserEngine implements BrowserMatchHost {
         ? { aiTimeoutSeconds: this.selection.aiTimeoutSeconds }
         : {}),
       ...(aiCuts ? { aiCuts } : {}),
+      ...(additionalAiDecks ? { additionalAiDecks } : {}),
     })
     const rejected = isRecord(launch) ? deckRejectionOf(launch) : null
     if (rejected) {
