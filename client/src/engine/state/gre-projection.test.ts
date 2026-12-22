@@ -926,17 +926,18 @@ test('a pod retains eliminated seats, associates controlled cards, and filters e
   const state = applyGsm(EMPTY_GAME_STATE, {
     gameStateId: 1,
     type: GameStateType.Full,
-    persistentAnnotations: [
-      {
-        id: 71,
+    persistentAnnotations: seats.flatMap((seat) =>
+      [seat, 300 + seat].map((id) => ({
+        id: 1000 + id,
         type: [AnnotationType.Designation],
-        affectedIds: [3],
+        affectorId: id,
+        affectedIds: [id],
         details: [
           { key: 'DesignationType', valueInt32: [1] },
-          { key: 'grpid', valueInt32: [503] },
+          { key: 'grpid', valueInt32: [700 + seat] },
         ],
-      },
-    ],
+      })),
+    ),
     players: seats.map((seat) => ({
       systemSeatNumber: seat,
       lifeTotal: 40 - seat,
@@ -948,6 +949,12 @@ test('a pod retains eliminated seats, associates controlled cards, and filters e
         type: ZoneType.Battlefield,
         ownerSeatId: 0,
         objectInstanceIds: [101, 102, 103, 104],
+      },
+      {
+        zoneId: 26,
+        type: ZoneType.Command,
+        ownerSeatId: 0,
+        objectInstanceIds: seats.map((s) => 300 + s),
       },
       ...seats.map((seat) => ({
         zoneId: 31 + (seat - 1) * 4,
@@ -967,6 +974,15 @@ test('a pod retains eliminated seats, associates controlled cards, and filters e
         visibility: Visibility.Public,
       },
       {
+        instanceId: 300 + seat,
+        grpId: 700 + seat,
+        type: GameObjectType.Card,
+        zoneId: 26,
+        ownerSeatId: seat,
+        controllerSeatId: seat,
+        visibility: Visibility.Public,
+      },
+      {
         instanceId: 200 + seat,
         grpId: 600 + seat,
         type: GameObjectType.Card,
@@ -978,10 +994,15 @@ test('a pod retains eliminated seats, associates controlled cards, and filters e
       },
     ]),
   })
-  const meta = new Map([[503, { grpId: 503, name: 'Commander Three' }]])
+  const meta = new Map([[703, { grpId: 703, name: 'Commander Three' }]])
   const fields = buildBoardProjection(state, meta, false).seatBoards!
   expect(fields[2]?.commanderNames).toEqual(['Commander Three'])
-  expect(fields[2]?.commanders).toEqual([])
+  expect(fields.map((field) => field.commanders.map((card) => card.instanceId))).toEqual([
+    [301],
+    [302],
+    [303],
+    [304],
+  ])
   expect(fields.map((s) => s.player.seatId)).toEqual(seats)
   expect(fields.map((s) => s.battlefield.map((c) => c.instanceId))).toEqual([
     [101],
