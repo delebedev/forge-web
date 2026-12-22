@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node", "bun", "vite/client", "react", "react-dom"]
   },
-  "include": [".", "../client/src/env.d.ts"]
+  "include": [".", "../browser-engine/tools/saved-engine-messages.ts", "../client/src/env.d.ts"]
 }

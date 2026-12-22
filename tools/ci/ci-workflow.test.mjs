@@ -468,6 +468,22 @@ test('Storybook renders every story beside the UI job and gates the run', () => 
   assert.ok(workflow.jobs.report.needs.includes('storybook'))
 })
 
+test('saved engine messages are checked on the built engine, beside the runtime lanes', () => {
+  const job = workflow.jobs['engine-messages']
+  assert.deepEqual(job.needs, ['changes', 'browser-runtime'])
+  assert.match(job.if, /kind == 'full'/)
+  const runs = job.steps.map((step) => step.run ?? '').join('\n')
+  assert.match(runs, /runtime-artifact\.mjs verify browser ci-runtime\/browser-engine/)
+  assert.match(runs, /engine:messages --check --engine ci-runtime\/browser-engine/)
+  const node = job.steps.find((step) => step.uses === 'actions/setup-node@v4')
+  assert.equal(node.with['node-version'], 26)
+  for (const name of ['runtime', 'browser-local']) {
+    assert.ok(!workflow.jobs[name].needs.includes('engine-messages'), name)
+  }
+  assert.ok(workflow.jobs.gate.needs.includes('engine-messages'))
+  assert.ok(workflow.jobs.report.needs.includes('engine-messages'))
+})
+
 test('a verified engine cache entry replaces the Gradle build, never the release step', () => {
   const steps = workflow.jobs['browser-runtime'].steps
   const named = (name) => steps.find((step) => step.name === name)

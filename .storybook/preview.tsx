@@ -5,13 +5,16 @@ import '../client/src/shared/cards/mana.css'
 import './preview.css'
 
 const productRequests: string[] = []
+// The account store asks who is signed in as soon as it is imported, and the match store imports it.
+const SESSION_CHECK = '/api/auth/me'
 
 const preview: Preview = {
   beforeAll: () => {
     const fetch = window.fetch
     window.fetch = (input, init) => {
       const url = input instanceof Request ? input.url : String(input)
-      if (new URL(url, window.location.href).pathname.startsWith('/api/')) {
+      const { pathname } = new URL(url, window.location.href)
+      if (pathname.startsWith('/api/') && pathname !== SESSION_CHECK) {
         productRequests.push(url)
       }
       return fetch.call(window, input, init)

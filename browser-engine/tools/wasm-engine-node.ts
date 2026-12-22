@@ -1,7 +1,7 @@
 // Loads the WasmGC engine in Node (Bun cannot validate the module) through the same exports the browser worker uses.
 // See browser-engine/README.md, "Wasm module interface".
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { brotliDecompressSync, gunzipSync } from 'node:zlib'
@@ -72,7 +72,11 @@ export class NodeEngine {
   static async load(moduleDir: string, catalogDir: string): Promise<NodeEngine> {
     const loadStarted = performance.now()
     await import(pathToFileURL(path.resolve(moduleDir, 'engine-wasm-runtime.js')).href)
-    const bytes = readFileSync(path.resolve(moduleDir, 'engine-wasm.wasm'))
+    const module = path.resolve(moduleDir, 'engine-wasm.wasm')
+    // The Gradle build leaves the plain module, a built release only its compressed copies.
+    const bytes = existsSync(module)
+      ? readFileSync(module)
+      : gunzipSync(readFileSync(`${module}.gz`))
     const { exports } = await (globalThis as unknown as TeaVMGlobal).TeaVM.wasmGC.load(bytes)
     exports.main([])
     const node = new NodeEngine(exports)
@@ -192,7 +196,7 @@ export function isMatchCompleted(payload: string): boolean {
   const message = serviceMessage.toObject(serviceMessage.decode(Buffer.from(payload, 'base64')), {
     enums: String,
   })
-  return message.matchGameRoomStateChangedEvent?.gameRoomInfo?.stateType === 'MatchCompleted'
+  return message['matchGameRoomStateChangedEvent']?.gameRoomInfo?.stateType === 'MatchCompleted'
 }
 
 const clientMessage = greRoot.lookupType(
@@ -201,7 +205,7 @@ const clientMessage = greRoot.lookupType(
 const clientGreMessage = greRoot.lookupType('wotc.mtgo.gre.external.messaging.ClientToGREMessage')
 const clientGreType = greRoot.lookupEnum(
   'wotc.mtgo.gre.external.messaging.ClientToMatchServiceMessageType',
-).values.ClientToGremessage
+).values['ClientToGremessage']
 
 /** The highest turn number the frame's game states carry, or 0. */
 export function frameTurn(payload: string): number {
