@@ -2086,7 +2086,10 @@ it('offers recovery after a failure, also before the first decision', async () =
   }
 })
 
-it('warms an engine for Recover after a failure, and Start again disposes it', async () => {
+it.each<[string, (session: GreSessionStore) => Promise<unknown>]>([
+  ['Start again', (session) => session.playAgain()],
+  ['another game', (session) => Promise.resolve(session.startBrowser({ gameType: 'constructed' }))],
+])('warms an engine for Recover after a failure, and %s disposes it', async (_name, startNext) => {
   const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
   const config = { execution: 'browser' as const, gameType: 'constructed' as const, matchId: 'm' }
   const journal = new BrowserReplayCollector({ ...config, engineBuild: 'engine' })
@@ -2125,7 +2128,7 @@ it('warms an engine for Recover after a failure, and Start again disposes it', a
     expect(internal.recoveryEngine).toBe(warmed[0])
     expect(warmed[0]!.disposed).toBe(false)
 
-    await session.playAgain()
+    await startNext(session)
     expect(warmed[0]!.disposed).toBe(true)
     expect(internal.recoveryEngine).toBeNull()
   } finally {
