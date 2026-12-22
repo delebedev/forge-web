@@ -9,7 +9,8 @@ import {
 import { applyGsmToTables, objectLabel, objectZoneType } from './gre-tables'
 import { legalActionKey, type CardMeta } from './gre-view-types'
 import { cardsInZone, zoneCount } from './gre-zone-queries'
-import { ActionType, ZoneType, type Action } from '../generated/gre'
+import { ActionType, ManaColor, ZoneType, type Action } from '../generated/gre'
+import { actionCostSuffix } from '@features/match/board/action-label'
 
 function emptyTables(): GreTables {
   return { objects: new Map(), zones: new Map(), players: new Map() }
@@ -630,6 +631,79 @@ test('alternative casts use only the offered row, including grants and older met
   const unloaded = deriveLegalActions(actions, emptyTables(), new Map())
   expect(unloaded[1]?.alternativeKeyword).toBe('unknown')
   expect(offers.map(legalActionKey)).toEqual(unloaded.map(legalActionKey))
+})
+
+test('turning a face-down permanent up reads as that, with its cost and any keyword', () => {
+  const tables = applyGsmToTables(emptyTables(), {
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [201, 202] }],
+    gameObjects: [
+      {
+        instanceId: 201,
+        grpId: 901,
+        zoneId: 28,
+        ownerSeatId: 1,
+        controllerSeatId: 1,
+        isFacedown: true,
+      },
+      {
+        instanceId: 202,
+        grpId: 902,
+        zoneId: 28,
+        ownerSeatId: 1,
+        controllerSeatId: 1,
+        isFacedown: true,
+      },
+    ],
+  })
+  const cardMeta = new Map<number, CardMeta>([
+    [901, { grpId: 901, name: 'Centaur Courser' }],
+    [
+      902,
+      {
+        grpId: 902,
+        name: 'Hidden Beast',
+        abilities: { 5001: { text: 'Morph {4}{G}', baseId: 37 } },
+      },
+    ],
+  ])
+  const actions: Action[] = [
+    // Cloak: no keyword the player cast it with.
+    {
+      actionType: ActionType.SpecialTurnFaceUp,
+      instanceId: 201,
+      alternativeGrpId: 4000,
+      manaCost: [
+        { color: [ManaColor.Generic], count: 2 },
+        { color: [ManaColor.Green], count: 1 },
+      ],
+    },
+    {
+      actionType: ActionType.SpecialTurnFaceUp,
+      instanceId: 202,
+      alternativeGrpId: 5001,
+      manaCost: [
+        { color: [ManaColor.Generic], count: 4 },
+        { color: [ManaColor.Green], count: 1 },
+      ],
+    },
+  ]
+  const [cloaked, morph] = deriveLegalActions(actions, tables, cardMeta)
+  expect(cloaked).toMatchObject({
+    label: 'Turn Centaur Courser face up {2}{G}',
+    manaCost: '{2}{G}',
+  })
+  expect(morph).toMatchObject({ label: 'Turn Hidden Beast face up {4}{G} (Morph)' })
+  const megamorph = new Map(cardMeta)
+  megamorph.set(902, { ...cardMeta.get(902)!, keywords: ['Megamorph'] })
+  expect(deriveLegalActions([actions[1]!], tables, megamorph)[0]!.label).toBe(
+    'Turn Hidden Beast face up {4}{G} (Megamorph)',
+  )
+  // The label states the cost, so the offer does not repeat it after the label.
+  expect(actionCostSuffix(cloaked!)).toBe('')
+  // A face-down permanent the engine offers no turn-up for gets no action.
+  expect(deriveLegalActions([actions[1]!], tables, cardMeta).map((a) => a.instanceId)).toEqual([
+    202,
+  ])
 })
 
 test('face-down offers share a cost ID but use the keyword of the offered card', () => {

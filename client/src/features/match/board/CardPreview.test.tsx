@@ -74,6 +74,13 @@ test('an owned face-down card is inspected by its printed face, marked as hidden
   expect(html).toContain(HIDDEN_FACE_LABEL)
   expect(html).toContain(OWN_HIDDEN_FACE_NOTE)
 
+  const offered = renderToStaticMarkup(
+    <CardPreview card={card} offers={['Turn Secret creature face up {2}{U}']} />,
+  )
+  expect(offered).toContain('Turn Secret creature face up ')
+  expect(offered).toContain('aria-label="U"')
+  expect(html).not.toContain('face up')
+
   const shared = renderToStaticMarkup(
     <CardPreview card={{ ...card, hiddenFaceSoleViewer: false }} />,
   )

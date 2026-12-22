@@ -1,5 +1,6 @@
 import type { MechanicHelp } from '@engine/state/gre-view-types'
 import { keywordIcons, parseManaSymbols } from '@shared/cards/mana'
+import { Cost } from '@features/match/tabletop/mana'
 import styles from './CardMechanicHelp.module.css'
 
 export function keyedMechanicHelp(items: MechanicHelp[]) {
@@ -30,7 +31,9 @@ export function CardMechanicHelp({ items }: { items: MechanicHelp[] }) {
               <span className={styles.icon} aria-hidden="true">
                 <i className={icon?.classes ?? 'ms ms-ability-static'} />
               </span>
-              <span>{item.title}</span>
+              <span>
+                <Cost text={item.title} />
+              </span>
               {cost.length > 0 && (
                 <span
                   className={styles.cost}
@@ -46,7 +49,7 @@ export function CardMechanicHelp({ items }: { items: MechanicHelp[] }) {
                 </span>
               )}
             </h2>
-            <p>{item.description}</p>
+            {item.description && <p>{item.description}</p>}
           </section>
         )
       })}

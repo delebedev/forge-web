@@ -6,9 +6,27 @@ import type { CastProps, OfferMenu } from './casting'
 export function Cost({ text }: { text: string }) {
   return (
     <>
-      {text.split(/(\{[^{}]+\})/).map((part, i) => {
-        const [pip] = parseManaSymbols(part)
-        return pip ? <i key={i} className={pip.classes} role="img" aria-label={pip.label} /> : part
+      {text.split(/((?:\{[^{}]+\})+)/).map((part, i) => {
+        if (!part.startsWith('{')) {
+          return part
+        }
+        // A symbol the font lacks stays readable as its code.
+        const pips = part.match(/\{[^{}]+\}/g)!.map((token, j) => {
+          const [pip] = parseManaSymbols(token)
+          return pip ? (
+            <i key={j} className={pip.classes} role="img" aria-label={pip.label} />
+          ) : (
+            token
+          )
+        })
+        // Within a sentence, a cost wraps as one word.
+        return part === text ? (
+          pips
+        ) : (
+          <span key={i} style={{ whiteSpace: 'nowrap' }}>
+            {pips}
+          </span>
+        )
       })}
     </>
   )

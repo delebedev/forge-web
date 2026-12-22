@@ -349,7 +349,9 @@ export function CastSheet({
                   onClick={choose}
                 >
                   <span className="cast-label">
-                    {title}
+                    <span>
+                      <Cost text={title} />
+                    </span>
                     {cost && (
                       <span className="cast-mana">
                         <Cost text={cost} />

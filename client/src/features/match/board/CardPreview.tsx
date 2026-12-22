@@ -9,16 +9,19 @@ export function CardPreview({
   card,
   hideCardArt = false,
   replay = false,
+  offers,
 }: {
   card: CardView | null
   hideCardArt?: boolean
   /** A replay viewer is not necessarily the recorded seat. */
   replay?: boolean
+  /** Labels of the actions a click on this card takes, when the card itself cannot show them. */
+  offers?: string[]
 }) {
   if (!card) {
     return null
   }
-  const { shown, name, body, mechanicHelp } = inspectionModel(card, replay)
+  const { shown, name, body, mechanicHelp } = inspectionModel(card, replay, offers)
 
   return (
     <aside className={styles.inspection} aria-label={`${name} inspection`}>

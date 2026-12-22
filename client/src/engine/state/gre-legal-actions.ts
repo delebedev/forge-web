@@ -41,9 +41,15 @@ export function deriveLegalActions(
           ? abilityGrpId
           : alternativeGrpId || abilityGrpId
         : 0
+    const keywordId =
+      castId > 0 ? castId : actionType === ActionType.SpecialTurnFaceUp ? alternativeGrpId : 0
     const keyword =
-      castId > 0
-        ? castKeywordName(castId, abilityCard(castId, meta, cardMeta)?.abilities?.[castId], meta)
+      keywordId > 0
+        ? castKeywordName(
+            keywordId,
+            abilityCard(keywordId, meta, cardMeta)?.abilities?.[keywordId],
+            meta,
+          )
         : undefined
     const payWith = (action.autoTapSolution?.autoTapActions ?? [])
       .map((step) => step.instanceId ?? 0)
@@ -67,6 +73,7 @@ export function deriveLegalActions(
         zoneType,
         abilityCard(abilityGrpId, meta, cardMeta)?.abilities?.[abilityGrpId]?.text,
         keyword,
+        manaCost,
       ),
     }
     const colors = manaActionColors(action)

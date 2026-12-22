@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { authenticateShell, expect, test } from '../support/gre-test'
 import { startScenario } from '../support/gre-scenario'
+import { castSpell } from '../support/gre-actions'
 
 const sizes = [
   { width: 1440, height: 900 },
@@ -54,3 +55,43 @@ for (const size of sizes) {
     }
   })
 }
+
+test('hovering a face-down permanent reads its turn-up action and cost', async ({ page }, info) => {
+  test.setTimeout(180_000)
+  await page.setViewportSize(sizes[0]!)
+  await page.addInitScript(() =>
+    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
+  )
+  await authenticateShell(page, 'hover-turn-up')
+  await startScenario(page, 'hover-turn-up', 42)
+  const plain = await hover(page, page.locator('[data-zone="hand"] [data-card="Cryptic Coat"]'))
+  await castSpell(page, {
+    card: 'Cryptic Coat',
+    until: {
+      all: [{ zone_count: { side: 'ours', zone: 'battlefield', count: 8 } }, { stack_empty: true }],
+    },
+  })
+  const cloaked = page.locator(
+    '[data-zone="battlefield"][data-owner="self"] [data-card="Face-down card"]',
+  )
+  const help = page.getByRole('complementary', { name: 'Card mechanics' })
+  await cloaked.hover()
+  const offer = help.getByRole('heading', { name: 'Turn Centaur Courser face up 2 G' })
+  await expect(offer).toBeVisible()
+  await expect(help).toHaveCSS('pointer-events', 'none')
+  const face = (await page.locator('#lens aside > div').boundingBox())!
+  expect(face.width).toBeCloseTo(plain.width, 0)
+  expect((await help.boundingBox())!.x).toBeGreaterThanOrEqual(face.x + face.width)
+  await page.screenshot({ path: info.outputPath('hover-turn-up.png') })
+
+  // Once it is face up there is no offer, so there is no line.
+  await page.mouse.move(5, 5)
+  await cloaked.click()
+  const turned = page.locator(
+    '[data-zone="battlefield"][data-owner="self"] [data-card="Centaur Courser"]',
+  )
+  await expect(turned).toBeVisible()
+  await turned.hover()
+  await expect(page.locator('#lens aside')).not.toHaveCount(0)
+  await expect(page.locator('#lens')).not.toContainText('Turn Centaur Courser')
+})
