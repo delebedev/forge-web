@@ -77,6 +77,25 @@ test('the queue retains every spell and ability in resolution order', () => {
   expect(cards[0]?.name).toBe('Activated ability')
 })
 
+test('a trigger from an emblem is named as an emblem ability, one from a card is not', () => {
+  const trigger = (objectType: number) =>
+    stackEntries(
+      [
+        entry({
+          objectType: GameObjectType.Ability,
+          rulesText: 'You gain 1 life.',
+          sourceCard: entry({ instanceId: 2, objectType, name: 'Sephiroth' }),
+        }),
+      ],
+      1,
+    )[0]!
+  expect(trigger(GameObjectType.Emblem)).toMatchObject({ emblem: true })
+  expect(trigger(GameObjectType.Emblem).context).toBe(
+    'Resolves next · You · Emblem ability · You gain 1 life.',
+  )
+  expect(trigger(GameObjectType.Card).context).not.toContain('Emblem')
+})
+
 for (const order of [
   [10, 20],
   [20, 10],

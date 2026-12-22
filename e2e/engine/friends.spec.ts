@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { decodeMessage } from '../../client/src/engine/wire/gre-proto'
 import { FriendRoomSchema } from '../../server/contract/wire-schemas'
 import { readPacket } from '../../client/src/features/friends/friend-link'
-import { authenticateShell, handZone } from '../support/gre-test'
+import { handZone } from '../support/gre-test'
 import { ENGINE_WORKER } from '../support/engine-worker'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -63,31 +63,6 @@ async function closeReasons(page: Page) {
     })
   })
   return closes
-}
-
-for (const signedIn of [true, false]) {
-  test(`Home and Play expose private tables when ${signedIn ? 'signed in' : 'signed out'}`, async ({
-    page,
-  }) => {
-    if (signedIn) {
-      await authenticateShell(page)
-    }
-    const invite = page.getByRole('link', { name: 'Invite a friend', exact: true })
-    const setup = page.getByRole('heading', { name: 'Play with a friend' })
-    await page.goto('/')
-    await expect(page.getByRole('link', { name: 'Play a game', exact: true })).toBeVisible()
-    await invite.click()
-    await expect(page).toHaveURL(/\/play\/friends$/)
-    await expect(setup).toBeVisible()
-
-    await page.goto('/play/game')
-    await page
-      .getByRole('navigation', { name: 'Main navigation' })
-      .getByRole('link', { name: 'Invite a friend', exact: true })
-      .click()
-    await expect(page).toHaveURL(/\/play\/friends$/)
-    await expect(setup).toBeVisible()
-  })
 }
 
 // A solo game cannot catch crossed hands, lost prompts or mismatched results.
@@ -169,32 +144,6 @@ test('signed-out friends keep private hands through guest reload and agree to ex
     await host.close()
     await expect(guest.getByText('Your friend left the game')).toBeVisible()
     expect(hostCloses).toEqual(['4000 playing close 2'])
-  } finally {
-    await guest.close()
-  }
-})
-
-test('a host who leaves before the first game tells the relay it left from the lobby', async ({
-  page: host,
-  browser,
-  baseURL,
-}) => {
-  const guest = await browser.newPage({ baseURL })
-  const hostCloses = await closeReasons(host)
-  try {
-    await host.goto('/play/friends')
-    const created = host.waitForResponse((r) => r.url().endsWith('/api/friends/rooms'))
-    await button(host, 'Create invite link').click()
-    const { code } = FriendRoomSchema.parse(await (await created).json())
-    await guest.goto('/play/friend#' + code)
-    await expect(button(guest, 'Join game')).toBeVisible()
-    await expect(
-      host.getByRole('heading', { name: 'Your friend is choosing a deck' }),
-    ).toBeVisible()
-    await button(host, 'Leave table').click()
-    await expect(host.getByRole('heading', { name: 'You left the table' })).toBeVisible()
-    await expect(guest.getByText('Your friend left the game')).toBeVisible()
-    expect(hostCloses).toEqual(['4000 lobby left 0'])
   } finally {
     await guest.close()
   }

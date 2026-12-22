@@ -152,16 +152,18 @@ export default [
       ],
       'no-restricted-properties': [
         'error',
-        {
-          object: 'window',
-          property: 'localStorage',
-          message: 'Use localStore from @shared/browser-storage.',
-        },
-        {
-          object: 'window',
-          property: 'sessionStorage',
-          message: 'Use sessionStore from @shared/browser-storage.',
-        },
+        ...['window', 'globalThis', 'self'].flatMap((object) => [
+          {
+            object,
+            property: 'localStorage',
+            message: 'Use localStore from @shared/browser-storage.',
+          },
+          {
+            object,
+            property: 'sessionStorage',
+            message: 'Use sessionStore from @shared/browser-storage.',
+          },
+        ]),
       ],
     },
   },

@@ -1,0 +1,224 @@
+import { expect, test, type Page } from '@playwright/test'
+import { ENGINE_WORKER } from '../support/engine-worker'
+import { stubCardArt } from '../support/card-art'
+
+/**
+ * What the start screen and the match page offer when no engine runs: a browser that cannot run
+ * one, a cancelled download, a release that does not arrive, a start that keeps dying, a saved
+ * match let go, a private table. These need the page's
+ * own checks, routes and buttons wired together, and no engine, server or game.
+ */
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+
+let workers: string[] = []
+
+test.beforeEach(async ({ page }) => {
+  workers = []
+  page.on('worker', (worker) => workers.push(worker.url()))
+  await stubCardArt(page)
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      const friends = new URL(route.request().url()).pathname.startsWith('/api/friends')
+      return route.fulfill(friends ? { json: { enabled: true } } : { status: 204 })
+    },
+  )
+})
+
+test.afterEach(() => expect(workers.filter((url) => ENGINE_WORKER.test(url))).toEqual([]))
+
+test('a browser without Web Workers cannot start, and can check again', async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, 'Worker', { value: undefined, configurable: true }),
+  )
+  await page.goto('/play/game')
+  await expect(button(page, 'Browser unavailable')).toBeDisabled()
+  const notice = page.getByRole('status').filter({ hasText: 'Web Workers are unavailable' })
+  await notice.getByRole('button', { name: 'Check browser again', exact: true }).click()
+  await expect(notice).toBeVisible()
+  await expect(button(page, 'Browser unavailable')).toBeDisabled()
+})
+
+test('a browser without WasmGC is told to update, in Play and in a challenge', async ({ page }) => {
+  // Every engine feature probe fails, as in a browser without WasmGC or exception handling.
+  await page.addInitScript(() => (WebAssembly.validate = () => false))
+  await page.goto('/play/game')
+  await expect(button(page, 'Browser unavailable')).toBeDisabled()
+  await expect(page.getByRole('status').filter({ hasText: "can't run the game" })).toContainText(
+    'Update it',
+  )
+
+  // A challenge opens straight into the match page, which must not start an engine either.
+  await page.goto('/challenge/growth-curve-v1')
+  const panel = page.getByRole('alert').filter({ hasText: "This browser can't run the game" })
+  await panel.getByRole('button').click()
+  await expect(page).not.toHaveURL(/growth-curve-v1/)
+})
+
+test('a start can be cancelled while the engine downloads', async ({ page }) => {
+  // The release never answers.
+  await page.route('**/browser-engine/release.json', () => {})
+  await page.goto('/play/game')
+  await button(page, 'Start game').click()
+  await expect(page).toHaveURL(/\/match\//)
+  await button(page, 'Cancel').click()
+  await expect(page).toHaveURL(/\/play\/game$/)
+  await expect(button(page, 'Start game')).toBeEnabled()
+  expect(await page.evaluate(() => window.__greState?.() ?? null)).toBeNull()
+})
+
+test('a release that cannot be fetched offers a retry and a way back', async ({ page }) => {
+  let requests = 0
+  await page.route('**/browser-engine/release.json', (route) => {
+    requests++
+    return route.fulfill({ status: 503 })
+  })
+  await page.goto('/play/game')
+  await button(page, 'Start game').click()
+  const alert = page.getByRole('alert').filter({ hasText: 'Browser game could not start' })
+  await expect(alert).toContainText('Release manifest download failed (503)')
+  const before = requests
+  await alert.getByRole('button', { name: 'Retry in browser', exact: true }).click()
+  await expect.poll(() => requests).toBeGreaterThan(before)
+  await alert.getByRole('button', { name: 'Back to Play', exact: true }).click()
+  await expect(page).toHaveURL(/\/play\/game$/)
+  expect(await page.evaluate(() => sessionStorage.getItem('forge:gre:lastMatchConfig'))).toBeNull()
+})
+
+test('a puzzle whose reloaded start also died waits for the player', async ({ page }) => {
+  let requests = 0
+  // The release never answers, so a start gets no further than asking for it.
+  await page.route('**/browser-engine/release.json', () => void requests++)
+  await page.addInitScript(() =>
+    sessionStorage.setItem(
+      'forge:gre:lastMatchConfig',
+      JSON.stringify({
+        gameType: 'puzzle',
+        challengeId: 'growth-curve-v1',
+        puzzleText: '[metadata]',
+        execution: 'browser',
+        attemptId: 'attempt-fixture',
+        matchId: 'browser-fixture',
+        reloadStarted: true,
+      }),
+    ),
+  )
+  await page.goto('/challenge/growth-curve-v1')
+  const alert = page.getByRole('alert').filter({ hasText: 'Your game could not start.' })
+  await expect(alert).toBeVisible()
+  expect(requests).toBe(0)
+  await alert.getByRole('button', { name: 'Try again', exact: true }).click()
+  await expect.poll(() => requests).toBeGreaterThan(0)
+})
+
+test('a page the live engine keeps refusing offers a reload, not a retry', async ({ page }) => {
+  // A release whose worker answers as the live one answers a page from an older release.
+  const worker = 'web/refusing-worker.js'
+  const url = '/browser-engine/objects/fixture/refusing-worker.js'
+  await page.route('**/browser-engine/release.json', (route) =>
+    route.fulfill({
+      json: {
+        schemaVersion: 2,
+        releaseId: 'fixture',
+        assets: [{ path: worker, url, bytes: 0, sha256: '' }],
+        startupAssets: [],
+        runtimes: { wasm: { worker, startupAssets: [] } },
+      },
+    }),
+  )
+  await page.route(`**${url}`, (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `onmessage = ({ data }) => {
+        const refusal = { id: data.id, error: 'Forge Web was updated.', stalePage: true }
+        postMessage({ event: 'reply', data: refusal })
+      }`,
+    }),
+  )
+  let documents = 0
+  page.on('domcontentloaded', () => documents++)
+  await page.goto('/play/game')
+  await button(page, 'Start game').click()
+  const alert = page.getByRole('alert').filter({ hasText: 'Forge Web was updated' })
+  const reload = alert.getByRole('button', { name: 'Reload page', exact: true })
+  await expect(reload).toBeVisible()
+  await expect(button(page, 'Retry in browser')).toHaveCount(0)
+  const before = documents
+  await reload.click()
+  await expect.poll(() => documents).toBeGreaterThan(before)
+  // The start goes on after the reload, and is refused again.
+  await expect(reload).toBeVisible()
+})
+
+test('a saved match the player lets go is not offered again', async ({ page }) => {
+  await page.goto('/play/game')
+  await expect(button(page, 'Start game')).toBeVisible()
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open('forge-saved-match', 1)
+      open.onupgradeneeded = () => {
+        open.result.createObjectStore('meta')
+        open.result.createObjectStore('inputs')
+      }
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error)
+    })
+    const write = db.transaction('meta', 'readwrite')
+    const now = Date.now()
+    write.objectStore('meta').put(
+      {
+        attemptId: 'saved-fixture',
+        config: {
+          gameType: 'constructed',
+          execution: 'browser',
+          attemptId: 'saved-fixture',
+          matchId: 'browser-saved-fixture',
+        },
+        startedAt: now,
+        savedAt: now,
+        turn: 3,
+        checkpoint: null,
+      },
+      'current',
+    )
+    await new Promise((resolve) => (write.oncomplete = resolve))
+    db.close()
+  })
+  await page.reload()
+  const offer = page.getByRole('dialog', { name: 'Game in progress' })
+  await expect(offer).toContainText('on turn 3')
+  await offer.getByRole('button', { name: 'Let it go', exact: true }).click()
+  await expect(offer).toBeHidden()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const open = indexedDB.open('forge-saved-match', 1)
+            open.onsuccess = () => {
+              const read = open.result.transaction('meta').objectStore('meta').count()
+              read.onsuccess = () => {
+                open.result.close()
+                resolve(read.result)
+              }
+            }
+          }),
+      ),
+    )
+    .toBe(0)
+  await page.reload()
+  await expect(button(page, 'Start game')).toBeVisible()
+  await expect(offer).toBeHidden()
+})
+
+test('home and Play lead to a private table when friends can play', async ({ page }) => {
+  const invite = page.getByRole('link', { name: 'Invite a friend', exact: true })
+  const setup = page.getByRole('heading', { name: 'Play with a friend' })
+  await page.goto('/')
+  await invite.click()
+  await expect(setup).toBeVisible()
+  await page.goto('/play/game')
+  await page.getByRole('navigation', { name: 'Main navigation' }).locator(invite).click()
+  await expect(setup).toBeVisible()
+})
