@@ -16,8 +16,8 @@ import {
   STORAGE_KEY_GAME_PLAYER,
 } from '@engine/runtime/gre-launch'
 import { greSession } from '@engine/runtime/gre-session'
-import { GRE_UNAVAILABLE_KEY } from '@engine/runtime/gre-match'
-import { localStore, sessionStore } from '@shared/browser-storage'
+import { usePreviousGameUnavailable } from '@engine/runtime/hooks'
+import { localStore } from '@shared/browser-storage'
 import { decksStore } from '@features/decks/decks-store'
 import type { DeckDetail } from '@shared/api/contracts'
 import { COMMANDER_DECKS } from './preconstructed'
@@ -51,12 +51,7 @@ type BrowserAvailability =
 
 export function GameSetupRoute() {
   const auth = useAuthSnapshot()
-  const [previousGameUnavailable] = useState(
-    () => sessionStore.getItem(GRE_UNAVAILABLE_KEY) === 'true',
-  )
-  useEffect(() => {
-    sessionStore.removeItem(GRE_UNAVAILABLE_KEY)
-  }, [])
+  const previousGameUnavailable = usePreviousGameUnavailable()
   const [replay] = useState(() => replaySetup(location.search))
   const [playerDeck, setPlayerDeck] = useState<DeckDetail | null>(() => {
     if (replay) {

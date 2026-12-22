@@ -1,3 +1,4 @@
+import { memoryStorage, replaceBrowserStorage } from '@shared/testing/storage-failures'
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import * as analytics from '@shared/observability/analytics'
 import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
@@ -164,43 +165,31 @@ it('stops saving, and leaves the save alone, once another page replaces it', asy
 
 describe('the tab config a reload reads', () => {
   const KEY = 'forge:gre:lastMatchConfig'
-  const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
-  let values: Map<string, string>
+  let storage: Storage
+  let restore: () => void
   beforeEach(() => {
-    values = new Map([[KEY, JSON.stringify(config)]])
-    Object.defineProperty(globalThis, 'sessionStorage', {
-      configurable: true,
-      value: {
-        getItem: (key: string) => values.get(key) ?? null,
-        setItem: (key: string, value: string) => values.set(key, value),
-        removeItem: (key: string) => values.delete(key),
-      },
-    })
+    storage = memoryStorage()
+    storage.setItem(KEY, JSON.stringify(config))
+    restore = replaceBrowserStorage(() => storage)
   })
-  afterEach(() => {
-    if (previous) {
-      Object.defineProperty(globalThis, 'sessionStorage', previous)
-    } else {
-      Reflect.deleteProperty(globalThis, 'sessionStorage')
-    }
-  })
+  afterEach(() => restore())
 
   it('goes with its finished match, also when saving it failed', async () => {
-    const storage = new MemorySavedMatches()
-    storage.begin = () => Promise.reject(new DOMException('full', 'QuotaExceededError'))
-    const saver = new GreMatchSaver(storage)
+    const saved = new MemorySavedMatches()
+    saved.begin = () => Promise.reject(new DOMException('full', 'QuotaExceededError'))
+    const saver = new GreMatchSaver(saved)
     saver.sourceAttached(config)
     await saver.settled()
-    expect(values.has(KEY)).toBe(true)
+    expect(storage.getItem(KEY)).not.toBeNull()
     saver.sessionFinished()
-    expect(values.has(KEY)).toBe(false)
+    expect(storage.getItem(KEY)).toBeNull()
   })
 
   it('stays when it already names the next match', () => {
     const saver = new GreMatchSaver(new MemorySavedMatches())
     saver.sourceAttached(config)
-    values.set(KEY, JSON.stringify({ ...config, attemptId: 'attempt-2' }))
+    storage.setItem(KEY, JSON.stringify({ ...config, attemptId: 'attempt-2' }))
     saver.sessionFinished()
-    expect(values.has(KEY)).toBe(true)
+    expect(storage.getItem(KEY)).not.toBeNull()
   })
 })

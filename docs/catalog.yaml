@@ -137,7 +137,7 @@ gre-runtime:
       Setup launches a browser-local match through mulligan, play, outcome,
       and concede. Browser workers and read-only replay sources share the
       projected board. Leaving retires the worker handle. Warm rematches reuse
-      the initialized engine. Refresh ends the local game and offers a restart.
+      the initialized engine. Refresh resumes the local game from its save.
       Course results save through an owner-scoped idempotent REST receipt.
 
   board-presentation:

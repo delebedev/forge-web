@@ -79,5 +79,20 @@ test('a reloaded browser match with no saved match ends on the start screen', as
   })
   await page.goto('/match/constructed')
   await expect(page).toHaveURL(/\/play\/game$/)
+  await expect(page.getByText('Your previous game is no longer available.')).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Game in progress' })).toBeHidden()
+})
+
+test('a reloaded draft match with no saved match says so on the draft screen', async ({ page }) => {
+  await observeAdmission(page, {
+    ...savedConfig,
+    gameType: 'draft',
+    execution: 'browser',
+    attemptId: 'attempt-route-fixture',
+    matchId: 'browser-route-fixture',
+    engineBuild: 'engine-route-fixture',
+  })
+  await page.goto('/match/draft')
+  await expect(page).toHaveURL(/\/play\/limited\?mode=draft$/)
+  await expect(page.getByText('Your previous game is no longer available.')).toBeVisible()
 })

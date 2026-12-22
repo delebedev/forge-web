@@ -108,8 +108,15 @@ function randomBrowserSeed(): number {
   return values[0]! % 2_147_483_648
 }
 
-/** A new attempt's identity. */
-function browserIdentity({ autoRetry: _autoRetry, ...config }: GreStartConfig): GreStartConfig {
+/**
+ * A new attempt's identity. The engine names its build once it made the attempt's match, so a
+ * stored config without one is a start, not a match.
+ */
+function browserIdentity({
+  autoRetry: _autoRetry,
+  engineBuild: _engineBuild,
+  ...config
+}: GreStartConfig): GreStartConfig {
   return {
     ...config,
     execution: 'browser',
@@ -273,7 +280,6 @@ export class GreSessionStore {
           matchId: _matchId,
           attemptId: _attemptId,
           frontendBuild: _frontendBuild,
-          engineBuild: _engineBuild,
           ...resumed
         } = this.config
         this.config = browserIdentity(resumed)
@@ -743,9 +749,10 @@ export class GreSessionStore {
     this.browserRecovery = null
     this.browserRecoveryAttempted = true
     this.browserRecovered = false
-    const config = browserIdentity(previous)
+    // The same match on the same build. The tab holds it only once it plays again: until then a
+    // reload has nothing to come back to.
+    const config = { ...browserIdentity(previous), engineBuild: previous.engineBuild }
     this.config = config
-    saveGreMatchConfig(config)
     this.browserStatus = 'Replaying your moves…'
     const context = this.browserContext()
     if (context) {
@@ -758,6 +765,7 @@ export class GreSessionStore {
       return false
     }
     if (outcome === 'rebuilt') {
+      saveGreMatchConfig(config)
       this.browserRecovered = true
       const context = this.browserContext()
       if (context) {
@@ -924,7 +932,8 @@ export class GreSessionStore {
         reactNavigate(`/challenge/${config.challengeId}`)
       } else {
         const setupPath = this.setupPath(this.configGameType(config))
-        if (setupPath === '/play/game') {
+        // Only a setup page that opens now reads it; one already open would say it too late.
+        if (globalThis.location?.pathname !== setupPath.split('?')[0]) {
           sessionStore.setItem(GRE_UNAVAILABLE_KEY, 'true')
         }
         reactNavigate(setupPath)
@@ -1100,6 +1109,7 @@ export class GreSessionStore {
    */
   reloadOutdatedPage(): void {
     if (this.config?.attemptId) {
+      saveGreMatchConfig(this.config)
       saveReleaseResume(this.config.attemptId)
     }
     this.release.reload(true)
@@ -1139,14 +1149,7 @@ export class GreSessionStore {
       return false
     }
     if (restart && previous) {
-      const {
-        matchId: _matchId,
-        attemptId: _attemptId,
-        seed: _seed,
-        // Its own match names the build again; until then a reload sees a start, not a match.
-        engineBuild: _engineBuild,
-        ...restartConfig
-      } = previous
+      const { matchId: _matchId, attemptId: _attemptId, seed: _seed, ...restartConfig } = previous
       const config =
         previous.execution === 'browser' ? browserIdentity(restartConfig) : restartConfig
       this.store.clearSession()
