@@ -143,6 +143,11 @@ test('feedback and an injected worker failure retain replayable diagnostics', as
 
 // Constructed's worker throws on a decision; Commander's stalls, never answering it, so the
 // command deadline ends the game. Both recover onto a fresh Wasm worker from the journal.
+// The page's 60 s command deadline runs in 15 s here: still past the 10 s heartbeat interval, so an
+// answered heartbeat that wrongly extended the deadline would keep the stalled game waiting.
+const COMMAND_DEADLINE_MS = 60_000
+const SHORTENED_DEADLINE_MS = 15_000
+type DeadlineWindow = { __deadlines: { shorten: boolean; fired: number[] } }
 for (const format of ['Constructed', 'Commander'] as const) {
   test(`${format} recovery preserves choices, journal routing and lifecycle identity`, async ({
     page,
@@ -169,6 +174,23 @@ for (const format of ['Constructed', 'Commander'] as const) {
         })
       },
       format === 'Commander' ? 843522759 : 42,
+    )
+    await page.addInitScript(
+      ([deadline, shortened]) => {
+        const deadlines = { shorten: false, fired: [] as number[] }
+        const original = window.setTimeout.bind(window)
+        window.setTimeout = ((handler: TimerHandler, ms?: number, ...args: unknown[]) =>
+          deadlines.shorten && ms === deadline && typeof handler === 'function'
+            ? original(() => {
+                // Only the stalled game's deadline: the recovery keeps its own full limits.
+                deadlines.shorten = false
+                deadlines.fired.push(ms)
+                handler(...args)
+              }, shortened)
+            : original(handler, ms, ...args)) as typeof window.setTimeout
+        Object.assign(window, { __deadlines: deadlines })
+      },
+      [COMMAND_DEADLINE_MS, SHORTENED_DEADLINE_MS] as const,
     )
     await authenticate(page)
     const events: { name: string; data?: Record<string, string | number | boolean> }[] = []
@@ -235,10 +257,17 @@ for (const format of ['Constructed', 'Commander'] as const) {
       }
       self.addEventListener('message', fail)
     }, format === 'Commander')
+    const deadlines = () => page.evaluate(() => (window as unknown as DeadlineWindow).__deadlines)
+    if (format === 'Commander') {
+      await page.evaluate(() => {
+        ;(window as unknown as DeadlineWindow).__deadlines.shorten = true
+      })
+    }
     await page.getByRole('button', { name: /^(?:Pass|To combat)$/ }).click()
     await expect(page.getByRole('button', { name: 'Recover game', exact: true })).toBeVisible({
       timeout: 120_000,
     })
+    expect((await deadlines()).fired).toEqual(format === 'Commander' ? [COMMAND_DEADLINE_MS] : [])
     await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toHaveCount(0)
     await expect(page.getByText('Connection lost. Use Reconnect above to rejoin.')).toHaveCount(0)
     await expect(page.getByRole('alert')).toContainText('Experimental recovery')

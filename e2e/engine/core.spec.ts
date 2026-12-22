@@ -409,6 +409,7 @@ test('background suspension survives and refresh resumes the local match', async
   const firstMatchId = await page.evaluate(() => window.__greState!()!.matchId)
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Page.setWebLifecycleState', { state: 'frozen' })
+  // Really longer than the page's 60 s command and heartbeat deadlines: a freeze that outlasts them is the claim.
   await delay(65_000)
   await cdp.send('Page.setWebLifecycleState', { state: 'active' })
   const progressed = await driveMatch(page, {

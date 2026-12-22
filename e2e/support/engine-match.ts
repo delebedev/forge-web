@@ -36,14 +36,20 @@ export async function horizon(page: Page, timeout = 240_000): Promise<void> {
 
 export const state = (page: Page) => page.evaluate(() => window.__greState!()!)
 
-export async function playOne(page: Page): Promise<void> {
+/** Sends the advisor's answer to the current decision. `signal` stops waiting for the board to move. */
+export async function answerOne(page: Page, signal?: AbortSignal): Promise<void> {
   await driveMatch(page, {
     maxActions: 1,
     timeoutMs: 120_000,
     progressTimeoutMs: 60_000,
     stallLimit: 4,
     getAdvice: () => page.evaluate(() => window.__greBrowserAdvice()) as Promise<CopilotProposal>,
+    ...(signal ? { signal } : {}),
   })
+}
+
+export async function playOne(page: Page): Promise<void> {
+  await answerOne(page)
   await horizon(page)
 }
 

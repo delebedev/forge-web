@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { basename, delimiter, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { LANES, laneCount, lanePlan, lanes } from './ci-lanes.mjs'
+import { LANES, laneCount, lanes, selectedSpecs } from './ci-lanes.mjs'
 
 export const BROWSER_ASSETS = 'client/public/browser-engine/release.json'
 
@@ -102,7 +102,7 @@ export const JOBS = [
     job: 'runtime',
     scope: 'full',
     assets: true,
-    cost: 'needs browser assets: about 6 minutes per lane at full breadth',
+    cost: 'needs browser assets: about 11 minutes per lane at full breadth',
   },
   {
     lane: 'report',
@@ -148,8 +148,8 @@ export function plan(explain, base, read) {
     }
     // A local run checks a branch's diff, so it splits lanes as its pull request would.
     const count = laneCount('pull_request', explain.breadth)
-    lanes(count).forEach((lane, i) => {
-      const steps = lanePlan(lane, explain.breadth, explain.paths, read)
+    const specs = selectedSpecs(explain.breadth, explain.paths, read)
+    lanes(count, specs).forEach(({ seconds, steps }, i) => {
       const suites = steps.map(({ suite, selectors }) => {
         const breadth = explain.breadth[suite] ?? 'full'
         const unit = breadth === 'full' ? 'spec' : 'selected case'
@@ -158,7 +158,7 @@ export function plan(explain, base, read) {
       selected.push({
         ...job,
         lane: `journeys-${i + 1}`,
-        why: `${widened}; ${suites.join(', ') || 'nothing selected, so the CI job runs no tests'}`,
+        why: `${widened}; ${suites.join(', ') || 'nothing selected, so the CI job runs no tests'}; about ${seconds} s of tests in CI`,
         commands: [
           `${env} node tools/ci/ci-lanes.mjs run ${i + 1}/${count} ${base} --workers=1 --max-failures=2`,
         ],
