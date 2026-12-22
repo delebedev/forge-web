@@ -9,7 +9,11 @@ import { encodedPromptHarness as harness } from '../../testing/prompt-test-harne
 import { expect, test } from 'bun:test'
 import { type GreDispatch } from '../gre-dispatch'
 import { decodeMessage, enumValue } from '@engine/wire/gre-proto'
-import { type GREMessageType, type GREToClientMessage } from '@engine/generated/gre'
+import {
+  type DistributionReq,
+  type GREMessageType,
+  type GREToClientMessage,
+} from '@engine/generated/gre'
 
 const request = (msgId = 7, gameStateId = 40): GREToClientMessage => ({
   type: 42,
@@ -88,6 +92,22 @@ test('distribution stages bounds, refreshes, and answers only the exact current 
   expect(await replacement.controls.submit()).toBe(false)
   owner.refreshPendingPrompts()
   expect(owner.prompt).toBeNull()
+})
+
+test('a split with one legal answer opens at it and submits on one confirm', async () => {
+  const cases: Array<[Partial<DistributionReq>, number[]]> = [
+    [{ targetIds: [101], validSelectedTargetIds: [101] }, [3]],
+    [{ minAmount: 2, maxAmount: 2, targetIds: [101, 102] }, [1, 1]],
+  ]
+  for (const [req, amounts] of cases) {
+    const { owner, sent } = harness()
+    const base = request()
+    owner.applyFamilyRequest({ ...base, distributionReq: { ...base.distributionReq, ...req } })
+    const bound = binding(owner)
+    expect(bound.view.distributionCandidates?.map((c) => c.amount)).toEqual(amounts)
+    expect(await bound.controls.submit()).toBe(true)
+    expect(sent).toHaveLength(1)
+  }
 })
 
 test('distribution domain is the selected offered intersection, including an empty selection', async () => {
