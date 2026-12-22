@@ -426,7 +426,7 @@ header,#table { transition:opacity var(--place), filter var(--place) }
   #preview #lens aside > aside, #preview #lens-effects:not(:empty) {
     position:absolute; left:calc(50cqw + var(--face) / 2 + 12px); width:196px; margin:0; overflow:hidden; pointer-events:none
   }
-  #preview #lens aside > aside { top:var(--face-top); max-height:calc(var(--face) * 1.4) }
+  #preview #lens aside > aside { top:var(--face-top); max-height:calc(100cqh - var(--face-top)) }
   #preview:has(#lens-effects:not(:empty)) #lens aside > aside { max-height:calc(var(--face) * .95) }
   #preview #lens-effects:not(:empty) { bottom:var(--face-top); max-height:calc(var(--face) * .4) }
   #lens-effects .modifier-note { padding:8px 0 0 }
