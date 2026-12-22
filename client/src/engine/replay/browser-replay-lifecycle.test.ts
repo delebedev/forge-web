@@ -104,9 +104,7 @@ test('feedback after completed delivery sends a complete status-only report asso
     quiet,
   )
   streamer.finish('completed')
-  while (streamer.diagnostics().replay_state === 'uploading') {
-    await Bun.sleep(1)
-  }
+  await Bun.sleep(0)
   expect(await streamer.flush('feedback', 'report-test')).toBe(true)
   const chunk = JSON.parse(String(requests.at(-1)!.body))
   expect(chunk.events).toEqual([])
@@ -115,6 +113,8 @@ test('feedback after completed delivery sends a complete status-only report asso
     reason: 'completed',
     reportId: 'report-test',
   })
+  // The streamer holds a delivered journal weakly; its match owner keeps it, as here.
+  expect(journal.retainedBytes()).toBeGreaterThan(0)
 })
 
 function retiredCohort(time: Clock, retired: RetiredReplayDeliveries) {
