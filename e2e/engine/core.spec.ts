@@ -163,48 +163,49 @@ test('a corrupt module offers a retry that plays on a fresh worker', async ({ pa
   await expect(page.getByRole('alert')).toBeHidden()
 })
 
-test('background suspension survives and refresh resumes the local match', async ({
-  page,
-  browserName,
-}) => {
-  test.skip(browserName !== 'chromium', 'Freezing the page needs the Chrome DevTools Protocol')
-  test.setTimeout(600_000)
-  await authenticate(page)
-  const gameplayRequests: string[] = []
-  page.on('request', (request) => {
-    const pathname = new URL(request.url()).pathname
-    if (/^\/api\/gre\/(?:start|resume|abandon)$/.test(pathname)) {
-      gameplayRequests.push(pathname)
-    }
-  })
-  await page.goto('/play/game?traffic=smoke')
-  await page.getByRole('button', { name: 'Constructed', exact: true }).click()
-  await startBrowserGame(page)
-  await waitForBoard(page)
-  const firstMatchId = await page.evaluate(() => window.__greState!()!.matchId)
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send('Page.setWebLifecycleState', { state: 'frozen' })
-  // Really longer than the page's 60 s command and heartbeat deadlines: a freeze that outlasts them is the claim.
-  await delay(65_000)
-  await cdp.send('Page.setWebLifecycleState', { state: 'active' })
-  const progressed = await driveMatch(page, {
-    maxActions: 1,
-    timeoutMs: 60_000,
-    progressTimeoutMs: 30_000,
-    stallLimit: 2,
-    getAdvice: () => page.evaluate(() => window.__greBrowserAdvice()) as Promise<CopilotProposal>,
-  })
-  expect(progressed.decisions).toHaveLength(1)
-  // The AI plays on after the answer; the save stands at the player's next decision.
-  await horizon(page)
-  const position = await page.evaluate(() => window.__greState!()!.positionKey)
-  await page.reload()
-  // The saved match replays to the same position.
-  await expect
-    .poll(() => page.evaluate(() => window.__greState?.()?.positionKey), { timeout: 240_000 })
-    .toBe(position)
-  expect(await page.evaluate(() => window.__greState!()!.matchId)).toBe(firstMatchId)
-  await expect(page.getByRole('alert')).toBeHidden()
-  expect(gameplayRequests).toEqual([])
-  await cdp.detach()
-})
+test(
+  'background suspension survives and refresh resumes the local match',
+  { tag: '@nightly' },
+  async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Freezing the page needs the Chrome DevTools Protocol')
+    test.setTimeout(600_000)
+    await authenticate(page)
+    const gameplayRequests: string[] = []
+    page.on('request', (request) => {
+      const pathname = new URL(request.url()).pathname
+      if (/^\/api\/gre\/(?:start|resume|abandon)$/.test(pathname)) {
+        gameplayRequests.push(pathname)
+      }
+    })
+    await page.goto('/play/game?traffic=smoke')
+    await page.getByRole('button', { name: 'Constructed', exact: true }).click()
+    await startBrowserGame(page)
+    await waitForBoard(page)
+    const firstMatchId = await page.evaluate(() => window.__greState!()!.matchId)
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Page.setWebLifecycleState', { state: 'frozen' })
+    // Really longer than the page's 60 s command and heartbeat deadlines: a freeze that outlasts them is the claim.
+    await delay(65_000)
+    await cdp.send('Page.setWebLifecycleState', { state: 'active' })
+    const progressed = await driveMatch(page, {
+      maxActions: 1,
+      timeoutMs: 60_000,
+      progressTimeoutMs: 30_000,
+      stallLimit: 2,
+      getAdvice: () => page.evaluate(() => window.__greBrowserAdvice()) as Promise<CopilotProposal>,
+    })
+    expect(progressed.decisions).toHaveLength(1)
+    // The AI plays on after the answer; the save stands at the player's next decision.
+    await horizon(page)
+    const position = await page.evaluate(() => window.__greState!()!.positionKey)
+    await page.reload()
+    // The saved match replays to the same position.
+    await expect
+      .poll(() => page.evaluate(() => window.__greState?.()?.positionKey), { timeout: 240_000 })
+      .toBe(position)
+    expect(await page.evaluate(() => window.__greState!()!.matchId)).toBe(firstMatchId)
+    await expect(page.getByRole('alert')).toBeHidden()
+    expect(gameplayRequests).toEqual([])
+    await cdp.detach()
+  },
+)

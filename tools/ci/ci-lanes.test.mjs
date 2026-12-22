@@ -57,19 +57,18 @@ test('full lanes stay within a short test of each other', () => {
   const { seconds } = measuredSeconds()
   const measured = selectors(plan).every((file) => file in seconds)
   assert.ok(spread(plan) <= (measured ? 30 : 60), loads(plan).join(' '))
-  // Suites stay together: no more suite starts than the old count shards had (13 and the replays).
+  // Suites stay together: about two or three suite starts in each lane.
   const starts = plan.reduce((sum, lane) => sum + lane.steps.length, 0)
-  assert.ok(starts <= 14, String(starts))
+  assert.ok(starts <= 15, String(starts))
 })
 
-test('a representative pull request spreads its engine specs over balanced lanes', () => {
+test('a representative pull request runs every engine spec over balanced lanes', () => {
   const plan = lanes(PR_LANES, selectedSpecs(PR, [], read))
-  const engine = plan.map((lane) => lane.steps.find((step) => step.suite === 'engine'))
-  assert.ok(engine.every(Boolean), 'every lane runs engine specs')
+  const engine = plan.flatMap((lane) => lane.steps.filter((step) => step.suite === 'engine'))
   assert.deepEqual(engine.flatMap((step) => step.selectors).sort(), [...suites.engine].sort())
   assert.ok(spread(plan) <= 60, loads(plan).join(' '))
-  // A lane pays about a minute of setup, so this keeps it within nine minutes.
-  assert.ok(Math.max(...loads(plan)) <= 450, loads(plan).join(' '))
+  // A lane pays about a minute of setup, so this keeps it within six minutes.
+  assert.ok(Math.max(...loads(plan)) <= 300, loads(plan).join(' '))
   // The first lane's load counts its WebKit check.
   const total = selectedSpecs(PR, [], read).reduce((sum, { cost }) => sum + cost, 0)
   assert.equal(
@@ -263,9 +262,8 @@ test('only a pull request running representative cases in every suite takes fewe
   assert.equal(laneCount('workflow_dispatch', PR), LANES)
   assert.equal(laneCount('pull_request', { product: '', gre: '', catalog: '' }), LANES)
   assert.deepEqual(laneMatrix(PR_LANES), [
-    { lane: 'journeys-1', suite: 'journeys', shard: '1/3' },
-    { lane: 'journeys-2', suite: 'journeys', shard: '2/3' },
-    { lane: 'journeys-3', suite: 'journeys', shard: '3/3' },
+    { lane: 'journeys-1', suite: 'journeys', shard: '1/2' },
+    { lane: 'journeys-2', suite: 'journeys', shard: '2/2' },
   ])
   // Classify changes runs it before any install: a copy outside the checkout must still run.
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lane-count-')))

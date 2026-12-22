@@ -236,7 +236,8 @@ const engineBenchBase = makeSmokeConfig({
  * WebKit. They need a release with the Wasm engine.
  */
 function engineProject() {
-  if (suite === 'engine' || suite === 'engine-bench') {
+  // Listing the tests, as tools/ci/engine-list.test.mjs does, needs no engine.
+  if ((suite === 'engine' || suite === 'engine-bench') && !process.argv.includes('--list')) {
     assertReleaseShipsWasm('client/public/browser-engine/release.json')
   }
   const browser = process.env['FORGE_WEB_ENGINE_BROWSER'] ? requestedEngineBrowser() : 'chrome'
@@ -421,6 +422,10 @@ const managedConfigs: Record<string, PlaywrightTestConfig> = {
   }),
   engine: defineConfig({
     ...engineBase,
+    // A pull request runs the fixed list; the wide cases run in engine-nightly.yml.
+    ...(process.env['FORGE_WEB_ENGINE_NIGHTLY'] === '1'
+      ? { grep: /@nightly/ }
+      : { grepInvert: /@nightly/ }),
     outputDir: process.env['BROWSER_ENGINE_OUTPUT_DIR'],
     preserveOutput: 'always',
     projects: [engineProject()],

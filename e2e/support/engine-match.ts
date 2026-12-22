@@ -36,9 +36,12 @@ export async function horizon(page: Page, timeout = 240_000): Promise<void> {
 
 export const state = (page: Page) => page.evaluate(() => window.__greState!()!)
 
-/** Sends the advisor's answer to the current decision. `signal` stops waiting for the board to move. */
+/**
+ * Sends the advisor's answer to the current decision and fails when it cannot be given.
+ * `signal` is for an answer that kills the worker: it stops the wait for a board that never moves.
+ */
 export async function answerOne(page: Page, signal?: AbortSignal): Promise<void> {
-  await driveMatch(page, {
+  const { terminal } = await driveMatch(page, {
     maxActions: 1,
     timeoutMs: 120_000,
     progressTimeoutMs: 60_000,
@@ -46,6 +49,9 @@ export async function answerOne(page: Page, signal?: AbortSignal): Promise<void>
     getAdvice: () => page.evaluate(() => window.__greBrowserAdvice()) as Promise<CopilotProposal>,
     ...(signal ? { signal } : {}),
   })
+  if (!signal && terminal.kind === 'failure') {
+    throw new Error(`The driver could not answer: ${terminal.message}`)
+  }
 }
 
 export async function playOne(page: Page): Promise<void> {

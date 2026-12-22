@@ -107,7 +107,7 @@ test('a full diff adds the runtime builds and one journeys lane per pull request
   ])
   assert.deepEqual(
     names,
-    laneNames().filter((name) => !/^journeys-[4-6]$/.test(name)),
+    laneNames().filter((name) => !/^journeys-[3-6]$/.test(name)),
   )
   const server = lanes.find((lane) => lane.lane === 'server')
   assert.equal(server.why, 'full scope: server/app.ts')
@@ -159,14 +159,14 @@ test('lane commands run with Node, not the Bun alias of package scripts', () => 
 test('naming a journeys lane beyond the plan fails with the lane count', () => {
   const representative = explain('full', 'pr', ['server/app.ts'])
   assert.equal(
-    namedLanes(['journeys-3', 'server'], representative, BASE, read).filter((lane) =>
+    namedLanes(['journeys-2', 'server'], representative, BASE, read).filter((lane) =>
       lane.lane.startsWith('journeys-'),
     ).length,
     PR_LANES,
   )
   assert.throws(
     () => namedLanes(['journeys-5'], representative, BASE, read),
-    /^Error: journeys-5 not in this diff's plan: it runs 3 journeys lanes/,
+    /^Error: journeys-5 not in this diff's plan: it runs 2 journeys lanes/,
   )
   // At full breadth every CI lane is in the plan.
   assert.ok(namedLanes(['journeys-6'], explain('full', 'full', ['server/app.ts']), BASE, read))

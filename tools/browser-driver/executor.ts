@@ -405,7 +405,13 @@ async function executePrompt(
       return
     }
     case 'submit_targets':
-      return promptButton(page, proposal, expected, /^Confirm(?: \(\d+\))?$/, actions)
+      return promptButton(
+        page,
+        proposal,
+        expected,
+        /^(?:Confirm(?: \(\d+\))?|Choose none)$/,
+        actions,
+      )
     case 'select_n': {
       // Trigger ordering has an explicit automatic response. Zero also
       // occurs in ordinary choice lists, where it must stay a real choice.
@@ -439,6 +445,9 @@ async function executePrompt(
         actions,
       )
       return promptButton(page, proposal, expected, /^(?:Done paying|Pay cost)$/, actions)
+    case 'auto_tap':
+      // The page only says to pay: the engine picks the taps, so the proposed solution is not chosen here.
+      return promptButton(page, proposal, expected, /^(?:Done paying|Pay(?: .+)?)$/, actions)
     case 'search':
       await choicesById(
         page,
@@ -671,7 +680,6 @@ async function executePrompt(
         }
       }
       return promptButton(page, proposal, expected, /^(?:Confirm|Done)$/, actions)
-    case 'auto_tap':
     case 'choose_starting_player':
     case 'perform':
       throw new DriverFailure(

@@ -97,6 +97,76 @@ void test('performs an ordinary card action by instance and action identities', 
   await page.close()
 })
 
+void test('submits an optional target prompt with no targets chosen', async () => {
+  const horizon: DecisionHorizon = {
+    kind: 'targets',
+    promptKey: '9:20',
+    gameStateId: 9,
+    respId: 20,
+  }
+  const page = await fixture(
+    `<section data-prompt="targets">
+      <button id="cancel">Cancel</button>
+      <button id="none">Choose none</button>
+    </section>`,
+    horizon,
+  )
+
+  await executeProposal(
+    page,
+    proposal({
+      intent: 'submit_targets',
+      promptKey: horizon.promptKey,
+      gameStateId: horizon.gameStateId,
+      respId: horizon.respId,
+    }),
+    { matchId: 'match-1', horizon },
+  )
+
+  assert.deepEqual(
+    await page.evaluate(
+      () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
+    ),
+    ['none'],
+  )
+  await page.close()
+})
+
+void test('pays an optional cost when the advice is to tap automatically', async () => {
+  const horizon: DecisionHorizon = {
+    kind: 'payCosts',
+    promptKey: '9:20',
+    gameStateId: 9,
+    respId: 20,
+  }
+  const page = await fixture(
+    `<section data-prompt="payCosts">
+      <button id="decline">Don’t pay</button>
+      <button id="pay">Pay {2}</button>
+    </section>`,
+    horizon,
+  )
+
+  await executeProposal(
+    page,
+    proposal({
+      intent: 'auto_tap',
+      promptKey: horizon.promptKey,
+      gameStateId: horizon.gameStateId,
+      respId: horizon.respId,
+    }),
+    { matchId: 'match-1', horizon },
+  )
+
+  assert.deepEqual(
+    await page.evaluate(
+      () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
+    ),
+    ['pay'],
+  )
+  await page.close()
+})
+
 void test('applies one pending blocker from a complete multi-block proposal', async () => {
   const horizon: DecisionHorizon = {
     kind: 'blockers',

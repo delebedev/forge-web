@@ -104,7 +104,9 @@ test('feedback after completed delivery sends a complete status-only report asso
     quiet,
   )
   streamer.finish('completed')
-  await Bun.sleep(0)
+  while (streamer.diagnostics().replay_state === 'uploading') {
+    await Bun.sleep(1)
+  }
   expect(await streamer.flush('feedback', 'report-test')).toBe(true)
   const chunk = JSON.parse(String(requests.at(-1)!.body))
   expect(chunk.events).toEqual([])

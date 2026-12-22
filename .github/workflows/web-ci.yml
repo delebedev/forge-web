@@ -143,7 +143,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Check
-        run: python3 tools/ci/ci-measure.py ui-check bash -eo pipefail -c 'bun run check && node --test tools/ci/ci-browser-selection.test.mjs tools/ci/ci-lanes.test.mjs tools/ci/ci-local.test.mjs tools/ci/ci-workflow.test.mjs'
+        run: python3 tools/ci/ci-measure.py ui-check bash -eo pipefail -c 'bun run check && node --test tools/ci/ci-browser-selection.test.mjs tools/ci/ci-lanes.test.mjs tools/ci/ci-local.test.mjs tools/ci/ci-workflow.test.mjs tools/ci/engine-list.test.mjs'
       - name: Build
         run: python3 tools/ci/ci-measure.py ui-build bash -eo pipefail -c 'bun run build:ci'
       - name: Install browser
@@ -617,7 +617,7 @@ jobs:
         run: |
           case "$LANE" in
             journeys-[1-6])
-              [[ "$SUITE" == journeys && "$SHARD" =~ ^([1-6])/([36])$ && "${BASH_REMATCH[1]}" == "${LANE#journeys-}" &&
+              [[ "$SUITE" == journeys && "$SHARD" =~ ^([1-6])/([26])$ && "${BASH_REMATCH[1]}" == "${LANE#journeys-}" &&
                 "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]] || exit 1
               ;;
             *) echo "Unknown runtime lane: $LANE" >&2; exit 1 ;;

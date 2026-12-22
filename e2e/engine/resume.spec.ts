@@ -28,15 +28,18 @@ test.beforeEach(async ({ page }) => {
   )
 })
 
-const CASES: Case[] = [
-  { name: 'constructed turn 2', start: { format: 'Constructed', seed: 42 }, turn: 2 },
-  // The player's advice runs by turn 5 here; it must leave the match's random stream alone. Played
-  // on past the resume's own handshake, the match resumes on a second reload too.
-  { name: 'constructed turn 5', start: { format: 'Constructed', seed: 42 }, turn: 5, twice: true },
-]
+const PULL_REQUEST_CASE: Case = {
+  name: 'constructed turn 2',
+  start: { format: 'Constructed', seed: 42 },
+  turn: 2,
+}
 
-/** The wider proof set, run with RESUME_PROOF=1: longer games for the resume time. */
-const PROOF_CASES: Case[] = [10, 20].map((turn) => ({
+/**
+ * Longer games, which run nightly and when the engine changes. The player's advice runs by turn 5;
+ * it must leave the match's random stream alone. Played on past the resume's own handshake, the
+ * match resumes on a second reload too.
+ */
+const NIGHTLY_CASES: Case[] = [5, 10, 20].map((turn) => ({
   name: `constructed turn ${turn}`,
   start: { format: 'Constructed', seed: 42 },
   turn,
@@ -183,15 +186,15 @@ async function resumeAfterReload(page: Page, info: TestInfo, game: Case) {
   expect(refused).toEqual([])
 }
 
-for (const game of CASES) {
-  test(`a reloaded match page resumes the match (${game.name})`, async ({ page }, info) => {
-    test.setTimeout(900_000)
-    await resumeAfterReload(page, info, game)
-  })
-}
+test(`a reloaded match page resumes the match (${PULL_REQUEST_CASE.name})`, async ({
+  page,
+}, info) => {
+  test.setTimeout(900_000)
+  await resumeAfterReload(page, info, PULL_REQUEST_CASE)
+})
 
-for (const game of process.env['RESUME_PROOF'] ? PROOF_CASES : []) {
-  test(`resume proof: ${game.name}`, async ({ page }, info) => {
+for (const game of NIGHTLY_CASES) {
+  test(`resume proof: ${game.name}`, { tag: '@nightly' }, async ({ page }, info) => {
     test.setTimeout(3_600_000)
     await resumeAfterReload(page, info, game)
   })
