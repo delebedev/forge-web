@@ -1,6 +1,10 @@
 # Browser scenario boundary
 
-Add a Playwright case when the browser must prove the claim: a player uses a control or route, and the product reaches a visible or persisted result. Name the specific browser regression the case would catch that existing cases would miss.
+Most bug fixes need no browser test. [ADR 013](../docs/adr/013-prove-claims-at-the-lowest-layer.md) lists which layer proves which claim; use the first one that can show the fault.
+
+Add a Playwright case only when the browser itself must prove the claim: a player uses a control or route, and the product reaches a visible or persisted result. State in the test or its file header the fault it catches for a player and why no lower layer can show it.
+
+The `engine` suite only shrinks. While it still holds tests outside the ADR's list, a new test replaces one of those. After that it replaces a listed test or moves down a layer.
 
 For gameplay action completion, read the module headers in [gre-actions.ts](support/gre-actions.ts), [gre-action-completion.ts](support/gre-action-completion.ts) and [action-completion.ts](support/action-completion.ts) before authoring or changing resolution waits.
 

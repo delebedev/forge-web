@@ -148,5 +148,5 @@ keyword that uses the same layout. Mechanic help has a Panel story for varying t
 Loyalty story that checks the remaining uses, activation icon and loyalty counters
 fit together on a battlefield tile.
 
-Storybook proves rendering and local interaction only. Use live development
-routes and engine-backed browser checks for game behavior.
+Storybook proves rendering and local interaction only. [ADR 013](adr/013-prove-claims-at-the-lowest-layer.md)
+names the layer that proves game behavior.

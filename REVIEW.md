@@ -3,7 +3,9 @@
 Read the PR and any linked issue. Match completed **Done when** items to the
 [PR evidence](CONTRIBUTING.md#pr-evidence). Check that the cited tests or
 artifacts cover the reviewed revision and that the author discloses gaps.
-Storybook can show a component state. A gameplay claim needs a game in the browser.
+Storybook can show a component state. Prove a gameplay claim at the layer
+[ADR 013](docs/adr/013-prove-claims-at-the-lowest-layer.md) names. It needs a game
+in the browser only when a real start, game or recovery is the claim.
 
 Follow the [owner guides](AGENTS.md#where-to-work). Read the changed files,
 their callers, both sides of any shared contract and the relevant tests.
@@ -45,6 +47,8 @@ smallest fix. If you find none, say so.
   and symptom fixes that leave the shared owner broken. Check board leaves for
   prop-based inputs and public controls for reuse of `client/src/shared/ui/`.
   [Architecture constraints](docs/architecture-constraints.md)
+- Flag a new browser test whose fault a lower layer could show.
+  [Test layers](docs/adr/013-prove-claims-at-the-lowest-layer.md)
 - Name the regression a missing test would catch. Look for stale case lists,
   lost assertions, missing lifecycle or reverse cases, and order-sensitive
   outcomes checked as unordered contents. Use focused logic tests and live

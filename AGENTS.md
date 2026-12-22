@@ -31,6 +31,7 @@ Read only the guides relevant to the change. See `docs/` for individual features
 | Leyline submodule changes             | [Coupled fixes](docs/local-iteration.md#coupled-leyline-fixes)                           |
 | Server API or storage                 | [HTTP contract](docs/http-contract.md) and [migrations](docs/database-migrations.md)     |
 | Tracking, replay, privacy             | [Analytics](docs/analytics.md)                                                           |
+| Choosing a test for a change          | [Which layer proves a claim](docs/adr/013-prove-claims-at-the-lowest-layer.md)           |
 | Browser tests                         | [Scenarios](e2e/AGENTS.md) and [selectors](docs/e2e-selectors.md)                        |
 | Autonomous play and puzzle generation | [Browser driver](tools/browser-driver/AGENTS.md)                                         |
 
