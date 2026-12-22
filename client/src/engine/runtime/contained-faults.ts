@@ -43,7 +43,6 @@ export class ContainedFaultReporter {
         card: tag(card),
         listing: tag(data['listing']),
         exception_class: tag(data['exceptionClass']),
-        exception_message: tag(data['message']),
         match_id: matchId,
       },
       this.budget,
