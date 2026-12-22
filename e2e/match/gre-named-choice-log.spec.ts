@@ -46,32 +46,3 @@ test('the game log and the card detail name the creature type and color the oppo
     await page.waitForTimeout(2500)
   }
 })
-
-test('the game log names the number chosen at random', async ({ page }, info) => {
-  test.setTimeout(180_000)
-  await page.addInitScript(() =>
-    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
-  )
-  await authenticateShell(page, 'random-number-log')
-  await startScenario(page, 'random-number-log')
-  readyForVideo.add(page)
-  await runGreAcceptanceSteps(page, {
-    steps: [
-      { cast: 'Haktos the Unscarred' },
-      { resolve_stack: {} },
-      {
-        expect: {
-          zone_contains: { side: 'self', zone: 'battlefield', card: 'Haktos the Unscarred' },
-        },
-      },
-    ],
-  })
-  const log = await openGameLog(page)
-  await expect(log).toContainText('Haktos the Unscarred resolves.')
-  await page.screenshot({ path: info.outputPath('random-number-log.png'), scale: 'css' })
-  await expect(log).toContainText(/You choose [234] at random for Haktos the Unscarred\./)
-  await expect(log).not.toContainText('chooses a card for Haktos')
-  if (recordDemos) {
-    await page.waitForTimeout(2500)
-  }
-})

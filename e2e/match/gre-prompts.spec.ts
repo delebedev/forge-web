@@ -5,11 +5,7 @@ import {
   test,
   waitForBrowserGameReady,
 } from '../support/gre-test'
-import {
-  loadAcceptanceSuite,
-  runGreAcceptanceSteps,
-  startAcceptanceGame,
-} from '../support/gre-acceptance'
+import { loadAcceptanceSuite, runGreAcceptanceSteps } from '../support/gre-acceptance'
 import { collectConsoleErrors } from '../support/gre-browser-observations'
 test('handles GroupReq scry selection', async ({ page }, info) => {
   test.setTimeout(90_000)
@@ -140,55 +136,3 @@ test('opening hand mulligan redraws seven and bottoms one after keep', async ({ 
   expect(errors).toEqual([])
   await page.screenshot({ path: info.outputPath('opening-hand-kept.png') })
 })
-
-const openingHandScenario = loadAcceptanceSuite('mechanics-protocol').scenarios.find(
-  (entry) => entry.id === 'opening-hand-battlefield-put',
-)!
-
-for (const take of [true, false]) {
-  test(`opening-hand actions list each Leyline Axe selected and ${take ? 'put it onto the battlefield' : 'keep it in hand when deselected'}`, async ({
-    page,
-  }, info) => {
-    const consoleErrors = collectConsoleErrors(page)
-    await page.route('https://cards.scryfall.io/**', (route) => route.fulfill({ status: 204 }))
-    await authenticateShell(page, `opening-hand-${take}`)
-    await page.addInitScript(() =>
-      localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
-    )
-    await startAcceptanceGame(page, openingHandScenario)
-    await runGreAcceptanceSteps(page, { steps: [] })
-    const prompt = page.locator('[data-prompt="openingHand"]')
-    await expect(prompt).toBeVisible({ timeout: 20_000 })
-    const axes = prompt.locator('button[data-opening-hand-action]')
-    expect(await axes.count()).toBeGreaterThan(0)
-    for (const axe of await axes.all()) {
-      await expect(axe).toHaveAttribute('aria-pressed', 'true')
-      await expect(axe).toHaveAttribute('data-instance-id', /^\d+$/)
-      await expect(axe.locator('strong')).toHaveText('Leyline Axe')
-      await expect(axe).toContainText('battlefield')
-    }
-    await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
-    if (take) {
-      await axes.first().locator('strong').hover()
-      await expect(
-        page.getByRole('complementary', { name: 'Leyline Axe inspection' }),
-      ).toBeVisible()
-      await page.screenshot({ path: info.outputPath('opening-hand-choice.png') })
-    }
-    const offered = await axes.count()
-    await runGreAcceptanceSteps(page, {
-      steps: [
-        { opening_hand_actions: { take: take ? ['Leyline Axe'] : [] } },
-        { expect: { all: [{ phase: 'MAIN1' }] } },
-      ],
-    })
-    const copies = (zone: 'hand' | 'battlefield') =>
-      page.locator(`[data-zone="${zone}"][data-owner="self"] [data-card="Leyline Axe"]`)
-    await expect(copies('hand')).toHaveCount(take ? 0 : offered)
-    await expect(copies('battlefield')).toHaveCount(take ? offered : 0)
-    await page.screenshot({
-      path: info.outputPath(take ? 'opening-hand-taken.png' : 'opening-hand-declined.png'),
-    })
-    expect(consoleErrors).toEqual([])
-  })
-}

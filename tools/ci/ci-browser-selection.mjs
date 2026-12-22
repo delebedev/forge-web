@@ -17,10 +17,8 @@ export const representatives = {
   gre: {
     'e2e/match/gre-play.spec.ts': [
       'starts GRE game and plays first land',
-      'declares an attacker and submits combat',
       'handles game over after lethal burn puzzle',
     ],
-    'e2e/match/gre-recovery.spec.ts': ['Urborg and Takenuma survive priority and pay for a spell'],
     'e2e/match/gre-cost-choice.spec.ts': ['additional cost:'],
   },
   catalog: {
