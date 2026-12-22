@@ -26,6 +26,7 @@
     "e2e/match/gre-ring.spec.ts",
     "e2e/match/gre-combat-assignments.spec.ts",
     "e2e/match/gre-commander-pod.spec.ts",
+    "e2e/match/gre-pod-defence.spec.ts",
     "e2e/match/gre-repeatable-cost.spec.ts",
     "e2e/match/gre-alternate-life-cost.spec.ts",
     "e2e/match/gre-modal-cancel.spec.ts",
