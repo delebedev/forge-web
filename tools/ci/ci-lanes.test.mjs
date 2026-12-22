@@ -78,6 +78,27 @@ test('a representative pull request spreads its engine specs over balanced lanes
   )
 })
 
+test('gre-phone-layout and gre-priority never share a lane', () => {
+  const apart = ['e2e/match/gre-phone-layout.spec.ts', 'e2e/match/gre-priority.spec.ts']
+  // At pr breadth both run only when changed.
+  for (const [count, specs] of [
+    [LANES, selectedSpecs(FULL, [])],
+    [PR_LANES, selectedSpecs(PR, apart, read)],
+  ]) {
+    const everything = specs.flatMap((item) => item.selectors).sort()
+    // Whatever the next refresh measures: today's seconds, and seconds that draw the two together.
+    const drawn = specs.map((item) => ({ ...item, cost: apart.includes(item.file) ? 1 : 1000 }))
+    for (const items of [specs, drawn]) {
+      const plan = lanes(count, items)
+      assert.deepEqual(selectors(plan).sort(), everything)
+      const holding = plan.filter((lane) =>
+        lane.steps.some((step) => step.selectors.some((file) => apart.includes(file))),
+      )
+      assert.equal(holding.length, 2, `${count} lanes`)
+    }
+  }
+})
+
 test('an unmeasured spec still lands in exactly one lane', () => {
   const plan = lanes(LANES, selectedSpecs(FULL, [], read, { seconds: {}, representatives: {} }))
   assert.equal(selectors(plan).length, Object.values(suites).flat().length + 1)

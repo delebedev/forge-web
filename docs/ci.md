@@ -309,7 +309,9 @@ representative cases takes three; the changes job chooses with `ci-lane-count.mj
 `tools/ci/ci-lanes.mjs` bins what this run executes, not the whole suites: each selected spec
 file, at the measured seconds of its representative cases or of the whole file
 (`tools/ci/journey-seconds.json`). Longest goes first, into the lightest lane that already runs
-that suite while it stays within an even share, else into the lightest lane. The first lane
+that suite while it stays within an even share, else into the lightest lane.
+`gre-phone-layout.spec.ts` and `gre-priority.spec.ts` never share a lane: run together in one
+browser, the match page has frozen in `gre-priority`. The cause is under investigation. The first lane
 starts with the WebKit check's 130 seconds. A spec with no measurement counts 30 seconds. Every
 lane's job computes the same plan from the same commit and runs its own part. `bun run ci:local`
 prints each lane's expected seconds.
