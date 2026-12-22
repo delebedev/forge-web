@@ -1,0 +1,17 @@
+[metadata]
+Name:Hover preview size
+Goal:Demo
+Turns:3
+Difficulty:Easy
+Description:Hover a land, a flier with keyword help and an enchanted creature; the enlarged card keeps its size.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+removesummoningsickness=true
+humanhand=Serra Angel;Plains
+humanbattlefield=Serra Angel;Grizzly Bears|Id:1;Holy Strength|AttachedTo:1;Grizzly Bears;Grizzly Bears;Grizzly Bears;Grizzly Bears;Grizzly Bears;Plains;Plains;Plains;Plains;Plains;Mountain;Mountain
+humanlibrary=Plains;Plains;Plains
+ailibrary=Forest;Forest;Forest

@@ -420,11 +420,15 @@ header,#table { transition:opacity var(--place), filter var(--place) }
     display:flex; flex-direction:column; justify-content:center; grid-area:2 / 1;
     width:min(98%,94% * var(--preview-scale)); height:min(80%,80% * var(--preview-scale)); container-type:size; z-index:6; pointer-events:none
   }
-  #lens { --preview-face:71cqh; flex:none }
-  #preview:has(#lens-effects:not(:empty)) #lens { --preview-face:52cqh }
-  #preview #lens:has(aside > aside) { --preview-face:37cqh }
-  #preview:has(aside > aside), #preview:has(#lens-effects:not(:empty)) { overflow-y:auto; justify-content:safe center }
-  #lens-effects:not(:empty) { pointer-events:auto }
+  /* The card keeps one size. Keyword help and modifier notes sit to its right, over the table edge, and never take the pointer. */
+  #preview { position:relative; --face:min(100cqw,71cqh); --face-top:calc(50cqh - var(--face) * .7) }
+  #lens { --preview-face:var(--face); flex:none }
+  #preview #lens aside > aside, #preview #lens-effects:not(:empty) {
+    position:absolute; left:calc(50cqw + var(--face) / 2 + 12px); width:196px; margin:0; overflow:hidden; pointer-events:none
+  }
+  #preview #lens aside > aside { top:var(--face-top); max-height:calc(100cqh - var(--face-top)) }
+  #preview:has(#lens-effects:not(:empty)) #lens aside > aside { max-height:calc(var(--face) * .95) }
+  #preview #lens-effects:not(:empty) { bottom:var(--face-top); max-height:calc(var(--face) * .4) }
   #lens-effects .modifier-note { padding:8px 0 0 }
   #game:not(:has(#stack:not([hidden]))) #plays:not(:empty) {
     grid-area:2 / 3; align-self:end; display:grid; gap:10px; margin:0 0 30px 20px; pointer-events:none;
