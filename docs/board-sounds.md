@@ -20,7 +20,7 @@ beside each cue. Files are under `client/public/sounds/kenney/`.
 | tap | Permanent visibly taps, including mana payment | Interface: click_002 |
 | damage | Damage shown or life decreases | Interface: drop_004 |
 | gain | Life increases | Interface: pluck_001 |
-| remove | Discard, destruction, sacrifice, exile, bounce or mill | Casino: card-slide-4, -5 |
+| remove | Discard, destruction, sacrifice, exile, bounce, mill, or a card put into a library from the battlefield, a graveyard or exile | Casino: card-slide-4, -5 |
 | win | Confirmed victory | Interface: confirmation_001 |
 | lose | Confirmed defeat | Interface: close_001 |
 
@@ -28,6 +28,8 @@ Clips are intentionally generic. Card color, identity and hidden metadata do not
 select sounds. Draws and removals from hidden zones use the same card sounds.
 Turn changes, opening prompts, counter bookkeeping, untap steps, hovering,
 inspection, phase changes, routine passing and ordinary resolution are silent.
+A card put into a library from a hand is silent, and so is a commander shown in the
+library while its owner chooses a zone.
 Resolution uses its visible result when that result has a cue. Draw/unknown outcomes are silent.
 
 ## Timing and controls
