@@ -313,6 +313,7 @@ test('an any-number target prompt carries its ability text, the count and an emp
   dispatch.applyFamilyRequest(request(0))
   const empty = viewFor(dispatch, 'targets')
   expect(empty.abilityText).toBe(text)
+  expect(empty.distributes).toBe('+1/+1 counters')
   expect(targetCountText(empty.targetGroups!)).toBe('0 of up to 4 targets chosen')
   expect(submitsNoTargets(empty)).toBe(true)
   dispatch.applyFamilyRequest(request(1))

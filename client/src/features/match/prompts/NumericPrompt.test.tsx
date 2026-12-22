@@ -67,6 +67,19 @@ test('an effect amount names its controls as an amount, not an X', () => {
   expect(html).not.toContain(' X')
 })
 
+test('a distributing ability names its count controls by what it divides', () => {
+  const tree = NumericPrompt({
+    view: { ...view, unit: '+1/+1 counters' },
+    controls: { adjust: () => true, submit: async () => true },
+  })
+  for (const name of ['Decrease +1/+1 counters', 'Increase +1/+1 counters', 'Choose 2']) {
+    expect(named(tree, name)).toBeDefined()
+  }
+  const html = renderToStaticMarkup(tree)
+  expect(html).toContain('aria-label="+1/+1 counters is 2"')
+  expect(html).not.toContain(' X')
+})
+
 test('numeric bounds and readiness disable only their named controls', () => {
   const controls = { adjust: () => true, submit: async () => true }
   for (const [state, disabled] of [

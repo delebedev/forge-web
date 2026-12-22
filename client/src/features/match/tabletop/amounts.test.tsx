@@ -2,6 +2,7 @@ import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { buttons } from '../prompts/prompt-renderer-test-helpers'
 import { expect, test } from 'bun:test'
 import type { ReactElement, ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { Amounts } from './amounts'
 
 test('an optional payment on the tabletop offers to pay its cost or decline', () => {
@@ -30,4 +31,29 @@ test('an optional payment on the tabletop offers to pay its cost or decline', ()
   pay!.props.onClick()
   decline!.props.onClick()
   expect(calls).toEqual(['finish', 'decline'])
+})
+
+test('the tabletop count dialog names its controls by what the ability divides', () => {
+  const binding = {
+    kind: 'numericInput',
+    view: {
+      kind: 'numericInput',
+      interactionKey: 18,
+      message: 'Choose the number of +1/+1 counters',
+      unit: '+1/+1 counters',
+      numericValue: 2,
+      numericMin: 0,
+      numericMax: 4,
+      numericStep: 1,
+      decrementEnabled: true,
+      incrementEnabled: true,
+      canSubmit: true,
+    },
+    controls: { adjust: () => true, submit: () => Promise.resolve(true) },
+  } as unknown as Extract<PromptBinding, { kind: 'numericInput' }>
+  const html = renderToStaticMarkup(<Amounts binding={binding} cards={[]} inspect={() => {}} />)
+  expect(html).toContain('aria-label="Increase +1/+1 counters"')
+  expect(html).toContain('aria-label="+1/+1 counters is 2"')
+  expect(html).toContain('>Choose 2</button>')
+  expect(html).not.toContain(' X')
 })

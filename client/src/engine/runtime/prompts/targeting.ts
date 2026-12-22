@@ -5,7 +5,7 @@ import {
   SelectAction,
   type GREToClientMessage,
 } from '@engine/generated/gre'
-import { abilityLead } from '@engine/state/ability-text'
+import { abilityLead, distributedUnit } from '@engine/state/ability-text'
 import { abilityCard } from '@engine/state/gre-view-types'
 import { objectLabel, objectIsPhasedOut } from '@engine/state/gre-tables'
 import { targetCandidateView } from '@engine/state/gre-view'
@@ -72,7 +72,8 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
     },
     project(context, interactionKey) {
       const offered = candidates(context)
-      const abilityText = targetingAbilityText(context, sourceId, targetingAbilityGrpIds)
+      const abilityText = promptAbilityText(context, sourceId, targetingAbilityGrpIds)
+      const distributes = distributedUnit(abilityText)
 
       const view: TargetPromptView = {
         kind: 'targets',
@@ -85,6 +86,7 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
               : `Select target (${offered.length})`,
         ...(targetingAbilityGrpIds.length ? { targetingAbilityGrpIds } : {}),
         ...(abilityText ? { abilityText } : {}),
+        ...(distributes ? { distributes } : {}),
         candidates: offered.filter(
           (candidate) => !objectIsPhasedOut(candidate.targetInstanceId, context.tables),
         ),
@@ -159,11 +161,11 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
   }
 }
 
-/** The catalog text of the ability the request names, or of the ability object it targets for. */
-function targetingAbilityText(
+/** The catalog text of an ability the request names, or of the ability object that is its source. */
+export function promptAbilityText(
   { tables, cardMeta }: PromptContext,
   sourceId: number,
-  grpIds: number[],
+  grpIds: number[] = [],
 ): string {
   const source = tables.objects.get(sourceId)
   const card = source?.parentId ? tables.objects.get(source.parentId) : source

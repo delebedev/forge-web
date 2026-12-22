@@ -206,3 +206,58 @@ test('other numeric requests remain unsupported instead of being mislabeled', ()
   expect(dispatch.prompt).toBeNull()
   expect(sent).toEqual([])
 })
+
+const lathielText =
+  'At the beginning of each end step, if you gained life this turn, distribute up to that many +1/+1 counters among any number of other target creatures.'
+const lathielTables: GreTables = {
+  objects: new Map([
+    [100, { instanceId: 100, type: 1, grpId: 42 }],
+    [106, { instanceId: 106, type: 3, grpId: 700, parentId: 100 }],
+    [7, { instanceId: 7, type: 1, grpId: 43 }],
+    [8, { instanceId: 8, type: 1, grpId: 44 }],
+  ]),
+  zones: new Map(),
+  players: new Map(),
+}
+const lathielHost = () =>
+  dispatchHost({
+    tables: () => lathielTables,
+    cardMeta: () =>
+      new Map([
+        [
+          42,
+          {
+            grpId: 42,
+            name: 'Lathiel, the Bounteous Dawn',
+            abilities: { 700: { text: lathielText } },
+          },
+        ],
+        [43, { grpId: 43, name: 'Grizzly Bears' }],
+        [44, { grpId: 44, name: 'Giant Spider' }],
+      ]),
+  })
+
+test('a count asked by a distributing ability names what it counts; a card source keeps X', () => {
+  const ask = (sourceId: number): GREToClientMessage => ({
+    type: 43,
+    msgId: 30 + sourceId,
+    gameStateId: 12,
+    prompt: { promptId: 51, parameters: [{ parameterName: 'CardId', numberValue: 100 }] },
+    numericInputReq: { numericInputType: 1, minValue: 2, maxValue: 4, stepSize: 1, sourceId },
+  })
+  const dispatch = new GreDispatch(lathielHost())
+  dispatch.applyFamilyRequest(ask(106))
+  expect(dispatch.prompt).toMatchObject({
+    kind: 'numericInput',
+    message: 'Choose the number of +1/+1 counters for Lathiel, the Bounteous Dawn',
+    unit: '+1/+1 counters',
+    instruction: 'Choose from 2 to 4 +1/+1 counters. Use minus and plus to change the number.',
+  })
+  // An engine that names only the card: the text of the card is not read for the count.
+  dispatch.applyFamilyRequest(ask(100))
+  expect(dispatch.prompt).toMatchObject({
+    message: 'Choose X for Lathiel, the Bounteous Dawn',
+    instruction: 'Choose X from 2 to 4. Use minus and plus to change the amount.',
+  })
+  expect(dispatch.prompt).not.toHaveProperty('unit')
+})

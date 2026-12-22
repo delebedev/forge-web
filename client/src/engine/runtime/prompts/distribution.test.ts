@@ -5,9 +5,10 @@ import {
   promptOptionSummaries,
 } from '@engine/state/gre-prompt-view'
 import { distributionInstruction } from './distribution'
-import { encodedPromptHarness as harness } from '../../testing/prompt-test-harness'
+import { dispatchHost, encodedPromptHarness as harness } from '../../testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
-import { type GreDispatch } from '../gre-dispatch'
+import type { GreTables } from '@engine/state/gre-tables'
+import { GreDispatch } from '../gre-dispatch'
 import { decodeMessage, enumValue } from '@engine/wire/gre-proto'
 import {
   type DistributionReq,
@@ -253,4 +254,57 @@ test('a counter or damage prompt names what is divided', () => {
     expect(promptHeading(prompt)).toBe(heading)
     expect(promptInstruction(prompt)).toBe(instruction)
   }
+})
+
+const lathielText =
+  'At the beginning of each end step, if you gained life this turn, distribute up to that many +1/+1 counters among any number of other target creatures.'
+const lathielTables: GreTables = {
+  objects: new Map([
+    [100, { instanceId: 100, type: 1, grpId: 42 }],
+    [106, { instanceId: 106, type: 3, grpId: 700, parentId: 100 }],
+    [7, { instanceId: 7, type: 1, grpId: 43 }],
+    [8, { instanceId: 8, type: 1, grpId: 44 }],
+  ]),
+  zones: new Map(),
+  players: new Map(),
+}
+const lathielHost = () =>
+  dispatchHost({
+    tables: () => lathielTables,
+    cardMeta: () =>
+      new Map([
+        [
+          42,
+          {
+            grpId: 42,
+            name: 'Lathiel, the Bounteous Dawn',
+            abilities: { 700: { text: lathielText } },
+          },
+        ],
+        [43, { grpId: 43, name: 'Grizzly Bears' }],
+        [44, { grpId: 44, name: 'Giant Spider' }],
+      ]),
+  })
+
+test('a split names the kind of counters its source ability distributes', () => {
+  const dispatch = new GreDispatch(lathielHost())
+  dispatch.applyFamilyRequest({
+    type: 42,
+    msgId: 9,
+    gameStateId: 14,
+    prompt: { promptId: 4051 },
+    distributionReq: {
+      minAmount: 3,
+      maxAmount: 3,
+      minPerTarget: 1,
+      targetIds: [7, 8],
+      validSelectedTargetIds: [7, 8],
+      sourceId: 106,
+    },
+  })
+  const prompt = dispatch.prompt!
+  expect(promptHeading(prompt)).toBe('Distribute +1/+1 counters')
+  expect(promptInstruction(prompt)).toBe(
+    '2 +1/+1 counters assigned. Assign 3 +1/+1 counters total, then submit.',
+  )
 })

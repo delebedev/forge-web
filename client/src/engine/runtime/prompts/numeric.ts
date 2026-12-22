@@ -9,8 +9,10 @@ import {
   type GREToClientMessage,
   type NumericInputReq,
 } from '@engine/generated/gre'
+import { distributedUnit } from '@engine/state/ability-text'
 import { objectLabel } from '@engine/state/gre-tables'
 import type { PromptFamily } from './family'
+import { promptAbilityText } from './targeting'
 
 function allowed(req: NumericInputReq, value: number): boolean {
   return (
@@ -39,9 +41,16 @@ function next(req: NumericInputReq, current: number, direction: -1 | 1): number 
   return null
 }
 
-/** The engine's instruction names an effect amount; without one, an X or an amount for the source. */
-function numericLabel(req: NumericInputReq, source: string): string {
-  const what = req.numericInputType === NumericInputType.ChooseAnyAmount ? 'an amount' : 'X'
+/**
+ * The engine's instruction names an effect amount. Without one, the number of what the asking
+ * ability divides, or else an X or an amount for the source.
+ */
+function numericLabel(req: NumericInputReq, source: string, unit: string | undefined): string {
+  const what = unit
+    ? 'the number of ' + unit
+    : req.numericInputType === NumericInputType.ChooseAnyAmount
+      ? 'an amount'
+      : 'X'
   return source ? `Choose ${what} for ${source}` : `Choose ${what}`
 }
 
@@ -69,16 +78,19 @@ export function numericPrompt(message: GREToClientMessage): PromptFamily | null 
         sourceId > 0
           ? objectLabel(tables.objects.get(sourceId)?.parentId || sourceId, tables, cardMeta)
           : ''
+      // Only an ability object names what it counts; a card source keeps X.
+      const unit = distributedUnit(promptAbilityText(context, sourceId))
 
       const view: NumericPromptView = {
         kind: 'numericInput',
         interactionKey,
-        message: instruction ?? numericLabel(req, source),
+        message: instruction ?? numericLabel(req, source, unit),
         numericValue: value,
         numericMin: min,
         numericMax: req.maxValue ?? 0,
         numericStep: Math.max(1, req.stepSize ?? 0),
         ...(req.numericInputType === NumericInputType.ChooseAnyAmount && { numericAmount: true }),
+        ...(unit && { unit }),
         decrementEnabled: next(req, value, -1) != null,
         incrementEnabled: next(req, value, 1) != null,
         canSubmit: allowed(req, value),
@@ -119,11 +131,16 @@ export function numericPrompt(message: GREToClientMessage): PromptFamily | null 
 
 export function numericInstruction(prompt: NumericPromptView): string {
   if (prompt.waiting) {
-    return prompt.numericAmount
-      ? 'Waiting for the game to confirm the amount.'
-      : 'Waiting for the game to confirm X.'
+    return prompt.unit
+      ? 'Waiting for the game to confirm the number.'
+      : prompt.numericAmount
+        ? 'Waiting for the game to confirm the amount.'
+        : 'Waiting for the game to confirm X.'
   }
   const upperBound = prompt.numericMax === 2_147_483_647 ? 'or more' : `to ${prompt.numericMax}`
+  if (prompt.unit) {
+    return `Choose from ${prompt.numericMin} ${upperBound} ${prompt.unit}. Use minus and plus to change the number.`
+  }
   const what = prompt.numericAmount ? 'an amount' : 'X'
   return `Choose ${what} from ${prompt.numericMin} ${upperBound}. Use minus and plus to change the amount.`
 }
