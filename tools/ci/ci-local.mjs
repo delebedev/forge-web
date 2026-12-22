@@ -86,6 +86,14 @@ export const JOBS = [
     ],
   },
   {
+    lane: 'engine-messages',
+    job: 'engine-messages',
+    scope: 'full',
+    assets: true,
+    cost: 'needs browser assets and Node 26: a few seconds per saved prompt',
+    commands: ['bun run engine:messages --check'],
+  },
+  {
     lane: 'browser-local',
     job: 'browser-local',
     scope: 'full',

@@ -485,6 +485,54 @@ jobs:
       FORGE_CI_REPORT_DIR: test-results/ci
     # The JVM checks, then the Wasm parity gate.
     timeout-minutes: 50
+  # The saved engine messages the page tests use still have the shape this engine sends
+  # (docs/saved-engine-messages.md). Beside the runtime lanes, on the engine they play.
+  engine-messages:
+    name: Saved engine messages
+    needs:
+      - changes
+      - browser-runtime
+    if: needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The scenarios start from Leyline's puzzles.
+          submodules: true
+          persist-credentials: false
+      # Node 26 validates the Wasm module; 24 does not.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime-browser
+          path: runtime-artifacts
+      - name: Verify tested engine
+        run: |-
+          mkdir -p ci-runtime
+          tar -xzf runtime-artifacts/browser.tgz -C ci-runtime
+          node tools/ci/runtime-artifact.mjs verify browser ci-runtime/browser-engine
+      - name: Check saved engine messages
+        run: python3 tools/ci/ci-measure.py engine-messages bash -eo pipefail -c 'bun run engine:messages --check --engine ci-runtime/browser-engine'
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-engine-messages
+          path: |-
+            test-results/ci/
+          if-no-files-found: ignore
+          retention-days: 1
+          overwrite: true
+    env:
+      FORGE_CI_REPORT_DIR: test-results/ci
   browser-local:
     name: Browser Local (Chromium)
     needs:
@@ -678,6 +726,7 @@ jobs:
       - server
       - browser-runtime
       - browser-runtime-test
+      - engine-messages
       - runtime
       - browser-local
       - gate
@@ -744,6 +793,7 @@ jobs:
       - server
       - browser-runtime
       - browser-runtime-test
+      - engine-messages
       - runtime
       - browser-local
     if: ${{ !cancelled() && needs.changes.result != 'skipped' }}

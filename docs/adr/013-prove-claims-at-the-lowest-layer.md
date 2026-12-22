@@ -93,7 +93,7 @@ on the pull request. We accept a day's delay for them.
 
 A page test is only as good as the message it is fed. Take the message from the
 engine rather than writing it from memory, and refresh it when the engine's
-output changes.
+output changes ([Saved engine messages](../saved-engine-messages.md)).
 
 Web CI enforces the list and its time limit (`tools/ci/engine-list.test.mjs`). The
 limit uses recorded seconds, so a slowdown shows when they are refreshed. The
