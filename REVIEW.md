@@ -45,6 +45,8 @@ smallest fix. If you find none, say so.
   and symptom fixes that leave the shared owner broken. Check board leaves for
   prop-based inputs and public controls for reuse of `client/src/shared/ui/`.
   [Architecture constraints](docs/architecture-constraints.md)
+- Flag a new browser test whose fault a lower layer could show.
+  [Test layers](docs/adr/013-prove-claims-at-the-lowest-layer.md)
 - Name the regression a missing test would catch. Look for stale case lists,
   lost assertions, missing lifecycle or reverse cases, and order-sensitive
   outcomes checked as unordered contents. Use focused logic tests and live
