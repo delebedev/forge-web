@@ -32,7 +32,15 @@ for (const size of sizes) {
     const plain = await hover(page, page.locator('[data-zone="hand"] [data-card="Plains"]'))
     const hand = await hover(page, page.locator('[data-zone="hand"] [data-card="Serra Angel"]'))
     const keywords = await hover(page, mine('Serra Angel'))
-    const notes = await hover(page, mine('Grizzly Bears'))
+    const enchanted = mine('Grizzly Bears').filter({ hasText: '3/4' })
+    const notes = await hover(page, enchanted)
+    await enchanted.hover({ force: true })
+    const note = page.locator('#lens-effects .modifier-note')
+    await expect(note).toContainText('Holy Strength')
+    const noteBox = (await note.boundingBox())!
+    const noteFace = (await page.locator('#lens aside > div').boundingBox())!
+    expect(noteBox.x).toBeGreaterThanOrEqual(noteFace.x + noteFace.width)
+    await expect(page.locator('#lens-effects')).toHaveCSS('pointer-events', 'none')
     await mine('Serra Angel').hover()
     const help = page.getByRole('complementary', { name: 'Card mechanics' })
     await expect(help).toBeVisible()

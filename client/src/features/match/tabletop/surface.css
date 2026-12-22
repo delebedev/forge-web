@@ -422,7 +422,7 @@ header,#table { transition:opacity var(--place), filter var(--place) }
   }
   /* The card keeps one size. Keyword help and modifier notes sit to its right, over the table edge, and never take the pointer. */
   #preview { position:relative; --face:min(100cqw,71cqh); --face-top:calc(50cqh - var(--face) * .7) }
-  #lens { --preview-face:71cqh; flex:none }
+  #lens { --preview-face:var(--face); flex:none }
   #preview #lens aside > aside, #preview #lens-effects:not(:empty) {
     position:absolute; left:calc(50cqw + var(--face) / 2 + 12px); width:196px; margin:0; overflow:hidden; pointer-events:none
   }
