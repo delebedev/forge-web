@@ -250,32 +250,10 @@ export function drawControls(
       if (!scene.passing) {
         alternative(casting ? 'Resolve all' : 'Pass turn', scene.canPass && !scene.busy)
       }
-      const step = scene.step.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
-      const title =
-        (!casting &&
-          scene.phaseName === 'Combat' &&
-          ({
-            'begin combat': 'Begin combat',
-            'declare attack': 'After attacks',
-            'declare block': 'Before damage',
-            'end combat': 'End combat',
-            'combat damage': 'After damage',
-          }[step] ||
-            'Combat')) ||
-        (scene.stack.length && 'Your response') ||
-        (scene.myTurn
-          ? { Main1: 'Your main phase', Main2: 'Second main phase' }[scene.phaseName] ||
-            scene.phaseName
-          : scene.rival + '’s turn')
+      const { title, hint } = priorityCopy(scene)
       display(
         title,
-        casting
-          ? scene.playable.length
-            ? 'Respond or resolve.'
-            : 'Resolve the next spell or ability.'
-          : scene.playable.length
-            ? 'Tap or drag a highlighted card to play.'
-            : 'No cards to play.',
+        hint,
         casting ? 'Resolve' : 'Pass',
         'right',
         scene.canPass && !scene.passing,
@@ -290,7 +268,9 @@ export function drawControls(
     alternative('Stop passing', true)
   }
   const heading = byId('headline')
-  if (scene.phase === 'priority' && !scene.stack.length && !looking) {
+  // Hold the caption only on the player's own turn: after a pass on the
+  // opponent's turn the game waits for them, and the heading must say so.
+  if (scene.phase === 'priority' && !scene.stack.length && !looking && scene.myTurn) {
     heading.dataset['passing'] = String(scene.turn)
   } else if (scene.phase !== 'watch') {
     delete heading.dataset['passing']
@@ -324,6 +304,65 @@ export function drawControls(
       scene.canSubmit,
       true,
     )
+  }
+}
+
+const combatTitles: Record<string, string> = {
+  BeginCombat: 'Begin combat',
+  DeclareAttack: 'After attacks',
+  DeclareBlock: 'Before damage',
+  FirstStrikeDamage: 'After first strike',
+  CombatDamage: 'After damage',
+  EndCombat: 'End combat',
+}
+const opponentMoments: Record<string, string> = {
+  Upkeep: 'upkeep',
+  Draw: 'draw step',
+  BeginCombat: 'beginning of combat',
+  DeclareAttack: 'combat, after attacks',
+  DeclareBlock: 'combat, before damage',
+  FirstStrikeDamage: 'combat, after first strike',
+  CombatDamage: 'combat, after damage',
+  EndCombat: 'end of combat',
+  End: 'end step',
+  Cleanup: 'cleanup step',
+}
+
+/**
+ * Heading and hint for a priority window. A priority window is the player's
+ * own decision on either turn: the game waits until they act or pass.
+ */
+export function priorityCopy(
+  scene: Pick<Scene, 'stack' | 'step' | 'phaseName' | 'myTurn' | 'rival' | 'playable'>,
+) {
+  const playable = scene.playable.length > 0
+  if (scene.stack.length) {
+    return {
+      title: 'Your response',
+      hint: playable ? 'Respond or resolve.' : 'Resolve the next spell or ability.',
+    }
+  }
+  if (!scene.myTurn) {
+    const moment =
+      opponentMoments[scene.step] ??
+      (scene.phaseName === 'Main2' ? 'second main phase' : 'main phase')
+    return {
+      title: 'Your priority',
+      hint:
+        scene.rival +
+        '’s ' +
+        moment +
+        '. ' +
+        (playable ? 'Play a card, or pass to let them continue.' : 'Pass to let them continue.'),
+    }
+  }
+  return {
+    title:
+      (scene.phaseName === 'Combat' && (combatTitles[scene.step] ?? 'Combat')) ||
+      { Upkeep: 'Your upkeep', Draw: 'Your draw step', End: 'Your end step' }[scene.step] ||
+      { Main1: 'Your main phase', Main2: 'Second main phase' }[scene.phaseName] ||
+      'Your turn',
+    hint: playable ? 'Tap or drag a highlighted card to play.' : 'No cards to play.',
   }
 }
 
