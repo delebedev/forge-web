@@ -88,7 +88,7 @@ export class BoardSounds {
     const frame = board.presentation
     if (frame && frame.seq !== previous.presentation?.seq) {
       for (const hint of frame.hints) {
-        const cue = ZONE_CUES[hint.category ?? '']
+        const cue = hint.publicPutIntoLibrary ? 'remove' : ZONE_CUES[hint.category ?? '']
         if (cue) {
           cues.add(cue)
         }

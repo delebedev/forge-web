@@ -4,6 +4,7 @@ import {
   GameObjectType,
   StaticList,
   Visibility,
+  ZoneType,
   type AnnotationInfo,
 } from '../generated/gre'
 import type { GameState } from './gre-accumulator'
@@ -39,8 +40,7 @@ export type GameEvent =
   | {
       kind: 'transfer'
       category: string
-      /** False for a move no spell or ability made, such as one shown while its owner still chooses. */
-      hasSource: boolean
+      publicPutIntoLibrary: boolean
       from: TransferZone | undefined
       to: TransferZone | undefined
       card: CardReference | null
@@ -147,6 +147,30 @@ function visibleCard(state: GameState, id: number, other?: GameState): CardRefer
     return cardReference(object.objectSourceGrpId || abilitySourceGrpId(object, parentTables))
   }
   return cardReference(object.grpId)
+}
+
+const PUBLIC_ZONES: ReadonlySet<ZoneType> = new Set([
+  ZoneType.Battlefield,
+  ZoneType.Graveyard,
+  ZoneType.Exile,
+])
+
+/**
+ * An effect put a card everyone saw into a library. A commander shown there while its owner
+ * chooses a zone is a `Put` with no affector and has not moved yet.
+ */
+export function isPublicPutIntoLibrary(
+  annotation: AnnotationInfo,
+  from: Zone | undefined,
+  to: Zone | undefined,
+): boolean {
+  return (
+    annotationDetail(annotation, 'category')?.valueString?.[0] === 'Put' &&
+    Boolean(annotation.affectorId) &&
+    to?.type === ZoneType.Library &&
+    from != null &&
+    PUBLIC_ZONES.has(from.type)
+  )
 }
 
 export function viewerAnnotations(state: GameState, rows = state.annotations): AnnotationInfo[] {
@@ -289,7 +313,7 @@ export function projectGameEvents(previous: GameState, state: GameState): GameEv
         events.push({
           kind: 'transfer',
           category,
-          hasSource: Boolean(annotation.affectorId),
+          publicPutIntoLibrary: isPublicPutIntoLibrary(annotation, from, to),
           from: transferZone(from),
           to: transferZone(to),
           card,

@@ -14,8 +14,8 @@
  *   advancing it — a rollback resync is the usual cause — so there is no
  *   transition to show, and holding one would animate the change backwards.
  */
-import { damageFact, viewerAnnotations } from './game-events'
-import { annotationDetail, annotationHasType } from './gre-records'
+import { damageFact, isPublicPutIntoLibrary, viewerAnnotations } from './game-events'
+import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
 import { objectZoneType, type GreTables } from './gre-tables'
 import type { CardMeta, CardView } from './gre-view-types'
 import { cardsInZone } from './gre-zone-queries'
@@ -56,6 +56,7 @@ export type PresentationHint = {
   amount?: number
   affectedIds: number[]
   category?: string
+  publicPutIntoLibrary?: true
 }
 
 export type PresentationZone =
@@ -130,7 +131,15 @@ export function presentationHints(step: Step): PresentationHint[] {
       const category = detailString(annotation, 'category')
       const kind: PresentationMotionKind =
         category === 'CastSpell' ? 'cast' : category === 'Resolve' ? 'resolve' : 'zone'
-      hints.push({ kind, affectedIds, category })
+      const zones = step.state.tables.zones
+      const from = zones.get(annotationDetailInt(annotation, 'zone_src'))
+      const to = zones.get(annotationDetailInt(annotation, 'zone_dest'))
+      hints.push({
+        kind,
+        affectedIds,
+        category,
+        ...(isPublicPutIntoLibrary(annotation, from, to) ? { publicPutIntoLibrary: true } : {}),
+      })
     } else if (annotationHasType(annotation, AnnotationType.DamageDealt)) {
       const amount = damageFact(annotation)?.amount ?? 0
       hints.push({ kind: 'damage', affectedIds, ...(amount > 0 ? { amount } : {}) })
