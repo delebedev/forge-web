@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-import { chromium, type Browser, type Page } from '@playwright/test'
+import { chromium, type Browser, type Locator, type Page } from '@playwright/test'
 import { answerOne } from '../../e2e/support/engine-match.ts'
 import { DriverFailure, executeProposal } from './executor.ts'
 import { launchInput, retireActiveMatch } from './run.ts'
@@ -1393,3 +1393,29 @@ void test('an engine journey fails when the board never takes the answer', async
   await assert.rejects(answerOne(page, undefined, 200), /could not answer: .*did not advance/)
   await page.close()
 })
+
+for (const read of ['isVisible', 'isEnabled', 'getAttribute', 'textContent'] as const) {
+  void test(`a button that goes away after ${read} is a stale answer, not an endless wait`, async (t) => {
+    const page = await fixture('<button id="pass">Pass</button>', actionHorizon)
+    const locators = Object.getPrototypeOf(page.locator('button')) as Locator
+    const original = locators[read] as (...args: unknown[]) => Promise<unknown>
+    t.mock.method(locators, read, async function (this: Locator, ...args: unknown[]) {
+      const value = await original.apply(this, args)
+      await page.evaluate(() => {
+        const runtime = (window as unknown as { fixtureRuntime: { horizon: DecisionHorizon } })
+          .fixtureRuntime
+        runtime.horizon = { kind: 'actions', promptKey: '9:12', gameStateId: 9, respId: 12 }
+        document.getElementById('pass')?.remove()
+      })
+      return value
+    })
+
+    const outcome = await Promise.race([
+      executeProposal(page, proposal({}), { matchId: 'match-1', horizon: actionHorizon }),
+      new Promise((resolve) => setTimeout(resolve, 8000, 'hung')),
+    ]).catch((error: unknown) => error)
+    assert.ok(outcome instanceof DriverFailure, String(outcome))
+    assert.equal(outcome.classification, 'advisor_unavailable')
+    await page.close()
+  })
+}

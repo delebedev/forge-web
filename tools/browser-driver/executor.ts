@@ -99,7 +99,7 @@ async function visibleEnabled(locator: Locator): Promise<Locator[]> {
   for (const item of await locator.all()) {
     if (
       (await item.isVisible().catch(() => false)) &&
-      (await item.isEnabled().catch(() => false))
+      (await item.isEnabled({ timeout: VISIBLE_INTERACTION_TIMEOUT_MS }).catch(() => false))
     ) {
       matches.push(item)
     }
@@ -132,12 +132,11 @@ async function click(
   actions: VisibleInteraction[],
 ): Promise<void> {
   await requireHorizon(page, expected.matchId, expected.horizon)
-  const control = await exactControl(locator, description)
-  const observed = (
-    (await control.getAttribute('aria-label'))?.trim() ||
-    (await control.textContent())?.trim() ||
-    description
-  ).slice(0, 160)
+  const control = await exactControl(locator, description).catch(async (error: unknown) => {
+    // A control the board has moved past is stale advice, not a missing control.
+    await requireHorizon(page, expected.matchId, expected.horizon)
+    throw error
+  })
   const remaining = expected.deadline == null ? undefined : expected.deadline - Date.now()
   const timeout =
     remaining == null
@@ -149,8 +148,15 @@ async function click(
       'Time budget exhausted before the visible interaction',
     )
   }
+  let observed: string
   try {
-    if (await control.evaluate((el) => el.hasAttribute('data-moving'))) {
+    // Every read has a limit: the board can take the control away at any point before the press.
+    observed = (
+      (await control.getAttribute('aria-label', { timeout }))?.trim() ||
+      (await control.textContent({ timeout }))?.trim() ||
+      description
+    ).slice(0, 160)
+    if (await control.evaluate((el) => el.hasAttribute('data-moving'), undefined, { timeout })) {
       await control.and(page.locator(':not([data-moving])')).waitFor({ state: 'visible', timeout })
       await requireHorizon(page, expected.matchId, expected.horizon)
     }
