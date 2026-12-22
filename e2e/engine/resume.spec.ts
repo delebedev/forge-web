@@ -198,6 +198,37 @@ for (const game of process.env['RESUME_PROOF'] ? PROOF_CASES : []) {
   })
 }
 
+test('a match keeps saving after the browser closes its storage connection', async ({ page }) => {
+  test.setTimeout(900_000)
+  // A browser closes a connection under a live page after a storage error; `close` leaves it the same.
+  await page.addInitScript(() => {
+    const open = IDBFactory.prototype.open
+    const opened: IDBOpenDBRequest[] = []
+    IDBFactory.prototype.open = function (...args) {
+      const request = open.apply(this, args)
+      if (args[0] === 'forge-saved-match') {
+        opened.push(request)
+      }
+      return request
+    }
+    Object.assign(window, {
+      __closeSavedMatch: () => opened.splice(0).map((request) => request.result.close()).length,
+    })
+  })
+  const events = await recordAnalytics(page)
+  await playTo(page, CASES[1]!)
+  const closed = await page.evaluate(() =>
+    (window as unknown as { __closeSavedMatch(): number }).__closeSavedMatch(),
+  )
+  expect(closed).toBeGreaterThan(0)
+  await playOne(page)
+  const before = await state(page)
+  await page.reload()
+  await expectSameMatch(page, before)
+  const resumes = (await events(true)).filter((event) => event.name === 'game-resume')
+  expect(resumes.map((event) => event.data?.['outcome'])).toEqual(['started', 'resumed'])
+})
+
 test('a closed match is offered on the next visit, and resumes', async ({ context, page }) => {
   test.setTimeout(900_000)
   const before = await playTo(page, CASES[0]!)
