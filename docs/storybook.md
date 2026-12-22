@@ -41,6 +41,9 @@ out of Controls. Storybook Actions reports fixture callbacks; those
 callbacks may demonstrate a supplied choice but never invent legality or a game
 outcome.
 
+A page test of a prompt feeds the live board what the engine sent, not an authored
+fixture: see [Saved engine messages](saved-engine-messages.md).
+
 Co-locate a story with the feature it exercises. Keep shared fixtures small,
 typed, deterministic, and local to the catalogue. Update the relevant story in
 the same change as its component. Consolidate superseded variants and leave
@@ -48,13 +51,12 @@ test-only cases in focused tests when they add no useful visual example.
 
 ## Storybook in CI
 
-The `Storybook` job of Web CI runs beside the UI job on every revision that
-runs tests, and the CI gate requires it. It builds
-the static catalogue, then renders every story of the built catalogue in
-Chromium at 1440 by 900 with card art hidden, once with default globals and once
-per mode. A story fails when its render or `play` function throws, its `play`
-reports a failure, it makes a product (`/api/`) request, or the page raises an uncaught error. Run it locally after a
-build:
+The `Storybook` job of Web CI runs beside the UI job on every revision that runs tests, and the CI
+gate requires it. It builds the static catalogue, then renders every story of the built catalogue in
+Chromium at 1440 by 900 with card art hidden, once with default globals and once per mode. A story
+fails when its render or `play` function throws, its `play` reports a failure, it makes a product
+(`/api/`) request other than the account store's sign-in check, or the page raises an uncaught
+error. Run it locally after a build:
 
 ```sh
 bun run build-storybook

@@ -1,0 +1,24 @@
+import { useSyncExternalStore } from 'react'
+import { offlineGreStore } from '@engine/testing/offline-match'
+import { openSavedMessages, type SavedMessages } from '@engine/testing/saved-messages'
+import { createExternalStore } from '@shared/react/create-external-store'
+import { BoardStory } from './BoardStory'
+
+/** A match of its own at the prompt `saved` ends with; `answers()` tells what the board has sent. */
+export function openSavedMatch(saved: SavedMessages) {
+  const store = offlineGreStore()
+  const { answers } = openSavedMessages(store, saved)
+  return { store, answers, board: createExternalStore(store) }
+}
+
+/** The live board of a saved match, bound to its store as a live match binds it (GrePlay.tsx). */
+export function SavedMatchBoard({ match }: { match: ReturnType<typeof openSavedMatch> }) {
+  const board = useSyncExternalStore(match.board.subscribe, match.board.getSnapshot)
+  return (
+    <BoardStory
+      board={board}
+      promptBinding={match.store.bindPrompt(board.prompt)}
+      onLegalAction={(action) => void match.store.performLegalAction(action)}
+    />
+  )
+}
