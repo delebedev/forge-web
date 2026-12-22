@@ -111,7 +111,9 @@ does not see. It runs nothing.
 
 `bun run ci:local -- <lane> [<lane>...]` runs those lanes' commands in order and stops at
 the first failure; `--all` runs every selected lane. A lane the diff does not select still
-runs when named. `report` and `gate` have no local equivalent and say so. The
+runs when named. Naming a job that only CI can run, such as `report` or `gate`, rejects the
+whole request with exit 2 before anything runs. `journeys-1` skips the WebKit resume its CI
+job runs, and the plan says so. The
 `journeys-N` and `browser-local` lanes need the browser assets the `browser-runtime` lane
 (or `bun run browser:assets`) builds, and run the server and frontend from source where CI
 uses the sealed builds. `ci-local.test.mjs` fails when a Web CI job has no lane, a lane's

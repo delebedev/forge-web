@@ -158,6 +158,7 @@ export function plan(explain, base, read) {
       selected.push({
         ...job,
         lane: `journeys-${i + 1}`,
+        ciExtra: i === 0 ? 'one reload resume in WebKit at phone size' : undefined,
         why: `${widened}; ${suites.join(', ') || 'nothing selected, so the CI job runs no tests'}; about ${seconds} s of tests in CI`,
         commands: [
           `${env} node tools/ci/ci-lanes.mjs run ${i + 1}/${count} ${base} --workers=1 --max-failures=2`,
@@ -231,6 +232,9 @@ function printPlan(selected, context) {
     if (lane.ciOnly) {
       console.log(`  no local equivalent: ${lane.ciOnly}`)
     }
+    if (lane.ciExtra) {
+      console.log(`  CI also runs, and this lane skips: ${lane.ciExtra}`)
+    }
     if (lane.assets && !assets) {
       console.log(
         `  missing ${BROWSER_ASSETS}: run the browser-runtime lane or bun run browser:assets first`,
@@ -244,7 +248,9 @@ function printPlan(selected, context) {
   if (skipped.length) {
     console.log(`\nNot run by CI for this diff: ${skipped.map((job) => job.lane).join(', ')}`)
   }
-  console.log('\nRun lanes: bun run ci:local -- <lane> [<lane>...], or --all for every lane above.')
+  console.log(
+    '\nRun lanes: bun run ci:local -- <lane> [<lane>...], or --all for every local lane above.',
+  )
 }
 
 /**
@@ -259,8 +265,14 @@ export function laneEnv(env = process.env) {
   return { ...env, PATH: path }
 }
 
-/** Fails on a lane name no run has, before anything reads Git. */
+/** Fails on a CI-only job or a lane name no run has, before anything reads Git or runs. */
 export function checkLaneNames(names) {
+  const ciOnly = JOBS.filter((job) => job.ciOnly && names.includes(job.lane))
+  if (ciOnly.length) {
+    throw new Error(
+      `${ciOnly.map((job) => `${job.lane} runs only in CI (${job.ciOnly})`).join('; ')}. Nothing was run.`,
+    )
+  }
   const known = laneNames()
   const unknown = names.filter((name) => !known.includes(name))
   if (unknown.length) {
@@ -293,10 +305,6 @@ function runLanes(names, selected, everything) {
       console.log(`\n== ${name}: not selected by CI for this diff; running it as asked`)
     } else {
       console.log(`\n== ${name}`)
-    }
-    if (lane.ciOnly) {
-      console.log(`no local equivalent (${lane.ciOnly}); skipped`)
-      continue
     }
     if (lane.assets && !existsSync(BROWSER_ASSETS)) {
       console.error(
