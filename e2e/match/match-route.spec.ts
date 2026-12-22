@@ -96,3 +96,17 @@ test('a reloaded draft match with no saved match says so on the draft screen', a
   await expect(page).toHaveURL(/\/play\/limited\?mode=draft$/)
   await expect(page.getByText('Your previous game is no longer available.')).toBeVisible()
 })
+
+test('a draft match whose reload start also died says so on the draft screen', async ({ page }) => {
+  await observeAdmission(page, {
+    ...savedConfig,
+    gameType: 'draft',
+    execution: 'browser',
+    attemptId: 'attempt-route-fixture',
+    matchId: 'browser-route-fixture',
+    reloadStarted: true,
+  })
+  await page.goto('/match/draft')
+  await expect(page).toHaveURL(/\/play\/limited\?mode=draft$/)
+  await expect(page.getByText('Your game could not start.')).toBeVisible()
+})

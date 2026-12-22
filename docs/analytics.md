@@ -256,7 +256,11 @@ above, `not-saved` (a reloaded match page had a live match and found no save of 
 mid-match (`reason=save-failed`, `error`), after one retry on a new storage connection; that match
 cannot resume. A match page reloaded after its match ended sends no `game-resume`. One reloaded
 before its match existed, while loading or after a failed start, starts the same setup as a new
-attempt that begins with `retry` and `reason=reload`.
+attempt that begins with `retry` and `reason=reload`. That happens once per launch: when the page
+goes away again before a match exists, the next load sends `retry-stopped` with `reason=reload` for
+the attempt that did not start, starts nothing and tells the player the game could not start.
+`retry-stopped` does not end an attempt: one the player reloaded has already sent `cancelled`, and
+one whose page was killed has no other end.
 A failure also carries `exception`, the thrown class name only (the innermost Java
 exception, or the JavaScript error name of a worker failure).
 The engine's AI decision limit (15 s) counts the decisions its engine

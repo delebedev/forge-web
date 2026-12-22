@@ -257,6 +257,54 @@ test('a match page reloaded while the game loads starts the game', async ({ page
   ).toBe(true)
 })
 
+for (const stop of [
+  {
+    name: 'match page',
+    start: { format: 'Constructed', seed: 42 },
+    playing: '**/match/constructed',
+    ends: /\/play\/game$/,
+    again: 'Start game',
+  },
+  {
+    name: 'puzzle',
+    start: { puzzle: 'growth-curve-v1' },
+    playing: '**/challenge/growth-curve-v1**',
+    ends: /\/challenge\/growth-curve-v1/,
+    again: 'Try again',
+  },
+] satisfies { name: string; start: GameStart; playing: string; ends: RegExp; again: string }[]) {
+  test(`a ${stop.name} reloaded twice while the game loads stops`, async ({ page }) => {
+    const events = await recordAnalytics(page)
+    await signIn(page, 'browser-resume')
+    // The engine's files never arrive, so no match ever exists.
+    await page.route('**/*.wasm*', () => {})
+    const started = startGame(page, stop.start).catch(() => {})
+    const loading = async (stage: string) =>
+      expect
+        .poll(async () => (await events(true)).map((event) => event.data?.['stage']))
+        .toContain(stage)
+    await page.waitForURL(stop.playing)
+    await loading('attempt')
+    await page.reload()
+    await loading('retry')
+    await page.reload()
+
+    await expect(page.getByText('Your game could not start.')).toBeVisible()
+    await expect(page).toHaveURL(stop.ends)
+    await expect(page.getByRole('button', { name: stop.again, exact: true })).toBeVisible()
+    const stages = (await events(true))
+      .filter((event) => event.name === 'browser-lifecycle')
+      .map((event) => event.data?.['stage'])
+    expect(stages).toEqual(['retry-stopped'])
+
+    // The player's own start is a new launch.
+    await page.getByRole('button', { name: stop.again, exact: true }).click()
+    await loading('attempt')
+    await page.close()
+    await started
+  })
+}
+
 test('a match page reloaded after its game ended goes to the start screen', async ({ page }) => {
   test.setTimeout(900_000)
   const events = await recordAnalytics(page)

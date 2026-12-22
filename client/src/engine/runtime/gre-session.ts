@@ -1,12 +1,11 @@
 import {
   clearGreMatchConfig,
-  GRE_UNAVAILABLE_KEY,
   loadGreMatchConfig,
   saveGreMatchConfig,
+  savePreviousGameNotice,
   saveReleaseResume,
   takeReleaseResume,
 } from './gre-match'
-import { sessionStore } from '@shared/browser-storage'
 import { isRecord } from '@engine/state/gre-records'
 import { ContainedFaultReporter } from './contained-faults'
 import {
@@ -115,6 +114,7 @@ function randomBrowserSeed(): number {
 function browserIdentity({
   autoRetry: _autoRetry,
   engineBuild: _engineBuild,
+  reloadStarted: _reloadStarted,
   ...config
 }: GreStartConfig): GreStartConfig {
   return {
@@ -274,7 +274,17 @@ export class GreSessionStore {
       // as loading, or its start failed.
       const neverStarted =
         !this.config.engineBuild && !this.config.privateMatch && this.onMatchPage(this.config)
-      if (releaseReload || neverStarted) {
+      if (neverStarted && !releaseReload && this.config.reloadStarted) {
+        // The reload's own start did not live to a match either, so another would likely end the
+        // same way (a phone out of memory kills the page each time): the player decides.
+        const context = this.browserContext()
+        if (context) {
+          trackBrowserLifecycle('retry-stopped', context, { reason: 'reload' })
+        }
+        clearGreMatchConfig()
+        savePreviousGameNotice('not-started')
+        this.config = null
+      } else if (releaseReload || neverStarted) {
         // The page reloaded before its game existed: the start continues here.
         const {
           matchId: _matchId,
@@ -282,7 +292,11 @@ export class GreSessionStore {
           frontendBuild: _frontendBuild,
           ...resumed
         } = this.config
-        this.config = browserIdentity(resumed)
+        // Saved before the load starts, so a page killed during it still counts.
+        this.config = {
+          ...browserIdentity(resumed),
+          ...(!releaseReload || resumed.reloadStarted ? { reloadStarted: true } : {}),
+        }
         this.reloadedStart = {
           attemptId: this.config.attemptId!,
           reason: releaseReload ? 'release-reload' : 'reload',
@@ -384,7 +398,13 @@ export class GreSessionStore {
     this.reloadedStart = null
     // A new game replaces the match this browser saved.
     void this.saved?.remove().catch(() => {})
-    this.begin(browserIdentity(config), navigate)
+    this.begin(
+      {
+        ...browserIdentity(config),
+        ...(reloaded && this.config?.reloadStarted ? { reloadStarted: true } : {}),
+      },
+      navigate,
+    )
     const context = this.browserContext()
     if (context) {
       this.browserTerminalAttemptId = ''
@@ -531,8 +551,9 @@ export class GreSessionStore {
         match.source.stop()
         throw new DOMException('Browser match start was superseded', 'AbortError')
       }
+      const { reloadStarted: _reloadStarted, ...launched } = config
       const activeConfig = {
-        ...config,
+        ...launched,
         engineBuild: connectedEngine.releaseId,
       }
       if (this.config?.attemptId === config.attemptId) {
@@ -934,7 +955,7 @@ export class GreSessionStore {
         const setupPath = this.setupPath(this.configGameType(config))
         // Only a setup page that opens now reads it; one already open would say it too late.
         if (globalThis.location?.pathname !== setupPath.split('?')[0]) {
-          sessionStore.setItem(GRE_UNAVAILABLE_KEY, 'true')
+          savePreviousGameNotice('unavailable')
         }
         reactNavigate(setupPath)
       }

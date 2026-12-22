@@ -1,7 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { sessionStore } from '@shared/browser-storage'
 import { createExternalStore } from '@shared/react/create-external-store'
-import { GRE_UNAVAILABLE_KEY } from './gre-match'
+import { clearPreviousGameNotice, previousGameNotice } from './gre-match'
 import { greSession, type GreSessionSnapshot } from './gre-session'
 import { greStore } from './gre-store'
 import type { BoardSnapshot } from './snapshot'
@@ -17,13 +16,11 @@ export function useGreSessionSnapshot(): GreSessionSnapshot {
   )
 }
 
-/** Whether this setup page opened because a game could not be restored; it says so once. */
-export function usePreviousGameUnavailable(): boolean {
-  const [unavailable] = useState(() => sessionStore.getItem(GRE_UNAVAILABLE_KEY) === 'true')
-  useEffect(() => {
-    sessionStore.removeItem(GRE_UNAVAILABLE_KEY)
-  }, [])
-  return unavailable
+/** Why this page opened instead of the player's game, if it did; the page says so once. */
+export function usePreviousGameNotice(): string | null {
+  const [notice] = useState(previousGameNotice)
+  useEffect(clearPreviousGameNotice, [])
+  return notice
 }
 
 export function useBoardSnapshot(): BoardSnapshot {

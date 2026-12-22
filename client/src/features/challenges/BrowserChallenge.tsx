@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from '@shared/router'
-import { useBoardSnapshot, useGreSessionSnapshot } from '@engine/runtime/hooks'
+import {
+  useBoardSnapshot,
+  useGreSessionSnapshot,
+  usePreviousGameNotice,
+} from '@engine/runtime/hooks'
 import { greSession } from '@engine/runtime/gre-session'
 import { GrePlay } from '@features/match/GrePlay'
 import { Button } from '@shared/ui/Button'
@@ -53,6 +57,9 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
   const [position, setPosition] = useState<ReturnType<typeof browserChallenge> | null>(null)
   const [failure, setFailure] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
+  // A puzzle starts itself, so one whose start keeps dying with its page waits for the player.
+  const notice = usePreviousGameNotice()
+  const [stoppedId, setStoppedId] = useState(notice ? challengeId : null)
   useEffect(() => {
     document.body.classList.add('match-route')
     return () => {
@@ -80,6 +87,11 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
       const fixed = browserChallenge(challengeId)
       if (!fixed) {
         throw new Error('This puzzle is no longer available.')
+      }
+      if (stoppedId === challengeId) {
+        setPosition(fixed)
+        setFailure(notice ?? '')
+        return
       }
       const text = await loadPuzzleText(challengeId)
       if (!text.trim()) {
@@ -119,7 +131,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
       }
     })
     return () => controller.abort()
-  }, [challengeId, loadAttempt, navigate])
+  }, [challengeId, loadAttempt, navigate, notice, stoppedId])
 
   const bundled = Boolean(browserChallenge(challengeId))
   const [solve, setSolve] = useState<{ outcome: unknown; value: PuzzleSolve } | null>(null)
@@ -127,6 +139,7 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
 
   /** The next puzzle this device has not solved; from an id that is not bundled, the random route. */
   function nextChallenge(): void {
+    setStoppedId(null)
     navigate(browserChallengePath(next?.id ?? 'random'))
   }
 
@@ -166,7 +179,14 @@ export function BrowserChallenge({ challengeId }: { challengeId: string }) {
         {failure ? (
           <div role="alert">
             <p>{failure}</p>
-            <Button onClick={() => setLoadAttempt((value) => value + 1)}>Try again</Button>
+            <Button
+              onClick={() => {
+                setStoppedId(null)
+                setLoadAttempt((value) => value + 1)
+              }}
+            >
+              Try again
+            </Button>
             <Button variant="secondary" onClick={nextChallenge}>
               Another challenge
             </Button>

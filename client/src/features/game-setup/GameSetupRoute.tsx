@@ -16,7 +16,7 @@ import {
   STORAGE_KEY_GAME_PLAYER,
 } from '@engine/runtime/gre-launch'
 import { greSession } from '@engine/runtime/gre-session'
-import { usePreviousGameUnavailable } from '@engine/runtime/hooks'
+import { usePreviousGameNotice } from '@engine/runtime/hooks'
 import { localStore } from '@shared/browser-storage'
 import { decksStore } from '@features/decks/decks-store'
 import type { DeckDetail } from '@shared/api/contracts'
@@ -51,7 +51,7 @@ type BrowserAvailability =
 
 export function GameSetupRoute() {
   const auth = useAuthSnapshot()
-  const previousGameUnavailable = usePreviousGameUnavailable()
+  const previousGameNotice = usePreviousGameNotice()
   const [replay] = useState(() => replaySetup(location.search))
   const [playerDeck, setPlayerDeck] = useState<DeckDetail | null>(() => {
     if (replay) {
@@ -223,10 +223,8 @@ export function GameSetupRoute() {
 
   return (
     <>
-      {previousGameUnavailable && (
-        <p role="status">
-          Your previous game is no longer available. Start a new local game below.
-        </p>
+      {previousGameNotice && (
+        <p role="status">{previousGameNotice} Start a new local game below.</p>
       )}
       <GameSetup
         initialGameType={replay?.gameType ?? 'commander'}
