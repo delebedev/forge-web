@@ -18,6 +18,8 @@ async function passTo(page: Page, goal: Locator): Promise<void> {
   await expect(goal).toBeVisible()
 }
 
+// A player can choose three opponents and still get a duel or the wrong decks.
+// Only a real launch connects the setup choices to the worker's opening hands and first decision.
 test('start a four-deck Commander game from desktop setup and keep the opening hand', async ({
   page,
 }, info) => {
@@ -50,6 +52,8 @@ test('start a four-deck Commander game from desktop setup and keep the opening h
   await page.screenshot({ path: info.outputPath('four-deck-game.png') })
 })
 
+// After a seat leaves, reloading can lose the open target choice or send a spell to the wrong player.
+// Only a page reload exercises browser storage, worker replay and the resumed choice through victory.
 test('split an attack, reload a target choice after eliminating seat 3, and win the table', async ({
   page,
 }, info) => {
@@ -135,19 +139,4 @@ test('split an attack, reload a target choice after eliminating seat 3, and win 
   await passTo(page, result)
   expect((await page.evaluate(() => window.__greState()))?.outcome?.result).toBe('win')
   await page.screenshot({ path: info.outputPath('winner.png') })
-})
-
-test('checking your zones preserves an unassigned attack in a duel', async ({ page }) => {
-  await startPuzzleGame(page, 'planeswalker-combat-destroy')
-  const table = page.locator('[data-tabletop="duel"]')
-  await passTo(page, table.getByRole('heading', { name: 'Declare attackers' }))
-  await table.locator('[data-card="Raging Goblin"]').click()
-  await expect(table.getByRole('heading', { name: 'Attack with Raging Goblin' })).toBeVisible()
-  await table.getByRole('button', { name: 'Your life and zones' }).click()
-  const drawer = page.getByRole('dialog').filter({ hasText: 'Return to table' })
-  await expect(drawer).toBeVisible()
-  await drawer.getByRole('button', { name: 'Return to table' }).click()
-  await expect(table.getByRole('heading', { name: 'Attack with Raging Goblin' })).toBeVisible()
-  await table.locator('[data-card="Liliana of the Veil"]').click()
-  await expect(table.getByRole('button', { name: 'Attack 1' })).toBeEnabled()
 })

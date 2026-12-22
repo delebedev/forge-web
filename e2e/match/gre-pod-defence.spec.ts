@@ -2,6 +2,8 @@ import { clickVisibleCard } from '../support/gre-acceptance'
 import { startScenario } from '../support/gre-scenario'
 import { expect, test } from '../support/gre-test'
 
+// A block or counter can look selected while the engine receives the reply from the attacking seat.
+// Only live play connects those clicks to the worker's next decisions, life totals and graveyard.
 test('block a later opponent’s attack and counter their draw spell', async ({ page }, info) => {
   await startScenario(page, 'pod-defence', 42)
   const table = page.locator('[data-tabletop="pod"]')

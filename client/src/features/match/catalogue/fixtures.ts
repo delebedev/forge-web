@@ -776,7 +776,7 @@ export function numericInputBoard(variant: NumericInputVariant): BoardSnapshot {
   }
 }
 
-export function combatBoard(): BoardSnapshot {
+export function combatBoard(defenders: 'opponent' | 'choice' = 'opponent'): BoardSnapshot {
   const { board, card } = createFixture(5000)
   const goblin = card('Raging Goblin', {
     grpId: 94612,
@@ -784,6 +784,10 @@ export function combatBoard(): BoardSnapshot {
     mana: '{R}',
     type: 'Creature — Goblin',
   })
+  const walker =
+    defenders === 'choice'
+      ? card('Liliana of the Veil', { type: 'Legendary Planeswalker — Liliana', owner: 'opponent' })
+      : null
   const attackersView: Extract<PromptView, { kind: 'attackers' }> = {
     interactionKey: 1,
     kind: 'attackers',
@@ -797,14 +801,22 @@ export function combatBoard(): BoardSnapshot {
         damageRecipientName: 'Opponent',
         name: goblin.name,
         grpId: goblin.grpId,
-        selected: true,
+        selected: !walker,
       },
     ],
     canSubmit: true,
     waiting: false,
   }
+  if (walker) {
+    attackersView.attackers.push({
+      ...attackersView.attackers[0]!,
+      damageRecipient: { type: 2, planeswalkerInstanceId: walker.instanceId },
+      damageRecipientKey: '2:0:0:' + walker.instanceId,
+      damageRecipientName: walker.name,
+    })
+  }
   return {
-    ...board({ battlefield: [goblin] }),
+    ...board({ battlefield: [goblin], opponentBattlefield: walker ? [walker] : [] }),
     prompt: {
       ...attackersView,
       instruction: attackersInstruction(attackersView),
