@@ -121,28 +121,10 @@ async function storedJournal(page: Page, after: number): Promise<number> {
   return events.at(-1)!.seq
 }
 
-// The phone layout keeps a second, hidden rail; the visible one is the turn phases navigation.
-const phaseRail = (page: Page) =>
-  page
-    .getByRole('navigation', { name: 'Turn phases' })
-    .getByTitle('Set stops in Beginning', { exact: true })
-const upkeepStop = (page: Page) =>
-  page.getByRole('button', { name: 'Your Upkeep stop', exact: true })
-
-/** Turns the player's upkeep stop on, a setting only the engine's replay can bring back. */
-async function setUpkeepStop(page: Page) {
-  await phaseRail(page).click()
-  await expect(upkeepStop(page)).toHaveAttribute('aria-pressed', 'false')
-  await upkeepStop(page).click()
-  await expect(upkeepStop(page)).toHaveAttribute('aria-pressed', 'true')
-  await phaseRail(page).click()
-}
-
 async function resumeAfterReload(page: Page, info: TestInfo, game: Case) {
   const events = await recordAnalytics(page)
   const refused = refusedReplayChunks(page)
   const before = await playTo(page, game)
-  await setUpkeepStop(page)
   // The match streams its journal to the server as it is played.
   const storedBefore = await storedJournal(page, 0)
   const path = new URL(page.url()).pathname
@@ -174,10 +156,7 @@ async function resumeAfterReload(page: Page, info: TestInfo, game: Case) {
     (event) => event.name === 'browser-lifecycle' && event.data?.['stage'] === 'runtime-ready',
   )
   await page.screenshot({ path: info.outputPath('resumed.png') })
-  await phaseRail(page).click()
-  // The stop the player set is back, and the match plays on.
-  await expect(upkeepStop(page)).toHaveAttribute('aria-pressed', 'true')
-  await phaseRail(page).click()
+  // The resumed match plays on.
   await playOne(page)
   const result = {
     name: game.name,
@@ -225,6 +204,16 @@ test('a closed match is offered on the next visit, and resumes', async ({ contex
     start: { puzzle: 'growth-curve-v1' },
     turn: 1,
   })
+  // A stop on the player's own upkeep, which only the engine's replay can bring back.
+  const stops = (at: Page) =>
+    at
+      .getByRole('navigation', { name: 'Turn phases' })
+      .getByTitle('Set stops in Beginning', { exact: true })
+  const upkeep = (at: Page) => at.getByRole('button', { name: 'Your Upkeep stop', exact: true })
+  await stops(page).click()
+  await expect(upkeep(page)).toHaveAttribute('aria-pressed', 'false')
+  await upkeep(page).click()
+  await expect(upkeep(page)).toHaveAttribute('aria-pressed', 'true')
   await page.close()
   const next = await context.newPage()
   await next.goto('/play/game?traffic=smoke')
@@ -232,4 +221,6 @@ test('a closed match is offered on the next visit, and resumes', async ({ contex
   await expect(offer).toBeVisible()
   await offer.getByRole('button', { name: 'Resume', exact: true }).click()
   await expectSameMatch(next, before)
+  await stops(next).click()
+  await expect(upkeep(next)).toHaveAttribute('aria-pressed', 'true')
 })

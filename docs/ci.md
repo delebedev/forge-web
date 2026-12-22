@@ -272,16 +272,16 @@ Playwright file/line selectors. Template calls select every generated case at
 that location. Missing or ambiguous representatives and missing comparison
 history expand the affected suite to full coverage.
 
-| Claim                              | PR case                                                   | Main regression coverage                                                          |
-| ---------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Real login and persisted session   | email code login persists after reload                    | all authentication cases                                                          |
-| Public header on upright phones    | public header fits upright phones without wrapping a link | same case in the full product suite                                               |
-| Deck import, editing and selection | deck library controls; playable deck import and launch    | full product suite, including Draft, challenges, curated watch and local recovery |
-| Opening and action                 | first land                                                | all regular GRE cases                                                             |
-| Combat and catalog identity        | attacker submission; Jungle Lion cast and combat damage   | full catalog and GRE combat cases                                                 |
-| Recovery                           | Urborg and Takenuma survive priority and pay for a spell  | complete recovery suite                                                           |
-| Terminal outcome                   | lethal burn                                               | full outcome and retirement cases                                                 |
-| Additional costs                   | every generated `additional cost:` case                   | complete life/kicker/offspring matrix                                             |
+| Claim                              | PR case                                                              | Main regression coverage                                                          |
+| ---------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Real login and persisted session   | email code login persists after reload                               | all authentication cases                                                          |
+| Public header on upright phones    | public header fits upright phones without wrapping a link            | same case in the full product suite                                               |
+| Deck import, editing and selection | deck library controls; playable deck import and launch               | full product suite, including Draft, challenges, curated watch and local recovery |
+| Opening and action                 | first land                                                           | all regular GRE cases                                                             |
+| Combat and catalog identity        | attacker submission; Jungle Lion cast and combat damage              | full catalog and GRE combat cases                                                 |
+| Recovery                           | Urborg and Takenuma survive priority and pay for a spell             | complete recovery suite                                                           |
+| Terminal outcome                   | lethal burn                                                          | full outcome and retirement cases                                                 |
+| Additional costs                   | every generated `additional cost:` case                              | complete life/kicker/offspring matrix                                             |
 | Browser Local startup and action   | existing generated/bundled puzzle smoke; every bundled puzzle played | same required smoke and plays                                                     |
 
 Every new or changed managed spec runs its entire regular suite file on PRs,
@@ -406,19 +406,19 @@ Product browser tests wait for the browser runtime artifact but not for its JVM 
 The source and builder jobs run independently; failed source checks prevent all
 engine-backed browser work. Conservative path classification stays in place.
 
-| Required claim                                                                           | Owner / proof layer                                            |
-| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Formatting, lint, types, reducers, stores, prompt rules, bootstrap helpers               | UI deterministic checks                                        |
-| HTTP contracts, persistence, product composition, packaging                              | Bun server tests, parity suite on the compiled binary          |
-| JVM engine adapter and shipped dependency graph                                          | browser-engine JVM tests on the pruned class path              |
-| Every Storybook story renders, plays and builds, in each of its modes                    | Storybook job ([storybook.md](storybook.md#storybook-in-ci))   |
-| Authored replacement descriptor, pointer input and retirement                            | Vite-only transport integration; no engine or real login       |
-| Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry | Product suite in the runtime lanes                             |
-| Real action, priority, combat, reconnect, terminal outcome and replay                    | GRE suite in the runtime lanes                                 |
-| Catalog identity and representative mechanics                                            | Catalog suite in the runtime lanes, with its own configuration |
-| Browser Local startup, one generated/bundled puzzle action, every bundled puzzle played  | Browser Local smoke and plays                                  |
-| Browser-engine start, failure, retry and recovery paths, the demo and emblems            | Engine suite in the runtime lanes                              |
-| The Wasm module plays the JVM's games, sealed pool, draft and canary identically         | Wasm parity gate in the browser runtime checks                 |
+| Required claim                                                                                                                           | Owner / proof layer                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Formatting, lint, types, reducers, stores, prompt rules, bootstrap helpers                                                               | UI deterministic checks                                        |
+| HTTP contracts, persistence, product composition, packaging                                                                              | Bun server tests, parity suite on the compiled binary          |
+| JVM engine adapter and shipped dependency graph                                                                                          | browser-engine JVM tests on the pruned class path              |
+| Every Storybook story renders, plays and builds, in each of its modes                                                                    | Storybook job ([storybook.md](storybook.md#storybook-in-ci))   |
+| Replacement prompts, saved-match routes, and starts no engine answers: unsupported browser, cancel, failed download, private-table links | Vite-only transport integration; no engine or real login       |
+| Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry                                                 | Product suite in the runtime lanes                             |
+| Real action, priority, combat, reconnect, terminal outcome and replay                                                                    | GRE suite in the runtime lanes                                 |
+| Catalog identity and representative mechanics                                                                                            | Catalog suite in the runtime lanes, with its own configuration |
+| Browser Local startup, one generated/bundled puzzle action, every bundled puzzle played                                                  | Browser Local smoke and plays                                  |
+| Browser-engine start, failure, retry, resume and recovery on the real engine                                                             | Engine suite in the runtime lanes                              |
+| The Wasm module plays the JVM's games, sealed pool, draft and canary identically                                                         | Wasm parity gate in the browser runtime checks                 |
 
 Bounded lethal-burn and concession scenarios prove terminal outcomes and retired
 controls. Normal deck launch, opening, first action and restart remain browser journeys.

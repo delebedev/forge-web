@@ -600,27 +600,6 @@ test('return to game resumes a local match and stays hidden after leaving and wa
   await expect(page.getByRole('link', { name: 'Return to game' })).toHaveCount(0)
 })
 
-test('browser launch failure can retry or return to setup', async ({ page }) => {
-  await signIn(page)
-  let manifests = 0
-  await page.route('**/browser-engine/release.json', async (route) => {
-    manifests += 1
-    await route.fulfill({ status: 503, body: '{}' })
-  })
-  await page.goto('/play/game')
-  await localStart(page).click()
-  await page.waitForURL(/\/match\/(?:commander|constructed)$/)
-  const alert = page.getByRole('alert').filter({ hasText: 'Browser game could not start' })
-  await expect(alert).toContainText('Release manifest download failed (503)')
-  const firstAttempt = manifests
-  await alert.getByRole('button', { name: 'Retry in browser' }).click()
-  await expect.poll(() => manifests).toBeGreaterThan(firstAttempt)
-  await expect(alert).toBeVisible()
-  await alert.getByRole('button', { name: 'Back to Play' }).click()
-  await expect(page).toHaveURL(/\/play\/game$/)
-  expect(await page.evaluate(() => sessionStorage.getItem('forge:gre:lastMatchConfig'))).toBeNull()
-})
-
 test('failed application preload offers an explicit refresh without looping', async ({
   page,
 }, testInfo) => {
