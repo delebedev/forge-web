@@ -502,6 +502,7 @@ for (const kind of [
       ignoreBlockers: async () => true,
       keepBlockers: async () => true,
       cancel: async () => true,
+      decline: async () => true,
     }
     const binding: PromptBinding =
       view.kind === 'assignDamage'

@@ -108,13 +108,28 @@ export function PaymentPrompt({
       <div className={styles.promptFooter}>
         <button
           className={cx(styles.target, styles.done)}
+          data-optional-response={view.optional ? 'yes' : undefined}
           disabled={!controls || view.waiting || (view.gatherCounterCandidates && !view.canSubmit)}
           onClick={() =>
             void (view.gatherCounterCandidates ? controls?.submit() : controls?.finish())
           }
         >
-          {view.gatherCounterCandidates ? 'Remove counters' : 'Done paying'}
+          {view.gatherCounterCandidates
+            ? 'Remove counters'
+            : view.optional
+              ? `Pay ${view.optional.cost}`.trim()
+              : 'Done paying'}
         </button>
+        {view.optional && (
+          <button
+            className={styles.target}
+            data-optional-response="no"
+            disabled={!controls || view.waiting}
+            onClick={() => void controls?.decline()}
+          >
+            {view.optional.declineLabel}
+          </button>
+        )}
         {view.gatherCounterCandidates && view.canCancel && (
           <button
             className={styles.target}

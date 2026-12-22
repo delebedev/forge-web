@@ -24,12 +24,15 @@ export function Amounts({
     b.kind === 'distribution' ? b.view.distributionCandidates : costs?.gatherCounterCandidates
   const total = rows?.reduce((sum, c) => sum + c.amount, 0) ?? 0
   const limit = b.kind === 'distribution' ? b.view.maxSelect : (costs?.amountToGather ?? 0)
+  const optional = costs?.optional
   const submitLabel = numeric
     ? (numeric.numericAmount ? 'Choose ' : 'Choose X = ') + numeric.numericValue
     : costs
       ? rows
         ? 'Remove counters'
-        : 'Done paying'
+        : optional
+          ? `Pay ${optional.cost}`.trim()
+          : 'Done paying'
       : 'Confirm split'
   const hint = rows
     ? [view.source?.name, total + ' / ' + limit + (costs ? ' counters' : distributed(b))]
@@ -50,15 +53,23 @@ export function Amounts({
           : undefined
       }
       actions={
-        <button
-          className="cast-submit"
-          disabled={!view.canSubmit && !(costs && !rows)}
-          onClick={() =>
-            void (b.kind === 'payCosts' && !rows ? b.controls?.finish() : b.controls?.submit())
-          }
-        >
-          {submitLabel}
-        </button>
+        <>
+          {b.kind === 'payCosts' && optional && (
+            <button data-optional-response="no" onClick={() => void b.controls?.decline()}>
+              {optional.declineLabel}
+            </button>
+          )}
+          <button
+            className="cast-submit"
+            data-optional-response={optional ? 'yes' : undefined}
+            disabled={!view.canSubmit && !(costs && !rows)}
+            onClick={() =>
+              void (b.kind === 'payCosts' && !rows ? b.controls?.finish() : b.controls?.submit())
+            }
+          >
+            {submitLabel}
+          </button>
+        </>
       }
     >
       {b.kind === 'numericInput' && (

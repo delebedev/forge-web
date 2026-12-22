@@ -91,6 +91,8 @@ export type PaymentControls = {
   adjust(candidate: GatherCounterCandidate, delta: number): boolean
   submit(): Promise<boolean>
   cancel(): Promise<boolean>
+  /** Declines an optional payment; the effect it would have prevented goes on. */
+  decline(): Promise<boolean>
 }
 export type TargetControls = {
   choose(candidate: TargetCandidate): Promise<boolean>

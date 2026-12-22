@@ -63,6 +63,8 @@ export type PaymentPromptView = PromptPresentation & {
   gatherCounterCandidates?: GatherCounterCandidate[]
   amountToGather?: number
   canCancel?: boolean
+  /** An optional payment: what paying costs, and the label of the control that declines it. */
+  optional?: { cost: string; declineLabel: string }
 }
 
 export type TargetPromptView = PromptPresentation & {

@@ -1671,6 +1671,7 @@ async function satisfyVisibleIncidentalPrompt(
   }
   if (
     !awaitedPrompts.has('OptionalActionMessage') &&
+    !awaitedPrompts.has('PayCostsReq') &&
     (await respondToVisibleOptionalAction(page, true, dispatch))
   ) {
     return true

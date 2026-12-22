@@ -100,6 +100,7 @@ const paymentControls = {
   adjust: fn(() => true).mockName('adjustCounters'),
   submit: fn(async () => true).mockName('submitCounters'),
   cancel: fn(async () => true).mockName('cancelPayment'),
+  decline: fn(async () => true).mockName('declinePayment'),
 }
 
 const cardNameControls = {
