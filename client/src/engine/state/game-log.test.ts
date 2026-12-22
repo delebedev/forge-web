@@ -226,10 +226,10 @@ test('return wording follows the authoritative destination instead of the transf
 
 test('logs a public card put into a library, but not one put there from a hand', () => {
   for (const [type, expected] of [
-    [ZoneType.Battlefield, 'Shock returns to the library.'],
-    [ZoneType.Graveyard, 'Shock returns to the library.'],
-    [ZoneType.Exile, 'Shock returns to the library.'],
-    [ZoneType.Hand, undefined],
+    [ZoneType.Battlefield, ['Shock returns to the library.']],
+    [ZoneType.Graveyard, ['Shock returns to the library.']],
+    [ZoneType.Exile, ['Shock returns to the library.']],
+    [ZoneType.Hand, []],
   ] as const) {
     const log = new GameLog()
     const next = applyGsm(initial, {
@@ -241,7 +241,7 @@ test('logs a public card put into a library, but not one put there from a hand',
       annotations: [zoneTransfer(100, 11, 12, 'Put')],
     })
     log.append(initial, next, false)
-    expect(log.snapshot(meta)[0]?.text).toBe(expected)
+    expect(log.snapshot(meta).map((entry) => entry.text)).toEqual([...expected])
   }
 })
 
