@@ -1057,10 +1057,11 @@ export async function numericInput(page: Page, value: unknown): Promise<void> {
   }
   const prompt = page.locator('[data-prompt="numericInput"]')
   await expect(prompt).toBeVisible({ timeout: 20_000 })
-  const display = prompt.getByLabel(/^(X|Amount) is /)
-  // An effect amount names its controls as an amount; a cost X names them as X.
-  const amount = (await display.getAttribute('aria-label'))?.startsWith('Amount') === true
-  const noun = amount ? 'amount' : 'X'
+  const display = prompt.getByLabel(/^(X|Amount|damage|.+ counters) is /)
+  // A cost X names its controls as X, an effect amount as an amount, and a distributing
+  // ability as what it divides.
+  const label = (await display.getAttribute('aria-label')) ?? ''
+  const noun = label.slice(0, label.lastIndexOf(' is ')).replace(/^Amount$/, 'amount')
   let current = Number((await display.textContent())?.trim() || NaN)
   if (!Number.isSafeInteger(current)) {
     throw new Error('Numeric choice has no visible integer')
@@ -1087,7 +1088,10 @@ export async function numericInput(page: Page, value: unknown): Promise<void> {
     current = next
   }
   await prompt
-    .getByRole('button', { name: amount ? `Choose ${value}` : `Choose X = ${value}`, exact: true })
+    .getByRole('button', {
+      name: noun === 'X' ? `Choose X = ${value}` : `Choose ${value}`,
+      exact: true,
+    })
     .click()
   await expect(prompt).toHaveCount(0)
 }

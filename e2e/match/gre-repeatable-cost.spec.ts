@@ -37,6 +37,20 @@ test('numeric acceptance follows visible steps and rejects unreachable amounts',
       await expect(page.locator('[data-prompt="numericInput"]')).toHaveCount(0)
     }
   }
+  for (const [label, noun] of [
+    ['Amount', 'amount'],
+    ['+1/+1 counters', '+1/+1 counters'],
+    ['damage', 'damage'],
+  ]) {
+    await page.setContent(`
+      <div data-prompt="numericInput">
+        <strong aria-label="${label} is 2">2</strong>
+        <button aria-label="Increase ${noun}" onclick="document.querySelector('strong').textContent = 3">+</button>
+        <button onclick="this.parentElement.remove()">Choose 3</button>
+      </div>
+    `)
+    await numericInput(page, 3)
+  }
   await page.setContent(`
     <div data-prompt="numericInput">
       <strong aria-label="X is empty"> </strong>
