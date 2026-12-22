@@ -33,7 +33,12 @@ function surface() {
 function window(
   step: string,
   phaseName: string,
-  options: { mine?: boolean; playable?: boolean; phase?: ReturnType<typeof turnDecision> } = {},
+  options: {
+    mine?: boolean
+    playable?: boolean
+    phase?: ReturnType<typeof turnDecision>
+    on?: ById
+  } = {},
 ) {
   const base = midgameBoard()
   const board = {
@@ -47,7 +52,7 @@ function window(
     legalActions: options.playable === false ? [] : base.legalActions,
   }
   const scene = project(board, options.phase ?? 'priority', '')
-  const byId = surface()
+  const byId = options.on ?? surface()
   drawControls(byId, {
     scene,
     selected: null,
@@ -105,4 +110,16 @@ test("the player's own steps name the step as theirs", () => {
   expect(window('', 'Main1', { mine: true }).headline).toBe('Your main phase')
   expect(window('BeginCombat', 'Combat', { mine: true }).headline).toBe('Begin combat')
   expect(window('End', 'Ending', { mine: true }).headline).toBe('Your end step')
+})
+
+test("a pass on the opponent's turn does not hold the priority caption", () => {
+  const on = surface()
+  expect(window('End', 'Ending', { on }).headline).toBe('Your priority')
+  expect(window('End', 'Ending', { phase: 'watch', on }).headline).toBe('Opponent’s turn')
+})
+
+test("a pass on the player's own turn holds the caption while the board catches up", () => {
+  const on = surface()
+  expect(window('', 'Main1', { mine: true, on }).headline).toBe('Your main phase')
+  expect(window('', 'Main1', { mine: true, phase: 'watch', on }).headline).toBe('Your main phase')
 })
