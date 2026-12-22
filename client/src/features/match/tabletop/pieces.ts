@@ -357,7 +357,12 @@ export function createPieces(
       scene.phase === 'bottom'
         ? []
         : selected == null
-          ? [...scene.targets, ...scene.playable, ...(scene.attackable ?? [])]
+          ? [
+              ...scene.targets,
+              ...scene.playable,
+              ...(scene.attackable ?? []),
+              ...(scene.phase === 'block' ? scene.legal.map(([from]) => from) : []),
+            ]
           : optionsFor(scene, selected)
     for (const el of byId('game').querySelectorAll<HTMLElement>('[data-piece]')) {
       const id = Number(el.dataset['id'])

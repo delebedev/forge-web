@@ -1488,7 +1488,7 @@ export async function resolveStack(page: Page, following: RawStep[] = []): Promi
 
 async function attackAll(page: Page): Promise<void> {
   await expect(promptLocator(page, 'DeclareAttackersReq')).toBeVisible({ timeout: 20_000 })
-  const all = page.getByRole('button', { name: 'All attack', exact: true })
+  const all = page.getByRole('button', { name: 'Attack with all', exact: true })
   if (await all.isVisible()) {
     await all.click()
   }

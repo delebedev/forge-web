@@ -2,6 +2,7 @@ import { type Card, exileLabel } from './cards'
 import type { Scene } from './projection'
 import { type ById, escape } from './dom'
 import { stats, counterLabels } from './pieces'
+import { mayAttack } from './attack-hint'
 
 export function modifierNote(m: Card['modifiers'][number]) {
   const note = document.createElement('span')
@@ -36,6 +37,7 @@ export function createReader(
   current: () => Scene,
   lookup: (id: number) => Card | undefined,
   render: (host: HTMLElement, card: Card) => () => void,
+  toCombat: () => void = () => {},
 ) {
   const inspect = byId('inspect')
   let clearInspection: (() => void) | null = null
@@ -120,6 +122,16 @@ export function createReader(
         button.replaceChildren(modifierNote(effect))
       }
       byId('detail').append(button)
+    }
+    if (mayAttack(scene, card)) {
+      const go = document.createElement('button')
+      go.id = 'to-combat'
+      go.textContent = 'To combat: attack with this'
+      go.onclick = () => {
+        inspect.close()
+        toCombat()
+      }
+      byId('detail').append(go)
     }
     if (!inspect.open) {
       inspect.showModal()
