@@ -53,13 +53,13 @@ test('each face in the casting menu is drawn in its own colour', () => {
     rulesText: '',
     imageUrl: '',
   })
-  const frames = (view: Partial<CardView>, ...actionTypes: ActionType[]) => {
+  const frames = (view: Partial<CardView>, ...actions: Array<[ActionType, number?]>) => {
     const source = card({ ...base, ...view })
-    const offers = actionTypes.map((actionType) =>
+    const offers = actions.map(([actionType, grpId = 1]) =>
       offerOf({
         actionType,
         instanceId: source.id,
-        grpId: 1,
+        grpId,
         cardName: source.name,
         label: `Cast ${source.name}`,
       } as LegalAction),
@@ -70,7 +70,7 @@ test('each face in the casting menu is drawn in its own colour', () => {
       face.material,
     ])
   }
-  const { Cast, CastMdfc, PlayMdfc, CastRight } = ActionType
+  const { Cast, CastMdfc, PlayMdfc } = ActionType
   const blue: Partial<CardView> = {
     typeLine: 'Creature — Merfolk Wizard',
     manaCost: '{2}{U}{U}',
@@ -80,7 +80,7 @@ test('each face in the casting menu is drawn in its own colour', () => {
 
   const sonata = face(2, 'Flamethrower Sonata', 'Sorcery', '{1}{R}')
   const sculptor = { ...blue, name: 'Torrent Sculptor', linkedFaces: [sonata] }
-  expect(frames(sculptor, Cast, CastMdfc)).toEqual([
+  expect(frames(sculptor, [Cast], [CastMdfc])).toEqual([
     ['Torrent Sculptor', 'blue', 'ordinary'],
     ['Flamethrower Sonata', 'red', 'ordinary'],
   ])
@@ -88,23 +88,25 @@ test('each face in the casting menu is drawn in its own colour', () => {
   // A land back face has no colour and takes the land frame, as it does once played.
   const skyfalls = face(2, 'Umara Skyfalls', 'Land', '')
   const wizard = { ...blue, name: 'Umara Wizard', linkedFaces: [skyfalls] }
-  expect(frames(wizard, Cast, PlayMdfc)).toEqual([
+  expect(frames(wizard, [Cast], [PlayMdfc])).toEqual([
     ['Umara Wizard', 'blue', 'ordinary'],
     ['Umara Skyfalls', 'colorless', 'land'],
   ])
 
-  const halves = [face(2, 'Fire', 'Instant', '{1}{R}'), face(3, 'Ice', 'Instant', '{1}{U}')]
+  // Each half is offered under its own id, and the fused cast under the whole card's.
+  const halves = [face(2, 'Alive', 'Sorcery', '{3}{G}'), face(3, 'Well', 'Sorcery', '{W}')]
   const split: Partial<CardView> = {
-    name: 'Fire // Ice',
-    typeLine: 'Instant',
-    manaCost: '{1}{R} // {1}{U}',
-    colors: ['U', 'R'],
+    name: 'Alive // Well',
+    typeLine: 'Sorcery',
+    manaCost: '{3}{G} // {W}',
+    colors: ['W', 'G'],
     faceLayout: 'Split',
     linkedFaces: halves,
   }
-  expect(frames(split, Cast, CastRight)).toEqual([
-    ['Fire', 'red', 'ordinary'],
-    ['Ice', 'blue', 'ordinary'],
+  expect(frames(split, [Cast, 2], [Cast, 3], [Cast])).toEqual([
+    ['Alive', 'green', 'ordinary'],
+    ['Well', 'white', 'ordinary'],
+    ['Alive // Well', 'multicolor', 'ordinary'],
   ])
 
   // The face the object shows keeps the object's current colour, here changed to black.
@@ -117,5 +119,5 @@ test('each face in the casting menu is drawn in its own colour', () => {
     faceLayout: 'Adventure',
     linkedFaces: [quest],
   }
-  expect(frames(familiar, Cast)).toEqual([['Bramble Familiar', 'black', 'ordinary']])
+  expect(frames(familiar, [Cast])).toEqual([['Bramble Familiar', 'black', 'ordinary']])
 })

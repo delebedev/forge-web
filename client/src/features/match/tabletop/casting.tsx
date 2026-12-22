@@ -112,11 +112,12 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
         type === Action.CastAdventure || type === Action.CastOmen || type === Action.CastRight
       // A split spell can expose two ordinary Cast actions. The group
       // identifies the offered half even when the action type is identical.
+      // A Cast that names no half is the whole card, such as a fused cast.
       const faces = face.layout === 'split' ? face.faces : face.layout === 'room' ? face.doors : []
       const offered = offer.action.grpId && faces.find((f) => f.grpId === offer.action.grpId)
       const part =
         offered ||
-        (face.layout === 'split' && (other || type === Action.CastLeft || type === Action.Cast)
+        (face.layout === 'split' && (other || type === Action.CastLeft)
           ? face.faces[other ? 1 : 0]
           : face.layout === 'room' &&
               (type === Action.CastLeftRoom || type === Action.CastRightRoom)
