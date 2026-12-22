@@ -189,3 +189,33 @@ test('with an attacker chosen the window says how to change it and confirms the 
   expect(chosen.hint).toBe('Tap to add or remove.')
   expect(chosen.primary).toBe('Attack 1')
 })
+
+test('a distributing ability says what choosing no targets gives up, until one is chosen', () => {
+  const progress = (selected: number, distributes?: string) =>
+    project(
+      {
+        ...midgameBoard(),
+        prompt: {
+          kind: 'targets',
+          interactionKey: 5,
+          message: 'Choose targets',
+          canSubmit: true,
+          candidates: [],
+          targetGroups: [{ index: 1, min: 0, max: 4, selected }],
+          abilityText: 'Distribute up to that many +1/+1 counters.',
+          distributes,
+        },
+      },
+      'target',
+      '',
+    ).targetProgress
+  const none = 'Choosing none distributes no +1/+1 counters.'
+  expect(progress(0, '+1/+1 counters')).toBe(
+    `0 of up to 4 targets chosen. ${none} Distribute up to that many +1/+1 counters.`,
+  )
+  const chosen = progress(1, '+1/+1 counters')
+  expect(chosen).toStartWith('1 of up to 4 targets chosen.')
+  expect(chosen).toEndWith('Distribute up to that many +1/+1 counters.')
+  expect(chosen).not.toContain('Choosing none')
+  expect(progress(0)).not.toContain('Choosing none')
+})
