@@ -212,7 +212,7 @@ export function Board({
   )
   const thinking = useOpponentThinking(
     thinkingInputOf(board, interactive && !replay && !friendOpening),
-    friend,
+    friend ? 'friend' : board.seatBoards ? 'pod' : 'duel',
   )
   const frame = {
     board,
@@ -360,7 +360,7 @@ export function Board({
       )}
 
       {friendOpening && <FriendOpeningWait kept={keptHand} />}
-      {thinking && !board.seatBoards && (
+      {thinking && (
         <div role="status" className={styles.thinking}>
           {thinking}
         </div>
