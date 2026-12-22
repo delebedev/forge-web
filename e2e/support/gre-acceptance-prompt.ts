@@ -54,12 +54,20 @@ export function promptLocator(page: Page, type: string): Locator {
     return page.locator('[data-prompt="payCosts"], [data-prompt="selectN"]')
   }
   if (type === 'OptionalActionMessage') {
-    // An optional payment ("unless pays", ward) may arrive as a payment the player can decline.
-    return page.locator(
-      '[data-prompt="optionalAction"], [data-prompt="payCosts"]:has([data-optional-response])',
-    )
+    // An optional payment ("unless pays", ward) may arrive as a payment the player can decline,
+    // and a free cast as a cast offered by name on the board.
+    return page
+      .locator(
+        '[data-prompt="optionalAction"], [data-prompt="payCosts"]:has([data-optional-response])',
+      )
+      .or(freeCastHeading(page))
   }
   return page.locator(`[data-prompt="${selector}"]`)
+}
+
+/** The board's heading for a cast offered while an effect resolves. */
+export function freeCastHeading(page: Page): Locator {
+  return page.getByRole('heading', { name: /without paying its mana cost\?$/ })
 }
 
 export function promptJournalMatches(

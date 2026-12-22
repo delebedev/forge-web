@@ -16,6 +16,7 @@ import {
   type SelectionSpec,
 } from './gre-selection-scope'
 import {
+  freeCastHeading,
   promptLocator,
   promptType,
   promptVisible,
@@ -1171,12 +1172,22 @@ async function openingHandActions(page: Page, spec: { take: string[] }): Promise
 }
 
 async function optionalAction(page: Page, spec: { accept: boolean }): Promise<void> {
-  if (await respondToVisibleOptionalAction(page, spec.accept)) {
+  if (
+    (await respondToVisibleOptionalAction(page, spec.accept)) ||
+    (await respondToFreeCast(page, spec.accept))
+  ) {
     return
   }
   await expect
     .poll(
       async () => {
+        if (
+          await freeCastHeading(page)
+            .isVisible()
+            .catch(() => false)
+        ) {
+          return 'free cast'
+        }
         if (
           await promptLocator(page, 'OptionalActionMessage')
             .isVisible()
@@ -1199,7 +1210,10 @@ async function optionalAction(page: Page, spec: { accept: boolean }): Promise<vo
       { timeout: 20_000 },
     )
     .not.toBe('pending')
-  if (await respondToVisibleOptionalAction(page, spec.accept)) {
+  if (
+    (await respondToFreeCast(page, spec.accept)) ||
+    (await respondToVisibleOptionalAction(page, spec.accept))
+  ) {
     return
   }
   if (
@@ -1213,6 +1227,31 @@ async function optionalAction(page: Page, spec: { accept: boolean }): Promise<vo
     pendingOptionalActions.set(page, spec.accept)
     return
   }
+}
+
+/**
+ * Answers a cast offered by name while an effect resolves: Cast takes it, Don't cast passes it up.
+ * Only an offer of one card can be taken this way; with several, which card is the scenario's call.
+ */
+async function respondToFreeCast(page: Page, accept: boolean): Promise<boolean> {
+  if (
+    !(await freeCastHeading(page)
+      .isVisible()
+      .catch(() => false))
+  ) {
+    return false
+  }
+  const answer = page.getByRole('button', { name: accept ? 'Cast' : 'Don’t cast', exact: true })
+  if (!(await answer.isVisible().catch(() => false))) {
+    if (accept) {
+      throw new Error('A free cast of several cards needs the card to cast; name it in a cast step')
+    }
+    return false
+  }
+  await expect(answer).toBeEnabled({ timeout: 20_000 })
+  await answer.click()
+  await expect(freeCastHeading(page)).toBeHidden({ timeout: 20_000 })
+  return true
 }
 
 async function cancelAction(page: Page): Promise<void> {
