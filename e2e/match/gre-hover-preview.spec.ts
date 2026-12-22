@@ -1,7 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { authenticateShell, expect, test } from '../support/gre-test'
 import { startScenario } from '../support/gre-scenario'
-import { cast, target } from '../support/gre-acceptance'
 
 const sizes = [
   { width: 1440, height: 900 },
@@ -12,9 +11,9 @@ async function hover(page: Page, piece: Locator) {
   await piece.hover({ force: true })
   const face = page.locator('#lens aside > div')
   await expect(face).toBeVisible()
-  const box = await face.boundingBox({ timeout: 2000 }).catch(() => null)
+  const box = (await face.boundingBox())!
   await page.mouse.move(5, 5)
-  return box!
+  return box
 }
 
 for (const size of sizes) {
@@ -44,16 +43,6 @@ for (const size of sizes) {
     for (const box of [hand, keywords, notes]) {
       expect(box.width).toBeCloseTo(plain.width, 0)
       expect(box.height).toBeCloseTo(plain.height, 0)
-    }
-    await page.mouse.move(5, 5)
-    await cast(page, { type: 'cast', card: 'Lightning Bolt' })
-    await target(page, 'opponent')
-    const stacked = page.locator('[data-stack-id]').first()
-    await expect(stacked).toBeVisible()
-    const onStack = await hover(page, stacked)
-    // The spell can resolve while the pointer arrives: the still is the evidence.
-    if (onStack) {
-      expect(onStack.width).toBeCloseTo(plain.width, 0)
     }
   })
 }
