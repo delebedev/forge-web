@@ -229,6 +229,45 @@ test('a match keeps saving after the browser closes its storage connection', asy
   expect(resumes.map((event) => event.data?.['outcome'])).toEqual(['started', 'resumed'])
 })
 
+test('a match page reloaded while the game loads starts the game', async ({ page }) => {
+  test.setTimeout(900_000)
+  const events = await recordAnalytics(page)
+  await signIn(page, 'browser-resume')
+  await pinSeed(page, 42)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  // The engine's files wait, so the reload lands before any match exists.
+  await page.route('**/*.wasm*', async (route) => {
+    await held
+    await route.continue().catch(() => {})
+  })
+  const started = startGame(page, { format: 'Constructed', seed: 42 }).catch(() => {})
+  await page.waitForURL('**/match/constructed')
+  await expect(page.getByRole('status').first()).toBeVisible()
+  await page.reload()
+  release()
+  await started
+  await horizon(page)
+  const recorded = await events(true)
+  expect(recorded.filter((event) => event.name === 'game-resume')).toEqual([])
+  expect(
+    recorded.some(
+      (event) => event.data?.['stage'] === 'retry' && event.data?.['reason'] === 'reload',
+    ),
+  ).toBe(true)
+})
+
+test('a match page reloaded after its game ended goes to the start screen', async ({ page }) => {
+  test.setTimeout(900_000)
+  const events = await recordAnalytics(page)
+  await playTo(page, { ...CASES[1]!, turn: 1 })
+  await page.evaluate(() => window.__greActWait('concede'))
+  await expect.poll(async () => (await state(page)).gameOver).toBe(true)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeVisible()
+  expect((await events(true)).filter((event) => event.name === 'game-resume')).toEqual([])
+})
+
 test('a closed match is offered on the next visit, and resumes', async ({ context, page }) => {
   test.setTimeout(900_000)
   const before = await playTo(page, CASES[0]!)

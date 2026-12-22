@@ -4,6 +4,7 @@ import type { BrowserReplayCollector } from '@engine/replay/browser-replay-colle
 import { trackGameResume } from '@shared/observability/analytics'
 import { fingerprintState, greInput, journalPayloads } from '@engine/worker/browser-match-recovery'
 import { browserContext } from './browser-context'
+import { clearGreMatchConfig, loadGreMatchConfig } from './gre-match'
 import type { GreStoreObserver } from './gre-store-events'
 import {
   SavedMatchReplaced,
@@ -30,6 +31,8 @@ export class GreMatchSaver implements Required<
 > {
   private readonly storage: SavedMatchStorage | null
   private meta: SavedMatchMeta | null = null
+  /** The match being played, also once saving it stopped. */
+  private attemptId = ''
   private inputCount = 0
   private state: GameState = EMPTY_GAME_STATE
   private stateId = 0
@@ -48,16 +51,16 @@ export class GreMatchSaver implements Required<
     recovered?: BrowserReplayCollector,
   ): void {
     this.meta = null
+    this.attemptId = ''
     this.state = EMPTY_GAME_STATE
     this.stateId = 0
     this.answer = null
     this.requests.clear()
-    if (
-      !this.storage ||
-      config.execution !== 'browser' ||
-      config.privateMatch ||
-      !config.attemptId
-    ) {
+    if (config.execution !== 'browser' || config.privateMatch || !config.attemptId) {
+      return
+    }
+    this.attemptId = config.attemptId
+    if (!this.storage) {
       return
     }
     const {
@@ -161,10 +164,15 @@ export class GreMatchSaver implements Required<
   }
 
   sessionFinished(): void {
+    // Completed or left: a reload of the page has nothing to come back to. The tab's config may
+    // already name the next match.
+    if (this.attemptId && loadGreMatchConfig()?.attemptId === this.attemptId) {
+      clearGreMatchConfig()
+    }
+    this.attemptId = ''
     const meta = this.meta
     this.meta = null
     if (meta) {
-      // Completed or left: nothing to resume.
       this.writes = this.writes.then(() => this.storage!.remove(meta.attemptId).catch(() => {}))
     }
   }

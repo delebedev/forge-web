@@ -27,7 +27,7 @@ export function clearGreMatchConfig(): void {
   sessionStore.removeItem(STORAGE_KEY)
 }
 
-/** Set when a saved game could not be restored; the setup page says so once. */
+/** Set when a game could not be restored; the setup page says so once. */
 export const GRE_UNAVAILABLE_KEY = 'forge:gre:unavailable'
 
 const RELEASE_RESUME_KEY = 'forge:gre:resumeAfterReload'

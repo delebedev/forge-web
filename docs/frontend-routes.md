@@ -194,7 +194,7 @@ blocks storage, or a full store, keeps the value for the page instead of throwin
 
 | Key                             | Purpose                                                                                                                                                                                                                   |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `forge:gre:lastMatchConfig`     | Current tab's local launch config; refresh ends the game and offers restart; cleared on retirement                                                                                                                        |
+| `forge:gre:lastMatchConfig`     | Current tab's local launch config; a refresh resumes its match, or starts it when none existed yet; cleared once the match ends                                                                                           |
 | `forge:gre:resumeAfterReload`   | Attempt id of a start that reloaded the tab onto the live release; the reloaded page reads and removes it, and starts the saved config as a new attempt                                                                   |
 | `forge:release:startReloadFrom` | Revision the tab last reloaded from for a game start; a page still on that revision does not reload again, so a disagreeing `/version.json` or engine costs one reload per revision. A page on another revision clears it |
 

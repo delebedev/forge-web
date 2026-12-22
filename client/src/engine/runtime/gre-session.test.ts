@@ -2163,6 +2163,66 @@ describe('resuming a saved browser match', () => {
     }
   })
 
+  /** This tab's config is `stored`; returns what the tab holds. */
+  function tab(stored: object) {
+    const values = new Map([['forge:gre:lastMatchConfig', JSON.stringify(stored)]])
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => values.set(key, value),
+        removeItem: (key: string) => values.delete(key),
+      },
+    })
+    return values
+  }
+
+  it('a page reloaded before its match existed starts the same game again', async () => {
+    const lifecycle = spyOn(analytics, 'trackBrowserLifecycle')
+    const resume = spyOn(analytics, 'trackGameResume')
+    const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
+    spies.push(lifecycle, resume, connect)
+    const { engineBuild: _build, ...loading } = config
+    const values = tab({ ...loading, autoRetry: true })
+    const session = reloaded(new MemorySavedMatches())
+
+    expect(session.snapshot()).toMatchObject({ browserPhase: 'idle', browserStatus: '' })
+    expect(session.config).toMatchObject({ seat1Deck: '60 Forest', seed: 42 })
+    expect(session.config!.attemptId).not.toBe('attempt-saved')
+    expect(JSON.parse(values.get('forge:gre:lastMatchConfig')!).attemptId).toBe(
+      session.config!.attemptId,
+    )
+    await session.connectBrowser(session.config!)
+    expect(lifecycle).toHaveBeenCalledWith(
+      'retry',
+      expect.objectContaining({ attemptId: session.config!.attemptId }),
+      expect.objectContaining({ reason: 'reload' }),
+    )
+    expect(resume).not.toHaveBeenCalled()
+    session.clear()
+  })
+
+  it('Play again is a start until its own match exists', async () => {
+    const values = tab({})
+    const session = new GreSessionStore(config, undefined, { store: greStore, saved: null })
+    await session.playAgain()
+    expect(JSON.parse(values.get('forge:gre:lastMatchConfig')!)).not.toHaveProperty('engineBuild')
+    session.clear()
+  })
+
+  it('says it is resuming only once the saved match is found', async () => {
+    const navigate = spyOn(router, 'reactNavigate').mockImplementation(() => {})
+    spies.push(navigate)
+    const values = tab(config)
+    const session = reloaded(new MemorySavedMatches())
+    const statuses = [session.snapshot().browserStatus]
+    session.subscribe(() => statuses.push(session.snapshot().browserStatus))
+    await settle(session)
+    expect(statuses.every((status) => status === '')).toBe(true)
+    // The start screen says the game is gone.
+    expect(values.get('forge:gre:unavailable')).toBe('true')
+  })
+
   function reloaded(saved: MemorySavedMatches, releaseId = 'engine-a') {
     const engine = {
       releaseId,
