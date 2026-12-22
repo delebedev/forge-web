@@ -98,5 +98,5 @@ output changes.
 The engine suite is larger than this list today. It moves to the list in small
 pull requests, and Web CI then enforces the list and its time limit. Until then,
 rules 1 to 5 apply to every new test, and a new engine test replaces one that is
-not on the list. The shared-engine `gre` and `catalog`
-suites follow the same rules and are reviewed after the engine suite.
+not on the list. The shared-engine `gre` and `catalog` suites follow the same
+rules and are reviewed after the engine suite.
