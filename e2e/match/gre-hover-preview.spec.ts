@@ -67,7 +67,9 @@ test('hovering a face-down permanent reads its turn-up action and cost', async (
   const plain = await hover(page, page.locator('[data-zone="hand"] [data-card="Cryptic Coat"]'))
   await castSpell(page, {
     card: 'Cryptic Coat',
-    until: { zone_count: { side: 'ours', zone: 'battlefield', count: 8 } },
+    until: {
+      all: [{ zone_count: { side: 'ours', zone: 'battlefield', count: 8 } }, { stack_empty: true }],
+    },
   })
   const cloaked = page.locator(
     '[data-zone="battlefield"][data-owner="self"] [data-card="Face-down card"]',

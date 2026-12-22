@@ -637,8 +637,22 @@ test('turning a face-down permanent up reads as that, with its cost and any keyw
   const tables = applyGsmToTables(emptyTables(), {
     zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: [201, 202] }],
     gameObjects: [
-      { instanceId: 201, grpId: 901, zoneId: 28, ownerSeatId: 1, controllerSeatId: 1 },
-      { instanceId: 202, grpId: 902, zoneId: 28, ownerSeatId: 1, controllerSeatId: 1 },
+      {
+        instanceId: 201,
+        grpId: 901,
+        zoneId: 28,
+        ownerSeatId: 1,
+        controllerSeatId: 1,
+        isFacedown: true,
+      },
+      {
+        instanceId: 202,
+        grpId: 902,
+        zoneId: 28,
+        ownerSeatId: 1,
+        controllerSeatId: 1,
+        isFacedown: true,
+      },
     ],
   })
   const cardMeta = new Map<number, CardMeta>([
@@ -679,6 +693,11 @@ test('turning a face-down permanent up reads as that, with its cost and any keyw
     manaCost: '{2}{G}',
   })
   expect(morph).toMatchObject({ label: 'Turn Hidden Beast face up {4}{G} (Morph)' })
+  const megamorph = new Map(cardMeta)
+  megamorph.set(902, { ...cardMeta.get(902)!, keywords: ['Megamorph'] })
+  expect(deriveLegalActions([actions[1]!], tables, megamorph)[0]!.label).toBe(
+    'Turn Hidden Beast face up {4}{G} (Megamorph)',
+  )
   // The label states the cost, so the offer does not repeat it after the label.
   expect(actionCostSuffix(cloaked!)).toBe('')
   // A face-down permanent the engine offers no turn-up for gets no action.

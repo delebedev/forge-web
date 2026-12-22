@@ -371,6 +371,14 @@ export function castKeywordName(
     return candidates?.length === 1 ? candidates[0] : undefined
   }
   const base = castKeywords.get(id) ?? castKeywords.get(row?.baseId ?? 0)
+  // Megamorph rows share Morph's base id. Only the offered card tells them apart.
+  if (
+    base === 'Morph' &&
+    card?.keywords?.includes('Megamorph') &&
+    !card.keywords.includes('Morph')
+  ) {
+    return 'Megamorph'
+  }
   if (base || !row?.keyword) {
     return base
   }

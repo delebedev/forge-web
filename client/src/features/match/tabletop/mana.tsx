@@ -6,9 +6,21 @@ import type { CastProps, OfferMenu } from './casting'
 export function Cost({ text }: { text: string }) {
   return (
     <>
-      {text.split(/(\{[^{}]+\})/).map((part, i) => {
-        const [pip] = parseManaSymbols(part)
-        return pip ? <i key={i} className={pip.classes} role="img" aria-label={pip.label} /> : part
+      {text.split(/((?:\{[^{}]+\})+)/).map((part, i) => {
+        const pips = parseManaSymbols(part).map((pip, j) => (
+          <i key={j} className={pip.classes} role="img" aria-label={pip.label} />
+        ))
+        if (!pips.length) {
+          return part
+        }
+        // Within a sentence, a cost wraps as one word.
+        return part === text ? (
+          pips
+        ) : (
+          <span key={i} style={{ whiteSpace: 'nowrap' }}>
+            {pips}
+          </span>
+        )
       })}
     </>
   )
