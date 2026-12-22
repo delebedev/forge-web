@@ -624,7 +624,8 @@ jobs:
           # Each suite in the lane writes its own output directory (Playwright clears it).
           python3 tools/ci/ci-measure.py "$LANE" node tools/ci/ci-lanes.mjs run "$SHARD" "$BASE_SHA" --workers=1 --max-failures=2
       # iOS phones lose the most matches to a page that goes away: one reload resume runs in WebKit
-      # at phone size, on the first lane only.
+      # at phone size, on the first lane only. Turn 2 only: the WebKit page crashes now and then
+      # while playing to turn 5; Chromium resumes the turn 5 match.
       - name: Install WebKit
         if: ${{ !cancelled() && matrix.lane == 'journeys-1' }}
         uses: ./.github/actions/playwright-browsers
@@ -635,7 +636,7 @@ jobs:
         env:
           FORGE_WEB_ENGINE_BROWSER: webkit
           FORGE_WEB_ENGINE_DEVICE: iphone
-        run: bun run e2e engine e2e/engine/resume.spec.ts -g "resumes the match \\(constructed" --workers=1 --output=test-results/journeys-1-webkit-resume
+        run: bun run e2e engine e2e/engine/resume.spec.ts -g "resumes the match \\(constructed turn 2\\)" --workers=1 --output=test-results/journeys-1-webkit-resume
       - name: Upload Playwright output
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

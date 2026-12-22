@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import { appLoaded, enterWarmApp, waitForBrowserGameReady } from './gre-test'
+import { appLoaded, enterWarmApp, startAcrossReload, waitForBrowserGameReady } from './gre-test'
 
 /**
  * Set up the real runtime; all scenario actions remain visible browser input.
@@ -30,23 +30,25 @@ export async function startPuzzle(
   } else {
     await page.goto('/play/game?traffic=smoke')
   }
-  await page.evaluate(
-    async ({ name, text, seed, launch }) => {
-      const modulePath = '/src/engine/runtime/gre-session.ts'
-      const { greSession } = await import(modulePath)
-      const config = {
-        execution: 'browser' as const,
-        gameType: 'puzzle' as const,
-        returnPath: '/play/game',
-        challengeId: name,
-        puzzleText: text,
-        ...(seed === undefined ? {} : { seed }),
-        ...launch,
-      }
-      greSession.startBrowser(config)
-    },
-    { name, text, seed, launch },
-  )
+  const start = () =>
+    page.evaluate(
+      async ({ name, text, seed, launch }) => {
+        const modulePath = '/src/engine/runtime/gre-session.ts'
+        const { greSession } = await import(modulePath)
+        const config = {
+          execution: 'browser' as const,
+          gameType: 'puzzle' as const,
+          returnPath: '/play/game',
+          challengeId: name,
+          puzzleText: text,
+          ...(seed === undefined ? {} : { seed }),
+          ...launch,
+        }
+        greSession.startBrowser(config)
+      },
+      { name, text, seed, launch },
+    )
+  await startAcrossReload(page, start)
   await page.waitForURL(/\/match\/puzzle/, { timeout: 20_000 })
   await waitForBrowserGameReady(page)
 }
