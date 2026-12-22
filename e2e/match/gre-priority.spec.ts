@@ -497,7 +497,7 @@ test.describe('priority flow demos', () => {
           }
         }
         const respId = s.horizon!.respId
-        await page.getByRole('button', { name: 'Pass', exact: true }).click()
+        await page.getByRole('button', { name: /^(?:Pass|To combat)$/ }).click()
         await expect
           .poll(async () => (await page.evaluate(() => window.__greState()!)).horizon?.respId, {
             timeout: 30_000,
@@ -1162,7 +1162,7 @@ test(`mixed stack shows and resolves the first entry`, async ({ page }, info) =>
   await page.getByRole('button', { name: 'Resolve', exact: true }).click()
   await expect(battlefield.locator('[data-card="Bloodbraid Elf"]')).toBeVisible()
   await expect(entries).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Pass', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeVisible()
   const state = await page.evaluate(() => window.__greState()!)
   expect(state.diagnostics.errorCount).toBe(0)
   await info.attach('resolved-stack', {

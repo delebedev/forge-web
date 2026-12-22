@@ -15,4 +15,5 @@ export const mayAttack = (scene: Facts, card: Card) =>
   !scene.stack.length &&
   !card.tapped &&
   !card.sick &&
+  !card.phasedOut &&
   scene.blockers.some((c) => c.id === card.id)

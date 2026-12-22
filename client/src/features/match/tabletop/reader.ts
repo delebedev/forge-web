@@ -126,7 +126,7 @@ export function createReader(
     if (mayAttack(scene, card)) {
       const go = document.createElement('button')
       go.id = 'to-combat'
-      go.textContent = 'To combat: attack with this'
+      go.textContent = 'Go to combat'
       go.onclick = () => {
         inspect.close()
         toCombat()

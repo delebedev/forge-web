@@ -200,7 +200,7 @@ async function pick(prompt: Locator, name: string): Promise<void> {
 async function passUntil(page: Page, declare: Locator): Promise<void> {
   await expect(async () => {
     if (!(await declare.isVisible())) {
-      const pass = page.getByRole('button', { name: 'Pass', exact: true })
+      const pass = page.getByRole('button', { name: /^(?:Pass|To combat)$/ })
       if ((await pass.isVisible()) && (await pass.isEnabled({ timeout: 500 }).catch(() => false))) {
         await pass.click()
       }

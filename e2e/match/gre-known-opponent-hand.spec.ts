@@ -100,7 +100,7 @@ test(`known opponent hand is inspectable and withdraws with its permission`, asy
         { expect: { zone_contains: { side: 'ours', zone: 'battlefield', card: 'Plains' } } },
       ],
     })
-    await expect(page.getByRole('button', { name: 'Pass', exact: true })).toBeEnabled()
+    await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled()
     await page.mouse.move(20, 300)
     await page.screenshot({ path: info.outputPath('concealed-and-continued.png') })
     if (recordDemos) {

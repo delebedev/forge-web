@@ -37,5 +37,5 @@ test('browser proliferate changes chosen card and player counters and continues'
   await expect(creature.locator('[data-pt]')).toHaveAttribute('data-pt', '6/6')
   await expect(theirs).toContainText('Poison 2')
   await expect(yours).toContainText('Poison 1')
-  await expect(page.getByRole('button', { name: 'Pass', exact: true }).first()).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ }).first()).toBeEnabled()
 })

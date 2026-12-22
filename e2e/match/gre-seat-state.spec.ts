@@ -141,7 +141,7 @@ test('a recovered Commander game keeps its commander damage known', async ({ pag
   await page.getByRole('button', { name: 'Commander', exact: true }).click()
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   await page.getByRole('button', { name: 'Keep hand', exact: true }).click({ timeout: 240_000 })
-  const pass = page.getByRole('button', { name: 'Pass', exact: true })
+  const pass = page.getByRole('button', { name: /^(?:Pass|To combat)$/ })
   await expect(pass).toBeEnabled({ timeout: 120_000 })
   readyForVideo.add(page)
   const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))!

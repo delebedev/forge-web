@@ -1,3 +1,4 @@
+import { signIn } from '../support/sign-in'
 import { expect, test } from '../support/gre-test'
 
 for (const [size, viewport] of [
@@ -6,12 +7,7 @@ for (const [size, viewport] of [
 ] as const) {
   test(`a player finds how to attack from the first main phase on ${size}`, async ({ page }) => {
     await page.setViewportSize(viewport)
-    const email = `attack-discovery-${crypto.randomUUID()}@example.test`
-    await page.request.post('/api/auth/request-code', { data: { email } })
-    const response = await page.request.post('/api/auth/verify', {
-      data: { email, code: '123456' },
-    })
-    expect(response.ok()).toBe(true)
+    await signIn(page, 'attack-discovery')
     await page.goto('/dev/puzzle/warmup-attack-main2')
     await expect(page.getByRole('button', { name: 'To combat', exact: true })).toBeEnabled({
       timeout: 240_000,
@@ -22,7 +18,7 @@ for (const [size, viewport] of [
       '[data-zone="battlefield"][data-owner="self"] [data-card="Savannah Lions"]',
     )
     await lions.click()
-    const toCombat = page.getByRole('button', { name: 'To combat: attack with this' })
+    const toCombat = page.getByRole('button', { name: 'Go to combat' })
     await expect(toCombat).toBeVisible()
     await toCombat.click()
 
@@ -38,10 +34,7 @@ for (const [size, viewport] of [
 }
 
 test('the declare-blockers window marks the creatures that can block', async ({ page }) => {
-  const email = `block-discovery-${crypto.randomUUID()}@example.test`
-  await page.request.post('/api/auth/request-code', { data: { email } })
-  const response = await page.request.post('/api/auth/verify', { data: { email, code: '123456' } })
-  expect(response.ok()).toBe(true)
+  await signIn(page, 'block-discovery')
   await page.goto('/dev/puzzle/declare-blockers')
   await expect(page.locator('#headline')).toHaveText('Declare blockers', { timeout: 240_000 })
   await expect(page.locator('#hint')).toHaveText('Tap yours, then theirs. Or drag.')

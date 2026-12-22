@@ -613,7 +613,7 @@ export const ClosingDecision: Story = {
     await expect(
       canvasElement.querySelector('#blockers [data-card="Raging Goblin"]'),
     ).not.toHaveAttribute('aria-pressed')
-    await expect(canvas.getByRole('button', { name: 'Pass' })).toBeEnabled()
+    await expect(canvas.getByRole('button', { name: 'To combat' })).toBeEnabled()
   },
   parameters: {
     modes: { phonePortrait },
