@@ -6,7 +6,7 @@ import type { CastingControls } from '@engine/runtime/prompts/family'
 import { isMana } from '@features/match/board/board-derive'
 import { actionCostSuffix } from '@features/match/board/action-label'
 import { CastingPrompt } from '@features/match/prompts/CastingPrompt'
-import { ComposedCardBody } from '@shared/cards/ComposedCardBody'
+import { ComposedCardBody, cardFrame } from '@shared/cards/ComposedCardBody'
 import { Cost, Payments, ManaAbilities, offerAttributes } from './mana'
 import type { Card } from './cards'
 
@@ -89,7 +89,7 @@ function optionAttributes(option: NonNullable<Version['option']>, group = option
   }
 }
 
-function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
+export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
   const ordered = [...offers].sort(
     (a, b) =>
       Number(b.actionType === Action.CastAdventure) - Number(a.actionType === Action.CastAdventure),
@@ -129,7 +129,13 @@ function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
           title: part.name,
           cost,
           choose,
-          face: { ...face, ...part, imageUrl: part.imageUrl || face.imageUrl, layout: 'ordinary' },
+          face: {
+            ...face,
+            ...part,
+            ...cardFrame(part),
+            imageUrl: part.imageUrl || face.imageUrl,
+            layout: 'ordinary',
+          },
         }
       }
       let version = face

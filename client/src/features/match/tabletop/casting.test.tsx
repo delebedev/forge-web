@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ActionType } from '@engine/generated/gre'
-import type { LegalAction } from '@engine/state/gre-view-types'
+import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import { midgameBoard } from '../catalogue/fixtures'
 import { card } from './cards'
-import { CastSheet, offerOf } from './casting'
+import { CastSheet, offeredVersions, offerOf } from './casting'
 import { Cost } from './mana'
 
 test('two ways to turn a card face up show their costs as mana symbols', () => {
@@ -40,4 +40,82 @@ test('a symbol without a glyph stays readable beside the ones that have one', ()
     expect(html.match(/<i /g)).toHaveLength(3)
     expect(html).toContain('{G/W/P}')
   }
+})
+
+test('each face in the casting menu is drawn in its own colour', () => {
+  const base = { ...midgameBoard().battlefield[0]!, grpId: 1 }
+  const face = (grpId: number, name: string, typeLine: string, manaCost: string) => ({
+    grpId,
+    name,
+    typeLine,
+    manaCost,
+    powerToughness: '',
+    rulesText: '',
+    imageUrl: '',
+  })
+  const frames = (view: Partial<CardView>, ...actionTypes: ActionType[]) => {
+    const source = card({ ...base, ...view })
+    const offers = actionTypes.map((actionType) =>
+      offerOf({
+        actionType,
+        instanceId: source.id,
+        grpId: 1,
+        cardName: source.name,
+        label: `Cast ${source.name}`,
+      } as LegalAction),
+    )
+    return offeredVersions({ card: source, offers, close: () => {} }).map(({ face }) => [
+      face.name,
+      face.frame,
+      face.material,
+    ])
+  }
+  const { Cast, CastMdfc, PlayMdfc, CastRight } = ActionType
+  const blue: Partial<CardView> = {
+    typeLine: 'Creature — Merfolk Wizard',
+    manaCost: '{2}{U}{U}',
+    colors: ['U'],
+    faceLayout: 'Modal',
+  }
+
+  const sonata = face(2, 'Flamethrower Sonata', 'Sorcery', '{1}{R}')
+  const sculptor = { ...blue, name: 'Torrent Sculptor', linkedFaces: [sonata] }
+  expect(frames(sculptor, Cast, CastMdfc)).toEqual([
+    ['Torrent Sculptor', 'blue', 'ordinary'],
+    ['Flamethrower Sonata', 'red', 'ordinary'],
+  ])
+
+  // A land back face has no colour and takes the land frame, as it does once played.
+  const skyfalls = face(2, 'Umara Skyfalls', 'Land', '')
+  const wizard = { ...blue, name: 'Umara Wizard', linkedFaces: [skyfalls] }
+  expect(frames(wizard, Cast, PlayMdfc)).toEqual([
+    ['Umara Wizard', 'blue', 'ordinary'],
+    ['Umara Skyfalls', 'colorless', 'land'],
+  ])
+
+  const halves = [face(2, 'Fire', 'Instant', '{1}{R}'), face(3, 'Ice', 'Instant', '{1}{U}')]
+  const split: Partial<CardView> = {
+    name: 'Fire // Ice',
+    typeLine: 'Instant',
+    manaCost: '{1}{R} // {1}{U}',
+    colors: ['U', 'R'],
+    faceLayout: 'Split',
+    linkedFaces: halves,
+  }
+  expect(frames(split, Cast, CastRight)).toEqual([
+    ['Fire', 'red', 'ordinary'],
+    ['Ice', 'blue', 'ordinary'],
+  ])
+
+  // The face the object shows keeps the object's current colour, here changed to black.
+  const quest = face(2, 'Fetch Quest', 'Sorcery — Adventure', '{5}{G}{G}')
+  const familiar: Partial<CardView> = {
+    name: 'Bramble Familiar',
+    typeLine: 'Creature — Elemental Raccoon',
+    manaCost: '{1}{G}',
+    colors: ['B'],
+    faceLayout: 'Adventure',
+    linkedFaces: [quest],
+  }
+  expect(frames(familiar, Cast)).toEqual([['Bramble Familiar', 'black', 'ordinary']])
 })

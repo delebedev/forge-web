@@ -18,6 +18,8 @@ export type CardFaceView = {
   name: string
   typeLine: string
   manaCost: string
+  /** The object's current colours, on the face the object shows. Draw from `cardColors`. */
+  colors?: ColorSymbol[]
   powerToughness: string
   rulesText: string
   imageUrl: string
