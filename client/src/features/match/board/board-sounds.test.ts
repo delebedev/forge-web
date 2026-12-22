@@ -61,16 +61,18 @@ test('draw, land, cast, and mass removal group each semantic cue once', () => {
   ).toEqual(['draw', 'place', 'cast', 'remove'])
 })
 
-test('a public card put into a library sounds like a removal; other puts are silent', () => {
+test('a permanent put into a library sounds like a removal; other puts are silent', () => {
   const battlefield = 11
   const hand = 12
   const library = 13
+  const graveyard = 14
+  const exile = 15
   const zones: [number, ZoneType][] = [
     [battlefield, ZoneType.Battlefield],
     [hand, ZoneType.Hand],
     [library, ZoneType.Library],
-    [14, ZoneType.Graveyard],
-    [15, ZoneType.Exile],
+    [graveyard, ZoneType.Graveyard],
+    [exile, ZoneType.Exile],
   ]
   const cuesFor = (from: number, affectorId?: number) => {
     const state = applyGsm(EMPTY_GAME_STATE, {
@@ -102,12 +104,8 @@ test('a public card put into a library sounds like a removal; other puts are sil
       board({ gameStateId: 2, presentation: { seq: 2, lagging: false, hints, moves: [] } }),
     ).cues
   }
-  expect([battlefield, 14, 15].map((from) => cuesFor(from, 300))).toEqual([
-    ['remove'],
-    ['remove'],
-    ['remove'],
-  ])
-  expect(cuesFor(hand, 300)).toEqual([])
+  expect(cuesFor(battlefield, 300)).toEqual(['remove'])
+  expect([hand, graveyard, exile].map((from) => cuesFor(from, 300))).toEqual([[], [], []])
   // A commander shown in the library while its owner chooses a zone has no affector.
   expect(cuesFor(battlefield)).toEqual([])
 })

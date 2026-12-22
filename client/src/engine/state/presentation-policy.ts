@@ -56,7 +56,7 @@ export type PresentationHint = {
   amount?: number
   affectedIds: number[]
   category?: string
-  publicPutIntoLibrary?: true
+  permanentPutIntoLibrary?: true
 }
 
 export type PresentationZone =
@@ -138,7 +138,9 @@ export function presentationHints(step: Step): PresentationHint[] {
         kind,
         affectedIds,
         category,
-        ...(isPublicPutIntoLibrary(annotation, from, to) ? { publicPutIntoLibrary: true } : {}),
+        ...(from?.type === ZoneType.Battlefield && isPublicPutIntoLibrary(annotation, from, to)
+          ? { permanentPutIntoLibrary: true }
+          : {}),
       })
     } else if (annotationHasType(annotation, AnnotationType.DamageDealt)) {
       const amount = damageFact(annotation)?.amount ?? 0
