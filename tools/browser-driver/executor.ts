@@ -348,6 +348,34 @@ async function executePrompt(
         }
         const onlyId = entries[0]?.[1][0]
         const entity = proposal.targets.find((target) => target.instanceId === onlyId)
+        if (
+          entity?.kind === 'player' &&
+          (await page
+            .locator(
+              'button[data-player-seat="' +
+                entity.instanceId +
+                '"][data-target-index="' +
+                entries[0]![0] +
+                '"]',
+            )
+            .count())
+        ) {
+          await click(
+            page,
+            expected,
+            page.locator(
+              'button[data-player-seat="' +
+                entity.instanceId +
+                '"][data-target-index="' +
+                entries[0]![0] +
+                '"]',
+            ),
+            'target seat:' + entity.instanceId,
+            proposal.intent,
+            actions,
+          )
+          return
+        }
         if (entity?.kind === 'player' && !(await page.locator('[data-tabletop="pod"]').count())) {
           const label =
             entity.ownerSeat === proposal.seat || entity.instanceId === proposal.seat
@@ -382,7 +410,22 @@ async function executePrompt(
         )
       }
       const target = proposal.targets[0]!
-      if (target.kind === 'player' && !(await page.locator('[data-tabletop="pod"]').count())) {
+      const seatButton = page.locator(
+        'button[data-player-seat="' + target.instanceId + '"].possible',
+      )
+      if (target.kind === 'player' && (await seatButton.count())) {
+        await click(
+          page,
+          expected,
+          seatButton,
+          'target seat:' + target.instanceId,
+          proposal.intent,
+          actions,
+        )
+      } else if (
+        target.kind === 'player' &&
+        !(await page.locator('[data-tabletop="pod"]').count())
+      ) {
         const label =
           target.ownerSeat === proposal.seat || target.instanceId === proposal.seat
             ? 'Target yourself'
@@ -488,6 +531,30 @@ async function executePrompt(
       }
       for (const id of ids) {
         const recipient = proposal.attackRecipients?.find((r) => r.attackerId === id)
+        const piece = pod.locator('button[data-piece][data-instance-id="' + id + '"]')
+        if (isPod && (await piece.count())) {
+          const selected = await piece.evaluate((el) => el.classList.contains('selected'))
+          if (selected) continue
+          const multiple = (await piece.getAttribute('data-defenders')) === 'multiple'
+          if (multiple && !recipient)
+            throw new DriverFailure(
+              'advisor_unavailable',
+              'Attacker has multiple legal defenders and no Forge recipient',
+            )
+          await click(page, expected, piece, 'attack:' + id, proposal.intent, actions)
+          if (multiple && recipient) {
+            const to = recipient.recipientId
+            const defender = pod.locator(
+              'button[data-defender-id="' +
+                to +
+                '"], button[data-piece].possible[data-instance-id="' +
+                to +
+                '"]',
+            )
+            await click(page, expected, defender, 'defender:' + to, proposal.intent, actions)
+          }
+          return
+        }
         const podRow = pod.locator(
           `[data-prompt="attackers"] button[data-instance-id="${id}"][data-recipient]${recipient ? `[data-defender-id="${recipient.recipientId}"]` : ''}`,
         )

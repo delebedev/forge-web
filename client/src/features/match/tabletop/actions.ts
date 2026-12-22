@@ -9,6 +9,7 @@ import { CastSheet, type OfferMenu } from './casting'
 import { card, type Card } from './cards'
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
+import { opposingZones } from './turns'
 import { plays, type Scene, type Seat } from './projection'
 export function controls(frame: () => TableFrame, current: () => Scene) {
   function binding() {
@@ -60,7 +61,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
             ? createPortal(
                 damageRows(board.prompt, bound?.kind === 'assignDamage' ? bound.controls : null, [
                   ...board.battlefield,
-                  ...board.opponentBattlefield,
+                  ...opposingZones(board, 'battlefield'),
                 ]),
                 assignment,
                 String(board.prompt.interactionKey),
@@ -80,7 +81,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
             onInspect: (view) => inspect(card(view)),
             cards: [
               ...board.battlefield,
-              ...board.opponentBattlefield,
+              ...opposingZones(board, 'battlefield'),
               ...board.hand,
               ...board.stack,
               ...board.graveyard,
@@ -112,13 +113,13 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
       const cards = board
         ? [
             ...board.battlefield,
-            ...board.opponentBattlefield,
+            ...opposingZones(board, 'battlefield'),
             ...board.hand,
             ...board.stack,
             ...board.graveyard,
             ...board.exile,
-            ...board.opponentGraveyard,
-            ...board.opponentExile,
+            ...opposingZones(board, 'graveyard'),
+            ...opposingZones(board, 'exile'),
           ]
         : []
       if (
@@ -266,7 +267,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
         : undefined
       return frame().commands?.play(offers[0]!)
     },
-    target(id: number | Seat) {
+    target(id: number | Seat, player = typeof id === 'string') {
       const b = binding()
       if (b?.kind !== 'targets') {
         return
@@ -275,7 +276,7 @@ export function controls(frame: () => TableFrame, current: () => Scene) {
       const instance =
         id === 'self' ? board.viewerSeatId : id === 'opponent' ? board.opponentSeatId : id
       const choices = b.view.candidates.filter(
-        (c) => !!c.isPlayer === (typeof id === 'string') && c.targetInstanceId === instance,
+        (c) => !!c.isPlayer === player && c.targetInstanceId === instance,
       )
       if (choices.length !== 1) {
         return

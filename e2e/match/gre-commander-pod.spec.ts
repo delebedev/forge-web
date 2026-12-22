@@ -1,0 +1,95 @@
+import { type Locator, type Page } from '@playwright/test'
+import { expect, startPuzzleGame, test } from '../support/gre-test'
+
+/** Pass only a visible priority decision, once per engine position, until the requested UI is ready. */
+async function passTo(page: Page, goal: Locator): Promise<void> {
+  const pass = page
+    .getByRole('button', { name: /^(?:Pass|Resolve|To combat)$/ })
+    .and(page.locator('button:enabled'))
+  for (let step = 0; step < 20; step++) {
+    await expect(goal.or(pass).first()).toBeVisible()
+    if (await goal.isVisible()) return
+    const before = await page.evaluate(() => window.__greState()?.gsId)
+    await pass.click()
+    await page.waitForFunction((id) => window.__greState()?.gsId !== id, before)
+  }
+  await expect(goal).toBeVisible()
+}
+
+test('start a four-deck Commander game from desktop setup and keep the opening hand', async ({
+  page,
+}, info) => {
+  await page.goto('/play/game?seed=42')
+  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pod')
+  const commanders = await page
+    .getByRole('list', { name: 'AI commanders' })
+    .locator('li')
+    .allTextContents()
+  expect(new Set(commanders).size).toBe(3)
+  await page.getByRole('button', { name: 'Start game', exact: true }).click()
+  const pod = page.locator('[data-tabletop="pod"]')
+  await expect(pod.locator('[data-seat-id]')).toHaveCount(4, { timeout: 120_000 })
+  await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
+  await expect(pod.locator('#confirm:enabled')).toBeVisible()
+  await expect(pod.getByRole('button', { name: /, 40 life$/ })).toHaveCount(4)
+  for (const [index, commander] of commanders.entries()) {
+    await expect(
+      pod.locator('[data-seat-id="' + (index + 2) + '"] [data-seat-name]').last(),
+    ).toHaveText(commander)
+  }
+  await expect(pod.locator('#hand [data-card]').first()).toBeVisible()
+  await page.screenshot({ path: info.outputPath('four-deck-game.png') })
+})
+
+test('divide an attack across two opponents, eliminate seats 3 and 4, then win the table', async ({
+  page,
+}, info) => {
+  await startPuzzleGame(page, 'commander-pod-combat')
+  const table = page.locator('[data-tabletop="pod"]')
+  const seat = (id: number) => table.locator('[data-seat-id="' + id + '"]')
+  const life = (id: number, total: number) =>
+    seat(id).getByRole('button', { name: new RegExp(', ' + total + ' life$') })
+  await expect(table.locator('[data-seat-id]')).toHaveCount(4)
+  await expect(life(2, 4)).toBeVisible()
+  await expect(life(3, 2)).toBeVisible()
+  await expect(life(4, 3)).toBeVisible()
+
+  await passTo(page, table.getByRole('heading', { name: 'Declare attackers' }))
+  for (const [card, defender] of [
+    ['Savannah Lions', 2],
+    ['Elite Vanguard', 3],
+  ] as const) {
+    const attacker = table.locator('button[data-controller-seat="1"][data-card="' + card + '"]')
+    await attacker.click()
+    await table.locator('button[data-defender-id="' + defender + '"]').click()
+    await expect(attacker).toHaveClass(/selected/)
+  }
+  await page.screenshot({ path: info.outputPath('split-attack.png') })
+  await table.getByRole('button', { name: 'Attack 2', exact: true }).click()
+  await passTo(page, table.locator('[data-seat-id="3"][data-eliminated]'))
+  await expect(life(2, 2)).toBeVisible()
+  await expect(life(4, 3)).toBeVisible()
+  await page.screenshot({ path: info.outputPath('three-players.png') })
+
+  async function burn(card: string, defender: number) {
+    const cast = table.locator('#hand button.possible[data-card="' + card + '"]')
+    await passTo(page, cast)
+    await cast.click()
+    const target = table.locator('button[data-player-seat="' + defender + '"].possible')
+    await expect(target).toBeEnabled()
+    await target.click()
+    const submit = table
+      .getByRole('button', { name: 'Confirm', exact: true })
+      .and(table.locator('button:enabled'))
+    await expect.poll(async () => !(await target.count()) || (await submit.isVisible())).toBe(true)
+    if (await submit.isVisible()) await submit.click()
+  }
+  await burn('Lightning Bolt', 4)
+  await passTo(page, table.locator('[data-seat-id="4"][data-eliminated]'))
+  await burn('Shock', 2)
+  const result = page.getByRole('heading', { name: 'Victory' })
+  // The terminal snapshot may retire the input controls before the result panel opens.
+  await passTo(page, result)
+  expect((await page.evaluate(() => window.__greState()))?.outcome?.result).toBe('win')
+  await page.screenshot({ path: info.outputPath('winner.png') })
+})

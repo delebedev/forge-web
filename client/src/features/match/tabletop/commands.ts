@@ -10,7 +10,7 @@ export function bindCommands(
   read: () => Press,
   select: (id: number) => void,
   stopLooking: () => void,
-  seat: (id: 'self' | 'opponent') => void,
+  seat: (id: number) => void,
 ) {
   const confirmButton = byId('confirm')
   const stopsPassing = (button: HTMLElement, scene: Scene) =>
@@ -24,14 +24,10 @@ export function bindCommands(
       looking: boolean
     } | null,
     lastCommand: { button: HTMLElement; key: string; at: number } | null
-  for (const button of [
-    confirmButton,
-    byId('mulligan'),
-    byId('decline'),
-    byId('end-turn'),
-    byId('player'),
-    byId('opponent'),
-  ]) {
+  const bound = new WeakSet<HTMLButtonElement>()
+  function bind(button: HTMLButtonElement) {
+    if (bound.has(button)) return
+    bound.add(button)
     button.onpointerdown = () => {
       const { scene, selected, looking } = read()
       pressedCommand = { button, scene, selected, looking }
@@ -64,8 +60,11 @@ export function bindCommands(
       }
       pressedCommand = null
       lastCommand = { button, key: scene.decisionKey, at: performance.now() }
-      if (button.id === 'player' || button.id === 'opponent') {
-        return seat(button.id === 'player' ? 'self' : 'opponent')
+      if (button.dataset['playerSeat'] || button.id === 'player' || button.id === 'opponent') {
+        return seat(
+          Number(button.dataset['playerSeat']) ||
+            (button.id === 'player' ? scene.viewerSeatId : scene.opponentSeatId),
+        )
       }
       if (button.id === 'decline') {
         if (stopping) {
@@ -121,4 +120,15 @@ export function bindCommands(
       }
     }
   }
+  for (const button of [
+    confirmButton,
+    byId('mulligan'),
+    byId('decline'),
+    byId('end-turn'),
+    byId('player'),
+    byId('opponent'),
+  ])
+    bind(button)
+  return () =>
+    byId('game').querySelectorAll<HTMLButtonElement>('button[data-player-seat]').forEach(bind)
 }

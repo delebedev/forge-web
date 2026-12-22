@@ -222,6 +222,44 @@ for (const { lethal, split, valid } of [
   })
 }
 
+test('assigning trample to seat four requires lethal damage on each blocker', async () => {
+  const h = encodedPromptHarness()
+  for (const id of [1, 2, 3, 4]) h.tables.players.set(id, { systemSeatNumber: id })
+  const req = damageRequest()
+  req.assignDamageReq!.damageAssigners = [
+    {
+      instanceId: 101,
+      totalDamage: 6,
+      assignments: [
+        { instanceId: 200, minDamage: 2, assignedDamage: 1 },
+        { instanceId: 201, minDamage: 2, assignedDamage: 3 },
+        { instanceId: 4, maxDamage: 2, assignedDamage: 2 },
+      ],
+    },
+  ]
+  h.owner.applyFamilyRequest(req)
+  const binding = bindingFor(h.owner, 'assignDamage')
+  expect(binding.view.canSubmit).toBe(false)
+  expect(await binding.controls.submit()).toBe(false)
+  const row = binding.view.damageAssigners[0]!
+  binding.controls.adjust(row, row.assignments[0]!, 1)
+  binding.controls.adjust(row, row.assignments[1]!, -1)
+  expect(await binding.controls.submit()).toBe(true)
+  expect(await decodeGre(h.sent[0])).toMatchObject({
+    assignDamageResp: {
+      assigners: [
+        {
+          assignments: [
+            { instanceId: 200, assignedDamage: 2 },
+            { instanceId: 201, assignedDamage: 2 },
+            { instanceId: 4, assignedDamage: 2 },
+          ],
+        },
+      ],
+    },
+  })
+})
+
 test('retained damage candidates edit the latest pair draft with authoritative bounds and ordered codec output', async () => {
   const h = encodedPromptHarness()
   h.owner.applyFamilyRequest(damageRequest())
