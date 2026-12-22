@@ -7,16 +7,12 @@ const sizes = [
   { width: 1440, height: 900 },
   { width: 920, height: 590 },
 ]
-const shots = '/private/tmp/claude-501/-Users-denislebedev-src-arena-lab/ed6928e8-ae72-4ab5-ba33-cc7ca792a65b/scratchpad/shots'
 
-async function hover(page: Page, piece: Locator, name: string, size: { width: number }) {
+async function hover(page: Page, piece: Locator) {
   await piece.hover({ force: true })
   const face = page.locator('#lens aside > div')
   await expect(face).toBeVisible()
   const box = await face.boundingBox({ timeout: 2000 }).catch(() => null)
-  if (shots) {
-    await page.screenshot({ path: `${shots}/${size.width}-${name}.png`, scale: 'css' })
-  }
   await page.mouse.move(5, 5)
   return box!
 }
@@ -27,15 +23,17 @@ for (const size of sizes) {
   }) => {
     test.setTimeout(240_000)
     await page.setViewportSize(size)
-    await page.addInitScript(() => localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'))
+    await page.addInitScript(() =>
+      localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
+    )
     await authenticateShell(page, 'hover-preview-size')
     await startScenario(page, 'hover-preview-size', 42)
     const mine = (name: string) =>
       page.locator(`[data-zone="battlefield"][data-owner="self"] [data-card="${name}"]`).first()
-    const plain = await hover(page, page.locator('[data-zone="hand"] [data-card="Plains"]'), 'no-keywords', size)
-    const hand = await hover(page, page.locator('[data-zone="hand"] [data-card="Serra Angel"]'), 'hand', size)
-    const keywords = await hover(page, mine('Serra Angel'), 'keywords', size)
-    const notes = await hover(page, mine('Grizzly Bears'), 'modifier-notes', size)
+    const plain = await hover(page, page.locator('[data-zone="hand"] [data-card="Plains"]'))
+    const hand = await hover(page, page.locator('[data-zone="hand"] [data-card="Serra Angel"]'))
+    const keywords = await hover(page, mine('Serra Angel'))
+    const notes = await hover(page, mine('Grizzly Bears'))
     await mine('Serra Angel').hover()
     const help = page.getByRole('complementary', { name: 'Card mechanics' })
     await expect(help).toBeVisible()
@@ -52,7 +50,7 @@ for (const size of sizes) {
     await target(page, 'opponent')
     const stacked = page.locator('[data-stack-id]').first()
     await expect(stacked).toBeVisible()
-    const onStack = await hover(page, stacked, 'stack', size)
+    const onStack = await hover(page, stacked)
     // The spell can resolve while the pointer arrives: the still is the evidence.
     if (onStack) {
       expect(onStack.width).toBeCloseTo(plain.width, 0)
