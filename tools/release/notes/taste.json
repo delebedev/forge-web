@@ -23,5 +23,10 @@
     "kind": "dislike",
     "text": "Keyword icons stay retired and modal choices repeat",
     "reason": "This draft omitted shipped Siege mechanics even though a Forge Web browser acceptance journey proves defeat and transformed casting through the updated Leyline runtime. Audit both trees together and include major mechanics before narrow fixes."
+  },
+  {
+    "kind": "bs",
+    "text": "When one player concedes at a table of three or four, the others keep playing.",
+    "reason": "The engine supports it, but the site cannot seat three or four people yet. Announce a change only when a player can reach it on the site today; otherwise classify it internal."
   }
 ]
