@@ -294,7 +294,7 @@ const scenes: SceneDef[] = [
         scene,
         'The commander returning to the command zone',
         page.getByRole('region', { name: 'Cards outside your hand' }).getByRole('button', {
-          name: /^Cast Arabella, Abandoned Doll from command zone(?: · Cost .+)?$/,
+          name: /^Cast Arabella, Abandoned Doll from command zone, costs /,
         }),
       )
       await beat(scene, 2500)

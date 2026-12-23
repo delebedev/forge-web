@@ -31,7 +31,8 @@ test('commander returns after self-bolt and recasts from the hand-side rail with
   const commander = page
     .getByRole('region', { name: 'Cards outside your hand' })
     .getByRole('button', {
-      name: /^Cast Arabella, Abandoned Doll from command zone(?: · Cost .+)?$/,
+      name: 'Cast Arabella, Abandoned Doll from command zone, costs {2}{W}{R}',
+      exact: true,
     })
   await expect(commander).toBeVisible()
   await expect(commander).toBeEnabled()
@@ -196,12 +197,15 @@ test('GRE UI screenshot states render cleanly', async ({ page }, testInfo) => {
   const shock = handZone(page).filter({ hasText: 'Shock' }).first()
   await expect(shock).toHaveAccessibleName(/Shock/)
   await shock.focus()
+  await page.keyboard.press('i')
   const inspection = page.getByRole('complementary', { name: 'Shock inspection' })
   const symbol = inspection.getByRole('img', { name: /^Set / })
   await expect(symbol).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   expect(await symbol.evaluate((element) => getComputedStyle(element).fontFamily)).toBe('Keyrune')
-  await screenshotGreShell(page, testInfo, 'gre-set-symbols.png')
+  const details = page.getByRole('dialog', { name: 'Card details' })
+  await details.screenshot({ path: testInfo.outputPath('gre-set-symbols.png') })
+  await details.getByRole('button', { name: 'Return to table' }).click()
 
   await expect(shock).toBeEnabled()
   await shock.press('Enter')
