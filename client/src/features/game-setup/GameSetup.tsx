@@ -62,12 +62,7 @@ export function GameSetup({
   const [gameType, setGameType] = useState<GameTypeId>(initialGameType)
   const [importOpen, setImportOpen] = useState(false)
   const [aiMode, setAiMode] = useState<AiMode>(initialAiMode)
-  const [fourPlayer, setFourPlayer] = useState(
-    () =>
-      initialGameType === 'commander' &&
-      typeof location !== 'undefined' &&
-      new URLSearchParams(location.search).get('pod') === '1',
-  )
+  const [fourPlayer, setFourPlayer] = useState(false)
   const [opponentPicks, setOpponentPicks] = useState<Record<number, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)

@@ -510,6 +510,22 @@ test('all Commander starters have playable saved deck contents', async ({ page }
   }
 })
 
+test('a guest returning to a bundled Commander deck gets the current list', async ({ page }) => {
+  await page.goto('/play/game')
+  await page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' }).click()
+  await page.evaluate(() => {
+    const key = 'forge:game:playerDeck'
+    const saved = JSON.parse(localStorage.getItem(key)!)
+    localStorage.setItem(
+      key,
+      JSON.stringify({ ...saved, content: '[Commander]\n1 Krenko, Mob Boss\n[Deck]\n99 Mountain' }),
+    )
+  })
+  await page.reload()
+  await page.getByText('View deck list', { exact: true }).click()
+  await expect(page.locator('details pre')).toContainText('1 Broadside Bombardiers')
+})
+
 test('an edited Commander deck can play the current starter and keep its saved list', async ({
   page,
 }) => {

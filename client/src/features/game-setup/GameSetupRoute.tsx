@@ -20,7 +20,7 @@ import { usePreviousGameNotice } from '@engine/runtime/hooks'
 import { localStore } from '@shared/browser-storage'
 import { decksStore } from '@features/decks/decks-store'
 import type { DeckDetail } from '@shared/api/contracts'
-import { COMMANDER_DECKS } from './preconstructed'
+import { COMMANDER_DECKS, PRECONSTRUCTED_DECKS } from './preconstructed'
 import { COMMANDER_VARIANTS, type GameTypeId } from './game-types'
 import { DeckPickerModal } from '@features/decks/DeckPickerModal'
 import { useAuthSnapshot } from '@shared/auth/hooks'
@@ -49,6 +49,19 @@ function isPlayableRecentDeck(deck: RecentUserDeck): boolean {
 type BrowserAvailability =
   { status: 'available' } | ({ status: 'unavailable' } & BrowserPreflightFailure)
 
+/** Saved and imported decks keep their contents; a bundled selection follows the installed list. */
+function rememberedDeck(key: string): DeckDetail | null {
+  const stored = loadStoredDeck(key)
+  if (!stored || stored.userOwned) {
+    return stored
+  }
+  return (
+    COMMANDER_DECKS.find((deck) => deck.id === stored.id) ??
+    PRECONSTRUCTED_DECKS.find((deck) => deck.id === stored.id) ??
+    stored
+  )
+}
+
 export function GameSetupRoute() {
   const auth = useAuthSnapshot()
   const previousGameNotice = usePreviousGameNotice()
@@ -57,11 +70,11 @@ export function GameSetupRoute() {
     if (replay) {
       return replay.playerDeck
     }
-    const stored = loadStoredDeck(STORAGE_KEY_GAME_PLAYER)
+    const stored = rememberedDeck(STORAGE_KEY_GAME_PLAYER)
     return stored?.hasCommander ? stored : COMMANDER_DECKS[0]!
   })
   const [opponentDeck, setOpponentDeck] = useState<DeckDetail | null>(
-    () => replay?.opponentDeck ?? loadStoredDeck(STORAGE_KEY_GAME_OPPONENT),
+    () => replay?.opponentDeck ?? rememberedDeck(STORAGE_KEY_GAME_OPPONENT),
   )
   const [pickerTarget, setPickerTarget] = useState<'player' | 'opponent' | null>(null)
   const [deckSelectionError, setDeckSelectionError] = useState<string | null>(null)

@@ -5,6 +5,7 @@ import { currentBrowserPreflight } from '@engine/worker/browser-support'
 export function warmEngine(signal: AbortSignal): void {
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
     ?.saveData
+  // Keep the portrait and landscape conditions in sync with GameSetup.module.css.
   const phone = window.matchMedia(
     '(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px)',
   ).matches

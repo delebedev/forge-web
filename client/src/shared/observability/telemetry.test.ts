@@ -3,6 +3,7 @@ import {
   setAnalyticsAccountId,
   syncAnalyticsIdentity,
   trackGameComplete,
+  trackGameFirstAction,
   trackGameStart,
   trackBrowserLifecycle,
   trackGameRecovery,
@@ -63,6 +64,21 @@ test('challenge telemetry uses the production Umami adapter with primitive funne
   expect(events[0]?.data).not.toHaveProperty('card')
   expect(events[0]?.data).toHaveProperty('release')
   expect(events[0]?.data).toHaveProperty('rollout')
+})
+
+test('solo game events carry the table size through the production analytics adapter', () => {
+  const { events } = captureAnalytics()
+  for (const tableSize of [2, 4]) {
+    const match = { gameType: 'commander', matchId: `test-${tableSize}`, tableSize }
+    trackGameStart({ ...match, mode: 'play' })
+    trackGameFirstAction({ ...match, actionType: 1 })
+    trackGameComplete({ ...match, mode: 'play', result: 'win', puzzle: false })
+    expect(events.splice(0).map((event) => [event.name, event.data?.['table_size']])).toEqual([
+      ['game-start', tableSize],
+      ['game-first-action', tableSize],
+      ['game-complete', tableSize],
+    ])
+  }
 })
 
 test('custom events add smoke attribution and never surface Umami failures', () => {

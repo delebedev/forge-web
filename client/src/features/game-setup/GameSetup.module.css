@@ -35,6 +35,7 @@
 .matchup > button, .phonePod button { width: 100%; }
 .phonePod { display: none; }
 .phonePod p { margin: 0 0 12px; }
+/* warm-engine.ts uses this same phone boundary before prefetching the runtime. */
 @media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   :global(body):has(.lobby) { position: static; height: auto; }
   .phonePod { display: block; }
