@@ -7,13 +7,23 @@ import {
   COLLAPSE_AFTER_STEPS,
   HUMAN_DWELL,
   NO_DWELL,
+  presentationZoneDuration,
   STACK_ABILITY_DWELL_MS,
   TAP_DWELL,
   TAP_DWELL_MS,
 } from '@engine/state/presentation-policy'
+import { TURN_HANDOFF_MS } from '@engine/state/turn-handoffs'
 import { STEP_RING_CAPACITY } from '@engine/state/gre-accumulator'
 import { pendingHits } from '@features/match/board/DamageNumbers'
-import { ActionType, GameObjectType, ZoneType } from '@engine/generated/gre'
+import {
+  ActionType,
+  GameObjectType,
+  GREMessageType,
+  Phase,
+  Step,
+  Visibility,
+  ZoneType,
+} from '@engine/generated/gre'
 
 /**
  * What the board shows versus what the server has said.
@@ -446,4 +456,283 @@ test('a hit survives a live burst that evicts its step before the board shows it
   expect(pendingHits(presentation, shownBefore)).toEqual([
     { kind: 'damage', amount: 2, affectedIds: [100] },
   ])
+})
+
+test('rapid solo turns keep their handoffs through phase eviction before ordinary priority', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  const messages = [
+    fullGameState(1, { turnInfo: { turnNumber: 0 } }),
+    diffGameState(2, { pendingMessageCount: 1, turnInfo: { turnNumber: 1, activePlayer: 2 } }),
+    ...Array.from({ length: STEP_RING_CAPACITY + 2 }, (_, i) =>
+      diffGameState(3 + i, { turnInfo: { turnNumber: 1, activePlayer: 2 } }),
+    ),
+    diffGameState(50, { turnInfo: { turnNumber: 2, activePlayer: 1 } }),
+  ]
+  source.sink!.onBatch({ byteLength: 0, messages })
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [availableActions(50, 51, [{ actionType: ActionType.Pass }])],
+  })
+  expect(store.authoritativeSnapshot().turnNumber).toBe(2)
+  expect(store.snapshot().turnNumber).toBe(1)
+  expect(store.snapshot().canPass).toBe(false)
+  jest.advanceTimersByTime(TURN_HANDOFF_MS)
+  expect(store.snapshot().turnNumber).toBe(2)
+  expect(store.snapshot().canPass).toBe(false)
+  jest.advanceTimersByTime(TURN_HANDOFF_MS)
+  expect(store.snapshot().canPass).toBe(true)
+  expect(store.snapshot().presentation?.lagging).toBe(false)
+})
+
+test('a required combat choice interrupts a solo turn handoff on its own board', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, { turnInfo: { turnNumber: 0 } }),
+      diffGameState(2, { turnInfo: { turnNumber: 1, activePlayer: 1 } }),
+      {
+        type: GREMessageType.DeclareAttackersReq,
+        msgId: 12,
+        gameStateId: 2,
+        declareAttackersReq: { canSubmitAttackers: true, attackers: [] },
+      },
+    ],
+  })
+  expect(store.snapshot().presentation?.lagging).toBe(false)
+  expect(store.snapshot().prompt?.kind).toBe('attackers')
+})
+
+test('closing a source cancels the visible handoff and its pending successor', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, { turnInfo: { turnNumber: 0 } }),
+      diffGameState(2, { turnInfo: { turnNumber: 1 } }),
+      diffGameState(3, { turnInfo: { turnNumber: 2 } }),
+    ],
+  })
+  expect(store.snapshot().turnNumber).toBe(1)
+  source.sink!.onClose()
+  expect(store.snapshot().turnNumber).toBe(2)
+  expect(store.snapshot().presentation?.lagging).toBe(false)
+  jest.advanceTimersByTime(TURN_HANDOFF_MS * 2)
+  expect(store.snapshot().connected).toBe(false)
+  expect(store.snapshot().turnNumber).toBe(2)
+})
+
+test('a land play stays visible between handoffs even with an ordinary AAR pending', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, { turnInfo: { turnNumber: 1, activePlayer: 1 } }),
+      diffGameState(2, { turnInfo: { turnNumber: 2, activePlayer: 2 } }),
+      diffGameState(3, {
+        pendingMessageCount: 1,
+        turnInfo: { turnNumber: 2, activePlayer: 2 },
+        annotations: [
+          {
+            id: 1,
+            type: [AnnotationType.ZoneTransfer],
+            affectedIds: [100],
+            details: [
+              {
+                key: 'category',
+                valueString: ['PlayLand'],
+              },
+            ],
+          },
+        ],
+      }),
+      availableActions(3, 3, [{ actionType: ActionType.Pass }]),
+      diffGameState(4, { turnInfo: { turnNumber: 3, activePlayer: 1 } }),
+    ],
+  })
+  expect(store.snapshot().turnNumber).toBe(2)
+  jest.advanceTimersByTime(TURN_HANDOFF_MS)
+  expect(store.snapshot().turnNumber).toBe(2)
+  expect(store.snapshot().presentation?.hints.some((hint) => hint.category === 'PlayLand')).toBe(
+    true,
+  )
+})
+
+test('the opposing draw, land play and cleanup reach the board and history in order', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  store.seedCardMeta(new Map([[904, { grpId: 904, name: 'Island' }]]))
+  const library = { zoneId: 40, type: ZoneType.Library, ownerSeatId: 2 }
+  const hand = { zoneId: 41, type: ZoneType.Hand, ownerSeatId: 2 }
+  const turn = { turnNumber: 1, activePlayer: 2 }
+  const transfer = (id: number, category: string, from: number, to: number): AnnotationInfo => ({
+    id,
+    type: [AnnotationType.ZoneTransfer],
+    affectedIds: [100],
+    details: [
+      { key: 'category', valueString: [category] },
+      { key: 'zone_src', valueInt32: [from] },
+      { key: 'zone_dest', valueInt32: [to] },
+    ],
+  })
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, {
+        turnInfo: { turnNumber: 0 },
+        players: [
+          { systemSeatNumber: 1, lifeTotal: 20 },
+          { systemSeatNumber: 2, lifeTotal: 20 },
+        ],
+        zones: [
+          { ...library, objectInstanceIds: [100] },
+          { ...hand, objectInstanceIds: [] },
+          { ...BATTLEFIELD, objectInstanceIds: [] },
+        ],
+      }),
+      diffGameState(2, { turnInfo: { ...turn, phase: Phase.Beginning, step: Step.Upkeep } }),
+      diffGameState(3, {
+        turnInfo: { ...turn, phase: Phase.Beginning, step: Step.Draw },
+        zones: [
+          { ...library, objectInstanceIds: [] },
+          { ...hand, objectInstanceIds: [100] },
+        ],
+        annotations: [transfer(1, 'Draw', library.zoneId, hand.zoneId)],
+      }),
+      diffGameState(4, {
+        turnInfo: { ...turn, phase: Phase.Main1, step: Step.None },
+        zones: [
+          { ...hand, objectInstanceIds: [] },
+          { ...BATTLEFIELD, objectInstanceIds: [100] },
+        ],
+        gameObjects: [
+          {
+            instanceId: 100,
+            grpId: 904,
+            type: GameObjectType.Card,
+            visibility: Visibility.Public,
+            ownerSeatId: 2,
+            controllerSeatId: 2,
+            zoneId: BATTLEFIELD.zoneId,
+          },
+        ],
+        annotations: [
+          transfer(2, 'PlayLand', hand.zoneId, BATTLEFIELD.zoneId),
+          {
+            id: 3,
+            type: [AnnotationType.UserActionTaken],
+            affectorId: 2,
+            affectedIds: [100],
+            details: [{ key: 'actionType', valueInt32: [ActionType.Play] }],
+          },
+        ],
+      }),
+      diffGameState(5, { turnInfo: { ...turn, phase: Phase.Ending, step: Step.Cleanup } }),
+      availableActions(5, 6, [{ actionType: ActionType.Pass }]),
+    ],
+  })
+  expect(store.authoritativeSnapshot().stepName).toBe('Cleanup')
+  expect(store.snapshot()).toMatchObject({
+    turnNumber: 1,
+    stepName: 'Upkeep',
+    opponentBattlefield: [],
+    gameLog: [],
+    canPass: false,
+  })
+  jest.advanceTimersByTime(TURN_HANDOFF_MS)
+  expect(store.snapshot()).toMatchObject({
+    stepName: 'Draw',
+    opponentBattlefield: [],
+    canPass: false,
+  })
+  expect(store.snapshot().gameLog?.some((row) => row.text.includes('plays'))).toBe(false)
+  jest.advanceTimersByTime(presentationZoneDuration('Draw'))
+  expect(store.snapshot().opponentBattlefield.map((card) => card.instanceId)).toEqual([100])
+  expect(store.snapshot().gameLog?.map((row) => row.text)).toContain('Opponent plays Island.')
+  expect(store.snapshot().canPass).toBe(false)
+  jest.advanceTimersByTime(presentationZoneDuration('PlayLand'))
+  expect(store.snapshot()).toMatchObject({ stepName: 'Cleanup', canPass: true })
+})
+
+test('a spell response interrupts an active handoff before its dwell elapses', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, { turnInfo: { turnNumber: 1, activePlayer: 1 } }),
+      diffGameState(2, { turnInfo: { turnNumber: 2, activePlayer: 2 } }),
+    ],
+  })
+  expect(store.snapshot().presentation?.lagging).toBe(true)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      diffGameState(3, {
+        pendingMessageCount: 1,
+        turnInfo: { turnNumber: 2, activePlayer: 2 },
+        zones: [{ zoneId: 27, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [200] }],
+        gameObjects: [
+          {
+            instanceId: 200,
+            type: GameObjectType.Card,
+            grpId: 8,
+            ownerSeatId: 2,
+            controllerSeatId: 2,
+          },
+        ],
+      }),
+      availableActions(3, 4, [
+        { actionType: ActionType.Cast, instanceId: 100, grpId: 7, shouldStop: true },
+        { actionType: ActionType.Pass },
+      ]),
+    ],
+  })
+  expect(store.snapshot().stack.map((card) => card.instanceId)).toEqual([200])
+  expect(store.snapshot().legalActions).toHaveLength(2)
+  expect(store.snapshot().presentation?.lagging).toBe(false)
+  jest.advanceTimersByTime(TURN_HANDOFF_MS)
+  expect(store.snapshot().legalActions).toHaveLength(2)
+})
+
+test('an in-progress stack ability stays on screen before the next turn', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, {
+        turnInfo: { turnNumber: 1, activePlayer: 1 },
+        zones: [{ zoneId: 27, type: ZoneType.Stack, ownerSeatId: 0, objectInstanceIds: [] }],
+      }),
+      diffGameState(2, {
+        annotations: [
+          {
+            id: 1,
+            type: [AnnotationType.AbilityInstanceCreated],
+            affectorId: 100,
+            affectedIds: [107],
+          },
+        ],
+        gameObjects: [
+          {
+            instanceId: 107,
+            grpId: 900,
+            type: GameObjectType.Ability,
+            zoneId: 27,
+            ownerSeatId: 1,
+            controllerSeatId: 1,
+          },
+        ],
+      }),
+    ],
+  })
+  expect(store.snapshot().stack.map((card) => card.instanceId)).toEqual([107])
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      diffGameState(3, { diffDeletedInstanceIds: [107] }),
+      diffGameState(4, { turnInfo: { turnNumber: 2, activePlayer: 2 } }),
+    ],
+  })
+  expect(store.snapshot().stack.map((card) => card.instanceId)).toEqual([107])
+  jest.advanceTimersByTime(STACK_ABILITY_DWELL_MS)
+  expect(store.snapshot().turnNumber).toBe(2)
 })

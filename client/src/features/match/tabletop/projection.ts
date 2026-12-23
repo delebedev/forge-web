@@ -231,6 +231,7 @@ export function project(
           ? prompt.selectNCandidates.map((c) => c.instanceId)
           : choices.map((c) => c.instanceId),
     turn: board.turnNumber,
+    turnHandoff: board.presentation?.turnHandoff,
     phaseName: board.phaseName,
     myTurn: board.activeSeatId === board.viewerSeatId,
     ownDetails: seatDetails(board, true),

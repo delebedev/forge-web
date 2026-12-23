@@ -8,8 +8,9 @@
  *
  * Two rules bound every policy here:
  *
- * - Never hold a frame with a decision attached. Somebody is waiting on an
- *   answer, and cosmetics must not delay it.
+ * - The ordinary cursor skips frames with a pending decision. During a solo
+ *   turn handoff the client may finish the opening before pass or cleanup.
+ *   An interactive choice or spell response brings the board to its live state.
  * - Never hold a discontinuity. A Full frame replaced the state rather than
  *   advancing it — a rollback resync is the usual cause — so there is no
  *   transition to show, and holding one would animate the change backwards.
@@ -91,12 +92,16 @@ export const HUMAN_DWELL: DwellPolicy = {
     if (!holdable(step)) {
       return 0
     }
-    if (hasNewStackAbility(step)) {
-      return STACK_ABILITY_DWELL_MS
-    }
-    const hints = presentationHints(step)
-    return hints.reduce((longest, hint) => Math.max(longest, dwellForHint(hint)), 0)
+    return presentationDuration(step)
   },
+}
+
+/** The visual event's duration. Its caller decides whether a pending choice takes priority. */
+export function presentationDuration(step: Step, hints = presentationHints(step)): number {
+  if (hasNewStackAbility(step)) {
+    return STACK_ABILITY_DWELL_MS
+  }
+  return hints.reduce((longest, hint) => Math.max(longest, dwellForHint(hint)), 0)
 }
 
 export function hasNewStackAbility(step: Step): boolean {

@@ -11,6 +11,7 @@ export type BoardPresentation = {
   seq: number
   /** The board is behind the live decision, including an ability held at the latest step. */
   lagging: boolean
+  turnHandoff?: boolean
   newStackAbility?: boolean
   hints: PresentationHint[]
   /** Damage can be skipped by the presentation cursor when a decision arrives. */
