@@ -126,4 +126,14 @@ export const scenarios: Record<string, Scenario> = {
       await player.pass()
     },
   },
+  'search-opponent-library': {
+    puzzle: 'leyline/data/puzzles/bribery-search-owner.pzl',
+    prompt: 'search',
+    play: async (player) => {
+      await player.cast('Bribery')
+      await player.passUntil('targets')
+      await player.target('Opponent')
+      await player.passUntil('search')
+    },
+  },
 }

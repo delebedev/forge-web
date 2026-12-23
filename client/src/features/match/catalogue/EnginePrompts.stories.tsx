@@ -14,6 +14,7 @@ import menaceTwoBlockers from '@engine/testing/saved-messages/menace-two-blocker
 import order from '@engine/testing/saved-messages/order-library-cards.json'
 import counters from '@engine/testing/saved-messages/remove-counters.json'
 import search from '@engine/testing/saved-messages/search-may-fail.json'
+import opponentSearch from '@engine/testing/saved-messages/search-opponent-library.json'
 import split from '@engine/testing/saved-messages/split-damage.json'
 import trample from '@engine/testing/saved-messages/trample-damage.json'
 import { openSavedMatch, SavedMatchBoard } from './SavedMessagesStory'
@@ -302,5 +303,34 @@ export const LifeOrDiscardCost: Story = {
         ).toEqual([offered?.selectNReq?.ids[index]]),
       )
     }
+  },
+}
+
+export const SearchOpponentLibrary: Story = {
+  name: "Search opponent's library",
+  play: async ({ mount }) => {
+    const request = opponentSearch.messages.at(-1)?.searchReq
+    const { prompt, element, answers } = await openPrompt(mount, opponentSearch)
+    await expect(
+      await prompt.findByRole('heading', { name: "Search opponent's library" }),
+    ).toBeVisible()
+    const courser = await prompt.findByRole('button', { name: 'Centaur Courser' })
+    await expect(courser).toBeEnabled()
+    const forests = () => prompt.queryAllByRole('button', { name: /^Forest/ })
+    await expect(forests()).toHaveLength(0)
+    await userEvent.click(prompt.getByRole('button', { name: 'Show all' }))
+    await waitFor(() => expect(forests()).toHaveLength(4))
+    for (const forest of forests()) {
+      await expect(forest).toBeDisabled()
+    }
+    // Only the chooser's own library holds Islands.
+    await expect(within(element).queryByRole('button', { name: /^Island/ })).toBeNull()
+    await userEvent.click(courser)
+    await userEvent.click(prompt.getByRole('button', { name: /^Confirm/ }))
+    await waitFor(async () =>
+      expect((await answers()).flatMap((answer) => answer.searchResp?.itemsFound ?? [])).toEqual([
+        request?.itemsSought?.[0],
+      ]),
+    )
   },
 }

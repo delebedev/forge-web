@@ -29,7 +29,6 @@
     "e2e/match/gre-repeatable-cost.spec.ts": 28,
     "e2e/match/gre-ring.spec.ts": 26,
     "e2e/match/gre-route-history.spec.ts": 19,
-    "e2e/match/gre-search-owner.spec.ts": 7,
     "e2e/match/gre-sounds.spec.ts": 17,
     "e2e/product/auth-passwordless.spec.ts": 19,
     "e2e/product/bootstrap.spec.ts": 6,
