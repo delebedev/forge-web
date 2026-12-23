@@ -4,7 +4,7 @@ import { unofferedTargetNotice } from './target-notice'
 import { blockTap, blockerFull, dragTargets } from './block-tap'
 import type { OfferMenu } from './casting'
 import { desktop } from './desktop'
-import { surfaceElements } from './dom'
+import { surfaceElements, WIDE_TABLE_QUERY } from './dom'
 import { createPieces, requiresMenu, optionsFor as legalTargets } from './pieces'
 import { drawConnections } from './connections'
 import { createReader } from './reader'
@@ -41,7 +41,7 @@ export function mountSurface(
   const { signal } = abort
   const byId = surfaceElements(body)
   const game = byId('game')
-  const wide = matchMedia('(min-width: 920px) and (min-height: 590px)')
+  const wide = matchMedia(WIDE_TABLE_QUERY)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   body.dataset['installed'] = String(
     Boolean(
@@ -115,7 +115,7 @@ export function mountSurface(
   let replayView = false
   const reader = createReader(
     byId,
-    () => scene,
+    () => (menu ? { ...scene, readOnly: true } : scene),
     pieces.lookup,
     (host, card) =>
       drawFace(host, card, {
@@ -338,8 +338,8 @@ export function mountSurface(
       refresh()
       return showCard(card)
     }
-    if (card.phasedOut || scene.readOnly || scene.busy || viewingBoard || menu) {
-      return showCard(card)
+    if (card.phasedOut || scene.readOnly || scene.busy || viewingBoard || menu || scene.choice) {
+      return desktopView.readBeside(card) || showCard(card)
     }
     if (scene.phase === 'block') {
       const tap = blockTap(scene, selected, id)
@@ -441,7 +441,7 @@ export function mountSurface(
         return feedback
       },
       get looking() {
-        return looking
+        return looking || !!menu
       },
       activate: (id) => void activate(id),
       spell(id, target) {

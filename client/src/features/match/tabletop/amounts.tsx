@@ -41,6 +41,7 @@ export function Amounts({
     : view.instruction
   return (
     <Decision
+      besideBoard
       family={b.kind}
       heading={promptHeading(view)}
       kind="amount"

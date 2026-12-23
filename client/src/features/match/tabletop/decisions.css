@@ -175,3 +175,48 @@
 .placed>* { pointer-events:none }
 
 }
+
+/* Short questions fit in the command column. Keep the table and the
+   inspection column live, with room above the question for the stack. */
+.tabletop-surface:has(.casting[data-beside][open]) {
+  :is(#decision, footer, #plays) { visibility:hidden }
+  #answers { grid-area:2 / 3 / -1 / 4; padding-left:12px }
+  &:not([data-hide-stack=true]):has(#stack:not([hidden])) #answers { --choice-height:69cqh }
+  #answers .casting[data-beside] {
+    --gap:8px; --action-size:14px; --action-height:48px;
+    position:static; margin:0; width:100%; max-height:100%; overflow:auto;
+    .cast-layout {
+      display:grid; grid-template-columns:minmax(0,1fr);
+      grid-template-rows:auto minmax(60px,1fr) auto;
+      gap:10px; padding:6px 0; max-height:var(--choice-height,100cqh); text-align:left;
+    }
+    .cast-copy { margin:0 }
+    .cast-copy h2 { font-size:clamp(18px,1.5vw,24px) }
+    .cast-copy p { font-size:14px; margin:5px 0 0; max-width:none }
+    .decision-body { display:block; margin:0; padding:5px; min-height:0; max-height:100%; overflow:auto; touch-action:pan-y }
+    .cast-tools { width:100%; margin:0; flex-wrap:wrap }
+    .cast-tools button { min-width:0; flex:1 1 80px; padding:4px 6px }
+    .cast-versions { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:0; overflow:visible }
+    .cast-version {
+      display:grid; grid-template-columns:minmax(0,1fr); gap:5px; min-height:48px;
+      width:100%; padding:10px; border:1px solid var(--line); border-radius:var(--radius);
+      background:var(--stock); text-align:left; overflow-wrap:anywhere;
+    }
+    .cast-version:enabled:hover { border-color:var(--available) }
+    .cast-version:focus-visible { outline:2px solid var(--chosen); outline-offset:2px }
+    .cast-version[aria-pressed=true] { background:var(--selected-bg); border-color:var(--chosen) }
+    .cast-version[aria-pressed=true] .cast-label::after { content:'✓'; margin-left:auto }
+    .cast-label { flex-direction:row; justify-content:start; color:var(--commit); font-size:16px }
+    .cast-version[aria-pressed] .cast-label { color:var(--available) }
+    .cast-mana { font-size:16px }
+    .cast-face, .cast-version:has(.unavailable) + .stepper { display:none }
+    .cast-effect { display:block; line-height:1.32; font-size:clamp(14px,1.1vw,16px) }
+    .unavailable { position:static }
+    .amount-row { align-items:start; flex-direction:column; margin-bottom:10px }
+    .amount-row .stepper { align-self:center }
+    .pick-list { padding:6px 4px; gap:14px }
+    .pick-list .pick { width:100% }
+    .cast-action { width:100%; padding-inline:6px }
+  }
+}
+.tabletop-surface .cast-effect { display:none }

@@ -32,6 +32,7 @@ export function desktop(
   const plays = byId('plays')
   const lens = byId('lens')
   const effects = byId('lens-effects')
+  const beside = () => game.querySelector<HTMLDialogElement>('.casting[data-beside][open]')
   const help = () => lens.querySelector<HTMLElement>('[data-mechanic-help]')
   let view: Scene, previous: Card | undefined
   let inspection: ReturnType<typeof mountInspection> | undefined
@@ -120,19 +121,19 @@ export function desktop(
   document.addEventListener(
     'keydown',
     (e) => {
+      const choice = beside()
       if (
         !wide.matches ||
         !view ||
         game.inert ||
-        blocked() ||
+        (!choice && (blocked() || view.choice)) ||
         e.defaultPrevented ||
         e.altKey ||
         e.metaKey ||
         e.ctrlKey ||
         document.querySelector(
-          'dialog[open], [aria-label="Board options"][aria-expanded="true"], [role="dialog"][aria-label="Game log"]',
+          'dialog[open]:not([data-beside]), [aria-label="Board options"][aria-expanded="true"], [role="dialog"][aria-label="Game log"]',
         ) ||
-        view.choice ||
         (view.busy && !view.readOnly) ||
         ['done', 'bottom', 'mulligan', 'loading', 'error'].includes(view.phase)
       ) {
@@ -151,6 +152,20 @@ export function desktop(
       }
       if (!game.contains(focus) && (view.readOnly || focus !== document.body)) {
         return
+      }
+      if (choice) {
+        // While comparing options only inspection shortcuts are live.
+        if (choice.contains(focus)) {
+          return
+        }
+        if (e.key === 'Escape' && !e.repeat) {
+          e.preventDefault()
+          choice.querySelector<HTMLElement>('button:enabled')?.focus()
+          return
+        }
+        if (!['Tab', 'ArrowLeft', 'ArrowRight', 'i', 'I'].includes(e.key)) {
+          return
+        }
       }
       if (focus.closest('input,textarea,select,[contenteditable]')) {
         return
@@ -255,7 +270,12 @@ export function desktop(
     }
   })
   game.addEventListener('pointermove', inspect)
-  game.addEventListener('pointerleave', () => show())
+  game.addEventListener('pointerleave', (e) => {
+    // Touch leaves on release. Keep a tapped card beside the pending choice.
+    if (e.pointerType !== 'touch' || !beside()) {
+      show()
+    }
+  })
   // The help overlaps tabletop cards. Forward the wheel while clicks still reach those cards.
   game.addEventListener(
     'wheel',
@@ -298,6 +318,14 @@ export function desktop(
   return {
     clear,
     preview: show,
+    readBeside(card: Card) {
+      if (!wide.matches || !beside()) {
+        return false
+      }
+      clearTimeout(leavePreview)
+      show(card)
+      return true
+    },
     update(s: Scene) {
       view = s
       if (!wide.matches || s.phase === 'mulligan' || s.phase === 'bottom') {

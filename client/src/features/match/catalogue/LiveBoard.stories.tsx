@@ -451,8 +451,8 @@ export const SpellOnTheStackLeavesHandReachable: Story = {
 }
 
 /**
- * A full hand fans up behind "Return to ...", so a card layered above the button would take its
- * clicks and leave a mouse player without the choice.
+ * Read an opposing creature alongside both loyalty abilities. On a phone the fanned hand
+ * must leave the return control reachable.
  */
 export const ReturnToChoiceOverFullHand: Story = {
   name: 'Return to a choice over a full hand',
@@ -478,6 +478,7 @@ export const ReturnToChoiceOverFullHand: Story = {
       mount,
       fixture.board({
         battlefield: [liliana],
+        opponentBattlefield: [fixture.card('Hill Giant', { pt: '3/3', owner: 'opponent' })],
         hand: Array.from({ length: 10 }, () => fixture.card('Grizzly Bears', { pt: '2/2' })),
         legalActions: [
           ability('+1: Each player discards a card.', 1),
@@ -493,6 +494,18 @@ export const ReturnToChoiceOverFullHand: Story = {
     await read(await piece(liliana.name))
     const body = within(document.body)
     const choice = await body.findByRole('dialog', { name: /Liliana of the Veil/ })
+    if (choice.closest('[data-layout="table"]')) {
+      const giant = await piece('Hill Giant')
+      giant.focus()
+      await expect(giant).toHaveFocus()
+      await expect(
+        await body.findByRole('complementary', { name: 'Hill Giant inspection' }),
+      ).toBeVisible()
+      const sacrifice = within(choice).getByRole('button', { name: /sacrifices a creature/ })
+      await expect(sacrifice).toBeVisible()
+      await waitFor(() => expect(coveredPoints(sacrifice)).toEqual([]))
+      return
+    }
     await userEvent.click(within(choice).getByRole('button', { name: 'View battlefield' }))
     const back = await body.findByRole('button', { name: 'Return to Liliana of the Veil' })
     await waitFor(() => expect(coveredPoints(back)).toEqual([]))
