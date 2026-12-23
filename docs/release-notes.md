@@ -71,6 +71,49 @@ Reasoning tokens count against the request's `max_tokens`, so the request allows
 128,000 output tokens, several times what a large day's draft has used. A reply that
 spends the budget reasoning fails as `Empty reply (finish_reason length)`.
 
+A draft that fails with `HTTP Error 402: Payment Required` means OpenRouter refused
+the request for lack of funds: the account or key cannot cover the 128,000 output tokens
+it reserves. The printed reason follows the status.
+
+To publish without the model, work in a checkout of `main` with submodules. The failed
+run keeps no files, so collect the changes again:
+
+```sh
+gh run download <run id> -R delebedev/forge-web --name deployed-release --dir notes
+PYTHONPATH=tools/release python3 -c '
+import json, release_notes as n
+n.write_json(n.Path("notes/full.json"), n.collect(json.load(open("notes/deployment.json"))))'
+```
+
+Write `notes/candidate.json` by hand, with one `coverage` row for every change ID in
+`full.json`, and each bullet citing its sources:
+
+```json
+{
+  "headline": "",
+  "bullets": [{ "text": "", "sources": [""] }],
+  "coverage": [{ "id": "", "audience": "player", "fact": "", "reason": "" }]
+}
+```
+
+Then validate it and write the two public files. Attach these, never `full.json`, which
+holds source descriptions and diffs:
+
+```sh
+PYTHONPATH=tools/release python3 -c '
+import json, release_notes as n
+full, candidate = (json.load(open(f"notes/{name}.json")) for name in ("full", "candidate"))
+n.validate_candidate(candidate, full)
+manifest, draft = n.publication_snapshot(full, candidate)
+n.write_json(n.Path("notes/manifest.json"), manifest)
+n.write_json(n.Path("notes/draft.json"), draft)
+print(n.entry(full["day"], candidate))'
+```
+
+Tag the deployed frontend commit `deploy-<run id>`, create a draft release on that tag with
+the printed entry as its body and `manifest.json` and `draft.json` attached, then rerun in
+**publish** mode: the workflow reuses it.
+
 The OpenRouter repository secret is `OPEN_ROUTER_API_KEY`. The publisher uses the
 `production-release` environment's restricted static SSH key and pinned host key,
 with the narrow command `notes OLD_SHA256 NEW_SHA256`. Mode **verify** republishes

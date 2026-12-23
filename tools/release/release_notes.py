@@ -7,8 +7,10 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +23,9 @@ REASONING_EFFORT = 'medium'
 MAX_TOKENS = 128000
 # Seconds per OpenRouter request; a medium-effort draft takes about 60.
 REQUEST_TIMEOUT = 300
+# Seconds before the one repeat of a failed GitHub read.
+READ_RETRY_PAUSE = 5
+ERROR_MESSAGE_LIMIT = 500
 
 
 def run(*args, cwd=ROOT):
@@ -32,7 +37,17 @@ def gh(*args):
 
 
 def api(path):
-    return json.loads(run('gh', 'api', path))
+    """One GitHub read, tried once more on failure. Writes go through run() and are never repeated."""
+    try:
+        reply = subprocess.run(['gh', 'api', path], cwd=ROOT, text=True, check=True, capture_output=True)
+    except subprocess.CalledProcessError as error:
+        # A missing object is an answer, not a transient failure.
+        if 'HTTP 404' in error.stderr:
+            sys.stderr.write(error.stderr)
+            raise
+        time.sleep(READ_RETRY_PAUSE)
+        return json.loads(run('gh', 'api', path))
+    return json.loads(reply.stdout)
 
 
 def write_json(path, value):
@@ -306,6 +321,19 @@ def response_schema(manifest):
                            'coverage': obj({identifier: coverage for identifier in ids})})}}
 
 
+def request_error(error):
+    """The status of a refused model request and the reason the reply gives for it.
+
+    Only error.message is kept: the rest of the body can hold account ids, and the log is public."""
+    try:
+        message = json.load(error)['error']['message']
+    except Exception:  # No readable body, not JSON, or another shape: the status alone.
+        message = None
+    if not isinstance(message, str) or not message.strip():
+        return str(error)
+    return f"{error}: {' '.join(message.split())[:ERROR_MESSAGE_LIMIT]}"
+
+
 def model_candidate(model, manifest):
     started = time.monotonic()
     result, candidate, attempts = {}, None, []
@@ -322,8 +350,11 @@ def model_candidate(model, manifest):
                 data=json.dumps(payload).encode(), headers={'Authorization': 'Bearer ' + os.environ['OPEN_ROUTER_API_KEY'],
                 'Content-Type': 'application/json', 'HTTP-Referer': 'https://forgeweb.app', 'X-Title': 'Forge Web release notes'})
             # Two attempts at REQUEST_TIMEOUT fit the notes job's timeout-minutes (release-notes.yml).
-            with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
-                result = json.load(response)
+            try:
+                with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+                    result = json.load(response)
+            except urllib.error.HTTPError as error:
+                raise RuntimeError(request_error(error)) from error
             attempts.append({'usage': result.get('usage', {}), 'response': result.get('choices', [])})
             content = result['choices'][0]['message']['content']
             if not content:
