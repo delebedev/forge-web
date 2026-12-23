@@ -1,3 +1,4 @@
+import { CounterType } from '@engine/generated/gre'
 import type { Card } from './cards'
 import { counterIcon, keywordIcons } from '@shared/cards/mana'
 
@@ -75,6 +76,22 @@ export function markOf(
             : has('paired')
               ? 'paired'
               : 'normal'
+}
+
+// The crest already shows one live number. Keep space for two other
+// counters, including a Saga's chapter even on a heavily modified creature.
+export function counterBadges(counters: Card['counters'], crest?: Card['face']['layout']) {
+  const shown =
+    crest === 'planeswalker'
+      ? CounterType.Loyalty
+      : crest === 'battle'
+        ? CounterType.Defense
+        : undefined
+  const rest = counters?.filter((c) => c.type !== shown) ?? []
+  if (rest.length > 2) {
+    rest.sort((a, b) => Number(b.type === CounterType.Lore) - Number(a.type === CounterType.Lore))
+  }
+  return { visible: rest.slice(0, 2), more: rest.length > 2 }
 }
 
 export function paint(
@@ -234,7 +251,8 @@ export function paint(
       text(right, x, h - 13, rw, font, card.damage ? palette.damage : ivory, 'left')
     }
   }
-  if (card.value != null && card.power == null) {
+  const crest = card.power == null ? card.value : undefined
+  if (crest != null) {
     // A loyalty crest and a defense shield remain legible when the same
     // illustration changes size. Use the live counter value on both.
     const battle = card.face.layout === 'battle'
@@ -252,21 +270,21 @@ export function paint(
     } else {
       panel(x - r, y - r, r * 2, r * 2, 6, graphite)
     }
-    text(card.value, x, y, r * 1.5, 'bold ' + r * 1.26 + 'px ' + sans)
+    text(crest, x, y, r * 1.5, 'bold ' + r * 1.26 + 'px ' + sans)
   }
-  const counters =
-    card.counters?.filter(
-      (c) => !card.value || !['loyalty', 'defense'].includes(c.name.toLowerCase()),
-    ) ?? []
-  const counter = counters[0]
-  if (counter) {
-    const y = h - 14 - (card.tapped ? 24 : 0)
+  const { visible: badges, more } = counterBadges(
+    card.counters,
+    crest != null ? card.face.layout : undefined,
+  )
+  const bottom = h - 14 - (card.tapped ? 24 : 0)
+  for (const [index, counter] of badges.entries()) {
+    const y = bottom - index * 22
     const classes = counterIcon(counter.name)
     const glyph = classes && symbol(classes)
-    panel(3, y - 12, 39, 23, 5, graphite)
+    panel(3, y - 10, 39, 21, 4, graphite)
     text(glyph || counter.name.slice(0, 2), 13, y, 16, glyph ? '15px Mana' : 'bold 11px ' + sans)
     text(
-      String(counter.count) + (counters.length > 1 ? '…' : ''),
+      String(counter.count) + (index === 1 && more ? '…' : ''),
       31,
       y + 1,
       19,
@@ -285,7 +303,7 @@ export function paint(
     )
   }
   if (card.modifiers?.some((m) => m.warning)) {
-    const y = h - (counter || card.tapped ? 40 : 15)
+    const y = bottom - badges.length * 22
     panel(3, y - 12, 26, 24, 5, graphite)
     ctx.beginPath()
     ctx.moveTo(16, y - 9)
@@ -298,9 +316,10 @@ export function paint(
     ctx.stroke()
     text('!', 16, y + 2, 10, '800 12px ' + sans, palette.paired)
   }
-  if (count > 1) {
-    panel(3, h / 2 - 12, 40, 24, 4, graphite)
-    text('×' + count, 23, h / 2 + 1, 37, 'bold 18px ' + sans, ivory, 'center')
+  if (count > 1 && kind !== 'land') {
+    const x = badges.length > 1 || card.tapped ? 75 : 23
+    panel(x - 20, h / 2 - 12, 40, 24, 4, graphite)
+    text('×' + count, x, h / 2 + 1, 37, 'bold 18px ' + sans, ivory, 'center')
   }
   for (const [i, door] of card.doors.entries()) {
     const x = i ? 74 : 26

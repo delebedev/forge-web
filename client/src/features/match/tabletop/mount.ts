@@ -181,7 +181,7 @@ export function mountSurface(
         handScale: view.handScale / BOARD_VIEW_DEFAULTS.handScale,
         cardScale: view.cardScale / BOARD_VIEW_DEFAULTS.cardScale,
         spread:
-          ((wide.matches ? 0.86 : 0.78) * (1 - view.handOverlap)) /
+          ((wide.matches ? 0.95 : 0.78) * (1 - view.handOverlap)) /
           (1 - BOARD_VIEW_DEFAULTS.handOverlap),
         wide: wide.matches,
         arrival: timeline.arrival,

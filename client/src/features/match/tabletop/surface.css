@@ -57,7 +57,7 @@ button { cursor:pointer; border:0; background:none; padding:0; display:flex; ali
 button:focus-visible { outline:3px solid var(--warm); outline-offset:3px }
 button:disabled { opacity:var(--disabled); cursor:default }
 button:active:not([data-id],:disabled) { scale:.97 }
-small { display:block; font:700 10px/1.25 var(--public-body); text-transform:uppercase; letter-spacing:.025em }
+:where(.seat,.seat>span,.seat-identity,.tile,.recent p,.stack-info,#plays p,#zone-list button,.pick-face) > small { display:block; font:700 10px/1.25 var(--public-body); text-transform:uppercase; letter-spacing:.025em }
 /* Focus announces a new decision. Only actionable controls get a ring. */
 #headline:focus { outline:none }
 h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; font-weight:550 }
@@ -279,6 +279,8 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 & #board { z-index:1 }
 .printed-hand { position:absolute; inset:0; pointer-events:none; z-index:1 }
 .printed-hand-face { --covered-title-width:var(--hand-overlap); text-align:left; border-radius:5px }
+/* In a narrow strip give the cost its own line under the name. */
+.printed-hand-face[data-crowded]:not([data-mark=hover],[data-mark=selected],[data-mark=chosen]) { --card-name-basis:100%; --card-title-wrap:wrap }
 .printed-hand-face:is([data-mark=hover],[data-mark=selected],[data-mark=chosen]) { --covered-title-width:0% }
 .printed-hand-face[data-mark=possible] {outline:2px solid var(--available)}
 .printed-hand-face:is([data-mark=hover],[data-mark=selected],[data-mark=chosen]) {outline:2px solid var(--chosen)}
@@ -473,6 +475,9 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #prompt:not([role=dialog]) {
     #palm { grid-area:3 / 2 }
     #decision { grid-area:3 / 3; align-self:end; margin:0 0 calc(var(--action-height) + 14px); padding:0 0 0 20px }
+    /* Leave Full control and shortcuts a column. The rest of the left
+       rail can hold the end of a full hand, clear of the action buttons. */
+    #hand { margin-left:calc(156px - var(--rail)) }
     #headline { font-size:clamp(20px,1.8vw,29px) }
     #hint { font-size:14px; max-width:32ch; margin-top:6px }
     footer { grid-area:3 / 3; align-self:end; margin:0; padding:0 0 0 20px; width:100%; gap:7px }

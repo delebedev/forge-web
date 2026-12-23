@@ -16,6 +16,9 @@ import type { Gesture } from './gestures'
 import type { Base, Pose } from './layout'
 import type { Motion } from './animation'
 import type { addHandFace } from './hand-face'
+// A crowded desktop row leaves about 60px on a tapped creature.
+const minCaptionWidth = 60
+
 function cardEdge() {
   const shape = new Shape()
   const r = 0.05
@@ -117,9 +120,12 @@ export function meshes(
       node.handFace.host.dataset['mark'] = mark
       return
     }
-    const w = Math.round(base.w * dpr * 1.15),
-      h = Math.round(base.h * dpr * 1.15)
-    const battlefieldCaption = (kind === 'attacker' || kind === 'blocker') && base.w >= 74
+    // Keep a full mip level for the small lettering on a 1× screen.
+    const scale = Math.max(2, dpr * 1.15)
+    const w = Math.round(base.w * scale),
+      h = Math.round(base.h * scale)
+    const battlefieldCaption =
+      (kind === 'attacker' || kind === 'blocker') && base.w >= minCaptionWidth
     const key = [
       battlefieldCaption,
       w,
