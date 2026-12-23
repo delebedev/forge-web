@@ -107,7 +107,18 @@ test('group a token attack, clear it and commit just one creature', async ({ pag
   await expect(recap).toBeVisible()
   await recap.click()
   await expect(button('Stop replay')).toBeVisible()
-  await page.keyboard.press('Escape')
+  expect(
+    await page.evaluate(() => {
+      const surface = document.querySelector('.tabletop-surface')!
+      if (!surface.hasAttribute('data-replay')) {
+        throw new Error('Combat replay ended before Escape')
+      }
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      )
+      return surface.hasAttribute('data-replay')
+    }),
+  ).toBe(false)
   await expect(recap).toBeVisible()
   await expect(page.locator('#enemy-life')).toHaveText('18')
 })
@@ -137,4 +148,30 @@ test('targeting separates tokens and leaves a complete pair editable', async ({ 
   await expect(tokens).toHaveAttribute('data-instance-id', survivor)
   await expect(drake).toBeVisible()
   await expect(page.locator('[data-kind="draft"]')).toHaveCount(0)
+})
+
+// The result leaves the real match mounted. Its render must not interrupt the
+// clip before the game-ending damage is replayed.
+test('the final attack can be replayed from the result', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await startScenario(page, 'lethal-combat-replay')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const toCombat = button('To combat')
+  const attacker = page.locator('#blockers [data-card="Charging Monstrosaur"]')
+  await expect(toCombat.or(button('No attacks'))).toBeVisible()
+  if (await toCombat.isVisible()) {
+    await toCombat.click()
+  }
+  await clickVisibleCard(attacker)
+  await button('Attack with 1').click()
+  await button('View battlefield').click()
+  await expect(page.locator('#enemy-life')).toHaveText('0')
+  const recap = button('Replay combat')
+  await recap.click()
+  await expect(button('Stop replay')).toBeVisible()
+  await expect(page.locator('canvas[data-combat]')).toBeVisible()
+  await expect(page.locator('#enemy-life')).toHaveText('0')
+  await expect(recap).toBeVisible()
+  await button('Return to result').click()
+  await expect(button('View battlefield')).toBeVisible()
 })

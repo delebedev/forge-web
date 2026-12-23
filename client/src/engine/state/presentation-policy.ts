@@ -49,7 +49,8 @@ const RESOLUTION_DWELL_MS = 360
 const TURN_DWELL_MS = 180
 export const STACK_ABILITY_DWELL_MS = 650
 export const COMBAT_MS = 680
-export const CONTACT_MS = Math.round(COMBAT_MS * 0.46)
+export const CONTACT_AT = 0.46
+export const CONTACT_MS = Math.round(COMBAT_MS * CONTACT_AT)
 export const CASUALTY_MS = 840
 
 export type PresentationMotionKind =

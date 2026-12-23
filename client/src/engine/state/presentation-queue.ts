@@ -13,7 +13,13 @@ export const TURN_HANDOFF_MS = 1000
 const MAX_PENDING_BEATS = 8
 
 export type CombatContact = { seq: number; sources: number[] }
-type Displayed = { step: Step; previous?: Step; newTurn: boolean; contact?: CombatContact }
+type Displayed = {
+  step: Step
+  previous?: Step
+  newTurn: boolean
+  contact?: CombatContact
+  combat?: true
+}
 type Beat = Displayed & { ms: number }
 
 /** Keep a short passage intact when ordinary priority arrives in the same burst. */
@@ -47,6 +53,10 @@ export class PresentationQueue {
 
   get waiting(): boolean {
     return this.pending.length > 0
+  }
+
+  get hasCombat(): boolean {
+    return !!this.active?.combat || this.pending.some((beat) => beat.combat)
   }
 
   /** A permanent can enter and ask for its trigger's targets in the same
@@ -87,11 +97,18 @@ export class PresentationQueue {
     // Keep the two halves together, even near the backlog limit.
     if (sources.length && this.pending.length <= MAX_PENDING_BEATS - 2) {
       this.pending.push(
-        { step: previous, contact: { seq: step.seq, sources }, newTurn: false, ms: CONTACT_MS },
+        {
+          step: previous,
+          contact: { seq: step.seq, sources },
+          newTurn: false,
+          ms: CONTACT_MS,
+          combat: true,
+        },
         {
           step,
           previous,
           newTurn,
+          combat: true,
           ms: Math.max(
             hints.some((h) => h.kind === 'zone') ? CASUALTY_MS : COMBAT_MS - CONTACT_MS,
             presentationDuration(step, hints),

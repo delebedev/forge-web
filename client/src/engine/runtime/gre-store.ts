@@ -1239,7 +1239,11 @@ export class GreStore {
     const cleanupDiscard =
       message.selectNReq?.context === SelectionContext.Discard &&
       this.state.turn.step === String(GreStep.Cleanup)
-    const newChoice = this.prompt && this.prompt !== this.promptRef && !cleanupDiscard
+    const newChoice =
+      this.prompt &&
+      this.prompt !== this.promptRef &&
+      !cleanupDiscard &&
+      (this.prompt.kind !== 'gameOver' || !this.presentationQueue.hasCombat)
     const enteringSource =
       newChoice && this.prompt?.kind === 'targets' && this.prompt.source?.instanceId
     const finishCast =
@@ -1299,15 +1303,21 @@ export class GreStore {
         )
       }
     }
-    if (this.presentationQueue.active && (this.state.gameOver || globalThis.document?.hidden)) {
+    const terminalCombat =
+      this.state.gameOver && presentationHints(step).some((hint) => hint.combatSourceId)
+    const hidden = globalThis.document?.hidden
+    if (
+      this.presentationQueue.active &&
+      (hidden || (this.state.gameOver && !terminalCombat && !this.presentationQueue.hasCombat))
+    ) {
       this.snapPresentationToLive()
     } else if (
       previousStep &&
       !wasFull &&
       this.source?.canSend &&
       !this.privateMatch &&
-      !this.state.gameOver &&
-      !globalThis.document?.hidden &&
+      (!this.state.gameOver || terminalCombat) &&
+      !hidden &&
       this.dwell === HUMAN_DWELL
     ) {
       this.presentationQueue.observe(previousStep, step)

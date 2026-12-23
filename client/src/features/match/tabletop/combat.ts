@@ -1,3 +1,4 @@
+import { CONTACT_AT } from '@engine/state/presentation-policy'
 import type { Piece, Placed, Model } from './meshes'
 import type { Pose } from './layout'
 import type { Strike } from './motion'
@@ -143,7 +144,7 @@ export function combatAnimation(
     const inward = t < 0.55
     const u = Math.min(1, inward ? (t / 0.43) ** 2 : ((1 - t) / 0.37) ** 2)
     const arc = Math.sin(Math.PI * t)
-    const hit = Math.max(0, 1 - Math.abs(t - 0.46) * 9)
+    const hit = Math.max(0, 1 - Math.abs(t - CONTACT_AT) * 9)
     for (const n of nodes.values()) {
       if (flights.has(n.card.id)) {
         n.group.visible = n.shadow.visible = false

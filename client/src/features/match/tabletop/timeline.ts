@@ -1,3 +1,4 @@
+import { CONTACT_AT } from '@engine/state/presentation-policy'
 import { linkTarget } from './connections'
 import { showPayments } from './payment-motion'
 import type { MotionFrame, Strike } from './motion'
@@ -259,7 +260,7 @@ export function createTimeline(
     }
     const delay = Math.max(0, departAt - performance.now())
     world.strike(strikes, delay, duration)
-    impactAt = performance.now() + delay + duration * 0.46
+    impactAt = performance.now() + delay + duration * CONTACT_AT
   }
   // Use the two confirmed life totals. Damage, life gain and payments
   // all arrive through this path, including both sides of a lifelink hit.

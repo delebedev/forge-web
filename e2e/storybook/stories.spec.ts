@@ -90,3 +90,28 @@ for (const { id } of stories) {
     }
   })
 }
+
+test('a chosen mode draft survives both sides of a tabletop resize', async ({ page }) => {
+  const wide = { width: 1280, height: 720 }
+  await render(page, 'decisions--resize-draft', { viewport: wide })
+  const dialog = page.getByRole('dialog', { name: /Choose 1–2 modes/ })
+  await expect(dialog).toHaveAttribute('data-beside', 'true')
+  const artifact = dialog.getByRole('button', { name: /Destroy target artifact/ })
+  const counter = dialog.getByRole('button', { name: /Put a \+1\/\+1 counter/ })
+  await artifact.click()
+  await counter.click()
+  const submit = dialog.getByRole('button', { name: 'Submit modes (2)' })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('dialog.casting:modal')).toBeVisible()
+  await expect(artifact).toHaveAttribute('aria-pressed', 'true')
+  await expect(counter).toHaveAttribute('aria-pressed', 'true')
+  await expect(submit).toBeEnabled()
+
+  await page.setViewportSize(wide)
+  await expect(dialog).toHaveAttribute('data-beside', 'true')
+  await expect(artifact).toHaveAttribute('aria-pressed', 'true')
+  await expect(counter).toHaveAttribute('aria-pressed', 'true')
+  await submit.click()
+  await expect(page.getByLabel('Submitted modes')).toHaveText('0,1')
+})

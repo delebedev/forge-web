@@ -241,7 +241,11 @@ export function createPlayback(
     }
     const prev = live
     const now = performance.now()
-    if (replaying && !scene.readOnly && scene.decisionKey === prev?.scene.decisionKey) {
+    if (
+      replaying &&
+      (!scene.readOnly || scene.phase === 'done') &&
+      scene.decisionKey === prev?.scene.decisionKey
+    ) {
       live = { scene, motion, at: now }
       return
     }

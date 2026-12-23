@@ -9,7 +9,7 @@ import { ActionType } from '@engine/generated/gre'
 import { submitsNoTargets, targetCountText } from '@engine/runtime/prompts/targeting'
 import { legalActionKey, type CardView } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { stackEntries, stackTargetNames } from './stack'
+import { controllerLabel, stackEntries, stackTargetNames } from './stack'
 import type { SeatBoard } from '@engine/state/gre-projection'
 import { card, type Card, battlefield, seatDetails } from './cards'
 export type Seat = 'self' | 'opponent'
@@ -24,7 +24,7 @@ export function seatName(seat: SeatBoard) {
   )
 }
 
-function zonePiles(board: TableBoard, spectator: boolean) {
+function zonePiles(board: TableBoard, spectator: boolean, seatNames: ReadonlyMap<number, string>) {
   const views = board.seatBoards?.length
     ? board.seatBoards
     : [
@@ -47,9 +47,11 @@ function zonePiles(board: TableBoard, spectator: boolean) {
     }
     const id = player.seatId
     const own = id === board.viewerSeatId
-    const seat = board.seatBoards?.find((s) => s.player.seatId === id)
-    const opponent = seat ? seatName(seat) : spectator ? 'Far side' : 'Opponent'
-    const owner = own ? (spectator ? 'Near side' : 'Your') : opponent
+    const owner = own
+      ? spectator
+        ? 'Near side'
+        : 'Your'
+      : controllerLabel(id, board.viewerSeatId, spectator, seatNames)
     // The snapshot only supplies an authorized library top. Never promote a
     // known card from farther down a pile into an unknown first position.
     const zones = [
@@ -169,15 +171,7 @@ export function project(
     card: card(source),
     label,
     count,
-    owner:
-      seatNames.get(source.controllerSeatId) ??
-      (source.controllerSeatId === board.viewerSeatId
-        ? spectator
-          ? 'Near side'
-          : 'You'
-        : spectator
-          ? 'Far side'
-          : 'Opponent'),
+    owner: controllerLabel(source.controllerSeatId, board.viewerSeatId, spectator, seatNames),
   }))
   const names = board.stack.length
     ? stackTargetNames(
@@ -265,7 +259,8 @@ export function project(
         : undefined,
     targetsNone: !!target && submitsNoTargets(target),
     targets: target?.candidates.filter((c) => !c.isPlayer).map((c) => c.targetInstanceId) ?? [],
-    busy: phase === 'watch' || !!prompt?.waiting,
+    busy:
+      phase === 'watch' || !!prompt?.waiting || (phase === 'done' && !!board.presentation?.lagging),
     canSubmit: !!prompt?.canSubmit,
     canPass: phase === 'priority' && board.canPass,
     canCancel:
@@ -323,7 +318,7 @@ export function project(
     enemyHandCount: opponent?.handCount ?? 0,
     ownLibraryCount: viewer.libraryCount,
     enemyLibraryCount: opponent?.libraryCount ?? 0,
-    piles: zonePiles(board, spectator),
+    piles: zonePiles(board, spectator, seatNames),
   }
 }
 

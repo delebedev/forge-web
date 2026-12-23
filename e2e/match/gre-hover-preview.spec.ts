@@ -8,6 +8,35 @@ const sizes = [
   { width: 920, height: 590 },
 ]
 
+// The DOM reports the battlefield slot beneath the raised mesh. Only a real
+// pointer click at their overlap proves which card receives the play.
+test('a raised hand card receives clicks over a scrolling battlefield lane', async ({ page }) => {
+  await page.setViewportSize({ width: 920, height: 590 })
+  await startScenario(page, 'hover-preview-size', 42)
+  const plains = page.locator('#hand [data-card="Plains"]')
+  await plains.hover()
+  const raised = page.locator('[data-hand-face="Plains"][data-lifted]')
+  await expect(raised).toBeVisible()
+  const overlap = await raised.evaluate((face) => {
+    const box = face.getBoundingClientRect()
+    for (let y = Math.ceil(box.top) + 2; y < box.bottom; y += 4) {
+      for (let x = Math.ceil(box.left) + 2; x < box.right; x += 4) {
+        if (
+          document.elementFromPoint(x, y)?.closest('[data-scroll] > [data-id]:not([data-moving])')
+        ) {
+          return { x, y }
+        }
+      }
+    }
+    return null
+  })
+  expect(overlap).not.toBeNull()
+  await page.mouse.move(overlap!.x, overlap!.y)
+  await expect(raised).toBeVisible()
+  await page.mouse.click(overlap!.x, overlap!.y)
+  await expect(plains).toHaveCount(0)
+})
+
 async function hover(page: Page, piece: Locator) {
   await piece.hover({ force: true })
   const face = page.locator('#lens aside > div')

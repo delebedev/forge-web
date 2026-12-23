@@ -75,6 +75,20 @@ export const DesktopPiles: Story = {
     const graveyard = await canvas.findByRole('button', {
       name: /^Your graveyard, 2, top card: Giant Growth/,
     })
+    graveyard.focus()
+    await expect(
+      await canvas.findByRole('complementary', { name: 'Giant Growth inspection' }),
+    ).toBeVisible()
+    await userEvent.keyboard('{Enter}')
+    const keyboardGallery = await canvas.findByRole('dialog', { name: 'Your graveyard' })
+    within(keyboardGallery).getByRole('button', { name: 'Return to table' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(keyboardGallery).not.toBeVisible())
+    await expect(graveyard).toHaveFocus()
+    await userEvent.tab()
+    await waitFor(() =>
+      expect(canvas.queryByRole('complementary', { name: 'Giant Growth inspection' })).toBeNull(),
+    )
     await userEvent.hover(graveyard)
     await expect(
       await canvas.findByRole('complementary', { name: 'Giant Growth inspection' }),

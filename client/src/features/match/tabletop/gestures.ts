@@ -103,6 +103,25 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     if (body.dataset['deal'] === 'front') {
       return slot?.dataset['piece'] === 'hand' && slot !== skip ? slot : undefined
     }
+    if (!skip && !gesture?.drag && slot?.dataset['piece'] !== 'hand') {
+      const face = game.querySelector<HTMLElement>('.printed-hand-face[data-lifted]')
+      const bounds = face?.getBoundingClientRect()
+      if (
+        face &&
+        bounds &&
+        x >= bounds.left &&
+        x < bounds.right &&
+        y >= bounds.top &&
+        y < bounds.bottom
+      ) {
+        const card = byId('hand').querySelector<HTMLElement>(
+          `[data-id="${face.dataset['instanceId']}"]`,
+        )
+        if (card) {
+          return card
+        }
+      }
+    }
     if (
       slot &&
       slot !== skip &&

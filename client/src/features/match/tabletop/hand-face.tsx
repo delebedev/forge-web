@@ -10,6 +10,7 @@ const inlineCostWidth = 90
 export function addHandFace(piece: Piece) {
   const host = document.createElement('div')
   host.className = 'printed-hand-face'
+  host.dataset['instanceId'] = String(piece.card.id)
   const object = new CSS3DObject(host)
   host.style.pointerEvents = 'none'
   piece.group.add(object)
