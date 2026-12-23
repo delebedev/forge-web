@@ -271,7 +271,11 @@ test('concede shows GRE defeat outcome', async ({ page }) => {
     timeout: 10_000,
   })
   await expect(page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Back to Play', exact: true }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Return to result' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Back to Play', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/play\/game$/)
   expect(await page.evaluate(() => sessionStorage.getItem('forge:gre:lastMatchConfig'))).toBeNull()
   expect(consoleErrors).toEqual([])
