@@ -158,10 +158,13 @@ export function createTable() {
       if (chosen.length) {
         return b.controls?.choose(chosen)
       }
-      // Use the actual offered recipient even when only one player remains.
-      return scene.canAttackAll && !scene.multipleDefenders
-        ? b.controls?.choose(b.view.attackers)
-        : undefined
+      if (!scene.canAttackAll || scene.multipleDefenders) {
+        return
+      }
+      // The default recipient is unambiguous only for the opposing player in a duel.
+      return scene.attackOptions[0]?.to === 'opponent'
+        ? b.controls?.all()
+        : b.controls?.choose(b.view.attackers)
     },
     attack(ids: number[], recipient: string) {
       const b = binding()
@@ -174,7 +177,7 @@ export function createTable() {
       if (rows.length !== ids.length) {
         return
       }
-      return b.controls?.choose(rows)
+      return b.controls?.choose(rows.length === 1 ? rows[0]! : rows)
     },
   }
 }
