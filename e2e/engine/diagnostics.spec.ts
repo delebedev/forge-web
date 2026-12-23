@@ -150,12 +150,15 @@ for (const format of ['Constructed', 'Commander'] as const) {
           },
         }
       })
-      await page.getByRole('button', { name: format, exact: true }).click()
-      if (format === 'Constructed') {
-        await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
-        await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+      const startGame = async () => {
+        await page.getByRole('button', { name: format, exact: true }).click()
+        if (format === 'Constructed') {
+          await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
+          await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('mirror')
+        }
+        await page.getByRole('button', { name: 'Start game', exact: true }).click()
       }
-      await page.getByRole('button', { name: 'Start game', exact: true }).click()
+      await startGame()
       await expect
         .poll(() => page.evaluate(() => window.__greState?.()?.horizon?.promptKey), {
           timeout: 240_000,
@@ -335,7 +338,8 @@ for (const format of ['Constructed', 'Commander'] as const) {
       if (format === 'Constructed') {
         await page.getByRole('button', { name: 'Choose another deck', exact: true }).click()
         await page.waitForURL(/\/play\/game/)
-        await page.getByRole('button', { name: 'Start game', exact: true }).click()
+        // The setup opens on Commander, whose starter may deal a hand that never offers a Pass.
+        await startGame()
         await expect
           .poll(() => page.evaluate(() => window.__greState?.()?.horizon?.promptKey), {
             timeout: 240_000,

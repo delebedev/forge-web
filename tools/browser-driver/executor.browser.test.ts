@@ -422,6 +422,45 @@ void test('completes a local multi-selection before submitting the prompt', asyn
   await page.close()
 })
 
+for (const label of ['Cancel', 'Don’t pay']) {
+  void test(`a cancelled payment presses ${label}`, async () => {
+    const page = await fixture(
+      `<section data-prompt="payment"><button>${label}</button><button>Pay {4}</button></section>`,
+      actionHorizon,
+    )
+    const result = await executeProposal(page, proposal({ intent: 'cancel' }), {
+      matchId: 'match-1',
+      horizon: actionHorizon,
+    })
+    assert.deepEqual(
+      result.actions.map((action) => action.observed),
+      [label],
+    )
+    await page.close()
+  })
+}
+
+void test('a click counts when the page is busy right after it', async () => {
+  const page = await fixture(
+    '<section data-prompt="actions"><button id="pass" data-prompt-action="pass">Pass</button></section>',
+    actionHorizon,
+  )
+  await page.locator('#pass').evaluate((button) =>
+    button.addEventListener('click', () => {
+      const until = performance.now() + 3_000
+      while (performance.now() < until) {
+        // Busy.
+      }
+    }),
+  )
+  const result = await executeProposal(page, proposal({}), {
+    matchId: 'match-1',
+    horizon: actionHorizon,
+  })
+  assert.equal(result.actions.length, 1)
+  await page.close()
+})
+
 const targetsHorizon: DecisionHorizon = {
   kind: 'targets',
   promptKey: '9:12',
@@ -1460,6 +1499,35 @@ void test('an engine journey fails on a prompt the advisor cannot answer', async
   await assert.rejects(
     answerOne(page, undefined, 200),
     /could not answer: actions \(unrealizable\)/,
+  )
+  await page.close()
+})
+
+void test('an engine journey names a card itself', async () => {
+  const page = await fixture(
+    `<section data-prompt="cardNameInput">
+      <label>Card name <input /></label>
+      <button id="name">Name card</button>
+    </section>`,
+    { ...actionHorizon, kind: 'cardNameInput' },
+  )
+  await page.evaluate(() => {
+    const runtime = (
+      window as never as { fixtureRuntime: { horizon: DecisionHorizon; clicks: string[] } }
+    ).fixtureRuntime
+    document.querySelector('#name')!.addEventListener('click', () => {
+      runtime.clicks.push(document.querySelector('input')!.value)
+      runtime.horizon = { kind: 'actions', promptKey: '9:12', gameStateId: 9, respId: 12 }
+    })
+  })
+
+  await answerOne(page, undefined, 2_000)
+
+  assert.deepEqual(
+    await page.evaluate(
+      () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
+    ),
+    ['name', 'Grizzly Bears'],
   )
   await page.close()
 })

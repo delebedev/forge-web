@@ -35,6 +35,19 @@ export async function horizon(page: Page, timeout = 240_000): Promise<void> {
 
 export const state = (page: Page) => page.evaluate(() => window.__greState!()!)
 
+/** The advisor names no cards, so any creature will do. */
+async function nameCard(page: Page, signal: AbortSignal | undefined, timeout: number) {
+  const { horizon: asked } = await state(page)
+  const prompt = page.locator('[data-prompt="cardNameInput"]')
+  await prompt.getByRole('textbox', { name: 'Card name' }).fill('Grizzly Bears')
+  await prompt.getByRole('button', { name: 'Name card', exact: true }).click()
+  if (!signal) {
+    await expect
+      .poll(async () => (await state(page)).horizon?.promptKey, { timeout })
+      .not.toBe(asked?.promptKey)
+  }
+}
+
 /**
  * Sends the advisor's answer to the current decision and fails when the board does not take it.
  * `signal` is for an answer that kills the worker: it stops the wait for a board that never moves.
@@ -44,6 +57,10 @@ export async function answerOne(
   signal?: AbortSignal,
   progressTimeoutMs = 120_000,
 ): Promise<void> {
+  if ((await state(page)).horizon?.kind === 'cardNameInput') {
+    await nameCard(page, signal, progressTimeoutMs)
+    return
+  }
   let refused = ''
   // The board can move on while the advisor thinks, which refuses the advice before any click.
   for (let attempt = 0; attempt < 3; attempt++) {
