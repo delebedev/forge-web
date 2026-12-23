@@ -2,7 +2,7 @@
 /* The same decision panel used by the full board. The tray can be set
    aside to inspect the position without clearing a draft. */
 #answers {
-  --choice-gap:var(--gap);
+  --cast-gap:var(--gap);
   --accent:var(--commit); --accent-hover:var(--ink); --public-bg:var(--mat); --public-text:var(--ink);
   --muted:var(--secondary); --public-muted:var(--muted); --public-error:var(--damage);
   --panel-border:var(--line); --public-line:var(--line);
@@ -29,7 +29,7 @@
 .casting::backdrop { background:radial-gradient(ellipse,#1c1915e8,#0d0c0bf2); backdrop-filter:blur(5px) }
 .cast-layout { text-align:center }
 .casting:not([data-compare]) .cast-layout { padding:18px 0 10px }
-.casting:not([data-compare]) .cast-copy { margin-bottom:var(--choice-gap) }
+.casting:not([data-compare]) .cast-copy { margin-bottom:var(--cast-gap) }
 .casting[data-compare] .cast-layout { padding:6px 0 }
 .casting fieldset { min-width:0; border:none; padding:0 }
 .casting .decision-body {width:100%;margin:0}
@@ -40,7 +40,7 @@
 #answers .cast-version {
   display:flex; flex-direction:column; justify-content:flex-start;
   width:min(43vw,calc(var(--room)*.385),298px); min-width:136px; flex:none;
-  scroll-snap-align:center; gap:var(--choice-gap); touch-action:pan-x pan-y; position:relative;
+  scroll-snap-align:center; gap:var(--cast-gap); touch-action:pan-x pan-y; position:relative;
 }
 .cast-version:focus-visible,.casting h2 { outline:none }
 .cast-face [data-density] { font-size:clamp(11px,7.5cqi,17px); line-height:1.12; text-align:left; padding:4px 5px 7px; flex-basis:39% }
@@ -58,7 +58,7 @@
   .cast-version:hover:not(:disabled) .cast-face {box-shadow:0 0 0 2px var(--available),0 0 24px color-mix(in srgb,var(--available) 34%,transparent)}
 }
 .unavailable { position:absolute; bottom:8px; padding:4px 9px; background:#141311; border-radius:2px }
-.cast-tools,.pay-symbols { display:flex; justify-content:center; align-items:center; gap:var(--choice-gap); margin:16px auto 0 }
+.cast-tools,.pay-symbols { display:flex; justify-content:center; align-items:center; gap:var(--cast-gap); margin:16px auto 0 }
 #answers :where(.cast-tools button,.cast-action,.cast-submit,.pay-symbols button,.cast-return) {
   min-height:var(--action-height); padding:10px 17px; font-size:var(--action-size); font-weight:550;
   border-radius:var(--radius); border:1px solid var(--line); background:var(--stock); pointer-events:auto;
@@ -75,7 +75,7 @@
 .mana-abilities .pay-symbols { gap:6px; margin-top:6px }
 #answers .pay-symbols button { font-size:20px; min-width:98px; min-height:62px; width:100%; margin:6px auto }
 #answers .pay-symbols button[aria-pressed=true] { border-color:var(--chosen); background:color-mix(in srgb,var(--available) 19%,var(--stock)) }
-.casting:not([data-compare]) .decision-body:has([data-option-type]) { max-width:min(94%,540px); margin:auto; display:grid; gap:var(--choice-gap) }
+.casting:not([data-compare]) .decision-body:has([data-option-type]) { max-width:min(94%,540px); margin:auto; display:grid; gap:var(--cast-gap) }
 @media(max-width:600px) {
   #answers .cast-versions[data-count="3"] .cast-version { min-width:0; width:29vw }
   .cast-versions[data-count="3"] { gap:2vw }
@@ -103,7 +103,7 @@
 .casting[data-kind] .cast-copy p { max-width:min(92%,52ch); font-size:var(--caption-size) }
 .casting[data-kind] .decision-body { display:flex; flex-direction:column; max-height:min(58dvh,calc(var(--room) - 250px)); touch-action:pan-y }
 .pick-scroll { overflow:auto; min-height:0; touch-action:pan-y; overscroll-behavior:contain }
-.pick-filter,.pick-list { display:flex; justify-content:center; align-items:start; gap:var(--choice-gap); flex-wrap:wrap; padding:14px 10px }
+.pick-filter,.pick-list { display:flex; justify-content:center; align-items:start; gap:var(--cast-gap); flex-wrap:wrap; padding:14px 10px }
 .pick-filter { align-items:center; padding-block:4px; flex-wrap:nowrap }
 .pick-filter input { width:min(58%,300px); height:44px; padding:0 10px; font-size:16px; background:var(--stock); border:1px solid var(--line); border-radius:var(--radius) }
 .pick-filter button,.pick-read { min-height:44px; color:var(--available); font-size:var(--caption-size) }
@@ -192,7 +192,7 @@
     height:calc(25% + .75 * var(--command-row)); --choice-height:100cqh
   }
   #answers .casting[data-beside] {
-    --choice-gap:8px; --action-size:14px; --action-height:48px;
+    --cast-gap:8px; --action-size:14px; --action-height:48px;
     position:static; margin:0; width:100%; max-height:100%; overflow:auto;
     .cast-layout {
       display:grid; grid-template-columns:minmax(0,1fr);
