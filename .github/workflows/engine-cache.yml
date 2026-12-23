@@ -21,6 +21,8 @@ permissions:
 env:
   ENGINE_BUILD: bun run browser:assets -Pkotlin.compiler.execution.strategy=in-process
   PARITY_COMMAND: ./leyline/gradlew -p browser-engine wasmParity -Pkotlin.compiler.execution.strategy=in-process
+  # Added when the games already passed on this engine and only the puzzles changed.
+  PARITY_STARTS: -PwasmParityGames=wasm-parity/no-games.tsv -x wasmAiReplay
 jobs:
   engine:
     name: Engine
@@ -84,8 +86,10 @@ jobs:
         with:
           path: *engine-cache-paths
           key: ${{ steps.key.outputs.key }}
+  # The gate plays the engine the job above built or found.
   parity:
     name: Wasm parity
+    needs: engine
     if: github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 50
@@ -103,7 +107,7 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: ''
-      - name: Compute Wasm parity key
+      - name: Compute Wasm parity keys
         id: key
         run: node tools/ci/engine-cache.mjs key parity >> "$GITHUB_OUTPUT"
       - name: Look up Wasm parity verdict
@@ -125,19 +129,53 @@ jobs:
           bun-version: 1.3.11
       - uses: ./.github/actions/forge-maven
         if: steps.stored.outputs.cache-hit != 'true'
-      # The verdict is written only after the gate passed: bash -e stops on a difference.
-      - name: Wasm parity gate
+      - name: Restore Wasm parity games verdict
+        if: steps.stored.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: browser-engine/build/wasm-parity-games-verdict.json
+          key: ${{ steps.key.outputs.games }}
+      - name: Decide what to play
+        id: plan
         if: steps.stored.outputs.cache-hit != 'true'
         env:
           KEY: ${{ steps.key.outputs.key }}
+          GAMES: ${{ steps.key.outputs.games }}
+        run: node tools/ci/engine-cache.mjs parity-plan "$KEY" "$GAMES" >> "$GITHUB_OUTPUT"
+      - name: Restore built engine
+        if: steps.stored.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: *engine-cache-paths
+          key: ${{ steps.key.outputs.engine }}
+          fail-on-cache-miss: true
+      # The verdicts are written only after the gate passed: bash -e stops on a wrong engine or a difference.
+      - name: Wasm parity gate
+        if: steps.stored.outputs.cache-hit != 'true'
+        env:
+          ENGINE: ${{ steps.key.outputs.engine }}
+          GAMES: ${{ steps.plan.outputs.play == 'all' && steps.key.outputs.games || '' }}
+          KEY: ${{ steps.key.outputs.key }}
+          PLAY: ${{ steps.plan.outputs.play }}
         run: |-
+          node tools/ci/engine-cache.mjs verify "$ENGINE"
           bun install --frozen-lockfile
           node tools/dev/bootstrap.mjs --prepare-only
+          PARITY_COMMAND+=" -PwasmModuleDir=$PWD/browser-engine/build/wasm"
+          if [[ "$PLAY" == starts ]]; then
+            PARITY_COMMAND+=" $PARITY_STARTS"
+          fi
           bash -eo pipefail -c "$PARITY_COMMAND"
-          node tools/ci/engine-cache.mjs verdict-write "$KEY"
+          node tools/ci/engine-cache.mjs verdict-write "$KEY" "$GAMES"
       - name: Save Wasm parity verdict
         if: steps.stored.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: browser-engine/build/wasm-parity-verdict.json
           key: ${{ steps.key.outputs.key }}
+      - name: Save Wasm parity games verdict
+        if: steps.stored.outputs.cache-hit != 'true' && steps.plan.outputs.play == 'all'
+        uses: actions/cache/save@v4
+        with:
+          path: browser-engine/build/wasm-parity-games-verdict.json
+          key: ${{ steps.key.outputs.games }}

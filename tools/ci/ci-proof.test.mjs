@@ -82,6 +82,7 @@ test('gate rejects failures and unintended skips including Browser Local', () =>
       'server',
       'browser-runtime',
       'browser-runtime-test',
+      'wasm-parity',
       'engine-messages',
       'runtime',
       'browser-local',

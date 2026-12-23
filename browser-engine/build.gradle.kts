@@ -357,9 +357,19 @@ val wasmParityRecord by tasks.registering(JavaExec::class) {
     wasmParityRecording("jvm")
 }
 
+// -PwasmModuleDir=<dir>: the gate plays a module that is already built instead of compiling one. Web CI hands it the
+// engine the run built, after tools/ci/engine-cache.mjs has checked it against its key.
+val wasmBuiltModule = providers.gradleProperty("wasmModuleDir")
+val wasmGateModule = wasmBuiltModule.map { file(it) }.orElse(wasmOutput.map { it.asFile })
+
+fun Task.needsWasmModule() {
+    if (!wasmBuiltModule.isPresent) dependsOn(wasmModule)
+}
+
 val wasmParityReplay by tasks.registering(Exec::class) {
     description = "Replays the recorded client messages through the WasmGC module in Node."
-    dependsOn(wasmParityRecord, wasmModule)
+    dependsOn(wasmParityRecord)
+    needsWasmModule()
     workingDir(repository)
     val out = wasmParityRoot.map { it.dir("wasm") }
     commandLine(
@@ -370,7 +380,7 @@ val wasmParityReplay by tasks.registering(Exec::class) {
         "--out",
         out.get().asFile.absolutePath,
         "--module",
-        wasmOutput.get().asFile.absolutePath,
+        wasmGateModule.get().absolutePath,
     )
     doFirst { out.get().asFile.deleteRecursively() }
 }
@@ -378,10 +388,11 @@ val wasmParityReplay by tasks.registering(Exec::class) {
 // A replayed match must reach the same game whatever the device's speed: browser-engine/tools/wasm-ai-replay.ts.
 val wasmAiReplay by tasks.registering(Exec::class) {
     description = "Plays one AI-vs-AI game on the AI's real and a scaled clock; each replays on the other with the same frames."
-    dependsOn(wasmModule, "catalogIndex")
+    dependsOn("catalogIndex")
+    needsWasmModule()
     mustRunAfter(wasmParityReplay)
     workingDir(repository)
-    commandLine("node", "browser-engine/tools/wasm-ai-replay.ts", "--module", wasmOutput.get().asFile.absolutePath)
+    commandLine("node", "browser-engine/tools/wasm-ai-replay.ts", "--module", wasmGateModule.get().absolutePath)
 }
 
 tasks.register<JavaExec>("wasmParity") {

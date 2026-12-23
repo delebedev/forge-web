@@ -9,6 +9,8 @@ repository's Bun script runner can substitute Bun for Node.
 | --- | --- |
 | `./leyline/gradlew -p browser-engine wasmModule` | Compile the standalone module and its loader |
 | `./leyline/gradlew -p browser-engine wasmParity` | Build the module and indexed catalog, play the JVM reference, and compare the Node replay |
+| `./leyline/gradlew -p browser-engine wasmParity -PwasmModuleDir=<dir>` | The same against a module that is already built, as Web CI runs it |
+| `./leyline/gradlew -p browser-engine wasmParity -PwasmParityGames=wasm-parity/no-games.tsv -x wasmAiReplay` | Play only the puzzle starts, after adding or changing a puzzle |
 | `node browser-engine/tools/wasm-play.ts --ai-limit 600` | Play a single AI-vs-AI match through the Wasm exports with existing module and catalog assets |
 | `node browser-engine/tools/wasm-parity-wide.ts --seed 2` | Compare a larger seeded matrix with a second JVM run as a control |
 

@@ -72,7 +72,8 @@ class ProofBreadthTest(unittest.TestCase):
                       ['e2e/match/gre-hand-reach.spec.ts'], ['e2e/product/limited-course.spec.ts'],
                       ['client/src/features/match/board/audio.test.ts'],
                       ['client/src/features/match/MatchRoute.tsx', 'e2e/match/match-route.spec.ts'],
-                      ['browser-engine/worker/index.js'], ['tools/release/notes/history.md']]:
+                      ['browser-engine/worker/index.js'], ['tools/release/notes/history.md'],
+                      ['tools/browser-driver/runner.ts']]:
             for suite in ci_scope.SUITES:
                 with self.subTest(paths=paths, suite=suite):
                     self.assertEqual('pr', ci_scope.proof_breadth(paths, suite))
