@@ -43,4 +43,71 @@ export const scenarios: Record<string, Scenario> = {
   },
   'menace-one-blocker': menace(['Walking Corpse']),
   'menace-two-blockers': menace(['Walking Corpse', 'Grizzly Bears']),
+  'remove-counters': {
+    puzzle: 'e2e/fixtures/hopeful-initiate-counters.pzl',
+    prompt: 'payCosts',
+    play: async (player) => {
+      await player.activate('Hopeful Initiate')
+      await player.target('Sol Ring')
+      await player.passUntil('payCosts')
+    },
+  },
+  'colorless-protection': {
+    puzzle: 'e2e/fixtures/protection-colorless.pzl',
+    prompt: 'selectN',
+    play: async (player) => {
+      await player.cast('Angelic Intervention')
+      await player.target('Grizzly Bears')
+      await player.passUntil('selectN')
+    },
+  },
+  'choose-color': {
+    puzzle: 'leyline/data/puzzles/heraldic-banner-static-choice.pzl',
+    prompt: 'selectN',
+    play: async (player) => {
+      await player.cast('Heraldic Banner')
+      await player.passUntil('selectN')
+    },
+  },
+  'search-may-fail': {
+    puzzle: 'leyline/data/puzzles/search-prompt-sylvan-ranger.pzl',
+    prompt: 'search',
+    play: async (player) => {
+      await player.cast('Sylvan Ranger')
+      await player.passUntil('optionalAction')
+      await player.accept()
+      await player.passUntil('search')
+    },
+  },
+  'order-library-cards': {
+    puzzle: 'e2e/fixtures/optional-shuffle.pzl',
+    prompt: 'order',
+    play: async (player) => {
+      await player.cast('Ponder')
+      await player.passUntil('order')
+    },
+  },
+  'split-damage': {
+    puzzle: 'leyline/data/puzzles/distribution-arc-lightning.pzl',
+    prompt: 'distribution',
+    play: async (player) => {
+      await player.cast('Arc Lightning')
+      await player.target('Coral Merfolk', 'Savannah Lions')
+    },
+  },
+  'graveyard-targets': {
+    puzzle: 'leyline/data/puzzles/sevinnes-reclamation-copy.pzl',
+    prompt: 'targets',
+    play: async (player) => {
+      await player.cast("Sevinne's Reclamation")
+    },
+  },
+  'trample-damage': {
+    puzzle: 'leyline/data/puzzles/trample-damage-assign.pzl',
+    prompt: 'assignDamage',
+    play: async (player) => {
+      await player.attack('Charging Monstrosaur')
+      await player.passUntil('assignDamage')
+    },
+  },
 }

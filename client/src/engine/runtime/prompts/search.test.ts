@@ -288,3 +288,14 @@ test('a mixed-zone search selects a graveyard candidate and sends its exact iden
     searchResp: { itemsFound: [102] },
   })
 })
+
+test('a search that may not fail to find sends nothing when asked to', async () => {
+  const { owner, sent } = promptHarness()
+  const request = search()
+  request.searchFromGroupsReq!.allowFailToFind = 0
+  owner.applyFamilyRequest(request)
+  const { view, controls } = bindingFor(owner, 'search')
+  expect(view.canFail).toBe(false)
+  expect(await controls.fail()).toBe(false)
+  expect(sent).toEqual([])
+})

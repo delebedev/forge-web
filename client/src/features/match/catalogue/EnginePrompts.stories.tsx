@@ -4,9 +4,17 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { OptionResponse } from '@engine/generated/gre'
 import type { SavedMessages } from '@engine/testing/saved-messages'
 import cardType from '@engine/testing/saved-messages/choose-card-type.json'
+import openColor from '@engine/testing/saved-messages/choose-color.json'
+import colorless from '@engine/testing/saved-messages/colorless-protection.json'
 import fabricate from '@engine/testing/saved-messages/fabricate-counter-or-servo.json'
+import graveyardTargets from '@engine/testing/saved-messages/graveyard-targets.json'
 import menaceOneBlocker from '@engine/testing/saved-messages/menace-one-blocker.json'
 import menaceTwoBlockers from '@engine/testing/saved-messages/menace-two-blockers.json'
+import order from '@engine/testing/saved-messages/order-library-cards.json'
+import counters from '@engine/testing/saved-messages/remove-counters.json'
+import search from '@engine/testing/saved-messages/search-may-fail.json'
+import split from '@engine/testing/saved-messages/split-damage.json'
+import trample from '@engine/testing/saved-messages/trample-damage.json'
 import { openSavedMatch, SavedMatchBoard } from './SavedMessagesStory'
 
 const meta = {
@@ -96,5 +104,145 @@ export const ShortMenaceBlock: Story = {
       expect(enough.prompt.getByRole('button', { name: 'Confirm' })).toBeEnabled(),
     )
     await expect(enough.element).not.toHaveTextContent('needs more blockers')
+  },
+}
+
+export const OpenColorChoice: Story = {
+  name: 'Open colour choice',
+  play: async ({ mount }) => {
+    const { prompt, element } = await openPrompt(mount, openColor)
+    await prompt.findByRole('button', { name: 'White' })
+    await expect(
+      [...element.querySelectorAll('[data-choice-id]')].map((choice) => choice.textContent),
+    ).toEqual(['White', 'Blue', 'Black', 'Red', 'Green'])
+  },
+}
+
+export const ColorlessChoice: Story = {
+  name: 'Colorless choice',
+  play: async ({ mount }) => {
+    const { prompt, answers } = await openPrompt(mount, colorless)
+    const choice = await prompt.findByRole('button', { name: 'Colorless' })
+    await userEvent.click(choice)
+    await waitFor(() => expect(choice).toHaveAttribute('aria-pressed', 'true'))
+    await userEvent.click(prompt.getByRole('button', { name: /^Confirm/ }))
+    await waitFor(async () =>
+      expect((await answers()).map((answer) => answer.selectNResp?.ids)).toEqual([[0]]),
+    )
+  },
+}
+
+export const FailToFind: Story = {
+  name: 'Fail to find',
+  play: async ({ mount }) => {
+    const { prompt, answers } = await openPrompt(mount, search)
+    await userEvent.click(await prompt.findByRole('button', { name: 'Fail to find' }))
+    // An empty list is left off the wire: the answer is a search response naming no item.
+    await waitFor(async () =>
+      expect(
+        (await answers()).map(
+          (answer) => answer.searchResp && (answer.searchResp.itemsFound ?? []),
+        ),
+      ).toEqual([[]]),
+    )
+  },
+}
+
+export const TargetRow: Story = {
+  name: 'Target row',
+  play: async ({ mount }) => {
+    const { prompt, answers } = await openPrompt(mount, graveyardTargets)
+    await userEvent.click(await prompt.findByRole('button', { name: 'Sol Ring' }))
+    const [, second] = graveyardTargets.messages.at(-1)?.selectTargetsReq?.targets[0]?.targets ?? []
+    await waitFor(async () =>
+      expect(
+        (await answers()).map((answer) =>
+          answer.selectTargetsResp?.target?.targets?.map((target) => target.targetInstanceId),
+        ),
+      ).toEqual([[second?.targetInstanceId]]),
+    )
+  },
+}
+
+export const OrderCards: Story = {
+  name: 'Order cards',
+  play: async ({ mount }) => {
+    const { element } = await openPrompt(mount, order)
+    const faces = () => [...element.querySelectorAll<HTMLButtonElement>('button.pick-face')]
+    await waitFor(() => expect(faces()).toHaveLength(3))
+    const cards = faces()
+    const pressed = () => cards.map((card) => card.getAttribute('aria-pressed'))
+    await userEvent.click(cards[1]!)
+    await waitFor(() => expect(pressed()).toEqual(['false', 'true', 'false']))
+    await userEvent.click(cards[1]!)
+    await waitFor(() => expect(pressed()).toEqual(['false', 'false', 'false']))
+  },
+}
+
+export const CounterPayment: Story = {
+  name: 'Counter payment',
+  play: async ({ mount }) => {
+    const { prompt, answers } = await openPrompt(mount, counters)
+    const bears = await prompt.findByRole('button', { name: 'Increase Grizzly Bears' })
+    const merfolk = prompt.getByRole('button', { name: 'Increase Coral Merfolk' })
+    await userEvent.click(merfolk)
+    // One of the two is assigned: the Merfolk has given all it has, the Bears have not.
+    await waitFor(() => expect(merfolk).toBeDisabled())
+    await expect(bears).toBeEnabled()
+    await userEvent.click(bears)
+    await userEvent.click(prompt.getByRole('button', { name: 'Remove counters' }))
+    const sources = counters.messages.at(-1)?.payCostsReq?.effectCostReq?.gatherReq.sources ?? []
+    await waitFor(async () =>
+      expect(
+        (await answers()).map((answer) => answer.effectCostResp?.gatherResp?.gatherings),
+      ).toEqual([sources.map(({ sourceId }) => ({ instanceId: sourceId, amount: 1 }))]),
+    )
+  },
+}
+
+export const SplitDamage: Story = {
+  name: 'Split damage',
+  play: async ({ mount }) => {
+    const { prompt, answers } = await openPrompt(mount, split)
+    const amount = (name: string) =>
+      prompt.getByRole('group', { name }).querySelector('strong')?.textContent
+    const lions = await prompt.findByRole('button', { name: 'Increase Savannah Lions' })
+    await userEvent.click(lions)
+    await waitFor(() =>
+      expect([amount('Coral Merfolk'), amount('Savannah Lions')]).toEqual(['1', '2']),
+    )
+    // All three damage is assigned.
+    await expect(lions).toBeDisabled()
+    await expect(prompt.getByRole('button', { name: 'Increase Coral Merfolk' })).toBeDisabled()
+    await userEvent.click(prompt.getByRole('button', { name: 'Confirm split' }))
+    await waitFor(async () =>
+      expect(
+        (await answers()).map((answer) =>
+          answer.distributionResp?.distributions?.map((entry) => entry.amount),
+        ),
+      ).toEqual([[1, 2]]),
+    )
+  },
+}
+
+export const TrampleDamage: Story = {
+  name: 'Trample damage',
+  play: async ({ mount }) => {
+    const { prompt, element } = await openPrompt(mount, trample)
+    const assigned = () =>
+      [...element.querySelectorAll('[data-assigned-damage]')].map((row) =>
+        row.getAttribute('data-assigned-damage'),
+      )
+    const remove = await prompt.findByRole('button', {
+      name: 'Remove 1 damage from Runeclaw Bear',
+    })
+    remove.focus()
+    await expect(
+      await within(document.body).findByRole('complementary', { name: 'Runeclaw Bear inspection' }),
+    ).toBeVisible()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(assigned()).toEqual(['2', '1', '1']))
+    await expect(remove).toHaveFocus()
+    await expect(prompt.getByRole('button', { name: 'Assign damage' })).toBeDisabled()
   },
 }
