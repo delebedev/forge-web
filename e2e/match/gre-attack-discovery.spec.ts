@@ -167,9 +167,32 @@ test('the final attack can be replayed from the result', async ({ page }) => {
   await button('View battlefield').click()
   await expect(page.locator('#enemy-life')).toHaveText('0')
   const recap = button('Replay combat')
+  const surface = page.locator('.tabletop-surface')
+  await expect(surface.locator('canvas[data-combat]')).toHaveCount(0)
+  await surface.evaluate((table: HTMLElement) => {
+    const life = table.querySelector('#enemy-life')!
+    const totals: string[] = []
+    const observer = new MutationObserver((changes) => {
+      if (!table.hasAttribute('data-replay')) {
+        return
+      }
+      if (changes.some((change) => change.attributeName === 'data-combat')) {
+        table.dataset['replayCombatObserved'] = 'true'
+      }
+      const total = life.getAttribute('data-life')
+      if (total && total !== totals.at(-1)) {
+        totals.push(total)
+        table.dataset['replayLifeSequence'] = totals.join(',')
+      }
+      if (total === '0' && table.dataset['replayCombatObserved']) {
+        observer.disconnect()
+      }
+    })
+    observer.observe(table, { subtree: true, attributeFilter: ['data-combat', 'data-life'] })
+  })
   await recap.click()
-  await expect(button('Stop replay')).toBeVisible()
-  await expect(page.locator('canvas[data-combat]')).toBeVisible()
+  await expect(surface).toHaveAttribute('data-replay-combat-observed', 'true')
+  await expect(surface).toHaveAttribute('data-replay-life-sequence', '5,0')
   await expect(page.locator('#enemy-life')).toHaveText('0')
   await expect(recap).toBeVisible()
   await button('Return to result').click()
