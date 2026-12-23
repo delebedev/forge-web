@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
 import type { CardMeta } from './gre-view-types'
+import { grantedKeywordRow } from '../testing/granted-keyword-row'
 import { GameStateType, ZoneType, type AnnotationInfo } from '../generated/gre'
 
 function counter(id: number, type: number, count: number): AnnotationInfo {
@@ -96,8 +97,8 @@ test('projects active packed keyword grants and retires them without duplicating
         grpId: 101,
         controllerSeatId: 1,
         uniqueAbilities: [
-          { id: 50, grpId: 7 },
-          { id: 51, grpId: 2 },
+          { id: 50, grpId: grantedKeywordRow('Haste') },
+          { id: 51, grpId: grantedKeywordRow('Hexproof') },
           { id: 52, grpId: 300001 },
         ],
       },
@@ -108,8 +109,8 @@ test('projects active packed keyword grants and retires them without duplicating
         type: [9, 51],
         affectedIds: [101],
         details: [
-          { key: 'grpid', valueInt32: [7] },
-          { key: 'grpid', valueInt32: [2] },
+          { key: 'grpid', valueInt32: [grantedKeywordRow('Haste')] },
+          { key: 'grpid', valueInt32: [grantedKeywordRow('Hexproof')] },
           { key: 'grpid', valueInt32: [9999] },
           { key: 'grpid', valueInt32: [300001] },
         ],

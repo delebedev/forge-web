@@ -11,6 +11,9 @@ import {
   type GameStateMessage,
 } from '../generated/gre'
 import type { CardMeta } from './gre-view-types'
+import { grantedKeywordRow } from '../testing/granted-keyword-row'
+
+const HASTE = grantedKeywordRow('Haste')
 
 const meta: CardMeta = {
   grpId: 100,
@@ -23,7 +26,7 @@ const object: GameObject = { instanceId: 101, grpId: 100, controllerSeatId: 1 }
 
 const names = new Map<number, string>([
   [8, 'Flying'],
-  [7, 'Haste'],
+  [HASTE, 'Haste'],
   [300123, 'Flying'],
   [300125, 'Vigilance'],
 ])
@@ -101,9 +104,9 @@ test('absent grant rows defeat persistent grants and help, without mutating prin
     id: 1,
     type: [9, 51],
     affectedIds: [101],
-    details: [{ key: 'grpid', valueInt32: [8, 7] }],
+    details: [{ key: 'grpid', valueInt32: [8, HASTE] }],
   }
-  const withHaste = { ...object, uniqueAbilities: [{ id: 61, grpId: 7 }] }
+  const withHaste = { ...object, uniqueAbilities: [{ id: 61, grpId: HASTE }] }
   const decorate = permanentState([grant], new Map([[100, meta]]), new Map([[101, withHaste]]))
   const card = decorate({
     ...object,
@@ -125,6 +128,34 @@ test('absent grant rows defeat persistent grants and help, without mutating prin
       names,
     )?.has('flying'),
   ).toBe(false)
+})
+
+test('a creature granted several keywords shows each until its row leaves', () => {
+  const keywords = ['Deathtouch', 'Double strike', 'Haste', 'Hexproof', 'Indestructible']
+  const rows = keywords.map(grantedKeywordRow)
+  const vanilla: CardMeta = { grpId: 100, name: 'Synthetic bear', keywords: [], abilities: {} }
+  const grant: AnnotationInfo = {
+    id: 1,
+    type: [9, 51],
+    affectedIds: [101],
+    details: rows.map((row) => ({ key: 'grpid', valueInt32: [row] })),
+  }
+  const shown = (present: number[]) =>
+    permanentState(
+      [grant],
+      new Map([[100, vanilla]]),
+      new Map([[101, { ...object, uniqueAbilities: present.map((grpId, id) => ({ id, grpId })) }]]),
+    )({
+      ...object,
+      objectType: 1,
+      name: vanilla.name,
+      grpId: 100,
+      keywords: vanilla.keywords,
+    } as Parameters<ReturnType<typeof permanentState>>[0]).grantedKeywords
+  expect(shown(rows)).toEqual(keywords)
+  expect(shown(rows.filter((row) => row !== grantedKeywordRow('Hexproof')))).toEqual(
+    keywords.filter((keyword) => keyword !== 'Hexproof'),
+  )
 })
 
 test('an AddAbility grant named by source metadata follows its grant row', () => {

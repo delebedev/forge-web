@@ -19,6 +19,7 @@ import {
 } from '@engine/generated/gre'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 import type { CardMeta, CastingOptionCandidate } from '@engine/state/gre-view-types'
+import { grantedKeywordRow } from '@engine/testing/granted-keyword-row'
 import {
   ActionType,
   GameObjectType,
@@ -1090,8 +1091,8 @@ function swiftfootKeywords(id: number, target: number): AnnotationInfo {
     affectorId: 103,
     affectedIds: [target],
     details: [
-      { key: 'grpid', valueInt32: [7] },
-      { key: 'grpid', valueInt32: [2] },
+      { key: 'grpid', valueInt32: [grantedKeywordRow('Haste')] },
+      { key: 'grpid', valueInt32: [grantedKeywordRow('Hexproof')] },
     ],
   }
 }
