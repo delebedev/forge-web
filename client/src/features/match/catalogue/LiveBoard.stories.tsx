@@ -1,0 +1,262 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import type { ReactElement } from 'react'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import { withAttackTargets } from '@engine/state/combat-view'
+import type { CardView } from '@engine/state/gre-view-types'
+import { seatMarkers } from '@engine/state/seat-state'
+import { AnnotationType } from '@engine/generated/gre'
+import { boardView } from '@features/match/board/board-view'
+import { BoardStory } from './BoardStory'
+import { createFixture } from './fixture-builder'
+
+const meta = {
+  title: 'Gameplay/Live board',
+  id: 'live-board',
+  parameters: {
+    layout: 'fullscreen',
+    controls: { disable: true },
+    docs: {
+      description: {
+        component: 'What the live board says about the objects on it, by name and description.',
+      },
+    },
+  },
+} satisfies Meta
+
+export default meta
+type Story = StoryObj<typeof meta>
+type Mount = (ui: ReactElement) => Promise<unknown>
+
+/** Mounts `board`, or replaces the one already mounted, and waits for the table. */
+async function show(mount: Mount, board: BoardSnapshot) {
+  await mount(<BoardStory board={board} onLegalAction={fn()} />)
+  await waitFor(() =>
+    expect(document.querySelector('.tabletop-surface[data-phase]')).toBeInTheDocument(),
+  )
+  await new Promise((resolve) => requestAnimationFrame(resolve))
+}
+
+const piece = (name: string) =>
+  waitFor(() => {
+    const element = document.querySelector<HTMLElement>(`[data-piece][data-card="${name}"]`)
+    if (!element) {
+      throw new Error(`${name} is not on the board`)
+    }
+    return element
+  })
+
+/** Opens a piece's card reader from the keyboard. */
+async function read(element: HTMLElement) {
+  element.focus()
+  await userEvent.keyboard('{Enter}')
+}
+
+export const AttackedPlaneswalker: Story = {
+  name: 'Attacked planeswalker',
+  play: async ({ mount }) => {
+    const fixture = createFixture()
+    const goblin = {
+      ...fixture.card('Raging Goblin', { pt: '1/1', type: 'Creature — Goblin', attacking: true }),
+      attackTargetId: 300,
+    }
+    const liliana = fixture.card('Liliana of the Veil', {
+      id: 300,
+      type: 'Legendary Planeswalker — Liliana',
+      owner: 'opponent',
+    })
+    const [battlefield = [], opponentBattlefield = []] = withAttackTargets([[goblin], [liliana]])
+    await show(
+      mount,
+      fixture.board({ battlefield, opponentBattlefield, phase: 'Combat', step: 'DeclareBlock' }),
+    )
+    await expect(await piece('Liliana of the Veil')).toHaveAccessibleDescription(
+      /^Attacked by 1 creature · Raging Goblin/,
+    )
+  },
+}
+
+export const LandCreature: Story = {
+  name: 'Land creature',
+  play: async ({ mount }) => {
+    const fixture = createFixture()
+    const arbor = fixture.card('Dryad Arbor', { pt: '1/1', type: 'Land Creature — Forest Dryad' })
+    await show(mount, fixture.board({ battlefield: [arbor] }))
+    await expect(await piece('Dryad Arbor')).toHaveAccessibleName(/Land Creature/)
+  },
+}
+
+export const LoyaltyUses: Story = {
+  name: 'Loyalty uses left',
+  play: async ({ mount }) => {
+    const fixture = createFixture()
+    const garruk = fixture.card('Garruk, Apex Predator', {
+      type: 'Legendary Planeswalker — Garruk',
+    })
+    const withUses = (loyaltyActivationsRemaining: number) =>
+      fixture.board({ battlefield: [{ ...garruk, loyaltyActivationsRemaining }] })
+    await show(mount, withUses(1))
+    await expect(await piece(garruk.name)).toHaveAccessibleName(/, 1 use left/)
+    await show(mount, withUses(0))
+    await waitFor(async () =>
+      expect(await piece(garruk.name)).toHaveAccessibleName(/, 0 uses left/),
+    )
+  },
+}
+
+export const OneOffer: Story = {
+  name: 'One offered action',
+  play: async ({ mount }) => {
+    const fixture = createFixture()
+    const arguel = fixture.card("Arguel's Blood Fast", { type: 'Legendary Enchantment' })
+    const offer = fixture.action("Arguel's Blood Fast — Draw a card.", { card: arguel })
+    await show(mount, fixture.board({ battlefield: [arguel], legalActions: [offer] }))
+    await waitFor(async () => expect(await piece(arguel.name)).toHaveAccessibleName(offer.label))
+  },
+}
+
+export const Keywords: Story = {
+  play: async ({ mount }) => {
+    const fixture = createFixture()
+    const sliver = fixture.card('Sentinel Sliver', { pt: '2/2', type: 'Creature — Sliver' })
+    const withKeywords = (keywords: string[]) =>
+      fixture.board({ battlefield: [{ ...sliver, keywords }] })
+    await show(mount, withKeywords(['Flying', 'Haste']))
+    await expect(await piece(sliver.name)).toHaveAccessibleName(/Flying, Haste/)
+    await show(mount, withKeywords(['Haste']))
+    await waitFor(async () => expect(await piece(sliver.name)).not.toHaveAccessibleName(/Flying/))
+    await expect(await piece(sliver.name)).toHaveAccessibleName(/Haste/)
+  },
+}
+
+export const GoToCombat: Story = {
+  name: 'Go to combat from a creature',
+  play: async ({ mount }) => {
+    const fixture = createFixture()
+    const lions = fixture.card('Savannah Lions', { pt: '2/1', type: 'Creature — Cat' })
+    const sick: CardView = {
+      ...fixture.card('Grizzly Bears', { pt: '2/2', type: 'Creature — Bear' }),
+      hasSummoningSickness: true,
+    }
+    await show(mount, fixture.board({ battlefield: [lions, sick] }))
+    const body = within(document.body)
+    await read(await piece(lions.name))
+    await expect(await body.findByRole('button', { name: 'Go to combat' })).toBeVisible()
+    await userEvent.click(body.getByRole('button', { name: 'Return to table' }))
+    await read(await piece(sick.name))
+    await expect(await body.findByRole('dialog')).toHaveTextContent('Summoning sickness')
+    await expect(body.queryByRole('button', { name: 'Go to combat' })).toBeNull()
+  },
+}
+
+/** Your lands, two tapped, and your energy. */
+function tappedLandsBoard() {
+  const fixture = createFixture()
+  const board = fixture.board({
+    battlefield: [
+      fixture.land('Mountain', { tapped: true }),
+      fixture.land('Mountain', { tapped: true }),
+      fixture.land('Forest'),
+    ],
+  })
+  const energy = {
+    id: 1,
+    type: [AnnotationType.Counter],
+    affectedIds: [1],
+    details: [
+      { key: 'count', valueInt32: [3] },
+      { key: 'counter_type', valueInt32: [35] },
+    ],
+  }
+  const markers = seatMarkers([energy], new Map(), [])
+  return { ...board, viewer: { ...board.viewer, markers: markers.get(1) ?? [] } }
+}
+
+export const TappedLandsAndCounters: Story = {
+  name: 'Tapped lands and counters',
+  play: async ({ mount }) => {
+    await show(mount, tappedLandsBoard())
+    const canvas = within(document.body)
+    await expect(canvas.getByRole('region', { name: 'Your lands' })).toHaveAccessibleDescription(
+      '2 tapped lands',
+    )
+    const life = document.querySelector('#player')!.getBoundingClientRect()
+    const counters = canvas
+      .getByRole('group', { name: 'Your counters and designations' })
+      .getBoundingClientRect()
+    await expect(counters.left).toBeGreaterThanOrEqual(life.right)
+    for (const land of document.querySelectorAll('#lands [data-tapped="true"]')) {
+      await expect(land.getBoundingClientRect().left).toBeGreaterThan(life.right)
+    }
+  },
+}
+
+/** Card art turned off also hides an image that arrives afterwards. */
+export const LateCardArt: Story = {
+  name: 'Card art arriving after it is turned off',
+  play: async ({ mount }) => {
+    const fixture = createFixture()
+    await show(
+      mount,
+      fixture.board({ battlefield: [fixture.card('Grizzly Bears', { pt: '2/2' })] }),
+    )
+    boardView.setHideCardArt(true)
+    const bears = await piece('Grizzly Bears')
+    await waitFor(() =>
+      expect(bears.closest('[data-card-art]')).toHaveAttribute('data-card-art', 'off'),
+    )
+    const late = new Image()
+    late.src =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jN1kAAAAASUVORK5CYII='
+    bears.append(late)
+    await late.decode()
+    await expect(late).not.toBeVisible()
+    late.remove()
+  },
+}
+
+export const KnownOpponentHand: Story = {
+  name: "Known cards in the opponent's hand",
+  play: async ({ mount }) => {
+    const fixture = createFixture()
+    const bolt = fixture.card('Lightning Bolt', { owner: 'opponent' })
+    const withHand = (opponentHand: CardView[]) => ({ ...fixture.board(), opponentHand })
+    const inspectBolt = { name: "Inspect Lightning Bolt in opponent's hand" }
+    const body = within(document.body)
+    await show(mount, withHand([bolt]))
+    await expect(await body.findByRole('button', inspectBolt)).toBeVisible()
+    await show(mount, withHand([]))
+    await waitFor(() => expect(body.queryByRole('button', inspectBolt)).toBeNull())
+  },
+}
+
+export const OwnFaceDownCard: Story = {
+  name: 'Reading your face-down card',
+  play: async ({ mount }) => {
+    const fixture = createFixture()
+    const printed = fixture.card('Willbender', { pt: '1/2', type: 'Creature — Human Wizard' })
+    const hidden: CardView = {
+      ...printed,
+      name: 'Face-down creature',
+      typeLine: 'Creature',
+      powerToughness: '2/2',
+      faceDown: true,
+      hiddenFace: printed,
+      hiddenFaceSoleViewer: true,
+    }
+    await show(mount, fixture.board({ battlefield: [hidden] }))
+    const tile = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>(
+        `[data-piece][data-instance-id="${hidden.instanceId}"]`,
+      )
+      if (!element) {
+        throw new Error('the face-down card is not on the board')
+      }
+      return element
+    })
+    await read(tile)
+    await expect(await within(document.body).findByRole('dialog')).toHaveTextContent(
+      'Only you can see this face.',
+    )
+  },
+}

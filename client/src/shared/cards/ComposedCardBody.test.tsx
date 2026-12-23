@@ -355,6 +355,34 @@ test('parses loyalty and progression rows without card-specific rules', () => {
   })
 })
 
+test('a card body keeps the chosen type and colour of its view', () => {
+  const card = view({
+    name: 'Riptide Replicator',
+    typeLine: 'Artifact',
+    chosenValues: [
+      { kind: 'type', label: 'Bear' },
+      { kind: 'color', label: 'Green' },
+    ],
+  })
+
+  const html = renderToStaticMarkup(<ComposedCardBody card={cardBodyFromView(card)} />)
+
+  expect(html).toContain('aria-label="Chosen type: Bear"')
+  expect(html).toContain('aria-label="Chosen color: Green"')
+})
+
+test("an emblem's body shows its rules text", () => {
+  const card = view({
+    name: 'Garruk, Apex Predator',
+    typeLine: 'Emblem',
+    rulesText: 'You may activate loyalty abilities.',
+  })
+
+  const html = renderToStaticMarkup(<ComposedCardBody card={cardBodyFromView(card)} />)
+
+  expect(html).toContain('You may activate loyalty abilities.')
+})
+
 function view(values: Partial<CardView> & Pick<CardView, 'name' | 'typeLine'>): CardView {
   return {
     instanceId: 1,
