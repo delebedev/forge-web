@@ -3,6 +3,7 @@ import { actionCardIds, isMana } from '@features/match/board/board-derive'
 import { payPreviewOf } from '@features/match/board/pay-preview'
 import { nonHandActionEntries } from '@features/match/board/non-hand-actions'
 import { type TableBoard } from './session'
+import { attackRefusal, requiredAttackText } from '@engine/runtime/prompts/attackers'
 import { sharedAttackChoices, opposingZones, type turnDecision, turnFacts } from './turns'
 import { offerOf } from './casting'
 import { ActionType } from '@engine/generated/gre'
@@ -161,6 +162,7 @@ export function project(
       seat.player.isViewer && !spectator ? 'You' : seatName(seat),
     ]),
   )
+  const nameSeat = (id: number) => seatNames.get(id)
   const emblems = seats.length
     ? seats.flatMap((s) => s.emblems)
     : [...(board.emblems ?? []), ...(board.opponentEmblems ?? [])]
@@ -268,6 +270,13 @@ export function project(
       (!!target?.canCancel ||
         (phase === 'select' && prompt?.kind === 'selectN' && !!prompt.canCancel)),
     ...turnFacts(board, attacks),
+    refusal: prompt?.kind === 'attackers' ? attackRefusal(prompt, nameSeat) : undefined,
+    requirements: new Map(
+      (prompt?.kind === 'attackers' ? (prompt.required ?? []) : []).map((r) => [
+        r.attackerInstanceId,
+        { met: r.met, text: requiredAttackText(r, nameSeat) },
+      ]),
+    ),
     passing: !!board.passing,
     manaSources: offers.filter(isMana).map((a) => a.instanceId),
     targetPrompt: target,

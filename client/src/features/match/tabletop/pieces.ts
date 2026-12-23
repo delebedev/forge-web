@@ -538,7 +538,17 @@ export function createPieces(
               : unblocked
                 ? 'Unblocked'
                 : ''
-        const combat = [card.attackTarget && 'Attacks ' + card.attackTarget, blocks]
+        const requirement = scene.requirements.get(id)
+        if (requirement) {
+          el.dataset['mustAttack'] = requirement.met ? 'met' : 'unmet'
+        } else {
+          delete el.dataset['mustAttack']
+        }
+        const combat = [
+          requirement && requirement.text.replace(/^m/, 'M'),
+          card.attackTarget && 'Attacks ' + card.attackTarget,
+          blocks,
+        ]
           .filter(Boolean)
           .join(' · ')
         if (!looking && actions.length) {

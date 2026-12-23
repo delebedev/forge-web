@@ -122,7 +122,7 @@ export function drawControls(
     subtle = false,
   ) {
     byId('headline').textContent = headline
-    byId('hint').toggleAttribute('data-notice', !!scene.notice)
+    byId('hint').toggleAttribute('data-notice', !!scene.notice || hint === scene.refusal)
     byId('hint').textContent =
       scene.notice || (!scene.canSubmit && scene.phase === 'block' && scene.instruction) || hint
     confirmButton.innerHTML = icon(symbol) + escape(label)
@@ -251,13 +251,15 @@ export function drawControls(
       }
       display(
         'Declare attackers',
-        reach
-          ? n
-            ? 'Tap to remove.'
-            : 'Tap to select.'
-          : n
-            ? 'Select again to remove an attacker.'
-            : 'Choose attackers, then confirm.',
+        scene.refusal
+          ? scene.refusal
+          : reach
+            ? n
+              ? 'Tap to remove.'
+              : 'Tap to select.'
+            : n
+              ? 'Select again to remove an attacker.'
+              : 'Choose attackers, then confirm.',
         n ? 'Attack with ' + n : 'No attacks',
         'right',
         scene.canSubmit,

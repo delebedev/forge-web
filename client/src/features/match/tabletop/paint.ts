@@ -109,6 +109,7 @@ export function paint(
   count = 1,
   paying = 0,
   battlefieldCaption = false,
+  mustAttack?: string,
 ) {
   const { ink: ivory, stock: graphite, ui: sans, title: serif } = palette
   const canvas = document.createElement('canvas')
@@ -354,7 +355,12 @@ export function paint(
       counter.name === '-1/-1' ? palette.damage : palette.available,
     )
   }
-  if (card.identity || card.face.layout === 'two-faced') {
+  if (mustAttack) {
+    // Stays while the creature is declared; it stands out until the requirement is met.
+    const unmet = mustAttack === 'unmet'
+    panel(3, h / 2 - 10, 94, 20, 4, unmet ? palette.paired : graphite)
+    text('Must attack', 50, h / 2, 86, 'bold 14px ' + sans, unmet ? graphite : ivory, 'center')
+  } else if (card.identity || card.face.layout === 'two-faced') {
     panel(53, h / 2 - 10, 44, 19, 4, graphite)
     text(
       card.identity?.includes('copy') ? 'Copy' : (card.identity ?? '⇄'),

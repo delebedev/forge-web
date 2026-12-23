@@ -3,7 +3,7 @@ import { openingHandBoard } from '../catalogue/fixtures'
 import { createFixture } from '../catalogue/fixture-builder'
 import { battlefield, handFace } from './cards'
 import { project } from './projection'
-import { turnDecision } from './turns'
+import { turnDecision, turnFacts } from './turns'
 
 test('only opening decisions replace the generic replay prompt with the deal', () => {
   const board = openingHandBoard()
@@ -86,4 +86,53 @@ test('pod attackers retain the name of their defending seat or permanent', () =>
   )
   expect(field.blockers.map((c) => c.attackTarget)).toEqual(['Krenko, Mob Boss'])
   expect(field.attackers.map((c) => c.attackTarget)).toEqual(['You', 'Krenko, Mob Boss', 'Jace'])
+})
+
+test('Select all works beside creatures that must attack one player', () => {
+  const { board } = createFixture(100)
+  const option = (attackerInstanceId: number, seat: number) => ({
+    attackerInstanceId,
+    optionIndex: attackerInstanceId,
+    damageRecipient: { type: 1 as const, playerSystemSeatId: seat },
+    damageRecipientKey: '1:0:' + seat + ':0',
+    damageRecipientName: 'Seat ' + seat,
+    name: 'Creature',
+    grpId: 1,
+    selected: false,
+  })
+  const facts = (rows: [number, number[]][], required: number[]) => {
+    const state = board({})
+    state.prompt = {
+      kind: 'attackers',
+      interactionKey: 1,
+      message: '',
+      canSubmit: false,
+      attackers: rows.flatMap(([id, seats]) => seats.map((seat) => option(id, seat))),
+      required: required.map((attackerInstanceId) => ({
+        attackerInstanceId,
+        name: 'Creature',
+        met: false,
+        recipients: [],
+      })),
+    }
+    return turnFacts(state)
+  }
+  // The rest share a defender choice, so they lead it.
+  const mixed: [number, number[]][] = [
+    [1, [2]],
+    [2, [3]],
+    [3, [2, 3, 4]],
+    [4, [2, 3, 4]],
+  ]
+  expect(facts(mixed, [1, 2])).toMatchObject({
+    canAttackAll: true,
+    multipleDefenders: true,
+    attackLead: 3,
+  })
+  expect(facts(mixed, []).canAttackAll).toBe(false)
+  // Nothing is left to choose when each may only go one way.
+  expect(facts(mixed.slice(0, 2), [1, 2])).toMatchObject({
+    canAttackAll: true,
+    multipleDefenders: false,
+  })
 })

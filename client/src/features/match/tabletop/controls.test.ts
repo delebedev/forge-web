@@ -220,3 +220,31 @@ test('a distributing ability says what choosing no targets gives up, until one i
   expect(chosen).not.toContain('Choosing none')
   expect(progress(0)).not.toContain('Choosing none')
 })
+
+test('the attack that cannot be confirmed says why beside the button', () => {
+  const board = combatBoard()
+  if (board.prompt?.kind !== 'attackers') {
+    throw new Error('expected an attack')
+  }
+  const id = board.prompt.attackers[0]!.attackerInstanceId
+  board.prompt = {
+    ...board.prompt,
+    canSubmit: false,
+    required: [{ attackerInstanceId: id, name: 'Raging Goblin', met: false, recipients: [] }],
+  }
+  const byId = surface()
+  const scene = project(board, 'attack', '')
+  drawControls(byId, {
+    scene,
+    selected: null,
+    looking: false,
+    viewingBoard: false,
+    layout: 'wide',
+    front: false,
+    find: () => {
+      throw new Error('no card selected')
+    },
+  })
+  expect(byId('hint').textContent).toBe('Raging Goblin must attack.')
+  expect(scene.requirements.get(id)).toEqual({ met: false, text: 'must attack' })
+})

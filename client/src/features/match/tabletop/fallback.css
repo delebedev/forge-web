@@ -15,6 +15,11 @@
   .lands em {
     position:absolute; inset:auto 0 0; padding:3px 1px; background:#171614df; overflow-wrap:anywhere;
   }
+  [data-must-attack] .tile::after {
+    content:'Must attack'; position:absolute; inset:auto 0 45%; padding:1px; text-align:center;
+    font-size:11px; font-weight:700; background:#171614e6; color:var(--ink);
+  }
+  [data-must-attack=unmet] .tile::after { background:var(--warm); color:var(--card-stock) }
   .tile svg, .tile small {
     position:absolute; inset:0 auto auto 0; padding:1px; background:#171614e6; color:var(--ink);
   }

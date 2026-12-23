@@ -78,7 +78,7 @@ export function bindCommands(
         }
         if (scene.phase === 'attack') {
           if (scene.canAttackAll && scene.multipleDefenders) {
-            return select(scene.attackable[0]!, scene.attackable)
+            return select(scene.attackLead!, scene.attackable)
           }
           return void table.editAttack()
         }
