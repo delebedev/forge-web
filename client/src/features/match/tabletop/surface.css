@@ -118,7 +118,10 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 .drag-guide { stroke:var(--available); stroke-width:2; stroke-dasharray:6 5 }
 .arrow { color:var(--warm); stroke:currentColor; stroke-width:1.6 }
 .arrow[data-owner=own] { color:var(--available) }
-.arrow .halo { stroke-width:7; opacity:.6; filter:url(#arrow-light) }
+.arrow[data-kind=spell] { color:var(--available) }
+.arrow[data-kind=cause] { color:#f3b473 }
+.arrow[data-kind=cause] .stem { stroke-dasharray:4 5 }
+.arrow .halo { stroke-width:6; opacity:.55; filter:blur(3.8px) }
 .arrow .stem { stroke:color-mix(in srgb,currentColor 78%,var(--ink)); opacity:.92 }
 .arrow .tip {
   fill:color-mix(in srgb,currentColor 70%,var(--ink)); stroke-width:.8; stroke-linejoin:round;
@@ -425,9 +428,15 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #field { grid-template-rows:18% 27% 10% 27% 18% }
   #near { padding:0; gap:6px }
   #player { position:absolute; left:calc(0px - var(--rail)); top:50%; translate:0 -50% }
-  #player small { display:block; color:var(--ink); font-size:var(--action-size) }
-  #own-zones { position:absolute; left:calc(98px - var(--rail)); top:50%; translate:0 -50% }
-  #look { position:absolute; left:calc(0px - var(--rail)); top:calc(50% + 45px) }
+  #player small { display:block; color:var(--ink); font-size:var(--action-size); margin:0 0 22px }
+  #own-zones {
+    position:absolute; left:calc(clamp(40px,48px * var(--player-scale),60px) + 10px - var(--rail));
+    top:50%; height:28px; font-size:clamp(12px,1vw,15px); gap:4px
+  }
+  #look { position:absolute; left:calc(0px - var(--rail)); top:calc(50% + 30px) }
+  @media (max-height:660px) {
+    #look { left:calc(120px - var(--rail)) }
+  }
   #crossing { transform:none }
   #preview {
     display:flex; flex-direction:column; justify-content:center; grid-area:2 / 1;
@@ -456,29 +465,30 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #plays p { margin:0; display:grid; grid-template-columns:28px auto; align-items:baseline }
   #plays p:last-child { color:var(--ink) }
   #plays small { color:var(--secondary) }
+  #plays > div { color:var(--ink); font-size:clamp(14px,1.1vw,16px); text-wrap:balance }
   #keys { display:block; grid-area:3 / 1; align-self:end; font-size:12px; line-height:2; color:var(--secondary); pointer-events:none }
   #keys kbd { color:var(--ink); font:600 12px var(--public-body) }
   &:not([data-deal=off]) #keys { visibility:hidden }
   #game [data-piece]:focus-visible { outline:2px solid var(--chosen); outline-offset:4px }
   #prompt:not([role=dialog]) {
     #palm { grid-area:3 / 2 }
-    #decision { grid-area:3 / 3; align-self:start; margin:0; padding:0 0 0 20px }
+    #decision { grid-area:3 / 3; align-self:end; margin:0 0 calc(var(--action-height) + 14px); padding:0 0 0 20px }
     #headline { font-size:clamp(20px,1.8vw,29px) }
-    #hint { font-size:14px; max-width:32ch; margin-top:10px }
+    #hint { font-size:14px; max-width:32ch; margin-top:6px }
     footer { grid-area:3 / 3; align-self:end; margin:0; padding:0 0 0 20px; width:100%; gap:7px }
     #confirm,#decline { flex:1; font-size:var(--action-size); padding:0 7px }
   }
   #drop-guide { grid-area:3 / 3 }
-  /* A target prompt quotes its ability, so it grows upward from the confirm. */
-  &[data-phase=target] #prompt:not([role=dialog]) {
-    #decision { align-self:end; margin-bottom:calc(var(--action-height) + 14px) }
-    #hint { display:block }
+  &[data-phase=target] #prompt:not([role=dialog]) #hint { display:block }
+  #prompt:not([role=dialog]) footer:has(#end-turn:not([hidden])) {
+    flex-wrap:wrap;
+    #end-turn { width:100%; height:32px; min-height:32px; padding:0; background:none; border:0; color:var(--secondary); font-size:14px }
+    #end-turn:is(:hover,:focus-visible) { color:var(--ink); text-decoration:underline }
+  }
+  #prompt:has(#end-turn:not([hidden])) #decision {
+    margin-bottom:calc(var(--action-height) + 48px)
   }
   &[data-deal=front] #prompt { grid-area:1 / 1 / 4 / 4; --choice-space:min(39dvh,22vw) }
-}
-
-@media (min-width:920px) and (max-width:1160px) {
-  #own-zones { font-size:12px; left:calc(82px - var(--rail)) }
 }
 
 #graphics {

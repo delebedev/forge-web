@@ -16,6 +16,7 @@ export function ongoingRelationships(
 ) {
   const { tables, viewerSeatId } = shown
   const causes = new Map<number, Map<number, string>>()
+  const damage = new Map<number, number>()
   const exile = new Map<number, ExileLink[]>()
   function visible(id: number) {
     const obj = tables.objects.get(id)
@@ -42,6 +43,18 @@ export function ongoingRelationships(
   for (const row of active) {
     const source = row.affectorId ?? 0
     const ids = row.affectedIds ?? []
+    if (annotationHasType(row, AnnotationType.PredictedDirectDamage)) {
+      const value = annotationDetail(row, 'value')?.valueInt32?.[0]
+      if (
+        value != null &&
+        ids.length === 1 &&
+        ids[0] === source &&
+        objectZoneType(source, tables) === ZoneType.Stack
+      ) {
+        damage.set(source, value)
+      }
+      continue
+    }
     if (annotationHasType(row, AnnotationType.TriggeringObject)) {
       if (tables.objects.get(source)?.type !== GameObjectType.Ability) {
         continue
@@ -113,8 +126,15 @@ export function ongoingRelationships(
   return (card: CardView): CardView => {
     const trigger = causes.get(card.instanceId)
     const links = exile.get(card.instanceId)
-    if (trigger) {
-      return { ...card, triggeredBy: [...trigger.values()] }
+    const predictedDamage = damage.get(card.instanceId)
+    if (trigger || predictedDamage != null) {
+      return {
+        ...card,
+        ...(trigger && {
+          triggeredBy: Array.from(trigger, ([instanceId, name]) => ({ instanceId, name })),
+        }),
+        ...(predictedDamage != null && { predictedDamage }),
+      }
     }
     if (links) {
       return { ...card, exileLinks: links }

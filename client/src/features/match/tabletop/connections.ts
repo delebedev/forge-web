@@ -5,7 +5,7 @@ const piece = (byId: ById, id: number) =>
   byId('game').querySelector<HTMLElement>('[data-piece][data-id="' + id + '"]')
 
 type Link = {
-  kind: 'block' | 'attack' | 'spell'
+  kind: 'block' | 'attack' | 'spell' | 'cause'
   from: number
   to: Scene['links'][number]['to']
   own: boolean
@@ -26,21 +26,23 @@ export function linkTarget(byId: ById, to: Link['to']) {
 }
 
 // Use the settled stack slot, even while the spell is flying towards it.
-function sourceBox(byId: ById, link: Link) {
-  if (link.kind !== 'spell') {
-    return piece(byId, link.from)?.getBoundingClientRect()
-  }
+function stackBox(byId: ById, id: number) {
   const stack = byId('stack')
-  const item = stack.querySelector<HTMLElement>(`[data-stack-id="${link.from}"]`)
+  const item = stack.querySelector<HTMLElement>(`[data-stack-id="${id}"]`)
   if (!item) {
     return
   }
   const box = stack.getBoundingClientRect()
+  const y = box.top + item.offsetTop - stack.scrollTop
+  if (!box.width || y >= box.bottom || y + item.offsetHeight <= box.top) {
+    return
+  }
+  const top = Math.max(box.top, y)
   return new DOMRect(
     box.left + item.offsetLeft,
-    box.top + item.offsetTop,
+    top,
     item.offsetWidth,
-    item.offsetHeight,
+    Math.min(box.bottom, y + item.offsetHeight) - top,
   )
 }
 
@@ -53,22 +55,32 @@ function arrow(
   target: DOMRect,
   slot: number,
   count: number,
+  stackTarget: boolean,
 ) {
   const { from, to, kind, own } = link
   const down = target.top + target.height / 2 > source.top + source.height / 2 ? 1 : -1
-  const spell = kind === 'spell'
+  const spell = kind === 'spell' || kind === 'cause'
   const x = source.left - origin.left + (spell ? 0 : source.width / 2)
   const y = source.top - origin.top + source.height * (spell ? 0.5 : down > 0 ? 1 : 0)
   const spacing = Math.min(19, target.width / (count + 1))
-  const u = target.left - origin.left + target.width / 2 + slot * spacing
-  const v = (down > 0 ? target.top : target.bottom) - origin.top - down * 3
+  const u = target.left - origin.left + (stackTarget ? -3 : target.width / 2 + slot * spacing)
+  const v = stackTarget
+    ? target.top - origin.top + target.height / 2 + slot * spacing
+    : (down > 0 ? target.top : target.bottom) - origin.top - down * 3
   const mid = (y + v) / 2
   const curve = spell ? `Q${u},${y - down * 18}` : `C${x},${mid} ${u},${mid}`
-  const path = `M${x},${y} ${curve} ${u},${v - down * 6}`
+  const path = stackTarget
+    ? `M${x},${y} C${x - 35},${y} ${u - 35},${v} ${u - 6},${v}`
+    : `M${x},${y} ${curve} ${u},${v - down * 6}`
+  const direction = stackTarget ? 'rotate(-90)' : `scale(1 ${down})`
+  const tip =
+    kind === 'cause'
+      ? `<circle class="tip" cx="${u}" cy="${v}" r="4"/>`
+      : `<path class="tip" transform="translate(${u} ${v}) ${direction}" d="M0 0 Q-2 -6 -6 -11 Q0 -7 6 -11 Q2 -6 0 0Z"/>`
   return `<g class="arrow" data-kind="${kind}" data-owner="${own ? 'own' : 'enemy'}">
     <path class="halo" d="${path}"/>
     <path class="stem" data-from="${from}" data-to="${to}" d="${path}"/>
-    <path class="tip" transform="translate(${u} ${v}) scale(1 ${down})" d="M0 0 Q-2 -6 -6 -11 Q0 -7 6 -11 Q2 -6 0 0Z"/>
+    ${tip}
   </g>`
 }
 
@@ -113,16 +125,36 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
       links.push({ kind: 'spell', from, to, own: spell.mine })
     }
   }
+  // Only confirmed targets drive the impact animation. Causes explain the trigger.
+  for (const entry of scene.stack) {
+    for (const cause of entry.causes) {
+      links.push({ kind: 'cause', from: entry.id, to: cause.instanceId, own: entry.mine })
+    }
+  }
   const visible = links.flatMap((link) => {
-    const source = sourceBox(byId, link),
-      target = linkTarget(byId, link.to)?.getBoundingClientRect()
-    return source && target ? [{ link, source, target }] : []
+    const source =
+      link.kind === 'block' || link.kind === 'attack'
+        ? piece(byId, link.from)?.getBoundingClientRect()
+        : stackBox(byId, link.from)
+    const stackTarget = scene.stack.some((s) => s.id === link.to)
+    const target = stackTarget
+      ? stackBox(byId, Number(link.to))
+      : linkTarget(byId, link.to)?.getBoundingClientRect()
+    return source?.width && target?.width ? [{ link, source, target, stackTarget }] : []
   })
   let svg = ''
   for (const entry of visible) {
     const group = visible.filter((other) => other.link.to === entry.link.to)
     const slot = group.indexOf(entry) - (group.length - 1) / 2
-    svg += arrow(entry.link, origin, entry.source, entry.target, slot, group.length)
+    svg += arrow(
+      entry.link,
+      origin,
+      entry.source,
+      entry.target,
+      slot,
+      group.length,
+      entry.stackTarget,
+    )
   }
   // Only the DOM comparison needs a drag preview. Three.js lifts the card.
   if (preview && pointer) {

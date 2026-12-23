@@ -1,6 +1,7 @@
 import type { Card } from './cards'
 import type { Scene } from './projection'
 import { playLine, modifierNote } from './reader'
+import { combatSummary } from './combat-summary'
 import type { ById } from './dom'
 import { ActionType } from '@engine/generated/gre'
 import type { mountInspection } from './engine'
@@ -305,10 +306,22 @@ export function desktop(
         return clear()
       }
       const history = s.history?.slice(-4) ?? []
-      const key = history.map((h) => h.id + ' ' + h.text).join('/')
+      const combat = combatSummary(s)
+      const key = combat.length
+        ? combat.join('/')
+        : history.map((h) => h.id + ' ' + h.text).join('/')
       if (plays.dataset['entries'] !== key) {
         plays.dataset['entries'] = key
-        plays.replaceChildren(...history.map(playLine))
+        plays.setAttribute('aria-label', combat.length ? 'Combat assignments' : 'Recent plays')
+        plays.replaceChildren(
+          ...(combat.length
+            ? combat.map((line) => {
+                const row = document.createElement('div')
+                row.textContent = line
+                return row
+              })
+            : history.map(playLine)),
+        )
       }
       const id = previous?.id
       if (id != null) {

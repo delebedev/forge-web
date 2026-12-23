@@ -79,8 +79,14 @@ export function stackEntries(
           .map((m) => 'Chosen mode: ' + m.text) ?? []
       const names = targets.get(c.instanceId)
       const target = names?.length ? targetLabel(names) + ': ' + names.join(', ') : ''
-      const detail = [...modes, ...(c.triggeredBy ?? []), target].filter(Boolean).join(' · ')
+      const causes = c.triggeredBy ?? []
+      const cause = causes.length
+        ? 'Triggered by ' + causes.map((item) => item.name).join(', ')
+        : ''
+      const damage = c.predictedDamage == null ? '' : 'Estimated damage: ' + c.predictedDamage
+      const detail = [...modes, damage, cause, target].filter(Boolean).join(' · ')
       const label = ability ? c.rulesText || 'Ability' : c.name
+      const effect = modes.length ? modes.join('\n') : ability ? c.rulesText : source.text
       const owner =
         seats.get(c.controllerSeatId) ??
         (mine ? (spectator ? 'Near side' : 'You') : spectator ? 'Far side' : 'Opponent')
@@ -107,6 +113,13 @@ export function stackEntries(
         detail,
         label,
         context,
+        caption: [source.name, context, !ability && !modes.length && effect]
+          .filter(Boolean)
+          .join(' · '),
+        effect,
+        causes,
+        damage,
+        cause,
         target,
         hasFace: isRenderableStackCard(c) || !!c.sourceCard,
       }

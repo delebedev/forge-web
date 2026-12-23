@@ -32,7 +32,9 @@ export type ExileLink =
   { kind: 'linked'; name?: string; temporary: boolean } | { kind: 'permission'; name?: string }
 
 export type CardView = {
-  triggeredBy?: string[]
+  triggeredBy?: { instanceId: number; name: string }[]
+  /** Estimate published for this stack object when it was cast or activated. */
+  predictedDamage?: number
   exileLinks?: ExileLink[]
   instanceId: number
   grpId: number

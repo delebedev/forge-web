@@ -13,4 +13,20 @@ test('the declare-blockers window marks the creatures that can block', async ({ 
   await expect(blockers).toHaveCount(2)
   await expect(blockers.first()).toHaveClass(/possible/)
   await expect(blockers.last()).toHaveClass(/possible/)
+  const assignments = page.getByRole('complementary', { name: 'Combat assignments' })
+  await expect(assignments).toHaveText('Juggernaut · Unblocked')
+  const attacker = page.locator('#attackers [data-card="Juggernaut"]')
+  for (const blocker of [blockers.first(), blockers.last()]) {
+    await blocker.click()
+    await attacker.click()
+  }
+  await expect(assignments).toHaveText('Juggernaut · 2 blockers')
+  await blockers.first().click()
+  await expect(assignments).toHaveText('Juggernaut · 1 blocker')
+  const remaining = page.locator('.arrow[data-kind="block"] .stem')
+  await expect(remaining).toHaveCount(1)
+  await expect(remaining).toHaveAttribute(
+    'data-from',
+    (await blockers.last().getAttribute('data-id'))!,
+  )
 })

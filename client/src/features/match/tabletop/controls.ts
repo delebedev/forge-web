@@ -236,7 +236,7 @@ export function drawControls(
       }
       display(
         'Declare attackers',
-        n ? 'Tap to add or remove.' : 'Tap a creature to attack.',
+        n ? 'Select a creature to change the attack.' : 'Choose a creature to attack.',
         n ? 'Attack ' + n : 'No attacks',
         'right',
         scene.canSubmit,
@@ -369,7 +369,9 @@ export function priorityCopy(
     return {
       toCombat: false,
       title: 'Your response',
-      hint: playable ? 'Respond or resolve.' : 'Resolve the next spell or ability.',
+      hint:
+        (scene.myTurn ? 'Your turn' : scene.rival + '’s turn') +
+        (playable ? ' · Respond or resolve.' : ' · Resolve the top of the stack.'),
     }
   }
   if (!scene.myTurn) {

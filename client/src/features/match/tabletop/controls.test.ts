@@ -178,7 +178,7 @@ function declaring(selected: boolean) {
 
 test('declare attackers says what to tap and offers more than No attacks', () => {
   expect(declaring(false)).toEqual({
-    hint: 'Tap a creature to attack.',
+    hint: 'Choose a creature to attack.',
     primary: 'No attacks',
     other: 'Attack with all',
   })
@@ -186,7 +186,7 @@ test('declare attackers says what to tap and offers more than No attacks', () =>
 
 test('with an attacker chosen the window says how to change it and confirms the count', () => {
   const chosen = declaring(true)
-  expect(chosen.hint).toBe('Tap to add or remove.')
+  expect(chosen.hint).toBe('Select a creature to change the attack.')
   expect(chosen.primary).toBe('Attack 1')
 })
 

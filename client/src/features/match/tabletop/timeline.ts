@@ -80,14 +80,13 @@ export function createTimeline(
     stackPanel.replaceChildren()
     for (const [i, entry] of entries.entries()) {
       const el = document.createElement('button')
-      const { mine, ability, label, source, owner, context } = entry
+      const { mine, ability, label, source, owner } = entry
       el.dataset['card'] = source.name
       el.dataset['instanceId'] = String(entry.id)
       if (source.id !== entry.id) {
         el.dataset['sourceId'] = String(source.id)
       }
-      const caption = [source.name, context].filter(Boolean).join(' · ')
-      el.setAttribute('aria-label', caption)
+      el.setAttribute('aria-label', entry.caption)
       el.dataset['owner'] = mine ? 'own' : 'enemy'
       el.style.zIndex = String(entries.length - i)
       // A short keyword fits on its source. Longer instructions belong
@@ -115,13 +114,24 @@ export function createTimeline(
       info.className = 'stack-info'
       const position = document.createElement('small')
       position.textContent = (i ? '#' + (i + 1) : 'Next') + ' · ' + owner
-      info.append(position, source.name)
-      if (entry.target) {
-        const target = document.createElement('span')
-        target.textContent = entry.target
-        info.append(target)
-      }
+      const name = document.createElement('span')
+      name.className = 'stack-name'
+      name.textContent = source.name
+      info.append(position, name)
       el.append(info)
+      for (const [kind, text] of [
+        ['effect', entry.effect],
+        ['damage', entry.damage],
+        ['cause', entry.cause],
+        ['target', entry.target],
+      ] as const) {
+        if (text) {
+          const line = document.createElement('span')
+          line.className = 'stack-' + kind
+          line.textContent = text
+          el.append(line)
+        }
+      }
       el.dataset['stackId'] = String(entry.id)
       stackPanel.append(el)
     }
@@ -154,7 +164,9 @@ export function createTimeline(
   }
 
   function stackKey(entries: Entries) {
-    return entries.map((e) => [e.id, e.context, e.source.name, e.source.art].join('|')).join('/')
+    return entries
+      .map((e) => [e.id, e.context, e.effect, e.source.name, e.source.art].join('|'))
+      .join('/')
   }
 
   function showStack(entries: Entries, timing: Timing) {

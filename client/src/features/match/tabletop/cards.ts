@@ -140,6 +140,7 @@ export function battlefield(board: TableBoard, seatNames: ReadonlyMap<number, st
       .flat()
       .map((c) => c.instanceId),
     ...board.targetArrows.flatMap((a) => [Number(a.from), Number(a.to)]),
+    ...board.stack.flatMap((entry) => entry.triggeredBy?.map((object) => object.instanceId) ?? []),
   ])
   const offers = manaOffersOf(board.legalActions)
   // Preserve one pile when all copies are valid payment hints.
