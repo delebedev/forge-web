@@ -148,8 +148,8 @@ export function desktop(
       }
       return
     }
-    // Only hover lifts the fan. Keyboard focus still opens tabbable keyword help.
-    const fan = el.dataset['piece'] === 'hand' && canLift() && !beside()
+    // Hover lifts a playable hand. Read-only boards and keyboard focus keep inspection.
+    const fan = !view.readOnly && el.dataset['piece'] === 'hand' && canLift() && !beside()
     if (fan && e.type === 'focusin' && !el.matches(':focus-visible')) {
       return
     }
