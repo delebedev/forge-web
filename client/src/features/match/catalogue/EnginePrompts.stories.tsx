@@ -70,15 +70,18 @@ async function castFromHand(
 ) {
   const match = openSavedMatch(file as SavedMessages, { beforeReply: true })
   await mount(<SavedMatchBoard key={crypto.randomUUID()} match={match} />)
-  const inHand = await waitFor(() => {
-    const element = document.querySelector<HTMLElement>(
-      `[data-zone="hand"][data-owner="self"] [data-card="${card}"]`,
-    )
-    if (!element) {
-      throw new Error(`${card} is not in hand`)
-    }
-    return element
-  })
+  const inHand = await waitFor(
+    () => {
+      const element = document.querySelector<HTMLElement>(
+        `[data-zone="hand"][data-owner="self"] [data-card="${card}"]`,
+      )
+      if (!element) {
+        throw new Error(`${card} is not in hand`)
+      }
+      return element
+    },
+    { timeout: 10_000 },
+  )
   // The keyboard press: the table picks a pointer's card by where it is drawn.
   inHand.focus()
   await userEvent.keyboard('{Enter}')

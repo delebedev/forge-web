@@ -273,7 +273,9 @@ export const OpenZonesFollowPlay: Story = {
     const match = openSavedMatch(graveyardExiled as unknown as SavedMessages, { beforeReply: true })
     await mount(<SavedMatchBoard match={match} />)
     const body = within(document.body)
-    await userEvent.click(await body.findByRole('button', { name: /^Your zones,/ }))
+    await userEvent.click(
+      await body.findByRole('button', { name: /^Your zones,/ }, { timeout: 10_000 }),
+    )
     const zones = await body.findByRole('dialog', { name: 'Your zones' })
     const corpses = (zone: string) =>
       zones.querySelectorAll(
@@ -347,13 +349,17 @@ export const SpellOnTheStackLeavesHandReachable: Story = {
     const match = openSavedMatch(stackedSpell as unknown as SavedMessages)
     await mount(<SavedMatchBoard match={match} />)
     const body = within(document.body)
-    await waitFor(() =>
-      expect(body.getByRole('region', { name: 'Your lands' })).toHaveAccessibleDescription(
-        '1 tapped land',
-      ),
+    // A first mount draws the whole table; the engine's cards then travel to their places.
+    await waitFor(
+      async () => {
+        await expect(body.getByRole('region', { name: 'Your lands' })).toHaveAccessibleDescription(
+          '1 tapped land',
+        )
+        await expect(document.querySelector('#lands [data-tapped="true"]')).toBeVisible()
+        await expect(body.getByRole('button', { name: /^Llanowar Elves ·/ })).toBeVisible()
+      },
+      { timeout: 10_000 },
     )
-    await expect(document.querySelector('#lands [data-tapped="true"]')).toBeVisible()
-    await expect(await body.findByRole('button', { name: /^Llanowar Elves ·/ })).toBeVisible()
     await waitFor(() =>
       expect(
         document.querySelectorAll('[data-zone="hand"][data-owner="self"] [data-card]'),

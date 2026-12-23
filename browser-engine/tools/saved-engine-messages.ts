@@ -9,7 +9,7 @@ import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
-import { ManaColor, ActionType, type GREToClientMessage } from '@engine/generated/gre'
+import { type ManaColor, ActionType, type GREToClientMessage } from '@engine/generated/gre'
 import { parseGreCardMeta } from '@engine/runtime/gre-card-meta'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import { PriorityController } from '@engine/priority/priority'

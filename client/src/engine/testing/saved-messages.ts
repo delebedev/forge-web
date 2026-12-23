@@ -74,13 +74,10 @@ export function openSavedMessages(
   store.seedCardMeta(parseGreCardMeta(saved.cards))
   // The store takes ownership of what it folds, and a file may be opened more than once.
   const messages = structuredClone(saved.messages)
-  const held = beforeReply
-    ? messages.splice(
-        messages.findLastIndex(
-          (message, at) => message.actionsAvailableReq && at < messages.length - 1,
-        ) + 1,
-      )
-    : []
+  const priority = messages.map(
+    (message, at) => !!message.actionsAvailableReq && at < messages.length - 1,
+  )
+  const held = beforeReply ? messages.splice(priority.lastIndexOf(true) + 1) : []
   sink?.onBatch({ byteLength: 0, messages })
   return {
     reply: () => sink?.onBatch({ byteLength: 0, messages: held }),
