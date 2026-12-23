@@ -15,6 +15,7 @@ import type { Card } from './cards'
 import type { Gesture } from './gestures'
 import type { Base, Pose } from './layout'
 import type { Motion } from './animation'
+import type { addHandFace } from './hand-face'
 function cardEdge() {
   const shape = new Shape()
   const r = 0.05
@@ -48,6 +49,7 @@ function contactMap() {
 }
 
 export type Model = {
+  handFace?: ReturnType<typeof addHandFace>
   group: Group
   face: Mesh<PlaneGeometry, MeshBasicMaterial>
   shadow: Mesh<PlaneGeometry, MeshBasicMaterial>
@@ -111,6 +113,10 @@ export function meshes(
       delete el.dataset['payCount']
     }
     const mark = markOf(el, kind, !!paying, drag?.el === el, drag?.hover === el)
+    if (node.handFace) {
+      node.handFace.host.dataset['mark'] = mark
+      return
+    }
     const w = Math.round(base.w * dpr * 1.15),
       h = Math.round(base.h * dpr * 1.15)
     const battlefieldCaption = (kind === 'attacker' || kind === 'blocker') && base.w >= 74
@@ -176,7 +182,6 @@ export function meshes(
         mark,
         palette,
         Number(el.dataset['count'] ?? 1),
-        base.exposed,
         paying,
         battlefieldCaption,
       ),
@@ -188,6 +193,7 @@ export function meshes(
   }
 
   function release(node: Model) {
+    node.handFace?.dispose()
     scene.remove(node.group, node.shadow)
     node.face.material.map?.dispose()
     node.face.material.dispose()
