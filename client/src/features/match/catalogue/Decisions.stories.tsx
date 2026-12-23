@@ -661,6 +661,16 @@ export const OpeningHand: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const prompt = within(canvasElement.querySelector<HTMLElement>('[data-prompt="mulligan"]')!)
+    await waitFor(() => {
+      const faces = [...canvasElement.querySelectorAll('#hand [data-card] .face')]
+      expect(faces).toHaveLength(7)
+      expect(
+        faces.every((face) => {
+          const bounds = face.getBoundingClientRect()
+          return face.textContent?.trim() && bounds.width > 0 && bounds.height > bounds.width
+        }),
+      ).toBe(true)
+    })
     openingHandControls.keep.mockClear()
     openingHandControls.mulligan.mockClear()
     const keep = prompt.getByRole('button', { name: 'Keep hand' })

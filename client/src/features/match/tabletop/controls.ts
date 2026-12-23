@@ -408,7 +408,7 @@ export function openingControls(byId: ById, body: HTMLElement, mode: 'off' | 'fr
   const game = byId('game')
   const modal = mode === 'front'
   body.dataset['deal'] = mode
-  for (const el of [game.querySelector('header')!, byId('table')]) {
+  for (const el of [game.querySelector<HTMLElement>(':scope > header')!, byId('table')]) {
     el.inert = modal
   }
   byId('under-hand').hidden = !modal

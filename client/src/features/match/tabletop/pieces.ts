@@ -227,6 +227,7 @@ export function createPieces(
     return card
   }
   let handRoots: (() => void)[] = []
+  let handFaceKeys: string[] = []
   let priorRows = new WeakMap<HTMLElement, string>()
   const expanded = new Set<string>()
   function landRow(id: string, cards: Card[]) {
@@ -311,13 +312,30 @@ export function createPieces(
     if (priorRows.get(container) !== html) {
       if (kind === 'hand') {
         handRoots.forEach((dispose) => dispose())
+        handFaceKeys = []
+        handRoots = []
       }
       container.innerHTML = html
-      if (composed && kind === 'hand') {
-        const faces = container.querySelectorAll<HTMLElement>('.face')
-        handRoots = cards.map((card, i) => renderHand(faces[i], card))
-      }
       priorRows.set(container, html)
+    }
+    if (composed && kind === 'hand') {
+      const slots = container.querySelectorAll<HTMLElement>('.face')
+      cards.forEach((card, i) => {
+        const key = JSON.stringify(card.face)
+        if (handFaceKeys[i] === key) {
+          return
+        }
+        // Linked-face metadata can arrive after the button has focus.
+        let slot = slots[i]
+        if (handRoots[i]) {
+          handRoots[i]()
+          const fresh = slot.cloneNode(false) as HTMLElement
+          slot.replaceWith(fresh)
+          slot = fresh
+        }
+        handRoots[i] = renderHand(slot, card)
+        handFaceKeys[i] = key
+      })
     }
   }
 

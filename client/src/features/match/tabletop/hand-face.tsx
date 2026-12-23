@@ -17,6 +17,7 @@ export function addHandFace(piece: Piece) {
     update({ card, base }: Piece) {
       host.style.width = base.w + 'px'
       host.style.height = base.h + 'px'
+      host.style.setProperty('--hand-overlap', (1 - Math.min(1, base.exposed ?? 1)) * 100 + '%')
       object.scale.set(1 / base.w, 1 / base.h, 1)
       const cost = card.outsideOffer?.cost || card.face.manaCost
       const name = (card.view.faceDown && card.outsideOffer?.name) || card.face.name

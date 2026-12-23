@@ -79,6 +79,31 @@ export const Midgame: Story = {
     await expect(
       canvas.getByRole('group', { name: "Opponent's counters and designations" }),
     ).toBeVisible()
+    if (root.querySelector('[data-renderer="three"]')) {
+      await waitFor(() => {
+        const buttons = [...root.querySelectorAll<HTMLElement>('#hand [data-piece="hand"]')]
+        const faces = [...root.querySelectorAll<HTMLElement>('.printed-hand-face')]
+        expect(buttons.length).toBeGreaterThan(0)
+        expect(faces).toHaveLength(buttons.length)
+        expect(
+          buttons.every((button, i) => {
+            const face = faces[i]!
+            const card = face.getBoundingClientRect()
+            const hit = button.getBoundingClientRect()
+            return (
+              face.dataset['handFace'] === button.dataset['card'] &&
+              !!face.textContent?.trim() &&
+              card.width > 0 &&
+              card.height > 0 &&
+              card.left < hit.right &&
+              card.right > hit.left &&
+              card.top < hit.bottom &&
+              card.bottom > hit.top
+            )
+          }),
+        ).toBe(true)
+      })
+    }
     await expect(canvas.getByRole('button', { name: 'Board options' })).toBeVisible()
     await expect(canvas.queryByRole('link', { name: /Report a bug/ }) != null).toBe(desktop())
     await expect(root.querySelector('#stack')).toHaveTextContent('Opt')

@@ -69,12 +69,12 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
   padding:max(calc(var(--safe-top) + var(--status-clearance)),6px) 0 max(var(--safe-bottom),10px);
   height:100%; overflow:hidden; touch-action:none;
 }
-header,.score,.row,.lands,#choices,#hand,footer,.seat,#crossing { display:flex; align-items:center }
-header,.score,footer { justify-content:space-between }
-header,footer { margin:0 3.6% }
-header { padding-right:48px; gap:10px }
+#game > header,.score,.row,.lands,#choices,#hand,footer,.seat,#crossing { display:flex; align-items:center }
+#game > header,.score,footer { justify-content:space-between }
+#game > header,footer { margin:0 3.6% }
+#game > header { padding-right:48px; gap:10px }
 #look { width:42px; height:44px }
-header { grid-area:1 / 1 }
+#game > header { grid-area:1 / 1 }
 #table {grid-area:2 / 1; display:grid; grid-template-rows:auto minmax(0,1fr) auto; min-height:0; min-width:0}
 #field { display:grid; position:relative; min-height:0; grid-template-rows:15% 29% 14% 25% 17% }
 .score { padding:0 4%; gap:7px }
@@ -223,7 +223,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 .crop { position:absolute; inset:0 }
 #board { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:-1 }
 &[data-renderer=three] :is(.lands,#hand,#choices) { position:relative; transform:none; animation:none }
-/* The canvas owns the fan when the player looks back at the battlefield. */
+/* The printed-hand layer draws the fan while the player looks at the battlefield. */
 &[data-renderer=three]:not([data-deal=front]) #hand .face { display:none }
 &[data-deal=front] #hand .selected .face { outline:2px solid var(--chosen); border-radius:5px }
 &[data-renderer=three] :is(.row,.lands)[data-scroll] {
@@ -272,7 +272,8 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 & #near .zones { font-size:12px }
 & #board { z-index:1 }
 .printed-hand { position:absolute; inset:0; pointer-events:none; z-index:1 }
-.printed-hand-face { text-align:left; border-radius:5px }
+.printed-hand-face { --covered-title-width:var(--hand-overlap); text-align:left; border-radius:5px }
+.printed-hand-face:is([data-mark=hover],[data-mark=selected],[data-mark=chosen]) { --covered-title-width:0% }
 .printed-hand-face[data-mark=possible] {outline:2px solid var(--available)}
 .printed-hand-face:is([data-mark=hover],[data-mark=selected],[data-mark=chosen]) {outline:2px solid var(--chosen)}
 .printed-hand-face[data-mark=paired] {outline:2px solid var(--warm)}
@@ -294,7 +295,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   content:''; position:absolute; inset:0; background:#080807; opacity:0;
   transition:opacity var(--place); pointer-events:none; z-index:-2;
 }
-header,#table { transition:opacity var(--place), filter var(--place) }
+#game > header,#table { transition:opacity var(--place), filter var(--place) }
 /* Keep the comparison, command row and board access in the same order
    for a new hand, a cast and the payment that follows it. */
 &[data-deal=front] #prompt,.casting[data-compare] .cast-layout {
@@ -323,7 +324,7 @@ header,#table { transition:opacity var(--place), filter var(--place) }
 .view-board svg { width:18px; stroke-width:1.55 }
 &[data-deal=front] {
   #game::before { opacity:.73 }
-  header,#table { opacity:.23; filter:blur(2.5px) }
+  #game > header,#table { opacity:.23; filter:blur(2.5px) }
   #prompt { grid-area:1 / 1 / 5 / 2; z-index:3; min-width:0 }
   #decision { grid-area:auto; text-align:center; margin:0; padding:0 5% }
   #palm { height:100%; width:100%; min-height:0 }
@@ -344,7 +345,7 @@ header,#table { transition:opacity var(--place), filter var(--place) }
 }
 &[data-drop] :is(#decision,footer) { visibility:hidden }
 &[data-drop=ready] #drop-guide { color:var(--available) }
-@media (prefers-reduced-motion:reduce) { #game::before,header,#table,& #near :is(.zones,#player,#look) {transition:none} }
+@media (prefers-reduced-motion:reduce) { #game::before,#game > header,#table,& #near :is(.zones,#player,#look) {transition:none} }
 
 /* On a quiet main phase the land row can use the full width. */
 &[data-footer=compact] {
@@ -416,7 +417,7 @@ header,#table { transition:opacity var(--place), filter var(--place) }
     grid-template-rows:68px minmax(0,1fr) clamp(114px,16dvh,196px);
     padding:8px var(--edge) 24px;
   }
-  header { grid-area:1 / 1 / 2 / 4; margin:0; justify-content:start; gap:24px }
+  #game > header { grid-area:1 / 1 / 2 / 4; margin:0; justify-content:start; gap:24px }
   #table {grid-area:2 / 2}
   #field { grid-template-rows:18% 27% 10% 27% 18% }
   #near { padding:0; gap:6px }
