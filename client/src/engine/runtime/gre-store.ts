@@ -303,8 +303,11 @@ export class GreStore {
       return prompt
     }
     const respId = this.state.pendingActionsMsgId
+    if (this.gameOver || respId <= 0) {
+      return null
+    }
     const { canPass, legalActions } = this.authoritativeProjection()
-    if (this.gameOver || respId <= 0 || (!canPass && legalActions.length === 0)) {
+    if (!canPass && legalActions.length === 0) {
       return null
     }
     const gameStateId = this.state.pendingActionsGameStateId
