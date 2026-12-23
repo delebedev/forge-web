@@ -67,3 +67,39 @@ keeps discovery false and leaves the session, room and socket routes unregistere
 cookie. Text events have the `FriendRelayEventSchema` shape. The server forwards
 only binary peer packets. See [ADR 010](adr/010-invite-only-tables.md) for the
 packet format, seat assignment, lifetime and disconnect behavior.
+
+## Private tables for up to four people
+
+These run beside the two-player rooms, on the same origin setting, cookie, creation and connection
+limits. [`table-wire.ts`](../server/contract/table-wire.ts) has every shape and says what each command
+needs. `server/table-lobby.ts` holds the rules of a table, `server/tables.ts` its connections.
+
+`POST /api/friends/tables` takes `{ format, name }` and answers 201 with `{ code }`. It answers 400
+for a body it cannot read, 401 without the cookie, 403 from another origin, 429 over the creation
+limits and 503 at 64 open tables. A browser hosts one table at a time: 409 carries the code of the
+one it has.
+
+`/api/friends/socket/table/<code>?v=1&page=<id>&as=<n>&game=<n>` accepts every connection that has the
+cookie and is within the limits, then closes it with a `TABLE_CLOSE` code if it cannot stay, because
+a page cannot read the status of a refused upgrade. Anything else that ends it is a lost connection.
+
+- A person is the browser's cookie plus `as`. The browser that creates the table hosts it as `as=1`.
+  A new person gets the lowest open seat and the name `Player <seat>` until the page sends `name`. A name
+  somebody else has gets a number behind it.
+- Each text message to a page is the whole table, except `deal`. That one follows the start, goes to the
+  host's page only and is the only message with deck lists.
+- Each command is answered with the table. One that does not fit the stage or the seat changes nothing.
+  Commands sent on a connection that broke may be lost, so after a reconnect the host's page compares
+  the table with its game and sends `started` or `finished` again if the relay missed it.
+- `ready` needs a deck. Every return to the lobby, a failed start included, takes back the guests'
+  `ready`.
+- Somebody removed in the lobby can open the link again while a seat is open. Somebody who left or was
+  removed during a game is refused with `started` until it ends.
+- A computer that wins is named `Computer` in `last`.
+- A table has no idle limit. It closes when its host has been away for 60 seconds, counted from its
+  creation until the host first connects.
+
+When a table closes the server logs one line: a random id, the reason, the format, the stage, counts of
+games, guests, reconnects, messages and bytes, the duration, a hash of the host's cookie and the host's
+account id if signed in. A refused creation logs its status and reason. No line carries a code, name,
+list, cookie or address.

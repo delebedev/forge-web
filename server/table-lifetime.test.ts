@@ -1,0 +1,159 @@
+import { afterEach, expect, jest, spyOn, test } from 'bun:test'
+import { createHash } from 'node:crypto'
+import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME } from './contract/table-wire.ts'
+import { Logger } from './platform/log.ts'
+import {
+  CLOSE,
+  connect,
+  create,
+  browser,
+  drop,
+  pass,
+  playing,
+  post,
+  relay,
+  seated,
+  start,
+  stop,
+} from './test/table-pages.ts'
+
+afterEach(() => {
+  jest.useRealTimers()
+  stop()
+})
+
+test('a second page of the host is refused, and a reloaded one ends the game', async () => {
+  start()
+  const { code, cookies, host, guests } = await playing(1)
+  expect(await connect(code, cookies[0]!, { game: 1 }).ended()).toBe('hosting')
+  await drop(host, 1, guests[0]!)
+  // Knowing the game's number is not enough: the engine was in the page that is gone.
+  const reloaded = connect(code, cookies[0]!, { game: 1 })
+  expect(await reloaded.sync()).toMatchObject({
+    you: 1,
+    stage: 'lobby',
+    last: { how: 'host-reloaded', game: 1 },
+  })
+  expect(await guests[0]!.sync()).toMatchObject({ stage: 'lobby' })
+})
+
+test('a host page back within the minute keeps the game; a minute away closes the table', async () => {
+  start()
+  jest.useFakeTimers()
+  const { code, cookies, host, hostPage, guests } = await playing(1)
+  const guest = guests[0]!
+  await pass(5 * HOST_GRACE_MS, host, guest)
+
+  await drop(host, 1, guest)
+  await pass(HOST_GRACE_MS - 1, guest)
+  const back = connect(code, cookies[0]!, { page: hostPage, game: 1 })
+  expect(await back.sync()).toMatchObject({ stage: 'playing', game: 1 })
+  expect(await back.seat(1)).toMatchObject({ link: 2, connected: true, player: 1 })
+  await pass(HOST_GRACE_MS, back, guest)
+  await guest.packet(0, TABLE_FRAME, 5)
+  await back.sync()
+  expect(back.packets).toEqual([[2, TABLE_FRAME, 5]])
+
+  await drop(back, 1, guest)
+  await pass(HOST_GRACE_MS - 1, guest)
+  expect((await guest.sync()).stage).toBe('playing')
+  jest.advanceTimersByTime(1)
+  expect(await guest.ended()).toBe('hostLeft')
+  expect(await connect(code, cookies[1]!).ended()).toBe('gone')
+
+  // A table whose host never connects goes the same way.
+  const unused = await create(cookies[1]!)
+  jest.advanceTimersByTime(HOST_GRACE_MS)
+  expect(await connect(unused, cookies[1]!).ended()).toBe('gone')
+})
+
+test('a silent connection is dropped after two unanswered pings', async () => {
+  start()
+  jest.useFakeTimers()
+  const { host, guests } = await seated(1)
+  // Time jumps, so no answer can reach the relay in between.
+  jest.advanceTimersByTime(HOST_GRACE_MS)
+  expect(await guests[0]!.ended()).toBe(1006)
+  expect(await host.ended()).toBe(1006)
+})
+
+test('closing, an unknown table, another version and a restart each say so', async () => {
+  start()
+  const { code, cookies, host, guests } = await seated(2)
+  for (const [name, value] of [
+    ['v', 2],
+    ['page', 'x'],
+    ['as', 10],
+  ] as const) {
+    expect(await connect(code, cookies[1]!, { [name]: value }).ended()).toBe('protocol')
+  }
+  expect(await connect('0'.repeat(32), cookies[1]!).ended()).toBe('gone')
+  for (const [index, unreadable] of ['{"type":"dance"}', '{', Uint8Array.of(1)].entries()) {
+    const page = index === 0 ? guests[0]! : connect(code, cookies[1]!)
+    await page.sync()
+    page.ws.send(unreadable)
+    expect(await page.ended()).toBe('protocol')
+    expect(await host.seat(2)).toMatchObject({ kind: 'person', connected: false })
+  }
+  host.ws.send(CLOSE)
+  expect(await host.ended()).toBe('left')
+  expect(await guests[1]!.ended()).toBe('hostLeft')
+  expect(await connect(code, cookies[2]!).ended()).toBe('gone')
+
+  const next = connect(await create(cookies[0]!), cookies[0]!)
+  await next.sync()
+  relay.stop()
+  expect((await next.closed).code).toBe(TABLE_CLOSE.restart)
+})
+
+test('at most 64 tables are open', async () => {
+  start()
+  let time = performance.now()
+  const clock = spyOn(performance, 'now').mockImplementation(() => time)
+  for (let table = 0; table < 64; table++) {
+    time += 3000
+    await create(await browser())
+  }
+  const refused = await post(await browser(), { format: 'commander', name: 'Ann' })
+  clock.mockRestore()
+  expect(refused.status).toBe(503)
+})
+
+test('the log has one line per table without codes, names, lists, cookies or addresses', async () => {
+  start()
+  using info = spyOn(Logger.prototype, 'info').mockImplementation(() => {})
+  const { code, cookies, host, guests } = await playing(2)
+  await host.packet(2, TABLE_FRAME)
+  await drop(guests[0]!, 2, host)
+  await connect(code, cookies[1]!).sync()
+  host.ws.send(CLOSE)
+  await host.closed
+  const lines = info.mock.calls.filter(([message]) => message.startsWith('Table'))
+  expect(lines).toEqual([
+    [
+      'Table closed',
+      {
+        table: expect.stringMatching(/^[0-9a-f]{8}$/),
+        reason: 'host-closed',
+        host: createHash('sha256').update(cookies[0]!.split('=')[1]!).digest('hex').slice(0, 12),
+        hostAccount: undefined,
+        format: 'commander',
+        stage: 'playing',
+        games: 1,
+        guests: 2,
+        rejoins: 1,
+        durationS: 0,
+        messages: 10,
+        bytes: expect.any(Number),
+        open: 0,
+      },
+    ],
+  ])
+  const text = JSON.stringify(lines)
+  for (const secret of [code, 'Ann', 'Player', 'Secret', 'Host', '127.0.0.1']) {
+    expect(text).not.toContain(secret)
+  }
+  for (const cookie of cookies) {
+    expect(text).not.toContain(cookie.split('=')[1]!)
+  }
+})
