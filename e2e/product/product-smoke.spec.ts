@@ -83,7 +83,9 @@ test('a phone can return from four-player setup to a duel without downloading th
     const page = await context.newPage()
     const engineRequests: string[] = []
     page.on('request', (request) => {
-      if (request.url().includes('/browser-engine/objects/')) engineRequests.push(request.url())
+      if (request.url().includes('/browser-engine/objects/')) {
+        engineRequests.push(request.url())
+      }
     })
     await page.goto('/play/game')
     const size = page.getByRole('combobox', { name: 'Commander table' })
