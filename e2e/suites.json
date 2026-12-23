@@ -28,7 +28,6 @@
     "e2e/match/gre-modal-cancel.spec.ts",
     "e2e/match/gre-known-opponent-hand.spec.ts",
     "e2e/match/gre-mana-payment.spec.ts",
-    "e2e/match/gre-protection-mixed.spec.ts",
     "e2e/match/gre-hover-preview.spec.ts",
     "e2e/match/gre-lost-keywords.spec.ts",
     "e2e/match/gre-hand-reach.spec.ts",

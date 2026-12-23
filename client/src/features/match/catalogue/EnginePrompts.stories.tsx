@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ReactElement } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { OptionResponse } from '@engine/generated/gre'
+import { ManaColor, OptionResponse } from '@engine/generated/gre'
 import type { SavedMessages } from '@engine/testing/saved-messages'
 import cardType from '@engine/testing/saved-messages/choose-card-type.json'
 import openColor from '@engine/testing/saved-messages/choose-color.json'
@@ -14,6 +14,10 @@ import menaceTwoBlockers from '@engine/testing/saved-messages/menace-two-blocker
 import order from '@engine/testing/saved-messages/order-library-cards.json'
 import counters from '@engine/testing/saved-messages/remove-counters.json'
 import search from '@engine/testing/saved-messages/search-may-fail.json'
+import fromArtifacts from '@engine/testing/saved-messages/protection-from-artifacts.json'
+import fromRed from '@engine/testing/saved-messages/protection-from-red.json'
+import manaChoice from '@engine/testing/saved-messages/protection-mana-choice.json'
+import qualityChoice from '@engine/testing/saved-messages/protection-quality-choice.json'
 import opponentSearch from '@engine/testing/saved-messages/search-opponent-library.json'
 import split from '@engine/testing/saved-messages/split-damage.json'
 import trample from '@engine/testing/saved-messages/trample-damage.json'
@@ -332,5 +336,80 @@ export const SearchOpponentLibrary: Story = {
         request?.itemsSought?.[0],
       ]),
     )
+  },
+}
+
+export const PayManaOrLife: Story = {
+  name: 'Pay mana or life',
+  play: async ({ mount }) => {
+    for (const [label, color] of [
+      ['Pay 2 life', ManaColor.Phyrexian],
+      ['White', ManaColor.White],
+    ] as const) {
+      const { sheet, answers } = await castFromHand(mount, manaChoice, "Apostle's Blessing")
+      await expect(await sheet.findByRole('button', { name: 'Pay 2 life' })).toBeVisible()
+      await expect(sheet.getByRole('button', { name: 'White' })).toBeVisible()
+      await expect(sheet.queryByRole('button', { name: /Phyrexian/ })).toBeNull()
+      await userEvent.click(sheet.getByRole('button', { name: label }))
+      await userEvent.click(await sheet.findByRole('button', { name: 'Submit mana choices' }))
+      await waitFor(async () =>
+        expect(
+          (await answers()).flatMap(
+            (answer) =>
+              answer.castingTimeOptionsResp?.castingTimeOptionResps?.map(
+                (response) => response.selectManaTypeResp?.manaColor,
+              ) ?? [],
+          ),
+        ).toEqual([color]),
+      )
+    }
+  },
+}
+
+export const ProtectionQuality: Story = {
+  name: 'Protection from artifacts or a colour',
+  play: async ({ mount }) => {
+    // The engine numbers its list from 1: white, blue, black, red, green, Artifact.
+    for (const [label, id] of [
+      ['Artifact', 6],
+      ['red', 4],
+    ] as const) {
+      const { prompt, answers } = await openPrompt(mount, qualityChoice)
+      await expect(await prompt.findByRole('button', { name: 'Artifact' })).toBeVisible()
+      await expect(prompt.getByRole('button', { name: 'red' })).toBeVisible()
+      await userEvent.click(prompt.getByRole('button', { name: label }))
+      await userEvent.click(await prompt.findByRole('button', { name: /^Confirm/ }))
+      await waitFor(async () =>
+        expect((await answers()).map((answer) => answer.selectNResp?.ids)).toEqual([[id]]),
+      )
+    }
+  },
+}
+
+export const ProtectedCreatureIsNotATarget: Story = {
+  name: 'Protected creature is not a target',
+  play: async ({ mount }) => {
+    // Grizzly Bears gained protection from the source now choosing its target.
+    for (const file of [fromArtifacts, fromRed]) {
+      const { prompt, answers } = await openPrompt(mount, file)
+      const courser = await prompt.findByRole('button', { name: /Centaur Courser/ })
+      await expect(courser).toBeEnabled()
+      await expect(courser).toHaveAttribute('aria-pressed', 'false')
+      // On the board a legal target takes a pressed state; the protected creature has none.
+      await expect(prompt.getByRole('button', { name: /^Grizzly Bears/ })).not.toHaveAttribute(
+        'aria-pressed',
+      )
+      courser.focus()
+      await userEvent.keyboard('{Enter}')
+      await waitFor(async () =>
+        expect(
+          (await answers()).flatMap(
+            (answer) =>
+              answer.selectTargetsResp?.target?.targets?.map((target) => target.targetInstanceId) ??
+              [],
+          ),
+        ).toHaveLength(1),
+      )
+    }
   },
 }

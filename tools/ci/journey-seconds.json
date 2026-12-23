@@ -24,7 +24,6 @@
     "e2e/match/gre-play.spec.ts": 84,
     "e2e/match/gre-priority.spec.ts": 176,
     "e2e/match/gre-prompts.spec.ts": 16,
-    "e2e/match/gre-protection-mixed.spec.ts": 29,
     "e2e/match/gre-puzzle-flow.spec.ts": 17,
     "e2e/match/gre-repeatable-cost.spec.ts": 28,
     "e2e/match/gre-ring.spec.ts": 26,

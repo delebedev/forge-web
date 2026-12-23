@@ -1,4 +1,5 @@
 // The prompts `bun run engine:messages` records, one saved file each.
+import { ManaColor } from '@engine/generated/gre'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 import type { Player } from './saved-engine-messages.ts'
 
@@ -24,6 +25,14 @@ const menace = (blockers: string[]): Scenario => ({
 })
 
 /** By saved file name. */
+/** Casts Apostle's Blessing on Grizzly Bears and lets it resolve up to the choice of quality. */
+async function protect(player: Player, color: ManaColor): Promise<void> {
+  await player.cast("Apostle's Blessing")
+  await player.payWith(color)
+  await player.target('Grizzly Bears')
+  await player.passUntil('selectN')
+}
+
 export const scenarios: Record<string, Scenario> = {
   'fabricate-counter-or-servo': {
     puzzle: 'e2e/fixtures/fabricate-granted.pzl',
@@ -134,6 +143,38 @@ export const scenarios: Record<string, Scenario> = {
       await player.passUntil('targets')
       await player.target('Opponent')
       await player.passUntil('search')
+    },
+  },
+  'protection-mana-choice': {
+    puzzle: 'e2e/fixtures/protection-mixed.pzl',
+    prompt: 'castingOptions',
+    play: async (player) => {
+      await player.cast("Apostle's Blessing")
+    },
+  },
+  'protection-quality-choice': {
+    puzzle: 'e2e/fixtures/protection-mixed.pzl',
+    prompt: 'selectN',
+    play: async (player) => {
+      await protect(player, ManaColor.Phyrexian)
+    },
+  },
+  'protection-from-artifacts': {
+    puzzle: 'e2e/fixtures/protection-mixed.pzl',
+    prompt: 'targets',
+    play: async (player) => {
+      await protect(player, ManaColor.Phyrexian)
+      await player.choose('Artifact')
+      await player.activate('Aeolipile')
+    },
+  },
+  'protection-from-red': {
+    puzzle: 'e2e/fixtures/protection-mixed.pzl',
+    prompt: 'targets',
+    play: async (player) => {
+      await protect(player, ManaColor.White)
+      await player.choose('red')
+      await player.cast('Shock')
     },
   },
 }

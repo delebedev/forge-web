@@ -9,7 +9,7 @@ import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
-import { ActionType, type GREToClientMessage } from '@engine/generated/gre'
+import { ManaColor, ActionType, type GREToClientMessage } from '@engine/generated/gre'
 import { parseGreCardMeta } from '@engine/runtime/gre-card-meta'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
@@ -147,6 +147,32 @@ export class Player {
   /** Passes priority once. */
   async pass(): Promise<void> {
     await this.store.passPriority()
+    await this.decision()
+  }
+
+  /** Pays each choice between colours with `color`, where it offers that colour. */
+  async payWith(color: ManaColor): Promise<void> {
+    const { view, controls } = this.prompt('castingOptions')
+    for (const option of view.castingOptions) {
+      if (option.manaColors.includes(color)) {
+        controls.selectManaType(option, color)
+      }
+    }
+    await this.prompt('castingOptions').controls.submitManaTypes()
+    await this.decision()
+  }
+
+  /** Chooses the named entry of a list and confirms it. */
+  async choose(name: string): Promise<void> {
+    const { view } = this.prompt('selectN')
+    const candidate = view.selectNCandidates.find((offered) => offered.name === name)
+    if (!candidate) {
+      throw new Error(
+        `cannot choose ${name}; offered: ${view.selectNCandidates.map((c) => c.name)}`,
+      )
+    }
+    this.prompt('selectN').controls.toggle(candidate)
+    await this.prompt('selectN').controls.submit()
     await this.decision()
   }
 
