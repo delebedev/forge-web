@@ -528,7 +528,11 @@ test('an edited Commander deck can play the current starter and keep its saved l
     },
   })
   expect(edit.ok()).toBe(true)
-  await page.goto('/play/game')
+  await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === '/api/decks'),
+    page.goto('/play/game'),
+  ])
+  await expect(page.getByText('Loading your decks…')).toBeHidden()
   await page.getByRole('button', { name: `${saved.name} 100 cards`, exact: true }).click()
   await page.getByText('View deck list', { exact: true }).click()
   const detail = page.locator('details', { hasText: 'View deck list' })
