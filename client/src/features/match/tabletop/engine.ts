@@ -1,9 +1,8 @@
 import { isLand } from '@features/match/board/board-derive'
-import { CardPreview } from '@features/match/board/CardPreview'
+import { CardPreview, CardPreviewFace } from '@features/match/board/CardPreview'
 import { type TableFrame } from './session'
 import { turnDecision } from './turns'
 import type { Card } from './cards'
-import { ComposedCardBody } from '@shared/cards/ComposedCardBody'
 import '@shared/cards/mana.css'
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -20,7 +19,7 @@ export function drawFace(
   root.render(
     inspect
       ? createElement(CardPreview, { ...inspect, card: card.view })
-      : createElement(ComposedCardBody, { card: card.face, decorativeArt: true }),
+      : createElement(CardPreviewFace, { body: card.face }),
   )
   // A table update can dispose a face during the parent React commit.
   return () => queueMicrotask(() => root.unmount())

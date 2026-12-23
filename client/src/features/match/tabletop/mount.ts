@@ -109,7 +109,7 @@ export function mountSurface(
   const field = byId('field')
   const inspect = byId('inspect')
 
-  const pieces = createPieces(byId, refresh, !world ? drawFace : undefined)
+  const pieces = createPieces(byId, refresh, drawFace, !world)
   const { find } = pieces
   let view = BOARD_VIEW_DEFAULTS
   let replayView = false

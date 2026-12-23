@@ -169,7 +169,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
         (card.tapped ? icon('tap') : '') +
         '</span>'
   const pt =
-    dom && stats(card)
+    dom && !hand && stats(card)
       ? '<b class="stats' + (card.damage ? ' hurt' : '') + '">' + stats(card) + '</b>'
       : ''
   return (
@@ -215,7 +215,8 @@ type Focus = { selected: number | null; looking: boolean; reach: boolean; assign
 export function createPieces(
   byId: ById,
   refresh: () => void,
-  renderHand?: (host: HTMLElement, card: Card) => () => void,
+  renderHand: (host: HTMLElement, card: Card) => () => void,
+  fallback: boolean,
 ) {
   const index = new Map<number, Card>()
   function find(id: number) {
@@ -254,7 +255,7 @@ export function createPieces(
     row(id, visible, 'land')
   }
 
-  function row(id: string, cards: Card[], kind: string) {
+  function row(id: string, cards: Card[], kind: string, composed = fallback) {
     const container = byId(id)
     // One independent button per object. A validated attachment tree is
     // laid out back to front in the host's lane, including nested Auras.
@@ -262,7 +263,7 @@ export function createPieces(
       const under = (c.attachments ?? [])
         .map((child, j) => group(find(child), j, 'attachment'))
         .join('')
-      return under + tile(!!renderHand, c, role, i, cards.length)
+      return under + tile(composed, c, role, i, cards.length)
     }
     if (kind === 'support') {
       const slots = cards.reduce(
@@ -273,7 +274,7 @@ export function createPieces(
     }
     const tiles = cards.map((c, i) => {
       if (kind === 'hand' || kind === 'choice') {
-        return tile(!!renderHand, c, kind, i, cards.length)
+        return tile(composed, c, kind, i, cards.length)
       }
       if (c.attachedTo && index.get(c.attachedTo)?.attachments?.includes(c.id)) {
         return ''
@@ -312,7 +313,7 @@ export function createPieces(
         handRoots.forEach((dispose) => dispose())
       }
       container.innerHTML = html
-      if (renderHand && kind === 'hand') {
+      if (composed && kind === 'hand') {
         const faces = container.querySelectorAll<HTMLElement>('.face')
         handRoots = cards.map((card, i) => renderHand(faces[i], card))
       }
@@ -366,6 +367,7 @@ export function createPieces(
         ? scene.hand
         : [...scene.hand, ...(scene.outside ?? [])],
       'hand',
+      fallback || scene.phase === 'bottom' || scene.phase === 'mulligan',
     )
   }
   function mark(scene: Scene, { selected, looking, reach, assignedChoice }: Focus) {
@@ -474,7 +476,7 @@ export function createPieces(
               .join(' · '),
           )
         } else {
-          if (!renderHand) {
+          if (!fallback) {
             el.removeAttribute('aria-label')
           } else {
             el.setAttribute('aria-label', el.dataset['description'] ?? card.name)

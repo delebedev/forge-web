@@ -100,6 +100,9 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     // Native scrolling can finish before the canvas receives its scroll
     // event. Non-overlapping slots in a scrolling lane follow the browser.
     const slot = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-id]')
+    if (body.dataset['deal'] === 'front') {
+      return slot?.dataset['piece'] === 'hand' && slot !== skip ? slot : undefined
+    }
     if (slot && slot !== skip && slot.matches('[data-scroll] > :not([data-moving])')) {
       return slot
     }
