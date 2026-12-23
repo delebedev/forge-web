@@ -485,7 +485,10 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
     #headline { font-size:clamp(20px,1.8vw,29px) }
     #hint { font-size:14px; max-width:32ch; margin-top:6px }
     footer { grid-area:3 / 3; align-self:end; margin:0; padding:0 0 0 20px; width:100%; gap:7px }
-    #confirm,#decline { flex:1; font-size:var(--action-size); padding:0 7px }
+    /* The pod's narrow command column fits two lines inside the normal button height. */
+    footer :is(#confirm,#decline) {
+      flex:1; font-size:var(--action-size); padding:0 4px; white-space:normal; text-wrap:balance;
+    }
   }
   #drop-guide { grid-area:3 / 3 }
   &[data-phase=target] #prompt:not([role=dialog]) #hint { display:block }

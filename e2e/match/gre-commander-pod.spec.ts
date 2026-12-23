@@ -82,6 +82,7 @@ test('start a four-deck Commander game from desktop setup and keep the opening h
 test('split an attack, reload a target choice after eliminating seat 3, and win the table', async ({
   page,
 }, info) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
   await startPuzzleGame(page, 'commander-pod-combat')
   const table = page.locator('[data-tabletop="pod"]')
   const seat = (id: number) => table.locator('[data-seat-id="' + id + '"]')
@@ -109,8 +110,10 @@ test('split an attack, reload a target choice after eliminating seat 3, and win 
     await table.locator('button[data-defender-id="' + defender + '"]').click()
     await expect(attacker).toHaveClass(/selected/)
   }
+  const commit = table.getByRole('button', { name: 'Attack with 2', exact: true })
   await page.screenshot({ path: info.outputPath('split-attack.png') })
-  await table.getByRole('button', { name: 'Attack with 2', exact: true }).click()
+  await expect(commit).toBeInViewport({ ratio: 1 })
+  await commit.click()
   await passTo(page, table.locator('[data-seat-id="3"][data-eliminated]'))
   await expect(life(2, 2)).toBeVisible()
   await expect(life(4, 3)).toBeVisible()
