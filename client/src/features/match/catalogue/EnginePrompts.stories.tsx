@@ -299,7 +299,10 @@ export const LifeOrDiscardCost: Story = {
       ['Pay 3 life', 0],
       ['Discard a card', 1],
     ] as const) {
-      const { sheet, answers } = await castFromHand(mount, lifeCost, 'Bitter Triumph')
+      const { sheet, element, answers } = await castFromHand(mount, lifeCost, 'Bitter Triumph')
+      await waitFor(() =>
+        expect(element.querySelectorAll('button[data-choice-id]')).toHaveLength(2),
+      )
       await userEvent.click(await sheet.findByRole('button', { name: label }))
       await waitFor(async () =>
         expect(

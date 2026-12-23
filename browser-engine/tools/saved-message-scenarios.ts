@@ -24,7 +24,6 @@ const menace = (blockers: string[]): Scenario => ({
   },
 })
 
-/** By saved file name. */
 /** Casts Apostle's Blessing on Grizzly Bears and lets it resolve up to the choice of quality. */
 async function protect(player: Player, color: ManaColor): Promise<void> {
   await player.cast("Apostle's Blessing")
@@ -33,6 +32,7 @@ async function protect(player: Player, color: ManaColor): Promise<void> {
   await player.passUntil('selectN')
 }
 
+/** By saved file name. */
 export const scenarios: Record<string, Scenario> = {
   'fabricate-counter-or-servo': {
     puzzle: 'e2e/fixtures/fabricate-granted.pzl',
