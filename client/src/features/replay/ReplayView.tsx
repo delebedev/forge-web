@@ -265,6 +265,8 @@ export function ReplayView({
     <div
       className={cx(styles.stage, curated && styles.continuous)}
       aria-label={curated ? 'Game table' : 'Match replay'}
+      data-replay-id={curated?.id}
+      data-replay-frame={curated ? position.index : undefined}
     >
       <Board board={board} interactive={false} replay />
 

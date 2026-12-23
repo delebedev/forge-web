@@ -32,8 +32,11 @@ for (const sample of CURATED_REPLAYS) {
     await expect(
       board.locator('[data-zone="hand"][data-owner="self"] [data-card]').first(),
     ).toBeVisible()
-    const initial = await board.innerHTML()
-    await expect.poll(() => board.innerHTML()).not.toBe(initial)
+    const replay = page.locator(`[data-replay-id="${sample.id}"]`)
+    const initial = Number(await replay.getAttribute('data-replay-frame'))
+    await expect
+      .poll(async () => Number(await replay.getAttribute('data-replay-frame')))
+      .toBeGreaterThan(initial)
     await expect(page.getByRole('region', { name: 'Replay transport' })).toHaveCount(0)
     await expect(page.getByRole('slider')).toHaveCount(0)
     await expect(page.getByRole('combobox')).toHaveCount(0)
@@ -89,10 +92,10 @@ test('full games rotate after the outcome, pause while hidden, and stop on unmou
     Object.defineProperty(document, 'hidden', { configurable: true, value: true })
     document.dispatchEvent(new Event('visibilitychange'))
   })
-  await page.clock.runFor(1_000)
-  const frozen = await board.innerHTML()
+  const replay = page.locator(`[data-replay-id="${first.id}"]`)
+  const frozen = (await replay.getAttribute('data-replay-frame'))!
   await page.clock.runFor(frames * 200 + 4_000)
-  expect(await board.innerHTML()).toBe(frozen)
+  await expect(replay).toHaveAttribute('data-replay-frame', frozen)
   expect(requests).toEqual([first.url])
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: false })
@@ -145,13 +148,17 @@ test('landing plays without controls and suspends its hidden table on About', as
   await page.clock.runFor(10_000)
   await page.screenshot({ path: info.outputPath('landing-automatic-gameplay.png') })
   await page.getByRole('link', { name: 'About', exact: true }).click()
-  await page.clock.runFor(1_000)
-  const frozen = await board.innerHTML()
+  const replay = page.locator('[data-replay-id]')
+  const game = await replay.getAttribute('data-replay-id')
+  const frozen = (await replay.getAttribute('data-replay-frame'))!
   await page.clock.runFor(20_000)
-  expect(await board.innerHTML()).toBe(frozen)
+  expect(await replay.getAttribute('data-replay-id')).toBe(game)
+  await expect(replay).toHaveAttribute('data-replay-frame', frozen)
   await page.getByRole('link', { name: 'Home', exact: true }).click()
   await page.clock.runFor(4_000)
-  expect(await board.innerHTML()).not.toBe(frozen)
+  await expect
+    .poll(async () => Number(await replay.getAttribute('data-replay-frame')))
+    .toBeGreaterThan(Number(frozen))
   expect((await page.goto('/watch/missing'))?.status()).toBe(404)
   expect(
     (
