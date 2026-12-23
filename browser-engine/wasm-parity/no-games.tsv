@@ -1,0 +1,2 @@
+# No games: with -PwasmParityGames=wasm-parity/no-games.tsv the gate plays only the puzzle starts the recorder adds.
+# Web CI uses it when the games already passed on this engine and only the puzzles changed (docs/ci.md, "Engine cache").

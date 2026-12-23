@@ -30,6 +30,7 @@ export function assertGate(needs, reused, scope, breadth) {
     server: built ? 'success' : 'skipped',
     'browser-runtime': built ? 'success' : 'skipped',
     'browser-runtime-test': built ? 'success' : 'skipped',
+    'wasm-parity': built ? 'success' : 'skipped',
     'engine-messages': built ? 'success' : 'skipped',
     runtime: built ? 'success' : 'skipped',
     'browser-local': built ? 'success' : 'skipped',

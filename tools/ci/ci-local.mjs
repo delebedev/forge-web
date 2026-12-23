@@ -78,10 +78,19 @@ export const JOBS = [
     lane: 'browser-runtime-checks',
     job: 'browser-runtime-test',
     scope: 'full',
-    cost: 'slow: browser-engine Gradle checks, then the Wasm parity gate (about 11 minutes)',
+    cost: 'minutes: browser-engine Gradle checks',
     commands: [
       'node tools/dev/bootstrap.mjs --prepare-only',
       './leyline/gradlew -p browser-engine check',
+    ],
+  },
+  {
+    lane: 'wasm-parity',
+    job: 'wasm-parity',
+    scope: 'full',
+    cost: 'slow: compiles the module if it changed, then plays the parity games (about 11 minutes); needs Node 26',
+    commands: [
+      'node tools/dev/bootstrap.mjs --prepare-only',
       './leyline/gradlew -p browser-engine wasmParity',
     ],
   },

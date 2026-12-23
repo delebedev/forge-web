@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import YAML from 'yaml'
-import { CACHED_PATHS, MANIFEST, VERDICT } from './engine-cache.mjs'
+import { CACHED_PATHS, GAMES_VERDICT, MANIFEST, VERDICT } from './engine-cache.mjs'
 import { LANES, PR_LANES, laneMatrix } from './ci-lanes.mjs'
 
 const workflow = YAML.parse(readFileSync('.github/workflows/web-ci.yml', 'utf8'))
@@ -61,7 +61,7 @@ test('only bounded build cleanup remains cancellation resistant', () => {
     .filter((step) => /always\(/.test(step.if ?? ''))
   assert.deepEqual(
     resistant.map((step) => step.name),
-    ['Stop build JVMs', 'Stop build JVMs'],
+    ['Stop build JVMs', 'Stop build JVMs', 'Stop build JVMs'],
   )
   for (const step of resistant) {
     assert.equal(step['timeout-minutes'], 1)
@@ -310,7 +310,7 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
     (step) => step.with?.name === 'test-results-browser-runtime-test',
   )
   assert.match(upload.with.path, /^browser-engine\/build\/test-results\/$/m)
-  for (const job of ['browser-runtime', 'browser-runtime-test']) {
+  for (const job of ['browser-runtime', 'browser-runtime-test', 'wasm-parity']) {
     const gradle = workflow.jobs[job].steps.find((step) => step.uses === './.github/actions/gradle')
     assert.equal(gradle.with['cache-read-only'], "${{ github.ref != 'refs/heads/main' }}")
   }
@@ -322,10 +322,10 @@ test('runtime lanes start from the built artifact while JVM checks run beside th
 })
 
 test('the Wasm parity gate runs beside the runtime lanes and gates the run', () => {
-  const steps = workflow.jobs['browser-runtime-test'].steps
+  const steps = workflow.jobs['wasm-parity'].steps
   const gate = steps.findIndex((step) => step.name === 'Wasm parity gate')
   // The gate's recording depends on catalogIndex, so it reads the indexed catalog as the release does.
-  assert.match(steps[gate].run, / -c "\$PARITY_COMMAND"\n/)
+  assert.match(steps[gate].run, / -c "\$PARITY_COMMAND"$/)
   assert.match(workflow.env.PARITY_COMMAND, /^\.\/leyline\/gradlew -p browser-engine wasmParity /)
   // The module needs a Node that validates WasmGC with exnref, on the PATH before the first Gradle daemon starts.
   const nodes = steps.filter((step) => step.uses === 'actions/setup-node@v4')
@@ -334,8 +334,37 @@ test('the Wasm parity gate runs beside the runtime lanes and gates the run', () 
     [26],
   )
   assert.ok(steps.indexOf(nodes[0]) < steps.findIndex((step) => /gradlew/.test(step.run ?? '')))
-  // Browser Local never waits for the gate either (the runtime lanes and the CI gate are checked above).
-  assert.ok(!workflow.jobs['browser-local'].needs.includes('browser-runtime-test'))
+  // Nothing but the CI gate and the report waits for it.
+  assert.deepEqual(
+    Object.keys(workflow.jobs).filter((name) =>
+      [workflow.jobs[name].needs ?? []].flat().includes('wasm-parity'),
+    ),
+    ['report', 'gate'],
+  )
+})
+
+test('the parity gate plays the engine the run built, checked against its own key', () => {
+  const { needs, steps } = workflow.jobs['wasm-parity']
+  const at = (name) => steps.findIndex((step) => step.name === name)
+  assert.ok(needs.includes('browser-runtime'))
+  const check = steps[at('Check the engine this run built')]
+  assert.match(check.run, /runtime-artifact\.mjs verify browser ci-runtime\/browser-engine\n/)
+  assert.match(
+    check.run,
+    /engine-cache\.mjs accept ci-runtime\/browser-engine runtime-artifacts\/engine-cache\.json "\$ENGINE" >> "\$GITHUB_OUTPUT"$/,
+  )
+  // The key comes from this job's checkout, not from the artifact, and a wrong engine fails the job.
+  assert.equal(check.env.ENGINE, '${{ steps.keys.outputs.engine }}')
+  assert.equal(check['continue-on-error'], undefined)
+  const gate = steps[at('Wasm parity gate')]
+  assert.equal(gate.env.MODULE, '${{ steps.engine.outputs.module }}')
+  assert.match(gate.run, /-PwasmModuleDir=\$MODULE/)
+  assert.ok(at('Check the engine this run built') < at('Wasm parity gate'))
+  // The manifest travels beside the release it describes.
+  const seal = workflow.jobs['browser-runtime'].steps.find(
+    (step) => step.name === 'Seal browser runtime',
+  )
+  assert.match(seal.run, /cp browser-engine\/build\/engine-cache\.json runtime-artifacts\//)
 })
 
 test('every pull request push runs the parity gate and the runtime lanes', () => {
@@ -343,12 +372,11 @@ test('every pull request push runs the parity gate and the runtime lanes', () =>
   assert.equal(workflow.concurrency['cancel-in-progress'], true)
   assert.equal(workflow.jobs.gate.name, 'CI gate')
   assert.ok(!JSON.stringify(workflow).includes('ci:extended'))
-  const parity = workflow.jobs['browser-runtime-test'].steps.find(
-    (step) => step.name === 'Wasm parity gate',
-  )
-  assert.equal(parity.if, undefined)
+  const parity = workflow.jobs['wasm-parity'].steps.find((step) => step.name === 'Wasm parity gate')
+  assert.equal(parity.if, "steps.plan.outputs.play != 'none'")
   const built = "needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full'"
   assert.equal(workflow.jobs['browser-runtime-test'].if, built)
+  assert.equal(workflow.jobs['wasm-parity'].if, built)
   assert.equal(workflow.jobs.runtime.if, built)
 })
 
@@ -539,29 +567,51 @@ test('a verified engine cache entry replaces the Gradle build, never the release
   assert.ok(at('Seal browser runtime') > at('Check release assets'))
 })
 
-test('the parity gate reuses only a stored pass and stores only a fresh pass', () => {
-  const steps = workflow.jobs['browser-runtime-test'].steps
+test('the parity gate reuses only stored passes and stores only fresh passes', () => {
+  const steps = workflow.jobs['wasm-parity'].steps
   const named = (name) => steps.find((step) => step.name === name)
   assert.match(
-    named('Compute Wasm parity key').if,
+    named('Compute Wasm parity keys').if,
     /^github\.event_name != 'workflow_dispatch' \|\| !inputs\.fresh-engine$/,
   )
-  assert.equal(named('Compute Wasm parity key')['continue-on-error'], true)
-  const gate = named('Wasm parity gate').run
-  // Captured, not piped: the default shell has no pipefail, so a pipe would hide a missing verdict.
+  assert.equal(named('Compute Wasm parity keys')['continue-on-error'], true)
+  assert.match(named('Decide what to play').run, /engine-cache\.mjs parity-plan "\$KEY" "\$GAMES"/)
+  assert.equal(named('Decide what to play').if, undefined)
+  // Only a pass of the games under this key leaves the puzzle starts alone to play.
   assert.match(
-    gate,
-    /^if \[\[ -n "\$KEY" \]\] && reused=\$\(node tools\/ci\/engine-cache\.mjs verdict-check "\$KEY"\); then\n/,
+    named('Wasm parity gate').run,
+    /if \[\[ "\$PLAY" == starts \]\]; then\n.*PARITY_STARTS"\n/,
   )
-  // The verdict is written after the gate command, which fails the step (bash -e) on a difference.
-  assert.ok(gate.indexOf('$PARITY_COMMAND') < gate.indexOf('verdict-write'))
-  assert.equal(named('Save Wasm parity verdict').if, "steps.parity.outputs.passed == 'true'")
-  assert.equal(named('Save Wasm parity verdict').with.key, '${{ steps.parity-key.outputs.key }}')
-  for (const step of ['Restore Wasm parity verdict', 'Save Wasm parity verdict']) {
-    assert.equal(named(step).with.path, VERDICT)
+  assert.match(workflow.env.PARITY_STARTS, /^-PwasmParityGames=wasm-parity\/no-games\.tsv /)
+  assert.deepEqual(
+    readFileSync('browser-engine/wasm-parity/no-games.tsv', 'utf8')
+      .split('\n')
+      .filter((line) => line && !line.startsWith('#')),
+    [],
+  )
+  // Verdicts are written after a passing gate; the games' only when they were played.
+  assert.ok(
+    steps.indexOf(named('Record Wasm parity verdicts')) > steps.indexOf(named('Wasm parity gate')),
+  )
+  const passed = "steps.parity.outcome == 'success' && steps.keys.outputs"
+  assert.equal(named('Record Wasm parity verdicts').if, `${passed}.key`)
+  assert.equal(named('Save Wasm parity verdict').if, `${passed}.key`)
+  assert.equal(
+    named('Save Wasm parity games verdict').if,
+    `${passed}.games && steps.plan.outputs.play == 'all'`,
+  )
+  assert.match(named('Record Wasm parity verdicts').env.GAMES, /play == 'all' && /)
+  for (const [verdict, path, key] of [
+    ['verdict', VERDICT, 'key'],
+    ['games verdict', GAMES_VERDICT, 'games'],
+  ]) {
+    for (const step of [`Restore Wasm parity ${verdict}`, `Save Wasm parity ${verdict}`]) {
+      assert.equal(named(step).with.path, path)
+      assert.equal(named(step).with.key, `\${{ steps.keys.outputs.${key} }}`)
+    }
   }
   assert.ok(
-    steps.indexOf(named('Compute Wasm parity key')) <
+    steps.indexOf(named('Compute Wasm parity keys')) <
       steps.indexOf(named('Install build dependencies')),
   )
 })
@@ -578,7 +628,7 @@ test('main fills its own engine cache under the keys Web CI reads', () => {
   const setup = (job, uses) => job.steps.find((step) => step.uses === uses).with
   for (const [name, source] of [
     ['engine', 'browser-runtime'],
-    ['parity', 'browser-runtime-test'],
+    ['parity', 'wasm-parity'],
   ]) {
     const job = cache.jobs[name]
     const web = workflow.jobs[source]
@@ -602,9 +652,19 @@ test('main fills its own engine cache under the keys Web CI reads', () => {
     // Everything after the lookup runs only on a miss.
     const lookup = job.steps.findIndex((step) => step.id === 'stored')
     for (const step of job.steps.slice(lookup + 1)) {
-      assert.equal(step.if, "steps.stored.outputs.cache-hit != 'true'")
+      assert.ok(step.if.startsWith("steps.stored.outputs.cache-hit != 'true'"), step.name)
     }
   }
+  // The gate plays the entry the engine job left, once it matches its manifest and key.
+  const { needs, steps } = cache.jobs.parity
+  assert.equal(needs, 'engine')
+  const restore = steps.find((step) => step.name === 'Restore built engine')
+  assert.equal(restore.with['fail-on-cache-miss'], true)
+  assert.equal(restore.with.path, setup(cache.jobs.engine, 'actions/cache/save@v4').path)
+  const gate = steps.find((step) => step.name === 'Wasm parity gate').run
+  assert.match(gate, /^node tools\/ci\/engine-cache\.mjs verify "\$ENGINE"\n/)
+  assert.match(gate, /-PwasmModuleDir=\$PWD\/browser-engine\/build\/wasm"/)
+  assert.ok(gate.indexOf('-c "$PARITY_COMMAND"') < gate.indexOf('verdict-write'))
 })
 
 test('every job that installs a browser names an Ubuntu image Playwright supports', () => {

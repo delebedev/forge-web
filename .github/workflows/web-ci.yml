@@ -25,6 +25,8 @@ permissions:
 env:
   ENGINE_BUILD: bun run browser:assets -Pkotlin.compiler.execution.strategy=in-process
   PARITY_COMMAND: ./leyline/gradlew -p browser-engine wasmParity -Pkotlin.compiler.execution.strategy=in-process
+  # Added when the games already passed on this engine and only the puzzles changed.
+  PARITY_STARTS: -PwasmParityGames=wasm-parity/no-games.tsv -x wasmAiReplay
 jobs:
   changes:
     name: Classify changes
@@ -355,6 +357,10 @@ jobs:
           node tools/ci/runtime-artifact.mjs seal browser client/public/browser-engine
           mkdir -p runtime-artifacts
           tar -czf runtime-artifacts/browser.tgz -C client/public browser-engine
+          # The engine's key and hashes, for the Wasm parity job; absent when the key step failed or was skipped.
+          if [[ -f browser-engine/build/engine-cache.json ]]; then
+            cp browser-engine/build/engine-cache.json runtime-artifacts/
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: runtime-browser
@@ -395,29 +401,14 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
-      # Node 26 validates the Wasm module; 24 does not. It is set up before Gradle starts, because the
-      # parity replay's `node` resolves on the PATH of the daemon the first Gradle step starts.
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: 24
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
           cache: ''
-      # A passing verdict stored under the engine key and the game matrix's inputs (docs/ci.md, "Engine
-      # cache"); a failure is never stored. Computed before any build step can touch the tree.
-      - name: Compute Wasm parity key
-        id: parity-key
-        if: github.event_name != 'workflow_dispatch' || !inputs.fresh-engine
-        continue-on-error: true
-        run: node tools/ci/engine-cache.mjs key parity >> "$GITHUB_OUTPUT"
-      - name: Restore Wasm parity verdict
-        if: steps.parity-key.outputs.key
-        uses: actions/cache/restore@v4
-        with:
-          path: browser-engine/build/wasm-parity-verdict.json
-          key: ${{ steps.parity-key.outputs.key }}
       - uses: extractions/setup-just@v2
       - uses: ./.github/actions/gradle
         with:
@@ -432,40 +423,6 @@ jobs:
         run: python3 tools/ci/ci-measure.py prepare-test bash -eo pipefail -c 'node tools/dev/bootstrap.mjs --prepare-only'
       - name: Check browser runtime
         run: python3 tools/ci/ci-measure.py browser-check bash -eo pipefail -c './leyline/gradlew -p browser-engine check -Pkotlin.compiler.execution.strategy=in-process'
-      # Runtime lanes do not need this job, so they never wait for the gate; the CI gate does.
-      # The gate compiles its own module and indexes the catalog first, unless it reuses a stored pass.
-      - name: Wasm parity gate
-        id: parity
-        env:
-          KEY: ${{ steps.parity-key.outputs.key }}
-        run: |-
-          if [[ -n "$KEY" ]] && reused=$(node tools/ci/engine-cache.mjs verdict-check "$KEY"); then
-            echo "$reused" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          python3 tools/ci/ci-measure.py wasm-parity bash -eo pipefail -c "$PARITY_COMMAND"
-          if [[ -n "$KEY" ]]; then
-            node tools/ci/engine-cache.mjs verdict-write "$KEY"
-            echo passed=true >> "$GITHUB_OUTPUT"
-          fi
-      # A failed gate's recordings: the JVM's frames and the messages it sent, and the module's frames. A JVM run
-      # can differ from the usual one, and only the recording shows how.
-      - name: Upload Wasm parity recordings
-        if: failure() && steps.parity.outcome == 'failure'
-        uses: actions/upload-artifact@v4
-        with:
-          name: wasm-parity-recordings
-          path: |-
-            browser-engine/build/wasm-parity/
-            !browser-engine/build/wasm-parity/jvm/engine-root/
-          retention-days: 14
-          if-no-files-found: ignore
-      - name: Save Wasm parity verdict
-        if: steps.parity.outputs.passed == 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: browser-engine/build/wasm-parity-verdict.json
-          key: ${{ steps.parity-key.outputs.key }}
       - name: Stop build JVMs
         if: always()
         timeout-minutes: 1
@@ -483,8 +440,152 @@ jobs:
           overwrite: true
     env:
       FORGE_CI_REPORT_DIR: test-results/ci
-    # The JVM checks, then the Wasm parity gate.
-    timeout-minutes: 50
+    timeout-minutes: 30
+  # The Wasm module plays as the JVM does. Beside the runtime lanes, on the engine they play; only the CI gate
+  # waits for it.
+  wasm-parity:
+    name: Wasm parity
+    needs:
+      - changes
+      - browser-runtime
+    if: needs.changes.outputs.run-tests == 'true' && needs.changes.outputs.kind == 'full'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      # Node 26 validates the Wasm module; 24 does not. It is set up before Gradle starts, because the
+      # parity replay's `node` resolves on the PATH of the daemon the first Gradle step starts.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: ''
+      # Passing verdicts under the engine key and the gate's own inputs (docs/ci.md, "Engine cache"); a
+      # failure is never stored. Computed before any build step can touch the tree.
+      - name: Compute Wasm parity keys
+        id: keys
+        if: github.event_name != 'workflow_dispatch' || !inputs.fresh-engine
+        continue-on-error: true
+        run: node tools/ci/engine-cache.mjs key parity >> "$GITHUB_OUTPUT"
+      - name: Restore Wasm parity verdict
+        if: steps.keys.outputs.key
+        uses: actions/cache/restore@v4
+        with:
+          path: browser-engine/build/wasm-parity-verdict.json
+          key: ${{ steps.keys.outputs.key }}
+      - name: Restore Wasm parity games verdict
+        if: steps.keys.outputs.games
+        uses: actions/cache/restore@v4
+        with:
+          path: browser-engine/build/wasm-parity-games-verdict.json
+          key: ${{ steps.keys.outputs.games }}
+      - name: Decide what to play
+        id: plan
+        env:
+          KEY: ${{ steps.keys.outputs.key }}
+          GAMES: ${{ steps.keys.outputs.games }}
+        run: node tools/ci/engine-cache.mjs parity-plan "$KEY" "$GAMES" >> "$GITHUB_OUTPUT"
+      # The engine this run built, checked against the key this job computed from its own checkout. A wrong
+      # engine fails here. Without a key the gate compiles its own, as on a fresh-engine dispatch.
+      - uses: actions/download-artifact@v4
+        if: steps.plan.outputs.play != 'none' && steps.keys.outputs.engine
+        with:
+          name: runtime-browser
+          path: runtime-artifacts
+      - name: Check the engine this run built
+        id: engine
+        if: steps.plan.outputs.play != 'none' && steps.keys.outputs.engine
+        env:
+          ENGINE: ${{ steps.keys.outputs.engine }}
+        run: |-
+          mkdir -p ci-runtime
+          tar -xzf runtime-artifacts/browser.tgz -C ci-runtime
+          node tools/ci/runtime-artifact.mjs verify browser ci-runtime/browser-engine
+          node tools/ci/engine-cache.mjs accept ci-runtime/browser-engine runtime-artifacts/engine-cache.json "$ENGINE" >> "$GITHUB_OUTPUT"
+      - uses: extractions/setup-just@v2
+        if: steps.plan.outputs.play != 'none'
+      - uses: ./.github/actions/gradle
+        if: steps.plan.outputs.play != 'none'
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - uses: oven-sh/setup-bun@v2
+        if: steps.plan.outputs.play != 'none'
+        with:
+          bun-version: 1.3.11
+      - name: Install build dependencies
+        if: steps.plan.outputs.play != 'none'
+        run: bun install --frozen-lockfile
+      - uses: ./.github/actions/forge-maven
+        if: steps.plan.outputs.play != 'none'
+      - name: Prepare pinned Forge dependencies
+        if: steps.plan.outputs.play != 'none'
+        run: python3 tools/ci/ci-measure.py prepare-parity bash -eo pipefail -c 'node tools/dev/bootstrap.mjs --prepare-only'
+      - name: Wasm parity gate
+        id: parity
+        if: steps.plan.outputs.play != 'none'
+        env:
+          MODULE: ${{ steps.engine.outputs.module }}
+          PLAY: ${{ steps.plan.outputs.play }}
+        run: |-
+          if [[ -n "$MODULE" ]]; then
+            PARITY_COMMAND+=" -PwasmModuleDir=$MODULE"
+          fi
+          if [[ "$PLAY" == starts ]]; then
+            PARITY_COMMAND+=" $PARITY_STARTS"
+          fi
+          python3 tools/ci/ci-measure.py wasm-parity bash -eo pipefail -c "$PARITY_COMMAND"
+      # A failed gate's recordings: the JVM's frames and the messages it sent, and the module's frames. A JVM run
+      # can differ from the usual one, and only the recording shows how.
+      - name: Upload Wasm parity recordings
+        if: failure() && steps.parity.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasm-parity-recordings
+          path: |-
+            browser-engine/build/wasm-parity/
+            !browser-engine/build/wasm-parity/jvm/engine-root/
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Record Wasm parity verdicts
+        if: steps.parity.outcome == 'success' && steps.keys.outputs.key
+        env:
+          KEY: ${{ steps.keys.outputs.key }}
+          GAMES: ${{ steps.plan.outputs.play == 'all' && steps.keys.outputs.games || '' }}
+        run: node tools/ci/engine-cache.mjs verdict-write "$KEY" "$GAMES"
+      - name: Save Wasm parity verdict
+        if: steps.parity.outcome == 'success' && steps.keys.outputs.key
+        uses: actions/cache/save@v4
+        with:
+          path: browser-engine/build/wasm-parity-verdict.json
+          key: ${{ steps.keys.outputs.key }}
+      - name: Save Wasm parity games verdict
+        if: steps.parity.outcome == 'success' && steps.keys.outputs.games && steps.plan.outputs.play == 'all'
+        uses: actions/cache/save@v4
+        with:
+          path: browser-engine/build/wasm-parity-games-verdict.json
+          key: ${{ steps.keys.outputs.games }}
+      - name: Stop build JVMs
+        if: always() && steps.plan.outputs.play != 'none'
+        timeout-minutes: 1
+        run: ./leyline/gradlew -p browser-engine --stop
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-wasm-parity
+          path: |-
+            test-results/ci/
+          if-no-files-found: ignore
+          retention-days: 1
+          overwrite: true
+    env:
+      FORGE_CI_REPORT_DIR: test-results/ci
+    timeout-minutes: 40
   # The saved engine messages the page tests use still have the shape this engine sends
   # (docs/saved-engine-messages.md). Beside the runtime lanes, on the engine they play.
   engine-messages:
@@ -726,6 +827,7 @@ jobs:
       - server
       - browser-runtime
       - browser-runtime-test
+      - wasm-parity
       - engine-messages
       - runtime
       - browser-local
@@ -793,6 +895,7 @@ jobs:
       - server
       - browser-runtime
       - browser-runtime-test
+      - wasm-parity
       - engine-messages
       - runtime
       - browser-local

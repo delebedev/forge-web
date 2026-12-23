@@ -62,6 +62,9 @@ def path_breadth(path, suite):
     # reach the server through their representatives.
     if path.startswith(('server/', 'content/decks/', 'e2e/server-parity/')) or path == 'content/card-images.sqlite':
         return 'full' if suite == 'product' else 'pr'
+    # Only the engine suite plays matches through the browser driver, and it runs in full either way.
+    if path.startswith('tools/browser-driver/'):
+        return 'pr'
     # Control inputs, helpers, fixtures loaded by name and unknown files reach every gate.
     return 'full'
 

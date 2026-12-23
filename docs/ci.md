@@ -6,7 +6,7 @@ dispatch always runs the full suite, and by default builds the engine and runs t
 gate fresh (see "Engine cache").
 
 Every pull request push runs the full set its scope selects: a full-scope pull request runs
-the Wasm parity gate (about 11 minutes) and the six runtime lanes (product, GRE, catalog and
+the Wasm parity gate (nothing to play when the engine and the puzzles are unchanged) and the six runtime lanes (product, GRE, catalog and
 engine journeys, about 11 minutes each at full breadth). A newer push cancels the run before it.
 The runtime lanes run the changed specs and the representative cases on a pull request and
 every case on `main`; the gate fails a run whose runtime lane failed or skipped. Light-scope
@@ -166,13 +166,24 @@ job skips Gradle, the Forge preparation and the build, and runs only the release
 (`browser-engine/tools/build-browser-release.mjs`): the worker from this tree's sources and
 `release.json` with this commit. A fresh build saves its entry after the upload.
 
-**Parity key** (`<engine key>-parity-<hash>`): the engine key plus
-`browser-engine/src/wasmParity/`, `browser-engine/wasm-parity/`,
-`browser-engine/tools/wasm-parity.ts`, `browser-engine/tools/wasm-ai-replay.ts`,
-`browser-engine/tools/wasm-engine-node.ts`, `client/src/engine/generated/messages.json`, `e2e/fixtures/`,
-`client/public/challenges/`, `bun.lock` (protobufjs), the Node version and `PARITY_COMMAND`. A gate
-that passed stores `{key, verdict: pass, run}`; a failed gate stores nothing. With a stored pass
-the `Wasm parity gate` step prints `reused verdict from <key>` and ends.
+**Parity keys**: the gate stores two passes, so a changed puzzle does not replay the games.
+
+| key                                | the engine key plus                                                                                                                                                                                                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<engine key>-parity-<hash>`       | `browser-engine/src/wasmParity/`, `browser-engine/wasm-parity/`, the replay scripts (`wasm-parity.ts`, `wasm-ai-replay.ts`, `wasm-engine-node.ts`), `client/src/engine/generated/messages.json`, `bun.lock` (protobufjs), the Node version, `PARITY_COMMAND`, `e2e/fixtures/` and `client/public/challenges/` |
+| `<engine key>-parity-games-<hash>` | the same, but of the two puzzle directories only the puzzles `games.tsv` names                                                                                                                                                                                                                                |
+
+The first key holds both puzzle directories whole because the gate starts every puzzle in them on the JVM
+and on the module. With a pass under it the gate plays nothing. With a pass of the games alone it
+plays only the puzzle starts and the answers that need no game (sealed pool, draft, canaries). Otherwise it
+plays everything. The step summary names which. A failed gate stores nothing.
+
+**The gate's engine**: the `Wasm parity` job plays the engine the run's `Browser runtime` job built or
+restored, not a compile of its own. `engine-cache.mjs accept` first requires that the build's manifest
+carries the engine key this job computed from its own checkout, and that the module and loader have the
+recorded hashes; anything else fails the job. The compile is reproducible: the module a release compiles for
+itself is byte-identical to the one Web CI built under the same key. Without a key (a `fresh-engine`
+dispatch or a failed key step) the gate compiles its own module.
 
 Always fresh: the nightly wide parity (its own workflow, no cache), a `workflow_dispatch`
 of Web CI unless `fresh-engine` is unset, and any run whose key step failed. Pull requests,
@@ -185,7 +196,7 @@ to every branch.
 A main push that reuses its pull request's proof, as after a Leyline pin merge, builds no engine
 and so saves none. The `Engine cache` workflow (`.github/workflows/engine-cache.yml`) runs after
 every Web CI run of a main push, computes both keys for current main and, for each one main has
-no entry for, builds the engine or runs the gate and saves the result. It checks out main and
+no entry for, builds the engine or runs the gate on that engine and saves the result. It checks out main and
 builds there: it never reads the triggering run's artifacts or a pull request's entries, so a
 pull request cannot seed what main or a release uses. A release waits for Web CI, not for this
 workflow.
@@ -386,16 +397,15 @@ The browser runtime builder prepares pinned Forge dependencies, then runs
 release; what it builds, the Wasm module and its license check included, is in
 `browser-engine/README.md`. A separate
 `Browser runtime checks` job runs the browser-engine Gradle checks at the same
-time, so runtime lanes start as soon as the artifact is sealed. After the checks,
-that job runs the Wasm parity gate (`wasmParity`, see `browser-engine/README.md`)
-on Node 26, against a module it compiles from the same tree, unless the engine
-cache holds a pass for the same inputs. The gate's negative control needs a second module compile and
-stays a manual check. The required gate waits for both jobs. Gradle and the engine build run on Java 21.
+time, so runtime lanes start as soon as the artifact is sealed. The `Wasm parity` job runs the
+parity gate (`wasmParity`, see `browser-engine/README.md`) on Node 26 beside those lanes, on the sealed
+engine, unless the engine cache holds a pass for the same inputs. The gate's negative control needs a
+second module compile and stays a manual check. The required gate waits for all three jobs. Gradle and the engine build run on Java 21.
 Gradle caches task outputs using its tracked input fingerprints. Every browser-engine class path,
 tests included, leaves out the libraries the shipped engine never reaches. Configuration
 caching is enabled.
 CI uses the compiler inside the Gradle process and stops Gradle after assembly.
-`.github/actions/gradle` restores Gradle caches in both Java jobs, the Wasm parity
+`.github/actions/gradle` restores Gradle caches in the three Java jobs, the Wasm parity
 nightly and publication. Only Web CI on `main` writes them, so a pull request cannot
 seed the cache that later runs read. The same action makes Gradle resolve Maven
 Central artifacts from Google's Central mirror first: Central rate-limits runners
@@ -438,7 +448,7 @@ engine-backed browser work. Conservative path classification stays in place.
 | Catalog identity and representative mechanics                                                                                            | Catalog suite in the runtime lanes, with its own configuration |
 | Browser Local startup, one generated/bundled puzzle action, every bundled puzzle played                                                  | Browser Local smoke and plays                                  |
 | Browser-engine start, failure, retry, resume and recovery on the real engine                                                             | Engine suite in the runtime lanes                              |
-| The Wasm module plays the JVM's games, sealed pool, draft and canary identically                                                         | Wasm parity gate in the browser runtime checks                 |
+| The Wasm module plays the JVM's games, sealed pool, draft and canary identically                                                         | Wasm parity gate                                               |
 
 Bounded lethal-burn and concession scenarios prove terminal outcomes and retired
 controls. Normal deck launch, opening, first action and restart remain browser journeys.

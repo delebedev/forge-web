@@ -100,6 +100,7 @@ test('a full diff adds the runtime builds and one journeys lane per pull request
     'server',
     'browser-runtime',
     'browser-runtime-checks',
+    'wasm-parity',
     'engine-messages',
     'browser-local',
     ...Array.from({ length: PR_LANES }, (_, i) => `journeys-${i + 1}`),

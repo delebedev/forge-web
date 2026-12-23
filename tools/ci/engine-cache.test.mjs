@@ -6,14 +6,19 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import {
   CACHED_PATHS,
+  GAMES_VERDICT,
   MANIFEST,
   VERDICT,
+  accept,
   discard,
   engineBuildTree,
   engineInputs,
   engineKey,
+  gamePuzzles,
+  gamesKey,
   parityInputs,
   parityKey,
+  parityPlan,
   reusableVerdict,
   seal,
   verify,
@@ -51,6 +56,7 @@ test('the key changes with any input and is stable otherwise', () => {
   const key = engineKey(inputs)
   assert.ok(parityKey(key, [['node', 'v26']]).startsWith(`${key}-parity-`))
   assert.notEqual(parityKey(key, [['node', 'v26']]), parityKey(key, [['node', 'v27']]))
+  assert.notEqual(parityKey(key, [['node', 'v26']]), gamesKey(key, [['node', 'v26']]))
 })
 
 test('changes confined to parity or release assembly preserve the Gradle input hash', () => {
@@ -132,6 +138,18 @@ test(
     ]) {
       assert.ok(parity.includes(name), name)
     }
+    // The games read only the puzzles the matrix names, so another puzzle's change keeps their verdict.
+    const games = parityInputs(process.cwd(), env, { clean: false, games: true }).map(
+      ([name]) => name,
+    )
+    assert.ok(games.includes('e2e/fixtures/catalog-combat.pzl'))
+    for (const name of ['e2e/fixtures', 'client/public/challenges']) {
+      assert.ok(!games.includes(name), name)
+    }
+    assert.deepEqual(
+      parity.filter((name) => !games.includes(name)),
+      ['e2e/fixtures', 'client/public/challenges'],
+    )
     assert.throws(
       () => engineInputs(process.cwd(), {}, { clean: false }),
       /ENGINE_BUILD is not set/,
@@ -168,6 +186,66 @@ test('sealing refuses an incomplete build', () => {
   try {
     rmSync(join(root, CACHED_PATHS[1]))
     assert.throws(() => seal(root, 'k1'), /engine-wasm-runtime\.js/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the parity gate accepts only the module built under its own key', () => {
+  const { root, write } = engineOutput()
+  const release = join(root, 'release')
+  const manifest = join(root, MANIFEST)
+  try {
+    seal(root, 'k1')
+    write('release/wasm/engine-wasm.wasm.gz', 'module')
+    write('release/wasm/engine-wasm-runtime.js', 'loader')
+    assert.equal(accept(release, manifest, 'k1'), join(release, 'wasm'))
+    assert.throws(() => accept(release, manifest, 'k2'), /built under k1, not k2/)
+    write('release/wasm/engine-wasm.wasm.gz', 'another')
+    assert.throws(() => accept(release, manifest, 'k1'), /engine-wasm\.wasm\.gz is not the one/)
+    write('release/wasm/engine-wasm.wasm.gz', 'module')
+    write('release/wasm/engine-wasm-runtime.js', 'another')
+    assert.throws(() => accept(release, manifest, 'k1'), /engine-wasm-runtime\.js is not the one/)
+    write('release/wasm/engine-wasm-runtime.js', 'loader')
+    write('release/wasm/engine-wasm.wasm', 'uncompressed')
+    assert.throws(() => accept(release, manifest, 'k1'), /uncompressed/)
+    rmSync(join(release, 'wasm'), { recursive: true })
+    assert.throws(() => accept(release, manifest, 'k1'), /is not the one/)
+    rmSync(manifest)
+    assert.throws(() => accept(release, manifest, 'k1'), /ENOENT/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the game matrix names the puzzles its games read outside Leyline', () => {
+  assert.deepEqual(
+    gamePuzzles(
+      [
+        '# comment\t1\t../../../e2e/fixtures/no.pzl\t-\tpuzzle',
+        'a\t1\tdeck.txt\tdeck.txt\tai-vs-ai',
+        'b\t1\t../../../e2e/fixtures/yes.pzl\t-\tpuzzle',
+        'c\t1\t../puzzles/leyline.pzl\t-\tpuzzle',
+        'd\t1\t../../../browser-engine/wasm-parity/own.pzl\t-\tpuzzle\t2000',
+      ].join('\n'),
+    ),
+    ['e2e/fixtures/yes.pzl'],
+  )
+})
+
+test('the gate plays only what no stored pass covers', () => {
+  const { root } = engineOutput()
+  try {
+    assert.equal(parityPlan(root, 'k', 'g'), 'all')
+    writeVerdict(root, 'g', {}, GAMES_VERDICT)
+    assert.equal(parityPlan(root, 'k', 'g'), 'starts')
+    assert.equal(parityPlan(root, 'k', 'g2'), 'all')
+    // A pass of the games alone is not a pass of the gate.
+    assert.equal(parityPlan(root, 'g', 'g2'), 'all')
+    writeVerdict(root, 'k', {})
+    assert.equal(parityPlan(root, 'k', 'g'), 'none')
+    assert.equal(parityPlan(root, '', ''), 'all')
+    assert.equal(parityPlan(root, undefined, undefined), 'all')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

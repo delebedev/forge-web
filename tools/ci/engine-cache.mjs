@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // The Gradle build tree excludes the separate tools and parity inputs. Track the catalog tool explicitly;
@@ -19,8 +19,8 @@ const ENGINE_PATHS = [
   'content/card-images.sqlite',
   'tools/dev/bootstrap.mjs',
 ]
-// What the parity gate reads beyond the engine build: the replay scripts and what they import, the puzzles the
-// recorder starts (Leyline's decks and puzzles come with its pin) and the lockfile that pins protobufjs.
+// What the parity gate reads beyond the engine build: the replay scripts and what they import and the lockfile
+// that pins protobufjs. Leyline's decks and puzzles come with its pin.
 export const PARITY_PATHS = [
   'browser-engine/src/wasmParity',
   'browser-engine/wasm-parity',
@@ -28,10 +28,12 @@ export const PARITY_PATHS = [
   'browser-engine/tools/wasm-ai-replay.ts',
   'browser-engine/tools/wasm-engine-node.ts',
   'client/src/engine/generated/messages.json',
-  'e2e/fixtures',
-  'client/public/challenges',
   'bun.lock',
 ]
+// The recorder starts every puzzle in these directories, so any change to them needs the puzzle starts again,
+// but not the games: those read only the puzzles the matrix names (gamePuzzles).
+export const PUZZLE_PATHS = ['e2e/fixtures', 'client/public/challenges']
+const GAMES = 'browser-engine/wasm-parity/games.tsv'
 // The cached output: what the release step reads from the engine build, and the brotli encodings the release
 // step made of it, kept by content so a restored engine is not encoded again.
 export const CACHED_PATHS = [
@@ -40,8 +42,11 @@ export const CACHED_PATHS = [
   'browser-engine/build/release-brotli',
   'client/public/browser-engine/catalog',
 ]
+const MODULE_PATHS = CACHED_PATHS.slice(0, 2)
 export const MANIFEST = 'browser-engine/build/engine-cache.json'
+// A pass of the whole gate, and a pass of its games, which outlives a change to the puzzles.
 export const VERDICT = 'browser-engine/build/wasm-parity-verdict.json'
+export const GAMES_VERDICT = 'browser-engine/build/wasm-parity-games-verdict.json'
 
 const run = (command, args, cwd) =>
   execFileSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
@@ -102,10 +107,23 @@ export function engineInputs(root, env = process.env, { clean = true } = {}) {
   ]
 }
 
-/** The parity gate's inputs beyond the engine's. */
-export function parityInputs(root, env = process.env, { clean = true } = {}) {
+/** The puzzles the game matrix names outside Leyline and its own directory, which other inputs cover. */
+export function gamePuzzles(matrix) {
+  const named = matrix
+    .split('\n')
+    .filter((line) => line.trim() && !line.startsWith('#'))
+    .flatMap((line) => line.split('\t').slice(2, 4))
+    // Matrix paths are relative to Leyline's decks.
+    .map((path) => posix.normalize(posix.join('leyline/data/decks', path)))
+    .filter((path) => !path.startsWith('leyline/') && !path.startsWith(`${dirname(GAMES)}/`))
+  return [...new Set(named)].sort()
+}
+
+/** The gate's inputs beyond the engine's: with `games`, only those its games read. */
+export function parityInputs(root, env = process.env, { clean = true, games = false } = {}) {
+  const puzzles = games ? gamePuzzles(readFileSync(join(root, GAMES), 'utf8')) : PUZZLE_PATHS
   return [
-    ...gitInputs(root, PARITY_PATHS, clean),
+    ...gitInputs(root, [...PARITY_PATHS, ...puzzles], clean),
     ['node', process.version],
     ['command', required(env, 'PARITY_COMMAND')],
   ]
@@ -123,6 +141,7 @@ const digest = (inputs, length) =>
 
 export const engineKey = (inputs) => `browser-engine-v1-${digest(inputs, 32)}`
 export const parityKey = (engine, inputs) => `${engine}-parity-${digest(inputs, 16)}`
+export const gamesKey = (engine, inputs) => `${engine}-parity-games-${digest(inputs, 16)}`
 
 // The JDK that compiles the module: TeaVM compiles JDK classes its class library lacks from it.
 function jdk() {
@@ -181,6 +200,30 @@ export function verify(root, key) {
   }
 }
 
+/**
+ * Checks a built release's module before the parity gate plays it: `manifest` is the one `seal` wrote beside the
+ * build. Throws unless it was built under `key`, this checkout's own, and the release holds the module and loader
+ * it records. Returns the module's directory.
+ */
+export function accept(release, manifest, key) {
+  const { schema, key: built, files: recorded } = JSON.parse(readFileSync(manifest, 'utf8'))
+  if (schema !== 1 || built !== key) {
+    throw new Error(`The engine was built under ${built}, not ${key}`)
+  }
+  const directory = join(release, 'wasm')
+  for (const path of MODULE_PATHS) {
+    const [[, actual]] = files(directory, basename(path))
+    if (!actual || actual.sha256 !== recorded[path]?.sha256) {
+      throw new Error(`${basename(path)} is not the one built under ${key}`)
+    }
+  }
+  // The replay prefers an uncompressed module, which no manifest records.
+  if (existsSync(join(directory, 'engine-wasm.wasm'))) {
+    throw new Error('The release holds an uncompressed module that its manifest does not record')
+  }
+  return directory
+}
+
 /** Removes everything a restore may have written, so the full build starts from nothing. */
 export function discard(root) {
   for (const path of [...CACHED_PATHS, MANIFEST]) {
@@ -189,23 +232,31 @@ export function discard(root) {
 }
 
 /** Records a passing verdict; callers write it only after the gate passed. */
-export function writeVerdict(root, key, env = process.env) {
+export function writeVerdict(root, key, env = process.env, path = VERDICT) {
   writeFileSync(
-    join(root, VERDICT),
+    join(root, path),
     JSON.stringify({ schema: 1, key, verdict: 'pass', run: env.GITHUB_RUN_ID ?? 'local' }) + '\n',
   )
 }
 
 /** The stored verdict's run when it is a pass under this key; otherwise null. */
-export function reusableVerdict(root, key) {
+export function reusableVerdict(root, key, path = VERDICT) {
   try {
-    const verdict = JSON.parse(readFileSync(join(root, VERDICT), 'utf8'))
+    const verdict = JSON.parse(readFileSync(join(root, path), 'utf8'))
     return verdict.schema === 1 && verdict.key === key && verdict.verdict === 'pass'
       ? verdict.run
       : null
   } catch {
     return null
   }
+}
+
+/** What the gate still has to play: `none`, the puzzle `starts` alone, or `all`. No key means no reuse. */
+export function parityPlan(root, key, games) {
+  if (key && reusableVerdict(root, key)) {
+    return 'none'
+  }
+  return games && reusableVerdict(root, games, GAMES_VERDICT) ? 'starts' : 'all'
 }
 
 function summary(title, key, inputs) {
@@ -223,17 +274,20 @@ function summary(title, key, inputs) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = process.cwd()
-  const [action, arg] = process.argv.slice(2)
+  const [action, arg, second, third] = process.argv.slice(2)
   if (action === 'key' && (arg === 'engine' || arg === 'parity')) {
-    const engine = engineInputs(root)
-    let key = engineKey(engine)
-    summary('Engine cache key', key, engine)
-    if (arg === 'parity') {
+    const inputs = engineInputs(root)
+    const engine = engineKey(inputs)
+    summary('Engine cache key', engine, inputs)
+    if (arg === 'engine') {
+      console.log(`key=${engine}`)
+    } else {
       const parity = parityInputs(root)
-      key = parityKey(key, parity)
+      const key = parityKey(engine, parity)
       summary('Wasm parity verdict key', key, parity)
+      const games = gamesKey(engine, parityInputs(root, process.env, { games: true }))
+      console.log(`key=${key}\ngames=${games}\nengine=${engine}`)
     }
-    console.log(`key=${key}`)
   } else if (action === 'seal' && arg) {
     seal(root, arg)
   } else if (action === 'verify' && arg) {
@@ -245,17 +299,25 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.log(`::warning::${error.message.split('\n')[0]}; building the engine`)
       process.exit(1)
     }
+  } else if (action === 'accept' && third) {
+    console.log(`module=${accept(join(root, arg), join(root, second), third)}`)
+  } else if (action === 'parity-plan') {
+    // Empty keys, from a failed or skipped key step, play everything.
+    const play = parityPlan(root, arg, second)
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      const passed = play === 'none' ? arg : play === 'starts' ? second : null
+      const line = `Wasm parity plays: ${play}${passed ? `; the rest passed under ${passed}` : ''}`
+      writeFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`, { flag: 'a' })
+    }
+    console.log(`play=${play}`)
   } else if (action === 'verdict-write' && arg) {
     writeVerdict(root, arg)
-  } else if (action === 'verdict-check' && arg) {
-    const source = reusableVerdict(root, arg)
-    if (!source) {
-      process.exit(1)
+    if (second) {
+      writeVerdict(root, second, process.env, GAMES_VERDICT)
     }
-    console.log(`reused verdict from ${arg} (run ${source})`)
   } else {
     throw new Error(
-      'usage: engine-cache.mjs key engine|parity | seal|verify|verdict-write|verdict-check KEY',
+      'usage: engine-cache.mjs key engine|parity | seal|verify KEY | accept RELEASE MANIFEST KEY | parity-plan [KEY GAMES] | verdict-write KEY [GAMES]',
     )
   }
 }
