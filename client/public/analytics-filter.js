@@ -11,6 +11,7 @@ const ROUTE_PATTERNS = [
   '/',
   '/about',
   '/roadmap',
+  '/changelog',
   '/watch',
   '/watch/:replayId',
   '/login',

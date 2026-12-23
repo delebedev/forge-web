@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { chromium, expect } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
 import { preview } from 'vite'
 import { PUBLIC_META } from '../src/app/seo'
 import {
@@ -8,6 +9,10 @@ import {
 } from '../src/features/challenges/browser-challenges'
 
 // An external URL lets the same checks exercise the production edge config.
+// The fixture is what tools/release/release_notes.py renders; its tests compare the two.
+process.env['CHANGELOG_ENTRIES'] ??= fileURLToPath(
+  new URL('./fixtures/changelog-entries.html', import.meta.url),
+)
 const externalUrl = process.env['SEO_BASE_URL']
 const server = externalUrl
   ? null
@@ -38,6 +43,15 @@ try {
     await expect(page.locator('meta[name="robots"]')).not.toHaveAttribute('content', /noindex/)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   }
+  await page.goto(new URL('/changelog', base).href)
+  assert.ok((await page.locator('.changelog-day li').count()) > 0, 'changelog entries without JS')
+  await expect(page.locator('.changelog-day li').first()).toBeVisible()
+  const oldestDay = await page.locator('.changelog-day').last().getAttribute('id')
+  const foldedDay = await page.locator('.changelog-day:has(details)').first().getAttribute('id')
+  await page.goto(new URL(`/changelog#${oldestDay}`, base).href)
+  await expect(page.locator(`[id="${oldestDay}"]`)).toBeInViewport()
+  const entriesFile = await page.goto(new URL('/changelog-entries.html', base).href)
+  assert.equal(entriesFile?.status(), 404)
   for (const [path, status] of [
     ...BROWSER_CHALLENGES.map((challenge) => [browserChallengePath(challenge.id), 200] as const),
     ['/login', 200],
@@ -151,6 +165,18 @@ try {
   )
   await app.getByRole('link', { name: 'About', exact: true }).click()
   await expect(app.getByRole('link', { name: /challenge/i })).toHaveCount(0)
+  await app.getByRole('link', { name: 'changelog', exact: true }).click()
+  await expect(app).toHaveURL(/\/changelog$/)
+  await expect(
+    app.locator('.changelog-page:not(.public-static) .changelog-day').first(),
+  ).toBeVisible()
+  await app.goto('about:blank')
+  await app.goto(new URL(`/changelog#${foldedDay}`, base).href)
+  await expect(app.locator('.public-static')).toHaveCount(0)
+  await expect(app.locator(`[id="${foldedDay}"]`)).toBeInViewport()
+  await expect(app.locator(`[id="${foldedDay}"] details li`).first()).toBeVisible()
+  await app.locator(`[id="${oldestDay}"] .changelog-date`).click()
+  await expect(app).toHaveURL(new RegExp(`#${oldestDay}$`))
   for (const path of ['/challenges', '/challenges/random', '/challenges/bolt-face']) {
     const response = await app.goto(new URL(path, base).href)
     assert.equal(response?.status(), 404)

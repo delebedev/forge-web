@@ -42,6 +42,12 @@ export const ROUTE_META: Record<string, PageMeta> = {
       'What we’re building now, what we might build next, and what shipped. Sign in to vote.',
     canonical: `${SITE_URL}/roadmap`,
   },
+  changelog: {
+    title: `Changelog | ${SITE_NAME}`,
+    description:
+      'Every Forge Web update by date: new ways to play Magic in your browser, cards that now work as printed, and fixes to the board and prompts.',
+    canonical: `${SITE_URL}/changelog`,
+  },
   challenges: {
     title: `Development challenges | ${SITE_NAME}`,
     description: 'Open a pinned puzzle on the development board.',
@@ -90,6 +96,7 @@ export const PUBLIC_META: Record<string, PageMeta> = Object.fromEntries([
     ROUTE_META['landing']!,
     ROUTE_META['about']!,
     ROUTE_META['roadmap']!,
+    ROUTE_META['changelog']!,
     ROUTE_META['watch']!,
   ].map((meta) => [new URL(meta.canonical!).pathname, meta]),
   ...CURATED_REPLAYS.map((sample) => [

@@ -15,6 +15,7 @@ navigation is client-side.
 | `/`                        | `LandingPage`                  | no          | Public homepage with curated full-game replay                                                                              |
 | `/about`                   | `AboutPage`                    | no          | Marketing/info page                                                                                                        |
 | `/roadmap`                 | `RoadmapPage`                  | no          | Curated public feature board; voting needs an account                                                                      |
+| `/changelog`               | `ChangelogRoute`               | no          | Every published update; the web server adds the entries, so links load the page in full                                     |
 | `/login`                   | `LoginPage`                    | no          | Login/signup forms, replay backdrop                                                                                        |
 | `/play/friends`            | `Friends`                      | no          | Invite a friend from Home or Play on an enabled origin. Create a table, choose a format and optionally lend a second deck. |
 | `/play/friend#<code>`      | `Friends`                      | no          | Claim a seat or reconnect in the same browser. The invite code stays in the fragment.                                      |

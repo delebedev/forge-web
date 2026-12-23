@@ -29,7 +29,7 @@ function filter(hostname = 'forgeweb.app', smoke = false, deniedStorage = false)
 
 describe('production analytics filter', () => {
   it('opts the existing tracker into performance without eagerly loading replay', () => {
-    expect(document).toContain('src="/analytics-filter.js?v=6"')
+    expect(document).toContain('src="/analytics-filter.js?v=7"')
     expect(document).toContain('src="https://a.forgeweb.app/script.js?v=3.3.1"')
     expect(document).toContain('data-performance="true"')
     expect(document).not.toContain('src="https://a.forgeweb.app/recorder.js?v=3.3.1"')

@@ -15,6 +15,7 @@ export const ROUTES: Route[] = [
   { pattern: '/', component: 'landing' },
   { pattern: '/about', component: 'about' },
   { pattern: '/roadmap', component: 'roadmap' },
+  { pattern: '/changelog', component: 'changelog' },
   { pattern: '/watch', component: 'watch' },
   { pattern: '/watch/:replayId', component: 'watch' },
   { pattern: '/login', component: 'login' },
