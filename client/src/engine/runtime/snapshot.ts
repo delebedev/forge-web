@@ -30,6 +30,7 @@ type OptionalBoardFields =
   | 'commanderGame'
   | 'emblems'
   | 'opponentEmblems'
+  | 'pendingEffects'
   | 'dungeon'
   | 'dungeonCard'
   | 'opponentDungeon'

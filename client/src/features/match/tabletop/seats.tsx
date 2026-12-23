@@ -24,6 +24,42 @@ function Icon({ card, hideArt }: { card: Card; hideArt: boolean }) {
     <img alt={card.name} loading="lazy" draggable={false} src={card.art} />
   ) : null
 }
+function EffectPins({ scene, inspect, hideArt }: SeatProps) {
+  return (
+    <>
+      {scene.effects.map(({ card: c, owner, label, count }) => {
+        const you = c.controller === scene.viewerSeatId && !scene.spectator
+        const prefix = you ? 'Your' : owner + "'s"
+        const title =
+          c.name + (c.view.ringAbilities == null ? '' : ' ' + c.view.ringAbilities + '/4')
+        const name =
+          (label === 'Emblem' ? prefix + ' emblem: ' : owner + ' · ' + label + ' · ') +
+          title +
+          (count > 1 ? ' × ' + count : '')
+        return (
+          <button
+            key={c.id}
+            data-card-id={c.id}
+            title={scene.effects.length > 1 ? name : undefined}
+            data-owner={you ? 'self' : 'enemy'}
+            aria-label={name}
+            onClick={() => inspect(c, name)}
+          >
+            <Icon card={c} hideArt={hideArt} />
+            <span>
+              <small>
+                {owner} · {label}
+              </small>
+              {title}
+            </span>
+            {count > 1 && <b>×{count}</b>}
+          </button>
+        )
+      })}
+    </>
+  )
+}
+
 export function SeatInfo({ scene, seat, inspect, hideArt, open, play }: SeatProps) {
   const mine = seat === 'own'
   const owner = mine ? 'Your' : "Opponent's"
@@ -34,6 +70,7 @@ export function SeatInfo({ scene, seat, inspect, hideArt, open, play }: SeatProp
         key={card.id}
         aria-label={label}
         data-card={card.name}
+        data-emblem={info.emblems.includes(card) || undefined}
         data-instance-id={card.id}
         onClick={() => inspect(card, value)}
       >
@@ -291,6 +328,7 @@ export function createSeats(
         return (
           <div key={seat}>
             <ZoneList {...props} />
+            {seat === 'own' && createPortal(<EffectPins {...props} />, byId('effects'))}
             {(seat === 'own' || !scene.seats.length) &&
               createPortal(<SeatInfo {...props} />, byId(seat + '-info'))}
             {seat === 'enemy' &&

@@ -30,8 +30,21 @@ for (const size of sizes) {
     await startScenario(page, 'hover-preview-size', 42)
     const mine = (name: string) =>
       page.locator(`[data-zone="battlefield"][data-owner="self"] [data-card="${name}"]`).first()
-    const plain = await hover(page, page.locator('[data-zone="hand"] [data-card="Plains"]'))
-    const hand = await hover(page, page.locator('[data-zone="hand"] [data-card="Serra Angel"]'))
+    for (const name of ['Plains', 'Serra Angel']) {
+      const slot = page.locator(`#hand [data-card="${name}"]`)
+      await slot.hover()
+      const face = page.locator(`[data-hand-face="${name}"][data-lifted]`)
+      await expect(face).toBeInViewport({ ratio: 0.99 })
+      await expect(page.locator('#preview')).toHaveAttribute('aria-hidden', 'true')
+      await expect(page.locator('[data-lifted]')).toHaveCount(1)
+      const box = (await face.boundingBox())!
+      expect(box.height).toBeGreaterThan(215)
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3)
+      await expect(face).toBeVisible()
+    }
+    await page.mouse.move(5, 5)
+    await expect(page.locator('[data-lifted]')).toHaveCount(0)
+    const plain = await hover(page, mine('Mountain'))
     const keywords = await hover(page, mine('Serra Angel'))
     const enchanted = mine('Grizzly Bears').filter({ hasText: '3/4' })
     const notes = await hover(page, enchanted)
@@ -49,7 +62,7 @@ for (const size of sizes) {
     const side = (await help.boundingBox())!
     expect(side.x).toBeGreaterThanOrEqual(face.x + face.width)
     await expect(help).toHaveCSS('pointer-events', 'none')
-    for (const box of [hand, keywords, notes]) {
+    for (const box of [keywords, notes]) {
       expect(box.width).toBeCloseTo(plain.width, 0)
       expect(box.height).toBeCloseTo(plain.height, 0)
     }
@@ -118,7 +131,10 @@ test('hovering a face-down permanent reads its turn-up action and cost', async (
   )
   await authenticateShell(page, 'hover-turn-up')
   await startScenario(page, 'hover-turn-up', 42)
-  const plain = await hover(page, page.locator('[data-zone="hand"] [data-card="Cryptic Coat"]'))
+  const plain = await hover(
+    page,
+    page.locator('[data-zone="battlefield"] [data-card="Forest"]').first(),
+  )
   await castSpell(page, {
     card: 'Cryptic Coat',
     until: {

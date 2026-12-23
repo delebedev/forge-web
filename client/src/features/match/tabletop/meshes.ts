@@ -117,7 +117,7 @@ export function meshes(
     }
     const source =
       !drag &&
-      !payment?.length &&
+      (kind === 'hand' || !payment?.length) &&
       hovered &&
       (hovered.id === card.id || card.pileIds?.includes(hovered.id))
     el.toggleAttribute('data-inspected-source', !!source)

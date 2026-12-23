@@ -437,7 +437,8 @@ export function mountSurface(
     () => !!menu || !!gestures.active || viewingBoard,
     signal,
     () => playback.replay(),
-    (card) => world?.preview(card),
+    (card, lift) => world?.preview(card, lift),
+    () => !!world,
   )
   const gestures = bindGestures(
     byId,

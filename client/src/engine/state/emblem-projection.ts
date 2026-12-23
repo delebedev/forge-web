@@ -10,6 +10,16 @@ export function emblemCardView(object: GameObject, cardMeta: Map<number, CardMet
   const ringAbilities = ring
     ? new Set(object.uniqueAbilities?.map((ability) => ability.grpId).filter(Boolean)).size
     : undefined
+  return effectView(object, source, 'Emblem', ring ? 'The Ring' : 'Emblem', ringAbilities)
+}
+
+export function effectView(
+  object: GameObject,
+  source: CardMeta | undefined,
+  typeLine: string,
+  fallback: string,
+  ringAbilities?: number,
+): CardView {
   const rulesText =
     object.uniqueAbilities
       ?.map((ability) => source?.abilities?.[ability.grpId ?? 0]?.text)
@@ -19,9 +29,9 @@ export function emblemCardView(object: GameObject, cardMeta: Map<number, CardMet
     instanceId: object.instanceId,
     grpId: object.grpId ?? 0,
     objectType: object.type,
-    name: source?.name ?? (ring ? 'The Ring' : 'Emblem'),
+    name: source?.name ?? fallback,
     ringAbilities,
-    typeLine: 'Emblem',
+    typeLine,
     manaCost: '',
     powerToughness: '',
     rulesText,

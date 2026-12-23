@@ -116,6 +116,26 @@ export function project(
       seat.player.isViewer && !spectator ? 'You' : seatName(seat),
     ]),
   )
+  const emblems = seats.length
+    ? seats.flatMap((s) => s.emblems)
+    : [...(board.emblems ?? []), ...(board.opponentEmblems ?? [])]
+  const effects = [
+    ...emblems.map((source) => ({ source, label: 'Emblem', count: 1 })),
+    ...(board.pendingEffects ?? []),
+  ].map(({ source, label, count }) => ({
+    card: card(source),
+    label,
+    count,
+    owner:
+      seatNames.get(source.controllerSeatId) ??
+      (source.controllerSeatId === board.viewerSeatId
+        ? spectator
+          ? 'Near side'
+          : 'You'
+        : spectator
+          ? 'Far side'
+          : 'Opponent'),
+  }))
   const names = board.stack.length
     ? stackTargetNames(
         board.targetArrows,
@@ -184,6 +204,7 @@ export function project(
     human: board.viewer.lifeTotal,
     enemy: board.opponent?.lifeTotal ?? 0,
     ...battlefield(board, seatNames, attacks),
+    effects,
     hand: board.hand.map(heldCard),
     pairs,
     legal,

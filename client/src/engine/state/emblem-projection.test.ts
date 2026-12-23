@@ -4,6 +4,7 @@ import { buildBoardProjection } from './gre-projection'
 import { objectLabel } from './gre-tables'
 import type { CardMeta } from './gre-view-types'
 import {
+  AnnotationType,
   GameObjectType,
   GameStateType,
   ZoneType,
@@ -74,6 +75,68 @@ const frame: GameStateMessage = {
     { instanceId: 135, type: 0, grpId: 0, zoneId: 26, ownerSeatId: 1, controllerSeatId: 1 },
   ],
 }
+
+test('only public holders with ability identity survive until firing', () => {
+  const holder = {
+    ...emblem(171, 2000, 2),
+    grpId: 5,
+    type: GameObjectType.TriggerHolder,
+    zoneId: 30,
+  }
+  const pending = applyGsm(EMPTY_GAME_STATE, {
+    ...frame,
+    zones: [{ zoneId: 30, type: ZoneType.Limbo, objectInstanceIds: [171, 172, 173] }],
+    gameObjects: [
+      holder,
+      { ...holder, instanceId: 172, visibility: 3 },
+      { ...holder, instanceId: 173, objectSourceGrpId: 0, uniqueAbilities: [] },
+    ],
+  })
+  const board = buildBoardProjection(pending, metadata, false)
+  expect(board.pendingEffects).toMatchObject([
+    {
+      source: {
+        instanceId: 171,
+        name: 'Other creator',
+        controllerSeatId: 2,
+        rulesText: 'At your upkeep, draw a card.',
+      },
+    },
+  ])
+  const fired = applyGsm(pending, {
+    type: GameStateType.Diff,
+    gameStateId: 2,
+    diffDeletedInstanceIds: [171],
+    gameObjects: [{ ...holder, instanceId: 175, type: GameObjectType.Ability, zoneId: 27 }],
+  })
+  expect(buildBoardProjection(fired, metadata, false).pendingEffects).toEqual([])
+})
+
+test('only matching self-scoped temporary tokens share an indicator', () => {
+  const ids = [101, 102, 103, 104]
+  const state = applyGsm(EMPTY_GAME_STATE, {
+    ...frame,
+    zones: [{ zoneId: 28, type: ZoneType.Battlefield, objectInstanceIds: ids }],
+    gameObjects: ids.map((instanceId) => ({
+      instanceId,
+      grpId: 1000,
+      type: GameObjectType.Token,
+      zoneId: 28,
+      visibility: 1,
+      ownerSeatId: 1,
+      controllerSeatId: instanceId === 103 ? 2 : 1,
+    })),
+    persistentAnnotations: ids.map((id) => ({
+      id,
+      type: [AnnotationType.TemporaryPermanent],
+      affectorId: id === 104 ? 171 : id,
+      affectedIds: [id],
+    })),
+  })
+  expect(buildBoardProjection(state, metadata, false).pendingEffects.map((e) => e.count)).toEqual([
+    2, 1,
+  ])
+})
 
 test('emblems remain distinct and inspectable for both owners without creator characteristics', () => {
   const board = buildBoardProjection(applyGsm(EMPTY_GAME_STATE, frame), metadata, false)

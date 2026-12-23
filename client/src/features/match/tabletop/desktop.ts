@@ -26,7 +26,8 @@ export function desktop(
   blocked: () => boolean,
   signal: AbortSignal,
   replay: () => void,
-  payment: (card?: Card) => void,
+  preview: (card?: Card, lift?: boolean) => void,
+  canLift: () => boolean,
 ) {
   const game = byId('game')
   const plays = byId('plays')
@@ -38,6 +39,7 @@ export function desktop(
   let inspection: ReturnType<typeof mountInspection> | undefined
   let leavePreview: ReturnType<typeof setTimeout> | undefined
   let helpSource: HTMLElement | undefined
+  let lifted = false
   function clear() {
     clearTimeout(leavePreview)
     byId('preview').setAttribute('aria-hidden', 'true')
@@ -46,17 +48,27 @@ export function desktop(
     inspection = undefined
     previous = undefined
     helpSource = undefined
-    payment()
+    lifted = false
+    preview()
   }
-  function show(card?: Card) {
-    if (card === previous) {
+  function show(card?: Card, lift = false) {
+    if (card === previous && lift === lifted) {
       return
     }
     if (!card) {
       clear()
       return
     }
-    if (card.id !== previous?.id) {
+    if (lift) {
+      if (!lifted) {
+        clear()
+      }
+      lifted = true
+      previous = card
+      preview(card, true)
+      return
+    }
+    if (lifted || card.id !== previous?.id) {
       clear()
       byId('preview').removeAttribute('aria-hidden')
       const face = document.createElement('div')
@@ -64,7 +76,7 @@ export function desktop(
       inspection = render(face)
     }
     previous = card
-    payment(
+    preview(
       card.payment?.length || view.stack.some((entry) => entry.ability && entry.source === card)
         ? card
         : undefined,
@@ -77,7 +89,7 @@ export function desktop(
     const spell = Number(el.dataset['stackId'])
     return view.stack.find((s) => s.id === spell)?.source ?? lookup(id)
   }
-  function overHelp(event: MouseEvent, panel: HTMLElement) {
+  function inside(event: MouseEvent, panel: HTMLElement) {
     const box = panel.getBoundingClientRect()
     return (
       event.clientX >= box.left &&
@@ -96,20 +108,31 @@ export function desktop(
     ) {
       return
     }
+    if (e instanceof PointerEvent && (e.pointerType === 'touch' || e.buttons)) {
+      return
+    }
     clearTimeout(leavePreview)
     const panel = help()
     if (
       e instanceof MouseEvent &&
       panel &&
       panel.scrollHeight > panel.clientHeight &&
-      overHelp(e, panel)
+      inside(e, panel)
     ) {
       return
     }
     const el = (e.target as HTMLElement).closest<HTMLElement>(PIECE)
+    if (lifted && e instanceof PointerEvent && el?.dataset['piece'] !== 'hand') {
+      // Keep the card under the pointer on the way up. Across the fan the
+      // original slots win, including the narrow strip of the next card.
+      const face = game.querySelector<HTMLElement>('.printed-hand-face[data-lifted]')
+      if (face && inside(e, face) && !(e.target as Element).closest('button:not([data-id])')) {
+        return
+      }
+    }
     if (!el) {
       if (!(e.target as Element).closest('#preview,#answers [data-instance-id]')) {
-        if (e.type === 'focusin') {
+        if (lifted || e.type === 'focusin') {
           show()
         } else if (previous) {
           // Leave time to move from the card to its scrollable callout.
@@ -118,7 +141,12 @@ export function desktop(
       }
       return
     }
-    show(cardAt(el))
+    // Only hover lifts the fan. Keyboard focus still opens tabbable keyword help.
+    const fan = el.dataset['piece'] === 'hand' && canLift() && !beside()
+    if (fan && e.type === 'focusin' && !el.matches(':focus-visible')) {
+      return
+    }
+    show(cardAt(el), fan && e instanceof PointerEvent)
   }
   // Tab moves between controls. Arrows browse the focused row without
   // making a play. Leave Space and Enter on buttons to native activation.
@@ -198,11 +226,11 @@ export function desktop(
         }
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        const here = focus.closest<HTMLElement>('[data-piece],[data-stack-id]')
+        const here = focus.closest<HTMLElement>('[data-piece],[data-stack-id],#effects button')
         const row = here?.closest('#hand') ?? here?.parentElement ?? byId('hand')
         const cards = Array.from(
           row.querySelectorAll<HTMLButtonElement>(
-            'button:is([data-piece],[data-stack-id]):enabled',
+            'button:is([data-piece],[data-stack-id],#effects button):enabled',
           ),
         )
         if (!cards.length) {
@@ -288,7 +316,7 @@ export function desktop(
       if (
         !previous ||
         !panel ||
-        !overHelp(e, panel) ||
+        !inside(e, panel) ||
         panel.scrollHeight <= panel.clientHeight ||
         e.ctrlKey
       ) {
@@ -357,7 +385,12 @@ export function desktop(
       }
       const id = previous?.id
       if (id != null) {
-        show(lookup(id) ?? s.stack.find((item) => item.source.id === id)?.source)
+        const card = lookup(id) ?? s.stack.find((item) => item.source.id === id)?.source
+        if (lifted && !s.hand.some((c) => c.id === id) && !s.outside.some((c) => c.id === id)) {
+          clear()
+        } else {
+          show(card, lifted)
+        }
       }
     },
   }

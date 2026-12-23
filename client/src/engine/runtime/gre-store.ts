@@ -1378,7 +1378,7 @@ export class GreStore {
   private requestMissingMeta(): void {
     const grpIds = [
       ...Array.from(this.state.tables.objects.values(), (object) =>
-        object.type === GameObjectType.Emblem
+        object.type === GameObjectType.Emblem || object.type === GameObjectType.TriggerHolder
           ? (object.objectSourceGrpId ?? 0)
           : (object.grpId ?? 0),
       ),

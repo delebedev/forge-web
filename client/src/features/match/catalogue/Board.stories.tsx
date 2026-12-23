@@ -143,9 +143,10 @@ export const OpponentPlayGivesWay: Story = {
   play: async ({ canvasElement: root }) => {
     await opponentCast(root)
     await userEvent.hover(root.querySelector('[data-piece][data-card="Lightning Bolt"]')!)
-    await expect(
-      await within(root).findByRole('complementary', { name: 'Lightning Bolt inspection' }),
-    ).toBeVisible()
+    await waitFor(() =>
+      expect(root.querySelector('[data-hand-face="Lightning Bolt"][data-lifted]')).toBeVisible(),
+    )
+    await expect(root.querySelector('#preview')).toHaveAttribute('aria-hidden', 'true')
     await waitFor(() => expect(root.querySelector('#announcement')).not.toBeVisible(), {
       timeout: 2000,
     })

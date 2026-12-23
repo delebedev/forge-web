@@ -11,6 +11,7 @@ export function counterLabels(card: Card) {
   )
 }
 export const allCards = (scene: Scene) => [
+  ...scene.effects.map((effect) => effect.card),
   ...scene.attackers,
   ...scene.blockers,
   ...scene.hand,
@@ -21,7 +22,7 @@ export const allCards = (scene: Scene) => [
   ...scene.ownLands,
   ...scene.knownHand,
   ...scene.enemyCommand,
-  ...[scene.ownDetails, scene.enemyDetails].flatMap((d) => [...d.top, ...d.emblems, ...d.dungeon]),
+  ...[scene.ownDetails, scene.enemyDetails].flatMap((d) => [...d.top, ...d.dungeon]),
 ]
 export const optionsFor = (scene: Pick<Scene, 'phase' | 'attackOptions' | 'legal'>, id: number) =>
   scene.phase === 'attack'
