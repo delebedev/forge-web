@@ -2,7 +2,8 @@
 //   bun run engine:messages [--check] [--engine dir] [scenario ...]
 // With --check it saves nothing: it fails when the engine's messages no longer have the saved shape.
 // The page's own match store plays the moves. The package script bundles this file, because Node cannot load
-// the page's modules and Bun cannot validate the Wasm module; `node` must be 26 or later.
+// the page's modules. `node` must be 26 or later, and not the Bun that `bun run` puts in its place, which can
+// crash while it plays; the script takes that one off the PATH.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -23,8 +24,8 @@ const SAVED = 'client/src/engine/testing/saved-messages'
 const DEFAULT_SEED = 42
 const DECISION_TIMEOUT_MS = 60_000
 const MAX_PASSES = 20
-/** The store asks for unknown cards 50 ms after it first meets them. */
-const CARDS_QUIET_MS = 100
+/** The engine may send more messages right after the one that asks. */
+const QUIET_MS = 100
 
 /** Plays one game through the page's store, as its controls do. */
 export class Player {
@@ -33,7 +34,6 @@ export class Player {
   readonly store = offlineGreStore()
   private readonly node: NodeEngine
   private failure = ''
-  private cardRequests = 0
   private lastNews = 0
 
   constructor(node: NodeEngine) {
@@ -90,15 +90,9 @@ export class Player {
       gameType: 'puzzle',
       privateMatch: true,
       fetchCardMeta: async (ids) => {
-        this.cardRequests++
-        try {
-          const cards = JSON.parse(await engine.metadata(ids.join(','))) as Record<string, unknown>
-          Object.assign(this.cards, cards)
-          return parseGreCardMeta(cards)
-        } finally {
-          this.cardRequests--
-          this.lastNews = performance.now()
-        }
+        const cards = JSON.parse(await engine.metadata(ids.join(','))) as Record<string, unknown>
+        Object.assign(this.cards, cards)
+        return parseGreCardMeta(cards)
       },
     })
     await this.decision()
@@ -109,8 +103,10 @@ export class Player {
     const deadline = performance.now() + DECISION_TIMEOUT_MS
     const asked = () =>
       this.store.prompt ? !this.store.prompt.waiting : this.store.legalActions.length > 0
-    const settled = () =>
-      this.cardRequests === 0 && performance.now() - this.lastNews > CARDS_QUIET_MS
+    // The store's own lists of cards it has yet to ask for and to hear about: a pause proves neither.
+    const named = () =>
+      this.store['pendingMeta'].size === 0 && this.store['inFlightMeta'].size === 0
+    const settled = () => named() && performance.now() - this.lastNews > QUIET_MS
     while (!asked() || !settled()) {
       if (this.failure || this.store.gameOver || performance.now() > deadline) {
         throw new Error(
@@ -252,6 +248,10 @@ ${messageLines.join(',\n')}
 }
 
 async function main(): Promise<number> {
+  if (process.versions.bun) {
+    console.error('This needs Node 26, and Bun ran it. Use `bun run engine:messages`.')
+    return 1
+  }
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
