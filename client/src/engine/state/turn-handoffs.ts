@@ -5,12 +5,22 @@ import { hasNewStackAbility, presentationDuration, presentationHints } from './p
 export const TURN_HANDOFF_MS = 1000
 const MAX_PENDING_BEATS = 8
 
-type Beat = { step: Step; previous: Step; ms: number; newTurn: boolean }
+type Displayed = { step: Step; previous?: Step; newTurn: boolean }
+type Beat = Displayed & { ms: number }
 
 /** Keep the handoff, draw and opening opposing play in order across bursts of empty phase updates. */
 export class TurnHandoffs {
-  active: Beat | undefined
+  active: Displayed | undefined
   private pending: Beat[] = []
+
+  get waiting(): boolean {
+    return this.pending.length > 0
+  }
+
+  /** The existing clock is finishing this frame. Keep it drawable if a burst evicts it. */
+  finishCurrent(step: Step, previous?: Step): void {
+    this.active = { step, previous, newTurn: false }
+  }
 
   observe(previous: Step, step: Step): void {
     const turn = step.state.turn
@@ -44,8 +54,9 @@ export class TurnHandoffs {
   }
 
   next(): Beat | undefined {
-    this.active = this.pending.shift()
-    return this.active
+    const next = this.pending.shift()
+    this.active = next
+    return next
   }
 
   reset(): void {

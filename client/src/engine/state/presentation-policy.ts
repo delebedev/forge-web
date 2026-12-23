@@ -8,8 +8,9 @@
  *
  * Two rules bound every policy here:
  *
- * - Never hold a frame with a decision attached. Somebody is waiting on an
- *   answer, and cosmetics must not delay it.
+ * - The ordinary cursor skips frames with a pending decision. During a solo
+ *   turn handoff the client may finish the opening before pass or cleanup.
+ *   An interactive choice or spell response brings the board to its live state.
  * - Never hold a discontinuity. A Full frame replaced the state rather than
  *   advancing it — a rollback resync is the usual cause — so there is no
  *   transition to show, and holding one would animate the change backwards.

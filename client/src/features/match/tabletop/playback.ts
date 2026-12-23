@@ -17,7 +17,7 @@ function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Be
   const { timing } = motion
   const top = scene.stack[0]
   const other = !scene.myTurn
-  if (scene.turnHandoff || (scene.turn > 0 && scene.turn !== prev?.turn)) {
+  if (scene.turnHandoff || (prev?.turn && scene.turn > 0 && scene.turn !== prev.turn)) {
     return {
       ms: TURN_HANDOFF_MS,
       kind: 'turn',

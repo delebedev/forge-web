@@ -303,7 +303,8 @@ export class GreStore {
       return prompt
     }
     const respId = this.state.pendingActionsMsgId
-    if (this.gameOver || respId <= 0 || (!this.canPass && this.legalActions.length === 0)) {
+    const { canPass, legalActions } = this.authoritativeProjection()
+    if (this.gameOver || respId <= 0 || (!canPass && legalActions.length === 0)) {
       return null
     }
     const gameStateId = this.state.pendingActionsGameStateId
@@ -1297,8 +1298,14 @@ export class GreStore {
       this.dwell === HUMAN_DWELL
     ) {
       this.turnHandoffs.observe(previousStep, step)
-      if (!this.turnHandoffs.active) {
-        this.playNextHandoff()
+      if (this.turnHandoffs.waiting && !this.turnHandoffs.active) {
+        const index = this.steps.all.findIndex((entry) => entry.seq === this.shownSeq)
+        const held = this.steps.all[index]
+        if (this.holdTimer && held) {
+          this.turnHandoffs.finishCurrent(held, this.steps.all[index - 1])
+        } else {
+          this.playNextHandoff()
+        }
       }
     }
     if (
@@ -1565,6 +1572,10 @@ export class GreStore {
       const stackAbility = hasNewStackAbility(next)
       this.holdTimer = setTimeout(() => {
         this.holdTimer = null
+        if (this.turnHandoffs.waiting && this.playNextHandoff()) {
+          this.publish()
+          return
+        }
         const nextAbility = stackAbility
           ? this.steps.all.find((step) => step.seq > next.seq && hasNewStackAbility(step))
           : undefined
