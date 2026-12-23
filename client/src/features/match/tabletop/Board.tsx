@@ -133,6 +133,9 @@ export function Board({
   const yourTurn = board.activeSeatId === board.viewerSeatId
   const outcome = board.outcome
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
+  const [inspectedResult, inspectResult] = useState<typeof outcome>(null)
+  const canInspect = !outcomeContent && tableControls === undefined
+  const inspecting = !!outcome && canInspect && inspectedResult === outcome
   // A win is first seen on the board: the result waits for the last motion, then a short hold, or a tap.
   const [revealedOutcome, setRevealedOutcome] = useState<typeof outcome>(null)
   const holdingWin =
@@ -172,7 +175,7 @@ export function Board({
         dialog.close()
       }
     }
-  }, [holdingWin, interactive, outcome])
+  }, [holdingWin, interactive, outcome, inspecting])
   const canEndMatch =
     interactive &&
     Boolean(board.currentMatchId) &&
@@ -195,12 +198,12 @@ export function Board({
       phaseName={board.phaseName}
       stepName={board.stepName}
       stops={stops ?? new Set()}
-      interactive={!!commands && !!onToggleStop}
+      interactive={!outcome && !!commands && !!onToggleStop}
       spectating={!interactive}
       onToggleStop={(key) => onToggleStop?.(key)}
     />
   )
-  const control = interactive && onFullControl && (
+  const control = interactive && !outcome && onFullControl && (
     <button
       type="button"
       aria-pressed={!!fullControl}
@@ -216,7 +219,7 @@ export function Board({
   )
   const frame = {
     board,
-    commands: friend && commands ? { ...commands, binding } : commands,
+    commands: outcome ? undefined : friend && commands ? { ...commands, binding } : commands,
     onStopPassing,
     replay,
     spectator: !interactive,
@@ -254,6 +257,14 @@ export function Board({
       <div className={styles.phases}>{phases}</div>
       {control && <div className={styles.control}>{control}</div>}
       <div className={styles.options}>
+        <button
+          className={styles.log}
+          type="button"
+          aria-expanded={gameLogOpen}
+          onClick={() => setGameLogOpen(!gameLogOpen)}
+        >
+          Game log
+        </button>
         {interactive && bugReport && (
           <a
             className={styles.report}
@@ -304,6 +315,7 @@ export function Board({
                   </button>
                 )}
                 <button
+                  className={styles.mobileLog}
                   data-close-options
                   type="button"
                   aria-expanded={gameLogOpen}
@@ -405,12 +417,27 @@ export function Board({
           onClick={() => setRevealedOutcome(outcome)}
         />
       )}
-      {outcome && interactive && !holdingWin && (
+      {inspecting && interactive && (
+        <button
+          type="button"
+          autoFocus
+          className={styles.result}
+          onClick={() => inspectResult(null)}
+        >
+          Return to result
+        </button>
+      )}
+      {outcome && interactive && !holdingWin && !inspecting && (
         <div className={styles.outcomeScrim} data-outcome={outcome.viewerResult} aria-live="polite">
           <dialog
             ref={outcomeDialogRef}
             className={styles.outcomeBanner}
-            onCancel={tableControls !== undefined ? (event) => event.preventDefault() : undefined}
+            onCancel={(event) => {
+              event.preventDefault()
+              if (canInspect) {
+                inspectResult(outcome)
+              }
+            }}
             aria-labelledby="match-outcome"
             aria-describedby={tableControls !== undefined ? undefined : 'match-outcome-detail'}
           >
@@ -443,6 +470,15 @@ export function Board({
                   {playAgainLabel}
                 </button>
               </div>
+            )}
+            {canInspect && (
+              <button
+                className={styles.inspect}
+                type="button"
+                onClick={() => inspectResult(outcome)}
+              >
+                View battlefield
+              </button>
             )}
             <a className={styles.outcomeCommunity} {...discordLinkProps('post-game')}>
               Questions or ideas? Join the Discord ↗

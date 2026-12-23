@@ -455,8 +455,11 @@ export async function authenticateShell(page: Page, username = 'denis'): Promise
 }
 
 export async function openGameLog(page: Page) {
-  await page.getByRole('button', { name: 'Board options', exact: true }).click()
-  await page.getByRole('button', { name: 'Game log', exact: true }).click()
+  const button = page.getByRole('button', { name: 'Game log', exact: true })
+  if (!(await button.isVisible())) {
+    await page.getByRole('button', { name: 'Board options', exact: true }).click()
+  }
+  await button.click()
   return page.getByRole('dialog', { name: 'Game log', exact: true })
 }
 
