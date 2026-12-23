@@ -15,7 +15,7 @@ import { battlefieldOf, isLand } from '@features/match/board/board-derive'
 export type Strike = {
   attacker: number
   blockers: number[]
-  target: number | 'human-life' | 'enemy-life' | `opponent-${number}-plate`
+  target: number | 'human-life' | 'enemy-life' | `opponent-${number}-life`
 }
 export type Transfer = {
   from?: number
@@ -251,7 +251,7 @@ function assignments(board: BoardSnapshot, sources: number[]) {
       c.attackTargetId === board.viewerSeatId
         ? 'human-life'
         : board.seatBoards?.some((s) => s.player.seatId === c.attackTargetId)
-          ? `opponent-${c.attackTargetId}-plate`
+          ? `opponent-${c.attackTargetId}-life`
           : c.attackTargetId === board.opponent?.seatId
             ? 'enemy-life'
             : c.attackTargetId

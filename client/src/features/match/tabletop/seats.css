@@ -87,6 +87,7 @@
   }
 
   .opponent-heading .seat {
+    --opponent-life-size: clamp(30px, 3vw, 42px);
     justify-content: flex-start;
     gap: 8px;
     min-width: 0;
@@ -95,8 +96,14 @@
   }
 
   .opponent-heading .seat b {
-    width: clamp(30px, 3vw, 42px);
+    width: var(--opponent-life-size);
     font-size: clamp(17px, 1.8vw, 22px);
+  }
+
+  .opponent-heading .seat .life-change {
+    left: calc(var(--opponent-life-size) / 2);
+    translate: -50% 0;
+    top: -14px;
   }
 
   .opponent-heading .seat.enemy > .seat-identity {

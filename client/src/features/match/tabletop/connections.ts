@@ -21,7 +21,10 @@ export function linkTarget(byId: ById, to: Link['to']) {
   }
   const seat = byId('game').querySelector<HTMLElement>(`button[data-player-seat="${to}"]`)
   return (
-    seat ?? piece(byId, to) ?? byId('stack').querySelector<HTMLElement>(`[data-stack-id="${to}"]`)
+    seat?.querySelector<HTMLElement>('b') ??
+    seat ??
+    piece(byId, to) ??
+    byId('stack').querySelector<HTMLElement>(`[data-stack-id="${to}"]`)
   )
 }
 

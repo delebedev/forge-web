@@ -33,41 +33,59 @@ export function mountStackPanel(
   signal: AbortSignal,
 ) {
   let current: Entries = []
-  const roots: Root[] = []
-  function releaseFaces() {
-    for (const root of roots.splice(0)) {
-      queueMicrotask(() => root.unmount())
-    }
-    for (const face of stackPanel.querySelectorAll('.stack-face')) {
-      face.remove()
-    }
-  }
+  const roots = new Map<HTMLElement, Root>()
   function showFaces() {
-    releaseFaces()
-    if (!wide.matches || !stackPanel.hasAttribute('data-cards')) {
+    const visible = !signal.aborted && wide.matches && stackPanel.hasAttribute('data-cards')
+    for (const [face, root] of roots) {
+      if (!visible || !stackPanel.contains(face)) {
+        roots.delete(face)
+        face.remove()
+        queueMicrotask(() => root.unmount())
+      }
+    }
+    if (!visible) {
       return
     }
     for (const [i, entry] of current.entries()) {
-      const face = document.createElement('span')
-      face.className = 'stack-face'
-      face.setAttribute('aria-hidden', 'true')
-      stackPanel.children[i]!.append(face)
-      const root = createRoot(face)
-      roots.push(root)
-      root.render(<StackFace entry={entry} />)
+      const button = stackPanel.children[i]!
+      let face = button.querySelector<HTMLElement>('.stack-face')
+      if (!face) {
+        face = document.createElement('span')
+        face.className = 'stack-face'
+        face.setAttribute('aria-hidden', 'true')
+        button.append(face)
+        roots.set(face, createRoot(face))
+      }
+      roots.get(face)!.render(<StackFace entry={entry} />)
     }
   }
   wide.addEventListener('change', showFaces, { signal })
-  signal.addEventListener('abort', releaseFaces, { once: true })
+  signal.addEventListener('abort', showFaces, { once: true })
   return function renderStack(entries: Entries) {
     current = entries
     stackPanel.toggleAttribute('data-cards', canFan(entries))
     stackPanel.dataset['count'] = String(entries.length)
     stackPanel.hidden = !entries.length
     stackPanel.dataset['past'] = 'false'
-    stackPanel.replaceChildren()
+    // A target or mode can arrive after the spell. Keep the same button
+    // and decoded face through that update, including keyboard focus.
+    for (const old of Array.from(stackPanel.children)) {
+      if (!entries.some((e) => String(e.id) === old.getAttribute('data-stack-id'))) {
+        old.remove()
+      }
+    }
     for (const [i, entry] of entries.entries()) {
-      const el = document.createElement('button')
+      const el =
+        stackPanel.querySelector<HTMLButtonElement>(`button[data-stack-id="${entry.id}"]`) ??
+        document.createElement('button')
+      for (const child of Array.from(el.children)) {
+        if (!child.classList.contains('stack-face')) {
+          child.remove()
+        }
+      }
+      el.disabled = false
+      delete el.dataset['missingArt']
+      delete el.dataset['sourceId']
       const { mine, ability, label, source, owner } = entry
       el.dataset['card'] = source.name
       el.dataset['instanceId'] = String(entry.id)
@@ -89,8 +107,10 @@ export function mountStackPanel(
               ? label
               : 'Ability'
             : ''
-      el.innerHTML =
-        ((entry.hasFace && picture(source)) || '') + (tag ? '<b>' + escape(tag) + '</b>' : '')
+      el.insertAdjacentHTML(
+        'afterbegin',
+        ((entry.hasFace && picture(source)) || '') + (tag ? '<b>' + escape(tag) + '</b>' : ''),
+      )
       const art = el.querySelector('img')
       if (art) {
         art.onerror = () => {
@@ -136,7 +156,9 @@ export function mountStackPanel(
           .join(' · ')
         el.append(caption)
       }
-      stackPanel.append(el)
+      if (stackPanel.children[i] !== el) {
+        stackPanel.insertBefore(el, stackPanel.children.item(i))
+      }
     }
     showFaces()
   }
