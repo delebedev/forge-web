@@ -115,7 +115,13 @@ export function meshes(
     } else if (el.dataset['payCount']) {
       delete el.dataset['payCount']
     }
-    const mark = markOf(el, kind, !!paying, drag?.el === el, drag?.hover === el)
+    const source =
+      !drag &&
+      !payment?.length &&
+      hovered &&
+      (hovered.id === card.id || card.pileIds?.includes(hovered.id))
+    el.toggleAttribute('data-inspected-source', !!source)
+    const mark = markOf(el, kind, !!paying, drag?.el === el, !!source || drag?.hover === el)
     if (node.handFace) {
       node.handFace.host.dataset['mark'] = mark
       return

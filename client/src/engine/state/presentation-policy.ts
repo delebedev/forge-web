@@ -48,6 +48,9 @@ const COUNTER_DWELL_MS = 260
 const RESOLUTION_DWELL_MS = 360
 const TURN_DWELL_MS = 180
 export const STACK_ABILITY_DWELL_MS = 650
+export const COMBAT_MS = 680
+export const CONTACT_MS = Math.round(COMBAT_MS * 0.46)
+export const CASUALTY_MS = 840
 
 export type PresentationMotionKind =
   'zone' | 'cast' | 'resolve' | 'damage' | 'tap' | 'counter' | 'turn'
@@ -55,6 +58,7 @@ export type PresentationMotionKind =
 export type PresentationHint = {
   kind: PresentationMotionKind
   amount?: number
+  combatSourceId?: number
   affectedIds: number[]
   category?: string
   permanentPutIntoLibrary?: true
@@ -148,8 +152,16 @@ export function presentationHints(step: Step): PresentationHint[] {
           : {}),
       })
     } else if (annotationHasType(annotation, AnnotationType.DamageDealt)) {
-      const amount = damageFact(annotation)?.amount ?? 0
-      hints.push({ kind: 'damage', affectedIds, ...(amount > 0 ? { amount } : {}) })
+      const hit = damageFact(annotation)
+      const amount = hit?.amount ?? 0
+      hints.push({
+        kind: 'damage',
+        affectedIds,
+        ...(amount > 0 ? { amount } : {}),
+        ...(amount > 0 && annotationDetailInt(annotation, 'type') === 1 && hit?.sourceId
+          ? { combatSourceId: hit.sourceId }
+          : {}),
+      })
     } else if (annotationHasType(annotation, AnnotationType.TappedUntappedPermanent)) {
       hints.push({ kind: 'tap', affectedIds })
     } else if (

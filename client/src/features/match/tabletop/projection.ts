@@ -233,6 +233,8 @@ export function project(
           : choices.map((c) => c.instanceId),
     turn: board.turnNumber,
     turnHandoff: board.presentation?.turnHandoff,
+    presentationSeq: board.presentation?.seq,
+    contact: board.presentation?.contact,
     phaseName: board.phaseName,
     myTurn: board.activeSeatId === board.viewerSeatId,
     ownDetails: seatDetails(board, true),

@@ -5,22 +5,26 @@ import type { Arrival } from './layout'
 import type { Scene } from './projection'
 import { type ById, picture } from './dom'
 import { mountStackPanel } from './stack-panel'
+import { mountDamageNumbers } from '../board/DamageNumbers'
 
 export function createTimeline(
   byId: ById,
   {
     wide,
+    silent,
     signal,
     world: currentWorld,
     reduced,
   }: {
     wide: MediaQueryList
+    silent: boolean
     signal: AbortSignal
     world: () => World | undefined
     reduced: MediaQueryList
   },
 ) {
   const field = byId('field')
+  const damage = silent ? null : mountDamageNumbers(byId('game').parentElement!, signal)
   const stackPanel = byId('stack')
   const renderStack = mountStackPanel(stackPanel, wide, signal)
   let prior: Scene | undefined
@@ -98,6 +102,7 @@ export function createTimeline(
   }
 
   function clearEffects() {
+    damage?.clear()
     announce()
     prior = undefined
     for (const ghost of flights) {
@@ -198,7 +203,25 @@ export function createTimeline(
     arrival = null
     departAt = 0
     if (!reduced.matches) {
-      const origin = next.ability ? 32 : field.offsetHeight * 0.5
+      // A fresh ability belongs to its source. Let it light in place rather
+      // than sending a second copy of the permanent across the battlefield.
+      if (next.ability && !promoted) {
+        stackPanel.firstElementChild!.animate(
+          [
+            { transform: 'scale(.94)', opacity: 0.45 },
+            {
+              transform: 'scale(1.015)',
+              opacity: 1,
+              filter: 'drop-shadow(0 0 7px var(--warm))',
+              offset: 0.34,
+            },
+            { transform: 'none', filter: 'drop-shadow(0 0 0 transparent)' },
+          ],
+          { delay, duration: timing.ability * 0.7, fill: 'backwards', easing: 'ease-out' },
+        )
+        return
+      }
+      const origin = field.offsetHeight * 0.5
       const from = promoted
         ? 'translateY(23px) scale(.94)'
         : 'translate(-' +
@@ -229,7 +252,7 @@ export function createTimeline(
     }
     const delay = Math.max(0, departAt - performance.now())
     world.strike(strikes, delay, duration)
-    impactAt = performance.now() + delay + duration * 0.7
+    impactAt = performance.now() + delay + duration * 0.46
   }
   // Use the two confirmed life totals. Damage, life gain and payments
   // all arrive through this path, including both sides of a lifelink hit.
@@ -272,6 +295,18 @@ export function createTimeline(
       return arrival
     },
     animate(frame: MotionFrame, scene: Scene) {
+      if (!reduced.matches && frame.hits.length) {
+        const remaining = new Set(
+          [...scene.attackers, ...scene.blockers, ...scene.ownSupports, ...scene.enemySupports].map(
+            (c) => c.id,
+          ),
+        )
+        damage?.show(
+          { seq: scene.presentationSeq ?? 0, hints: frame.hits },
+          (id) => currentWorld()?.contactRect(id),
+          (id) => remaining.has(id),
+        )
+      }
       resolveTarget(scene, frame.timing.resolve)
       if (!reduced.matches && frame.transfers.length) {
         currentWorld()?.transfer(frame.transfers)

@@ -3,7 +3,7 @@ import { startScenario } from '../support/gre-scenario'
 import { signIn } from '../support/sign-in'
 import { expect, test } from '../support/gre-test'
 
-test('the declare-blockers window marks the creatures that can block', async ({ page }) => {
+test('the declare-blockers window marks the creatures that can block', async ({ page }, info) => {
   await signIn(page, 'block-discovery')
   await page.goto('/dev/puzzle/declare-blockers')
   await expect(page.locator('#headline')).toHaveText('Declare blockers', { timeout: 240_000 })
@@ -21,8 +21,7 @@ test('the declare-blockers window marks the creatures that can block', async ({ 
   await blockers.first().click()
   await attacker.click()
   await expect(assignments).toHaveText('Juggernaut · 1 blocker')
-  await blockers.last().click()
-  await attacker.click()
+  await blockers.last().dragTo(attacker)
   await expect(assignments).toHaveText('Juggernaut · 2 blockers')
   await blockers.first().click()
   await expect(assignments).toHaveText('Juggernaut · 1 blocker')
@@ -32,6 +31,15 @@ test('the declare-blockers window marks the creatures that can block', async ({ 
     'data-from',
     (await blockers.last().getAttribute('data-instance-id'))!,
   )
+  const blockerId = await blockers.last().getAttribute('data-instance-id')
+  const attackerId = await attacker.getAttribute('data-instance-id')
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await expect(page.locator(`[data-damage-recipient="${blockerId}"]`)).toHaveText('−5')
+  await expect(page.locator(`[data-damage-recipient="${attackerId}"]`)).toHaveText('−3')
+  await page.screenshot({ path: info.outputPath('blocked-hit.png') })
+  await expect(attacker).toHaveCount(0)
+  await expect(blockers).toHaveCount(1)
+  await expect(page.locator('#human-life')).toHaveText('3')
 })
 
 test('group a token attack, clear it and commit just one creature', async ({ page }) => {
@@ -68,9 +76,40 @@ test('group a token attack, clear it and commit just one creature', async ({ pag
   await page.getByRole('button', { name: /^Split tokens/ }).click()
   await clickVisibleCard(tokens.last())
   await expect(button('Attack with 1')).toBeEnabled()
+  const chosen = await tokens.last().getAttribute('data-instance-id')
+  const flight = page.locator('canvas[data-combat]')
+  // Record each short flight at its first frame, before the life change.
+  await page.evaluate(() => {
+    const hits: string[] = []
+    new MutationObserver((records) => {
+      for (const record of records) {
+        const id = (record.target as HTMLElement).dataset['combat']
+        if (id) {
+          hits.push(id + '@' + document.querySelector('#enemy-life')?.textContent)
+          document.body.dataset['observedHits'] = hits.join(',')
+        }
+      }
+    }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-combat'] })
+  })
   await button('Attack with 1').click()
+  await expect(page.locator('body')).toHaveAttribute('data-observed-hits', chosen + '@20')
+  await expect(page.locator('#enemy-life')).toHaveText('18')
+  await expect(flight).toHaveCount(0)
   await expect(button('No attacks')).toHaveCount(0)
   await expect(page.locator('#headline')).not.toHaveText('Declare attackers')
+  const recap = button('Replay combat')
+  await recap.click()
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-observed-hits',
+    chosen + '@20,' + chosen + '@20',
+  )
+  await expect(page.locator('#enemy-life')).toHaveText('18')
+  await expect(recap).toBeVisible()
+  await recap.click()
+  await expect(button('Stop replay')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(recap).toBeVisible()
+  await expect(page.locator('#enemy-life')).toHaveText('18')
 })
 
 test('targeting separates tokens and leaves a complete pair editable', async ({ page }) => {

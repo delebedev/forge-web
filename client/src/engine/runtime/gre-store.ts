@@ -50,7 +50,7 @@ import {
   presentationMoves,
   type DwellPolicy,
 } from '@engine/state/presentation-policy'
-import { TurnHandoffs } from '@engine/state/turn-handoffs'
+import { PresentationQueue } from '@engine/state/presentation-queue'
 import { EMPTY_ID_CHAIN, processIdChanges, type IdChain } from '@engine/state/gre-id-chain'
 import { buildBoardProjection, type BoardProjection } from '@engine/state/gre-projection'
 import { dungeonCardIds } from '@engine/state/dungeon-view'
@@ -165,7 +165,7 @@ export class GreStore {
   private openingBatch = false
   private damageSteps: { seq: number; hints: ReturnType<typeof presentationHints> }[] = []
   private holdTimer: ReturnType<typeof setTimeout> | null = null
-  private readonly turnHandoffs = new TurnHandoffs()
+  private readonly presentationQueue = new PresentationQueue()
   private dwell: DwellPolicy = NO_DWELL
   private idChain: IdChain = EMPTY_ID_CHAIN
 
@@ -375,7 +375,7 @@ export class GreStore {
       state,
       this.cardMeta,
       gated,
-      this.turnHandoffs.active ? state : this.state,
+      this.presentationQueue.active ? state : this.state,
       state.commanderDamage,
     )
     this.projectionCache = { state, current: this.state, cardMeta: this.cardMeta, gated, value }
@@ -406,8 +406,8 @@ export class GreStore {
 
   /** The state the board draws: the cursor's step, or the newest if it is level. */
   private shownState(): GameState {
-    if (this.turnHandoffs.active) {
-      return this.turnHandoffs.active.step.state
+    if (this.presentationQueue.active) {
+      return this.presentationQueue.active.step.state
     }
     if (this.shownSeq == null) {
       return this.state
@@ -417,7 +417,7 @@ export class GreStore {
   }
 
   private holdingPresentation(): boolean {
-    return !!this.turnHandoffs.active || this.presentingStackAbility()
+    return !!this.presentationQueue.active || this.presentingStackAbility()
   }
 
   private presentingStackAbility(): boolean {
@@ -560,15 +560,16 @@ export class GreStore {
       return undefined
     }
     const index = this.steps.all.findIndex((entry) => entry.seq === this.shownSeq)
-    const step = this.turnHandoffs.active?.step ?? this.steps.all[index]
-    const previous = this.turnHandoffs.active?.previous ?? this.steps.all[index - 1]
+    const step = this.presentationQueue.active?.step ?? this.steps.all[index]
+    const previous = this.presentationQueue.active?.previous ?? this.steps.all[index - 1]
     if (!step || step.full) {
       return undefined
     }
     return {
       seq: step.seq,
       lagging: step.seq !== this.steps.live?.seq || this.holdingPresentation(),
-      turnHandoff: this.turnHandoffs.active?.newTurn,
+      turnHandoff: this.presentationQueue.active?.newTurn,
+      contact: this.presentationQueue.active?.contact,
       newStackAbility: hasNewStackAbility(step),
       hints: presentationHints(step),
       openingBatch: this.openingBatch,
@@ -961,7 +962,7 @@ export class GreStore {
 
   private resetGameState(viewerSeatId = EMPTY_GAME_STATE.viewerSeatId): void {
     this.state = { ...EMPTY_GAME_STATE, viewerSeatId }
-    this.turnHandoffs.reset()
+    this.presentationQueue.reset()
     this.steps.reset()
     this.motionGeneration++
     this.damageSteps = []
@@ -1237,7 +1238,7 @@ export class GreStore {
       this.state.turn.step === String(GreStep.Cleanup)
     const newChoice = this.prompt && this.prompt !== this.promptRef && !cleanupDiscard
     if (
-      this.turnHandoffs.active
+      this.presentationQueue.active
         ? responseWindow || newChoice
         : (this.prompt || playerPriority || responseWindow) && !this.presentingStackAbility()
     ) {
@@ -1271,7 +1272,7 @@ export class GreStore {
     // A snapshot or seek invalidates both pending motion and the prior board
     // coordinates.
     if (wasFull) {
-      if (this.turnHandoffs.active) {
+      if (this.presentationQueue.active) {
         this.snapPresentationToLive()
       }
       this.motionGeneration++
@@ -1289,7 +1290,7 @@ export class GreStore {
         )
       }
     }
-    if (this.turnHandoffs.active && (this.state.gameOver || globalThis.document?.hidden)) {
+    if (this.presentationQueue.active && (this.state.gameOver || globalThis.document?.hidden)) {
       this.snapPresentationToLive()
     } else if (
       previousStep &&
@@ -1300,19 +1301,19 @@ export class GreStore {
       !globalThis.document?.hidden &&
       this.dwell === HUMAN_DWELL
     ) {
-      this.turnHandoffs.observe(previousStep, step)
-      if (this.turnHandoffs.waiting && !this.turnHandoffs.active) {
+      this.presentationQueue.observe(previousStep, step)
+      if (this.presentationQueue.waiting && !this.presentationQueue.active) {
         const index = this.steps.all.findIndex((entry) => entry.seq === this.shownSeq)
         const held = this.steps.all[index]
         if (this.holdTimer && held) {
-          this.turnHandoffs.finishCurrent(held, this.steps.all[index - 1])
+          this.presentationQueue.finishCurrent(held, this.steps.all[index - 1])
         } else {
-          this.playNextHandoff()
+          this.playNextBeat()
         }
       }
     }
     if (
-      !this.turnHandoffs.active &&
+      !this.presentationQueue.active &&
       this.shownSeq != null &&
       oldest &&
       this.shownSeq < oldest.seq
@@ -1575,7 +1576,7 @@ export class GreStore {
       const stackAbility = hasNewStackAbility(next)
       this.holdTimer = setTimeout(() => {
         this.holdTimer = null
-        if (this.turnHandoffs.waiting && this.playNextHandoff()) {
+        if (this.presentationQueue.waiting && this.playNextBeat()) {
           this.publish()
           return
         }
@@ -1596,8 +1597,8 @@ export class GreStore {
     }
   }
 
-  private playNextHandoff(): boolean {
-    const beat = this.turnHandoffs.next()
+  private playNextBeat(): boolean {
+    const beat = this.presentationQueue.next()
     if (!beat) {
       return false
     }
@@ -1610,7 +1611,7 @@ export class GreStore {
       this.holdTimer = null
       if (globalThis.document?.hidden) {
         this.snapPresentationToLive()
-      } else if (!this.playNextHandoff()) {
+      } else if (!this.playNextBeat()) {
         if (this.prompt || this.state.actions.length) {
           this.snapPresentationToLive()
         } else {
@@ -1623,7 +1624,7 @@ export class GreStore {
   }
 
   private snapPresentationToLive(): void {
-    this.turnHandoffs.reset()
+    this.presentationQueue.reset()
     if (this.holdTimer) {
       clearTimeout(this.holdTimer)
     }

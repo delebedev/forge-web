@@ -64,7 +64,11 @@ export function desktop(
       inspection = render(face)
     }
     previous = card
-    payment(card.payment?.length ? card : undefined)
+    payment(
+      card.payment?.length || view.stack.some((entry) => entry.ability && entry.source === card)
+        ? card
+        : undefined,
+    )
     effects.replaceChildren(...(card.modifiers ?? []).map(modifierNote))
     inspection?.show(card, turnUpOffers(view, card))
   }

@@ -1,15 +1,23 @@
 import type { Step } from './gre-accumulator'
-import { hasNewStackAbility, presentationDuration, presentationHints } from './presentation-policy'
+import {
+  COMBAT_MS,
+  CASUALTY_MS,
+  CONTACT_MS,
+  hasNewStackAbility,
+  presentationDuration,
+  presentationHints,
+} from './presentation-policy'
 
 /** A change of seat gets a readable beat even when the engine has already reached cleanup. */
 export const TURN_HANDOFF_MS = 1000
 const MAX_PENDING_BEATS = 8
 
-type Displayed = { step: Step; previous?: Step; newTurn: boolean }
+export type CombatContact = { seq: number; sources: number[] }
+type Displayed = { step: Step; previous?: Step; newTurn: boolean; contact?: CombatContact }
 type Beat = Displayed & { ms: number }
 
-/** Keep the handoff, draw and opening opposing play in order across bursts of empty phase updates. */
-export class TurnHandoffs {
+/** Keep a short passage intact when ordinary priority arrives in the same burst. */
+export class PresentationQueue {
   active: Displayed | undefined
   private pending: Beat[] = []
 
@@ -28,12 +36,30 @@ export class TurnHandoffs {
       return
     }
     const newTurn = turn.turnNumber !== previous.state.turn.turnNumber
+    const hints = presentationHints(step)
+    const sources = hints.flatMap((h) => (h.combatSourceId ? [h.combatSourceId] : []))
+    // Freeze the last declared pairs before damage removes either participant.
+    // Keep the two halves together, even near the backlog limit.
+    if (sources.length && this.pending.length <= MAX_PENDING_BEATS - 2) {
+      this.pending.push(
+        { step: previous, contact: { seq: step.seq, sources }, newTurn: false, ms: CONTACT_MS },
+        {
+          step,
+          previous,
+          newTurn,
+          ms: Math.max(
+            hints.some((h) => h.kind === 'zone') ? CASUALTY_MS : COMBAT_MS - CONTACT_MS,
+            presentationDuration(step, hints),
+          ),
+        },
+      )
+      return
+    }
     if (!newTurn && !this.active) {
       return
     }
     // Phase changes frequently outnumber actual plays. Keep the same semantic timing
     // as the cursor for draws, plays, abilities and results during a handoff.
-    const hints = presentationHints(step)
     if (
       !newTurn &&
       !hasNewStackAbility(step) &&
@@ -47,7 +73,12 @@ export class TurnHandoffs {
       if (!newTurn) {
         return
       }
-      const expendable = this.pending.findIndex((beat) => !beat.newTurn)
+      const expendable = this.pending.findIndex(
+        (beat, i) => !beat.newTurn && !beat.contact && !this.pending[i - 1]?.contact,
+      )
+      if (expendable < 0 && this.pending.some((beat) => beat.contact)) {
+        return
+      }
       this.pending.splice(Math.max(0, expendable), 1)
     }
     this.pending.push({ step, previous, ms, newTurn })

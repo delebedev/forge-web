@@ -6,12 +6,14 @@ import type { GreGameType } from './start'
 import type { GreConnectionClose } from './gre-frame-source'
 import type { PresentationHint, PresentationMove } from '@engine/state/presentation-policy'
 import type { GameLogEntry } from '@engine/state/game-log'
+import type { CombatContact } from '@engine/state/presentation-queue'
 
 export type BoardPresentation = {
   seq: number
   /** The board is behind the live decision, including an ability held at the latest step. */
   lagging: boolean
   turnHandoff?: boolean
+  contact?: CombatContact
   newStackAbility?: boolean
   hints: PresentationHint[]
   /** Damage can be skipped by the presentation cursor when a decision arrives. */

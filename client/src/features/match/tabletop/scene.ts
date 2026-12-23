@@ -501,6 +501,14 @@ export function createBoard(
     finish,
     dispose,
     strike,
+    contactRect(id: number) {
+      const f = flights.get(id)
+      if (!f) {
+        return
+      }
+      const { w, h } = f.base
+      return new DOMRect(f.x - w / 2, f.y - h / 2, w, h)
+    },
     clearCombat,
   }
 }

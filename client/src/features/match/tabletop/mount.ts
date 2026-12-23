@@ -7,14 +7,14 @@ import type { OfferMenu } from './casting'
 import { desktop } from './desktop'
 import { surfaceElements, WIDE_TABLE_QUERY } from './dom'
 import { createPieces, requiresMenu, optionsFor as legalTargets } from './pieces'
-import { drawConnections, highlightStackLinks } from './connections'
+import { drawConnections, highlightLinks } from './connections'
 import { createReader } from './reader'
 import { createBoard } from './scene'
 import type { TableFrame } from './session'
 import { seatName, type Scene } from './projection'
 import { bindGestures, type Gesture } from './gestures'
 import { arrangeFooter, drawControls, openingControls } from './controls'
-import { createPlayback } from './playback'
+import { createPlayback, type RecapLabel } from './playback'
 import { createTimeline } from './timeline'
 import { createPresentation } from './motion'
 import { createFeedback } from './feedback'
@@ -33,7 +33,7 @@ let unavailableReported = false
 export function mountSurface(
   body: HTMLElement,
   silent: boolean,
-  onRecap: (available: boolean) => void,
+  onRecap: (label: RecapLabel | null) => void,
   fallback: boolean,
   onContextLoss: () => void,
 ) {
@@ -138,6 +138,7 @@ export function mountSurface(
   })
   const timeline = createTimeline(byId, {
     wide,
+    silent,
     signal,
     world: () => world,
     reduced,
@@ -146,7 +147,7 @@ export function mountSurface(
     drawConnections(byId, scene, pointer, !world)
   }
   for (const event of ['pointerover', 'pointerleave', 'focusin', 'focusout']) {
-    byId('stack').addEventListener(event, () => highlightStackLinks(byId), { signal })
+    byId('field').addEventListener(event, () => highlightLinks(byId), { signal })
   }
 
   const optionsFor = (id: number) => legalTargets(scene, id)
@@ -496,6 +497,17 @@ export function mountSurface(
     },
   })
   const playback = createPlayback(game, timeline, feedback, receive, reduced, onRecap)
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Escape' && playback.replaying) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        playback.replay()
+      }
+    },
+    { signal, capture: true },
+  )
   const effects = createPresentation(feedback, playback)
   document.addEventListener(
     'visibilitychange',
