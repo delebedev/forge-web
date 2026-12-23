@@ -252,8 +252,8 @@ The library owns list/detail loading and save/delete aftermath; callers do not i
 
 The lobby filters library decks by presence of commandZone and sends that zone
 in the Commander launch list. Browser storage remembers a selection; the account
-database owns saved decks. Five starter lists based on 2025 archetypes
-are provisioned with the ordinary dev seed command.
+database owns saved decks. New libraries receive eight Commander starter lists.
+[Commander deck sources and plans](../content/decks/commander/README.md) records their origins.
 
 ## Curated watch
 

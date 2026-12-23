@@ -16,6 +16,9 @@ const STARTER_DECKS = [
   'Teval - Graveyard Lands',
   'Vivi - Spellslinger',
   "Y'shtola - Spell Control",
+  'Cloud - Equipment',
+  'The Ur-Dragon - Dragon Tribal',
+  'Hearthhull - Land Sacrifice',
 ]
 
 describe('decks', () => {

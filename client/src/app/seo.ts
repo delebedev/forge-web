@@ -21,13 +21,13 @@ export const ROUTE_META: Record<string, PageMeta> = {
     // Search titles may say "against AI"; text shown on a page does not.
     title: `Play Magic: The Gathering against AI | ${SITE_NAME}`,
     description:
-      'Free, with nothing to install. Play a Standard or Commander deck against the computer, or watch a full game first.',
+      'Play Standard or Commander free in your browser. Face one computer opponent, or play four-player Commander against three on desktop. You can also watch a game.',
     canonical: `${SITE_URL}/`,
   },
   about: {
-    title: `About | ${SITE_NAME}`,
+    title: `About ${SITE_NAME} | Magic: The Gathering in your browser`,
     description:
-      'Forge Web runs the open-source Forge rules engine in your browser, so you can play and watch Magic: The Gathering games for free.',
+      'Learn how Forge Web uses the open-source Forge rules engine to run Magic games in your browser, from a Standard duel to four-player Commander on desktop.',
     canonical: `${SITE_URL}/about`,
   },
   watch: {

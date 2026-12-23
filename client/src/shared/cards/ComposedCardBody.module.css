@@ -94,6 +94,7 @@
 }
 
 .titleBar {
+  padding-inline-end: calc(clamp(4px, 2.64cqi, 8px) + var(--covered-title-width, 0%));
   position: relative;
   z-index: 2;
   justify-content: space-between;

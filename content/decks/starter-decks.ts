@@ -45,6 +45,9 @@ const inventory: StarterDeckEntry[] = [
   { file: 'commander/Teval - Graveyard Lands.txt' },
   { file: 'commander/Vivi - Spellslinger.txt' },
   { file: "commander/Y'shtola - Spell Control.txt" },
+  { file: 'commander/Cloud - Equipment.txt' },
+  { file: 'commander/The Ur-Dragon - Dragon Tribal.txt' },
+  { file: 'commander/Hearthhull - Land Sacrifice.txt' },
 ]
 
 interface StarterCard {

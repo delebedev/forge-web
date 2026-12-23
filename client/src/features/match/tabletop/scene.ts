@@ -1,3 +1,5 @@
+import { CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js'
+import { addHandFace } from './hand-face'
 import { BOARD_DEFAULTS, cssTime, inHand, interpolate } from './animation'
 import { arrivalStart, zoneTransfers } from './transfers'
 import { loadArt, meshes, type Piece, type Placed } from './meshes'
@@ -20,7 +22,10 @@ export function createBoard(
   const canvas = renderer.domElement
   canvas.id = 'board'
   canvas.setAttribute('aria-hidden', 'true')
-  game.prepend(canvas)
+  const handLayer = new CSS3DRenderer()
+  handLayer.domElement.className = 'printed-hand'
+  handLayer.domElement.setAttribute('aria-hidden', 'true')
+  game.prepend(canvas, handLayer.domElement)
   const scene = new Scene()
   const camera = new PerspectiveCamera(40, 1, 10, 2500)
   const distance = 1150,
@@ -216,6 +221,7 @@ export function createBoard(
     // The context can be lost before its event arrives. Draw again once it is restored.
     if (!renderer.getContext().isContextLost()) {
       renderer.render(scene, camera)
+      handLayer.render(scene, camera)
     }
     canvas.dataset['drag'] = drag?.el.dataset['id'] ?? ''
     canvas.dataset['moving'] = String(frame != null)
@@ -254,6 +260,7 @@ export function createBoard(
       clearCombat()
       clearTransfers()
       renderer.setSize(rect.width, rect.height, false)
+      handLayer.setSize(rect.width, rect.height)
       camera.fov = (2 * Math.atan(rect.height / (2 * distance)) * 180) / Math.PI
       camera.aspect = rect.width / rect.height
       camera.updateProjectionMatrix()
@@ -276,6 +283,19 @@ export function createBoard(
         options,
         choiceGap,
       ).entries()) {
+        // Clip native buttons to the visible card so focus cannot scroll the
+        // board when part of the hand extends below the viewport.
+        Object.assign(el.style, {
+          left: left + 'px',
+          top: base.y - lane.y - base.h / 2 + 'px',
+          width: width + 'px',
+          height: Math.min(base.h, rect.bottom - base.y + base.h / 2) + 'px',
+          zIndex: Math.round(base.z),
+        })
+        // Opening cards are upright, fully exposed DOM faces in these slots.
+        if (kind === 'hand' && options.front && options.deal) {
+          continue
+        }
         const id = (kind === 'attachment' ? 'support' : kind) + '/' + card.id
         const a = onTable(base.x, base.y, base.z)
         const b = onTable(base.x + 1, base.y, base.z)
@@ -298,6 +318,11 @@ export function createBoard(
         const old = previous?.base
         const oldUnit = node.unit
         Object.assign(node, { card, el, kind, base, unit })
+        if (kind === 'hand') {
+          node.handFace ??= addHandFace(node)
+          node.handFace.update(node)
+          node.face.material.visible = false
+        }
         // Alpha blending must not depend on which card was re-created last.
         node.shadow.renderOrder = i
         node.face.userData['el'] = el
@@ -367,15 +392,6 @@ export function createBoard(
         }
         node.selected = selected
         node.returning = false
-        // Clip native buttons to the visible card so focus cannot scroll the
-        // board when part of the hand extends below the viewport.
-        Object.assign(el.style, {
-          left: left + 'px',
-          top: base.y - lane.y - base.h / 2 + 'px',
-          width: width + 'px',
-          height: Math.min(base.h, rect.bottom - base.y + base.h / 2) + 'px',
-          zIndex: Math.round(base.z),
-        })
       }
     }
     for (const [id, n] of nodes) {
@@ -443,6 +459,7 @@ export function createBoard(
     renderer.dispose()
     renderer.forceContextLoss()
     canvas.remove()
+    handLayer.domElement.remove()
   }
   return {
     preview(card?: Card) {

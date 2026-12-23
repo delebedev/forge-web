@@ -102,7 +102,7 @@ test('deck library import, editing and selection retain their controls at laptop
   const login = await page.request.post('/api/auth/verify', { data: { email, code: '123456' } })
   expect(login.ok()).toBe(true)
   await page.goto('/decks')
-  await expect(page.getByText('10 decks', { exact: true })).toBeVisible()
+  await expect(page.getByText('13 decks', { exact: true })).toBeVisible()
   await expect(page.getByText('Previous decks', { exact: true })).toHaveCount(0)
   await page.getByRole('textbox', { name: 'Search decks' }).fill('no-such-deck')
   await expect(page.getByText('No decks found.', { exact: true })).toBeVisible()
