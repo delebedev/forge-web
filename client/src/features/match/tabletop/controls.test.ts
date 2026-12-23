@@ -150,13 +150,11 @@ test('only the first main phase promises an attack, and only for a creature that
 function declaring(selected: boolean, owed?: string) {
   const board = combatBoard()
   const row = board.prompt!.kind === 'attackers' ? board.prompt!.attackers[0]! : undefined
-  // A second creature that has to attack and is not selected refuses the declaration.
-  const required = owed
-    ? [{ ...row!, attackerInstanceId: 999, name: owed, selected: false, mustAttack: true }]
-    : []
   const prompt = {
     ...board.prompt!,
-    attackers: [{ ...row!, selected }, ...required],
+    attackers: [{ ...row!, selected }],
+    // A creature that has to attack and is not selected refuses the declaration.
+    required: owed ? [{ attackerInstanceId: 999, name: owed, met: false, recipients: [] }] : [],
     canSubmit: !owed,
   }
   const scene = project({ ...board, prompt } as BoardSnapshot, turnDecision(board, 'play'), '')
@@ -200,7 +198,7 @@ test('with an attacker chosen the window says how to change it and confirms the 
 })
 
 test('a refused attack names the creature that still has to attack', () => {
-  expect(declaring(true, 'Bloodrock Cyclops').hint).toContain('Bloodrock Cyclops')
+  expect(declaring(true, 'Bloodrock Cyclops').hint).toBe('Bloodrock Cyclops must attack.')
 })
 
 test('a distributing ability says what choosing no targets gives up, until one is chosen', () => {
@@ -231,36 +229,4 @@ test('a distributing ability says what choosing no targets gives up, until one i
   expect(chosen).toEndWith('Distribute up to that many +1/+1 counters.')
   expect(chosen).not.toContain('Choosing none')
   expect(progress(0)).not.toContain('Choosing none')
-})
-
-test('the attack that cannot be confirmed says why beside the button', () => {
-  const board = combatBoard()
-  if (board.prompt?.kind !== 'attackers') {
-    throw new Error('expected an attack')
-  }
-  const id = board.prompt.attackers[0]!.attackerInstanceId
-  board.prompt = {
-    ...board.prompt,
-    canSubmit: false,
-    required: [{ attackerInstanceId: id, name: 'Raging Goblin', met: false, recipients: [] }],
-  }
-  const byId = surface()
-  const scene = project(board, 'attack', '')
-  drawControls(byId, {
-    scene,
-    selected: null,
-    looking: false,
-    viewingBoard: false,
-    layout: 'wide',
-    front: false,
-    find: () => {
-      throw new Error('no card selected')
-    },
-  })
-  expect(byId('hint').textContent).toBe('Raging Goblin must attack.')
-  expect(scene.requirements.get(id)).toEqual({
-    met: false,
-    text: 'must attack',
-    label: 'Must attack',
-  })
 })
