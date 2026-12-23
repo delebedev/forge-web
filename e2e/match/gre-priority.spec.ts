@@ -541,7 +541,7 @@ test(`game log explains a visible burn spell`, async ({ page }, info) => {
   }
   await page.keyboard.press('Escape')
   await expect(log).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Board options', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Game log', exact: true })).toBeFocused()
 })
 
 test('phyrexian casting offers mixed life and mana payment', async ({ page }, info) => {
