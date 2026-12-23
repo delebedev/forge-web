@@ -53,6 +53,37 @@ for (const size of sizes) {
       expect(box.width).toBeCloseTo(plain.width, 0)
       expect(box.height).toBeCloseTo(plain.height, 0)
     }
+
+    // Real browser focus order and hit testing keep an overflowing panel usable over the board.
+    const atraxa = mine("Atraxa, Praetors' Voice")
+    await atraxa.focus()
+    const last = help.getByRole('heading', { name: 'Proliferate', exact: true })
+    await expect(last).toBeVisible()
+    await expect(help).toHaveCSS('pointer-events', 'none')
+    await expect
+      .poll(() => help.evaluate((panel) => panel.scrollHeight - panel.clientHeight))
+      .toBeGreaterThan(0)
+    await page.keyboard.press('Tab')
+    await expect(help).toBeFocused()
+    await page.keyboard.press('End')
+    await expect(last).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
+    await expect(atraxa).toBeFocused()
+    const helpBox = (await help.boundingBox())!
+    const effectBox = (await note.boundingBox())!
+    expect(helpBox.y + helpBox.height).toBeLessThanOrEqual(effectBox.y)
+    await help.evaluate((panel) => {
+      panel.scrollTop = 0
+    })
+    await page.mouse.move(helpBox.x + 8, helpBox.y + 8)
+    await page.mouse.wheel(0, 800)
+    await expect(last).toBeInViewport({ ratio: 1 })
+    expect(
+      await help.evaluate((panel) => {
+        const box = panel.getBoundingClientRect()
+        return panel.contains(document.elementFromPoint(box.x + 8, box.y + 8))
+      }),
+    ).toBe(false)
   })
 }
 

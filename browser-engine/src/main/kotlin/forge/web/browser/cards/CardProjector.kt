@@ -88,10 +88,13 @@ fun forgeMechanicHelp(keywords: Iterable<String>): List<GreMechanicHelpDto> =
             val reminder = instance.reminderText.takeIf { it.isNotBlank() } ?: return@runCatching null
             val withCost = instance as? KeywordWithCostInterface
             val simpleCost = withCost?.takeUnless { it.isComplexCost }?.titleCost
+            val title = if (simpleCost == null) instance.title else withCost.titleWithoutCost
+            val description = reminder.withoutLeadingCost(simpleCost)
+            val protection = instance.keyword == Keyword.PROTECTION
             GreMechanicHelpDto(
                 keyword = instance.keyword.toString(),
-                title = if (simpleCost == null) instance.title else withCost.titleWithoutCost,
-                description = reminder.withoutLeadingCost(simpleCost),
+                title = if (protection) title.replace("Protection from from ", "Protection from ") else title,
+                description = if (protection) description.replace(" by from ", " by ") else description,
                 cost = simpleCost?.toDisplayKeywordManaCost(),
             )
         }.getOrNull()

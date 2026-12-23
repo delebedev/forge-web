@@ -132,6 +132,7 @@ export type MechanicHelp = {
   title: string
   description: string
   cost?: string | null
+  faceName?: string
 }
 
 export type CastingOptionCandidate = {

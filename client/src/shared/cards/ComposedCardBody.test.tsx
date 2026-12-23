@@ -457,7 +457,7 @@ test('moves numbered keyword actions into help while preserving other parenthese
   }
 })
 
-test('uses the printed Protection reminder and fixes a repeated from in the title', () => {
+test('uses the printed Protection reminder where it differs from Forge help', () => {
   const reminder =
     "This creature can't be blocked, targeted, dealt damage, or enchanted by anything blue."
   const card = view({
@@ -468,9 +468,9 @@ test('uses the printed Protection reminder and fixes a repeated from in the titl
     mechanicHelp: [
       {
         keyword: 'Protection',
-        title: 'Protection from from blue',
+        title: 'Protection from blue',
         description:
-          "This creature can't be blocked, targeted, dealt damage, or equipped/enchanted by from blue.",
+          "This creature can't be blocked, targeted, dealt damage, or equipped/enchanted by blue.",
       },
     ],
   })
@@ -506,6 +506,90 @@ test('moves reminders on Room, Split, Adventure and Omen faces into shared inspe
     expect(html).toContain('Flying')
     expect(html).toContain('(choose up to one target)')
     expect(html).not.toContain(reminder)
-    expect(cardRulesPresentation(card).mechanicHelp).toEqual(linked.mechanicHelp)
+    expect(cardRulesPresentation(card).mechanicHelp).toEqual([
+      { ...linked.mechanicHelp[0], faceName: linked.name },
+    ])
   }
+})
+
+test('recognizes reminder costs and parameters without stripping unrelated parentheses', () => {
+  const cases = [
+    {
+      keyword: 'Cycling',
+      cost: '{3}',
+      parameter: ' {3}',
+      printed: '{3}, Discard this card: Draw a card.',
+      description: 'Discard this card: Draw a card.',
+    },
+    {
+      keyword: 'Ninjutsu',
+      cost: '{2}{B}',
+      parameter: ' {2}{B}',
+      printed:
+        '{2}{B}: Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.',
+      description:
+        'Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.',
+    },
+    {
+      keyword: 'Compleated',
+      parameter: '',
+      printed:
+        '{G/W/P} can be paid with {G}, {W}, or 2 life. If life was paid, this planeswalker enters with two fewer loyalty counters.',
+      description:
+        'This planeswalker enters with two fewer loyalty counters for each Phyrexian mana symbol life was paid for.',
+    },
+    {
+      keyword: 'Prototype',
+      cost: '{2}{U}',
+      parameter: ' {2}{U} — 3/3',
+      printed:
+        'You may cast this spell with different mana cost, color, and size. It keeps its abilities and types.',
+      description:
+        'You may cast this spell with different mana cost, color, and size. It keeps its abilities and types.',
+    },
+  ]
+  for (const { keyword, cost, parameter, printed, description } of cases) {
+    const label = keyword + parameter
+    const preserved = label + ' (choose up to one target)'
+    const card = view({
+      name: keyword,
+      typeLine: 'Creature',
+      rulesText: label + ' (' + printed + ')\n' + preserved,
+      mechanicHelp: [{ keyword, title: keyword, cost, description }],
+    })
+    const projected = cardRulesPresentation(card)
+    expect(projected.rulesText).toBe(label + '\n' + preserved)
+    expect(projected.mechanicHelp).toEqual([
+      { keyword, title: keyword, cost, description: cost ? description : printed },
+    ])
+  }
+})
+
+test('attributes help to the displayed reverse face and excludes undisplayed faces', () => {
+  const face = {
+    grpId: 7,
+    name: 'Insectile Aberration',
+    typeLine: 'Creature',
+    manaCost: '',
+    imageUrl: '',
+    powerToughness: '',
+    rulesText: 'Flying',
+    mechanicHelp: [{ keyword: 'Flying', title: 'Flying', description: 'Evasion' }],
+  }
+  const card = view({
+    name: 'Delver of Secrets',
+    typeLine: 'Creature',
+    faceLayout: 'Transform',
+    linkedFaces: [face],
+  })
+  expect(cardRulesPresentation(card).mechanicHelp).toEqual([
+    { ...face.mechanicHelp[0], faceName: face.name },
+  ])
+  expect(
+    cardRulesPresentation({
+      ...card,
+      faceLayout: 'Specialize',
+      linkedFaces: [face, { ...face, name: 'Third face' }],
+    }).mechanicHelp,
+  ).toEqual([])
 })

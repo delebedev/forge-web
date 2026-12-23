@@ -3,6 +3,9 @@ import type { Scene } from './projection'
 import { playLine, modifierNote } from './reader'
 import type { ById } from './dom'
 import { ActionType } from '@engine/generated/gre'
+import type { mountInspection } from './engine'
+
+const PIECE = '[data-id],[data-stack-id],[data-card-id],.seat-info [data-instance-id]'
 
 /** One click turns the card up and pays, and its hidden face cannot print that cost. */
 function turnUpOffers(scene: Scene, card: Card) {
@@ -17,7 +20,7 @@ export function desktop(
   byId: ById,
   wide: MediaQueryList,
   lookup: (id: number) => Card | undefined,
-  render: (host: HTMLElement, card: Card, offers: string[]) => () => void,
+  render: (host: HTMLElement) => ReturnType<typeof mountInspection>,
   open: (card: Card) => void,
   blocked: () => boolean,
   signal: AbortSignal,
@@ -26,33 +29,56 @@ export function desktop(
 ) {
   const game = byId('game')
   const plays = byId('plays')
-  let view: Scene, previous: Card | undefined, unmount: (() => void) | undefined
+  const lens = byId('lens')
+  const effects = byId('lens-effects')
+  const help = () => lens.querySelector<HTMLElement>('[data-mechanic-help]')
+  let view: Scene, previous: Card | undefined
+  let inspection: ReturnType<typeof mountInspection> | undefined
   let leavePreview: ReturnType<typeof setTimeout> | undefined
+  let helpSource: HTMLElement | undefined
   function clear() {
     clearTimeout(leavePreview)
     byId('preview').setAttribute('aria-hidden', 'true')
-    unmount?.()
-    byId('lens-effects').replaceChildren()
-    unmount = undefined
+    inspection?.unmount()
+    effects.replaceChildren()
+    inspection = undefined
     previous = undefined
+    helpSource = undefined
     payment()
   }
   function show(card?: Card) {
     if (card === previous) {
       return
     }
-    clear()
-    if (card) {
-      byId('preview').removeAttribute('aria-hidden')
-      previous = card
-      if (card.payment?.length) {
-        payment(card)
-      }
-      byId('lens-effects').append(...(card.modifiers ?? []).map(modifierNote))
-      const face = document.createElement('div')
-      byId('lens').replaceChildren(face)
-      unmount = render(face, card, turnUpOffers(view, card))
+    if (!card) {
+      clear()
+      return
     }
+    if (card.id !== previous?.id) {
+      clear()
+      byId('preview').removeAttribute('aria-hidden')
+      const face = document.createElement('div')
+      lens.replaceChildren(face)
+      inspection = render(face)
+    }
+    previous = card
+    payment(card.payment?.length ? card : undefined)
+    effects.replaceChildren(...(card.modifiers ?? []).map(modifierNote))
+    inspection?.show(card, turnUpOffers(view, card))
+  }
+  function cardAt(el: HTMLElement) {
+    const id = Number(el.dataset['id'] ?? el.dataset['cardId'] ?? el.dataset['instanceId'])
+    const spell = Number(el.dataset['stackId'])
+    return view.stack.find((s) => s.id === spell)?.source ?? lookup(id)
+  }
+  function overHelp(event: MouseEvent, panel: HTMLElement) {
+    const box = panel.getBoundingClientRect()
+    return (
+      event.clientX >= box.left &&
+      event.clientX < box.right &&
+      event.clientY >= box.top &&
+      event.clientY < box.bottom
+    )
   }
   function inspect(e: Event) {
     if (
@@ -65,23 +91,20 @@ export function desktop(
       return
     }
     clearTimeout(leavePreview)
-    const el = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-id],[data-stack-id],[data-card-id],.seat-info [data-instance-id]',
-    )
+    const el = (e.target as HTMLElement).closest<HTMLElement>(PIECE)
     if (!el) {
       if (!(e.target as Element).closest('#preview,#answers [data-instance-id]')) {
+        const panel = help()
         if (e.type === 'focusin') {
           show()
-        } else if (previous) {
+        } else if (previous && !(e instanceof MouseEvent && panel && overHelp(e, panel))) {
           // Leave time to move from the card to its scrollable callout.
           leavePreview = setTimeout(() => show(), 350)
         }
       }
       return
     }
-    const id = Number(el.dataset['id'] ?? el.dataset['cardId'] ?? el.dataset['instanceId'])
-    const spell = Number(el.dataset['stackId'])
-    show(view.stack.find((s) => s.id === spell)?.source ?? lookup(id))
+    show(cardAt(el))
   }
   // Tab moves between controls. Arrows browse the focused row without
   // making a play. Leave Space and Enter on buttons to native activation.
@@ -108,6 +131,10 @@ export function desktop(
       }
       const focus = e.target as HTMLElement
       if (focus.closest('[data-mechanic-help]')) {
+        if ((e.key === 'Escape' || (e.key === 'Tab' && e.shiftKey)) && helpSource?.isConnected) {
+          e.preventDefault()
+          helpSource.focus({ preventScroll: true })
+        }
         return
       }
       if (!game.contains(focus) && (view.readOnly || focus !== document.body)) {
@@ -123,6 +150,21 @@ export function desktop(
           first.focus()
         }
         return
+      }
+      if (e.key === 'Tab' && !e.shiftKey && view.phase !== 'target' && previous) {
+        const piece = focus.closest<HTMLElement>(PIECE)
+        const panel = help()
+        if (
+          piece &&
+          cardAt(piece)?.id === previous.id &&
+          panel &&
+          panel.scrollHeight > panel.clientHeight
+        ) {
+          e.preventDefault()
+          helpSource = focus
+          panel.focus({ preventScroll: true })
+          return
+        }
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const here = focus.closest<HTMLElement>('[data-piece],[data-stack-id]')
@@ -202,6 +244,32 @@ export function desktop(
   })
   game.addEventListener('pointermove', inspect)
   game.addEventListener('pointerleave', () => show())
+  // The help overlaps tabletop cards. Forward the wheel while clicks still reach those cards.
+  game.addEventListener(
+    'wheel',
+    (e) => {
+      const panel = help()
+      if (
+        !previous ||
+        !panel ||
+        !overHelp(e, panel) ||
+        panel.scrollHeight <= panel.clientHeight ||
+        e.ctrlKey
+      ) {
+        return
+      }
+      clearTimeout(leavePreview)
+      const step =
+        e.deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? panel.clientHeight
+          : e.deltaMode === WheelEvent.DOM_DELTA_LINE
+            ? 16
+            : 1
+      e.preventDefault()
+      panel.scrollTop += e.deltaY * step
+    },
+    { passive: false, signal },
+  )
   game.addEventListener('focusout', (e) => {
     if (!game.contains(e.relatedTarget as Node | null)) {
       show()

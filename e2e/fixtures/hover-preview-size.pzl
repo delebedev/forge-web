@@ -12,6 +12,6 @@ HumanLife=20
 AILife=20
 removesummoningsickness=true
 humanhand=Serra Angel;Plains
-humanbattlefield=Serra Angel;Grizzly Bears|Id:1;Holy Strength|AttachedTo:1;Grizzly Bears;Grizzly Bears;Grizzly Bears;Grizzly Bears;Grizzly Bears;Plains;Plains;Plains;Plains;Plains;Mountain;Mountain
+humanbattlefield=Serra Angel;Grizzly Bears|Id:1;Holy Strength|AttachedTo:1;Atraxa, Praetors' Voice|Id:2;Holy Strength|AttachedTo:2;Grizzly Bears;Grizzly Bears;Grizzly Bears;Grizzly Bears;Grizzly Bears;Plains;Plains;Plains;Plains;Plains;Mountain;Mountain
 humanlibrary=Plains;Plains;Plains
 ailibrary=Forest;Forest;Forest

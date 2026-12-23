@@ -7,6 +7,14 @@ import kotlin.test.assertTrue
 
 class CardMechanicHelpTest {
     @Test
+    fun `projects protection from a color without an extra preposition`() {
+        val row = forgeMechanicHelp(listOf("Protection from blue")).single()
+
+        assertEquals("Protection from blue", row.title)
+        assertEquals("This creature can't be blocked, targeted, dealt damage, or equipped/enchanted by blue.", row.description)
+    }
+
+    @Test
     fun `projects public keyword help and ignores internal keyword directives`() {
         assertEquals(
             listOf(

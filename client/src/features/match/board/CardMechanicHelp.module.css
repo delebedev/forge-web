@@ -54,3 +54,11 @@
   font-size: var(--mechanic-body-size, 10px);
   line-height: 1.35;
 }
+
+.face {
+  display: block;
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+}

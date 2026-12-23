@@ -430,8 +430,9 @@ header,#table { transition:opacity var(--place), filter var(--place) }
     --mechanic-title-size:13px; --mechanic-body-size:12px; --mechanic-icon-size:15px;
     --mechanic-icon-text:10px; --mechanic-padding:7px 9px;
     top:var(--face-top); max-height:calc(100cqh - var(--face-top));
-    overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; pointer-events:auto; touch-action:pan-y
+    overflow:auto; scrollbar-width:thin; pointer-events:none
   }
+  #preview:has(#lens-effects:not(:empty)) #lens [data-mechanic-help] { max-height:calc(var(--face) * .95) }
   #preview #lens [data-mechanic-help]:focus-visible { outline:2px solid var(--chosen); outline-offset:2px }
   #preview #lens-effects:not(:empty) { bottom:var(--face-top); max-height:calc(var(--face) * .4); overflow:hidden }
   #lens-effects .modifier-note { padding:8px 0 0 }
