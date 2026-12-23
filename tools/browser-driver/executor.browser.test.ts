@@ -422,6 +422,24 @@ void test('completes a local multi-selection before submitting the prompt', asyn
   await page.close()
 })
 
+for (const label of ['Cancel', 'Don’t pay']) {
+  void test(`a cancelled payment presses ${label}`, async () => {
+    const page = await fixture(
+      `<section data-prompt="payment"><button>${label}</button><button>Pay {4}</button></section>`,
+      actionHorizon,
+    )
+    const result = await executeProposal(page, proposal({ intent: 'cancel' }), {
+      matchId: 'match-1',
+      horizon: actionHorizon,
+    })
+    assert.deepEqual(
+      result.actions.map((action) => action.observed),
+      [label],
+    )
+    await page.close()
+  })
+}
+
 void test('a click counts when the page is busy right after it', async () => {
   const page = await fixture(
     '<section data-prompt="actions"><button id="pass" data-prompt-action="pass">Pass</button></section>',

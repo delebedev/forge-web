@@ -460,7 +460,8 @@ async function executePrompt(
     case 'keep_hand':
       return promptButton(page, proposal, expected, 'Keep hand', actions)
     case 'cancel':
-      return promptButton(page, proposal, expected, 'Cancel', actions)
+      // An optional payment names its way out.
+      return promptButton(page, proposal, expected, /^(?:Cancel|Don’t pay)$/, actions)
     case 'attack': {
       const pod = page.locator('[data-tabletop="pod"]')
       const isPod = (await pod.count()) > 0
