@@ -5,8 +5,9 @@ which installs the route resolver and mounts `RouterProvider` and `ShellRoot`.
 `resolveRoute` in `client/src/app/routes.ts` matches `location.pathname` against its
 `ROUTES` table; `client/src/shared/router.tsx` owns the router store and `useRouter`,
 and `ShellRoot` dispatches on the resolved route name. Entering or leaving a
-private table uses a full page load to isolate recording. For other routes
-navigation is client-side.
+private table uses a full page load to isolate recording. Links to `/changelog` also load the
+page in full, because its entries arrive in the initial HTML; they open a new tab so a running
+game survives. For other routes navigation is client-side.
 
 ## Routes
 

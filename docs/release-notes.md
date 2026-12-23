@@ -49,7 +49,10 @@ with `changelog SHA256`, and checks that the public page carries it. The web ser
 file to the built page ([seo.md](seo.md#changelog)). A failure there fails the action but leaves
 the feed, the release and the current page as they are; the next run with player changes
 rebuilds the whole page, or rerun the job. To take a published statement back, edit its
-release body rather than deleting the release: a missing day stops the page from updating.
+release body, or `history.md` for days before the first release. The edit shows after the next
+deployment with player changes is published. Do not rerun the edited release's own run: it
+restores the text from the attached `draft.json`. Do not delete the release either: a missing
+day stops the page from updating.
 An internal-only day does not create an empty public entry. Retries of already-generated snapshots
 reuse stored copy without a model call.
 

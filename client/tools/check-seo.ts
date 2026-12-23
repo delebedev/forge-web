@@ -165,18 +165,27 @@ try {
   )
   await app.getByRole('link', { name: 'About', exact: true }).click()
   await expect(app.getByRole('link', { name: /challenge/i })).toHaveCount(0)
+  // The link opens a new tab, so a game running in this one survives.
+  const changelogTab = app.waitForEvent('popup')
   await app.getByRole('link', { name: 'changelog', exact: true }).click()
-  await expect(app).toHaveURL(/\/changelog$/)
-  await expect(
-    app.locator('.changelog-page:not(.public-static) .changelog-day').first(),
-  ).toBeVisible()
-  await app.goto('about:blank')
-  await app.goto(new URL(`/changelog#${foldedDay}`, base).href)
-  await expect(app.locator('.public-static')).toHaveCount(0)
-  await expect(app.locator(`[id="${foldedDay}"]`)).toBeInViewport()
-  await expect(app.locator(`[id="${foldedDay}"] details li`).first()).toBeVisible()
-  await app.locator(`[id="${oldestDay}"] .changelog-date`).click()
-  await expect(app).toHaveURL(new RegExp(`#${oldestDay}$`))
+  const changelog = await changelogTab
+  await expect(changelog).toHaveURL(/\/changelog$/)
+  // app.css sizes #app differently in this range; the page must still scroll to a linked day.
+  await changelog.setViewportSize({ width: 960, height: 600 })
+  await changelog.goto('about:blank')
+  await changelog.goto(new URL(`/changelog#${oldestDay}`, base).href)
+  await expect(changelog.locator('.public-static')).toHaveCount(0)
+  await expect(changelog.locator(`[id="${oldestDay}"] li`).first()).toBeInViewport()
+  const folded = changelog.locator(`[id="${foldedDay}"]`)
+  await expect(folded.locator('details li').first()).toBeHidden()
+  await folded.locator('.changelog-date').click()
+  await expect(changelog).toHaveURL(new RegExp(`#${foldedDay}$`))
+  await expect(folded.locator('details li').first()).toBeVisible()
+  await changelog.goto('about:blank')
+  await changelog.goto(new URL(`/changelog#${foldedDay}`, base).href)
+  await expect(changelog.locator('.public-static')).toHaveCount(0)
+  await expect(folded.locator('details li').first()).toBeVisible()
+  await changelog.close()
   for (const path of ['/challenges', '/challenges/random', '/challenges/bolt-face']) {
     const response = await app.goto(new URL(path, base).href)
     assert.equal(response?.status(), 404)

@@ -1,5 +1,5 @@
 /* Initial HTML and the React route share these scoped, build-independent names. */
-.changelog-page { height: 100%; min-height: 100svh; overflow-y: auto; }
+.changelog-page { height: 100svh; overflow-y: auto; }
 .changelog-main { box-sizing: border-box; max-width: 1060px; margin: 0 auto; padding: clamp(44px, 7vw, 100px) 6% 80px; }
 .changelog-main h1 { margin: 0; font: 500 clamp(46px, 6.2vw, 84px)/1.04 var(--public-display); letter-spacing: -.052em; }
 .changelog-lede { margin: 20px 0 0; color: var(--public-muted); }
