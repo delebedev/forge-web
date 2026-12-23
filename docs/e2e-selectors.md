@@ -37,6 +37,8 @@ so they survive restyling and recomposition.
 | `data-owner` | Zone container | `self` or `opponent` |
 | `data-count` | Zone container | Number of objects in the zone |
 | `data-tabletop` | Table root | `duel` or `pod` |
+| `data-replay-id` | Curated replay stage | ID of the current curated game |
+| `data-replay-frame` | Curated replay stage | Number of replay messages consumed, starting at zero before playback |
 | `data-seat-id` | Viewer area or pod opponent area | Seat id, retained after elimination |
 | `data-player-seat` | Player button | Seat id |
 | `data-seat-name` | Pod opponent button and its name label | Display name on the button, present without a value on the label |
