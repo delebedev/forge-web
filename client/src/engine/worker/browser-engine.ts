@@ -75,7 +75,7 @@ function deckRejectionOf(launch: Record<string, unknown>): BrowserDeckRejected |
   return new BrowserDeckRejected(seat, problem, String(rejected['detail'] ?? ''))
 }
 
-// Leave room for thousands of normal GRE inputs while keeping a private journal bounded.
+// The bookkeeping counted for each journaled input on top of its bytes.
 const FRIEND_INPUT_ENTRY_BYTES = 64
 const MAX_MATCHES_PER_WORKER = 5
 const COMMAND_TIMEOUT_MS = 60_000
@@ -417,7 +417,7 @@ export class BrowserEngine implements BrowserMatchHost {
   ): Promise<unknown> {
     this.assertCurrentSource(source)
     const friend = this.friendMatch
-    // Friends recovery can replay both seats in order. The journal belongs only to this live host.
+    // Friends recovery can replay every person's seat in order. The journal belongs only to this live host.
     const entryBytes = bytes.byteLength + FRIEND_INPUT_ENTRY_BYTES
     if (friend && friend.journalBytesRemaining > 0) {
       if (friend.journalBytesRemaining >= entryBytes) {

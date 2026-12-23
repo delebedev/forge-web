@@ -1,6 +1,7 @@
 /** A match in this page's engine with people in more than one seat. */
 import type { BrowserMatchSource } from './browser-match-source'
 
+// Leave room for thousands of normal GRE inputs while keeping a private journal bounded.
 const FRIEND_INPUT_JOURNAL_BYTES = 2_000_000
 
 export type BrowserFriendMatch = {

@@ -8,6 +8,10 @@ schemas and type their responses with the contract types, so a schema change
 fails to compile against a route that disagrees. The parity suite checks the
 running server over HTTP.
 
+`server/contract/table-wire.ts` is the one exception: it holds everything private
+tables for two to four people exchange, HTTP bodies included, beside the socket
+messages they share their types with.
+
 `responseSchemas` maps each `METHOD /path` and status to its JSON body schema.
 Empty and text responses have no entry. DTO schemas can also be used directly.
 
