@@ -1,0 +1,28 @@
+[metadata]
+Name:Ward across the table
+Players:4
+Goal:Survive
+Turns:5
+Difficulty:Easy
+Description:Target Vren at the far right and pay for ward.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+p2life=20
+p3life=20
+humancommand=Talrand, Sky Summoner|IsCommander
+humanhand=Lightning Bolt
+humanbattlefield=Mountain;Forest;Forest
+humanlibrary=Forest;Forest;Forest;Forest;Forest;Forest
+aicommand=Avacyn, Angel of Hope|IsCommander
+aibattlefield=Forest;Llanowar Elves
+ailibrary=Forest;Forest;Forest;Forest;Forest;Forest
+p2command=Ghalta, Primal Hunger|IsCommander
+p2battlefield=Island;Island;Island;Craw Wurm
+p2library=Forest;Forest;Forest;Forest;Forest;Forest
+p3command=Krenko, Mob Boss|IsCommander
+p3battlefield=Vren, the Relentless;Swamp;Swamp;Island;Island
+p3library=Swamp;Swamp;Swamp;Swamp;Swamp

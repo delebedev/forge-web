@@ -58,6 +58,8 @@ so they survive restyling and recomposition.
 | `data-moving` | Table card | Present during travel, including while another card moves through the same fan |
 | `data-art` | Table canvas | `ready` after the visible art has settled |
 | `data-source-id` | Stack item | Source card instance id when distinct from the stack id |
+| `data-kind` | Board link | `spell` for a confirmed target, `cause` for a trigger, `attack` or `block` for combat |
+| `data-from`, `data-to` | Board link path | Endpoint instance IDs, player seat IDs, or duel sides `self` and `opponent` |
 | `data-from`, `data-to` | Board connection | Source and destination ids or player endpoints |
 | `data-action-types` | Actionable card | Space-separated legal action types |
 | `data-action-tuples` | Actionable card | Space-separated per-action `type:alternative[:ability]`, `type:ability:id` and `type:keyword:key[:ability]` tuples. Match one tuple to keep constraints on the same offer. |
