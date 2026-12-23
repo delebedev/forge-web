@@ -15,8 +15,6 @@
 #answers input { user-select:text; -webkit-user-select:text }
 &[data-phase=choice] #game { touch-action:pan-y }
 &:is([data-phase=choice],:has(.cast-return)) :is(#decision, footer) { visibility:hidden }
-/* Bound Three.js hit targets to their lane while a prompt covers the table. */
-&[data-phase=choice] :is(#palm,#field) { z-index:2; isolation:isolate }
 .seat.enemy > span > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block }
 .seat.enemy > span { min-width:0; max-width:76px }
 

@@ -5,7 +5,7 @@ import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { withAttackTargets } from '@engine/state/combat-view'
 import type { CardView } from '@engine/state/gre-view-types'
 import { seatMarkers } from '@engine/state/seat-state'
-import { AnnotationType } from '@engine/generated/gre'
+import { ActionType, AnnotationType } from '@engine/generated/gre'
 import type { SavedMessages } from '@engine/testing/saved-messages'
 import graveyardExiled from '@engine/testing/saved-messages/graveyard-exiled.json'
 import stackedSpell from '@engine/testing/saved-messages/spell-on-the-stack.json'
@@ -297,6 +297,21 @@ function topmostAt(target: Element, x: number, y: number) {
   return x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight && !!hit && target.contains(hit)
 }
 
+/** What takes a click instead of `target`, on a grid over all of it. */
+function coveredPoints(target: Element) {
+  const box = target.getBoundingClientRect()
+  const covered: string[] = []
+  for (let y = box.top + 2; y < box.bottom - 1; y += 4) {
+    for (let x = box.left + 3; x < box.right - 2; x += 4) {
+      if (!topmostAt(target, x, y)) {
+        const hit = document.elementFromPoint(x, y)
+        covered.push(hit?.closest('[data-card]')?.getAttribute('data-card') ?? hit?.id ?? 'nothing')
+      }
+    }
+  }
+  return covered
+}
+
 /**
  * Names the hand cards and controls a player cannot press. Each card tucks under its left neighbour,
  * so it is aimed at in the strip it shows.
@@ -376,5 +391,59 @@ export const SpellOnTheStackLeavesHandReachable: Story = {
         ]),
       ).toEqual([]),
     )
+  },
+}
+
+/**
+ * A full hand fans up behind "Return to ...", so a card layered above the button would take its
+ * clicks and leave a mouse player without the choice.
+ */
+export const ReturnToChoiceOverFullHand: Story = {
+  name: 'Return to a choice over a full hand',
+  parameters: {
+    modes: {
+      laptop: { viewport: { width: 1280, height: 720 } },
+      desktop: { viewport: { width: 1920, height: 1080 } },
+      phone: { viewport: { width: 390, height: 844 } },
+    },
+  },
+  play: async ({ mount }) => {
+    const fixture = createFixture()
+    const liliana = fixture.card('Liliana of the Veil', {
+      type: 'Legendary Planeswalker — Liliana',
+    })
+    const ability = (text: string, abilityGrpId: number) =>
+      fixture.action(`Liliana of the Veil — ${text}`, {
+        card: liliana,
+        actionType: ActionType.Activate,
+        abilityGrpId,
+      })
+    await show(
+      mount,
+      fixture.board({
+        battlefield: [liliana],
+        hand: Array.from({ length: 10 }, () => fixture.card('Grizzly Bears', { pt: '2/2' })),
+        legalActions: [
+          ability('+1: Each player discards a card.', 1),
+          ability('−2: Target player sacrifices a creature.', 2),
+        ],
+      }),
+    )
+    await waitFor(() =>
+      expect(
+        document.querySelectorAll('[data-zone="hand"][data-owner="self"] [data-card]'),
+      ).toHaveLength(10),
+    )
+    await read(await piece(liliana.name))
+    const body = within(document.body)
+    const choice = await body.findByRole('dialog', { name: /Liliana of the Veil/ })
+    await userEvent.click(within(choice).getByRole('button', { name: 'View battlefield' }))
+    const back = await body.findByRole('button', { name: 'Return to Liliana of the Veil' })
+    await waitFor(() => expect(coveredPoints(back)).toEqual([]))
+    const box = back.getBoundingClientRect()
+    await userEvent.click(
+      document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)!,
+    )
+    await waitFor(() => expect(choice).toBeVisible())
   },
 }
