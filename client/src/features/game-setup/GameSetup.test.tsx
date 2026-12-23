@@ -49,7 +49,8 @@ async function setup(
         initialGameType={gameType}
         playerDeck={playerDeck}
         opponentDeck={null}
-        onPickDeck={() => {}}
+        onBrowseOpponentDecks={() => {}}
+        onChooseOpponentDeck={() => {}}
         onChooseDeck={() => {}}
         onStartDefault={() => {}}
         browserAvailability={{ status: 'available' }}

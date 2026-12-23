@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { DuelOpponentPicker } from './DuelOpponentPicker'
 import { useAccountScope } from '@features/decks/account-scope'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { decksStore } from '@features/decks/decks-store'
@@ -38,7 +39,8 @@ export function GameSetup({
   onRetryBrowser,
   playerDeck,
   opponentDeck,
-  onPickDeck,
+  onBrowseOpponentDecks,
+  onChooseOpponentDeck,
   onChooseDeck,
   onStartDefault,
   onGameTypeChange,
@@ -51,7 +53,8 @@ export function GameSetup({
   onRetryBrowser?: () => void
   playerDeck: DeckDetail | null
   opponentDeck: DeckDetail | null
-  onPickDeck: (slot: 'player' | 'opponent') => void
+  onBrowseOpponentDecks: () => void
+  onChooseOpponentDeck: (deck: DeckDetail) => void
   onChooseDeck: (deck: DeckDetail) => void
   onStartDefault: (config: GameStartConfig) => void
   onGameTypeChange?: (type: GameTypeId) => void
@@ -111,7 +114,6 @@ export function GameSetup({
     playerDeck?.commandZone?.[0] ??
     playerDeck?.cards.find((card) => !/^(Forest|Mountain|Plains|Island|Swamp)$/.test(card.name)) ??
     playerDeck?.cards[0]
-  const opponentDeckList = opponentUsable ? deckDetailToGreDeck(opponentDeck) : null
   const formatSelections = useRef<Partial<Record<GameTypeId, DeckDetail>>>({})
   const refreshedPick = useRef<string | null>(null)
   useEffect(() => {
@@ -423,31 +425,15 @@ export function GameSetup({
               ))}
             </fieldset>
           ) : (
-            <label className={styles.opponent}>
-              AI opponent
-              <select value={aiMode} onChange={(e) => setAiMode(e.target.value as AiMode)}>
-                <option value="random">A random ready-made deck</option>
-                <option value="mirror">Play against the same deck</option>
-                <option value="pick">Choose an opponent deck</option>
-              </select>
-            </label>
-          )}
-          {!fourPlayer && aiMode === 'pick' && (
-            <>
-              <button
-                type="button"
-                className={styles.pickOpponent}
-                onClick={() => onPickDeck('opponent')}
-              >
-                {opponentUsable ? opponentDeck.name : 'Choose opponent deck'}
-              </button>
-              {opponentDeckList && (
-                <details className={styles.deckList} aria-label="Opponent deck list">
-                  <summary>View opponent deck list</summary>
-                  <pre>{opponentDeckList}</pre>
-                </details>
-              )}
-            </>
+            <DuelOpponentPicker
+              mode={aiMode}
+              onModeChange={setAiMode}
+              readyMade={readyDecks}
+              selected={opponentUsable ? opponentDeck : null}
+              hasSavedDecks={librarySizes.playable.length + librarySizes.unplayable.length > 0}
+              onChoose={onChooseOpponentDeck}
+              onBrowse={onBrowseOpponentDecks}
+            />
           )}
           <p className={styles.rules}>
             {fourPlayer

@@ -210,7 +210,8 @@ test('deck library import, editing and selection retain their controls at laptop
   await page.goto('/play/game', { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
   await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
-  await page.getByRole('button', { name: 'Choose opponent deck', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).focus()
+  await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).selectOption('library')
   const picker = page.getByRole('dialog', { name: 'Choose a Deck' })
   await picker.getByRole('button', { name: 'Forest library renamed 60 cards', exact: true }).click()
   await expect(
@@ -218,16 +219,14 @@ test('deck library import, editing and selection retain their controls at laptop
   ).toBeInViewport()
   await page.keyboard.press('Escape')
   await expect(picker).toHaveCount(0)
-  await expect(
-    page.getByRole('button', { name: 'Choose opponent deck', exact: true }),
-  ).toBeFocused()
-  await page.getByRole('button', { name: 'Choose opponent deck', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Opponent deck', exact: true })).toBeFocused()
+  await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).selectOption('library')
   await picker.getByRole('button', { name: 'Forest library renamed 60 cards', exact: true }).click()
   await picker.getByRole('button', { name: 'Select This Deck', exact: true }).click()
   await expect(picker).toHaveCount(0)
   await expect(
-    page.getByRole('button', { name: 'Forest library renamed', exact: true }),
-  ).toBeVisible()
+    page.getByRole('combobox', { name: 'Opponent deck', exact: true }).locator('option:checked'),
+  ).toHaveText('Forest library renamed')
   const opponentList = page.getByRole('group', { name: 'Opponent deck list' })
   await opponentList.getByText('View opponent deck list', { exact: true }).click()
   await expect(opponentList.getByText('4 Jungle Lion')).toBeVisible()
@@ -239,6 +238,22 @@ test('deck library import, editing and selection retain their controls at laptop
 test('opponent picker excludes incompatible decks and guards stale details in both formats', async ({
   page,
 }) => {
+  // A new guest can choose an explicit matchup before creating a deck or account.
+  await page.goto('/play/game')
+  for (const [format, name, cards] of [
+    ['Commander', 'Krenko - Goblin Swarm', '1 Krenko, Mob Boss'],
+    ['Constructed', 'Red Burn', '4 Lightning Strike'],
+  ] as const) {
+    await page.getByRole('button', { name: format, exact: true }).click()
+    await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
+    const opponent = page.getByRole('combobox', { name: 'Opponent deck', exact: true })
+    await expect(opponent.locator('option[value="library"]')).toHaveCount(0)
+    await opponent.selectOption({ label: name })
+    const list = page.getByRole('group', { name: 'Opponent deck list' })
+    await list.locator('summary').click()
+    await expect(list.locator('pre')).toContainText(cards)
+    await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled()
+  }
   const email = uniqueEmail('picker-format')
   await page.request.post('/api/auth/request-code', { data: { email } })
   const login = await page.request.post('/api/auth/verify', { data: { email, code: '123456' } })
@@ -267,7 +282,7 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
   ] as const) {
     await page.getByRole('button', { name: format, exact: true }).click()
     await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
-    await page.getByRole('button', { name: 'Choose opponent deck', exact: true }).click()
+    await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).selectOption('library')
     const picker = page.getByRole('dialog', { name: 'Choose a Deck' })
     const compatibleRow = picker.getByRole('button', { name: new RegExp(`^${compatible.name} `) })
     await expect(compatibleRow).toBeVisible()
