@@ -9,9 +9,10 @@ import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
-import { ActionType, type GREToClientMessage } from '@engine/generated/gre'
+import { type ManaColor, ActionType, type GREToClientMessage } from '@engine/generated/gre'
 import { parseGreCardMeta } from '@engine/runtime/gre-card-meta'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
+import { PriorityController } from '@engine/priority/priority'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 import { offlineGreStore } from '@engine/testing/offline-match'
@@ -130,17 +131,54 @@ export class Player {
     await this.decision()
   }
 
-  async activate(cardName: string): Promise<void> {
+  async activate(cardName: string, ability = 0): Promise<void> {
     const offers = this.store.legalActions
-    const action = offers.find(
+    const action = offers.filter(
       (offer) => offer.actionType === ActionType.Activate && offer.cardName === cardName,
-    )
+    )[ability]
     if (!action) {
       throw new Error(
         `cannot activate ${cardName}; offered: ${offers.map((o) => o.label).join(', ')}`,
       )
     }
     await this.store.performLegalAction(action)
+    await this.decision()
+  }
+
+  /** Turns Full control on, so the player keeps priority with their own spell on the stack. */
+  async fullControl(): Promise<void> {
+    await new PriorityController(this.store).setFullControl(true)
+  }
+
+  /** Passes priority once. */
+  async pass(): Promise<void> {
+    await this.store.passPriority()
+    await this.decision()
+  }
+
+  /** Pays each choice between colours with `color`, where it offers that colour. */
+  async payWith(color: ManaColor): Promise<void> {
+    const { view, controls } = this.prompt('castingOptions')
+    for (const option of view.castingOptions) {
+      if (option.manaColors.includes(color)) {
+        controls.selectManaType(option, color)
+      }
+    }
+    await this.prompt('castingOptions').controls.submitManaTypes()
+    await this.decision()
+  }
+
+  /** Chooses the named entry of a list and confirms it. */
+  async choose(name: string): Promise<void> {
+    const { view } = this.prompt('selectN')
+    const candidate = view.selectNCandidates.find((offered) => offered.name === name)
+    if (!candidate) {
+      throw new Error(
+        `cannot choose ${name}; offered: ${view.selectNCandidates.map((c) => c.name)}`,
+      )
+    }
+    this.prompt('selectN').controls.toggle(candidate)
+    await this.prompt('selectN').controls.submit()
     await this.decision()
   }
 
@@ -221,7 +259,7 @@ async function record(node: NodeEngine, name: string, scenario: Scenario): Promi
   try {
     await player.start(name, scenario)
     await scenario.play(player)
-    if (player.store.prompt?.kind !== scenario.prompt) {
+    if ((player.store.prompt?.kind ?? 'priority') !== scenario.prompt) {
       throw new Error(`ended at ${player.store.prompt?.kind ?? 'priority'}, not ${scenario.prompt}`)
     }
     return { prompt: scenario.prompt, cards: player.cards, messages: player.messages }

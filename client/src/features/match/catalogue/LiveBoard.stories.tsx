@@ -6,9 +6,13 @@ import { withAttackTargets } from '@engine/state/combat-view'
 import type { CardView } from '@engine/state/gre-view-types'
 import { seatMarkers } from '@engine/state/seat-state'
 import { AnnotationType } from '@engine/generated/gre'
+import type { SavedMessages } from '@engine/testing/saved-messages'
+import graveyardExiled from '@engine/testing/saved-messages/graveyard-exiled.json'
+import stackedSpell from '@engine/testing/saved-messages/spell-on-the-stack.json'
 import { boardView } from '@features/match/board/board-view'
 import { BoardStory } from './BoardStory'
 import { createFixture } from './fixture-builder'
+import { openSavedMatch, SavedMatchBoard } from './SavedMessagesStory'
 
 const meta = {
   title: 'Gameplay/Live board',
@@ -258,6 +262,119 @@ export const OwnFaceDownCard: Story = {
     await read(tile)
     await expect(await within(document.body).findByRole('dialog')).toHaveTextContent(
       'Only you can see this face.',
+    )
+  },
+}
+
+/** Saved engine messages: Relic of Progenitus's ability resolves while your zones are open. */
+export const OpenZonesFollowPlay: Story = {
+  name: 'Open zones follow play',
+  play: async ({ mount }) => {
+    const match = openSavedMatch(graveyardExiled as unknown as SavedMessages, { beforeReply: true })
+    await mount(<SavedMatchBoard match={match} />)
+    const body = within(document.body)
+    await userEvent.click(
+      await body.findByRole('button', { name: /^Your zones,/ }, { timeout: 10_000 }),
+    )
+    const zones = await body.findByRole('dialog', { name: 'Your zones' })
+    const corpses = (zone: string) =>
+      zones.querySelectorAll(
+        `[data-zone="${zone}"][data-owner="self"] [data-card="Walking Corpse"]`,
+      )
+    const shown = () => [corpses('graveyard').length, corpses('exile').length]
+    await waitFor(() => expect(shown()).toEqual([1, 0]))
+    match.reply()
+    await waitFor(() => expect(shown()).toEqual([0, 1]))
+    await expect(zones).toBeVisible()
+    await userEvent.click(within(zones).getByRole('button', { name: 'Return to table' }))
+    await waitFor(() => expect(zones).not.toBeVisible())
+  },
+}
+
+/** The topmost element at a point must belong to the element the player aims at. */
+function topmostAt(target: Element, x: number, y: number) {
+  const hit = document.elementFromPoint(x, y)
+  return x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight && !!hit && target.contains(hit)
+}
+
+/**
+ * Names the hand cards and controls a player cannot press. Each card tucks under its left neighbour,
+ * so it is aimed at in the strip it shows.
+ */
+function outOfReach(controls: (string | RegExp)[]) {
+  const covered: string[] = []
+  let right: number | undefined
+  for (const card of document.querySelectorAll(
+    '[data-zone="hand"][data-owner="self"] [data-card]',
+  )) {
+    const box = card.getBoundingClientRect()
+    const left = right ?? box.left
+    right = box.right
+    const y = (box.top + Math.min(box.bottom, innerHeight)) / 2
+    if (!topmostAt(card, left + (box.right - left) * 0.3, y)) {
+      covered.push(card.getAttribute('data-card')!)
+    }
+  }
+  const body = within(document.body)
+  const targets = [
+    document.querySelector('[aria-label="Cards outside your hand"] [data-card]'),
+    ...controls.map((name) => body.queryByRole('button', { name })),
+  ]
+  targets.forEach((target, index) => {
+    const box = target?.getBoundingClientRect()
+    if (
+      !box ||
+      box.left < 0 ||
+      box.right > innerWidth + 0.5 ||
+      box.bottom > innerHeight + 0.5 ||
+      !topmostAt(target!, box.left + box.width / 2, box.top + box.height / 2)
+    ) {
+      covered.push(index ? String(controls[index - 1]) : 'commander')
+    }
+  })
+  return covered
+}
+
+/** Saved engine messages: Llanowar Elves waits on the stack over a full hand and a commander. */
+export const SpellOnTheStackLeavesHandReachable: Story = {
+  name: 'Spell on the stack leaves the hand reachable',
+  parameters: {
+    modes: {
+      phone: { viewport: { width: 390, height: 844 } },
+      tallPhone: { viewport: { width: 412, height: 915 } },
+      desktop: { viewport: { width: 1280, height: 800 } },
+    },
+  },
+  play: async ({ mount }) => {
+    const match = openSavedMatch(stackedSpell as unknown as SavedMessages)
+    await mount(<SavedMatchBoard match={match} />)
+    const body = within(document.body)
+    // A first mount draws the whole table; the engine's cards then travel to their places.
+    await waitFor(
+      async () => {
+        await expect(body.getByRole('region', { name: 'Your lands' })).toHaveAccessibleDescription(
+          '1 tapped land',
+        )
+        await expect(document.querySelector('#lands [data-tapped="true"]')).toBeVisible()
+        await expect(body.getByRole('button', { name: /^Llanowar Elves ·/ })).toBeVisible()
+      },
+      { timeout: 10_000 },
+    )
+    await waitFor(() =>
+      expect(
+        document.querySelectorAll('[data-zone="hand"][data-owner="self"] [data-card]'),
+      ).toHaveLength(6),
+    )
+    const phone = innerWidth < 600
+    await waitFor(() =>
+      expect(
+        outOfReach([
+          'Resolve',
+          'Resolve all',
+          'Pass turn',
+          phone ? 'Board options' : 'Full control · On',
+        ]),
+      ).toEqual([]),
     )
   },
 }

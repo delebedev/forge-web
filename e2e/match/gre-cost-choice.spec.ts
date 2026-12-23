@@ -68,63 +68,6 @@ for (const branch of ['sacrifice', 'discard'] as const) {
   })
 }
 
-for (const branch of ['life', 'discard'] as const) {
-  test(`life cost: ${branch} displays and pays before destroying the target`, async ({
-    page,
-  }, info) => {
-    test.setTimeout(300_000)
-    await page.addInitScript(() =>
-      localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
-    )
-    await authenticateShell(page, 'life-cost-proof')
-    await startScenario(page, 'life-cost-choice')
-    await expect(page.locator('[data-board]')).toHaveAttribute('data-card-art', 'off')
-    await runGreAcceptanceSteps(page, { steps: [{ cast: 'Bitter Triumph' }] })
-    const prompt = page.locator('[data-prompt="castingOptions"]')
-    await expect(prompt.locator('button[data-choice-id]')).toHaveCount(2)
-    const labels = await prompt.locator('button[data-choice-id]').allTextContents()
-    expect(labels[0]).toContain('Pay 3 life')
-    expect(labels[1]).toContain('Discard a card')
-    await page.screenshot({ path: info.outputPath('life-cost-choices.png') })
-    await runGreAcceptanceSteps(
-      page,
-      {
-        steps: [
-          { choose: { optional_cost: branch, label: labels[branch === 'life' ? 0 : 1] } },
-          { target: { side: 'opponent', zone: 'battlefield', card: 'Centaur Courser' } },
-          ...(branch === 'discard'
-            ? [{ select_cost: { zone: 'hand', cards: ['Grizzly Bears'] } }]
-            : []),
-          { resolve_stack: {} },
-          {
-            expect: {
-              all: [
-                { our_life: branch === 'life' ? 17 : 20 },
-                { zone_contains: { side: 'ours', zone: 'graveyard', card: 'Bitter Triumph' } },
-                {
-                  zone_contains: { side: 'opponent', zone: 'graveyard', card: 'Centaur Courser' },
-                },
-                { zone_contains: { side: 'opponent', zone: 'battlefield', card: 'Ornithopter' } },
-                { zone_count: { side: 'ours', zone: 'hand', count: branch === 'life' ? 2 : 1 } },
-                {
-                  zone_contains: {
-                    side: 'ours',
-                    zone: branch === 'life' ? 'hand' : 'graveyard',
-                    card: 'Grizzly Bears',
-                  },
-                },
-                { stack_empty: true },
-              ],
-            },
-          },
-        ],
-      },
-      { stepDelayMs: 500 },
-    )
-    await page.screenshot({ path: info.outputPath('life-cost-paid.png') })
-  })
-}
-
 for (const kick of [true, false]) {
   test(`kicker cost: ${kick ? 'pay' : 'decline'} shows the amount and resolves its branch`, async ({
     page,

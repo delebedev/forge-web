@@ -43,4 +43,6 @@ Never edit a saved file by hand.
 3. Record it. A file ends at one prompt and nothing answers a press, so a state that needs the engine's
    reply, such as a block after its first creature, is a scenario of its own.
 4. Add a story to `EnginePrompts.stories.tsx`: `openPrompt` mounts the file and `answers()` returns what the
-   board sent. Then break the page the way the test guards against and see it fail.
+   board sent. A casting sheet belongs to the card pressed in hand: `castFromHand` opens the file at the
+   priority before the prompt, presses the card and then plays
+   the engine's reply. Then break the page the way the test guards against and see it fail.
