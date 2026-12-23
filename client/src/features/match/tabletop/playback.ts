@@ -1,3 +1,4 @@
+import { TURN_HANDOFF_MS } from '@engine/state/turn-handoffs'
 import type { Scene } from './projection'
 import type { MotionFrame } from './motion'
 import type { createTimeline } from './timeline'
@@ -16,9 +17,9 @@ function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Be
   const { timing } = motion
   const top = scene.stack[0]
   const other = !scene.myTurn
-  if (scene.turn > 0 && scene.turn !== prev?.turn) {
+  if (scene.turnHandoff || (scene.turn > 0 && scene.turn !== prev?.turn)) {
     return {
-      ms: 900,
+      ms: TURN_HANDOFF_MS,
       kind: 'turn',
       label: (other ? scene.rival + '’s turn' : 'Your turn') + ' · ' + scene.turn,
     }
@@ -106,6 +107,7 @@ export function createPlayback(
   // by the match store, including the final frame before player priority.
   let timer: number | undefined
   let announceTimer: number | undefined
+  let showingHandoff = false
   function interrupt() {
     clearTimeout(timer)
     timer = undefined
@@ -115,6 +117,7 @@ export function createPlayback(
       delete surface.dataset['replay']
       replaying = false
     }
+    showingHandoff = false
     timeline.reset()
   }
   function reset() {
@@ -131,10 +134,16 @@ export function createPlayback(
       return
     }
     const beat = frame.beat
+    if (showingHandoff && !frame.scene.turnHandoff) {
+      timeline.announce()
+    }
+    showingHandoff = !!frame.scene.turnHandoff
     if (beat?.label) {
       clearTimeout(announceTimer)
       timeline.announce(beat.kind, beat.label)
-      announceTimer = window.setTimeout(() => timeline.announce(), beat.ms)
+      if (!showingHandoff) {
+        announceTimer = window.setTimeout(() => timeline.announce(), beat.ms)
+      }
     }
     timeline.animate(frame.motion, frame.scene)
     draw(frame.scene)

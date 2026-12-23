@@ -3,8 +3,9 @@ import { hasNewStackAbility, HUMAN_DWELL, presentationHints } from './presentati
 
 /** A change of seat gets a readable beat even when the engine has already reached cleanup. */
 export const TURN_HANDOFF_MS = 1000
+const MAX_PENDING_BEATS = 8
 
-type Beat = { step: Step; previous: Step; ms: number }
+type Beat = { step: Step; previous: Step; ms: number; newTurn: boolean }
 
 /** Keep the handoff, draw and opening opposing play in order across bursts of empty phase updates. */
 export class TurnHandoffs {
@@ -13,11 +14,11 @@ export class TurnHandoffs {
 
   observe(previous: Step, step: Step): void {
     const turn = step.state.turn
-    if (!turn.turnNumber || step.full || step.decisionPending) {
+    if (!turn.turnNumber || step.full) {
       return
     }
     const newTurn = turn.turnNumber !== previous.state.turn.turnNumber
-    if (!newTurn && !this.active) {
+    if (!newTurn && (!this.active || step.decisionPending)) {
       return
     }
     // Phase changes frequently outnumber actual plays. Keep the same semantic timing
@@ -31,12 +32,14 @@ export class TurnHandoffs {
     }
     const ms = newTurn ? TURN_HANDOFF_MS : HUMAN_DWELL.dwellFor(step)
     // Retain a bounded passage. A backgrounded or exceptionally long autonomous game must catch up.
-    if (this.pending.length < 8 || newTurn) {
-      if (this.pending.length >= 8) {
-        this.pending.shift()
+    if (this.pending.length >= MAX_PENDING_BEATS) {
+      if (!newTurn) {
+        return
       }
-      this.pending.push({ step, previous, ms })
+      const expendable = this.pending.findIndex((beat) => !beat.newTurn)
+      this.pending.splice(Math.max(0, expendable), 1)
     }
+    this.pending.push({ step, previous, ms, newTurn })
   }
 
   next(): Beat | undefined {

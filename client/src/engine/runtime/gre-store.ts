@@ -21,6 +21,8 @@ import {
   ClientMessageType,
   GameObjectType,
   GREMessageType,
+  SelectionContext,
+  Step as GreStep,
   ZoneType,
   type ClientToGREMessage,
   type GREToClientMessage,
@@ -562,6 +564,7 @@ export class GreStore {
     return {
       seq: step.seq,
       lagging: step.seq !== this.steps.live?.seq || this.holdingPresentation(),
+      turnHandoff: this.turnHandoffs.active?.newTurn,
       newStackAbility: hasNewStackAbility(step),
       hints: presentationHints(step),
       openingBatch: this.openingBatch,
@@ -1222,9 +1225,14 @@ export class GreStore {
       type === GREMessageType.ActionsAvailableReq &&
       stackEntryCount(this.state.tables) > 0 &&
       this.state.actions.some((action) => action.actionType !== ActionType.Pass)
+    const cleanupDiscard =
+      message.selectNReq?.context === SelectionContext.Discard &&
+      this.state.turn.step === String(GreStep.Cleanup)
+    const newChoice = this.prompt && this.prompt !== this.promptRef && !cleanupDiscard
     if (
-      (responseWindow && this.turnHandoffs.active) ||
-      ((this.prompt || playerPriority || responseWindow) && !this.holdingPresentation())
+      this.turnHandoffs.active
+        ? responseWindow || newChoice
+        : (this.prompt || playerPriority || responseWindow) && !this.presentingStackAbility()
     ) {
       this.snapPresentationToLive()
     }

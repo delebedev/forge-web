@@ -14,7 +14,7 @@ import {
 import { TURN_HANDOFF_MS } from '@engine/state/turn-handoffs'
 import { STEP_RING_CAPACITY } from '@engine/state/gre-accumulator'
 import { pendingHits } from '@features/match/board/DamageNumbers'
-import { ActionType, GameObjectType, ZoneType } from '@engine/generated/gre'
+import { ActionType, GameObjectType, GREMessageType, ZoneType } from '@engine/generated/gre'
 
 /**
  * What the board shows versus what the server has said.
@@ -453,7 +453,7 @@ test('rapid solo turns keep their handoffs through phase eviction before ordinar
   const { store, source } = await boardWith(HUMAN_DWELL, true)
   const messages = [
     fullGameState(1, { turnInfo: { turnNumber: 0 } }),
-    diffGameState(2, { turnInfo: { turnNumber: 1, activePlayer: 2 } }),
+    diffGameState(2, { pendingMessageCount: 1, turnInfo: { turnNumber: 1, activePlayer: 2 } }),
     ...Array.from({ length: STEP_RING_CAPACITY + 2 }, (_, i) =>
       diffGameState(3 + i, { turnInfo: { turnNumber: 1, activePlayer: 2 } }),
     ),
@@ -473,4 +473,23 @@ test('rapid solo turns keep their handoffs through phase eviction before ordinar
   jest.advanceTimersByTime(TURN_HANDOFF_MS)
   expect(store.snapshot().canPass).toBe(true)
   expect(store.snapshot().presentation?.lagging).toBe(false)
+})
+
+test('a required combat choice interrupts a solo turn handoff on its own board', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, { turnInfo: { turnNumber: 0 } }),
+      diffGameState(2, { turnInfo: { turnNumber: 1, activePlayer: 1 } }),
+      {
+        type: GREMessageType.DeclareAttackersReq,
+        msgId: 12,
+        gameStateId: 2,
+        declareAttackersReq: { canSubmitAttackers: true, attackers: [] },
+      },
+    ],
+  })
+  expect(store.snapshot().presentation?.lagging).toBe(false)
+  expect(store.snapshot().prompt?.kind).toBe('attackers')
 })
