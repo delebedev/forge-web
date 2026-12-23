@@ -661,10 +661,10 @@ export const OpeningHand: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
     const prompt = within(canvasElement.querySelector<HTMLElement>('[data-prompt="mulligan"]')!)
-    await waitFor(() => {
+    await waitFor(async () => {
       const faces = [...canvasElement.querySelectorAll('#hand [data-card] .face')]
-      expect(faces).toHaveLength(7)
-      expect(
+      await expect(faces).toHaveLength(7)
+      await expect(
         faces.every((face) => {
           const bounds = face.getBoundingClientRect()
           return face.textContent?.trim() && bounds.width > 0 && bounds.height > bounds.width

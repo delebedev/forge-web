@@ -80,12 +80,12 @@ export const Midgame: Story = {
       canvas.getByRole('group', { name: "Opponent's counters and designations" }),
     ).toBeVisible()
     if (root.querySelector('[data-renderer="three"]')) {
-      await waitFor(() => {
+      await waitFor(async () => {
         const buttons = [...root.querySelectorAll<HTMLElement>('#hand [data-piece="hand"]')]
         const faces = [...root.querySelectorAll<HTMLElement>('.printed-hand-face')]
-        expect(buttons.length).toBeGreaterThan(0)
-        expect(faces).toHaveLength(buttons.length)
-        expect(
+        await expect(buttons.length).toBeGreaterThan(0)
+        await expect(faces).toHaveLength(buttons.length)
+        await expect(
           buttons.every((button, i) => {
             const face = faces[i]!
             const card = face.getBoundingClientRect()
