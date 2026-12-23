@@ -178,6 +178,9 @@ object BrowserRuntime {
      * device would cut different decisions off. Every cut is reported as `ai-cut` with its number. A match that
      * replays a recorded one sets [replayAiCuts] and passes the recorded numbers as [aiCuts], comma-separated: until
      * [liveAiClock], the AI is cut exactly there and the clock is not read.
+     *
+     * [people] lists the seats people play, comma-separated and always with seat 1; AI plays the rest.
+     * [additionalDecksJson] holds the decks of seats 3 and 4.
      */
     @JvmStatic
     fun start(
@@ -189,10 +192,10 @@ object BrowserRuntime {
         puzzleId: String,
         puzzleText: String,
         aiTimeoutSeconds: Int,
-        humanVsHuman: Boolean = false,
+        people: String = "1",
         replayAiCuts: Boolean = false,
         aiCuts: String = "",
-        additionalAiDecksJson: String = "[]",
+        additionalDecksJson: String = "[]",
     ): String =
         guarded {
             require(aiTimeoutSeconds >= 0) { "AI time limit must not be negative" }
@@ -211,17 +214,17 @@ object BrowserRuntime {
                 variant == "constructed" || variant == "commander" || variant == "puzzle" || variant == AI_VS_AI,
             ) { "Unsupported browser game type: $gameType" }
             val commander = variant == "commander"
-            val additionalAiDecks = json.decodeFromString<List<String>>(additionalAiDecksJson)
-            require(additionalAiDecks.isEmpty() || (commander && !humanVsHuman && additionalAiDecks.size == 2)) {
-                "A Commander pod requires one human and three AI decks"
-            }
-            require(!humanVsHuman || variant == "constructed" || commander) { "Friends matches require Constructed or Commander" }
+            val additionalDecks = json.decodeFromString<List<String>>(additionalDecksJson)
+            require(additionalDecks.isEmpty() || commander) { "Tables of three or four play Commander" }
+            val seats = people.split(',').map { it.trim().toInt() }.toSet()
+            val guests = seats - 1
+            require(guests.isEmpty() || variant == "constructed" || commander) { "Friends matches require Constructed or Commander" }
             if (variant == "puzzle") {
                 require(puzzleId.matches(Regex("[a-z0-9]+(?:-[a-z0-9]+)*")) && puzzleText.isNotBlank()) { "Puzzle definition is required" }
             } else {
                 require(puzzleId.isEmpty() && puzzleText.isEmpty()) { "Deck matches cannot include a puzzle" }
                 // An unplayable deck is a launch result, not an engine failure: no match is created.
-                BrowserDecks.rejection(listOf(deck1, deck2) + additionalAiDecks, commander)?.let { rejected ->
+                BrowserDecks.rejection(listOf(deck1, deck2) + additionalDecks, commander)?.let { rejected ->
                     return@guarded json.encodeToString(StartRejected(rejected))
                 }
             }
@@ -234,7 +237,7 @@ object BrowserRuntime {
                         aiSpeed = 0.0,
                         spectatorMode = false,
                         promptFailsafeMs = null,
-                        dieRollWinner = 1.takeUnless { humanVsHuman },
+                        dieRollWinner = 1.takeIf { guests.isEmpty() },
                         costChoicePresentation = CostChoicePresentation.ForgeText,
                         aiTimeoutSeconds = aiTimeoutSeconds.takeIf { it > 0 },
                     ),
@@ -242,7 +245,7 @@ object BrowserRuntime {
                     checkNotNull(cards) { "Initialize the catalog first" },
                     File(root, "puzzles"),
                 )
-            val config = runtimeConfig(stableMatchId, deck1, deck2, variant, puzzleId, puzzleText, humanVsHuman, additionalAiDecks)
+            val config = runtimeConfig(stableMatchId, deck1, deck2, variant, puzzleId, puzzleText, seats, additionalDecks)
             // The match seeds its stream on its own thread once the handshake starts it; until then the last stream set
             // is an earlier match's. One match runs at a time, so the stream set after this is this one's.
             val earlier = MyRandom.lastSet()
@@ -259,11 +262,11 @@ object BrowserRuntime {
                             }
                         },
                         onClosed = { emit("closed", config.matchId) },
-                        onSeat2Frame =
-                            if (humanVsHuman) {
-                                { frame -> BrowserCallbacks.frame(config.matchId, 2, frame) }
-                            } else {
+                        onGuestFrame =
+                            if (guests.isEmpty()) {
                                 null
+                            } else {
+                                { seat, frame -> BrowserCallbacks.frame(config.matchId, seat, frame) }
                             },
                     ),
                 )
@@ -289,17 +292,17 @@ object BrowserRuntime {
         gameType: String,
         puzzleId: String = "",
         puzzleText: String = "",
-        humanVsHuman: Boolean = false,
-        additionalAiDecks: List<String> = emptyList(),
+        people: Set<Int> = setOf(1),
+        additionalDecks: List<String> = emptyList(),
     ) = RuntimeMatchConfig(
         matchId = matchId,
         seat1 = deck1.takeIf { gameType != "puzzle" }?.let(DeckSource::ForgeText),
         seat2 = deck2.takeIf { gameType != "puzzle" }?.let(DeckSource::ForgeText),
-        additionalAiDecks = additionalAiDecks.map(DeckSource::ForgeText),
+        additionalAiDecks = additionalDecks.map(DeckSource::ForgeText),
         gameVariant = gameType.takeIf { it == "commander" },
         puzzleDefinition = puzzleId.takeIf { gameType == "puzzle" }?.let { PuzzleDefinition(it, puzzleText) },
         spectatorMode = gameType == AI_VS_AI,
-        humanVsHuman = humanVsHuman,
+        people = people,
     )
 
     /**
@@ -394,12 +397,12 @@ object BrowserRuntime {
         require(version == repository().catalogVersion) { "The card catalog changed since this pool was generated" }
 
     /**
-     * Advice runs the AI for the player on the live game. It draws from its own random stream and outside the cut
+     * Advice runs the AI for the person in [seat] on the live game. It draws from its own random stream and outside the cut
      * journal, so asking for it leaves the match's random stream and AI cut numbers where a replay, which never
      * asks, finds them.
      */
     @JvmStatic
-    fun advice(): String =
+    fun advice(seat: Int = 1): String =
         guarded {
             // Only a thread that shares the match's stream can move it; restoring it then keeps it the last set.
             val stream = MyRandom.getRandom()
@@ -408,7 +411,7 @@ object BrowserRuntime {
                 MyRandom.setRandom(java.util.Random(ADVICE_SEED))
             }
             try {
-                AITimeoutTracker.outsideJournal { json.encodeToString(checkNotNull(handle).copilotProposal()) }
+                AITimeoutTracker.outsideJournal { json.encodeToString(checkNotNull(handle).copilotProposal(seat)) }
             } finally {
                 if (shared) {
                     MyRandom.setRandom(stream)
