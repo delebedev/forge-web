@@ -8,6 +8,7 @@ import openColor from '@engine/testing/saved-messages/choose-color.json'
 import colorless from '@engine/testing/saved-messages/colorless-protection.json'
 import fabricate from '@engine/testing/saved-messages/fabricate-counter-or-servo.json'
 import graveyardTargets from '@engine/testing/saved-messages/graveyard-targets.json'
+import lifeCost from '@engine/testing/saved-messages/life-or-discard-cost.json'
 import menaceOneBlocker from '@engine/testing/saved-messages/menace-one-blocker.json'
 import menaceTwoBlockers from '@engine/testing/saved-messages/menace-two-blockers.json'
 import order from '@engine/testing/saved-messages/order-library-cards.json'
@@ -51,6 +52,41 @@ async function openPrompt(mount: (ui: ReactElement) => Promise<unknown>, file: u
     { timeout: 10_000 },
   )
   return { ...match, prompt: within(element), element }
+}
+
+/**
+ * Casts `card` by pressing it in hand and returns the casting sheet the engine's reply opens. The
+ * sheet belongs to the pressed card, so a match opened at the prompt draws a plain panel instead.
+ */
+async function castFromHand(
+  mount: (ui: ReactElement) => Promise<unknown>,
+  file: unknown,
+  card: string,
+) {
+  const match = openSavedMatch(file as SavedMessages, { beforeReply: true })
+  await mount(<SavedMatchBoard key={crypto.randomUUID()} match={match} />)
+  const inHand = await waitFor(() => {
+    const element = document.querySelector<HTMLElement>(
+      `[data-zone="hand"][data-owner="self"] [data-card="${card}"]`,
+    )
+    if (!element) {
+      throw new Error(`${card} is not in hand`)
+    }
+    return element
+  })
+  // The keyboard press: the table picks a pointer's card by where it is drawn.
+  inHand.focus()
+  await userEvent.keyboard('{Enter}')
+  await waitFor(async () => expect((await match.answers()).length).toBeGreaterThan(0))
+  match.reply()
+  const element = await waitFor(() => {
+    const sheet = document.querySelector<HTMLElement>('dialog[data-prompt="castingOptions"]')
+    if (!sheet) {
+      throw new Error('The board shows no casting sheet')
+    }
+    return sheet
+  })
+  return { ...match, sheet: within(element), element }
 }
 
 export const YesOrNo: Story = {
@@ -244,5 +280,27 @@ export const TrampleDamage: Story = {
     await waitFor(() => expect(assigned()).toEqual(['2', '1', '1']))
     await expect(remove).toHaveFocus()
     await expect(prompt.getByRole('button', { name: 'Assign damage' })).toBeDisabled()
+  },
+}
+
+export const LifeOrDiscardCost: Story = {
+  name: 'Life or discard cost',
+  play: async ({ mount }) => {
+    const offered = lifeCost.messages.at(-1)?.castingTimeOptionsReq?.castingTimeOptionReq[0]
+    for (const [label, index] of [
+      ['Pay 3 life', 0],
+      ['Discard a card', 1],
+    ] as const) {
+      const { sheet, answers } = await castFromHand(mount, lifeCost, 'Bitter Triumph')
+      await userEvent.click(await sheet.findByRole('button', { name: label }))
+      await waitFor(async () =>
+        expect(
+          (await answers()).flatMap(
+            (answer) =>
+              answer.castingTimeOptionsResp?.castingTimeOptionResp?.selectNResp?.ids ?? [],
+          ),
+        ).toEqual([offered?.selectNReq?.ids[index]]),
+      )
+    }
   },
 }

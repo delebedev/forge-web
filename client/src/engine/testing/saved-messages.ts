@@ -37,9 +37,16 @@ async function gameMessage(bytes: Uint8Array): Promise<ClientToGREMessage | null
 
 /**
  * Plays saved messages into `store` as a live match, so that it shows the prompt and can answer it.
- * `answers()` resolves to what the page has sent since. Nothing replies: the match stays at the prompt.
+ * `answers()` resolves to what the page has sent since. Nothing replies on its own.
+ *
+ * With `beforeReply`, the match opens at the last priority the player had, and `reply()` plays the
+ * rest. A page that remembers the card the player pressed needs that press before the prompt.
  */
-export function openSavedMessages(store: GreStore, saved: SavedMessages) {
+export function openSavedMessages(
+  store: GreStore,
+  saved: SavedMessages,
+  { beforeReply = false } = {},
+) {
   let sink: GreFrameSink | undefined
   const sent: Uint8Array[] = []
   const source: GreFrameSource = {
@@ -65,8 +72,13 @@ export function openSavedMessages(store: GreStore, saved: SavedMessages) {
   })
   store.seedCardMeta(parseGreCardMeta(saved.cards))
   // The store takes ownership of what it folds, and a file may be opened more than once.
-  sink?.onBatch({ byteLength: 0, messages: structuredClone(saved.messages) })
+  const messages = structuredClone(saved.messages)
+  const held = beforeReply
+    ? messages.splice(messages.findLastIndex((message) => message.actionsAvailableReq) + 1)
+    : []
+  sink?.onBatch({ byteLength: 0, messages })
   return {
+    reply: () => sink?.onBatch({ byteLength: 0, messages: held }),
     answers: async () =>
       (await Promise.all(sent.map(gameMessage))).filter((message) => message !== null),
   }

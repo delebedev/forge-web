@@ -11,7 +11,7 @@
     "e2e/match/gre-alternate-life-cost.spec.ts": 10,
     "e2e/match/gre-attack-discovery.spec.ts": 9,
     "e2e/match/gre-combat-assignments.spec.ts": 13,
-    "e2e/match/gre-cost-choice.spec.ts": 102,
+    "e2e/match/gre-cost-choice.spec.ts": 86,
     "e2e/match/gre-hand-reach.spec.ts": 20,
     "e2e/match/gre-hover-preview.spec.ts": 23,
     "e2e/match/gre-known-opponent-hand.spec.ts": 4,

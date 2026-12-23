@@ -5,10 +5,10 @@ import { createExternalStore } from '@shared/react/create-external-store'
 import { BoardStory } from './BoardStory'
 
 /** A match of its own at the prompt `saved` ends with; `answers()` tells what the board has sent. */
-export function openSavedMatch(saved: SavedMessages) {
+export function openSavedMatch(saved: SavedMessages, options?: { beforeReply?: boolean }) {
   const store = offlineGreStore()
-  const { answers } = openSavedMessages(store, saved)
-  return { store, answers, board: createExternalStore(store) }
+  const { answers, reply } = openSavedMessages(store, saved, options)
+  return { store, answers, reply, board: createExternalStore(store) }
 }
 
 /** The live board of a saved match, bound to its store as a live match binds it (GrePlay.tsx). */

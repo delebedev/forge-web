@@ -110,4 +110,11 @@ export const scenarios: Record<string, Scenario> = {
       await player.passUntil('assignDamage')
     },
   },
+  'life-or-discard-cost': {
+    puzzle: 'e2e/fixtures/life-cost-choice.pzl',
+    prompt: 'castingOptions',
+    play: async (player) => {
+      await player.cast('Bitter Triumph')
+    },
+  },
 }
