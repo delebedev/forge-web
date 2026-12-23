@@ -220,6 +220,87 @@
   margin-block: auto;
 }
 
+/* A spell uses the printed frame. Abilities have a curved foot and no casting cost. */
+.card[data-stack-face] .titleBar {
+  min-height: max(25px, 11cqi);
+}
+.card[data-stack-face] .cardName {
+  font-size: clamp(12px, 6cqi, 17px);
+}
+.card[data-stack-face] .mana {
+  font-size: clamp(10px, 5cqi, 14px);
+}
+.card[data-stack-face] .typeLine {
+  min-height: 19px;
+  font-size: clamp(10px, 5cqi, 14px);
+}
+.card[data-stack-face] .artBox {
+  flex-basis: 0;
+}
+.card[data-stack-face='ability'],
+.card[data-stack-face='ability'] .innerFrame {
+  border-radius: 6px 6px 38% 38% / 6px 6px 12% 12%;
+}
+.card[data-stack-face='ability'] .footer {
+  display: none;
+}
+.card[data-stack-face='ability'] .stackText {
+  padding-bottom: 13cqi;
+}
+.stackText {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-height: 28%;
+  max-height: 55%;
+  padding: 4cqi;
+  background: #dedbd2;
+  font: 500 clamp(13px, 6.4cqi, 17px)/1.24 var(--card-rules);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.stackText > div {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+  min-height: 0;
+}
+@container stack-face (max-height: 222px) {
+  .card[data-stack-face] {
+    .footer {
+      display: none;
+    }
+    .stackText {
+      padding: 3px 5px 6px;
+      gap: 2px;
+      max-height: 60%;
+    }
+    .stackText > div {
+      -webkit-line-clamp: 3;
+      min-height: 1.24em;
+    }
+    .stackText > span {
+      overflow: hidden;
+    }
+    .typeLine {
+      min-height: 15px;
+      padding-block: 1px;
+    }
+    &[data-stack-face='ability'] .stackText {
+      padding-bottom: 10px;
+      text-align: center;
+    }
+  }
+}
+@container stack-face (max-height: 150px) {
+  .card[data-stack-face] .typeLine {
+    display: none;
+  }
+}
+
 .chosenValues {
   display: flex;
   flex: none;

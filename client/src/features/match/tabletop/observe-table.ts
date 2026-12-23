@@ -25,12 +25,23 @@ export function observeTable(
   // Long prompts can extend above the hand. Keep the stack and recent
   // plays clear of them without guessing the number of wrapped lines.
   const answers = byId('answers')
+  const stack = byId('stack')
+  const game = byId('game')
   function alignRail() {
     if (wide.matches) {
       const panel = answers.querySelector('.casting[data-beside][open]')
-      const bottom = field.getBoundingClientRect().bottom
+      const bounds = field.getBoundingClientRect()
       const top = (panel ?? byId('decision')).getBoundingClientRect().top
-      byId('game').style.setProperty('--command-clearance', Math.max(8, bottom - top + 12) + 'px')
+      const clearance = Math.max(8, bounds.bottom - top + 12)
+      game.style.setProperty('--command-clearance', clearance + 'px')
+      // The top half of the Commander rail belongs to the far seat.
+      const room = bounds.height * (game.dataset['tabletop'] === 'pod' ? 0.47 : 1) - clearance
+      const covered = Math.max(0, stack.childElementCount - 1)
+      // Allow for the controller caption and each exposed title in stack.css.
+      const height = room - 32 - covered * 42
+      stack.toggleAttribute('data-room', height >= 120)
+      stack.toggleAttribute('data-short', height < 222)
+      stack.style.setProperty('--stack-height', Math.max(0, height) + 'px')
       view.drawLinks()
     }
   }
@@ -51,6 +62,7 @@ export function observeTable(
     childList: true,
     attributeFilter: ['open', 'data-beside'],
   })
+  dialogs.observe(stack, { childList: true })
   signal.addEventListener(
     'abort',
     () => {

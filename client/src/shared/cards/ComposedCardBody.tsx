@@ -111,13 +111,17 @@ export function ComposedCardBody({
   card,
   decorativeArt = false,
   showFaceRules = false,
+  stack,
 }: {
   card: ComposedCardBodyModel
   decorativeArt?: boolean
   /** Shows the other face's rules text; meant for inspection-sized cards. */
   showFaceRules?: boolean
+  /** Display just the spell or ability currently resolving inside the printed frame. */
+  stack?: { effect: string; ability: boolean; details: ReactNode }
 }) {
-  const mana = parseManaSymbols(card.manaCost)
+  const cost = stack?.ability ? '' : card.manaCost
+  const mana = parseManaSymbols(cost)
   const faceDown = card.layout === 'face-down'
 
   return (
@@ -129,21 +133,33 @@ export function ComposedCardBody({
         faceDown && styles.back,
       )}
       data-layout={card.layout}
+      data-stack-face={stack && (stack.ability ? 'ability' : 'spell')}
       aria-label={card.name}
     >
       <div className={styles.innerFrame}>
         <div className={styles.titleBar}>
-          <CardName name={card.name} manaCost={card.manaCost} />
-          <span className={styles.mana} aria-label={card.manaCost}>
+          <CardName name={card.name} manaCost={cost} />
+          <span className={styles.mana} aria-label={cost}>
             {mana.map((symbol, index) => (
               <i key={`${symbol.label}-${index}`} className={symbol.classes} aria-hidden="true" />
             ))}
           </span>
         </div>
 
-        <CardBody card={card} decorativeArt={decorativeArt} showFaceRules={showFaceRules} />
+        {stack ? (
+          <>
+            <CardArt card={card} decorative />
+            <TypeLine card={stack.ability ? { ...card, typeLine: 'Ability' } : card} />
+            <div className={styles.stackText}>
+              <div>{renderRulesText(stack.effect)}</div>
+              {stack.details}
+            </div>
+          </>
+        ) : (
+          <CardBody card={card} decorativeArt={decorativeArt} showFaceRules={showFaceRules} />
+        )}
 
-        {card.stateLabels.length > 0 && (
+        {!stack && card.stateLabels.length > 0 && (
           <div className={styles.stateRail} aria-label="Current card state">
             {card.stateLabels.map((label) => (
               <span key={label}>{label}</span>

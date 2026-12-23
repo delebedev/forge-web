@@ -117,6 +117,7 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 #links { position:absolute; inset:0; height:100%; width:100%; overflow:visible; pointer-events:none; z-index:5; stroke-linecap:round }
 .drag-guide { stroke:var(--available); stroke-width:2; stroke-dasharray:6 5 }
 .arrow { color:var(--warm); stroke:currentColor; stroke-width:1.6 }
+.arrow.subdued { opacity:.16 }
 .arrow[data-owner=own] { color:var(--available) }
 .arrow[data-kind=spell] { color:var(--available) }
 .arrow[data-kind=cause] { color:#f3b473 }

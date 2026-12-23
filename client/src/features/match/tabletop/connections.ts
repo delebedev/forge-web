@@ -84,6 +84,19 @@ function arrow(
   </g>`
 }
 
+/** Keep incoming and outgoing links for the exact entry being read. */
+export function highlightStackLinks(byId: ById) {
+  const stack = byId('stack')
+  const focused =
+    stack.querySelector<HTMLElement>('[data-stack-id]:focus-visible') ??
+    stack.querySelector<HTMLElement>('[data-stack-id]:hover')
+  const id = focused?.dataset['stackId']
+  for (const line of byId('connections').querySelectorAll<SVGElement>('.stem')) {
+    const active = line.dataset['from'] === id || line.dataset['to'] === id
+    line.parentElement?.classList.toggle('subdued', !!id && !active)
+  }
+}
+
 export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, preview = false) {
   const origin = byId('field').getBoundingClientRect()
   const links: Link[] = []
@@ -163,5 +176,8 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
     svg += `<path class="drag-guide" d="M${x},${y} L${pointer.x - origin.left},${pointer.y - origin.top}"/>`
   }
   byId('connections').innerHTML = svg
+  if (svg && scene.stack.length) {
+    highlightStackLinks(byId)
+  }
   byId('crossing').style.opacity = svg || pointer || scene.phase === 'done' ? '0' : '1'
 }

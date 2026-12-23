@@ -3,19 +3,26 @@ import type { MotionFrame, Strike } from './motion'
 import type { World } from './scene'
 import type { Arrival } from './layout'
 import type { Scene } from './projection'
-import { type ById, picture, escape, rulesMarkup } from './dom'
+import { type ById, picture } from './dom'
+import { mountStackPanel } from './stack-panel'
+
 export function createTimeline(
   byId: ById,
   {
+    wide,
+    signal,
     world: currentWorld,
     reduced,
   }: {
+    wide: MediaQueryList
+    signal: AbortSignal
     world: () => World | undefined
     reduced: MediaQueryList
   },
 ) {
   const field = byId('field')
   const stackPanel = byId('stack')
+  const renderStack = mountStackPanel(stackPanel, wide, signal)
   let prior: Scene | undefined
   const flights = new Set<HTMLElement>()
   // Only trace a departure that had a confirmed target. Cancelling a cast
@@ -37,7 +44,13 @@ export function createTimeline(
       const ghost = document.createElement('div')
       ghost.className = 'resolving-card'
       ghost.setAttribute('aria-hidden', 'true')
-      ghost.innerHTML = picture(top.source)
+      const face = item.querySelector<HTMLElement>('.stack-face')
+      const printed = face?.offsetWidth && face.firstElementChild
+      if (printed) {
+        ghost.append(printed.cloneNode(true))
+      } else {
+        ghost.innerHTML = picture(top.source)
+      }
       Object.assign(ghost.style, {
         left: from.left - bounds.left + 'px',
         top: from.top - bounds.top + 'px',
@@ -51,8 +64,12 @@ export function createTimeline(
       const animation = ghost.animate(
         [
           { transform: 'none' },
-          { transform: `translate(${dx}px,${dy}px) scale(.78)`, opacity: 0.8, offset: 0.72 },
-          { transform: `translate(${dx}px,${dy}px) scale(.48)`, opacity: 0 },
+          {
+            transform: `translate(${dx}px,${dy}px) scale(${printed ? 0.45 : 0.78})`,
+            opacity: 0.8,
+            offset: 0.72,
+          },
+          { transform: `translate(${dx}px,${dy}px) scale(${printed ? 0.25 : 0.48})`, opacity: 0 },
         ],
         { duration: ms * 0.8, easing: 'ease-out' },
       )
@@ -73,72 +90,6 @@ export function createTimeline(
     arrival: Arrival | null = null,
     departAt = 0,
     impactAt = 0
-  function renderStack(entries: Entries) {
-    stackPanel.dataset['count'] = String(entries.length)
-    stackPanel.hidden = !entries.length
-    stackPanel.dataset['past'] = 'false'
-    stackPanel.replaceChildren()
-    for (const [i, entry] of entries.entries()) {
-      const el = document.createElement('button')
-      const { mine, ability, label, source, owner } = entry
-      el.dataset['card'] = source.name
-      el.dataset['instanceId'] = String(entry.id)
-      if (source.id !== entry.id) {
-        el.dataset['sourceId'] = String(source.id)
-      }
-      el.setAttribute('aria-label', entry.caption)
-      el.dataset['owner'] = mine ? 'own' : 'enemy'
-      el.style.zIndex = String(entries.length - i)
-      // A short keyword fits on its source. Longer instructions belong
-      // to the current decision or to inspection, never over the art.
-      const tag = entry.copy
-        ? 'Copy'
-        : entry.emblem
-          ? 'Emblem'
-          : ability
-            ? label.length <= 11
-              ? label
-              : 'Ability'
-            : ''
-      el.innerHTML =
-        ((entry.hasFace && picture(source)) || '') + (tag ? '<b>' + escape(tag) + '</b>' : '')
-      const art = el.querySelector('img')
-      if (art) {
-        art.onerror = () => {
-          el.dataset['missingArt'] = 'true'
-        }
-      } else {
-        el.dataset['missingArt'] = 'true'
-      }
-      const info = document.createElement('span')
-      info.className = 'stack-info'
-      const position = document.createElement('small')
-      const kind = entry.copy ? 'Copy' : entry.emblem ? 'Emblem' : ability ? 'Ability' : ''
-      const order = i ? '#' + (i + 1) : entries.length > 1 ? 'Next of ' + entries.length : 'Next'
-      position.textContent = [order, entry.seat ?? owner, kind].filter(Boolean).join(' · ')
-      const name = document.createElement('span')
-      name.className = 'stack-name'
-      name.textContent = source.name
-      info.append(position, name)
-      el.append(info)
-      for (const [kind, text] of [
-        ['effect', entry.effect],
-        ['damage', entry.damage],
-        ['cause', entry.cause],
-        ['target', entry.target],
-      ] as const) {
-        if (text) {
-          const line = document.createElement('span')
-          line.className = 'stack-' + kind
-          line.innerHTML = rulesMarkup(text)
-          el.append(line)
-        }
-      }
-      el.dataset['stackId'] = String(entry.id)
-      stackPanel.append(el)
-    }
-  }
-
   function announce(kind?: string, label?: string) {
     const el = byId('announcement')
     el.hidden = !label

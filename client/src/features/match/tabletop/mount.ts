@@ -7,7 +7,7 @@ import type { OfferMenu } from './casting'
 import { desktop } from './desktop'
 import { surfaceElements, WIDE_TABLE_QUERY } from './dom'
 import { createPieces, requiresMenu, optionsFor as legalTargets } from './pieces'
-import { drawConnections } from './connections'
+import { drawConnections, highlightStackLinks } from './connections'
 import { createReader } from './reader'
 import { createBoard } from './scene'
 import type { TableFrame } from './session'
@@ -136,11 +136,16 @@ export function mountSurface(
     byId('zone-title').textContent = seatName(seat) + ' zones'
   })
   const timeline = createTimeline(byId, {
+    wide,
+    signal,
     world: () => world,
     reduced,
   })
   function drawLinks(pointer?: Gesture) {
     drawConnections(byId, scene, pointer, !world)
+  }
+  for (const event of ['pointerover', 'pointerleave', 'focusin', 'focusout']) {
+    byId('stack').addEventListener(event, () => highlightStackLinks(byId), { signal })
   }
 
   const optionsFor = (id: number) => legalTargets(scene, id)
