@@ -20,7 +20,14 @@ import { artCropUrl } from '@shared/cards/scryfall'
 
 // A caption quotes the attached card, never a rules verdict. The worker
 // exposes the link and printed text, not the continuous-effect layer.
-type Modifier = { source: number; name: string; mine: boolean; text: string; warning: boolean }
+type Modifier = {
+  source: number
+  name: string
+  mine: boolean
+  controller: number
+  text: string
+  warning: boolean
+}
 function modifier(c: CardView, viewer: number): Modifier {
   const lines =
     c.faceDown || c.phasedOut
@@ -32,6 +39,7 @@ function modifier(c: CardView, viewer: number): Modifier {
   return {
     source: c.instanceId,
     mine: c.controllerSeatId === viewer,
+    controller: c.controllerSeatId,
     name: c.faceDown ? 'Face-down card' : c.name,
     text: lines.join(' '),
     warning: lines.some((s) =>

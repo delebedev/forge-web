@@ -37,6 +37,27 @@ export function finalBoardDetail(outcome: GameOutcome, markers: readonly SeatMar
   return outcome.detail
 }
 
+/** The result at a table of several, where "Defeat" alone would not say who won. */
+export function tableResult(
+  outcome: Pick<GameOutcome, 'viewerResult' | 'title'>,
+  winner: string | undefined,
+): { title: string; detail: string } {
+  const { viewerResult } = outcome
+  const title =
+    viewerResult === 'unknown' ? (winner ? `${winner} wins` : 'Game over') : outcome.title
+  return {
+    title,
+    detail:
+      viewerResult === 'win'
+        ? 'You won the game.'
+        : viewerResult === 'draw'
+          ? 'Nobody won the game.'
+          : winner
+            ? `${winner} won the game.`
+            : 'The game has ended.',
+  }
+}
+
 export function outcomeFromIntermission(
   intermission: IntermissionReq | undefined,
   viewerTeamId: number,

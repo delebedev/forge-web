@@ -1,9 +1,9 @@
 import type { RecapLabel } from './playback'
 import { BOARD_WIDTHS, BOARD_VIEW_DEFAULTS } from '@features/match/board/board-view'
 import type { CSSProperties } from 'react'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { finalBoardDetail } from '@engine/state/gre-outcome'
+import { finalBoardDetail, tableResult } from '@engine/state/gre-outcome'
 import { discordLinkProps } from '@shared/community'
 import {
   FriendOpeningWait,
@@ -14,8 +14,17 @@ import { BoardSettings, useBoardView } from '@features/match/board/BoardSettings
 import { BoardConnectionDetails } from '@features/match/board/BoardConnectionDetails'
 import { GameLogDrawer } from '@features/match/board/GameLogDrawer'
 import { PhaseRail } from '@features/match/board/PhaseRail'
-import { thinkingInputOf, useOpponentThinking } from '@features/match/board/opponent-thinking'
+import { TableNotices } from '@features/match/board/TableNotices'
+import { useTablePeople } from '@features/match/people'
 import { mountSurface } from './mount'
+import {
+  nameBinding,
+  nameBoard,
+  otherPeople,
+  playerNames,
+  turnText,
+  winnerName,
+} from './player-names'
 import type { Commands, TableFrame } from './session'
 import './surface.css'
 import './seats.css'
@@ -102,7 +111,7 @@ function Surface({
 }
 
 export function Board({
-  board,
+  board: snapshot,
   commands,
   interactive,
   replay = false,
@@ -124,6 +133,9 @@ export function Board({
   tableControls,
   bugReport,
 }: BoardProps) {
+  const people = useTablePeople()
+  const names = useMemo(() => playerNames(snapshot, people), [snapshot, people])
+  const board = useMemo(() => nameBoard(snapshot, names), [snapshot, names])
   const view = useBoardView()
   const [recap, setRecap] = useState<Recap | null>(null)
   const [gameLogOpen, setGameLogOpen] = useState(false)
@@ -180,10 +192,13 @@ export function Board({
     board.currentGameType !== 'puzzle' &&
     (!board.connectionClose || board.connectionClose.category === 'transient')
 
-  const friend = tableControls !== undefined
-  const friendOpening = friend && interactive && !replay && waitingForFriendOpening(board)
+  // A table's names replace every "Your friend"; computer players answer their opening hands at once.
+  const friend = tableControls !== undefined && !people
+  const others = people ? otherPeople(board, people) : undefined
+  const awaitsPeople = friend || !!others?.length
+  const friendOpening = awaitsPeople && interactive && !replay && waitingForFriendOpening(board)
   const [binding, keptHand] = useKeptHand(
-    friend ? (commands?.binding ?? null) : null,
+    awaitsPeople ? (commands?.binding ?? null) : null,
     board.turnNumber,
     board.currentMatchId,
   )
@@ -210,19 +225,34 @@ export function Board({
       Full control{fullControl ? ' · On' : ''}
     </button>
   )
-  const thinking = useOpponentThinking(
-    thinkingInputOf(board, interactive && !replay && !friendOpening),
-    friend ? 'friend' : board.seatBoards ? 'pod' : 'duel',
-  )
+  const answer = awaitsPeople ? binding : (commands?.binding ?? null)
+  const namedAnswer = useMemo(() => nameBinding(answer, names), [answer, names])
   const frame = {
     board,
-    commands: outcome ? undefined : friend && commands ? { ...commands, binding } : commands,
+    commands: outcome
+      ? undefined
+      : commands && namedAnswer !== commands.binding
+        ? { ...commands, binding: namedAnswer }
+        : commands,
     onStopPassing,
     replay,
     spectator: !interactive,
     view,
     friend,
+    names,
   }
+  // With two players the heading already says who won; with more, a loss does not.
+  const result =
+    outcome && names && board.seatBoards
+      ? tableResult(outcome, winnerName(board, outcome, names))
+      : undefined
+  const resultDetail =
+    result?.detail ??
+    (!outcome || tableControls !== undefined
+      ? undefined
+      : context?.turns && outcome.viewerResult === 'loss'
+        ? 'You did not find the win. Try again.'
+        : finalBoardDetail(outcome, board.viewer.markers))
   return (
     <section
       className={styles.board}
@@ -373,12 +403,15 @@ export function Board({
         </section>
       )}
 
-      {friendOpening && <FriendOpeningWait kept={keptHand} />}
-      {thinking && (
-        <div role="status" className={styles.thinking}>
-          {thinking}
-        </div>
-      )}
+      {friendOpening && <FriendOpeningWait kept={keptHand} others={others} />}
+      <TableNotices
+        board={board}
+        live={interactive && !replay}
+        friend={friend}
+        people={people}
+        names={names}
+        opening={friendOpening}
+      />
       <div className={styles.matchState} aria-label="Match status" role="status">
         <span>
           {board.turnNumber > 0
@@ -391,13 +424,7 @@ export function Board({
           {board.turnNumber === 0
             ? ''
             : interactive
-              ? yourTurn
-                ? 'Your turn'
-                : friend
-                  ? 'Your friend’s turn'
-                  : board.seatBoards
-                    ? `Seat ${board.activeSeatId}’s turn`
-                    : 'Opponent’s turn'
+              ? turnText(board, friend, names)
               : yourTurn
                 ? 'Near side'
                 : 'Far side'}
@@ -441,16 +468,12 @@ export function Board({
               }
             }}
             aria-labelledby="match-outcome"
-            aria-describedby={tableControls !== undefined ? undefined : 'match-outcome-detail'}
+            aria-describedby={resultDetail === undefined ? undefined : 'match-outcome-detail'}
           >
             {outcomeContent}
-            {!outcomeContent && <h2 id="match-outcome">{outcome.title}</h2>}
-            {!outcomeContent && tableControls === undefined && (
-              <p id="match-outcome-detail">
-                {context?.turns && outcome.viewerResult === 'loss'
-                  ? 'You did not find the win. Try again.'
-                  : finalBoardDetail(outcome, board.viewer.markers)}
-              </p>
+            {!outcomeContent && <h2 id="match-outcome">{result?.title ?? outcome.title}</h2>}
+            {!outcomeContent && resultDetail !== undefined && (
+              <p id="match-outcome-detail">{resultDetail}</p>
             )}
             {outcomeExtra}
             {!outcomeContent && onBackToPlay && onPlayAgain && (

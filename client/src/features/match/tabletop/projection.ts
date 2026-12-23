@@ -21,12 +21,22 @@ export type Seat = 'self' | 'opponent'
 type Pair = [number, number]
 type Phase = ReturnType<typeof turnDecision>
 
-export function seatName(seat: SeatBoard) {
+/** A seat with the name its player goes by at a private table. */
+export type NamedSeat = SeatBoard & { person?: string }
+
+export function seatName(seat: NamedSeat) {
   return (
+    seat.person ||
     (seat.commanderNames.length ? seat.commanderNames : seat.commanders.map((c) => c.name))
       .filter(Boolean)
-      .join(' & ') || 'Seat ' + seat.player.seatId
+      .join(' & ') ||
+    'Seat ' + seat.player.seatId
   )
+}
+
+/** The opponent whose plate or zones are shown, where a duel's texts say "Opponent". */
+export function opponentName(scene: Pick<Scene, 'names' | 'opponentSeatId'>, unnamed = 'Opponent') {
+  return scene.names?.get(scene.opponentSeatId) ?? unnamed
 }
 
 function zonePiles(board: TableBoard, spectator: boolean, seatNames: ReadonlyMap<number, string>) {
@@ -82,8 +92,12 @@ export function project(
   paymentHint?: string,
   spectator = false,
   friend = false,
+  names?: ReadonlyMap<number, string>,
 ) {
-  const seats = board.seatBoards ?? []
+  const seats: NamedSeat[] = (board.seatBoards ?? []).map((seat) => {
+    const person = names?.get(seat.player.seatId)
+    return person ? { ...seat, person } : seat
+  })
   if (seats.length) {
     board = {
       ...board,
@@ -166,11 +180,18 @@ export function project(
       seat.player.isViewer && !spectator ? 'You' : seatName(seat),
     ]),
   )
+  // A duel has no seats to name, only the other player.
+  const labels = seats.length ? seatNames : (names ?? seatNames)
   // "Krenko" for "Krenko, Mob Boss". Where another seat would read the same, the
   // seat number shown under each opponent's name, which also fits on a card.
   const shortName = (name: string) => name.split(/,| & /)[0]!
   const shortNames = [...seatNames.values()].map(shortName)
   const nameSeat = (id: number) => {
+    // The names at a private table already differ, and no part of one may be dropped.
+    const person = names?.get(id)
+    if (person) {
+      return person
+    }
     const name = seatNames.get(id)
     const short = name && shortName(name)
     return shortNames.filter((other) => other === short).length > 1 ? 'Seat ' + id : short
@@ -185,9 +206,9 @@ export function project(
     card: card(source),
     label,
     count,
-    owner: controllerLabel(source.controllerSeatId, board.viewerSeatId, spectator, seatNames),
+    owner: controllerLabel(source.controllerSeatId, board.viewerSeatId, spectator, labels),
   }))
-  const names = board.stack.length
+  const targetNames = board.stack.length
     ? stackTargetNames(
         board.targetArrows,
         [
@@ -202,22 +223,30 @@ export function project(
         ],
         spectator,
         seatNames,
+        names?.get(board.opponentSeatId),
       )
     : undefined
   const attacks = sharedAttackChoices(board)
   const stack = stackEntries(
     board.stack,
     board.viewerSeatId,
-    names,
+    targetNames,
     prompt?.kind === 'targets' ? prompt : undefined,
     spectator,
-    seatNames,
+    labels,
+  ).map((entry) =>
+    names && !entry.mine ? { ...entry, seat: undefined, player: entry.owner } : entry,
   )
   const top = stack[0]
   const ready = phase === 'mulligan' && prompt?.kind === 'mulligan' && !prompt.waiting
   return {
     phase,
-    rival: activeOpponent ? seatName(activeOpponent) : friend ? 'Your friend' : 'Opponent',
+    names,
+    rival: activeOpponent
+      ? seatName(activeOpponent)
+      : (names?.get(board.opponentSeatId) ?? (friend ? 'Your friend' : 'Opponent')),
+    // Out of a game that others are still playing.
+    out: !!names && !!board.viewer.eliminated,
     links: board.targetArrows
       .filter((a) => a.kind === 'targetSpec')
       .map((a): { from: number; to: number | Seat } => ({
@@ -345,7 +374,7 @@ export function project(
     enemyHandCount: opponent?.handCount ?? 0,
     ownLibraryCount: viewer.libraryCount,
     enemyLibraryCount: opponent?.libraryCount ?? 0,
-    piles: zonePiles(board, spectator, seatNames),
+    piles: zonePiles(board, spectator, labels),
   }
 }
 

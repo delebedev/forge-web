@@ -1,16 +1,18 @@
 import { type Card, exileLabel } from './cards'
-import { seatName, type Scene, type ZonePile } from './projection'
+import { opponentName, seatName, type Scene, type ZonePile } from './projection'
 import { type ById, escape } from './dom'
 import { stats, counterLabels } from './pieces'
 import { mayAttack } from './attack-hint'
 
-export function modifierNote(m: Card['modifiers'][number]) {
+export function modifierNote(m: Card['modifiers'][number], names?: Scene['names']) {
   const note = document.createElement('span')
   note.className = 'modifier-note'
   const source = document.createElement('strong')
   source.textContent = m.name
   const controller = document.createElement('span')
-  controller.textContent = m.mine ? 'You control' : 'Opponent controls'
+  controller.textContent = m.mine
+    ? 'You control'
+    : (names?.get(m.controller) ?? 'Opponent') + ' controls'
   source.append(controller)
   note.append(source)
   if (m.text) {
@@ -56,10 +58,12 @@ export function createReader(
         ? 'Your ' + pile.name.toLowerCase()
         : pile.owner + ' · ' + pile.name
       : known
-        ? 'Known opponent hand — ' + current().knownHand.length
+        ? (current().names?.size ? opponentName(current()) + '’s known' : 'Known opponent') +
+          ' hand — ' +
+          current().knownHand.length
         : seat === 'own'
           ? 'Your zones'
-          : 'Opponent zones'
+          : opponentName(current()) + ' zones'
     if (!dialog.open) {
       if (current().spectator) {
         dialog.show()
@@ -98,14 +102,14 @@ export function createReader(
       card.zone,
       card.siege && !scene.seats.length && (yours || theirs)
         ? yours
-          ? 'Opponent protects'
+          ? opponentName(scene) + ' protects'
           : 'You protect'
         : '',
       card.identity,
       yours
         ? 'You control'
         : theirs
-          ? (controller ? seatName(controller) : 'Opponent') + ' controls'
+          ? (controller ? seatName(controller) : opponentName(scene)) + ' controls'
           : '',
       ...(yours || theirs
         ? card.keywords.filter((k) => !card.help?.some((h) => h.keyword === k))
@@ -140,7 +144,7 @@ export function createReader(
       const button = cardLink(related, id === card.attachedTo ? 'Attached to ' : 'Attachment · ')
       const effect = card.modifiers?.find((m) => m.source === id)
       if (effect) {
-        button.replaceChildren(modifierNote(effect))
+        button.replaceChildren(modifierNote(effect, scene.names))
       }
       byId('detail').append(button)
     }

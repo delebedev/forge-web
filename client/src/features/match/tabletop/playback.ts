@@ -11,6 +11,16 @@ export type RecapLabel =
 type Frame = { scene: Scene; motion: MotionFrame; at: number; beat?: Beat }
 const key = (s: Scene) => s.links.map((a) => a.from + '>' + a.to).join('/')
 
+/** Several players can block in one combat. Name one only when no other does. */
+function blockerName(scene: Scene): string {
+  const owners = new Set(
+    scene.pairs.map(([from]) => scene.attackers.find((c) => c.id === from)?.controller),
+  )
+  const [owner] = owners
+  const name = owners.size === 1 && owner !== undefined && scene.names?.get(owner)
+  return name || (scene.names && scene.seats.length ? 'An opponent' : scene.rival)
+}
+
 // Labels follow visible events. They never delay an answer or consume
 // priority, even if the store presents a cast and the response together.
 function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Beat | undefined {
@@ -26,6 +36,7 @@ function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Be
   }
   const top = scene.stack[0]
   const other = !scene.myTurn
+  const caster = top?.player ?? scene.rival
   if (scene.turnHandoff || (prev?.turn && scene.turn > 0 && scene.turn !== prev.turn)) {
     return {
       ms: TURN_HANDOFF_MS,
@@ -38,10 +49,10 @@ function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Be
       ms: 1200,
       kind: 'cast',
       label: top.copy
-        ? scene.rival + '’s copy of ' + top.source.name
+        ? caster + '’s copy of ' + top.source.name
         : top.ability
           ? top.source.name + ' · Ability'
-          : scene.rival + ' casts ' + top.source.name,
+          : caster + ' casts ' + top.source.name,
     }
   }
   if (!prev || scene.phase !== 'watch') {
@@ -66,7 +77,8 @@ function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Be
   }
   const land = scene.enemyLands.find((c) => !prev.enemyLands.some((p) => p.id === c.id))
   if (land) {
-    return { ms: timing.land + 300, kind: 'land', label: scene.rival + ' plays ' + land.name }
+    const player = scene.names?.get(land.controller) ?? scene.rival
+    return { ms: timing.land + 300, kind: 'land', label: player + ' plays ' + land.name }
   }
   if (motion.strikes.length) {
     return { ms: timing.combat }
@@ -80,7 +92,7 @@ function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Be
     return { ms: timing.ability, kind: 'attack', label: scene.rival + ' attacks' }
   }
   if (!other && scene.pairs.length && !prev.pairs.length && prev.phase !== 'block') {
-    return { ms: timing.tap, kind: 'block', label: scene.rival + ' blocks' }
+    return { ms: timing.tap, kind: 'block', label: blockerName(scene) + ' blocks' }
   }
   if (
     other &&

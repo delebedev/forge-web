@@ -1,0 +1,132 @@
+import { expect, test } from 'bun:test'
+import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import { tableResult } from '@engine/state/gre-outcome'
+import type { TablePeople } from '@features/match/people'
+import { openingWaitText } from '@features/match/board/FriendOpeningWait'
+import { thinkingTable } from '@features/match/board/TableNotices'
+import { thinkingLabelOf } from '@features/match/board/opponent-thinking'
+import { targetingBoard } from '../catalogue/fixtures'
+import {
+  COMPUTER_COMMANDER,
+  tableBoard,
+  tablePeople,
+  tableResultBoard,
+  tableTargetBoard,
+} from '../catalogue/table-fixtures'
+import { awayNotice, nameBoard, playerNames, turnText, winnerName } from './player-names'
+import { project } from './projection'
+
+const people = tablePeople()
+const shown = { phase: 'shown', since: 0, still: false } as const
+
+function named(board: BoardSnapshot, who: TablePeople | null = people) {
+  const names = playerNames(board, who)
+  return { names: names!, board: nameBoard(board, names) }
+}
+
+test('without a table the board is the very same object and its texts stay general', () => {
+  const board = tableTargetBoard()
+  expect(nameBoard(board, playerNames(board, null))).toBe(board)
+  expect(turnText(board, false)).toBe('Seat 3’s turn')
+  expect(turnText({ ...board, seatBoards: undefined }, false)).toBe('Opponent’s turn')
+  expect(turnText({ ...board, seatBoards: undefined }, true)).toBe('Your friend’s turn')
+})
+
+test('people go by name and the computer by its commander', () => {
+  const { names } = named(tableBoard())
+  expect([...names]).toEqual([
+    [2, 'Ada'],
+    [3, 'Bo'],
+    [4, COMPUTER_COMMANDER],
+  ])
+  expect(turnText(tableBoard({ active: 3 }), false, names)).toBe('Bo’s turn')
+  expect(turnText(tableBoard({ active: 1 }), false, names)).toBe('Your turn')
+})
+
+test('the log and the targets name the players', () => {
+  const { board } = named(tableTargetBoard())
+  expect(board.gameLog?.map((entry) => entry.text)).toEqual([
+    'Ada plays Forest.',
+    `Grizzly Bears deals 2 damage to ${COMPUTER_COMMANDER}.`,
+    'Bo casts Shock.',
+  ])
+  expect(board.prompt?.kind === 'targets' && board.prompt.candidates.map((c) => c.name)).toEqual([
+    'Ada',
+    'Bo',
+    COMPUTER_COMMANDER,
+  ])
+})
+
+test('a spell on the stack says whose it is and whom it aims at', () => {
+  const { board, names } = named(tableTargetBoard())
+  const [spell] = project(board, 'target', '', 0, undefined, false, false, names).stack
+  expect(spell).toMatchObject({ player: 'Bo', seat: undefined })
+  expect(spell?.caption).toContain('Ada')
+  const [plain] = project(tableTargetBoard(), 'target', '').stack
+  expect(plain).toMatchObject({ seat: 'Seat 3', player: undefined })
+})
+
+test('the log leaves the viewer and card names alone', () => {
+  const texts = ['You cast Opponent Seat 2.', 'Seat 20 deals 1 damage to Seat 2 Relic.']
+  const board = { ...tableBoard(), gameLog: texts.map((text, id) => ({ id, turn: 1, text })) }
+  expect(named(board).board.gameLog?.map((entry) => entry.text)).toEqual(texts)
+})
+
+test('at a table of two the one other person replaces the opponent', () => {
+  const { board, names } = named(targetingBoard())
+  expect(turnText({ ...board, activeSeatId: 2 }, false, names)).toBe('Ada’s turn')
+  expect(board.prompt?.kind === 'targets' && board.prompt.candidates.map((c) => c.name)).toEqual([
+    'Raging Goblin',
+    'You',
+    'Ada',
+  ])
+})
+
+test('the away notice names people still in the game', () => {
+  expect(awayNotice(tableBoard(), people)).toBeNull()
+  expect(awayNotice(tableBoard(), tablePeople({ away: [2] }))).toBe(
+    'Ada is away. The game waits for them.',
+  )
+  expect(awayNotice(tableBoard(), tablePeople({ away: [2, 3] }))).toBe(
+    'Ada and Bo are away. The game waits for them.',
+  )
+  expect(awayNotice(tableBoard({ out: [2] }), tablePeople({ away: [2] }))).toBeNull()
+})
+
+test('a wait names a player only when one other is left', () => {
+  const label = (board: BoardSnapshot) =>
+    thinkingLabelOf(shown, thinkingTable(board, false, named(board).names))
+  expect(label(tableBoard())).toBe('An opponent is thinking')
+  expect(label(tableBoard({ out: [3, 4] }))).toBe('Ada is thinking')
+})
+
+test('the opening wait reads right for one, two and three others', () => {
+  expect(openingWaitText(false).heading).toBe('Your friend is choosing their opening hand')
+  expect(openingWaitText(false, ['Ada'])).toEqual({
+    heading: 'Ada is choosing their opening hand',
+    detail: 'You choose yours next.',
+  })
+  for (const others of [
+    ['Ada', 'Bo'],
+    ['Ada', 'Bo', 'Cleo'],
+  ]) {
+    expect(openingWaitText(true, others)).toEqual({
+      heading: 'The other players are choosing their opening hands',
+      detail: 'The game starts when everyone is done.',
+    })
+  }
+})
+
+test('the result names the winner for everyone who did not win', () => {
+  const result = (board: BoardSnapshot) =>
+    tableResult(board.outcome!, winnerName(board, board.outcome!, named(board).names))
+  const lost = tableResultBoard()
+  expect(result(lost)).toEqual({ title: 'Defeat', detail: 'Ada won the game.' })
+  expect(result(tableResultBoard(true))).toEqual({ title: 'Victory', detail: 'You won the game.' })
+  // No winning team in the result: the last player left won, but only once the viewer is out.
+  const teamless = { ...lost, outcome: { ...lost.outcome!, winningTeamId: 0 } }
+  expect(result(teamless).detail).toBe('Ada won the game.')
+  const unknown = { ...teamless.outcome, viewerResult: 'unknown' as const }
+  const playing = { ...tableBoard({ out: [3, 4] }), outcome: unknown }
+  expect(result(playing)).toEqual({ title: 'Game over', detail: 'The game has ended.' })
+})

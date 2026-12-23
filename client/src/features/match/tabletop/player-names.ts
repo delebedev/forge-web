@@ -1,0 +1,177 @@
+/**
+ * What the board calls the other players at a private table. Names reach the board from the table's page, never
+ * from the game's own state, so every text that already says "Seat 3" or "Opponent" is renamed here, once, before
+ * the board is drawn. Without a table nothing is renamed.
+ */
+import type { PromptBinding } from '@engine/runtime/prompts/family'
+import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import type { GameOutcome } from '@engine/state/gre-outcome'
+import { playerLabel } from '@engine/state/gre-constants'
+import type { TablePeople } from '@features/match/people'
+import { seatName } from './projection'
+
+/** The other players by seat: a person's name, or a computer player's commander at a table of several. */
+export type PlayerNames = ReadonlyMap<number, string>
+
+export function playerNames(
+  board: Pick<BoardSnapshot, 'seatBoards' | 'viewerSeatId' | 'opponentSeatId'>,
+  people: TablePeople | null,
+): PlayerNames | undefined {
+  if (!people) {
+    return undefined
+  }
+  const names = new Map<number, string>()
+  for (const seat of board.seatBoards ?? []) {
+    if (!seat.player.isViewer) {
+      const id = seat.player.seatId
+      names.set(id, people.names.get(id) ?? seatName(seat))
+    }
+  }
+  const opponent = people.names.get(board.opponentSeatId)
+  if (!board.seatBoards && opponent) {
+    names.set(board.opponentSeatId, opponent)
+  }
+  return names
+}
+
+/** The other players still in the game. */
+export function remaining(board: Pick<BoardSnapshot, 'seatBoards' | 'opponentSeatId'>): number[] {
+  return board.seatBoards
+    ? board.seatBoards.flatMap(({ player }) =>
+        player.isViewer || player.eliminated ? [] : player.seatId,
+      )
+    : [board.opponentSeatId]
+}
+
+/** The other people at the table, without the computer players. */
+export function otherPeople(board: Pick<BoardSnapshot, 'viewerSeatId'>, people: TablePeople) {
+  return Array.from(people.names).flatMap(([id, name]) => (id === board.viewerSeatId ? [] : name))
+}
+
+/** Whose turn it is. Outside a private table the names are absent and the texts stay general. */
+export function turnText(board: BoardSnapshot, friend: boolean, names?: PlayerNames): string {
+  const id = board.activeSeatId
+  if (id === board.viewerSeatId) {
+    return 'Your turn'
+  }
+  const name =
+    names?.get(id) ??
+    (friend ? 'Your friend' : board.seatBoards ? 'Seat ' + String(id) : 'Opponent')
+  return name + '’s turn'
+}
+
+export function listNames(names: readonly string[]): string {
+  return names.length < 2
+    ? names.join('')
+    : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]
+}
+
+/** Who the table waits for, or null while everyone still playing is connected. */
+export function awayNotice(board: BoardSnapshot, people: TablePeople): string | null {
+  const names = remaining(board).flatMap((id) =>
+    people.away.has(id) ? (people.names.get(id) ?? []) : [],
+  )
+  return names.length
+    ? `${listNames(names)} ${names.length > 1 ? 'are' : 'is'} away. The game waits for them.`
+    : null
+}
+
+/** The winner's name, when someone else won and the board knows who. */
+export function winnerName(
+  board: BoardSnapshot,
+  outcome: GameOutcome,
+  names: PlayerNames,
+): string | undefined {
+  if (outcome.viewerResult === 'win' || outcome.viewerResult === 'draw') {
+    return undefined
+  }
+  const winner =
+    outcome.winningTeamId > 0
+      ? board.seatBoards?.find((s) => s.player.teamId === outcome.winningTeamId)
+      : undefined
+  const left = remaining(board)
+  // A result without a team still has one player left standing, once the viewer is known to be out.
+  const lost = outcome.viewerResult === 'loss' || board.viewer.eliminated
+  const id = winner?.player.seatId ?? (lost && left.length === 1 ? left[0] : undefined)
+  return id === undefined ? undefined : names.get(id)
+}
+
+/** The log writes a player first in a line, or as the one dealt damage. A card of the same name is left alone. */
+function renameLog(text: string, labels: ReadonlyMap<string, string>): string {
+  return text.replace(
+    /^(Seat \d+|Opponent)(?= )|(?<=damage to )(seat \d+|opponent)(?=\.$)/,
+    (label) => labels.get(label.toLowerCase()) ?? label,
+  )
+}
+
+function renamePrompt<V extends NonNullable<BoardSnapshot['prompt']>>(
+  view: V,
+  names: PlayerNames,
+): V {
+  const player = <C extends { name: string; instanceId: number }>(c: C, isPlayer?: boolean): C => {
+    const name = isPlayer ? names.get(c.instanceId) : undefined
+    return name ? { ...c, name } : c
+  }
+  switch (view.kind) {
+    case 'targets':
+      return {
+        ...view,
+        candidates: view.candidates.map((c) => {
+          const name = c.isPlayer ? names.get(c.targetInstanceId) : undefined
+          return name ? { ...c, name } : c
+        }),
+      }
+    case 'attackers':
+      return {
+        ...view,
+        attackers: view.attackers.map((c) => {
+          const name = names.get(c.damageRecipient.playerSystemSeatId ?? 0)
+          return name ? { ...c, damageRecipientName: name } : c
+        }),
+      }
+    case 'distribution':
+      return {
+        ...view,
+        distributionCandidates: view.distributionCandidates.map((c) => player(c, c.isPlayer)),
+      }
+    case 'assignDamage':
+      return {
+        ...view,
+        damageAssigners: view.damageAssigners.map((row) => ({
+          ...row,
+          assignments: row.assignments.map((c) => player(c, c.isDefender)),
+        })),
+      }
+    default:
+      return view
+  }
+}
+
+/** The board with the players' names in its log and its prompt. */
+export function nameBoard(board: BoardSnapshot, names: PlayerNames | undefined): BoardSnapshot {
+  if (!names?.size) {
+    return board
+  }
+  const seats = board.seatBoards?.length ?? 2
+  const labels = new Map(
+    Array.from(names, ([id, name]) => [
+      playerLabel(id, board.viewerSeatId, seats).toLowerCase(),
+      name,
+    ]),
+  )
+  return {
+    ...board,
+    gameLog: board.gameLog?.map((entry) => ({ ...entry, text: renameLog(entry.text, labels) })),
+    prompt: board.prompt && renamePrompt(board.prompt, names),
+  }
+}
+
+/** The same names in the prompt the player answers. Answers go by seat, never by name. */
+export function nameBinding(
+  binding: PromptBinding | null,
+  names: PlayerNames | undefined,
+): PromptBinding | null {
+  return binding && names?.size
+    ? ({ ...binding, view: renamePrompt(binding.view, names) } as PromptBinding)
+    : binding
+}

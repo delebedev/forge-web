@@ -1,7 +1,7 @@
 import { markTarget } from './pieces'
 import { blockHint } from './block-tap'
 import { type ById, escape, icon } from './dom'
-import { seatName, type Scene } from './projection'
+import { opponentName, seatName, type Scene } from './projection'
 import type { Card } from './cards'
 import { freeCastOffer } from './free-cast'
 import { mayAttack } from './attack-hint'
@@ -56,7 +56,16 @@ function drawPlayerControls(byId: ById, scene: Scene, selected: number | null, l
     if (seat) {
       const action = canAttack ? 'Attack ' : canTarget ? 'Target ' : ''
       const name = own ? 'You' : seatName(seat)
-      label = action + 'Seat ' + id + ', ' + name + ', ' + seat.player.lifeTotal + ' life'
+      label =
+        action +
+        'Seat ' +
+        id +
+        ', ' +
+        name +
+        ', ' +
+        seat.player.lifeTotal +
+        ' life' +
+        (own && scene.out ? ', out of the game' : '')
     } else if (own) {
       label = canTarget
         ? 'Target yourself'
@@ -64,7 +73,9 @@ function drawPlayerControls(byId: ById, scene: Scene, selected: number | null, l
           ? 'You'
           : 'Your life and zones'
     } else {
-      label = canTarget ? 'Target opponent' : scene.enemy + ' life, ' + scene.rival
+      label = canTarget
+        ? 'Target ' + opponentName(scene, 'opponent')
+        : scene.enemy + ' life, ' + scene.rival
     }
     button.setAttribute('aria-label', label)
   }
