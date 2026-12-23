@@ -71,6 +71,13 @@ Reasoning tokens count against the request's `max_tokens`, so the request allows
 128,000 output tokens, several times what a large day's draft has used. A reply that
 spends the budget reasoning fails as `Empty reply (finish_reason length)`.
 
+A draft that fails with `HTTP Error 402: Payment Required` means OpenRouter refused
+the request for lack of funds: the account or key cannot cover the 128,000 output tokens
+it reserves. The printed reason follows the status. To publish without the model, tag the
+deployed frontend commit `deploy-<run id>`, create a draft release on that tag with the entry
+as its body and `manifest.json` and `draft.json` attached, then rerun in **publish** mode: the
+workflow reuses it. The published entry is built from `draft.json`, so write the same text there.
+
 The OpenRouter repository secret is `OPEN_ROUTER_API_KEY`. The publisher uses the
 `production-release` environment's restricted static SSH key and pinned host key,
 with the narrow command `notes OLD_SHA256 NEW_SHA256`. Mode **verify** republishes
