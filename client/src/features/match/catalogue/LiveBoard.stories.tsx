@@ -177,13 +177,14 @@ export const TappedLandsAndCounters: Story = {
   play: async ({ mount }) => {
     await show(mount, tappedLandsBoard())
     const canvas = within(document.body)
-    await expect(canvas.getByRole('region', { name: 'Your lands' })).toHaveAccessibleDescription(
-      '2 tapped lands',
+    const markers = await canvas.findByRole('group', { name: 'Your counters and designations' })
+    await waitFor(() =>
+      expect(canvas.getByRole('region', { name: 'Your lands' })).toHaveAccessibleDescription(
+        '2 tapped lands',
+      ),
     )
     const life = document.querySelector('#player')!.getBoundingClientRect()
-    const counters = canvas
-      .getByRole('group', { name: 'Your counters and designations' })
-      .getBoundingClientRect()
+    const counters = markers.getBoundingClientRect()
     await expect(counters.left).toBeGreaterThanOrEqual(life.right)
     for (const land of document.querySelectorAll('#lands [data-tapped="true"]')) {
       await expect(land.getBoundingClientRect().left).toBeGreaterThan(life.right)
