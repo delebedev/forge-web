@@ -541,6 +541,7 @@ export function track(name: string, data: AnalyticsProps = {}): void {
 export function trackGameStart(
   props: {
     format?: string
+    tableSize?: number
     mode: GameMode
     gameType: string
     matchId: string
@@ -551,6 +552,7 @@ export function trackGameStart(
     mode: props.mode,
     gameType: props.gameType,
     match_id: props.matchId,
+    ...(props.tableSize != null ? { table_size: props.tableSize } : {}),
   }
   if (props.format) {
     data['format'] = props.format
@@ -565,6 +567,7 @@ export function trackGameStart(
 export function trackGameComplete(
   props: {
     format?: string
+    tableSize?: number
     mode: GameMode
     gameType: string
     result: string
@@ -589,6 +592,7 @@ export function trackGameComplete(
     result: props.result,
     puzzle: props.puzzle,
     match_id: props.matchId,
+    ...(props.tableSize != null ? { table_size: props.tableSize } : {}),
   }
   if (props.durationSec != null) {
     data['durationSec'] = props.durationSec
@@ -623,6 +627,7 @@ export function trackGameFirstAction(
     actionType: number
     gameType: string
     format?: string
+    tableSize?: number
     matchId: string
     deckId?: string
   } & ExecutionAnalyticsContext,
@@ -631,6 +636,7 @@ export function trackGameFirstAction(
     actionType: props.actionType,
     gameType: props.gameType,
     match_id: props.matchId,
+    ...(props.tableSize != null ? { table_size: props.tableSize } : {}),
   }
   if (props.format) {
     data['format'] = props.format

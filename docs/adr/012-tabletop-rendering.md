@@ -13,7 +13,7 @@ The board has to fit a seven-card hand, battlefield, current decision and the ne
 Use one board in matches, puzzles, friend tables, replay and component stories. React owns the route, match lifetime, chrome and decisions. The renderer owns the table geometry, gestures and visual transitions within one mounted surface.
 
 - Project the supplied snapshot into a scene. A live frame can include commands bound to that snapshot. Spectators and replays receive no commands. [ADR-006](006-family-owned-prompt-controls.md) still owns prompt drafts, cancellation and submission.
-- Retain one semantic button for each visible piece. Its location follows the painted card. Keyboard focus, touch and pointer input address the same identity. WebGL paints the moving faces and shadows. HTML supplies the fallback when WebGL is unavailable. The inspection view and decision cards use shared full card faces.
+- Retain one semantic button for each visible piece. Its location follows the painted card. Keyboard focus, touch and pointer input address the same identity. WebGL paints battlefield faces and shadows. The scene positions shared DOM hand faces with CSS3DRenderer. HTML supplies the fallback when WebGL is unavailable. The inspection view and decision cards use shared full card faces.
 - Use the store's presentation order. Visual effects may interpolate between frames. They cannot advance priority or answer prompts. A manual recap temporarily disables input. A new decision takes precedence.
 - Bind resources to the mounted match. Release listeners, pending effects, card roots and GPU resources on teardown. Treat visibility changes and replay seeks as discontinuities.
 

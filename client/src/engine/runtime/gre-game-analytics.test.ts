@@ -131,3 +131,26 @@ it('the game end weighs the final board and closes the wait for it', () => {
     complete.mockRestore()
   }
 })
+
+it('solo deck matches carry their table size from start through first action and finish', () => {
+  const start = spyOn(analyticsEvents, 'trackGameStart').mockImplementation(() => {})
+  const action = spyOn(analyticsEvents, 'trackGameFirstAction').mockImplementation(() => {})
+  const finish = spyOn(analyticsEvents, 'trackGameComplete').mockImplementation(() => {})
+  try {
+    const analytics = new GameAnalytics(new LiveMatchMarkers(fakeOrigin().page().marker))
+    for (const additionalAiDecks of [undefined, ['third deck', 'fourth deck']]) {
+      const tableSize = 2 + (additionalAiDecks?.length ?? 0)
+      analytics.sessionBegun()
+      analytics.gameStarted({ gameType: 'commander', additionalAiDecks }, 'match')
+      analytics.actionSent(1)
+      analytics.gameEnded(null, 3)
+      for (const event of [start, action, finish]) {
+        expect(event.mock.lastCall?.[0].tableSize).toBe(tableSize)
+      }
+    }
+  } finally {
+    start.mockRestore()
+    action.mockRestore()
+    finish.mockRestore()
+  }
+})

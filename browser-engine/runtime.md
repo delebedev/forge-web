@@ -15,7 +15,9 @@ top-level `startupAssets` lists the same set. The card index used by the deck
 UI loads separately. See the [release builder](tools/build-browser-release.mjs).
 
 The signed-in lobby can warm the browser's HTTP cache for the startup set with
-up to three concurrent downloads. Save-Data disables warmup. Play still
+up to three concurrent downloads. On phones, a duel begins downloading the
+engine at Start game so visiting four-player setup can show the desktop notice
+without fetching the engine. Save-Data also disables warmup. Play still
 downloads what it needs after a warmup failure.
 See [browser release loading](../client/src/engine/worker/browser-release.ts).
 

@@ -113,6 +113,9 @@ test('starter decks are complete and seed in order at signup', async () => {
     ['Teval - Graveyard Lands', 'Commander'],
     ['Vivi - Spellslinger', 'Commander'],
     ["Y'shtola - Spell Control", 'Commander'],
+    ['Cloud - Equipment', 'Commander'],
+    ['The Ur-Dragon - Dragon Tribal', 'Commander'],
+    ['Hearthhull - Land Sacrifice', 'Commander'],
   ])
   expect(() => parseStarterDeck('Short', '59 Forest')).toThrow('Invalid starter deck size: Short')
   const db = testDatabase()

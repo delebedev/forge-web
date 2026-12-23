@@ -2,75 +2,99 @@
 1 Y'shtola, Night's Blessed
 
 [Deck]
+1 Adarkar Wastes
+1 Agadeem's Awakening
+1 Ancient Tomb
+1 Anguished Unmaking
 1 Arcane Signet
-1 Black Mage's Rod
-1 Bleachbone Verge
-1 Circle of Power
-1 Exquisite Blood
-1 Command Tower
-1 Cornered by Black Mages
-1 Creeping Bloodsucker
-1 Cyclonic Rift
-1 Deadly Rollick
-1 Delney, Streetwise Lookout
-1 Didn't Say Please
-1 Disallow
-1 Dissipate
-1 Queza, Augur of Agonies
-1 Esper Sentinel
-1 Void Rend
-1 Raffine's Tower
-1 Archmage Emeritus
-1 Fierce Guardianship
-1 Floodfarm Verge
-1 Force of Negation
-1 Frantic Search
-1 Ghostly Prison
-1 Gloomlake Verge
-1 Godless Shrine
-1 Grand Abolisher
-1 Hallowed Fountain
-1 Indulging Patrician
-1 Kambal, Consul of Allocation
-1 Talion, the Kindly Lord
-1 Lunar Convocation
-1 Teferi's Protection
-1 The One Ring
-1 Opposition Agent
-1 Roaming Throne
-1 Path to Exile
+1 Back for Seconds
+1 Bender's Waterskin
+1 Bilbo, Thief in the Night
 1 Black Market Connections
-1 Temporary Lockdown
-1 Dark Ritual
+1 Bloodchief Ascension
+1 Castle Locthwain
+1 Caves of Koilos
+1 Chromatic Lantern
+1 City of Brass
+1 Command Tower
+1 Curiosity
+1 Deadly Rollick
+1 Decanter of Endless Water
+1 Decorum Dissertation
+1 Delney, Streetwise Lookout
+1 Demonic Tutor
+1 Dismember
+1 Echocasting Symposium
+1 Emet-Selch of the Third Seat
+1 Erode
+1 Esper Sentinel
+1 Exotic Orchard
+1 Fierce Guardianship
+1 Flare of Denial
+1 Flawless Maneuver
+1 Flooded Strand
+1 Force of Negation
+1 Force of Will
+1 G'raha Tia, Scion Reborn
+1 Grim Tutor
+1 Hallowed Fountain
+1 Helm of the Ghastlord
+1 Irenicus's Vile Duplication
+1 Ishgard, the Holy See
+2 Island
+1 Jin-Gitaxias
+1 Kambal, Consul of Allocation
+1 Land Tax
+1 Mystical Tutor
+1 Loki, Lord of Misrule
+1 Malakir Rebirth
+1 Mana Confluence
+1 Mana Drain
+1 Midgar, City of Mako
+1 Mithril Coat
+1 Morphic Pool
+1 Multiversal Recruitment
+1 Ophidian Eye
+1 Otawara, Soaring City
+1 Path to Exile
+2 Plains
+1 Polluted Delta
+1 Propaganda
+1 Quantum Misalignment
+1 Raffine's Tower
+1 Reliquary Tower
+1 Restoration Seminar
 1 Rewind
 1 Rhystic Study
-1 Rona, Sheoldred's Faithful
-1 Scrawling Crawler
+1 Sakashima of a Thousand Faces
+1 Sakashima the Impostor
+1 Scavenger Grounds
+1 Scrubland
+1 Sea of Clouds
+1 Sejiri Shelter
 1 Sheoldred, the Apocalypse
+1 Sigil of Sleep
+1 Sink into Stupor
+1 Skrelv, Defector Mite
 1 Smothering Tithe
 1 Snuff Out
 1 Sol Ring
-1 Damn
-1 Dovin's Veto
-1 Teferi, Hero of Dominaria
+2 Swamp
+1 Swan Song
 1 Swords to Plowshares
-1 Ledger Shredder
-1 Exsanguinate
-1 Enlightened Tutor
+1 Sygg, River Cutthroat
 1 Talisman of Dominance
 1 Talisman of Hierarchy
 1 Talisman of Progress
-1 Teferi, Time Raveler
-1 Bolas's Citadel
-1 Shark Typhoon
-1 Sublime Epiphany
-1 Absorb
-1 Memory Deluge
-1 Demonic Tutor
-1 Supreme Verdict
-1 Vito, Thorn of the Dusk Rose
-1 Watery Grave
+1 The Darkness Crystal
+1 The One Ring
+1 Thought Vessel
 1 Toxic Deluge
-10 Island
-10 Plains
-10 Swamp
+1 Tundra
+1 Underground River
+1 Underground Sea
+1 Vampiric Tutor
+1 Vault of Champions
+1 Void Rend
+1 Watery Grave
+1 Whip of Erebos

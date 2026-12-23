@@ -24,11 +24,24 @@
 .emptyCard { display: grid; place-items: center; background: var(--public-bg); border: 1px solid var(--public-line); font: 48px var(--public-display); color: var(--public-accent); }
 .selectedDeck h3 { font: 400 26px/1.1 var(--public-display); margin: 6px 0 8px; overflow-wrap: anywhere; }
 .selectedDeck p { font-size: 12px; color: var(--public-muted); margin: 0; }
+.lineup { border: 0; padding: 0; margin: 14px 0; display: grid; gap: 8px; min-width: 0; }
+.lineup legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.lineup label { grid-template-columns: 78px minmax(0, 1fr); align-items: center; }
+.opponent + .opponent { margin-top: 8px; }
 .opponent { display: grid; gap: 9px; font-size: 13px; }
 .opponent select { box-sizing: border-box; width: 100%; background: var(--public-bg); color: var(--public-text); border: 1px solid var(--public-line); border-radius: 4px; padding: 12px; font: 14px/1.5 var(--public-body); }
 .opponent select { font-size: 12px; }
 .rules { font-size: 12px; color: var(--public-muted); padding: 16px 0; border-top: 1px solid var(--public-line); margin: auto 0 0; }
-.matchup > button { width: 100%; }
+.matchup > button, .phonePod button { width: 100%; }
+.phonePod { display: none; }
+.phonePod p { margin: 0 0 12px; }
+/* warm-engine.ts uses this same phone boundary before prefetching the runtime. */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  :global(body):has(.lobby) { position: static; height: auto; }
+  .phonePod { display: block; }
+  .matchup[data-four-player] { position: static; }
+  .matchup[data-four-player] > :global(.public-primary) { display: none; }
+}
 .browserAvailability { margin: 9px 0 0; color: var(--public-muted); font-size: 11px; line-height: 1.45; }
 .matchup > .caption { text-align: center; margin-top: 14px; font-size: 11px; }
 .pickOpponent { margin-top: 12px; padding: 10px; background: none; border: 1px solid var(--public-accent); color: var(--public-accent); cursor: pointer; }
@@ -49,6 +62,13 @@
 .importTile span { font-size: 36px; font-weight: 300; }
 .importTile:hover { border-color: var(--public-accent); background: #ffffff04; }
 
+@media (min-width: 1051px) and (max-height: 800px) {
+  .deckGrid { gap: 12px; }
+  .deckTile > img { height: 68px; }
+  .deckTile > div { padding: 8px 10px; }
+  .deckTile .deckName { font-size: 21px; margin-bottom: 4px; }
+  .importTile { min-height: 132px; }
+}
 
 .deckTile.unplayable { cursor: default; border-style: dashed; }
 .deckTile.unplayable:hover { border-color: var(--public-line); }

@@ -1,8 +1,27 @@
 import type { CardView } from '@engine/state/gre-view-types'
 import { CardMechanicHelp } from './CardMechanicHelp'
-import { ComposedCardBody } from '@shared/cards/ComposedCardBody'
+import { ComposedCardBody, type ComposedCardBodyModel } from '@shared/cards/ComposedCardBody'
 import { inspectionModel } from './inspection'
 import styles from './CardPreview.module.css'
+
+/** The printed face used for both inspection and a fully exposed card in hand. */
+export function CardPreviewFace({
+  body,
+  hideCardArt = false,
+}: {
+  body: ComposedCardBodyModel
+  hideCardArt?: boolean
+}) {
+  return (
+    <div className={styles.cardPreview}>
+      {/\bDungeon\b/i.test(body.typeLine) && body.imageUrl && !hideCardArt ? (
+        <img className={styles.dungeonPreview} src={body.imageUrl} alt={body.name} />
+      ) : (
+        <ComposedCardBody card={body} showFaceRules />
+      )}
+    </div>
+  )
+}
 
 export function CardPreview({
   card,
@@ -22,17 +41,11 @@ export function CardPreview({
   if (!card) {
     return null
   }
-  const { shown, name, body, mechanicHelp } = inspectionModel(card, replay, offers)
+  const { name, body, mechanicHelp } = inspectionModel(card, replay, offers)
 
   return (
     <aside className={styles.inspection} aria-label={`${name} inspection`}>
-      <div className={styles.cardPreview}>
-        {/\bDungeon\b/i.test(shown.typeLine) && shown.imageUrl && !hideCardArt ? (
-          <img className={styles.dungeonPreview} src={shown.imageUrl} alt={shown.name} />
-        ) : (
-          <ComposedCardBody card={body} showFaceRules />
-        )}
-      </div>
+      <CardPreviewFace body={body} hideCardArt={hideCardArt} />
       <CardMechanicHelp items={mechanicHelp} inline={inline} />
     </aside>
   )

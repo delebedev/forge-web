@@ -1,30 +1,21 @@
-# Commander: 2025 archetypes
+# Commander decks
 
-Five 100-card Commander lists provisioned by `bun run dev:seed`. They use only
-names resolved by the pinned Forge card catalog. These are high-power
-casual starting points for head-to-head play at 40 life, not cEDH tournament lists.
-The card choices are from 2025 or earlier. Catalog availability does not guarantee
-that every interaction works in browser play.
+Eight 100-card lists for duels and four-player tables. Each starts with one
+commander and a 99-card main deck.
 
-[EDHREC's November 26, 2025 report](https://edhrec.com/articles/a-statistical-look-at-almost-a-year-in-commander-2025)
-anchors the archetype selection: Y'shtola, Vivi, Teval and Krenko were among its
-ten most built commanders in 2025; Atraxa remained a widely built established
-commander. This is a dated popularity reference, not an end-of-December ranking.
-
-| Deck | Plan | Origin |
+| Commander | Game plan | Source |
 | --- | --- | --- |
-| Atraxa — Counter Growth | Counters, proliferate, protected creature threats | Locally curated |
-| Krenko — Goblin Swarm | Goblin tokens, haste, sacrifice and damage | Adapted from a November 2025 list |
-| Teval — Graveyard Lands | Self-mill, land recursion, reanimation | Locally curated |
-| Vivi — Spellslinger | Cantrips, spell damage, mana and draw engines | Adapted from an October 2025 list |
-| Y'shtola — Spell Control | Interaction, life drain and draw | Adapted from a December 2025 list |
+| Atraxa | Poison, +1/+1 counters and proliferate | [Archidekt](https://archidekt.com/decks/2366675) |
+| Krenko | Goblin tokens, haste and damage | [Archidekt](https://archidekt.com/decks/7582532) |
+| Teval | Self-mill, land recursion and reanimation | [Archidekt](https://archidekt.com/decks/12492809) |
+| Vivi | Chain spells and cast Dragon's Approach | [Archidekt](https://archidekt.com/decks/13041856) |
+| Y'shtola | Copy spells, drain life and draw cards | [Archidekt](https://archidekt.com/decks/11453507) |
+| Cloud | Equip creatures and attack | [Archidekt](https://archidekt.com/decks/11450866) |
+| The Ur-Dragon | Build mana and cast Dragons | [Archidekt](https://archidekt.com/decks/15791820) |
+| Hearthhull | Sacrifice lands and play them again | [Archidekt](https://archidekt.com/decks/17037622) |
 
-`sources.json` records exact source links, dates and fixture hashes.
-`adaptations.json` records substitutions made during the original Arena-catalog curation.
-The two locally curated lists have no external deck-list author. The other three
-are adaptations, not unchanged historical exports. The original curation excluded
-Edgar Markov and The Ur-Dragon because their commanders were absent from that catalog.
+`sources.json` records the source dates and SHA-256 of each bundled list.
+`adaptations.json` records the substitution in Y'shtola.
 
-Persist command cards in `commandZone`, main cards in `mainDeck`, and use format
-`Commander`. Never put the commander in the 99. The seed script preserves
-existing names, so later fixture revisions do not overwrite user-edited decks.
+New players receive these decks at signup. The seed script skips deck names
+already present in a player's library so players keep their own edits.
