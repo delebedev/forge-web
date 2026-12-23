@@ -16,6 +16,8 @@ const ACTION_TYPES: Readonly<Record<string, number>> = {
   cast_omen: 24,
 }
 const VISIBLE_INTERACTION_TIMEOUT_MS = 2_000
+/** A click ends only when the page answers after it, which a busy page does late. */
+const CLICK_TIMEOUT_MS = 15_000
 /** Every read has a limit: the board can take a control away at any point before the press. */
 const READ = { timeout: VISIBLE_INTERACTION_TIMEOUT_MS }
 
@@ -157,7 +159,14 @@ async function click(
       await control.and(page.locator(':not([data-moving])')).waitFor({ state: 'visible', timeout })
       await requireHorizon(page, expected.matchId, expected.horizon)
     }
-    await control.click({ timeout })
+    // The trial finds a control that went away, within the short limit. After it the click lands.
+    await control.click({ timeout, trial: true })
+    await control.click({
+      timeout:
+        expected.deadline == null
+          ? CLICK_TIMEOUT_MS
+          : Math.min(Math.max(expected.deadline - Date.now(), 1), CLICK_TIMEOUT_MS),
+    })
   } catch (_error) {
     if (expected.deadline != null && Date.now() >= expected.deadline) {
       throw new DriverFailure(

@@ -422,6 +422,27 @@ void test('completes a local multi-selection before submitting the prompt', asyn
   await page.close()
 })
 
+void test('a click counts when the page is busy right after it', async () => {
+  const page = await fixture(
+    '<section data-prompt="actions"><button id="pass" data-prompt-action="pass">Pass</button></section>',
+    actionHorizon,
+  )
+  await page.locator('#pass').evaluate((button) =>
+    button.addEventListener('click', () => {
+      const until = performance.now() + 3_000
+      while (performance.now() < until) {
+        // Busy.
+      }
+    }),
+  )
+  const result = await executeProposal(page, proposal({}), {
+    matchId: 'match-1',
+    horizon: actionHorizon,
+  })
+  assert.equal(result.actions.length, 1)
+  await page.close()
+})
+
 const targetsHorizon: DecisionHorizon = {
   kind: 'targets',
   promptKey: '9:12',
