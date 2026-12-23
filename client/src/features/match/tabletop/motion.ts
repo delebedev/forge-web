@@ -3,6 +3,7 @@ import { pendingHits } from '@features/match/board/DamageNumbers'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import {
   COMBAT_MS,
+  type Payment,
   presentationZoneDuration,
   type PresentationZone,
   STACK_ABILITY_DWELL_MS,
@@ -68,6 +69,10 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
   }
   const removed = missing(old, next)
   function origin(c: (typeof old)[number]) {
+    const prior = moves.find((m) => !m.hidden && m.instanceId === c.instanceId)?.previousInstanceId
+    if (prior != null && removed.some((v) => v.instanceId === prior)) {
+      return out.some((t) => t.from === prior) ? undefined : prior
+    }
     const possible = removed.filter(
       (v) =>
         v.instanceId === c.instanceId ||
@@ -130,7 +135,7 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
     out.push({
       from,
       to: c.instanceId,
-      zone: move?.from ?? (from != null ? 'battlefield' : 'library'),
+      zone: from != null || move?.from === 'battlefield' ? 'hand' : (move?.from ?? 'library'),
       own: true,
       duration: presentationZoneDuration(move?.category ?? (from != null ? 'Bounce' : 'Draw')),
     })
@@ -204,6 +209,8 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
 }
 
 export type MotionFrame = {
+  resolving: number[]
+  payments: Payment[]
   hits: ReturnType<typeof pendingHits>
   transfers: Transfer[]
   strikes: Strike[]
@@ -213,6 +220,7 @@ export type MotionFrame = {
 type Effects = { reset(): void; stage(frame: MotionFrame): void }
 
 const timings = {
+  place: 160,
   land: presentationZoneDuration('PlayLand'),
   combat: COMBAT_MS,
   tap: TAP_DWELL_MS,
@@ -306,6 +314,12 @@ export function createPresentation(
         }
       }
       effects.stage({
+        resolving:
+          frame && previous?.presentation?.seq !== frame.seq
+            ? frame.hints.flatMap((h) => (h.kind === 'resolve' ? h.affectedIds : []))
+            : [],
+        payments:
+          frame && previous?.presentation?.seq !== frame.seq ? (frame.payments?.slice() ?? []) : [],
         hits: frame ? pendingHits(frame, previous?.presentation?.seq) : [],
         strikes,
         timing: timings,

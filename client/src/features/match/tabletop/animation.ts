@@ -8,6 +8,7 @@ export type Motion = {
   duration?: number
   arrival?: boolean
   dealing?: boolean
+  destination?: 'exile' | 'graveyard' | 'hand'
 }
 // Open a little space at the thumb. Keep the original slots fixed for
 // picking, so the neighbours moving out of the way cannot change the pick.
@@ -93,6 +94,22 @@ export function interpolate(motion: Motion, now: number, speed: number) {
     pose.z += 42 * arc
     pose.pitch = (pose.pitch ?? 0) + 0.16 * arc
     pose.roll = (pose.roll ?? 0) - 0.07 * arc
+    switch (motion.destination) {
+      case 'exile':
+        // Lift away and turn edge-on as the card leaves the battlefield.
+        pose.y -= 68 * arc
+        pose.roll += 1.45 * t
+        pose.fit *= 1 - t * t
+        break
+      case 'graveyard':
+        pose.y += 35 * arc
+        pose.yaw += 0.45 * arc
+        break
+      case 'hand':
+        pose.y -= 54 * arc
+        pose.fit += 0.14 * arc
+        break
+    }
   }
   return { t, pose }
 }

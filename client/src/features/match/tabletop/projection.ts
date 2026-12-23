@@ -64,10 +64,25 @@ export function project(
     }
   }
   const offers = phase === 'priority' ? plays(board) : []
-  const heldCard = (c: CardView): Card => ({
-    ...card(c),
-    payment: payPreviewOf(offers.filter((a) => a.instanceId === c.instanceId)),
-  })
+  const heldCard = (c: CardView): Card => {
+    const actions = offers.filter((a) => a.instanceId === c.instanceId)
+    const cast = actions.length === 1 ? actions[0] : undefined
+    // A choice between faces or costs belongs in the casting menu. Only
+    // replace the printed price for an unambiguous offer on this face.
+    const cost =
+      cast?.actionType === ActionType.Cast &&
+      !cast.hasAlternativeCost &&
+      cast.cardName === c.name &&
+      !c.faceDown &&
+      !c.linkedFaces?.length
+        ? cast.manaCost
+        : undefined
+    return {
+      ...card(c),
+      payment: payPreviewOf(actions),
+      offeredCost: cost && cost !== c.manaCost ? cost : undefined,
+    }
+  }
   const outside = nonHandActionEntries(board)
     .sort((a, b) => Number(a.zone === 'Command zone') - Number(b.zone === 'Command zone'))
     .map((entry) => ({

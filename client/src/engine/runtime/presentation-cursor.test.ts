@@ -103,6 +103,32 @@ afterEach(() => {
 const tappedOnBoard = (store: { battlefield: { tapped: boolean }[] }) =>
   store.battlefield[0]?.tapped
 
+test('the next play is available on the frame that shows the final spell result', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, { turnInfo: { turnNumber: 1, activePlayer: 1 } }),
+      diffGameState(2, {
+        annotations: [{ type: [AnnotationType.PlayerSubmittedTargets], affectedIds: [200] }],
+      }),
+      diffGameState(3, {
+        annotations: [{ type: [AnnotationType.ResolutionComplete], affectedIds: [200] }],
+      }),
+      diffGameState(4, {}),
+      availableActions(4, 5, [{ actionType: ActionType.Pass }]),
+    ],
+  })
+  expect(store.snapshot().canPass).toBe(false)
+  jest.advanceTimersByTime(presentationZoneDuration('CastSpell'))
+  expect(store.snapshot().canPass).toBe(true)
+  expect(store.snapshot().presentation?.hints).toContainEqual({
+    kind: 'resolve',
+    affectedIds: [200],
+  })
+  expect(store.snapshot().presentation?.lagging).toBe(false)
+})
+
 test('stack abilities are shown in order before the next decision', async () => {
   const { store, source } = await boardWith(HUMAN_DWELL, true)
   source.sink!.onBatch({

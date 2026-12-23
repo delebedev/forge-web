@@ -1,5 +1,6 @@
 import { actionTuples } from '@shared/cards/action-tuples'
-import type { Card } from './cards'
+import { creatureValues, modificationLabel } from '@shared/cards/creature-values'
+import { handFace, type Card } from './cards'
 import type { Scene } from './projection'
 import { type ById, icon, picture, escape } from './dom'
 
@@ -118,6 +119,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
     card.phasedOut ? 'phased out' : '',
     card.attackTarget ? 'Attacking ' + card.attackTarget : '',
     card.tax ? 'Commander tax +' + card.tax : '',
+    card.offeredCost ? 'Costs ' + card.offeredCost : '',
     card.identity,
     ...card.doors.map((d) => d.name + (d.unlocked ? ' unlocked' : ' locked')),
     ...(kind === 'support' || (/\bland\b/i.test(card.type) && /\bcreature\b/i.test(card.type))
@@ -130,6 +132,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
     card.sick ? 'summoning sickness' : '',
     card.pile > 1 ? card.pile + (kind === 'land' ? ' lands' : ' tokens') : '',
     card.damage ? card.damage + ' damage' : '',
+    modificationLabel(card.view.modifiedStats),
   ]
     .filter(Boolean)
     .join(', ')
@@ -168,9 +171,20 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
         (card.pile > 1 ? '<small>×' + card.pile + '</small>' : '') +
         (card.tapped ? icon('tap') : '') +
         '</span>'
+  const values = !hand && creatureValues(stats(card), card.view.modifiedStats, card.damage)
   const pt =
-    dom && !hand && stats(card)
-      ? '<b class="stats' + (card.damage ? ' hurt' : '') + '">' + stats(card) + '</b>'
+    dom && values
+      ? '<b class="stats" aria-label="' +
+        escape(values.label) +
+        '"><span class="' +
+        (values.powerChanged ? 'changed' : '') +
+        '">' +
+        values.power +
+        '</span>/<span class="' +
+        (values.hurt ? 'hurt' : values.toughnessChanged ? 'changed' : '') +
+        '">' +
+        values.toughness +
+        '</span></b>'
       : ''
   return (
     '<button class="' +
@@ -193,6 +207,8 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
         (card.pile > 1 ? ' data-pile-count="' + card.pile + '"' : '') +
         (dom && stats(card) ? ' data-pt="' + stats(card) + '"' : '')) +
     (card.flying ? ' data-flying' : '') +
+    (card.view.modifiedStats ? ' data-modified-stats="' + card.view.modifiedStats + '"' : '') +
+    (values && card.damage ? ' data-remaining-toughness="' + values.toughness + '"' : '') +
     (card.zone ? ' data-origin="' + escape(card.zone) + '"' : '') +
     (card.value != null ? ' data-counter-count="' + card.value + '"' : '') +
     (card.pile > 1 ? ' data-count="' + card.pile + '"' : '') +
@@ -353,7 +369,8 @@ export function createPieces(
     if (composed && kind === 'hand') {
       const slots = container.querySelectorAll<HTMLElement>('.face')
       cards.forEach((card, i) => {
-        const key = JSON.stringify(card.face)
+        const face = handFace(card)
+        const key = JSON.stringify(face)
         if (handFaceKeys[i] === key) {
           return
         }
@@ -365,7 +382,7 @@ export function createPieces(
           slot.replaceWith(fresh)
           slot = fresh
         }
-        handRoots[i] = renderHand(slot, card)
+        handRoots[i] = renderHand(slot, { ...card, face })
         handFaceKeys[i] = key
       })
     }
@@ -471,7 +488,10 @@ export function createPieces(
               : card.zone
                 ? card.name + ' from ' + card.zone.toLowerCase()
                 : card.name
-        el.setAttribute('aria-label', name)
+        el.setAttribute(
+          'aria-label',
+          card.offeredCost ? name + ', costs ' + card.offeredCost : name,
+        )
         if (scene.phase === 'done') {
           el.setAttribute('aria-disabled', 'true')
         } else {
@@ -501,6 +521,8 @@ export function createPieces(
         const inbound = [...scene.attackers, ...scene.blockers].filter(
           (c) => c.attackTargetId === id,
         )
+        const unblocked = scene.phase === 'block' && card.attacking && !blockers.length
+        el.toggleAttribute('data-unblocked', unblocked)
         const blocks = inbound.length
           ? 'Attacked by ' +
             inbound.length +
@@ -512,7 +534,9 @@ export function createPieces(
             ? 'Blocked by ' + blockers.join(', ')
             : attackers.length
               ? 'Blocking ' + attackers.join(', ')
-              : ''
+              : unblocked
+                ? 'Unblocked'
+                : ''
         const combat = [card.attackTarget && 'Attacks ' + card.attackTarget, blocks]
           .filter(Boolean)
           .join(' · ')

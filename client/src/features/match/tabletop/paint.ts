@@ -1,3 +1,4 @@
+import { creatureValues } from '@shared/cards/creature-values'
 import { CounterType } from '@engine/generated/gre'
 import type { Card } from './cards'
 import { counterIcon, keywordIcons } from '@shared/cards/mana'
@@ -275,16 +276,41 @@ export function paint(
     if (card.power != null && card.toughness != null) {
       // Only the miniature counts down marked damage. Inspection retains
       // actual toughness and the amount marked, including on survivors.
-      const left = card.power + '/'
-      const right = String(card.toughness - (card.damage || 0))
+      const values = creatureValues(card.view.powerToughness, card.view.modifiedStats, card.damage)!
       const font = 'bold 20px ' + sans
       ctx.font = font
-      const lw = ctx.measureText(left).width
-      const rw = ctx.measureText(right).width
-      const x = 91 - rw
-      panel(x - lw - 6, h - 27, lw + 12 + rw, 25, 4, graphite)
-      text(left, x, h - 13, lw, font, ivory, 'right')
-      text(right, x, h - 13, rw, font, card.damage ? palette.damage : ivory, 'left')
+      const pw = ctx.measureText(values.power).width
+      const slash = ctx.measureText('/').width
+      const tw = ctx.measureText(values.toughness).width
+      const start = 91 - tw - slash - pw
+      const paper = '#eee8db'
+      const ink = '#272425'
+      const changed = '#1167a0'
+      panel(start - 7, h - 28, pw + slash + tw + 14, 26, 4, graphite)
+      panel(start - 6, h - 27, pw + slash + tw + 12, 24, 3, paper)
+      text(values.power, start, h - 14, pw, font, values.powerChanged ? changed : ink, 'left')
+      text('/', start + pw, h - 14, slash, font, ink, 'left')
+      text(
+        values.toughness,
+        91,
+        h - 14,
+        tw,
+        font,
+        values.hurt ? '#ac2419' : values.toughnessChanged ? changed : ink,
+        'right',
+      )
+      if (values.hurt) {
+        // A scar remains visible when a modified toughness also has damage.
+        ctx.beginPath()
+        ctx.moveTo(82, h - 29)
+        ctx.lineTo(91, h - 48)
+        ctx.lineTo(87, h - 29)
+        ctx.moveTo(90, h - 29)
+        ctx.lineTo(96, h - 43)
+        ctx.lineTo(94, h - 29)
+        ctx.fillStyle = '#ba3225'
+        ctx.fill()
+      }
     }
   }
   const crest = card.power == null ? card.value : undefined

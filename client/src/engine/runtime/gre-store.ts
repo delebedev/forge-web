@@ -46,6 +46,7 @@ import {
   NO_DWELL,
   hasNewStackAbility,
   humanDwellPolicy,
+  paymentsFor,
   presentationHints,
   presentationMoves,
   type DwellPolicy,
@@ -560,17 +561,19 @@ export class GreStore {
       return undefined
     }
     const index = this.steps.all.findIndex((entry) => entry.seq === this.shownSeq)
-    const step = this.presentationQueue.active?.step ?? this.steps.all[index]
-    const previous = this.presentationQueue.active?.previous ?? this.steps.all[index - 1]
+    const displayed = this.presentationQueue.displayed(this.steps.live)
+    const step = displayed?.step ?? this.steps.all[index]
+    const previous = displayed?.previous ?? this.steps.all[index - 1]
     if (!step || step.full) {
       return undefined
     }
     return {
-      seq: step.seq,
-      lagging: step.seq !== this.steps.live?.seq || this.holdingPresentation(),
-      turnHandoff: this.presentationQueue.active?.newTurn,
-      contact: this.presentationQueue.active?.contact,
+      seq: this.shownSeq,
+      lagging: this.shownSeq !== this.steps.live?.seq || this.holdingPresentation(),
+      turnHandoff: displayed?.newTurn,
+      contact: displayed?.contact,
       newStackAbility: hasNewStackAbility(step),
+      payments: paymentsFor(step),
       hints: presentationHints(step),
       openingBatch: this.openingBatch,
       damageSteps: this.damageSteps.filter((entry) => entry.seq <= step.seq),
@@ -1237,9 +1240,15 @@ export class GreStore {
       message.selectNReq?.context === SelectionContext.Discard &&
       this.state.turn.step === String(GreStep.Cleanup)
     const newChoice = this.prompt && this.prompt !== this.promptRef && !cleanupDiscard
+    const enteringSource =
+      newChoice && this.prompt?.kind === 'targets' && this.prompt.source?.instanceId
+    const finishCast =
+      enteringSource &&
+      !responseWindow &&
+      this.presentationQueue.finishCastBeforeTargeting(enteringSource)
     if (
       this.presentationQueue.active
-        ? responseWindow || newChoice
+        ? responseWindow || (newChoice && !finishCast)
         : (this.prompt || playerPriority || responseWindow) && !this.presentingStackAbility()
     ) {
       this.snapPresentationToLive()
@@ -1607,6 +1616,18 @@ export class GreStore {
     }
     this.shownSeq = beat.step.seq
     this.projectionCache = null
+    const live = this.steps.live
+    if (
+      live &&
+      !this.prompt &&
+      passAction(this.state.actions) &&
+      !stackEntryCount(this.state.tables) &&
+      this.presentationQueue.releaseResolution(live)
+    ) {
+      this.shownSeq = live.seq
+      this.holdTimer = null
+      return true
+    }
     this.holdTimer = setTimeout(() => {
       this.holdTimer = null
       if (globalThis.document?.hidden) {

@@ -26,7 +26,7 @@ export function linkTarget(byId: ById, to: Link['to']) {
 }
 
 // Use the settled stack slot, even while the spell is flying towards it.
-function stackBox(byId: ById, id: number) {
+export function stackBox(byId: ById, id: number) {
   const stack = byId('stack')
   const item = stack.querySelector<HTMLElement>(`[data-stack-id="${id}"]`)
   if (!item) {
@@ -123,13 +123,15 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
       if (
         c.attacking &&
         c.attackTargetId &&
-        (c.attackTarget || scene.seats.some((s) => s.player.seatId === c.attackTargetId)) &&
+        (c.attackTarget ||
+          scene.seats.some((s) => s.player.seatId === c.attackTargetId) ||
+          (scene.phase === 'block' && c.attackTargetId === scene.viewerSeatId)) &&
         !scene.pairs.some(([, to]) => to === c.id)
       ) {
         links.push({
           kind: 'attack',
           from: c.id,
-          to: c.attackTargetId,
+          to: c.attackTargetId === scene.viewerSeatId ? 'self' : c.attackTargetId,
           own: scene.blockers.includes(c),
         })
       }

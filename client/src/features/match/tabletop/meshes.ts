@@ -148,6 +148,7 @@ export function meshes(
       card.power,
       card.toughness,
       card.damage,
+      card.view.modifiedStats,
       card.counters?.map((c) => c.type + ':' + c.count).join(),
       card.tapped,
       card.sick,

@@ -216,6 +216,8 @@ export function createPlayback(
     if (pending) {
       frame.cues = [...new Set([...pending.cues, ...frame.cues])]
       frame.transfers.unshift(...pending.transfers)
+      frame.payments.unshift(...pending.payments)
+      frame.resolving.unshift(...pending.resolving)
       frame.hits.unshift(...pending.hits)
       if (!frame.strikes.length) {
         frame.strikes = pending.strikes

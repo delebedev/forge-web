@@ -20,9 +20,53 @@ type Beat = Displayed & { ms: number }
 export class PresentationQueue {
   active: Displayed | undefined
   private pending: Beat[] = []
+  private result?: { live: Step; frame: Displayed }
+
+  /** Once a solo cast has resolved the player can already play the next
+   * card. Keep its motion cues for this publication without gating input. */
+  releaseResolution(live: Step): boolean {
+    const frame = this.active
+    if (
+      !frame ||
+      this.waiting ||
+      frame.newTurn ||
+      frame.contact ||
+      frame.step.state.turn.activeSeatId !== live.state.viewerSeatId ||
+      !presentationHints(frame.step).some((h) => h.kind === 'resolve')
+    ) {
+      return false
+    }
+    this.result = { live, frame }
+    this.active = undefined
+    return true
+  }
+
+  displayed(live: Step | null): Displayed | undefined {
+    return this.active ?? (this.result?.live === live ? this.result?.frame : undefined)
+  }
 
   get waiting(): boolean {
     return this.pending.length > 0
+  }
+
+  /** A permanent can enter and ask for its trigger's targets in the same
+   * update. Finish only the cast already in flight, then go straight to
+   * that prompt. A response or an unrelated choice still interrupts. */
+  finishCastBeforeTargeting(sourceId: number): boolean {
+    const current = this.active?.step
+    const next = this.pending[0]?.step
+    if (!current || !next || this.pending.length !== 1 || !hasNewStackAbility(next)) {
+      return false
+    }
+    const parent = next.state.tables.objects.get(sourceId)?.parentId
+    if (
+      !parent ||
+      !presentationHints(current).some((h) => h.kind === 'cast' && h.affectedIds.includes(parent))
+    ) {
+      return false
+    }
+    this.pending.length = 0
+    return true
   }
 
   /** The existing clock is finishing this frame. Keep it drawable if a burst evicts it. */
@@ -31,6 +75,7 @@ export class PresentationQueue {
   }
 
   observe(previous: Step, step: Step): void {
+    this.result = undefined
     const turn = step.state.turn
     if (!turn.turnNumber || step.full) {
       return
@@ -55,7 +100,10 @@ export class PresentationQueue {
       )
       return
     }
-    if (!newTurn && !this.active) {
+    // Even a free spell deserves a visible cast before its result. The
+    // store interrupts this passage for a real choice or response window.
+    const cast = hints.some((h) => h.kind === 'cast' || h.kind === 'targets')
+    if (!newTurn && !this.active && !cast) {
       return
     }
     // Phase changes frequently outnumber actual plays. Keep the same semantic timing
@@ -67,7 +115,12 @@ export class PresentationQueue {
     ) {
       return
     }
-    const ms = newTurn ? TURN_HANDOFF_MS : presentationDuration(step, hints)
+    const duration = presentationDuration(step, hints)
+    const ms = newTurn
+      ? TURN_HANDOFF_MS
+      : cast && turn.activeSeatId !== step.state.viewerSeatId
+        ? Math.max(920, duration)
+        : duration
     // Retain a bounded passage. A backgrounded or exceptionally long autonomous game must catch up.
     if (this.pending.length >= MAX_PENDING_BEATS) {
       if (!newTurn) {
@@ -91,6 +144,7 @@ export class PresentationQueue {
   }
 
   reset(): void {
+    this.result = undefined
     this.active = undefined
     this.pending = []
   }

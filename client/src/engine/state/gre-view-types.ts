@@ -85,6 +85,8 @@ export type CardView = {
   copy?: boolean
   attachedTo?: number
   counters?: CardCounter[]
+  /** Active effects on each number. A new base value alone is not a modifier. */
+  modifiedStats?: 'power' | 'toughness' | 'both'
   /** Damage marked on the permanent this turn. Set only when above zero. */
   damage?: number
   tapped: boolean

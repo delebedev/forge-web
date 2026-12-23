@@ -214,7 +214,7 @@ export function stackEntryCount(tables: GreTables): number {
   return stackObjectIds(tables).size
 }
 
-function stackObjectIds(tables: GreTables): Set<number> {
+export function stackObjectIds(tables: GreTables): Set<number> {
   const listed = objectIdsInZone(tables, ZoneType.Stack, 0)
   const listedInAnyZone = new Set(
     Array.from(tables.zones.values()).flatMap((zone) => zone.objectInstanceIds),

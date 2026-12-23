@@ -1,4 +1,5 @@
 import { linkTarget } from './connections'
+import { showPayments } from './payment-motion'
 import type { MotionFrame, Strike } from './motion'
 import type { World } from './scene'
 import type { Arrival } from './layout'
@@ -31,9 +32,14 @@ export function createTimeline(
   const flights = new Set<HTMLElement>()
   // Only trace a departure that had a confirmed target. Cancelling a cast
   // removes an uncommitted item and must never look like it hit a creature.
-  function resolveTarget(next: Scene, ms: number) {
+  function resolveTarget(next: Scene, ms: number, resolving: number[]) {
     const top = prior?.stack[0]
-    if (!top || next.stack.some((c) => c.id === top.id) || reduced.matches) {
+    if (
+      !top ||
+      !resolving.includes(top.id) ||
+      next.stack.some((c) => c.id === top.id) ||
+      reduced.matches
+    ) {
       return
     }
     for (const arrow of prior?.links.filter((link) => link.from === top.id) ?? []) {
@@ -109,7 +115,7 @@ export function createTimeline(
       ghost.remove()
     }
     flights.clear()
-    for (const change of byId('game').querySelectorAll('.life-change')) {
+    for (const change of byId('game').querySelectorAll('.life-change,.mana-flight')) {
       change.remove()
     }
     stackPanel.getAnimations().forEach((a) => a.cancel())
@@ -179,6 +185,7 @@ export function createTimeline(
       }
       return
     }
+    const entering = next.ability && next.source.id === stackTop?.entry.id
     const promoted = stackTop?.entries.some((e) => e.id === next.id)
     const key = stackKey(entries)
     if (next.id === stackTop?.entry.id) {
@@ -192,7 +199,7 @@ export function createTimeline(
     }
     stackPanel.getAnimations().forEach((a) => a.cancel())
     renderStack(entries)
-    const delay = Math.max(0, impactAt - now)
+    const delay = Math.max(entering ? timing.place : 0, impactAt - now)
     const duration = next.ability ? timing.ability : timing.cast
     stackTop = {
       entries,
@@ -208,7 +215,7 @@ export function createTimeline(
       if (next.ability && !promoted) {
         stackPanel.firstElementChild!.animate(
           [
-            { transform: 'scale(.94)', opacity: 0.45 },
+            { transform: 'scale(.94)', opacity: entering ? 0 : 0.45 },
             {
               transform: 'scale(1.015)',
               opacity: 1,
@@ -307,7 +314,7 @@ export function createTimeline(
           (id) => remaining.has(id),
         )
       }
-      resolveTarget(scene, frame.timing.resolve)
+      resolveTarget(scene, frame.timing.resolve, frame.resolving)
       if (!reduced.matches && frame.transfers.length) {
         currentWorld()?.transfer(frame.transfers)
       }
@@ -333,8 +340,11 @@ export function createTimeline(
           lifeChange('opponent', scene.enemy - prior.enemy)
         }
       }
-      prior = scene
       showStack(scene.stack, frame.timing)
+      if (prior && frame.payments.length && !reduced.matches) {
+        showPayments(byId, prior, frame.payments, frame.timing.cast)
+      }
+      prior = scene
     },
   }
 }

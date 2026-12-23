@@ -49,7 +49,12 @@ export function zoneTransfers(
     const now = performance.now()
     for (const [i, route] of routes.entries()) {
       const { from, to, own, zone, duration } = route
-      const source = Array.from(nodes.values()).find((n) => n.card.id === from)
+      const pieces = Array.from(nodes.values())
+      const source =
+        from == null
+          ? undefined
+          : (pieces.find((n) => n.card.id === from) ??
+            pieces.find((n) => n.card.pileIds?.includes(from)))
       const start = now + Math.min(i, 4) * 38
       const selector = own
         ? '#own-zones'
@@ -78,10 +83,13 @@ export function zoneTransfers(
           to: edge,
           dealing: true,
           token: zone === 'token',
+          destination: zone === 'hand' ? 'hand' : undefined,
           width: source && source.base.w * source.unit,
         })
       } else if (source && from != null) {
-        outgoing.set(from, { start, duration, from: origin, to: edge, dealing: true })
+        const destination =
+          zone === 'exile' || zone === 'graveyard' || zone === 'hand' ? zone : undefined
+        outgoing.set(from, { start, duration, from: origin, to: edge, dealing: true, destination })
       }
       const label = zoneLabels[zone]
       if (!label) {

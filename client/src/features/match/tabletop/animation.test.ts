@@ -5,6 +5,16 @@ const from = { x: 0, y: 0, w: 63, h: 88, z: 0, yaw: 0 }
 const to = { x: 100, y: 40, w: 63, h: 88, z: 10, yaw: 0.2 }
 
 describe('board motion timing', () => {
+  test('a return lifts, a death falls and exile turns away on the same clock', () => {
+    const move = { start: 0, from, to, dealing: true }
+    const halfway = (destination: 'exile' | 'hand' | 'graveyard') =>
+      interpolate({ ...move, destination }, 50, 100).pose
+    expect(halfway('hand').y).toBeLessThan(from.y)
+    expect(halfway('graveyard').y).toBeGreaterThan(to.y)
+    expect(halfway('exile').roll).toBeGreaterThan(0.5)
+    expect(interpolate({ ...move, destination: 'exile' }, 100, 100).pose.fit).toBe(0)
+  })
+
   test('reads authored and minified CSS times in milliseconds', () => {
     expect(cssTime('180ms', 1)).toBe(180)
     expect(cssTime('.18s', 1)).toBe(180)

@@ -105,8 +105,16 @@ export function card(c: CardView) {
 }
 export type Card = ReturnType<typeof card> & {
   payment?: number[]
+  offeredCost?: string
   pileIds?: number[]
   outsideOffer?: { name: string; label: string; cost: string; method?: string }
+}
+
+/** Only the playable face uses the offer. Inspection keeps the printed cost. */
+export function handFace(card: Card) {
+  const manaCost = card.outsideOffer?.cost || card.offeredCost || card.face.manaCost
+  const name = (card.view.faceDown && card.outsideOffer?.name) || card.face.name
+  return { ...card.face, name, manaCost }
 }
 
 // These are the faces the viewer knows, even on the opponent's turn.

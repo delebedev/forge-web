@@ -153,7 +153,8 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
   padding:0 6px; color:var(--ink); font-size:var(--body-size); letter-spacing:-.02em; font-variant-numeric:tabular-nums;
   line-height:1.28; font-weight:650; transition:transform var(--pickup);
 }
-.stats.hurt { color:var(--damage) }
+.stats .hurt { color:var(--damage) }
+.stats .changed { color:var(--available) }
 #attackers button:not(.paired)::after {
   position:absolute; content:''; width:18px; height:10px; left:calc(50% - 9px); bottom:-16px;
   background:var(--warm); clip-path:polygon(0 0,50% 58%,100% 0,100% 37%,50% 100%,0 37%);
@@ -161,7 +162,7 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 &:is([data-phase=done],[data-dragging]) #attackers button::after { display:none }
 .row .paired .tile { box-shadow:0 0 0 1.5px var(--warm),0 5px 15px #0005 }
 [data-id].possible .tile { outline:2px solid var(--available) }
-[data-id].possible .stats { background:var(--available); color:var(--mat); border-color:var(--available) }
+[data-id].possible .stats { border-color:var(--available) }
 [data-id]:active .tile { box-shadow:0 0 0 2px var(--ink) }
 #blockers .selected,#blockers .pressed { z-index:4 }
 :is(.selected,.pressed) .tile {
@@ -403,6 +404,10 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 }
 &[data-replay] footer { opacity:.45 }
 
+.mana-flight {
+  position:absolute; pointer-events:none; z-index:8; width:10px; height:10px; margin:-5px;
+  border-radius:50%; background:#fff8df; box-shadow:0 0 7px 3px var(--warm),0 0 20px 7px #ffb96688
+}
 .resolving-card { position:absolute; pointer-events:none; z-index:8; border:2px solid var(--mat); border-radius:5px; overflow:hidden; box-shadow:0 5px 12px #0009 }
 
 #under-hand { display:flex; align-items:center; justify-content:center; gap:8px }
