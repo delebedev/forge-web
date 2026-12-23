@@ -147,10 +147,18 @@ test('only the first main phase promises an attack, and only for a creature that
   expect(mayAttack({ ...scene, myTurn: true }, { ...creature, tapped: true })).toBe(false)
 })
 
-function declaring(selected: boolean) {
+function declaring(selected: boolean, owed?: string) {
   const board = combatBoard()
   const row = board.prompt!.kind === 'attackers' ? board.prompt!.attackers[0]! : undefined
-  const prompt = { ...board.prompt!, attackers: [{ ...row!, selected }] }
+  // A second creature that has to attack and is not selected refuses the declaration.
+  const required = owed
+    ? [{ ...row!, attackerInstanceId: 999, name: owed, selected: false, mustAttack: true }]
+    : []
+  const prompt = {
+    ...board.prompt!,
+    attackers: [{ ...row!, selected }, ...required],
+    canSubmit: !owed,
+  }
   const scene = project({ ...board, prompt } as BoardSnapshot, turnDecision(board, 'play'), '')
   const byId = surface()
   drawControls(byId, {
@@ -189,6 +197,10 @@ test('with an attacker chosen the window says how to change it and confirms the 
   expect(chosen.hint).toBe('Select again to remove an attacker.')
   expect(chosen.other).toBe('Cancel attacks')
   expect(chosen.primary).toBe('Attack with 1')
+})
+
+test('a refused attack names the creature that still has to attack', () => {
+  expect(declaring(true, 'Bloodrock Cyclops').hint).toContain('Bloodrock Cyclops')
 })
 
 test('a distributing ability says what choosing no targets gives up, until one is chosen', () => {
