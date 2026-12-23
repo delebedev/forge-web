@@ -25,10 +25,19 @@ function Icon({ card, hideArt }: { card: Card; hideArt: boolean }) {
     <img alt={card.name} loading="lazy" draggable={false} src={card.art} />
   ) : null
 }
-function EffectPins({ scene, inspect, hideArt }: SeatProps) {
+function EffectPins({
+  scene,
+  inspect,
+  hideArt,
+  id,
+}: Pick<SeatProps, 'scene' | 'inspect' | 'hideArt'> & { id: number }) {
+  const effects = scene.effects.filter((e) => e.card.controller === id)
+  if (!effects.length) {
+    return null
+  }
   return (
-    <>
-      {scene.effects.map(({ card: c, owner, label, count }) => {
+    <aside className="effect-pins" aria-label="Emblems and pending effects">
+      {effects.map(({ card: c, owner, label, count }) => {
         const you = c.controller === scene.viewerSeatId && !scene.spectator
         const prefix = you ? 'Your' : owner + "'s"
         const title =
@@ -41,23 +50,27 @@ function EffectPins({ scene, inspect, hideArt }: SeatProps) {
           <button
             key={c.id}
             data-card-id={c.id}
-            title={scene.effects.length > 1 ? name : undefined}
+            data-pending={label !== 'Emblem' || undefined}
             data-owner={you ? 'self' : 'enemy'}
             aria-label={name}
             onClick={() => inspect(c, name)}
           >
-            <Icon card={c} hideArt={hideArt} />
-            <span>
-              <small>
-                {owner} · {label}
-              </small>
-              {title}
+            <span aria-hidden="true">
+              {c.art && !hideArt ? (
+                <img alt="" src={c.art} draggable={false} />
+              ) : (
+                c.name.slice(0, 2)
+              )}
             </span>
-            {count > 1 && <b>×{count}</b>}
+            {count > 1 ? (
+              <b>×{count}</b>
+            ) : (
+              c.view.ringAbilities != null && <b>{c.view.ringAbilities}/4</b>
+            )}
           </button>
         )
       })}
-    </>
+    </aside>
   )
 }
 
@@ -321,16 +334,24 @@ export function createSeats(
     }
     root.render(
       <>
-        {scene.piles.map((pile) => {
-          const host = pile.own
-            ? 'own-piles'
-            : scene.seats.length
-              ? 'opponent-' + pile.id + '-piles'
-              : 'enemy-piles'
+        {Array.from(new Set(scene.piles.map((p) => p.id)), (id) => {
+          const host =
+            id === scene.viewerSeatId
+              ? 'own-piles'
+              : scene.seats.length
+                ? 'opponent-' + id + '-piles'
+                : 'enemy-piles'
           return createPortal(
-            <PileButton pile={pile} hideArt={hideArt} open={openPile} />,
+            <>
+              <EffectPins scene={scene} id={id} inspect={inspect} hideArt={hideArt} />
+              {scene.piles
+                .filter((p) => p.id === id)
+                .map((pile) => (
+                  <PileButton key={pile.key} pile={pile} hideArt={hideArt} open={openPile} />
+                ))}
+            </>,
             byId(host),
-            pile.key,
+            host,
           )
         })}
         {activePile &&
@@ -357,7 +378,6 @@ export function createSeats(
           return (
             <div key={seat}>
               <ZoneList {...props} />
-              {seat === 'own' && createPortal(<EffectPins {...props} />, byId('effects'))}
               {(seat === 'own' || !scene.seats.length) &&
                 createPortal(<SeatInfo {...props} />, byId(seat + '-info'))}
               {seat === 'enemy' &&

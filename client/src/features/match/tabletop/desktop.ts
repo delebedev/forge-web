@@ -234,12 +234,12 @@ export function desktop(
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const here = focus.closest<HTMLElement>(
-          '[data-piece],[data-stack-id],#effects button,[data-zone-pile]',
+          '[data-piece],[data-stack-id],.effect-pins button,[data-zone-pile]',
         )
         const row = here?.closest('#hand') ?? here?.parentElement ?? byId('hand')
         const cards = Array.from(
           row.querySelectorAll<HTMLButtonElement>(
-            'button:is([data-piece],[data-stack-id],#effects button,[data-zone-pile]):enabled',
+            'button:is([data-piece],[data-stack-id],.effect-pins button,[data-zone-pile]):enabled',
           ),
         )
         if (!cards.length) {

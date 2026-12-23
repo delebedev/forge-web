@@ -160,6 +160,10 @@ export function createReader(
     inspect.scrollTop = 0
   }
   inspect.onclose = () => {
+    // A queued close from the last card can arrive after another one opened.
+    if (inspect.open) {
+      return
+    }
     clearInspection?.()
     clearInspection = null
   }

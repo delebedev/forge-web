@@ -30,7 +30,7 @@
   .zone-piles:not(:empty) {
     --width:clamp(52px,min(5vw,8dvh),76px);
     display:flex; gap:clamp(5px,0.8vw,14px); z-index:3;
-    button {
+    > button {
       display:grid; width:var(--width); grid-template-columns:100%; gap:5px; justify-items:center; align-content:center;
       min-height:calc(var(--width) * 88 / 63 + 1.2em + 6px);
       color:color-mix(in srgb,var(--secondary) 80%,var(--mat)); font-size:clamp(10px,.9vw,13px); font-weight:500;
@@ -38,13 +38,13 @@
     button:is(:hover,:focus-visible) {color:var(--ink)}
     button:is(:hover,:focus-visible) .pile-stock {outline:1px solid var(--available); outline-offset:2px}
     /* The fan carries playability. Give revealed information more contrast than history. */
-    button:not(:is(:hover,:focus-visible)) {
+    > button:not(:is(:hover,:focus-visible)) {
       img { filter:brightness(.68) saturate(.62) }
       &[data-zone-pile=library] img { filter:brightness(.88) saturate(.86) }
       .sleeve { filter:brightness(.8) saturate(.7) }
     }
   }
-  #game > .zone-piles { grid-area:2 / 1; justify-self:start; padding:4px }
+  #game > .zone-piles { grid-area:2 / 1; justify-self:start; padding:4px; position:relative }
   #enemy-piles {align-self:start; margin-top:12px}
   #own-piles {align-self:end; margin-bottom:clamp(96px,14dvh,156px)}
   #game[data-tabletop=pod] #own-piles {
@@ -54,7 +54,7 @@
   .opponent-heading .zone-piles:not(:empty) {
     --width:clamp(30px,min(3.25vw,5dvh),48px);
     gap:4px; padding:2px;
-    button {position:relative; min-height:calc(var(--width) * 5 / 4)}
+    > button {position:relative; min-height:calc(var(--width) * 5 / 4)}
     .pile-label {
       position:absolute; display:none; top:100%; right:0; padding:4px 7px; border-radius:3px;
       font-size:12px; pointer-events:none; background:var(--mat); color:var(--ink);
@@ -63,6 +63,34 @@
     .pile-stock {width:94%; aspect-ratio:4/5}
     .pile-stock b {font-size:11px; padding:2px 3px}
     [data-empty] .pile-stock svg {width:16px}
+  }
+  /* The near and far markers face each other across the left edge. */
+  .effect-pins {
+    --size:clamp(32px,5dvh,44px);
+    display:flex; gap:3px; overflow-x:auto; scrollbar-width:none; overscroll-behavior:contain;
+    button {
+      --rim:#d5b982;
+      position:relative; flex:none; width:var(--size); height:var(--size);
+      padding:3px; border-radius:50%; color:var(--ink);
+      &[data-pending] {--rim:var(--available)}
+      &:is(:hover,:focus-visible) {outline:1px solid var(--ink); outline-offset:-1px}
+    }
+    span {
+      display:grid; place-items:center; width:100%; height:100%; overflow:hidden;
+      border:1px solid var(--rim); border-radius:50%; box-shadow:0 1px 3px #0009;
+      background:var(--stock); font:600 12px var(--face-title);
+    }
+    img {width:100%; height:100%; min-height:0; object-fit:cover}
+    b {
+      position:absolute; right:0; bottom:0; border-radius:4px; padding:1px 3px;
+      background:var(--mat); font:600 11px/1.2 var(--public-body);
+    }
+  }
+  #game > .zone-piles .effect-pins {position:absolute; left:4px; right:4px}
+  #own-piles .effect-pins {bottom:100%}
+  #enemy-piles .effect-pins {top:100%}
+  .opponent-heading .effect-pins {
+    --size:clamp(29px,3vw,38px); max-width:calc(2 * var(--size) + 3px); flex:none;
   }
   .pile-stock {
     display:grid; place-items:center; position:relative; width:82%; aspect-ratio:63/88;
@@ -90,5 +118,9 @@
   }
   /* The inspection column normally occupies the piles' space. Read a pile alongside it. */
   #game:has(> .zone-piles button:is(:hover,:focus-visible)) #preview { translate:var(--rail) 0 }
+  #game[data-tabletop=pod]:has(.effect-pins button:is(:hover,:focus-visible)) #preview {
+    translate:var(--rail) 0; align-self:center; height:75%; margin-bottom:0;
+    width:min(100%,var(--rail)); min-width:min(215px,23vw);
+  }
 }
 }

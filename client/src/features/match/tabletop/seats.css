@@ -1,40 +1,6 @@
 .tabletop-surface {
-#effects { display:none }
 @media (min-width:920px) and (min-height:590px) {
   .seat-info [data-emblem] { display:none }
-  #effects:not(:empty) {
-    position:absolute; right:calc(6px - var(--rail)); bottom:8px; z-index:6;
-    display:flex; gap:5px; width:calc(var(--rail) - 20px); padding:3px;
-    overflow-x:auto; scrollbar-width:thin; touch-action:pan-x; overscroll-behavior:contain;
-  }
-  #effects button {
-    --tone:var(--available);
-    display:flex; gap:7px; flex:1 0 min(100%,138px); padding:4px 7px 4px 4px;
-    align-items:center; background:var(--mat); border:1px solid var(--line); border-radius:7px;
-    min-width:0; text-align:left; font:600 13px/1.25 var(--public-body);
-    &[data-owner=enemy] { --tone:var(--warm) }
-    &:is(:hover,:focus-visible) { border-color:var(--tone) }
-    img { width:36px; height:36px; border-radius:50%; object-fit:cover; border:1px solid var(--tone) }
-    span,small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-    small { font-size:11px; color:var(--tone); margin-bottom:2px }
-    b { margin-left:auto }
-  }
-  #effects:has(button + button) {
-    justify-content:safe end;
-    button:has(img) {
-      flex:0 0 auto; padding:4px;
-      span {display:none}
-    }
-    button:not(:has(img)) {flex:1 0 94px}
-  }
-  /* Short choices and stacked rows share the same lower limit as a full card. */
-  #game:has(:where(#effects:not(:empty))) #stack {
-    top:auto; bottom:var(--command-clearance); translate:none;
-    max-height:calc(100% - var(--command-clearance));
-  }
-  #game[data-tabletop=pod]:has(:where(#effects:not(:empty))) #stack {
-    max-height:calc(47% - var(--command-clearance));
-  }
 }
 .seat-info,.seat-info [role=region] { display:flex; align-items:center; gap:6px; min-width:0 }
 .seat-info { flex-wrap:nowrap; padding-inline:3%; overflow-x:auto; touch-action:pan-x; scrollbar-width:none; font-size:13px; position:relative; z-index:3 }
