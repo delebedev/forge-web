@@ -1,5 +1,5 @@
 /** Private tables for tests: a relay, and pages that talk to it over real sockets. */
-import { expect, jest } from 'bun:test'
+import { expect } from 'bun:test'
 import {
   TABLE_SOCKET,
   TableCodeSchema,
@@ -11,6 +11,7 @@ import {
   type TableState,
 } from '../contract/table-wire.ts'
 import { FriendRelay } from '../friends.ts'
+import type { RelayClock } from './relay-clock.ts'
 import { testServer } from './test-support.ts'
 
 const ORIGIN = 'http://127.0.0.1:5173'
@@ -60,10 +61,13 @@ export function connect(
     },
   )
   ws.binaryType = 'arraybuffer'
+  /** Every text message as it came, before the schema drops what it does not know. */
+  const texts: string[] = []
   const events: TableEvent[] = []
   const packets: number[][] = []
   ws.addEventListener('message', ({ data }) => {
     if (typeof data === 'string') {
+      texts.push(data)
       events.push(TableEventSchema.parse(JSON.parse(data)))
     } else {
       packets.push([...new Uint8Array(data as ArrayBuffer)])
@@ -73,6 +77,7 @@ export function connect(
   const opened = new Promise((resolve) => ws.addEventListener('open', resolve))
   const page = {
     ws,
+    texts,
     events,
     packets,
     closed,
@@ -132,10 +137,10 @@ export async function until(done: () => boolean | Promise<boolean>) {
 export const LEAVE = JSON.stringify({ type: 'leave' })
 export const CLOSE = JSON.stringify({ type: 'close' })
 
-/** Lets fake time pass while these pages answer the relay's pings. */
-export async function pass(ms: number, ...pages: Page[]) {
+/** Lets time pass while these pages answer the relay's pings. */
+export async function pass(clock: RelayClock, ms: number, ...pages: Page[]) {
   for (let left = ms; left > 0; left -= 10_000) {
-    jest.advanceTimersByTime(Math.min(left, 10_000))
+    clock.advance(Math.min(left, 10_000))
     await Promise.all(pages.map((page) => page.sync()))
   }
 }

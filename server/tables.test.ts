@@ -149,7 +149,7 @@ test('a start waits for everyone, numbers the players and gives lists to the hos
   })
   expect(host.events.filter(({ type }) => type === 'deal')).toHaveLength(1)
   await third.sync()
-  expect(JSON.stringify(third.events)).not.toContain('Secret')
+  expect(third.texts.join()).not.toContain('Secret')
   expect(third.events.every(({ type }) => type === 'table')).toBe(true)
 })
 
@@ -233,11 +233,9 @@ test('a late, repeated or misplaced host command changes nothing', async () => {
     return (await host.say({ type: 'start' })).game
   }
   expect(await again()).toBe(2)
-  expect((await host.say({ type: 'failed', game: 2, player: 2 })).last).toEqual({
-    how: 'failed',
-    game: 2,
-    seat: 2,
-  })
+  const failed = await host.say({ type: 'failed', game: 2, player: 2 })
+  expect(failed.last).toEqual({ how: 'failed', game: 2, seat: 2 })
+  expect(failed.seats[1]).toMatchObject({ kind: 'person', ready: false })
   expect(await again()).toBe(3)
   expect((await host.say({ type: 'stop', game: 3 })).last).toEqual({ how: 'stopped', game: 3 })
   expect(await again()).toBe(4)
@@ -246,11 +244,19 @@ test('a late, repeated or misplaced host command changes nothing', async () => {
     { type: 'finished', game: 4, winner: null },
   )
   expect(drawn).toMatchObject({ stage: 'lobby', last: { how: 'draw', game: 4 } })
+
+  await host.say({ type: 'computer', seat: 3, deck: deck('Robots') })
+  expect(await again()).toBe(5)
+  const beaten = await host.say(
+    { type: 'started', game: 5 },
+    { type: 'finished', game: 5, winner: 3 },
+  )
+  expect(beaten.last).toEqual({ how: 'won', game: 5, name: 'Computer' })
 })
 
 test('a guest packet carries its real seat and a host packet reaches only the seat it names', async () => {
   start()
-  const { host, guests } = await playing(3)
+  const { code, cookies, host, guests } = await playing(3)
   const [second, third, fourth] = guests as [Page, Page, Page]
   for (const claimed of [0, 1, 2, 4, 255]) {
     await third.packet(claimed, TABLE_FRAME, claimed, 9)
@@ -271,6 +277,9 @@ test('a guest packet carries its real seat and a host packet reaches only the se
   // Nobody there: the packet is dropped, not kept for the next connection.
   await drop(fourth, 4, host)
   await host.packet(4, TABLE_FRAME, 9)
+  const back = connect(code, cookies[3]!)
+  expect((await back.sync()).you).toBe(4)
+  expect(back.packets).toEqual([])
   expect(host.packets).toHaveLength(5)
 })
 
@@ -364,4 +373,6 @@ test('leaving or removal in a game marks the seat until the game ends', async ()
   await host.say({ type: 'remove', seat: 4 })
   expect(await fourth.ended()).toBe('removed')
   expect((await host.seat(4)).kind).toBe('open')
+  // The link still works for them while a seat is open.
+  expect((await connect(code, cookies[3]!).sync()).you).toBe(2)
 })

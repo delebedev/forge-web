@@ -101,5 +101,5 @@ a page cannot read the status of a refused upgrade. Anything else that ends it i
 
 When a table closes the server logs one line: a random id, the reason, the format, the stage, counts of
 games, guests, reconnects, messages and bytes, the duration, a hash of the host's cookie and the host's
-account id if signed in. A refused creation logs its status and reason. No line carries a code, name,
+account id if signed in. A creation refused with 429 or 503 logs its status and reason. No line carries a code, name,
 list, cookie or address.

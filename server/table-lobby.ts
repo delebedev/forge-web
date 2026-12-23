@@ -7,6 +7,7 @@ import {
   startProblem,
   TABLE_CLOSE,
   TABLE_SEATS,
+  TableNameSchema,
   type CreateTable,
   type LastGame,
   type TableCloseReason,
@@ -20,7 +21,7 @@ import {
 } from './contract/table-wire.ts'
 import { sendOrClose, type SocketUse } from './friend-access.ts'
 
-const MAX_NAME = 24
+const MAX_NAME = TableNameSchema.maxLength!
 export const HOST_SEAT = 1
 
 export type TableSocket = ServerWebSocket<TableSocketData>

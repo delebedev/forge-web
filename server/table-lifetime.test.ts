@@ -1,7 +1,8 @@
-import { afterEach, expect, jest, spyOn, test } from 'bun:test'
+import { afterEach, expect, spyOn, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { HOST_GRACE_MS, TABLE_CLOSE, TABLE_FRAME } from './contract/table-wire.ts'
 import { Logger } from './platform/log.ts'
+import { relayClock, type RelayClock } from './test/relay-clock.ts'
 import {
   CLOSE,
   connect,
@@ -17,9 +18,12 @@ import {
   stop,
 } from './test/table-pages.ts'
 
+let clock: RelayClock | undefined
+
 afterEach(() => {
-  jest.useRealTimers()
   stop()
+  clock?.restore()
+  clock = undefined
 })
 
 test('a second page of the host is refused, and a reloaded one ends the game', async () => {
@@ -38,41 +42,41 @@ test('a second page of the host is refused, and a reloaded one ends the game', a
 })
 
 test('a host page back within the minute keeps the game; a minute away closes the table', async () => {
+  clock = relayClock()
   start()
-  jest.useFakeTimers()
   const { code, cookies, host, hostPage, guests } = await playing(1)
   const guest = guests[0]!
-  await pass(5 * HOST_GRACE_MS, host, guest)
+  await pass(clock, 5 * HOST_GRACE_MS, host, guest)
 
   await drop(host, 1, guest)
-  await pass(HOST_GRACE_MS - 1, guest)
+  await pass(clock, HOST_GRACE_MS - 1, guest)
   const back = connect(code, cookies[0]!, { page: hostPage, game: 1 })
   expect(await back.sync()).toMatchObject({ stage: 'playing', game: 1 })
   expect(await back.seat(1)).toMatchObject({ link: 2, connected: true, player: 1 })
-  await pass(HOST_GRACE_MS, back, guest)
+  await pass(clock, HOST_GRACE_MS, back, guest)
   await guest.packet(0, TABLE_FRAME, 5)
   await back.sync()
   expect(back.packets).toEqual([[2, TABLE_FRAME, 5]])
 
   await drop(back, 1, guest)
-  await pass(HOST_GRACE_MS - 1, guest)
+  await pass(clock, HOST_GRACE_MS - 1, guest)
   expect((await guest.sync()).stage).toBe('playing')
-  jest.advanceTimersByTime(1)
+  clock.advance(1)
   expect(await guest.ended()).toBe('hostLeft')
   expect(await connect(code, cookies[1]!).ended()).toBe('gone')
 
   // A table whose host never connects goes the same way.
   const unused = await create(cookies[1]!)
-  jest.advanceTimersByTime(HOST_GRACE_MS)
+  clock.advance(HOST_GRACE_MS)
   expect(await connect(unused, cookies[1]!).ended()).toBe('gone')
 })
 
 test('a silent connection is dropped after two unanswered pings', async () => {
+  clock = relayClock()
   start()
-  jest.useFakeTimers()
   const { host, guests } = await seated(1)
   // Time jumps, so no answer can reach the relay in between.
-  jest.advanceTimersByTime(HOST_GRACE_MS)
+  clock.advance(HOST_GRACE_MS)
   expect(await guests[0]!.ended()).toBe(1006)
   expect(await host.ended()).toBe(1006)
 })
