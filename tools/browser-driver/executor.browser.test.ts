@@ -1360,6 +1360,38 @@ void test('match cleanup stops when no visible lifecycle control exists', async 
   await page.close()
 })
 
+void test('ordinary launch chooses a ready-made opponent directly from the setup picker', async () => {
+  const page = await browser.newPage()
+  await page.route('http://driver.test/play/game', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `
+        <button aria-pressed="true">Constructed</button>
+        <label>AI opponent<select id="mode"><option>Random</option><option value="pick">Choose</option></select></label>
+        <label>Opponent deck<select id="deck"><optgroup label="Ready-made decks"><option value="green">Green Stompy</option><option value="red">Red Burn</option></optgroup></select></label>
+        <button id="start">Start game</button>
+        <script>
+          start.onclick = () => {
+            history.pushState(null, '', '/match/constructed')
+            window.__greState = () => ({matchId: 'browser-' + mode.value + '-' + deck.value})
+          }
+        </script>`,
+    }),
+  )
+  await launchInput(
+    page,
+    'http://driver.test',
+    {
+      kind: 'ordinary',
+      format: 'constructed',
+      opponentDeck: 'Red Burn',
+    },
+    Date.now() + 2000,
+  )
+  assert.equal(await page.evaluate(() => window.__greState?.()?.matchId), 'browser-pick-red')
+  await page.close()
+})
+
 void test('ordinary launch defaults to the browser control and rejects an explicit retired host', async () => {
   const page = await browser.newPage()
   await page.route('http://driver.test/play/game', (route) =>

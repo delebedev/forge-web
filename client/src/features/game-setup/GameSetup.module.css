@@ -53,6 +53,7 @@
 @media(max-width: 1050px) { .deckGrid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 
 .deckList { margin: -4px 0 18px; font-size: 12px; }
+.opponent + .deckList { margin-top: 12px; }
 .deckList summary { color: var(--public-accent); cursor: pointer; }
 .deckList pre { white-space: pre-wrap; max-height: 230px; overflow: auto; font: 12px/1.7 var(--public-body); color: var(--public-muted); }
 
