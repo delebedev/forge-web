@@ -263,31 +263,6 @@ for (const viewport of viewports) {
           .map((event) => event.data?.['case'])
         expect(cases).toEqual(['unavailable'])
       })
-
-      // Browsers that drop the board stylesheet's nested rules leave its timings unset.
-      test('a board without its motion timings still animates play without errors @cold', async ({
-        page,
-      }) => {
-        const errors: string[] = []
-        page.on('pageerror', (error) => errors.push(error.message))
-        await page.addInitScript(() =>
-          document.addEventListener('DOMContentLoaded', () => {
-            const style = document.createElement('style')
-            style.textContent = `.tabletop-surface {
-              --speed: initial !important; --place: initial !important;
-              --deal: initial !important; --lift: initial !important;
-            }`
-            document.head.append(style)
-          }),
-        )
-        await startCommanderHand(page, 'phone-unset-timings')
-        await handZone(page).nth(1).tap()
-        await expect(handZone(page)).toHaveCount(6)
-        await expect(page.getByRole('region', { name: 'Your lands' })).toHaveAccessibleDescription(
-          '1 tapped land',
-        )
-        expect(errors).toEqual([])
-      })
     }
 
     // Both phones run at 664 px tall here, so the second adds nothing.

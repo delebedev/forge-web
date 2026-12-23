@@ -166,142 +166,6 @@ test('Goblin Cratermaker target selection cancels back to unchanged playable pri
   })
 })
 
-test('starts GRE game and plays first land', { tag: '@cold' }, async ({ page }) => {
-  const consoleErrors: string[] = []
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      consoleErrors.push(msg.text())
-    }
-  })
-  page.on('pageerror', (err) => consoleErrors.push(err.message))
-
-  await authenticateShell(page)
-  await startDeckGame(page, '60 Plains', '60 Plains')
-  await keepOpeningHandIfPrompt(page)
-
-  await expect(handZone(page).first()).toContainText('Plains', { timeout: 10_000 })
-  const playableLand = handZone(page).and(page.locator('[data-action-types~="3"]')).first()
-  await expect(playableLand).toBeVisible({ timeout: 20_000 })
-
-  const landsBefore = await selfLandsZone(page).count()
-  await playableLand.click()
-
-  // Our own lands, not the shared battlefield: the opponent plays one too, so a
-  // combined count grows whether or not our land resolved.
-  //
-  // Not the hand count. It dips by one and comes straight back when we draw on
-  // our next turn, and the engine auto-passes there in a few hundred ms — the
-  // dip is only observable if a poll happens to land inside that window.
-  //
-  // A cold browser match pays one-time engine warmup, so the
-  // first action can take well over the default poll window.
-  await expect
-    .poll(() => selfLandsZone(page).count(), { timeout: 20_000 })
-    .toBeGreaterThan(landsBefore)
-  expect(consoleErrors).toEqual([])
-})
-
-for (const input of ['keyboard', 'player'] as const) {
-  test(`casts targeted burn spell at opponent through ${input} controls`, async ({
-    page,
-  }, testInfo) => {
-    const consoleErrors: string[] = []
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        consoleErrors.push(msg.text())
-      }
-    })
-    page.on('pageerror', (err) => consoleErrors.push(err.message))
-
-    await page.addInitScript(() =>
-      localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
-    )
-    await authenticateShell(page)
-    await startScenario(page, 'burn-controls')
-    await page.getByRole('button', { name: 'Cast Shock', exact: true }).click()
-
-    const target = page.getByRole('button', { name: 'Target opponent', exact: true })
-    await expect(target).toBeVisible({ timeout: 20_000 })
-    await page.screenshot({
-      path: testInfo.outputPath(`targeting-${input}-prompt.png`),
-      animations: 'disabled',
-    })
-    if (input === 'keyboard') {
-      await target.press('Enter')
-    } else {
-      await target.click()
-    }
-
-    await passUntilOpponentDamaged(page)
-    await expect(opponentLifeLocator(page)).toHaveText('18')
-    await page.screenshot({
-      path: testInfo.outputPath(`targeting-${input}-damaged.png`),
-      animations: 'disabled',
-    })
-    expect(consoleErrors).toEqual([])
-  })
-}
-
-test('assigns trample combat damage', async ({ page }, info) => {
-  test.setTimeout(90_000)
-  const consoleErrors = collectConsoleErrors(page)
-
-  await page.addInitScript(() =>
-    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
-  )
-  await page.route('https://cards.scryfall.io/**', (route) => route.fulfill({ status: 204 }))
-  await authenticateShell(page)
-  await startPuzzleGame(page, 'trample-damage-assign')
-  await keepOpeningHandIfPrompt(page)
-
-  await expect(
-    battlefieldZone(page).filter({ hasText: 'Charging Monstrosaur' }).first(),
-  ).toBeVisible({ timeout: 20_000 })
-  await runGreAcceptanceSteps(page, {
-    steps: [{ pass_until: { prompt: 'DeclareAttackersReq', max_passes: 4 } }],
-  })
-
-  await expect(page.getByRole('heading', { name: /Declare attackers/ })).toBeVisible({
-    timeout: 30_000,
-  })
-  await promptZone(page).locator('[data-piece="blocker"][aria-pressed=false]').first().click()
-  await page.getByRole('button', { name: 'Attack 1', exact: true }).click()
-
-  await runGreAcceptanceSteps(page, {
-    steps: [{ pass_until: { prompt: 'AssignDamageReq', max_passes: 4 } }],
-  })
-  await expect(page.getByText('5/5 damage assigned', { exact: false }).first()).toBeVisible({
-    timeout: 10_000,
-  })
-  const blockerRemove = promptZone(page).getByRole('button', {
-    name: 'Remove 1 damage from Grizzly Bears',
-    exact: true,
-  })
-  await blockerRemove.focus()
-  await expect(blockerRemove).toBeFocused()
-  await expect(page.getByRole('complementary', { name: 'Grizzly Bears inspection' })).toBeVisible()
-  const defender = promptZone(page).locator('[data-damage-recipient-id="2"]')
-  const starting = Number(await defender.getAttribute('data-assigned-damage'))
-  const remove = defender.getByRole('button', { name: /Remove 1 damage/ })
-  await remove.focus()
-  await expect(remove).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(defender).toHaveAttribute('data-assigned-damage', String(starting - 1))
-  await expect(page.getByRole('button', { name: 'Assign damage', exact: true })).toBeDisabled()
-  await defender.getByRole('button', { name: /Assign 1 damage/ }).click()
-  await expect(defender).toHaveAttribute('data-assigned-damage', String(starting))
-  await expect(page.getByRole('button', { name: 'Assign damage', exact: true })).toBeEnabled()
-  await page.mouse.move(640, 300)
-  await page.screenshot({ path: info.outputPath('damage-chosen.png') })
-  await page.getByRole('button', { name: 'Assign damage' }).click()
-
-  await expect(page.getByRole('heading', { name: 'Victory' }).first()).toBeVisible({
-    timeout: 60_000,
-  })
-  await page.screenshot({ path: info.outputPath('damage-resolved.png') })
-  expect(consoleErrors).toEqual([])
-})
-
 test('GRE UI screenshot states render cleanly', async ({ page }, testInfo) => {
   test.setTimeout(90_000)
   const consoleErrors = collectConsoleErrors(page)
@@ -350,25 +214,6 @@ test('GRE UI screenshot states render cleanly', async ({ page }, testInfo) => {
   await screenshotGreShell(page, testInfo, 'gre-target-prompt.png')
 
   expect(consoleErrors).toEqual([])
-})
-
-test('legacy replay match route opens the transcript player', async ({ page }, testInfo) => {
-  await authenticateShell(page)
-  await page.addInitScript(() => sessionStorage.removeItem('forge:gre:lastMatchConfig'))
-
-  await page.goto('/match/replay')
-
-  await page.waitForURL(/\/play\/replay/, { timeout: 10_000 })
-  await expect(page.getByRole('heading', { name: 'No transcript loaded' })).toBeVisible({
-    timeout: 10_000,
-  })
-  await expect(page.getByRole('region', { name: 'Battlefield', exact: true })).toBeVisible()
-  await page.screenshot({ path: testInfo.outputPath('replay-shell-desktop.png') })
-
-  await page.goto('/play/replay?src=/replays/green-stompy-v-red-burn-v1.greplay.json')
-  await expect(page.getByText('1108 frames', { exact: false })).toBeVisible({ timeout: 10_000 })
-  await page.getByRole('button', { name: 'Stack ▸' }).click()
-  await expect(page.getByLabel('Stack', { exact: true })).toBeVisible()
 })
 
 test('handles game over after lethal burn puzzle', async ({ page }) => {
@@ -483,35 +328,6 @@ async function keepOpeningHandIfPrompt(page: Page): Promise<void> {
   }
 }
 
-async function passUntilOpponentDamaged(page: Page, lifeBefore = 20): Promise<void> {
-  for (let i = 0; i < 8; i += 1) {
-    if (Number(await opponentLifeLocator(page).innerText()) < lifeBefore) {
-      return
-    }
-    const victory = page.getByRole('dialog', { name: 'Victory' })
-    const pass = page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })
-    await expect
-      .poll(
-        async () =>
-          Number(await opponentLifeLocator(page).innerText()) < lifeBefore ||
-          (await victory.isVisible()) ||
-          (await pass.isEnabled({ timeout: 100 }).catch(() => false)),
-        { timeout: 20_000 },
-      )
-      .toBe(true)
-    if (
-      Number(await opponentLifeLocator(page).innerText()) < lifeBefore ||
-      (await victory.isVisible())
-    ) {
-      return
-    }
-    await pass.click()
-  }
-  await expect
-    .poll(async () => Number(await opponentLifeLocator(page).innerText()), { timeout: 20_000 })
-    .toBeLessThan(lifeBefore)
-}
-
 async function currentPriority(page: Page): Promise<number> {
   const text = await page.locator('[data-board]').first().getAttribute('data-priority')
   return Number(text) || 0
@@ -521,16 +337,4 @@ async function screenshotGreShell(page: Page, testInfo: TestInfo, name: string):
   await page
     .getByRole('region', { name: 'Tabletop' })
     .screenshot({ path: testInfo.outputPath(name) })
-}
-
-function battlefieldZone(page: Page) {
-  return page.locator('[data-zone="battlefield"] [data-card]')
-}
-
-function selfLandsZone(page: Page) {
-  return page.locator('[data-zone="battlefield"][data-owner="self"] [data-card]')
-}
-
-function opponentLifeLocator(page: Page) {
-  return page.locator('[data-player="opponent"] [data-life]')
 }

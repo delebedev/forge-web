@@ -15,9 +15,8 @@ a player while the worker handles messages from the board.
 
 The worker calls the module's [exported functions](runtime.md#worker-to-wasm).
 A command returns a promise, but a game can send frames back at any time.
-Consider the [test for Ponder](../e2e/match/gre-optional-shuffle.spec.ts),
-a spell that lets you reorder the top three cards of your library and then
-decide whether to shuffle.
+Consider Ponder, a spell that lets you reorder the top three cards of your
+library and then decide whether to shuffle.
 
 1. Forge asks for an ordering. Leyline translates that request into a
    Game Rules Engine (GRE) message. The [worker](../client/src/engine/worker/wasm-worker/engine-worker.ts)
@@ -28,8 +27,7 @@ decide whether to shuffle.
    exposes the [Kotlin runtime](src/main/kotlin/forge/web/browser/runtime/BrowserRuntime.kt)
    that passes the response back to Leyline.
 3. Forge resumes, asks whether to shuffle, then draws a card after the
-   player answers. The test plays both branches, checks which card reached
-   the hand and makes sure play continues.
+   player answers.
 
 The same worker validates decks and runs draft and sealed. At a
 [private table](../docs/adr/010-invite-only-tables.md), the host's worker

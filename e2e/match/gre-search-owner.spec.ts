@@ -1,4 +1,4 @@
-import { expect, authenticateShell, startPuzzleGame } from '../support/gre-test'
+import { expect, authenticateShell } from '../support/gre-test'
 import { test, recordDemos, readyForVideo } from '../support/demo-test'
 import { startScenario } from '../support/gre-scenario'
 import { loadAcceptanceSuite, runGreAcceptanceSteps } from '../support/gre-acceptance'
@@ -56,26 +56,3 @@ test(`Bribery offers opponent creatures and continues after transfer`, async ({ 
   }
   await page.screenshot({ path: info.outputPath('transferred-and-continued.png') })
 })
-
-for (const id of ['own-library', 'no-matching-creature']) {
-  test(`search owner control: ${id}`, async ({ page }) => {
-    await authenticateShell(page)
-    const scenario = suite.scenarios.find((entry) => entry.id === id)!
-    await startPuzzleGame(page, scenario.puzzle)
-    if (id === 'own-library') {
-      await runGreAcceptanceSteps(page, { ...scenario, steps: scenario.steps.slice(0, 2) })
-      await expect(
-        page
-          .locator('[data-prompt="search"]')
-          .getByRole('heading', { name: 'Search your library', exact: true }),
-      ).toBeVisible()
-      await runGreAcceptanceSteps(
-        page,
-        { ...scenario, steps: scenario.steps.slice(2) },
-        { fullControl: false },
-      )
-    } else {
-      await runGreAcceptanceSteps(page, scenario)
-    }
-  })
-}

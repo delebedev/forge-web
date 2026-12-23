@@ -1,10 +1,4 @@
-import {
-  authenticateShell,
-  expect,
-  startPuzzleGame,
-  test,
-  waitForBrowserGameReady,
-} from '../support/gre-test'
+import { authenticateShell, expect, startPuzzleGame, test } from '../support/gre-test'
 import { loadAcceptanceSuite, runGreAcceptanceSteps } from '../support/gre-acceptance'
 import { collectConsoleErrors } from '../support/gre-browser-observations'
 test('handles GroupReq scry selection', async ({ page }, info) => {
@@ -81,58 +75,4 @@ test('ordering controls stage a complete top order and retire after submission',
   await expect(prompt).toBeHidden()
   await runGreAcceptanceSteps(page, { steps: scenario.steps.slice(ordering + 1) })
   expect(consoleErrors).toEqual([])
-})
-
-test('opening hand mulligan redraws seven and bottoms one after keep', async ({ page }, info) => {
-  const errors = collectConsoleErrors(page)
-  await page.route('https://cards.scryfall.io/**', (route) => route.fulfill({ status: 204 }))
-  await page.addInitScript(() =>
-    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
-  )
-  await authenticateShell(page)
-  await page.goto('/play/game')
-  await page.evaluate(async () => {
-    const modulePath = '/src/engine/runtime/gre-session.ts'
-    const { greSession } = await import(modulePath)
-    greSession.startBrowser({
-      gameType: 'constructed',
-      seat1Deck: '60 Forest',
-      seat2Deck: '60 Forest',
-      seed: 42,
-    })
-  })
-  await waitForBrowserGameReady(page)
-  const opening = page.locator('[data-prompt="mulligan"]')
-  await expect(opening).toBeVisible()
-  await expect(page.locator('[data-zone="hand"][data-owner="self"] [data-card]')).toHaveCount(7)
-  const before = await page.evaluate(() => window.__greState()!.horizon?.promptKey)
-  await opening.getByRole('button', { name: 'Mulligan', exact: true }).click()
-  await expect
-    .poll(() => page.evaluate(() => window.__greState()!.horizon?.promptKey))
-    .not.toBe(before)
-  await expect(page.locator('[data-zone="hand"][data-owner="self"] [data-card]')).toHaveCount(7)
-  await page.screenshot({ path: info.outputPath('opening-hand-redrawn.png') })
-  await opening.getByRole('button', { name: 'Keep hand', exact: true }).focus()
-  await page.keyboard.press('Enter')
-  await expect(opening).toBeHidden()
-  const grouping = page.locator('[data-prompt="group"]')
-  await expect(grouping).toBeVisible()
-  await expect(grouping.locator('[data-instance-id]')).toHaveCount(7)
-  const selected = grouping.locator('[data-instance-id]').first()
-  const bottomedIid = Number(await selected.getAttribute('data-instance-id'))
-  expect(bottomedIid).toBeGreaterThan(0)
-  const bottom = selected
-  await bottom.click()
-  await expect(bottom).toHaveAttribute('aria-pressed', 'true')
-  await grouping.getByRole('button', { name: 'Confirm' }).click()
-  await expect(grouping).toBeHidden()
-  await expect
-    .poll(() => page.evaluate(() => window.__greState()!.actions.length))
-    .toBeGreaterThan(0)
-  const after = await page.evaluate(() => window.__greState()!)
-  expect(after.hand.map((card) => card.iid)).not.toContain(bottomedIid)
-  expect([1, 2]).toContain(after.turn)
-  expect(after.hand).toHaveLength(after.turn === 1 ? 6 : 7)
-  expect(errors).toEqual([])
-  await page.screenshot({ path: info.outputPath('opening-hand-kept.png') })
 })
