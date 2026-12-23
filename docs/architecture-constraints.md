@@ -46,7 +46,8 @@ descriptor (`generated/messages.json`) — new GRE fields need the descriptor
 regenerated with `bun run gre:proto`, not hand-maintained types; CI fails a
 descriptor that differs from the pinned Leyline proto. The same command writes
 `generated/gre.ts`: enum constants (`ZoneType.Hand`) and message types are
-generated, never hand-written, so a renamed pin value fails `tsc`. New code uses
+generated, never hand-written, so a renamed pin value fails `tsc`. It also writes
+`generated/granted-keywords.ts`, the ability ids Leyline grants keywords with. New code uses
 them; a few hand-written enum numbers remain in `presentation-policy.ts`,
 `target-spec.ts`, `game-log.ts`, `seat-state.ts` and the prompt families
 pending migration, and gain no new ones. REST/DTO types are `z.infer` types of the

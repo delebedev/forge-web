@@ -1,21 +1,6 @@
+import { GRANTED_KEYWORDS } from '../generated/granted-keywords'
 import type { GameObject } from './gre-tables'
 import type { CardMeta, CardView } from './gre-view-types'
-
-/** Explicit grant identities, shared by every card that receives the keyword. */
-export const GRANTED_KEYWORDS: ReadonlyMap<number, string> = new Map([
-  [2, 'Hexproof'],
-  [4, 'Double strike'],
-  [5, 'Deathtouch'],
-  [6, 'First strike'],
-  [7, 'Haste'],
-  [8, 'Flying'],
-  [11, 'Indestructible'],
-  [12, 'Lifelink'],
-  [13, 'Reach'],
-  [14, 'Trample'],
-  [15, 'Vigilance'],
-  [142, 'Menace'],
-])
 
 const GRANTED_NAMES = new Set([...GRANTED_KEYWORDS.values()].map((name) => name.toLowerCase()))
 

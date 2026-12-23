@@ -168,6 +168,53 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertGreaterEqual(payload['max_tokens'], 32000)
         self.assertEqual(starved['error'], 'attempt 1: Empty reply (finish_reason length)')
 
+    def test_refused_model_request_reports_only_the_replys_message(self):
+        def refusal(body):
+            return notes.urllib.error.HTTPError('https://openrouter.ai', 402, 'Payment Required', {}, io.BytesIO(body))
+        def draft(body):
+            with patch.dict(notes.os.environ, {'OPEN_ROUTER_API_KEY': 'test'}), patch.object(notes, 'model_evidence', return_value={}), \
+                    patch.object(notes.urllib.request, 'urlopen', side_effect=[refusal(body)]) as urlopen:
+                result = notes.model_candidate('model', self.SUPERSEDED)
+            urlopen.assert_called_once()
+            return result['error']
+        status = 'attempt 1: HTTP Error 402: Payment Required'
+        body = {'error': {'message': 'You can only afford\n20000 tokens.', 'metadata': {'id': 'account-secret'}},
+                'user_id': 'account-secret'}
+        self.assertEqual(draft(notes.json.dumps(body).encode()), status + ': You can only afford 20000 tokens.')
+        long = draft(notes.json.dumps({'error': {'message': 'x' * 5000}}).encode())
+        self.assertEqual(long, status + ': ' + 'x' * notes.ERROR_MESSAGE_LIMIT)
+        for body in (b'<html>account-secret</html>', b'', b'[]', b'{"error": "account-secret"}',
+                     b'{"error": {"code": 402}}', b'{"error": {"message": null}}'):
+            self.assertEqual(draft(body), status)
+
+    def test_failed_read_is_tried_once_more_and_writes_are_not(self):
+        def failure(stderr):
+            return notes.subprocess.CalledProcessError(1, ['gh', 'api'], stderr=stderr)
+        answer = notes.subprocess.CompletedProcess([], 0, stdout='{"ok": true}')
+        with patch.object(notes.subprocess, 'run', side_effect=[failure('gh: (HTTP 502)\n')]), \
+                patch.object(notes, 'run', return_value='{"ok": true}') as again, patch.object(notes.time, 'sleep') as sleep:
+            self.assertEqual(notes.api('repos/x'), {'ok': True})
+        again.assert_called_once_with('gh', 'api', 'repos/x')
+        sleep.assert_called_once_with(notes.READ_RETRY_PAUSE)
+        with patch.object(notes.subprocess, 'run', return_value=answer), patch.object(notes.time, 'sleep') as sleep:
+            self.assertEqual(notes.api('repos/x'), {'ok': True})
+        sleep.assert_not_called()
+        # The second try does not capture stderr, so gh writes its reason into the log.
+        with patch.object(notes.subprocess, 'run', side_effect=failure('gh: (HTTP 502)\n')), \
+                patch.object(notes.subprocess, 'check_output', side_effect=failure(None)) as second, \
+                patch.object(notes.time, 'sleep'), self.assertRaises(notes.subprocess.CalledProcessError):
+            notes.api('repos/x')
+        second.assert_called_once()
+        self.assertNotIn('stderr', second.call_args.kwargs)
+        # A missing tag is an answer: one read, no pause, then one create that is not repeated.
+        with patch.object(notes.subprocess, 'run', side_effect=failure('gh: Not Found (HTTP 404)\n')) as read, \
+                patch.object(notes, 'run', side_effect=failure(None)) as write, patch.object(notes.time, 'sleep') as sleep, \
+                patch('sys.stderr', new_callable=io.StringIO), self.assertRaises(notes.subprocess.CalledProcessError):
+            notes.ensure_tag('deploy-9', 'a' * 40)
+        read.assert_called_once()
+        write.assert_called_once()
+        sleep.assert_not_called()
+
     def test_patch_equivalent_merge_is_not_announced_twice(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)

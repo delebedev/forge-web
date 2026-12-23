@@ -1,6 +1,7 @@
 // Keeps one pull request that moves the `leyline` submodule to Leyline main, so
 // Web CI tests each new Leyline main commit before the release pin bump. The pin
-// commit also carries the GRE descriptor and types regenerated from that Leyline's proto.
+// commit also carries the GRE descriptor and types and the granted keyword names regenerated
+// from that Leyline.
 // The updater owns the pin branch only while the branch holds exactly its own
 // single commit on top of main; any other commit makes it leave the branch alone.
 
@@ -11,6 +12,7 @@ import {
   UPSTREAM_PROTO_FILE,
   generatedFiles,
 } from '../../client/tools/gre-descriptor.mjs'
+import { GRANTED_KEYWORDS_PATH, KEYWORD_TABLE } from '../../client/tools/granted-keywords.mjs'
 import { TYPES_PATH } from '../../client/tools/gre-types.mjs'
 
 export const PIN_BRANCH = 'automation/leyline-pin'
@@ -29,8 +31,8 @@ async function fileAt(github, repo, path, ref) {
   return Buffer.from(data.content, 'base64').toString('utf8')
 }
 
-// The generated GRE files for Leyline `target`: its rename map applied to the upstream
-// proto its `proto/upstream` submodule pins, as `gre:proto` does locally.
+// The generated files for Leyline `target`, as `gre:proto` writes them locally: its rename map
+// applied to the upstream proto its `proto/upstream` submodule pins, and its keyword table.
 export async function leylineGeneratedFiles(github, protobuf, target) {
   const { data: upstream } = await github.rest.repos.getContent({
     ...LEYLINE,
@@ -41,11 +43,12 @@ export async function leylineGeneratedFiles(github, protobuf, target) {
   if (upstream.type !== 'submodule' || !source) {
     throw new Error(`Leyline ${UPSTREAM_PROTO_DIR} at ${target} is not a GitHub submodule`)
   }
-  const [proto, renameMap] = await Promise.all([
+  const [upstreamProto, renameMap, keywordTable] = await Promise.all([
     fileAt(github, { owner: source[1], repo: source[2] }, UPSTREAM_PROTO_FILE, upstream.sha),
     fileAt(github, LEYLINE, RENAME_MAP, target),
+    fileAt(github, LEYLINE, KEYWORD_TABLE, target),
   ])
-  return generatedFiles(protobuf, proto, renameMap)
+  return generatedFiles(protobuf, { upstreamProto, renameMap, keywordTable })
 }
 
 export function pinTitle(target) {
@@ -99,7 +102,7 @@ export function pinBody({ from, target, mainSha, pulls, direct, truncated }) {
   return [
     '## What changes',
     '',
-    `Brings Forge Web to Leyline main \`${short(target)}\` from \`${short(from)}\`, with the GRE descriptor and types (\`${DESCRIPTOR_PATH}\`, \`${TYPES_PATH}\`) regenerated from that Leyline's proto. Leyline changes in this range:`,
+    `Brings Forge Web to Leyline main \`${short(target)}\` from \`${short(from)}\`, with the GRE descriptor and types (\`${DESCRIPTOR_PATH}\`, \`${TYPES_PATH}\`) and the granted keyword names (\`${GRANTED_KEYWORDS_PATH}\`) regenerated from that Leyline. Leyline changes in this range:`,
     '',
     ...(changes.length ? changes : ['- No commits found in the range.']),
     '',
@@ -108,7 +111,7 @@ export function pinBody({ from, target, mainSha, pulls, direct, truncated }) {
     '## Evidence',
     '',
     `- Claim: Web CI on this head runs Forge Web main \`${short(mainSha)}\` against Leyline \`${short(target)}\`.`,
-    '- Regression: the regressions are in the Leyline pull requests above; this change only moves the pin and regenerates the descriptor and types from it.',
+    '- Regression: the regressions are in the Leyline pull requests above; this change only moves the pin and regenerates those files from it.',
     `- Heads: Browser runtime CI on this pull request runs Leyline \`${target}\`.`,
     '- Not verified: Web desktop play at this exact pin.',
     '',
