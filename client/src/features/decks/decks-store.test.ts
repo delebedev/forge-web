@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
+import { greSession } from '@engine/runtime/gre-session'
 import { DecksStore } from './decks-store'
 import type { AuthSnapshot } from '@shared/auth/auth'
 import { type DeckDraft, type DeckView, type CardMetadata } from './deck-value'
@@ -69,7 +70,9 @@ const cardIndex = testCardIndex(
 function harness(
   handler?: (path: string, init?: RequestInit) => Promise<Response> | Response,
   cards: () => Promise<CardIndex> = () => Promise.resolve(cardIndex),
-  check: (draft: DeckDraft) => Promise<DecklistValidationResult> = async () => ({ ok: true }),
+  check: ((draft: DeckDraft) => Promise<DecklistValidationResult>) | 'engine' = async () => ({
+    ok: true,
+  }),
 ) {
   let id: string | null = 'account-A'
   const listeners = new Set<() => void>()
@@ -112,7 +115,7 @@ function harness(
       return json(path.includes('?') ? [...values.values()] : values.get(path.split('/').at(-1)!))
     },
     cards,
-    check,
+    check === 'engine' ? undefined : check,
   )
   return {
     store,
@@ -170,6 +173,36 @@ test('select edit save reopen preserves exact card identities, metadata and all 
   expect(await store.fetchDeckDetail('A')).toEqual(saved)
   expect(saved.content).toContain('[Sideboard]\n3 Side spell')
   expect(requests.filter(({ path }) => path.includes('/cards/'))).toEqual([])
+})
+
+test('a deck with two commanders checks, saves and reopens both', async () => {
+  const engine = spyOn(greSession, 'checkDecklist').mockResolvedValue({
+    mainboard: [],
+    sideboard: [],
+    commandZone: [],
+    errors: [],
+  })
+  const { store, requests } = harness(undefined, undefined, 'engine')
+  await store.fetchDecks()
+  const draft = store.draft((await store.fetchDeckDetail('A'))!)
+  const [commander] = draft.commandZone
+  const partner = { ...commander!, name: 'Side spell' }
+
+  const saved = (await store.saveDeck({ ...draft, commandZone: [commander!, partner] }))!
+
+  const pair = [
+    { cardName: 'Commander', quantity: 1 },
+    { cardName: 'Side spell', quantity: 1 },
+  ]
+  expect(engine.mock.calls[0]?.[0]).toContain('[Commander]\n1 Commander\n1 Side spell')
+  const request = requests.find(({ init }) => init?.method === 'PUT')!
+  expect(JSON.parse(request.init!.body as string).commandZone).toEqual(pair)
+  expect(saved.content).toContain('[Commander]\n1 Commander\n1 Side spell')
+  expect((await store.fetchDeckDetail('A'))!.commandZone.map((card) => card.name)).toEqual([
+    'Commander',
+    'Side spell',
+  ])
+  engine.mockRestore()
 })
 
 test('only the latest detail selection can publish, including loading and errors', async () => {
