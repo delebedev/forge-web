@@ -60,12 +60,13 @@ export function targetingPrompt(message: GREToClientMessage): PromptFamily | nul
         groups.map((group) => [group.targetIdx ?? 0, group.prompt?.promptId ?? 0]),
       ]),
       automaticResponse(context) {
-        return groups.length > 0 &&
-          groups.every((group) => {
-            const min = group.minTargets ?? 0
-            const max = group.maxTargets ?? 0
-            return min > 0 && min === max && (group.selectedTargets ?? 0) === max
-          })
+        // A single required target can finish on its echo. Leave a set of
+        // targets open for review, even when every slot has to be filled.
+        const [only] = groups
+        return groups.length === 1 &&
+          only?.minTargets === 1 &&
+          only.maxTargets === 1 &&
+          only.selectedTargets === 1
           ? completion(context)
           : null
       },

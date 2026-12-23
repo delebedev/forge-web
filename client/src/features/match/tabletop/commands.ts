@@ -8,7 +8,7 @@ export function bindCommands(
   byId: ById,
   table: ReturnType<typeof createTable>,
   read: () => Press,
-  select: (id: number) => void,
+  select: (id: number, team?: number[]) => void,
   stopLooking: () => void,
   seat: (id: number) => void,
 ) {
@@ -77,7 +77,10 @@ export function bindCommands(
           return void (scene.freeCast.length ? table.pass() : table.passRest())
         }
         if (scene.phase === 'attack') {
-          return void table.attackAll()
+          if (scene.canAttackAll && scene.multipleDefenders) {
+            return select(scene.attackable[0]!, scene.attackable)
+          }
+          return void table.editAttack()
         }
         if (scene.phase === 'target' || scene.phase === 'select') {
           return void table.cancel()

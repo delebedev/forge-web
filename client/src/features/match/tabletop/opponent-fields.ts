@@ -31,7 +31,10 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
         </div>
         <div class="lands supports" id="${prefix}supports" role="region" data-zone="battlefield" data-owner="opponent"></div>
       </div>
-      <div class="row" id="${prefix}creatures" role="region" data-zone="battlefield" data-owner="opponent"></div>`
+      <div class="creature-lane">
+        <div class="row" id="${prefix}creatures" role="region" data-zone="battlefield" data-owner="opponent"></div>
+        <button class="token-toggle" id="${prefix}creatures-tokens" aria-controls="${prefix}creatures" hidden></button>
+      </div>`
     host.append(el)
     return {
       el,

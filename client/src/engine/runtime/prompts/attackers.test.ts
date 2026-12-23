@@ -166,6 +166,48 @@ test('alternative rows preserve exact descriptors and projection payloads cannot
   )
 })
 
+test('group edits validate every attacker, then clear the echoed draft without committing', async () => {
+  const { owner, sent } = encodedPromptHarness()
+  const player: DamageRecipient = { type: 1, playerSystemSeatId: 2 }
+  const request = (n: number) => {
+    const req = attackerRequest(50 + n, 60 + n, [player], n ? player : undefined)
+    const rows = req.declareAttackersReq!.attackers!
+    rows.push({ ...rows[0], attackerInstanceId: 101 })
+    return req
+  }
+  owner.applyFamilyRequest(request(0))
+  const first = bindingFor(owner, 'attackers')
+  const choices = first.view.attackers
+  expect(await first.controls.choose([choices[0]!, choices[0]!])).toBe(false)
+  expect(
+    await first.controls.choose([choices[0]!, { ...choices[1]!, attackerInstanceId: 999 }]),
+  ).toBe(false)
+  expect(sent).toHaveLength(0)
+  expect(await first.controls.choose(choices)).toBe(true)
+  expect(await decodeGre(sent[0])).toMatchObject({
+    declareAttackersResp: {
+      selectedAttackers: [100, 101].map((attackerInstanceId) => ({
+        attackerInstanceId,
+        selectedDamageRecipient: player,
+      })),
+    },
+  })
+  owner.applyFamilyRequest(request(1))
+  expect(await first.controls.choose(choices)).toBe(false)
+  const current = bindingFor(owner, 'attackers')
+  expect(await current.controls.choose(current.view.attackers)).toBe(true)
+  const cleared = await decodeGre(sent[1])
+  expect(cleared).toMatchObject({
+    gameStateId: 61,
+    respId: 51,
+    declareAttackersResp: {
+      selectedAttackers: [{ attackerInstanceId: 100 }, { attackerInstanceId: 101 }],
+    },
+  })
+  expect(JSON.stringify(cleared)).not.toContain('selectedDamageRecipient')
+  expect(sent).toHaveLength(2)
+})
+
 test('attack-all uses the request-correlated shortcut and waits for a new declaration', async () => {
   const h = encodedPromptHarness()
   h.owner.applyFamilyRequest(attackerRequest(50, 60, [{ type: 1, playerSystemSeatId: 2 }]))

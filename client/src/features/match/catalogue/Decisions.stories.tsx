@@ -560,7 +560,7 @@ export const Combat: Story = {
     choice.focus()
     await userEvent.keyboard('{Enter}')
     await expect(attackerControls.choose).toHaveBeenCalledTimes(1)
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Attack 1' }))
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Attack with 1' }))
     await expect(attackerControls.submit).toHaveBeenCalledTimes(1)
   },
   args: { case: 'combat' },

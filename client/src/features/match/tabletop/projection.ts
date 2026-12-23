@@ -3,7 +3,7 @@ import { actionCardIds, isMana } from '@features/match/board/board-derive'
 import { payPreviewOf } from '@features/match/board/pay-preview'
 import { nonHandActionEntries } from '@features/match/board/non-hand-actions'
 import { type TableBoard } from './session'
-import { opposingZones, type turnDecision, turnFacts } from './turns'
+import { sharedAttackChoices, opposingZones, type turnDecision, turnFacts } from './turns'
 import { offerOf } from './casting'
 import { ActionType } from '@engine/generated/gre'
 import { submitsNoTargets, targetCountText } from '@engine/runtime/prompts/targeting'
@@ -118,6 +118,7 @@ export function project(
         seatNames,
       )
     : undefined
+  const attacks = sharedAttackChoices(board)
   const stack = stackEntries(
     board.stack,
     board.viewerSeatId,
@@ -167,7 +168,7 @@ export function project(
     stack,
     human: board.viewer.lifeTotal,
     enemy: board.opponent?.lifeTotal ?? 0,
-    ...battlefield(board, seatNames),
+    ...battlefield(board, seatNames, attacks),
     hand: board.hand.map(heldCard),
     pairs,
     legal,
@@ -192,7 +193,7 @@ export function project(
       !prompt?.waiting &&
       (!!target?.canCancel ||
         (phase === 'select' && prompt?.kind === 'selectN' && !!prompt.canCancel)),
-    ...turnFacts(board),
+    ...turnFacts(board, attacks),
     passing: !!board.passing,
     manaSources: offers.filter(isMana).map((a) => a.instanceId),
     targetPrompt: target,

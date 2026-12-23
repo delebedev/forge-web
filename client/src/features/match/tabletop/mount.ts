@@ -102,6 +102,7 @@ export function mountSurface(
   const feedback = createFeedback(silent, signal)
   let scene: Scene
   let selected: number | null = null
+  let team: number[] | undefined
   let looking = false
   let viewingBoard = false
   const promptLayer = byId('prompt')
@@ -207,6 +208,7 @@ export function mountSurface(
     body.dataset['layout'] = layout
     pieces.mark(scene, {
       selected,
+      team,
       looking,
       reach: layout === 'reach',
       assignedChoice: scene.phase === 'damage',
@@ -215,6 +217,7 @@ export function mountSurface(
     drawControls(byId, {
       scene,
       selected,
+      team,
       looking,
       viewingBoard,
       layout,
@@ -272,6 +275,7 @@ export function mountSurface(
       // A new question or a lost permission takes precedence over browsing.
       reader.transition(scene)
       selected = null
+      team = undefined
       looking = false
     }
     opponentFields(scene)
@@ -314,7 +318,8 @@ export function mountSurface(
     })
   }
 
-  function select(id: number) {
+  function select(id: number, attackers?: number[]) {
+    team = attackers
     selected = selected === id ? null : id
     refresh()
   }
@@ -330,7 +335,7 @@ export function mountSurface(
           ? options[0]
           : options.find((a) => a.selected)
     if (option) {
-      return void table.attack(id, option.key)
+      return void table.attack((selected === id && team) || find(id).pileIds || [id], option.key)
     }
     if (to == null) {
       select(id)

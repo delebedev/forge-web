@@ -120,6 +120,8 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 .arrow.subdued { opacity:.16 }
 .arrow[data-owner=own] { color:var(--available) }
 .arrow[data-kind=spell] { color:var(--available) }
+.arrow[data-kind=draft] { color:var(--available); stroke-dasharray:5 4 }
+.arrow[data-kind=draft] .tip { stroke-dasharray:none }
 .arrow[data-kind=cause] { color:#f3b473 }
 .arrow[data-kind=cause] .stem { stroke-dasharray:4 5 }
 .arrow .halo { stroke-width:6; opacity:.55; filter:blur(3.8px) }
@@ -387,7 +389,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 &[data-active=self] #player b { border-color:var(--warm) }
 
 &[data-phase=attack] #blockers button.attacking::after {
-  content:''; position:absolute; left:calc(50% - 9px); top:-25px; width:18px; height:10px;
+  content:''; position:absolute; left:calc(50% - 9px); top:-31px; width:18px; height:10px;
   background:var(--warm); clip-path:polygon(50% 0,100% 54%,100% 100%,50% 44%,0 100%,0 54%);
 }
 
@@ -519,6 +521,21 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #near:has(.supports:not(:empty)) #look { display:none }
   #near:has(.supports:not(:empty)) .zone-counts { display:grid; text-align:left; row-gap:2px }
   #near:has(.supports:not(:empty)) .zone-counts .separator { display:none }
+}
+.creature-lane { display:flex; min-width:0; min-height:0 }
+.creature-lane .row { flex:1; min-width:0 }
+.token-toggle {
+  align-self:center; flex-direction:column; gap:2px; position:relative; z-index:3; min-width:48px; min-height:44px;
+  padding:0 6px; border-radius:5px; color:var(--secondary); font-size:12px;
+}
+.token-toggle::before {
+  content:""; display:block; margin:0 auto 4px; width:11px; height:13px;
+  border:1px solid currentColor; border-radius:2px; box-shadow:-3px 2px var(--mat),-4px 3px currentColor;
+}
+.token-toggle[aria-expanded=false]::before { box-shadow:-7px 0 var(--mat),-8px 0 currentColor,7px 0 var(--mat),8px 0 currentColor }
+.token-toggle:hover { background:var(--stock);color:var(--ink) }
+&[data-phase=attack] #decline:has(~ #confirm.subtle) {
+  color:var(--available); border-color:currentColor;
 }
 .pile-toggle { order:1; z-index:2; flex:0 0 44px; height:44px; color:var(--ink) }
 .land-row:has(.lands:not(:empty)) { min-width:62px }

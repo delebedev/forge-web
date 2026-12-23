@@ -209,10 +209,10 @@ function pose(
   const fit = card.tapped ? 0.86 : 1
   return {
     x: x + n * (support ? lane.width / count : w + gap),
-    y,
+    y: card.flying ? y - Math.min(7, w * 0.065) : y,
     w: w * fit,
     h: w * ratio * fit,
-    z: support ? 4 : 2,
+    z: card.flying ? 34 : support ? 4 : 2,
     yaw: card.tapped ? (support ? -0.8 : -0.33) : 0,
   }
 }

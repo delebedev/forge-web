@@ -564,7 +564,7 @@ test('specializes Ambergris and completes its immediate combat trigger', async (
       },
     },
     async () => {
-      await discardPrompt.getByRole('button', { name: 'Confirm', exact: true }).click()
+      await discardPrompt.getByRole('button', { name: /^Confirm(?: \(\d+\))?$/ }).click()
     },
   )
 
@@ -582,7 +582,7 @@ test('specializes Ambergris and completes its immediate combat trigger', async (
   await runSteps(page, [{ pass_until: { prompt: { type: 'DeclareAttackersReq' } } }])
   await expect(attackers).toBeVisible({ timeout: 20_000 })
   await specialized.click()
-  await attackers.getByRole('button', { name: 'Attack 1', exact: true }).click()
+  await attackers.getByRole('button', { name: 'Attack with 1', exact: true }).click()
   await runSteps(page, [{ pass_until: { prompt: { type: 'OptionalActionMessage' } } }])
 
   const optional = page.locator('[data-prompt="optionalAction"]')

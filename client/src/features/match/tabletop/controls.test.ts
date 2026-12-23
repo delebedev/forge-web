@@ -178,16 +178,17 @@ function declaring(selected: boolean) {
 
 test('declare attackers says what to tap and offers more than No attacks', () => {
   expect(declaring(false)).toEqual({
-    hint: 'Choose a creature to attack.',
+    hint: 'Choose attackers, then confirm.',
     primary: 'No attacks',
-    other: 'Attack with all',
+    other: 'Select all',
   })
 })
 
 test('with an attacker chosen the window says how to change it and confirms the count', () => {
   const chosen = declaring(true)
-  expect(chosen.hint).toBe('Select a creature to change the attack.')
-  expect(chosen.primary).toBe('Attack 1')
+  expect(chosen.hint).toBe('Select again to remove an attacker.')
+  expect(chosen.other).toBe('Cancel attacks')
+  expect(chosen.primary).toBe('Attack with 1')
 })
 
 test('a distributing ability says what choosing no targets gives up, until one is chosen', () => {

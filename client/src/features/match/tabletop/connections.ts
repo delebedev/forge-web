@@ -5,7 +5,7 @@ const piece = (byId: ById, id: number) =>
   byId('game').querySelector<HTMLElement>('[data-piece][data-id="' + id + '"]')
 
 type Link = {
-  kind: 'block' | 'attack' | 'spell' | 'cause'
+  kind: 'block' | 'attack' | 'spell' | 'cause' | 'draft'
   from: number
   to: Scene['links'][number]['to']
   own: boolean
@@ -59,7 +59,7 @@ function arrow(
 ) {
   const { from, to, kind, own } = link
   const down = target.top + target.height / 2 > source.top + source.height / 2 ? 1 : -1
-  const spell = kind === 'spell' || kind === 'cause'
+  const spell = kind === 'spell' || kind === 'cause' || kind === 'draft'
   const x = source.left - origin.left + (spell ? 0 : source.width / 2)
   const y = source.top - origin.top + source.height * (spell ? 0.5 : down > 0 ? 1 : 0)
   const spacing = Math.min(19, target.width / (count + 1))
@@ -138,6 +138,17 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
       links.push({ kind: 'spell', from, to, own: spell.mine })
     }
   }
+  // An echoed target is still editable. Keep it out of the resolution timeline.
+  const prompt = scene.targetPrompt
+  const source = scene.stack.find((entry) => entry.id === prompt?.source?.instanceId)
+  if (source && prompt) {
+    for (const candidate of prompt.candidates) {
+      const to = candidate.targetInstanceId
+      if (candidate.selected && !links.some((link) => link.from === source.id && link.to === to)) {
+        links.push({ kind: 'draft', from: source.id, to, own: source.mine })
+      }
+    }
+  }
   // Only confirmed targets drive the impact animation. Causes explain the trigger.
   for (const entry of scene.stack) {
     for (const cause of entry.causes) {
@@ -150,9 +161,12 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
         ? piece(byId, link.from)?.getBoundingClientRect()
         : stackBox(byId, link.from)
     const stackTarget = scene.stack.some((s) => s.id === link.to)
-    const target = stackTarget
-      ? stackBox(byId, Number(link.to))
-      : linkTarget(byId, link.to)?.getBoundingClientRect()
+    const object = stackTarget ? undefined : linkTarget(byId, link.to)
+    const target = stackTarget ? stackBox(byId, Number(link.to)) : object?.getBoundingClientRect()
+    // The native button stays still while the miniature lifts above its slot.
+    if (target && object?.matches('[data-piece].selected')) {
+      target.y -= parseFloat(getComputedStyle(object).getPropertyValue('--lift')) || 0
+    }
     return source?.width && target?.width ? [{ link, source, target, stackTarget }] : []
   })
   let svg = ''

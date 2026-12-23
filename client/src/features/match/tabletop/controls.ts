@@ -7,6 +7,7 @@ import { freeCastOffer } from './free-cast'
 import { mayAttack } from './attack-hint'
 type Context = {
   scene: Scene
+  team?: number[] | undefined
   selected: number | null
   looking: boolean
   viewingBoard: boolean
@@ -71,7 +72,7 @@ function drawPlayerControls(byId: ById, scene: Scene, selected: number | null, l
 
 export function drawControls(
   byId: ById,
-  { scene, selected, looking, viewingBoard, layout, front, find }: Context,
+  { scene, selected, team, looking, viewingBoard, layout, front, find }: Context,
 ) {
   const confirmButton = byId('confirm')
   const secondary = byId('decline')
@@ -184,7 +185,15 @@ export function drawControls(
         alternative('Cancel')
       }
       if (scene.canSubmit || !scene.canCancel) {
-        const confirm = scene.targetsNone ? 'Choose none' : 'Confirm'
+        const count = scene.targetPrompt?.targetGroups?.reduce(
+          (sum, group) => sum + group.selected,
+          0,
+        )
+        const confirm = scene.targetsNone
+          ? 'Choose none'
+          : count
+            ? 'Confirm (' + count + ')'
+            : 'Confirm'
         display(scene.source || 'Choose target', hint, confirm, 'check', scene.canSubmit)
       } else {
         display(scene.source || 'Choose target', hint, 'Cancel', 'x', true, true)
@@ -210,7 +219,9 @@ export function drawControls(
         scene.paymentHint ?? scene.message,
         scene.payingCost
           ? 'Pay cost'
-          : (!scene.selected.length && scene.declineSelection) || 'Confirm',
+          : scene.selected.length
+            ? 'Confirm (' + scene.selected.length + ')'
+            : scene.declineSelection || 'Confirm',
         'check',
         scene.canSubmit,
       )
@@ -221,7 +232,9 @@ export function drawControls(
     } else if (scene.phase === 'attack') {
       if (selected != null) {
         display(
-          'Attack with ' + find(selected).name,
+          'Attack with ' +
+            (team?.length ??
+              (find(selected).pile > 1 ? find(selected).pile + ' tokens' : find(selected).name)),
           'Choose a highlighted defender.',
           'Cancel',
           'x',
@@ -231,13 +244,21 @@ export function drawControls(
         return
       }
       const n = scene.attacking.length
-      if (scene.canAttackAll) {
-        alternative('Attack with all')
+      if (n) {
+        alternative('Cancel attacks')
+      } else if (scene.canAttackAll) {
+        alternative('Select all')
       }
       display(
         'Declare attackers',
-        n ? 'Select a creature to change the attack.' : 'Choose a creature to attack.',
-        n ? 'Attack ' + n : 'No attacks',
+        reach
+          ? n
+            ? 'Tap to remove.'
+            : 'Tap to select.'
+          : n
+            ? 'Select again to remove an attacker.'
+            : 'Choose attackers, then confirm.',
+        n ? 'Attack with ' + n : 'No attacks',
         'right',
         scene.canSubmit,
         !n,

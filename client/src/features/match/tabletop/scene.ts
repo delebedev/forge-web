@@ -124,7 +124,10 @@ export function createBoard(
     place,
     request,
   )
+  let hoverFrame: number | undefined
   function render(now: number) {
+    window.clearTimeout(hoverFrame)
+    let hovering = false
     if (frame != null) {
       cancelAnimationFrame(frame)
     }
@@ -157,6 +160,19 @@ export function createBoard(
         }
       } else if (node.selected) {
         p = lifted(base)
+      } else if (
+        node.card.flying &&
+        options.wide &&
+        !reduced.matches &&
+        !node.card.tapped &&
+        !base.clipped &&
+        !flights.size &&
+        !drag
+      ) {
+        // A small drift around the raised resting pose leaves the hit area stable.
+        const wave = Math.sin(now / 690 + node.card.id * 1.3)
+        p = { ...base, y: base.y - wave * 1.9, z: base.z + wave * 4, pitch: wave * 0.025 }
+        hovering = true
       }
       if (drag?.hand && node.kind === 'hand') {
         p = inHand(node, now, drag, rect, reduced, request)
@@ -222,6 +238,10 @@ export function createBoard(
     if (!renderer.getContext().isContextLost()) {
       renderer.render(scene, camera)
       handLayer.render(scene, camera)
+    }
+    // Idle motion is decorative. It never delays a command or a settled frame.
+    if (hovering && frame == null && !disposed && !renderer.getContext().isContextLost()) {
+      hoverFrame = window.setTimeout(request, 55)
     }
     canvas.dataset['drag'] = drag?.el.dataset['id'] ?? ''
     canvas.dataset['moving'] = String(frame != null)
@@ -447,6 +467,7 @@ export function createBoard(
   function dispose() {
     clearTransfers()
     disposed = true
+    window.clearTimeout(hoverFrame)
     clearCombat()
     if (frame != null) {
       cancelAnimationFrame(frame)

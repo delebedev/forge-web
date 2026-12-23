@@ -149,25 +149,32 @@ export function createTable() {
     cancelPass() {
       frame.onStopPassing?.()
     },
-    attackAll() {
+    editAttack() {
       const b = binding()
-      if (b?.kind !== 'attackers' || !scene.canAttackAll) {
+      if (b?.kind !== 'attackers') {
         return
       }
-      return b.controls?.all()
+      const chosen = b.view.attackers.filter((a) => a.selected)
+      if (chosen.length) {
+        return b.controls?.choose(chosen)
+      }
+      // Use the actual offered recipient even when only one player remains.
+      return scene.canAttackAll && !scene.multipleDefenders
+        ? b.controls?.choose(b.view.attackers)
+        : undefined
     },
-    attack(id: number, recipient: string) {
+    attack(ids: number[], recipient: string) {
       const b = binding()
       if (b?.kind !== 'attackers') {
         return
       }
       const rows = b.view.attackers.filter(
-        (a) => a.attackerInstanceId === id && a.damageRecipientKey === recipient,
+        (a) => ids.includes(a.attackerInstanceId) && a.damageRecipientKey === recipient,
       )
-      if (rows.length !== 1) {
+      if (rows.length !== ids.length) {
         return
       }
-      return b.controls?.choose(rows[0]!)
+      return b.controls?.choose(rows)
     },
   }
 }

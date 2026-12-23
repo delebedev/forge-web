@@ -27,11 +27,17 @@
       </div>
       <div id="enemy-supports" role="group" aria-label="Opponent other permanents" data-owner="opponent" data-zone="battlefield" class="lands supports"></div>
     </div>
-    <div class="row" id="attackers" role="region" aria-label="Opponent creatures" data-owner="opponent" data-zone="battlefield"></div>
+    <div class="creature-lane">
+      <div class="row" id="attackers" role="region" aria-label="Opponent creatures" data-owner="opponent" data-zone="battlefield"></div>
+      <button class="token-toggle" id="attackers-tokens" aria-controls="attackers" hidden></button>
+    </div>
     <div id="opponent-fields" hidden></div>
     <div id="announcement" role="status" hidden></div>
     <div id="crossing" aria-hidden="true"><span></span><svg><use href="#i-attack"/></svg><span></span></div>
-    <div class="row" id="blockers" role="region" aria-label="Your creatures" data-owner="self" data-zone="battlefield"></div>
+    <div class="creature-lane">
+      <div class="row" id="blockers" role="region" aria-label="Your creatures" data-owner="self" data-zone="battlefield"></div>
+      <button class="token-toggle" id="blockers-tokens" aria-controls="blockers" hidden></button>
+    </div>
     <div id="stack" role="complementary" data-zone="stack" aria-live="polite" aria-label="Stack" hidden></div>
     <svg id="links" aria-hidden="true">
      <g id="connections"></g>

@@ -48,7 +48,7 @@
     #field { grid-row: 2; }
     #own-info { grid-row: 3; }
 
-    > header, #enemy-info, #field > .score:first-child, #attackers {
+    > header, #enemy-info, #field > .score:first-child, .creature-lane:has(#attackers) {
       display: none;
     }
   }

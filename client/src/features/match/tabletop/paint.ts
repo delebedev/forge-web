@@ -52,7 +52,7 @@ export function cardStyle(style: CSSStyleDeclaration) {
     title: read('face-title'),
   }
 }
-type Mark = 'normal' | 'possible' | 'hover' | 'paired' | 'selected' | 'chosen'
+type Mark = 'attacking' | 'normal' | 'possible' | 'hover' | 'paired' | 'selected' | 'chosen'
 
 /** A chosen target is 'chosen': a check like a chosen hand card's, not only a lift. */
 export function markOf(
@@ -63,6 +63,9 @@ export function markOf(
   hovered: boolean,
 ): Mark {
   const has = (name: string) => el.classList.contains(name)
+  if (has('attacking') && has('selected')) {
+    return 'attacking'
+  }
   return paying
     ? 'paired'
     : has('selected') && el.dataset['targetIndex'] != null
@@ -117,6 +120,7 @@ export function paint(
   ctx.textBaseline = 'middle'
   const accent = {
     normal: '',
+    attacking: palette.paired,
     possible: palette.available,
     hover: ivory,
     paired: palette.paired,
@@ -124,6 +128,35 @@ export function paint(
     chosen: palette.selected,
   }[mark]
 
+  // Keep the name, keywords and combat numbers above the veil.
+  function veil(top: number) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.roundRect(3, top, 94, h - top - 3, 3)
+    ctx.clip()
+    const mist = ctx.createRadialGradient(51, h * 0.54, 5, 50, h * 0.54, 58)
+    mist.addColorStop(0, 'rgba(65,68,86,.13)')
+    mist.addColorStop(0.7, 'rgba(111,130,158,.38)')
+    mist.addColorStop(1, 'rgba(181,211,227,.62)')
+    ctx.fillStyle = mist
+    ctx.fillRect(3, top, 94, h)
+    ctx.translate(50, (h + top) / 2)
+    ctx.rotate(-0.38)
+    for (let i = 0; i < 2; i++) {
+      const wisp = ctx.createLinearGradient(-54, 0, 54, 0)
+      wisp.addColorStop(0, 'rgba(217,239,255,.08)')
+      wisp.addColorStop(0.55, 'rgba(217,239,255,.62)')
+      wisp.addColorStop(1, 'rgba(217,239,255,.1)')
+      ctx.fillStyle = wisp
+      ctx.beginPath()
+      ctx.moveTo(-65, -1)
+      ctx.bezierCurveTo(-46, -40, 40, -35, 43, -7)
+      ctx.bezierCurveTo(24, -32, -36, -22, -65, 13)
+      ctx.fill()
+      ctx.rotate(Math.PI)
+    }
+    ctx.restore()
+  }
   function panel(x: number, y: number, w: number, height: number, radius: number, colour: string) {
     ctx.beginPath()
     ctx.roundRect(x, y, w, height, radius)
@@ -213,6 +246,9 @@ export function paint(
   } else {
     const top = titled ? 17 : 3
     art(3, top, 94, h - top - 3, 3)
+    if (card.sick) {
+      veil(top)
+    }
     if (titled) {
       const title = card.name.split(',')[0] || card.name
       text(title, 6, 9.5, 88, '600 12.7px ' + serif, ivory, 'left')
@@ -223,13 +259,13 @@ export function paint(
       tapped()
     }
     const marks = symbols(card, kind)
-    const limit = card.sick ? 3 : 4
+    const limit = 4
     for (const [i, glyph] of marks.slice(0, limit).entries()) {
       const artifact = kind === 'support' && /\bArtifact\b/i.test(card.type)
-      const r = artifact ? 15 : 12
+      const r = artifact ? 15 : 10
       const x = 2 + r + i * r * 2,
         y = top + r
-      panel(x - r, y - r, r * 2, r * 2, artifact ? 4 : r, artifact ? ivory : graphite)
+      panel(x - r, y - r, r * 2, r * 2, artifact ? 4 : r, artifact ? ivory : '#191916dd')
       if (i === limit - 1 && marks.length > limit) {
         text('+' + (marks.length - i), x, y + 1, 20, 'bold 14px ' + sans)
       } else {
@@ -336,23 +372,6 @@ export function paint(
   if (card.phasedOut) {
     panel(2, 2, 96, h - 4, 4, 'rgba(20,20,20,.72)')
     text('Phased out', 50, h / 2, 90, 'bold 15px ' + sans)
-  }
-  if (card.sick) {
-    const y = titled ? 31 : 16
-    ctx.save()
-    ctx.translate(84, y)
-    ctx.beginPath()
-    ctx.arc(0, 0, 14, 0, 2 * Math.PI)
-    ctx.fillStyle = graphite
-    ctx.fill()
-    ctx.strokeStyle = palette.available
-    ctx.lineWidth = 2
-    ctx.stroke(
-      new Path2D('M-7 -9H7M-7 9H7M-5 -9V-6Q-5 -3 0 0Q5 3 5 6V9M5 -9V-6Q5 -3 0 0Q-5 3 -5 6V9'),
-    )
-    ctx.fillStyle = ivory
-    ctx.fill(new Path2D('M-4 -5H4L0 -1ZM-4 7L0 4L4 7Z'))
-    ctx.restore()
   }
   // Light catches the upper edge of the stock, with a fine dark reveal
   // between the edge and the illustration.

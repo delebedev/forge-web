@@ -125,21 +125,49 @@ function defender(recipient: DamageRecipient, board: BoardSnapshot) {
   return recipient.planeswalkerInstanceId || undefined
 }
 
-export function turnFacts(board: BoardSnapshot) {
+// Only interchangeable, unassigned declarations can share a defender picker.
+// An alternative attack row needs its own choice, even on the same creature.
+export function sharedAttackChoices(board: BoardSnapshot) {
+  const keys = new Map<number, string>()
+  if (board.prompt?.kind !== 'attackers') {
+    return keys
+  }
+  const attackers = board.prompt.attackers
+  const byCreature = new Map<number, typeof attackers>()
+  for (const a of attackers) {
+    const rows = byCreature.get(a.attackerInstanceId) ?? []
+    rows.push(a)
+    byCreature.set(a.attackerInstanceId, rows)
+  }
+  for (const [id, rows] of byCreature) {
+    if (rows.some((a) => a.selected || a.optionIndex !== rows[0]!.optionIndex)) {
+      continue
+    }
+    const recipients = rows.map((a) => a.damageRecipientKey)
+    if (new Set(recipients).size === rows.length) {
+      keys.set(id, JSON.stringify(recipients.sort()))
+    }
+  }
+  return keys
+}
+
+export function turnFacts(board: BoardSnapshot, choices = sharedAttackChoices(board)) {
   const attackers = board.prompt?.kind === 'attackers' ? board.prompt.attackers : []
+  const attackable = [...new Set(attackers.map((a) => a.attackerInstanceId))]
+  const multipleDefenders = attackers.length > attackable.length
   return {
     canAttackAll:
-      attackers.length > 0 &&
-      new Set(attackers.map((a) => a.attackerInstanceId)).size === attackers.length &&
-      new Set(attackers.map((a) => a.damageRecipientKey)).size === 1 &&
-      attackers.some((a) => !a.selected),
+      choices.size === attackable.length &&
+      new Set(choices.values()).size === 1 &&
+      (!multipleDefenders || attackable.length > 1),
+    multipleDefenders,
     attackOptions: attackers.map((a) => ({
       from: a.attackerInstanceId,
       to: defender(a.damageRecipient, board),
       key: a.damageRecipientKey,
       selected: a.selected,
     })),
-    attackable: attackers.map((a) => a.attackerInstanceId),
+    attackable,
     attacking: attackers.filter((a) => a.selected).map((a) => a.attackerInstanceId),
   }
 }

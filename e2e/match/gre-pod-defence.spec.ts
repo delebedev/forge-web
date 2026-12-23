@@ -110,7 +110,7 @@ test('block a later opponent’s attack and counter their draw spell', async ({ 
       await expect(draw).toHaveClass(/possible/)
       await page.screenshot({ path: info.outputPath('counter-seat-three.png') })
       await draw.click()
-      const confirm = table.getByRole('button', { name: 'Confirm', exact: true })
+      const confirm = table.getByRole('button', { name: /^Confirm(?: \(\d+\))?$/ })
       await expect
         .poll(
           async () =>

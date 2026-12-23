@@ -165,7 +165,7 @@ export function meshes(
     }
     // The rim of each lower card shares the face texture, without another
     // pick target or another texture allocation.
-    if (kind === 'land') {
+    if (kind === 'land' || kind === 'attacker' || kind === 'blocker') {
       const layers = Math.min(2, Number(el.dataset['count'] ?? 1) - 1)
       for (const child of node.copies ?? []) {
         node.group.remove(child)
@@ -173,7 +173,7 @@ export function meshes(
       node.copies = []
       for (let i = 1; i <= layers; i++) {
         const lower = new Mesh(quad, face.material)
-        lower.position.set(-0.13 * i, 0.045 * i, -1.5 * i)
+        lower.position.set((kind === 'land' ? -0.13 : -0.065) * i, 0.035 * i, -1.5 * i)
         node.group.add(lower)
         node.copies.push(lower)
       }
