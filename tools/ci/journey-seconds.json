@@ -20,7 +20,7 @@
     "e2e/match/gre-modal-cancel.spec.ts": 11,
     "e2e/match/gre-mulligan.spec.ts": 24,
     "e2e/match/gre-page-translation.spec.ts": 18,
-    "e2e/match/gre-phone-layout.spec.ts": 193,
+    "e2e/match/gre-phone-layout.spec.ts": 150,
     "e2e/match/gre-play.spec.ts": 84,
     "e2e/match/gre-priority.spec.ts": 176,
     "e2e/match/gre-prompts.spec.ts": 16,

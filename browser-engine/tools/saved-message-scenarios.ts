@@ -177,4 +177,13 @@ export const scenarios: Record<string, Scenario> = {
       await player.cast('Shock')
     },
   },
+  'spell-on-the-stack': {
+    puzzle: 'e2e/fixtures/phone-commander-hand.pzl',
+    seed: 42,
+    prompt: 'priority',
+    play: async (player) => {
+      await player.fullControl()
+      await player.cast('Llanowar Elves')
+    },
+  },
 }

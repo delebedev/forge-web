@@ -18,6 +18,7 @@ export type BoardStoryProps = {
   replay?: boolean
   onLegalAction: (action: LegalAction) => void
   promptBinding?: PromptBinding | null
+  fullControl?: boolean
   tableControls?: ReactNode
   /** The two ways to pass more than once, for a story that checks which the board uses. */
   onResolveAll?: () => void
@@ -41,6 +42,7 @@ export function BoardStory({
   replay = false,
   onLegalAction,
   promptBinding,
+  fullControl,
   tableControls,
   onResolveAll = () => {},
   onEndTurn = () => {},
@@ -74,6 +76,7 @@ export function BoardStory({
           }
           stops={new Set<string>()}
           onToggleStop={() => {}}
+          fullControl={fullControl}
           onFullControl={() => {}}
           onBackToPlay={() => {}}
           bugReport={{ url: '#report', onOpen: () => {} }}

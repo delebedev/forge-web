@@ -313,45 +313,6 @@ for (const viewport of viewports) {
         )
       })
     }
-
-    test(`a spell on the stack and a tapped land leave the hand reachable${cold}`, async ({
-      page,
-    }) => {
-      test.setTimeout(180_000)
-      await startCommanderHand(page, `phone-stack-${viewport.size.width}`)
-      if (viewport.phone) {
-        await button(page, 'Board options').click()
-      }
-      await button(page, 'Full control').click()
-      await expect(button(page, 'Full control · On')).toHaveAttribute('aria-pressed', 'true')
-
-      if (viewport.phone) {
-        await button(page, 'Board options').click()
-      }
-      const elves = (await handCardPoints(page))[1]!
-      await expect(handZone(page).nth(1)).toHaveAttribute('data-card', 'Llanowar Elves')
-      await page.mouse.click(elves.x, elves.y)
-      await expect
-        .poll(async () => (await page.evaluate(() => window.__greState()!)).stack.length)
-        .toBe(1)
-      await expect(page.getByRole('region', { name: 'Your lands' })).toHaveAccessibleDescription(
-        '1 tapped land',
-      )
-      await expect(
-        page.getByRole('region', { name: 'Your lands' }).locator('[data-tapped=true]'),
-      ).toBeVisible()
-      await expect(handZone(page)).toHaveCount(6)
-
-      await expectHandReachable(page)
-      for (const name of [
-        'Resolve',
-        'Resolve all',
-        'Pass turn',
-        viewport.phone ? 'Board options' : 'Full control · On',
-      ]) {
-        await expectControlReachable(button(page, name), name)
-      }
-    })
   })
 }
 

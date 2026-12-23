@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { fullControlOf } from '@engine/priority/priority-policy'
 import { offlineGreStore } from '@engine/testing/offline-match'
 import { openSavedMessages, type SavedMessages } from '@engine/testing/saved-messages'
 import { createExternalStore } from '@shared/react/create-external-store'
@@ -18,6 +19,7 @@ export function SavedMatchBoard({ match }: { match: ReturnType<typeof openSavedM
     <BoardStory
       board={board}
       promptBinding={match.store.bindPrompt(board.prompt)}
+      fullControl={fullControlOf(match.store.prioritySettings)}
       onLegalAction={(action) => void match.store.performLegalAction(action)}
     />
   )

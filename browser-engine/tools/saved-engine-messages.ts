@@ -12,6 +12,7 @@ import { parseArgs } from 'node:util'
 import { ManaColor, ActionType, type GREToClientMessage } from '@engine/generated/gre'
 import { parseGreCardMeta } from '@engine/runtime/gre-card-meta'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
+import { PriorityController } from '@engine/priority/priority'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 import { offlineGreStore } from '@engine/testing/offline-match'
@@ -142,6 +143,11 @@ export class Player {
     }
     await this.store.performLegalAction(action)
     await this.decision()
+  }
+
+  /** Turns Full control on, so the player keeps priority with their own spell on the stack. */
+  async fullControl(): Promise<void> {
+    await new PriorityController(this.store).setFullControl(true)
   }
 
   /** Passes priority once. */
