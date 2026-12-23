@@ -1,0 +1,233 @@
+import { useState, type FormEvent } from 'react'
+import {
+  TableNameSchema,
+  type TableFormat,
+  type TableSeat as Seat,
+  type TableState,
+} from '@contract/table-wire'
+import { DeckPicker, pack, startersFor } from '@features/friends/DeckSeat'
+import { Button } from '@shared/ui/Button'
+import { TextField } from '@shared/ui/Field'
+import { cx } from '@shared/react/cx'
+import { isHost } from './TableFrame'
+import type { AskFor } from './TableDialog'
+import type { TableSession } from './session'
+import styles from './Table.module.css'
+
+type SeatProps = {
+  seat: Seat
+  table: TableState
+  session: TableSession
+  canUseSavedDecks: boolean
+  onAsk: (what: AskFor) => void
+}
+
+/** The table knows a deck by name only; a starter's name also finds its place in the list. */
+function pickedDeck(name: string | null, format: TableFormat) {
+  if (name === null) {
+    return null
+  }
+  return startersFor(format).find((deck) => deck.name === name) ?? { id: 'chosen', name }
+}
+
+function SeatDeck({
+  seat,
+  table,
+  session,
+  canUseSavedDecks,
+  onPick,
+}: Omit<SeatProps, 'onAsk'> & { onPick: (deck: ReturnType<typeof pack>) => void }) {
+  return (
+    <DeckPicker
+      label={`Deck for seat ${seat.seat}`}
+      place={`seat ${seat.seat}`}
+      format={table.format}
+      picked={pickedDeck(seat.deck, table.format)}
+      checkDeck={session.checkDeck}
+      canUseSavedDecks={canUseSavedDecks}
+      onSelect={(deck) => deck && onPick(pack(deck))}
+    />
+  )
+}
+
+function OwnName({ seat, session }: { seat: Seat; session: TableSession }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  if (draft === null) {
+    return (
+      <Button
+        variant="secondary"
+        size="compact"
+        aria-label={`Change name in seat ${seat.seat}`}
+        onClick={() => setDraft(seat.name ?? '')}
+      >
+        Change name
+      </Button>
+    )
+  }
+  const name = TableNameSchema.safeParse(draft)
+  function save(event: FormEvent) {
+    event.preventDefault()
+    if (name.success) {
+      session.rename(name.data)
+      setDraft(null)
+    }
+  }
+  return (
+    <form className={styles.rename} onSubmit={save}>
+      <TextField
+        autoFocus
+        aria-label={`Your name in seat ${seat.seat}`}
+        value={draft}
+        maxLength={24}
+        onChange={(event) => setDraft(event.currentTarget.value)}
+      />
+      <Button type="submit" size="compact" disabled={!name.success}>
+        Save
+      </Button>
+      <Button variant="secondary" size="compact" onClick={() => setDraft(null)}>
+        Cancel
+      </Button>
+    </form>
+  )
+}
+
+function seatTitle({ kind, name }: Seat): string {
+  return kind === 'person'
+    ? (name ?? 'Player')
+    : kind === 'computer'
+      ? 'Computer'
+      : kind === 'open'
+        ? 'Open seat'
+        : 'Closed seat'
+}
+
+function SeatStatus({ seat, lobby }: { seat: Seat; lobby: boolean }) {
+  if (seat.kind === 'open') {
+    return <p>{lobby ? 'Waiting for someone to join.' : 'Someone can join after this game.'}</p>
+  }
+  if (seat.kind === 'closed') {
+    return <p>Nobody plays here.</p>
+  }
+  const person = seat.kind === 'person'
+  return (
+    <p className={styles.status}>
+      <span>{seat.deck ?? 'No deck yet'}</span>
+      <span data-on={seat.ready || undefined}>{seat.ready ? 'Ready' : 'Not ready'}</span>
+      {seat.left ? (
+        <span>Left the game</span>
+      ) : (
+        person && (
+          <span data-on={seat.connected || undefined} data-off={!seat.connected || undefined}>
+            {seat.connected ? 'Connected' : 'Not connected'}
+          </span>
+        )
+      )}
+    </p>
+  )
+}
+
+/** A starter nobody at the table plays yet, so a computer can take its seat with one click. */
+function computerDeck(table: TableState) {
+  const starters = startersFor(table.format)
+  const free = starters.find((deck) => !table.seats.some((seat) => seat.deck === deck.name))
+  return pack((free ?? starters[0])!)
+}
+
+function HostControls({ seat, table, session, onAsk }: Omit<SeatProps, 'canUseSavedDecks'>) {
+  const place = `seat ${seat.seat}`
+  if (seat.kind === 'person') {
+    return (
+      <Button
+        variant="danger"
+        size="compact"
+        aria-label={`Remove ${seat.name} from ${place}`}
+        onClick={() => onAsk({ act: 'remove', seat: seat.seat, name: seat.name ?? 'this player' })}
+      >
+        Remove
+      </Button>
+    )
+  }
+  return (
+    <>
+      {seat.kind !== 'computer' && (
+        <Button
+          variant="secondary"
+          size="compact"
+          aria-label={`Add computer to ${place}`}
+          onClick={() => session.seatComputer(seat.seat, computerDeck(table))}
+        >
+          Add computer
+        </Button>
+      )}
+      {seat.kind !== 'open' && (
+        <Button
+          variant="secondary"
+          size="compact"
+          aria-label={seat.kind === 'computer' ? `Remove computer from ${place}` : `Open ${place}`}
+          onClick={() => session.setSeat(seat.seat, 'open')}
+        >
+          {seat.kind === 'computer' ? 'Remove computer' : 'Open seat'}
+        </Button>
+      )}
+      {seat.kind === 'open' && (
+        <Button
+          variant="secondary"
+          size="compact"
+          aria-label={`Close ${place}`}
+          onClick={() => session.setSeat(seat.seat, 'closed')}
+        >
+          Close seat
+        </Button>
+      )}
+    </>
+  )
+}
+
+export function TableSeat({ seat, table, session, canUseSavedDecks, onAsk }: SeatProps) {
+  const mine = seat.seat === table.you
+  const host = isHost(table)
+  const lobby = table.stage === 'lobby'
+  const deckProps = { seat, table, session, canUseSavedDecks }
+  return (
+    <section
+      className={cx(styles.seat, (seat.kind === 'open' || seat.kind === 'closed') && styles.empty)}
+      aria-label={`Seat ${seat.seat}`}
+    >
+      <div className={styles.who}>
+        <span className={styles.kicker}>
+          Seat {seat.seat}
+          {mine && ' · You'}
+          {seat.host && ' · Host'}
+        </span>
+        <h2>{seatTitle(seat)}</h2>
+        <SeatStatus seat={seat} lobby={lobby} />
+      </div>
+      {lobby && mine && <SeatDeck {...deckProps} onPick={session.pickDeck} />}
+      {lobby && host && seat.kind === 'computer' && (
+        <SeatDeck {...deckProps} onPick={(deck) => session.seatComputer(seat.seat, deck)} />
+      )}
+      {lobby && (mine || host) && (
+        <div className={styles.controls}>
+          {mine ? (
+            <>
+              {!seat.host && (
+                <Button
+                  size="compact"
+                  variant={seat.ready ? 'secondary' : 'primary'}
+                  disabled={seat.deck === null}
+                  aria-label={`${seat.ready ? 'I’m not ready' : 'I’m ready'}, seat ${seat.seat}`}
+                  onClick={() => session.setReady(!seat.ready)}
+                >
+                  {seat.ready ? 'I’m not ready' : 'I’m ready'}
+                </Button>
+              )}
+              <OwnName seat={seat} session={session} />
+            </>
+          ) : (
+            <HostControls seat={seat} table={table} session={session} onAsk={onAsk} />
+          )}
+        </div>
+      )}
+    </section>
+  )
+}

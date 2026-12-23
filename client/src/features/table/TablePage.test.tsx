@@ -1,0 +1,80 @@
+import { expect, mock, test } from 'bun:test'
+import { TABLE_CLOSE, type TableCloseReason, type TableState } from '@contract/table-wire'
+import type { TableEnd } from './session'
+
+// The bundled deck lists load through Vite's import.meta.glob, which Bun cannot evaluate.
+void mock.module('@features/game-setup/preconstructed', () => ({
+  PRECONSTRUCTED_DECKS: [],
+  COMMANDER_DECKS: [],
+  pastedDeck: () => null,
+}))
+const { lastGame, waitingFor } = await import('./Lobby')
+const { askHolds, askNow, question } = await import('./TableDialog')
+const { ending } = await import('./TableEnd')
+const { ana, ben, cleo, computer, empty, playing, tableOf } =
+  await import('./Table.stories.fixtures')
+
+test('the lobby names what the start waits for and whom, to each person', () => {
+  const closed = empty(4, 'closed')
+  const cases: [TableState['seats'], number, string][] = [
+    [[ana(), ben()], 1, 'Waiting for someone to take seat 3.'],
+    [[ana(), ...[2, 3, 4].map((seat) => empty(seat, 'closed'))], 1, 'Open a seat or add'],
+    [[ana(), ben({ connected: false }), cleo(), closed], 1, 'Waiting for Ben to reconnect.'],
+    [[ana(), ben(), cleo({ deck: null }), closed], 2, 'Waiting for Cleo to choose a deck.'],
+    [[ana(), ben(), cleo({ deck: null }), closed], 3, 'Waiting for you to choose a deck.'],
+    [[ana(), ben({ ready: false }), cleo(), closed], 2, 'Waiting for you to be ready.'],
+    [[ana(), ben(), cleo(), computer(4, 'Vivi')], 1, 'You can start the game.'],
+    [[ana(), ben(), cleo(), computer(4, 'Vivi')], 3, 'Waiting for Ana to start the game.'],
+    [[ana({ connected: false }), ben()], 2, 'Waiting for Ana to reconnect.'],
+  ]
+  for (const [seats, you, says] of cases) {
+    expect(waitingFor(tableOf(seats, { you }))).toContain(says)
+  }
+  expect(waitingFor(playing([ana(), ben()]))).toBe('Waiting for the running game to end.')
+})
+
+test('every end of a table has its own title and a next step, for host and guest', () => {
+  const ends: TableEnd[] = [...(Object.keys(TABLE_CLOSE) as TableCloseReason[]), 'crashed', 'lost']
+  expect(new Set(ends.map((end) => ending(end, false).title)).size).toBe(ends.length)
+  for (const end of ends) {
+    for (const host of [true, false]) {
+      const { again, open } = ending(end, host)
+      expect([end, !!again || !!open || end === 'hosting']).toEqual([end, true])
+    }
+  }
+})
+
+test('a refused deck is named by who holds the seat', () => {
+  const table = tableOf([ana(), ben(), cleo(), computer(4, 'Vivi')], { you: 2 })
+  const failed = (seat: number | null) => lastGame({ how: 'failed', game: 1, seat }, table)
+  expect(failed(2)).toContain('your deck')
+  expect(failed(3)).toContain('Cleo’s deck')
+  expect(failed(4)).toContain('the deck in seat 4')
+  expect(failed(null)).toContain('could not start')
+})
+
+test('a question to remove someone falls away once they are back', () => {
+  const away = playing([ana(), ben({ connected: false }), cleo()])
+  const ask = askNow(away, { act: 'remove', seat: 2, name: 'Ben' })
+  expect(askHolds(ask, away)).toBe(true)
+  expect(askHolds(ask, playing([ana(), ben(), cleo()]))).toBe(false)
+  expect(askHolds(ask, tableOf([ana(), ben(), cleo()], { game: 1 }))).toBe(false)
+})
+
+test('a question about one game does not reach the next', () => {
+  const first = playing([ana(), ben()])
+  const ask = askNow(first, { act: 'concede' })
+  expect(askHolds(ask, first)).toBe(true)
+  expect(askHolds(ask, { ...first, game: 2 })).toBe(false)
+})
+
+test('conceding, leaving and closing the table say what each costs', () => {
+  const guest = playing([ana(), ben(), cleo()], { you: 2 })
+  const host = { ...guest, you: 1 }
+  const text = (table: TableState, act: 'concede' | 'leave' | 'stop') =>
+    question(askNow(table, { act }), table)
+  expect(text(guest, 'concede').text).toContain('You keep your seat')
+  expect(text(guest, 'leave').text).toContain('give up your seat for good')
+  expect(text(host, 'leave').text).toContain('everyone loses their seat')
+  expect(text(host, 'stop').text).toContain('Everyone keeps their seat')
+})
