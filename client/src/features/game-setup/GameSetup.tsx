@@ -103,6 +103,14 @@ export function GameSetup({
     (deck) => !visibleDecks.some((saved) => saved.name.replace(/^Pauper /, '') === deck.name),
   )
   const usable = pickedDeckPlayable(playerDeck, gameType, library.decks)
+  const selectedStarter =
+    commander && playerDeck?.userOwned
+      ? COMMANDER_DECKS.find((deck) => deck.name === playerDeck.name)
+      : undefined
+  const offersCurrentList =
+    selectedStarter &&
+    selectedStarter.content?.trim().replace(/\n+/g, '\n') !==
+      playerDeck?.content?.trim().replace(/\n+/g, '\n')
   const opponentUsable = deckFitsGameType(opponentDeck, gameType)
   const cover =
     playerDeck?.commandZone?.[0] ??
@@ -377,6 +385,11 @@ export function GameSetup({
           {usable && (
             <details className={styles.deckList}>
               <summary>View deck list</summary>
+              {offersCurrentList && (
+                <button type="button" onClick={() => choose(selectedStarter, 'starter')}>
+                  Play the current starter list
+                </button>
+              )}
               <pre>{deckDetailToGreDeck(playerDeck)}</pre>
             </details>
           )}

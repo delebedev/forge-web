@@ -510,6 +510,34 @@ test('all Commander starters have playable saved deck contents', async ({ page }
   }
 })
 
+test('an edited Commander deck can play the current starter and keep its saved list', async ({
+  page,
+}) => {
+  const playerId = await signIn(page)
+  const list = (await (await page.request.get('/api/decks')).json()) as DeckView[]
+  const saved = list.find((deck) => deck.name === 'Krenko - Goblin Swarm')!
+  const mainDeck = [{ cardName: 'Mountain', quantity: 99 }]
+  const path = `/api/decks/${saved.id}`
+  const edit = await page.request.put(path, {
+    data: {
+      playerId,
+      name: saved.name,
+      format: saved.format,
+      commandZone: saved.commandZone,
+      mainDeck,
+    },
+  })
+  expect(edit.ok()).toBe(true)
+  await page.goto('/play/game')
+  await page.getByRole('button', { name: `${saved.name} 100 cards`, exact: true }).click()
+  await page.getByText('View deck list', { exact: true }).click()
+  const detail = page.locator('details', { hasText: 'View deck list' })
+  await expect(detail.locator('pre')).toContainText('99 Mountain')
+  await detail.getByRole('button', { name: 'Play the current starter list' }).click()
+  await expect(detail.locator('pre')).toContainText('1 Broadside Bombardiers')
+  expect((await (await page.request.get(path)).json()).mainDeck).toEqual(mainDeck)
+})
+
 test('Commander selection waits for detail before launching the saved deck', async ({ page }) => {
   const name = commanderFixtures[0]!
   await signIn(page)
@@ -571,7 +599,9 @@ test('lobby fits a laptop viewport and imports through a card dialog', async ({ 
   await expect(
     page.getByRole('button', { name: 'Atraxa - Counter Growth 100 cards', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('button', { name: /100 cards$/ })).toHaveCount(5)
+  await expect(page.getByRole('button', { name: /100 cards$/ })).toHaveCount(
+    commanderFixtures.length,
+  )
   await expect(page.getByRole('combobox', { name: 'AI opponent' })).toHaveValue('random')
   await expect(page.getByText('Choose a deck or bring your own.', { exact: true })).toBeVisible()
   await expect(page.getByText(/take a seat|private game against/i)).toHaveCount(0)
