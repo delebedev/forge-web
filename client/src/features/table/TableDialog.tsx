@@ -1,4 +1,5 @@
 import type { TableState } from '@contract/table-wire'
+import { useBoardSnapshot } from '@engine/runtime/hooks'
 import { Button } from '@shared/ui/Button'
 import { Modal } from '@shared/ui/Modal'
 import { isHost, seatAt } from './TableFrame'
@@ -35,13 +36,32 @@ export function askHolds(ask: Ask, table: TableState): boolean {
 
 type Question = { title: string; text: string; confirm: string; cancel: string }
 
-export function question(ask: Ask, table: TableState): Question {
+/**
+ * How the game ends if this seat drops out of it, or undefined if the others play on. A game needs
+ * two players, one of them a person. `out` holds the players who already lost.
+ */
+function endsWithout(table: TableState, gone: number, out: readonly number[]): string | undefined {
+  const rest = table.seats.filter(
+    ({ seat, player, left }) => seat !== gone && player !== null && !left && !out.includes(player),
+  )
+  const [last] = rest
+  if (last && rest.length === 1) {
+    return last.seat === table.you
+      ? 'You win the game.'
+      : `${last.kind === 'person' ? last.name : 'The computer'} wins the game.`
+  }
+  return rest.some(({ kind }) => kind === 'person')
+    ? undefined
+    : 'No other person is still playing, so the game ends.'
+}
+
+export function question(ask: Ask, table: TableState, out: readonly number[] = []): Question {
   if (ask.act === 'concede') {
-    const duel = table.seats.filter(({ player }) => player !== null).length === 2
+    const ends = endsWithout(table, table.you, out)
     return {
       title: 'Concede this game?',
-      text: duel
-        ? 'Your opponent wins. You keep your seat for the next game.'
+      text: ends
+        ? `You lose this game. ${ends} You keep your seat for the next one.`
         : 'You lose this game and the others play on. You keep your seat and can keep watching.',
       confirm: 'Concede game',
       cancel: 'Keep playing',
@@ -59,7 +79,7 @@ export function question(ask: Ask, table: TableState): Question {
     return {
       title: `Remove ${ask.name}?`,
       text: ask.running
-        ? `${ask.name} is not connected. They lose this game and their seat, and the others play on.`
+        ? `${ask.name} is not connected. They lose this game and their seat. ${endsWithout(table, ask.seat, out) ?? 'The others play on.'}`
         : `${ask.name} loses their seat, and seat ${ask.seat} opens for someone else.`,
       confirm: `Remove ${ask.name}`,
       cancel: 'Cancel',
@@ -98,7 +118,10 @@ export function TableDialog({
   connected: boolean
   onClose: () => void
 }) {
-  const { title, text, confirm, cancel } = question(ask, table)
+  const { seatBoards, viewer, opponent } = useBoardSnapshot()
+  const players = seatBoards?.map(({ player }) => player) ?? [viewer, opponent]
+  const out = players.flatMap((player) => (player?.eliminated ? [player.seatId] : []))
+  const { title, text, confirm, cancel } = question(ask, table, out)
   function act() {
     onClose()
     if (ask.act === 'remove') {

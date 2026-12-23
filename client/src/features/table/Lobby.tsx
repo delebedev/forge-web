@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { startProblem, type LastGame, type TableState } from '@contract/table-wire'
+import { HOST_GRACE_MS, startProblem, type LastGame, type TableState } from '@contract/table-wire'
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
 import { TableSeat } from './TableSeat'
@@ -21,7 +21,7 @@ function playerIn(table: TableState, number: number): string {
 export function waitingFor(table: TableState): string {
   const host = table.seats.find((seat) => seat.host)
   if (host && !host.connected) {
-    return `Waiting for ${hostName(table)} to reconnect. The table closes after a minute.`
+    return `Waiting for ${hostName(table)} to reconnect. The table closes after ${HOST_GRACE_MS / 1000} seconds.`
   }
   if (table.stage !== 'lobby') {
     return 'Waiting for the running game to end.'
@@ -46,30 +46,14 @@ export function waitingFor(table: TableState): string {
   return problem.why === 'away'
     ? `Waiting for ${who} to reconnect.`
     : problem.why === 'deck'
-      ? who.startsWith('the computer')
+      ? seatAt(table, problem.seat)?.kind === 'computer'
         ? `Waiting for ${hostName(table)} to choose a deck for ${who}.`
         : `Waiting for ${who} to choose a deck.`
       : `Waiting for ${who} to be ready.`
 }
 
-/** Who can replace a refused deck, if anyone sits there now. */
-function nextDeck(table: TableState, number: number): string {
-  const seat = seatAt(table, number)
-  if (seat?.kind === 'person') {
-    return number === table.you
-      ? ' Choose another deck.'
-      : ` ${seat.name} has to choose another deck.`
-  }
-  if (seat?.kind === 'computer') {
-    return isHost(table)
-      ? ' Choose another deck for the computer.'
-      : ` ${hostName(table)} has to choose another deck for the computer.`
-  }
-  return ''
-}
-
 /** How the last game ended. */
-export function lastGame(last: LastGame, table: TableState): string {
+export function lastGame(last: LastGame): string {
   switch (last.how) {
     case 'won':
       return `${last.name} won the last game.`
@@ -83,8 +67,8 @@ export function lastGame(last: LastGame, table: TableState): string {
       if (last.seat === null) {
         return 'The game could not start. Try again, or choose other decks.'
       }
-      // The seat may have changed hands since, so the deck is the seat's and only the next step is a person's.
-      return `The game could not start with the deck in seat ${last.seat}.${nextDeck(table, last.seat)}`
+      // True for as long as it shows: the deck and the person in the seat may have changed since.
+      return `The last game could not start with the deck seat ${last.seat} had. It takes another deck there.`
     }
   }
 }
@@ -146,14 +130,15 @@ export function Lobby({
           You lost the connection to the table. Getting it back…
         </p>
       )}
-      {table.last && !running && <p className={styles.last}>{lastGame(table.last, table)}</p>}
+      {table.last && !running && <p className={styles.last}>{lastGame(table.last)}</p>}
       <fieldset className={styles.seats} disabled={!connected} aria-label="Seats">
         {seatsShown(table).map((seat) => (
           <TableSeat
-            key={`${seat.seat} ${seat.kind} ${seat.name}`}
+            key={seat.seat}
             seat={seat}
             table={table}
             session={session}
+            connected={connected}
             canUseSavedDecks={canUseSavedDecks}
             onAsk={onAsk}
           />

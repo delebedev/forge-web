@@ -81,7 +81,7 @@ export function OpenTable({
           Your name
           <TextField
             value={name}
-            maxLength={24}
+            maxLength={TableNameSchema.maxLength ?? undefined}
             required
             autoComplete="nickname"
             disabled={opening}

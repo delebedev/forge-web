@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   TableNameSchema,
   type TableFormat,
@@ -6,6 +6,7 @@ import {
   type TableState,
 } from '@contract/table-wire'
 import { DeckPicker, pack, startersFor } from '@features/friends/DeckSeat'
+import type { DeckDetail } from '@shared/api/contracts'
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
 import { cx } from '@shared/react/cx'
@@ -18,6 +19,7 @@ type SeatProps = {
   seat: Seat
   table: TableState
   session: TableSession
+  connected: boolean
   canUseSavedDecks: boolean
   onAsk: (what: AskFor) => void
 }
@@ -30,10 +32,18 @@ function pickedDeck(name: string | null, format: TableFormat) {
   return startersFor(format).find((deck) => deck.name === name) ?? { id: 'chosen', name }
 }
 
+/** Someone's own list may carry a starter's name; the table must still tell the two apart. */
+function packForTable(deck: DeckDetail, format: TableFormat) {
+  const packed = pack(deck)
+  const alike = startersFor(format).some(({ id, name }) => name === packed.name && id !== deck.id)
+  return alike ? { ...packed, name: `${packed.name} (custom)` } : packed
+}
+
 function SeatDeck({
   seat,
   table,
   session,
+  connected,
   canUseSavedDecks,
   onPick,
 }: Omit<SeatProps, 'onAsk'> & { onPick: (deck: ReturnType<typeof pack>) => void }) {
@@ -45,18 +55,25 @@ function SeatDeck({
       picked={pickedDeck(seat.deck, table.format)}
       checkDeck={session.checkDeck}
       canUseSavedDecks={canUseSavedDecks}
-      onSelect={(deck) => deck && onPick(pack(deck))}
+      connected={connected}
+      onSelect={(deck) => deck && onPick(packForTable(deck, table.format))}
     />
   )
 }
 
 function OwnName({ seat, session }: { seat: Seat; session: TableSession }) {
   const [draft, setDraft] = useState<string | null>(null)
+  const [edited, setEdited] = useState(false)
+  function close() {
+    setDraft(null)
+    setEdited(true)
+  }
   if (draft === null) {
     return (
       <Button
         variant="secondary"
         size="compact"
+        autoFocus={edited}
         aria-label={`Change name in seat ${seat.seat}`}
         onClick={() => setDraft(seat.name ?? '')}
       >
@@ -69,7 +86,7 @@ function OwnName({ seat, session }: { seat: Seat; session: TableSession }) {
     event.preventDefault()
     if (name.success) {
       session.rename(name.data)
-      setDraft(null)
+      close()
     }
   }
   return (
@@ -78,7 +95,7 @@ function OwnName({ seat, session }: { seat: Seat; session: TableSession }) {
         autoFocus
         aria-label={`Your name in seat ${seat.seat}`}
         value={draft}
-        maxLength={24}
+        maxLength={TableNameSchema.maxLength ?? undefined}
         onChange={(event) => setDraft(event.currentTarget.value)}
       />
       <Button
@@ -93,7 +110,7 @@ function OwnName({ seat, session }: { seat: Seat; session: TableSession }) {
         variant="secondary"
         size="compact"
         aria-label={`Cancel name change in seat ${seat.seat}`}
-        onClick={() => setDraft(null)}
+        onClick={close}
       >
         Cancel
       </Button>
@@ -143,7 +160,12 @@ function computerDeck(table: TableState) {
   return pack((free ?? starters[0])!)
 }
 
-function HostControls({ seat, table, session, onAsk }: Omit<SeatProps, 'canUseSavedDecks'>) {
+function HostControls({
+  seat,
+  table,
+  session,
+  onAsk,
+}: Omit<SeatProps, 'canUseSavedDecks' | 'connected'>) {
   const place = `seat ${seat.seat}`
   if (seat.kind === 'person') {
     return (
@@ -193,15 +215,25 @@ function HostControls({ seat, table, session, onAsk }: Omit<SeatProps, 'canUseSa
   )
 }
 
-export function TableSeat({ seat, table, session, canUseSavedDecks, onAsk }: SeatProps) {
+export function TableSeat({ seat, table, session, connected, canUseSavedDecks, onAsk }: SeatProps) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  const focused = useRef(false)
+  // A seat that changes hands swaps its controls. Focus that was on one of them stays in the seat.
+  useEffect(() => {
+    if (focused.current && document.activeElement === document.body) {
+      heading.current?.focus()
+    }
+  }, [seat.kind])
   const mine = seat.seat === table.you
   const host = isHost(table)
   const lobby = table.stage === 'lobby'
-  const deckProps = { seat, table, session, canUseSavedDecks }
+  const deckProps = { seat, table, session, connected, canUseSavedDecks }
   return (
     <section
       className={cx(styles.seat, (seat.kind === 'open' || seat.kind === 'closed') && styles.empty)}
       aria-label={`Seat ${seat.seat}`}
+      onFocus={() => (focused.current = true)}
+      onBlur={() => (focused.current = false)}
     >
       <div className={styles.who}>
         <span className={styles.kicker}>
@@ -209,7 +241,9 @@ export function TableSeat({ seat, table, session, canUseSavedDecks, onAsk }: Sea
           {mine && ' · You'}
           {seat.host && ' · Host'}
         </span>
-        <h2>{seatTitle(seat)}</h2>
+        <h2 ref={heading} tabIndex={-1}>
+          {seatTitle(seat)}
+        </h2>
         <SeatStatus seat={seat} lobby={lobby} />
       </div>
       {lobby && mine && <SeatDeck {...deckProps} onPick={session.pickDeck} />}

@@ -42,6 +42,7 @@ export function DeckPicker({
   checkDeck,
   canUseSavedDecks,
   offer,
+  connected = true,
   onSelect,
 }: {
   label: string
@@ -52,6 +53,8 @@ export function DeckPicker({
   checkDeck: DecklistChecker
   canUseSavedDecks: boolean
   offer?: string | null
+  /** The dialogs stay open while a connection drops, when a choice would get lost. */
+  connected?: boolean
   onSelect: (deck: DeckDetail | null) => void
 }) {
   const commander = format === 'commander'
@@ -60,6 +63,10 @@ export function DeckPicker({
   const [error, setError] = useState('')
   function choose(deck: DeckDetail | null) {
     setDialog(null)
+    if (!connected) {
+      setError('The connection dropped, so your deck did not change. Choose it again.')
+      return
+    }
     if (deck) {
       const problem = deckDetailSizeProblem(deck)
       if (!deckFitsGameType(deck, format) || !pack(deck).list || pack(deck).list.length > 100_000) {

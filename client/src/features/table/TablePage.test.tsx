@@ -22,6 +22,12 @@ test('the lobby names what the start waits for and whom, to each person', () => 
     [[ana(), ben({ connected: false }), cleo(), closed], 1, 'Waiting for Ben to reconnect.'],
     [[ana(), ben(), cleo({ deck: null }), closed], 2, 'Waiting for Cleo to choose a deck.'],
     [[ana(), ben(), cleo({ deck: null }), closed], 3, 'Waiting for you to choose a deck.'],
+    [
+      [ana(), ben({ name: 'the computer', deck: null }), cleo(), closed],
+      1,
+      'Waiting for the computer to choose a deck.',
+    ],
+    [[ana(), ben(), cleo(), computer(4, 'Vivi', { deck: null })], 2, 'Waiting for Ana to choose'],
     [[ana(), ben({ ready: false }), cleo(), closed], 2, 'Waiting for you to be ready.'],
     [[ana(), ben(), cleo(), computer(4, 'Vivi')], 1, 'You can start the game.'],
     [[ana(), ben(), cleo(), computer(4, 'Vivi')], 3, 'Waiting for Ana to start the game.'],
@@ -44,17 +50,13 @@ test('every end of a table has its own title and a next step, for host and guest
   }
 })
 
-test('a refused deck is its seat’s, and whoever sits there now has the next step', () => {
-  const seats = [ana(), ben(), cleo(), computer(4, 'Vivi')]
-  const failed = (seat: number | null, you = 2, at = seats) =>
-    lastGame({ how: 'failed', game: 1, seat }, tableOf(at, { you }))
-  const refused = (seat: number) => `The game could not start with the deck in seat ${seat}.`
-  expect(failed(2)).toBe(`${refused(2)} Choose another deck.`)
-  expect(failed(3)).toBe(`${refused(3)} Cleo has to choose another deck.`)
-  expect(failed(4)).toBe(`${refused(4)} Ana has to choose another deck for the computer.`)
-  expect(failed(4, 1)).toBe(`${refused(4)} Choose another deck for the computer.`)
-  expect(failed(3, 2, [ana(), ben()])).toBe(refused(3))
-  expect(failed(null)).toContain('could not start')
+test('the lobby says how the last game ended', () => {
+  expect(lastGame({ how: 'won', game: 1, name: 'Cleo' })).toBe('Cleo won the last game.')
+  expect(lastGame({ how: 'draw', game: 1 })).toContain('a draw')
+  expect(lastGame({ how: 'stopped', game: 1 })).toContain('host stopped')
+  expect(lastGame({ how: 'host-reloaded', game: 1 })).toContain('page reloaded')
+  expect(lastGame({ how: 'failed', game: 1, seat: 3 })).toContain('the deck seat 3 had')
+  expect(lastGame({ how: 'failed', game: 1, seat: null })).toContain('could not start')
 })
 
 test('a question to remove someone falls away once they are back or gone', () => {
@@ -85,4 +87,21 @@ test('conceding, leaving and closing the table say what each costs', () => {
   expect(text(guest, 'leave').text).toContain('give up your seat for good')
   expect(text(host, 'leave').text).toContain('everyone loses their seat')
   expect(text(host, 'stop').text).toContain('Everyone keeps their seat')
+})
+
+test('conceding and removing say when they end the game', () => {
+  const says = (table: TableState, out?: number[]) =>
+    question(askNow(table, { act: 'concede' }), table, out).text
+  const away = ben({ connected: false })
+  const removal = (table: TableState, out?: number[]) =>
+    question(askNow(table, { act: 'remove', seat: 2, name: 'Ben' }), table, out).text
+  const bots = [computer(2, 'Vivi'), computer(3, 'Teval')]
+  expect(says(playing([ana(), ben(), cleo()]))).toContain('the others play on')
+  expect(says(playing([ana(), ben(), cleo()]), [3])).toContain('Ben wins')
+  expect(says(playing([ana(), ben({ left: true }), cleo()]))).toContain('Cleo wins')
+  expect(says(playing([ana(), bots[0]!]))).toContain('The computer wins')
+  expect(says(playing([ana(), ...bots]))).toContain('the game ends')
+  expect(removal(playing([ana(), away]))).toContain('You win')
+  expect(removal(playing([ana(), away, cleo()]))).toContain('The others play on')
+  expect(removal(playing([ana(), away, cleo()]), [1])).toContain('Cleo wins')
 })
