@@ -91,7 +91,7 @@ export async function runGreAcceptanceScenario(page: Page, scenario: RawScenario
 export const ACCEPTANCE_DECK_SEED = 1
 
 /** Starts the scenario's puzzle, or a constructed game from its decks. */
-export async function startAcceptanceGame(
+async function startAcceptanceGame(
   page: Page,
   scenario: Pick<RawScenario, 'puzzle' | 'deck' | 'opponent_deck'>,
 ): Promise<void> {

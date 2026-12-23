@@ -187,10 +187,6 @@ type Story = StoryObj<typeof meta>
 
 export const Plate: Story = {
   play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelector('.tabletop-surface[data-phase]')).toBeInTheDocument(),
-    )
-    await new Promise((resolve) => requestAnimationFrame(resolve))
     const plate = within(
       await within(canvasElement).findByRole('group', { name: 'Your counters and designations' }),
     )
@@ -217,11 +213,7 @@ export const Plate: Story = {
 /** Tapping a chip explains it, inside the viewport. */
 export const PlateExplained: Story = {
   play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelector('.tabletop-surface[data-phase]')).toBeInTheDocument(),
-    )
-    await new Promise((resolve) => requestAnimationFrame(resolve))
-    const chip = within(canvasElement).getByRole('button', {
+    const chip = await within(canvasElement).findByRole('button', {
       name: "Commander damage from Kraum, Ludevic's Opus 7 of 21",
     })
     await userEvent.click(chip)
@@ -271,13 +263,9 @@ export const PlateWithoutArt: Story = {
 export const PlateRestored: Story = {
   args: { scene: 'plateRestored' },
   play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelector('.tabletop-surface[data-phase]')).toBeInTheDocument(),
-    )
-    await new Promise((resolve) => requestAnimationFrame(resolve))
     const canvas = within(canvasElement)
     await expect(
-      canvas.getByRole('button', { name: 'Commander damage from Tymna the Weaver unknown' }),
+      await canvas.findByRole('button', { name: 'Commander damage from Tymna the Weaver unknown' }),
     ).toBeVisible()
     await expect(canvas.queryByRole('button', { name: /Commander damage .* 0 of 21/ })).toBeNull()
   },
@@ -287,12 +275,10 @@ export const SplitAttack: Story = {
   args: { scene: 'splitAttack' },
   play: async ({ canvasElement }) => {
     await waitFor(() =>
-      expect(canvasElement.querySelector('.tabletop-surface[data-phase]')).toBeInTheDocument(),
+      expect(
+        canvasElement.querySelectorAll('[aria-description="Attacks Liliana of the Veil"]'),
+      ).toHaveLength(2),
     )
-    await new Promise((resolve) => requestAnimationFrame(resolve))
-    await expect(
-      canvasElement.querySelectorAll('[aria-description="Attacks Liliana of the Veil"]'),
-    ).toHaveLength(2)
     await expect(
       canvasElement.querySelector('[data-card="Liliana of the Veil"]'),
     ).toHaveAccessibleDescription(/Attacked by 2 creatures/)
@@ -302,13 +288,13 @@ export const SplitAttack: Story = {
 export const CreatureLand: Story = {
   args: { scene: 'creatureLand' },
   play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelector('.tabletop-surface[data-phase]')).toBeInTheDocument(),
-    )
-    await new Promise((resolve) => requestAnimationFrame(resolve))
-    const arbor = canvasElement.querySelector('[data-card="Dryad Arbor"]')!
-    const goblin = canvasElement.querySelector('[data-card="Raging Goblin"]')!
-    await expect(arbor.closest('[role=region]')).toBe(goblin.closest('[role=region]'))
-    await expect(arbor.closest('[role=region]')).toHaveAttribute('aria-label', 'Your creatures')
+    await waitFor(async () => {
+      const arbor = canvasElement
+        .querySelector('[data-card="Dryad Arbor"]')
+        ?.closest('[role=region]')
+      const goblin = canvasElement.querySelector('[data-card="Raging Goblin"]')
+      await expect(arbor).toHaveAttribute('aria-label', 'Your creatures')
+      await expect(goblin?.closest('[role=region]')).toBe(arbor)
+    })
   },
 }

@@ -15,10 +15,7 @@ export const representatives = {
     ],
   },
   gre: {
-    'e2e/match/gre-play.spec.ts': [
-      'starts GRE game and plays first land',
-      'handles game over after lethal burn puzzle',
-    ],
+    'e2e/match/gre-play.spec.ts': ['handles game over after lethal burn puzzle'],
     'e2e/match/gre-cost-choice.spec.ts': ['additional cost:'],
   },
   catalog: {

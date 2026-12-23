@@ -108,13 +108,9 @@ type Story = StoryObj<typeof meta>
 
 export const Count: Story = {
   play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelector('.tabletop-surface[data-phase]')).toBeInTheDocument(),
-    )
-    await new Promise((resolve) => requestAnimationFrame(resolve))
     const canvas = within(canvasElement)
     await expect(
-      canvas.getByRole('group', { name: 'Your counters and designations' }),
+      await canvas.findByRole('group', { name: 'Your counters and designations' }),
     ).toHaveTextContent('Storied 2/3')
     await expect(
       canvas.getByRole('group', { name: "Opponent's counters and designations" }),
@@ -127,15 +123,12 @@ export const Count: Story = {
 export const Designation: Story = {
   args: { stage: 'designation' },
   play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelector('.tabletop-surface[data-phase]')).toBeInTheDocument(),
-    )
-    await new Promise((resolve) => requestAnimationFrame(resolve))
     const canvas = within(canvasElement)
+    const story = await canvas.findByRole('button', { name: 'Your designation: Enduring story' })
     await expect(
       canvas.queryByRole('button', { name: /^(Storied|Ascend) / }),
     ).not.toBeInTheDocument()
-    await userEvent.click(canvas.getByRole('button', { name: 'Your designation: Enduring story' }))
+    await userEvent.click(story)
     await expect(await screen.findByRole('dialog')).toHaveTextContent(
       'enduring story for the rest of the game',
     )
