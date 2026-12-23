@@ -19,7 +19,9 @@ test('the Ring keeps its earned abilities while the bearer changes or leaves', a
   await startPuzzleGame(page, scenario.puzzle)
   const field = page.locator('[data-zone="battlefield"][data-owner="self"]')
   const bearer = field.getByRole('button', { name: /Ring-bearer/ })
-  const ring = page.getByRole('button', { name: 'Your emblem: The Ring', exact: true })
+  const ring = page.getByRole('button', {
+    name: /^(?:Your|Near side's) emblem: The Ring [1-4]\/4$/,
+  })
   const inspection = page.getByRole('complementary', { name: 'The Ring inspection' })
   const markers = scenario.steps.flatMap((step, i) => ('resolve_stack' in step ? [i + 1] : []))
   expect(markers).toHaveLength(4)
@@ -38,7 +40,8 @@ test('the Ring keeps its earned abilities while the bearer changes or leaves', a
   await ring.hover()
   await expect(inspection).toContainText('greater power')
   await expect(inspection).not.toContainText('draw a card')
-  const identity = await ring.getAttribute('data-instance-id')
+  await expect(ring).toHaveAttribute('data-card-id', /^\d+$/)
+  const identity = await ring.getAttribute('data-card-id')
   const first = transcriptFrames((await readBrowserJournal(page))!).length
   await resolve(1)
   await expect(ring).toContainText('2/4')
@@ -64,7 +67,7 @@ test('the Ring keeps its earned abilities while the bearer changes or leaves', a
   await resolve(3)
   await expect(bearer).toHaveCount(0)
   await expect(ring).toContainText('3/4')
-  await expect(ring).toHaveAttribute('data-instance-id', identity!)
+  await expect(ring).toHaveAttribute('data-card-id', identity!)
   await expect(elves).toHaveCount(0)
   await expect(bears).toBeVisible()
 

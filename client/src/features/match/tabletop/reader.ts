@@ -1,5 +1,5 @@
 import { type Card, exileLabel } from './cards'
-import { seatName, type Scene } from './projection'
+import { seatName, type Scene, type ZonePile } from './projection'
 import { type ById, escape } from './dom'
 import { stats, counterLabels } from './pieces'
 import { mayAttack } from './attack-hint'
@@ -42,15 +42,24 @@ export function createReader(
   const inspect = byId('inspect')
   let clearInspection: (() => void) | null = null
   byId('back-to-game').onclick = () => byId('zones').close()
-  function showZones(seat: 'own' | 'enemy', known = false) {
+  function showZones(seat: 'own' | 'enemy', known = false, pile?: ZonePile) {
     const dialog = byId('zones')
     dialog.dataset['seat'] = seat
     dialog.toggleAttribute('data-known', known)
-    byId('zone-title').textContent = known
-      ? 'Known opponent hand — ' + current().knownHand.length
-      : seat === 'own'
-        ? 'Your zones'
-        : 'Opponent zones'
+    if (pile) {
+      dialog.dataset['pile'] = pile.key
+    } else {
+      delete dialog.dataset['pile']
+    }
+    byId('zone-title').textContent = pile
+      ? pile.own && !current().spectator
+        ? 'Your ' + pile.name.toLowerCase()
+        : pile.owner + ' · ' + pile.name
+      : known
+        ? 'Known opponent hand — ' + current().knownHand.length
+        : seat === 'own'
+          ? 'Your zones'
+          : 'Opponent zones'
     if (!dialog.open) {
       if (current().spectator) {
         dialog.show()
@@ -59,6 +68,7 @@ export function createReader(
       }
     }
     dialog.scrollTop = 0
+    byId('pile-view').scrollTop = 0
   }
 
   function cardLink(card: Card, prefix: string) {
@@ -120,6 +130,8 @@ export function createReader(
       '<div class="reading"></div><p>' + escape(details.join(' · ')) + '</p>'
     const host = byId('detail').firstElementChild as HTMLElement
     clearInspection = render(host, card)
+    byId('dismiss').textContent =
+      byId('zones').open && byId('zones').dataset['pile'] ? 'Back to pile' : 'Return to table'
     for (const id of [card.attachedTo, ...(card.attachments ?? [])]) {
       const related = id && lookup(id)
       if (!related) {
@@ -148,6 +160,10 @@ export function createReader(
     inspect.scrollTop = 0
   }
   inspect.onclose = () => {
+    // A queued close from the last card can arrive after another one opened.
+    if (inspect.open) {
+      return
+    }
     clearInspection?.()
     clearInspection = null
   }

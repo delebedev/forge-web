@@ -94,6 +94,7 @@
 }
 
 .titleBar {
+  flex-wrap: var(--card-title-wrap, nowrap);
   padding-inline-end: calc(clamp(4px, 2.64cqi, 8px) + var(--covered-title-width, 0%));
   position: relative;
   z-index: 2;
@@ -102,7 +103,7 @@
 }
 
 .cardName {
-  flex: 1;
+  flex: 1 1 var(--card-name-basis, 0%);
   min-width: 0;
   margin: 0;
   overflow: hidden;
@@ -113,6 +114,10 @@
   line-height: 1.15;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.mana:empty {
+  display: none;
 }
 
 .mana {
@@ -215,6 +220,87 @@
   margin-block: auto;
 }
 
+/* A spell uses the printed frame. Abilities have a curved foot and no casting cost. */
+.card[data-stack-face] .titleBar {
+  min-height: max(25px, 11cqi);
+}
+.card[data-stack-face] .cardName {
+  font-size: clamp(12px, 6cqi, 17px);
+}
+.card[data-stack-face] .mana {
+  font-size: clamp(10px, 5cqi, 14px);
+}
+.card[data-stack-face] .typeLine {
+  min-height: 19px;
+  font-size: clamp(10px, 5cqi, 14px);
+}
+.card[data-stack-face] .artBox {
+  flex-basis: 0;
+}
+.card[data-stack-face='ability'],
+.card[data-stack-face='ability'] .innerFrame {
+  border-radius: 6px 6px 38% 38% / 6px 6px 12% 12%;
+}
+.card[data-stack-face='ability'] .footer {
+  display: none;
+}
+.card[data-stack-face='ability'] .stackText {
+  padding-bottom: 13cqi;
+}
+.stackText {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-height: 28%;
+  max-height: 55%;
+  padding: 4cqi;
+  background: #dedbd2;
+  font: 500 clamp(13px, 6.4cqi, 17px)/1.24 var(--card-rules);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.stackText > div {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+  min-height: 0;
+}
+@container stack-face (max-height: 222px) {
+  .card[data-stack-face] {
+    .footer {
+      display: none;
+    }
+    .stackText {
+      padding: 3px 5px 6px;
+      gap: 2px;
+      max-height: 60%;
+    }
+    .stackText > div {
+      -webkit-line-clamp: 3;
+      min-height: 1.24em;
+    }
+    .stackText > span {
+      overflow: hidden;
+    }
+    .typeLine {
+      min-height: 15px;
+      padding-block: 1px;
+    }
+    &[data-stack-face='ability'] .stackText {
+      padding-bottom: 10px;
+      text-align: center;
+    }
+  }
+}
+@container stack-face (max-height: 150px) {
+  .card[data-stack-face] .typeLine {
+    display: none;
+  }
+}
+
 .chosenValues {
   display: flex;
   flex: none;
@@ -251,9 +337,14 @@
   line-height: 1.1;
 }
 
+.valueBadge [data-modified] {
+  color: #83d3ff;
+}
+
 .stateRail {
   display: flex;
   flex: none;
+  margin-right: 27%;
   gap: clamp(2px, 1.32cqi, 4px);
   min-width: 0;
   overflow-x: auto;
@@ -261,7 +352,9 @@
   padding: clamp(1px, 0.99cqi, 3px) clamp(3px, 2.3cqi, 7px);
   background: #242220;
   color: #efeee8;
-  font-size: clamp(3.5px, 2.3cqi, 7px);
+  font-size: clamp(8px, 4.6cqi, 13px);
+  line-height: 1.25;
+  font-weight: 600;
   white-space: nowrap;
   scrollbar-width: none;
 }

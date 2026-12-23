@@ -541,7 +541,7 @@ test(`game log explains a visible burn spell`, async ({ page }, info) => {
   }
   await page.keyboard.press('Escape')
   await expect(log).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Board options', exact: true })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Game log', exact: true })).toBeFocused()
 })
 
 test('phyrexian casting offers mixed life and mana payment', async ({ page }, info) => {
@@ -659,6 +659,7 @@ test(`declining cascade's free cast passes once and leaves the spell on the stac
 }) => {
   test.setTimeout(120_000)
   await authenticateShell(page, 'cascade-decline-proof')
+  await page.setViewportSize({ width: 1280, height: 720 })
   await startScenario(page, 'stack-cascade-bloodbraid')
   await page.getByRole('button', { name: 'Full control', exact: true }).click()
   await cast(page, { type: 'cast', card: 'Bloodbraid Elf' })
@@ -666,10 +667,24 @@ test(`declining cascade's free cast passes once and leaves the spell on the stac
     .getByRole('complementary', { name: 'Stack', exact: true })
     .getByRole('button')
   await expect(entries).toHaveCount(2)
+  const ability = entries.first().locator('[data-stack-face="ability"]')
+  const spell = entries.nth(1).locator('[data-stack-face="spell"]')
+  await expect(ability).toBeVisible()
+  await expect(ability).toContainText('Cascade')
+  await expect(ability).not.toContainText('Haste')
+  await expect(ability.locator('[aria-label="{2}{R}{G}"]')).toHaveCount(0)
+  await expect(spell.locator('[aria-label="{2}{R}{G}"]')).toHaveCount(1)
+  await entries.nth(1).click({ trial: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(ability).toHaveCount(0)
+  await expect(entries).toHaveCount(2)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expect(ability).toBeVisible()
   await page.getByRole('button', { name: 'Resolve', exact: true }).click()
   await page.getByRole('button', { name: 'Don’t cast', exact: true }).click()
   // One pass: the cascade resolves without the cast and Bloodbraid Elf still waits on the stack.
   await expect(entries).toHaveCount(1)
+  await expect(entries.first().locator('[data-stack-face="spell"]')).toBeVisible()
   await expect(entries.first()).toContainText('Bloodbraid Elf')
   await expect(page.getByRole('button', { name: 'Resolve', exact: true })).toBeVisible()
   const battlefield = page.locator('[data-zone="battlefield"][data-owner="self"]')

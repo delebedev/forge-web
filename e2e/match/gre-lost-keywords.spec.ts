@@ -21,6 +21,7 @@ test('a creature that loses all abilities drops its keyword badges and help unti
   const sentry = ours('Steadfast Sentry')
   await expect(serra).toHaveAccessibleName(/Vigilance/)
   await expect(serra).toHaveAccessibleName(/Flying/)
+  await expect(serra).toHaveAttribute('data-flying', '')
   readyForVideo.add(page)
   await page.screenshot({ path: info.outputPath('before.png'), scale: 'css' })
   const mechanics = page.getByRole('complementary', { name: 'Card mechanics' })
@@ -60,10 +61,11 @@ test('a creature that loses all abilities drops its keyword badges and help unti
   await page.mouse.move(5, 5)
   await page.screenshot({ path: info.outputPath('slimed.png'), scale: 'css' })
 
+  await expect(serra).not.toHaveAttribute('data-flying', '')
   const attack = serra
   await attack.click()
   await expect(attack).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: 'Attack 1', exact: true }).click()
+  await page.getByRole('button', { name: 'Attack with 1', exact: true }).click()
   await expect(serra).toHaveAttribute('data-tapped', 'true')
   await expect(serra).not.toHaveAccessibleName(/Vigilance/)
   await page.mouse.move(5, 5)
@@ -77,6 +79,7 @@ test('a creature that loses all abilities drops its keyword badges and help unti
   })
   await expect(serra).toHaveAccessibleName(/Vigilance/)
   await expect(serra).toHaveAccessibleName(/Flying/)
+  await expect(serra).toHaveAttribute('data-flying', '')
   await expect(sentry).toHaveAccessibleName(/Vigilance/)
   await page.mouse.move(5, 5)
   await page.screenshot({ path: info.outputPath('restored.png'), scale: 'css' })

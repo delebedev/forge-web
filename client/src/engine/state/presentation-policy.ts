@@ -19,7 +19,7 @@ import { damageFact, isPublicPutIntoLibrary, viewerAnnotations } from './game-ev
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
 import { objectZoneType, type GreTables } from './gre-tables'
 import type { CardMeta, CardView } from './gre-view-types'
-import { cardsInZone } from './gre-zone-queries'
+import { cardsInZone, stackObjectIds } from './gre-zone-queries'
 import { AnnotationType, ZoneType, type AnnotationInfo } from '../generated/gre'
 import type { GameState, Step } from './gre-accumulator'
 import { processIdChanges, resolveId, traceBack, type IdChain } from './gre-id-chain'
@@ -48,13 +48,18 @@ const COUNTER_DWELL_MS = 260
 const RESOLUTION_DWELL_MS = 360
 const TURN_DWELL_MS = 180
 export const STACK_ABILITY_DWELL_MS = 650
+export const COMBAT_MS = 680
+export const CONTACT_AT = 0.46
+export const CONTACT_MS = Math.round(COMBAT_MS * CONTACT_AT)
+export const CASUALTY_MS = 840
 
 export type PresentationMotionKind =
-  'zone' | 'cast' | 'resolve' | 'damage' | 'tap' | 'counter' | 'turn'
+  'zone' | 'cast' | 'targets' | 'resolve' | 'damage' | 'tap' | 'counter' | 'turn'
 
 export type PresentationHint = {
   kind: PresentationMotionKind
   amount?: number
+  combatSourceId?: number
   affectedIds: number[]
   category?: string
   permanentPutIntoLibrary?: true
@@ -66,6 +71,7 @@ export type PresentationZone =
 export type PresentationMove = {
   key: string
   instanceId: number
+  previousInstanceId?: number
   from: PresentationZone
   to: PresentationZone
   fromOwnerSeatId: number
@@ -105,9 +111,33 @@ export function presentationDuration(step: Step, hints = presentationHints(step)
 }
 
 export function hasNewStackAbility(step: Step): boolean {
-  return step.annotations.some((annotation) =>
-    annotationHasType(annotation, AnnotationType.AbilityInstanceCreated),
+  // Mana abilities can be created and retired within one payment.
+  let stack: Set<number> | undefined
+  return viewerAnnotations(step.state, step.annotations).some(
+    (annotation) =>
+      annotationHasType(annotation, AnnotationType.AbilityInstanceCreated) &&
+      annotation.affectedIds?.some((id) => (stack ??= stackObjectIds(step.state.tables)).has(id)),
   )
+}
+
+export type Payment = { source: number; spell: number }
+
+/** Follow confirmed payments only. A hover suggestion can differ from the final plan. */
+export function paymentsFor(step: Step): Payment[] {
+  const payments: Payment[] = []
+  let stack: Set<number> | undefined
+  for (const row of viewerAnnotations(step.state, step.annotations)) {
+    const source = row.affectorId
+    if (!source || !annotationHasType(row, AnnotationType.ManaPaid)) {
+      continue
+    }
+    for (const spell of row.affectedIds ?? []) {
+      if ((stack ??= stackObjectIds(step.state.tables)).has(spell)) {
+        payments.push({ source, spell })
+      }
+    }
+  }
+  return payments
 }
 
 /** Respect the browser's accessibility preference without making the store browser-only. */
@@ -147,9 +177,19 @@ export function presentationHints(step: Step): PresentationHint[] {
           ? { permanentPutIntoLibrary: true }
           : {}),
       })
+    } else if (annotationHasType(annotation, AnnotationType.PlayerSubmittedTargets)) {
+      hints.push({ kind: 'targets', affectedIds })
     } else if (annotationHasType(annotation, AnnotationType.DamageDealt)) {
-      const amount = damageFact(annotation)?.amount ?? 0
-      hints.push({ kind: 'damage', affectedIds, ...(amount > 0 ? { amount } : {}) })
+      const hit = damageFact(annotation)
+      const amount = hit?.amount ?? 0
+      hints.push({
+        kind: 'damage',
+        affectedIds,
+        ...(amount > 0 ? { amount } : {}),
+        ...(amount > 0 && annotationDetailInt(annotation, 'type') === 1 && hit?.sourceId
+          ? { combatSourceId: hit.sourceId }
+          : {}),
+      })
     } else if (annotationHasType(annotation, AnnotationType.TappedUntappedPermanent)) {
       hints.push({ kind: 'tap', affectedIds })
     } else if (
@@ -226,7 +266,7 @@ export function presentationMoves(
         to: destination.zone,
         fromOwnerSeatId,
         toOwnerSeatId,
-        ...(hidden ? {} : { card }),
+        ...(hidden ? {} : { card, previousInstanceId: prior?.instanceId }),
         category,
         hidden,
       })
@@ -363,6 +403,7 @@ function dwellForHint(hint: PresentationHint): number {
     case 'zone':
       return presentationZoneDuration(hint.category)
     case 'cast':
+    case 'targets':
       return presentationZoneDuration('CastSpell')
     case 'resolve':
       return Math.max(presentationZoneDuration('Resolve'), RESOLUTION_DWELL_MS)

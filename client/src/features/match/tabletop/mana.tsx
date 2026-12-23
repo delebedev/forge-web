@@ -1,26 +1,24 @@
 import { ManaColor } from '@engine/generated/gre'
 import { manaColorLabel } from '@engine/state/gre-labels'
-import { parseManaSymbols } from '@shared/cards/mana'
+import { manaText } from '@shared/cards/mana'
 import type { CastProps, OfferMenu } from './casting'
 
 export function Cost({ text }: { text: string }) {
   return (
     <>
-      {text.split(/((?:\{[^{}]+\})+)/).map((part, i) => {
-        if (!part.startsWith('{')) {
+      {manaText(text).map((part, i, parts) => {
+        if (typeof part === 'string') {
           return part
         }
-        // A symbol the font lacks stays readable as its code.
-        const pips = part.match(/\{[^{}]+\}/g)!.map((token, j) => {
-          const [pip] = parseManaSymbols(token)
-          return pip ? (
-            <i key={j} className={pip.classes} role="img" aria-label={pip.label} />
+        const pips = part.map((pip, j) => {
+          return typeof pip === 'string' ? (
+            pip
           ) : (
-            token
+            <i key={j} className={pip.classes} role="img" aria-label={pip.label} />
           )
         })
         // Within a sentence, a cost wraps as one word.
-        return part === text ? (
+        return parts.length === 1 ? (
           pips
         ) : (
           <span key={i} style={{ whiteSpace: 'nowrap' }}>

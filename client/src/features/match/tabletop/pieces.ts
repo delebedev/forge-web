@@ -1,5 +1,6 @@
 import { actionTuples } from '@shared/cards/action-tuples'
-import type { Card } from './cards'
+import { creatureValues, modificationLabel } from '@shared/cards/creature-values'
+import { handFace, type Card } from './cards'
 import type { Scene } from './projection'
 import { type ById, icon, picture, escape } from './dom'
 
@@ -10,6 +11,7 @@ export function counterLabels(card: Card) {
   )
 }
 export const allCards = (scene: Scene) => [
+  ...scene.effects.map((effect) => effect.card),
   ...scene.attackers,
   ...scene.blockers,
   ...scene.hand,
@@ -20,7 +22,7 @@ export const allCards = (scene: Scene) => [
   ...scene.ownLands,
   ...scene.knownHand,
   ...scene.enemyCommand,
-  ...[scene.ownDetails, scene.enemyDetails].flatMap((d) => [...d.top, ...d.emblems, ...d.dungeon]),
+  ...[scene.ownDetails, scene.enemyDetails].flatMap((d) => [...d.top, ...d.dungeon]),
 ]
 export const optionsFor = (scene: Pick<Scene, 'phase' | 'attackOptions' | 'legal'>, id: number) =>
   scene.phase === 'attack'
@@ -118,6 +120,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
     card.phasedOut ? 'phased out' : '',
     card.attackTarget ? 'Attacking ' + card.attackTarget : '',
     card.tax ? 'Commander tax +' + card.tax : '',
+    card.offeredCost ? 'Costs ' + card.offeredCost : '',
     card.identity,
     ...card.doors.map((d) => d.name + (d.unlocked ? ' unlocked' : ' locked')),
     ...(kind === 'support' || (/\bland\b/i.test(card.type) && /\bcreature\b/i.test(card.type))
@@ -130,6 +133,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
     card.sick ? 'summoning sickness' : '',
     card.pile > 1 ? card.pile + (kind === 'land' ? ' lands' : ' tokens') : '',
     card.damage ? card.damage + ' damage' : '',
+    modificationLabel(card.view.modifiedStats),
   ]
     .filter(Boolean)
     .join(', ')
@@ -168,9 +172,20 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
         (card.pile > 1 ? '<small>×' + card.pile + '</small>' : '') +
         (card.tapped ? icon('tap') : '') +
         '</span>'
+  const values = !hand && creatureValues(stats(card), card.view.modifiedStats, card.damage)
   const pt =
-    dom && !hand && stats(card)
-      ? '<b class="stats' + (card.damage ? ' hurt' : '') + '">' + stats(card) + '</b>'
+    dom && values
+      ? '<b class="stats" aria-label="' +
+        escape(values.label) +
+        '"><span class="' +
+        (values.powerChanged ? 'changed' : '') +
+        '">' +
+        values.power +
+        '</span>/<span class="' +
+        (values.hurt ? 'hurt' : values.toughnessChanged ? 'changed' : '') +
+        '">' +
+        values.toughness +
+        '</span></b>'
       : ''
   return (
     '<button class="' +
@@ -192,6 +207,9 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
         (card.phasedOut ? ' data-phased-out="true"' : '') +
         (card.pile > 1 ? ' data-pile-count="' + card.pile + '"' : '') +
         (dom && stats(card) ? ' data-pt="' + stats(card) + '"' : '')) +
+    (card.flying ? ' data-flying' : '') +
+    (card.view.modifiedStats ? ' data-modified-stats="' + card.view.modifiedStats + '"' : '') +
+    (values && card.damage ? ' data-remaining-toughness="' + values.toughness + '"' : '') +
     (card.zone ? ' data-origin="' + escape(card.zone) + '"' : '') +
     (card.value != null ? ' data-counter-count="' + card.value + '"' : '') +
     (card.pile > 1 ? ' data-count="' + card.pile + '"' : '') +
@@ -208,7 +226,13 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
   )
 }
 
-type Focus = { selected: number | null; looking: boolean; reach: boolean; assignedChoice: boolean }
+type Focus = {
+  team?: number[] | undefined
+  selected: number | null
+  looking: boolean
+  reach: boolean
+  assignedChoice: boolean
+}
 
 // Keep every identity, even while the player sees only the top land.
 // The renderer and inspectors share the index of the displayed position.
@@ -230,30 +254,55 @@ export function createPieces(
   let handFaceKeys: string[] = []
   let priorRows = new WeakMap<HTMLElement, string>()
   const expanded = new Set<string>()
-  function landRow(id: string, cards: Card[]) {
-    const toggle = byId(id + '-toggle')
-    const open = expanded.has(id)
+  // Open attackable piles by default. Grouping is an explicit choice for
+  // this declaration. A target request has already separated its candidates.
+  let groupForAttack = false
+  function pileRow(
+    id: string,
+    cards: Card[],
+    kind: 'attacker' | 'blocker' | 'land',
+    attack = false,
+  ) {
+    const container = byId(id)
+    const lands = kind === 'land'
+    const toggle = byId(id + (lands ? '-toggle' : '-tokens'))
+    const open = attack ? !groupForAttack : expanded.has(id)
+    const lane = container.getAttribute('aria-label') ?? ''
+    const label = lands
+      ? (open ? 'Group ' : 'Expand ') + lane.toLowerCase()
+      : (open ? 'Group tokens' : 'Split tokens') + ' · ' + lane
     toggle.hidden = !cards.some((c) => c.pile > 1)
     toggle.setAttribute('aria-expanded', String(open))
-    toggle.setAttribute(
-      'aria-label',
-      (open ? 'Group ' : 'Expand ') +
-        (byId(id).getAttribute('aria-label') ?? 'lands').toLowerCase(),
-    )
+    toggle.setAttribute('aria-label', label)
     toggle.onclick = () => {
-      if (open) {
+      if (attack) {
+        groupForAttack = open
+      } else if (open) {
         expanded.delete(id)
       } else {
         expanded.add(id)
       }
-      landRow(id, cards)
+      pileRow(id, cards, kind, attack)
       refresh()
     }
-    const visible = open ? cards.map((c) => ({ ...c, pile: 1 })) : cards.filter((c) => c.pile !== 0)
-    byId(id).style.setProperty('--tiles', String(visible.length))
-    const tapped = cards.filter((c) => c.tapped).length
-    byId(id).setAttribute('aria-description', tapped + ' tapped land' + (tapped === 1 ? '' : 's'))
-    row(id, visible, 'land')
+    const visible = open
+      ? cards.map((c) => (c.pile === 1 ? c : { ...c, pile: 1, pileIds: undefined }))
+      : cards.filter((c) => c.pile !== 0)
+    for (const card of visible) {
+      index.set(card.id, card)
+    }
+    if (lands) {
+      container.style.setProperty('--tiles', String(visible.length))
+      const tapped = cards.filter((c) => c.tapped).length
+      container.setAttribute(
+        'aria-description',
+        tapped + ' tapped land' + (tapped === 1 ? '' : 's'),
+      )
+    } else {
+      toggle.title = label
+      toggle.textContent = open ? 'Group' : 'Split'
+    }
+    row(id, visible, kind)
   }
 
   function row(id: string, cards: Card[], kind: string, composed = fallback) {
@@ -321,7 +370,8 @@ export function createPieces(
     if (composed && kind === 'hand') {
       const slots = container.querySelectorAll<HTMLElement>('.face')
       cards.forEach((card, i) => {
-        const key = JSON.stringify(card.face)
+        const face = handFace(card)
+        const key = JSON.stringify(face)
         if (handFaceKeys[i] === key) {
           return
         }
@@ -333,7 +383,7 @@ export function createPieces(
           slot.replaceWith(fresh)
           slot = fresh
         }
-        handRoots[i] = renderHand(slot, card)
+        handRoots[i] = renderHand(slot, { ...card, face })
         handFaceKeys[i] = key
       })
     }
@@ -341,6 +391,7 @@ export function createPieces(
 
   function reset() {
     expanded.clear()
+    groupForAttack = false
     index.clear()
     handRoots.forEach((dispose) => dispose())
     handRoots = []
@@ -350,6 +401,9 @@ export function createPieces(
     }
   }
   function render(scene: Scene) {
+    if (scene.phase !== 'attack') {
+      groupForAttack = false
+    }
     index.clear()
     for (const card of allCards(scene)) {
       index.set(card.id, card)
@@ -363,22 +417,22 @@ export function createPieces(
         : [...opposite.filter((c) => c.siege), ...local.filter((c) => !c.siege)]
     }
     row('own-supports', supports(scene.ownSupports, scene.enemySupports), 'support')
-    landRow('far', opponents.length ? [] : scene.enemyLands)
+    pileRow('far', opponents.length ? [] : scene.enemyLands, 'land')
     row(
       'enemy-supports',
       opponents.length ? [] : supports(scene.enemySupports, scene.ownSupports),
       'support',
     )
-    row('attackers', opponents.length ? [] : scene.attackers, 'attacker')
+    pileRow('attackers', opponents.length ? [] : scene.attackers, 'attacker')
     for (const { player } of opponents) {
       const prefix = 'opponent-' + player.seatId + '-'
       const controlled = (c: Card) => c.controller === player.seatId
-      landRow(prefix + 'lands', scene.enemyLands.filter(controlled))
+      pileRow(prefix + 'lands', scene.enemyLands.filter(controlled), 'land')
       row(prefix + 'supports', scene.enemySupports.filter(controlled), 'support')
-      row(prefix + 'creatures', scene.attackers.filter(controlled), 'attacker')
+      pileRow(prefix + 'creatures', scene.attackers.filter(controlled), 'attacker')
     }
-    row('blockers', scene.blockers, 'blocker')
-    landRow('lands', scene.ownLands)
+    pileRow('blockers', scene.blockers, 'blocker', scene.phase === 'attack')
+    pileRow('lands', scene.ownLands, 'land')
     row(
       'hand',
       scene.phase === 'bottom' || scene.phase === 'mulligan'
@@ -388,7 +442,7 @@ export function createPieces(
       fallback || scene.phase === 'bottom' || scene.phase === 'mulligan',
     )
   }
-  function mark(scene: Scene, { selected, looking, reach, assignedChoice }: Focus) {
+  function mark(scene: Scene, { selected, team, looking, reach, assignedChoice }: Focus) {
     const possible =
       scene.phase === 'bottom'
         ? []
@@ -411,7 +465,10 @@ export function createPieces(
       )
       el.classList.toggle(
         'selected',
-        selected === id || !!scene.selected?.includes(id) || !!scene.attacking?.includes(id),
+        selected === id ||
+          !!team?.includes(id) ||
+          !!scene.selected?.includes(id) ||
+          !!scene.attacking?.includes(id),
       )
       const actions = scene.actions.filter((a) => a.id === id).map((a) => a.action)
       const card = find(id)
@@ -432,7 +489,10 @@ export function createPieces(
               : card.zone
                 ? card.name + ' from ' + card.zone.toLowerCase()
                 : card.name
-        el.setAttribute('aria-label', name)
+        el.setAttribute(
+          'aria-label',
+          card.offeredCost ? name + ', costs ' + card.offeredCost : name,
+        )
         if (scene.phase === 'done') {
           el.setAttribute('aria-disabled', 'true')
         } else {
@@ -462,6 +522,8 @@ export function createPieces(
         const inbound = [...scene.attackers, ...scene.blockers].filter(
           (c) => c.attackTargetId === id,
         )
+        const unblocked = scene.phase === 'block' && card.attacking && !blockers.length
+        el.toggleAttribute('data-unblocked', unblocked)
         const blocks = inbound.length
           ? 'Attacked by ' +
             inbound.length +
@@ -473,7 +535,9 @@ export function createPieces(
             ? 'Blocked by ' + blockers.join(', ')
             : attackers.length
               ? 'Blocking ' + attackers.join(', ')
-              : ''
+              : unblocked
+                ? 'Unblocked'
+                : ''
         const combat = [card.attackTarget && 'Attacks ' + card.attackTarget, blocks]
           .filter(Boolean)
           .join(' · ')
@@ -533,6 +597,7 @@ export function createPieces(
         scene.pairs.some((pair) => pair.includes(id)),
       )
     }
+    byId('blockers-tokens').toggleAttribute('disabled', !!(scene.busy || selected != null))
     const near = scene.phase === 'block' && selected != null && reach && !looking
     byId('hand').hidden = near || assignedChoice
     byId('choices').hidden = !near

@@ -2,16 +2,16 @@
 
 /** The ability row a granted keyword arrives with, by the name cards print. */
 export const GRANTED_KEYWORDS: ReadonlyMap<number, string> = new Map([
-  [2, 'Hexproof'],
-  [4, 'Double strike'],
-  [5, 'Deathtouch'],
+  [1, 'Deathtouch'],
+  [3, 'Double strike'],
   [6, 'First strike'],
-  [7, 'Haste'],
   [8, 'Flying'],
-  [11, 'Indestructible'],
+  [9, 'Haste'],
+  [10, 'Hexproof'],
   [12, 'Lifelink'],
   [13, 'Reach'],
   [14, 'Trample'],
   [15, 'Vigilance'],
+  [104, 'Indestructible'],
   [142, 'Menace'],
 ])

@@ -5,13 +5,15 @@ import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { withAttackTargets } from '@engine/state/combat-view'
 import type { CardView } from '@engine/state/gre-view-types'
 import { seatMarkers } from '@engine/state/seat-state'
-import { ActionType, AnnotationType } from '@engine/generated/gre'
+import { ActionType, AnnotationType, CounterType } from '@engine/generated/gre'
 import type { SavedMessages } from '@engine/testing/saved-messages'
 import graveyardExiled from '@engine/testing/saved-messages/graveyard-exiled.json'
 import stackedSpell from '@engine/testing/saved-messages/spell-on-the-stack.json'
 import { boardView } from '@features/match/board/board-view'
+import { layoutViews } from '@shared/cards/ComposedCardBody.stories.fixtures'
 import { BoardStory } from './BoardStory'
 import { createFixture } from './fixture-builder'
+import { openingHandBoard } from './fixtures'
 import { openSavedMatch, SavedMatchBoard } from './SavedMessagesStory'
 
 const meta = {
@@ -150,6 +152,60 @@ export const GoToCombat: Story = {
     await read(await piece(sick.name))
     await expect(await body.findByRole('dialog')).toHaveTextContent('Summoning sickness')
     await expect(body.queryByRole('button', { name: 'Go to combat' })).toBeNull()
+  },
+}
+
+/** A printed half must not inherit the uppercase labels from the surrounding table. */
+export const MultipartHand: Story = {
+  play: async ({ mount }) => {
+    const fixture = createFixture()
+    const multipart = layoutViews.filter(
+      (c) => c.faceLayout === 'Split' || c.faceLayout === 'Adventure',
+    )
+    const hand = [
+      ...multipart,
+      fixture.land('Forest'),
+      fixture.land('Mountain'),
+      fixture.land('Plains'),
+      fixture.land('Island'),
+    ]
+    const saga = fixture.card('Summon: Valefor', {
+      pt: '6/5',
+      type: 'Enchantment Creature — Saga Drake',
+      keywords: ['Flying'],
+    })
+    const counters = [
+      { type: CounterType.P1P1, name: '+1/+1', count: 1 },
+      { type: CounterType.Lore, name: 'Lore', count: 3 },
+    ]
+    const checkTypes = async (halves: number) =>
+      waitFor(async () => {
+        const types = [
+          ...document.querySelectorAll(':is([data-layout=room],[data-layout=split]) small'),
+        ]
+        await expect(types).toHaveLength(halves)
+        await expect(
+          types.every((type) => {
+            const name = type.parentElement?.querySelector('header strong')
+            const style = getComputedStyle(type)
+            return (
+              name &&
+              style.textTransform !== 'uppercase' &&
+              parseFloat(style.fontSize) <= parseFloat(getComputedStyle(name).fontSize)
+            )
+          }),
+        ).toBe(true)
+      })
+    await show(mount, { ...openingHandBoard(), hand })
+    await checkTypes(2 * multipart.length)
+    await show(mount, fixture.board({ hand, battlefield: [{ ...saga, counters }] }))
+    await checkTypes(2 * multipart.length)
+    if (document.querySelector<HTMLElement>('#preview')?.offsetWidth) {
+      const room = await piece('Surgical Suite // Hospital Room')
+      room.focus()
+      await checkTypes(2 * multipart.length + 2)
+      room.blur()
+    }
   },
 }
 
@@ -395,8 +451,8 @@ export const SpellOnTheStackLeavesHandReachable: Story = {
 }
 
 /**
- * A full hand fans up behind "Return to ...", so a card layered above the button would take its
- * clicks and leave a mouse player without the choice.
+ * Read an opposing creature alongside both loyalty abilities. On a phone the fanned hand
+ * must leave the return control reachable.
  */
 export const ReturnToChoiceOverFullHand: Story = {
   name: 'Return to a choice over a full hand',
@@ -422,6 +478,7 @@ export const ReturnToChoiceOverFullHand: Story = {
       mount,
       fixture.board({
         battlefield: [liliana],
+        opponentBattlefield: [fixture.card('Hill Giant', { pt: '3/3', owner: 'opponent' })],
         hand: Array.from({ length: 10 }, () => fixture.card('Grizzly Bears', { pt: '2/2' })),
         legalActions: [
           ability('+1: Each player discards a card.', 1),
@@ -437,6 +494,18 @@ export const ReturnToChoiceOverFullHand: Story = {
     await read(await piece(liliana.name))
     const body = within(document.body)
     const choice = await body.findByRole('dialog', { name: /Liliana of the Veil/ })
+    if (choice.closest('[data-layout="table"]')) {
+      const giant = await piece('Hill Giant')
+      giant.focus()
+      await expect(giant).toHaveFocus()
+      await expect(
+        await body.findByRole('complementary', { name: 'Hill Giant inspection' }),
+      ).toBeVisible()
+      const sacrifice = within(choice).getByRole('button', { name: /sacrifices a creature/ })
+      await expect(sacrifice).toBeVisible()
+      await waitFor(() => expect(coveredPoints(sacrifice)).toEqual([]))
+      return
+    }
     await userEvent.click(within(choice).getByRole('button', { name: 'View battlefield' }))
     const back = await body.findByRole('button', { name: 'Return to Liliana of the Veil' })
     await waitFor(() => expect(coveredPoints(back)).toEqual([]))

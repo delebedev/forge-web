@@ -86,35 +86,43 @@ export function attackersPrompt(message: GREToClientMessage): PromptFamily | nul
         controls: scope && {
           choose: (candidate) =>
             scope.continue(() => {
-              const offered = candidates(scope.context()).find(
-                (item) =>
-                  item.optionIndex === candidate.optionIndex &&
-                  item.attackerInstanceId === candidate.attackerInstanceId &&
-                  item.damageRecipientKey === candidate.damageRecipientKey,
-              )
+              // A pile and a cleared declaration are each one reversible edit.
+              // Resolve every descriptor again against this exact prompt.
+              const changes = Array.isArray(candidate) ? candidate : [candidate]
               if (
-                !offered ||
-                !available(offered.attackerInstanceId, scope.context()) ||
-                !available(offered.damageRecipient.planeswalkerInstanceId ?? 0, scope.context())
+                !changes.length ||
+                new Set(changes.map((c) => c.attackerInstanceId)).size !== changes.length
               ) {
                 return null
               }
-              const row = rows[offered.optionIndex]
-              if (!row) {
-                return null
+              const context = scope.context()
+              const offers = candidates(context)
+              const selectedAttackers = []
+              for (const change of changes) {
+                const offered = offers.find(
+                  (item) =>
+                    item.optionIndex === change.optionIndex &&
+                    item.attackerInstanceId === change.attackerInstanceId &&
+                    item.damageRecipientKey === change.damageRecipientKey,
+                )
+                if (
+                  !offered ||
+                  !available(offered.attackerInstanceId, context) ||
+                  !available(offered.damageRecipient.planeswalkerInstanceId ?? 0, context)
+                ) {
+                  return null
+                }
+                const { selectedDamageRecipient: _selected, ...descriptor } =
+                  rows[offered.optionIndex]!
+                selectedAttackers.push(
+                  offered.selected
+                    ? descriptor
+                    : { ...descriptor, selectedDamageRecipient: offered.damageRecipient },
+                )
               }
-              const { selectedDamageRecipient: _selected, ...descriptor } = row
               return {
                 type: 'DeclareAttackersResp_097b',
-                payload: {
-                  declareAttackersResp: {
-                    selectedAttackers: [
-                      offered.selected
-                        ? descriptor
-                        : { ...descriptor, selectedDamageRecipient: offered.damageRecipient },
-                    ],
-                  },
-                },
+                payload: { declareAttackersResp: { selectedAttackers } },
               }
             }, 'request'),
           all: () =>

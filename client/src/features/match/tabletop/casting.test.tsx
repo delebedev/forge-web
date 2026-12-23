@@ -121,3 +121,32 @@ test('each face in the casting menu is drawn in its own colour', () => {
   }
   expect(frames(familiar, [Cast])).toEqual([['Bramble Familiar', 'black', 'ordinary']])
 })
+
+test('a loyalty choice shows its cost once and sends the exact offer', () => {
+  const source = card({
+    ...midgameBoard().battlefield[0]!,
+    name: 'Liliana of the Veil',
+    typeLine: 'Legendary Planeswalker — Liliana',
+    rulesText: '[+1]: Each player discards a card.\n[−2]: Target player sacrifices a creature.',
+  })
+  const offers = ['+1: Each player discards a card.', 'Target player sacrifices a creature.'].map(
+    (text, i) =>
+      offerOf({
+        cardName: source.name,
+        label: source.name + ' — ' + text,
+        actionType: ActionType.Activate,
+        instanceId: source.id,
+        abilityGrpId: i + 1,
+      } as LegalAction),
+  )
+  const sent: (string | undefined)[] = []
+  const versions = offeredVersions({ card: source, offers, close: (key) => sent.push(key) })
+  expect(
+    versions.map(({ title, face }) => [title, face.layout === 'ordinary' && face.rulesText]),
+  ).toEqual([
+    ['+1', 'Each player discards a card.'],
+    ['−2', 'Target player sacrifices a creature.'],
+  ])
+  versions[1].choose()
+  expect(sent).toEqual([offers[1].key])
+})

@@ -264,7 +264,7 @@ export async function playChallenge(
           throw new Error(`No attacker option for ${name}`)
         }
       }
-      await press(prompt, 'Attack ' + step.attack.length).catch(async (error: unknown) => {
+      await press(prompt, 'Attack with ' + step.attack.length).catch(async (error: unknown) => {
         // A lethal attack can end the puzzle before the submit settles.
         if (!(await result(page).isVisible())) {
           throw error

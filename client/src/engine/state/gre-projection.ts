@@ -26,6 +26,7 @@ import { GameObjectType, ZoneType, type Action } from '../generated/gre'
 import { withAttackTargets } from './combat-view'
 import { permanentState } from './permanent-state'
 import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
+import { pendingEffects, type PendingEffect } from './pending-effects'
 import { emptyPlayer } from './gre-view'
 import { dungeonCardView, dungeonViews, type DungeonView } from './dungeon-view'
 import { designatedCommanders, seatMarkers } from './seat-state'
@@ -56,6 +57,7 @@ export type BoardProjection = {
   commanderGame: boolean
   emblems: CardView[]
   opponentEmblems: CardView[]
+  pendingEffects: PendingEffect[]
   dungeon: DungeonView | null
   dungeonCard: CardView | null
   opponentDungeon: DungeonView | null
@@ -203,6 +205,7 @@ export function buildBoardProjection(
         ? commandZoneCards(current.tables, opponentSeatId, [], cardMeta, currentRows)
         : [],
     commanderGame: hasCommanderRows(currentRows),
+    pendingEffects: pendingEffects(tables, visibleRows, fields, cardMeta),
     emblems: cardsInZone(current.tables, ZoneType.Command, viewerSeatId, [], cardMeta).filter(
       (card) => card.objectType === GameObjectType.Emblem,
     ),

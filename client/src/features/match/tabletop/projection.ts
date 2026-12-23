@@ -3,13 +3,13 @@ import { actionCardIds, isMana } from '@features/match/board/board-derive'
 import { payPreviewOf } from '@features/match/board/pay-preview'
 import { nonHandActionEntries } from '@features/match/board/non-hand-actions'
 import { type TableBoard } from './session'
-import { opposingZones, type turnDecision, turnFacts } from './turns'
+import { sharedAttackChoices, opposingZones, type turnDecision, turnFacts } from './turns'
 import { offerOf } from './casting'
 import { ActionType } from '@engine/generated/gre'
 import { submitsNoTargets, targetCountText } from '@engine/runtime/prompts/targeting'
 import { legalActionKey, type CardView } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { stackEntries, stackTargetNames } from './stack'
+import { controllerLabel, stackEntries, stackTargetNames } from './stack'
 import type { SeatBoard } from '@engine/state/gre-projection'
 import { card, type Card, battlefield, seatDetails } from './cards'
 export type Seat = 'self' | 'opponent'
@@ -23,6 +23,51 @@ export function seatName(seat: SeatBoard) {
       .join(' & ') || 'Seat ' + seat.player.seatId
   )
 }
+
+function zonePiles(board: TableBoard, spectator: boolean, seatNames: ReadonlyMap<number, string>) {
+  const views = board.seatBoards?.length
+    ? board.seatBoards
+    : [
+        {
+          player: board.viewer,
+          libraryTop: board.libraryTop,
+          graveyard: board.graveyard,
+          exile: board.exile,
+        },
+        {
+          player: board.opponent,
+          libraryTop: board.opponentLibraryTop,
+          graveyard: board.opponentGraveyard,
+          exile: board.opponentExile,
+        },
+      ]
+  return views.flatMap(({ player, libraryTop, graveyard, exile }) => {
+    if (!player) {
+      return []
+    }
+    const id = player.seatId
+    const own = id === board.viewerSeatId
+    const owner = own
+      ? spectator
+        ? 'Near side'
+        : 'Your'
+      : controllerLabel(id, board.viewerSeatId, spectator, seatNames)
+    // The snapshot only supplies an authorized library top. Never promote a
+    // known card from farther down a pile into an unknown first position.
+    const zones = [
+      ['Library', player.libraryCount, libraryTop ? [libraryTop] : []],
+      ['Graveyard', player.graveyardCount, graveyard],
+      ['Exile', player.exileCount, exile],
+    ] as const
+    return zones.map(([name, count, views]) => {
+      const cards = views.map(card)
+      const first = name === 'Library' || cards.length === count ? cards[0] : undefined
+      const top = first?.view.faceDown ? undefined : first
+      return { id, own, owner, name, count, cards, top, key: id + '-' + name.toLowerCase() }
+    })
+  })
+}
+export type ZonePile = ReturnType<typeof zonePiles>[number]
 
 export function project(
   board: TableBoard,
@@ -64,10 +109,25 @@ export function project(
     }
   }
   const offers = phase === 'priority' ? plays(board) : []
-  const heldCard = (c: CardView): Card => ({
-    ...card(c),
-    payment: payPreviewOf(offers.filter((a) => a.instanceId === c.instanceId)),
-  })
+  const heldCard = (c: CardView): Card => {
+    const actions = offers.filter((a) => a.instanceId === c.instanceId)
+    const cast = actions.length === 1 ? actions[0] : undefined
+    // A choice between faces or costs belongs in the casting menu. Only
+    // replace the printed price for an unambiguous offer on this face.
+    const cost =
+      cast?.actionType === ActionType.Cast &&
+      !cast.hasAlternativeCost &&
+      cast.cardName === c.name &&
+      !c.faceDown &&
+      !c.linkedFaces?.length
+        ? cast.manaCost
+        : undefined
+    return {
+      ...card(c),
+      payment: payPreviewOf(actions),
+      offeredCost: cost && cost !== c.manaCost ? cost : undefined,
+    }
+  }
   const outside = nonHandActionEntries(board)
     .sort((a, b) => Number(a.zone === 'Command zone') - Number(b.zone === 'Command zone'))
     .map((entry) => ({
@@ -101,6 +161,18 @@ export function project(
       seat.player.isViewer && !spectator ? 'You' : seatName(seat),
     ]),
   )
+  const emblems = seats.length
+    ? seats.flatMap((s) => s.emblems)
+    : [...(board.emblems ?? []), ...(board.opponentEmblems ?? [])]
+  const effects = [
+    ...emblems.map((source) => ({ source, label: 'Emblem', count: 1 })),
+    ...(board.pendingEffects ?? []),
+  ].map(({ source, label, count }) => ({
+    card: card(source),
+    label,
+    count,
+    owner: controllerLabel(source.controllerSeatId, board.viewerSeatId, spectator, seatNames),
+  }))
   const names = board.stack.length
     ? stackTargetNames(
         board.targetArrows,
@@ -118,6 +190,7 @@ export function project(
         seatNames,
       )
     : undefined
+  const attacks = sharedAttackChoices(board)
   const stack = stackEntries(
     board.stack,
     board.viewerSeatId,
@@ -167,7 +240,8 @@ export function project(
     stack,
     human: board.viewer.lifeTotal,
     enemy: board.opponent?.lifeTotal ?? 0,
-    ...battlefield(board, seatNames),
+    ...battlefield(board, seatNames, attacks),
+    effects,
     hand: board.hand.map(heldCard),
     pairs,
     legal,
@@ -185,14 +259,15 @@ export function project(
         : undefined,
     targetsNone: !!target && submitsNoTargets(target),
     targets: target?.candidates.filter((c) => !c.isPlayer).map((c) => c.targetInstanceId) ?? [],
-    busy: phase === 'watch' || !!prompt?.waiting,
+    busy:
+      phase === 'watch' || !!prompt?.waiting || (phase === 'done' && !!board.presentation?.lagging),
     canSubmit: !!prompt?.canSubmit,
     canPass: phase === 'priority' && board.canPass,
     canCancel:
       !prompt?.waiting &&
       (!!target?.canCancel ||
         (phase === 'select' && prompt?.kind === 'selectN' && !!prompt.canCancel)),
-    ...turnFacts(board),
+    ...turnFacts(board, attacks),
     passing: !!board.passing,
     manaSources: offers.filter(isMana).map((a) => a.instanceId),
     targetPrompt: target,
@@ -232,6 +307,8 @@ export function project(
           : choices.map((c) => c.instanceId),
     turn: board.turnNumber,
     turnHandoff: board.presentation?.turnHandoff,
+    presentationSeq: board.presentation?.seq,
+    contact: board.presentation?.contact,
     phaseName: board.phaseName,
     myTurn: board.activeSeatId === board.viewerSeatId,
     ownDetails: seatDetails(board, true),
@@ -241,14 +318,7 @@ export function project(
     enemyHandCount: opponent?.handCount ?? 0,
     ownLibraryCount: viewer.libraryCount,
     enemyLibraryCount: opponent?.libraryCount ?? 0,
-    ownGraveyardCount: viewer.graveyardCount,
-    enemyGraveyardCount: opponent?.graveyardCount ?? 0,
-    ownExileCount: viewer.exileCount,
-    enemyExileCount: opponent?.exileCount ?? 0,
-    ownGraveyard: board.graveyard.map(card),
-    enemyGraveyard: board.opponentGraveyard.map(card),
-    ownExile: board.exile.map(card),
-    enemyExile: board.opponentExile.map(card),
+    piles: zonePiles(board, spectator, seatNames),
   }
 }
 

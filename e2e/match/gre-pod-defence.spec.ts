@@ -2,6 +2,68 @@ import { clickVisibleCard } from '../support/gre-acceptance'
 import { startScenario } from '../support/gre-scenario'
 import { expect, test } from '../support/gre-test'
 
+test('ward keeps the cause, target and payment separate in a four-player game', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await startScenario(page, 'pod-ward', 42)
+  const stack = page.getByRole('complementary', { name: 'Stack' })
+  const bolt = stack.locator('[data-card="Lightning Bolt"]')
+  const vren = page.locator('[data-piece][data-card="Vren, the Relentless"]')
+  const trigger = stack.locator('[data-card="Vren, the Relentless"]')
+  await page.getByRole('button', { name: 'Full control' }).click()
+  await clickVisibleCard(page.locator('[data-piece="hand"][data-card="Lightning Bolt"]'))
+  await expect(vren).toHaveAttribute('data-target-index', /\d+/)
+  await clickVisibleCard(vren)
+  await expect(trigger).toHaveAccessibleName(/Triggered by Lightning Bolt/)
+  await expect(bolt).toHaveAccessibleName(/Target: Vren, the Relentless/)
+  const cause = page.locator('[data-kind="cause"] [data-from]')
+  const target = page.locator('[data-kind="spell"] [data-from]')
+  await expect(cause).toHaveAttribute('data-to', (await bolt.getAttribute('data-instance-id'))!)
+  await expect(target).toHaveAttribute('data-to', (await vren.getAttribute('data-instance-id'))!)
+  await trigger.hover()
+  await expect(vren).toHaveAttribute('data-inspected-source', '')
+  await expect(page.locator('[data-kind="spell"]')).toHaveClass(/subdued/)
+  await expect(page.locator('[data-kind="cause"]')).not.toHaveClass(/subdued/)
+  await bolt.hover()
+  await expect(vren).not.toHaveAttribute('data-inspected-source', '')
+  await expect(page.locator('[data-kind="spell"]')).not.toHaveClass(/subdued/)
+  await expect(page.locator('[data-kind="cause"]')).not.toHaveClass(/subdued/)
+  await page.getByRole('button', { name: 'Resolve', exact: true }).click()
+  const payment = page.getByRole('dialog', { name: /Pay .*Vren/ })
+  await expect(payment).toBeVisible()
+  for (const [width, height] of [
+    [1280, 720],
+    [1024, 768],
+    [920, 590],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await expect
+      .poll(async () => {
+        const [creature, panel, cost] = await Promise.all([
+          vren.boundingBox(),
+          stack.boundingBox(),
+          payment.boundingBox(),
+        ])
+        return !!(
+          creature &&
+          panel &&
+          cost &&
+          creature.y + creature.height <= panel.y &&
+          panel.y + panel.height <= cost.y
+        )
+      })
+      .toBe(true)
+    await page.screenshot({ path: info.outputPath('ward-' + width + '.png') })
+  }
+  await payment.getByRole('button', { name: 'Pay {2}', exact: true }).click()
+  await expect(payment).toBeHidden()
+  await expect(cause).toHaveCount(0)
+  await expect(trigger).toHaveCount(0)
+  await expect(bolt).toHaveAccessibleName(/Resolves next/)
+  await expect(target).toHaveCount(1)
+})
+
 // A block or counter can look selected while the engine receives the reply from the attacking seat.
 // Only live play connects those clicks to the worker's next decisions, life totals and graveyard.
 test('block a later opponent’s attack and counter their draw spell', async ({ page }, info) => {
@@ -50,7 +112,7 @@ test('block a later opponent’s attack and counter their draw spell', async ({ 
       await expect(draw).toHaveClass(/possible/)
       await page.screenshot({ path: info.outputPath('counter-seat-three.png') })
       await draw.click()
-      const confirm = table.getByRole('button', { name: 'Confirm', exact: true })
+      const confirm = table.getByRole('button', { name: /^Confirm(?: \(\d+\))?$/ })
       await expect
         .poll(
           async () =>

@@ -5,6 +5,8 @@ import type { GameStateFrameFields } from '../testing/gre-test-frames'
 import { availableActions, diffGameState, fullGameState } from '../testing/gre-test-frames'
 import {
   COLLAPSE_AFTER_STEPS,
+  COMBAT_MS,
+  CONTACT_MS,
   HUMAN_DWELL,
   NO_DWELL,
   presentationZoneDuration,
@@ -12,7 +14,7 @@ import {
   TAP_DWELL,
   TAP_DWELL_MS,
 } from '@engine/state/presentation-policy'
-import { TURN_HANDOFF_MS } from '@engine/state/turn-handoffs'
+import { TURN_HANDOFF_MS } from '@engine/state/presentation-queue'
 import { STEP_RING_CAPACITY } from '@engine/state/gre-accumulator'
 import { pendingHits } from '@features/match/board/DamageNumbers'
 import {
@@ -100,6 +102,32 @@ afterEach(() => {
 
 const tappedOnBoard = (store: { battlefield: { tapped: boolean }[] }) =>
   store.battlefield[0]?.tapped
+
+test('the next play is available on the frame that shows the final spell result', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, { turnInfo: { turnNumber: 1, activePlayer: 1 } }),
+      diffGameState(2, {
+        annotations: [{ type: [AnnotationType.PlayerSubmittedTargets], affectedIds: [200] }],
+      }),
+      diffGameState(3, {
+        annotations: [{ type: [AnnotationType.ResolutionComplete], affectedIds: [200] }],
+      }),
+      diffGameState(4, {}),
+      availableActions(4, 5, [{ actionType: ActionType.Pass }]),
+    ],
+  })
+  expect(store.snapshot().canPass).toBe(false)
+  jest.advanceTimersByTime(presentationZoneDuration('CastSpell'))
+  expect(store.snapshot().canPass).toBe(true)
+  expect(store.snapshot().presentation?.hints).toContainEqual({
+    kind: 'resolve',
+    affectedIds: [200],
+  })
+  expect(store.snapshot().presentation?.lagging).toBe(false)
+})
 
 test('stack abilities are shown in order before the next decision', async () => {
   const { store, source } = await boardWith(HUMAN_DWELL, true)
@@ -385,6 +413,51 @@ test('ordinary player priority catches up immediately after an opponent animatio
 
   expect(store.snapshot().presentation?.lagging).toBe(false)
   expect(tappedOnBoard(store)).toBe(false)
+  expect(store.snapshot().canPass).toBe(true)
+})
+
+test('an unblocked attacker reaches the opponent before ordinary main phase priority', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  const turn = { turnNumber: 1, activePlayer: 1, phase: Phase.Combat }
+  const players = (lifeTotal: number) => [
+    { systemSeatNumber: 1, lifeTotal: 20 },
+    { systemSeatNumber: 2, lifeTotal },
+  ]
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, { turnInfo: { ...turn, step: Step.DeclareAttack }, players: players(20) }),
+      diffGameState(2, { annotations: [TAP_ANNOTATION] }),
+      diffGameState(3, { turnInfo: { ...turn, step: Step.DeclareBlock } }),
+      diffGameState(4, {
+        turnInfo: { ...turn, step: Step.CombatDamage },
+        players: players(18),
+        annotations: [
+          {
+            type: [AnnotationType.DamageDealt],
+            affectorId: 100,
+            affectedIds: [2],
+            details: [
+              { key: 'damage', valueInt32: [2] },
+              { key: 'type', valueInt32: [1] },
+            ],
+          },
+        ],
+      }),
+      diffGameState(5, { turnInfo: { ...turn, step: Step.EndCombat } }),
+      availableActions(5, 6, [{ actionType: ActionType.Pass }]),
+    ],
+  })
+  expect(store.authoritativeSnapshot().opponent?.lifeTotal).toBe(18)
+  jest.advanceTimersByTime(TAP_DWELL_MS)
+  expect(store.snapshot().presentation?.contact?.sources).toEqual([100])
+  expect(store.snapshot().opponent?.lifeTotal).toBe(20)
+  expect(store.snapshot().canPass).toBe(false)
+  jest.advanceTimersByTime(CONTACT_MS)
+  expect(store.snapshot().opponent?.lifeTotal).toBe(18)
+  expect(store.snapshot().presentation?.contact).toBeUndefined()
+  expect(store.snapshot().canPass).toBe(false)
+  jest.advanceTimersByTime(COMBAT_MS - CONTACT_MS)
   expect(store.snapshot().canPass).toBe(true)
 })
 

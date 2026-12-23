@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { createRoot } from 'react-dom/client'
+import { CASUALTY_MS } from '@engine/state/presentation-policy'
 import type { BoardPresentation } from '@engine/runtime/snapshot'
 import styles from './DamageNumbers.module.css'
 
 const FLOAT_MS = 1600
 
-type Hit = { id: number; amount: number; left: number; top: number; key: string }
+type Hit = { id: number; amount: number; left: number; top: number; key: string; departed?: string }
 
 export function positionHits(
   { seq, hints }: Pick<BoardPresentation, 'seq' | 'hints'>,
@@ -52,12 +53,13 @@ export function replaceHits(current: Hit[], next: Hit[]) {
 export function HitLabels({ hits }: { hits: Hit[] }) {
   return (
     <>
-      {hits.map(({ key, id, left, top, amount }) => (
+      {hits.map(({ key, id, left, top, amount, departed }) => (
         <span
           key={key}
           data-damage-recipient={id}
+          data-departed={departed}
           className={styles.lifeDelta}
-          style={{ left, top, animationDuration: FLOAT_MS + 'ms' }}
+          style={{ left, top, animationDuration: (departed ? CASUALTY_MS : FLOAT_MS) + 'ms' }}
         >
           −{amount}
         </span>
@@ -66,60 +68,72 @@ export function HitLabels({ hits }: { hits: Hit[] }) {
   )
 }
 
-// Keep numbers alive for the life-delta animation even after the next frame arrives.
-export function DamageNumbers({
-  rootRef,
-  presentation,
-}: {
-  rootRef: RefObject<HTMLElement | null>
-  presentation?: BoardPresentation
-}) {
-  const [hits, setHits] = useState<Hit[]>([])
-  const last = useRef<number | undefined>(undefined)
-  const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
-  useLayoutEffect(() => {
-    const active = timers.current
-    return () => {
-      active.forEach(clearTimeout)
-      active.clear()
-      last.current = undefined
+// Sample the outgoing pieces before the next scene replaces them. Live
+// playback and a recap use the same geometry, including a lethal hit.
+export function mountDamageNumbers(surface: HTMLElement, signal: AbortSignal) {
+  const layer = document.createElement('div')
+  layer.className = styles.motionLayer
+  layer.setAttribute('aria-hidden', 'true')
+  surface.append(layer)
+  const root = createRoot(layer)
+  const timers = new Set<number>()
+  let hits: Hit[] = []
+  function clear() {
+    for (const timer of timers) {
+      clearTimeout(timer)
     }
-  }, [])
-  useLayoutEffect(() => {
-    const root = rootRef.current
-    if (!root || !presentation || last.current === presentation.seq) {
+    timers.clear()
+    hits = []
+    if (!signal.aborted) {
+      root.render(null)
+    }
+  }
+  signal.addEventListener(
+    'abort',
+    () => {
+      clear()
+      layer.remove()
+      queueMicrotask(() => root.unmount())
+    },
+    { once: true },
+  )
+
+  function show(
+    frame: Pick<BoardPresentation, 'seq' | 'hints'>,
+    contact: (id: number) => DOMRect | undefined,
+    remains: (id: number) => boolean,
+  ) {
+    if (signal.aborted) {
       return
     }
-    const hints = pendingHits(presentation, last.current)
-    last.current = presentation.seq
-    if (!hints.length || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return
-    }
-    const next = positionHits(
-      { seq: presentation.seq, hints },
-      root.getBoundingClientRect(),
-      (id) => {
-        const card = root.querySelector<HTMLElement>(
-          `[data-zone="battlefield"] [data-card][data-instance-id="${id}"]`,
-        )
-        // The presentation is committed before the surface replaces its
-        // rows, so a lethal hit still has the departing card's rectangle.
-        return card?.getClientRects().length ? card.getBoundingClientRect() : undefined
-      },
-    )
+    const next = positionHits(frame, surface.getBoundingClientRect(), (id) => {
+      const card = surface.querySelector<HTMLElement>(
+        `[data-zone="battlefield"] [data-card][data-instance-id="${id}"]`,
+      )
+      return (
+        contact(id) ?? (card?.getClientRects().length ? card.getBoundingClientRect() : undefined)
+      )
+    })
     if (!next.length) {
       return
     }
-    setHits((current) => replaceHits(current, next))
-    const timer = setTimeout(() => {
-      timers.current.delete(timer)
-      setHits((current) => current.filter((hit) => !next.includes(hit)))
+    // Survivors can reflow under a lethal hit. Keep the departed piece's
+    // public label with its number until the hit fades.
+    for (const hit of next) {
+      if (!remains(hit.id)) {
+        hit.departed = surface.querySelector<HTMLElement>(
+          `[data-piece][data-instance-id="${hit.id}"]`,
+        )?.dataset['card']
+      }
+    }
+    hits = replaceHits(hits, next)
+    root.render(<HitLabels hits={hits} />)
+    const timer = window.setTimeout(() => {
+      timers.delete(timer)
+      hits = hits.filter((hit) => !next.includes(hit))
+      root.render(<HitLabels hits={hits} />)
     }, FLOAT_MS)
-    timers.current.add(timer)
-  }, [presentation, rootRef])
-  return hits.length ? (
-    <div className={styles.motionLayer} aria-hidden="true">
-      <HitLabels hits={hits} />
-    </div>
-  ) : null
+    timers.add(timer)
+  }
+  return { show, clear }
 }

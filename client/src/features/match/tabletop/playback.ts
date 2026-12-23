@@ -1,10 +1,13 @@
-import { TURN_HANDOFF_MS } from '@engine/state/turn-handoffs'
+import { TURN_HANDOFF_MS } from '@engine/state/presentation-queue'
+import { CASUALTY_MS, CONTACT_MS } from '@engine/state/presentation-policy'
 import type { Scene } from './projection'
 import type { MotionFrame } from './motion'
 import type { createTimeline } from './timeline'
 import type { createFeedback } from './feedback'
 
 type Beat = { ms: number; label?: string; kind?: string }
+export type RecapLabel =
+  'Replay combat' | 'Replay resolution' | 'Replay last action' | 'Stop replay'
 type Frame = { scene: Scene; motion: MotionFrame; at: number; beat?: Beat }
 const key = (s: Scene) => s.links.map((a) => a.from + '>' + a.to).join('/')
 
@@ -15,6 +18,12 @@ function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Be
     return
   }
   const { timing } = motion
+  if (scene.contact && motion.strikes.length) {
+    return { ms: CONTACT_MS }
+  }
+  if (prev?.contact && prev.contact.seq === scene.presentationSeq) {
+    return { ms: motion.transfers.length ? CASUALTY_MS : timing.combat - CONTACT_MS }
+  }
   const top = scene.stack[0]
   const other = !scene.myTurn
   if (scene.turnHandoff || (prev?.turn && scene.turn > 0 && scene.turn !== prev.turn)) {
@@ -95,7 +104,7 @@ export function createPlayback(
   audio: ReturnType<typeof createFeedback>,
   draw: (s: Scene) => void,
   reduced: MediaQueryList,
-  onRecap: (available: boolean) => void,
+  onRecap: (label: RecapLabel | null) => void,
 ) {
   const surface = game.parentElement!
   let pending: MotionFrame | undefined, live: Frame | undefined
@@ -127,7 +136,7 @@ export function createPlayback(
     live = undefined
     latest = undefined
     pending = undefined
-    onRecap(false)
+    onRecap(null)
   }
   function paint(frame: Frame) {
     if (document.hidden) {
@@ -151,15 +160,35 @@ export function createPlayback(
       audio.play(frame.motion.cues)
     }
   }
+  function offerReplay() {
+    if (reduced.matches || !latest || latest.busy || !clip.length) {
+      onRecap(null)
+    } else if (clip.some((f) => f.motion.strikes.length)) {
+      onRecap('Replay combat')
+    } else if (
+      clip.some(
+        (f, i) => f.scene.stack.length > (clip[i + 1]?.scene.stack.length ?? f.scene.stack.length),
+      )
+    ) {
+      onRecap('Replay resolution')
+    } else {
+      onRecap('Replay last action')
+    }
+  }
   function restore() {
     if (!latest) {
       return
     }
     timeline.sync(latest)
-    onRecap(!reduced.matches && !latest.busy && !!clip.length)
+    offerReplay()
     draw(latest)
   }
   function replay() {
+    if (replaying) {
+      interrupt()
+      restore()
+      return
+    }
     if (!clip.length || !live || live.scene.busy || game.inert || reduced.matches) {
       return
     }
@@ -168,6 +197,7 @@ export function createPlayback(
     game.inert = true
     surface.dataset['replay'] = 'true'
     replaying = true
+    onRecap('Stop replay')
     timeline.sync(clip[0].scene)
     draw(clip[0].scene)
     function advance(i: number) {
@@ -186,6 +216,9 @@ export function createPlayback(
     if (pending) {
       frame.cues = [...new Set([...pending.cues, ...frame.cues])]
       frame.transfers.unshift(...pending.transfers)
+      frame.payments.unshift(...pending.payments)
+      frame.resolving.unshift(...pending.resolving)
+      frame.hits.unshift(...pending.hits)
       if (!frame.strikes.length) {
         frame.strikes = pending.strikes
       }
@@ -208,7 +241,11 @@ export function createPlayback(
     }
     const prev = live
     const now = performance.now()
-    if (replaying && !scene.readOnly && scene.decisionKey === prev?.scene.decisionKey) {
+    if (
+      replaying &&
+      (!scene.readOnly || scene.phase === 'done') &&
+      scene.decisionKey === prev?.scene.decisionKey
+    ) {
       live = { scene, motion, at: now }
       return
     }
@@ -225,19 +262,35 @@ export function createPlayback(
     if (prev && !prev.scene.busy && prev.scene.phase !== 'done') {
       recording = [{ ...prev, at: now - 150 }]
     }
-    if (recording.length < 64) {
+    // A render during an engine burst can publish the same visible step
+    // dozens of times. Only a fresh picture should spend time in a recap.
+    const last = recording.at(-1)
+    if (
+      recording.length < 64 &&
+      (!last ||
+        scene.presentationSeq !== last.scene.presentationSeq ||
+        scene.phase !== last.scene.phase ||
+        beat ||
+        motion.strikes.length ||
+        motion.transfers.length ||
+        motion.hits.length)
+    ) {
       recording.push(frame)
     }
     if (!scene.busy && prev?.scene.busy) {
       clip = recording.some(
         (f) =>
-          f.beat || f.motion.transfers.length || f.motion.strikes.length || f.scene.stack.length,
+          f.beat ||
+          f.motion.transfers.length ||
+          f.motion.strikes.length ||
+          f.motion.hits.length ||
+          f.scene.stack.length,
       )
         ? recording
         : []
       recording = []
     }
-    onRecap(!reduced.matches && !scene.busy && !!clip.length)
+    offerReplay()
     paint(frame)
   }
   return {

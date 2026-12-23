@@ -16,11 +16,12 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
     el.innerHTML = `
       <div class="opponent-heading">
         <button id="${prefix}plate" class="seat enemy" data-player-seat="${id}" disabled>
-          <b data-life></b>
+          <b id="${prefix}life" data-life></b>
           <span class="seat-identity"><strong data-seat-name></strong><small></small></span>
         </button>
         <div class="opponent-markers seat-info" id="${prefix}markers"></div>
         <button class="zones" type="button"></button>
+        <div class="zone-piles" id="${prefix}piles"></div>
       </div>
       <div class="score">
         <div class="land-row">
@@ -31,7 +32,10 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
         </div>
         <div class="lands supports" id="${prefix}supports" role="region" data-zone="battlefield" data-owner="opponent"></div>
       </div>
-      <div class="row" id="${prefix}creatures" role="region" data-zone="battlefield" data-owner="opponent"></div>`
+      <div class="creature-lane">
+        <div class="row" id="${prefix}creatures" role="region" data-zone="battlefield" data-owner="opponent"></div>
+        <button class="token-toggle" id="${prefix}creatures-tokens" aria-controls="${prefix}creatures" hidden></button>
+      </div>`
     host.append(el)
     return {
       el,

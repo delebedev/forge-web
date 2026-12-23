@@ -332,7 +332,9 @@ test('renders a keyword-created Clue with a catalog identity and metadata', asyn
   })
 })
 
-test('shows Forge mechanic help when a card is hovered or focused', async ({ page }, testInfo) => {
+test('shows Forge mechanic help when a hand card receives keyboard focus', async ({
+  page,
+}, testInfo) => {
   const errors = collectBrowserErrors(page)
   await authenticate(page)
   await startPuzzle(page, 'dash-zurgo-bellstriker')
@@ -342,11 +344,13 @@ test('shows Forge mechanic help when a card is hovered or focused', async ({ pag
   )
   await expect(zurgo).toBeVisible({ timeout: 20_000 })
   await zurgo.hover()
+  await expect(page.locator('[data-hand-face="Zurgo Bellstriker"][data-lifted]')).toBeVisible()
+  await page.mouse.move(5, 5)
+  await page.keyboard.press('ArrowRight')
+  await zurgo.focus()
   const help = page.getByRole('complementary', { name: 'Card mechanics' })
   await expect(help.getByRole('heading', { name: 'Dash' })).toBeVisible()
   await expect(help).toContainText('You may cast this spell for its dash cost')
-  await zurgo.focus()
-  await expect(help).toBeVisible()
   await expect
     .poll(() =>
       page
@@ -564,7 +568,7 @@ test('specializes Ambergris and completes its immediate combat trigger', async (
       },
     },
     async () => {
-      await discardPrompt.getByRole('button', { name: 'Confirm', exact: true }).click()
+      await discardPrompt.getByRole('button', { name: /^Confirm(?: \(\d+\))?$/ }).click()
     },
   )
 
@@ -582,7 +586,7 @@ test('specializes Ambergris and completes its immediate combat trigger', async (
   await runSteps(page, [{ pass_until: { prompt: { type: 'DeclareAttackersReq' } } }])
   await expect(attackers).toBeVisible({ timeout: 20_000 })
   await specialized.click()
-  await attackers.getByRole('button', { name: 'Attack 1', exact: true }).click()
+  await attackers.getByRole('button', { name: 'Attack with 1', exact: true }).click()
   await runSteps(page, [{ pass_until: { prompt: { type: 'OptionalActionMessage' } } }])
 
   const optional = page.locator('[data-prompt="optionalAction"]')
@@ -856,7 +860,7 @@ async function attackWith(page: Page, name: string): Promise<void> {
   for (let index = 0; index < count; index += 1) {
     await attackers.nth(index).click()
   }
-  await page.getByRole('button', { name: `Attack ${count}`, exact: true }).click()
+  await page.getByRole('button', { name: `Attack with ${count}`, exact: true }).click()
   await passUntilOpponentDamaged(page, lifeBefore)
 }
 

@@ -1,0 +1,126 @@
+.tabletop-surface {
+.zone-piles, #zones[data-pile] #zone-list, #zones:not([data-pile]) #pile-view { display:none }
+#zones[data-pile][open] {
+  width:fit-content; max-width:91vw; min-width:min(340px,90vw);
+  display:flex; flex-direction:column; gap:12px;
+  #zone-title {font-size:21px}
+  #pile-view {overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; min-height:0}
+  .pile-switch {
+    position:sticky; top:0; z-index:1; display:flex; gap:4px; background:var(--stock); padding:4px 0 8px;
+    button {padding:8px; color:var(--secondary); font-size:13px; border-radius:4px}
+    button:is(:hover,[aria-pressed=true]) {color:var(--ink); background:var(--mat)}
+    [aria-pressed=true] b {color:var(--warm)}
+    button:focus-visible {outline-offset:-2px}
+  }
+  #pile-view p {margin:4px 0; color:var(--secondary); font-size:14px}
+  .pile-cards {
+    display:flex; flex-wrap:wrap; justify-content:center; gap:14px;
+    padding:6px; max-width:min(80vw,1020px);
+  }
+  .pile-cards button {
+    width:clamp(150px,15vw,186px); display:block; text-align:left; border-radius:5px;
+    &:hover {outline:2px solid var(--available)}
+    &:only-child {width:min(260px,32dvh)}
+  }
+  #back-to-game {flex:none}
+}
+
+@media (min-width:920px) and (min-height:590px) {
+  .seat-info [data-library-top], .zone-counts :is(.separator,[data-zone=library]) {display:none}
+  .zone-piles:not(:empty) {
+    --width:clamp(52px,min(5vw,8dvh),76px);
+    display:flex; gap:clamp(5px,0.8vw,14px); z-index:3;
+    > button {
+      display:grid; width:var(--width); grid-template-columns:100%; gap:5px; justify-items:center; align-content:center;
+      min-height:calc(var(--width) * 88 / 63 + 1.2em + 6px);
+      color:color-mix(in srgb,var(--secondary) 80%,var(--mat)); font-size:clamp(10px,.9vw,13px); font-weight:500;
+    }
+    button:is(:hover,:focus-visible) {color:var(--ink)}
+    button:is(:hover,:focus-visible) .pile-stock {outline:1px solid var(--available); outline-offset:2px}
+    /* The fan carries playability. Give revealed information more contrast than history. */
+    > button:not(:is(:hover,:focus-visible)) {
+      img { filter:brightness(.68) saturate(.62) }
+      &[data-zone-pile=library] img { filter:brightness(.88) saturate(.86) }
+      .sleeve { filter:brightness(.8) saturate(.7) }
+    }
+  }
+  #game > .zone-piles { grid-area:2 / 1; justify-self:start; padding:4px; position:relative }
+  #enemy-piles {align-self:start; margin-top:12px}
+  #own-piles {align-self:end; margin-bottom:clamp(96px,14dvh,156px)}
+  #game[data-tabletop=pod] #own-piles {
+    --width:min(calc((var(--rail) - 28px) / 3),8.5dvh);
+    margin-bottom:8px; gap:6px;
+  }
+  .opponent-heading .zone-piles:not(:empty) {
+    --width:clamp(30px,min(3.25vw,5dvh),48px);
+    gap:4px; padding:2px;
+    > button {position:relative; min-height:calc(var(--width) * 5 / 4)}
+    .pile-label {
+      position:absolute; display:none; top:100%; right:0; padding:4px 7px; border-radius:3px;
+      font-size:12px; pointer-events:none; background:var(--mat); color:var(--ink);
+    }
+    button:is(:hover,:focus-visible) .pile-label {display:block}
+    .pile-stock {width:94%; aspect-ratio:4/5}
+    .pile-stock b {font-size:11px; padding:2px 3px}
+    [data-empty] .pile-stock svg {width:16px}
+  }
+  /* The near and far markers face each other across the left edge. */
+  .effect-pins {
+    --size:clamp(32px,5dvh,44px);
+    display:flex; gap:3px; overflow-x:auto; scrollbar-width:none; overscroll-behavior:contain;
+    button {
+      --rim:#d5b982;
+      position:relative; flex:none; width:var(--size); height:var(--size);
+      padding:3px; border-radius:50%; color:var(--ink);
+      &[data-pending] {--rim:var(--available)}
+      &:is(:hover,:focus-visible) {outline:1px solid var(--ink); outline-offset:-1px}
+    }
+    span {
+      display:grid; place-items:center; width:100%; height:100%; overflow:hidden;
+      border:1px solid var(--rim); border-radius:50%; box-shadow:0 1px 3px #0009;
+      background:var(--stock); font:600 12px var(--face-title);
+    }
+    img {width:100%; height:100%; min-height:0; object-fit:cover}
+    b {
+      position:absolute; right:0; bottom:0; border-radius:4px; padding:1px 3px;
+      background:var(--mat); font:600 11px/1.2 var(--public-body);
+    }
+  }
+  #game > .zone-piles .effect-pins {position:absolute; left:4px; right:4px}
+  #own-piles .effect-pins {bottom:100%}
+  #enemy-piles .effect-pins {top:100%}
+  .opponent-heading .effect-pins {
+    --size:clamp(29px,3vw,38px); max-width:calc(2 * var(--size) + 3px); flex:none;
+  }
+  .pile-stock {
+    display:grid; place-items:center; position:relative; width:82%; aspect-ratio:63/88;
+    border-radius:4px; background:#161514; border:1px solid #131211;
+    box-shadow:0 0 0 1px #a99f882a,0 2px 5px #0005;
+    &[data-deep] {box-shadow:0 0 0 1px #a99f8833,-1px 2px #393631,-2px 3px #151414,-2px 4px #514d49,-3px 5px 6px #0007}
+    img,.sleeve {position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:3px}
+    b {
+      position:absolute; right:-3px; bottom:-2px; color:var(--ink); background:#1d1b19f5;
+      border-radius:4px; padding:2px 4px; font:550 clamp(12px,1vw,15px)/1 var(--public-body);
+      font-variant-numeric:tabular-nums;
+    }
+  }
+  .pile-name {font:600 11px/1.08 var(--face-title); overflow-wrap:anywhere; align-self:start; padding:4px; max-height:75%; overflow:hidden}
+  .sleeve {
+    background:radial-gradient(circle,#d69b69 0 4%,#4f2a23 5% 12%,#a86b46 13% 15%,transparent 16%),
+      repeating-radial-gradient(ellipse,#221918 0 10%,#37241f 11% 13%,#211917 14% 19%);
+    box-shadow:inset 0 0 0 1px #81563e,inset 0 0 0 4px #211b19,inset 0 0 0 5px #72523e;
+    &::after { content:''; position:absolute; inset:25% 15%; border:1px solid #b37d53; transform:scaleX(.75) rotate(45deg); border-radius:50% 0 }
+  }
+  .zone-piles [data-empty] .pile-stock {
+    border-color:transparent; background:none; box-shadow:none;
+    svg {width:19px; opacity:.85}
+    b {display:none}
+  }
+  /* The inspection column normally occupies the piles' space. Read a pile alongside it. */
+  #game:has(> .zone-piles button:is(:hover,:focus-visible)) #preview { translate:var(--rail) 0 }
+  #game[data-tabletop=pod]:has(.effect-pins button:is(:hover,:focus-visible)) #preview {
+    translate:var(--rail) 0; align-self:center; height:75%; margin-bottom:0;
+    width:min(100%,var(--rail)); min-width:min(215px,23vw);
+  }
+}
+}

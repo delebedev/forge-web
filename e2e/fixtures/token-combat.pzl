@@ -1,0 +1,21 @@
+# Dragon Fodder creates two identical tokens. Goblin Chieftain lets both attack.
+# Healer's Hawk has flying and summoning sickness while Wind Drake is ready.
+# Swelter needs two creatures. Removing the wrong token leaves the wrong ID in play.
+# The opponent has one blocker and no spells.
+[metadata]
+Name:Split a swarm
+Goal:Win
+Turns:5
+Difficulty:Easy
+Description:Cast Dragon Fodder. Attack with the tokens or choose two creatures for Swelter.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+humanbattlefield=Mountain;Mountain;Mountain;Mountain;Mountain;Mountain;Plains;Goblin Chieftain;Wind Drake;Savannah Lions
+humanhand=Dragon Fodder;Healer's Hawk;Swelter;Mountain
+humanlibrary=Forest;Forest;Forest;Forest;Forest
+aibattlefield=Grizzly Bears
+ailibrary=Plains;Plains;Plains;Plains;Plains

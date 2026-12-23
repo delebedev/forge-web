@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { EMPTY_GAME_STATE, type GameState, type Step } from './gre-accumulator'
 import { EMPTY_ID_CHAIN } from './gre-id-chain'
+import { PresentationQueue } from './presentation-queue'
 import type { GameObject, GreTables, Zone } from './gre-tables'
 import { ZoneType } from '../generated/gre'
 import {
@@ -9,6 +10,8 @@ import {
   TAP_DWELL,
   TAP_DWELL_MS,
   humanDwellPolicy,
+  paymentsFor,
+  hasNewStackAbility,
   presentationHints,
   presentationMoves,
   presentationZoneDuration,
@@ -233,6 +236,47 @@ test('presentation move redacts a hidden opponent draw', () => {
   expect(presentationMoves(current, previous, MOVE_META, EMPTY_ID_CHAIN)[0]?.card).toBeUndefined()
 })
 
+test('paying for a spell does not create a second stack pause for the mana ability', () => {
+  const paid = step(
+    [
+      CAST,
+      { type: [36], affectorId: 7, affectedIds: [201] },
+      { type: [34], affectorId: 7, affectedIds: [200] },
+      { type: [37], affectorId: 7, affectedIds: [201] },
+    ],
+    { state: gameState([zone(27, ZoneType.Stack, [200], 0)], [object(200, 27)]) },
+  )
+  expect(hasNewStackAbility(paid)).toBe(false)
+  expect(HUMAN_DWELL.dwellFor(paid)).toBe(presentationZoneDuration('CastSpell'))
+  expect(paymentsFor(paid)).toEqual([{ source: 7, spell: 200 }])
+})
+
+test('a cast finishes before its own entry trigger asks for a target', () => {
+  const queue = new PresentationQueue()
+  const state = gameState([zone(27, ZoneType.Stack, [200], 0)], [object(200, 27)])
+  state.turn = { ...state.turn, turnNumber: 1, activeSeatId: state.viewerSeatId }
+  const cast = step([CAST], { state })
+  queue.observe(step([], { state }), cast)
+  expect(queue.next()?.ms).toBe(presentationZoneDuration('CastSpell'))
+  const entered = gameState(
+    [zone(27, ZoneType.Stack, [202], 0)],
+    [{ ...object(202, 27), type: 3, parentId: 200 }],
+  )
+  entered.turn = state.turn
+  queue.observe(
+    cast,
+    step([{ type: [36], affectorId: 200, affectedIds: [202] }], { state: entered, seq: 2 }),
+  )
+  expect(queue.finishCastBeforeTargeting(203)).toBe(false)
+  expect(queue.waiting).toBe(true)
+  expect(queue.finishCastBeforeTargeting(202)).toBe(true)
+  expect(queue.waiting).toBe(false)
+  const confirmed = step([{ type: [93], affectedIds: [202] }], { state: entered, seq: 3 })
+  queue.reset()
+  queue.observe(cast, confirmed)
+  expect(queue.next()?.ms).toBe(presentationZoneDuration('CastSpell'))
+})
+
 test('presentation move bridges a reallocated card onto the stack', () => {
   const previous = step([], {
     seq: 1,
@@ -269,6 +313,7 @@ test('presentation move bridges a reallocated card onto the stack', () => {
       from: 'hand',
       to: 'stack',
       instanceId: 8,
+      previousInstanceId: 7,
       category: 'CastSpell',
       hidden: false,
     },

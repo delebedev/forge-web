@@ -4,15 +4,18 @@ import type { MessageTypeEntry, TrafficStats } from '@engine/state/gre-view-type
 import type { GameOutcome } from '@engine/state/gre-outcome'
 import type { GreGameType } from './start'
 import type { GreConnectionClose } from './gre-frame-source'
-import type { PresentationHint, PresentationMove } from '@engine/state/presentation-policy'
+import type { Payment, PresentationHint, PresentationMove } from '@engine/state/presentation-policy'
 import type { GameLogEntry } from '@engine/state/game-log'
+import type { CombatContact } from '@engine/state/presentation-queue'
 
 export type BoardPresentation = {
   seq: number
   /** The board is behind the live decision, including an ability held at the latest step. */
   lagging: boolean
   turnHandoff?: boolean
+  contact?: CombatContact
   newStackAbility?: boolean
+  payments?: Payment[]
   hints: PresentationHint[]
   /** Damage can be skipped by the presentation cursor when a decision arrives. */
   openingBatch?: boolean
@@ -27,6 +30,7 @@ type OptionalBoardFields =
   | 'commanderGame'
   | 'emblems'
   | 'opponentEmblems'
+  | 'pendingEffects'
   | 'dungeon'
   | 'dungeonCard'
   | 'opponentDungeon'

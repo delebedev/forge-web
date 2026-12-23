@@ -157,16 +157,10 @@ const beanstalkGiant = card({
   typeLine: 'Creature — Giant',
   powerToughness: '*/*',
   faceLayout: 'Adventure',
+  rulesText:
+    "Beanstalk Giant's power and toughness are each equal to the number of lands you control.",
+  imageUrl: image('Beanstalk Giant'),
   linkedFaces: [
-    face({
-      name: 'Beanstalk Giant',
-      manaCost: '{6}{G}',
-      typeLine: 'Creature — Giant',
-      rulesText:
-        "Beanstalk Giant's power and toughness are each equal to the number of lands you control.",
-      powerToughness: '*/*',
-      imageUrl: image('Beanstalk Giant'),
-    }),
     face({
       name: 'Fertile Footsteps',
       manaCost: '{2}{G}',

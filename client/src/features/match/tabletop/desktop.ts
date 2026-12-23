@@ -1,11 +1,13 @@
 import type { Card } from './cards'
 import type { Scene } from './projection'
 import { playLine, modifierNote } from './reader'
+import { combatSummary } from './combat-summary'
 import type { ById } from './dom'
 import { ActionType } from '@engine/generated/gre'
 import type { mountInspection } from './engine'
 
-const PIECE = '[data-id],[data-stack-id],[data-card-id],.seat-info [data-instance-id]'
+const PIECE =
+  '[data-id],[data-stack-id],[data-card-id],[data-zone-pile],.seat-info [data-instance-id]'
 
 /** One click turns the card up and pays, and its hidden face cannot print that cost. */
 function turnUpOffers(scene: Scene, card: Card) {
@@ -25,17 +27,21 @@ export function desktop(
   blocked: () => boolean,
   signal: AbortSignal,
   replay: () => void,
-  payment: (card?: Card) => void,
+  preview: (card?: Card, lift?: boolean) => void,
+  canLift: () => boolean,
 ) {
   const game = byId('game')
   const plays = byId('plays')
   const lens = byId('lens')
   const effects = byId('lens-effects')
+  const beside = () => game.querySelector<HTMLDialogElement>('.casting[data-beside][open]')
   const help = () => lens.querySelector<HTMLElement>('[data-mechanic-help]')
   let view: Scene, previous: Card | undefined
   let inspection: ReturnType<typeof mountInspection> | undefined
   let leavePreview: ReturnType<typeof setTimeout> | undefined
   let helpSource: HTMLElement | undefined
+  let lifted = false
+  let inspectedPile: string | undefined
   function clear() {
     clearTimeout(leavePreview)
     byId('preview').setAttribute('aria-hidden', 'true')
@@ -44,17 +50,28 @@ export function desktop(
     inspection = undefined
     previous = undefined
     helpSource = undefined
-    payment()
+    lifted = false
+    inspectedPile = undefined
+    preview()
   }
-  function show(card?: Card) {
-    if (card === previous) {
+  function show(card?: Card, lift = false, pile?: string) {
+    if (card === previous && lift === lifted && pile === inspectedPile) {
       return
     }
     if (!card) {
       clear()
       return
     }
-    if (card.id !== previous?.id) {
+    if (lift) {
+      if (!lifted) {
+        clear()
+      }
+      lifted = true
+      previous = card
+      preview(card, true)
+      return
+    }
+    if (lifted || card.id !== previous?.id) {
       clear()
       byId('preview').removeAttribute('aria-hidden')
       const face = document.createElement('div')
@@ -62,16 +79,24 @@ export function desktop(
       inspection = render(face)
     }
     previous = card
-    payment(card.payment?.length ? card : undefined)
+    inspectedPile = pile
+    preview(
+      card.payment?.length || view.stack.some((entry) => entry.ability && entry.source === card)
+        ? card
+        : undefined,
+    )
     effects.replaceChildren(...(card.modifiers ?? []).map(modifierNote))
     inspection?.show(card, turnUpOffers(view, card))
   }
   function cardAt(el: HTMLElement) {
+    if (el.dataset['pile']) {
+      return view.piles.find((p) => p.key === el.dataset['pile'])?.top
+    }
     const id = Number(el.dataset['id'] ?? el.dataset['cardId'] ?? el.dataset['instanceId'])
     const spell = Number(el.dataset['stackId'])
     return view.stack.find((s) => s.id === spell)?.source ?? lookup(id)
   }
-  function overHelp(event: MouseEvent, panel: HTMLElement) {
+  function inside(event: MouseEvent, panel: HTMLElement) {
     const box = panel.getBoundingClientRect()
     return (
       event.clientX >= box.left &&
@@ -90,20 +115,31 @@ export function desktop(
     ) {
       return
     }
+    if (e instanceof PointerEvent && (e.pointerType === 'touch' || e.buttons)) {
+      return
+    }
     clearTimeout(leavePreview)
     const panel = help()
     if (
       e instanceof MouseEvent &&
       panel &&
       panel.scrollHeight > panel.clientHeight &&
-      overHelp(e, panel)
+      inside(e, panel)
     ) {
       return
     }
     const el = (e.target as HTMLElement).closest<HTMLElement>(PIECE)
+    if (lifted && e instanceof PointerEvent && el?.dataset['piece'] !== 'hand') {
+      // Keep the card under the pointer on the way up. Across the fan the
+      // original slots win, including the narrow strip of the next card.
+      const face = game.querySelector<HTMLElement>('.printed-hand-face[data-lifted]')
+      if (face && inside(e, face) && !(e.target as Element).closest('button:not([data-id])')) {
+        return
+      }
+    }
     if (!el) {
       if (!(e.target as Element).closest('#preview,#answers [data-instance-id]')) {
-        if (e.type === 'focusin') {
+        if (lifted || e.type === 'focusin') {
           show()
         } else if (previous) {
           // Leave time to move from the card to its scrollable callout.
@@ -112,26 +148,31 @@ export function desktop(
       }
       return
     }
-    show(cardAt(el))
+    // Hover lifts a playable hand. Read-only boards and keyboard focus keep inspection.
+    const fan = !view.readOnly && el.dataset['piece'] === 'hand' && canLift() && !beside()
+    if (fan && e.type === 'focusin' && !el.matches(':focus-visible')) {
+      return
+    }
+    show(cardAt(el), fan && e instanceof PointerEvent, el.dataset['pile'])
   }
   // Tab moves between controls. Arrows browse the focused row without
   // making a play. Leave Space and Enter on buttons to native activation.
   document.addEventListener(
     'keydown',
     (e) => {
+      const choice = beside()
       if (
         !wide.matches ||
         !view ||
         game.inert ||
-        blocked() ||
+        (!choice && (blocked() || view.choice)) ||
         e.defaultPrevented ||
         e.altKey ||
         e.metaKey ||
         e.ctrlKey ||
         document.querySelector(
-          'dialog[open], [aria-label="Board options"][aria-expanded="true"], [role="dialog"][aria-label="Game log"]',
+          'dialog[open]:not([data-beside]), [aria-label="Board options"][aria-expanded="true"], [role="dialog"][aria-label="Game log"]',
         ) ||
-        view.choice ||
         (view.busy && !view.readOnly) ||
         ['done', 'bottom', 'mulligan', 'loading', 'error'].includes(view.phase)
       ) {
@@ -150,6 +191,20 @@ export function desktop(
       }
       if (!game.contains(focus) && (view.readOnly || focus !== document.body)) {
         return
+      }
+      if (choice) {
+        // While comparing options only inspection shortcuts are live.
+        if (choice.contains(focus)) {
+          return
+        }
+        if (e.key === 'Escape' && !e.repeat) {
+          e.preventDefault()
+          choice.querySelector<HTMLElement>('button:enabled')?.focus()
+          return
+        }
+        if (!['Tab', 'ArrowLeft', 'ArrowRight', 'i', 'I'].includes(e.key)) {
+          return
+        }
       }
       if (focus.closest('input,textarea,select,[contenteditable]')) {
         return
@@ -178,11 +233,13 @@ export function desktop(
         }
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        const here = focus.closest<HTMLElement>('[data-piece],[data-stack-id]')
+        const here = focus.closest<HTMLElement>(
+          '[data-piece],[data-stack-id],.effect-pins button,[data-zone-pile]',
+        )
         const row = here?.closest('#hand') ?? here?.parentElement ?? byId('hand')
         const cards = Array.from(
           row.querySelectorAll<HTMLButtonElement>(
-            'button:is([data-piece],[data-stack-id]):enabled',
+            'button:is([data-piece],[data-stack-id],.effect-pins button,[data-zone-pile]):enabled',
           ),
         )
         if (!cards.length) {
@@ -254,7 +311,12 @@ export function desktop(
     }
   })
   game.addEventListener('pointermove', inspect)
-  game.addEventListener('pointerleave', () => show())
+  game.addEventListener('pointerleave', (e) => {
+    // Touch leaves on release. Keep a tapped card beside the pending choice.
+    if (e.pointerType !== 'touch' || !beside()) {
+      show()
+    }
+  })
   // The help overlaps tabletop cards. Forward the wheel while clicks still reach those cards.
   game.addEventListener(
     'wheel',
@@ -263,7 +325,7 @@ export function desktop(
       if (
         !previous ||
         !panel ||
-        !overHelp(e, panel) ||
+        !inside(e, panel) ||
         panel.scrollHeight <= panel.clientHeight ||
         e.ctrlKey
       ) {
@@ -297,6 +359,14 @@ export function desktop(
   return {
     clear,
     preview: show,
+    readBeside(card: Card) {
+      if (!wide.matches || !beside()) {
+        return false
+      }
+      clearTimeout(leavePreview)
+      show(card)
+      return true
+    },
     update(s: Scene) {
       view = s
       if (!wide.matches || s.phase === 'mulligan' || s.phase === 'bottom') {
@@ -305,14 +375,35 @@ export function desktop(
         return clear()
       }
       const history = s.history?.slice(-4) ?? []
-      const key = history.map((h) => h.id + ' ' + h.text).join('/')
+      const combat = combatSummary(s)
+      const key = combat.length
+        ? combat.join('/')
+        : history.map((h) => h.id + ' ' + h.text).join('/')
       if (plays.dataset['entries'] !== key) {
         plays.dataset['entries'] = key
-        plays.replaceChildren(...history.map(playLine))
+        plays.setAttribute('aria-label', combat.length ? 'Combat assignments' : 'Recent plays')
+        plays.replaceChildren(
+          ...(combat.length
+            ? combat.map((line) => {
+                const row = document.createElement('div')
+                row.textContent = line
+                return row
+              })
+            : history.map(playLine)),
+        )
+      }
+      if (inspectedPile) {
+        // Follow the pile rather than a card that moved or became private.
+        return show(s.piles.find((p) => p.key === inspectedPile)?.top, false, inspectedPile)
       }
       const id = previous?.id
       if (id != null) {
-        show(lookup(id) ?? s.stack.find((item) => item.source.id === id)?.source)
+        const card = lookup(id) ?? s.stack.find((item) => item.source.id === id)?.source
+        if (lifted && !s.hand.some((c) => c.id === id) && !s.outside.some((c) => c.id === id)) {
+          clear()
+        } else {
+          show(card, lifted)
+        }
       }
     },
   }

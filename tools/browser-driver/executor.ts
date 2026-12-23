@@ -526,7 +526,7 @@ async function executePrompt(
         page,
         proposal,
         expected,
-        /^(?:Attack \d+|No attacks|Submit attackers)$/,
+        /^(?:Attack with \d+|No attacks|Submit attackers)$/,
         actions,
       )
     }
@@ -535,7 +535,7 @@ async function executePrompt(
         page,
         proposal,
         expected,
-        /^(?:Attack \d+|No attacks|Submit attackers)$/,
+        /^(?:Attack with \d+|No attacks|Submit attackers)$/,
         actions,
       )
     case 'block': {

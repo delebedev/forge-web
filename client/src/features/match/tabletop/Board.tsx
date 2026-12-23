@@ -1,8 +1,9 @@
-import { DamageNumbers } from '@features/match/board/DamageNumbers'
+import type { RecapLabel } from './playback'
 import { BOARD_WIDTHS, BOARD_VIEW_DEFAULTS } from '@features/match/board/board-view'
 import type { CSSProperties } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import { finalBoardDetail } from '@engine/state/gre-outcome'
 import { discordLinkProps } from '@shared/community'
 import {
   FriendOpeningWait,
@@ -18,6 +19,7 @@ import { mountSurface } from './mount'
 import type { Commands, TableFrame } from './session'
 import './surface.css'
 import './seats.css'
+import './zone-piles.css'
 import './stack.css'
 import './decisions.css'
 import './fallback.css'
@@ -49,7 +51,7 @@ export type BoardProps = {
   bugReport?: { url: string; onOpen: () => void }
 }
 
-type Recap = { play: () => void }
+type Recap = { play: () => void; label: RecapLabel }
 function Surface({
   frame,
   silent,
@@ -63,7 +65,7 @@ function Surface({
   const [fallback, setFallback] = useState(false)
   const renderer = useRef<ReturnType<typeof mountSurface> | null>(null)
   useLayoutEffect(() => {
-    let shown = false
+    let shown: Recap['label'] | null = null
     const table = mountSurface(
       element.current!,
       silent,
@@ -72,7 +74,7 @@ function Surface({
           return
         }
         shown = available
-        onRecap(available ? { play: table.replay } : null)
+        onRecap(available ? { play: table.replay, label: available } : null)
       },
       fallback,
       () => setFallback(true),
@@ -96,12 +98,7 @@ function Surface({
       }
     })
   }, [frame, silent, fallback])
-  return (
-    <>
-      <div className="tabletop-surface" ref={element} />
-      {!silent && <DamageNumbers rootRef={element} presentation={frame.board.presentation} />}
-    </>
-  )
+  return <div className="tabletop-surface" ref={element} />
 }
 
 export function Board({
@@ -133,6 +130,9 @@ export function Board({
   const yourTurn = board.activeSeatId === board.viewerSeatId
   const outcome = board.outcome
   const outcomeDialogRef = useRef<HTMLDialogElement>(null)
+  const [inspectedResult, inspectResult] = useState<typeof outcome>(null)
+  const canInspect = !outcomeContent && tableControls === undefined
+  const inspecting = !!outcome && canInspect && inspectedResult === outcome
   // A win is first seen on the board: the result waits for the last motion, then a short hold, or a tap.
   const [revealedOutcome, setRevealedOutcome] = useState<typeof outcome>(null)
   const holdingWin =
@@ -172,7 +172,7 @@ export function Board({
         dialog.close()
       }
     }
-  }, [holdingWin, interactive, outcome])
+  }, [holdingWin, interactive, outcome, inspecting])
   const canEndMatch =
     interactive &&
     Boolean(board.currentMatchId) &&
@@ -195,12 +195,12 @@ export function Board({
       phaseName={board.phaseName}
       stepName={board.stepName}
       stops={stops ?? new Set()}
-      interactive={!!commands && !!onToggleStop}
+      interactive={!outcome && !!commands && !!onToggleStop}
       spectating={!interactive}
       onToggleStop={(key) => onToggleStop?.(key)}
     />
   )
-  const control = interactive && onFullControl && (
+  const control = interactive && !outcome && onFullControl && (
     <button
       type="button"
       aria-pressed={!!fullControl}
@@ -216,7 +216,7 @@ export function Board({
   )
   const frame = {
     board,
-    commands: friend && commands ? { ...commands, binding } : commands,
+    commands: outcome ? undefined : friend && commands ? { ...commands, binding } : commands,
     onStopPassing,
     replay,
     spectator: !interactive,
@@ -254,6 +254,19 @@ export function Board({
       <div className={styles.phases}>{phases}</div>
       {control && <div className={styles.control}>{control}</div>}
       <div className={styles.options}>
+        {interactive && recap && recap.label !== 'Replay last action' && (
+          <button className={styles.log} type="button" data-recap onClick={recap.play}>
+            {recap.label}
+          </button>
+        )}
+        <button
+          className={styles.log}
+          type="button"
+          aria-expanded={gameLogOpen}
+          onClick={() => setGameLogOpen(!gameLogOpen)}
+        >
+          Game log
+        </button>
         {interactive && bugReport && (
           <a
             className={styles.report}
@@ -300,10 +313,11 @@ export function Board({
                 )}
                 {interactive && recap && (
                   <button data-close-options type="button" onClick={recap.play}>
-                    Replay last action
+                    {recap.label}
                   </button>
                 )}
                 <button
+                  className={styles.mobileLog}
                   data-close-options
                   type="button"
                   aria-expanded={gameLogOpen}
@@ -405,12 +419,27 @@ export function Board({
           onClick={() => setRevealedOutcome(outcome)}
         />
       )}
-      {outcome && interactive && !holdingWin && (
+      {inspecting && interactive && (
+        <button
+          type="button"
+          autoFocus
+          className={styles.result}
+          onClick={() => inspectResult(null)}
+        >
+          Return to result
+        </button>
+      )}
+      {outcome && interactive && !holdingWin && !inspecting && (
         <div className={styles.outcomeScrim} data-outcome={outcome.viewerResult} aria-live="polite">
           <dialog
             ref={outcomeDialogRef}
             className={styles.outcomeBanner}
-            onCancel={tableControls !== undefined ? (event) => event.preventDefault() : undefined}
+            onCancel={(event) => {
+              event.preventDefault()
+              if (canInspect) {
+                inspectResult(outcome)
+              }
+            }}
             aria-labelledby="match-outcome"
             aria-describedby={tableControls !== undefined ? undefined : 'match-outcome-detail'}
           >
@@ -420,7 +449,7 @@ export function Board({
               <p id="match-outcome-detail">
                 {context?.turns && outcome.viewerResult === 'loss'
                   ? 'You did not find the win. Try again.'
-                  : outcome.detail}
+                  : finalBoardDetail(outcome, board.viewer.markers)}
               </p>
             )}
             {outcomeExtra}
@@ -443,6 +472,15 @@ export function Board({
                   {playAgainLabel}
                 </button>
               </div>
+            )}
+            {canInspect && (
+              <button
+                className={styles.inspect}
+                type="button"
+                onClick={() => inspectResult(outcome)}
+              >
+                View battlefield
+              </button>
             )}
             <a className={styles.outcomeCommunity} {...discordLinkProps('post-game')}>
               Questions or ideas? Join the Discord ↗

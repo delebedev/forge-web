@@ -485,6 +485,7 @@
 .mini .artBox { margin: 4px 4px 0; }
 /* Marked damage: the toughness left this turn, in the damage colour. */
 .damaged { border-color: rgb(255 107 90 / 55%); }
+.modifiedStat { color: #83d3ff; }
 .damageToughness { color: #ff7a68; }
 
 .mini .pt { font-size: 0.52rem; right: 4px; bottom: 4px; padding: 0 4px; }

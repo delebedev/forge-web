@@ -32,7 +32,9 @@ export type ExileLink =
   { kind: 'linked'; name?: string; temporary: boolean } | { kind: 'permission'; name?: string }
 
 export type CardView = {
-  triggeredBy?: string[]
+  triggeredBy?: { instanceId: number; name: string }[]
+  /** Estimate published for this stack object when it was cast or activated. */
+  predictedDamage?: number
   exileLinks?: ExileLink[]
   instanceId: number
   grpId: number
@@ -83,6 +85,8 @@ export type CardView = {
   copy?: boolean
   attachedTo?: number
   counters?: CardCounter[]
+  /** Active effects on each number. A new base value alone is not a modifier. */
+  modifiedStats?: 'power' | 'toughness' | 'both'
   /** Damage marked on the permanent this turn. Set only when above zero. */
   damage?: number
   tapped: boolean

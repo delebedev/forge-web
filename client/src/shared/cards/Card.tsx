@@ -1,3 +1,4 @@
+import { creatureValues } from './creature-values'
 import { actionTuples } from './action-tuples'
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
@@ -417,33 +418,40 @@ function parseManaCost(cost: string): string[] {
  */
 function PowerToughness({ card, className }: { card: CardView; className: string }) {
   const damage = card.damage ?? 0
-  if (damage <= 0) {
+  const values = creatureValues(card.powerToughness, card.modifiedStats, damage)
+  if (!values || (!damage && !card.modifiedStats)) {
     return (
       <span className={className} data-pt={card.powerToughness}>
         {card.powerToughness}
       </span>
     )
   }
-  const slash = card.powerToughness.lastIndexOf('/')
-  const toughness = Number(card.powerToughness.slice(slash + 1))
-  const label = `${card.powerToughness}, ${damage} damage marked`
   return (
     <span
-      className={cx(className, styles.damaged)}
+      className={cx(className, damage > 0 && styles.damaged)}
       data-pt={card.powerToughness}
-      data-damage={damage}
+      data-damage={damage || undefined}
       role="img"
-      aria-label={label}
-      title={label}
+      aria-label={values.label}
+      title={values.label}
     >
-      {slash >= 0 && Number.isFinite(toughness) ? (
-        <>
-          {card.powerToughness.slice(0, slash + 1)}
-          <span className={styles.damageToughness}>{Math.max(0, toughness - damage)}</span>
-        </>
+      {values.powerChanged ? (
+        <span className={styles.modifiedStat}>{values.power}</span>
       ) : (
-        `${card.powerToughness} −${damage}`
+        values.power
       )}
+      /
+      <span
+        className={
+          values.hurt
+            ? styles.damageToughness
+            : values.toughnessChanged
+              ? styles.modifiedStat
+              : undefined
+        }
+      >
+        {values.toughness}
+      </span>
     </span>
   )
 }

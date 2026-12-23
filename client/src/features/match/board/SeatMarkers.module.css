@@ -25,3 +25,9 @@
  .seatMarker .shortLabel { display:inline }
  .seatMarker:has(.shortLabel) .longLabel { display:none }
 }
+
+/* Leave room for both partners' names alongside counters on a narrow plate. */
+@media (max-width:600px) {
+ .seatMarkers { gap:2px }
+ .markerIcon { flex-basis:14px; width:14px }
+}

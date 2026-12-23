@@ -4,6 +4,24 @@ import type { TargetPromptView } from '@engine/state/gre-prompt-types'
 import type { BoardArrow } from '@engine/state/arrow-view'
 import { card } from './cards'
 
+export function controllerLabel(
+  seatId: number,
+  viewerSeatId: number,
+  spectator: boolean,
+  seats: ReadonlyMap<number, string>,
+) {
+  return (
+    seats.get(seatId) ??
+    (seatId === viewerSeatId
+      ? spectator
+        ? 'Near side'
+        : 'You'
+      : spectator
+        ? 'Far side'
+        : 'Opponent')
+  )
+}
+
 /** An ability without a source card remains a text entry. */
 export function isRenderableStackCard(card: CardView): boolean {
   const kind = card.objectType ?? 0
@@ -79,11 +97,19 @@ export function stackEntries(
           .map((m) => 'Chosen mode: ' + m.text) ?? []
       const names = targets.get(c.instanceId)
       const target = names?.length ? targetLabel(names) + ': ' + names.join(', ') : ''
-      const detail = [...modes, ...(c.triggeredBy ?? []), target].filter(Boolean).join(' · ')
+      // A trigger can also name its own permanent alongside the event.
+      // The face identifies that permanent. Point back to the distinct cause.
+      const causes = (c.triggeredBy ?? []).filter(
+        (item, _, all) => all.length === 1 || item.instanceId !== c.sourceCard?.instanceId,
+      )
+      const cause = causes.length
+        ? 'Triggered by ' + causes.map((item) => item.name).join(', ')
+        : ''
+      const damage = c.predictedDamage == null ? '' : 'Estimated damage: ' + c.predictedDamage
+      const detail = [...modes, damage, cause, target].filter(Boolean).join(' · ')
       const label = ability ? c.rulesText || 'Ability' : c.name
-      const owner =
-        seats.get(c.controllerSeatId) ??
-        (mine ? (spectator ? 'Near side' : 'You') : spectator ? 'Far side' : 'Opponent')
+      const effect = modes.length ? modes.join('\n') : ability ? c.rulesText : source.text
+      const owner = controllerLabel(c.controllerSeatId, viewerSeatId, spectator, seats)
       const order = i === 0 ? 'Resolves next' : 'Stack position ' + (i + 1)
       const context = [
         order,
@@ -101,12 +127,20 @@ export function stackEntries(
         source,
         mine,
         owner,
+        seat: seats.size && owner !== 'You' ? 'Seat ' + c.controllerSeatId : undefined,
         ability,
         emblem,
         copy: !!c.copy,
         detail,
         label,
         context,
+        caption: [source.name, context, !ability && !modes.length && effect]
+          .filter(Boolean)
+          .join(' · '),
+        effect,
+        causes,
+        damage,
+        cause,
         target,
         hasFace: isRenderableStackCard(c) || !!c.sourceCard,
       }
