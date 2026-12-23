@@ -23,6 +23,7 @@ const TURN_MILESTONES = new Set([1, 5, 10, 20])
 export type GameAnalyticsContext = {
   mode: GameMode
   gameType: GreGameType
+  tableSize?: number
   format?: string
   deckId?: string
   execution?: 'browser'
@@ -40,6 +41,7 @@ function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
     mode: 'play',
     gameType,
     format,
+    tableSize: gameType === 'puzzle' ? undefined : 2 + (config.additionalAiDecks?.length ?? 0),
     deckId: config.deckId,
     execution: config.execution ?? 'browser',
     attemptId: config.attemptId,

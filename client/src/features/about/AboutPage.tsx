@@ -25,8 +25,9 @@ export function AboutPage() {
         <section>
           <h2>Play</h2>
           <p>
-            Pick a deck and play against the computer. There’s nothing to install and you don’t need
-            an account.
+            Play Standard or Commander against one computer opponent. On desktop, you can also pick
+            a Commander deck and face three computer opponents at the same table. There’s nothing to
+            install and you don’t need an account.
           </p>
           <h2>Watch</h2>
           <p>
@@ -113,8 +114,8 @@ export function AboutPage() {
         <details>
           <summary>Can I use my phone?</summary>
           <p>
-            It works, but Forge Web is built for a desktop screen. On a phone the game board is
-            cramped.
+            You can play a duel on your phone. For four-player Commander, open Forge Web on a
+            desktop.
           </p>
         </details>
       </section>

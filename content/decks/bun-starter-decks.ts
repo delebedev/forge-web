@@ -10,6 +10,10 @@ import teval from './commander/Teval - Graveyard Lands.txt' with { type: 'text' 
 import vivi from './commander/Vivi - Spellslinger.txt' with { type: 'text' }
 import yshtola from "./commander/Y'shtola - Spell Control.txt" with { type: 'text' }
 
+import cloud from './commander/Cloud - Equipment.txt' with { type: 'text' }
+import hearthhull from './commander/Hearthhull - Land Sacrifice.txt' with { type: 'text' }
+import urDragon from './commander/The Ur-Dragon - Dragon Tribal.txt' with { type: 'text' }
+
 // Static imports embed the lists in the compiled server binary.
 const lists: Record<string, string> = {
   'Pauper Green Stompy.txt': green,
@@ -22,6 +26,9 @@ const lists: Record<string, string> = {
   'commander/Teval - Graveyard Lands.txt': teval,
   'commander/Vivi - Spellslinger.txt': vivi,
   "commander/Y'shtola - Spell Control.txt": yshtola,
+  'commander/Cloud - Equipment.txt': cloud,
+  'commander/Hearthhull - Land Sacrifice.txt': hearthhull,
+  'commander/The Ur-Dragon - Dragon Tribal.txt': urDragon,
 }
 
 export const starterDecks = loadStarterDecks((file) => lists[file])

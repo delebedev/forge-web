@@ -24,12 +24,16 @@ test('start a four-deck Commander game from desktop setup and keep the opening h
   page,
 }, info) => {
   await page.goto('/play/game?seed=42')
-  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pod')
-  const commanders = await page
-    .getByRole('list', { name: 'AI commanders' })
-    .locator('li')
-    .allTextContents()
-  expect(new Set(commanders).size).toBe(3)
+  await page.getByRole('combobox', { name: 'Commander table' }).selectOption('pod')
+  const lineup = page.getByRole('group', { name: 'Opposing commanders' })
+  const selected = lineup.locator('option:checked')
+  const recommended = await selected.allTextContents()
+  expect(new Set(recommended).size).toBe(3)
+  await lineup
+    .getByRole('combobox', { name: 'Opponent 2' })
+    .selectOption({ label: 'Cloud, Ex-SOLDIER' })
+  const commanders = await selected.allTextContents()
+  expect(commanders).toEqual([recommended[0], 'Cloud, Ex-SOLDIER', recommended[2]])
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   const pod = page.locator('[data-tabletop="pod"]')
   await expect(pod.locator('[data-seat-id]')).toHaveCount(4, { timeout: 120_000 })

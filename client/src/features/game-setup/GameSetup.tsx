@@ -32,9 +32,6 @@ export interface GameStartConfig {
   deck2List?: string
 }
 
-const podAvailable = import.meta.env?.DEV || import.meta.env?.MODE === 'board-review'
-type OpponentSelection = AiMode | 'pod'
-
 export function GameSetup({
   initialGameType = 'commander',
   initialAiMode = 'random',
@@ -64,13 +61,14 @@ export function GameSetup({
 }) {
   const [gameType, setGameType] = useState<GameTypeId>(initialGameType)
   const [importOpen, setImportOpen] = useState(false)
-  const [aiMode, setAiMode] = useState<OpponentSelection>(() =>
-    podAvailable &&
-    initialGameType === 'commander' &&
-    new URLSearchParams(location.search).get('pod') === '1'
-      ? 'pod'
-      : initialAiMode,
+  const [aiMode, setAiMode] = useState<AiMode>(initialAiMode)
+  const [fourPlayer, setFourPlayer] = useState(
+    () =>
+      initialGameType === 'commander' &&
+      typeof location !== 'undefined' &&
+      new URLSearchParams(location.search).get('pod') === '1',
   )
+  const [opponentPicks, setOpponentPicks] = useState<Record<number, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const library = useDecksSnapshot()
@@ -81,7 +79,18 @@ export function GameSetup({
   }, [library.accountId])
   const commander = gameType === 'commander'
   const readyDecks = commander ? COMMANDER_DECKS : PRECONSTRUCTED_DECKS
-  const podDecks = COMMANDER_DECKS.filter((deck) => deck.name !== playerDeck?.name).slice(0, 3)
+  const playerCommander = playerDeck?.commandZone?.[0]?.name
+  const chosen = [0, 1, 2].map((seat) =>
+    COMMANDER_DECKS.find((deck) => deck.id === opponentPicks[seat]),
+  )
+  const recommended = COMMANDER_DECKS.filter(
+    (deck) => deck.commandZone?.[0]?.name !== playerCommander,
+  )
+  const lineup = chosen.map(
+    (pick, seat) => pick ?? (!chosen.includes(recommended[seat]) ? recommended[seat] : undefined),
+  )
+  const alternatives = recommended.filter((deck) => !lineup.includes(deck))
+  const podDecks = lineup.map((deck) => deck ?? alternatives.shift()).filter((deck) => deck != null)
   const isReadyMade = (name: string) =>
     readyDecks.some((deck) => deck.name === name.replace(/^Pauper /, ''))
   const librarySizes = partitionByDeckSize(
@@ -116,7 +125,7 @@ export function GameSetup({
   }, [library.decks, playerDeck, onChooseDeck])
 
   function startConfig(): GameStartConfig {
-    if (aiMode === 'pod') {
+    if (fourPlayer) {
       return {
         gameType: 'commander',
         mode: 'play',
@@ -153,6 +162,7 @@ export function GameSetup({
       formatSelections.current[gameType] = playerDeck
     }
     setGameType(type)
+    setFourPlayer(false)
     setAiMode('random')
     onGameTypeChange?.(type)
     onChooseDeck(
@@ -342,7 +352,11 @@ export function GameSetup({
             </p>
           )}
         </section>
-        <aside className={styles.matchup} aria-label="Next game">
+        <aside
+          className={styles.matchup}
+          aria-label="Next game"
+          data-four-player={fourPlayer || undefined}
+        >
           <h2>Your next game</h2>
           <div className={styles.selectedDeck}>
             {cover && usable ? (
@@ -366,23 +380,51 @@ export function GameSetup({
               <pre>{deckDetailToGreDeck(playerDeck)}</pre>
             </details>
           )}
-          <label className={styles.opponent}>
-            AI opponent
-            <select value={aiMode} onChange={(e) => setAiMode(e.target.value as OpponentSelection)}>
-              <option value="random">A random ready-made deck</option>
-              <option value="mirror">Play against the same deck</option>
-              <option value="pick">Choose an opponent deck</option>
-              {commander && podAvailable && <option value="pod">Play against three AIs</option>}
-            </select>
-          </label>
-          {aiMode === 'pod' && (
-            <ul aria-label="AI commanders">
-              {podDecks.map((deck) => (
-                <li key={deck.id}>{deck.commandZone?.[0]?.name}</li>
-              ))}
-            </ul>
+          {commander && (
+            <label className={styles.opponent}>
+              Commander table
+              <select
+                value={fourPlayer ? 'pod' : 'duel'}
+                onChange={(event) => setFourPlayer(event.target.value === 'pod')}
+              >
+                <option value="duel">Duel · one computer opponent</option>
+                <option value="pod">Four players · three computer opponents</option>
+              </select>
+            </label>
           )}
-          {aiMode === 'pick' && (
+          {fourPlayer ? (
+            <fieldset className={styles.lineup}>
+              <legend>Opposing commanders</legend>
+              {podDecks.map((deck, seat) => (
+                <label className={styles.opponent} key={seat}>
+                  Opponent {seat + 1}
+                  <select
+                    value={deck.id}
+                    onChange={(event) => {
+                      const id = event.target.value
+                      setOpponentPicks((picks) => ({ ...picks, [seat]: id }))
+                    }}
+                  >
+                    {COMMANDER_DECKS.map((choice) => (
+                      <option key={choice.id} value={choice.id}>
+                        {choice.commandZone?.[0]?.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </fieldset>
+          ) : (
+            <label className={styles.opponent}>
+              AI opponent
+              <select value={aiMode} onChange={(e) => setAiMode(e.target.value as AiMode)}>
+                <option value="random">A random ready-made deck</option>
+                <option value="mirror">Play against the same deck</option>
+                <option value="pick">Choose an opponent deck</option>
+              </select>
+            </label>
+          )}
+          {!fourPlayer && aiMode === 'pick' && (
             <>
               <button
                 type="button"
@@ -400,7 +442,7 @@ export function GameSetup({
             </>
           )}
           <p className={styles.rules}>
-            {aiMode === 'pod'
+            {fourPlayer
               ? 'Commander · 40 life · Four players'
               : commander
                 ? 'Commander · 40 life · Head-to-head'
@@ -411,15 +453,24 @@ export function GameSetup({
               {deckError}
             </p>
           )}
+          {fourPlayer && (
+            <div className={styles.phonePod}>
+              <p role="status">Open Forge Web on a desktop to play four-player Commander.</p>
+              <button type="button" className="public-primary" onClick={() => setFourPlayer(false)}>
+                Set up a duel
+              </button>
+            </div>
+          )}
           <button
             type="button"
             className="public-primary"
             disabled={
               browserAvailability.status === 'unavailable' ||
               !usable ||
+              (fourPlayer && podDecks.length !== 3) ||
               starting ||
               library.loadingDetail ||
-              (aiMode === 'pick' && !opponentUsable)
+              (!fourPlayer && aiMode === 'pick' && !opponentUsable)
             }
             aria-describedby={
               browserAvailability.status === 'unavailable' ? 'browser-availability' : undefined

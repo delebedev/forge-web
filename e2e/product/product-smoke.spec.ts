@@ -69,6 +69,40 @@ test('landing shows a public replay without starting an engine', async ({ page }
   expect(gameplay).toEqual([])
 })
 
+// A phone should explain the desktop table before spending bandwidth on its engine.
+test('a phone can return from four-player setup to a duel without downloading the engine', async ({
+  browser,
+}, testInfo) => {
+  const context = await browser.newContext({
+    baseURL: testInfo.project.use.baseURL,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  try {
+    const page = await context.newPage()
+    const engineRequests: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/browser-engine/objects/')) engineRequests.push(request.url())
+    })
+    await page.goto('/play/game')
+    const size = page.getByRole('combobox', { name: 'Commander table' })
+    await size.selectOption('pod')
+    const notice = page.getByText('Open Forge Web on a desktop to play four-player Commander.')
+    await expect(notice).toBeVisible()
+    await expect(localStart(page)).toBeHidden()
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect(notice).toBeVisible()
+    await expect(localStart(page)).toBeHidden()
+    await page.getByRole('button', { name: 'Set up a duel' }).click()
+    await expect(size).toHaveValue('duel')
+    await expect(localStart(page)).toBeEnabled()
+    expect(engineRequests).toEqual([])
+  } finally {
+    await context.close()
+  }
+})
+
 test('constructed setup shell renders with authenticated web user', async ({ page }, testInfo) => {
   await signIn(page)
   await page.goto('/play/game')
@@ -444,6 +478,9 @@ const commanderFixtures = [
   'Teval - Graveyard Lands',
   'Vivi - Spellslinger',
   "Y'shtola - Spell Control",
+  'Cloud - Equipment',
+  'The Ur-Dragon - Dragon Tribal',
+  'Hearthhull - Land Sacrifice',
 ]
 test('all Commander starters have playable saved deck contents', async ({ page }) => {
   await signIn(page)

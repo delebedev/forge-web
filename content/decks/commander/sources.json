@@ -46,5 +46,35 @@
     "importedAt": "2026-09-05",
     "sha256": "ae9e9164757d80e0fdc5f3364d7db0c53b191401c5b83aae8134d94270ad667f",
     "origin": "Arena-compatible adaptation of the linked 2025 list. See adaptations.json for substitutions."
+  },
+  {
+    "name": "Cloud - Equipment",
+    "commander": "Cloud, Ex-SOLDIER",
+    "source": "https://archidekt.com/decks/11450866",
+    "sourceTitle": "Cloud, EX-Soldier",
+    "sourceUpdatedAt": "2026-09-29",
+    "importedAt": "2026-12-23",
+    "sha256": "f824006045085adcbcfd5157f975d8e87f45dff1e8821f74b289feab1c1afd95",
+    "origin": "Archidekt deck list."
+  },
+  {
+    "name": "The Ur-Dragon - Dragon Tribal",
+    "commander": "The Ur-Dragon",
+    "source": "https://archidekt.com/decks/15791820",
+    "sourceTitle": "DOUBLE HEADED TWIN HEADED DOUBLE ROARING DRAGON TYRANT DOUBLE DUTCH DUO FIRE BREATH RAHHHHHHHH😹🥶❄️🧊🤞🫣🙈",
+    "sourceUpdatedAt": "2026-09-21",
+    "importedAt": "2026-12-23",
+    "sha256": "ff6d9e8e26e6ca4e95390852d909dd5cd0103094866e03af6de5e23441292e9c",
+    "origin": "Archidekt deck list."
+  },
+  {
+    "name": "Hearthhull - Land Sacrifice",
+    "commander": "Hearthhull, the Worldseed",
+    "source": "https://archidekt.com/decks/17037622",
+    "sourceTitle": "Hearthhull - Landlord",
+    "sourceUpdatedAt": "2026-12-22",
+    "importedAt": "2026-12-23",
+    "sha256": "34a9b6d9ceebae0bfd6ee5fa1c8dd789d59b04ee7c5131916d69fe67cf909311",
+    "origin": "Archidekt deck list."
   }
 ]
