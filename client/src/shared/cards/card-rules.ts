@@ -88,20 +88,17 @@ function presentFace(text: string, help: readonly MechanicHelp[] = []) {
 /** The card body and its inspection use the same decision about what belongs in the callout. */
 export function cardRulesPresentation(card: CardView) {
   const front = presentFace(card.rulesText ?? '', card.mechanicHelp)
-  const items = [...front.items]
+  const mechanicHelp = [...front.items]
+  const key = ({ keyword, title, description, cost }: MechanicHelp) =>
+    JSON.stringify([keyword, title, description, cost])
+  const seen = new Set(front.items.map(key))
   const faces = (card.linkedFaces ?? []).map((face): CardFaceView => {
     // Older projections can supply the keyword help on the parent.
     const shown = presentFace(face.rulesText, face.mechanicHelp ?? card.mechanicHelp)
-    items.push(...shown.items)
+    const additional = shown.items.filter((item) => !seen.has(key(item)))
+    mechanicHelp.push(...additional)
+    additional.forEach((item) => seen.add(key(item)))
     return { ...face, rulesText: shown.rulesText }
   })
-  const mechanicHelp = Array.from(
-    new Map(
-      items.map((item) => [
-        JSON.stringify([item.keyword, item.title, item.description, item.cost]),
-        item,
-      ]),
-    ).values(),
-  )
   return { rulesText: front.rulesText, faces, mechanicHelp }
 }

@@ -156,8 +156,8 @@
   --panel:var(--stock); --panel-border:var(--line); --muted:var(--ink);
   --accent-2:var(--available); --public-radius:var(--radius); margin-top:10px
 }
-:is(#detail,#lens) aside > aside h2 { font-size:var(--body-size); letter-spacing:normal; margin:0 0 3px }
-:is(#detail,#lens) aside > aside p { font-size:14px; line-height:1.28; text-align:left; margin:0 }
+#detail aside > aside h2 { font-size:var(--body-size); letter-spacing:normal; margin:0 0 3px }
+#detail aside > aside p { font-size:14px; line-height:1.28; text-align:left; margin:0 }
 #detail:has(aside > aside) { --preview-face:32dvh }
 #inspect:has(aside > aside) { max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px) }
 

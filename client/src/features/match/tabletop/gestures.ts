@@ -194,7 +194,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       return
     }
     const target = event.target as Element
-    if (target.closest('#answers,button:not([data-id],[data-stack-id])')) {
+    if (target.closest('#answers,[data-mechanic-help],button:not([data-id],[data-stack-id])')) {
       return
     }
     const spell = target.closest<HTMLButtonElement>('[data-stack-id]')

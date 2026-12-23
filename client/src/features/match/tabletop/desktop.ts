@@ -27,7 +27,9 @@ export function desktop(
   const game = byId('game')
   const plays = byId('plays')
   let view: Scene, previous: Card | undefined, unmount: (() => void) | undefined
+  let leavePreview: ReturnType<typeof setTimeout> | undefined
   function clear() {
+    clearTimeout(leavePreview)
     byId('preview').setAttribute('aria-hidden', 'true')
     unmount?.()
     byId('lens-effects').replaceChildren()
@@ -62,12 +64,18 @@ export function desktop(
     ) {
       return
     }
+    clearTimeout(leavePreview)
     const el = (e.target as HTMLElement).closest<HTMLElement>(
       '[data-id],[data-stack-id],[data-card-id],.seat-info [data-instance-id]',
     )
     if (!el) {
       if (!(e.target as Element).closest('#preview,#answers [data-instance-id]')) {
-        show()
+        if (e.type === 'focusin') {
+          show()
+        } else if (previous) {
+          // Leave time to move from the card to its scrollable callout.
+          leavePreview = setTimeout(() => show(), 350)
+        }
       }
       return
     }
@@ -99,6 +107,9 @@ export function desktop(
         return
       }
       const focus = e.target as HTMLElement
+      if (focus.closest('[data-mechanic-help]')) {
+        return
+      }
       if (!game.contains(focus) && (view.readOnly || focus !== document.body)) {
         return
       }

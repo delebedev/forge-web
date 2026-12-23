@@ -20,7 +20,7 @@ export function CardMechanicHelp({ items }: { items: MechanicHelp[] }) {
   }
 
   return (
-    <aside className={styles.panel} aria-label="Card mechanics">
+    <aside className={styles.panel} aria-label="Card mechanics" data-mechanic-help tabIndex={0}>
       {keyedMechanicHelp(items).map(({ item, key }) => {
         const icon = keywordIcons([{ keyword: item.keyword, text: item.title }])[0]
         const cost = parseManaSymbols(item.cost ?? '')
