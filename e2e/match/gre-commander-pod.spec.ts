@@ -23,7 +23,8 @@ async function passTo(page: Page, goal: Locator): Promise<void> {
 test('start a four-deck Commander game from desktop setup and keep the opening hand', async ({
   page,
 }, info) => {
-  await page.goto('/play/game?seed=42')
+  await page.goto('/play/game?seed=117')
+  await page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' }).click()
   await page.getByRole('combobox', { name: 'Commander table' }).selectOption('pod')
   const lineup = page.getByRole('group', { name: 'Opposing commanders' })
   for (const slot of await lineup.getByRole('combobox').all()) {
@@ -49,6 +50,7 @@ test('start a four-deck Commander game from desktop setup and keep the opening h
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   const pod = page.locator('[data-tabletop="pod"]')
   await expect(pod.locator('[data-seat-id]')).toHaveCount(4, { timeout: 120_000 })
+  await expect(pod.getByRole('button', { name: /, 40 life$/ })).toHaveCount(4)
   await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
   // The AIs can take their opening turns before the human gets a main phase.
   await expect(
@@ -59,7 +61,6 @@ test('start a four-deck Commander game from desktop setup and keep the opening h
   ).toBeVisible({
     timeout: 30_000,
   })
-  await expect(pod.getByRole('button', { name: /, 40 life$/ })).toHaveCount(4)
   for (const [index, commander] of commanders.entries()) {
     await expect(
       pod.locator('[data-seat-id="' + (index + 2) + '"] [data-seat-name]').last(),
