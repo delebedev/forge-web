@@ -1,9 +1,10 @@
-// Regenerates the GRE descriptor and its TypeScript types from the pinned
-// Leyline submodule's upstream proto and rename map. `--check` writes nothing
-// and fails when a committed generated file differs.
+// Regenerates the GRE descriptor, its TypeScript types and the granted keyword names from
+// the pinned Leyline submodule's upstream proto, rename map and keyword table. `--check`
+// writes nothing and fails when a committed generated file differs.
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import protobuf from 'protobufjs'
+import { KEYWORD_TABLE } from './granted-keywords.mjs'
 import {
   RENAME_MAP,
   UPSTREAM_PROTO_DIR,
@@ -16,11 +17,12 @@ const leyline = path.join(rootDir, 'leyline')
 const check = process.argv.includes('--check')
 const upstreamFile = path.join(leyline, UPSTREAM_PROTO_DIR, UPSTREAM_PROTO_FILE)
 
-const [upstream, renameMap] = await Promise.all([
+const [upstreamProto, renameMap, keywordTable] = await Promise.all([
   read(upstreamFile),
   read(path.join(leyline, RENAME_MAP)),
+  read(path.join(leyline, KEYWORD_TABLE)),
 ])
-const files = generatedFiles(protobuf, upstream, renameMap)
+const files = generatedFiles(protobuf, { upstreamProto, renameMap, keywordTable })
 
 if (check) {
   const stale = []
@@ -32,11 +34,11 @@ if (check) {
   }
   if (stale.length > 0) {
     console.error(
-      `${stale.join(', ')} does not match the pinned Leyline proto. Run \`bun run gre:proto\` and commit the result.`,
+      `${stale.join(', ')} does not match the pinned Leyline. Run \`bun run gre:proto\` and commit the result.`,
     )
     process.exit(1)
   }
-  console.log(`${files.map((file) => file.path).join(', ')} match the pinned Leyline proto`)
+  console.log(`${files.map((file) => file.path).join(', ')} match the pinned Leyline`)
 } else {
   for (const file of files) {
     const output = path.join(rootDir, file.path)
@@ -44,7 +46,7 @@ if (check) {
     await fs.writeFile(output, file.content)
   }
   console.log(
-    `generated ${files.map((file) => file.path).join(', ')} from ${path.relative(rootDir, upstreamFile)}`,
+    `generated ${files.map((file) => file.path).join(', ')} from ${path.relative(rootDir, leyline)}`,
   )
 }
 

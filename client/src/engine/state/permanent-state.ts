@@ -1,5 +1,5 @@
 import { enumName } from '@engine/wire/gre-proto'
-import { GRANTED_KEYWORDS, lostKeywords, reconcileEffectiveKeywords } from './effective-keywords'
+import { lostKeywords, reconcileEffectiveKeywords } from './effective-keywords'
 import { staticChoiceLabel } from './gre-candidates'
 import {
   annotationDetail,
@@ -8,6 +8,7 @@ import {
   annotationHasType,
 } from './gre-records'
 import { AnnotationType, type AnnotationInfo } from '../generated/gre'
+import { GRANTED_KEYWORDS } from '../generated/granted-keywords'
 import type { GameObject } from './gre-tables'
 import {
   abilityCard,

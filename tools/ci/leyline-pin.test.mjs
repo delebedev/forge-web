@@ -208,6 +208,8 @@ const protobuf = {
 const UPSTREAM_PROTO =
   'syntax = "proto3";\nenum SubType {\n\tSubType_None = 0;\n\tPhct469 = 469;\n}\n'
 const RENAME_MAP = 's/\\tPhct469 = 469;/\\tMutagen = 469;/\n'
+const KEYWORD_TABLE =
+  'object KeywordGrpIds {\n    private val table =\n        mapOf(\n            "Haste" to 9,\n        )\n}\n'
 const file = (text) => ({
   type: 'file',
   encoding: 'base64',
@@ -225,6 +227,9 @@ function content({ owner, repo, path, ref }) {
     if (path === 'proto/rename-map.sed') {
       return file(RENAME_MAP)
     }
+    if (path === 'engine/src/main/kotlin/leyline/game/codes/KeywordGrpIds.kt') {
+      return file(KEYWORD_TABLE)
+    }
   }
   if (owner === 'upstream' && repo === 'Proto' && path === 'messages.proto' && ref === sha('7')) {
     return file(UPSTREAM_PROTO)
@@ -237,6 +242,13 @@ test('the descriptor applies the target Leyline rename map to the upstream proto
   const [descriptor] = await leylineGeneratedFiles(github, protobuf, sha('b'))
   const { proto } = JSON.parse(descriptor.content)
   assert.equal(proto, UPSTREAM_PROTO.replace('Phct469', 'Mutagen'))
+})
+
+test('the granted keyword names come from the target Leyline', async () => {
+  const { github } = fakeGithub({})
+  const files = await leylineGeneratedFiles(github, protobuf, sha('b'))
+  const names = files.find(({ path }) => path.endsWith('granted-keywords.ts'))
+  assert.match(names.content, /\[9, 'Haste'\]/)
 })
 
 const context = { repo: { owner: 'owner', repo: 'web' } }
@@ -263,15 +275,16 @@ test('a newer Leyline main opens one pull request from a fresh pin commit and di
     ref: 'automation/leyline-pin',
     inputs: { 'fresh-engine': 'false' },
   })
-  const [pin, descriptor, types] = calls[0][1].tree
+  const [pin, descriptor, types, keywords] = calls[0][1].tree
   assert.deepEqual(pin, { path: 'leyline', mode: '160000', type: 'commit', sha: sha('b') })
   assert.equal(descriptor.path, 'client/src/engine/generated/messages.json')
   assert.equal(types.path, 'client/src/engine/generated/gre.ts')
+  assert.equal(keywords.path, 'client/src/engine/generated/granted-keywords.ts')
   assert.deepEqual(
-    [descriptor, types].map(({ path, content }) => ({ path, content })),
+    [descriptor, types, keywords].map(({ path, content }) => ({ path, content })),
     await leylineGeneratedFiles(github, protobuf, sha('b')),
   )
-  assert.equal(calls[0][1].tree.length, 3)
+  assert.equal(calls[0][1].tree.length, 4)
   assert.deepEqual(calls[1][1].parents, [sha('c')])
   assert.equal(calls[3][1].title, 'Pin Leyline main bbbbbbb')
   assert.equal(calls[4][1].ref, PIN_BRANCH)

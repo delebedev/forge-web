@@ -339,6 +339,26 @@ test('seeded metadata is what turns grpId labels into names', async () => {
   expect(after?.name).toBe('Seeded Card')
 })
 
+test('the curated transcript names the haste and hexproof rows it was recorded with', async () => {
+  const bundle = parseTranscriptBundle(await Bun.file(BUNDLE_URL).json())
+  const { store, source } = await storeWithSource(bundle)
+  store.setViewerSeat(bundle.viewerSeatId)
+  store.seedCardMeta(transcriptCardMeta(bundle))
+  const granted = new Set<string>()
+  for (let frame = 0; frame < transcriptFrames(bundle).length; frame += 1) {
+    source.stepForward()
+    for (const card of [...store.battlefield, ...store.opponentBattlefield]) {
+      for (const keyword of card.grantedKeywords ?? []) {
+        if (card.mechanicHelp?.some((help) => help.keyword === keyword)) {
+          granted.add(`${card.name}: ${keyword}`)
+        }
+      }
+    }
+  }
+  expect([...granted]).toContain('Ghitu Lavarunner: Haste')
+  expect([...granted]).toContain('Elvish Mystic: Hexproof')
+})
+
 test('the curated transcript carries card data for every card it shows', async () => {
   const bundle = parseTranscriptBundle(await Bun.file(BUNDLE_URL).json())
   const frames = transcriptFrames(bundle)
