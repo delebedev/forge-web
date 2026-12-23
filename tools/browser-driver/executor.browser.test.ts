@@ -1485,6 +1485,35 @@ void test('an engine journey fails on a prompt the advisor cannot answer', async
   await page.close()
 })
 
+void test('an engine journey names a card itself', async () => {
+  const page = await fixture(
+    `<section data-prompt="cardNameInput">
+      <label>Card name <input /></label>
+      <button id="name">Name card</button>
+    </section>`,
+    { ...actionHorizon, kind: 'cardNameInput' },
+  )
+  await page.evaluate(() => {
+    const runtime = (
+      window as never as { fixtureRuntime: { horizon: DecisionHorizon; clicks: string[] } }
+    ).fixtureRuntime
+    document.querySelector('#name')!.addEventListener('click', () => {
+      runtime.clicks.push(document.querySelector('input')!.value)
+      runtime.horizon = { kind: 'actions', promptKey: '9:12', gameStateId: 9, respId: 12 }
+    })
+  })
+
+  await answerOne(page, undefined, 2_000)
+
+  assert.deepEqual(
+    await page.evaluate(
+      () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
+    ),
+    ['name', 'Grizzly Bears'],
+  )
+  await page.close()
+})
+
 void test('an engine journey fails when the board never takes the answer', async () => {
   const page = await fixture('<button id="pass">Pass</button>', actionHorizon)
   await offerAdvice(page, proposal({}))
