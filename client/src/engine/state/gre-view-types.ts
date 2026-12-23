@@ -25,6 +25,7 @@ export type CardFaceView = {
   imageUrl: string
   loyalty?: string
   defense?: string
+  mechanicHelp?: MechanicHelp[]
 }
 
 export type ExileLink =

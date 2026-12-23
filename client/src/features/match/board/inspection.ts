@@ -1,5 +1,6 @@
 import type { CardView, MechanicHelp } from '@engine/state/gre-view-types'
 import { cardBodyFromView, type ComposedCardBodyModel } from '@shared/cards/ComposedCardBody'
+import { cardRulesPresentation } from '@shared/cards/card-rules'
 
 export const HIDDEN_FACE_LABEL = 'Face down'
 export const OWN_HIDDEN_FACE_NOTE =
@@ -48,14 +49,16 @@ export function inspectionModel(
   const hiddenFace = card.faceDown === true ? card.hiddenFace : undefined
   if (!hiddenFace) {
     const concealed = card.faceDown === true
+    const rules = concealed ? undefined : cardRulesPresentation(card)
     return {
       shown: card,
       name: concealed ? 'Face-down card' : card.name,
-      body: cardBodyFromView(card),
-      mechanicHelp: concealed ? [] : [...activationHelp(card), ...(card.mechanicHelp ?? [])],
+      body: cardBodyFromView(card, rules),
+      mechanicHelp: rules ? [...activationHelp(card), ...rules.mechanicHelp] : [],
     }
   }
-  const body = cardBodyFromView(hiddenFace)
+  const rules = cardRulesPresentation(hiddenFace)
+  const body = cardBodyFromView(hiddenFace, rules)
   const note: MechanicHelp = {
     keyword: HIDDEN_FACE_LABEL,
     title: HIDDEN_FACE_LABEL,
@@ -68,7 +71,7 @@ export function inspectionModel(
     mechanicHelp: [
       ...offers.map((title) => ({ keyword: HIDDEN_FACE_LABEL, title, description: '' })),
       note,
-      ...(hiddenFace.mechanicHelp ?? []),
+      ...rules.mechanicHelp,
     ],
   }
 }

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { CardView } from '@engine/state/gre-view-types'
+import { cardRulesPresentation } from './card-rules'
 import {
   ComposedCardBody,
   cardBodyFromView,
@@ -259,10 +260,6 @@ test('removes mechanic reminders from the other face rules', () => {
       faceLayout: 'Transform',
       rulesText:
         'Daybound (If a player casts no spells during their own turn, it becomes night next turn.)',
-      mechanicHelp: [
-        { keyword: 'Daybound', title: 'Daybound', description: 'Day and night.' },
-        { keyword: 'Nightbound', title: 'Nightbound', description: 'Day and night.' },
-      ],
       linkedFaces: [
         {
           grpId: 9,
@@ -271,6 +268,14 @@ test('removes mechanic reminders from the other face rules', () => {
           typeLine: 'Creature — Werewolf',
           rulesText:
             'Trample\nNightbound (If a player casts at least two spells during their own turn, it becomes day next turn.)',
+          mechanicHelp: [
+            {
+              keyword: 'Nightbound',
+              title: 'Nightbound',
+              description:
+                'If a player casts at least two spells during their own turn, it becomes day next turn.',
+            },
+          ],
           powerToughness: '4/4',
           imageUrl: '',
         },
@@ -410,4 +415,97 @@ test('moves only structured keyword reminders out of displayed card bodies', () 
       }),
     ),
   ).toMatchObject({ rulesText: 'Dash {1}{R}' })
+})
+
+test('moves numbered keyword actions into help while preserving other parentheses', () => {
+  const proliferate =
+    'Choose any number of permanents and/or players, then give each another counter of each kind already there.'
+  const scry =
+    'To scry 2, look at the top two cards of your library, then put any number of them on the bottom and the rest on top in any order.'
+  const surveil = 'Look at the top card of your library. You may put that card into your graveyard.'
+  const investigate = 'Create a Clue token. It has a draw ability.'
+  const flying = {
+    keyword: 'Flying',
+    title: 'Flying',
+    description: 'This creature can only be blocked by creatures with flying or reach.',
+  }
+  const examples = [
+    [
+      'Thrummingbird',
+      'Flying\nWhenever Thrummingbird deals combat damage to a player, proliferate.',
+      proliferate,
+      'Proliferate',
+    ],
+    ['Preordain', 'Scry 2, then draw a card.', scry, 'Scry 2'],
+    ['Consider', 'Surveil 1.', surveil, 'Surveil 1'],
+    ['Deduce', 'Draw a card. Investigate.', investigate, 'Investigate'],
+  ] as const
+  for (const [name, ability, description, title] of examples) {
+    const unchanged =
+      'Choose a creature (choose up to one target).\nSurveil 1. (Make this choice before paying costs.)'
+    const card = view({
+      name,
+      typeLine: name === 'Thrummingbird' ? 'Creature — Phyrexian Bird' : 'Sorcery',
+      rulesText: ability + ' (' + description + ')\n' + unchanged,
+      mechanicHelp: name === 'Thrummingbird' ? [flying] : [],
+    })
+    expect(cardBodyFromView(card)).toMatchObject({ rulesText: ability + '\n' + unchanged })
+    expect(cardRulesPresentation(card).mechanicHelp.map((row) => row.title)).toEqual(
+      name === 'Thrummingbird' ? ['Flying', title] : [title],
+    )
+    expect(cardRulesPresentation(card).mechanicHelp.at(-1)?.description).toBe(description)
+  }
+})
+
+test('uses the printed Protection reminder and fixes a repeated from in the title', () => {
+  const reminder =
+    "This creature can't be blocked, targeted, dealt damage, or enchanted by anything blue."
+  const card = view({
+    name: 'Goblin Piledriver',
+    typeLine: 'Creature — Goblin Warrior',
+    rulesText:
+      'Protection from blue (' + reminder + ')\nWhenever Goblin Piledriver attacks, it gets +2/+0.',
+    mechanicHelp: [
+      {
+        keyword: 'Protection',
+        title: 'Protection from from blue',
+        description:
+          "This creature can't be blocked, targeted, dealt damage, or equipped/enchanted by from blue.",
+      },
+    ],
+  })
+  expect(cardBodyFromView(card)).toMatchObject({
+    rulesText: 'Protection from blue\nWhenever Goblin Piledriver attacks, it gets +2/+0.',
+  })
+  expect(cardRulesPresentation(card).mechanicHelp).toEqual([
+    { keyword: 'Protection', title: 'Protection from blue', description: reminder },
+  ])
+})
+
+test('moves reminders on Room, Split, Adventure and Omen faces into shared inspection help', () => {
+  const reminder = 'This creature can only be blocked by creatures with flying or reach.'
+  const linked = {
+    grpId: 7,
+    name: 'Second face',
+    typeLine: 'Creature',
+    manaCost: '{2}',
+    imageUrl: '',
+    powerToughness: '',
+    rulesText: 'Flying (' + reminder + ')\nAn ability (choose up to one target).',
+    mechanicHelp: [{ keyword: 'Flying', title: 'Flying', description: reminder }],
+  }
+  for (const layout of ['Room', 'Split', 'Adventure', 'Omen']) {
+    const card = view({
+      grpId: 1,
+      name: 'First face',
+      faceLayout: layout,
+      typeLine: layout === 'Room' ? 'Enchantment — Room' : 'Creature',
+      linkedFaces: [linked],
+    })
+    const html = renderToStaticMarkup(<ComposedCardBody card={cardBodyFromView(card)} />)
+    expect(html).toContain('Flying')
+    expect(html).toContain('(choose up to one target)')
+    expect(html).not.toContain(reminder)
+    expect(cardRulesPresentation(card).mechanicHelp).toEqual(linked.mechanicHelp)
+  }
 })
