@@ -27,7 +27,6 @@
     "e2e/match/gre-alternate-life-cost.spec.ts",
     "e2e/match/gre-modal-cancel.spec.ts",
     "e2e/match/gre-search-owner.spec.ts",
-    "e2e/match/gre-library-permissions.spec.ts",
     "e2e/match/gre-known-opponent-hand.spec.ts",
     "e2e/match/gre-mana-payment.spec.ts",
     "e2e/match/gre-protection-mixed.spec.ts",

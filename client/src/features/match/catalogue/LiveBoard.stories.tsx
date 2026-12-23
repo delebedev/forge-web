@@ -6,9 +6,12 @@ import { withAttackTargets } from '@engine/state/combat-view'
 import type { CardView } from '@engine/state/gre-view-types'
 import { seatMarkers } from '@engine/state/seat-state'
 import { AnnotationType } from '@engine/generated/gre'
+import type { SavedMessages } from '@engine/testing/saved-messages'
+import graveyardExiled from '@engine/testing/saved-messages/graveyard-exiled.json'
 import { boardView } from '@features/match/board/board-view'
 import { BoardStory } from './BoardStory'
 import { createFixture } from './fixture-builder'
+import { openSavedMatch, SavedMatchBoard } from './SavedMessagesStory'
 
 const meta = {
   title: 'Gameplay/Live board',
@@ -259,5 +262,28 @@ export const OwnFaceDownCard: Story = {
     await expect(await within(document.body).findByRole('dialog')).toHaveTextContent(
       'Only you can see this face.',
     )
+  },
+}
+
+/** Saved engine messages: Relic of Progenitus's ability resolves while your zones are open. */
+export const OpenZonesFollowPlay: Story = {
+  name: 'Open zones follow play',
+  play: async ({ mount }) => {
+    const match = openSavedMatch(graveyardExiled as unknown as SavedMessages, { beforeReply: true })
+    await mount(<SavedMatchBoard match={match} />)
+    const body = within(document.body)
+    await userEvent.click(await body.findByRole('button', { name: /^Your zones,/ }))
+    const zones = await body.findByRole('dialog', { name: 'Your zones' })
+    const corpses = (zone: string) =>
+      zones.querySelectorAll(
+        `[data-zone="${zone}"][data-owner="self"] [data-card="Walking Corpse"]`,
+      )
+    const shown = () => [corpses('graveyard').length, corpses('exile').length]
+    await waitFor(() => expect(shown()).toEqual([1, 0]))
+    match.reply()
+    await waitFor(() => expect(shown()).toEqual([0, 1]))
+    await expect(zones).toBeVisible()
+    await userEvent.click(within(zones).getByRole('button', { name: 'Return to table' }))
+    await waitFor(() => expect(zones).not.toBeVisible())
   },
 }

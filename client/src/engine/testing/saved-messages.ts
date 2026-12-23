@@ -15,7 +15,7 @@ import { decodeMessage } from '@engine/wire/gre-proto'
  * `saved-messages/`. Never edit a file by hand: change its scenario and record it again.
  */
 export type SavedMessages = {
-  prompt: PromptView['kind']
+  prompt: PromptView['kind'] | 'priority'
   /** The engine's answer about each card the page asked for, by grpId. */
   cards: Record<string, unknown>
   /** Every message from the first to the prompt, which is the last. */
@@ -39,8 +39,9 @@ async function gameMessage(bytes: Uint8Array): Promise<ClientToGREMessage | null
  * Plays saved messages into `store` as a live match, so that it shows the prompt and can answer it.
  * `answers()` resolves to what the page has sent since. Nothing replies on its own.
  *
- * With `beforeReply`, the match opens at the last priority the player had, and `reply()` plays the
- * rest. A page that remembers the card the player pressed needs that press before the prompt.
+ * With `beforeReply`, the match opens at the player's last priority that the engine replied to, and
+ * `reply()` plays that reply: for a page that must see the board change, or that remembers the card
+ * pressed before a prompt.
  */
 export function openSavedMessages(
   store: GreStore,
@@ -74,7 +75,11 @@ export function openSavedMessages(
   // The store takes ownership of what it folds, and a file may be opened more than once.
   const messages = structuredClone(saved.messages)
   const held = beforeReply
-    ? messages.splice(messages.findLastIndex((message) => message.actionsAvailableReq) + 1)
+    ? messages.splice(
+        messages.findLastIndex(
+          (message, at) => message.actionsAvailableReq && at < messages.length - 1,
+        ) + 1,
+      )
     : []
   sink?.onBatch({ byteLength: 0, messages })
   return {

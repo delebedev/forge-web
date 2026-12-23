@@ -130,17 +130,23 @@ export class Player {
     await this.decision()
   }
 
-  async activate(cardName: string): Promise<void> {
+  async activate(cardName: string, ability = 0): Promise<void> {
     const offers = this.store.legalActions
-    const action = offers.find(
+    const action = offers.filter(
       (offer) => offer.actionType === ActionType.Activate && offer.cardName === cardName,
-    )
+    )[ability]
     if (!action) {
       throw new Error(
         `cannot activate ${cardName}; offered: ${offers.map((o) => o.label).join(', ')}`,
       )
     }
     await this.store.performLegalAction(action)
+    await this.decision()
+  }
+
+  /** Passes priority once. */
+  async pass(): Promise<void> {
+    await this.store.passPriority()
     await this.decision()
   }
 
@@ -221,7 +227,7 @@ async function record(node: NodeEngine, name: string, scenario: Scenario): Promi
   try {
     await player.start(name, scenario)
     await scenario.play(player)
-    if (player.store.prompt?.kind !== scenario.prompt) {
+    if ((player.store.prompt?.kind ?? 'priority') !== scenario.prompt) {
       throw new Error(`ended at ${player.store.prompt?.kind ?? 'priority'}, not ${scenario.prompt}`)
     }
     return { prompt: scenario.prompt, cards: player.cards, messages: player.messages }

@@ -6,8 +6,8 @@ export interface Scenario {
   /** Repository path of the puzzle the game starts from. */
   puzzle: string
   seed?: number
-  /** The prompt the saved messages end with. */
-  prompt: PromptView['kind']
+  /** The prompt the saved messages end with, or `priority` for none. */
+  prompt: PromptView['kind'] | 'priority'
   /** The player's moves up to that prompt; with none, it is the first one. */
   play: (player: Player) => Promise<void>
 }
@@ -115,6 +115,15 @@ export const scenarios: Record<string, Scenario> = {
     prompt: 'castingOptions',
     play: async (player) => {
       await player.cast('Bitter Triumph')
+    },
+  },
+  'graveyard-exiled': {
+    puzzle: 'e2e/fixtures/live-zone-viewer.pzl',
+    prompt: 'priority',
+    play: async (player) => {
+      // Relic's second ability exiles every graveyard; the pass lets it resolve.
+      await player.activate('Relic of Progenitus', 1)
+      await player.pass()
     },
   },
 }
