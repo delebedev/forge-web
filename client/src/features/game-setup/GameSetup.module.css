@@ -44,8 +44,6 @@
 }
 .browserAvailability { margin: 9px 0 0; color: var(--public-muted); font-size: 11px; line-height: 1.45; }
 .matchup > .caption { text-align: center; margin-top: 14px; font-size: 11px; }
-.pickOpponent { margin-top: 12px; padding: 10px; background: none; border: 1px solid var(--public-accent); color: var(--public-accent); cursor: pointer; }
-.pickOpponent + .deckList { margin-top: 12px; }
 .library { display: grid; gap: 8px; }
 .error { color: var(--public-error); font-size: 13px; }
 .notice { color: var(--public-accent); font-size: 13px; }
@@ -55,6 +53,7 @@
 @media(max-width: 1050px) { .deckGrid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 
 .deckList { margin: -4px 0 18px; font-size: 12px; }
+.opponent + .deckList { margin-top: 12px; }
 .deckList summary { color: var(--public-accent); cursor: pointer; }
 .deckList pre { white-space: pre-wrap; max-height: 230px; overflow: auto; font: 12px/1.7 var(--public-body); color: var(--public-muted); }
 

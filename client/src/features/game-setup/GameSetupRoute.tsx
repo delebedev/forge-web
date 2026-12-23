@@ -76,7 +76,7 @@ export function GameSetupRoute() {
   const [opponentDeck, setOpponentDeck] = useState<DeckDetail | null>(
     () => replay?.opponentDeck ?? rememberedDeck(STORAGE_KEY_GAME_OPPONENT),
   )
-  const [pickerTarget, setPickerTarget] = useState<'player' | 'opponent' | null>(null)
+  const [opponentLibraryOpen, setOpponentLibraryOpen] = useState(false)
   const [deckSelectionError, setDeckSelectionError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
   const [browserAvailability, setBrowserAvailability] = useState<BrowserAvailability>(() => {
@@ -177,29 +177,25 @@ export function GameSetupRoute() {
     }
   }, [auth.isAuthenticated, auth.player?.id, recentDecksLoaded, replay])
 
-  function openGameDeckPicker(slot: 'player' | 'opponent'): void {
+  function browseOpponentDecks(): void {
     decksStore.clearSelection()
-    setPickerTarget(slot)
+    setOpponentLibraryOpen(true)
   }
 
-  function handleGameDeckPicked(deck: DeckDetail): void {
+  function chooseOpponentDeck(deck: DeckDetail): void {
     if (isUnavailableDeck(deck)) {
       setDeckSelectionError(
         deckSizeError(deck) ??
           `${deck.name} cannot launch with the local card database. Choose another deck or paste a decklist.`,
       )
-      setPickerTarget(null)
+      setOpponentLibraryOpen(false)
       return
     }
     setDeckSelectionError(null)
-    if (pickerTarget === 'player') {
-      setPlayerDeck(deck)
-      saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
-    } else if (pickerTarget === 'opponent') {
-      setOpponentDeck(deck)
-      saveStoredDeck(STORAGE_KEY_GAME_OPPONENT, deck)
-    }
-    setPickerTarget(null)
+    selectionRef.current.opponent = deck
+    setOpponentDeck(deck)
+    saveStoredDeck(STORAGE_KEY_GAME_OPPONENT, deck)
+    setOpponentLibraryOpen(false)
   }
 
   function handleGameTypeChange(gt: GameTypeId): void {
@@ -256,7 +252,8 @@ export function GameSetupRoute() {
           setDeckSelectionError(null)
           saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
         }}
-        onPickDeck={openGameDeckPicker}
+        onBrowseOpponentDecks={browseOpponentDecks}
+        onChooseOpponentDeck={chooseOpponentDeck}
         onStartDefault={handleDefaultGameStart}
         onGameTypeChange={handleGameTypeChange}
         deckError={deckSelectionError}
@@ -264,9 +261,9 @@ export function GameSetupRoute() {
         browserAvailability={browserAvailability}
       />
       <DeckPickerModal
-        open={pickerTarget != null}
-        onClose={() => setPickerTarget(null)}
-        onSelect={handleGameDeckPicked}
+        open={opponentLibraryOpen}
+        onClose={() => setOpponentLibraryOpen(false)}
+        onSelect={chooseOpponentDeck}
         requireCommander={requireCommander}
       />
     </>
