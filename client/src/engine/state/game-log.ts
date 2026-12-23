@@ -166,8 +166,15 @@ export class GameLog {
     this.entries = this.entries.slice(-GAME_LOG_LIMIT)
   }
 
-  snapshot(meta: ReadonlyMap<number, CardMeta>): GameLogEntry[] {
-    return this.entries.map(({ id, turn, parts }) => ({
+  snapshot(
+    meta: ReadonlyMap<number, CardMeta>,
+    throughStateId = this.latestStateId,
+  ): GameLogEntry[] {
+    const visible =
+      throughStateId >= this.latestStateId
+        ? this.entries
+        : this.entries.filter((entry) => entry.stateId <= throughStateId)
+    return visible.map(({ id, turn, parts }) => ({
       id,
       turn,
       text: parts

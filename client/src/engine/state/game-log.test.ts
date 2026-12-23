@@ -99,6 +99,7 @@ test('never retains hidden or face-down identities even when metadata arrives la
   log.append(initial, own, false)
   expect(log.snapshot(new Map())[0]?.text).toBe('You cast a card.')
   expect(log.snapshot(meta)[0]?.text).toBe('You cast Shock.')
+  expect(log.snapshot(meta, initial.gameStateId)).toEqual([])
 })
 
 test('retains history through a recovery snapshot without invented transitions or duplicate frames', () => {

@@ -11,6 +11,7 @@ import {
   TAP_DWELL,
   TAP_DWELL_MS,
 } from '@engine/state/presentation-policy'
+import { TURN_HANDOFF_MS } from '@engine/state/turn-handoffs'
 import { STEP_RING_CAPACITY } from '@engine/state/gre-accumulator'
 import { pendingHits } from '@features/match/board/DamageNumbers'
 import { ActionType, GameObjectType, ZoneType } from '@engine/generated/gre'
@@ -446,4 +447,30 @@ test('a hit survives a live burst that evicts its step before the board shows it
   expect(pendingHits(presentation, shownBefore)).toEqual([
     { kind: 'damage', amount: 2, affectedIds: [100] },
   ])
+})
+
+test('rapid solo turns keep their handoffs through phase eviction before ordinary priority', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  const messages = [
+    fullGameState(1, { turnInfo: { turnNumber: 0 } }),
+    diffGameState(2, { turnInfo: { turnNumber: 1, activePlayer: 2 } }),
+    ...Array.from({ length: STEP_RING_CAPACITY + 2 }, (_, i) =>
+      diffGameState(3 + i, { turnInfo: { turnNumber: 1, activePlayer: 2 } }),
+    ),
+    diffGameState(50, { turnInfo: { turnNumber: 2, activePlayer: 1 } }),
+  ]
+  source.sink!.onBatch({ byteLength: 0, messages })
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [availableActions(50, 51, [{ actionType: ActionType.Pass }])],
+  })
+  expect(store.authoritativeSnapshot().turnNumber).toBe(2)
+  expect(store.snapshot().turnNumber).toBe(1)
+  expect(store.snapshot().canPass).toBe(false)
+  jest.advanceTimersByTime(TURN_HANDOFF_MS)
+  expect(store.snapshot().turnNumber).toBe(2)
+  expect(store.snapshot().canPass).toBe(false)
+  jest.advanceTimersByTime(TURN_HANDOFF_MS)
+  expect(store.snapshot().canPass).toBe(true)
+  expect(store.snapshot().presentation?.lagging).toBe(false)
 })
