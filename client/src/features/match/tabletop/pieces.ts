@@ -487,7 +487,7 @@ export function createPieces(
             : actions.length > 1
               ? 'Choose an action for ' + card.name
               : card.zone
-                ? card.name + ' from ' + card.zone.toLowerCase()
+                ? card.name + ' from ' + (scene.names ? card.zone : card.zone.toLowerCase())
                 : card.name
         el.setAttribute(
           'aria-label',

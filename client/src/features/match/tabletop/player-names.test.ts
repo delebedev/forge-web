@@ -5,7 +5,11 @@ import type { TablePeople } from '@features/match/people'
 import { openingWaitText } from '@features/match/board/FriendOpeningWait'
 import { thinkingTable } from '@features/match/board/TableNotices'
 import { thinkingLabelOf } from '@features/match/board/opponent-thinking'
+import { applyGsm, EMPTY_GAME_STATE } from '@engine/state/gre-accumulator'
+import { GameLog } from '@engine/state/game-log'
+import { ZoneType } from '@engine/generated/gre'
 import { targetingBoard } from '../catalogue/fixtures'
+import { createFixture } from '../catalogue/fixture-builder'
 import {
   COMPUTER_COMMANDER,
   tableBoard,
@@ -88,6 +92,89 @@ test('a spell on the stack says whose it is and whom it aims at', () => {
   expect(plain).toMatchObject({ seat: 'Seat 3', player: undefined })
 })
 
+test('two computer players with one commander stay apart', () => {
+  const table = tableTargetBoard()
+  const twin = table.seatBoards![3]!
+  const board = {
+    ...table,
+    seatBoards: table.seatBoards!.map((seat) =>
+      seat.player.seatId === 3
+        ? { ...seat, commanderNames: twin.commanderNames, commanders: twin.commanders }
+        : seat,
+    ),
+  }
+  const { board: shown } = named(board, tablePeople({ computer: [3, 4] }))
+  expect(shown.prompt?.kind === 'targets' && shown.prompt.candidates.map((c) => c.name)).toEqual([
+    'Ada',
+    `${COMPUTER_COMMANDER} (Seat 3)`,
+    `${COMPUTER_COMMANDER} (Seat 4)`,
+  ])
+  expect(shown.gameLog?.at(-1)?.text).toBe(`${COMPUTER_COMMANDER} (Seat 3) casts Shock.`)
+})
+
+test('a card offered from another hand says whose hand', () => {
+  const board = tableBoard()
+  const { card, action: offer } = createFixture(3000)
+  const held = { ...card('Shock'), controllerSeatId: 3 }
+  const action = { ...offer('Shock', { card: held }), zoneType: ZoneType.Hand }
+  const offered = { ...board, nonHandActionCards: [{ action, card: held }] }
+  const zones = (names?: ReadonlyMap<number, string>) =>
+    project(offered, 'priority', '', 0, undefined, false, false, names).outside.map((c) => c.zone)
+  expect(zones(named(board).names)).toContain('Bo’s hand')
+  expect(zones()).toContain('Opponent hand')
+})
+
+test('every line the game log writes about a player gets the name', () => {
+  const start = applyGsm(EMPTY_GAME_STATE, {
+    type: 1,
+    gameStateId: 1,
+    players: [1, 2, 3, 4].map((seat) => ({ systemSeatNumber: seat, lifeTotal: 40 })),
+    gameObjects: [{ instanceId: 100, grpId: 900, visibility: 1 }],
+    zones: [
+      { zoneId: 11, type: ZoneType.Graveyard, ownerSeatId: 3 },
+      { zoneId: 12, type: ZoneType.Hand, ownerSeatId: 3 },
+    ],
+    turnInfo: { turnNumber: 1 },
+  })
+  const next = applyGsm(start, {
+    gameStateId: 2,
+    players: [{ systemSeatNumber: 2, lifeTotal: 38 }],
+    annotations: [
+      {
+        type: [73],
+        affectorId: 3,
+        affectedIds: [100],
+        details: [{ key: 'actionType', valueInt32: [1] }],
+      },
+      {
+        type: [3],
+        affectorId: 100,
+        affectedIds: [2],
+        details: [{ key: 'damage', valueInt32: [2] }],
+      },
+      {
+        type: [1],
+        affectedIds: [100],
+        details: [
+          { key: 'zone_src', valueInt32: [11] },
+          { key: 'zone_dest', valueInt32: [12] },
+          { key: 'category', valueString: ['Return'] },
+        ],
+      },
+    ],
+  })
+  const log = new GameLog()
+  log.append(start, next, false)
+  const gameLog = log.snapshot(new Map([[900, { grpId: 900, name: 'Shock' }]]))
+  expect(gameLog.map((entry) => entry.text).join()).toContain('Seat 3')
+  expect(named({ ...tableBoard(), gameLog }).board.gameLog?.map((entry) => entry.text)).toEqual([
+    'Bo casts Shock.',
+    'Shock deals 2 damage to Ada.',
+    'Bo puts Shock into their hand.',
+    'Ada loses 2 life (40 → 38).',
+  ])
+})
+
 test('the log leaves the viewer and card names alone', () => {
   const texts = ['You cast Opponent Seat 2.', 'Seat 20 deals 1 damage to Seat 2 Relic.']
   const board = { ...tableBoard(), gameLog: texts.map((text, id) => ({ id, turn: 1, text })) }
@@ -107,12 +194,20 @@ test('at a table of two the one other person replaces the opponent', () => {
 test('the away notice names people still in the game', () => {
   expect(awayNotice(tableBoard(), people)).toBeNull()
   expect(awayNotice(tableBoard(), tablePeople({ away: [2] }))).toBe(
-    'Ada is away. The game waits for them.',
+    'Ada is away. The game will wait for them.',
   )
   expect(awayNotice(tableBoard(), tablePeople({ away: [2, 3] }))).toBe(
-    'Ada and Bo are away. The game waits for them.',
+    'Ada and Bo are away. The game will wait for them.',
   )
   expect(awayNotice(tableBoard({ out: [2] }), tablePeople({ away: [2] }))).toBeNull()
+  // Only Ada is left to act.
+  expect(awayNotice(tableBoard({ out: [3, 4] }), tablePeople({ away: [2] }))).toBe(
+    'Ada is away. The game waits for them.',
+  )
+  // The table waits for the viewer, not for Ada.
+  expect(awayNotice({ ...tableBoard(), canPass: true }, tablePeople({ away: [2] }))).toBe(
+    'Ada is away.',
+  )
 })
 
 test('a wait names a player only when one other is left', () => {

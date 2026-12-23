@@ -1,13 +1,15 @@
 /**
  * What the board calls the other players at a private table. Names reach the board from the table's page, never
- * from the game's own state, so every text that already says "Seat 3" or "Opponent" is renamed here, once, before
- * the board is drawn. Without a table nothing is renamed.
+ * from the game's own state. `nameBoard` puts them in the log and the prompt before the board is drawn. Texts the
+ * tabletop builds while drawing take them from `scene.names`, through `opponentName` or `seatName` in
+ * projection.ts, and a new text about a player must do the same. Without a table nothing is renamed.
  */
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { GameOutcome } from '@engine/state/gre-outcome'
 import { playerLabel } from '@engine/state/gre-constants'
 import type { TablePeople } from '@features/match/people'
+import { viewerHasDecision } from '@features/match/board/board-derive'
 import { seatName } from './projection'
 
 /** The other players by seat: a person's name, or a computer player's commander at a table of several. */
@@ -30,6 +32,13 @@ export function playerNames(
   const opponent = people.names.get(board.opponentSeatId)
   if (!board.seatBoards && opponent) {
     names.set(board.opponentSeatId, opponent)
+  }
+  // Two computer players can bring the same commander.
+  const all = Array.from(names.values())
+  for (const [id, name] of names) {
+    if (all.filter((other) => other === name).length > 1) {
+      names.set(id, `${name} (Seat ${id})`)
+    }
   }
   return names
 }
@@ -66,14 +75,21 @@ export function listNames(names: readonly string[]): string {
     : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]
 }
 
-/** Who the table waits for, or null while everyone still playing is connected. */
+/**
+ * Who is away, or null while everyone still playing is connected. The game goes on until it needs them, and the
+ * board only knows that it does when nobody else could act.
+ */
 export function awayNotice(board: BoardSnapshot, people: TablePeople): string | null {
-  const names = remaining(board).flatMap((id) =>
-    people.away.has(id) ? (people.names.get(id) ?? []) : [],
-  )
-  return names.length
-    ? `${listNames(names)} ${names.length > 1 ? 'are' : 'is'} away. The game waits for them.`
-    : null
+  const left = remaining(board)
+  const names = left.flatMap((id) => (people.away.has(id) ? (people.names.get(id) ?? []) : []))
+  if (!names.length) {
+    return null
+  }
+  const away = `${listNames(names)} ${names.length > 1 ? 'are' : 'is'} away.`
+  if (viewerHasDecision(board)) {
+    return away
+  }
+  return `${away} The game ${names.length === left.length ? 'waits' : 'will wait'} for them.`
 }
 
 /** The winner's name, when someone else won and the board knows who. */

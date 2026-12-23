@@ -154,7 +154,10 @@ export function project(
         board.commandZone?.find((c) => c.instanceId === entry.card.instanceId) ?? entry.card,
       ),
       outsideOffer: entry.actions.length === 1 ? outsideOffer(entry.actions[0]) : undefined,
-      zone: entry.zone,
+      zone:
+        entry.zone === 'Opponent hand' && names?.has(entry.card.controllerSeatId)
+          ? names.get(entry.card.controllerSeatId) + '’s hand'
+          : entry.zone,
       zoneType: entry.zoneType,
     }))
   const faces = new Map(

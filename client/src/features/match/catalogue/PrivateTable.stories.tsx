@@ -84,7 +84,7 @@ export const Targets: Story = {
 export const Away: Story = {
   args: { people: tablePeople({ away: [2] }) },
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByText('Ada is away. The game waits for them.')
+    await within(canvasElement).findByText('Ada is away. The game will wait for them.')
   },
 }
 
@@ -156,7 +156,7 @@ export const WaitingInCombat: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const notice = await canvas.findByText('Ada is away. The game waits for them.')
+    const notice = await canvas.findByText('Ada is away. The game will wait for them.')
     const track = canvas.getByRole('navigation', { name: 'Turn phases' })
     const combat = within(track).getByText('Combat')
     // The marker hangs 3px below the track's own line.

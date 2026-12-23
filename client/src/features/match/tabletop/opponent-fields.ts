@@ -88,7 +88,7 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
         entry.life.style.removeProperty('--leader-art')
       }
       entry.status.textContent = [
-        name !== label && label,
+        !name.includes(label) && label,
         p.eliminated ? 'Eliminated' : p.isActive ? 'Active turn' : '',
       ]
         .filter(Boolean)
