@@ -3,6 +3,7 @@ import type { CardView } from '@engine/state/gre-view-types'
 import { promptHeading } from '@engine/state/gre-prompt-view'
 import { card, type Card } from './cards'
 import { Decision, Stepper } from './decision'
+import { Cost } from './mana'
 
 type AmountBinding = Extract<PromptBinding, { kind: 'numericInput' | 'distribution' | 'payCosts' }>
 
@@ -63,12 +64,13 @@ export function Amounts({
           <button
             className="cast-submit"
             data-optional-response={optional ? 'yes' : undefined}
+            aria-label={optional ? submitLabel : undefined}
             disabled={!view.canSubmit && !(costs && !rows)}
             onClick={() =>
               void (b.kind === 'payCosts' && !rows ? b.controls?.finish() : b.controls?.submit())
             }
           >
-            {submitLabel}
+            {optional ? <Cost text={submitLabel} /> : submitLabel}
           </button>
         </>
       }

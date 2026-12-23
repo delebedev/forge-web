@@ -163,9 +163,26 @@
         margin-bottom: 4%;
       }
 
-      #stack {
-        top: 57%;
+      /* Keep the viewer's life and zones clear of a card being read. */
+      #pod-seat {
+        grid-area: 3 / 1;
+        position: relative;
+        width: 160px;
       }
+      #pod-seat #player {
+        left: 0;
+        top: 30px;
+      }
+      #pod-seat #own-zones {
+        left: calc(clamp(40px,48px * var(--player-scale),60px) + 10px);
+        top: 30px;
+      }
+      #pod-seat #look {
+        left: 128px;
+        top: auto;
+        bottom: -4px;
+      }
+      #keys { display: none }
 
       #plays {
         max-height: 35%;

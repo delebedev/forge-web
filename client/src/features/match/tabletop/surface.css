@@ -416,13 +416,14 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 #assign [data-damage-recipient-id] { min-height:44px }
 &[data-phase=damage] #game { grid-template-rows:60px minmax(0,1fr) 135px 75px }
 
-#preview,#plays,#keys { display:none }
+#preview,#plays,#keys,#pod-seat:empty { display:none }
 /* A persistent reading surface and a separate stack and command column. */
 @media (min-width:920px) and (min-height:590px) {
   & { width:100%; --rail:clamp(192px,20cqw,318px); --edge:clamp(18px,2vw,40px) }
   #game,&[data-phase=damage] #game {
     grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);
-    grid-template-rows:68px minmax(0,1fr) clamp(114px,16dvh,196px);
+    --command-row:clamp(114px,16dvh,196px);
+    grid-template-rows:68px minmax(0,1fr) var(--command-row);
     padding:8px var(--edge) 24px;
   }
   #game > header { grid-area:1 / 1 / 2 / 4; margin:0; justify-content:start; gap:24px }
@@ -461,7 +462,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #preview #lens-effects:not(:empty) { bottom:var(--face-top); max-height:calc(var(--face) * .4); overflow:hidden }
   #lens-effects .modifier-note { padding:8px 0 0 }
   #game:not(:has(#stack:not([hidden]))) #plays:not(:empty) {
-    grid-area:2 / 3; align-self:end; display:grid; gap:10px; margin:0 0 30px 20px; pointer-events:none;
+    grid-area:2 / 3; align-self:end; display:grid; gap:10px; margin:0 0 max(30px,var(--command-clearance,0px)) 20px; pointer-events:none;
     font-size:clamp(12px,1vw,15px); color:var(--secondary); line-height:1.3
   }
   #plays p { margin:0; display:grid; grid-template-columns:28px auto; align-items:baseline }

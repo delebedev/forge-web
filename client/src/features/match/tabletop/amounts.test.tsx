@@ -27,7 +27,9 @@ test('an optional payment on the tabletop offers to pay its cost or decline', ()
     actions: ReactNode
   }>
   const [decline, pay] = buttons(decision.props.actions)
-  expect([decline!.props.children, pay!.props.children]).toEqual(['Don’t pay', 'Pay {4}'])
+  expect(decline!.props.children).toBe('Don’t pay')
+  expect(renderToStaticMarkup(pay!)).toContain('aria-label="Pay {4}"')
+  expect(renderToStaticMarkup(pay!)).toContain('ms-cost ms-4')
   pay!.props.onClick()
   decline!.props.onClick()
   expect(calls).toEqual(['finish', 'decline'])

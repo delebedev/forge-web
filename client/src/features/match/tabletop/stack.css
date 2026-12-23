@@ -51,10 +51,16 @@
   }
   #stack:has(button:nth-child(3)) { max-height:77% }
   #game[data-tabletop=pod] #stack {
-    top:auto; bottom:1%; translate:none; max-height:46%;
+    top:auto; bottom:var(--command-clearance,8px); translate:none;
+    max-height:calc(47% - var(--command-clearance,8px));
   }
   #game:has(.casting[data-beside][open]) #stack {
-    top:0; bottom:auto; translate:none; max-height:30%;
+    top:0; bottom:auto; translate:none; max-height:calc(100% - var(--command-clearance,70%));
+  }
+  #game[data-tabletop=pod]:has(.casting[data-beside][open]) #stack {
+    top:53%; max-height:calc(47% - var(--command-clearance,27%));
+    .window { display:none }
+    .stack-info { grid-column:1 / -1 }
   }
   #stack button,#stack button+button {
     display:grid; grid-template-columns:auto minmax(0,1fr); justify-items:start;
@@ -76,18 +82,27 @@
     text-transform:none; color:var(--available); letter-spacing:0
   }
   #stack [data-owner=enemy] .stack-info small { color:var(--warm) }
-  #stack b {position:static; background:none; text-align:left; padding:0; color:var(--secondary)}
-  #stack button:has(b) b {grid-row:2; grid-column:1 / -1}
+  #stack b {display:none}
   #stack .stack-effect, #stack .stack-cause, #stack .stack-target, #stack .stack-damage {
     grid-column:1 / -1; max-width:100%; white-space:pre-line;
     display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden
   }
   #stack .stack-effect { font-weight:400; line-height:1.35 }
+  #stack .cost { white-space:nowrap }
   #stack button:first-child .stack-effect { -webkit-line-clamp:5 }
   #stack .stack-target {color:var(--available)}
   #stack .stack-cause {color:#f3b473}
   #stack .stack-damage {color:var(--secondary)}
   #stack button+button .stack-effect {display:none}
   #stack button+button.possible .stack-effect {display:-webkit-box}
+  #game[data-tabletop=pod] #stack:has(button+button) {
+    gap:4px;
+    button { padding:6px 8px; line-height:1.2; gap:3px 6px; min-height:44px }
+    .window { display:none }
+    .stack-info { grid-column:1 / -1 }
+    .stack-info small { margin-bottom:1px }
+    .stack-effect { -webkit-line-clamp:2 }
+    button+button .stack-target { -webkit-line-clamp:1 }
+  }
 }
 }

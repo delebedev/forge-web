@@ -317,6 +317,24 @@ test('a stack entry without confirmed targets shows no target line', () => {
   expect(stackEntries([entry({ objectType: 1, name: 'Divination' })], 1)[0]?.target).toBe('')
 })
 
+test('a ward ability names its source once and points to the spell that triggered it', () => {
+  const sourceCard = entry({ instanceId: 41, name: 'Vren, the Relentless' })
+  const ability = entry({
+    objectType: GameObjectType.Ability,
+    sourceCard,
+    rulesText: 'Ward {2}',
+    triggeredBy: [
+      { instanceId: 41, name: sourceCard.name },
+      { instanceId: 56, name: 'Lightning Bolt' },
+    ],
+  })
+  const [ward] = stackEntries([ability], 1)
+  expect(ward.effect).toBe('Ward {2}')
+  expect(ward.cause).toBe('Triggered by Lightning Bolt')
+  expect(ward.causes).toEqual([{ instanceId: 56, name: 'Lightning Bolt' }])
+  expect(ward.target).toBe('')
+})
+
 test('a modal ability keeps separate lines and names only its proven targeted mode', () => {
   const meta = parseGreCardMeta({
     42: {

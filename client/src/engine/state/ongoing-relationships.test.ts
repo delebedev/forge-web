@@ -137,6 +137,31 @@ test('exile link and permission live independently and grant no action', () => {
   const removed = applyGsm(expired, { gameStateId: 3, diffDeletedPersistentAnnotationIds: [10] })
   expect(project(removed).opponentExile[0]?.exileLinks).toBeUndefined()
 })
+
+test('a triggering ability keeps its stack identity when only its parent has a printed face', () => {
+  const shown = applyGsm(initial([]), {
+    gameStateId: 2,
+    zones: [{ zoneId: 30, type: ZoneType.Stack, objectInstanceIds: [105, 104] }],
+    gameObjects: [
+      {
+        instanceId: 105,
+        grpId: 705,
+        type: O.Ability,
+        parentId: 101,
+        zoneId: 30,
+        ownerSeatId: 1,
+        visibility: Visibility.Public,
+      },
+    ],
+    persistentAnnotations: [{ ...trigger, affectedIds: [105] }],
+  })
+  const cause = (current = shown) =>
+    project(shown, current).stack.find((item) => item.instanceId === 104)?.triggeredBy
+  expect(cause()).toEqual([{ instanceId: 105, name: 'Banishing Light ability' }])
+  expect(cause(applyGsm(shown, { gameStateId: 3, diffDeletedInstanceIds: [101] }))).toEqual([
+    { instanceId: 105, name: 'Ability' },
+  ])
+})
 test('a full snapshot replaces relationships, and an unmarked link promises no return', () => {
   const start = initial([trigger, link])
   const next = initial([{ ...link, details: [] }])

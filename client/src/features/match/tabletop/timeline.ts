@@ -3,7 +3,7 @@ import type { MotionFrame, Strike } from './motion'
 import type { World } from './scene'
 import type { Arrival } from './layout'
 import type { Scene } from './projection'
-import { type ById, picture, escape } from './dom'
+import { type ById, picture, escape, rulesMarkup } from './dom'
 export function createTimeline(
   byId: ById,
   {
@@ -113,7 +113,9 @@ export function createTimeline(
       const info = document.createElement('span')
       info.className = 'stack-info'
       const position = document.createElement('small')
-      position.textContent = (i ? '#' + (i + 1) : 'Next') + ' · ' + owner
+      const kind = entry.copy ? 'Copy' : entry.emblem ? 'Emblem' : ability ? 'Ability' : ''
+      const order = i ? '#' + (i + 1) : entries.length > 1 ? 'Next of ' + entries.length : 'Next'
+      position.textContent = [order, entry.seat ?? owner, kind].filter(Boolean).join(' · ')
       const name = document.createElement('span')
       name.className = 'stack-name'
       name.textContent = source.name
@@ -128,7 +130,7 @@ export function createTimeline(
         if (text) {
           const line = document.createElement('span')
           line.className = 'stack-' + kind
-          line.textContent = text
+          line.innerHTML = rulesMarkup(text)
           el.append(line)
         }
       }

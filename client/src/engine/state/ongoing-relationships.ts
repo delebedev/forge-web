@@ -63,7 +63,17 @@ export function ongoingRelationships(
       for (const id of ids) {
         const next = ids.length === 1 ? annotationDetailInt(row, 'NEW_OBJECT_ID') : 0
         const object = next || id
-        const name = named(object)
+        const cause = visible(object)
+        const parent =
+          cause?.type === GameObjectType.Ability && cause.parentId
+            ? named(cause.parentId)
+            : undefined
+        const name =
+          cause?.type === GameObjectType.Ability
+            ? parent
+              ? parent + ' ability'
+              : 'Ability'
+            : named(object)
         if (name) {
           related.set(object, name)
         }

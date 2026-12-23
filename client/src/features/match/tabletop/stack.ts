@@ -79,7 +79,11 @@ export function stackEntries(
           .map((m) => 'Chosen mode: ' + m.text) ?? []
       const names = targets.get(c.instanceId)
       const target = names?.length ? targetLabel(names) + ': ' + names.join(', ') : ''
-      const causes = c.triggeredBy ?? []
+      // A trigger can also name its own permanent alongside the event.
+      // The face identifies that permanent. Point back to the distinct cause.
+      const causes = (c.triggeredBy ?? []).filter(
+        (item, _, all) => all.length === 1 || item.instanceId !== c.sourceCard?.instanceId,
+      )
       const cause = causes.length
         ? 'Triggered by ' + causes.map((item) => item.name).join(', ')
         : ''
@@ -107,6 +111,7 @@ export function stackEntries(
         source,
         mine,
         owner,
+        seat: seats.size && owner !== 'You' ? 'Seat ' + c.controllerSeatId : undefined,
         ability,
         emblem,
         copy: !!c.copy,

@@ -1,3 +1,4 @@
+import { observeTable } from './observe-table'
 import { bindCommands } from './commands'
 import { BOARD_VIEW_DEFAULTS } from '@features/match/board/board-view'
 import { unofferedTargetNotice } from './target-notice'
@@ -106,7 +107,6 @@ export function mountSurface(
   const promptLayer = byId('prompt')
   const front = () => body.dataset['deal'] === 'front'
   const choosing = () => ['mulligan', 'bottom'].includes(scene?.phase)
-  const field = byId('field')
   const inspect = byId('inspect')
 
   const pieces = createPieces(byId, refresh, drawFace, !world)
@@ -473,32 +473,18 @@ export function mountSurface(
   )
   const releaseGesture = gestures.release
 
-  const resize = new ResizeObserver(() => {
-    releaseGesture()
-    if (scene) {
+  const observeLanes = observeTable(byId, wide, signal, {
+    resize() {
+      releaseGesture()
       refresh()
-    }
-  })
-  const observedLanes = new WeakSet<Element>()
-  function observeLanes() {
-    for (const row of field.querySelectorAll('.row,.lands')) {
-      if (observedLanes.has(row)) {
-        continue
-      }
-      resize.observe(row)
-      observedLanes.add(row)
-    }
-  }
-  field.addEventListener(
-    'scroll',
-    () => {
-      updateBoard()
-      drawLinks()
     },
-    { capture: true, signal },
-  )
-  wide.addEventListener('change', refresh, { signal })
-  resize.observe(field)
+    updateBoard,
+    drawLinks() {
+      if (scene) {
+        drawLinks()
+      }
+    },
+  })
   const playback = createPlayback(game, timeline, feedback, receive, reduced, onRecap)
   const effects = createPresentation(feedback, playback)
   document.addEventListener(
@@ -530,7 +516,6 @@ export function mountSurface(
     },
     dispose() {
       abort.abort()
-      resize.disconnect()
       releaseGesture()
       reader.close()
       desktopView.clear()

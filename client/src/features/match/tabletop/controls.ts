@@ -444,13 +444,10 @@ export function arrangeFooter(byId: ById, body: HTMLElement, scene: Scene, wide:
   const player = byId('player')
   const zones = byId('own-zones')
   const look = byId('look')
-  const decision = byId('decision')
-  if (compact && player.parentElement !== decision) {
-    decision.prepend(player)
-    decision.append(zones, look)
-  } else if (!compact && player.parentElement === decision) {
-    byId('near').prepend(player)
-    byId('near').append(zones)
-    byId('near').append(look)
+  const pod = wide && scene.seats.length && body.dataset['deal'] !== 'front'
+  const host = byId(compact ? 'decision' : pod ? 'pod-seat' : 'near')
+  if (player.parentElement !== host) {
+    host.prepend(player)
+    host.append(zones, look)
   }
 }

@@ -16,7 +16,12 @@ export function combatSummary(scene: Scene): string[] {
           ? scene.rival
           : seat
             ? seatName(seat)
-            : [...scene.enemySupports, ...scene.attackers].find((c) => c.id === id)?.name
+            : [
+                ...scene.enemySupports,
+                ...scene.attackers,
+                ...scene.ownSupports,
+                ...scene.blockers,
+              ].find((c) => c.id === id)?.name
       return count + (count === 1 ? ' attacker' : ' attackers') + (name ? ' → ' + name : '')
     })
   }

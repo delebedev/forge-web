@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { WIDE_TABLE_QUERY } from './dom'
+import { Cost } from './mana'
 
 // Mounted with the live interaction key. Looking away never clears its draft.
 export function Decision({
@@ -112,8 +113,10 @@ export function Decision({
       >
         <div className="cast-layout">
           <div className="cast-copy">
-            <h2 tabIndex={-1}>{heading}</h2>
-            {hint && <p>{hint}</p>}
+            <h2 tabIndex={-1}>
+              <Cost text={heading} />
+            </h2>
+            {hint && <p>{typeof hint === 'string' ? <Cost text={hint} /> : hint}</p>}
             {notice && <p role="status">{notice}</p>}
           </div>
           <fieldset className="decision-body" disabled={disabled}>
