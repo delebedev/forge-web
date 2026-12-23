@@ -81,10 +81,20 @@ function OwnName({ seat, session }: { seat: Seat; session: TableSession }) {
         maxLength={24}
         onChange={(event) => setDraft(event.currentTarget.value)}
       />
-      <Button type="submit" size="compact" disabled={!name.success}>
+      <Button
+        type="submit"
+        size="compact"
+        disabled={!name.success}
+        aria-label={`Save name in seat ${seat.seat}`}
+      >
         Save
       </Button>
-      <Button variant="secondary" size="compact" onClick={() => setDraft(null)}>
+      <Button
+        variant="secondary"
+        size="compact"
+        aria-label={`Cancel name change in seat ${seat.seat}`}
+        onClick={() => setDraft(null)}
+      >
         Cancel
       </Button>
     </form>

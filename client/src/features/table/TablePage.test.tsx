@@ -44,20 +44,28 @@ test('every end of a table has its own title and a next step, for host and guest
   }
 })
 
-test('a refused deck is named by who holds the seat', () => {
-  const table = tableOf([ana(), ben(), cleo(), computer(4, 'Vivi')], { you: 2 })
-  const failed = (seat: number | null) => lastGame({ how: 'failed', game: 1, seat }, table)
-  expect(failed(2)).toContain('your deck')
-  expect(failed(3)).toContain('Cleo’s deck')
-  expect(failed(4)).toContain('the deck in seat 4')
+test('a refused deck is its seat’s, and whoever sits there now has the next step', () => {
+  const seats = [ana(), ben(), cleo(), computer(4, 'Vivi')]
+  const failed = (seat: number | null, you = 2, at = seats) =>
+    lastGame({ how: 'failed', game: 1, seat }, tableOf(at, { you }))
+  const refused = (seat: number) => `The game could not start with the deck in seat ${seat}.`
+  expect(failed(2)).toBe(`${refused(2)} Choose another deck.`)
+  expect(failed(3)).toBe(`${refused(3)} Cleo has to choose another deck.`)
+  expect(failed(4)).toBe(`${refused(4)} Ana has to choose another deck for the computer.`)
+  expect(failed(4, 1)).toBe(`${refused(4)} Choose another deck for the computer.`)
+  expect(failed(3, 2, [ana(), ben()])).toBe(refused(3))
   expect(failed(null)).toContain('could not start')
 })
 
-test('a question to remove someone falls away once they are back', () => {
+test('a question to remove someone falls away once they are back or gone', () => {
   const away = playing([ana(), ben({ connected: false }), cleo()])
   const ask = askNow(away, { act: 'remove', seat: 2, name: 'Ben' })
   expect(askHolds(ask, away)).toBe(true)
   expect(askHolds(ask, playing([ana(), ben(), cleo()]))).toBe(false)
+  const gone = { connected: false }
+  expect(askHolds(ask, playing([ana(), ben({ ...gone, name: 'Dan' }), cleo()]))).toBe(false)
+  expect(askHolds(ask, playing([ana(), ben({ ...gone, left: true }), cleo()]))).toBe(false)
+  expect(askHolds(ask, playing([ana(), computer(2, 'Vivi', { name: 'Ben' }), cleo()]))).toBe(false)
   expect(askHolds(ask, tableOf([ana(), ben(), cleo()], { game: 1 }))).toBe(false)
 })
 

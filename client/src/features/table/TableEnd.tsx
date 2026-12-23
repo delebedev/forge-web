@@ -1,7 +1,6 @@
 import { Button } from '@shared/ui/Button'
 import { TableMessage } from './TableFrame'
 import type { TableEnd as End } from './session'
-import styles from './Table.module.css'
 
 type Ending = {
   title: string
@@ -107,9 +106,6 @@ export function TableEnd({ end, host }: { end: End; host: boolean }) {
           Open a new table
         </a>
       )}
-      <a className={styles.quiet} href="/play/game">
-        Play solo
-      </a>
     </TableMessage>
   )
 }

@@ -201,7 +201,7 @@ export const LastGameLostWithTheHostPage = after(LAST['reloaded']!)
 export const LastGameFailedWithADeck: Story = {
   ...after(LAST['failed']!),
   play: async () => {
-    await expect(screen.getByText(/could not start with Cleo’s deck/)).toBeVisible()
+    await expect(screen.getByText(/Cleo has to choose another deck/)).toBeVisible()
   },
 }
 
@@ -218,13 +218,21 @@ export const Ended: StoryObj<Args & { end: TableEnd }> = {
     },
   ],
   play: async ({ args }) => {
-    for (const end of ENDS) {
-      session.show({ end })
-      await waitFor(() =>
-        expect(screen.getByRole('heading').textContent).toBe(ending(end, false).title),
-      )
+    const again = ['full', 'started', 'elsewhere', 'protocol', 'lost']
+    for (const you of [1, 2]) {
+      for (const end of ENDS) {
+        session.show({ end, table: tableOf(full, { you }) })
+        const { title, text } = ending(end, you === 1)
+        await waitFor(() => expect(screen.getByRole('heading')).toHaveTextContent(title))
+        await expect(screen.getByText(text)).toBeVisible()
+        if (again.includes(end)) {
+          await expect(screen.getByRole('button')).toBeVisible()
+        } else if (end !== 'hosting') {
+          await expect(screen.getByRole('link', { name: 'Open a new table' })).toBeVisible()
+        }
+      }
     }
-    session.show({ end: args.end })
+    session.show({ end: args.end, table: args.view.table })
   },
 }
 

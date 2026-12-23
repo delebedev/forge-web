@@ -52,6 +52,22 @@ export function waitingFor(table: TableState): string {
       : `Waiting for ${who} to be ready.`
 }
 
+/** Who can replace a refused deck, if anyone sits there now. */
+function nextDeck(table: TableState, number: number): string {
+  const seat = seatAt(table, number)
+  if (seat?.kind === 'person') {
+    return number === table.you
+      ? ' Choose another deck.'
+      : ` ${seat.name} has to choose another deck.`
+  }
+  if (seat?.kind === 'computer') {
+    return isHost(table)
+      ? ' Choose another deck for the computer.'
+      : ` ${hostName(table)} has to choose another deck for the computer.`
+  }
+  return ''
+}
+
 /** How the last game ended. */
 export function lastGame(last: LastGame, table: TableState): string {
   switch (last.how) {
@@ -67,14 +83,8 @@ export function lastGame(last: LastGame, table: TableState): string {
       if (last.seat === null) {
         return 'The game could not start. Try again, or choose other decks.'
       }
-      const seat = seatAt(table, last.seat)
-      const whose =
-        last.seat === table.you
-          ? 'your deck'
-          : seat?.kind === 'person'
-            ? `${seat.name}’s deck`
-            : `the deck in seat ${last.seat}`
-      return `The game could not start with ${whose}. Choose another deck for seat ${last.seat}.`
+      // The seat may have changed hands since, so the deck is the seat's and only the next step is a person's.
+      return `The game could not start with the deck in seat ${last.seat}.${nextDeck(table, last.seat)}`
     }
   }
 }
