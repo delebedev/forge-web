@@ -69,6 +69,29 @@ function visibleTargets(root: HTMLElement, selector: string) {
   })
   return unreachable.map((el) => el.dataset['card'] ?? el.id)
 }
+export const DesktopPiles: Story = {
+  play: async ({ canvasElement: root }) => {
+    const canvas = within(root)
+    const graveyard = await canvas.findByRole('button', {
+      name: /^Your graveyard, 2, top card: Giant Growth/,
+    })
+    await userEvent.hover(graveyard)
+    await expect(
+      await canvas.findByRole('complementary', { name: 'Giant Growth inspection' }),
+    ).toBeVisible()
+    await userEvent.click(graveyard)
+    const gallery = await canvas.findByRole('dialog', { name: 'Your graveyard' })
+    await userEvent.click(await within(gallery).findByRole('button', { name: 'Giant Growth' }))
+    await userEvent.click(await canvas.findByRole('button', { name: 'Back to pile' }))
+    await userEvent.click(within(gallery).getByRole('button', { name: /^Library/ }))
+    await expect(await within(gallery).findByText('Top card hidden')).toBeVisible()
+    await expect(within(gallery).queryByRole('button', { name: 'Giant Growth' })).toBeNull()
+    await userEvent.click(within(gallery).getByRole('button', { name: 'Return to table' }))
+    await waitFor(() => expect(gallery).not.toBeVisible())
+    await expect(graveyard).toHaveFocus()
+  },
+}
+
 export const Midgame: Story = {
   parameters: { modes },
   play: async ({ canvasElement: root }) => {

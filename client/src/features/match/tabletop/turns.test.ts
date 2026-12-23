@@ -38,6 +38,29 @@ test('the hand reflects a single offered price and leaves multiple prices to the
   expect(growth.manaCost).toBe('{G}')
 })
 
+test('pile tops follow visibility and never substitute the next known card', () => {
+  const { board, card } = createFixture(310)
+  const bear = card('Grizzly Bears')
+  const state = board({
+    libraryTop: bear,
+    opponentGraveyard: [card('Shock'), card('Forest')],
+    exile: [{ ...card('Opt'), faceDown: true }],
+  })
+  const piles = () => project(state, 'priority', '').piles
+  expect(piles().map((p) => p.top?.name)).toEqual([
+    'Grizzly Bears',
+    undefined,
+    undefined,
+    undefined,
+    'Shock',
+    undefined,
+  ])
+  state.libraryTop = null
+  state.opponentGraveyard.shift()
+  expect(piles().every((p) => !p.top)).toBe(true)
+  expect(piles().find((p) => p.name === 'Exile' && p.own)?.cards[0]?.name).toBe('Face-down card')
+})
+
 test('pod attackers retain the name of their defending seat or permanent', () => {
   const { board, card } = createFixture(100)
   const attacking = (

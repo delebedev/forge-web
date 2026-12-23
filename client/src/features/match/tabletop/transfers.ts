@@ -61,7 +61,11 @@ export function zoneTransfers(
         : route.seatId
           ? `[data-seat-id="${route.seatId}"] .zones`
           : '#enemy-zones'
-      const anchor = game.querySelector<HTMLElement>(selector)
+      const seat = own
+        ? game.querySelector('#near')?.getAttribute('data-seat-id')
+        : (route.seatId ?? game.querySelector('#opponent')?.getAttribute('data-player-seat'))
+      const pile = game.querySelector<HTMLElement>('[data-pile="' + seat + '-' + zone + '"]')
+      const anchor = pile?.offsetWidth ? pile : game.querySelector<HTMLElement>(selector)
       if (!anchor) {
         continue
       }
@@ -92,6 +96,12 @@ export function zoneTransfers(
         outgoing.set(from, { start, duration, from: origin, to: edge, dealing: true, destination })
       }
       const label = zoneLabels[zone]
+      if (anchor === pile) {
+        anchor.animate([{ filter: 'brightness(1.6)' }, { filter: 'none' }], {
+          duration: duration + 160,
+        })
+        continue
+      }
       if (!label) {
         continue
       }

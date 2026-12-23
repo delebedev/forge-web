@@ -88,6 +88,8 @@ Keep a decision tied to its source. Compare casting costs and modes on equal-siz
 
 ### Public zones and replay
 
+On desktop, put the library, graveyard and exile beside the seat. A pile shows its count and only a visible top card. Hover or focus to inspect it. Click to browse that pile first and switch zones within the same seat. Draws and departing cards travel to or from the corresponding pile. Keep plays from other zones in the hand row so browsing never commits an action.
+
 Open a seat's zones from its counts. Show only cards available in the current snapshot. A revealed opponent hand displays the known cards and the number concealed. A permission ending, a seek or leaving the match must retire stale inspection. Replay and spectator views permit reading without issuing gameplay commands.
 
 ## Board checks

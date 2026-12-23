@@ -21,6 +21,7 @@ export function createOpponentFields(byId: ById, open: (seat: SeatBoard) => void
         </button>
         <div class="opponent-markers seat-info" id="${prefix}markers"></div>
         <button class="zones" type="button"></button>
+        <div class="zone-piles" id="${prefix}piles"></div>
       </div>
       <div class="score">
         <div class="land-row">

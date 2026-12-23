@@ -6,7 +6,8 @@ import type { ById } from './dom'
 import { ActionType } from '@engine/generated/gre'
 import type { mountInspection } from './engine'
 
-const PIECE = '[data-id],[data-stack-id],[data-card-id],.seat-info [data-instance-id]'
+const PIECE =
+  '[data-id],[data-stack-id],[data-card-id],[data-zone-pile],.seat-info [data-instance-id]'
 
 /** One click turns the card up and pays, and its hidden face cannot print that cost. */
 function turnUpOffers(scene: Scene, card: Card) {
@@ -40,6 +41,7 @@ export function desktop(
   let leavePreview: ReturnType<typeof setTimeout> | undefined
   let helpSource: HTMLElement | undefined
   let lifted = false
+  let inspectedPile: string | undefined
   function clear() {
     clearTimeout(leavePreview)
     byId('preview').setAttribute('aria-hidden', 'true')
@@ -49,10 +51,11 @@ export function desktop(
     previous = undefined
     helpSource = undefined
     lifted = false
+    inspectedPile = undefined
     preview()
   }
-  function show(card?: Card, lift = false) {
-    if (card === previous && lift === lifted) {
+  function show(card?: Card, lift = false, pile?: string) {
+    if (card === previous && lift === lifted && pile === inspectedPile) {
       return
     }
     if (!card) {
@@ -76,6 +79,7 @@ export function desktop(
       inspection = render(face)
     }
     previous = card
+    inspectedPile = pile
     preview(
       card.payment?.length || view.stack.some((entry) => entry.ability && entry.source === card)
         ? card
@@ -85,6 +89,9 @@ export function desktop(
     inspection?.show(card, turnUpOffers(view, card))
   }
   function cardAt(el: HTMLElement) {
+    if (el.dataset['pile']) {
+      return view.piles.find((p) => p.key === el.dataset['pile'])?.top
+    }
     const id = Number(el.dataset['id'] ?? el.dataset['cardId'] ?? el.dataset['instanceId'])
     const spell = Number(el.dataset['stackId'])
     return view.stack.find((s) => s.id === spell)?.source ?? lookup(id)
@@ -146,7 +153,7 @@ export function desktop(
     if (fan && e.type === 'focusin' && !el.matches(':focus-visible')) {
       return
     }
-    show(cardAt(el), fan && e instanceof PointerEvent)
+    show(cardAt(el), fan && e instanceof PointerEvent, el.dataset['pile'])
   }
   // Tab moves between controls. Arrows browse the focused row without
   // making a play. Leave Space and Enter on buttons to native activation.
@@ -226,11 +233,13 @@ export function desktop(
         }
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        const here = focus.closest<HTMLElement>('[data-piece],[data-stack-id],#effects button')
+        const here = focus.closest<HTMLElement>(
+          '[data-piece],[data-stack-id],#effects button,[data-zone-pile]',
+        )
         const row = here?.closest('#hand') ?? here?.parentElement ?? byId('hand')
         const cards = Array.from(
           row.querySelectorAll<HTMLButtonElement>(
-            'button:is([data-piece],[data-stack-id],#effects button):enabled',
+            'button:is([data-piece],[data-stack-id],#effects button,[data-zone-pile]):enabled',
           ),
         )
         if (!cards.length) {
@@ -382,6 +391,10 @@ export function desktop(
               })
             : history.map(playLine)),
         )
+      }
+      if (inspectedPile) {
+        // Follow the pile rather than a card that moved or became private.
+        return show(s.piles.find((p) => p.key === inspectedPile)?.top, false, inspectedPile)
       }
       const id = previous?.id
       if (id != null) {

@@ -24,6 +24,49 @@ export function seatName(seat: SeatBoard) {
   )
 }
 
+function zonePiles(board: TableBoard, spectator: boolean) {
+  const views = board.seatBoards?.length
+    ? board.seatBoards
+    : [
+        {
+          player: board.viewer,
+          libraryTop: board.libraryTop,
+          graveyard: board.graveyard,
+          exile: board.exile,
+        },
+        {
+          player: board.opponent,
+          libraryTop: board.opponentLibraryTop,
+          graveyard: board.opponentGraveyard,
+          exile: board.opponentExile,
+        },
+      ]
+  return views.flatMap(({ player, libraryTop, graveyard, exile }) => {
+    if (!player) {
+      return []
+    }
+    const id = player.seatId
+    const own = id === board.viewerSeatId
+    const seat = board.seatBoards?.find((s) => s.player.seatId === id)
+    const opponent = seat ? seatName(seat) : spectator ? 'Far side' : 'Opponent'
+    const owner = own ? (spectator ? 'Near side' : 'Your') : opponent
+    // The snapshot only supplies an authorized library top. Never promote a
+    // known card from farther down a pile into an unknown first position.
+    const zones = [
+      ['Library', player.libraryCount, libraryTop ? [libraryTop] : []],
+      ['Graveyard', player.graveyardCount, graveyard],
+      ['Exile', player.exileCount, exile],
+    ] as const
+    return zones.map(([name, count, views]) => {
+      const cards = views.map(card)
+      const first = name === 'Library' || cards.length === count ? cards[0] : undefined
+      const top = first?.view.faceDown ? undefined : first
+      return { id, own, owner, name, count, cards, top, key: id + '-' + name.toLowerCase() }
+    })
+  })
+}
+export type ZonePile = ReturnType<typeof zonePiles>[number]
+
 export function project(
   board: TableBoard,
   phase: Phase,
@@ -280,14 +323,7 @@ export function project(
     enemyHandCount: opponent?.handCount ?? 0,
     ownLibraryCount: viewer.libraryCount,
     enemyLibraryCount: opponent?.libraryCount ?? 0,
-    ownGraveyardCount: viewer.graveyardCount,
-    enemyGraveyardCount: opponent?.graveyardCount ?? 0,
-    ownExileCount: viewer.exileCount,
-    enemyExileCount: opponent?.exileCount ?? 0,
-    ownGraveyard: board.graveyard.map(card),
-    enemyGraveyard: board.opponentGraveyard.map(card),
-    ownExile: board.exile.map(card),
-    enemyExile: board.opponentExile.map(card),
+    piles: zonePiles(board, spectator),
   }
 }
 
