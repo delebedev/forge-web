@@ -24,8 +24,9 @@ server fallback. Replays reuse the same board through a read-only frame source.
 
 The product server is TypeScript on Bun under `server/`. It imports nothing from
 Leyline, constructs no games and serves only product HTTP routes. The Zod
-schemas in `server/contract/wire-schemas.ts` are the single HTTP contract; private
-tables keep theirs beside their socket messages in `table-wire.ts`. The
+schemas in `server/contract/wire-schemas.ts` are the single HTTP contract, except
+for tables of up to four people (`/api/friends/tables`), which keep theirs beside their
+socket messages in `table-wire.ts`. The
 server keeps the Flyway-compatible migration history of the database it
 inherited.
 

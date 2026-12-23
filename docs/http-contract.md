@@ -8,9 +8,10 @@ schemas and type their responses with the contract types, so a schema change
 fails to compile against a route that disagrees. The parity suite checks the
 running server over HTTP.
 
-`server/contract/table-wire.ts` is the one exception: it holds everything private
-tables for two to four people exchange, HTTP bodies included, beside the socket
-messages they share their types with.
+`server/contract/table-wire.ts` is the one exception: it holds everything the tables
+for up to four people (`/api/friends/tables`) exchange, HTTP bodies included, beside the
+socket messages they share their types with. The two-player rooms (`/api/friends/rooms`)
+stay in `wire-schemas.ts`.
 
 `responseSchemas` maps each `METHOD /path` and status to its JSON body schema.
 Empty and text responses have no entry. DTO schemas can also be used directly.

@@ -52,7 +52,8 @@ them; a few hand-written enum numbers remain in `presentation-policy.ts`,
 `target-spec.ts`, `game-log.ts`, `seat-state.ts` and the prompt families
 pending migration, and gain no new ones. REST/DTO types are `z.infer` types of the
 Zod schemas in `server/contract/wire-schemas.ts` (`@contract/wire-schemas`), the single product HTTP contract,
-except private tables, whose HTTP and socket messages share `server/contract/table-wire.ts`.
+except tables for up to four people (`/api/friends/tables`), whose HTTP and socket messages share
+`server/contract/table-wire.ts`.
 [HTTP contract authoring](http-contract.md) owns field presence, numbers and the
 server parity suite. Bootstrap, Vite and type checks generate ignored
 `*.module.css.d.ts` files beside their stylesheets. Run `bun run css:types` to
