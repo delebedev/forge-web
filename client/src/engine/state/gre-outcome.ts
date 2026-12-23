@@ -1,7 +1,9 @@
 import { outcomeDetail, outcomeTitle, type ViewerResult } from './gre-labels'
+import type { SeatMarker } from './seat-state'
 import {
   MatchScope,
   PlayerStatus,
+  ResultReason,
   ResultType,
   type IntermissionReq,
   type ResultSpec,
@@ -15,6 +17,24 @@ export type GameOutcome = {
   viewerResult: ViewerResult
   title: string
   detail: string
+}
+
+/** The result decides who lost. A known final total can explain a generic game action. */
+export function finalBoardDetail(outcome: GameOutcome, markers: readonly SeatMarker[] = []) {
+  if (outcome.viewerResult === 'loss' && outcome.reason === ResultReason.Game) {
+    for (const { kind, value, threshold, unknown, name } of markers) {
+      if (
+        kind === 'commanderDamage' &&
+        !unknown &&
+        value != null &&
+        threshold != null &&
+        value >= threshold
+      ) {
+        return `${name} reached the limit of ${threshold}.`
+      }
+    }
+  }
+  return outcome.detail
 }
 
 export function outcomeFromIntermission(

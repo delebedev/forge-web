@@ -3,6 +3,7 @@ import { BOARD_WIDTHS, BOARD_VIEW_DEFAULTS } from '@features/match/board/board-v
 import type { CSSProperties } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import { finalBoardDetail } from '@engine/state/gre-outcome'
 import { discordLinkProps } from '@shared/community'
 import {
   FriendOpeningWait,
@@ -447,7 +448,7 @@ export function Board({
               <p id="match-outcome-detail">
                 {context?.turns && outcome.viewerResult === 'loss'
                   ? 'You did not find the win. Try again.'
-                  : outcome.detail}
+                  : finalBoardDetail(outcome, board.viewer.markers)}
               </p>
             )}
             {outcomeExtra}
