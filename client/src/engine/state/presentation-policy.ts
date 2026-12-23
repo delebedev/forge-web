@@ -91,12 +91,16 @@ export const HUMAN_DWELL: DwellPolicy = {
     if (!holdable(step)) {
       return 0
     }
-    if (hasNewStackAbility(step)) {
-      return STACK_ABILITY_DWELL_MS
-    }
-    const hints = presentationHints(step)
-    return hints.reduce((longest, hint) => Math.max(longest, dwellForHint(hint)), 0)
+    return presentationDuration(step)
   },
+}
+
+/** The visual event's duration. Its caller decides whether a pending choice takes priority. */
+export function presentationDuration(step: Step, hints = presentationHints(step)): number {
+  if (hasNewStackAbility(step)) {
+    return STACK_ABILITY_DWELL_MS
+  }
+  return hints.reduce((longest, hint) => Math.max(longest, dwellForHint(hint)), 0)
 }
 
 export function hasNewStackAbility(step: Step): boolean {

@@ -493,3 +493,58 @@ test('a required combat choice interrupts a solo turn handoff on its own board',
   expect(store.snapshot().presentation?.lagging).toBe(false)
   expect(store.snapshot().prompt?.kind).toBe('attackers')
 })
+
+test('closing a source cancels the visible handoff and its pending successor', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, { turnInfo: { turnNumber: 0 } }),
+      diffGameState(2, { turnInfo: { turnNumber: 1 } }),
+      diffGameState(3, { turnInfo: { turnNumber: 2 } }),
+    ],
+  })
+  expect(store.snapshot().turnNumber).toBe(1)
+  source.sink!.onClose()
+  expect(store.snapshot().turnNumber).toBe(2)
+  expect(store.snapshot().presentation?.lagging).toBe(false)
+  jest.advanceTimersByTime(TURN_HANDOFF_MS * 2)
+  expect(store.snapshot().connected).toBe(false)
+  expect(store.snapshot().turnNumber).toBe(2)
+})
+
+test('a land play stays visible between handoffs even with an ordinary AAR pending', async () => {
+  const { store, source } = await boardWith(HUMAN_DWELL, true)
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      fullGameState(1, { turnInfo: { turnNumber: 1, activePlayer: 1 } }),
+      diffGameState(2, { turnInfo: { turnNumber: 2, activePlayer: 2 } }),
+      diffGameState(3, {
+        pendingMessageCount: 1,
+        turnInfo: { turnNumber: 2, activePlayer: 2 },
+        annotations: [
+          {
+            id: 1,
+            type: [AnnotationType.ZoneTransfer],
+            affectedIds: [100],
+            details: [
+              {
+                key: 'category',
+                valueString: ['PlayLand'],
+              },
+            ],
+          },
+        ],
+      }),
+      availableActions(3, 3, [{ actionType: ActionType.Pass }]),
+      diffGameState(4, { turnInfo: { turnNumber: 3, activePlayer: 1 } }),
+    ],
+  })
+  expect(store.snapshot().turnNumber).toBe(2)
+  jest.advanceTimersByTime(TURN_HANDOFF_MS)
+  expect(store.snapshot().turnNumber).toBe(2)
+  expect(store.snapshot().presentation?.hints.some((hint) => hint.category === 'PlayLand')).toBe(
+    true,
+  )
+})

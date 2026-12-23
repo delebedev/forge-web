@@ -620,6 +620,7 @@ export class GreStore {
     if (bootstrap) {
       this.prioritySettings = {}
     }
+    this.snapPresentationToLive()
     this.source?.stop()
     let generation = ++this.sourceGeneration
     this.dispatch.attachSource()
@@ -667,6 +668,7 @@ export class GreStore {
         if (this.sourceGeneration !== generation) {
           return
         }
+        this.snapPresentationToLive()
         const category = this.state.gameOver ? 'completed' : 'terminated'
         this.connectionClose = { category, code: close?.code ?? 0 }
         this.submittingActionOwner = null
@@ -801,6 +803,7 @@ export class GreStore {
   }
 
   disconnect(): void {
+    this.snapPresentationToLive()
     this.events.emit('sessionFinished', this.state.gameOver ? 'completed' : 'left')
     this.sourceGeneration++
     this.source?.stop()
