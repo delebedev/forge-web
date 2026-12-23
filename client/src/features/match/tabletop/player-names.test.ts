@@ -13,7 +13,14 @@ import {
   tableResultBoard,
   tableTargetBoard,
 } from '../catalogue/table-fixtures'
-import { awayNotice, nameBoard, playerNames, turnText, winnerName } from './player-names'
+import {
+  awayNotice,
+  nameBinding,
+  nameBoard,
+  playerNames,
+  turnText,
+  winnerName,
+} from './player-names'
 import { project } from './projection'
 
 const people = tablePeople()
@@ -55,6 +62,21 @@ test('the log and the targets name the players', () => {
     'Bo',
     COMPUTER_COMMANDER,
   ])
+})
+
+test('the binding holds the very prompt the named board shows, or it takes no answer', () => {
+  const snapshot = tableTargetBoard()
+  const { board } = named(snapshot)
+  const { prompt } = snapshot
+  if (prompt?.kind !== 'targets') {
+    throw new Error('the fixture asks for a target')
+  }
+  const binding = { kind: 'targets' as const, view: prompt, controls: null }
+  expect(nameBinding(binding, snapshot, board)?.view === board.prompt).toBe(true)
+  expect(nameBinding(binding, snapshot, snapshot)).toBe(binding)
+  // A binding for an earlier prompt must not become this one's.
+  const stale = { ...binding, view: { ...prompt } }
+  expect(nameBinding(stale, snapshot, board)).toBe(stale)
 })
 
 test('a spell on the stack says whose it is and whom it aims at', () => {

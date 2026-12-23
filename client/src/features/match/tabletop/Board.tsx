@@ -226,7 +226,7 @@ export function Board({
     </button>
   )
   const answer = awaitsPeople ? binding : (commands?.binding ?? null)
-  const namedAnswer = useMemo(() => nameBinding(answer, names), [answer, names])
+  const namedAnswer = useMemo(() => nameBinding(answer, snapshot, board), [answer, snapshot, board])
   const frame = {
     board,
     commands: outcome

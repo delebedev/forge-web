@@ -166,12 +166,13 @@ export function nameBoard(board: BoardSnapshot, names: PlayerNames | undefined):
   }
 }
 
-/** The same names in the prompt the player answers. Answers go by seat, never by name. */
+/** The binding for the named board. The board takes an answer only while both hold the very same prompt. */
 export function nameBinding(
   binding: PromptBinding | null,
-  names: PlayerNames | undefined,
+  board: BoardSnapshot,
+  named: BoardSnapshot,
 ): PromptBinding | null {
-  return binding && names?.size
-    ? ({ ...binding, view: renamePrompt(binding.view, names) } as PromptBinding)
+  return binding && binding.view === board.prompt && named.prompt !== board.prompt
+    ? ({ ...binding, view: named.prompt } as PromptBinding)
     : binding
 }

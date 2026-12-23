@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { TablePeopleContext, type TablePeople } from '@features/match/people'
 import { BoardStory, type BoardStoryProps } from './BoardStory'
 import {
@@ -10,6 +11,17 @@ import {
   tableResultBoard,
   tableTargetBoard,
 } from './table-fixtures'
+
+const targeting = tableTargetBoard()
+const choose = fn(async () => true)
+const targetBinding: PromptBinding | null =
+  targeting.prompt?.kind === 'targets'
+    ? {
+        kind: 'targets',
+        view: targeting.prompt,
+        controls: { choose, submit: async () => true, cancel: async () => true },
+      }
+    : null
 
 type TableArgs = BoardStoryProps & { people: TablePeople | null }
 
@@ -51,14 +63,21 @@ export const Names: Story = {
 }
 
 export const Targets: Story = {
-  args: { board: tableTargetBoard() },
+  args: { board: targeting, promptBinding: targetBinding },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await canvas.findByRole('button', { name: /Target Seat 2, Ada/ })
+    choose.mockClear()
+    const ada = await canvas.findByRole('button', { name: /Target Seat 2, Ada/ })
     const stack = await canvas.findByRole('complementary', { name: 'Stack' })
     await waitFor(() => expect(stack).toHaveTextContent('Bo'))
     await expect(stack).toHaveTextContent('Ada')
     await expect(stack).not.toHaveTextContent('Seat 3')
+    // A named prompt still takes the player's answer.
+    await waitFor(() => expect(ada).toBeEnabled())
+    await userEvent.click(ada)
+    await waitFor(() =>
+      expect(choose).toHaveBeenCalledWith(expect.objectContaining({ targetInstanceId: 2 })),
+    )
   },
 }
 
