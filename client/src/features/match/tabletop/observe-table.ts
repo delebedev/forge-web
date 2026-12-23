@@ -33,7 +33,9 @@ export function observeTable(
       const bounds = field.getBoundingClientRect()
       const top = (panel ?? byId('decision')).getBoundingClientRect().top
       const clearance = Math.max(8, bounds.bottom - top + 12)
-      game.style.setProperty('--plays-clearance', clearance + 'px')
+      // The table reaches below the field at a Commander pod, and the plays stand on the table.
+      const floor = Math.max(bounds.bottom, byId('table').getBoundingClientRect().bottom)
+      game.style.setProperty('--plays-clearance', Math.max(8, floor - top + 12) + 'px')
       game.style.setProperty('--command-clearance', clearance + 'px')
       // The top half of the Commander rail belongs to the far seat.
       const room = bounds.height * (game.dataset['tabletop'] === 'pod' ? 0.47 : 1) - clearance

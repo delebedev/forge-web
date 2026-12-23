@@ -180,14 +180,14 @@ test('three tokens of one name each carry the player they must attack', () => {
   req.attackWarnings = [201, 202, 203].map((instanceId) => ({ instanceId, type: 1 }))
   owner.applyFamilyRequest(request)
   const view = viewFor(owner, 'attackers')
-  const names = (id: number) => ({ 2: 'Krenko, Mob Boss', 3: 'Talrand', 4: 'Thrasios & Tymna' })[id]
+  const names = (id: number) => ({ 2: 'Krenko', 3: 'Talrand', 4: 'Thrasios' })[id]
   expect(view.required?.map((attack) => requiredAttackLabel(attack, names))).toEqual([
     'Attack Krenko',
     'Attack Talrand',
     'Attack Thrasios',
   ])
   expect(attackRefusal(view, names)).toBe(
-    'Creature must attack Krenko, Mob Boss. Creature must attack Talrand. Creature must attack Thrasios & Tymna.',
+    'Creature must attack Krenko. Creature must attack Talrand. Creature must attack Thrasios.',
   )
 })
 
@@ -218,7 +218,7 @@ test('several unmet requirements read as one short list', () => {
   )
   expect(
     refusal(['Goblin', 'Goblin', 'Ox', 'Elk', 'Cat', 'Dog'].map((name) => required(name))),
-  ).toBe('2 × Goblin must attack. Ox must attack. Elk must attack. 2 more must attack.')
+  ).toBe('2 × Goblin, Ox, Elk and 2 more must attack.')
 })
 
 test('an attack refused for any other reason still gets a reason', () => {

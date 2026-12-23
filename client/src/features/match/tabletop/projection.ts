@@ -166,7 +166,14 @@ export function project(
       seat.player.isViewer && !spectator ? 'You' : seatName(seat),
     ]),
   )
-  const nameSeat = (id: number) => seatNames.get(id)
+  // "Krenko" for "Krenko, Mob Boss", unless another seat would read the same.
+  const shortName = (name: string) => name.split(/,| & /)[0]!
+  const shortNames = [...seatNames.values()].map(shortName)
+  const nameSeat = (id: number) => {
+    const name = seatNames.get(id)
+    const short = name && shortName(name)
+    return shortNames.filter((other) => other === short).length === 1 ? short : name
+  }
   const emblems = seats.length
     ? seats.flatMap((s) => s.emblems)
     : [...(board.emblems ?? []), ...(board.opponentEmblems ?? [])]
