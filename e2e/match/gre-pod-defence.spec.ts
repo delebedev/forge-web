@@ -13,6 +13,7 @@ test('ward keeps the cause, target and payment separate in a four-player game', 
   const trigger = stack.locator('[data-card="Vren, the Relentless"]')
   await page.getByRole('button', { name: 'Full control' }).click()
   await clickVisibleCard(page.locator('[data-piece="hand"][data-card="Lightning Bolt"]'))
+  await expect(vren).toHaveAttribute('data-target-index', /\d+/)
   await clickVisibleCard(vren)
   await expect(trigger).toHaveAccessibleName(/Triggered by Lightning Bolt/)
   await expect(bolt).toHaveAccessibleName(/Target: Vren, the Relentless/)
