@@ -31,7 +31,7 @@
     --width:clamp(52px,min(5vw,8dvh),76px);
     display:flex; gap:clamp(5px,0.8vw,14px); z-index:3;
     button {
-      display:grid; width:var(--width); gap:5px; justify-items:center; align-content:center;
+      display:grid; width:var(--width); grid-template-columns:100%; gap:5px; justify-items:center; align-content:center;
       min-height:calc(var(--width) * 88 / 63 + 1.2em + 6px);
       color:color-mix(in srgb,var(--secondary) 80%,var(--mat)); font-size:clamp(10px,.9vw,13px); font-weight:500;
     }
