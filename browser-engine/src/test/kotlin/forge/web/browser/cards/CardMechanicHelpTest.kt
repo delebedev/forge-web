@@ -1,5 +1,6 @@
 package forge.web.browser.cards
 
+import forge.util.Lang
 import leyline.game.data.ForgeCardRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -8,6 +9,7 @@ import kotlin.test.assertTrue
 class CardMechanicHelpTest {
     @Test
     fun `projects protection from a color without an extra preposition`() {
+        Lang.createInstance("en-US")
         val row = forgeMechanicHelp(listOf("Protection from blue")).single()
 
         assertEquals("Protection from blue", row.title)

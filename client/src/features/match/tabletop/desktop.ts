@@ -91,13 +91,21 @@ export function desktop(
       return
     }
     clearTimeout(leavePreview)
+    const panel = help()
+    if (
+      e instanceof MouseEvent &&
+      panel &&
+      panel.scrollHeight > panel.clientHeight &&
+      overHelp(e, panel)
+    ) {
+      return
+    }
     const el = (e.target as HTMLElement).closest<HTMLElement>(PIECE)
     if (!el) {
       if (!(e.target as Element).closest('#preview,#answers [data-instance-id]')) {
-        const panel = help()
         if (e.type === 'focusin') {
           show()
-        } else if (previous && !(e instanceof MouseEvent && panel && overHelp(e, panel))) {
+        } else if (previous) {
           // Leave time to move from the card to its scrollable callout.
           leavePreview = setTimeout(() => show(), 350)
         }
@@ -131,8 +139,11 @@ export function desktop(
       }
       const focus = e.target as HTMLElement
       if (focus.closest('[data-mechanic-help]')) {
-        if ((e.key === 'Escape' || (e.key === 'Tab' && e.shiftKey)) && helpSource?.isConnected) {
-          e.preventDefault()
+        if ((e.key === 'Escape' || e.key === 'Tab') && helpSource?.isConnected) {
+          if (e.key === 'Escape' || e.shiftKey) {
+            e.preventDefault()
+          }
+          // For forward Tab, native traversal resumes from the inspected card.
           helpSource.focus({ preventScroll: true })
         }
         return

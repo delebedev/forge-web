@@ -75,15 +75,38 @@ for (const size of sizes) {
     await help.evaluate((panel) => {
       panel.scrollTop = 0
     })
-    await page.mouse.move(helpBox.x + 8, helpBox.y + 8)
+    const coveredCard = await help.evaluate((panel) => {
+      const box = panel.getBoundingClientRect()
+      for (const candidate of document.querySelectorAll(
+        '[data-zone="battlefield"] button[data-id]',
+      )) {
+        const card = candidate.getBoundingClientRect()
+        const left = Math.max(box.left, card.left)
+        const right = Math.min(box.right, card.right)
+        const top = Math.max(box.top, card.top)
+        const bottom = Math.min(box.bottom, card.bottom)
+        const x = (left + right) / 2
+        const y = (top + bottom) / 2
+        if (right > left && bottom > top && candidate.contains(document.elementFromPoint(x, y))) {
+          return { x, y }
+        }
+      }
+      return null
+    })
+    expect(coveredCard).not.toBeNull()
+    await page.mouse.move(coveredCard!.x, coveredCard!.y)
     await page.mouse.wheel(0, 800)
     await expect(last).toBeInViewport({ ratio: 1 })
-    expect(
-      await help.evaluate((panel) => {
-        const box = panel.getBoundingClientRect()
-        return panel.contains(document.elementFromPoint(box.x + 8, box.y + 8))
-      }),
-    ).toBe(false)
+
+    if (size.height === 590) {
+      const handAtraxa = page.locator('[data-zone="hand"] [data-card^="Atraxa"]')
+      await handAtraxa.focus()
+      await expect(last).toBeVisible()
+      await page.keyboard.press('Tab')
+      await expect(help).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(page.locator('[data-zone="hand"] [data-card="Plains"]')).toBeFocused()
+    }
   })
 }
 

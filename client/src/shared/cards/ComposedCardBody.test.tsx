@@ -506,9 +506,7 @@ test('moves reminders on Room, Split, Adventure and Omen faces into shared inspe
     expect(html).toContain('Flying')
     expect(html).toContain('(choose up to one target)')
     expect(html).not.toContain(reminder)
-    expect(cardRulesPresentation(card).mechanicHelp).toEqual([
-      { ...linked.mechanicHelp[0], faceName: linked.name },
-    ])
+    expect(cardRulesPresentation(card).faces[0]?.mechanicHelp).toEqual(linked.mechanicHelp)
   }
 })
 
@@ -563,33 +561,4 @@ test('recognizes reminder costs and parameters without stripping unrelated paren
       { keyword, title: keyword, cost, description: cost ? description : printed },
     ])
   }
-})
-
-test('attributes help to the displayed reverse face and excludes undisplayed faces', () => {
-  const face = {
-    grpId: 7,
-    name: 'Insectile Aberration',
-    typeLine: 'Creature',
-    manaCost: '',
-    imageUrl: '',
-    powerToughness: '',
-    rulesText: 'Flying',
-    mechanicHelp: [{ keyword: 'Flying', title: 'Flying', description: 'Evasion' }],
-  }
-  const card = view({
-    name: 'Delver of Secrets',
-    typeLine: 'Creature',
-    faceLayout: 'Transform',
-    linkedFaces: [face],
-  })
-  expect(cardRulesPresentation(card).mechanicHelp).toEqual([
-    { ...face.mechanicHelp[0], faceName: face.name },
-  ])
-  expect(
-    cardRulesPresentation({
-      ...card,
-      faceLayout: 'Specialize',
-      linkedFaces: [face, { ...face, name: 'Third face' }],
-    }).mechanicHelp,
-  ).toEqual([])
 })
