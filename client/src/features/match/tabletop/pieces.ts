@@ -541,8 +541,10 @@ export function createPieces(
         const requirement = scene.requirements.get(id)
         if (requirement) {
           el.dataset['mustAttack'] = requirement.met ? 'met' : 'unmet'
+          el.dataset['mustAttackLabel'] = requirement.label
         } else {
           delete el.dataset['mustAttack']
+          delete el.dataset['mustAttackLabel']
         }
         const combat = [
           requirement && requirement.text.replace(/^m/, 'M'),

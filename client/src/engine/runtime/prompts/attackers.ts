@@ -215,6 +215,19 @@ export function requiredAttackText(
   return ['must attack', names.join(' or ')].filter(Boolean).join(' ')
 }
 
+/** The same on the card itself, short enough to tell two tokens of one name apart. */
+export function requiredAttackLabel(
+  attack: RequiredAttack,
+  seatName?: (seatId: number) => string | undefined,
+): string {
+  const [only, other] = attack.recipients
+  if (!only || other) {
+    return 'Must attack'
+  }
+  const name = (only.seatId ? seatName?.(only.seatId) : undefined) ?? only.name
+  return `Attack ${name.split(/,| & /)[0]}`
+}
+
 const MAX_REASONS = 3
 
 /** Why the declaration cannot be confirmed yet, or nothing when it can. */

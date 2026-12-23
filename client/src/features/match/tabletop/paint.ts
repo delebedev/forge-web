@@ -109,7 +109,7 @@ export function paint(
   count = 1,
   paying = 0,
   battlefieldCaption = false,
-  mustAttack?: string,
+  mustAttack?: { label: string; met: boolean } | '',
 ) {
   const { ink: ivory, stock: graphite, ui: sans, title: serif } = palette
   const canvas = document.createElement('canvas')
@@ -357,9 +357,9 @@ export function paint(
   }
   if (mustAttack) {
     // Stays while the creature is declared; it stands out until the requirement is met.
-    const unmet = mustAttack === 'unmet'
-    panel(3, h / 2 - 10, 94, 20, 4, unmet ? palette.paired : graphite)
-    text('Must attack', 50, h / 2, 86, 'bold 14px ' + sans, unmet ? graphite : ivory, 'center')
+    const { label, met } = mustAttack
+    panel(3, h / 2 - 10, 94, 20, 4, met ? graphite : palette.paired)
+    text(label, 50, h / 2, 86, 'bold 14px ' + sans, met ? ivory : graphite)
   } else if (card.identity || card.face.layout === 'two-faced') {
     panel(53, h / 2 - 10, 44, 19, 4, graphite)
     text(

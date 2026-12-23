@@ -246,5 +246,9 @@ test('the attack that cannot be confirmed says why beside the button', () => {
     },
   })
   expect(byId('hint').textContent).toBe('Raging Goblin must attack.')
-  expect(scene.requirements.get(id)).toEqual({ met: false, text: 'must attack' })
+  expect(scene.requirements.get(id)).toEqual({
+    met: false,
+    text: 'must attack',
+    label: 'Must attack',
+  })
 })

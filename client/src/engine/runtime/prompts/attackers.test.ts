@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test'
 import { bindingFor, encodedPromptHarness, decodeGre } from '../../testing/prompt-test-harness'
 import { type GREToClientMessage, type DamageRecipient } from '@engine/generated/gre'
 import type { AttackersPromptView } from '@engine/state/gre-prompt-types'
-import { attackRefusal } from './attackers'
+import { attackRefusal, requiredAttackLabel } from './attackers'
 import { promptHeading, promptInstruction } from '@engine/state/gre-prompt-view'
 
 test('the attackers heading names the step and only the instruction counts attackers', () => {
@@ -165,6 +165,29 @@ test('a creature required to attack one player says whom, and only while it does
   expect(promptInstruction(view)).toBe('Creature must attack Opponent.')
   expect(attackRefusal(view, (id) => ['', '', 'Krenko', 'Talrand'][id])).toBe(
     'Creature must attack Krenko.',
+  )
+})
+
+test('three tokens of one name each carry the player they must attack', () => {
+  const { owner } = encodedPromptHarness()
+  const request = encoreRequest()
+  const req = request.declareAttackersReq!
+  req.attackers = [201, 202, 203].map((attackerInstanceId, index) => ({
+    attackerInstanceId,
+    legalDamageRecipients: [seat(index + 2)],
+    mustAttack: true,
+  }))
+  req.attackWarnings = [201, 202, 203].map((instanceId) => ({ instanceId, type: 1 }))
+  owner.applyFamilyRequest(request)
+  const view = viewFor(owner, 'attackers')
+  const names = (id: number) => ({ 2: 'Krenko, Mob Boss', 3: 'Talrand', 4: 'Thrasios & Tymna' })[id]
+  expect(view.required?.map((attack) => requiredAttackLabel(attack, names))).toEqual([
+    'Attack Krenko',
+    'Attack Talrand',
+    'Attack Thrasios',
+  ])
+  expect(attackRefusal(view, names)).toBe(
+    'Creature must attack Krenko, Mob Boss. Creature must attack Talrand. Creature must attack Thrasios & Tymna.',
   )
 })
 

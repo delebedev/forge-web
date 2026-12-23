@@ -3,7 +3,11 @@ import { actionCardIds, isMana } from '@features/match/board/board-derive'
 import { payPreviewOf } from '@features/match/board/pay-preview'
 import { nonHandActionEntries } from '@features/match/board/non-hand-actions'
 import { type TableBoard } from './session'
-import { attackRefusal, requiredAttackText } from '@engine/runtime/prompts/attackers'
+import {
+  attackRefusal,
+  requiredAttackLabel,
+  requiredAttackText,
+} from '@engine/runtime/prompts/attackers'
 import { sharedAttackChoices, opposingZones, type turnDecision, turnFacts } from './turns'
 import { offerOf } from './casting'
 import { ActionType } from '@engine/generated/gre'
@@ -274,7 +278,11 @@ export function project(
     requirements: new Map(
       (prompt?.kind === 'attackers' ? (prompt.required ?? []) : []).map((r) => [
         r.attackerInstanceId,
-        { met: r.met, text: requiredAttackText(r, nameSeat) },
+        {
+          met: r.met,
+          text: requiredAttackText(r, nameSeat),
+          label: requiredAttackLabel(r, nameSeat),
+        },
       ]),
     ),
     passing: !!board.passing,
