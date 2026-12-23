@@ -1,6 +1,17 @@
 import { ActionType, type DamageRecipient } from '@engine/generated/gre'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 
+export function opposingZones(board: BoardSnapshot, zone: 'battlefield' | 'graveyard' | 'exile') {
+  if (board.seatBoards?.length) {
+    return board.seatBoards.filter((s) => !s.player.isViewer).flatMap((s) => s[zone])
+  }
+  return zone === 'battlefield'
+    ? board.opponentBattlefield
+    : zone === 'graveyard'
+      ? board.opponentGraveyard
+      : board.opponentExile
+}
+
 export function turnDecision(board: BoardSnapshot, mode: 'play' | 'replay' | 'watch') {
   const { prompt } = board
   if (board.gameOver) {
@@ -21,9 +32,12 @@ export function turnDecision(board: BoardSnapshot, mode: 'play' | 'replay' | 'wa
   }
   if (prompt?.kind === 'targets') {
     const visible = new Set(
-      [...board.battlefield, ...board.opponentBattlefield, ...board.stack, ...board.hand].map(
-        (c) => c.instanceId,
-      ),
+      [
+        ...board.battlefield,
+        ...opposingZones(board, 'battlefield'),
+        ...board.stack,
+        ...board.hand,
+      ].map((c) => c.instanceId),
     )
     if (
       // When two roles can refer to the same object a tap is ambiguous.
@@ -63,14 +77,14 @@ export function turnDecision(board: BoardSnapshot, mode: 'play' | 'replay' | 'wa
     // Stick with the full prompt if two offers would share one tap target.
     const seen = new Set<string>()
     const visible = new Set(
-      [...board.battlefield, ...board.opponentBattlefield].map((c) => c.instanceId),
+      [...board.battlefield, ...opposingZones(board, 'battlefield')].map((c) => c.instanceId),
     )
     for (const a of prompt.attackers) {
-      const to = defender(a.damageRecipient, board.opponent?.seatId)
+      const to = defender(a.damageRecipient, board)
       const key = a.attackerInstanceId + '/' + to
       if (
         !to ||
-        (typeof to === 'number' && !visible.has(to)) ||
+        (typeof to === 'number' && !a.damageRecipient.playerSystemSeatId && !visible.has(to)) ||
         !visible.has(a.attackerInstanceId) ||
         seen.has(key)
       ) {
@@ -98,8 +112,14 @@ export function turnDecision(board: BoardSnapshot, mode: 'play' | 'replay' | 'wa
 }
 
 // GRE uses the same permanent field for planeswalkers and battles.
-function defender(recipient: DamageRecipient, opponent?: number) {
-  if (recipient.playerSystemSeatId && recipient.playerSystemSeatId === opponent) {
+function defender(recipient: DamageRecipient, board: BoardSnapshot) {
+  if (
+    recipient.playerSystemSeatId &&
+    board.seatBoards?.some((s) => s.player.seatId === recipient.playerSystemSeatId)
+  ) {
+    return recipient.playerSystemSeatId
+  }
+  if (recipient.playerSystemSeatId && recipient.playerSystemSeatId === board.opponent?.seatId) {
     return 'opponent' as const
   }
   return recipient.planeswalkerInstanceId || undefined
@@ -115,7 +135,7 @@ export function turnFacts(board: BoardSnapshot) {
       attackers.some((a) => !a.selected),
     attackOptions: attackers.map((a) => ({
       from: a.attackerInstanceId,
-      to: defender(a.damageRecipient, board.opponent?.seatId),
+      to: defender(a.damageRecipient, board),
       key: a.damageRecipientKey,
       selected: a.selected,
     })),

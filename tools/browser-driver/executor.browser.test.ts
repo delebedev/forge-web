@@ -422,19 +422,65 @@ void test('completes a local multi-selection before submitting the prompt', asyn
   await page.close()
 })
 
-void test('targets a player through the visible board plate identity', async () => {
-  const promptHorizon: DecisionHorizon = {
-    kind: 'targets',
-    promptKey: '9:12',
-    gameStateId: 9,
-    respId: 12,
+const targetsHorizon: DecisionHorizon = {
+  kind: 'targets',
+  promptKey: '9:12',
+  gameStateId: 9,
+  respId: 12,
+}
+
+for (const { seats, target } of [
+  { seats: [2], target: 2 },
+  { seats: [2, 3, 4], target: 4 },
+]) {
+  for (const intent of ['target', 'untarget'] as const) {
+    void test(`${intent} seat ${target} through its player button in the requested target group`, async () => {
+      const plates = seats.map(
+        (seat) => `<button id="seat-${seat}" class="possible" data-player-seat="${seat}"
+          data-target-index="1" aria-pressed="${intent === 'untarget' && seat === target}">Seat ${seat}</button>`,
+      )
+      const page = await fixture(
+        `<section data-prompt="targets">
+          <button id="other-group" class="possible" data-player-seat="${target}" data-target-index="0">Other group</button>
+          ${plates.join('')}
+        </section>`,
+        targetsHorizon,
+      )
+      const result = await executeProposal(
+        page,
+        proposal({
+          intent,
+          promptType: 'SelectTargetsReq_695e',
+          promptKey: targetsHorizon.promptKey,
+          gameStateId: targetsHorizon.gameStateId,
+          respId: targetsHorizon.respId,
+          targets: [{ instanceId: target, kind: 'player' }],
+          targetGroups: { 1: [target] },
+        }),
+        { matchId: 'match-1', horizon: targetsHorizon },
+      )
+      assert.deepEqual(
+        await page.evaluate(
+          () => (window as never as { fixtureRuntime: { clicks: string[] } }).fixtureRuntime.clicks,
+        ),
+        [`seat-${target}`],
+      )
+      assert.deepEqual(
+        result.actions.map((action) => action.control),
+        [`target seat:${target}`],
+      )
+      await page.close()
+    })
   }
+}
+
+void test('targets an opponent by name on older duel boards', async () => {
   const page = await fixture(
     `
     <button id="opponent" aria-label="Target opponent" aria-pressed="false">3</button>
     <section data-prompt="targets"></section>
   `,
-    promptHorizon,
+    targetsHorizon,
   )
 
   const result = await executeProposal(
@@ -449,7 +495,7 @@ void test('targets a player through the visible board plate identity', async () 
       targetGroups: { 0: [2] },
       responseIds: [2],
     }),
-    { matchId: 'match-1', horizon: promptHorizon },
+    { matchId: 'match-1', horizon: targetsHorizon },
   )
 
   assert.deepEqual(

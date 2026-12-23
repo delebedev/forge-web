@@ -11,11 +11,9 @@
  * shown it stays until the player has a decision or the match stops, so the
  * frames of one opponent turn do not make it blink.
  *
- * The wait is the opponent's. A Forge Web match has one other player, so the
- * engine is working for the opponent whenever nothing is offered to the
- * viewer. The frames of that wait cannot say so: the states the engine
- * publishes while the opponent decides almost never name the opponent as the
- * priority or decision player.
+ * The active player may be waiting for another seat to respond. Quiet
+ * snapshots need not identify the deciding opponent, so a pod uses a
+ * generic label until the viewer can act.
  */
 import { useEffect, useRef, useState } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
@@ -110,18 +108,23 @@ export function thinkingDueAt(state: ThinkingState): number | null {
   }
 }
 
-export function thinkingLabelOf(state: ThinkingState, friend = false): string | null {
-  if (state.phase !== 'shown') {
-    return null
-  }
-  if (friend) {
-    return state.still ? FRIEND_STILL_THINKING_LABEL : FRIEND_THINKING_LABEL
-  }
-  return state.still ? STILL_THINKING_LABEL : THINKING_LABEL
+const labels = {
+  duel: [THINKING_LABEL, STILL_THINKING_LABEL],
+  friend: [FRIEND_THINKING_LABEL, FRIEND_STILL_THINKING_LABEL],
+  pod: ['An opponent is thinking', 'An opponent is still thinking'],
+} as const
+
+type ThinkingTable = keyof typeof labels
+
+export function thinkingLabelOf(
+  state: ThinkingState,
+  table: ThinkingTable = 'duel',
+): string | null {
+  return state.phase === 'shown' ? labels[table][state.still ? 1 : 0] : null
 }
 
 /** The indicator's wording for the current board, or null while it is hidden. */
-export function useOpponentThinking(input: ThinkingInput, friend = false): string | null {
+export function useOpponentThinking(input: ThinkingInput, table: ThinkingTable): string | null {
   const [state, setState] = useState<ThinkingState>(THINKING_IDLE)
   const latest = useRef(input)
   latest.current = input
@@ -150,5 +153,5 @@ export function useOpponentThinking(input: ThinkingInput, friend = false): strin
     return () => clearTimeout(timer)
   }, [state])
 
-  return thinkingLabelOf(state, friend)
+  return thinkingLabelOf(state, table)
 }

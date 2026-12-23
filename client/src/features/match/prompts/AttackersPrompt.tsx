@@ -28,6 +28,10 @@ export function AttackersPrompt({
               <button
                 key={`${attacker.attackerInstanceId}-${attacker.optionIndex}-${attacker.damageRecipientKey}`}
                 className={cx(styles.target, attacker.selected && styles.selected)}
+                data-defender-id={
+                  attacker.damageRecipient.playerSystemSeatId ||
+                  attacker.damageRecipient.planeswalkerInstanceId
+                }
                 data-option-index={attacker.optionIndex}
                 data-recipient={attacker.damageRecipientKey}
                 data-instance-id={attacker.attackerInstanceId}

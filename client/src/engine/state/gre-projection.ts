@@ -28,9 +28,25 @@ import { permanentState } from './permanent-state'
 import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
 import { emptyPlayer } from './gre-view'
 import { dungeonCardView, dungeonViews, type DungeonView } from './dungeon-view'
-import { seatMarkers } from './seat-state'
+import { designatedCommanders, seatMarkers } from './seat-state'
+
+export type SeatBoard = {
+  player: PlayerView
+  libraryTop: CardView | null
+  emblems: CardView[]
+  dungeon: DungeonView | null
+  dungeonCard: CardView | null
+  commanderPortrait?: string
+  commanderNames: string[]
+  battlefield: CardView[]
+  commanders: CardView[]
+  hand: CardView[]
+  graveyard: CardView[]
+  exile: CardView[]
+}
 
 export type BoardProjection = {
+  seatBoards?: SeatBoard[]
   hand: CardView[]
   /** Your authoritative command-zone cards, regardless of cast legality. */
   commandZone: CardView[]
@@ -96,7 +112,7 @@ export function buildBoardProjection(
     current === state
       ? visibleRows
       : viewerAnnotations(current, [...current.persistentAnnotations.values()])
-  const markers = seatMarkers(visibleRows, cardMeta, commanderDamage)
+  const markers = seatMarkers(visibleRows, cardMeta, commanderDamage, [...tables.players.keys()])
   const players = playerViews(tables, viewerSeatId, turn, cardMeta, visibleRows).map((player) => ({
     ...player,
     markers: markers.get(player.seatId) ?? [],
@@ -132,23 +148,54 @@ export function buildBoardProjection(
     ? targetSpecAbilityIds(visibleRows)
     : new Map<number, Set<number>>()
   const decorate = permanentState(visibleRows, cardMeta, tables.objects)
-  const [battlefield = [], opponentBattlefield = []] = withAttackTargets([
-    cardsInZone(tables, ZoneType.Battlefield, viewerSeatId, actions, cardMeta, viewerSeatId).map(
-      decorate,
+  const seatIds = [viewerSeatId, ...players.filter((p) => !p.isViewer).map((p) => p.seatId)]
+  const fields = withAttackTargets(
+    seatIds.map((seatId) =>
+      cardsInZone(tables, ZoneType.Battlefield, seatId, actions, cardMeta, viewerSeatId).map(
+        decorate,
+      ),
     ),
-    opponentSeatId > 0
-      ? cardsInZone(
-          tables,
-          ZoneType.Battlefield,
-          opponentSeatId,
-          actions,
-          cardMeta,
-          viewerSeatId,
-        ).map(decorate)
-      : [],
-  ])
+  )
+  const [battlefield = [], opponentBattlefield = []] = fields
+  const commanders = players.length > 2 ? designatedCommanders(visibleRows, seatIds) : []
+  const seatBoards =
+    players.length > 2
+      ? players.map((player) => {
+          const id = player.seatId
+          const leaders = commanders
+            .filter((c) => c.commanderSeatId === id)
+            .map((c) => cardMeta.get(c.grpId))
+          return {
+            player,
+            libraryTop: visibleLibraryTop(tables, id, viewerSeatId, actions, cardMeta),
+            emblems: cardsInZone(current.tables, ZoneType.Command, id, [], cardMeta).filter(
+              (c) => c.objectType === GameObjectType.Emblem,
+            ),
+            dungeon: dungeons.get(id) ?? null,
+            dungeonCard: dungeonCardView(dungeons.get(id) ?? null, id),
+            commanderNames: leaders.flatMap((c) => c?.name ?? []),
+            commanderPortrait: leaders.find((c) => c?.imageUrl)?.imageUrl ?? undefined,
+            battlefield: fields[seatIds.indexOf(id)] ?? [],
+            commanders: commandZoneCards(
+              current.tables,
+              id,
+              player.isViewer ? actions : [],
+              cardMeta,
+              currentRows,
+            ),
+            hand: player.isViewer
+              ? cardsInZone(tables, ZoneType.Hand, id, actions, cardMeta)
+              : visibleHandCards(current.tables, id, viewerSeatId, cardMeta),
+            graveyard: cardsInZone(tables, ZoneType.Graveyard, id, actions, cardMeta, viewerSeatId),
+            exile: cardsInZone(tables, ZoneType.Exile, id, actions, cardMeta, viewerSeatId).map(
+              withRelationships,
+            ),
+          }
+        })
+      : undefined
 
   return {
+    ...(seatBoards && { seatBoards }),
     hand: cardsInZone(tables, ZoneType.Hand, viewerSeatId, actions, cardMeta),
     commandZone,
     opponentCommandZone:

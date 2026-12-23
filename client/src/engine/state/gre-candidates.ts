@@ -1,3 +1,4 @@
+import { playerLabel } from './gre-constants'
 import { enumName } from '@engine/wire/gre-proto'
 import {
   OrderingContext,
@@ -75,14 +76,10 @@ function damageRecipientLabel(
 ): string {
   const seatId = recipient.playerSystemSeatId ?? 0
   if (seatId > 0) {
-    return playerLabel(seatId, viewerSeatId)
+    return playerLabel(seatId, viewerSeatId, tables.players.size)
   }
   const instanceId = recipient.planeswalkerInstanceId ?? 0
   return instanceId > 0 ? objectLabel(instanceId, tables, cardMeta, 'Planeswalker') : 'Defender'
-}
-
-function playerLabel(seatId: number, viewerSeatId: number): string {
-  return seatId === viewerSeatId ? 'You' : 'Opponent'
 }
 
 export function blockCandidateView(
@@ -186,7 +183,7 @@ function damageAssignmentCandidateView(
       instanceId,
       tables,
       cardMeta,
-      isDefender ? playerLabel(instanceId, viewerSeatId) : 'Creature',
+      isDefender ? playerLabel(instanceId, viewerSeatId, tables.players.size) : 'Creature',
     ),
     minDamage: value.minDamage ?? 0,
     maxDamage: value.maxDamage ?? 0,

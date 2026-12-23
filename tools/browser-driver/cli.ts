@@ -16,6 +16,7 @@ Options:
   --slow-mo-ms N             Pause after each browser action (default 0)
   --skip-engine-check        Compatibility alias; candidates validate in the browser
   --format TYPE              Ordinary game format: constructed or commander
+  --pod                      Play Commander against three AIs in the desktop prototype
   --deck NAME                Exact visible ordinary-game deck name
   --opponent-deck NAME       Exact visible opponent deck name
   --seed N                   Fixed nonnegative game seed

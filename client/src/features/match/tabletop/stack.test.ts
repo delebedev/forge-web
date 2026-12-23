@@ -295,6 +295,24 @@ test('player targets read from the viewer side and replays use seat sides', () =
   expect(stackTargetNames(arrows, []).has(60)).toBe(false)
 })
 
+test('a multiplayer spell identifies its controller and each player it targets', () => {
+  const seats = new Map([
+    [1, 'You'],
+    [3, 'Ghalta'],
+    [4, 'Krenko'],
+  ])
+  const spell = entry({ instanceId: 50, controllerSeatId: 4, name: 'Lightning Bolt' })
+  const targets = stackTargetNames(
+    [{ id: 'a', kind: 'targetSpec', from: '50', to: '3' }],
+    [spell],
+    false,
+    seats,
+  )
+  const [top] = stackEntries([spell], 1, targets, undefined, false, seats)
+  expect(top.owner).toBe('Krenko')
+  expect(top.target).toBe('Target: Ghalta')
+})
+
 test('a stack entry without confirmed targets shows no target line', () => {
   expect(stackEntries([entry({ objectType: 1, name: 'Divination' })], 1)[0]?.target).toBe('')
 })

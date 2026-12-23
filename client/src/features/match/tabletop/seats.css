@@ -34,3 +34,143 @@
 #back-to-game,#mulligan { border-radius:var(--radius); background:var(--mat); padding:0 12px; min-height:var(--action-height); font-weight:550; border:1px solid var(--line) }
 #back-to-game { width:100% }
 }
+
+.tabletop-surface {
+  #opponent-fields:not([hidden]) {
+    grid-area: 1 / 1 / 3 / 2;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  #game[data-tabletop=pod] {
+    #field { grid-row: 2; }
+    #own-info { grid-row: 3; }
+
+    > header, #enemy-info, #field > .score:first-child, #attackers {
+      display: none;
+    }
+  }
+
+  .opponent-field {
+    display: grid;
+    grid-template-rows: auto minmax(0, .65fr) minmax(0, 1fr);
+    min-width: 0;
+    border-top: 1px solid var(--line);
+    padding: 0 8px;
+  }
+
+  .opponent-field + .opponent-field {
+    border-left: 1px solid var(--line);
+  }
+
+  .opponent-field[data-active] {
+    border-top-color: var(--warm);
+  }
+
+  .opponent-field[data-eliminated] {
+    opacity: .58;
+  }
+
+  .opponent-field .score {
+    padding: 0;
+  }
+
+  .opponent-heading {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 6px;
+    padding: 5px 0;
+    min-height: 46px;
+  }
+
+  .opponent-heading .seat {
+    justify-content: flex-start;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+    opacity: 1;
+  }
+
+  .opponent-heading .seat b {
+    width: clamp(30px, 3vw, 42px);
+    font-size: clamp(17px, 1.8vw, 22px);
+  }
+
+  .opponent-heading .seat.enemy > .seat-identity {
+    flex: 1;
+    max-width: none;
+    display: grid;
+    min-width: 0;
+  }
+
+  .seat-identity strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 600 clamp(14px, 1.3vw, 19px)/1.2 var(--public-body);
+  }
+
+  &:not([data-card-art=off]) .opponent-heading .seat b {
+    background-image: linear-gradient(#19181766, #191817ab), var(--leader-art, none);
+    background-size: cover;
+    background-position: center;
+    text-shadow: 0 1px 3px black;
+  }
+
+  .opponent-heading small {
+    color: var(--secondary);
+    margin-top: 4px;
+  }
+
+  .opponent-field[data-active] small {
+    color: var(--warm);
+  }
+
+  .opponent-heading .zones {
+    height: 36px;
+    padding: 0 2px;
+    font-size: 12px;
+  }
+
+  .opponent-markers.seat-info {
+    min-width: 0;
+    margin: 0;
+    max-width: 25%;
+  }
+
+  .opponent-markers:empty {
+    display: none;
+  }
+
+  @media (min-width: 920px) and (min-height: 590px) {
+    #game[data-tabletop=pod] {
+      --rail: clamp(164px, 16cqw, 252px);
+
+      #opponent-fields {
+        margin-inline: calc(0px - var(--rail));
+      }
+
+      #field {
+        grid-template-rows: 22% 29% 7% 25% 17%;
+      }
+
+      #preview {
+        align-self: end;
+        height: 44%;
+        margin-bottom: 4%;
+      }
+
+      #stack {
+        top: 57%;
+      }
+
+      #plays {
+        max-height: 35%;
+        overflow: hidden;
+      }
+    }
+  }
+}

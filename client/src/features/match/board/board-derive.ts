@@ -9,6 +9,15 @@ import type { CardView, LegalAction } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 
+export function battlefieldOf(board: BoardSnapshot) {
+  return (
+    board.seatBoards?.flatMap((seat) => seat.battlefield) ?? [
+      ...board.battlefield,
+      ...board.opponentBattlefield,
+    ]
+  )
+}
+
 export function isLand(card: CardView): boolean {
   return /\bland\b/i.test(card.typeLine ?? '')
 }

@@ -124,9 +124,10 @@ public final class WasmEngine {
     @JSExport
     public static JSPromise<JSString> start(
             String deck1, String deck2, int seed, String matchId, String gameType, String puzzleId, String puzzleText,
-            int aiTimeoutSeconds, boolean humanVsHuman, boolean replayAiCuts, String aiCuts) {
+            int aiTimeoutSeconds, boolean humanVsHuman, boolean replayAiCuts, String aiCuts, String additionalAiDecks) {
         return async(() -> BrowserRuntime.start(
-                deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText, aiTimeoutSeconds, humanVsHuman, replayAiCuts, aiCuts));
+                deck1, deck2, seed, matchId, gameType, puzzleId, puzzleText, aiTimeoutSeconds, humanVsHuman, replayAiCuts, aiCuts,
+                additionalAiDecks == null ? "[]" : additionalAiDecks));
     }
 
     @JSExport

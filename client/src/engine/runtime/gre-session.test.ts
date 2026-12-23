@@ -464,6 +464,7 @@ it('reloads a start in a tab on an older release, and the reloaded page starts t
       reloaded.config!.matchId,
       undefined,
       undefined,
+      undefined,
     )
     expect(lifecycle).toHaveBeenCalledWith(
       'retry',
@@ -2351,7 +2352,16 @@ describe('resuming a saved browser match', () => {
     }
   }
 
-  it('a reloaded match page resumes its saved match straight in', async () => {
+  it.each([
+    ['/match/constructed', config],
+    ['/match/puzzle', { ...config, gameType: 'puzzle', challengeId: 'growth-curve-v1' }],
+    [
+      '/challenge/growth-curve-v1',
+      { ...config, gameType: 'puzzle', challengeId: 'growth-curve-v1' },
+    ],
+  ] as const)('a reload at %s resumes the saved match', async (route, start) => {
+    path = route
+    tab(start)
     const resume = spyOn(analytics, 'trackGameResume')
     const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(() =>
       Promise.resolve({ collector: undefined, batches: [], request: null, history: [] } as never),
@@ -2359,7 +2369,7 @@ describe('resuming a saved browser match', () => {
     const connect = spyOn(greStore, 'connectSource').mockImplementation(() => {})
     spies.push(resume, replay, connect)
     const saved = new MemorySavedMatches()
-    saved.saved = savedMatch()
+    saved.saved = savedMatch({ config: start })
     const session = reloaded(saved)
     expect(session.snapshot()).toMatchObject({ browserPhase: 'recovering' })
     await settle(session)
@@ -2456,7 +2466,7 @@ describe('resuming a saved browser match', () => {
     expect(saved.saved).toBeNull()
   })
 
-  it('starts the resumed match with the saved AI cuts', async () => {
+  it('resumes a Commander pod with all its decks and the saved AI cuts', async () => {
     const replay = spyOn(recovery, 'replayBrowserMatch').mockImplementation(() =>
       Promise.resolve({ collector: undefined, batches: [], request: null, history: [] } as never),
     )
@@ -2474,7 +2484,10 @@ describe('resuming a saved browser match', () => {
       fetchCardMeta: () => Promise.resolve(new Map()),
     } as unknown as BrowserEngine
     const saved = new MemorySavedMatches()
-    saved.saved = savedMatch({ aiCuts: [4, 9] })
+    saved.saved = savedMatch({
+      aiCuts: [4, 9],
+      config: { ...config, gameType: 'commander', additionalAiDecks: ['deck C', 'deck D'] },
+    })
     const session = new GreSessionStore(undefined, () => engine, {
       store: greStore,
       reportFailure,
@@ -2484,7 +2497,10 @@ describe('resuming a saved browser match', () => {
     await settle(session)
 
     expect(launches).toHaveLength(1)
-    expect(launches[0]!.at(-1)).toEqual([4, 9])
+    expect(launches[0]!.slice(6)).toEqual([
+      [4, 9],
+      ['deck C', 'deck D'],
+    ])
     session.clear()
   })
 

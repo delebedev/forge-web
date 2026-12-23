@@ -1,7 +1,7 @@
 import { markTarget } from './pieces'
 import { blockHint } from './block-tap'
 import { type ById, escape, icon } from './dom'
-import type { Scene } from './projection'
+import { seatName, type Scene } from './projection'
 import type { Card } from './cards'
 import { freeCastOffer } from './free-cast'
 import { mayAttack } from './attack-hint'
@@ -14,6 +14,61 @@ type Context = {
   front: boolean
   find: (id: number) => Card
 }
+function drawPlayerControls(byId: ById, scene: Scene, selected: number | null, looking: boolean) {
+  for (const button of byId('game').querySelectorAll<HTMLButtonElement>(
+    'button[data-player-seat]',
+  )) {
+    const id = Number(button.dataset['playerSeat'])
+    const own = id === scene.viewerSeatId
+    const seat = scene.seats.find((s) => s.player.seatId === id)
+    const candidate = scene.targetPrompt?.candidates.find(
+      (c) => c.isPlayer && c.targetInstanceId === id,
+    )
+    const defender = seat ? id : 'opponent'
+    const canAttack =
+      !own &&
+      !looking &&
+      scene.phase === 'attack' &&
+      selected != null &&
+      scene.attackOptions.some((a) => a.from === selected && a.to === defender)
+    const canTarget = !looking && !!candidate
+    button.disabled = !own && (scene.busy || (!canAttack && !canTarget))
+    button.classList.toggle('possible', canTarget || canAttack)
+    button.classList.toggle('chosen', !!candidate?.selected)
+    if (candidate || (!seat && scene.phase === 'target')) {
+      button.setAttribute('aria-pressed', String(!!candidate?.selected))
+    } else {
+      button.removeAttribute('aria-pressed')
+    }
+    if (canAttack) {
+      button.dataset['defenderId'] = String(id)
+    } else {
+      delete button.dataset['defenderId']
+    }
+    if (candidate) {
+      button.dataset['targetIndex'] = String(candidate.targetIdx)
+    } else {
+      delete button.dataset['targetIndex']
+    }
+
+    let label: string
+    if (seat) {
+      const action = canAttack ? 'Attack ' : canTarget ? 'Target ' : ''
+      const name = own ? 'You' : seatName(seat)
+      label = action + 'Seat ' + id + ', ' + name + ', ' + seat.player.lifeTotal + ' life'
+    } else if (own) {
+      label = canTarget
+        ? 'Target yourself'
+        : scene.phase === 'target'
+          ? 'You'
+          : 'Your life and zones'
+    } else {
+      label = canTarget ? 'Target opponent' : scene.enemy + ' life, ' + scene.rival
+    }
+    button.setAttribute('aria-label', label)
+  }
+}
+
 export function drawControls(
   byId: ById,
   { scene, selected, looking, viewingBoard, layout, front, find }: Context,
@@ -43,35 +98,7 @@ export function drawControls(
     secondary.disabled = !enabled
     secondary.hidden = false
   }
-  const self = !looking && !!scene.targetSeats?.self
-  const attacking = scene.phase === 'attack' && selected != null
-  const enemy =
-    !looking &&
-    (!!scene.targetSeats?.opponent ||
-      (attacking && scene.attackOptions.some((a) => a.from === selected && a.to === 'opponent')))
-  for (const [id, selected] of [
-    ['player', scene.chosenSelf],
-    ['opponent', scene.chosenOpponent],
-  ] as const) {
-    if (scene.phase === 'target') {
-      byId(id).setAttribute('aria-pressed', String(!!selected))
-    } else {
-      byId(id).removeAttribute('aria-pressed')
-    }
-  }
-  byId('player').classList.toggle('chosen', !!scene.chosenSelf)
-  byId('opponent').classList.toggle('chosen', !!scene.chosenOpponent)
-  byId('opponent').setAttribute(
-    'aria-label',
-    enemy && !attacking ? 'Target opponent' : scene.enemy + ' life, ' + scene.rival,
-  )
-  byId('opponent').disabled = !enemy || scene.busy
-  byId('opponent').classList.toggle('possible', enemy)
-  byId('player').classList.toggle('possible', self)
-  byId('player').setAttribute(
-    'aria-label',
-    self ? 'Target yourself' : scene.phase === 'target' ? 'You' : 'Your life and zones',
-  )
+  drawPlayerControls(byId, scene, selected, looking)
   for (const item of byId('stack').querySelectorAll<HTMLElement>('[data-stack-id]')) {
     const id = Number(item.dataset['stackId'])
     const chosen = scene.selected?.includes(id) ?? false
@@ -142,7 +169,7 @@ export function drawControls(
         scene.canSubmit,
       )
     } else if (scene.phase === 'target') {
-      const player = self || enemy
+      const player = scene.targetPrompt?.candidates.some((c) => c.isPlayer)
       const spell = scene.stack.some((s) => scene.targets.includes(s.id))
       const hint = scene.targetProgress
         ? scene.targetProgress

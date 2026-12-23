@@ -1,9 +1,8 @@
+import { playerSeatIds } from '@engine/state/gre-constants'
 import type { DamagePromptView } from '@engine/state/gre-prompt-types'
 import { damageAssignerCandidateView, damageAssignmentKey } from '@engine/state/gre-candidates'
 import type { DamageAssigner, DamageAssignment, GREToClientMessage } from '@engine/generated/gre'
-import type { PromptFamily } from './family'
-
-const PLAYER_SEAT_IDS = new Set([1, 2])
+import type { PromptContext, PromptFamily } from './family'
 
 export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
   const req = message.assignDamageReq
@@ -26,29 +25,35 @@ export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
   const asksIgnoreBlockers = () => !keptBlockers && rows.some((row) => row.canIgnoreBlockers)
   const amount = (row: DamageAssigner, slot: DamageAssignment) =>
     draft.get(damageAssignmentKey(row.instanceId ?? 0, slot.instanceId ?? 0)) ?? 0
-  const valid = () =>
-    rows.length > 0 &&
-    rows.every((row) => {
-      const assignments = slots(row)
-      const isDefender = (slot: DamageAssignment) => PLAYER_SEAT_IDS.has(slot.instanceId ?? 0)
-      const damagesDefender = assignments.some((slot) => isDefender(slot) && amount(row, slot) > 0)
-      return (
-        (row.instanceId ?? 0) > 0 &&
-        assignments.length > 0 &&
-        assignments.reduce((total, slot) => total + amount(row, slot), 0) ===
-          (row.totalDamage ?? 0) &&
-        assignments.every((slot) => {
-          const assigned = amount(row, slot)
-          const maximum = slot.maxDamage ?? 0
-          return (
-            (slot.instanceId ?? 0) > 0 &&
-            assigned >= 0 &&
-            (maximum <= 0 || assigned <= maximum) &&
-            (!damagesDefender || isDefender(slot) || assigned >= (slot.minDamage ?? 0))
-          )
-        })
-      )
-    })
+  const valid = ({ tables }: PromptContext) => {
+    const seats = playerSeatIds(tables.players.keys())
+    return (
+      rows.length > 0 &&
+      rows.every((row) => {
+        const assignments = slots(row)
+        const isDefender = (slot: DamageAssignment) => seats.has(slot.instanceId ?? 0)
+        const damagesDefender = assignments.some(
+          (slot) => isDefender(slot) && amount(row, slot) > 0,
+        )
+        return (
+          (row.instanceId ?? 0) > 0 &&
+          assignments.length > 0 &&
+          assignments.reduce((total, slot) => total + amount(row, slot), 0) ===
+            (row.totalDamage ?? 0) &&
+          assignments.every((slot) => {
+            const assigned = amount(row, slot)
+            const maximum = slot.maxDamage ?? 0
+            return (
+              (slot.instanceId ?? 0) > 0 &&
+              assigned >= 0 &&
+              (maximum <= 0 || assigned <= maximum) &&
+              (!damagesDefender || isDefender(slot) || assigned >= (slot.minDamage ?? 0))
+            )
+          })
+        )
+      })
+    )
+  }
   const response = (damage: (row: DamageAssigner, slot: DamageAssignment) => number) => ({
     type: 'AssignDamageResp_097b' as const,
     payload: {
@@ -75,7 +80,7 @@ export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
         kind: 'assignDamage',
         interactionKey,
         message: 'AssignDamageReq',
-        canSubmit: !asksIgnoreBlockers() && valid(),
+        canSubmit: !asksIgnoreBlockers() && valid(context),
         asksIgnoreBlockers: asksIgnoreBlockers(),
         damageAssigners: rows
           .map((row) =>
@@ -117,7 +122,9 @@ export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
               return true
             }),
           submit: () =>
-            scope.submit(() => (!asksIgnoreBlockers() && valid() ? response(amount) : null)),
+            scope.submit(() =>
+              !asksIgnoreBlockers() && valid(scope.context()) ? response(amount) : null,
+            ),
           // The last slot is what the attacker attacks; it takes all of the damage.
           ignoreBlockers: () =>
             scope.submit(() =>
@@ -137,7 +144,7 @@ export function damagePrompt(message: GREToClientMessage): PromptFamily | null {
               (row) => slots(row).length === 2 && amount(row, slots(row)[1]) === 0,
             )
             if (lone) {
-              return scope.submit(() => (valid() ? response(amount) : null))
+              return scope.submit(() => (valid(scope.context()) ? response(amount) : null))
             }
             return Promise.resolve(scope.edit(() => (keptBlockers = true)))
           },

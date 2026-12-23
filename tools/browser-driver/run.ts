@@ -308,6 +308,9 @@ export async function launchInput(
     boundStartup(page, deadline)
     await page.getByRole('heading', { name: input.deck, exact: true }).waitFor()
   }
+  if (input.pod) {
+    await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pod')
+  }
   if (input.opponentDeck) {
     boundStartup(page, deadline)
     const opponentMode = page.getByLabel('AI opponent')

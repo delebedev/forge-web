@@ -1,7 +1,7 @@
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
 import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 import type { CommanderDamage } from './commander-damage'
-import { DESIGNATION_TYPE_COMMANDER, isSeatId, MAX_SEAT_ID } from './gre-constants'
+import { DESIGNATION_TYPE_COMMANDER, playerSeatIds } from './gre-constants'
 import { counterTotals } from './permanent-state'
 import type { CardMeta } from './gre-view-types'
 
@@ -116,13 +116,16 @@ export function seatMarkers(
   annotations: Iterable<AnnotationInfo>,
   cardMeta: Map<number, CardMeta>,
   commanderDamage: readonly CommanderDamage[] | null = [],
+  registeredSeats: readonly number[] = [],
 ): Map<number, SeatMarker[]> {
+  const seats = playerSeatIds(registeredSeats)
+  const isSeatId = (id: number) => seats.has(id)
   const rows = [...annotations]
   const markers = new Map<number, SeatMarker[]>()
   const add = (seat: number, marker: SeatMarker) =>
     markers.set(seat, [...(markers.get(seat) ?? []), marker])
 
-  for (const hit of commanderDamage ?? unknownCommanderDamage(rows)) {
+  for (const hit of commanderDamage ?? unknownCommanderDamage(rows, [...seats])) {
     const meta = cardMeta.get(hit.grpId)
     const commander = meta?.name ?? 'A commander'
     const known = hit.damage != null
@@ -235,11 +238,9 @@ function wordLabel(word: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
 
-/**
- * When the totals are not known, each commander's damage to its owner's opponent, as unknown. A
- * commander is named by the seat and card of its seat-scoped `Designation` row.
- */
-function unknownCommanderDamage(rows: readonly AnnotationInfo[]) {
+/** Each seat's commanders from its seat-scoped designation rows. */
+export function designatedCommanders(rows: readonly AnnotationInfo[], seats: readonly number[]) {
+  const isSeatId = (id: number) => seats.includes(id)
   const commanders = new Map<string, { commanderSeatId: number; grpId: number }>()
   for (const row of rows) {
     const grpId = annotationDetailInt(row, 'grpid')
@@ -254,11 +255,20 @@ function unknownCommanderDamage(rows: readonly AnnotationInfo[]) {
       commanders.set(`${seat}:${grpId}`, { commanderSeatId: seat, grpId })
     }
   }
-  return [...commanders.values()].map((commander) => ({
-    ...commander,
-    recipientSeatId: MAX_SEAT_ID + 1 - commander.commanderSeatId,
-    damage: null,
-  }))
+  return [...commanders.values()]
+}
+
+/** On a late join, damage from each commander to each other player is unknown. */
+function unknownCommanderDamage(rows: readonly AnnotationInfo[], seats: readonly number[]) {
+  return designatedCommanders(rows, seats).flatMap((commander) =>
+    seats
+      .filter((seat) => seat !== commander.commanderSeatId)
+      .map((recipientSeatId) => ({
+        ...commander,
+        recipientSeatId,
+        damage: null,
+      })),
+  )
 }
 
 /** A card's first word that is not an article: 'Tymna the Weaver' reads Tymna. */

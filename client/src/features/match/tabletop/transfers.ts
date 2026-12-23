@@ -51,7 +51,15 @@ export function zoneTransfers(
       const { from, to, own, zone, duration } = route
       const source = Array.from(nodes.values()).find((n) => n.card.id === from)
       const start = now + Math.min(i, 4) * 38
-      const anchor = game.querySelector<HTMLElement>(own ? '#own-zones' : '#enemy-zones')!
+      const selector = own
+        ? '#own-zones'
+        : route.seatId
+          ? `[data-seat-id="${route.seatId}"] .zones`
+          : '#enemy-zones'
+      const anchor = game.querySelector<HTMLElement>(selector)
+      if (!anchor) {
+        continue
+      }
       const box = anchor.getBoundingClientRect()
       const edge = {
         x: box.left + box.width / 2,

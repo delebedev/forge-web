@@ -308,3 +308,49 @@ test('token creation without a travel path groups a placement cue', () => {
     ).cues,
   ).toEqual(['place'])
 })
+
+test('sound follows tap, entry and life changes on later seats even if seat order changes', () => {
+  const sounds = new BoardSounds()
+  const card = { instanceId: 101, tapped: false } as CardView
+  const seats = [1, 2, 3, 4].map((id) => ({
+    player: { ...empty.viewer, seatId: id, lifeTotal: 10 * id },
+    battlefield: id === 3 ? [card] : [],
+    commanders: [],
+    commanderNames: [],
+    emblems: [],
+    dungeon: null,
+    dungeonCard: null,
+    hand: [],
+    graveyard: [],
+    exile: [],
+    libraryTop: null,
+  }))
+  sounds.observe(board({ seatBoards: seats }))
+  const changed = seats
+    .map((s) => ({
+      ...s,
+      player: { ...s.player, lifeTotal: s.player.lifeTotal + Number(s.player.seatId === 4) },
+      battlefield:
+        s.player.seatId === 3
+          ? [
+              { ...card, tapped: true },
+              { ...card, instanceId: 102 },
+            ]
+          : s.battlefield,
+    }))
+    .reverse()
+  expect(
+    sounds.observe(
+      board({
+        gameStateId: 2,
+        seatBoards: changed,
+        presentation: {
+          seq: 2,
+          lagging: false,
+          hints: [{ kind: 'tap', affectedIds: [101] }],
+          moves: [],
+        },
+      }),
+    ).cues,
+  ).toEqual(['tap', 'place', 'gain'])
+})

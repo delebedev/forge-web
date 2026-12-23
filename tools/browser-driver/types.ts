@@ -32,6 +32,7 @@ export type CopilotProposal = {
   accept?: boolean | null
   ctoId?: number | null
   replacementEffectId?: number | null
+  attackRecipients?: Array<{ attackerId: number; recipientId: number }>
   responseIds: number[]
   reason?: string | null
 }
@@ -94,6 +95,7 @@ export type RunInput =
       format: 'constructed' | 'commander'
       deck?: string
       opponentDeck?: string
+      pod?: true
       seed?: number
       execution?: 'browser'
     }

@@ -337,82 +337,58 @@ async function executePrompt(
   switch (proposal.intent) {
     case 'target':
     case 'untarget': {
-      const entries = Object.entries(proposal.targetGroups)
-      if (entries.length > 0) {
-        const targetCount = entries.reduce((count, [, targetIds]) => count + targetIds.length, 0)
-        if (targetCount > 1) {
-          throw new DriverFailure(
-            'driver_unsupported',
-            'Multiple target toggles require separate accepted prompt steps',
-          )
-        }
-        const onlyId = entries[0]?.[1][0]
-        const entity = proposal.targets.find((target) => target.instanceId === onlyId)
-        if (entity?.kind === 'player') {
-          const label =
-            entity.ownerSeat === proposal.seat || entity.instanceId === proposal.seat
-              ? 'Target yourself'
-              : 'Target opponent'
-          await click(
-            page,
-            expected,
-            page.getByRole('button', { name: label, exact: true }),
-            `button:${label}`,
-            proposal.intent,
-            actions,
-          )
-          return
-        }
-        for (const [targetIndex, targetIds] of entries) {
-          await choicesById(
-            page,
-            proposal,
-            expected,
-            targetIds,
-            (id) => `[data-target-index="${targetIndex}"][data-instance-id="${id}"]`,
-            actions,
-          )
-        }
-        return
-      }
-      if (proposal.targets.length !== 1) {
+      const groups = Object.entries(proposal.targetGroups)
+      const choices = groups.flatMap(([index, ids]) => ids.map((id) => ({ index, id })))
+      if (choices.length > 1) {
         throw new DriverFailure(
           'driver_unsupported',
-          `${proposal.intent} requires one target or targetGroups`,
+          'Multiple target toggles require separate accepted prompt steps',
         )
       }
-      const target = proposal.targets[0]!
-      if (target.kind === 'player') {
+      if (groups.length && !choices.length) {
+        return
+      }
+      if (!groups.length && proposal.targets.length !== 1) {
+        throw new DriverFailure(
+          'driver_unsupported',
+          proposal.intent + ' requires one target or targetGroups',
+        )
+      }
+      const group = choices[0]
+      const id = group?.id ?? proposal.targets[0]!.instanceId
+      const target = proposal.targets.find((t) => t.instanceId === id)
+      const targetIndex = group ? '[data-target-index="' + group.index + '"]' : ''
+      if (target?.kind === 'player') {
+        const plate = page.locator('button.possible[data-player-seat="' + id + '"]' + targetIndex)
+        if (await plate.count()) {
+          return click(page, expected, plate, 'target seat:' + id, proposal.intent, actions)
+        }
+        // Older duel boards expose the same control by its accessible name.
         const label =
-          target.ownerSeat === proposal.seat || target.instanceId === proposal.seat
+          target.ownerSeat === proposal.seat || id === proposal.seat
             ? 'Target yourself'
             : 'Target opponent'
-        await click(
-          page,
-          expected,
-          page.getByRole('button', { name: label, exact: true }),
-          `button:${label}`,
-          proposal.intent,
-          actions,
-        )
-      } else {
-        await choicesById(
-          page,
-          proposal,
-          expected,
-          [target.instanceId],
-          (id) => `button[data-instance-id="${id}"][aria-pressed]`,
-          actions,
-        )
+        const named = page.getByRole('button', { name: label, exact: true })
+        if (await named.count()) {
+          return click(page, expected, named, 'button:' + label, proposal.intent, actions)
+        }
       }
-      return
+      // Ambiguous board gestures use the offered row in the prompt dock.
+      return choicesById(
+        page,
+        proposal,
+        expected,
+        [id],
+        () => 'button[data-instance-id="' + id + '"]' + (targetIndex || '[aria-pressed]'),
+        actions,
+      )
     }
     case 'submit_targets':
       return promptButton(
         page,
         proposal,
         expected,
-        /^(?:Confirm(?: \(\d+\))?|Choose none|Done)$/,
+        /^(?:Confirm(?: \(\d+\))?|Choose none|Done|Submit targets)$/,
         actions,
       )
     case 'select_n': {
@@ -434,7 +410,7 @@ async function executePrompt(
         page,
         proposal,
         expected,
-        /^(?:Confirm(?: \(\d+\))?|Choose none|Done)$/,
+        /^(?:Confirm(?: \(\d+\))?|Choose none|Done|Submit targets)$/,
         actions,
       )
     }
@@ -477,6 +453,8 @@ async function executePrompt(
     case 'cancel':
       return promptButton(page, proposal, expected, 'Cancel', actions)
     case 'attack': {
+      const pod = page.locator('[data-tabletop="pod"]')
+      const isPod = (await pod.count()) > 0
       const opponentSeat = proposal.seat === 1 ? 2 : 1
       const opponentRecipient = `[data-recipient$=":${opponentSeat}:0"]`
       const offered = (id: number) =>
@@ -485,7 +463,38 @@ async function executePrompt(
         throw new DriverFailure('driver_unsupported', 'Attack proposal has no attackers')
       }
       for (const id of ids) {
-        const attacker = await exactControl(offered(id), 'attacker:' + id)
+        const recipient = proposal.attackRecipients?.find((r) => r.attackerId === id)
+        const piece = pod.locator('button[data-piece][data-instance-id="' + id + '"]')
+        if (isPod && (await piece.count())) {
+          const selected = await piece.evaluate((el) => el.classList.contains('selected'))
+          if (selected) {
+            continue
+          }
+          const multiple = (await piece.getAttribute('data-defenders')) === 'multiple'
+          if (multiple && !recipient) {
+            throw new DriverFailure(
+              'advisor_unavailable',
+              'Attacker has multiple legal defenders and no Forge recipient',
+            )
+          }
+          await click(page, expected, piece, 'attack:' + id, proposal.intent, actions)
+          if (multiple && recipient) {
+            const to = recipient.recipientId
+            const defender = pod.locator(
+              'button[data-defender-id="' +
+                to +
+                '"], button[data-piece].possible[data-instance-id="' +
+                to +
+                '"]',
+            )
+            await click(page, expected, defender, 'defender:' + to, proposal.intent, actions)
+          }
+          return
+        }
+        const podRow = pod.locator(
+          `[data-prompt="attackers"] button[data-instance-id="${id}"][data-recipient]${recipient ? `[data-defender-id="${recipient.recipientId}"]` : ''}`,
+        )
+        const attacker = await exactControl(isPod ? podRow : offered(id), 'attacker:' + id)
         if (ids.length > 1 && (await attacker.getAttribute('aria-pressed', READ)) === 'true') {
           continue
         }
@@ -523,6 +532,16 @@ async function executePrompt(
       for (const { blocker, attacker } of proposal.blocks) {
         const from = blocker.instanceId,
           to = attacker.instanceId
+        const paired = page.locator(
+          `[data-tabletop="pod"] [data-prompt="blockers"] [data-instance-id="${from}"] button[data-instance-id="${to}"]`,
+        )
+        if (await paired.count()) {
+          if ((await paired.getAttribute('aria-pressed', READ)) === 'true') {
+            continue
+          }
+          await click(page, expected, paired, 'block:' + from + ':' + to, proposal.intent, actions)
+          return
+        }
         const source = page.locator(
           `[data-prompt="blockers"] [data-piece="blocker"][data-instance-id="${from}"][aria-pressed]`,
         )
@@ -542,11 +561,27 @@ async function executePrompt(
         await click(page, expected, target, 'block:' + from + ':' + to, proposal.intent, actions)
         return
       }
-      return promptButton(page, proposal, expected, /^(?:Confirm|No blocks)$/, actions)
+      return promptButton(
+        page,
+        proposal,
+        expected,
+        /^(?:Confirm|No blocks|Submit blockers)$/,
+        actions,
+      )
     }
     case 'unblock':
       if (ids.length !== 1) {
         throw new DriverFailure('driver_unsupported', 'Unblock requires one blocker identity')
+      }
+      if (await page.locator('[data-tabletop="pod"]').count()) {
+        return choicesById(
+          page,
+          proposal,
+          expected,
+          ids,
+          (id) => `[data-instance-id="${id}"] button[aria-pressed="true"]`,
+          actions,
+        )
       }
       return choicesById(
         page,
@@ -557,7 +592,13 @@ async function executePrompt(
         actions,
       )
     case 'submit_blockers':
-      return promptButton(page, proposal, expected, /^(?:Confirm|No blocks)$/, actions)
+      return promptButton(
+        page,
+        proposal,
+        expected,
+        /^(?:Confirm|No blocks|Submit blockers)$/,
+        actions,
+      )
     case 'modal': {
       if (proposal.ctoId == null) {
         throw new DriverFailure('driver_unsupported', 'Modal proposal is missing ctoId')

@@ -3,17 +3,26 @@ import { actionCardIds, isMana } from '@features/match/board/board-derive'
 import { payPreviewOf } from '@features/match/board/pay-preview'
 import { nonHandActionEntries } from '@features/match/board/non-hand-actions'
 import { type TableBoard } from './session'
-import { type turnDecision, turnFacts } from './turns'
+import { opposingZones, type turnDecision, turnFacts } from './turns'
 import { offerOf } from './casting'
 import { ActionType } from '@engine/generated/gre'
 import { submitsNoTargets, targetCountText } from '@engine/runtime/prompts/targeting'
 import { legalActionKey, type CardView } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { stackEntries, stackTargetNames } from './stack'
+import type { SeatBoard } from '@engine/state/gre-projection'
 import { card, type Card, battlefield, seatDetails } from './cards'
 export type Seat = 'self' | 'opponent'
 type Pair = [number, number]
 type Phase = ReturnType<typeof turnDecision>
+
+export function seatName(seat: SeatBoard) {
+  return (
+    (seat.commanderNames.length ? seat.commanderNames : seat.commanders.map((c) => c.name))
+      .filter(Boolean)
+      .join(' & ') || 'Seat ' + seat.player.seatId
+  )
+}
 
 export function project(
   board: TableBoard,
@@ -24,6 +33,14 @@ export function project(
   spectator = false,
   friend = false,
 ) {
+  const seats = board.seatBoards ?? []
+  if (seats.length) {
+    board = {
+      ...board,
+      opponentBattlefield: opposingZones(board, 'battlefield'),
+    }
+  }
+  const activeOpponent = seats.find((s) => !s.player.isViewer && s.player.isActive)
   const { prompt } = board
   const draft = prompt?.kind === 'blockers' ? prompt : null
   const target = phase === 'target' && prompt?.kind === 'targets' ? prompt : null
@@ -78,6 +95,12 @@ export function project(
   const group = phase === 'bottom' && prompt?.kind === 'group' ? prompt : null
   const choices = group?.groupCandidates ?? []
   const bottom = group?.mulliganBottom == null ? undefined : group.groupSpecs[group.mulliganBottom]
+  const seatNames = new Map(
+    seats.map((seat) => [
+      seat.player.seatId,
+      seat.player.isViewer && !spectator ? 'You' : seatName(seat),
+    ]),
+  )
   const names = board.stack.length
     ? stackTargetNames(
         board.targetArrows,
@@ -86,12 +109,13 @@ export function project(
           ...board.opponentBattlefield,
           ...board.stack,
           ...board.graveyard,
-          ...board.opponentGraveyard,
+          ...opposingZones(board, 'graveyard'),
           ...board.exile,
-          ...board.opponentExile,
+          ...opposingZones(board, 'exile'),
           ...board.hand,
         ],
         spectator,
+        seatNames,
       )
     : undefined
   const stack = stackEntries(
@@ -100,12 +124,13 @@ export function project(
     names,
     prompt?.kind === 'targets' ? prompt : undefined,
     spectator,
+    seatNames,
   )
   const top = stack[0]
   const ready = phase === 'mulligan' && prompt?.kind === 'mulligan' && !prompt.waiting
   return {
     phase,
-    rival: friend ? 'Your friend' : 'Opponent',
+    rival: activeOpponent ? seatName(activeOpponent) : friend ? 'Your friend' : 'Opponent',
     links: board.targetArrows
       .filter((a) => a.kind === 'targetSpec')
       .map((a): { from: number; to: number | Seat } => ({
@@ -134,13 +159,15 @@ export function project(
     manaHints: board.manaSourceHints ?? [],
     instruction: prompt?.instruction,
     viewerSeatId: board.viewerSeatId,
+    opponentSeatId: board.opponentSeatId,
+    seats,
     spectator,
     readOnly: false,
     step: board.stepName,
     stack,
     human: board.viewer.lifeTotal,
     enemy: board.opponent?.lifeTotal ?? 0,
-    ...battlefield(board),
+    ...battlefield(board, seatNames),
     hand: board.hand.map(heldCard),
     pairs,
     legal,
@@ -157,12 +184,6 @@ export function project(
             .join(' ')
         : undefined,
     targetsNone: !!target && submitsNoTargets(target),
-    chosenSelf: target?.candidates.some(
-      (c) => c.isPlayer && c.selected && c.targetInstanceId === board.viewerSeatId,
-    ),
-    chosenOpponent: target?.candidates.some(
-      (c) => c.isPlayer && c.selected && c.targetInstanceId === board.opponentSeatId,
-    ),
     targets: target?.candidates.filter((c) => !c.isPlayer).map((c) => c.targetInstanceId) ?? [],
     busy: phase === 'watch' || !!prompt?.waiting,
     canSubmit: !!prompt?.canSubmit,
@@ -175,12 +196,6 @@ export function project(
     passing: !!board.passing,
     manaSources: offers.filter(isMana).map((a) => a.instanceId),
     targetPrompt: target,
-    targetSeats: {
-      self: target?.candidates.some((c) => c.isPlayer && c.targetInstanceId === board.viewerSeatId),
-      opponent: target?.candidates.some(
-        (c) => c.isPlayer && c.targetInstanceId === board.opponentSeatId,
-      ),
-    },
     choice: phase === 'choice' ? prompt : null,
     history: board.gameLog?.slice(-16),
     outside,

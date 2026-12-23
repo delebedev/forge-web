@@ -3,9 +3,16 @@ export const PHASED_OUT_ZONE_ID = 12
 
 export const DESIGNATION_TYPE_COMMANDER = 1
 
-/** Seat ids are 1 and 2; larger ids in an annotation are object instances. */
-export const MAX_SEAT_ID = 2
+/** Partial duel frames can precede the player table. */
+export function playerSeatIds(registered: Iterable<number>): ReadonlySet<number> {
+  const seats = new Set(registered)
+  return seats.size ? seats : new Set([1, 2])
+}
 
-export function isSeatId(id: number): boolean {
-  return id > 0 && id <= MAX_SEAT_ID
+/** Each seat retains its label through player elimination. */
+export function playerLabel(seat: number, viewer: number, seats: number): string {
+  if (seat === viewer) {
+    return 'You'
+  }
+  return seats > 2 ? `Seat ${seat}` : 'Opponent'
 }

@@ -146,6 +146,18 @@ export function desktop(
       if (focus.closest('button,a,summary,[role=button]') && key !== 'z') {
         return
       }
+      if (key === 'z' && e.shiftKey && view.seats.length) {
+        const field =
+          focus.closest('.opponent-field') ??
+          game.querySelector('.opponent-field[data-active]') ??
+          game.querySelector('.opponent-field:not([data-eliminated])')
+        const zones = field?.querySelector<HTMLButtonElement>('button.zones')
+        if (zones) {
+          e.preventDefault()
+          zones.click()
+        }
+        return
+      }
       const id =
         key === 'z'
           ? e.shiftKey

@@ -89,6 +89,7 @@ function browserLaunch(
       ? { id: config.challengeId!, text: config.puzzleText! }
       : undefined,
     aiCuts,
+    config.additionalAiDecks,
   ]
 }
 
@@ -1647,9 +1648,10 @@ export class GreSessionStore {
   /** The page shows `config`'s match: its match route, or its puzzle. */
   private onMatchPage(config: GreStartConfig): boolean {
     const path = globalThis.location?.pathname ?? ''
-    return config.challengeId
-      ? path === `/challenge/${config.challengeId}`
-      : path === this.matchPath(this.configGameType(config) ?? 'constructed')
+    return (
+      path === this.matchPath(this.configGameType(config) ?? 'constructed') ||
+      (!!config.challengeId && path === `/challenge/${config.challengeId}`)
+    )
   }
 
   setupPath(matchId: string | undefined): string {

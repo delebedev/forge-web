@@ -106,16 +106,24 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     return input.world ? input.world.hit(x, y, skip) : slot
   }
 
-  function canAttackPlayer(id: number) {
-    return (
-      input.scene.phase === 'attack' &&
-      input.scene.attackOptions.some((o) => o.from === id && o.to === 'opponent')
+  function playerTargets(id: number) {
+    if (input.scene.phase !== 'attack') {
+      return []
+    }
+    const options = input.scene.attackOptions.filter((o) => o.from === id)
+    const buttons = input.scene.seats.length
+      ? Array.from(game.querySelectorAll<HTMLButtonElement>('button[data-player-seat]'))
+      : [byId('opponent')]
+    return buttons.filter((button) =>
+      options.some(
+        (o) =>
+          o.to === (input.scene.seats.length ? Number(button.dataset['playerSeat']) : 'opponent'),
+      ),
     )
   }
 
   function combatTarget(p: Gesture, x: number, y: number) {
-    if (canAttackPlayer(p.id)) {
-      const player = byId('opponent')
+    for (const player of playerTargets(p.id)) {
       const box = player.getBoundingClientRect()
       if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) {
         return player
@@ -261,7 +269,7 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
       input.scene.busy ||
       input.scene.readOnly ||
       input.assigned(p.id) ||
-      (!input.optionsFor(p.id).length && !canAttackPlayer(p.id))
+      (!input.optionsFor(p.id).length && !playerTargets(p.id).length)
     ) {
       return
     }
@@ -316,7 +324,12 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     if (!p.drag && dropped === p.el) {
       input.activate(p.id)
     } else if (p.drag && dropped && p.hover === dropped) {
-      input.choose(p.id, dropped.id === 'opponent' ? 'opponent' : Number(dropped.dataset['id']))
+      input.choose(
+        p.id,
+        !input.scene.seats.length && dropped.id === 'opponent'
+          ? 'opponent'
+          : Number(dropped.dataset['playerSeat'] ?? dropped.dataset['id']),
+      )
     }
   })
   game.addEventListener('click', (event) => {

@@ -226,16 +226,17 @@ export function createPieces(
     return card
   }
   let handRoots: (() => void)[] = []
-  const priorRows = new Map<string, string>()
+  let priorRows = new WeakMap<HTMLElement, string>()
   const expanded = new Set<string>()
-  function landRow(id: 'lands' | 'far', cards: Card[]) {
+  function landRow(id: string, cards: Card[]) {
     const toggle = byId(id + '-toggle')
     const open = expanded.has(id)
     toggle.hidden = !cards.some((c) => c.pile > 1)
     toggle.setAttribute('aria-expanded', String(open))
     toggle.setAttribute(
       'aria-label',
-      (open ? 'Group ' : 'Expand ') + (id === 'lands' ? 'your lands' : 'opponent lands'),
+      (open ? 'Group ' : 'Expand ') +
+        (byId(id).getAttribute('aria-label') ?? 'lands').toLowerCase(),
     )
     toggle.onclick = () => {
       if (open) {
@@ -306,7 +307,7 @@ export function createPieces(
                 .join('') +
               '</span>')
         : tiles.join('')
-    if (priorRows.get(id) !== html) {
+    if (priorRows.get(container) !== html) {
       if (kind === 'hand') {
         handRoots.forEach((dispose) => dispose())
       }
@@ -315,7 +316,7 @@ export function createPieces(
         const faces = container.querySelectorAll<HTMLElement>('.face')
         handRoots = cards.map((card, i) => renderHand(faces[i], card))
       }
-      priorRows.set(id, html)
+      priorRows.set(container, html)
     }
   }
 
@@ -324,7 +325,7 @@ export function createPieces(
     index.clear()
     handRoots.forEach((dispose) => dispose())
     handRoots = []
-    priorRows.clear()
+    priorRows = new WeakMap()
     for (const id of ['lands', 'far']) {
       byId(id + '-toggle').onclick = null
     }
@@ -334,14 +335,29 @@ export function createPieces(
     for (const card of allCards(scene)) {
       index.set(card.id, card)
     }
-    landRow('far', scene.enemyLands)
-    // In a duel a Siege faces its controller. Move only the displayed stock.
+    // With two seats the protector of a Siege is unambiguous. With more
+    // players, keep each permanent among its controller's cards.
+    const opponents = scene.seats.filter((s) => !s.player.isViewer)
     function supports(local: Card[], opposite: Card[]) {
-      return [...opposite.filter((c) => c.siege), ...local.filter((c) => !c.siege)]
+      return opponents.length
+        ? local
+        : [...opposite.filter((c) => c.siege), ...local.filter((c) => !c.siege)]
     }
-    row('enemy-supports', supports(scene.enemySupports, scene.ownSupports), 'support')
     row('own-supports', supports(scene.ownSupports, scene.enemySupports), 'support')
-    row('attackers', scene.attackers, 'attacker')
+    landRow('far', opponents.length ? [] : scene.enemyLands)
+    row(
+      'enemy-supports',
+      opponents.length ? [] : supports(scene.enemySupports, scene.ownSupports),
+      'support',
+    )
+    row('attackers', opponents.length ? [] : scene.attackers, 'attacker')
+    for (const { player } of opponents) {
+      const prefix = 'opponent-' + player.seatId + '-'
+      const controlled = (c: Card) => c.controller === player.seatId
+      landRow(prefix + 'lands', scene.enemyLands.filter(controlled))
+      row(prefix + 'supports', scene.enemySupports.filter(controlled), 'support')
+      row(prefix + 'creatures', scene.attackers.filter(controlled), 'attacker')
+    }
     row('blockers', scene.blockers, 'blocker')
     landRow('lands', scene.ownLands)
     row(
@@ -385,6 +401,7 @@ export function createPieces(
       } else {
         el.removeAttribute('aria-haspopup')
       }
+      el.dataset['controllerSeat'] = String(card.controller)
       el.dataset['controller'] = card.controller === scene.viewerSeatId ? 'self' : 'opponent'
       if (el.dataset['piece'] === 'hand') {
         const name =
@@ -425,7 +442,7 @@ export function createPieces(
         const inbound = [...scene.attackers, ...scene.blockers].filter(
           (c) => c.attackTargetId === id,
         )
-        const combat = inbound.length
+        const blocks = inbound.length
           ? 'Attacked by ' +
             inbound.length +
             ' creature' +
@@ -436,9 +453,10 @@ export function createPieces(
             ? 'Blocked by ' + blockers.join(', ')
             : attackers.length
               ? 'Blocking ' + attackers.join(', ')
-              : card.attackTarget
-                ? 'Attacks ' + card.attackTarget
-                : ''
+              : ''
+        const combat = [card.attackTarget && 'Attacks ' + card.attackTarget, blocks]
+          .filter(Boolean)
+          .join(' · ')
         if (!looking && actions.length) {
           el.setAttribute(
             'aria-label',

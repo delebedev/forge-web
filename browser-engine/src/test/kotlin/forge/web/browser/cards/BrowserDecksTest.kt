@@ -88,6 +88,7 @@ class BrowserDecksTest {
         )
         assertEquals("invalid", BrowserDecks.rejection(listOf("  \n", commander), commander = true)?.problem)
         assertEquals(1, BrowserDecks.rejection(listOf("1 Not A Real Card", "60 Island"), commander = false)?.seat)
+        assertEquals(4, BrowserDecks.rejection(listOf(commander, commander, commander, "99 Island"), commander = true)?.seat)
     }
 
     @Test

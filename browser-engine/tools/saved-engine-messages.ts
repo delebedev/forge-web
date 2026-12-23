@@ -81,6 +81,7 @@ export class Player {
       false,
       false,
       '',
+      '[]',
     )
     if (!started) {
       throw new Error(`the game did not start: ${this.failure}`)

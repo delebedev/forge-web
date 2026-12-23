@@ -777,7 +777,7 @@ export class GreStore {
     const type = ClientMessageType.ConcedeReq
     const bytes = await buildGreWrapper({
       type,
-      systemSeatId: this.responseSeatId(),
+      systemSeatId: this.viewerSeatId,
       gameStateId: this.gameStateId,
       concedeReq: { scope: 1, gameNumber: 1 },
     })
@@ -862,7 +862,7 @@ export class GreStore {
     const owner = Symbol()
     this.submittingActionOwner = owner
     this.publish()
-    const systemSeatId = this.responseSeatId()
+    const systemSeatId = this.viewerSeatId
     const gameStateId = this.state.pendingActionsGameStateId
     const respId = this.state.pendingActionsMsgId
     try {
@@ -1019,8 +1019,8 @@ export class GreStore {
     }
     const bytes = await buildGreWrapper({
       type: await enumValue('ClientMessageType', typeName),
-      systemSeatId: this.responseSeatId(),
       ...payload,
+      systemSeatId: this.viewerSeatId,
     })
     if (isCurrent && !isCurrent()) {
       return false
@@ -1304,12 +1304,6 @@ export class GreStore {
     }
   }
 
-  private responseSeatId(): number {
-    return this.privateMatch
-      ? this.viewerSeatId
-      : this.decisionSeatId || this.prioritySeatId || this.viewerSeatId
-  }
-
   private requestMissingMeta(): void {
     const grpIds = [
       ...Array.from(this.state.tables.objects.values(), (object) =>
@@ -1397,6 +1391,7 @@ export class GreStore {
     const outcome = outcomeFromIntermission(
       message.intermissionReq,
       viewerTeamId(this.state.tables, this.viewerSeatId),
+      this.state.tables.players.get(this.viewerSeatId)?.status,
     )
     this.state = { ...this.state, outcome, gameOver: true, actions: [] }
     this.dispatch.reset()
@@ -1417,7 +1412,7 @@ export class GreStore {
       const type = ClientMessageType.CheckpointReq
       const bytes = await buildGreWrapper({
         type,
-        systemSeatId: this.responseSeatId(),
+        systemSeatId: this.viewerSeatId,
         gameStateId: this.gameStateId,
         respId: message.msgId ?? 0,
       })

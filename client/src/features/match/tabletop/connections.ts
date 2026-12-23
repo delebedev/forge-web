@@ -19,7 +19,10 @@ export function linkTarget(byId: ById, to: Link['to']) {
   if (to === 'self') {
     return byId('human-life')
   }
-  return piece(byId, to) ?? byId('stack').querySelector<HTMLElement>(`[data-stack-id="${to}"]`)
+  const seat = byId('game').querySelector<HTMLElement>(`button[data-player-seat="${to}"]`)
+  return (
+    seat ?? piece(byId, to) ?? byId('stack').querySelector<HTMLElement>(`[data-stack-id="${to}"]`)
+  )
 }
 
 // Use the settled stack slot, even while the spell is flying towards it.
@@ -92,7 +95,7 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
       if (
         c.attacking &&
         c.attackTargetId &&
-        c.attackTarget &&
+        (c.attackTarget || scene.seats.some((s) => s.player.seatId === c.attackTargetId)) &&
         !scene.pairs.some(([, to]) => to === c.id)
       ) {
         links.push({

@@ -11,7 +11,7 @@ export function surfaceElements(surface: HTMLElement) {
     Array.from(surface.querySelectorAll<HTMLElement>('[id]'), (el) => [el.id, el]),
   )
   return function byId<K extends string>(id: K): ElementFor<K> {
-    const el = elements.get(id)
+    const el = elements.get(id) ?? surface.querySelector<HTMLElement>('#' + CSS.escape(id))
     if (!el) {
       throw Error('Missing table control ' + id)
     }

@@ -173,6 +173,9 @@ export class BrowserReplayCollector {
         seed: this.config.seed,
         seat1Deck: this.config.seat1Deck,
         seat2Deck: this.config.seat2Deck,
+        ...(this.config.additionalAiDecks
+          ? { additionalAiDecks: this.config.additionalAiDecks }
+          : {}),
         frontendBuild: this.config.frontendBuild,
         engineBuild: this.config.engineBuild,
         ...(this.aiCuts

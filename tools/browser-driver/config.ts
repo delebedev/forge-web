@@ -57,6 +57,7 @@ export function parseArgs(
   let browserLocal = false
   let ordinaryFormat: 'constructed' | 'commander' = 'constructed'
   let ordinaryDeck: string | undefined
+  let pod = false
   let ordinaryOpponentDeck: string | undefined
   let ordinarySeed: number | undefined
 
@@ -103,6 +104,9 @@ export function parseArgs(
       }
       case '--deck':
         ordinaryDeck = next()
+        break
+      case '--pod':
+        pod = true
         break
       case '--opponent-deck':
         ordinaryOpponentDeck = next()
@@ -177,6 +181,9 @@ export function parseArgs(
   ) {
     throw new Error('--format, --deck, --opponent-deck, and --seed require --ordinary')
   }
+  if (pod && (!ordinary || ordinaryFormat !== 'commander' || ordinaryOpponentDeck)) {
+    throw new Error('--pod requires --ordinary --format commander and supplies the three AI decks')
+  }
   if (!ordinary && browserLocal) {
     throw new Error('--browser-local requires --ordinary')
   }
@@ -199,6 +206,7 @@ export function parseArgs(
               {
                 kind: 'ordinary',
                 format: ordinaryFormat,
+                ...(pod ? { pod: true as const } : {}),
                 ...(ordinaryDeck ? { deck: ordinaryDeck } : {}),
                 ...(ordinaryOpponentDeck ? { opponentDeck: ordinaryOpponentDeck } : {}),
                 ...(ordinarySeed == null ? {} : { seed: ordinarySeed }),

@@ -212,7 +212,7 @@ export function Board({
   )
   const thinking = useOpponentThinking(
     thinkingInputOf(board, interactive && !replay && !friendOpening),
-    friend,
+    friend ? 'friend' : board.seatBoards ? 'pod' : 'duel',
   )
   const frame = {
     board,
@@ -237,6 +237,7 @@ export function Board({
       }
       data-challenge={context?.turns ? 'true' : undefined}
       data-replay={replay}
+      data-player-count={board.seatBoards?.length ?? 2}
       data-commander-game={board.commanderGame || undefined}
       data-decision={commands || replay ? board.prompt?.kind : undefined}
       data-has-stack={!view.hideStack && board.stack.length > 0}
@@ -338,8 +339,17 @@ export function Board({
 
       {context && (
         <section className={styles.matchContext} aria-label="Puzzle objective">
-          <strong>{context.label}</strong>
-          <span>{context.objective}</span>
+          {board.seatBoards ? (
+            <details>
+              <summary>{context.label}</summary>
+              <span>{context.objective}</span>
+            </details>
+          ) : (
+            <>
+              <strong>{context.label}</strong>
+              <span>{context.objective}</span>
+            </>
+          )}
           {context.turns && board.turnNumber > 0 && !outcome && (
             <span className={styles.turnsLeft}>
               {Math.max(0, context.turns - board.turnNumber + 1)}{' '}
@@ -371,7 +381,9 @@ export function Board({
                 ? 'Your turn'
                 : friend
                   ? 'Your friend’s turn'
-                  : 'Opponent’s turn'
+                  : board.seatBoards
+                    ? `Seat ${board.activeSeatId}’s turn`
+                    : 'Opponent’s turn'
               : yourTurn
                 ? 'Near side'
                 : 'Far side'}

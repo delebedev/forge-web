@@ -1,3 +1,4 @@
+import { playerLabel } from './gre-constants'
 import { ZoneType } from '../generated/gre'
 import { projectGameEvents, type CardReference, type GameEvent } from './game-events'
 import type { GameState } from './gre-accumulator'
@@ -28,12 +29,16 @@ const TRANSFER_TEXT: Readonly<Record<string, string>> = {
   SBA_UnattachedAura: ' goes to the graveyard.',
 }
 
-function transferParts(event: Extract<GameEvent, { kind: 'transfer' }>, viewer: number): LogPart[] {
+function transferParts(
+  event: Extract<GameEvent, { kind: 'transfer' }>,
+  viewer: number,
+  seats: number,
+): LogPart[] {
   const { card, category, from, to } = event
   if (from?.type === ZoneType.Graveyard && to?.type === ZoneType.Hand && to.ownerSeatId > 0) {
     const self = to.ownerSeatId === viewer
     return [
-      self ? 'You put ' : 'Opponent puts ',
+      self ? 'You put ' : playerLabel(to.ownerSeatId, viewer, seats) + ' puts ',
       card ?? 'a card',
       self ? ' into your hand.' : ' into their hand.',
     ]
@@ -57,22 +62,18 @@ function transferParts(event: Extract<GameEvent, { kind: 'transfer' }>, viewer: 
   return suffix ? [card ?? 'A card', suffix] : []
 }
 
-function playerLabel(seat: number, viewer: number): string {
-  return seat === viewer ? 'You' : 'Opponent'
-}
-
 const ACTION_TEXT: Record<'Cast' | 'Play' | 'Activate', [string, string]> = {
   Cast: [' cast ', ' casts '],
   Play: [' play ', ' plays '],
   Activate: [' activate an ability of ', ' activates an ability of '],
 }
 
-function logParts(event: GameEvent, viewer: number): LogPart[][] {
+function logParts(event: GameEvent, viewer: number, seats: number): LogPart[][] {
   switch (event.kind) {
     case 'action':
       return [
         [
-          playerLabel(event.seatId, viewer),
+          playerLabel(event.seatId, viewer, seats),
           ACTION_TEXT[event.verb][event.seatId === viewer ? 0 : 1],
           event.card ?? 'a card',
           '.',
@@ -82,19 +83,19 @@ function logParts(event: GameEvent, viewer: number): LogPart[][] {
       return event.recipients.map((recipient) => {
         const target =
           'seatId' in recipient
-            ? playerLabel(recipient.seatId, viewer).toLowerCase()
+            ? playerLabel(recipient.seatId, viewer, seats).toLowerCase()
             : (recipient.card ?? 'a card')
         return event.source
           ? [event.source, ` deals ${event.amount} damage to `, target, '.']
           : [`${event.amount} damage to `, target, '.']
       })
     case 'transfer': {
-      const parts = transferParts(event, viewer)
+      const parts = transferParts(event, viewer, seats)
       return parts.length ? [parts] : []
     }
     case 'life': {
       const { seatId, before, after, source } = event
-      const subject = playerLabel(seatId, viewer)
+      const subject = playerLabel(seatId, viewer, seats)
       const verb = after > before ? 'gain' : 'lose'
       const change = `${subject} ${verb}${seatId === viewer ? '' : 's'} ${Math.abs(after - before)} life`
       const totals = ` (${before} → ${after}).`
@@ -110,7 +111,15 @@ function logParts(event: GameEvent, viewer: number): LogPart[][] {
         : ['nothing']
       const random = event.random ? [' at random'] : []
       const source: LogPart[] = event.source ? [' for ', event.source] : []
-      return [[self ? 'You choose ' : 'Opponent chooses ', ...chosen, ...random, ...source, '.']]
+      return [
+        [
+          self ? 'You choose ' : playerLabel(event.seatId, viewer, seats) + ' chooses ',
+          ...chosen,
+          ...random,
+          ...source,
+          '.',
+        ],
+      ]
     }
   }
 }
@@ -145,7 +154,7 @@ export class GameLog {
       if (opening && event.kind !== 'action') {
         continue
       }
-      for (const parts of logParts(event, state.viewerSeatId)) {
+      for (const parts of logParts(event, state.viewerSeatId, state.tables.players.size)) {
         this.entries.push({
           id: this.nextId++,
           stateId: state.gameStateId,

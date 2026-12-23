@@ -316,7 +316,22 @@ export function createTimeline(
       }
       if (prior?.turn && scene.turn) {
         lifeChange('player', scene.human - prior.human)
-        lifeChange('opponent', scene.enemy - prior.enemy)
+        if (scene.seats.length) {
+          for (const { player } of scene.seats) {
+            if (player.isViewer) {
+              continue
+            }
+            const before = prior.seats.find((s) => s.player.seatId === player.seatId)
+            if (before) {
+              lifeChange(
+                'opponent-' + player.seatId + '-plate',
+                player.lifeTotal - before.player.lifeTotal,
+              )
+            }
+          }
+        } else {
+          lifeChange('opponent', scene.enemy - prior.enemy)
+        }
       }
       prior = scene
       showStack(scene.stack, frame.timing)

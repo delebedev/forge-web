@@ -96,7 +96,7 @@ function targetKey(
   viewerSeatId: number,
   opponentSeatId: number,
 ): string {
-  if (!tables.players.has(targetId)) {
+  if (tables.players.size > 2 || !tables.players.has(targetId)) {
     return String(targetId)
   }
   if (targetId === viewerSeatId) {

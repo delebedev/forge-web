@@ -233,7 +233,19 @@ test('a lagging presentation counts as presenting', () => {
 
 test('at a friend table the wait is named as the friend’s', () => {
   const shown: ThinkingState = { phase: 'shown', since: 0, still: false }
-  expect(thinkingLabelOf(shown, true)).toBe(FRIEND_THINKING_LABEL)
-  expect(thinkingLabelOf({ ...shown, still: true }, true)).toBe(FRIEND_STILL_THINKING_LABEL)
+  expect(thinkingLabelOf(shown, 'friend')).toBe(FRIEND_THINKING_LABEL)
+  expect(thinkingLabelOf({ ...shown, still: true }, 'friend')).toBe(FRIEND_STILL_THINKING_LABEL)
   expect(thinkingLabelOf(shown)).toBe(THINKING_LABEL)
+})
+
+test('a pod wait names no particular opponent before or after the extended delay', () => {
+  const pending = nextThinking(THINKING_IDLE, WAITING, 0)
+  expect(thinkingLabelOf(pending, 'pod')).toBeNull()
+  const shown = nextThinking(pending, WAITING, THINKING_SHOW_AFTER_MS)
+  expect(thinkingLabelOf(shown, 'pod')).toBe('An opponent is thinking')
+  const still = nextThinking(shown, WAITING, THINKING_SHOW_AFTER_MS + THINKING_STILL_AFTER_MS)
+  expect(thinkingLabelOf(still, 'pod')).toBe('An opponent is still thinking')
+  expect(
+    thinkingLabelOf(nextThinking(still, { ...WAITING, awaitingPlayer: true }, 8000), 'pod'),
+  ).toBeNull()
 })

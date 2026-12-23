@@ -19,6 +19,7 @@ export type EngineCommandMessages = {
   start: {
     deck1: string
     deck2: string
+    additionalAiDecks?: string[]
     seed?: number
     matchId?: string
     gameType?: string
@@ -98,6 +99,7 @@ export const ENGINE_COMMANDS: {
       m.humanVsHuman === true,
       m.aiCuts != null,
       m.aiCuts?.join(',') ?? '',
+      JSON.stringify(m.additionalAiDecks ?? []),
     ],
     answer: 'json',
     failure: 'Match launch failed; see engine error',

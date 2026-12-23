@@ -143,6 +143,7 @@ export interface GameInput {
 export interface GameSpec {
   deck1: string
   deck2: string
+  additionalAiDecks?: string[]
   seed: number
   matchId: string
   /** `ai-vs-ai` needs no inputs beyond the bootstrap; `constructed` and `puzzle` replay `inputs` for seat 1. */
@@ -475,6 +476,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     spec.humanVsHuman ?? false,
     spec.aiCuts !== undefined,
     spec.aiCuts?.join(',') ?? '',
+    JSON.stringify(spec.additionalAiDecks ?? []),
   )
   if (!response || response.includes('deckRejected')) {
     clearInterval(watchdog)

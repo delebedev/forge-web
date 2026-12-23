@@ -453,11 +453,23 @@ test('start passes the AI limit, 0 without one, and the engine reports AI expiri
   await worker.settled(4)
   worker.send({ type: 'start', id: 5, deck1: 'a', deck2: 'b', seed: 7, matchId: 'p', aiCuts: [] })
   await worker.settled(5)
+  worker.send({
+    type: 'start',
+    id: 6,
+    deck1: 'a',
+    deck2: 'b',
+    seed: 7,
+    matchId: 'pod',
+    gameType: 'commander',
+    additionalAiDecks: ['c', 'd'],
+  })
+  await worker.settled(6)
   expect(worker.calls.filter((call) => call[0] === 'start')).toEqual([
-    ['start', 'a', 'b', 7, 'm', 'constructed', '', '', 0, false, false, ''],
-    ['start', 'a', 'b', 7, 'n', 'constructed', '', '', 15, false, false, ''],
-    ['start', 'a', 'b', 7, 'o', 'constructed', '', '', 0, false, true, '4,9'],
-    ['start', 'a', 'b', 7, 'p', 'constructed', '', '', 0, false, true, ''],
+    ['start', 'a', 'b', 7, 'm', 'constructed', '', '', 0, false, false, '', '[]'],
+    ['start', 'a', 'b', 7, 'n', 'constructed', '', '', 15, false, false, '', '[]'],
+    ['start', 'a', 'b', 7, 'o', 'constructed', '', '', 0, false, true, '4,9', '[]'],
+    ['start', 'a', 'b', 7, 'p', 'constructed', '', '', 0, false, true, '', '[]'],
+    ['start', 'a', 'b', 7, 'pod', 'commander', '', '', 0, false, false, '', '["c","d"]'],
   ])
   worker.emit('ai-timeout', JSON.stringify({ decision: 'attack', seconds: 15 }))
   expect(worker.events.at(-1)).toMatchObject({
@@ -475,7 +487,7 @@ test('start passes the AI limit, 0 without one, and the engine reports AI expiri
   )
   expect(worker.events.at(-1)).toMatchObject({
     event: 'contained-fault',
-    data: { card: 'Centaur Courser', listing: 'activated abilities', matchId: 'p' },
+    data: { card: 'Centaur Courser', listing: 'activated abilities', matchId: 'pod' },
   })
 })
 

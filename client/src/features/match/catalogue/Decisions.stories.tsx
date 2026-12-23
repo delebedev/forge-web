@@ -137,6 +137,7 @@ const caseBoards = {
         args.numericInputVariant,
     ),
   combat: () => combatBoard(),
+  'choose defender': () => combatBoard('choice'),
   'opening hand': () => openingHandBoard(),
   'player target': () => playerTargetBoard(),
   'mulligan bottom': () => mulliganBottomBoard(),
@@ -572,6 +573,35 @@ export const Combat: Story = {
           'Can a player recognize the selected attacker, its recipient, and the commit action? Fixture callbacks report the supplied attacker identity without resolving combat.',
       },
     },
+  },
+}
+
+export const CheckZonesBeforeAttacking: Story = {
+  args: { case: 'choose defender' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    attackerControls.choose.mockClear()
+    const goblin = await canvas.findByRole('button', { name: /Raging Goblin/ })
+    goblin.focus()
+    await userEvent.keyboard('{Enter}')
+    const heading = { name: 'Attack with Raging Goblin' }
+    await expect(await canvas.findByRole('heading', heading)).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Your life and zones' }))
+    const zones = await canvas.findByRole('dialog', { name: 'Your zones' })
+    await userEvent.click(within(zones).getByRole('button', { name: 'Return to table' }))
+    await expect(canvas.getByRole('heading', heading)).toBeVisible()
+    await expect(attackerControls.choose).not.toHaveBeenCalled()
+
+    const walker = canvas.getByRole('button', { name: /Liliana of the Veil/ })
+    walker.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect(attackerControls.choose).toHaveBeenCalledTimes(1)
+    await expect(attackerControls.choose).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attackerInstanceId: Number(goblin.dataset['instanceId']),
+        damageRecipient: { type: 2, planeswalkerInstanceId: Number(walker.dataset['instanceId']) },
+      }),
+    )
   },
 }
 

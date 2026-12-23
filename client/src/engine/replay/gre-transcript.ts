@@ -42,6 +42,7 @@ export type TranscriptContext = {
   seed?: number
   seat1Deck?: string
   seat2Deck?: string
+  additionalAiDecks?: string[]
   frontendBuild?: string
   engineBuild?: string
   /**

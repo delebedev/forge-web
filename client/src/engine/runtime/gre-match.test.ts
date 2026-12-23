@@ -95,3 +95,15 @@ describe('match config without browser storage', () => {
     })
   }
 })
+
+it('restores all four decks and rejects an incomplete Commander pod', () => {
+  const config: GreStartConfig = {
+    execution: 'browser',
+    gameType: 'commander',
+    seat1Deck: 'A',
+    seat2Deck: 'B',
+    additionalAiDecks: ['C', 'D'],
+  }
+  expect(parseGreMatchConfig(JSON.stringify(config))).toEqual(config)
+  expect(parseGreMatchConfig(JSON.stringify({ ...config, additionalAiDecks: ['C'] }))).toBeNull()
+})

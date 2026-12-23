@@ -1,7 +1,7 @@
 import { annotationDetailInt, annotationHasType } from './gre-records'
 import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 import type { GreTables } from './gre-tables'
-import { DESIGNATION_TYPE_COMMANDER, isSeatId, MAX_SEAT_ID } from './gre-constants'
+import { DESIGNATION_TYPE_COMMANDER, playerSeatIds } from './gre-constants'
 
 /** `DamageDealt` `type` for combat damage. */
 const COMBAT_DAMAGE = 1
@@ -41,6 +41,7 @@ export function foldCommanderDamage(
   if (hits.length === 0) {
     return totals
   }
+  const seats = playerSeatIds(tables.flatMap((table) => [...table.players.keys()]))
   const commanders = new Map<number, number>()
   const owners = new Map<number, number>()
   for (const row of commanderRows) {
@@ -52,9 +53,9 @@ export function foldCommanderDamage(
     }
     const grpId = annotationDetailInt(row, 'grpid')
     for (const id of row.affectedIds ?? []) {
-      if (id > MAX_SEAT_ID) {
+      if (id > 0 && !seats.has(id)) {
         commanders.set(id, grpId)
-      } else if (isSeatId(id) && grpId > 0) {
+      } else if (seats.has(id) && grpId > 0) {
         owners.set(grpId, id)
       }
     }
@@ -64,7 +65,7 @@ export function foldCommanderDamage(
     const source = hit.affectorId ?? 0
     const recipientSeatId = hit.affectedIds?.[0] ?? 0
     const grpId = commanders.get(source)
-    if (!grpId || !isSeatId(recipientSeatId)) {
+    if (!grpId || !seats.has(recipientSeatId)) {
       continue
     }
     // The object's owner first: when both players' commander is the same card, the seat rows
