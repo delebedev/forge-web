@@ -140,6 +140,7 @@ function linkedFaceViews(
       imageUrl: face.imageUrl ?? '',
       loyalty: face.loyalty ?? undefined,
       defense: face.defense ?? undefined,
+      mechanicHelp: face.mechanicHelp,
     }))
   return views?.length ? views : undefined
 }

@@ -11,7 +11,7 @@
 }
 
 .mechanic {
-  padding: 8px;
+  padding: var(--mechanic-padding, 8px);
 }
 
 .mechanic + .mechanic {
@@ -20,23 +20,23 @@
 
 .icon {
   display: grid;
-  width: 20px;
-  height: 20px;
+  width: var(--mechanic-icon-size, 20px);
+  height: var(--mechanic-icon-size, 20px);
   place-items: center;
   border-radius: 50%;
   background: rgba(240, 236, 226, 0.08);
   color: var(--accent-2);
-  font-size: 14px;
+  font-size: var(--mechanic-icon-text, 14px);
 }
 
 .title {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
+  grid-template-columns: var(--mechanic-icon-size, 20px) minmax(0, 1fr) auto;
   min-width: 0;
   align-items: center;
   gap: 6px;
   margin: 0 0 5px;
-  font-size: 11px;
+  font-size: var(--mechanic-title-size, 11px);
   font-weight: 650;
   line-height: 1.15;
 }
@@ -51,6 +51,14 @@
 .mechanic p {
   margin: 0;
   color: var(--muted);
-  font-size: 10px;
-  line-height: 1.4;
+  font-size: var(--mechanic-body-size, 10px);
+  line-height: 1.35;
+}
+
+.face {
+  display: block;
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
 }

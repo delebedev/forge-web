@@ -6,7 +6,13 @@ import styles from './CardMechanicHelp.module.css'
 export function keyedMechanicHelp(items: MechanicHelp[]) {
   const occurrences = new Map<string, number>()
   return items.map((item) => {
-    const content = JSON.stringify([item.keyword, item.title, item.cost ?? '', item.description])
+    const content = JSON.stringify([
+      item.keyword,
+      item.title,
+      item.cost ?? '',
+      item.description,
+      item.faceName ?? '',
+    ])
     const occurrence = occurrences.get(content) ?? 0
     occurrences.set(content, occurrence + 1)
     // Metadata has no row id; only equal-content occurrences are interchangeable.
@@ -14,13 +20,24 @@ export function keyedMechanicHelp(items: MechanicHelp[]) {
   })
 }
 
-export function CardMechanicHelp({ items }: { items: MechanicHelp[] }) {
+export function CardMechanicHelp({
+  items,
+  inline = false,
+}: {
+  items: MechanicHelp[]
+  inline?: boolean
+}) {
   if (items.length === 0) {
     return null
   }
 
   return (
-    <aside className={styles.panel} aria-label="Card mechanics">
+    <aside
+      className={styles.panel}
+      aria-label="Card mechanics"
+      data-mechanic-help
+      tabIndex={inline ? -1 : 0}
+    >
       {keyedMechanicHelp(items).map(({ item, key }) => {
         const icon = keywordIcons([{ keyword: item.keyword, text: item.title }])[0]
         const cost = parseManaSymbols(item.cost ?? '')
@@ -49,6 +66,7 @@ export function CardMechanicHelp({ items }: { items: MechanicHelp[] }) {
                 </span>
               )}
             </h2>
+            {item.faceName && <small className={styles.face}>{item.faceName}</small>}
             {item.description && <p>{item.description}</p>}
           </section>
         )

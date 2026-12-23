@@ -12,6 +12,7 @@ import { GameObjectType } from '@engine/generated/gre'
 import type { TableBoard } from './session'
 import type { CardView, ExileLink } from '@engine/state/gre-view-types'
 import { cardBodyFromView } from '@shared/cards/ComposedCardBody'
+import { cardRulesPresentation } from '@shared/cards/card-rules'
 import { objectIdentityLabel } from '@features/match/prompts/ChoiceLabel'
 import { artCropUrl } from '@shared/cards/scryfall'
 
@@ -45,7 +46,8 @@ export function exileLabel(link: ExileLink) {
 
 export function card(c: CardView) {
   const stats = /^(-?\d+)\/(-?\d+)$/.exec(c.powerToughness)
-  const face = cardBodyFromView(c)
+  const rules = c.faceDown ? undefined : cardRulesPresentation(c)
+  const face = cardBodyFromView(c, rules)
   return {
     view: c,
     id: c.instanceId,
@@ -54,7 +56,7 @@ export function card(c: CardView) {
     controller: c.controllerSeatId,
     tax: c.commanderTax ?? 0,
     name: face.name,
-    text: c.faceDown ? '' : c.rulesText,
+    text: rules?.rulesText ?? '',
     type: c.faceDown ? '' : c.typeLine,
     help: c.faceDown ? undefined : c.mechanicHelp,
     keywords: c.faceDown ? [] : (c.keywords ?? []),

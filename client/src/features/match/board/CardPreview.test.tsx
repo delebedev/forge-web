@@ -161,3 +161,56 @@ test('inspection explains a turn allowance separately from an already used abili
   expect(hidden).not.toContain('Add two mana.')
   expect(hidden).not.toContain('activations left')
 })
+
+test('attributes help to the reverse face only when inspection shows its rules', () => {
+  const face = {
+    grpId: 7,
+    name: 'Imperial Moth',
+    typeLine: 'Creature — Insect',
+    manaCost: '',
+    imageUrl: '',
+    powerToughness: '2/4',
+    rulesText: 'Flying',
+    mechanicHelp: [{ keyword: 'Flying', title: 'Flying', description: 'Evasion.' }],
+  }
+  const card: CardView = {
+    instanceId: 1,
+    grpId: 2,
+    name: 'Front face',
+    typeLine: 'Creature',
+    manaCost: '',
+    powerToughness: '',
+    imageUrl: '',
+    controllerSeatId: 1,
+    tapped: false,
+    attacking: false,
+    playableLand: false,
+    playableSpell: false,
+    playableActivation: false,
+    faceLayout: 'Transform',
+    linkedFaces: [face],
+  }
+  const inspection = renderToStaticMarkup(<CardPreview card={card} />)
+  expect(inspection).toContain('Imperial Moth</small>')
+  expect(inspection).toContain('Evasion.')
+  const saga = renderToStaticMarkup(
+    <CardPreview
+      card={{ ...card, typeLine: 'Enchantment — Saga', rulesText: 'I — Draw a card.' }}
+    />,
+  )
+  expect(saga).not.toContain('Evasion.')
+  const walker = renderToStaticMarkup(
+    <CardPreview card={{ ...card, typeLine: 'Legendary Planeswalker' }} />,
+  )
+  expect(walker).not.toContain('Evasion.')
+  const specialize = renderToStaticMarkup(
+    <CardPreview
+      card={{
+        ...card,
+        faceLayout: 'Specialize',
+        linkedFaces: [face, { ...face, name: 'Third face' }],
+      }}
+    />,
+  )
+  expect(specialize).not.toContain('Evasion.')
+})

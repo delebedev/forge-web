@@ -10,6 +10,7 @@ import './card-typography.css'
 import './card-sizes.css'
 import styles from './ComposedCardBody.module.css'
 import { fitCardText } from './card-text-fit'
+import { cardRulesPresentation, normalizeRulesText } from './card-rules'
 
 type CardAffinity = 'white' | 'blue' | 'black' | 'red' | 'green' | 'multicolor' | 'colorless'
 type CardMaterial = 'ordinary' | 'artifact' | 'land'
@@ -555,7 +556,10 @@ function SectionList({
   )
 }
 
-export function cardBodyFromView(card: CardView): ComposedCardBodyModel {
+export function cardBodyFromView(
+  card: CardView,
+  rules?: ReturnType<typeof cardRulesPresentation>,
+): ComposedCardBodyModel {
   if (card.faceDown) {
     return {
       layout: 'face-down',
@@ -569,10 +573,7 @@ export function cardBodyFromView(card: CardView): ComposedCardBodyModel {
     }
   }
 
-  const rulesText = withoutMechanicReminders(
-    normalizeRulesText(card.rulesText ?? ''),
-    card.mechanicHelp ?? [],
-  )
+  const { rulesText, faces } = rules ?? cardRulesPresentation(card)
   const base: CardBodyBase = {
     name: card.name,
     manaCost: card.manaCost,
@@ -586,22 +587,16 @@ export function cardBodyFromView(card: CardView): ComposedCardBodyModel {
   }
   const saga = /(?:^|\s|—)Saga(?:$|\s)/i.test(card.typeLine) ? parseSagaRulesText(rulesText) : null
   const progression = isProgressionCard(card) ? parseProgressionRulesText(rulesText) : null
-  const otherFaces = card.linkedFaces?.filter((face) => face.name !== card.name) ?? []
+  const otherFaces = faces.filter((face) => face.name !== card.name)
   const reverseFace = otherFaces[0]
   // Meld and Specialize link several faces; the first is not necessarily the other side.
-  const reverseFaceRules =
-    otherFaces.length === 1
-      ? withoutMechanicReminders(
-          normalizeRulesText(otherFaces[0]!.rulesText),
-          card.mechanicHelp ?? [],
-        )
-      : ''
+  const reverseFaceRules = otherFaces.length === 1 ? otherFaces[0]!.rulesText : ''
 
-  if (/\bRoom\b/i.test(card.typeLine) && card.linkedFaces?.length) {
+  if (/\bRoom\b/i.test(card.typeLine) && faces.length) {
     return {
       ...base,
       layout: 'room',
-      doors: card.linkedFaces.map((face, index) => ({
+      doors: faces.map((face, index) => ({
         ...face,
         unlocked: card.roomDoors?.[index]?.unlocked === true,
       })),
@@ -628,17 +623,17 @@ export function cardBodyFromView(card: CardView): ComposedCardBodyModel {
       reverseFaceRules,
     }
   }
-  if (/^Split$/i.test(card.faceLayout ?? '') && card.linkedFaces?.length) {
-    return { ...base, layout: 'split', mode: card.faceLayout!, faces: card.linkedFaces }
+  if (/^Split$/i.test(card.faceLayout ?? '') && faces.length) {
+    return { ...base, layout: 'split', mode: card.faceLayout!, faces }
   }
-  if (/^(Adventure|Omen)$/i.test(card.faceLayout ?? '') && card.linkedFaces?.length) {
+  if (/^(Adventure|Omen)$/i.test(card.faceLayout ?? '') && faces.length) {
     return {
       ...base,
       layout: 'split',
       mode: card.faceLayout!,
       faces: [
-        cardFaceFromView(card),
-        ...card.linkedFaces.filter((face) => face.grpId !== card.grpId),
+        cardFaceFromView(card, rulesText),
+        ...faces.filter((face) => face.grpId !== card.grpId),
       ],
     }
   }
@@ -672,25 +667,7 @@ export function cardBodyFromView(card: CardView): ComposedCardBodyModel {
   }
 }
 
-function withoutMechanicReminders(
-  text: string,
-  help: NonNullable<CardView['mechanicHelp']>,
-): string {
-  for (const item of help) {
-    const title = item.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const keywordReminder = new RegExp(
-      `(^|\\n|,\\s*)(${title}[ \\t{}0-9WUBRGCXS/—-]*)[ \\t]*\\([^()]*\\)`,
-      'gi',
-    )
-    text = text.replace(
-      keywordReminder,
-      (_, separator: string, keyword: string) => separator + keyword.trimEnd(),
-    )
-  }
-  return text
-}
-
-function cardFaceFromView(card: CardView): CardFaceView {
+function cardFaceFromView(card: CardView, rulesText: string): CardFaceView {
   return {
     grpId: card.grpId,
     name: card.name,
@@ -698,7 +675,7 @@ function cardFaceFromView(card: CardView): CardFaceView {
     manaCost: card.manaCost,
     colors: card.colors,
     powerToughness: card.powerToughness,
-    rulesText: card.rulesText ?? '',
+    rulesText,
     imageUrl: card.imageUrl,
     loyalty: card.loyalty,
     defense: card.defense,
@@ -824,10 +801,6 @@ function progressionLabel(card: CardView): string | undefined {
 
 function isProgressionCard(card: CardView): boolean {
   return /\b(Class|Case)\b/i.test(card.typeLine) || /(?:^|\n)LEVEL\s+\d/i.test(card.rulesText ?? '')
-}
-
-function normalizeRulesText(text: string): string {
-  return text.replace(/\\n/g, '\n').replace(/\r\n?/g, '\n').trim()
 }
 
 function renderRulesText(text: string): ReactNode[] {

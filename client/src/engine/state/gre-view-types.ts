@@ -25,6 +25,7 @@ export type CardFaceView = {
   imageUrl: string
   loyalty?: string
   defense?: string
+  mechanicHelp?: MechanicHelp[]
 }
 
 export type ExileLink =
@@ -131,6 +132,7 @@ export type MechanicHelp = {
   title: string
   description: string
   cost?: string | null
+  faceName?: string
 }
 
 export type CastingOptionCandidate = {

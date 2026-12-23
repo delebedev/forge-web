@@ -25,6 +25,21 @@ export function drawFace(
   return () => queueMicrotask(() => root.unmount())
 }
 
+export function mountInspection(
+  container: HTMLElement,
+  options: () => { replay: boolean; hideCardArt: boolean },
+) {
+  const root = createRoot(container)
+  return {
+    show(card: Card, offers: string[]) {
+      root.render(
+        createElement(CardPreview, { ...options(), offers, card: card.view, inline: true }),
+      )
+    },
+    unmount: () => queueMicrotask(() => root.unmount()),
+  }
+}
+
 export function createTable() {
   let frame: TableFrame
   let scene: Scene

@@ -53,6 +53,60 @@ for (const size of sizes) {
       expect(box.width).toBeCloseTo(plain.width, 0)
       expect(box.height).toBeCloseTo(plain.height, 0)
     }
+
+    // Real browser focus order and hit testing keep an overflowing panel usable over the board.
+    const atraxa = mine("Atraxa, Praetors' Voice")
+    await atraxa.focus()
+    const last = help.getByRole('heading', { name: 'Proliferate', exact: true })
+    await expect(last).toBeVisible()
+    await expect(help).toHaveCSS('pointer-events', 'none')
+    await expect
+      .poll(() => help.evaluate((panel) => panel.scrollHeight - panel.clientHeight))
+      .toBeGreaterThan(0)
+    await page.keyboard.press('Tab')
+    await expect(help).toBeFocused()
+    await page.keyboard.press('End')
+    await expect(last).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
+    await expect(atraxa).toBeFocused()
+    const helpBox = (await help.boundingBox())!
+    const effectBox = (await note.boundingBox())!
+    expect(helpBox.y + helpBox.height).toBeLessThanOrEqual(effectBox.y)
+    await help.evaluate((panel) => {
+      panel.scrollTop = 0
+    })
+    const coveredCard = await help.evaluate((panel) => {
+      const box = panel.getBoundingClientRect()
+      for (const candidate of document.querySelectorAll(
+        '[data-zone="battlefield"] button[data-id]',
+      )) {
+        const card = candidate.getBoundingClientRect()
+        const left = Math.max(box.left, card.left)
+        const right = Math.min(box.right, card.right)
+        const top = Math.max(box.top, card.top)
+        const bottom = Math.min(box.bottom, card.bottom)
+        const x = (left + right) / 2
+        const y = (top + bottom) / 2
+        if (right > left && bottom > top && candidate.contains(document.elementFromPoint(x, y))) {
+          return { x, y }
+        }
+      }
+      return null
+    })
+    expect(coveredCard).not.toBeNull()
+    await page.mouse.move(coveredCard!.x, coveredCard!.y)
+    await page.mouse.wheel(0, 800)
+    await expect(last).toBeInViewport({ ratio: 1 })
+
+    if (size.height === 590) {
+      const handAtraxa = page.locator('[data-zone="hand"] [data-card^="Atraxa"]')
+      await handAtraxa.focus()
+      await expect(last).toBeVisible()
+      await page.keyboard.press('Tab')
+      await expect(help).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(page.locator('[data-zone="hand"] [data-card="Plains"]')).toBeFocused()
+    }
   })
 }
 

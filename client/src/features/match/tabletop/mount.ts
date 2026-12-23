@@ -17,7 +17,7 @@ import { createPlayback } from './playback'
 import { createTimeline } from './timeline'
 import { createPresentation } from './motion'
 import { createFeedback } from './feedback'
-import { createTable, drawFace } from './engine'
+import { createTable, drawFace, mountInspection } from './engine'
 import { createSeats } from './seats'
 import { createOpponentFields } from './opponent-fields'
 import { BOARD_DEFAULTS, cssTime } from './animation'
@@ -421,12 +421,7 @@ export function mountSurface(
     byId,
     wide,
     pieces.lookup,
-    (host, card, offers) =>
-      drawFace(host, card, {
-        replay: replayView,
-        hideCardArt: view.hideCardArt,
-        offers,
-      }),
+    (host) => mountInspection(host, () => ({ replay: replayView, hideCardArt: view.hideCardArt })),
     showCard,
     () => !!menu || !!gestures.active || viewingBoard,
     signal,

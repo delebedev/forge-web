@@ -28,6 +28,7 @@ export function CardPreview({
   hideCardArt = false,
   replay = false,
   offers,
+  inline = false,
 }: {
   card: CardView | null
   hideCardArt?: boolean
@@ -35,6 +36,7 @@ export function CardPreview({
   replay?: boolean
   /** Labels of the actions a click on this card takes, when the card itself cannot show them. */
   offers?: string[]
+  inline?: boolean
 }) {
   if (!card) {
     return null
@@ -44,7 +46,7 @@ export function CardPreview({
   return (
     <aside className={styles.inspection} aria-label={`${name} inspection`}>
       <CardPreviewFace body={body} hideCardArt={hideCardArt} />
-      <CardMechanicHelp items={mechanicHelp} />
+      <CardMechanicHelp items={mechanicHelp} inline={inline} />
     </aside>
   )
 }
