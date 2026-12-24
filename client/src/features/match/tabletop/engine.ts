@@ -162,7 +162,7 @@ export function createTable() {
         return
       }
       // The default recipient is unambiguous only for the opposing player in a duel.
-      return scene.attackOptions[0]?.to === 'opponent'
+      return scene.attackOptions.every((option) => option.to === 'opponent')
         ? b.controls?.all()
         : b.controls?.choose(b.view.attackers)
     },

@@ -2,7 +2,9 @@ import { expect, test } from 'bun:test'
 import { openingHandBoard } from '../catalogue/fixtures'
 import { createFixture } from '../catalogue/fixture-builder'
 import { battlefield, handFace } from './cards'
+import { createTable } from './engine'
 import { project } from './projection'
+import type { TableFrame } from './session'
 import { turnDecision, turnFacts } from './turns'
 
 test('only opening decisions replace the generic replay prompt with the deal', () => {
@@ -135,4 +137,51 @@ test('Select all works beside creatures that must attack one player', () => {
     canAttackAll: true,
     multipleDefenders: false,
   })
+})
+
+test('Select all sends each creature to the defender it must attack, not all at the player', () => {
+  const { board } = createFixture(100)
+  const state = board({})
+  const row = (
+    attackerInstanceId: number,
+    damageRecipient: { type: number; playerSystemSeatId?: number; planeswalkerInstanceId?: number },
+  ) => ({
+    attackerInstanceId,
+    optionIndex: attackerInstanceId,
+    damageRecipient,
+    damageRecipientKey: JSON.stringify(damageRecipient),
+    damageRecipientName: 'Defender',
+    name: 'Creature',
+    grpId: 1,
+    selected: false,
+  })
+  const player = { type: 1, playerSystemSeatId: 2 }
+  const walker = { type: 2, planeswalkerInstanceId: 150 }
+  const selectAll = (attackers: ReturnType<typeof row>[]) => {
+    const view = {
+      kind: 'attackers' as const,
+      interactionKey: 1,
+      message: '',
+      canSubmit: false,
+      attackers,
+      required: attackers.map(({ attackerInstanceId }) => ({
+        attackerInstanceId,
+        name: 'Creature',
+        met: false,
+        recipients: [],
+      })),
+    }
+    const sent: unknown[] = []
+    const controls = { all: () => sent.push('all'), choose: (rows: unknown) => sent.push(rows) }
+    const table = createTable()
+    table.update({
+      board: { ...state, prompt: view },
+      commands: { binding: { kind: 'attackers', view, controls } },
+    } as unknown as TableFrame)
+    void table.editAttack()
+    return sent
+  }
+  const split = [row(1, player), row(2, walker)]
+  expect(selectAll(split)).toEqual([split])
+  expect(selectAll([row(1, player), row(2, player)])).toEqual(['all'])
 })
