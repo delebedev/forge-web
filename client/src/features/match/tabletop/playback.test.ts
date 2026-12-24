@@ -51,11 +51,14 @@ function table() {
     () => {},
   )
   const base = project(midgameBoard(), 'watch', '')
+  const card = base.enemyLands[0]!
   const show = (land: string | null, scene: Partial<Scene> = {}) => {
     playback.stage({ ...motion })
     playback.present({
       ...base,
-      enemyLands: land ? [{ ...base.enemyLands[0]!, name: land }] : [],
+      enemyLands: land
+        ? [{ ...card, name: land, view: { ...card.view, detailsPending: land === 'Card' } }]
+        : [],
       stack: [],
       links: [],
       rival: 'Ben',

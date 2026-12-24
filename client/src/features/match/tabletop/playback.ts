@@ -17,9 +17,6 @@ export type RecapLabel =
 type Frame = { scene: Scene; motion: MotionFrame; at: number; beat?: Beat }
 const key = (s: Scene) => s.links.map((a) => a.from + '>' + a.to).join('/')
 
-/** What a card is called until its name has loaded. */
-const NO_NAME = 'Card'
-
 /** Several players can block in one combat. Name one only when no other does. */
 function blockerName(scene: Scene): string {
   const owners = new Set(
@@ -91,7 +88,7 @@ function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Be
       ms: timing.land + 300,
       kind: 'land',
       label: player + ' plays ' + land.name,
-      unnamed: land.name === NO_NAME ? { land: land.id, player } : undefined,
+      unnamed: land.view.detailsPending ? { land: land.id, player } : undefined,
     }
   }
   if (motion.strikes.length) {
@@ -163,7 +160,7 @@ export function createPlayback(
     const beats = new Set([...recording, ...clip].map((frame) => frame.beat))
     for (const beat of beats.add(announced)) {
       const land = beat?.unnamed && scene.enemyLands.find((c) => c.id === beat.unnamed?.land)
-      if (!beat?.unnamed || !land || land.name === NO_NAME) {
+      if (!beat?.unnamed || !land || land.view.detailsPending) {
         continue
       }
       beat.label = beat.unnamed.player + ' plays ' + land.name
