@@ -187,7 +187,7 @@ gre-runtime:
       The next resolution appears first. Each entry shows its controller
       and opens the source, effect and confirmed targets for inspection.
       Player controls include Pass, Pass turn, Resolve and Resolve all.
-      Settings on Home, Play and the board share this device's preferences.
+      Settings in the app menu and on the board share this device's preferences.
       Simultaneous triggers use the game's order by default. Manual ordering
       or Full Control lets the player choose.
 
