@@ -22,6 +22,10 @@ export function seatsFor(format: TableFormat): number {
 }
 
 export const TableNameSchema = z.string().trim().min(1).max(24)
+/** What a computer player is called: "Krenko - Goblin Swarm" plays as Krenko. The relay keeps it unique. */
+export function computerName(deck: string): string {
+  return deck.split(' - ')[0]!.trim().slice(0, TableNameSchema.maxLength!).trimEnd() || 'Computer'
+}
 export const TableDeckSchema = z.object({
   name: z.string().min(1).max(180),
   list: z.string().min(1).max(100_000),
@@ -87,7 +91,7 @@ export function tableCloseReason(code: number): TableCloseReason | undefined {
 export const TableSeatSchema = z.object({
   seat: Seat,
   kind: z.enum(['open', 'closed', 'computer', 'person']),
-  /** A person's name, unique at the table. Null for every other kind. */
+  /** Unique at the table. A computer is named after its deck. Null for a seat nobody plays in. */
   name: z.string().nullable(),
   host: z.boolean(),
   /** The chosen deck's name. Nobody but the host's page ever gets a list, and only in `deal`. */
@@ -112,8 +116,12 @@ export const LastGameSchema = z.discriminatedUnion('how', [
   z.object({ how: z.literal('stopped'), game: Game }),
   /** The host's page reloaded, and the game went with it. */
   z.object({ how: z.literal('host-reloaded'), game: Game }),
-  /** It never began. `seat` names the seat whose deck the engine refused, if that was why. */
-  z.object({ how: z.literal('failed'), game: Game, seat: Seat.nullable() }),
+  /** It never began. `refused` is the deck the engine did not take and who brought it, if that was why. */
+  z.object({
+    how: z.literal('failed'),
+    game: Game,
+    refused: z.object({ name: z.string(), deck: z.string() }).nullable(),
+  }),
 ])
 export type LastGame = z.infer<typeof LastGameSchema>
 

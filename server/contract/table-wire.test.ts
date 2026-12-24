@@ -1,5 +1,12 @@
 import { expect, test } from 'bun:test'
-import { startProblem, TABLE_CLOSE, tableCloseReason, type TableSeat } from './table-wire.ts'
+import {
+  computerName,
+  startProblem,
+  TABLE_CLOSE,
+  tableCloseReason,
+  TableNameSchema,
+  type TableSeat,
+} from './table-wire.ts'
 
 const seat = (number: number, patch: Partial<TableSeat>): TableSeat => ({
   seat: number,
@@ -17,7 +24,7 @@ const seat = (number: number, patch: Partial<TableSeat>): TableSeat => ({
 const closed = (number: number) =>
   seat(number, { kind: 'closed', name: null, deck: null, ready: false, connected: false })
 const computer = (number: number) =>
-  seat(number, { kind: 'computer', name: null, connected: false, link: 0 })
+  seat(number, { kind: 'computer', name: 'Goblins', connected: false, link: 0 })
 
 test('a table starts once every seat is closed, a ready computer or a ready person who is there', () => {
   const people = [seat(1, {}), seat(2, {})]
@@ -39,4 +46,12 @@ test('only the relay’s own close codes say why; any other close is a lost conn
   expect(tableCloseReason(1006)).toBeUndefined()
   expect(tableCloseReason(1013)).toBeUndefined()
   expect(new Set(Object.values(TABLE_CLOSE)).size).toBe(Object.keys(TABLE_CLOSE).length)
+})
+
+test('a computer goes by the first part of its deck name, as long as a name may be', () => {
+  expect(computerName('Krenko - Goblin Swarm')).toBe('Krenko')
+  expect(computerName("Y'shtola - Spell Control (custom)")).toBe("Y'shtola")
+  expect(computerName('Green Stompy')).toBe('Green Stompy')
+  expect(computerName(' - ')).toBe('Computer')
+  expect(TableNameSchema.safeParse(computerName('A deck with a very long name')).success).toBe(true)
 })

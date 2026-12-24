@@ -2,8 +2,10 @@
 import { createContext, useContext } from 'react'
 
 export interface TablePeople {
-  /** Names by player number; a player without one is the computer. */
+  /** Every player's name by player number, computers included. No two are alike. */
   names: ReadonlyMap<number, string>
+  /** The players the computer plays. */
+  computers: ReadonlySet<number>
   /** Players whose browser is not connected. The game goes on until it needs one of them. */
   away: ReadonlySet<number>
 }
