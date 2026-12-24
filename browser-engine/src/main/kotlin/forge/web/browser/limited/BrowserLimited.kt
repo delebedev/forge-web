@@ -110,20 +110,29 @@ internal object BrowserLimited {
             val pool = draft.localPlayerPool()
             DraftResult(
                 pool = pool.map { it.name },
-                botDecks =
-                    draft.opposingPlayers.map { player ->
-                        val deck =
-                            try {
-                                (player as LimitedPlayerAI).buildDeck(basics)
-                            } catch (e: RuntimeException) {
-                                if (e.message != "Add Lands to empty deck list!") throw e
-                                PoolBuilder(player.deck.getOrCreate(DeckSection.Sideboard).toFlatList()).buildDeck(basics)
-                            }
-                        deck.main.toFlatList().map { it.name }
-                    },
-                suggestedDeck = PoolBuilder(pool).buildDeck(basics).main.toFlatList().map { it.name },
+                botDecks = draft.opposingPlayers.map { botDeck(it as LimitedPlayerAI, basics) },
+                suggestedDeck = suggestedDeck(pool, basics),
             )
         }
+
+    internal fun botDeck(
+        player: LimitedPlayerAI,
+        basics: String,
+    ): List<String> {
+        val deck =
+            try {
+                player.buildDeck(basics)
+            } catch (e: RuntimeException) {
+                if (e.message != "Add Lands to empty deck list!") throw e
+                return suggestedDeck(player.deck.getOrCreate(DeckSection.Sideboard).toFlatList(), basics)
+            }
+        return deck.main.toFlatList().map { it.name }
+    }
+
+    internal fun suggestedDeck(
+        pool: List<PaperCard>,
+        basics: String,
+    ): List<String> = PoolBuilder(pool).buildDeck(basics).main.toFlatList().map { it.name }
 
     fun sealed(
         set: String,

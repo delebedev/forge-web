@@ -3,7 +3,6 @@ package forge.web.browser.limited
 import forge.StaticData
 import forge.item.generation.BoosterGenerator
 import leyline.bridge.bootstrap.GameBootstrap
-import leyline.game.generator.SealedPoolGenerator
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -18,7 +17,8 @@ class BrowserPrintSheetsTest {
     }
 
     private fun limitedRun(): List<Any> {
-        val sets = listOf("MIR", "RAV", "ISD") + SealedPoolGenerator.supportedSets().map { it.code }
+        // Cover old rarity slots, a block set, double-faced cards, a modern bonus slot, and Foundations.
+        val sets = listOf("MIR", "RAV", "ISD", "NEO", "FDN")
         var draft = BrowserLimited.draft("FDN", 4, emptyList())
         while (!draft.complete) draft = BrowserLimited.draft("FDN", 4, draft.pool + draft.pack.first())
         return sets.flatMap { set -> (1L..2L).map { seed -> BrowserLimited.sealed(set, seed) } } +

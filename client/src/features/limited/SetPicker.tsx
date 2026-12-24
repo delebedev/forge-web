@@ -19,17 +19,13 @@ const COLOR_CSS: Record<string, string> = {
   G: '#00733e',
 }
 
-function pairColors(pair: string): [string, string] {
-  return [COLOR_CSS[pair[0]!] ?? '#888', COLOR_CSS[pair[1]!] ?? '#888']
-}
-
 function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) {
     return ''
   }
   try {
     const d = new Date(dateStr)
-    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short' })
+    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', timeZone: 'UTC' })
   } catch {
     return dateStr
   }
@@ -115,15 +111,19 @@ export function SetPicker({
                 {set.archetypes && set.archetypes.length > 0 && (
                   <div className={styles.archetypePills}>
                     {set.archetypes.map((arch) => {
-                      const [c1, c2] = pairColors(arch.pair)
                       return (
                         <span
                           key={arch.pair}
                           className={styles.archPill}
                           title={`${arch.pair}: ${arch.name} — ${arch.strategy ?? ''}`}
                         >
-                          <span className={styles.pip} style={{ background: c1 }} />
-                          <span className={styles.pip} style={{ background: c2 }} />
+                          {Array.from(arch.pair, (color) => (
+                            <span
+                              key={color}
+                              className={styles.pip}
+                              style={{ background: COLOR_CSS[color] ?? '#888' }}
+                            />
+                          ))}
                           <span className={styles.archName}>{arch.name}</span>
                         </span>
                       )
