@@ -20,6 +20,7 @@ export class PriorityController {
   constructor(store: GreStore = greStore) {
     this.store = store
     this.matchId = store.currentMatchId
+    store.wantsFullControl = () => this.fullControlIntent
     this.store.subscribe(() => this.reconcileFullControl())
     this.reconcileFullControl()
   }

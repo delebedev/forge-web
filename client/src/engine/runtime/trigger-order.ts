@@ -1,5 +1,3 @@
-import type { SettingsMessage } from '@engine/generated/gre'
-import { fullControlOf } from '@engine/priority/priority-policy'
 import type { PromptView } from '@engine/state/gre-prompt-types'
 import { manualTriggerOrder } from '@shared/gameplay-settings'
 import type { GreDispatch } from './gre-dispatch'
@@ -14,12 +12,12 @@ export class TriggerOrder {
     return prompt?.waiting && prompt.interactionKey === this.automaticInteraction ? null : prompt
   }
 
-  offer(dispatch: GreDispatch, source: number, settings: SettingsMessage) {
+  offer(dispatch: GreDispatch, source: number, fullControl: boolean) {
     const prompt = dispatch.prompt
     if (
       prompt?.kind !== 'selectN' ||
       !prompt.automaticAction ||
-      fullControlOf(settings) ||
+      fullControl ||
       manualTriggerOrder.snapshot()
     ) {
       return

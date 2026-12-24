@@ -3,6 +3,9 @@ import type { GreFrameSink, GreFrameSource } from '@engine/runtime/gre-frame-sou
 import {
   GameStateType,
   GREMessageType,
+  IdType,
+  OptionContext,
+  SelectionContext,
   SettingScope,
   SettingStatus,
   StopType,
@@ -191,6 +194,38 @@ test('stack yield restores full control until the player disables it', async () 
   await expectSettingsRequest(source, 4, {
     settings: { autoPassOption: 4, stackAutoPassOption: 4 },
   })
+})
+
+test('full control keeps trigger choices with the player during a yield', async () => {
+  const { store, source, controller } = priorityHarness()
+  await controller.setFullControl(true)
+  acknowledgeSettings(source, { autoPassOption: 7, stackAutoPassOption: 4 })
+  grantPriority(source)
+  await controller.resolveAll()
+  acknowledgeSettings(source, { autoPassOption: 6, stackAutoPassOption: 9 })
+  const sent = source.sent.length
+
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      {
+        type: GREMessageType.SelectNreq,
+        msgId: 9,
+        gameStateId: 1,
+        selectNReq: {
+          context: SelectionContext.TriggeredAbility,
+          optionContext: OptionContext.Stacking,
+          idType: IdType.InstanceId,
+          ids: [14, 15],
+          minSel: 1,
+          maxSel: 2,
+        },
+      },
+    ],
+  })
+  await Bun.sleep(0)
+  expect(store.prompt).toMatchObject({ kind: 'selectN', waiting: false })
+  expect(source.sent).toHaveLength(sent)
 })
 
 test('authoritative clear turns off full control without restoring it', async () => {
