@@ -5,7 +5,13 @@ import type { MotionFrame } from './motion'
 import type { createTimeline } from './timeline'
 import type { createFeedback } from './feedback'
 
-type Beat = { ms: number; label?: string; kind?: string }
+/** `unnamed` is a land announced before its name had loaded, and who played it. */
+type Beat = {
+  ms: number
+  label?: string
+  kind?: string
+  unnamed?: { land: number; player: string }
+}
 export type RecapLabel =
   'Replay combat' | 'Replay resolution' | 'Replay last action' | 'Stop replay'
 type Frame = { scene: Scene; motion: MotionFrame; at: number; beat?: Beat }
@@ -78,7 +84,12 @@ function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Be
   const land = scene.enemyLands.find((c) => !prev.enemyLands.some((p) => p.id === c.id))
   if (land) {
     const player = scene.names?.get(land.controller) ?? scene.rival
-    return { ms: timing.land + 300, kind: 'land', label: player + ' plays ' + land.name }
+    return {
+      ms: timing.land + 300,
+      kind: 'land',
+      label: player + ' plays ' + land.name,
+      unnamed: land.view.detailsPending ? { land: land.id, player } : undefined,
+    }
   }
   if (motion.strikes.length) {
     return { ms: timing.combat }
@@ -128,6 +139,7 @@ export function createPlayback(
   // by the match store, including the final frame before player priority.
   let timer: number | undefined
   let announceTimer: number | undefined
+  let announced: Beat | undefined
   let showingHandoff = false
   function interrupt() {
     clearTimeout(timer)
@@ -139,7 +151,24 @@ export function createPlayback(
       replaying = false
     }
     showingHandoff = false
+    announced = undefined
     timeline.reset()
+  }
+  // A name can load after its land was announced, or after that caption has gone.
+  // The recorded beats take it too, so that the recap says it.
+  function nameLands(scene: Scene) {
+    const beats = new Set([...recording, ...clip].map((frame) => frame.beat))
+    for (const beat of beats.add(announced)) {
+      const land = beat?.unnamed && scene.enemyLands.find((c) => c.id === beat.unnamed?.land)
+      if (!beat?.unnamed || !land || land.view.detailsPending) {
+        continue
+      }
+      beat.label = beat.unnamed.player + ' plays ' + land.name
+      beat.unnamed = undefined
+      if (beat === announced) {
+        timeline.announce(beat.kind, beat.label)
+      }
+    }
   }
   function reset() {
     interrupt()
@@ -162,8 +191,12 @@ export function createPlayback(
     if (beat?.label) {
       clearTimeout(announceTimer)
       timeline.announce(beat.kind, beat.label)
+      announced = beat
       if (!showingHandoff) {
-        announceTimer = window.setTimeout(() => timeline.announce(), beat.ms)
+        announceTimer = window.setTimeout(() => {
+          announced = undefined
+          timeline.announce()
+        }, beat.ms)
       }
     }
     timeline.animate(frame.motion, frame.scene)
@@ -246,6 +279,7 @@ export function createPlayback(
     if (document.hidden) {
       return
     }
+    nameLands(scene)
     if (!motion || scene.recordedPrompt) {
       timeline.sync(scene)
       draw(scene)
