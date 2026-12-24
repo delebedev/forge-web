@@ -12,9 +12,9 @@ Caused by: java.lang.ArithmeticException: private message
   expect(details).toEqual({
     exceptionClass: 'java.lang.ArithmeticException',
     failingFrame: 'example.Messages$SubType.forNumber',
+    crash: 'java.lang.ArithmeticException: private message',
     projection: { grpId: 42, field: 'subtypes', value: 7 },
   })
-  expect(JSON.stringify(details)).not.toContain('private message')
   expect(
     browserFailureDetails(new Error('java.lang.ArithmeticException: standalone')).exceptionClass,
   ).toBe('java.lang.ArithmeticException')
@@ -50,6 +50,7 @@ Caused by: java.lang.ArithmeticException
   expect(browserFailureDetails(error)).toEqual({
     exceptionClass: 'java.lang.ArithmeticException',
     failingFrame: 'java.lang.Math.floorDiv',
+    crash: 'java.lang.ArithmeticException at java.lang.Math.floorDiv',
     projection: { grpId: 42, field: 'types', value: 1 },
   })
   error.message = `java.lang.ArithmeticException
@@ -97,4 +98,27 @@ Caused by: java.lang.ArithmeticException: primary
     exceptionClass: 'java.lang.ArithmeticException',
     failingFrame: undefined,
   })
+})
+
+test('one crash keeps one name whatever the match, and other failures have none', () => {
+  const crash = (message: string, name = 'BrowserEngineFailure') =>
+    browserFailureDetails(Object.assign(new Error(message), { name })).crash
+  const drain = (ms: number) =>
+    crash(
+      `java.util.concurrent.TimeoutException: Drain of forge.Card@${ms.toString(16)} "Typed ${ms}" in browser-223933e9-1111-4222-8333-${String(ms).padStart(12, '0')} exceeded ${ms} ms\n    at a.B.c(Unknown Source)`,
+    )
+  expect(drain(30_000)).toBe(
+    'java.util.concurrent.TimeoutException: Drain of forge.Card … in browser-ID exceeded N ms',
+  )
+  expect(drain(45_001)).toBe(drain(30_000)!)
+  expect(crash('java.lang.NullPointerException')).toBe('java.lang.NullPointerException')
+  expect(crash("RuntimeError: ref.cast failed (evaluating 'e(t,n)')")).toBe(
+    'RuntimeError: ref.cast failed (evaluating …)',
+  )
+  expect(crash('Maximum call stack size exceeded', 'RangeError')).toBe(
+    'RangeError: Maximum call stack size exceeded',
+  )
+  expect(crash(`java.lang.IllegalStateException: ${'long '.repeat(100)}`)).toHaveLength(200)
+  expect(crash('TypeError: typed text')).toBeUndefined()
+  expect(crash('Asset download failed: catalog.zip (404)')).toBeUndefined()
 })

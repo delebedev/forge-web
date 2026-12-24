@@ -350,7 +350,8 @@ test('browser lifecycle carries bounded failure provenance', () => {
       queueDurationMs: 17,
       timerLatenessMs: 2,
       heartbeatState: 'responsive',
-      exception: 'TypeError',
+      exception: 'RuntimeError',
+      crash: 'RuntimeError: table N is full',
       recoveryReason: 'decision-differs',
     },
   )
@@ -365,7 +366,8 @@ test('browser lifecycle carries bounded failure provenance', () => {
     command_queue_ms: 17,
     command_timer_lateness_ms: 2,
     heartbeat_state: 'responsive',
-    exception: 'TypeError',
+    exception: 'RuntimeError',
+    crash: 'RuntimeError: table N is full',
     recovery_reason: 'decision-differs',
   })
 })
