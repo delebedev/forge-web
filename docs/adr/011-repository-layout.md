@@ -16,8 +16,8 @@ searching `scripts/`.
   UI, worker and generators for its TypeScript sources.
 - `server/` owns the HTTP contract, migrations and Bun executable.
 - `browser-engine/` owns the Wasm build, catalog, release assembly and parity checks.
-- `content/` holds inputs used by multiple builds. The client and server
-  share starter decks. The server and catalog share the card image index.
+- `content/` holds inputs used by multiple builds. The client, tests and
+  development seed script share starter decks. The server and catalog share the card image index.
 - `e2e/` exercises the assembled app. `tools/` holds development, CI,
   browser automation and release commands that span these directories.
 

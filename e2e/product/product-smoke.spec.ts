@@ -663,9 +663,11 @@ async function saveKrenko(page: Page, playerId: string, mainDeck: DeckView['main
   return (await response.json()) as DeckView
 }
 
-// The account's empty library, the bundled lists and the launch meet only in the browser: a break
-// in any of them leaves a new player without a deck to play.
-test('a new account has no saved decks and plays a ready-made one', async ({ page }, testInfo) => {
+// The account's empty library and the bundled lists meet only in the browser: a break in either
+// leaves a new player without a deck to play. The lobby tests start the game.
+test('a new account has no saved decks and can choose every ready-made one', async ({
+  page,
+}, testInfo) => {
   await signIn(page)
   expect(await (await page.request.get('/api/decks')).json()).toEqual([])
   await page.goto('/decks')
@@ -690,9 +692,6 @@ test('a new account has no saved decks and plays a ready-made one', async ({ pag
       await expect(localStart(page)).toBeEnabled()
     }
   }
-  await localStart(page).click()
-  await page.waitForURL(/\/match\/constructed$/)
-  await waitForLocalBoard(page)
 })
 
 test('a guest returning to a bundled Commander deck gets the current list', async ({ page }) => {

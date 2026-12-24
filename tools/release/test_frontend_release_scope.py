@@ -138,7 +138,7 @@ class FrontendScopeTest(unittest.TestCase):
                     git('commit', '-qm', 'content move')
                     self.assertEqual('full', scope.classify(directory, before_move))
 
-    def test_tooling_changes_do_not_restart_the_server(self):
+    def test_deck_and_tooling_changes_do_not_restart_the_server(self):
         with tempfile.TemporaryDirectory(prefix='frontend-scope-') as directory:
             root = Path(directory)
 
@@ -153,7 +153,8 @@ class FrontendScopeTest(unittest.TestCase):
             git('add', '.')
             git('commit', '-qm', 'base')
             base = git('rev-parse', 'HEAD')
-            for path in ['e2e/challenges/check-browser-challenges.ts', 'tools/ci/ci-lanes.mjs',
+            for path in ['content/decks/Pauper Red Burn.txt',
+                         'e2e/challenges/check-browser-challenges.ts', 'tools/ci/ci-lanes.mjs',
                          'tools/dev/story-shots.mjs',
                          'tools/lib/playwright-ports.ts', 'tools/browser-driver/executor.ts']:
                 (root / path).parent.mkdir(parents=True, exist_ok=True)

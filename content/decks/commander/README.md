@@ -21,5 +21,6 @@ Krenko is last because its tokens flood the board, so it plays only when picked.
 `sources.json` records the source dates and SHA-256 of each bundled list.
 `adaptations.json` records the substitution in Y'shtola.
 
-New players receive these decks at signup. The seed script skips deck names
-already present in a player's library so players keep their own edits.
+The client bundles these decks for everyone, so signup saves no copies. The
+development seed script (`bun run dev:seed`) saves them to a local account and
+skips names already in its library.
