@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import type { DraftCard } from '@shared/api/contracts'
+import type { DraftCard, SealedSet } from '@shared/api/contracts'
 import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
 import { DraftPackArea } from './DraftPackArea'
 import { DraftPoolSidebar } from './DraftPoolSidebar'
+import { setArt } from '../SetPicker'
 import styles from './DraftPicking.module.css'
 
 const RARITY_ORDER: Record<string, number> = {
@@ -56,6 +57,11 @@ function sortPack(pack: DraftCard[], mode: 'ranked' | 'natural', hasScores: bool
 }
 
 export interface DraftWorkspaceProps {
+  set?: SealedSet
+  sidePicks?: string[]
+  sideboard?: boolean
+  onToggleSideboard?: () => void
+  recommendation?: string | null
   pack: DraftCard[]
   pool: DraftCard[]
   round: number
@@ -63,12 +69,18 @@ export interface DraftWorkspaceProps {
   picking?: boolean
   error?: string | null
   autoPicking?: boolean
+  onLeave?: () => void
   onPick: (card: DraftCard) => void
   onAutoPick?: () => void
 }
 
 /** Store-free draft table: owns presentation state and renders supplied draft values. */
 export function DraftWorkspace({
+  set,
+  sidePicks,
+  sideboard,
+  onToggleSideboard,
+  recommendation,
   pack,
   pool,
   round,
@@ -77,6 +89,7 @@ export function DraftWorkspace({
   error = null,
   autoPicking = false,
   onPick,
+  onLeave,
   onAutoPick,
 }: DraftWorkspaceProps) {
   const [sortMode, setSortMode] = useState<'ranked' | 'natural'>('natural')
@@ -87,22 +100,31 @@ export function DraftWorkspace({
   const sortedPack = sortPack(pack, sortMode, hasScores)
 
   return (
-    <div className={styles.draftLayout}>
+    <div className={styles.draftLayout} style={{ backgroundImage: set && setArt(set.code) }}>
       <DraftPackArea
+        set={set}
+        pool={pool}
+        recommendation={recommendation}
         pack={sortedPack}
         round={round}
         pick={pick}
-        picking={picking}
+        picking={picking || autoPicking}
         error={error}
         autoPicking={autoPicking}
         sortMode={sortMode}
         hasScores={hasScores}
         onPick={onPick}
+        onLeave={onLeave}
         onToggleAutoPick={onAutoPick}
         onToggleSort={() => setSortMode((mode) => (mode === 'ranked' ? 'natural' : 'ranked'))}
       />
 
       <DraftPoolSidebar
+        set={set}
+        sidePicks={sidePicks}
+        sideboard={sideboard}
+        onToggleSideboard={onToggleSideboard}
+        autoPicking={autoPicking}
         pool={pool}
         onCardHover={(card, y) => {
           setHoveredPoolCard(card)

@@ -27,7 +27,7 @@
   border: 1px solid var(--public-line);
   background: transparent;
   color: var(--ink);
-  font-size: 0.72rem;
+  font-size: 14px;
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
@@ -60,7 +60,7 @@
   border: 1px solid var(--public-line);
   border-radius: var(--public-radius);
   padding: 8px 10px;
-  font-size: 0.72rem;
+  font-size: 14px;
   font-family: inherit;
   outline: none;
   min-width: 0;
@@ -91,12 +91,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.72rem;
+  font-size: 14px;
   opacity: 0.5;
-  transition: opacity 0.15s, border-color 0.15s;
+  transition:
+    opacity 0.15s,
+    border-color 0.15s;
 }
 
-.colorChip:hover { opacity: 0.8; }
+.colorChip:hover {
+  opacity: 0.8;
+}
 
 .colorChip.active {
   opacity: 1;
@@ -106,7 +110,7 @@
 
 .deckError {
   color: var(--error, #ff9aa0);
-  font-size: 0.72rem;
+  font-size: 14px;
   padding: 0.3rem 0.6rem;
   border-radius: 6px;
   background: var(--error-bg, rgba(255, 100, 120, 0.1));
@@ -134,22 +138,24 @@
 
 .deckLabel {
   font-weight: 600;
-  font-size: 0.78rem;
+  font-size: 16px;
   color: var(--public-text);
 }
 
 .deckCount {
-  font-size: 0.78rem;
+  font-size: 16px;
   font-weight: 700;
   color: var(--ink);
 }
 
-.deckCount.warning { color: var(--error, #ff9aa0); }
+.deckCount.warning {
+  color: var(--error, #ff9aa0);
+}
 
 .deckTarget {
   font-weight: 400;
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 14px;
 }
 
 .bulkBtn {
@@ -158,7 +164,7 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.04);
   color: var(--muted);
-  font-size: 0.58rem;
+  font-size: 12px;
   font-family: inherit;
   cursor: pointer;
 }
@@ -194,8 +200,8 @@
 }
 
 .miniCurveLabel {
-  font-size: 0.48rem;
-  color: rgba(255, 255, 255, 0.35);
+  font-size: 11px;
+  color: var(--public-muted);
   font-weight: 600;
 }
 
@@ -213,19 +219,60 @@
   border-radius: var(--public-radius);
   background: var(--public-accent);
   color: var(--public-bg);
-  font-size: 0.68rem;
+  font-size: 14px;
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
 }
 
-.submitBtn:hover:not(:disabled) { background: var(--public-accent-hover); }
-.submitBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+.submitBtn:hover:not(:disabled) {
+  background: var(--public-accent-hover);
+}
+.submitBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 
 /* --- Responsive --- */
 @media (max-width: 900px) {
-  .toolbar { flex-wrap: wrap; }
-  .searchInput { max-width: none; }
-  .deckHeader { flex-wrap: wrap; }
-  .miniCurve { order: 3; width: 100%; }
+  .toolbar {
+    flex-wrap: wrap;
+  }
+  .searchInput {
+    max-width: none;
+  }
+  .deckHeader {
+    flex-wrap: wrap;
+  }
+  .miniCurve {
+    order: 3;
+    width: 100%;
+  }
+}
+
+.composition {
+  color: var(--public-muted);
+  font-size: 13px;
+  margin-inline: 8px;
+}
+.buildBtn {
+  border: 1px solid var(--public-line);
+  border-radius: var(--public-radius);
+  background: var(--public-field);
+  min-height: 40px;
+  padding: 0 16px;
+  color: var(--public-text);
+  font: 600 14px var(--public-body);
+  cursor: pointer;
+}
+.buildBtn:hover {
+  border-color: var(--public-text);
+}
+@media (max-width: 1000px) {
+  .composition {
+    display: none;
+  }
+  .deckHeader {
+    flex-wrap: wrap;
+  }
 }

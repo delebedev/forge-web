@@ -15,16 +15,19 @@ import type { LimitedMatchLaunch } from './course'
 import { useDraftSnapshot, useSealedSnapshot } from './limited-stores'
 import { DraftPicking } from './draft/DraftPicking'
 import { LimitedDeckBuilder } from './LimitedDeckBuilder'
+import { SetGuide, GuideButton } from './SetGuide'
+import { COURSE_MAX_WINS, COURSE_MAX_LOSSES } from '@shared/api/course-records'
 import { SetPicker } from './SetPicker'
 import { SavedPools } from './SavedPools'
 import { cx } from '@shared/react/cx'
+import { Modal } from '@shared/ui/Modal'
 import { Button } from '@shared/ui/Button'
 import styles from './LimitedView.module.css'
 
 const CONFIG = {
   draft: {
     title: 'Booster Draft',
-    subtitle: 'Draft three packs against seven opponents, build a 40-card deck, then play.',
+    subtitle: '',
     startLabel: 'Start Draft',
     startingLabel: 'Starting draft...',
     connectingLabel: 'Starting draft...',
@@ -81,6 +84,8 @@ export function LimitedView({
   // Set once the player picks a set; the unfinished-draft lookup then leaves the choice alone.
   const pickedSet = useRef(false)
   const [loadingSets, setLoadingSets] = useState(true)
+  const [unfinished, setUnfinished] = useState<string[]>([])
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [starting, setStarting] = useState(false)
   const [enteringGame, setEnteringGame] = useState(false)
 
@@ -93,9 +98,16 @@ export function LimitedView({
     if (mode === 'sealed' && sealedStore.phase === 'idle') {
       void sealedStore.tryResume()
     }
-    if (mode === 'draft' && draftStore.phase === 'idle') {
+  }, [mode])
+
+  useEffect(() => {
+    if (mode === 'draft' && phase === 'idle') {
       let current = true
-      void draftStore.unfinishedSet().then((set) => {
+      void draftStore.unfinishedSets().then((codes) => {
+        const set = codes[0]
+        if (current) {
+          setUnfinished(codes)
+        }
         if (set && current && !pickedSet.current) {
           setSelectedSetCode(set)
         }
@@ -105,7 +117,7 @@ export function LimitedView({
       }
     }
     return undefined
-  }, [mode])
+  }, [mode, phase])
 
   const mounted = useRef(false)
   useEffect(() => {
@@ -218,54 +230,69 @@ export function LimitedView({
     router.navigate(`/play/limited?mode=${newMode}`)
   }
 
+  const selected = sets.find((set) => set.code === selectedSetCode)
+  const draftSet = sets.find((set) => set.code === draft.set)
   if (phase === 'idle') {
     return (
       <div className={styles.setupScreen}>
         {previousGameNotice && <p role="status">{previousGameNotice}</p>}
-        <div className={styles.modeToggle}>
-          <button
-            className={cx(styles.modeTab, mode === 'draft' && styles.active)}
-            type="button"
-            onClick={() => switchMode('draft')}
-          >
-            Draft
-          </button>
-          <button
-            className={cx(styles.modeTab, mode === 'sealed' && styles.active)}
-            type="button"
-            onClick={() => switchMode('sealed')}
-          >
-            Sealed
-          </button>
+        <div className={styles.titleRow}>
+          <h2 className={styles.setupTitle}>{cfg.title}</h2>
+          <div className={styles.modeToggle}>
+            {(['draft', 'sealed'] as const).map((item) => (
+              <button
+                key={item}
+                className={cx(styles.modeTab, mode === item && styles.active)}
+                type="button"
+                aria-pressed={mode === item}
+                onClick={() => switchMode(item)}
+              >
+                {item === 'draft' ? 'Draft' : 'Sealed'}
+              </button>
+            ))}
+          </div>
         </div>
-
-        <h2 className={styles.setupTitle}>{cfg.title}</h2>
-        <p className={styles.setupSubtitle}>{cfg.subtitle}</p>
-
-        <div className={styles.setupColumns}>
-          {onPlaySaved && onEditSaved && (
-            <SavedPools formats={cfg.formats} onplay={onPlaySaved} onedit={onEditSaved} />
+        <div className={styles.rules}>
+          {mode === 'draft' ? (
+            <>
+              <span>3 packs</span>
+              <span>7 bot drafters</span>
+              <span>40-card deck</span>
+              <span>
+                Play to {COURSE_MAX_WINS} wins or {COURSE_MAX_LOSSES} losses
+              </span>
+            </>
+          ) : (
+            cfg.subtitle
           )}
-          <section className={styles.newDraft} aria-label={cfg.newLabel}>
-            <h3 className={styles.sectionTitle}>{cfg.newLabel}</h3>
-            <SetPicker
-              sets={sets}
-              selectedCode={selectedSetCode}
-              loading={loadingSets}
-              onSelect={(code) => {
-                pickedSet.current = true
-                setSelectedSetCode(code)
-              }}
-            />
-            <Button
-              onClick={() => void handleStart()}
-              disabled={starting || loadingSets || sets.length === 0}
-            >
-              {starting ? cfg.startingLabel : cfg.startLabel}
-            </Button>
-          </section>
         </div>
-
+        <section aria-label={cfg.newLabel}>
+          <SetPicker
+            sets={sets}
+            selectedCode={selectedSetCode}
+            unfinished={mode === 'draft' ? unfinished : undefined}
+            loading={loadingSets}
+            onSelect={(code) => {
+              pickedSet.current = true
+              setSelectedSetCode(code)
+            }}
+          >
+            <Button onClick={() => void handleStart()} disabled={starting || !selected}>
+              {starting
+                ? cfg.startingLabel
+                : mode === 'draft' && unfinished.includes(selectedSetCode)
+                  ? 'Resume draft'
+                  : cfg.startLabel}
+            </Button>
+          </SetPicker>
+        </section>
+        {!loadingSets && !sets.length && (
+          <p role="alert">Couldn’t load the set catalog. Reload to try again.</p>
+        )}
+        {onPlaySaved && onEditSaved && (
+          <SavedPools sets={sets} formats={cfg.formats} onplay={onPlaySaved} onedit={onEditSaved} />
+        )}
+        {selected && mode === 'draft' && <SetGuide key={selected.code} set={selected} />}
         {error && <div className={styles.errorMsg}>{error}</div>}
       </div>
     )
@@ -294,7 +321,8 @@ export function LimitedView({
 
   if (phase === 'connecting') {
     return (
-      <div className={styles.setupScreen}>
+      <div className={styles.phaseMessage}>
+        <h2>{selected?.name}</h2>
         <div className={styles.spinner} />
         <p className={styles.connectingLabel}>{cfg.connectingLabel}</p>
       </div>
@@ -302,7 +330,7 @@ export function LimitedView({
   }
 
   if (phase === 'drafting') {
-    return <DraftPicking />
+    return <DraftPicking set={draftSet} />
   }
 
   if (phase === 'deck_build') {
@@ -318,19 +346,45 @@ export function LimitedView({
             Back to Saved Pools
           </Button>
           <h2 className={styles.buildTitle}>{cfg.buildTitle}</h2>
+          {mode === 'draft' && <GuideButton set={draftSet} pool={pool} />}
           <span className={styles.poolInfo}>{pool.length} cards in pool</span>
           <button
             className={styles.newBtn}
             type="button"
-            onClick={handleReset}
+            onClick={mode === 'draft' ? () => setConfirmDiscard(true) : handleReset}
             disabled={submitting || enteringGame}
           >
             {cfg.newLabel}
           </button>
         </div>
+        <Modal
+          open={confirmDiscard}
+          title="Discard this draft?"
+          maxWidth="480px"
+          onClose={() => setConfirmDiscard(false)}
+        >
+          <div className={styles.discard}>
+            <p>You’ll lose the pool and game record for {draftSet?.name ?? draft.set}.</p>
+            <Button variant="secondary" onClick={() => setConfirmDiscard(false)}>
+              Keep draft
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setConfirmDiscard(false)
+                handleReset()
+              }}
+            >
+              Discard draft
+            </Button>
+          </div>
+        </Modal>
         <div className={styles.builderContainer}>
           <LimitedDeckBuilder
             pool={pool}
+            suggestedDeck={mode === 'draft' ? draft.suggestedDeck : undefined}
+            savedDeck={mode === 'draft' ? draft.savedDeck : undefined}
+            sidePicks={mode === 'draft' ? draft.sidePicks : undefined}
             initialSide={cfg.initialSide}
             poolLabel={cfg.poolLabel}
             error={error}

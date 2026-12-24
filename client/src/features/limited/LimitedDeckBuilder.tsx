@@ -26,6 +26,7 @@ import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
 import { cx } from '@shared/react/cx'
 import { LimitedPoolStrip } from './LimitedPoolStrip'
 import { LimitedMainboardColumns } from './LimitedMainboardColumns'
+import { deckSelection, startingDeck } from './draft-deck'
 import styles from './LimitedDeckBuilder.module.css'
 
 const COLORS = ['W', 'U', 'B', 'R', 'G'] as const
@@ -88,6 +89,9 @@ export function LimitedDeckBuilder({
   pool,
   initialSide = 'sideboard',
   poolLabel = 'Sideboard',
+  suggestedDeck,
+  savedDeck,
+  sidePicks,
   error,
   submitting = false,
   onSubmit,
@@ -97,17 +101,21 @@ export function LimitedDeckBuilder({
   initialSide?: 'mainboard' | 'sideboard'
   /** Label for the right panel */
   poolLabel?: string
+  suggestedDeck?: string[]
+  savedDeck?: string[]
+  sidePicks?: string[]
   error: string | null
   submitting?: boolean
   onSubmit: (mainboard: string[], sideboard: string[]) => void
 }) {
-  const [mainboardIndices, setMainboardIndices] = useState<Set<number>>(
-    () => new Set(initialSide === 'mainboard' ? pool.map((_, i) => i) : []),
+  const [initial] = useState(() =>
+    startingDeck(pool, initialSide === 'mainboard', savedDeck, sidePicks),
   )
+  const [mainboardIndices, setMainboardIndices] = useState(initial.indices)
   const [removedIndices, setRemovedIndices] = useState<Set<number>>(() => new Set())
-  const [landCounts, setLandCounts] = useState(emptyLandCounts())
-
-  const [poolCollapsed, setPoolCollapsed] = useState(initialSide === 'mainboard')
+  const [landCounts, setLandCounts] = useState(initial.lands)
+  const [poolCollapsed, setPoolCollapsed] = useState(initial.indices.size === pool.length)
+  const suggestion = suggestedDeck && deckSelection(pool, suggestedDeck)
   const [searchQuery, setSearchQuery] = useState('')
   const [colorFilter, setColorFilter] = useState<Set<string>>(() => new Set())
 
@@ -166,6 +174,8 @@ export function LimitedDeckBuilder({
 
   function moveAllToSideboard(): void {
     setMainboardIndices(new Set())
+    setLandCounts(emptyLandCounts())
+    setPoolCollapsed(false)
   }
 
   function incrementLand(land: LandName): void {
@@ -193,6 +203,14 @@ export function LimitedDeckBuilder({
   }
 
   function autoBuildDeck(): void {
+    if (suggestion) {
+      setMainboardIndices(suggestion.indices)
+      setRemovedIndices(new Set())
+      setLandCounts(suggestion.lands)
+      setPoolCollapsed(false)
+      return
+    }
+    // Development fixtures and older courses may have no Forge suggestion.
     const selected = indexedPool.slice(0, 23)
     setMainboardIndices(new Set(selected.map((card) => card.poolIndex)))
     setRemovedIndices(new Set())
@@ -218,7 +236,7 @@ export function LimitedDeckBuilder({
 
   function showPreview(card: DraftCard, x: number, y: number): void {
     setHoveredCard(card)
-    setTooltipX(x)
+    setTooltipX(x < 390 ? x + 390 : x)
     setTooltipY(y)
   }
 
@@ -284,7 +302,12 @@ export function LimitedDeckBuilder({
             {deckSize}
             <span className={styles.deckTarget}>/40</span>
           </span>
-          {mainboardCards.length > 0 && (
+          <span className={styles.composition}>
+            {mainboardCards.filter((c) => c.typeLine?.includes('Creature')).length} creatures ·{' '}
+            {totalLands + (mainboardGroups.find((group) => group.key === 'L')?.cards.length ?? 0)}{' '}
+            lands
+          </span>
+          {deckSize > 0 && (
             <button className={styles.bulkBtn} type="button" onClick={moveAllToSideboard}>
               Clear
             </button>
@@ -305,8 +328,13 @@ export function LimitedDeckBuilder({
           })}
         </div>
         <div className={styles.deckHeaderRight}>
-          {import.meta.env.DEV && (
-            <button className={styles.bulkBtn} type="button" onClick={autoBuildDeck}>
+          {(suggestion || import.meta.env.DEV) && (
+            <button
+              className={styles.buildBtn}
+              type="button"
+              disabled={submitting}
+              onClick={autoBuildDeck}
+            >
               Auto-build deck
             </button>
           )}

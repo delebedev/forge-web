@@ -110,8 +110,10 @@ game-modes:
   booster-draft:
     status: works
     notes: >
-      Draft is available from the signed-in navigation. Players draft three
-      packs in the browser engine, build and submit a 40-card deck, then enter a GRE match
+      Signed-in players search ranked booster sets by name, code, year or mechanic.
+      A set guide highlights archetypes and signposts where available. Players can
+      take picks manually or let Forge finish the draft, edit a suggested
+      40-card deck and enter a GRE match
       against an opponent deck from the same pod. The product browser suite
       covers a manual pick, the full draft, deck submission, mulligan, and a
       live game action.

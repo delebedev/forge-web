@@ -1,5 +1,4 @@
 import type { DraftCard } from '@shared/api/contracts'
-import { scryfallUrl } from '@shared/cards/scryfall'
 
 // --- Types ---
 
@@ -73,10 +72,6 @@ export function buildCmcGroups(cards: IndexedCard[]): CmcBucket[] {
     groups.push({ key: 'L', label: 'Land', cards: landCards })
   }
   return groups
-}
-
-export function basicLandImageUrl(name: string): string {
-  return scryfallUrl({ name })
 }
 
 // --- Basic land counts ---

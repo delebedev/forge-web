@@ -27,6 +27,7 @@ function fakeEngine(catalogVersion = 'catalog-1') {
         packNumber: Math.min(request.picks.length, PICKS_PER_DRAFT - 1),
         pickNumber: 0,
         pack: complete ? [] : pack(request),
+        recommendation: complete ? null : pack(request)[1],
         pool: request.picks,
         complete,
       }
@@ -34,6 +35,7 @@ function fakeEngine(catalogVersion = 'catalog-1') {
     completeDraft: async (request) => ({
       pool: request.picks,
       botDecks: [['Bot One', 'Bot One'], ['Bot Two']],
+      suggestedDeck: [request.picks[1]!, 'Island'],
     }),
     sealed: async () => [],
     release: () => {},
@@ -71,7 +73,7 @@ it('saves the course after every pick and resumes the same picks in another brow
 
   const other = fakeEngine()
   const resumed = new DraftStore(other.engine)
-  expect(await resumed.unfinishedSet()).toBe('FDN')
+  expect(await resumed.unfinishedSets()).toEqual(['FDN'])
   expect(await resumed.startDraft('FDN')).toBe(true)
   expect(other.draftCalls).toEqual([
     { set: 'FDN', seed: saved.seed, picks: saved.picks, catalogVersion: 'catalog-1' },
@@ -287,4 +289,26 @@ it('a finished course is replaced by a new draft', async () => {
   expect(await store.startDraft('FDN')).toBe(true)
   expect(store.snapshot().phase).toBe('drafting')
   expect(server.document(EVENT)).toMatchObject({ revision: 5, phase: 'drafting', wins: 0 })
+})
+
+it('persists side picks and the Forge suggestion across draft and build reloads', async () => {
+  const store = new DraftStore(fakeEngine().engine)
+  await store.startDraft('FDN')
+  const first = store.snapshot()
+  expect(first.recommendation).toBe(first.pack[1]!.name)
+  await store.pickCard(first.recommendation!, true)
+  const resumed = new DraftStore(fakeEngine().engine)
+  await resumed.startDraft('FDN')
+  expect(resumed.snapshot().sidePicks).toEqual([first.recommendation!])
+  const second = resumed.snapshot().recommendation!
+  await resumed.pickCard(second)
+  await resumed.pickCard(resumed.snapshot().recommendation!)
+  const builder = new DraftStore(fakeEngine().engine)
+  await builder.startDraft('FDN')
+  expect(builder.snapshot()).toMatchObject({
+    phase: 'deck_build',
+    set: 'FDN',
+    suggestedDeck: [second, 'Island'],
+    sidePicks: [first.recommendation!],
+  })
 })

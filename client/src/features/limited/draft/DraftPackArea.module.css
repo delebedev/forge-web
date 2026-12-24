@@ -4,13 +4,15 @@
   gap: 16px;
   min-height: 0;
   overflow: hidden;
-  isolation: isolate;
+  z-index: 3;
 }
 
 .packHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   min-height: 48px;
   padding: 0 0 14px;
   border-bottom: 1px solid var(--public-line);
@@ -82,52 +84,33 @@
   color: var(--public-text);
 }
 
-.devBtn {
-  min-height: 36px;
-  padding: 8px 10px;
-  border: 1px dashed var(--public-line);
-  border-radius: var(--public-radius);
-  background: transparent;
-  color: var(--public-muted);
-  font-size: 0.68rem;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.devBtn:hover:not(:disabled) {
-  border-color: var(--public-text);
-  color: var(--public-text);
-}
-
-.devBtn:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
 .packGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 12px;
+  grid-auto-rows: max-content;
   align-content: start;
   overflow-y: auto;
   overflow-x: clip;
-  padding: 4px 0 16px;
+  padding: 4px 4px 8px;
   min-height: 0;
   flex: 1;
 }
 
 .packGrid.disabled {
-  opacity: 0.6;
+  opacity: 0.92;
   pointer-events: none;
 }
 
 .packCard {
   position: relative;
+  line-height: 0;
   border-radius: 5px;
   aspect-ratio: 63 / 88;
 }
 
 .packCard > [data-card] {
+  display: block;
   width: 100%;
   height: auto;
   min-height: 0;
@@ -194,8 +177,84 @@
   text-align: center;
 }
 
+.setCode {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 17px;
+  margin-right: 6px;
+}
+.setCode i {
+  font-size: 23px;
+}
+.packActions {
+  flex-wrap: wrap;
+}
+.packActions button[aria-pressed='true'] {
+  background: var(--selected-bg);
+  border-color: var(--public-text);
+}
+.signpost {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+  max-width: 98%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #efe7cb;
+  color: #181716;
+  font: 600 12px var(--public-body);
+}
+.recommended {
+  box-shadow:
+    0 0 0 3px #efe7cb,
+    0 0 18px #f4e6be44;
+}
+.inspection {
+  position: absolute;
+  z-index: 9;
+  pointer-events: none;
+  right: 2%;
+  top: 18px;
+  width: clamp(260px, 21vw, 360px);
+}
+.inspection > [data-card] {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 63/88;
+}
+@media (max-width: 1100px) {
+  .packGrid {
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  }
+}
 @media (max-width: 900px) {
-  .packArea {
-    /* draft-layout collapses to a single column at this breakpoint; see DraftPicking.module.css */
+  .inspection {
+    display: none;
+  }
+  .packHeader {
+    padding-bottom: 6px;
+  }
+  .roundInfo {
+    flex-wrap: wrap;
+  }
+}
+@media (min-width: 1101px) and (min-height: 790px) and (max-aspect-ratio: 17/10) {
+  .packGrid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (min-height: 740px) {
+  .inspection {
+    top: auto;
+    bottom: 20px;
+    width: min(21vw, 360px, calc((100dvh - 370px) * 0.715));
   }
 }

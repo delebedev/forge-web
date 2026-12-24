@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react'
 import { CourseConflict, deleteCourse, listCourses, type Course } from '@shared/api/course-records'
+import type { SealedSet } from '@shared/api/contracts'
 import styles from './SavedPools.module.css'
 
 /** Saved courses the list shows: those with a deck. */
@@ -35,11 +36,13 @@ export async function deleteSavedCourse(
 }
 
 export function SavedPools({
+  sets,
   formats,
   onplay,
   onedit,
 }: {
   /** Filter to show only these formats (e.g. ['draft'] or ['sealed']) */
+  sets?: SealedSet[]
   formats: string[]
   onplay: (eventName: string) => Promise<void>
   onedit: (eventName: string) => void
@@ -128,7 +131,9 @@ export function SavedPools({
             aria-label={course.eventName}
           >
             <div className={styles.savedInfo}>
-              <span className={styles.savedEvent}>{course.eventName}</span>
+              <span className={styles.savedEvent}>
+                {sets?.find((set) => set.code === course.document.set)?.name ?? course.document.set}
+              </span>
               <span className={styles.savedRecord}>
                 {course.document.wins}-{course.document.losses}
               </span>

@@ -43,10 +43,10 @@ test('a draft pick survives a reload and resumes the same pool and pack', async 
   // The first pack waits for the browser engine's cold start.
   await expect(firstCard).toBeVisible({ timeout: 120_000 })
   await expect(page.getByRole('button', { name: 'Get Advice' })).toHaveCount(0)
-  await expect(page.getByText('Round 1', { exact: true })).toBeVisible()
+  await expect(page.getByText('Pack 1', { exact: true })).toBeVisible()
   await firstCard.click()
   const pool = page.getByRole('complementary', { name: 'Draft pool' })
-  await expect(pool).toContainText('1 cards')
+  await expect(pool).toContainText('1 card')
   await expect(page.getByText('Pick 2', { exact: true })).toBeVisible()
   await expect
     .poll(() =>
@@ -68,7 +68,7 @@ test('a draft pick survives a reload and resumes the same pool and pack', async 
 
   // The saved pick replays to the same pool and pack.
   await page.reload()
-  await page.getByRole('button', { name: 'Start Draft' }).click()
+  await page.getByRole('button', { name: 'Resume draft' }).click()
   await expect(page.getByText('Pick 2', { exact: true })).toBeVisible({ timeout: 60_000 })
   expect(await poolNames(pool)).toEqual(pickedBefore)
   expect(
@@ -111,7 +111,7 @@ test('a complete draft course plays its three games and saves the result', async
     timeout: 120_000,
   })
   await page.reload()
-  await page.getByRole('button', { name: 'Start Draft' }).click()
+  await page.getByRole('button', { name: 'Resume draft' }).click()
   await expect(page.getByRole('heading', { name: 'Build your draft deck' })).toBeVisible({
     timeout: 30_000,
   })
