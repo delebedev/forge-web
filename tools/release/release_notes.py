@@ -34,7 +34,7 @@ LINE_WORDS = 12
 CARD_MARK = re.compile(r'\*\*(.+?)\*\*')
 # history.md holds the rewritten text of every day up to this deployment run. It replaces
 # those releases' own bodies, so rerunning an old notes job cannot bring the old text back.
-REWRITTEN_THROUGH = 51536787938
+REWRITTEN_THROUGH = 51634030960
 
 
 def run(*args, cwd=ROOT):

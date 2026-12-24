@@ -1,17 +1,21 @@
 ## 2026-12-24
 
+### Commander with friends
+
 #### New
 
-- Commander with friends: 2 to 4 players, one invite link, on desktop
-- After a Commander game, everyone returns to the table with their decks
+- 2 to 4 players at one table, one invite link, on desktop
 - Computers can fill empty seats, and a dropped player gets theirs back
+- After a Commander game, everyone returns to the table with their decks
 - Tables show player names, who's away and who won
 - Eliminated players can keep watching
 - Attack and block buttons tell you what's missing
 - Select all sends creatures that must attack to the right opponent
+- A changelog page lists every past update by day
 
 #### Fixed
 
+- Helping pay for an opponent's spell froze the game
 - **Herigast, Erupting Nullkite**: froze when you exiled your hand
 - Commander: game stalled if a player left mid-cast
 - Commander: a question stayed on screen after you were out
@@ -369,7 +373,6 @@
 
 - The new WebAssembly engine runs in every browser
 - Browsers that can't run it ask you to update
-- The board says when your opponent is thinking
 - Unexpected errors show a reload button, not a blank page
 - Failed game starts retry once by themselves
 
@@ -404,15 +407,7 @@
 #### New
 
 - Hybrid costs show on cards and pay automatically
-- **Cryptic Spires**: taps for your deck's two main colours
 - Deck import accepts names without accents or punctuation
-- **Fireball**: X spells can tap lands for their base cost
-
-#### Fixed
-
-- **Three Steps Ahead**: was offered when you couldn't pay for any mode
-- **Moonlit Lamenter** and **Reaping Willow**: removing their counters cancelled the ability
-- **K'rrik, Son of Yawgmoth**: spells you could pay with life weren't offered
 
 ## 2026-12-03
 
@@ -476,7 +471,6 @@
 
 - **Torment of Hailfire**: ended the game when an opponent cast it
 - A wrong combat damage split stalled the game
-- Rare creature types like Tribble couldn't be chosen
 
 ## 2026-11-29
 
@@ -508,7 +502,6 @@
 
 - **Emrakul, the Promised End**: play cards from the opponent's hand
 - Spells and abilities on the stack list their targets
-- Fabricate asks: +1/+1 counter or Servo
 - Play a game leads the home page, no account needed
 - Discord links after games, on the board and in What's new
 
@@ -630,7 +623,6 @@
 #### Fixed
 
 - **Gavi, Nest Warden**: free and paid cycling weren't separate choices
-- Filtering a list cleared your hidden choices
 
 ## 2026-10-24
 
@@ -668,7 +660,6 @@
 - **Mycosynth Golem**: reduced costs didn't show
 - **Abundance**: its land or nonland choice stalled the game
 - **Faeburrow Elder**: its mana ability was hidden
-- Crowded creature rows shrank until unreadable
 - Granted abilities made the wrong tokens
 - Companions stopped games from starting
 - Mulligans could stall the start of a game
@@ -687,7 +678,6 @@
 - Hand cards shifted and covered the phase buttons
 - Crowded creature rows shrank instead of scrolling
 - Slow starts left you stuck at the mulligan
-- Replay uploads could block the game
 
 ## 2026-10-18
 
@@ -740,7 +730,6 @@
 
 - The stack shows what resolves next first
 - Poison and energy show beside life
-- Emblems can be inspected
 
 #### Fixed
 
