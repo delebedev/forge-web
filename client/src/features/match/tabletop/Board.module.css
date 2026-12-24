@@ -66,7 +66,6 @@
 .stops nav details > div { position:static; width:100%; transform:none; box-shadow:none }
 .support { display:flex; align-items:center; justify-content:space-around; gap:6px; min-height:44px }
 .support a { color:var(--accent); font-size:13px }
-.thinking {position:absolute; z-index:6; top:calc(78px + var(--safe-top) + var(--status-clearance)); left:3%; color:var(--ink); background:var(--stock); font-size:14px; border-radius:5px; padding:6px 10px; pointer-events:none}
 .matchState { position:absolute; overflow:hidden; width:1px; height:1px; clip-path:inset(50%); white-space:nowrap }
 .matchContext {
   position:absolute; z-index:7; top:86px; right:20px; max-width:calc(18% - 20px); display:grid; gap:5px;
@@ -111,12 +110,8 @@
 @media (min-width: 920px) and (min-height: 590px) {
   .board:has(:global(.casting[data-beside][open])) .matchContext,
   .board[data-has-stack=true]:not([data-player-count="4"]) .matchContext { display:none }
-  .board[data-player-count="4"] .thinking {
-    top: 48px;
-    left: 50%;
-    transform: translateX(-50%);
-    padding-block: 3px;
-  }
+  /* The waiting text goes between the phase track and the opponents' plates. */
+  .board:is([data-player-count="3"], [data-player-count="4"]) .phases { top:4px }
   .board[data-player-count="4"] .control { bottom:24px }
   .board[data-player-count="4"] .control button { padding-inline:8px }
   .board[data-player-count="4"]:not(:has(.matchContext,:global(.tabletop-surface[data-deal=front]))) .matchState {

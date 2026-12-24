@@ -1,0 +1,11 @@
+.notices {
+  position:absolute; z-index:6; top:calc(78px + var(--safe-top) + var(--status-clearance)); left:3%;
+  display:flex; flex-direction:column; align-items:flex-start; gap:4px; pointer-events:none;
+}
+.notice { color:var(--ink); background:var(--stock); font-size:14px; border-radius:5px; padding:6px 10px; white-space:nowrap }
+@media (min-width: 920px) and (min-height: 590px) {
+  :global([data-board]:is([data-player-count="3"], [data-player-count="4"])) .notices {
+    top:53px; left:50%; transform:translateX(-50%); flex-direction:row;
+  }
+  :global([data-board]:is([data-player-count="3"], [data-player-count="4"])) .notice { padding-block:1px; line-height:18px }
+}

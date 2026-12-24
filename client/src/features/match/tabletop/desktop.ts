@@ -85,7 +85,7 @@ export function desktop(
         ? card
         : undefined,
     )
-    effects.replaceChildren(...(card.modifiers ?? []).map(modifierNote))
+    effects.replaceChildren(...(card.modifiers ?? []).map((m) => modifierNote(m, view.names)))
     inspection?.show(card, turnUpOffers(view, card))
   }
   function cardAt(el: HTMLElement) {

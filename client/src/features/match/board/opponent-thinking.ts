@@ -114,13 +114,19 @@ const labels = {
   pod: ['An opponent is thinking', 'An opponent is still thinking'],
 } as const
 
-type ThinkingTable = keyof typeof labels
+/** The kind of table, or the one player the board knows it waits for. */
+export type ThinkingTable = keyof typeof labels | { name: string }
 
 export function thinkingLabelOf(
   state: ThinkingState,
   table: ThinkingTable = 'duel',
 ): string | null {
-  return state.phase === 'shown' ? labels[table][state.still ? 1 : 0] : null
+  if (state.phase !== 'shown') {
+    return null
+  }
+  return typeof table === 'object'
+    ? `${table.name} is ${state.still ? 'still ' : ''}thinking`
+    : labels[table][state.still ? 1 : 0]
 }
 
 /** The indicator's wording for the current board, or null while it is hidden. */

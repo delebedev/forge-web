@@ -79,6 +79,7 @@ export function createTable() {
         : undefined,
       next.spectator || next.replay,
       next.friend,
+      next.names,
     )
     scene.readOnly = !commands
     // Only rank the original deal. Subsequent draws stay in arrival order.

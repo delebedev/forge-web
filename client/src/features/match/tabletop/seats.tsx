@@ -5,7 +5,7 @@ import { SeatMarkers } from '@features/match/board/SeatMarkers'
 import { offerAttributes } from './mana'
 import { type ById } from './dom'
 import { PileButton, PileView } from './zone-piles'
-import { seatName, type Scene, type ZonePile } from './projection'
+import { opponentName, seatName, type Scene, type ZonePile } from './projection'
 import type { SeatBoard } from '@engine/state/gre-projection'
 import { card, type Card, exileLabel } from './cards'
 
@@ -76,7 +76,7 @@ function EffectPins({
 
 export function SeatInfo({ scene, seat, inspect, hideArt, open, play }: SeatProps) {
   const mine = seat === 'own'
-  const owner = mine ? 'Your' : "Opponent's"
+  const owner = mine ? 'Your' : opponentName(scene) + "'s"
   const info = scene[`${seat}Details`]
   function tile(card: Card, label: string, value: string) {
     return (
@@ -151,7 +151,7 @@ export function SeatInfo({ scene, seat, inspect, hideArt, open, play }: SeatProp
       {!mine && known.length > 0 && (
         <section
           role="region"
-          aria-label={'Opponent hand: ' + scene.enemyHandCount + ' cards'}
+          aria-label={opponentName(scene) + ' hand: ' + scene.enemyHandCount + ' cards'}
           data-zone="hand"
           data-owner="opponent"
           data-zone-count={scene.enemyHandCount}
@@ -162,7 +162,9 @@ export function SeatInfo({ scene, seat, inspect, hideArt, open, play }: SeatProp
           {known.map((c) => (
             <button
               key={c.id}
-              aria-label={'Inspect ' + c.name + " in opponent's hand"}
+              aria-label={
+                'Inspect ' + c.name + ' in ' + opponentName(scene, 'opponent') + "'s hand"
+              }
               data-card={c.name}
               data-instance-id={c.id}
               onClick={() => open(seat, true)}
@@ -247,6 +249,12 @@ export function ZoneList({ scene, seat, inspect, hideArt }: SeatProps) {
   )
 }
 
+const ENEMY_LANES = [
+  ['far', 'lands'],
+  ['enemy-supports', 'other permanents'],
+  ['attackers', 'creatures'],
+] as const
+
 export function createSeats(
   byId: ById,
   body: HTMLElement,
@@ -294,6 +302,11 @@ export function createSeats(
       delete game.dataset['prompt']
     }
     byId('rival').textContent = scene.rival
+    byId('player').toggleAttribute('data-out', scene.out)
+    byId('player').querySelector('small')!.textContent = scene.out ? 'You’re out' : 'You'
+    for (const [id, lane] of ENEMY_LANES) {
+      byId(id).setAttribute('aria-label', opponentName(scene) + ' ' + lane)
+    }
     byId('timing').textContent = turn ? 'Turn ' + turn : 'Opening hand'
     body.dataset['active'] = scene.myTurn ? 'self' : 'opponent'
 
@@ -322,7 +335,10 @@ export function createSeats(
         '">Deck ' +
         deck +
         '</span>'
-      zone.setAttribute('aria-label', (own ? 'Your' : 'Opponent') + ' zones, ' + label.textContent)
+      zone.setAttribute(
+        'aria-label',
+        (own ? 'Your' : opponentName(scene)) + ' zones, ' + label.textContent,
+      )
     }
     // The field's ResizeObserver measures the committed rows.
     const hideArt = body.dataset['cardArt'] === 'off'

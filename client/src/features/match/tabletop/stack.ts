@@ -43,6 +43,7 @@ export function stackTargetNames(
   cards: CardView[],
   replay = false,
   seats: ReadonlyMap<number, string> = new Map(),
+  opponent = replay ? 'Far side' : 'Opponent',
 ): Map<number, string[]> {
   const names = new Map(cards.map((card) => [String(card.instanceId), card.name]))
   const byEntry = new Map<number, string[]>()
@@ -56,9 +57,7 @@ export function stackTargetNames(
           ? 'Near side'
           : 'You'
         : arrow.to === 'opponent'
-          ? replay
-            ? 'Far side'
-            : 'Opponent'
+          ? opponent
           : seats.get(Number(arrow.to)) || names.get(arrow.to) || 'Hidden card'
     const entryId = Number(arrow.from)
     byEntry.set(entryId, [...(byEntry.get(entryId) ?? []), name])
@@ -127,6 +126,8 @@ export function stackEntries(
         source,
         mine,
         owner,
+        /** Who controls it, where the board knows players by name. */
+        player: undefined as string | undefined,
         seat: seats.size && owner !== 'You' ? 'Seat ' + c.controllerSeatId : undefined,
         ability,
         emblem,
