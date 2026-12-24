@@ -723,7 +723,7 @@ export class GreStore {
     source: GreFrameSource,
     config: GreStartConfig & {
       matchId: string
-      viewerSeat?: 1 | 2
+      viewerSeat?: number
       fetchCardMeta: (grpIds: number[]) => Promise<Map<number, CardMeta>>
     },
     recovered?: {

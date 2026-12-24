@@ -23,7 +23,10 @@ export type EngineCommandMessages = {
     seed?: number
     matchId?: string
     gameType?: string
+    /** Seats 1 and 2 are people; a page from before `people` sends it. */
     humanVsHuman?: boolean
+    /** The seats people play, always with seat 1; AI plays the rest. */
+    people?: number[]
     puzzleId?: string
     puzzleText?: string
     /** Whole seconds; absent keeps Forge's default. */
@@ -34,14 +37,15 @@ export type EngineCommandMessages = {
      */
     aiCuts?: number[]
   }
-  send: { payload: Uint8Array; seat: 1 | 2; silent?: true }
+  send: { payload: Uint8Array; seat: number; silent?: true }
   'live-ai-clock': Record<string, never>
   'random-position': Record<string, never>
-  'detach-guest': Record<string, never>
+  /** Without a seat, from a page that knows one guest, it is seat 2. */
+  'detach-guest': { seat?: number }
   metadata: { ids: number[] }
   decklist: { text: string; gameType?: string; import: boolean }
   'validate-puzzle': { text: string }
-  advice: Record<string, never>
+  advice: { seat?: number }
   draft: { request: Record<string, unknown> }
   'draft-complete': { request: Record<string, unknown> }
   sealed: { request: Record<string, unknown> }
@@ -96,7 +100,7 @@ export const ENGINE_COMMANDS: {
       m.puzzleText ?? '',
       // 0 keeps Forge's default.
       m.aiTimeoutSeconds ?? 0,
-      m.humanVsHuman === true,
+      (m.people ?? (m.humanVsHuman ? [1, 2] : [1])).join(','),
       m.aiCuts != null,
       m.aiCuts?.join(',') ?? '',
       JSON.stringify(m.additionalAiDecks ?? []),
@@ -114,7 +118,7 @@ export const ENGINE_COMMANDS: {
   },
   'live-ai-clock': { call: () => ['liveAiClock'], answer: 'text' },
   'random-position': { call: () => ['randomPosition'], answer: 'text' },
-  'detach-guest': { call: () => ['detachSeat', 2], answer: 'ok' },
+  'detach-guest': { call: (m) => ['detachSeat', m.seat ?? 2], answer: 'ok' },
   metadata: { call: (m) => ['metadata', m.ids.join(',')], answer: 'json' },
   decklist: {
     call: (m) => ['decklist', m.text, m.gameType ?? '', m.import === true],
@@ -122,7 +126,7 @@ export const ENGINE_COMMANDS: {
     failure: 'Decklist check failed; see engine error',
   },
   'validate-puzzle': { call: (m) => ['validatePuzzle', m.text], answer: 'json' },
-  advice: { call: () => ['advice'], answer: 'json' },
+  advice: { call: (m) => ['advice', m.seat ?? 1], answer: 'json' },
   draft: {
     call: (m) => ['draft', JSON.stringify(m.request)],
     answer: 'json',

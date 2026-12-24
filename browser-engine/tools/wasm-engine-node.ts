@@ -473,7 +473,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     spec.puzzleId ?? '',
     spec.puzzleText ?? '',
     spec.aiTimeoutSeconds,
-    spec.humanVsHuman ?? false,
+    spec.humanVsHuman ? '1,2' : '1',
     spec.aiCuts !== undefined,
     spec.aiCuts?.join(',') ?? '',
     JSON.stringify(spec.additionalAiDecks ?? []),

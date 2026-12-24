@@ -1,0 +1,57 @@
+/** What the table's page and its connection agree on. `TableRoom` provides it; the page draws it. */
+import type { TablePeople } from '@features/match/people'
+import type { TableCloseReason, TableDeck, TableFormat, TableState } from '@contract/table-wire'
+
+/** Why a table is over for this page: the relay's reason, or this page's own. */
+export type TableEnd =
+  | TableCloseReason
+  /** The engine stopped, so the host's table closed. */
+  | 'crashed'
+  /** The connection did not come back. */
+  | 'lost'
+
+export interface TableView {
+  /** `retrying`: the connection dropped and the page is getting it back. */
+  link: 'connecting' | 'open' | 'retrying' | 'over'
+  end?: TableEnd
+  /** The relay's latest table; null until it first answers. Kept while `retrying`. */
+  table: TableState | null
+  /**
+   * What to show. `game` starts when this page is in the match and lasts until the person goes back
+   * to the table, so the final board stays up after the relay's table is already a lobby again.
+   */
+  screen: 'lobby' | 'dealing' | 'game'
+  /** Changes with every new game or rejoin; the board's React key. */
+  gameKey: string
+  /** For the board: names are fixed when the game starts, `away` follows the connections. */
+  people: TablePeople
+}
+
+export interface TableSession {
+  snapshot: () => TableView
+  subscribe: (listener: () => void) => () => void
+
+  rename: (name: string) => void
+  pickDeck: (deck: TableDeck | null) => void
+  setReady: (ready: boolean) => void
+  /** The shape `DeckImportDialog` takes as its `checker`. A guest's list is checked by the host. */
+  checkDeck: (text: string, gameType: string | undefined, importing: boolean) => Promise<unknown>
+  concede: () => void
+  /** From the final board back to the lobby. */
+  backToTable: () => void
+  /** For good. Ends the table if this is the host. */
+  leave: () => void
+
+  // The host's.
+  setSeat: (seat: number, to: 'open' | 'closed') => void
+  seatComputer: (seat: number, deck: TableDeck) => void
+  remove: (seat: number) => void
+  start: () => void
+  /** Ends the running game without a winner; everybody goes back to the lobby. */
+  stopGame: () => void
+}
+
+export type CreateProblem = 'busy' | 'slow-down' | 'cookies' | 'capacity' | 'unavailable'
+/** `busy` carries the code of the table this browser already hosts. */
+export type CreateTableResult = { code: string } | { problem: CreateProblem; code?: string }
+export type CreateTableFn = (format: TableFormat, name: string) => Promise<CreateTableResult>

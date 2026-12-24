@@ -1,3 +1,4 @@
+import { type BrowserFriendMatch, type FriendMatchState, friendMatchState } from './friend-match'
 import { isRecord } from '@engine/state/gre-records'
 import type {
   BrowserFailureCategory,
@@ -74,8 +75,7 @@ function deckRejectionOf(launch: Record<string, unknown>): BrowserDeckRejected |
   return new BrowserDeckRejected(seat, problem, String(rejected['detail'] ?? ''))
 }
 
-// Leave room for thousands of normal GRE inputs while keeping a private journal bounded.
-const FRIEND_INPUT_JOURNAL_BYTES = 2_000_000
+// The bookkeeping counted for each journaled input on top of its bytes.
 const FRIEND_INPUT_ENTRY_BYTES = 64
 const MAX_MATCHES_PER_WORKER = 5
 const COMMAND_TIMEOUT_MS = 60_000
@@ -118,17 +118,6 @@ type BrowserEnginePolicy = {
 }
 
 export type BrowserMatch = { matchId: string; source: BrowserMatchSource }
-
-export type BrowserFriendMatch = BrowserMatch & {
-  receiveGuest(frame: Uint8Array): Promise<void>
-  detachGuest(): Promise<void>
-}
-
-type FriendMatchState = {
-  onGuestFrame: (frame: Uint8Array) => void
-  inputs: { seat: 1 | 2; payload: Uint8Array }[]
-  journalBytesRemaining: number
-}
 
 /**
  * Owns one engine worker at a time and bounds its lifetime at match boundaries. A failed worker
@@ -281,28 +270,37 @@ export class BrowserEngine implements BrowserMatchHost {
     return streamPosition(await this.request('random-position', {}))
   }
 
+  /** [decks] are in seat order; AI plays the seats that [people] leaves out. */
   createFriendMatch(
-    deck1: string,
-    deck2: string,
+    decks: string[],
+    people: number[],
     seed: number,
     gameType: 'constructed' | 'commander',
-    onGuestFrame: (frame: Uint8Array) => void,
+    onGuestFrame: (seat: number, frame: Uint8Array) => void,
     matchId?: string,
   ): Promise<BrowserFriendMatch> {
     return this.scheduleMatch(async () => {
-      const match = await this.launch(deck1, deck2, seed, gameType, matchId, undefined, {
-        onGuestFrame,
-        inputs: [],
-        journalBytesRemaining: FRIEND_INPUT_JOURNAL_BYTES,
-      })
+      const [deck1 = '', deck2 = '', ...rest] = decks
+      const friend = friendMatchState(people, onGuestFrame)
+      const match = await this.launch(
+        deck1,
+        deck2,
+        seed,
+        gameType,
+        matchId,
+        undefined,
+        friend,
+        undefined,
+        rest.length ? rest : undefined,
+      )
       return {
         ...match,
-        receiveGuest: async (frame) => {
-          await this.sendForSeat(match.source, frame, 2)
+        receiveGuest: async (seat, frame) => {
+          await this.sendForSeat(match.source, frame, seat)
         },
-        detachGuest: async () => {
+        detachGuest: async (seat) => {
           this.assertCurrentSource(match.source)
-          await this.request('detach-guest', {})
+          await this.request('detach-guest', { seat })
         },
       }
     })
@@ -341,8 +339,8 @@ export class BrowserEngine implements BrowserMatchHost {
     await this.ready()
     return this.loadedCatalogVersion
   }
-  async advice(): Promise<unknown> {
-    return this.request('advice', {})
+  async advice(seat = 1): Promise<unknown> {
+    return this.request('advice', { seat })
   }
   async memory(): Promise<unknown> {
     return this.request('memory', {})
@@ -414,12 +412,12 @@ export class BrowserEngine implements BrowserMatchHost {
   private async sendForSeat(
     source: BrowserMatchSource,
     bytes: Uint8Array,
-    seat: 1 | 2,
+    seat: number,
     silent = false,
   ): Promise<unknown> {
     this.assertCurrentSource(source)
     const friend = this.friendMatch
-    // Friends recovery can replay both seats in order. The journal belongs only to this live host.
+    // Friends recovery can replay every person's seat in order. The journal belongs only to this live host.
     const entryBytes = bytes.byteLength + FRIEND_INPUT_ENTRY_BYTES
     if (friend && friend.journalBytesRemaining > 0) {
       if (friend.journalBytesRemaining >= entryBytes) {
@@ -482,7 +480,7 @@ export class BrowserEngine implements BrowserMatchHost {
       deck2,
       seed,
       gameType,
-      ...(friend ? { humanVsHuman: true } : {}),
+      ...(friend ? { people: friend.people } : {}),
       ...(puzzle ? { puzzleId: puzzle.id, puzzleText: puzzle.text } : {}),
       ...(matchId ? { matchId } : {}),
       ...(this.selection?.aiTimeoutSeconds != null
@@ -848,10 +846,11 @@ export class BrowserEngine implements BrowserMatchHost {
         payload instanceof Uint8Array &&
         this.currentSource?.matchId === matchId
       ) {
-        if (data.data['seat'] === 1) {
+        const seat = Number(data.data['seat'])
+        if (seat === 1) {
           this.currentSource.receiveFrame(payload)
-        } else if (data.data['seat'] === 2) {
-          this.friendMatch?.onGuestFrame(payload)
+        } else {
+          this.friendMatch?.onGuestFrame(seat, payload)
         }
       }
     } else if (

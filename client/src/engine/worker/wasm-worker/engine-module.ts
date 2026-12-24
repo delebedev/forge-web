@@ -37,10 +37,10 @@ export type EngineExports = {
     puzzleId: string,
     puzzleText: string,
     aiTimeoutSeconds: number,
-    humanVsHuman: boolean,
+    people: string,
     replayAiCuts: boolean,
     aiCuts: string,
-    additionalAiDecks: string,
+    additionalDecks: string,
   ): Promise<string>
   liveAiClock(): Promise<string>
   randomPosition(): Promise<string>
@@ -53,7 +53,7 @@ export type EngineExports = {
   draft(request: string): Promise<string>
   draftComplete(request: string): Promise<string>
   sealed(request: string): Promise<string>
-  advice(): Promise<string>
+  advice(seat: number): Promise<string>
   close(): Promise<string>
   memory(): Promise<string>
 }

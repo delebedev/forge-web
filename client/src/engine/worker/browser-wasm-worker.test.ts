@@ -453,6 +453,12 @@ test('start passes the AI limit, 0 without one, and the engine reports AI expiri
   await worker.settled(4)
   worker.send({ type: 'start', id: 5, deck1: 'a', deck2: 'b', seed: 7, matchId: 'p', aiCuts: [] })
   await worker.settled(5)
+  const table = { type: 'start', deck1: 'a', deck2: 'b', seed: 7 }
+  worker.send({ ...table, id: 7, matchId: 'q', people: [1, 2, 4], additionalAiDecks: ['c', 'd'] })
+  await worker.settled(7)
+  // A friends page opened before seats were listed.
+  worker.send({ ...table, id: 8, matchId: 'r', humanVsHuman: true })
+  await worker.settled(8)
   worker.send({
     type: 'start',
     id: 6,
@@ -465,11 +471,13 @@ test('start passes the AI limit, 0 without one, and the engine reports AI expiri
   })
   await worker.settled(6)
   expect(worker.calls.filter((call) => call[0] === 'start')).toEqual([
-    ['start', 'a', 'b', 7, 'm', 'constructed', '', '', 0, false, false, '', '[]'],
-    ['start', 'a', 'b', 7, 'n', 'constructed', '', '', 15, false, false, '', '[]'],
-    ['start', 'a', 'b', 7, 'o', 'constructed', '', '', 0, false, true, '4,9', '[]'],
-    ['start', 'a', 'b', 7, 'p', 'constructed', '', '', 0, false, true, '', '[]'],
-    ['start', 'a', 'b', 7, 'pod', 'commander', '', '', 0, false, false, '', '["c","d"]'],
+    ['start', 'a', 'b', 7, 'm', 'constructed', '', '', 0, '1', false, '', '[]'],
+    ['start', 'a', 'b', 7, 'n', 'constructed', '', '', 15, '1', false, '', '[]'],
+    ['start', 'a', 'b', 7, 'o', 'constructed', '', '', 0, '1', true, '4,9', '[]'],
+    ['start', 'a', 'b', 7, 'p', 'constructed', '', '', 0, '1', true, '', '[]'],
+    ['start', 'a', 'b', 7, 'q', 'constructed', '', '', 0, '1,2,4', false, '', '["c","d"]'],
+    ['start', 'a', 'b', 7, 'r', 'constructed', '', '', 0, '1,2', false, '', '[]'],
+    ['start', 'a', 'b', 7, 'pod', 'commander', '', '', 0, '1', false, '', '["c","d"]'],
   ])
   worker.emit('ai-timeout', JSON.stringify({ decision: 'attack', seconds: 15 }))
   expect(worker.events.at(-1)).toMatchObject({
@@ -575,7 +583,9 @@ test('each command calls its module export with its arguments and reads its answ
     ],
     [{ type: 'validate-puzzle', text: 'p' }, ['validatePuzzle', 'p'], { valid: true }],
     [{ type: 'detach-guest' }, ['detachSeat', 2], undefined],
-    [{ type: 'advice' }, ['advice'], { hint: 'attack' }],
+    [{ type: 'detach-guest', seat: 4 }, ['detachSeat', 4], undefined],
+    [{ type: 'advice' }, ['advice', 1], { hint: 'attack' }],
+    [{ type: 'advice', seat: 3 }, ['advice', 3], { hint: 'attack' }],
     [{ type: 'draft', request: { a: 1 } }, ['draft', '{"a":1}'], { pack: 1 }],
     [{ type: 'draft-complete', request: { b: 2 } }, ['draftComplete', '{"b":2}'], { deck: 1 }],
     [{ type: 'sealed', request: { c: 3 } }, ['sealed', '{"c":3}'], { pool: 1 }],

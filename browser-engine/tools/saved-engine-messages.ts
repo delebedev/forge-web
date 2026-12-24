@@ -79,7 +79,7 @@ export class Player {
       name,
       readFileSync(scenario.puzzle, 'utf8'),
       600,
-      false,
+      '1',
       false,
       '',
       '[]',

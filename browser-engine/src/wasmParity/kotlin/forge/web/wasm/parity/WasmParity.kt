@@ -216,7 +216,7 @@ private fun recordGame(
             if (puzzle) game.name else "",
             if (puzzle) File(decks, game.deck1).readText() else "",
             if (aiLimit) LOW_AI_LIMIT_SECONDS else AI_LIMIT_SECONDS,
-            friends,
+            if (friends) "1,2" else "1",
         )
     check(response.isNotEmpty() && "deckRejected" !in response) { "${game.name}: start failed: $response" }
     val inputs = StringBuilder()
