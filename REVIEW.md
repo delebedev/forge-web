@@ -54,8 +54,8 @@ smallest fix. If you find none, say so.
   outcomes checked as unordered contents. Use focused logic tests and live
   browser scenarios for their respective claims. [Browser selectors](docs/e2e-selectors.md)
 - Flag unrelated changes that add risk, including incidental submodule pins.
-  Check changed UI and copy against their guides. Flag documentation and
-  catalog status the change makes inaccurate. [Design](docs/design.md) · [Terminology](docs/terminology.md) · [Catalog](docs/catalog.yaml)
+  Check changed UI and copy against their guides. Flag documentation the
+  change makes inaccurate. [Design](docs/design.md) · [Terminology](docs/terminology.md)
 
 Review handwritten sources and manifests behind generated output and lockfiles.
 Focus on desktop unless the PR targets another viewport. Leave formatting,
