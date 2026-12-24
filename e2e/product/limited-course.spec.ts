@@ -126,6 +126,17 @@ test('a deck saved over a newer course reloads it and saves on retry', async ({ 
     revision: 3,
     document: { phase: 'games', losses: 1 },
   })
+
+  // Deletion retires the edit action for this set without reloading the page.
+  await page.goto('/play/limited?mode=draft')
+  await page.getByRole('button', { name: 'Change set', exact: true }).click()
+  await page.getByRole('button', { name: /FDN.*Foundations/ }).click()
+  await expect(page.getByRole('button', { name: 'Edit deck', exact: true })).toBeVisible()
+  const saved = page.getByRole('group', { name: EVENT })
+  await saved.getByTitle('Delete saved deck').click()
+  await expect(saved).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Start Draft', exact: true })).toBeVisible()
+  expect((await page.request.get(`/api/course-records/${EVENT}`)).status()).toBe(404)
 })
 
 test('opens a sealed pool, builds a deck and plays it', async ({ page }) => {

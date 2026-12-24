@@ -84,6 +84,7 @@ export function LimitedView({
   const [choice, setChoice] = useState<string>()
   const [day] = useState(() => Math.floor(Date.now() / 86400000))
   const [history, setHistory] = useState<Awaited<ReturnType<typeof draftStore.draftHistory>>>()
+  const [historyVersion, setHistoryVersion] = useState(0)
   const unfinished = history?.unfinished ?? []
   const selectedSetCode =
     choice ?? (mode === 'draft' ? (history ? defaultDraftSet(sets, history, day) : '') : 'NEO')
@@ -116,7 +117,7 @@ export function LimitedView({
       }
     }
     return undefined
-  }, [mode, phase])
+  }, [mode, phase, historyVersion])
 
   const mounted = useRef(false)
   useEffect(() => {
@@ -215,6 +216,11 @@ export function LimitedView({
     }
   }
 
+  function refreshDraftHistory(): void {
+    setHistory(undefined)
+    setHistoryVersion((version) => version + 1)
+  }
+
   function switchMode(newMode: 'draft' | 'sealed'): void {
     if (newMode === mode) {
       return
@@ -283,7 +289,13 @@ export function LimitedView({
           <p role="alert">Couldn’t load the set catalog. Reload to try again.</p>
         )}
         {onPlaySaved && onEditSaved && (
-          <SavedPools sets={sets} formats={cfg.formats} onplay={onPlaySaved} onedit={onEditSaved} />
+          <SavedPools
+            sets={sets}
+            formats={cfg.formats}
+            onplay={onPlaySaved}
+            onedit={onEditSaved}
+            onDeleted={mode === 'draft' ? refreshDraftHistory : undefined}
+          />
         )}
         {selected && mode === 'draft' && <SetGuide key={selected.code} set={selected} />}
         {error && <div className={styles.errorMsg}>{error}</div>}

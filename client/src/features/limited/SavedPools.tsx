@@ -40,12 +40,14 @@ export function SavedPools({
   formats,
   onplay,
   onedit,
+  onDeleted,
 }: {
   sets?: SealedSet[]
   /** Filter to show only these formats (e.g. ['draft'] or ['sealed']) */
   formats: string[]
   onplay: (eventName: string) => Promise<void>
   onedit: (eventName: string) => void
+  onDeleted?: () => void
 }) {
   const [courses, setCourses] = useState<Course[]>([])
   const [loading, setLoading] = useState(true)
@@ -99,6 +101,9 @@ export function SavedPools({
       const result = await deleteSavedCourse(course)
       setCourses(result.courses ?? ((prev) => prev.filter((c) => c.eventName !== course.eventName)))
       setActionError(result.error)
+      if (!result.error) {
+        onDeleted?.()
+      }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Network error')
     } finally {
