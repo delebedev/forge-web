@@ -527,6 +527,10 @@ private fun compare(
         verdict.append("canary\tdiffers\n")
         println("canary: differs\n--- jvm\n$jvmCanary--- wasm\n$wasmCanary")
     }
+    if (SemanticsCanary.AI_LISTS !in wasmCanary) {
+        same = false
+        println("canary: the module did not find a known entry of each AI card list; expected\n${SemanticsCanary.AI_LISTS}")
+    }
     val jvmMonitor = File(jvm, "monitor.txt").readText()
     val wasmMonitor = File(wasm, "monitor.txt").takeIf { it.exists() }?.readText() ?: ""
     if (jvmMonitor == wasmMonitor) {

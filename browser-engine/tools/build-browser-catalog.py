@@ -8,6 +8,7 @@ import gzip
 import hashlib
 import io
 import json
+import re
 import sqlite3
 import subprocess
 import zipfile
@@ -34,6 +35,10 @@ RESOURCE_FILES = (
     "lists/commander-bracket-combos.txt",
     "languages/en-US.properties",
 )
+
+# The engine's catalog start-up, and the Forge constants that name the files it reads.
+CORE_CATALOG = "leyline/engine/src/main/kotlin/leyline/bridge/bootstrap/CoreCatalog.kt"
+FORGE_CONSTANTS = "leyline/forge/forge-gui/src/main/java/forge/localinstance/properties/ForgeConstants.java"
 
 
 def sha256(data: bytes) -> str:
@@ -77,6 +82,28 @@ def rebalanced_card_names(card_source: bytes) -> set[str]:
         for line in card_source.splitlines()
         if line.startswith(rebalanced_prefix)
     }
+
+
+def core_catalog_files(core_catalog: str, forge_constants: str) -> list[str]:
+    """The resource files `CoreCatalog` reads, as paths under `res/`. Forge reads a missing list as an empty one and
+    plays on without it, so the archive takes the names from the reader instead of keeping its own copy."""
+    constants = dict(re.findall(r"String\s+(\w+)\s*=\s*([^;]+);", forge_constants))
+
+    def resolve(expression: str) -> str:
+        parts = [part.strip() for part in expression.split("+")]
+        return "".join(
+            part[1:-1] if part.startswith('"') else "/" if part == "PATH_SEPARATOR" else resolve(constants[part])
+            for part in parts
+        )
+
+    constants["RES_DIR"] = '""'
+    names = sorted(set(re.findall(r"\bForgeConstants\.(\w+_FILE)\b", core_catalog)))
+    if not names:
+        raise ValueError("CoreCatalog names no resource file")
+    unknown = [name for name in names if name not in constants]
+    if unknown:
+        raise ValueError(f"ForgeConstants does not define {', '.join(unknown)}")
+    return [resolve(name) for name in names]
 
 
 def card_entries(cards_root: Path) -> tuple[list[tuple[str, bytes]], set[str]]:
@@ -132,7 +159,13 @@ def main() -> None:
     card_archive = zip_bytes(card_files)
 
     entries: list[tuple[str, bytes]] = [("res/cardsfolder/cardsfolder.zip", card_archive)]
-    entries.extend((f"res/{name}", (forge_res / name).read_bytes()) for name in RESOURCE_FILES)
+    read_by_catalog = core_catalog_files(
+        (repo / CORE_CATALOG).read_text(encoding="utf-8"),
+        (repo / FORGE_CONSTANTS).read_text(encoding="utf-8"),
+    )
+    # A name in both is one entry.
+    resource_files = dict.fromkeys((*RESOURCE_FILES, *read_by_catalog))
+    entries.extend((f"res/{name}", (forge_res / name).read_bytes()) for name in resource_files)
     directories = [("draft/rankings", "*.rnk"), ("ai", "*.ai"), ("editions", "*.txt"), ("blockdata", "*.txt"), ("tokenscripts", "*.txt")]
     directories += [(directory, "*.txt") for directory in FORMAT_DIRECTORIES]
     for directory, pattern in directories:

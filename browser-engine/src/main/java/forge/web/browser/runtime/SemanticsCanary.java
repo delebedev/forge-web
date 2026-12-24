@@ -1,8 +1,11 @@
 package forge.web.browser.runtime;
 
 import forge.StaticData;
+import forge.ai.simulation.AiCardLists;
+import forge.ai.simulation.ComboCatalog;
 import forge.item.PaperCard;
 import java.text.Normalizer;
+import java.util.List;
 import java.util.TreeSet;
 import java.util.function.IntUnaryOperator;
 
@@ -128,6 +131,30 @@ public final class SemanticsCanary {
         return out.toString();
     }
 
+    /**
+     * What {@link #aiLists} reports when the archive holds Forge's AI lists, one line for each file. Forge reads a
+     * missing list as an empty one, on the JVM too, so the parity gate checks these lines as well as comparing reports.
+     */
+    public static final String AI_LISTS =
+            """
+            ai-card-roles true
+            commander-bracket-combos [Tidespout Tyrant + Sol Ring]
+            ai-commander-combos [Devoted Druid + Melira, Sylvok Outcast]
+            ai-combos true
+            """;
+
+    /** One known entry from each AI list. */
+    public static String aiLists() {
+        return "ai-card-roles " + AiCardLists.has(AiCardLists.Role.STORM_PAYOFF, "Grapeshot")
+                + "\ncommander-bracket-combos " + pairs("Tidespout Tyrant", "Sol Ring")
+                + "\nai-commander-combos " + pairs("Devoted Druid", "Melira, Sylvok Outcast")
+                + "\nai-combos " + !ComboCatalog.inNames(List.of("Splinter Twin", "Pestermite")).isEmpty() + "\n";
+    }
+
+    private static List<AiCardLists.Pair> pairs(String first, String second) {
+        return AiCardLists.combosIn(AiCardLists.deckKeys(List.of(first, second)));
+    }
+
     /** Decklist lines that name accented cards without their accents. */
     private static final String UNACCENTED_DECK =
             "4 Deja Vu\n4 Dandan\n2 Juzam Djinn\n1 Barad-dur\n1 Aether Vial\n1 Lim-Dul's Vault\n";
@@ -137,6 +164,7 @@ public final class SemanticsCanary {
         if (data == null) {
             return;
         }
+        out.append(aiLists());
         // The catalog loads cards lazily; folding every name needs all of them. Run this after the games.
         data.ensureAllCardsLoaded();
         TreeSet<String> names = new TreeSet<>();

@@ -13,6 +13,15 @@ catalog = runpy.run_path(str(Path(__file__).with_name("build-browser-catalog.py"
 write_image_index = catalog["write_image_index"]
 rebalanced_card_names = catalog["rebalanced_card_names"]
 zip_bytes = catalog["zip_bytes"]
+core_catalog_files = catalog["core_catalog_files"]
+
+FORGE_CONSTANTS = '''
+    public static final String RES_DIR = ASSETS_DIR + "res" + PATH_SEPARATOR;
+    public static final String LISTS_DIR                    = RES_DIR + "lists" + PATH_SEPARATOR;
+    public static final String TYPE_LIST_FILE                        = LISTS_DIR + "TypeLists.txt";
+    public static final String AI_COMBOS_FILE                        = LISTS_DIR + "ai-combos.txt";
+    public static final String UNREAD_FILE                           = LISTS_DIR + "unread.txt";
+'''
 
 
 def write_images(directory, statements):
@@ -38,6 +47,22 @@ class BrowserArchiveTest(unittest.TestCase):
             self.assertEqual([info.filename for info in infos], ["a.txt", "b.txt"])
             self.assertEqual({info.compress_type for info in infos}, {zipfile.ZIP_STORED})
             self.assertEqual(opened.read("b.txt"), b"second")
+
+
+class CoreCatalogFilesTest(unittest.TestCase):
+    def test_ships_each_file_the_engine_reads_at_start_up(self):
+        reader = "FileUtil.readFile(ForgeConstants.TYPE_LIST_FILE)\nCardStorageReader(ForgeConstants.CARD_DATA_DIR)"
+        self.assertEqual(["lists/TypeLists.txt"], core_catalog_files(reader, FORGE_CONSTANTS))
+        reader += "\nComboCatalog.configure { FileUtil.readFile(ForgeConstants.AI_COMBOS_FILE) }"
+        self.assertEqual(
+            ["lists/ai-combos.txt", "lists/TypeLists.txt"], core_catalog_files(reader, FORGE_CONSTANTS)
+        )
+
+    def test_fails_when_a_file_cannot_be_named(self):
+        with self.assertRaisesRegex(ValueError, "RENAMED_FILE"):
+            core_catalog_files("readFile(ForgeConstants.RENAMED_FILE)", FORGE_CONSTANTS)
+        with self.assertRaisesRegex(ValueError, "names no resource file"):
+            core_catalog_files("", FORGE_CONSTANTS)
 
 
 class BrowserImageIndexTest(unittest.TestCase):
