@@ -11,6 +11,7 @@ import leyline.game.data.ForgeCardRepository
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -48,6 +49,19 @@ class BrowserCardIndexTest {
         val sets = index.getValue("sets").jsonArray.map { it.jsonObject }
         assertTrue(sets.any { it.getValue("code").jsonPrimitive.content == "FDN" })
         assertTrue(sets.all { "description" in it && "archetypes" in it })
+    }
+
+    @Test
+    fun `guide signposts must belong to their set and color groups must be distinct`() {
+        val theme = BrowserCardIndex.Archetype("UB", "Ninjas", "Get through with a flier.", listOf("Silver-Fur Master"))
+        val guide = BrowserCardIndex.Guide("Neon streets", listOf("Ninjutsu"), listOf(theme))
+        val sets = BrowserCardIndex.limitedSets(mapOf("NEO" to guide))
+        assertEquals(listOf(theme), sets.single { it.code == "NEO" }.archetypes)
+        assertTrue(sets.single { it.code == "MIR" }.highlights.isNotEmpty())
+        assertFailsWith<IllegalArgumentException> { BrowserCardIndex.limitedSets(mapOf("MIR" to guide)) }
+        assertFailsWith<IllegalArgumentException> {
+            BrowserCardIndex.limitedSets(mapOf("NEO" to guide.copy(archetypes = listOf(theme, theme.copy(pair = "BU")))))
+        }
     }
 
     private fun JsonObject.strings(

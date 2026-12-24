@@ -1,0 +1,1582 @@
+{
+  "RAV": {
+    "description": "Four guilds share this city. Pick up Signets and bounce lands early so you can borrow a third color without losing a turn to bad mana.",
+    "mechanics": [
+      "Convoke",
+      "Dredge",
+      "Transmute",
+      "Radiance"
+    ],
+    "archetypes": [
+      {
+        "pair": "GW",
+        "name": "Selesnya tokens",
+        "strategy": "Make Saprolings, tap them to cast bigger threats, then pump the whole team.",
+        "signposts": [
+          "Selesnya Guildmage",
+          "Siege Wurm"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Dimir control",
+        "strategy": "Stall the ground and transmute for a finisher. A late mill plan can win without attacking.",
+        "signposts": [
+          "Dimir Guildmage",
+          "Psychic Drain"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Golgari recursion",
+        "strategy": "Trade creatures freely. Dredge the good ones back when your next draw would matter less.",
+        "signposts": [
+          "Golgari Germination",
+          "Stinkweed Imp"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Boros assault",
+        "strategy": "Curve out with cheap attackers and save a pump spell for double strike.",
+        "signposts": [
+          "Boros Swiftblade",
+          "Lightning Helix"
+        ]
+      }
+    ]
+  },
+  "ISD": {
+    "description": "A full graveyard is a second hand. Look for flashback spells that fit your colors and watch what comes back when creatures die.",
+    "mechanics": [
+      "Flashback",
+      "Morbid",
+      "Transform"
+    ],
+    "archetypes": [
+      {
+        "pair": "GW",
+        "name": "Travel Preparations",
+        "strategy": "Lead with cheap Humans. Put counters on two attackers, then flash it back to keep pressing.",
+        "signposts": [
+          "Travel Preparations",
+          "Avacyn's Pilgrim"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Self-mill",
+        "strategy": "Fill the graveyard with creatures to grow your threats. A black splash unlocks Spider Spawning again.",
+        "signposts": [
+          "Boneyard Wurm",
+          "Spider Spawning"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Burning Vengeance",
+        "strategy": "Trade early and stock up on cheap flashback spells to turn each replay into removal.",
+        "signposts": [
+          "Burning Vengeance",
+          "Geistflame"
+        ]
+      },
+      {
+        "pair": "WU",
+        "name": "Spirits",
+        "strategy": "Hold the ground with defensive creatures and race through the air with Spirits.",
+        "signposts": [
+          "Battleground Geist",
+          "Chapel Geist"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Vampires",
+        "strategy": "Clear a path for Vampires to connect and grow before your opponent stabilizes.",
+        "signposts": [
+          "Vampiric Fury",
+          "Crossway Vampire"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Werewolves",
+        "strategy": "Use instants to pass a turn without casting a spell and let your Werewolves transform.",
+        "signposts": [
+          "Moonmist",
+          "Villagers of Estwald"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Skaabs",
+        "strategy": "Mill creatures to pay for oversized Zombies and use the spells you mill a second time.",
+        "signposts": [
+          "Stitched Drake",
+          "Forbidden Alchemy"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Reanimator",
+        "strategy": "Discard expensive creatures and bring them back from the graveyard ahead of curve.",
+        "signposts": [
+          "Unburial Rites",
+          "Falkenrath Noble"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Rally the Peasants",
+        "strategy": "Go wide with small creatures and use flashback for a second lethal attack.",
+        "signposts": [
+          "Rally the Peasants",
+          "Doomed Traveler"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Morbid",
+        "strategy": "Keep a sacrifice outlet ready so you can turn on morbid before casting a creature.",
+        "signposts": [
+          "Woodland Sleuth",
+          "Morkrut Banshee"
+        ]
+      }
+    ]
+  },
+  "NEO": {
+    "description": "Ancient shrines sit beneath neon rail lines. A cheap artifact creature or an enchantment that turns into a creature can keep several decks open.",
+    "mechanics": [
+      "Ninjutsu",
+      "Channel",
+      "Reconfigure",
+      "Modified"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Vehicles",
+        "strategy": "Draft cheap creatures to crew your Vehicles. Keep enough pilots to attack with more than one.",
+        "signposts": [
+          "Prodigy's Prototype",
+          "Kitsune Ace"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Ninjas",
+        "strategy": "Get through with a cheap flier, then use ninjutsu to return a creature worth replaying.",
+        "signposts": [
+          "Silver-Fur Master",
+          "Moon-Circuit Hacker"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Artifact sacrifice",
+        "strategy": "Feed spare artifacts to sacrifice outlets and turn the pieces into a steady drain.",
+        "signposts": [
+          "Oni-Cult Anvil",
+          "Experimental Synthesizer"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Modified attackers",
+        "strategy": "Spread counters and Equipment across cheap threats to turn on your attack bonuses.",
+        "signposts": [
+          "Invigorating Hot Spring",
+          "Kami's Flare"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Enchantments",
+        "strategy": "Chain discounted enchantments and Sagas. Their back faces keep your creature count high.",
+        "signposts": [
+          "Jukai Naturalist",
+          "Spirited Companion"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Balance",
+        "strategy": "Keep both an artifact and an enchantment in play to earn extra bodies in combat.",
+        "signposts": [
+          "Naomi, Pillar of Order",
+          "Okiba Salvage"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Artifact tempo",
+        "strategy": "Reduce artifact costs and chain cheap plays while bouncing opposing blockers.",
+        "signposts": [
+          "Enthusiastic Mechanaut",
+          "Moonfolk Puzzlemaker"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Graveyard value",
+        "strategy": "Channel a permanent for an early effect and return it later for a second use.",
+        "signposts": [
+          "Gloomshrieker",
+          "Season of Renewal"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Samurai",
+        "strategy": "Attack alone with a Samurai or Warrior to stack triggers from the rest of the team.",
+        "signposts": [
+          "Asari Captain",
+          "Imperial Subduer"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Channel",
+        "strategy": "Trade channel cards for time and replay them later as large finishers.",
+        "signposts": [
+          "Colossal Skyturtle",
+          "Greater Tanuki"
+        ]
+      }
+    ]
+  },
+  "BLB": {
+    "description": "Look for animal types that overlap across two decks. A late Mentor can tell you which family is open.",
+    "mechanics": [
+      "Offspring",
+      "Forage",
+      "Gift",
+      "Valiant"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Birds",
+        "strategy": "Pair fliers with ground creatures that benefit from their support.",
+        "signposts": [
+          "Plumecreed Mentor"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Rats",
+        "strategy": "Fill your graveyard to unlock threshold.",
+        "signposts": [
+          "Tidecaller Mentor"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Lizards",
+        "strategy": "Deal damage before casting your payoffs.",
+        "signposts": [
+          "Fireglass Mentor"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Raccoons",
+        "strategy": "Spend four mana in a turn to trigger expend.",
+        "signposts": [
+          "Wandertale Mentor"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Rabbits",
+        "strategy": "Multiply tokens and attack together.",
+        "signposts": [
+          "Burrowguard Mentor"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Bats",
+        "strategy": "Gain or lose life on your turn for extra value.",
+        "signposts": [
+          "Starseer Mentor"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Otters",
+        "strategy": "Chain cheap spells to power up attacks.",
+        "signposts": [
+          "Stormcatch Mentor"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Squirrels",
+        "strategy": "Stock Food and the graveyard for forage.",
+        "signposts": [
+          "Vinereap Mentor"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Mice",
+        "strategy": "Target your own attackers to trigger valiant.",
+        "signposts": [
+          "Seedglaive Mentor"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Frogs",
+        "strategy": "Return creatures and repeat their entry effects.",
+        "signposts": [
+          "Lilysplash Mentor"
+        ]
+      }
+    ]
+  },
+  "BRO": {
+    "description": "Powerstones pay for artifacts and activated abilities. Take cheap plays that leave mana behind for the machines.",
+    "mechanics": [
+      "Prototype",
+      "Unearth",
+      "Powerstones"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Soldiers",
+        "strategy": "Build a wide formation and reward every Soldier.",
+        "signposts": [
+          "Yotian Tactician"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Second draw",
+        "strategy": "Draw twice each turn to grow your attackers.",
+        "signposts": [
+          "Evangel of Synthesis"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Sacrifice",
+        "strategy": "Turn obsolete artifacts into combat damage.",
+        "signposts": [
+          "Junkyard Genius"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Powerstones",
+        "strategy": "Ramp into giant artifacts and spend spare mana.",
+        "signposts": [
+          "Arbalest Engineers"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Artifact counters",
+        "strategy": "Play cheap artifacts to grow a creature every turn.",
+        "signposts": [
+          "Yotian Dissident"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Small creatures",
+        "strategy": "Return low-cost threats for a team attack.",
+        "signposts": [
+          "Hero of the Dunes"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Noncreature spells",
+        "strategy": "Cast artifacts and tricks to create tokens.",
+        "signposts": [
+          "Third Path Iconoclast"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Graveyard",
+        "strategy": "Trade artifacts and creatures for removal and life.",
+        "signposts": [
+          "Skyfisher Spider"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Go wide",
+        "strategy": "Make multiple creatures before attacking.",
+        "signposts": [
+          "Fallaji Vanguard"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Big artifacts",
+        "strategy": "Turn small creatures into mana for machines.",
+        "signposts": [
+          "Battery Bearer"
+        ]
+      }
+    ]
+  },
+  "DMU": {
+    "description": "Typed dual lands build domain and unlock off-color kicker costs. Take them before settling on a splash.",
+    "mechanics": [
+      "Domain",
+      "Kicker",
+      "Enlist",
+      "Read ahead"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Spell tokens",
+        "strategy": "Use instants to build a board of fliers.",
+        "signposts": [
+          "Tura Kennerüd, Skyknight"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Spells",
+        "strategy": "Loot away extra lands and reuse spells.",
+        "signposts": [
+          "Vohar, Vodalian Desecrator"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Sacrifice",
+        "strategy": "Trade expendable bodies for cards and damage.",
+        "signposts": [
+          "Garna, Bloodfist of Keld"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Domain attacks",
+        "strategy": "Collect land types and enlist for big attacks.",
+        "signposts": [
+          "Radha, Coalition Warlord"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Tokens",
+        "strategy": "Multiply creatures and boost the whole board.",
+        "signposts": [
+          "Queen Allenal of Ruadach"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Death triggers",
+        "strategy": "Drain the opponent as creatures arrive and die.",
+        "signposts": [
+          "Elas il-Kor, Sadistic Pilgrim"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Tempo",
+        "strategy": "Use cheap spells to push attackers through.",
+        "signposts": [
+          "Balmor, Battlemage Captain"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Recursion",
+        "strategy": "Use domain to return your best creatures.",
+        "signposts": [
+          "Bortuk Bonerattle"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Aggro",
+        "strategy": "Build up your attackers to make extra Soldiers.",
+        "signposts": [
+          "Baird, Argivian Recruiter"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Domain ramp",
+        "strategy": "Find dual lands and play powerful splash cards.",
+        "signposts": [
+          "Nael, Avizoa Aeronaut"
+        ]
+      }
+    ]
+  },
+  "DSK": {
+    "description": "An unopened door is a spell for later. Balance Rooms with creatures that can hold the board until you unlock them.",
+    "mechanics": [
+      "Rooms",
+      "Eerie",
+      "Manifest dread",
+      "Survival"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Eerie",
+        "strategy": "Play enchantments and unlock Rooms to build a swarm.",
+        "signposts": [
+          "Gremlin Tamer"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Evasive control",
+        "strategy": "Keep triggering eerie while attacking in the air.",
+        "signposts": [
+          "Skullsnap Nuisance"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Sacrifice",
+        "strategy": "Cash in spent enchantments and small creatures.",
+        "signposts": [
+          "Disturbing Mirth"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Delirium beatdown",
+        "strategy": "Mix card types to power up aggressive threats.",
+        "signposts": [
+          "Wildfire Wickerfolk"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Survival",
+        "strategy": "Keep creatures tapped through combat for rewards.",
+        "signposts": [
+          "Shrewd Storyteller"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Reanimation",
+        "strategy": "Discard a huge threat and bring it back.",
+        "signposts": [
+          "Rite of the Moth"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Rooms",
+        "strategy": "Unlock both doors before sacrificing a Room.",
+        "signposts": [
+          "Intruding Soulrager"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Delirium",
+        "strategy": "Fill your graveyard with different card types.",
+        "signposts": [
+          "Broodspinner"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Power two",
+        "strategy": "Attack with a crowd of small creatures.",
+        "signposts": [
+          "Arabella, Abandoned Doll"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Manifest dread",
+        "strategy": "Hide large creatures and turn them up in combat.",
+        "signposts": [
+          "Growing Dread"
+        ]
+      }
+    ]
+  },
+  "FDN": {
+    "description": "Start with efficient creatures and removal. A two-color uncommon can point your next few picks toward a plan.",
+    "mechanics": [
+      "Raid",
+      "Threshold",
+      "Morbid"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Flying",
+        "strategy": "Stall the ground and boost evasive creatures.",
+        "signposts": [
+          "Empyrean Eagle"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Threshold",
+        "strategy": "Loot and trade until you have seven cards in the graveyard.",
+        "signposts": [
+          "Dreadwing Scavenger"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Raid",
+        "strategy": "Attack before playing your second main phase threats.",
+        "signposts": [
+          "Perforating Artist"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Power four",
+        "strategy": "Accelerate into large creatures to enable attacks.",
+        "signposts": [
+          "Ruby, Daring Tracker"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Counters",
+        "strategy": "Turn each new creature into a permanent boost.",
+        "signposts": [
+          "Good-Fortune Unicorn"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Life gain",
+        "strategy": "Gain life repeatedly and grow a threat.",
+        "signposts": [
+          "Fiendish Panda"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Spells",
+        "strategy": "Time cheap spells to amplify combat damage.",
+        "signposts": [
+          "Balmor, Battlemage Captain"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Morbid",
+        "strategy": "Trade creatures on your turn to draw extra cards.",
+        "signposts": [
+          "Wardens of the Cycle"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Go wide",
+        "strategy": "Set up a wide board before a team pump effect.",
+        "signposts": [
+          "Heroic Reinforcements"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Ramp",
+        "strategy": "Use extra lands to draw cards and cast finishers.",
+        "signposts": [
+          "Tatyova, Benthic Druid"
+        ]
+      }
+    ]
+  },
+  "DFT": {
+    "description": "Vehicles need drivers. Balance Mounts and machines with cheap creatures so you can keep increasing your speed.",
+    "mechanics": [
+      "Start your engines!",
+      "Exhaust",
+      "Saddle"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Artifacts",
+        "strategy": "Deploy cheap artifacts to discount card draw.",
+        "signposts": [
+          "Voyage Home"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Artifact value",
+        "strategy": "Stock the garage with artifacts to make a swarm.",
+        "signposts": [
+          "Haunt the Network"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Max speed",
+        "strategy": "Hit the opponent every turn to reach max speed.",
+        "signposts": [
+          "Gastal Thrillseeker"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Exhaust",
+        "strategy": "Build up mana for repeat activations across your board.",
+        "signposts": [
+          "Boom Scholar"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Mounts",
+        "strategy": "Saddle up early and keep attacking.",
+        "signposts": [
+          "Veteran Beastrider"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Reanimation",
+        "strategy": "Cycle expensive threats before returning them.",
+        "signposts": [
+          "Dune Drifter"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Discard",
+        "strategy": "Trade extra cards for fresh draws and damage.",
+        "signposts": [
+          "Boosted Sloop"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Graveyard",
+        "strategy": "Fill your graveyard and bring back threats.",
+        "signposts": [
+          "Broodheart Engine"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Vehicles",
+        "strategy": "Create Pilots and attack with a crewed fleet.",
+        "signposts": [
+          "Cloudspire Coordinator"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Exhaust value",
+        "strategy": "Save mana for activated abilities and their rewards.",
+        "signposts": [
+          "Rangers' Aetherhive"
+        ]
+      }
+    ]
+  },
+  "ECL": {
+    "description": "Start with a creature type. Changelings can bridge two groups while you wait to see which one is open.",
+    "mechanics": [
+      "Changeling",
+      "Vivid",
+      "Blight"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Merfolk",
+        "strategy": "Tap Merfolk for value before untapping them for combat.",
+        "signposts": [
+          "Deepchannel Duelist"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Goblins",
+        "strategy": "Trade small Goblins for damage as they die.",
+        "signposts": [
+          "Boggart Cursecrafter"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Kithkin",
+        "strategy": "Build a wide board of Kithkin and boost the team.",
+        "signposts": [
+          "Thoughtweft Lieutenant"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Elementals",
+        "strategy": "Stack triggered abilities from Elementals.",
+        "signposts": [
+          "Twinflame Travelers"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Elves",
+        "strategy": "Fill the battlefield and graveyard with Elves.",
+        "signposts": [
+          "Morcant's Loyalist"
+        ]
+      }
+    ]
+  },
+  "FIN": {
+    "description": "Plan when to cast your most expensive spell. Early Equipment, Towns and small creatures help your party get there.",
+    "mechanics": [
+      "Job select",
+      "Level up",
+      "Flashback"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Artifacts",
+        "strategy": "Use Equipment and artifact creatures to grow a threat.",
+        "signposts": [
+          "Cid, Timeless Artificer"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Graveyard",
+        "strategy": "Surveil to set up your next draw and fill the graveyard.",
+        "signposts": [
+          "Ultimecia, Time Sorceress"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Black Mages",
+        "strategy": "Cast noncreature spells to drain your opponent.",
+        "signposts": [
+          "Black Waltz No. 3"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Landfall",
+        "strategy": "Find extra lands and turn them into damage.",
+        "signposts": [
+          "Gladiolus Amicitia"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Sagas",
+        "strategy": "Keep your Summons on the battlefield with extra lore control.",
+        "signposts": [
+          "Garnet, Princess of Alexandria"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Sacrifice",
+        "strategy": "Cash in tokens for stronger attackers.",
+        "signposts": [
+          "Judge Magister Gabranth"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Big spells",
+        "strategy": "Play for time until you can cast expensive spells.",
+        "signposts": [
+          "Shantotto, Tactician Magician"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Graveyard",
+        "strategy": "Mill permanents to power up your late game.",
+        "signposts": [
+          "Exdeath, Void Warlock"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Equipment",
+        "strategy": "Arm a steady stream of attackers.",
+        "signposts": [
+          "Giott, King of the Dwarves"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Towns",
+        "strategy": "Find different Towns to unlock land payoffs.",
+        "signposts": [
+          "Ignis Scientia"
+        ]
+      }
+    ]
+  },
+  "LCI": {
+    "description": "Count permanents as you draft. Putting one in the graveyard can turn on descend, and artifacts can become crafting material.",
+    "mechanics": [
+      "Descend",
+      "Explore",
+      "Craft",
+      "Discover"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Craft",
+        "strategy": "Make spare artifacts to craft a late threat.",
+        "signposts": [
+          "Master's Guide-Mural"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Descend",
+        "strategy": "Trade permanents to reach descend thresholds.",
+        "signposts": [
+          "Uchbenbak, the Great Mistake"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Descend each turn",
+        "strategy": "Sacrifice a permanent before your end step.",
+        "signposts": [
+          "Zoyowa Lava-Tongue"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Dinosaurs",
+        "strategy": "Ramp into Dinosaurs that dominate combat.",
+        "signposts": [
+          "Itzquinth, Firstborn of Gishath"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Power boosts",
+        "strategy": "Grow creatures above their base power and connect.",
+        "signposts": [
+          "Kutzil, Malamet Exemplar"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Sacrifice",
+        "strategy": "Feed artifacts or creatures to a growing threat.",
+        "signposts": [
+          "Bartolomé del Presidio"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Pirates",
+        "strategy": "Play artifacts to put counters on Pirates.",
+        "signposts": [
+          "Captain Storm, Cosmium Raider"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Deep descent",
+        "strategy": "Load your graveyard with permanent cards.",
+        "signposts": [
+          "Akawalli, the Seething Tower"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Tap artifacts",
+        "strategy": "Keep cheap artifacts around to tap for value.",
+        "signposts": [
+          "Caparocti Sunborn"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Explore",
+        "strategy": "Explore often to grow threats and smooth draws.",
+        "signposts": [
+          "Nicanzil, Current Conductor"
+        ]
+      }
+    ]
+  },
+  "MKM": {
+    "description": "Face-down creatures make three mana a busy spot. Take two-drops early and keep an eye on how much evidence your spells consume.",
+    "mechanics": [
+      "Disguise",
+      "Investigate",
+      "Collect evidence"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Detectives",
+        "strategy": "Attack with Detectives and tap blockers.",
+        "signposts": [
+          "Private Eye"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Clues",
+        "strategy": "Sacrifice Clues to recycle threats.",
+        "signposts": [
+          "Curious Cadaver"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Suspect",
+        "strategy": "Give attackers menace and punish suspected blockers.",
+        "signposts": [
+          "Rune-Brand Juggler"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Big mana",
+        "strategy": "Accelerate into expensive creatures and disguise costs.",
+        "signposts": [
+          "Tin Street Gossip"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Disguise",
+        "strategy": "Grow your board as creatures turn face up.",
+        "signposts": [
+          "Sumala Sentry"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Small creatures",
+        "strategy": "Play creatures with low power to drain life.",
+        "signposts": [
+          "Wispdrinker Vampire"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Artifacts",
+        "strategy": "Create and crack Clues to grow a flier.",
+        "signposts": [
+          "Gleaming Geardrake"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Graveyard",
+        "strategy": "Move creature cards out of the graveyard for tokens.",
+        "signposts": [
+          "Insidious Roots"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Battalion",
+        "strategy": "Attack with three or more creatures.",
+        "signposts": [
+          "Meddling Youths"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Evidence",
+        "strategy": "Fill the graveyard to pay evidence costs.",
+        "signposts": [
+          "Evidence Examiner"
+        ]
+      }
+    ]
+  },
+  "MOM": {
+    "description": "Pick evasive threats that can defeat battles. Incubator tokens give you something to do with mana between attacks.",
+    "mechanics": [
+      "Battles",
+      "Backup",
+      "Incubate",
+      "Convoke"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Knights",
+        "strategy": "Curve Knights into team buffs and tap blockers.",
+        "signposts": [
+          "Marshal of Zhalfir"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Control",
+        "strategy": "Fill graveyards and reuse a spell.",
+        "signposts": [
+          "Halo Forager"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Sacrifice",
+        "strategy": "Turn tokens into cards and a growing attacker.",
+        "signposts": [
+          "Stormclaw Rager"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Battles",
+        "strategy": "Attack battles with large trampling creatures.",
+        "signposts": [
+          "Rampaging Geoderm"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Counters",
+        "strategy": "Spread counters across your team.",
+        "signposts": [
+          "Botanical Brawler"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Phyrexians",
+        "strategy": "Incubate and boost your transformed Phyrexians.",
+        "signposts": [
+          "Sculpted Perfection"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Convoke",
+        "strategy": "Make tokens and tap them to cast spells.",
+        "signposts": [
+          "Joyful Stormsculptor"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Incubate",
+        "strategy": "Build large Incubators before transforming them.",
+        "signposts": [
+          "Elvish Vatkeeper"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Backup",
+        "strategy": "Stack backup abilities on one attacker.",
+        "signposts": [
+          "Mirror-Shield Hoplite"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Transform",
+        "strategy": "Play double-faced permanents and transform them.",
+        "signposts": [
+          "Mutagen Connoisseur"
+        ]
+      }
+    ]
+  },
+  "ONE": {
+    "description": "Get on the board early. Three poison counters unlock corrupted, even if you plan to finish the game with damage.",
+    "mechanics": [
+      "Toxic",
+      "Corrupted",
+      "Proliferate",
+      "For Mirrodin!"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Artifacts",
+        "strategy": "Build a large flier with cheap artifacts.",
+        "signposts": [
+          "Cephalopod Sentry"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Proliferate",
+        "strategy": "Give the first poison counter and proliferate.",
+        "signposts": [
+          "Voidwing Hybrid"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Oil sacrifice",
+        "strategy": "Trade creatures to build up oil counters.",
+        "signposts": [
+          "Charforger"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Oil",
+        "strategy": "Spread oil across permanents to reduce costs.",
+        "signposts": [
+          "Cinderslash Ravager"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Toxic swarm",
+        "strategy": "Attack with many small toxic creatures.",
+        "signposts": [
+          "Slaughter Singer"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Corrupted",
+        "strategy": "Rush to three poison counters to improve removal.",
+        "signposts": [
+          "Vivisection Evangelist"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Oil spells",
+        "strategy": "Cast noncreature spells to store up oil.",
+        "signposts": [
+          "Serum-Core Chimera"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Toxic",
+        "strategy": "Push poison through with large toxic creatures.",
+        "signposts": [
+          "Necrogen Rotpriest"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Equipment",
+        "strategy": "Move Equipment between expendable Rebels.",
+        "signposts": [
+          "Bladehold War-Whip"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Proliferate value",
+        "strategy": "Add counters whenever creatures arrive.",
+        "signposts": [
+          "Tainted Observer"
+        ]
+      }
+    ]
+  },
+  "OTJ": {
+    "description": "Target an opponent or their cards to commit a crime. Plot lets you save spells for a bigger turn later.",
+    "mechanics": [
+      "Plot",
+      "Crime",
+      "Saddle",
+      "Spree"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Draw-go",
+        "strategy": "Pass with mana open and play on their turn.",
+        "signposts": [
+          "Wrangler of the Damned"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Crimes",
+        "strategy": "Commit crimes to replay your card advantage engine.",
+        "signposts": [
+          "Intimidation Campaign"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Outlaws",
+        "strategy": "Play Outlaws to deal damage and commit crimes.",
+        "signposts": [
+          "Vial Smasher, Gleeful Grenadier"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Power four",
+        "strategy": "Attack with large creatures backed by trample.",
+        "signposts": [
+          "Cactusfolk Sureshot"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Mounts",
+        "strategy": "Saddle Mounts to keep adding counters.",
+        "signposts": [
+          "Miriam, Herd Whisperer"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Sacrifice",
+        "strategy": "Turn spare tokens into a steady supply of cards.",
+        "signposts": [
+          "Baron Bertram Graywater"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Double spell",
+        "strategy": "Use plot to cast two spells in one turn.",
+        "signposts": [
+          "Slick Sequence"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Recursion",
+        "strategy": "Trade creatures and buy back the strongest.",
+        "signposts": [
+          "Honest Rutstein"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Mercenaries",
+        "strategy": "Aim activated abilities at your own attackers.",
+        "signposts": [
+          "Ertha Jo, Frontier Mentor"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Plot",
+        "strategy": "Cast spells from exile at a discount.",
+        "signposts": [
+          "Doc Aurlock, Grizzled Genius"
+        ]
+      }
+    ]
+  },
+  "SNC": {
+    "description": "Start in two allied colors. Dual lands keep two families open before you choose your third color.",
+    "mechanics": [
+      "Connive",
+      "Casualty",
+      "Blitz",
+      "Alliance",
+      "Shield counters"
+    ],
+    "archetypes": [
+      {
+        "pair": "GWU",
+        "name": "Brokers",
+        "strategy": "Protect a growing team with shield counters.",
+        "signposts": [
+          "Disciplined Duelist"
+        ]
+      },
+      {
+        "pair": "WUB",
+        "name": "Obscura",
+        "strategy": "Connive to filter draws and improve evasive attackers.",
+        "signposts": [
+          "Nimble Larcenist"
+        ]
+      },
+      {
+        "pair": "UBR",
+        "name": "Maestros",
+        "strategy": "Sacrifice small creatures to copy spells.",
+        "signposts": [
+          "Corpse Appraiser"
+        ]
+      },
+      {
+        "pair": "BRG",
+        "name": "Riveteers",
+        "strategy": "Blitz threats through and profit when they die.",
+        "signposts": [
+          "Mr. Orfeo, the Boulder"
+        ]
+      },
+      {
+        "pair": "RGW",
+        "name": "Cabaretti",
+        "strategy": "Create multiple creatures to trigger alliance.",
+        "signposts": [
+          "Brazen Upstart"
+        ]
+      }
+    ]
+  },
+  "TDM": {
+    "description": "Draft a two-color base and pick up lands to reach a third. Omen spells buy time before your Dragons arrive.",
+    "mechanics": [
+      "Mobilize",
+      "Endure",
+      "Renew",
+      "Harmonize",
+      "Flurry"
+    ],
+    "archetypes": [
+      {
+        "pair": "WBG",
+        "name": "Abzan",
+        "strategy": "Use endure to grow one threat or spread out across the board.",
+        "signposts": [
+          "Armament Dragon"
+        ]
+      },
+      {
+        "pair": "URW",
+        "name": "Jeskai",
+        "strategy": "Save cheap spells for the second cast each turn.",
+        "signposts": [
+          "Jeskai Brushmaster"
+        ]
+      },
+      {
+        "pair": "BGU",
+        "name": "Sultai",
+        "strategy": "Use renew to turn creatures in the graveyard into counters.",
+        "signposts": [
+          "Kheru Goldkeeper"
+        ]
+      },
+      {
+        "pair": "RWB",
+        "name": "Mardu",
+        "strategy": "Attack with mobilize and sacrifice the tokens before they leave.",
+        "signposts": [
+          "Bone-Cairn Butcher"
+        ]
+      },
+      {
+        "pair": "GUR",
+        "name": "Temur",
+        "strategy": "Use large creatures to pay for harmonize spells.",
+        "signposts": [
+          "Karakyk Guardian"
+        ]
+      }
+    ]
+  },
+  "WOE": {
+    "description": "An Adventure gives you two spells from one card. Save spare Food, Roles and tokens to bargain with later.",
+    "mechanics": [
+      "Adventure",
+      "Bargain",
+      "Roles",
+      "Celebration"
+    ],
+    "archetypes": [
+      {
+        "pair": "WU",
+        "name": "Tap down",
+        "strategy": "Keep blockers tapped and collect extra cards.",
+        "signposts": [
+          "Sharae of Numbing Depths"
+        ]
+      },
+      {
+        "pair": "UB",
+        "name": "Faeries",
+        "strategy": "Play at instant speed and drain with Faeries.",
+        "signposts": [
+          "Obyra, Dreaming Duelist"
+        ]
+      },
+      {
+        "pair": "BR",
+        "name": "Rats",
+        "strategy": "Trade creatures and attack with the Rats left behind.",
+        "signposts": [
+          "Totentanz, Swarm Piper"
+        ]
+      },
+      {
+        "pair": "RG",
+        "name": "Power four",
+        "strategy": "Accelerate into large creatures to enable attacks.",
+        "signposts": [
+          "Ruby, Daring Tracker"
+        ]
+      },
+      {
+        "pair": "GW",
+        "name": "Roles",
+        "strategy": "Enchant creatures and boost the entire team.",
+        "signposts": [
+          "Syr Armont, the Redeemer"
+        ]
+      },
+      {
+        "pair": "WB",
+        "name": "Enchantment sacrifice",
+        "strategy": "Bargain away Roles to grow your threats.",
+        "signposts": [
+          "Neva, Stalked by Nightmares"
+        ]
+      },
+      {
+        "pair": "UR",
+        "name": "Spells",
+        "strategy": "Use Adventures to keep casting instants and sorceries.",
+        "signposts": [
+          "Johann, Apprentice Sorcerer"
+        ]
+      },
+      {
+        "pair": "BG",
+        "name": "Food",
+        "strategy": "Trade Food for counters and cards.",
+        "signposts": [
+          "Greta, Sweettooth Scourge"
+        ]
+      },
+      {
+        "pair": "RW",
+        "name": "Celebration",
+        "strategy": "Put two nonland permanents into play before combat.",
+        "signposts": [
+          "Ash, Party Crasher"
+        ]
+      },
+      {
+        "pair": "GU",
+        "name": "Mana value five",
+        "strategy": "Ramp into expensive spells and Adventures.",
+        "signposts": [
+          "Troyan, Gutsy Explorer"
+        ]
+      }
+    ]
+  }
+}

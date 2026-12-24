@@ -78,6 +78,7 @@ tasks.register<JavaExec>("cardIndex") {
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("forge.web.browser.catalog.BrowserCardIndex")
     args(repository.dir("client/public/browser-engine/catalog").asFile.absolutePath)
+    args(repository.file("content/draft-guides.json").asFile.absolutePath)
     maxHeapSize = "1g"
 }
 

@@ -17,6 +17,7 @@ const ENGINE_TREE_EXCLUSIONS = [
 const ENGINE_PATHS = [
   'browser-engine/tools/build-browser-catalog.py',
   'content/card-images.sqlite',
+  'content/draft-guides.json',
   'tools/dev/bootstrap.mjs',
 ]
 // What the parity gate reads beyond the engine build: the replay scripts and what they import and the lockfile
