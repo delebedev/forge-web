@@ -1430,6 +1430,7 @@ export class GreSessionStore {
   }
 
   private failureLifecycleDetail(error: unknown, diagnostic: BrowserFailureDiagnostic) {
+    const { exceptionClass, crash } = browserFailureDetails(error)
     return {
       reason: diagnostic.category,
       operation: diagnostic.operation,
@@ -1442,7 +1443,8 @@ export class GreSessionStore {
       queueDurationMs: diagnostic.queueDurationMs,
       timerLatenessMs: diagnostic.timerLatenessMs,
       heartbeatState: diagnostic.heartbeatState,
-      exception: browserFailureDetails(error).exceptionClass,
+      exception: exceptionClass,
+      crash,
       aiTimeouts: diagnostic.aiTimeouts,
       ...attemptVisibility.snapshot(),
       ...(START_OPERATIONS.has(diagnostic.operation)

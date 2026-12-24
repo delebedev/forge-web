@@ -274,6 +274,12 @@ the attempt that did not start, starts nothing and tells the player the game cou
 one whose page was killed has no other end.
 A failure also carries `exception`, the thrown class name only (the innermost Java
 exception, or the JavaScript error name of a worker failure).
+An engine crash (a Java exception, or a `RuntimeError`, `RangeError` or
+`InternalError`) also carries `crash`, a name that stays the same for one cause across
+matches and builds: the class and the first line of its message, with quoted text, addresses
+and ids removed and every number written as `N`, or the first stack frame when there is no
+message and the trace has one. It is at most 200 characters. It can hold engine words and a card's name, never
+text the player typed.
 The engine's AI decision limit (15 s) counts the decisions its engine
 cut off at that limit in the current match: `game-complete` carries the count as
 `ai_timeouts` for every browser game, and a failed match carries it as
@@ -292,8 +298,8 @@ Play-to-first-engine-stage duration by warmup and engine build; do not interpret
 requested bytes as transferred bytes when browser HTTP-cache transfer sizes are
 unavailable. The attempt
 identity joins the local game start to its browser attempt. Startup failures remain
-local and explicit. Events never include a decklist, card name, GRE payload,
-or browser error text.
+local and explicit. Events never include a decklist or GRE payload, and never a card name or browser error
+text except in an engine crash's `crash` name.
 
 Earlier releases also sent `engine_runtime` on browser-local `game-*`,
 `turn-milestone`, `browser-lifecycle` and `game-recovery` events, as an error
@@ -537,7 +543,7 @@ fingerprint. Numeric card projection context (group ID, field and value) is
 included when available. The worker's runtime loader version accompanies the browser
 and OS tags every report carries and the existing engine/frontend build identities.
 The full user agent and exception messages are not copied into these diagnostic
-fields. Version claims are the browser's advertised versions and the selected
+fields; only an engine crash's `crash` name keeps its normalized message. Version claims are the browser's advertised versions and the selected
 loader channel, not independently verified runtime builds. Existing once-per-attempt
 deduplication and the three-report page budget remain unchanged.
 

@@ -344,6 +344,8 @@ export function trackBrowserLifecycle(
     downloadedBytes?: number
     downloadIdleMs?: number
     exception?: string
+    /** An engine crash's normalized name, the same in every match and build. */
+    crash?: string
     aiTimeouts?: number
     /** The startup step a failed start reached; absent when the failure came after the start. */
     failedStage?: 'worker-load' | 'manifest' | 'module-compile' | 'catalog-init'
@@ -378,6 +380,7 @@ export function trackBrowserLifecycle(
       : {}),
     ...(detail.heartbeatState ? { heartbeat_state: detail.heartbeatState } : {}),
     ...(detail.exception ? { exception: detail.exception } : {}),
+    ...(detail.crash ? { crash: detail.crash } : {}),
     ...(detail.aiTimeouts != null ? { ai_timeouts: detail.aiTimeouts } : {}),
     ...(detail.failedStage ? { failed_stage: detail.failedStage } : {}),
     ...(detail.recoveryReason ? { recovery_reason: detail.recoveryReason } : {}),
