@@ -1,4 +1,3 @@
-import { replaySetup } from './replay-setup'
 import { DeckViewSchema } from '@contract/wire-schemas'
 import { readJson } from '@shared/api/decoding'
 /**
@@ -13,11 +12,11 @@ import {
   loadStoredDeck,
   saveStoredDeck,
   STORAGE_KEY_GAME_OPPONENT,
-  STORAGE_KEY_GAME_PLAYER,
 } from '@engine/runtime/gre-launch'
 import { greSession } from '@engine/runtime/gre-session'
 import { usePreviousGameNotice } from '@engine/runtime/hooks'
 import { localStore } from '@shared/browser-storage'
+import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
 import { decksStore } from '@features/decks/decks-store'
 import type { DeckDetail } from '@shared/api/contracts'
 import { COMMANDER_DECKS, PRECONSTRUCTED_DECKS } from './preconstructed'
@@ -40,7 +39,6 @@ import {
   type BrowserPreflightFailure,
 } from '@engine/worker/browser-support'
 import { warmEngine } from './warm-engine'
-import { trackSetupDeckSelected } from '@shared/observability/analytics'
 
 function isPlayableRecentDeck(deck: RecentUserDeck): boolean {
   return !deckSizeProblem(deck) && !/\b(test|sample|demo|debug)\b/i.test(deck.name)
@@ -65,16 +63,12 @@ function rememberedDeck(key: string): DeckDetail | null {
 export function GameSetupRoute() {
   const auth = useAuthSnapshot()
   const previousGameNotice = usePreviousGameNotice()
-  const [replay] = useState(() => replaySetup(location.search))
   const [playerDeck, setPlayerDeck] = useState<DeckDetail | null>(() => {
-    if (replay) {
-      return replay.playerDeck
-    }
     const stored = rememberedDeck(STORAGE_KEY_GAME_PLAYER)
     return stored?.hasCommander ? stored : COMMANDER_DECKS[0]!
   })
-  const [opponentDeck, setOpponentDeck] = useState<DeckDetail | null>(
-    () => replay?.opponentDeck ?? rememberedDeck(STORAGE_KEY_GAME_OPPONENT),
+  const [opponentDeck, setOpponentDeck] = useState<DeckDetail | null>(() =>
+    rememberedDeck(STORAGE_KEY_GAME_OPPONENT),
   )
   const [opponentLibraryOpen, setOpponentLibraryOpen] = useState(false)
   const [deckSelectionError, setDeckSelectionError] = useState<string | null>(null)
@@ -83,7 +77,7 @@ export function GameSetupRoute() {
     const unsupported = currentBrowserPreflight()
     return unsupported ? { status: 'unavailable', ...unsupported } : { status: 'available' }
   })
-  const [gameTypeId, setGameTypeId] = useState<GameTypeId>(replay?.gameType ?? 'commander')
+  const [gameTypeId, setGameTypeId] = useState<GameTypeId>('commander')
   const [recentDecksLoaded, setRecentDecksLoaded] = useState(false)
   const requireCommander = COMMANDER_VARIANTS.includes(gameTypeId)
   const seedParam = new URLSearchParams(window.location.search).get('seed')
@@ -95,16 +89,6 @@ export function GameSetupRoute() {
       onStarting: setStarting,
     }),
   )
-
-  useEffect(() => {
-    if (replay?.playerDeck) {
-      trackSetupDeckSelected({
-        source: 'replay-prefill',
-        format: replay.gameType,
-        deckId: replay.playerDeck.id,
-      })
-    }
-  }, [replay])
 
   useEffect(() => {
     if (browserAvailability.status === 'unavailable') {
@@ -128,7 +112,7 @@ export function GameSetupRoute() {
   }, [playerDeck, opponentDeck])
 
   useEffect(() => {
-    if (replay || !auth.isAuthenticated || recentDecksLoaded) {
+    if (!auth.isAuthenticated || recentDecksLoaded) {
       return
     }
     const playerId = auth.player?.id
@@ -165,7 +149,6 @@ export function GameSetupRoute() {
           : currentOpponent!
         setPlayerDeck(player)
         setOpponentDeck(opponent)
-        saveStoredDeck(STORAGE_KEY_GAME_PLAYER, player)
         saveStoredDeck(STORAGE_KEY_GAME_OPPONENT, opponent)
       } catch {
         /* ignore */
@@ -175,7 +158,7 @@ export function GameSetupRoute() {
     return () => {
       cancelled = true
     }
-  }, [auth.isAuthenticated, auth.player?.id, recentDecksLoaded, replay])
+  }, [auth.isAuthenticated, auth.player?.id, recentDecksLoaded])
 
   function browseOpponentDecks(): void {
     decksStore.clearSelection()
@@ -236,8 +219,6 @@ export function GameSetupRoute() {
         <p role="status">{previousGameNotice} Start a new local game below.</p>
       )}
       <GameSetup
-        initialGameType={replay?.gameType ?? 'commander'}
-        initialAiMode={replay ? 'pick' : 'random'}
         onRetryBrowser={() => {
           const failure = currentBrowserPreflight()
           setBrowserAvailability(
@@ -251,6 +232,14 @@ export function GameSetupRoute() {
           setPlayerDeck(deck)
           setDeckSelectionError(null)
           saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
+        }}
+        onRefreshDeck={(deck) => {
+          selectionRef.current.player = deck
+          setPlayerDeck(deck)
+          // Updates a remembered pick; a deck setup offered by itself is not one.
+          if (loadStoredDeck(STORAGE_KEY_GAME_PLAYER)?.id === deck.id) {
+            saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
+          }
         }}
         onBrowseOpponentDecks={browseOpponentDecks}
         onChooseOpponentDeck={chooseOpponentDeck}

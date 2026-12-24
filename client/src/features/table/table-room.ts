@@ -12,6 +12,7 @@ import type { TablePeople } from '@features/match/people'
 import { readJson } from '@shared/api/decoding'
 import { localStore } from '@shared/browser-storage'
 import type { CreateTableFn, TableEnd, TableSession, TableView } from './session'
+import { markPlayed } from '@shared/home'
 import { TableGuest } from './table-guest'
 import { TableHost, type Deal } from './table-host'
 import { TableLink, type TablePacket } from './table-link'
@@ -208,6 +209,7 @@ export class TableRoom implements TableSession {
   }
 
   private enterGame(game: number): void {
+    markPlayed()
     this.update({ screen: 'game', gameKey: `${game}:${++this.joins}` })
   }
 

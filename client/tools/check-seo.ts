@@ -191,6 +191,11 @@ try {
     assert.equal(new URL(response.headers.get('location')!, base).pathname, target)
     assert.equal(new URL(response.headers.get('location')!, base).search, '?source=seo')
   }
+  for (const path of ['/watch', '/watch/', '/watch/krenko-v-atraxa-v1']) {
+    const response = await fetch(new URL(path, base), { redirect: 'manual' })
+    assert.equal(response.status, 308, path)
+    assert.equal(new URL(response.headers.get('location')!, base).pathname, '/', path)
+  }
   const xml = await (await fetch(new URL('/sitemap.xml', base))).text()
   assert.deepEqual(
     [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]),
@@ -240,7 +245,7 @@ try {
     'href',
     '/play/game',
   )
-  await app.getByRole('link', { name: 'Sign in to save decks', exact: true }).click()
+  await app.goto(new URL('/login', base).href)
   await expect(app.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
   await expect(app.locator('link[rel="canonical"]')).toHaveCount(0)
   await expect(app.locator('meta[property="og:url"]')).toHaveCount(0)

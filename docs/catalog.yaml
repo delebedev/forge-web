@@ -126,10 +126,10 @@ game-modes:
       the browser engine and saves the pool as a course document. The player
       builds a deck and plays against a copy of it; sealed has no pod opponents.
 
-  curated-watch:
+  landing-games:
     status: works
     notes: >
-      Landing and /watch offer complete saved games. Playback uses static
+      The landing page plays complete saved games. Playback uses static
       transcripts and starts no engine.
 
 # ─── GRE Match Runtime ────────────────────────────────────────────

@@ -7,8 +7,14 @@ import { isPrivateTablePath } from './private-path'
 const source = readFileSync(new URL('../../../public/analytics-filter.js', import.meta.url), 'utf8')
 const document = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8')
 
-function filter(hostname = 'forgeweb.app', smoke = false, deniedStorage = false) {
+function filter(
+  hostname = 'forgeweb.app',
+  smoke = false,
+  deniedStorage = false,
+  forgeWebSkippedLanding = false,
+) {
   const window = {
+    forgeWebSkippedLanding,
     location: { hostname, origin: `https://${hostname}` },
     sessionStorage: {
       getItem: () => {
@@ -30,7 +36,7 @@ function filter(hostname = 'forgeweb.app', smoke = false, deniedStorage = false)
 
 describe('production analytics filter', () => {
   it('opts the existing tracker into performance without eagerly loading replay', () => {
-    expect(document).toContain('src="/analytics-filter.js?v=7"')
+    expect(document).toContain('src="/analytics-filter.js?v=8"')
     expect(document).toContain('src="https://a.forgeweb.app/script.js?v=3.3.1"')
     expect(document).toContain('data-performance="true"')
     expect(document).not.toContain('src="https://a.forgeweb.app/recorder.js?v=3.3.1"')
@@ -79,9 +85,16 @@ describe('production analytics filter', () => {
         expect((track({ url: `${path}/` }) as { url: string }).url).toBe(pattern)
       }
     }
-    for (const unknown of ['/missing', '/decks/a/b', '/watch/a/b', '/challenge', '/challenges']) {
+    for (const unknown of ['/missing', '/decks/a/b', '/watch', '/challenge', '/challenges']) {
       expect((track({ url: unknown }) as { url: string }).url).toBe('/not-found')
     }
+  })
+
+  it('counts a returning player moved from Home as a Play visit', () => {
+    expect(filter()({ url: '/' })).toMatchObject({ url: '/' })
+    expect(filter('forgeweb.app', false, false, true)({ url: '/' })).toMatchObject({
+      url: '/play/game',
+    })
   })
 
   it('labels operator checks and tolerates blocked storage', () => {

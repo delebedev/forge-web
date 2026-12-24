@@ -104,6 +104,7 @@ test('the changelog page leaves its entries to the web server and names a fallba
   expect(renderHtml(template, pageMeta('about'))).not.toContain('<!--#')
   const routes = nginxRoutes()
   expect(routes).toContain('location = /changelog { ssi on;')
+  expect(routes).toContain('location ~ ^/watch(/|$) { return 308 /; }')
   expect(routes).toContain('location = /changelog-entries.html { internal;')
 })
 

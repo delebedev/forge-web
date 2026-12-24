@@ -52,6 +52,7 @@ async function setup(
         onBrowseOpponentDecks={() => {}}
         onChooseOpponentDeck={() => {}}
         onChooseDeck={() => {}}
+        onRefreshDeck={() => {}}
         onStartDefault={() => {}}
         browserAvailability={{ status: 'available' }}
       />

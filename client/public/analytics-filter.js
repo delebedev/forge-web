@@ -12,8 +12,6 @@ const ROUTE_PATTERNS = [
   '/about',
   '/roadmap',
   '/changelog',
-  '/watch',
-  '/watch/:replayId',
   '/login',
   '/challenge/:challengeId',
   '/play/game',
@@ -48,6 +46,10 @@ window.forgeWebBeforeAnalytics = function (_type, payload) {
       path.startsWith('/dev/')
     ) {
       return false
+    }
+    // The tracker reads the address before the app moves a returning player from Home to Play.
+    if (path === '/' && window.forgeWebSkippedLanding) {
+      path = '/play/game'
     }
     path = window.forgeWebAnalyticsPath(path)
 

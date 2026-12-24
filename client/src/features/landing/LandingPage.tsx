@@ -1,16 +1,12 @@
-import { SettingsButton } from '@features/match/board/BoardSettings'
-import { useState, type ReactNode, type MouseEvent } from 'react'
+import { type ReactNode, type MouseEvent } from 'react'
 import { SiteHeader } from '@shell/SiteHeader'
 import { useRouter } from '@shared/router'
-import { useAuthSnapshot } from '@shared/auth/hooks'
 import { loginReturnPath, signInBackPath, signInHeading } from '@features/auth/login-return'
-import { CuratedWatch } from '@features/replay/CuratedWatch'
-import { useWhatsNew } from '@features/whats-new/WhatsNewController'
+import { CuratedReplays } from '@features/replay/CuratedReplays'
 import '@shell/public-theme.css'
+import { cx } from '@shared/react/cx'
 import styles from './LandingPage.module.css'
-import { dailyBrowserChallengePath } from '@features/challenges/browser-challenges'
 import { productionFeedbackEnabled } from '@shared/feedback'
-import { hasCompletedDailyPuzzle } from '@features/challenges/daily-progress'
 import { trackPlayWithoutAccount } from '@shared/observability/analytics'
 import { useFriendAvailability } from '@features/friends/use-friend-availability'
 
@@ -25,23 +21,18 @@ export function LandingPage({
   about: ReactNode
 }) {
   const router = useRouter()
-  const auth = useAuthSnapshot()
-  const { openWhatsNew } = useWhatsNew()
-  const [expanded, setExpanded] = useState(false)
   const signingIn = screen === 'login'
   const returnPath = loginReturnPath(
     router.query.get('returnTo'),
     `${router.path}?${router.query.toString()}`,
   )
   const showingAbout = screen === 'about'
-  const dailyComplete = hasCompletedDailyPuzzle()
   const friendsAvailable = useFriendAvailability(screen === 'landing')
   function follow(event: MouseEvent<HTMLAnchorElement>): void {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return
     }
     event.preventDefault()
-    setExpanded(false)
     router.navigate(event.currentTarget.getAttribute('href')!)
   }
 
@@ -49,15 +40,6 @@ export function LandingPage({
     <div className={`public-theme ${styles.page}`}>
       <SiteHeader onNavigate={follow}>
         <nav className="site-header-links" aria-label="Main navigation">
-          <a href="/watch" onClick={follow}>
-            Watch
-          </a>
-          <a className="nav-link-with-badge" href={dailyBrowserChallengePath()} onClick={follow}>
-            Daily puzzle
-            <span className="nav-badge" data-complete={dailyComplete}>
-              {dailyComplete ? 'Done' : 'New'}
-            </span>
-          </a>
           {showingAbout && (
             <a
               className="site-contact"
@@ -70,29 +52,15 @@ export function LandingPage({
               Get in touch
             </a>
           )}
-          <button type="button" onClick={() => openWhatsNew('landing')}>
-            What's new
-          </button>
-          <a href="/roadmap" onClick={follow}>
-            Roadmap
+          <a href={showingAbout ? '/play/game' : '/about'} onClick={follow}>
+            {showingAbout ? 'Play' : 'About'}
           </a>
-          <a href={showingAbout ? '/' : '/about'} onClick={follow}>
-            {showingAbout ? 'Home' : 'About'}
-          </a>
-          <SettingsButton />
-          {!signingIn && auth.ready && !auth.isAuthenticated && (
-            <a className="site-optional" href="/login" onClick={follow}>
-              Sign in to save decks
-            </a>
-          )}
         </nav>
       </SiteHeader>
-      <main
-        className={`${styles.main} ${expanded ? styles.expanded : ''} ${showingAbout ? styles.about : ''}`}
-      >
+      <main className={cx(styles.main, signingIn && styles.signIn, showingAbout && styles.about)}>
         <section
-          className={styles.invitation}
-          hidden={expanded || showingAbout}
+          className={signingIn ? styles.form : styles.invitation}
+          hidden={showingAbout}
           aria-labelledby="entry-title"
         >
           {signingIn ? (
@@ -121,42 +89,41 @@ export function LandingPage({
             </>
           ) : (
             <>
-              <h1 id="entry-title">Play Magic in your browser</h1>
-              <p className={styles.description}>
-                Pick a ready-made deck or paste your own. Free, and no account needed.
-              </p>
-              <a className="public-primary" href="/play/game" onClick={follow}>
-                Play a game
-              </a>
-              {import.meta.env.MODE === 'board-review' && (
-                <a className={styles.inviteFriend} href="/dev/board">
-                  Board review
+              <div className={styles.words}>
+                <h1 id="entry-title">Play Magic in your browser</h1>
+                <p>
+                  Commander and 60-card games on the Forge rules engine. Free, no account needed.
+                </p>
+              </div>
+              <div className={styles.actions}>
+                {import.meta.env.MODE === 'board-review' && (
+                  <a className={styles.secondary} href="/dev/board">
+                    Board review
+                  </a>
+                )}
+                {friendsAvailable && (
+                  <a className={styles.secondary} href="/play/friends">
+                    Play with a friend
+                  </a>
+                )}
+                <a className="public-primary" href="/play/game" onClick={follow}>
+                  Play a game
                 </a>
-              )}
-              {friendsAvailable && (
-                <a className={styles.inviteFriend} href="/play/friends">
-                  Invite a friend
-                </a>
-              )}
+              </div>
             </>
           )}
-          <p className={styles.disclaimer}>
-            Not affiliated with or endorsed by Wizards of the Coast.
-          </p>
         </section>
         {showingAbout && about}
         <div className={styles.match} hidden={showingAbout}>
-          <CuratedWatch embedded active={!showingAbout} />
-          <button
-            className={styles.expand}
-            type="button"
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
-          >
-            {expanded ? 'Shrink game' : 'Expand game'}
-          </button>
+          <CuratedReplays active={!showingAbout} />
         </div>
       </main>
+      {/* About ends with the full notice. */}
+      {!showingAbout && (
+        <footer className={styles.notice}>
+          Not affiliated with or endorsed by Wizards of the Coast.
+        </footer>
+      )}
     </div>
   )
 }

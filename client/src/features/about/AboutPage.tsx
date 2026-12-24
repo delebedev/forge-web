@@ -18,8 +18,7 @@ export function AboutPage() {
     <article className={styles.article}>
       <h1>About Forge Web</h1>
       <p className={styles.lede}>
-        Forge Web lets you play Magic: The Gathering in your browser for free. Pick a deck and play,
-        or watch a game first.
+        Forge Web lets you play Magic: The Gathering in your browser for free. Pick a deck and play.
       </p>
       <div className={styles.columns}>
         <section>
@@ -29,14 +28,6 @@ export function AboutPage() {
             a Commander deck and face three computer opponents at the same table. There’s nothing to
             install and you don’t need an account.
           </p>
-          <h2>Watch</h2>
-          <p>
-            The home page plays complete games between two computer players, one after another.
-            Anyone can watch.
-          </p>
-          <a href="/" onClick={follow}>
-            Watch a game
-          </a>
         </section>
         <section>
           <h2>Your decks</h2>
@@ -109,13 +100,13 @@ export function AboutPage() {
         <h2>Questions</h2>
         <details>
           <summary>Is it free?</summary>
-          <p>Yes. Watching and playing are free.</p>
+          <p>Yes.</p>
         </details>
         <details>
           <summary>Do I need an account?</summary>
           <p>
-            No. You can watch and play without one. Sign in with your email to save decks, draft and
-            vote on the roadmap. There’s no password: we email you a code.
+            No. You can play without one. Sign in with your email to save decks, draft and vote on
+            the roadmap. There’s no password: we email you a code.
           </p>
         </details>
         <details>

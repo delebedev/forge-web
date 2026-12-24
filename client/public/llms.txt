@@ -2,15 +2,14 @@
 
 > Free Magic: The Gathering against AI, in the browser.
 
-Forge Web runs the Card-Forge rules engine in the browser. Anyone can watch
-complete AI games and play against AI without an account. Sign in with an
-email code to save decks and draft. Constructed play covers Standard and
+Forge Web runs the Card-Forge rules engine in the browser. Anyone can play
+against AI without an account. Sign in with an email code to save decks and draft. Constructed play covers Standard and
 Commander. Imports resolve card names against the pinned
 Forge catalog. Catalog availability does not guarantee browser gameplay support.
 
 ## Public pages
 
-- [Home](https://forgeweb.app/): Watch a saved AI game or start playing.
+- [Home](https://forgeweb.app/): Start playing.
 - [Changelog](https://forgeweb.app/changelog): Every update by date.
 - [About](https://forgeweb.app/about): Project background and contact form.
 - [More information](https://forgeweb.app/llms-full.txt): Current scope and account requirements.

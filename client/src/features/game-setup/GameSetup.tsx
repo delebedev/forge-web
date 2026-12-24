@@ -36,13 +36,13 @@ export interface GameStartConfig {
 
 export function GameSetup({
   initialGameType = 'commander',
-  initialAiMode = 'random',
   onRetryBrowser,
   playerDeck,
   opponentDeck,
   onBrowseOpponentDecks,
   onChooseOpponentDeck,
   onChooseDeck,
+  onRefreshDeck,
   onStartDefault,
   onGameTypeChange,
   deckError,
@@ -50,13 +50,14 @@ export function GameSetup({
   browserAvailability,
 }: {
   initialGameType?: GameTypeId
-  initialAiMode?: AiMode
   onRetryBrowser?: () => void
   playerDeck: DeckDetail | null
   opponentDeck: DeckDetail | null
   onBrowseOpponentDecks: () => void
   onChooseOpponentDeck: (deck: DeckDetail) => void
   onChooseDeck: (deck: DeckDetail) => void
+  /** The selected deck's current contents; not a pick by the player. */
+  onRefreshDeck: (deck: DeckDetail) => void
   onStartDefault: (config: GameStartConfig) => void
   onGameTypeChange?: (type: GameTypeId) => void
   deckError?: string | null
@@ -65,7 +66,7 @@ export function GameSetup({
 }) {
   const [gameType, setGameType] = useState<GameTypeId>(initialGameType)
   const [importOpen, setImportOpen] = useState(false)
-  const [aiMode, setAiMode] = useState<AiMode>(initialAiMode)
+  const [aiMode, setAiMode] = useState<AiMode>('random')
   const [fourPlayer, setFourPlayer] = useState(false)
   const [opponentPicks, setOpponentPicks] = useState<Record<number, string>>({})
   const [error, setError] = useState<string | null>(null)
@@ -116,9 +117,9 @@ export function GameSetup({
     }
     if (refreshedPick.current !== key) {
       refreshedPick.current = key
-      void decksStore.fetchDeckDetail(saved.id).then((deck) => deck && onChooseDeck(deck))
+      void decksStore.fetchDeckDetail(saved.id).then((deck) => deck && onRefreshDeck(deck))
     }
-  }, [library.decks, playerDeck, onChooseDeck])
+  }, [library.decks, playerDeck, onRefreshDeck])
 
   function startConfig(): GameStartConfig {
     if (fourPlayer) {

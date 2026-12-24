@@ -49,6 +49,7 @@ import {
 import { reportBrowserFailure } from '@shared/observability/reporting'
 import { browserFailureDetails } from '@shared/observability/browser-failure-details'
 import { liveRelease } from '@shared/release/live-release'
+import { markPlayed } from '@shared/home'
 import type { GreGameType, GreStartConfig } from './start'
 
 /** At most this many `hidden` page exits per match, so switching tabs cannot flood analytics. */
@@ -387,6 +388,10 @@ export class GreSessionStore {
       config.gameType !== 'sealed'
     ) {
       throw new Error('Unsupported browser game type')
+    }
+    // A puzzle is not a game with a deck: someone who came for one has yet to meet Play.
+    if (config.gameType !== 'puzzle') {
+      markPlayed()
     }
     // A route that builds its own setup after a release reload (a challenge) starts the
     // restored game again: that start continues the reloaded attempt.

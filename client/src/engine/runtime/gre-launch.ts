@@ -7,7 +7,6 @@ import {
 } from './gre-match'
 import type { GreStartConfig } from './start'
 
-export const STORAGE_KEY_GAME_PLAYER = 'forge:game:playerDeck'
 export const STORAGE_KEY_GAME_OPPONENT = 'forge:game:opponentDeck'
 
 export type GreLaunchGameStartConfig = {

@@ -754,14 +754,14 @@ export function trackBugReportOpened(props: {
 }
 
 export function trackWhatsNewOpened(props: {
-  source: 'landing' | 'header' | 'auto'
+  source: 'header' | 'auto'
   latestDate: string
 }): void {
   track(EVENTS.WHATS_NEW_OPENED, { source: props.source, latest_date: props.latestDate })
 }
 
 export function trackWhatsNewClosed(props: {
-  source: 'landing' | 'header' | 'auto'
+  source: 'header' | 'auto'
   latestDate: string
 }): void {
   track(EVENTS.WHATS_NEW_CLOSED, { source: props.source, latest_date: props.latestDate })
@@ -796,7 +796,7 @@ export function trackVisitStart(): void {
   }
 }
 
-export type SetupDeckSource = 'starter' | 'saved' | 'imported' | 'replay-prefill'
+export type SetupDeckSource = 'starter' | 'saved' | 'imported'
 
 let lastSetupDeck = ''
 
