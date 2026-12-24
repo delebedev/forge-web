@@ -28,6 +28,7 @@ import type { GreTables } from '@engine/state/gre-tables'
 import type { CardMeta } from '@engine/state/gre-view-types'
 import {
   GREMessageType,
+  PlayerStatus,
   type ClientToGREMessage,
   type GREToClientMessage,
 } from '@engine/generated/gre'
@@ -434,9 +435,14 @@ export class GreDispatch {
     this.prompt = null
   }
 
-  /** The open question can no longer be answered: the engine moved on to the
-   *  ordinary priority controls, or the player has left the game. */
-  retireQuestion(): void {
+  /** The engine offered a new decision through the ordinary priority controls. */
+  retireForPriority(hasOfferedActions: boolean): void {
+    if (hasOfferedActions) {
+      this.retireQuestion()
+    }
+  }
+
+  private retireQuestion(): void {
     if (this.prompt && this.prompt.kind !== 'gameOver') {
       this.reset()
     }
@@ -450,11 +456,15 @@ export class GreDispatch {
     this.prompt = null
   }
 
-  /** Re-derive whichever prompt is currently pending, after card meta loads in. */
+  /** Re-derive the pending prompt after new state or card meta. A player who is
+   *  out while the others play on has nothing left to answer. */
   refreshPendingPrompts(): void {
+    const viewer = this.host.tables().players.get(this.host.viewerSeatId())
+    if (viewer?.status === PlayerStatus.Removed) {
+      this.retireQuestion()
+    }
     if (this.family) {
       this.refreshFamily()
-      return
     }
   }
 
