@@ -112,6 +112,8 @@ export type TableSeat = z.infer<typeof TableSeatSchema>
 export const LastGameSchema = z.discriminatedUnion('how', [
   z.object({ how: z.literal('won'), game: Game, name: z.string() }),
   z.object({ how: z.literal('draw'), game: Game }),
+  /** The last person was out while several computers were left: the game ends there. */
+  z.object({ how: z.literal('computers'), game: Game }),
   /** The host ended it early. */
   z.object({ how: z.literal('stopped'), game: Game }),
   /** The host's page reloaded, and the game went with it. */
@@ -176,8 +178,12 @@ export const TableCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('started'), game: Game }),
   /** `player` is whose deck the engine refused. */
   z.object({ type: z.literal('failed'), game: Game, player: Seat.nullable() }),
-  /** `winner` is a player number, null for a draw. */
-  z.object({ type: z.literal('finished'), game: Game, winner: Seat.nullable() }),
+  /** `winner` is a player number, `computers` once no person is left in the game, or null for a draw. */
+  z.object({
+    type: z.literal('finished'),
+    game: Game,
+    winner: Seat.or(z.literal('computers')).nullable(),
+  }),
   z.object({ type: z.literal('stop'), game: Game }),
   z.object({ type: z.literal('close') }),
 ])
