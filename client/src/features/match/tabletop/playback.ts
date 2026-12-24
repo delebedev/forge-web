@@ -5,11 +5,15 @@ import type { MotionFrame } from './motion'
 import type { createTimeline } from './timeline'
 import type { createFeedback } from './feedback'
 
-type Beat = { ms: number; label?: string; kind?: string }
+type Beat = { ms: number; label?: string; kind?: string; land?: number }
 export type RecapLabel =
   'Replay combat' | 'Replay resolution' | 'Replay last action' | 'Stop replay'
 type Frame = { scene: Scene; motion: MotionFrame; at: number; beat?: Beat }
 const key = (s: Scene) => s.links.map((a) => a.from + '>' + a.to).join('/')
+
+function landLabel(scene: Scene, land: Scene['enemyLands'][number]): string {
+  return (scene.names?.get(land.controller) ?? scene.rival) + ' plays ' + land.name
+}
 
 /** Several players can block in one combat. Name one only when no other does. */
 function blockerName(scene: Scene): string {
@@ -77,8 +81,12 @@ function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Be
   }
   const land = scene.enemyLands.find((c) => !prev.enemyLands.some((p) => p.id === c.id))
   if (land) {
-    const player = scene.names?.get(land.controller) ?? scene.rival
-    return { ms: timing.land + 300, kind: 'land', label: player + ' plays ' + land.name }
+    return {
+      ms: timing.land + 300,
+      kind: 'land',
+      label: landLabel(scene, land),
+      land: land.id,
+    }
   }
   if (motion.strikes.length) {
     return { ms: timing.combat }
@@ -128,6 +136,7 @@ export function createPlayback(
   // by the match store, including the final frame before player priority.
   let timer: number | undefined
   let announceTimer: number | undefined
+  let announced: Beat | undefined
   let showingHandoff = false
   function interrupt() {
     clearTimeout(timer)
@@ -139,7 +148,21 @@ export function createPlayback(
       replaying = false
     }
     showingHandoff = false
+    announced = undefined
     timeline.reset()
+  }
+  // A card's name can load just after its play is announced. The recap keeps
+  // the same beat, so it reads the loaded name too.
+  function nameLand(scene: Scene) {
+    const land = announced?.land && scene.enemyLands.find((c) => c.id === announced?.land)
+    if (!announced || !land) {
+      return
+    }
+    const label = landLabel(scene, land)
+    if (label !== announced.label) {
+      announced.label = label
+      timeline.announce(announced.kind, label)
+    }
   }
   function reset() {
     interrupt()
@@ -162,8 +185,12 @@ export function createPlayback(
     if (beat?.label) {
       clearTimeout(announceTimer)
       timeline.announce(beat.kind, beat.label)
+      announced = beat
       if (!showingHandoff) {
-        announceTimer = window.setTimeout(() => timeline.announce(), beat.ms)
+        announceTimer = window.setTimeout(() => {
+          announced = undefined
+          timeline.announce()
+        }, beat.ms)
       }
     }
     timeline.animate(frame.motion, frame.scene)
@@ -245,6 +272,9 @@ export function createPlayback(
     latest = scene
     if (document.hidden) {
       return
+    }
+    if (!replaying) {
+      nameLand(scene)
     }
     if (!motion || scene.recordedPrompt) {
       timeline.sync(scene)
