@@ -11,6 +11,7 @@ import {
   midgameBoard,
   mixedSupportBoard,
   paymentPreviewBoard,
+  unavailablePricesBoard,
   unpayableCostBoard,
   unpayableCostPileBoard,
   type CrowdedVariant,
@@ -407,6 +408,27 @@ export const PaymentPreviewBesideBadges: Story = {
   parameters: { modes: { phonePortrait } },
   play: async ({ canvasElement }) =>
     payment(canvasElement, { Forest: '1', Mountain: '1', Mutavault: '1' }),
+}
+export const UnavailablePrices: Story = {
+  args: { board: unavailablePricesBoard() },
+  play: async ({ canvasElement: root }) => {
+    const canvas = within(root)
+    await expect(
+      await canvas.findByRole('button', { name: 'Opt, costs {1}{U}' }),
+    ).toBeInTheDocument()
+    await expect(
+      canvas.getByRole('button', { name: /^Questing Beast/ }),
+    ).toHaveAccessibleDescription(/Commander tax \+2/)
+    if (root.querySelector('[data-renderer="three"]')) {
+      await waitFor(() =>
+        expect(
+          [...root.querySelectorAll('.printed-hand-face')].map(
+            (face) => face.querySelector('.hand-tax')?.textContent,
+          ),
+        ).toEqual([undefined, '+2']),
+      )
+    }
+  },
 }
 /** Midgame at the start of a turn: nothing waits on the stack. */
 function turnStartBoard(): BoardSnapshot {

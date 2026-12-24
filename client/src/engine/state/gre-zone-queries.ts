@@ -185,7 +185,7 @@ export function hasCommanderRows(annotations: Iterable<AnnotationInfo>): boolean
  * engine also emits player rows with the seat in affectedIds, so low seat ids
  * are excluded while object rows keep their card iid. `CostIncrease` is the
  * generic mana the next cast from the command zone adds (CR 903.8). */
-function commanderTaxes(
+export function commanderTaxes(
   annotations: Iterable<AnnotationInfo>,
   tables: GreTables,
 ): Map<number, number> {

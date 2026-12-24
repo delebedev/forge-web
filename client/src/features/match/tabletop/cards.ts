@@ -83,6 +83,7 @@ export function card(c: CardView) {
               (c.loyaltyActivationsRemaining === 1 ? ' use left' : ' uses left')
             : '',
           c.classLevel ? 'Level ' + c.classLevel : '',
+          c.commander ? 'Commander' : '',
           c.ringBearer ? 'Ring-bearer' : '',
           c.solved ? 'Solved' : '',
         ].filter(Boolean),
@@ -118,11 +119,28 @@ export type Card = ReturnType<typeof card> & {
   outsideOffer?: { name: string; label: string; cost: string; method?: string }
 }
 
+/** The engine's price for a cast, when it differs from the printed one. It includes commander tax. */
+export const changedCost = (card: Card) => card.offeredCost || card.view.inactiveCastCost
+
+/** The tax a commander's face cannot show in its price, because there is no single price now. */
+export const unpricedTax = (card: Card) =>
+  card.outsideOffer?.cost || changedCost(card) ? 0 : card.tax
+
 /** Only the playable face uses the offer. Inspection keeps the printed cost. */
 export function handFace(card: Card) {
-  const manaCost = card.outsideOffer?.cost || card.offeredCost || card.face.manaCost
+  const manaCost = card.outsideOffer?.cost || changedCost(card) || card.face.manaCost
   const name = (card.view.faceDown && card.outsideOffer?.name) || card.face.name
-  return { ...card.face, name, manaCost }
+  // Offers can list the same colored pips in a different order than the printing.
+  const symbols = (cost: string) =>
+    cost
+      .match(/\{[^}]+\}/g)
+      ?.sort()
+      .join('')
+  const modifiedCost =
+    !!manaCost &&
+    manaCost !== card.face.manaCost &&
+    symbols(manaCost) !== symbols(card.face.manaCost)
+  return { ...card.face, name, manaCost, modifiedCost }
 }
 
 // These are the faces the viewer knows, even on the opponent's turn.

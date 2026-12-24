@@ -1,6 +1,6 @@
 import { actionTuples } from '@shared/cards/action-tuples'
 import { creatureValues, modificationLabel } from '@shared/cards/creature-values'
-import { handFace, type Card } from './cards'
+import { changedCost, handFace, type Card } from './cards'
 import type { Scene } from './projection'
 import { type ById, icon, picture, escape } from './dom'
 
@@ -120,7 +120,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
     card.phasedOut ? 'phased out' : '',
     card.attackTarget ? 'Attacking ' + card.attackTarget : '',
     card.tax ? 'Commander tax +' + card.tax : '',
-    card.offeredCost ? 'Costs ' + card.offeredCost : '',
+    changedCost(card) ? 'Costs ' + changedCost(card) : '',
     card.identity,
     ...card.doors.map((d) => d.name + (d.unlocked ? ' unlocked' : ' locked')),
     ...(kind === 'support' || (/\bland\b/i.test(card.type) && /\bcreature\b/i.test(card.type))
@@ -491,7 +491,7 @@ export function createPieces(
                 : card.name
         el.setAttribute(
           'aria-label',
-          card.offeredCost ? name + ', costs ' + card.offeredCost : name,
+          changedCost(card) ? name + ', costs ' + changedCost(card) : name,
         )
         if (scene.phase === 'done') {
           el.setAttribute('aria-disabled', 'true')

@@ -11,10 +11,17 @@ import type { GameState } from './gre-accumulator'
 import type { BoardArrow } from './arrow-view'
 import { cardView, cardViewForAction } from './gre-card-view'
 import { deriveLegalActions, freeCastOfferKeys, passAction } from './gre-legal-actions'
-import type { CardMeta, CardView, LegalAction, PlayerView } from './gre-view-types'
+import {
+  changedCastCost,
+  type CardMeta,
+  type CardView,
+  type LegalAction,
+  type PlayerView,
+} from './gre-view-types'
 import {
   cardsInZone,
   commandZoneCards,
+  commanderTaxes,
   hasCommanderRows,
   objectVisibleToViewer,
   playerViews,
@@ -92,6 +99,28 @@ export type BoardProjection = {
   freeCastOffers: string[]
 }
 
+// Pending actions can still supply a display price. Only deriveLegalActions
+// decides which actions the player may actually submit.
+function displayPrices(
+  current: GameState,
+  inFlight: boolean,
+  cardMeta: Map<number, CardMeta>,
+): (card: CardView) => CardView {
+  if (current.pendingActionsGameStateId !== current.gameStateId) {
+    return (card) => card
+  }
+  const active = deriveLegalActions(current.actions, current.tables, cardMeta)
+  const inactive = deriveLegalActions(current.inactiveActions ?? [], current.tables, cardMeta)
+  return (card) => {
+    const forCard = (action: LegalAction) => action.instanceId === card.instanceId
+    const offered = active.filter(forCard)
+    // An open offer carries its own price until it is submitted.
+    const offers = offered.length ? (inFlight ? offered : []) : inactive.filter(forCard)
+    const cost = changedCastCost(card, offers)
+    return cost ? { ...card, inactiveCastCost: cost } : card
+  }
+}
+
 /** Drawn cards use `state`; legal-action identity uses `current`.
  *  `actionsInFlight`: while a submit is pending, every actions-derived view
  *  (legal actions, pass availability, per-card playable flags) reads as if
@@ -126,7 +155,15 @@ export function buildBoardProjection(
   const dungeon = dungeons.get(viewerSeatId) ?? null
   const opponentDungeon = dungeons.get(opponentSeatId) ?? null
   const legalActions = deriveLegalActions(actions, current.tables, cardMeta)
-  const commandZone = commandZoneCards(current.tables, viewerSeatId, actions, cardMeta, currentRows)
+  const withPrice = displayPrices(current, actionsInFlight, cardMeta)
+  const commandZone = commandZoneCards(
+    current.tables,
+    viewerSeatId,
+    actions,
+    cardMeta,
+    currentRows,
+  ).map(withPrice)
+  const hand = cardsInZone(tables, ZoneType.Hand, viewerSeatId, actions, cardMeta).map(withPrice)
   const nonHandActionCards = legalActions.flatMap((action) => {
     if (
       action.zoneType !== ZoneType.Graveyard &&
@@ -151,10 +188,14 @@ export function buildBoardProjection(
     : new Map<number, Set<number>>()
   const decorate = permanentState(visibleRows, cardMeta, tables.objects)
   const seatIds = [viewerSeatId, ...players.filter((p) => !p.isViewer).map((p) => p.seatId)]
+  const commanderIds = commanderTaxes(visibleRows, tables)
   const fields = withAttackTargets(
     seatIds.map((seatId) =>
       cardsInZone(tables, ZoneType.Battlefield, seatId, actions, cardMeta, viewerSeatId).map(
-        decorate,
+        (card) =>
+          commanderIds.has(card.instanceId) && !card.faceDown
+            ? { ...decorate(card), commander: true }
+            : decorate(card),
       ),
     ),
   )
@@ -186,7 +227,7 @@ export function buildBoardProjection(
               currentRows,
             ),
             hand: player.isViewer
-              ? cardsInZone(tables, ZoneType.Hand, id, actions, cardMeta)
+              ? hand
               : visibleHandCards(current.tables, id, viewerSeatId, cardMeta),
             graveyard: cardsInZone(tables, ZoneType.Graveyard, id, actions, cardMeta, viewerSeatId),
             exile: cardsInZone(tables, ZoneType.Exile, id, actions, cardMeta, viewerSeatId).map(
@@ -198,7 +239,7 @@ export function buildBoardProjection(
 
   return {
     ...(seatBoards && { seatBoards }),
-    hand: cardsInZone(tables, ZoneType.Hand, viewerSeatId, actions, cardMeta),
+    hand,
     commandZone,
     opponentCommandZone:
       opponentSeatId > 0

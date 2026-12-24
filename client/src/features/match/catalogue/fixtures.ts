@@ -1330,6 +1330,17 @@ export function paymentPreviewBoard(badged = false): BoardSnapshot {
   }
 }
 
+/** The opponent's turn: a spell the engine priced above its printed cost, and a commander it did not price. */
+export function unavailablePricesBoard(): BoardSnapshot {
+  const { board, card } = createFixture(4300)
+  const opt = card('Opt', { mana: '{U}', type: 'Instant' })
+  const commander = card('Questing Beast', { mana: '{2}{G}{G}', pt: '4/4' })
+  return {
+    ...board({ activeSeat: 'opponent', hand: [{ ...opt, inactiveCastCost: '{1}{U}' }] }),
+    commandZone: [{ ...commander, commanderTax: 2 }],
+  }
+}
+
 /** Plate markers for counters on a player, read from `Counter` rows as the board reads them. */
 export function playerCounters(seat: number, counters: Array<[type: number, count: number]>) {
   const rows = counters.map(([type, count], index) => ({

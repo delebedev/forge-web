@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { openingHandBoard } from '../catalogue/fixtures'
 import { createFixture } from '../catalogue/fixture-builder'
-import { battlefield, handFace } from './cards'
+import { battlefield, card as tableCard, handFace, unpricedTax } from './cards'
 import { createTable } from './engine'
 import { project } from './projection'
 import type { TableFrame } from './session'
@@ -33,11 +33,45 @@ test('the hand reflects a single offered price and leaves multiple prices to the
   const offer = { ...action('Cast', { card: growth }), manaCost: '{1}{G}' }
   const state = board({ hand: [growth], legalActions: [offer] })
   const held = project(state, 'priority', '').hand[0]!
-  expect(handFace(held).manaCost).toBe('{1}{G}')
+  expect(handFace(held)).toMatchObject({ manaCost: '{1}{G}', modifiedCost: true })
   expect(held.face.manaCost).toBe('{G}')
   state.legalActions.push({ ...offer, manaCost: '{2}{G}', hasAlternativeCost: true })
   expect(project(state, 'priority', '').hand[0]?.offeredCost).toBeUndefined()
   expect(growth.manaCost).toBe('{G}')
+})
+
+test('only a changed price marks the symbols, including an inactive commander', () => {
+  const { board, card } = createFixture(220)
+  const commander = {
+    ...card('Arabella'),
+    manaCost: '{R}{W}',
+    inactiveCastCost: '{2}{W}{R}',
+    commanderTax: 2,
+  }
+  const state = { ...board({}), commandZone: [commander] }
+  const held = project(state, 'priority', '').outside[0]!
+  expect(handFace(held)).toMatchObject({ manaCost: '{2}{W}{R}', modifiedCost: true })
+  expect(held.face.manaCost).toBe('{R}{W}')
+  expect(handFace({ ...held, offeredCost: '{W}{R}' }).modifiedCost).toBe(false)
+})
+
+test('a commander keeps its tax mark only while no price includes the tax', () => {
+  const { board, card } = createFixture(230)
+  const commander = { ...card('Arabella'), manaCost: '{R}{W}', commanderTax: 2 }
+  const outside = (view: typeof commander & { inactiveCastCost?: string }) =>
+    project({ ...board({}), commandZone: [view] }, 'priority', '').outside[0]!
+  const unpriced = outside(commander)
+  expect(handFace(unpriced).manaCost).toBe('{R}{W}')
+  expect(unpricedTax(unpriced)).toBe(2)
+  expect(unpricedTax(outside({ ...commander, inactiveCastCost: '{2}{R}{W}' }))).toBe(0)
+})
+
+test('a commander on the battlefield is named as one, unless it is face down', () => {
+  const { card } = createFixture(240)
+  const bear = card('Grizzly Bears', { pt: '2/2' })
+  expect(tableCard({ ...bear, commander: true }).restrictions).toEqual(['Commander'])
+  expect(tableCard(bear).restrictions).toEqual([])
+  expect(tableCard({ ...bear, commander: true, faceDown: true }).restrictions).toEqual([])
 })
 
 test('pile tops follow visibility and never substitute the next known card', () => {
