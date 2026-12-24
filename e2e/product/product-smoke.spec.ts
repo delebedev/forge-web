@@ -291,6 +291,18 @@ test('switching format keeps the deck the player picked', async ({ page }) => {
     await homeOpensPlay()
     await expect(krenko).toHaveAttribute('aria-pressed', 'true')
   }
+
+  // Looking back at an earlier Constructed pick does not replace the newer Commander one.
+  await page.evaluate(() => localStorage.clear())
+  await page.goto('/play/game')
+  await format('Constructed')
+  await burn.click()
+  await format('Commander')
+  await krenko.click()
+  await format('Constructed')
+  await expect(burn).toHaveAttribute('aria-pressed', 'true')
+  await homeOpensPlay()
+  await expect(krenko).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('the landing fits one screen with its button beside the words', async ({ page }) => {

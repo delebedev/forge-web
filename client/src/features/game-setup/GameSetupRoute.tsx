@@ -70,7 +70,8 @@ export function GameSetupRoute() {
   const [opponentDeck, setOpponentDeck] = useState<DeckDetail | null>(() =>
     rememberedDeck(STORAGE_KEY_GAME_OPPONENT),
   )
-  // Decks the player chose, as opposed to ones setup offered. Showing one again remembers it again.
+  // Decks the player chose, as opposed to ones setup offered. Showing a Commander one again
+  // remembers it again; a Constructed one must not replace it, since Play opens on Commander.
   const pickedIds = useRef(new Set([loadStoredDeck(STORAGE_KEY_GAME_PLAYER)?.id]))
   const [opponentLibraryOpen, setOpponentLibraryOpen] = useState(false)
   const [deckSelectionError, setDeckSelectionError] = useState<string | null>(null)
@@ -234,7 +235,10 @@ export function GameSetupRoute() {
         onShowDeck={(deck) => {
           selectionRef.current.player = deck
           setPlayerDeck(deck)
-          if (pickedIds.current.has(deck.id)) {
+          if (
+            loadStoredDeck(STORAGE_KEY_GAME_PLAYER)?.id === deck.id ||
+            (deck.hasCommander && pickedIds.current.has(deck.id))
+          ) {
             saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
           }
         }}
