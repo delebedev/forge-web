@@ -29,6 +29,12 @@ REQUEST_TIMEOUT = 300
 # Seconds before the one repeat of a failed GitHub read.
 READ_RETRY_PAUSE = 5
 ERROR_MESSAGE_LIMIT = 500
+GROUPS = ('New', 'Fixed')
+LINE_WORDS = 12
+CARD_MARK = re.compile(r'\*\*(.+?)\*\*')
+# history.md holds the rewritten text of every day up to this deployment run. It replaces
+# those releases' own bodies, so rerunning an old notes job cannot bring the old text back.
+REWRITTEN_THROUGH = 51536787938
 
 
 def run(*args, cwd=ROOT):
@@ -138,6 +144,34 @@ def new_changes(repo, label, before, after):
     return items
 
 
+def parse_entry(block):
+    """(day, headline, [(group, text)]) of one dated entry. Entries from before the groups have None."""
+    day, headline, group, lines = None, '', None, []
+    for line in filter(None, map(str.strip, block.splitlines())):
+        if line.startswith('## '):
+            day = line[3:]
+        elif line.startswith('### '):
+            headline = line[4:]
+        elif line.startswith('#### '):
+            group = line[5:]
+        elif line.startswith(('- ', '* ')):
+            lines.append((group, line[2:]))
+        else:
+            raise ValueError(f'Unsupported changelog line: {line}')
+    return day, headline, lines
+
+
+def history():
+    """{day: entry} from history.md."""
+    blocks = re.split(r'(?=^## )', (DATA / 'history.md').read_text(encoding='utf-8'), flags=re.M)
+    return {parse_entry(block)[0]: block for block in blocks if block.strip()}
+
+
+def published_entry(day, run_id, body):
+    """The text players see for a published run: its rewritten entry when there is one."""
+    return history().get(day, body) if run_id <= REWRITTEN_THROUGH else body
+
+
 def collect(deployment, base=None):
     # Python 3.8 runners use the system timezone database.
     previous_timezone = os.environ.get('TZ')
@@ -160,9 +194,11 @@ def collect(deployment, base=None):
         manifest = asset(release['tag_name'], 'manifest.json')
         if manifest['day'] < day:
             previous.append(manifest)
-            prior_headlines.append((manifest['day'], manifest['run_id'], re.findall(r'^### (.+)$', release['body'], re.M)))
+            body = published_entry(manifest['day'], manifest['run_id'], release['body'])
+            prior_headlines.append((manifest['day'], manifest['run_id'], re.findall(r'^### (.+)$', body, re.M)))
         elif manifest['day'] == day:
-            same_day.append((manifest['run_id'], release['body'], release['tag_name'], manifest))
+            body = published_entry(day, manifest['run_id'], release['body'])
+            same_day.append((manifest['run_id'], body, release['tag_name'], manifest))
     baseline = max(previous, key=lambda m: (m['day'], m['run_id'])) if previous else bootstrap
     if base:
         baseline = base if isinstance(base, dict) else {'frontend': base, 'backend': base, 'day': '0001-01-01'}
@@ -176,20 +212,22 @@ def collect(deployment, base=None):
     items += new_changes(ROOT / 'leyline', 'leyline', [pin(baseline[side]) for side in sides],
                          [pin(deployment[side]) for side in sides])
     latest = max(same_day, key=lambda entry: entry[0]) if same_day else None
-    carried = re.findall(r'^[-*] (.+)$', latest[1], re.M) if latest else (bootstrap['bullets'] if bootstrap['day'] == day else [])
+    _, carried_headline, carried = parse_entry(latest[1]) if latest else (day, '', [])
     if latest:
-        announced = announcements(latest[3], asset(latest[2], 'draft.json')['candidate'], carried)
+        announced = announcements(latest[3], asset(latest[2], 'draft.json')['candidate'], [text for _, text in carried])
         for item in items:
             if item['id'] in announced:
                 item['announced_in'] = announced[item['id']]
-    for index, text in enumerate(carried):
-        items.append({'id': f'carried:{index}', 'title': text, 'evidence': 'Previously published public entry for this day'})
+    for index, (group, text) in enumerate(carried):
+        # A line without a group predates the current style and has to be rewritten.
+        items.append({'id': f'carried:{index}', 'title': text, **({'group': group} if group else {'rewrite': True}),
+                      'evidence': 'Previously published public entry for this day'})
     headlines = [headline for _, _, values in sorted(prior_headlines, reverse=True) for headline in values]
     headlines += re.findall(r'^### (.+)$', (DATA / 'history.md').read_text(), re.M)
     baseline = {key: baseline[key] for key in ('day', 'frontend', 'backend', 'run_id', 'deployed_at', 'kind') if key in baseline}
     return {'schema': 1, 'day': day, **deployment, 'baseline': baseline,
             'changes': items, 'recent_headlines': list(dict.fromkeys(headlines))[:7],
-            'carried_headline': re.findall(r'^### (.+)$', latest[1] if latest else (DATA / 'history.md').read_text(), re.M)[0]}
+            'carried_headline': carried_headline}
 
 
 def announcements(manifest, candidate, carried):
@@ -223,10 +261,12 @@ def validate_candidate(candidate, manifest):
     if set(candidate) != CANDIDATE_FIELDS:
         raise ValueError(f'Unexpected candidate fields: missing {sorted(CANDIDATE_FIELDS - set(candidate))}, '
                          f'extra {sorted(set(candidate) - CANDIDATE_FIELDS)}')
-    def text(value, field):
+    def text(value, field, optional=False):
         if not isinstance(value, str):
             problem = 'is not a string'
         elif not value.strip():
+            if optional:
+                return
             problem = 'is empty'
         elif '\n' in value:
             problem = 'contains a newline'
@@ -235,7 +275,7 @@ def validate_candidate(candidate, manifest):
         else:
             return
         raise ValueError(f'{field} {problem}')
-    text(candidate['headline'], 'headline')
+    text(candidate['headline'], 'headline', optional=True)
     ids = {item['id'] for item in manifest['changes']}
     coverage = candidate['coverage']
     if len(coverage) != len(ids) or {row['id'] for row in coverage} != ids:
@@ -249,6 +289,8 @@ def validate_candidate(candidate, manifest):
     covered = set()
     for number, bullet in enumerate(candidate['bullets'], 1):
         text(bullet['text'], f'bullet {number} text')
+        if bullet.get('group') not in GROUPS:
+            raise ValueError(f'bullet {number} "{bullet["text"]}" has no group; use {" or ".join(GROUPS)}')
         if not bullet['sources'] or any(audiences.get(source) != 'player' for source in bullet['sources']):
             raise ValueError(f'Bullet cites an internal, uncertain or absent source: {bullet}')
         covered.update(bullet['sources'])
@@ -264,6 +306,79 @@ def validate_candidate(candidate, manifest):
                          if audience == 'player' and i not in carried | covered | announced)
     if unannounced:
         raise ValueError(f'Every player change needs a public bullet that cites it; uncited player IDs: {unannounced}')
+
+
+def word_count(text):
+    """Words in a line, leaving out marked card names."""
+    return sum(any(map(str.isalnum, word)) for word in CARD_MARK.sub('', re.sub(r"\*\*['’]s\b", '**', text)).split())
+
+
+def validate_style(candidate, manifest):
+    """Refuse long lines and needless rewording, naming every such line at once: a draft has one retry.
+
+    Lines published earlier today are exempt from the limit. A name that lost its mark counts as words."""
+    carried = {item['id']: item for item in manifest['changes'] if item['id'].startswith('carried:')}
+    settled = {(item['group'], item['title']) for item in carried.values() if item.get('group')}
+    problems = []
+    if word_count(candidate['headline']) > LINE_WORDS:
+        problems.append(f'headline "{candidate["headline"]}" is {word_count(candidate["headline"])} words, over the {LINE_WORDS}-word limit')
+    kept = set()
+    for number, bullet in enumerate(candidate['bullets'], 1):
+        if (bullet['group'], bullet['text']) in settled:
+            kept.add((bullet['group'], bullet['text']))
+            continue
+        words = word_count(bullet['text'])
+        if words > LINE_WORDS:
+            problems.append(f'bullet {number} "{bullet["text"]}" is {words} words, over the {LINE_WORDS}-word limit')
+        if not words:
+            problems.append(f'bullet {number} "{bullet["text"]}" says nothing besides a card name')
+    for carried_id, item in carried.items():
+        if not item.get('group') or (item['group'], item['title']) in kept:
+            continue
+        # Only a newer change may replace a line that already follows the style.
+        if not any(carried_id in bullet['sources'] and any(source not in carried for source in bullet['sources'])
+                   for bullet in candidate['bullets']):
+            problems.append(f'{carried_id} must stay as published: "{item["title"]}" under {item["group"]}, '
+                            'unless its bullet also cites the newer change that made it outdated')
+    if problems:
+        raise ValueError('; '.join(problems))
+
+
+def unknown_cards(names):
+    """The names Scryfall has no card for. A name must match exactly; a front face counts."""
+    names, known = sorted(names), set()
+    for start in range(0, len(names), 75):  # The most one request takes.
+        if start:
+            time.sleep(0.1)
+        request = urllib.request.Request('https://api.scryfall.com/cards/collection',
+            # A split card is found by its front face, not by its full name.
+            data=json.dumps({'identifiers': [{'name': name.split(' // ')[0]} for name in names[start:start + 75]]}).encode(),
+            headers={'User-Agent': 'release-notes/1.0', 'Accept': 'application/json', 'Content-Type': 'application/json'})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            for card in json.load(response)['data']:
+                known.update((card['name'], card['name'].split(' // ')[0]))
+    return set(names) - known
+
+
+def check_card_marks(candidate, manifest):
+    """Unmark names Scryfall does not know, or every new name when it does not answer.
+
+    Names in lines published earlier today were checked then."""
+    candidate['headline'] = CARD_MARK.sub(r'\1', candidate['headline'])
+    checked = {name for item in manifest['changes'] if item.get('group') for name in CARD_MARK.findall(item['title'])}
+    names = {name for bullet in candidate['bullets'] for name in CARD_MARK.findall(bullet['text'])} - checked
+    if not names:
+        return
+    try:
+        unknown = unknown_cards(names)
+    except Exception as error:  # Any failure here costs only the marks, never the notes.
+        print(f'Card names stay unmarked, Scryfall did not answer: {error}')
+        unknown = names
+    else:
+        if unknown:
+            print(f'Unmarked, not a card on Scryfall: {", ".join(sorted(unknown))}')
+    for bullet in candidate['bullets']:
+        bullet['text'] = CARD_MARK.sub(lambda match: match[1] if match[1] in unknown else match[0], bullet['text'])
 
 
 def normalize_candidate(candidate):
@@ -284,7 +399,8 @@ RETRY_GUIDANCE = ('Correct the complete JSON. Every carried change stays in a pu
                   'Every change classified player is cited by a public bullet, unless its announced_in lists the '
                   'carried bullets that already announce it. '
                   'When a newer change in the evidence made a carried statement outdated, rewrite that bullet to the '
-                  'current state and cite both the carried ID and the newer change ID; never drop it.')
+                  'current state and cite both the carried ID and the newer change ID; never drop it. '
+                  f'Every line has a group and at most {LINE_WORDS} words: cut the explanation, not the result.')
 TEXT_LIMIT = 600
 EVIDENCE_BUDGET = 600000
 
@@ -316,7 +432,7 @@ def response_schema(manifest):
         return {'type': 'object', 'properties': properties, 'required': list(properties), 'additionalProperties': False}
     string = {'type': 'string'}
     identifier = {'type': 'string', 'enum': ids}
-    bullet = obj({'text': string, 'sources': {'type': 'array', 'items': identifier}})
+    bullet = obj({'group': {'type': 'string', 'enum': list(GROUPS)}, 'text': string, 'sources': {'type': 'array', 'items': identifier}})
     coverage = obj({'audience': {'type': 'string', 'enum': ['player', 'internal', 'uncertain']},
                     'fact': string, 'reason': string})
     return {'type': 'json_schema', 'json_schema': {'name': 'release_notes', 'strict': True,
@@ -373,6 +489,7 @@ def model_candidate(model, manifest):
                         candidate['coverage'] = [{'id': key, **value} for key, value in candidate['coverage'].items()]
                     normalize_candidate(candidate)
                     validate_candidate(candidate, manifest)
+                    validate_style(candidate, manifest)
                 except (KeyError, TypeError, AttributeError) as error:
                     raise ValueError(f'Malformed candidate: {type(error).__name__} {error}') from error
                 return {'model': model, 'candidate': candidate, 'usage': result.get('usage', {}),
@@ -396,7 +513,12 @@ def model_candidate(model, manifest):
 
 
 def entry(day, candidate):
-    return f"## {day}\n\n### {candidate['headline']}\n\n" + ''.join(f"- {b['text']}\n" for b in candidate['bullets'])
+    parts = [f'## {day}', *([f"### {candidate['headline']}"] if candidate['headline'] else [])]
+    for group in GROUPS:
+        lines = [f"- {bullet['text']}" for bullet in candidate['bullets'] if bullet['group'] == group]
+        if lines:
+            parts += [f'#### {group}', '\n'.join(lines)]
+    return '\n\n'.join(parts) + '\n'
 
 
 def generate(manifest, output):
@@ -406,15 +528,17 @@ def generate(manifest, output):
     write_json(output / 'model-evidence.json', evidence)
     if len(json.dumps(evidence)) > EVIDENCE_BUDGET:
         raise ValueError('Evidence exceeds draft budget; publish the backlog in smaller verified bundles')
-    if any(not item['id'].startswith('carried:') for item in manifest['changes']):
+    if any(not item['id'].startswith('carried:') or item.get('rewrite') for item in manifest['changes']):
         result = model_candidate(MODEL, manifest)
     else:
-        candidate = {'headline': manifest.get('carried_headline', 'No new player changes'),
-                     'bullets': [{'text': item['title'], 'sources': [item['id']]} for item in manifest['changes']],
+        candidate = {'headline': manifest.get('carried_headline', ''),
+                     'bullets': [{'group': item['group'], 'text': item['title'], 'sources': [item['id']]} for item in manifest['changes']],
                      'coverage': [{'id': item['id'], 'audience': 'player', 'fact': item['title'],
                                    'reason': 'Previously published copy retained unchanged.'} for item in manifest['changes']]}
         result = {'model': MODEL, 'skipped': 'No shipped changes', 'usage': {}, 'total_cost': 0, 'seconds': 0,
                   'candidate': candidate}
+    if 'error' not in result:
+        check_card_marks(result['candidate'], manifest)
     write_json(output / 'draft.json', result)
     if 'error' in result:
         # The runner's files do not survive it, so the log keeps the rejected draft:
@@ -431,11 +555,12 @@ def publication_snapshot(manifest, candidate):
     fields = ('schema', 'day', 'frontend', 'backend', 'run_id', 'deployed_at', 'kind')
     public = {key: manifest[key] for key in fields if key in manifest}
     public['baseline'] = {key: value for key, value in manifest.get('baseline', {}).items() if key in fields}
-    public['changes'] = [{'id': item['id'], **({'title': item['title']} if item['id'].startswith('carried:') else {}),
+    public['changes'] = [{'id': item['id'], **({key: item[key] for key in ('title', 'group', 'rewrite') if key in item}
+                                               if item['id'].startswith('carried:') else {}),
                           **({'announced_in': item['announced_in']} if item.get('announced_in') else {})}
                          for item in manifest['changes']]
     draft = {'candidate': {'headline': candidate['headline'],
-        'bullets': [{'text': bullet['text'], 'sources': bullet['sources']} for bullet in candidate['bullets']],
+        'bullets': [{'group': bullet['group'], 'text': bullet['text'], 'sources': bullet['sources']} for bullet in candidate['bullets']],
         'coverage': [
         {'id': row['id'], 'audience': row['audience'], 'fact': 'Source classified.', 'reason': 'Source classified.'}
         for row in candidate['coverage']]}}
@@ -509,10 +634,15 @@ def bounded_feed(blocks):
 def feed(tag, output):
     manifest = asset(tag, 'manifest.json')
     candidate = asset(tag, 'draft.json')['candidate']
-    validate_candidate(candidate, manifest)
     if not candidate['bullets']:
         print('No player changes; public feed unchanged')
         return
+    rewritten = history()
+    if manifest['run_id'] <= REWRITTEN_THROUGH and manifest['day'] in rewritten:
+        selected = rewritten[manifest['day']]
+    else:
+        validate_candidate(candidate, manifest)
+        selected = entry(manifest['day'], candidate)
     all_releases = releases()
     entries = {}
     for release in all_releases:
@@ -523,13 +653,10 @@ def feed(tag, output):
         if day == manifest['day'] and other['run_id'] > manifest['run_id']:
             raise ValueError('A newer deployment for this day was already published')
         if day not in entries or entries[day][0] < other['run_id']:
-            entries[day] = (other['run_id'], release['body'])
-    selected = entry(manifest['day'], candidate)
+            entries[day] = (other['run_id'], published_entry(day, other['run_id'], release['body']))
     entries[manifest['day']] = (manifest['run_id'], selected)
-    history = re.split(r'(?=^## )', (DATA / 'history.md').read_text(), flags=re.M)
-    for block in history:
-        if block.strip():
-            entries.setdefault(block.splitlines()[0][3:], (0, block))
+    for day, block in rewritten.items():
+        entries.setdefault(day, (0, block))
     output.mkdir(parents=True, exist_ok=True)
     (output / 'selected.md').write_text(selected)
     text, omitted = bounded_feed({day: block for day, (_, block) in entries.items()})
@@ -542,32 +669,25 @@ def feed(tag, output):
     print(f'Ready: {output / "whats-new.md"}, {len(text.encode())} bytes')
 
 
-# Changes shown for a day before the rest fold into a "more changes" control.
-OPEN_BULLETS = 3
 DAY_ID = re.compile(r'<article class="changelog-day" id="([0-9-]+)"')
 
 
+def line_html(text):
+    # The page turns the marked names into card previews; without JavaScript they are plain text.
+    return CARD_MARK.sub(r'<span class="changelog-card">\1</span>', escape(text))
+
+
 def changelog_day(block):
-    day, headline, bullets = None, None, []
-    for line in filter(None, map(str.strip, block.splitlines())):
-        if line.startswith('## '):
-            day = date.fromisoformat(line[3:])
-        elif line.startswith('### '):
-            headline = line[4:]
-        elif line.startswith(('- ', '* ')):
-            bullets.append(f'<li>{escape(line[2:])}</li>')
-        else:
-            raise ValueError(f'Unsupported changelog line: {line}')
-    # Folding a single change would take as much room as showing it.
-    shown = bullets if len(bullets) <= OPEN_BULLETS + 1 else bullets[:OPEN_BULLETS]
-    rest = bullets[len(shown):]
+    iso, headline, lines = parse_entry(block)
+    day = date.fromisoformat(iso)
+    groups = ''.join(
+        (f'<h4>{escape(group)}</h4>' if group else '') + f'<ul>{"".join(f"<li>{line_html(text)}</li>" for _, text in items)}</ul>'
+        for group, items in groupby(lines, lambda line: line[0]))
     return day, ''.join((
         f'<article class="changelog-day" id="{day}">',
         f'<a class="changelog-date" href="#{day}"><time datetime="{day}">{day:%B} {day.day}</time></a><div>',
         f'<h3>{escape(headline)}</h3>' if headline else '',
-        f'<ul>{"".join(shown)}</ul>' if shown else '',
-        f'<details><summary>{len(rest)} more changes</summary><ul>{"".join(rest)}</ul></details>' if rest else '',
-        '</div></article>\n'))
+        groups, '</div></article>\n'))
 
 
 def changelog_html(source):

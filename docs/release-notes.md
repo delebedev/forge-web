@@ -22,6 +22,32 @@ announce it, and needs no second bullet. Several deploys produce one daily entry
 updates do not retrigger the popup for players who have already read that date.
 The UI fetches the feed when the app loads. Already-open tabs need a reload.
 
+## What an entry looks like
+
+One line per change, under **New** or **Fixed**, at most 12 words not counting card names. A day
+has a headline only when it has something big. `**Name**` marks a card:
+
+```md
+## 2026-12-24
+
+#### New
+
+- Attack and block buttons tell you what's missing
+
+#### Fixed
+
+- **Herigast, Erupting Nullkite**: froze when you exiled your hand
+```
+
+A draft with a longer line or a line without a group is refused, and the error names the line
+(`validate_style`, `validate_candidate`). Earlier lines of the day that already have a group are
+kept word for word unless a newer change made them outdated; lines from before the groups are
+rewritten. Card names are checked with Scryfall: a name it does not know, or every new name when
+it does not answer, is published as plain text. What's new shows the names in bold. The changelog
+page shows our card preview for them.
+
+## Drafting
+
 Every source needs a player, internal or uncertain classification. Public bullets
 may cite only player sources. Validation checks accounting, source references and
 retention of published notes. It does not prove factual correctness. Surrounding
@@ -39,22 +65,25 @@ it atomically and verifies the public checksum. Only then is the GitHub release
 published. If generation or validation fails, the current feed stays live and the
 notes action fails visibly. The application deployment remains successful.
 The server refuses a feed over 65,536 bytes, so the feed holds the newest whole days that
-fit; the action log names the days left out. Their full text stays in their GitHub releases,
-or in `tools/release/notes/history.md` for days before the first release.
+fit; the action log names the days left out. The changelog page keeps them.
 
 `https://forgeweb.app/changelog` shows every day. After the feed and the GitHub release are
-published, the same job renders the whole history from those two sources to
+published, the same job renders the whole history from the releases and `tools/release/notes/history.md` to
 `changelog-entries.html`, checks that no day on the public page is missing from it, sends it
 with `changelog SHA256`, and checks that the public page carries it. The web server adds the
 file to the built page ([seo.md](seo.md#changelog)). A failure there fails the action but leaves
 the feed, the release and the current page as they are; the next run with player changes
-rebuilds the whole page, or rerun the job. To take a published statement back, edit its
-release body, or `history.md` for days before the first release. The edit shows after the next
+rebuilds the whole page, or rerun the job. To take a published statement back, edit
+`history.md` for a day it holds, otherwise the release body. The edit shows after the next
 deployment with player changes is published. Do not rerun the edited release's own run: it
-restores the text from the attached `draft.json`. Do not delete the release either: a missing
+restores the text from the attached `draft.json`, except for days in `history.md`. Do not delete the release either: a missing
 day stops the page from updating.
 An internal-only day does not create an empty public entry. Retries of already-generated snapshots
 reuse stored copy without a model call.
+
+`history.md` holds every day through 24 December 2026, rewritten once in the current style. It
+replaces the bodies of the releases up to the run in `REWRITTEN_THROUGH`, which keep their first
+text on GitHub. Rerunning one of those runs therefore cannot bring the old text back.
 
 ## Feedback afterward
 
@@ -103,7 +132,7 @@ Write `notes/candidate.json` by hand, with one `coverage` row for every change I
 ```json
 {
   "headline": "",
-  "bullets": [{ "text": "", "sources": [""] }],
+  "bullets": [{ "group": "Fixed", "text": "", "sources": [""] }],
   "coverage": [{ "id": "", "audience": "player", "fact": "", "reason": "" }]
 }
 ```
@@ -116,6 +145,8 @@ PYTHONPATH=tools/release python3 -c '
 import json, release_notes as n
 full, candidate = (json.load(open(f"notes/{name}.json")) for name in ("full", "candidate"))
 n.validate_candidate(candidate, full)
+n.validate_style(candidate, full)
+n.check_card_marks(candidate, full)
 manifest, draft = n.publication_snapshot(full, candidate)
 n.write_json(n.Path("notes/manifest.json"), manifest)
 n.write_json(n.Path("notes/draft.json"), draft)

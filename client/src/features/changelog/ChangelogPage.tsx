@@ -4,7 +4,8 @@ import { SiteHeader } from '../../shell/SiteHeader'
 /**
  * Shared by the React route and the build's initial HTML, which holds a server-side include in
  * place of the entries. `tools/release/release_notes.py` renders the entries and escapes their text.
- * Memoized because a second render would insert the entries again and fold the days a reader opened.
+ * Memoized because a second render would insert the entries again and drop
+ * what `CardPreviews` added to them.
  */
 export const ChangelogPage = memo(function ChangelogPage({
   entries,

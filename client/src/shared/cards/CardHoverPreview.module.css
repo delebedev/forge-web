@@ -6,7 +6,12 @@
 }
 
 @media (max-width: 900px) {
-  .hoverPreview {
+  .hoverPreview:not(.beside) {
     display: none;
   }
+}
+
+/* Cards shrink on a phone. This one is there to be read. */
+.hoverPreview.beside > * {
+  --card-w: var(--card-face-width-inspection);
 }

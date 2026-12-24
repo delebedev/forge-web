@@ -11,10 +11,14 @@ notes = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(notes)
 
 
+# A deployment after the ones whose text history.md replaces.
+NEWER = notes.REWRITTEN_THROUGH + 1
+
+
 class ReleaseNotesTest(unittest.TestCase):
     def test_evidence_coverage_and_carry_forward(self):
         manifest = {'changes': [{'id': 'web:a'}, {'id': 'carried:0', 'title': 'Earlier fix remains available.'}]}
-        candidate = {'headline': 'Clearer cards', 'bullets': [{'text': 'Earlier fix remains available.', 'sources': ['carried:0']}],
+        candidate = {'headline': 'Clearer cards', 'bullets': [{'group': 'Fixed', 'text': 'Earlier fix remains available.', 'sources': ['carried:0']}],
                      'coverage': [{'id': 'web:a', 'audience': 'internal', 'fact': 'CI changed.', 'reason': 'No player effect.'},
                                   {'id': 'carried:0', 'audience': 'player', 'fact': 'Earlier fix.', 'reason': 'Already approved.'}]}
         notes.validate_candidate(candidate, manifest)
@@ -29,7 +33,7 @@ class ReleaseNotesTest(unittest.TestCase):
 
     def superseding_candidate(self, sources):
         return {'headline': 'Faster engine everywhere',
-                'bullets': [{'text': 'The Wasm engine now runs on every device.', 'sources': sources}],
+                'bullets': [{'group': 'New', 'text': 'The Wasm engine now runs on every device.', 'sources': sources}],
                 'coverage': [{'id': 'web:b', 'audience': 'player', 'fact': 'Wasm for all.', 'reason': 'Visible.'},
                              {'id': 'carried:0', 'audience': 'player', 'fact': 'Partial rollout.', 'reason': 'Superseded by web:b.'}]}
 
@@ -40,8 +44,8 @@ class ReleaseNotesTest(unittest.TestCase):
 
     def test_text_errors_name_the_field_and_the_rule(self):
         base = self.superseding_candidate(['carried:0', 'web:b'])
-        cases = ((lambda c: c['bullets'].append({'text': 'One\ntwo', 'sources': ['web:b']}), 'bullet 2 text contains a newline'),
-                 (lambda c: c.update(headline=' '), 'headline is empty'),
+        cases = ((lambda c: c['bullets'].append({'group': 'New', 'text': 'One\ntwo', 'sources': ['web:b']}), 'bullet 2 text contains a newline'),
+                 (lambda c: c['bullets'][0].update(text=' '), 'bullet 1 text is empty'),
                  (lambda c: c['coverage'][1].update(fact='x' * 601), 'coverage carried:0 fact is 601 characters, over the 600 limit'),
                  (lambda c: c['coverage'][0].update(reason=None), 'coverage web:b reason is not a string'))
         for mutate, message in cases:
@@ -52,7 +56,7 @@ class ReleaseNotesTest(unittest.TestCase):
     def test_every_player_change_needs_a_citing_bullet(self):
         manifest = {'changes': [{'id': 'web:replay'}, {'id': 'leyline:irma'}]}
         candidate = {'headline': 'Fewer broken games',
-                     'bullets': [{'text': 'Error reports keep every choice.', 'sources': ['web:replay']}],
+                     'bullets': [{'group': 'Fixed', 'text': 'Error reports keep every choice.', 'sources': ['web:replay']}],
                      'coverage': [{'id': 'web:replay', 'audience': 'player', 'fact': 'Reports.', 'reason': 'Visible.'},
                                   {'id': 'leyline:irma', 'audience': 'player', 'fact': 'Irma fix.', 'reason': 'Visible.'}]}
         with self.assertRaisesRegex(ValueError, r"uncited player IDs: \['leyline:irma'\]$"):
@@ -65,6 +69,128 @@ class ReleaseNotesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"^Unexpected candidate fields: missing \['headline'\], extra \['title'\]$"):
             notes.validate_candidate(candidate, {'changes': []})
 
+    def style_errors(self, lines, changes, headline=''):
+        candidate = {'headline': headline, 'bullets': [{'group': group, 'text': text, 'sources': sources} for group, text, sources in lines]}
+        try:
+            notes.validate_style(candidate, {'changes': changes})
+        except ValueError as error:
+            return str(error)
+
+    def test_a_line_over_the_limit_or_without_a_group_is_refused_by_name(self):
+        change = [{'id': 'web:a'}]
+        name = '**Herigast, Erupting Nullkite**'
+        twelve = 'one two three four five six seven eight nine ten eleven twelve'
+        self.assertIsNone(self.style_errors([('Fixed', f'{name}: {twelve}', ['web:a']), ('New', f"{name}'s {twelve}", ['web:a'])], change))
+        self.assertEqual(self.style_errors([('New', 'Fine', ['web:a']), ('Fixed', f'{name}: {twelve} more', ['web:a'])], change),
+                         f'bullet 2 "{name}: {twelve} more" is 13 words, over the 12-word limit')
+        self.assertIn('headline "', self.style_errors([], change, headline=twelve + ' more'))
+        self.assertIn('says nothing besides a card name', self.style_errors([('Fixed', name, ['web:a'])], change))
+        candidate = self.superseding_candidate(['carried:0', 'web:b'])
+        for group in ('', 'Improved', None):
+            candidate['bullets'][0]['group'] = group
+            with self.assertRaisesRegex(ValueError, '^bullet 1 "The Wasm engine now runs on every device." has no group; use New or Fixed$'):
+                notes.validate_candidate(candidate, self.SUPERSEDED)
+
+    def test_a_day_without_a_big_change_has_no_headline_anywhere(self):
+        candidate = self.superseding_candidate(['carried:0', 'web:b'])
+        candidate['headline'] = ''
+        candidate['bullets'].append({'group': 'Fixed', 'text': '**Ponder**: froze', 'sources': ['web:b']})
+        notes.validate_candidate(candidate, self.SUPERSEDED)
+        body = notes.entry('2026-12-25', candidate)
+        self.assertEqual(body, '## 2026-12-25\n\n#### New\n\n- The Wasm engine now runs on every device.\n\n'
+                               '#### Fixed\n\n- **Ponder**: froze\n')
+        self.assertNotIn('<h3>', notes.changelog_html(body))
+        self.assertIn('<h4>Fixed</h4><ul><li><span class="changelog-card">Ponder</span>: froze</li></ul>', notes.changelog_html(body))
+
+    def test_carried_text_is_rewritten_once_and_then_left_alone(self):
+        long = 'A line from before the current style, ' + 'which explains far too much ' * 5
+        old = {'id': 'carried:0', 'title': long, 'rewrite': True}
+        self.assertIn('over the 12-word limit', self.style_errors([('New', long, ['carried:0'])], [old]))
+        self.assertIsNone(self.style_errors([('New', 'The short version', ['carried:0'])], [old]))
+        # A line that follows the style stays word for word, even one over the limit because a name lost its mark.
+        settled = {'id': 'carried:0', 'title': 'Names lost: ' + 'word ' * 12, 'group': 'New'}
+        self.assertIsNone(self.style_errors([('New', settled['title'], ['carried:0', 'web:a'])], [settled, {'id': 'web:a'}]))
+        for group, text in (('New', 'Reworded'), ('Fixed', settled['title'])):
+            self.assertIn('carried:0 must stay as published', self.style_errors([(group, text, ['carried:0'])], [settled, {'id': 'web:a'}]))
+        self.assertIsNone(self.style_errors([('New', 'Now for everyone', ['carried:0', 'web:a'])], [settled, {'id': 'web:a'}]))
+
+    def test_a_deployment_reads_the_groups_and_marks_of_the_days_earlier_entry(self):
+        def carried(run_id, body):
+            manifest = {'day': '2026-12-12', 'run_id': run_id, 'changes': []}
+            deployment = {'frontend': 'f'*40, 'backend': 'f'*40, 'run_id': run_id + 1, 'deployed_at': '2026-12-12T15:00:00Z', 'kind': 'full'}
+            with patch.object(notes, 'releases', return_value=[{'tag_name': 'deploy-1', 'draft': False, 'body': body}]), \
+                    patch.object(notes, 'asset', side_effect=lambda tag, name: manifest if name == 'manifest.json' else {'candidate': {'bullets': []}}), \
+                    patch.object(notes, 'changes', return_value=[]), patch.object(notes, 'pin', return_value='0'*40):
+                result = notes.collect(deployment, base={'day': '2026-12-11', 'frontend': 'a'*40, 'backend': 'a'*40})
+            return result['carried_headline'], [{key: item.get(key) for key in ('title', 'group', 'rewrite')} for item in result['changes']]
+        self.assertEqual(carried(NEWER, '## 2026-12-12\n\n#### Fixed\n\n- **Ponder**: froze\n'),
+                         ('', [{'title': '**Ponder**: froze', 'group': 'Fixed', 'rewrite': None}]))
+        self.assertEqual(carried(NEWER, '## 2026-12-12\n\n### Day\n\n- Old text.\n'),
+                         ('Day', [{'title': 'Old text.', 'group': None, 'rewrite': True}]))
+        # A deployment whose text was rewritten carries the rewritten lines, not its release body.
+        headline, lines = carried(notes.REWRITTEN_THROUGH, '## 2026-12-12\n\n### Day\n\n- Old text.\n')
+        self.assertNotIn('Old text.', str(lines))
+        self.assertEqual((headline, lines[0]['group'], lines[-1]['group']), ('', 'New', 'Fixed'))
+
+    def test_card_marks_survive_only_for_names_scryfall_knows(self):
+        def check(text, reply, changes=()):
+            candidate = {'headline': 'A day for **Ponder**', 'bullets': [{'group': 'Fixed', 'text': text, 'sources': []}]}
+            with patch.object(notes.urllib.request, 'urlopen', side_effect=reply) as urlopen, patch('sys.stdout', new_callable=io.StringIO):
+                notes.check_card_marks(candidate, {'changes': list(changes)})
+            self.assertEqual(candidate['headline'], 'A day for Ponder')
+            return candidate['bullets'][0]['text'], urlopen
+        def found(*names):
+            response = MagicMock()
+            response.__enter__.return_value = io.BytesIO(notes.json.dumps({'data': [{'name': name} for name in names]}).encode())
+            return [response]
+        text = '**Ponder**, **Pondr**, **Fire // Ice** and **Bonecrusher Giant**: froze'
+        result, urlopen = check(text, found('Ponder', 'Fire // Ice', 'Bonecrusher Giant // Stomp'))
+        self.assertEqual(result, '**Ponder**, Pondr, **Fire // Ice** and **Bonecrusher Giant**: froze')
+        request = urlopen.call_args.args[0]
+        self.assertEqual([row['name'] for row in notes.json.loads(request.data)['identifiers']], ['Bonecrusher Giant', 'Fire', 'Ponder', 'Pondr'])
+        self.assertTrue(request.get_header('User-agent') and request.get_header('Accept'))
+        # A different capital or a back face is another name than the one printed on the front.
+        self.assertEqual(check('**ponder** and **Stomp**: froze', found('Ponder', 'Bonecrusher Giant // Stomp'))[0], 'ponder and Stomp: froze')
+        for failure in (OSError('timed out'), notes.urllib.error.URLError('down'), [MagicMock()]):
+            self.assertEqual(check(text, failure)[0], text.replace('**', ''))
+        # A line published earlier today keeps its mark without asking again.
+        settled = {'id': 'carried:0', 'title': '**Ponder**: froze', 'group': 'Fixed'}
+        result, urlopen = check(settled['title'], OSError('down'), [settled])
+        self.assertEqual(result, settled['title'])
+        urlopen.assert_not_called()
+
+    def test_scryfall_outage_does_not_stop_the_draft(self):
+        candidate = {'headline': '', 'bullets': [{'group': 'Fixed', 'text': '**Ponder**: froze', 'sources': ['web:a']}],
+                     'coverage': [{'id': 'web:a', 'audience': 'player', 'fact': 'Fix.', 'reason': 'Visible.'}]}
+        manifest = {'day': '2026-12-25', 'changes': [{'id': 'web:a'}]}
+        with tempfile.TemporaryDirectory() as directory, patch.object(notes, 'model_candidate', return_value={'candidate': candidate}), \
+                patch.object(notes.urllib.request, 'urlopen', side_effect=OSError('down')), patch('sys.stdout', new_callable=io.StringIO):
+            notes.generate(manifest, Path(directory))
+            self.assertEqual((Path(directory) / 'draft.md').read_text(), '## 2026-12-25\n\n#### Fixed\n\n- Ponder: froze\n')
+
+    def test_rewritten_history_follows_the_style_and_a_rerun_keeps_it(self):
+        history = notes.history()
+        days = list(history)
+        self.assertEqual(days, sorted(days, reverse=True))
+        for day, block in history.items():
+            _, headline, lines = notes.parse_entry(block)
+            self.assertTrue(lines, day)
+            self.assertIsNone(self.style_errors([(*line, []) for line in lines], [], headline), day)
+            self.assertLessEqual({group for group, _ in lines}, set(notes.GROUPS), day)
+        # Rerunning the notes of an old deployment, whose draft and release hold the old text.
+        old = {'headline': 'Old headline', 'bullets': [{'text': 'Old text.', 'sources': ['web:a']}], 'coverage': []}
+        manifest = {'day': days[1], 'run_id': notes.REWRITTEN_THROUGH - 1, 'changes': [{'id': 'web:a'}]}
+        other = {'day': days[0], 'run_id': notes.REWRITTEN_THROUGH, 'changes': []}
+        published = [{'tag_name': f'deploy-{day}', 'draft': False, 'body': f'## {day}\n\n### Old headline\n\n- Old text.\n'} for day in days[:2]]
+        def asset(tag, name):
+            return {'candidate': old} if name == 'draft.json' else manifest if tag.endswith(days[1]) else other
+        with tempfile.TemporaryDirectory() as directory, patch.object(notes, 'releases', return_value=published), patch.object(notes, 'asset', side_effect=asset):
+            notes.feed(f'deploy-{days[1]}', Path(directory))
+            text = (Path(directory) / 'changelog.md').read_text()
+            self.assertEqual((Path(directory) / 'selected.md').read_text().strip(), history[days[1]].strip())
+        self.assertNotRegex(text, 'Old (text|headline)')
+        self.assertEqual(notes.re.findall(r'^## (.+)$', text, notes.re.M), days)
+
     def test_change_announced_by_an_earlier_same_day_entry_needs_no_second_bullet(self):
         # The day's second deployment lists the first one's changes again. A change its
         # entry already announced stays covered by the carried bullets, through any number
@@ -72,7 +198,7 @@ class ReleaseNotesTest(unittest.TestCase):
         def deploy(run_id, earlier, new_ids):
             run, manifest, candidate = earlier
             release = {'tag_name': f'deploy-{run}', 'draft': False,
-                       'body': '## 2026-12-12\n\n### Day\n\n' + ''.join(f"- {b['text']}\n" for b in candidate['bullets'])}
+                       'body': notes.entry('2026-12-12', candidate)}
             def asset(tag, name):
                 return manifest if name == 'manifest.json' else {'candidate': candidate}
             found = [{'id': i, 'title': i, 'revision': i, 'removed': False} for i in new_ids]
@@ -81,24 +207,24 @@ class ReleaseNotesTest(unittest.TestCase):
                     patch.object(notes, 'changes', side_effect=lambda repo, before, after, label: [i for i in found if i['id'].startswith(label)]), \
                     patch.object(notes, 'pin', return_value='0'*40), patch.object(notes, 'present'), patch.object(notes, 'contains', return_value=False):
                 return notes.collect(deployment, base={'day': '2026-12-11', 'frontend': 'a'*40, 'backend': 'a'*40})
-        first = {'day': '2026-12-12', 'run_id': 13, 'changes': [{'id': 'web:ui'}]}
-        first_draft = {'headline': 'Day', 'bullets': [{'text': 'Choices show card faces.', 'sources': ['web:ui']},
-                                                      {'text': 'The table holds still.', 'sources': ['web:ui']}], 'coverage': []}
-        second = deploy(14, (13, first, first_draft), ['web:ui', 'leyline:irma'])
+        first = {'day': '2026-12-12', 'run_id': NEWER + 13, 'changes': [{'id': 'web:ui'}]}
+        first_draft = {'headline': 'Day', 'bullets': [{'group': 'New', 'text': 'Choices show card faces.', 'sources': ['web:ui']},
+                                                      {'group': 'Fixed', 'text': 'The table holds still.', 'sources': ['web:ui']}], 'coverage': []}
+        second = deploy(NEWER + 14, (NEWER + 13, first, first_draft), ['web:ui', 'leyline:irma'])
         self.assertEqual([(i['id'], i.get('announced_in')) for i in second['changes'][:2]],
                          [('web:ui', ['carried:0', 'carried:1']), ('leyline:irma', None)])
         coverage = [{'id': i['id'], 'audience': 'player', 'fact': 'Fact.', 'reason': 'Visible.'} for i in second['changes']]
         carried_only = {'headline': 'Day', 'coverage': coverage,
-                        'bullets': [{'text': 'Choices show card faces.', 'sources': ['carried:0']},
-                                    {'text': 'The table holds still.', 'sources': ['carried:1']}]}
+                        'bullets': [{'group': 'New', 'text': 'Choices show card faces.', 'sources': ['carried:0']},
+                                    {'group': 'Fixed', 'text': 'The table holds still.', 'sources': ['carried:1']}]}
         with self.assertRaisesRegex(ValueError, r"uncited player IDs: \['leyline:irma'\]$"):
             notes.validate_candidate(carried_only, second)
         complete = copy.deepcopy(carried_only)
-        complete['bullets'].append({'text': 'Irma no longer ends the game.', 'sources': ['leyline:irma']})
+        complete['bullets'].append({'group': 'Fixed', 'text': 'Irma no longer ends the game.', 'sources': ['leyline:irma']})
         notes.validate_candidate(complete, second)
         public, draft = notes.publication_snapshot(second, complete)
         notes.validate_candidate(draft['candidate'], public)
-        third = deploy(15, (14, public, draft['candidate']), ['web:ui', 'leyline:irma'])
+        third = deploy(NEWER + 15, (NEWER + 14, public, draft['candidate']), ['web:ui', 'leyline:irma'])
         self.assertEqual([i.get('announced_in') for i in third['changes'][:2]], [['carried:0', 'carried:1'], ['carried:2']])
 
     def test_surrounding_whitespace_is_stripped_before_validation(self):
@@ -137,7 +263,7 @@ class ReleaseNotesTest(unittest.TestCase):
         retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
         self.assertIn("Unexpected candidate fields: missing ['coverage'], extra []", retry)
         for bad, expected in (([], 'one JSON object, not a list'),
-                              ({**cited, 'bullets': [{'text': cited['bullets'][0]['text']}]}, 'Malformed candidate: KeyError'),
+                              ({**cited, 'bullets': [{'group': 'New', 'text': cited['bullets'][0]['text']}]}, 'Malformed candidate: KeyError'),
                               ({**cited, 'coverage': {'web:b': 'player'}}, 'Malformed candidate: TypeError'),
                               ({**cited, 'bullets': [cited['bullets'][0]['text']]}, 'Malformed candidate: AttributeError')):
             malformed = MagicMock()
@@ -283,7 +409,7 @@ class ReleaseNotesTest(unittest.TestCase):
             self.assertEqual(result['total_cost'], 0)
             self.assertFalse(result['candidate']['bullets'])
             carried = {'day': '2026-09-30', 'carried_headline': 'Already shipped',
-                       'changes': [{'id': 'carried:0', 'title': 'Existing approved fix.'}]}
+                       'changes': [{'id': 'carried:0', 'title': 'Existing approved fix.', 'group': 'Fixed'}]}
             result = notes.generate(carried, Path(directory))
             self.assertEqual(result['total_cost'], 0)
             notes.validate_candidate(result['candidate'], carried)
@@ -339,7 +465,7 @@ class ReleaseNotesTest(unittest.TestCase):
                     'changes': [{'id': 'web:abcd1234', 'title': 'Private title', 'description': 'Private reference', 'diff': 'Private diff'},
                                 {'id': 'carried:0', 'title': 'Already public outcome'}],
                     'private': 'Private reference'}
-        candidate = {'headline': 'Clearer gameplay', 'bullets': [{'text': 'Already public outcome', 'sources': ['carried:0'], 'internal_explanation': 'Private bullet sentinel'}],
+        candidate = {'headline': 'Clearer gameplay', 'bullets': [{'group': 'New', 'text': 'Already public outcome', 'sources': ['carried:0'], 'internal_explanation': 'Private bullet sentinel'}],
                      'coverage': [{'id': 'web:abcd1234', 'audience': 'internal', 'fact': 'Private fact', 'reason': 'Private reason'},
                                   {'id': 'carried:0', 'audience': 'player', 'fact': 'Public outcome', 'reason': 'Retained'}]}
         notes.validate_candidate(candidate, manifest)
@@ -405,7 +531,7 @@ class ReleaseNotesTest(unittest.TestCase):
             self.assertEqual(titles((b, a), (a, a)), ['Removed deployed change: Commander tax marks', 'Removed deployed change: Sideboard fix'])
 
     def test_published_headlines_inform_the_next_day(self):
-        previous = {'day': '2026-10-01', 'frontend': 'a'*40, 'backend': 'a'*40, 'run_id': 40,
+        previous = {'day': '2026-10-01', 'frontend': 'a'*40, 'backend': 'a'*40, 'run_id': NEWER,
                     'changes': [{'id': 'web:old', 'title': 'Yesterday only'}], 'baseline': {'changes': ['Older history']}}
         release = {'tag_name': 'deploy-40', 'draft': False, 'body': '## 2026-10-01\n\n### Easier deck choices\n\n- A fix.'}
         deployment = {'frontend': 'b'*40, 'backend': 'b'*40, 'run_id': 50, 'deployed_at': '2026-10-02T10:00:00Z', 'kind': 'full'}
@@ -415,14 +541,14 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertEqual(manifest['baseline'], {key: previous[key] for key in ('day', 'frontend', 'backend', 'run_id')})
 
     def test_same_day_replaces_entry_and_newer_publication_blocks_stale_draft(self):
-        manifest = {'day': '2026-09-30', 'run_id': 20, 'changes': [{'id': 'web:a'}]}
-        candidate = {'headline': 'Two fixes', 'bullets': [{'text': 'Both fixes are available.', 'sources': ['web:a']}],
+        manifest = {'day': '2026-09-30', 'run_id': NEWER + 20, 'changes': [{'id': 'web:a'}]}
+        candidate = {'headline': 'Two fixes', 'bullets': [{'group': 'Fixed', 'text': 'Both fixes are available.', 'sources': ['web:a']}],
                      'coverage': [{'id': 'web:a', 'audience': 'player', 'fact': 'Two fixes.', 'reason': 'Visible.'}]}
         published = [{'tag_name': 'deploy-10', 'draft': False, 'body': '## 2026-09-30\n- Earlier fix.'}]
         def asset(tag, name):
             if name == 'draft.json':
                 return {'candidate': candidate}
-            return manifest if tag == 'deploy-20' else {**manifest, 'run_id': 10}
+            return manifest if tag == 'deploy-20' else {**manifest, 'run_id': NEWER + 10}
         with tempfile.TemporaryDirectory() as directory, patch.object(notes, 'releases', return_value=published), patch.object(notes, 'asset', side_effect=asset):
             output = Path(directory)
             notes.feed('deploy-20', output)
@@ -430,21 +556,21 @@ class ReleaseNotesTest(unittest.TestCase):
             self.assertEqual(feed.count('## 2026-09-30'), 1)
             self.assertIn('Both fixes', feed)
             self.assertIn('## 2026-09-28', feed)
-            manifest['run_id'] = 5
+            manifest['run_id'] = NEWER + 5
             with self.assertRaises(ValueError):
                 notes.feed('deploy-20', output)
 
     def test_oversized_history_drops_the_oldest_days_and_names_them(self):
-        manifest = {'day': '2026-12-22', 'run_id': 99, 'changes': [{'id': 'web:a'}]}
-        candidate = {'headline': 'Newest', 'bullets': [{'text': 'Newest fix.', 'sources': ['web:a']}],
+        manifest = {'day': '2026-12-29', 'run_id': NEWER + 99, 'changes': [{'id': 'web:a'}]}
+        candidate = {'headline': 'Newest', 'bullets': [{'group': 'Fixed', 'text': 'Newest fix.', 'sources': ['web:a']}],
                      'coverage': [{'id': 'web:a', 'audience': 'player', 'fact': 'Fix.', 'reason': 'Visible.'}]}
         # 10,000 characters but 30,000 bytes a day: two fit the limit, though all would by characters.
         published = [{'tag_name': f'deploy-{day}', 'draft': False, 'body': f'## 2026-12-{day}\n\n- {"’" * 10000}'}
-                     for day in (19, 20, 21)]
+                     for day in (26, 27, 28)]
         def asset(tag, name):
             if name == 'draft.json':
                 return {'candidate': candidate}
-            return manifest if tag == 'deploy-99' else {'day': f'2026-12-{tag[-2:]}', 'run_id': int(tag[-2:])}
+            return manifest if tag == 'deploy-99' else {'day': f'2026-12-{tag[-2:]}', 'run_id': NEWER + int(tag[-2:])}
         with tempfile.TemporaryDirectory() as directory, patch.object(notes, 'releases', return_value=published), \
                 patch.object(notes, 'asset', side_effect=asset), patch('sys.stdout', new_callable=io.StringIO) as log:
             notes.feed('deploy-99', Path(directory))
@@ -453,10 +579,10 @@ class ReleaseNotesTest(unittest.TestCase):
             notes.changelog(Path(directory) / 'changelog.md', Path('/dev/null'), page)
             days = notes.DAY_ID.findall(page.read_text())
         self.assertLessEqual(len(feed), 65536)
-        self.assertEqual(notes.re.findall(r'^## (.+)$', feed.decode(), notes.re.M), ['2026-12-22', '2026-12-21', '2026-12-20'])
-        self.assertIn('Left out of the feed to fit 65536 bytes: 2026-12-19, 2026-10-09', log.getvalue())
+        self.assertEqual(notes.re.findall(r'^## (.+)$', feed.decode(), notes.re.M), ['2026-12-29', '2026-12-28', '2026-12-27'])
+        self.assertIn('Left out of the feed to fit 65536 bytes: 2026-12-26, 2026-12-24', log.getvalue())
         # The changelog page keeps the days the feed left out, down to the first in history.md.
-        self.assertEqual(days[:5], ['2026-12-22', '2026-12-21', '2026-12-20', '2026-12-19', '2026-10-09'])
+        self.assertEqual(days[:5], ['2026-12-29', '2026-12-28', '2026-12-27', '2026-12-26', '2026-12-24'])
         self.assertEqual(days[-1], notes.re.findall(r'^## (.+)$', (notes.DATA / 'history.md').read_text(), notes.re.M)[-1])
 
     FIXTURES = Path(__file__).resolve().parents[2] / 'client/tools/fixtures'

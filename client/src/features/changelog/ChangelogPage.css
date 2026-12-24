@@ -13,12 +13,15 @@
 .changelog-main .changelog-date { position: sticky; top: 28px; align-self: start; color: var(--public-muted); font-size: 14px; line-height: 26px; text-decoration: none; }
 .changelog-main .changelog-date:hover { color: var(--public-accent); text-decoration: underline; }
 .changelog-day h3 { max-width: 42ch; margin: 0 0 14px; font: 600 20px/1.3 var(--public-display); letter-spacing: -.02em; text-wrap: balance; }
-.changelog-day ul { display: grid; gap: 9px; max-width: 72ch; margin: 0; padding-left: 18px; }
+.changelog-day h4 { margin: 0 0 8px; color: var(--public-muted); font-size: 14px; font-weight: 600; line-height: 26px; }
+.changelog-day ul + h4 { margin-top: 18px; }
+.changelog-day ul { display: grid; gap: 5px; max-width: 72ch; margin: 0; padding-left: 18px; }
 .changelog-day li { padding-left: 4px; font-size: 15px; line-height: 1.55; }
 .changelog-day li::marker { color: var(--public-muted); }
-.changelog-day summary { width: fit-content; margin-top: 14px; color: var(--public-accent); font-size: 14px; cursor: pointer; }
-.changelog-day summary:hover { color: var(--public-accent-hover); }
-.changelog-day details[open] summary { margin-bottom: 12px; }
+.changelog-card { font-weight: 600; }
+/* Marked as something to point at only once it has a preview. */
+.changelog-card[role="button"] { cursor: help; text-decoration: underline dotted var(--public-muted); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.changelog-card[role="button"]:is(:hover, :focus-visible) { color: var(--public-accent); text-decoration-color: currentColor; }
 
 @media (max-width: 760px) {
   .changelog-main { padding: 36px 6% 70px; }

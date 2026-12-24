@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { Fragment, useEffect } from 'react'
 import { Modal } from '@shared/ui/Modal'
 import { discordLinkProps } from '@shared/community'
 import { formatWhatsNewDate, type WhatsNewDay } from './feed'
@@ -40,13 +40,16 @@ export function WhatsNewModal({
                   {formatWhatsNewDate(day.date)}
                 </time>
                 {day.headline && <h3>{day.headline}</h3>}
-                {day.bullets.length > 0 && (
-                  <ul>
-                    {day.bullets.map((bullet, index) => (
-                      <li key={`${day.date}-${index}`}>{bullet}</li>
-                    ))}
-                  </ul>
-                )}
+                {day.groups.map((group) => (
+                  <Fragment key={group.name}>
+                    {group.name && <h4>{group.name}</h4>}
+                    <ul>
+                      {group.bullets.map((bullet, index) => (
+                        <li key={index}>{withCardNames(bullet)}</li>
+                      ))}
+                    </ul>
+                  </Fragment>
+                ))}
               </article>
             ))}
           </div>
@@ -58,4 +61,11 @@ export function WhatsNewModal({
       </section>
     </Modal>
   )
+}
+
+/** Shows the card names a line marks as `**Name**` in bold. */
+function withCardNames(line: string) {
+  return line
+    .split(/\*\*(.+?)\*\*/)
+    .map((part, index) => (index % 2 ? <strong key={index}>{part}</strong> : part))
 }

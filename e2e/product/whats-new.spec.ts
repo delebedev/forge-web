@@ -10,9 +10,13 @@ const FEED_SOURCE = `## 2026-09-18
 
 ## 2026-09-09
 
-### Faster turns, clearer choices
+#### New
 
-- Choose X directly when paying variable costs.
+- Choose X directly
+
+#### Fixed
+
+- **Fireball**: X could not be zero
 
 ## 2026-09-06
 
@@ -71,6 +75,12 @@ test('landing entry opens the production feed and closes with focus restored', a
     await expect(dialog).toContainText(HEADLINE)
   }
   await expect(dialog).toContainText('Your reports help us prioritize what to fix next.')
+  const grouped = dialog.getByRole('article').filter({ hasText: 'September 9' })
+  await expect(grouped.getByRole('heading')).toHaveText(['New', 'Fixed'])
+  await expect(grouped.getByRole('listitem')).toHaveText([
+    'Choose X directly',
+    'Fireball: X could not be zero',
+  ])
   await expect(dialog.getByRole('link', { name: 'See every update' })).toHaveAttribute(
     'href',
     '/changelog',

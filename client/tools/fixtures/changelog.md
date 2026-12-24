@@ -2,13 +2,19 @@
 
 ### Blocks & <b>escaped</b> text
 
+#### New
+
 - One
-- Two
-- Three
-- Four is folded
-- Five is folded
+- Two & <i>three</i>
+
+#### Fixed
+
+- **Test Bolt**: hit the wrong player
+- **Nobody's Card** and **Test Bolt**: one name has no card
 
 ## 2026-12-01
+
+#### Fixed
 
 * A day without a headline
 
