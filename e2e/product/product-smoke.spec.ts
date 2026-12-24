@@ -256,6 +256,43 @@ test('Home is the landing until this browser picks a deck, then Play', async ({ 
   expect(recordings).toEqual([])
 })
 
+test('switching format keeps the deck the player picked', async ({ page }) => {
+  const home = page.getByRole('link', { name: 'Forge Web home', exact: true })
+  const setup = page.getByRole('heading', { name: 'What are you playing?' })
+  const format = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const krenko = page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' })
+  const burn = page.getByRole('button', { name: 'Red Burn 60 cards' })
+  const homeOpensPlay = async () => {
+    await home.click()
+    await expect(setup).toBeVisible()
+    await page.goto('/')
+    await expect(setup).toBeVisible()
+  }
+
+  // A Constructed pick survives a look at Commander.
+  await page.goto('/play/game')
+  await format('Constructed')
+  await burn.click()
+  await format('Commander')
+  await homeOpensPlay()
+
+  // A Commander pick survives a look at Constructed, with or without a pick made there.
+  for (const pickThere of [false, true]) {
+    await page.evaluate(() => localStorage.clear())
+    await page.goto('/play/game')
+    await expect(krenko).toHaveAttribute('aria-pressed', 'false')
+    await krenko.click()
+    await format('Constructed')
+    if (pickThere) {
+      await burn.click()
+    }
+    await format('Commander')
+    await expect(krenko).toHaveAttribute('aria-pressed', 'true')
+    await homeOpensPlay()
+    await expect(krenko).toHaveAttribute('aria-pressed', 'true')
+  }
+})
+
 test('the landing fits one screen with its button above the game', async ({ page }) => {
   await page.route('**/api/friends/availability', (route) =>
     route.fulfill({ json: { enabled: true } }),

@@ -67,7 +67,7 @@ game-modes:
   private-tables:
     status: wired
     notes: >
-      On an enabled origin, Invite a friend appears on Home and beside Play.
+      On an enabled origin, Home offers Play with a friend and the app menu offers Invite a friend.
       One invite link opens a lobby for two people at Constructed or up to four players at
       Commander, with the computer in any seat the host gives it. Everybody picks a starter,
       pasted or saved deck; only saved decks need an account. The host's browser runs the game.

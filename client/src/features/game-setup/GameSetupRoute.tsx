@@ -70,6 +70,8 @@ export function GameSetupRoute() {
   const [opponentDeck, setOpponentDeck] = useState<DeckDetail | null>(() =>
     rememberedDeck(STORAGE_KEY_GAME_OPPONENT),
   )
+  // Decks the player chose, as opposed to ones setup offered. Showing one again remembers it again.
+  const pickedIds = useRef(new Set([loadStoredDeck(STORAGE_KEY_GAME_PLAYER)?.id]))
   const [opponentLibraryOpen, setOpponentLibraryOpen] = useState(false)
   const [deckSelectionError, setDeckSelectionError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
@@ -183,15 +185,10 @@ export function GameSetupRoute() {
 
   function handleGameTypeChange(gt: GameTypeId): void {
     setGameTypeId(gt)
-    if (COMMANDER_VARIANTS.includes(gt)) {
-      if (playerDeck && !playerDeck.hasCommander) {
-        setPlayerDeck(null)
-        localStore.removeItem(STORAGE_KEY_GAME_PLAYER)
-      }
-      if (opponentDeck && !opponentDeck.hasCommander) {
-        setOpponentDeck(null)
-        localStore.removeItem(STORAGE_KEY_GAME_OPPONENT)
-      }
+    setDeckSelectionError(null)
+    if (COMMANDER_VARIANTS.includes(gt) && opponentDeck && !opponentDeck.hasCommander) {
+      setOpponentDeck(null)
+      localStore.removeItem(STORAGE_KEY_GAME_OPPONENT)
     }
   }
 
@@ -228,6 +225,7 @@ export function GameSetupRoute() {
         playerDeck={playerDeck}
         opponentDeck={opponentDeck}
         onChooseDeck={(deck) => {
+          pickedIds.current.add(deck.id)
           selectionRef.current.player = deck
           setPlayerDeck(deck)
           setDeckSelectionError(null)
@@ -236,8 +234,7 @@ export function GameSetupRoute() {
         onShowDeck={(deck) => {
           selectionRef.current.player = deck
           setPlayerDeck(deck)
-          // Updates a remembered pick; a deck setup offered by itself is not one.
-          if (loadStoredDeck(STORAGE_KEY_GAME_PLAYER)?.id === deck.id) {
+          if (pickedIds.current.has(deck.id)) {
             saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
           }
         }}

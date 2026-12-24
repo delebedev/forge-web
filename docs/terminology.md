@@ -1,13 +1,13 @@
 # Forge Web terminology
 
-Forge Web is a browser game for playing Magic, watching matches, and solving puzzles. These terms describe its player experience and support workflow.
+Forge Web is a browser game for playing Magic and solving puzzles. These terms describe its player experience and support workflow.
 
 ## Language
 
 ### People and identity
 
 **Player**:
-A person who plays or watches Forge Web. Use this for the product audience, including signed-in players and guests.
+A person who plays Forge Web. Use this for the product audience, including signed-in players and guests.
 _Avoid_: Customer, user, WebPlayer
 
 **Account**:
@@ -15,7 +15,7 @@ A returning player's email-linked identity for saved decks, draft and sealed, an
 _Avoid_: player, WebPlayer, session
 
 **Guest**:
-A player without an account. A guest plays, solves challenges and watches; this browser's device id stands in for uploads.
+A player without an account. A guest plays and solves challenges; this browser's device id stands in for uploads.
 _Avoid_: anonymous account, unauthenticated player
 
 **Session**:
