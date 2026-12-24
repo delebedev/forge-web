@@ -1,3 +1,4 @@
+import type { ServerWebSocket } from 'bun'
 import type { Database } from 'bun:sqlite'
 import { authRoutes, sessionPlayer } from './auth/routes.ts'
 import { browserErrorRoutes } from './browser-errors.ts'
@@ -5,12 +6,14 @@ import { type WebAuth } from './auth/web-auth.ts'
 import { cardImageRoutes, type CardImageIndex } from './card-images.ts'
 import { courseRecordRoutes, type CourseRecordStore } from './course-records.ts'
 import { deckRoutes, type DeckStore } from './decks.ts'
+import { SOCKET_LIMITS } from './friend-access.ts'
 import type { FriendRelay, FriendSocketData } from './friends.ts'
 import { clientIp, json, serveRoutes, type HttpOptions, type Routes } from './platform/http.ts'
 import { replayRoutes } from './replays/routes.ts'
 import type { ReplayAdmission } from './replays/admission.ts'
 import type { MatchReplayStore } from './replays/store.ts'
 import { roadmapRoutes } from './roadmap.ts'
+import type { TableSocketData } from './table-lobby.ts'
 
 export interface WebServices {
   db: Database
@@ -43,6 +46,8 @@ export function productRoutes(services: WebServices): Routes {
   }
 }
 
+type RelaySocket = ServerWebSocket<FriendSocketData | TableSocketData>
+
 export function startHttpServer(
   services: WebServices,
   options: Omit<HttpOptions, 'playerOf'> & {
@@ -60,7 +65,7 @@ export function startHttpServer(
       return null
     }
   }
-  const { routes, fetch } = serveRoutes<FriendSocketData>(
+  const { routes, fetch } = serveRoutes<FriendSocketData | TableSocketData>(
     {
       ...productRoutes(services),
       '/api/friends/availability': {
@@ -74,25 +79,37 @@ export function startHttpServer(
     { ...options, playerOf },
   )
   if (friends === null) {
-    return Bun.serve<FriendSocketData>({ hostname, port, routes, fetch })
+    return Bun.serve<FriendSocketData | TableSocketData>({ hostname, port, routes, fetch })
   }
-  return Bun.serve({
+  const { tables, websocket: rooms } = friends
+  const atTable = (socket: RelaySocket): socket is ServerWebSocket<TableSocketData> =>
+    'place' in socket.data
+  const inRoom = (socket: RelaySocket) => socket as ServerWebSocket<FriendSocketData>
+  return Bun.serve<FriendSocketData | TableSocketData>({
     hostname,
     port,
     routes,
     fetch: (req, server) => {
       const url = new URL(req.url)
+      const ip = () => clientIp(req, server, options.trustProxyHeaders)
+      if (tables.matches(url)) {
+        return tables.upgrade(req, url, server, ip())
+      }
       if (friends.matches(url)) {
-        return friends.upgrade(
-          req,
-          url,
-          server,
-          clientIp(req, server, options.trustProxyHeaders),
-          playerOf(req),
-        )
+        return friends.upgrade(req, url, server, ip(), playerOf(req))
       }
       return fetch(req, server)
     },
-    websocket: friends.websocket,
+    websocket: {
+      ...SOCKET_LIMITS,
+      open: (socket) => (atTable(socket) ? tables.open(socket) : rooms.open?.(inRoom(socket))),
+      message: (socket, data) =>
+        atTable(socket) ? tables.message(socket, data) : rooms.message(inRoom(socket), data),
+      pong: (socket) => {
+        socket.data.lastPong = Date.now()
+      },
+      close: (socket, code, reason) =>
+        atTable(socket) ? tables.close(socket) : rooms.close?.(inRoom(socket), code, reason),
+    },
   })
 }
