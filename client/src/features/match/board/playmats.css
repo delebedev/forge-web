@@ -1,4 +1,8 @@
 /* Leave a pixel of bleed between the three rows of the mineral atlas. */
+.playmat-picker {
+  --mat-image: initial;
+  --playmat: initial;
+}
 [data-playmat='Jade'] {
   --mat-position: 0.25%;
   --mat-light: #4a988928;
