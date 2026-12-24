@@ -133,7 +133,7 @@ public final class SemanticsCanary {
 
     /**
      * What {@link #aiLists} reports when the archive holds Forge's AI lists, one line for each file. Forge reads a
-     * missing list as an empty one, on the JVM too, so the parity gate checks these lines as well as comparing reports.
+     * missing list as an empty one, on the JVM too, so the parity gate checks these lines before it plays.
      */
     public static final String AI_LISTS =
             """

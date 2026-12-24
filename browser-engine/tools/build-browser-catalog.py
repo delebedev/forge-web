@@ -25,14 +25,12 @@ REBALANCED_NAME_PREFIX = "A-"
 # Shipping the directories whole keeps a Forge update that reads one more format working.
 FORMAT_DIRECTORIES = ("formats/Sanctioned", "formats/Casual")
 
+# Read after start-up; `core_catalog_files` finds the files that start-up reads.
 RESOURCE_FILES = (
-    "lists/TypeLists.txt",
-    "lists/NonStackingKWList.txt",
     "lists/gamechangers.txt",
     "lists/mass-land-denial.txt",
     "lists/extra-turns.txt",
     "lists/chained-extra-turns.txt",
-    "lists/commander-bracket-combos.txt",
     "languages/en-US.properties",
 )
 
@@ -163,9 +161,7 @@ def main() -> None:
         (repo / CORE_CATALOG).read_text(encoding="utf-8"),
         (repo / FORGE_CONSTANTS).read_text(encoding="utf-8"),
     )
-    # A name in both is one entry.
-    resource_files = dict.fromkeys((*RESOURCE_FILES, *read_by_catalog))
-    entries.extend((f"res/{name}", (forge_res / name).read_bytes()) for name in resource_files)
+    entries.extend((f"res/{name}", (forge_res / name).read_bytes()) for name in (*RESOURCE_FILES, *read_by_catalog))
     directories = [("draft/rankings", "*.rnk"), ("ai", "*.ai"), ("editions", "*.txt"), ("blockdata", "*.txt"), ("tokenscripts", "*.txt")]
     directories += [(directory, "*.txt") for directory in FORMAT_DIRECTORIES]
     for directory, pattern in directories:
