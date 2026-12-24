@@ -120,9 +120,20 @@ export type Card = ReturnType<typeof card> & {
 
 /** Only the playable face uses the offer. Inspection keeps the printed cost. */
 export function handFace(card: Card) {
-  const manaCost = card.outsideOffer?.cost || card.offeredCost || card.face.manaCost
+  const manaCost =
+    card.outsideOffer?.cost || card.offeredCost || card.view.inactiveCastCost || card.face.manaCost
   const name = (card.view.faceDown && card.outsideOffer?.name) || card.face.name
-  return { ...card.face, name, manaCost }
+  // Offers can list the same colored pips in a different order than the printing.
+  const symbols = (cost: string) =>
+    cost
+      .match(/\{[^}]+\}/g)
+      ?.sort()
+      .join('')
+  const modifiedCost =
+    !!manaCost &&
+    manaCost !== card.face.manaCost &&
+    symbols(manaCost) !== symbols(card.face.manaCost)
+  return { ...card.face, name, manaCost, modifiedCost }
 }
 
 // These are the faces the viewer knows, even on the opponent's turn.

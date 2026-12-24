@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { CardFaceView, CardView, ChosenValue } from '@engine/state/gre-view-types'
 import { creatureValues } from './creature-values'
+import { CardTitle } from './CardTitle'
 import { parseManaSymbols } from './mana'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from './scryfall'
@@ -18,6 +19,7 @@ type CardMaterial = 'ordinary' | 'artifact' | 'land'
 type RulesSection = { label: string; text: string; cost?: string }
 
 interface CardBodyBase {
+  modifiedCost?: boolean
   modifiedStats?: CardView['modifiedStats']
   name: string
   manaCost: string
@@ -123,7 +125,6 @@ export function ComposedCardBody({
   stack?: { effect: string; ability: boolean; details: ReactNode }
 }) {
   const cost = stack?.ability ? '' : card.manaCost
-  const mana = parseManaSymbols(cost)
   const faceDown = card.layout === 'face-down'
 
   return (
@@ -139,14 +140,7 @@ export function ComposedCardBody({
       aria-label={card.name}
     >
       <div className={styles.innerFrame}>
-        <div className={styles.titleBar}>
-          <CardName name={card.name} manaCost={cost} />
-          <span className={styles.mana} aria-label={cost}>
-            {mana.map((symbol, index) => (
-              <i key={`${symbol.label}-${index}`} className={symbol.classes} aria-hidden="true" />
-            ))}
-          </span>
-        </div>
+        <CardTitle name={card.name} cost={cost} modified={card.modifiedCost} />
 
         {stack ? (
           <>
@@ -174,20 +168,6 @@ export function ComposedCardBody({
         </div>
       </div>
     </div>
-  )
-}
-
-function CardName({ name, manaCost }: { name: string; manaCost: string }) {
-  const ref = useRef<HTMLSpanElement>(null)
-
-  useLayoutEffect(() => {
-    return ref.current ? fitCardText(ref.current, 'title') : undefined
-  }, [name, manaCost])
-
-  return (
-    <span ref={ref} className={styles.cardName}>
-      {name}
-    </span>
   )
 }
 

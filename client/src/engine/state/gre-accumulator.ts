@@ -41,6 +41,8 @@ export type GameState = {
    */
   commanderDamage: readonly CommanderDamage[] | null
   actions: Action[]
+  /** Display-only pricing. Never included in the legal action list. */
+  inactiveActions?: Action[]
   pendingActionsMsgId: number
   /** A response repeats its request's state id, even after later state updates. */
   pendingActionsGameStateId: number
@@ -150,6 +152,7 @@ export function applyActions(state: GameState, message: GREToClientMessage): Gam
   return {
     ...state,
     actions: message.actionsAvailableReq?.actions ?? [],
+    inactiveActions: message.actionsAvailableReq?.inactiveActions,
     pendingActionsMsgId: message.msgId ?? 0,
     pendingActionsGameStateId: message.gameStateId || state.gameStateId,
     actionsPromptId: message.prompt?.promptId ?? 0,

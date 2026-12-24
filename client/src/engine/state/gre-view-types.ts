@@ -81,6 +81,8 @@ export type CardView = {
    * Commander designation. Set only above zero.
    */
   commanderTax?: number
+  inactiveCastCost?: string
+  commander?: boolean
   /** A copy of another object, such as a token copy of a creature. Set only when true. */
   copy?: boolean
   attachedTo?: number

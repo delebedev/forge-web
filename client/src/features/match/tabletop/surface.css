@@ -290,7 +290,6 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 .printed-hand-face[data-mark=possible] {outline:2px solid var(--available)}
 .printed-hand-face:is([data-mark=hover],[data-mark=selected],[data-mark=chosen]) {outline:2px solid var(--chosen)}
 .printed-hand-face[data-mark=paired] {outline:2px solid var(--warm)}
-.hand-tax {position:absolute; right:4px; top:18%; padding:1px 3px; border-radius:3px; background:var(--card-stock); color:var(--available)}
 & #near :is(.zones,#player,#look) { transition:opacity .13s }
 & #board[data-drag]:not([data-drag=""]) ~ #field #near :is(.zones,#player,#look) { opacity:0 }
 & #confirm { gap:5px; padding-inline:11px }

@@ -33,11 +33,26 @@ test('the hand reflects a single offered price and leaves multiple prices to the
   const offer = { ...action('Cast', { card: growth }), manaCost: '{1}{G}' }
   const state = board({ hand: [growth], legalActions: [offer] })
   const held = project(state, 'priority', '').hand[0]!
-  expect(handFace(held).manaCost).toBe('{1}{G}')
+  expect(handFace(held)).toMatchObject({ manaCost: '{1}{G}', modifiedCost: true })
   expect(held.face.manaCost).toBe('{G}')
   state.legalActions.push({ ...offer, manaCost: '{2}{G}', hasAlternativeCost: true })
   expect(project(state, 'priority', '').hand[0]?.offeredCost).toBeUndefined()
   expect(growth.manaCost).toBe('{G}')
+})
+
+test('only a changed price marks the symbols, including an inactive commander', () => {
+  const { board, card } = createFixture(220)
+  const commander = {
+    ...card('Arabella'),
+    manaCost: '{R}{W}',
+    inactiveCastCost: '{2}{W}{R}',
+    commanderTax: 2,
+  }
+  const state = { ...board({}), commandZone: [commander] }
+  const held = project(state, 'priority', '').outside[0]!
+  expect(handFace(held)).toMatchObject({ manaCost: '{2}{W}{R}', modifiedCost: true })
+  expect(held.face.manaCost).toBe('{R}{W}')
+  expect(handFace({ ...held, offeredCost: '{W}{R}' }).modifiedCost).toBe(false)
 })
 
 test('pile tops follow visibility and never substitute the next known card', () => {

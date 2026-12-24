@@ -3,6 +3,7 @@ import { applyActions, applyGsm, EMPTY_GAME_STATE } from './gre-accumulator'
 import { buildBoardProjection } from './gre-projection'
 import {
   ActionType,
+  ManaColor,
   GameObjectType,
   GameStateType,
   GameStage,
@@ -263,17 +264,42 @@ test('keeps an unavailable commander visible and excludes other command-zone obj
     [902, { grpId: 902, name: 'Opponent commander' }],
   ])
 
-  const noActions = applyActions(state, { msgId: 2, actionsAvailableReq: { actions: [] } })
+  const inactive = {
+    actionType: ActionType.Cast,
+    instanceId: 100,
+    grpId: 900,
+    manaCost: [
+      { color: [ManaColor.White], count: 1 },
+      { color: [ManaColor.Generic], count: 2 },
+    ],
+  }
+  const noActions = applyActions(state, {
+    msgId: 2,
+    actionsAvailableReq: { actions: [], inactiveActions: [inactive] },
+  })
   const board = buildBoardProjection(state, meta, false, noActions)
   expect(board.commandZone).toHaveLength(1)
   expect(board.commandZone[0]).toMatchObject({
     instanceId: 100,
     name: 'Commander',
     playableSpell: false,
+    inactiveCastCost: '{2}{W}',
   })
   expect(board.nonHandActionCards).toEqual([])
 
-  const inFlight = buildBoardProjection(state, meta, true, noActions)
+  expect(board.legalActions).toEqual([])
+  const stale = { ...noActions, gameStateId: noActions.gameStateId + 1 }
+  expect(buildBoardProjection(stale, meta, false).commandZone[0]?.inactiveCastCost).toBeUndefined()
+  const multiple = applyActions(state, {
+    actionsAvailableReq: { inactiveActions: [inactive, { ...inactive, alternativeGrpId: 149 }] },
+  })
+  expect(
+    buildBoardProjection(multiple, meta, false).commandZone[0]?.inactiveCastCost,
+  ).toBeUndefined()
+  const next = applyActions(noActions, { actionsAvailableReq: { actions: [inactive] } })
+  expect(buildBoardProjection(next, meta, false).commandZone[0]?.inactiveCastCost).toBeUndefined()
+  const inFlight = buildBoardProjection(state, meta, true, next)
+  expect(inFlight.commandZone[0]?.inactiveCastCost).toBe('{2}{W}')
   expect(inFlight.commandZone.map((card) => card.instanceId)).toEqual([100])
   expect(inFlight.nonHandActionCards).toEqual([])
 })
@@ -785,6 +811,9 @@ test("shows the opponent's commander again under its new id with the higher tax"
 
   expect(opponentCommanders(initial)).toEqual([[113, 2]])
   expect(opponentCommanders(onBattlefield)).toEqual([])
+  expect(
+    buildBoardProjection({ ...onBattlefield, viewerSeatId: 1 }, meta, false).opponentBattlefield,
+  ).toMatchObject([{ instanceId: 200, commander: true }])
   // The board keeps one geometry while the commander is away from the command zone.
   expect(
     buildBoardProjection({ ...onBattlefield, viewerSeatId: 1 }, meta, false).commanderGame,

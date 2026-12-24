@@ -15,6 +15,7 @@ import type { CardMeta, CardView, LegalAction, PlayerView } from './gre-view-typ
 import {
   cardsInZone,
   commandZoneCards,
+  commanderTaxes,
   hasCommanderRows,
   objectVisibleToViewer,
   playerViews,
@@ -22,7 +23,8 @@ import {
   visibleLibraryTop,
   visibleHandCards,
 } from './gre-zone-queries'
-import { GameObjectType, ZoneType, type Action } from '../generated/gre'
+import { manaRequirementsText } from './gre-labels'
+import { ActionType, GameObjectType, ZoneType, type Action } from '../generated/gre'
 import { withAttackTargets } from './combat-view'
 import { permanentState } from './permanent-state'
 import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
@@ -92,6 +94,38 @@ export type BoardProjection = {
   freeCastOffers: string[]
 }
 
+// Pending actions can still supply a display price. Only deriveLegalActions
+// decides which actions the player may actually submit.
+function displayPrices(current: GameState, inFlight: boolean) {
+  const casts = new Map<number, Action | null>()
+  if (current.pendingActionsGameStateId === current.gameStateId) {
+    for (const action of current.inactiveActions ?? []) {
+      if (action.actionType === ActionType.Cast && action.instanceId) {
+        casts.set(action.instanceId, casts.has(action.instanceId) ? null : action)
+      }
+    }
+    for (const action of current.actions) {
+      if (action.actionType === ActionType.Cast && action.instanceId) {
+        casts.set(action.instanceId, inFlight && !casts.has(action.instanceId) ? action : null)
+      }
+    }
+  }
+  return (card: CardView): CardView => {
+    const cast = casts.get(card.instanceId)
+    if (
+      !cast ||
+      card.faceDown ||
+      card.linkedFaces?.length ||
+      cast.alternativeGrpId ||
+      (cast.grpId && cast.grpId !== card.grpId)
+    ) {
+      return card
+    }
+    const cost = manaRequirementsText(cast.manaCost)
+    return cost && cost !== card.manaCost ? { ...card, inactiveCastCost: cost } : card
+  }
+}
+
 /** Drawn cards use `state`; legal-action identity uses `current`.
  *  `actionsInFlight`: while a submit is pending, every actions-derived view
  *  (legal actions, pass availability, per-card playable flags) reads as if
@@ -126,7 +160,15 @@ export function buildBoardProjection(
   const dungeon = dungeons.get(viewerSeatId) ?? null
   const opponentDungeon = dungeons.get(opponentSeatId) ?? null
   const legalActions = deriveLegalActions(actions, current.tables, cardMeta)
-  const commandZone = commandZoneCards(current.tables, viewerSeatId, actions, cardMeta, currentRows)
+  const withPrice = displayPrices(current, actionsInFlight)
+  const commandZone = commandZoneCards(
+    current.tables,
+    viewerSeatId,
+    actions,
+    cardMeta,
+    currentRows,
+  ).map(withPrice)
+  const hand = cardsInZone(tables, ZoneType.Hand, viewerSeatId, actions, cardMeta).map(withPrice)
   const nonHandActionCards = legalActions.flatMap((action) => {
     if (
       action.zoneType !== ZoneType.Graveyard &&
@@ -151,10 +193,14 @@ export function buildBoardProjection(
     : new Map<number, Set<number>>()
   const decorate = permanentState(visibleRows, cardMeta, tables.objects)
   const seatIds = [viewerSeatId, ...players.filter((p) => !p.isViewer).map((p) => p.seatId)]
+  const commanderIds = commanderTaxes(visibleRows, tables)
   const fields = withAttackTargets(
     seatIds.map((seatId) =>
       cardsInZone(tables, ZoneType.Battlefield, seatId, actions, cardMeta, viewerSeatId).map(
-        decorate,
+        (card) =>
+          commanderIds.has(card.instanceId) && !card.faceDown
+            ? { ...decorate(card), commander: true }
+            : decorate(card),
       ),
     ),
   )
@@ -186,7 +232,7 @@ export function buildBoardProjection(
               currentRows,
             ),
             hand: player.isViewer
-              ? cardsInZone(tables, ZoneType.Hand, id, actions, cardMeta)
+              ? hand
               : visibleHandCards(current.tables, id, viewerSeatId, cardMeta),
             graveyard: cardsInZone(tables, ZoneType.Graveyard, id, actions, cardMeta, viewerSeatId),
             exile: cardsInZone(tables, ZoneType.Exile, id, actions, cardMeta, viewerSeatId).map(
@@ -198,7 +244,7 @@ export function buildBoardProjection(
 
   return {
     ...(seatBoards && { seatBoards }),
-    hand: cardsInZone(tables, ZoneType.Hand, viewerSeatId, actions, cardMeta),
+    hand,
     commandZone,
     opponentCommandZone:
       opponentSeatId > 0

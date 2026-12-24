@@ -19,6 +19,7 @@ export function addHandFace(piece: Piece) {
   return {
     host,
     update({ card, base }: Piece) {
+      host.dataset['origin'] = card.zone
       host.style.width = base.w + 'px'
       host.style.height = base.h + 'px'
       const exposed = Math.min(1, base.exposed ?? 1)
@@ -26,16 +27,11 @@ export function addHandFace(piece: Piece) {
       host.style.setProperty('--hand-overlap', (1 - exposed) * 100 + '%')
       object.scale.set(1 / base.w, 1 / base.h, 1)
       const body = handFace(card)
-      const key = JSON.stringify([body, card.tax])
+      const key = JSON.stringify(body)
       if (key !== rendered) {
         rendered = key
         host.dataset['handFace'] = body.name
-        root.render(
-          <>
-            <CardPreviewFace body={body} />
-            {card.tax > 0 && <span className="hand-tax">+{card.tax}</span>}
-          </>,
-        )
+        root.render(<CardPreviewFace body={body} />)
       }
     },
     dispose() {
