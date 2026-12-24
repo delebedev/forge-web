@@ -1,6 +1,11 @@
 import { viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
-import { ActionType, GREMessageType } from '@engine/generated/gre'
+import {
+  ActionType,
+  GREMessageType,
+  PlayerStatus,
+  type GREToClientMessage,
+} from '@engine/generated/gre'
 import type { GreFrameSink, GreFrameSource } from './gre-frame-source'
 import { diffGameState, fullGameState } from '../testing/gre-test-frames'
 
@@ -271,6 +276,36 @@ test('a rejected casting response publishes the released submit lock', async () 
 
   expect(submitting).toEqual([true, false])
   unsubscribe()
+})
+
+test('a player who leaves is no longer asked, and one who stays still is', async () => {
+  const { store, source } = await publicationHarness()
+  const deliver = (message: GREToClientMessage) =>
+    source.sink!.onBatch({ byteLength: 0, messages: [message] })
+  const seatLeaves = (gameStateId: number, systemSeatNumber: number) =>
+    deliver({
+      type: 1,
+      gameStateId,
+      gameStateMessage: {
+        type: 2,
+        gameStateId,
+        players: [{ systemSeatNumber, status: PlayerStatus.Removed }],
+      },
+    })
+  deliver({
+    type: 46,
+    gameStateId: 1,
+    msgId: 7,
+    castingTimeOptionsReq: {
+      castingTimeOptionReq: [
+        { ctoId: 1, castingTimeOptionType: 9, selectManaTypeReq: { manaColors: [3, 6] } },
+      ],
+    },
+  })
+  seatLeaves(2, store.viewerSeatId + 1)
+  expect(store.prompt?.kind).toBe('castingOptions')
+  seatLeaves(3, store.viewerSeatId)
+  expect(store.prompt).toBeNull()
 })
 
 test('damage submission publishes retirement and late confirmation preserves its successor', async () => {

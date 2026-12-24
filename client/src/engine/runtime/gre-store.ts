@@ -21,6 +21,7 @@ import {
   ClientMessageType,
   GameObjectType,
   GREMessageType,
+  PlayerStatus,
   SelectionContext,
   Step as GreStep,
   ZoneType,
@@ -1114,7 +1115,9 @@ export class GreStore {
           break
         }
         this.state = applyActions(this.state, message)
-        this.dispatch.retireForPriority(this.state.actions.length > 0)
+        if (this.state.actions.length > 0) {
+          this.dispatch.retireQuestion()
+        }
         this.submittingActionOwner = null
         this.requestMissingMeta()
         this.log(`ActionsAvailableReq actions=${this.state.actions.length}`)
@@ -1270,6 +1273,10 @@ export class GreStore {
     this.state = applyGsm(this.state, gsm)
     this.dispatch.retireCancelledAction()
     this.dispatch.retireFamilyStateWait()
+    // The others play on, and no answer is taken from a player who is out.
+    if (this.state.tables.players.get(this.viewerSeatId)?.status === PlayerStatus.Removed) {
+      this.dispatch.retireQuestion()
+    }
     this.expireUnanswerableRequest()
     this.dispatch.refreshPendingPrompts()
     // The chain resets alongside the tables: a Full frame is a fresh snapshot,

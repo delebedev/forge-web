@@ -434,9 +434,10 @@ export class GreDispatch {
     this.prompt = null
   }
 
-  /** The engine offered a new decision through the ordinary priority controls. */
-  retireForPriority(hasOfferedActions: boolean): void {
-    if (hasOfferedActions && this.prompt && this.prompt.kind !== 'gameOver') {
+  /** The open question can no longer be answered: the engine moved on to the
+   *  ordinary priority controls, or the player has left the game. */
+  retireQuestion(): void {
+    if (this.prompt && this.prompt.kind !== 'gameOver') {
       this.reset()
     }
   }
