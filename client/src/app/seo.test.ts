@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { metaTags, pageMeta, PUBLIC_META } from './seo'
-import { initialPageMeta, renderHtml, sitemap, STATIC_META } from '../../tools/seo'
+import { initialPageMeta, nginxRoutes, renderHtml, sitemap, STATIC_META } from '../../tools/seo'
 
 test('public HTML and sitemap agree on canonical URLs without stale metadata', () => {
   const template = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
@@ -93,6 +93,18 @@ test('built pages keep the introduction for crawlers and carry no skip link', ()
   expect(html).toContain('<div class="public-theme public-static">')
   expect(html).toContain('<h1>New game</h1>')
   expect(html).not.toContain('Skip to content')
+})
+
+test('the changelog page leaves its entries to the web server and names a fallback', () => {
+  const template = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+  const html = renderHtml(template, initialPageMeta('/changelog'))
+  expect(html).toContain('<h1>Changelog</h1>')
+  expect(html).toContain('<!--# include virtual="/changelog-entries.html"')
+  expect(html).toContain('GitHub releases')
+  expect(renderHtml(template, pageMeta('about'))).not.toContain('<!--#')
+  const routes = nginxRoutes()
+  expect(routes).toContain('location = /changelog { ssi on;')
+  expect(routes).toContain('location = /changelog-entries.html { internal;')
 })
 
 test('text a visitor can read never says "against AI"', () => {

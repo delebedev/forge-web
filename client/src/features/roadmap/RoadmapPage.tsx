@@ -86,6 +86,9 @@ export function RoadmapPage() {
           <a href="/roadmap" aria-current="page" onClick={follow}>
             Roadmap
           </a>
+          <a href="/changelog" target="_blank" rel="noopener noreferrer">
+            Changelog
+          </a>
           <a href="/about" onClick={follow}>
             About
           </a>

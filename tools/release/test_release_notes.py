@@ -449,9 +449,35 @@ class ReleaseNotesTest(unittest.TestCase):
                 patch.object(notes, 'asset', side_effect=asset), patch('sys.stdout', new_callable=io.StringIO) as log:
             notes.feed('deploy-99', Path(directory))
             feed = (Path(directory) / 'whats-new.md').read_bytes()
+            page = Path(directory) / 'changelog-entries.html'
+            notes.changelog(Path(directory) / 'changelog.md', Path('/dev/null'), page)
+            days = notes.DAY_ID.findall(page.read_text())
         self.assertLessEqual(len(feed), 65536)
         self.assertEqual(notes.re.findall(r'^## (.+)$', feed.decode(), notes.re.M), ['2026-12-22', '2026-12-21', '2026-12-20'])
         self.assertIn('Left out of the feed to fit 65536 bytes: 2026-12-19, 2026-10-09', log.getvalue())
+        # The changelog page keeps the days the feed left out, down to the first in history.md.
+        self.assertEqual(days[:5], ['2026-12-22', '2026-12-21', '2026-12-20', '2026-12-19', '2026-10-09'])
+        self.assertEqual(days[-1], notes.re.findall(r'^## (.+)$', (notes.DATA / 'history.md').read_text(), notes.re.M)[-1])
+
+    FIXTURES = Path(__file__).resolve().parents[2] / 'client/tools/fixtures'
+
+    def test_changelog_entries_match_the_page_check_fixture(self):
+        # `bun run seo:check` reads the same file, so the page and this renderer cannot drift apart.
+        self.assertEqual(notes.changelog_html((self.FIXTURES / 'changelog.md').read_text()),
+                         (self.FIXTURES / 'changelog-entries.html').read_text())
+
+    def test_changelog_adds_a_day_and_refuses_to_lose_one(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, current, output = (Path(directory) / name for name in ('changelog.md', 'current.html', 'next.html'))
+            current.write_text('<main>' + notes.changelog_html('## 2026-12-01\n- Old\n') + '</main>')
+            source.write_text('## 2026-12-02\n- New\n\n## 2026-12-01\n- Old\n')
+            notes.changelog(source, current, output)
+            self.assertEqual(notes.DAY_ID.findall(output.read_text()), ['2026-12-02', '2026-12-01'])
+            output.unlink()
+            source.write_text('## 2026-12-02\n- New\n')
+            with self.assertRaisesRegex(ValueError, 'would lose published days: 2026-12-01'):
+                notes.changelog(source, current, output)
+            self.assertFalse(output.exists())
 
     def test_release_tag_is_created_as_a_ref_before_the_release(self):
         sha = 'a' * 40

@@ -5,8 +5,9 @@ which installs the route resolver and mounts `RouterProvider` and `ShellRoot`.
 `resolveRoute` in `client/src/app/routes.ts` matches `location.pathname` against its
 `ROUTES` table; `client/src/shared/router.tsx` owns the router store and `useRouter`,
 and `ShellRoot` dispatches on the resolved route name. Entering or leaving a
-private table uses a full page load to isolate recording. For other routes
-navigation is client-side.
+private table uses a full page load to isolate recording. Links to `/changelog` also load the
+page in full, because its entries arrive in the initial HTML; they open a new tab so a running
+game survives. For other routes navigation is client-side.
 
 ## Routes
 
@@ -15,6 +16,7 @@ navigation is client-side.
 | `/`                        | `LandingPage`                  | no          | Public homepage with curated full-game replay                                                                                                                          |
 | `/about`                   | `AboutPage`                    | no          | Marketing/info page                                                                                                                                                    |
 | `/roadmap`                 | `RoadmapPage`                  | no          | Curated public feature board; voting needs an account                                                                                                                  |
+| `/changelog`               | `ChangelogRoute`               | no          | Every published update; the web server adds the entries, so links load the page in full                                                                                |
 | `/login`                   | `LoginPage`                    | no          | Login/signup forms, replay backdrop                                                                                                                                    |
 | `/play/friends`            | `TableRoute` → `OpenTable`     | no          | Invite a friend from Home or Play on an enabled origin. Choose a format and a name and open a table.                                                                   |
 | `/play/table#<code>`       | `TableRoute` → `TablePage`     | no          | The table: lobby, game and result, for its host and its guests. The code is the invite and stays in the fragment. `?as=2` seats a second person from the same browser. |
