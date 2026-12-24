@@ -1,13 +1,19 @@
 package forge.web.browser.limited
 
+import forge.card.CardEdition
+import forge.card.ColorSet
+import forge.card.MagicColor
 import forge.deck.DeckSection
+import forge.gamemodes.limited.CardRanker
+import forge.gamemodes.limited.LimitedPlayerAI
+import forge.gamemodes.limited.SealedDeckBuilder
+import forge.item.PaperCard
 import forge.item.generation.UnOpenedProduct
 import forge.localinstance.properties.ForgeConstants
 import forge.model.FModel
 import forge.util.MyRandom
 import kotlinx.serialization.Serializable
 import leyline.game.generator.HeadlessBoosterDraft
-import leyline.game.generator.SealedPoolGenerator
 import java.io.File
 import java.util.Random
 
@@ -21,10 +27,15 @@ data class DraftState(
     val pack: List<String>,
     val pool: List<String>,
     val complete: Boolean,
+    val recommendation: String?,
 )
 
 @Serializable
-data class DraftResult(val pool: List<String>, val botDecks: List<List<String>>)
+data class DraftResult(
+    val pool: List<String>,
+    val botDecks: List<List<String>>,
+    val suggestedDeck: List<String>,
+)
 
 @Serializable
 data class SealedRequest(val set: String, val seed: Long, val catalogVersion: String)
@@ -46,7 +57,7 @@ internal object BrowserLimited {
         picks: List<String>,
     ): DraftState =
         replay(set, seed, picks) { draft ->
-            val pack = draft.currentPackPaperCards().map { it.name }
+            val pack = draft.currentPackPaperCards()
             val complete = pack.isEmpty()
             // Every pack starts at the same size, so the picks so far plus the cards left fill `round` packs.
             val round = if (complete) HeadlessBoosterDraft.PACK_COUNT else draft.round
@@ -54,11 +65,37 @@ internal object BrowserLimited {
             DraftState(
                 packNumber = round - 1,
                 pickNumber = picks.size - (round - 1) * packSize - if (complete) 1 else 0,
-                pack = pack,
+                pack = pack.map { it.name },
+                recommendation = recommend(pack, draft.localPlayerPool()),
                 pool = picks,
                 complete = complete,
             )
         }
+
+    // Use the same pack ranking as the other seats, allowing a human to change colors mid-draft.
+    private fun recommend(
+        pack: List<PaperCard>,
+        pool: List<PaperCard>,
+    ): String? {
+        if (pack.isEmpty()) return null
+        val colors =
+            MagicColor.WUBRG.map { color -> color to pool.count { it.rules.deckbuildingColors.hasAnyColor(color.toInt()) } }
+                .filter { it.second > 0 }.sortedByDescending { it.second }.take(2)
+        val chosen = ColorSet.fromMask(colors.sumOf { it.first.toInt() })
+        return CardRanker.rankCardsInPack(pack, pool, chosen, colors.size < 2).first().name
+    }
+
+    // An all-artifact pool can have no colored mana costs. Forge still needs a nonzero
+    // weight for basic lands, and any basic casts those spells.
+    private class PoolBuilder(pool: List<PaperCard>) : SealedDeckBuilder(pool.toMutableList()) {
+        override fun addLands(
+            counts: IntArray,
+            edition: String,
+        ) {
+            if (counts.all { it == 0 }) counts[0] = 1
+            super.addLands(counts, edition)
+        }
+    }
 
     fun complete(
         set: String,
@@ -67,9 +104,24 @@ internal object BrowserLimited {
     ): DraftResult =
         replay(set, seed, picks) { draft ->
             require(!draft.hasNextChoice()) { "Draft is not complete" }
+            // Small expansions often have no basic lands. Pick a fixed printing for reproducible replays.
+            val edition = FModel.getMagicDb().editions.get(set.uppercase())
+            val basics = if (edition.hasBasicLands()) edition.code else "FDN"
+            val pool = draft.localPlayerPool()
             DraftResult(
-                pool = draft.localPlayerPool().map { it.name },
-                botDecks = draft.computerDeckMains().map { deck -> deck.getOrCreate(DeckSection.Main).toFlatList().map { it.name } },
+                pool = pool.map { it.name },
+                botDecks =
+                    draft.opposingPlayers.map { player ->
+                        val deck =
+                            try {
+                                (player as LimitedPlayerAI).buildDeck(basics)
+                            } catch (e: RuntimeException) {
+                                if (e.message != "Add Lands to empty deck list!") throw e
+                                PoolBuilder(player.deck.getOrCreate(DeckSection.Sideboard).toFlatList()).buildDeck(basics)
+                            }
+                        deck.main.toFlatList().map { it.name }
+                    },
+                suggestedDeck = PoolBuilder(pool).buildDeck(basics).main.toFlatList().map { it.name },
             )
         }
 
@@ -99,12 +151,21 @@ internal object BrowserLimited {
             result(draft)
         }
 
+    // Catalog generation and command validation use the same Forge resources.
+    fun isSupported(code: String): Boolean =
+        // Commander uses a different deck format. Conspiracy needs in-draft choices in the desktop UI.
+        code != "CNS" && code != "CN2" &&
+            FModel.getMagicDb().boosters.get(code) != null &&
+            FModel.getMagicDb().editions.get(code)?.draftType == CardEdition.DraftType.Normal &&
+            File(ForgeConstants.DRAFT_RANKINGS_FOLDER, "${code.lowercase()}.rnk").isFile
+
     private fun supported(set: String): String {
         val code = set.uppercase()
-        require(SealedPoolGenerator.supportedSets().any { it.code == code }) { "Unsupported limited set: $set" }
-        // Without a ranking file, bots draft blind and Forge only logs it.
-        check(File(ForgeConstants.DRAFT_RANKINGS_FOLDER, "${code.lowercase()}.rnk").isFile) { "Draft rankings are missing for $code" }
+        require(isSupported(code)) { "Unsupported limited set: $set" }
         BrowserPrintSheets.install()
+        // Plain rarity slots filter the loaded database before Forge asks for a named sheet.
+        // Prime the edition first so the first booster sees every printing, even on a cold worker.
+        FModel.getMagicDb().printSheets.get("$code cards")
         return code
     }
 

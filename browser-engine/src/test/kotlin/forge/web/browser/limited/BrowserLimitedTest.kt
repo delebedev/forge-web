@@ -1,10 +1,8 @@
 package forge.web.browser.limited
 
 import forge.util.MyRandom
+import forge.web.browser.catalog.BrowserCardIndex
 import leyline.bridge.bootstrap.GameBootstrap
-import leyline.game.generator.SealedPoolGenerator
-import java.nio.file.Files
-import java.nio.file.Path
 import java.util.Random
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -63,13 +61,26 @@ class BrowserLimitedTest {
     }
 
     @Test
-    fun `the browser catalog ships rankings for every offered set`() {
-        val script = Path.of(checkNotNull(System.getProperty("forge.web.test.root")), "browser-engine/tools/build-browser-catalog.py")
-        val listed = Regex("""LIMITED_SETS = \(([^)]*)\)""").find(Files.readString(script))!!.groupValues[1]
-        assertEquals(
-            SealedPoolGenerator.supportedSets().map { it.code }.sorted(),
-            Regex("\"([A-Z0-9]+)\"").findAll(listed).map { it.groupValues[1] }.toList().sorted(),
-        )
+    fun `ranked editions from different decades can finish with a suggested deck`() {
+        val sets = BrowserCardIndex.limitedSets()
+        assertTrue(sets.size > 150)
+        assertEquals(sets.map { it.date }.sortedDescending(), sets.map { it.date })
+        for (code in listOf("MIR", "RAV", "ISD", "NEO")) {
+            val set = sets.single { it.code == code }
+            var state = BrowserLimited.draft(code, 37, emptyList())
+            while (!state.complete) {
+                val pick = requireNotNull(state.recommendation)
+                assertTrue(pick in state.pack)
+                state = BrowserLimited.draft(code, 37, state.pool + pick)
+            }
+            assertEquals(set.packSize * 3, state.pool.size, code)
+            val result = BrowserLimited.complete(code, 37, state.pool)
+            assertEquals(7, result.botDecks.size)
+            assertTrue(result.botDecks.all { it.size == 40 })
+            assertEquals(40, result.suggestedDeck.size)
+            val pool = state.pool.toMutableList()
+            result.suggestedDeck.forEach { assertTrue(it in forge.card.MagicColor.Constant.BASIC_LANDS || pool.remove(it), it) }
+        }
     }
 
     @Test

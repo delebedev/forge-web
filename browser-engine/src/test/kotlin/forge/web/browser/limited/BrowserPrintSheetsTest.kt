@@ -18,7 +18,7 @@ class BrowserPrintSheetsTest {
     }
 
     private fun limitedRun(): List<Any> {
-        val sets = SealedPoolGenerator.supportedSets().map { it.code }
+        val sets = listOf("MIR", "RAV", "ISD") + SealedPoolGenerator.supportedSets().map { it.code }
         var draft = BrowserLimited.draft("FDN", 4, emptyList())
         while (!draft.complete) draft = BrowserLimited.draft("FDN", 4, draft.pool + draft.pack.first())
         return sets.flatMap { set -> (1L..2L).map { seed -> BrowserLimited.sealed(set, seed) } } +

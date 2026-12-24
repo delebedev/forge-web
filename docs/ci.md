@@ -148,6 +148,7 @@ step, read from the checkout after Java is set up (the TeaVM version comes with 
 | `browser-engine/` (Git tree)                             | Gradle build, engine sources, licenses and versions. Excludes `tools/`, `src/wasmParity/` and `wasm-parity/` |
 | `browser-engine/tools/build-browser-catalog.py`          | `browserCatalog`                                                                                             |
 | `content/card-images.sqlite`                             | the catalog's card image map                                                                                 |
+| `content/draft-guides.json`                             | the catalog's draft guides                                                                                   |
 | `tools/dev/bootstrap.mjs`                                | prepares the Forge jars the build resolves                                                                   |
 | JDK vendor and runtime version                           | the build JDK; TeaVM compiles JDK classes its class library lacks from it                                    |
 | Python version                                           | the catalog script's zip and gzip output                                                                     |

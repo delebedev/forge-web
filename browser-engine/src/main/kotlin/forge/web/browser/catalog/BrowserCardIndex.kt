@@ -1,8 +1,11 @@
 package forge.web.browser.catalog
 
+import forge.localinstance.properties.ForgeConstants
+import forge.model.FModel
 import forge.web.browser.cards.GreCardMetaDto
 import forge.web.browser.cards.cardPresentation
 import forge.web.browser.cards.forgeCanBeCommander
+import forge.web.browser.limited.BrowserLimited
 import forge.web.browser.runtime.BrowserRuntime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -13,9 +16,9 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import leyline.game.data.CardRepository
-import leyline.game.generator.SealedPoolGenerator
 import java.io.File
 import java.nio.file.Files
+import java.text.SimpleDateFormat
 import java.util.zip.GZIPOutputStream
 
 /**
@@ -32,10 +35,22 @@ object BrowserCardIndex {
         val name: String,
         val type: String,
         val cardCount: Int?,
-        val date: String? = null,
+        val date: String,
+        val packSize: Int,
+        val highlights: List<String>,
         val description: String? = null,
         val mechanics: List<String>? = null,
-        val archetypes: List<String>? = null,
+        val archetypes: List<Archetype>? = null,
+    )
+
+    @Serializable
+    internal data class Archetype(val pair: String, val name: String, val strategy: String, val signposts: List<String>)
+
+    @Serializable
+    internal data class Guide(
+        val description: String,
+        val mechanics: List<String>,
+        val archetypes: List<Archetype>,
     )
 
     @JvmStatic
@@ -46,7 +61,8 @@ object BrowserCardIndex {
             val version = BrowserRuntime.initialize(File(directory, "catalog.zip").absolutePath, root.path)
             check(version.isNotEmpty()) { "Catalog initialization failed" }
             val output = File(directory, "card-index.json.gz")
-            val text = write(BrowserRuntime.repository(), version)
+            val guides = json.decodeFromString<Map<String, Guide>>(File(args[1]).readText())
+            val text = write(BrowserRuntime.repository(), version, guides = guides)
             GZIPOutputStream(output.outputStream()).use { it.write(text.toByteArray()) }
             println("card-index.json.gz ${text.length} bytes, ${output.length()} gzipped")
         } finally {
@@ -58,10 +74,11 @@ object BrowserCardIndex {
         cards: CardRepository,
         catalogVersion: String,
         grpIds: List<Int> = cards.findAllGrpIds(),
+        guides: Map<String, Guide> = emptyMap(),
     ): String =
         buildJsonObject {
             put("catalogVersion", catalogVersion)
-            put("sets", Json { encodeDefaults = true }.encodeToJsonElement(limitedSets()))
+            put("sets", Json { encodeDefaults = true }.encodeToJsonElement(limitedSets(guides)))
             put(
                 "cards",
                 buildJsonArray {
@@ -86,8 +103,54 @@ object BrowserCardIndex {
             )
         }.toString()
 
-    internal fun limitedSets(): List<LimitedSet> =
-        SealedPoolGenerator.supportedSets().map { LimitedSet(it.code, it.name, it.type, it.cardCount) }
+    internal fun limitedSets(guides: Map<String, Guide> = emptyMap()): List<LimitedSet> {
+        val db = FModel.getMagicDb()
+        val date = SimpleDateFormat("yyyy-MM-dd")
+        val sets =
+            db.editions.filter { BrowserLimited.isSupported(it.code) }
+                .map {
+                    val names = it.allCardsInSet.map { card -> card.name() }.toSet()
+                    val guide = guides[it.code]
+                    if (guide != null) validateGuide(it.code, guide, names)
+                    LimitedSet(
+                        it.code, it.name, it.type.toString(), names.size,
+                        date.format(it.date), db.boosters.get(it.code).numberOfCardsExpected,
+                        highlights(it.code, names),
+                        guide?.description, guide?.mechanics, guide?.archetypes,
+                    )
+                }.sortedWith(compareByDescending<LimitedSet> { it.date }.thenBy { it.name })
+        val unknown = guides.keys - sets.map { it.code }.toSet()
+        require(unknown.isEmpty()) { "Guides without ranked boosters: $unknown" }
+        return sets
+    }
+
+    /** Prefer commons and uncommons a player can reasonably expect to see. */
+    private fun highlights(
+        code: String,
+        names: Set<String>,
+    ): List<String> =
+        File(ForgeConstants.DRAFT_RANKINGS_FOLDER, "${code.lowercase()}.rnk").useLines { lines ->
+            lines.map { it.split('|') }
+                .filter { it.size == 4 && it[2] in listOf("C", "U") && it[1] in names }
+                .map { it[1] }.distinct().take(5).toList()
+        }
+
+    private fun validateGuide(
+        code: String,
+        guide: Guide,
+        names: Set<String>,
+    ) {
+        require(guide.description.isNotBlank() && guide.mechanics.isNotEmpty() && guide.archetypes.isNotEmpty()) { code }
+        val seen = mutableSetOf<Set<Char>>()
+        for (theme in guide.archetypes) {
+            val colors = theme.pair.toSet()
+            require(colors.size in 2..3 && colors.size == theme.pair.length && colors.all { it in "WUBRG" } && seen.add(colors)) {
+                "Invalid or repeated colors in $code: ${theme.pair}"
+            }
+            require(theme.name.isNotBlank() && theme.strategy.isNotBlank() && theme.signposts.isNotEmpty()) { code }
+            for (name in theme.signposts) require(name in names) { "Unknown signpost in $code: $name" }
+        }
+    }
 
     /** Product surfaces outside gameplay read printed card fields only; gameplay keeps the worker's full metadata. */
     private fun GreCardMetaDto.compact() =
