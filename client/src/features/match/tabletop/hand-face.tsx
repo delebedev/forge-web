@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js'
 import { CardPreviewFace } from '../board/CardPreview'
 import type { Piece } from './meshes'
-import { handFace } from './cards'
+import { handFace, unpricedTax } from './cards'
 
 const inlineCostWidth = 90
 
@@ -27,11 +27,17 @@ export function addHandFace(piece: Piece) {
       host.style.setProperty('--hand-overlap', (1 - exposed) * 100 + '%')
       object.scale.set(1 / base.w, 1 / base.h, 1)
       const body = handFace(card)
-      const key = JSON.stringify(body)
+      const tax = unpricedTax(card)
+      const key = JSON.stringify([body, tax])
       if (key !== rendered) {
         rendered = key
         host.dataset['handFace'] = body.name
-        root.render(<CardPreviewFace body={body} />)
+        root.render(
+          <>
+            <CardPreviewFace body={body} />
+            {tax > 0 && <span className="hand-tax">+{tax}</span>}
+          </>,
+        )
       }
     },
     dispose() {

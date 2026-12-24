@@ -1,9 +1,9 @@
 import type { SeatMarker } from './seat-state'
-import type {
+import {
   ActionType,
-  CastingTimeOptionType,
-  DamageRecipient,
-  ManaColor,
+  type CastingTimeOptionType,
+  type DamageRecipient,
+  type ManaColor,
 } from '../generated/gre'
 
 export type ObjectId = number
@@ -517,4 +517,20 @@ export type MessageTypeEntry = {
 export interface ChosenValue {
   kind: 'type' | 'color'
   label: string
+}
+
+/**
+ * The price that replaces the printed one, from every action listed for the card. A choice between
+ * faces, costs or abilities belongs in the casting menu and leaves the printed price in place.
+ */
+export function changedCastCost(card: CardView, offers: LegalAction[]): string | undefined {
+  const cast = offers.length === 1 ? offers[0] : undefined
+  return cast?.actionType === ActionType.Cast &&
+    !cast.hasAlternativeCost &&
+    cast.cardName === card.name &&
+    !card.faceDown &&
+    !card.linkedFaces?.length &&
+    cast.manaCost !== card.manaCost
+    ? cast.manaCost
+    : undefined
 }

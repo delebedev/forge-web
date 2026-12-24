@@ -11,7 +11,13 @@ import type { GameState } from './gre-accumulator'
 import type { BoardArrow } from './arrow-view'
 import { cardView, cardViewForAction } from './gre-card-view'
 import { deriveLegalActions, freeCastOfferKeys, passAction } from './gre-legal-actions'
-import type { CardMeta, CardView, LegalAction, PlayerView } from './gre-view-types'
+import {
+  changedCastCost,
+  type CardMeta,
+  type CardView,
+  type LegalAction,
+  type PlayerView,
+} from './gre-view-types'
 import {
   cardsInZone,
   commandZoneCards,
@@ -23,8 +29,7 @@ import {
   visibleLibraryTop,
   visibleHandCards,
 } from './gre-zone-queries'
-import { manaRequirementsText } from './gre-labels'
-import { ActionType, GameObjectType, ZoneType, type Action } from '../generated/gre'
+import { GameObjectType, ZoneType, type Action } from '../generated/gre'
 import { withAttackTargets } from './combat-view'
 import { permanentState } from './permanent-state'
 import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
@@ -96,33 +101,23 @@ export type BoardProjection = {
 
 // Pending actions can still supply a display price. Only deriveLegalActions
 // decides which actions the player may actually submit.
-function displayPrices(current: GameState, inFlight: boolean) {
-  const casts = new Map<number, Action | null>()
-  if (current.pendingActionsGameStateId === current.gameStateId) {
-    for (const action of current.inactiveActions ?? []) {
-      if (action.actionType === ActionType.Cast && action.instanceId) {
-        casts.set(action.instanceId, casts.has(action.instanceId) ? null : action)
-      }
-    }
-    for (const action of current.actions) {
-      if (action.actionType === ActionType.Cast && action.instanceId) {
-        casts.set(action.instanceId, inFlight && !casts.has(action.instanceId) ? action : null)
-      }
-    }
+function displayPrices(
+  current: GameState,
+  inFlight: boolean,
+  cardMeta: Map<number, CardMeta>,
+): (card: CardView) => CardView {
+  if (current.pendingActionsGameStateId !== current.gameStateId) {
+    return (card) => card
   }
-  return (card: CardView): CardView => {
-    const cast = casts.get(card.instanceId)
-    if (
-      !cast ||
-      card.faceDown ||
-      card.linkedFaces?.length ||
-      cast.alternativeGrpId ||
-      (cast.grpId && cast.grpId !== card.grpId)
-    ) {
-      return card
-    }
-    const cost = manaRequirementsText(cast.manaCost)
-    return cost && cost !== card.manaCost ? { ...card, inactiveCastCost: cost } : card
+  const active = deriveLegalActions(current.actions, current.tables, cardMeta)
+  const inactive = deriveLegalActions(current.inactiveActions ?? [], current.tables, cardMeta)
+  return (card) => {
+    const forCard = (action: LegalAction) => action.instanceId === card.instanceId
+    const offered = active.filter(forCard)
+    // An open offer carries its own price until it is submitted.
+    const offers = offered.length ? (inFlight ? offered : []) : inactive.filter(forCard)
+    const cost = changedCastCost(card, offers)
+    return cost ? { ...card, inactiveCastCost: cost } : card
   }
 }
 
@@ -160,7 +155,7 @@ export function buildBoardProjection(
   const dungeon = dungeons.get(viewerSeatId) ?? null
   const opponentDungeon = dungeons.get(opponentSeatId) ?? null
   const legalActions = deriveLegalActions(actions, current.tables, cardMeta)
-  const withPrice = displayPrices(current, actionsInFlight)
+  const withPrice = displayPrices(current, actionsInFlight, cardMeta)
   const commandZone = commandZoneCards(
     current.tables,
     viewerSeatId,

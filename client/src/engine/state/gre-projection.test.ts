@@ -300,6 +300,14 @@ test('keeps an unavailable commander visible and excludes other command-zone obj
   expect(buildBoardProjection(next, meta, false).commandZone[0]?.inactiveCastCost).toBeUndefined()
   const inFlight = buildBoardProjection(state, meta, true, next)
   expect(inFlight.commandZone[0]?.inactiveCastCost).toBe('{2}{W}')
+  // A second use of the card leaves the choice to the menu, before and during a submission.
+  const ability = { actionType: ActionType.Activate, instanceId: 100, grpId: 900, abilityGrpId: 7 }
+  const twoUses = applyActions(noActions, { actionsAvailableReq: { actions: [inactive, ability] } })
+  for (const pending of [false, true]) {
+    expect(
+      buildBoardProjection(state, meta, pending, twoUses).commandZone[0]?.inactiveCastCost,
+    ).toBeUndefined()
+  }
   expect(inFlight.commandZone.map((card) => card.instanceId)).toEqual([100])
   expect(inFlight.nonHandActionCards).toEqual([])
 })
