@@ -146,6 +146,9 @@ private fun record(
         }
     }) { _, seat, frame -> frames.add(seat, frame) }
     val catalogVersion = initialize(catalog, File(out, "engine-root"))
+    // Both sides play this catalog, so comparing their canaries would not show a list that it lacks.
+    val aiLists = SemanticsCanary.aiLists()
+    check(aiLists == SemanticsCanary.AI_LISTS) { "The catalog lacks an AI card list. Found:\n$aiLists" }
     val skipped = ArrayList<Pair<ParityGame, String>>()
     for (game in readGames(matrix)) {
         try {
