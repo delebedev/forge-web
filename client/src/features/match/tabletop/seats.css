@@ -99,7 +99,6 @@
   }
 
   .opponent-heading .seat b {
-    width: var(--opponent-life-size);
     font-size: clamp(17px, 1.8vw, 22px);
   }
 

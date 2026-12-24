@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { openingHandBoard } from '../catalogue/fixtures'
 import { createFixture } from '../catalogue/fixture-builder'
-import { battlefield, card as tableCard, handFace, unpricedTax } from './cards'
+import { battlefield, changedCost, card as tableCard, handFace, unpricedTax } from './cards'
 import { createTable } from './engine'
 import { project } from './projection'
 import type { TableFrame } from './session'
@@ -64,6 +64,15 @@ test('a commander keeps its tax mark only while no price includes the tax', () =
   expect(handFace(unpriced).manaCost).toBe('{R}{W}')
   expect(unpricedTax(unpriced)).toBe(2)
   expect(unpricedTax(outside({ ...commander, inactiveCastCost: '{2}{R}{W}' }))).toBe(0)
+  // A reduction can cancel the tax, so the price equals the printed cost.
+  const reduced = outside({ ...commander, inactiveCastCost: '{R}{W}' })
+  expect(unpricedTax(reduced)).toBe(0)
+  expect(changedCost(reduced)).toBeUndefined()
+  // The price of an ability is not the price of the commander.
+  const offer = { cast: false, name: 'Arabella', label: 'Activate', cost: '{1}{G}' }
+  expect(handFace({ ...unpriced, outsideOffer: offer }).manaCost).toBe('{R}{W}')
+  expect(unpricedTax({ ...unpriced, outsideOffer: offer })).toBe(2)
+  expect(unpricedTax({ ...unpriced, outsideOffer: { ...offer, cast: true } })).toBe(0)
 })
 
 test('a commander on the battlefield is named as one, unless it is face down', () => {

@@ -1,3 +1,4 @@
+import { previewGroups } from './effects/groups'
 import type { Scene } from './projection'
 import type { Gesture } from './gestures'
 import { type ById } from './dom'
@@ -87,7 +88,20 @@ function arrow(
   </g>`
 }
 
-/** Keep incoming and outgoing links for the exact entry being read. */
+export function observeHighlights(byId: ById, signal: AbortSignal, request: () => void) {
+  const field = byId('field')
+  function update() {
+    const linked = highlightLinks(byId)
+    if (previewGroups(field) || linked) {
+      request()
+    }
+  }
+  for (const event of ['pointerover', 'pointerleave', 'focusin', 'focusout']) {
+    field.addEventListener(event, update, { signal })
+  }
+}
+
+/** Keep incoming and outgoing links for the exact entry being read. Returns whether a card's light changed. */
 export function highlightLinks(byId: ById) {
   const stack = byId('stack')
   const focused =
@@ -97,10 +111,26 @@ export function highlightLinks(byId: ById) {
     '[data-piece]:is(.attacking,.paired):is(:hover,:focus-visible)',
   )
   const id = focused?.dataset['stackId'] ?? combatant?.dataset['id']
+  const linked = new Set<string>()
   for (const line of byId('connections').querySelectorAll<SVGElement>('.stem')) {
     const active = line.dataset['from'] === id || line.dataset['to'] === id
+    const block = active && line.closest('[data-kind=block]')
     line.parentElement?.classList.toggle('subdued', !!id && !active)
+    line.parentElement?.classList.toggle('lit', !!block)
+    if (block) {
+      linked.add(line.dataset['from']!)
+      linked.add(line.dataset['to']!)
+    }
   }
+  let changed = false
+  for (const card of byId('field').querySelectorAll<HTMLElement>(
+    '[data-piece]:is(.attacking,.paired,[data-linked])',
+  )) {
+    const lit = linked.has(card.dataset['id']!)
+    changed ||= lit !== card.hasAttribute('data-linked')
+    card.toggleAttribute('data-linked', lit)
+  }
+  return changed
 }
 
 export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, preview = false) {
@@ -198,8 +228,6 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
     svg += `<path class="drag-guide" d="M${x},${y} L${pointer.x - origin.left},${pointer.y - origin.top}"/>`
   }
   byId('connections').innerHTML = svg
-  if (svg) {
-    highlightLinks(byId)
-  }
   byId('crossing').style.opacity = svg || pointer || scene.phase === 'done' ? '0' : '1'
+  return highlightLinks(byId)
 }

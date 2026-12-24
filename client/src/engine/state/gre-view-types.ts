@@ -520,17 +520,16 @@ export interface ChosenValue {
 }
 
 /**
- * The price that replaces the printed one, from every action listed for the card. A choice between
- * faces, costs or abilities belongs in the casting menu and leaves the printed price in place.
+ * The engine's single price for casting this card, from every action listed for it. A choice between
+ * faces, costs or abilities belongs in the casting menu and gives no price here.
  */
-export function changedCastCost(card: CardView, offers: LegalAction[]): string | undefined {
+export function singleCastPrice(card: CardView, offers: LegalAction[]): string | undefined {
   const cast = offers.length === 1 ? offers[0] : undefined
   return cast?.actionType === ActionType.Cast &&
     !cast.hasAlternativeCost &&
     cast.cardName === card.name &&
     !card.faceDown &&
-    !card.linkedFaces?.length &&
-    cast.manaCost !== card.manaCost
+    !card.linkedFaces?.length
     ? cast.manaCost
     : undefined
 }

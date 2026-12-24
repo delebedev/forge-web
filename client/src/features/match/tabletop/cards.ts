@@ -116,19 +116,27 @@ export type Card = ReturnType<typeof card> & {
   payment?: number[]
   offeredCost?: string
   pileIds?: number[]
-  outsideOffer?: { name: string; label: string; cost: string; method?: string }
+  outsideOffer?: { cast: boolean; name: string; label: string; cost: string; method?: string }
 }
 
-/** The engine's price for a cast, when it differs from the printed one. It includes commander tax. */
-export const changedCost = (card: Card) => card.offeredCost || card.view.inactiveCastCost
+/** The engine's single price for casting this card. It includes commander tax. */
+const castPrice = (card: Card) =>
+  (card.outsideOffer?.cast && card.outsideOffer.cost) ||
+  card.offeredCost ||
+  card.view.inactiveCastCost
+
+/** That price, when it differs from the printed one. */
+export function changedCost(card: Card) {
+  const price = card.offeredCost || card.view.inactiveCastCost
+  return price === card.view.manaCost ? undefined : price
+}
 
 /** The tax a commander's face cannot show in its price, because there is no single price now. */
-export const unpricedTax = (card: Card) =>
-  card.outsideOffer?.cost || changedCost(card) ? 0 : card.tax
+export const unpricedTax = (card: Card) => (castPrice(card) ? 0 : card.tax)
 
 /** Only the playable face uses the offer. Inspection keeps the printed cost. */
 export function handFace(card: Card) {
-  const manaCost = card.outsideOffer?.cost || changedCost(card) || card.face.manaCost
+  const manaCost = castPrice(card) || card.face.manaCost
   const name = (card.view.faceDown && card.outsideOffer?.name) || card.face.name
   // Offers can list the same colored pips in a different order than the printing.
   const symbols = (cost: string) =>

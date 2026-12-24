@@ -1,8 +1,9 @@
 import { CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js'
+import { CardEffects } from './effects/card-effects'
 import { addHandFace } from './hand-face'
-import { BOARD_DEFAULTS, cssTime, inHand, interpolate } from './animation'
+import { BOARD_DEFAULTS, cssTime, drift, inHand, interpolate } from './animation'
 import { arrivalStart, zoneTransfers } from './transfers'
-import { loadArt, meshes, type Piece, type Placed } from './meshes'
+import { loadArt, meshes, positionModel, type Piece, type Placed } from './meshes'
 import { combatAnimation } from './combat'
 import { layoutRow, type Settings, type Pose, type Base } from './layout'
 import { PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three'
@@ -94,21 +95,11 @@ export function createBoard(
       frame ??= requestAnimationFrame(render)
     }
   }
-  function place({ base, group, shadow, unit }: Placed, p: Pose) {
+  function place(node: Placed, p: Pose) {
     const point = onTable(p.x, p.y, p.z)
-    // A pose that misses the table (no finite position) keeps its last placement.
-    if (!point) {
-      return
+    if (point) {
+      positionModel(node, p, point)
     }
-    const scale = unit * (p.fit ?? 1)
-    group.position.copy(point)
-    group.scale.set(base.w * scale, base.h * scale, 1.15)
-    group.rotation.set(p.pitch || 0, p.roll || 0, p.yaw)
-    const spread = 1.4 + p.z * 0.003
-    shadow.scale.set(base.w * scale * spread, base.h * scale * spread, 1)
-    shadow.position.set(point.x + p.z * 0.06, point.y - 3 - p.z * 0.14, 0)
-    shadow.rotation.z = p.yaw
-    shadow.material.opacity = 0.52 - p.z * 0.0027
   }
 
   const { exits, incoming, outgoing, clearTransfers, transfer } = zoneTransfers(
@@ -140,6 +131,7 @@ export function createBoard(
     }
     let ready = true,
       missing = false
+    const targeting = game.parentElement?.dataset['phase'] === 'target'
     for (const node of nodes.values()) {
       const { base, el } = node
       const image = images.get(node.card.art)
@@ -149,7 +141,7 @@ export function createBoard(
         missing = true
       }
       node.handFace?.host.toggleAttribute('data-lifted', node === fan)
-      surface(node, drag, palette, paintKey, hovered)
+      surface(node, drag, palette, paintKey, hovered, targeting)
       const motion = node.motion
       let p: Pose = base
       if (motion) {
@@ -172,9 +164,7 @@ export function createBoard(
         !flights.size &&
         !drag
       ) {
-        // A small drift around the raised resting pose leaves the hit area stable.
-        const wave = Math.sin(now / 690 + node.card.id * 1.3)
-        p = { ...base, y: base.y - wave * 1.9, z: base.z + wave * 4, pitch: wave * 0.025 }
+        p = drift(base, now, node.card.id)
         hovering = true
       }
       if (node.kind === 'hand' && (drag?.hand || fan || (node.lastFrame != null && !motion))) {
@@ -213,6 +203,10 @@ export function createBoard(
         el.dataset['arriving'] = 'true'
       } else if (el.dataset['arriving']) {
         delete el.dataset['arriving']
+      }
+      hovering = node.effects?.draw(now, reduced.matches, request) || hovering
+      if (node.effects) {
+        p = node.effects.pose(p, now, reduced.matches, request, !!node.motion || !!drag)
       }
       node.current = p
       place(node, p)
@@ -287,6 +281,7 @@ export function createBoard(
       camera.aspect = rect.width / rect.height
       camera.updateProjectionMatrix()
     }
+    const populated = nodes.size > 0
     const seen = new Set()
     combatLine = game.querySelector('#crossing')!.getBoundingClientRect().top
     const start = performance.now()
@@ -359,6 +354,7 @@ export function createBoard(
         } else if (turning && old) {
           // The tapped texture has landscape dimensions. Rotate from its previous orientation.
           node.motion = {
+            turn: true,
             start,
             from:
               kind === 'land'
@@ -412,6 +408,10 @@ export function createBoard(
               : arrivalStart(entry, base.w * unit),
           }
         }
+        if (!node.handFace) {
+          node.effects ??= new CardEffects(node)
+          node.effects.sync(start, !old && !resized && populated, place)
+        }
         node.selected = selected
         node.returning = false
       }
@@ -461,6 +461,7 @@ export function createBoard(
     clearCombat()
     clearTransfers()
     for (const n of nodes.values()) {
+      n.effects?.finish()
       n.motion = null
     }
     render(performance.now())
@@ -498,6 +499,7 @@ export function createBoard(
       }
     },
     clearTransfers,
+    request,
     sync,
     hit,
     move,
