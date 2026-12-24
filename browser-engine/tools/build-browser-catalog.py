@@ -25,7 +25,7 @@ REBALANCED_NAME_PREFIX = "A-"
 # Shipping the directories whole keeps a Forge update that reads one more format working.
 FORMAT_DIRECTORIES = ("formats/Sanctioned", "formats/Casual")
 
-# Read after start-up; `core_catalog_files` finds the files that start-up reads.
+# Files besides those that `core_catalog_files` finds.
 RESOURCE_FILES = (
     "lists/gamechangers.txt",
     "lists/mass-land-denial.txt",
