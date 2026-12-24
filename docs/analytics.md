@@ -519,7 +519,7 @@ uploaded during healthy play, apart from the contained card fault below.
 
 When the engine cannot list one card's spells or activated abilities, it leaves
 that card's actions out and the game goes on. The page then sends one warning,
-`Contained card listing fault`, tagged `failure_category: contained-fault`, the
+`Contained card fault`, tagged `failure_category: contained-fault`, the
 card's printed name (`card`), which listing failed (`listing`), the Java exception
 class (`exception_class`) and the match. The exception message is not sent. Each card
 reports once per match, and these warnings have their own ten-report page budget, so

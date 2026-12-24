@@ -2,7 +2,7 @@ import { ReportBudget, reportDiagnostic } from '@shared/observability/reporting'
 import { isRecord } from '@engine/state/gre-records'
 
 /** The diagnostic's message; its `card` tag names the card. */
-export const CONTAINED_FAULT_MESSAGE = 'Contained card listing fault'
+export const CONTAINED_FAULT_MESSAGE = 'Contained card fault'
 
 const SENTRY_TAG_LIMIT = 200
 
