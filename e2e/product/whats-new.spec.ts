@@ -71,6 +71,10 @@ test('landing entry opens the production feed and closes with focus restored', a
     await expect(dialog).toContainText(HEADLINE)
   }
   await expect(dialog).toContainText('Your reports help us prioritize what to fix next.')
+  await expect(dialog.getByRole('link', { name: 'See every update' })).toHaveAttribute(
+    'href',
+    '/changelog',
+  )
   await expect(dialog.getByRole('region', { name: 'Known issues' })).toHaveCount(0)
   await expect(dialog).not.toContainText(PUBLICATION_DATE.slice(0, 4))
   expect(changelogRequests).toHaveLength(1)

@@ -7,7 +7,7 @@
  * one they show the sign-in prompt in place and return there after sign-in.
  * `/decks` itself and the ready-made decks are open to everyone.
  *
- * `dev`, `landing`, `about`, `login`, and `not-found` render standalone.
+ * `dev`, `landing`, `about`, `login`, `roadmap`, `changelog`, and `not-found` render standalone.
  */
 
 import { greSession } from '@engine/runtime/gre-session'
@@ -17,6 +17,7 @@ import { isReadyMadeDeck } from '@features/decks/ready-made-decks'
 import { LandingPage } from '@features/landing/LandingPage'
 import { AboutPage } from '@features/about/AboutPage'
 import { RoadmapPage } from '@features/roadmap/RoadmapPage'
+import { ChangelogRoute } from '@features/changelog/ChangelogRoute'
 import { LoginPage } from '@features/auth/LoginPage'
 import { NotFoundPage } from '@features/not-found/NotFoundPage'
 import { ChallengesView } from '@features/challenges/ChallengesView'
@@ -104,6 +105,9 @@ function ShellRoute() {
   }
   if (router.route === 'roadmap') {
     return <RoadmapPage />
+  }
+  if (router.route === 'changelog') {
+    return <ChangelogRoute />
   }
   if (router.route === 'not-found') {
     return <NotFoundPage />

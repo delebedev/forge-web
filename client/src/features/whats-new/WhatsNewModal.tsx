@@ -24,6 +24,12 @@ export function WhatsNewModal({
   return (
     <Modal open={open} onClose={onClose} title="What's new" maxWidth="640px">
       <section className={styles.body} aria-label="What's new updates">
+        <p className={styles.all}>
+          {/* A full page load here would end a game running in this tab. */}
+          <a href="/changelog" target="_blank" rel="noopener noreferrer">
+            See every update
+          </a>
+        </p>
         {days.length === 0 ? (
           <p className={styles.empty}>There’s nothing new right now.</p>
         ) : (
