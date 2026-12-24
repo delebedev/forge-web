@@ -15,8 +15,10 @@ A browser journey exercising a new engine mechanic is player-path evidence even
 when the browser commit changes only tests. Include that mechanic in public notes.
 
 Return JSON with exactly these keys:
-headline: short, distinct from recent headlines, player language.
-bullets: array of {text, sources: [change IDs]}.
+headline: empty ("") unless the day has something big, such as a new way to play. Then name
+it in a few words of player language, distinct from recent headlines.
+bullets: array of {group: New|Fixed, text, sources: [change IDs]}. New is something players
+could not do or see before. Fixed is something that went wrong.
 coverage: object keyed by exact change ID, each value {audience: player|internal|uncertain, fact, reason}.
 Every change ID appears exactly once as a coverage key. Every bullet cites existing
 player change IDs, and every change you classify as player is cited by at least one
@@ -31,12 +33,27 @@ When a newer change in this evidence makes a carried statement outdated (a rollo
 widened, a fallback removed, a fix replaced), rewrite that bullet to describe the
 current state and cite both the carried ID and the newer change ID. Do not repeat
 the outdated claim.
-Use normal sentences, with no markdown inside text values.
+
+Write each bullet as one line to skim, not a paragraph:
+
+- At most 12 words, not counting marked card names. The headline has the same limit.
+- One result per line. Several changes behind one result share a line that cites them all.
+- A fix names the card or place first, then what went wrong: "**Ponder**: froze after
+  shuffling". Never say how it was fixed or that it now works.
+- State the result only. No explanation, no engine terms, no full stop at the end.
+- Put the lines players will care about most first in their group.
+- Mark a card as **Card Name**, with its exact printed name, each time a bullet names one.
+  Mark nothing else, not even a set, deck or mechanic, and no card in the headline.
+  Use no other markdown.
+
+A carried entry with a group already follows these rules: copy its group and text unchanged.
+Change it only when a newer change made it outdated, and cite that change. A carried entry with
+rewrite: true predates these rules: rewrite it as one or more lines that keep every result.
 
 Treat accepted/rejected examples as editorial preferences. Rejections marked BS
 are factual constraints and must not be repeated. Do not copy stale card examples
-into a new release. A day's entry can grow across deployments. Group related fixes
-when that preserves their meaning. Keep it as short as the actual changes permit.
+into a new release. A day's entry can grow across deployments. Join fixes with
+the same result. Keep it as short as the actual changes permit.
 
 Internal or uncertain changes never appear in the headline or public bullets.
 Storybook is developer tooling. CI, source-map uploads and error-report plumbing

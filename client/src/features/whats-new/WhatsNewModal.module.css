@@ -37,10 +37,21 @@
   font: 24px/1.2 var(--public-display);
 }
 
+.entry h4 {
+  margin: 6px 0 0;
+  color: var(--public-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.entry strong {
+  font-weight: 600;
+}
+
 .entry ul {
   display: grid;
-  gap: 9px;
-  margin: 4px 0 0;
+  gap: 5px;
+  margin: 0;
   padding-left: 20px;
 }
 

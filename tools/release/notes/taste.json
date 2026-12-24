@@ -1,8 +1,8 @@
 [
   {
     "kind": "like",
-    "text": "Using a Treasure while two Goldspan Dragons are in play no longer stalls the game.",
-    "reason": "Concrete player action and observed symptom; scoped to the verified interaction."
+    "text": "**Goldspan Dragon**: using a Treasure with two in play stalled the game",
+    "reason": "Card first, then what went wrong. No word about the fix."
   },
   {
     "kind": "bs",
@@ -15,9 +15,9 @@
     "reason": "Describe what a player can do. Keep technical details in the coverage inventory."
   },
   {
-    "kind": "like",
+    "kind": "dislike",
     "text": "Consistent card previews and roadmap feedback",
-    "reason": "Concise, concrete player topics. Keep the four distinct outcomes without repeated bullets."
+    "reason": "A headline for a day with nothing big. Leave it empty."
   },
   {
     "kind": "dislike",
@@ -28,5 +28,10 @@
     "kind": "bs",
     "text": "When one player concedes at a table of three or four, the others keep playing.",
     "reason": "The engine supports it, but the site cannot seat three or four people yet. Announce a change only when a player can reach it on the site today; otherwise classify it internal."
+  },
+  {
+    "kind": "dislike",
+    "text": "On tables of three or four, the waiting text no longer overlaps the combat marker.",
+    "reason": "A sentence about the fix. Write: Commander: waiting text overlapped the combat marker"
   }
 ]

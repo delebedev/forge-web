@@ -1,6 +1,12 @@
 export interface WhatsNewDay {
   date: string
   headline: string | null
+  groups: WhatsNewGroup[]
+}
+
+/** Entries from before the New and Fixed groups have one group without a name. */
+export interface WhatsNewGroup {
+  name: string | null
   bullets: string[]
 }
 
@@ -8,6 +14,7 @@ type FeedRequest = (input: string, init: RequestInit) => Promise<Pick<Response, 
 
 const DAY_HEADING = /^## (\d{4}-\d{2}-\d{2})$/
 const HEADLINE_HEADING = /^### (.+)$/
+const GROUP_HEADING = /^#### (.+)$/
 const BULLET = /^[-*] (.+)$/
 
 /**
@@ -34,7 +41,7 @@ export function parseWhatsNew(markdown: string): WhatsNewDay[] {
       if (days.at(-1) && days.at(-1)!.date <= date) {
         throw new Error("What's new dates must be newest first")
       }
-      current = { date, headline: null, bullets: [] }
+      current = { date, headline: null, groups: [] }
       days.push(current)
       continue
     }
@@ -51,12 +58,24 @@ export function parseWhatsNew(markdown: string): WhatsNewDay[] {
       continue
     }
 
+    const groupMatch = GROUP_HEADING.exec(line)
+    if (groupMatch) {
+      if (!current) {
+        throw new Error("What's new group has no date")
+      }
+      current.groups.push({ name: groupMatch[1]!.trim(), bullets: [] })
+      continue
+    }
+
     const bulletMatch = BULLET.exec(line)
     if (bulletMatch) {
       if (!current) {
         throw new Error("What's new bullet has no date")
       }
-      current.bullets.push(bulletMatch[1]!.trim())
+      if (current.groups.length === 0) {
+        current.groups.push({ name: null, bullets: [] })
+      }
+      current.groups.at(-1)!.bullets.push(bulletMatch[1]!.trim())
       continue
     }
 

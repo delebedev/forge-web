@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { chromium, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 import { preview } from 'vite'
@@ -19,6 +20,93 @@ const server = externalUrl
   : await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } })
 const base = externalUrl ?? server!.resolvedUrls!.local[0]!
 const browser = await chromium.launch({ channel: 'chromium' })
+
+/** The changelog's card names, against a card index with one card. */
+async function checkCardPreviews(): Promise<void> {
+  const files = {
+    'catalog/card-index.json.br': {
+      catalogVersion: 'check',
+      sets: [],
+      cards: [{ grpId: 1, name: 'Test Bolt', types: 'Instant', rulesText: 'Deals 3 damage.' }],
+    },
+    'catalog/card-images.json.br': {},
+  }
+  const assets = Object.entries(files).map(([path, content]) => {
+    const body = JSON.stringify(content)
+    const contentSha256 = createHash('sha256').update(body).digest('hex')
+    // The browser gets the content; the stored size and hash are those of the compressed file.
+    return {
+      path,
+      url: `/browser-engine/objects/${contentSha256}`,
+      bytes: 1,
+      sha256: 'compressed',
+      contentBytes: body.length,
+      contentSha256,
+      body,
+    }
+  })
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 760 },
+  ]) {
+    const context = await browser.newContext({ viewport, hasTouch: viewport.width < 900 })
+    const engineRequests: string[] = []
+    let workers = 0
+    await context.route('**/browser-engine/**', (route) => {
+      const { pathname } = new URL(route.request().url())
+      engineRequests.push(pathname)
+      if (pathname === '/browser-engine/release.json') {
+        return route.fulfill({
+          json: { schemaVersion: 2, releaseId: 'check', assets, startupAssets: [], runtimes: {} },
+        })
+      }
+      const asset = assets.find(({ url }) => url === pathname)
+      return asset ? route.fulfill({ body: asset.body }) : route.abort()
+    })
+    const page = await context.newPage()
+    page.on('worker', () => workers++)
+    await page.goto(new URL('/changelog', base).href)
+    const name = page.getByRole('button', { name: 'Test Bolt' })
+    await expect(name).toHaveCount(2)
+    await expect(page.getByRole('button', { name: "Nobody's Card" })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    assert.deepEqual(engineRequests, [], 'opening the changelog loads no card index')
+
+    const card = page.getByRole('complementary', { name: 'Test Bolt inspection' })
+    if (viewport.width < 900) {
+      await name.first().tap()
+      await expect(card).toBeInViewport({ ratio: 1 })
+      assert.ok((await card.boundingBox())!.width >= 200, 'the preview is large enough to read')
+      await page.getByRole('heading', { level: 1 }).tap()
+      await expect(card).toHaveCount(0)
+    } else {
+      await name.first().hover()
+      await expect(card).toBeInViewport({ ratio: 1 })
+      await page.mouse.move(0, 0)
+      await expect(card).toHaveCount(0)
+      await name.first().focus()
+      await expect(card).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('Escape')
+      await expect(card).toHaveCount(0)
+      await page.keyboard.press('Enter')
+      await expect(card).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('Tab')
+      await expect(name.last()).toBeFocused()
+      await expect(card).toBeInViewport({ ratio: 1 })
+    }
+    // A name the index does not have is plain text from the first look on.
+    await expect(page.getByRole('button', { name: "Nobody's Card" })).toHaveCount(0)
+    await expect(page.getByText("Nobody's Card")).toBeVisible()
+    assert.deepEqual(
+      engineRequests.toSorted(),
+      ['/browser-engine/release.json', ...assets.map(({ url }) => url)].toSorted(),
+      'a preview loads the card index and nothing else of the engine',
+    )
+    assert.equal(workers, 0, 'a preview starts no engine')
+    await context.close()
+  }
+}
+
 try {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
@@ -47,7 +135,6 @@ try {
   assert.ok((await page.locator('.changelog-day li').count()) > 0, 'changelog entries without JS')
   await expect(page.locator('.changelog-day li').first()).toBeVisible()
   const oldestDay = await page.locator('.changelog-day').last().getAttribute('id')
-  const foldedDay = await page.locator('.changelog-day:has(details)').first().getAttribute('id')
   await page.goto(new URL(`/changelog#${oldestDay}`, base).href)
   await expect(page.locator(`[id="${oldestDay}"]`)).toBeInViewport()
   const entriesFile = await page.goto(new URL('/changelog-entries.html', base).href)
@@ -177,16 +264,18 @@ try {
   await changelog.goto(new URL(`/changelog#${oldestDay}`, base).href)
   await expect(changelog.locator('.public-static')).toHaveCount(0)
   await expect(changelog.locator(`[id="${oldestDay}"] li`).first()).toBeInViewport()
-  const folded = changelog.locator(`[id="${foldedDay}"]`)
-  await expect(folded.locator('details li').first()).toBeHidden()
-  await folded.locator('.changelog-date').click()
-  await expect(changelog).toHaveURL(new RegExp(`#${foldedDay}$`))
-  await expect(folded.locator('details li').first()).toBeVisible()
-  await changelog.goto('about:blank')
-  await changelog.goto(new URL(`/changelog#${foldedDay}`, base).href)
-  await expect(changelog.locator('.public-static')).toHaveCount(0)
-  await expect(folded.locator('details li').first()).toBeVisible()
   await changelog.close()
+  await checkCardPreviews()
+  const withoutPreviews = await browser.newPage()
+  await withoutPreviews.route('**/CardPreviews-*.js', (route) => route.abort())
+  const previewsFailed = withoutPreviews.waitForEvent('requestfailed', (request) =>
+    request.url().includes('/CardPreviews-'),
+  )
+  await withoutPreviews.goto(new URL('/changelog', base).href)
+  await previewsFailed
+  await withoutPreviews.waitForLoadState('networkidle')
+  await expect(withoutPreviews.locator('.changelog-day li').first()).toBeVisible()
+  await withoutPreviews.close()
   for (const path of ['/challenges', '/challenges/random', '/challenges/bolt-face']) {
     const response = await app.goto(new URL(path, base).href)
     assert.equal(response?.status(), 404)

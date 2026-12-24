@@ -9,7 +9,9 @@ describe("What's new feed", () => {
       return new Response('## 2026-09-09\n\n### Headline\n\n- One')
     })
 
-    expect(days).toEqual([{ date: '2026-09-09', headline: 'Headline', bullets: ['One'] }])
+    expect(days).toEqual([
+      { date: '2026-09-09', headline: 'Headline', groups: [{ name: null, bullets: ['One'] }] },
+    ])
     expect(requests).toEqual([{ cache: 'no-store' }])
     expect(formatWhatsNewDate(days[0]!.date)).not.toContain('2026')
   })
@@ -21,8 +23,30 @@ describe("What's new feed", () => {
 
   it('accepts the deliberately limited date, headline and bullet format', () => {
     expect(parseWhatsNew('## 2026-09-06\n\n### Headline\n\n- One\n* Two')).toEqual([
-      { date: '2026-09-06', headline: 'Headline', bullets: ['One', 'Two'] },
+      {
+        date: '2026-09-06',
+        headline: 'Headline',
+        groups: [{ name: null, bullets: ['One', 'Two'] }],
+      },
     ])
+  })
+
+  it('keeps the groups of a day, with or without a headline', () => {
+    expect(
+      parseWhatsNew(
+        '## 2026-12-24\n\n#### New\n\n- One\n- Two\n\n#### Fixed\n\n- **Ponder**: three',
+      ),
+    ).toEqual([
+      {
+        date: '2026-12-24',
+        headline: null,
+        groups: [
+          { name: 'New', bullets: ['One', 'Two'] },
+          { name: 'Fixed', bullets: ['**Ponder**: three'] },
+        ],
+      },
+    ])
+    expect(() => parseWhatsNew('#### New\n- One')).toThrow('no date')
   })
 
   it('rejects invalid, duplicated, or out-of-order publication dates', () => {
