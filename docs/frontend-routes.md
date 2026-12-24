@@ -209,9 +209,11 @@ Draft/sealed refresh-resume reads course state from
 1. `authStore` probes `/api/auth/me` with credentials on startup, except for the
    public browser challenge route.
 2. Dev mode can bootstrap a session through fake email-code endpoints.
-3. `decks` and `limited` need an account. Without a session, `ShellRoot` renders
-   the sign-in prompt in place at the requested URL once `authStore` is ready,
-   and nothing before then. Every other route renders without an account.
+3. `limited` and a saved deck's page need an account. Without a session,
+   `ShellRoot` renders the sign-in prompt in place at the requested URL once
+   `authStore` is ready, and nothing before then. `/decks` and the ready-made
+   decks also wait for `authStore`, then render without an account; New and
+   Import lead to sign-in. Every other route renders without an account.
 4. The sign-in heading names what the account is for at that destination, and
    the description lists what an account keeps: decks, draft and sealed runs,
    and roadmap votes.

@@ -139,12 +139,16 @@ function ShellRoute() {
 
   // Routes that depend on the account wait for the session to resolve. Limited reads the
   // player id on mount and does not retry, and Decks would first show a player the guest page.
-  if ((router.route === 'decks' || router.route === 'limited') && !auth.isAuthenticated) {
-    if (!auth.ready) {
+  if (router.route === 'decks' || router.route === 'limited') {
+    if (!auth.ready && !auth.isAuthenticated) {
       return null
     }
     const deckId = router.params['deckId']
-    if (router.route === 'limited' || (deckId && !isReadyMadeDeck(deckId))) {
+    const needsSignIn =
+      router.route === 'limited'
+        ? !auth.isAuthenticated
+        : deckId && !isReadyMadeDeck(deckId) && (!auth.isAuthenticated || auth.guest)
+    if (needsSignIn) {
       return <LandingPage screen="login" login={<LoginPage />} about={<AboutPage />} />
     }
   }

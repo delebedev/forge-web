@@ -355,6 +355,10 @@ test('a visitor without an account explores ready-made decks and signs in to add
   await page.reload()
   await expectKrenko()
   const deckUrl = page.url()
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute(
+    'href',
+    `/login?returnTo=${encodeURIComponent(new URL(deckUrl).pathname)}`,
+  )
 
   await page.getByRole('button', { name: 'New', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sign in to save decks.' })).toBeVisible()

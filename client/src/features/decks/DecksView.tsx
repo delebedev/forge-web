@@ -22,17 +22,8 @@ import { DeckDetailPane } from './DeckDetailPane'
 import { DeckEditor } from './DeckEditor'
 import { DeckImportDialog, type ImportedDeck } from '@shared/cards/DeckImportDialog'
 import styles from './DecksView.module.css'
-import { deckSummary, importedContent, type DeckDraft } from './deck-value'
+import { deckSummary, importedContent, matchesFilters, type DeckDraft } from './deck-value'
 import { isReadyMadeDeck, useReadyMadeDecks } from './ready-made-decks'
-
-function matchesFilters(deck: DeckSummary, search: string, colors: ReadonlySet<string>): boolean {
-  const query = search.toLowerCase().trim()
-  return (
-    (deck.name.toLowerCase().includes(query) ||
-      (deck.description?.toLowerCase().includes(query) ?? false)) &&
-    [...colors].every((color) => deck.colors.includes(color))
-  )
-}
 
 export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
   const router = useRouter()
@@ -51,8 +42,7 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
   const selectedDeck = readyMadeOpen
     ? (readyMade.decks.find((deck) => deck.id === initialDeckId) ?? null)
     : decks.selectedDeck
-  const visible = (list: DeckSummary[]) =>
-    list.filter((deck) => matchesFilters(deck, decks.searchQuery, decks.colorFilter))
+  const visible = (list: DeckSummary[]) => list.filter((deck) => matchesFilters(deck, decks))
 
   useEffect(() => {
     const generation = viewGeneration

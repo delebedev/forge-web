@@ -174,3 +174,16 @@ export function deckSummary(deck: SavedDeck): DeckSummary {
     userOwned: deck.userOwned,
   }
 }
+
+/** Whether a deck matches the library's search text and holds every chosen colour. */
+export function matchesFilters(
+  deck: DeckSummary,
+  { searchQuery, colorFilter }: { searchQuery: string; colorFilter: ReadonlySet<string> },
+): boolean {
+  const query = searchQuery.toLowerCase().trim()
+  return (
+    (deck.name.toLowerCase().includes(query) ||
+      (deck.description?.toLowerCase().includes(query) ?? false)) &&
+    [...colorFilter].every((color) => deck.colors.includes(color))
+  )
+}

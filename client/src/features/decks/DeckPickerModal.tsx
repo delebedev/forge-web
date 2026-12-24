@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { decksStore } from '@features/decks/decks-store'
 import type { DeckCard, DeckDetail, DeckSummary } from '@shared/api/contracts'
 import { DeckDetailPane } from '@features/decks/DeckDetailPane'
 import { DeckList } from '@features/decks/DeckList'
+import { matchesFilters } from '@features/decks/deck-value'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
 import { Modal } from '@shared/ui/Modal'
@@ -25,21 +26,9 @@ export function DeckPickerModal({
   const selectedDeck =
     Boolean(decks.selectedDeck?.hasCommander) === requireCommander ? decks.selectedDeck : null
 
-  const filteredDecks = useMemo(() => {
-    let list = decks.decks
-    list = list.filter((d) => Boolean(d.hasCommander) === requireCommander)
-    const q = decks.searchQuery.toLowerCase().trim()
-    if (q) {
-      list = list.filter(
-        (d) =>
-          d.name.toLowerCase().includes(q) || (d.description?.toLowerCase().includes(q) ?? false),
-      )
-    }
-    if (decks.colorFilter.size > 0) {
-      list = list.filter((d) => [...decks.colorFilter].every((c) => d.colors.includes(c)))
-    }
-    return list
-  }, [decks.decks, decks.searchQuery, decks.colorFilter, requireCommander])
+  const filteredDecks = decks.decks.filter(
+    (deck) => Boolean(deck.hasCommander) === requireCommander && matchesFilters(deck, decks),
+  )
 
   // `fetchDecks` itself guards against re-fetching once loaded, so
   // remounting on every open is cheap.

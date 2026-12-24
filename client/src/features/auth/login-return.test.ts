@@ -27,6 +27,7 @@ test('inline sign-in preserves the current allowlisted deck handoff', () => {
 
 test('sign-in returns to the account route the player was headed to', () => {
   expect(loginReturnPath(null, '/decks?')).toBe('/decks')
+  expect(loginReturnPath('/decks/')).toBe('/decks/')
   expect(loginReturnPath(null, '/decks/deck-1?')).toBe('/decks/deck-1')
   const readyMade = `/decks/${encodeURIComponent("precon:Y'shtola - Spell Control")}`
   expect(loginReturnPath(readyMade)).toBe(readyMade)

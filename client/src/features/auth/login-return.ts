@@ -1,6 +1,6 @@
 import { curatedReplay } from '@features/replay/curated-replays'
 
-const DECK_PATH = /^\/decks(\/[^/]+)?$/
+const DECK_PATH = /^\/decks(\/[^/]+)?\/?$/
 const LIMITED_MODES = new Set(['draft', 'sealed'])
 
 /** The allowlisted in-app path a player returns to after signing in. */
