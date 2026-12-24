@@ -1,3 +1,4 @@
+import { SettingsButton } from '@features/match/board/BoardSettings'
 import { useMemo, type MouseEvent } from 'react'
 import { SiteHeader } from './SiteHeader'
 import { useRouter } from '@shared/router'
@@ -108,6 +109,7 @@ export function LobbyHeader() {
         >
           Feedback
         </a>
+        <SettingsButton />
         {auth.isAuthenticated ? (
           <details>
             <summary>Account</summary>

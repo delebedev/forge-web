@@ -38,7 +38,7 @@ export function createBoard(
   const nodes = new Map<string, Piece>()
   let palette: ReturnType<typeof cardStyle>
   let paintKey = 0
-  let options: Settings = { cardScale: 1, handScale: 1, spread: 0.78 },
+  let options: Settings = { spread: 0.78 },
     disposed = false
   let rect: DOMRect,
     frame: number | undefined,

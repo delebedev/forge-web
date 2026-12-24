@@ -1,5 +1,7 @@
 # Forge Web
 
+Make the default experience require fewer clicks, with competitive-level precision available on demand.
+
 Forge and Leyline run in a Web Worker. Forge decides which moves are legal.
 The React board submits the exact actions the engine offers. Never infer
 legality from card text, mana or board state.

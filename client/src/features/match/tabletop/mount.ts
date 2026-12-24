@@ -185,11 +185,7 @@ export function mountSurface(
       parseFloat(style.getPropertyValue('--lift')) || BOARD_DEFAULTS.lift,
       cssTime(style.getPropertyValue('--speed'), BOARD_DEFAULTS.speed),
       {
-        handScale: view.handScale / BOARD_VIEW_DEFAULTS.handScale,
-        cardScale: view.cardScale / BOARD_VIEW_DEFAULTS.cardScale,
-        spread:
-          ((wide.matches ? 0.95 : 0.78) * (1 - view.handOverlap)) /
-          (1 - BOARD_VIEW_DEFAULTS.handOverlap),
+        spread: wide.matches ? 0.95 : 0.78,
         wide: wide.matches,
         arrival: timeline.arrival,
         outsideCount: choosing() ? 0 : scene.outside.length,
@@ -532,7 +528,6 @@ export function mountSurface(
       view = frame.view
       replayView = !!frame.spectator
       body.dataset['cardArt'] = view.hideCardArt ? 'off' : 'on'
-      body.dataset['hideStack'] = String(view.hideStack)
       effects.observe(frame.board)
       const next = table.update(frame)
       playback.present(next)

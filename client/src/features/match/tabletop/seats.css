@@ -184,7 +184,7 @@
         top: 30px;
       }
       #pod-seat #own-zones {
-        left: calc(clamp(40px,48px * var(--player-scale),60px) + 10px);
+        left: 58px;
         top: 30px;
       }
       #pod-seat #look {

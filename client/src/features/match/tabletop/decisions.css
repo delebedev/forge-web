@@ -182,13 +182,13 @@
 .tabletop-surface:has(.casting[data-beside][open]) {
   :is(#decision, footer, #plays) { visibility:hidden }
   #answers { grid-area:2 / 3 / -1 / 4; padding-left:12px }
-  &:not([data-hide-stack=true]):has(#stack:not([hidden])) #answers { --choice-height:69cqh }
+  &:has(#stack:not([hidden])) #answers { --choice-height:69cqh }
   /* The far seats use the top half of both rails. The question can use
      the lower field and the whole command row, even with the stack open. */
   #game[data-tabletop=pod] #answers {
     align-self:end; height:calc(47% + .53 * var(--command-row)); --choice-height:100cqh
   }
-  &:not([data-hide-stack=true]):has(#stack:not([hidden])) #game[data-tabletop=pod] #answers {
+  &:has(#stack:not([hidden])) #game[data-tabletop=pod] #answers {
     height:calc(25% + .75 * var(--command-row)); --choice-height:100cqh
   }
   #answers .casting[data-beside] {

@@ -300,8 +300,23 @@ for (const viewport of viewports) {
           const choice = choices.nth(index)
           await expectControlReachable(choice, (await choice.textContent()) ?? `choice ${index}`)
         }
-        // The board's connection dialog opens over the panel, not under it.
+        if (!viewport.phone) {
+          // A narrow window: wide enough for the desktop board, but the menu still meets the panel.
+          await page.setViewportSize({ width: 1000, height: 800 })
+        }
         await button(page, 'Board options').click()
+        const settings = page.getByRole('group', { name: 'Board options' }).getByRole('checkbox')
+        expect(await settings.count()).toBeGreaterThan(0)
+        for (const setting of await settings.all()) {
+          await setting.scrollIntoViewIfNeeded()
+          const at = await box(setting, 'board setting')
+          await expectTopmostAt(
+            setting,
+            { x: at.x + at.width / 2, y: at.y + at.height / 2 },
+            'board setting',
+          )
+        }
+        // The board's connection dialog opens over the panel, not under it.
         await page.getByRole('button', { name: 'Connection details' }).click()
         const dialog = page.getByRole('dialog', { name: 'Connection details' })
         await expect(dialog).toBeVisible()

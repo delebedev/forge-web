@@ -106,6 +106,10 @@
   text-align: center;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
 }
+/* Below about 1090px the open menu overlaps the panel, sooner with side safe areas. It lives inside the board, so the whole board comes forward until it closes. */
+@media (max-width: 1199px) {
+  :global(body):has([aria-label='Board options'][aria-expanded='true']) .launchError { z-index: -1; }
+}
 /* A warm engine starts the next game in a few hundred milliseconds: only a slower start shows this. */
 .preparing { animation: preparing-in 180ms ease 400ms both; }
 @keyframes preparing-in { from { opacity: 0; } to { opacity: 1; } }

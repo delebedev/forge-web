@@ -185,13 +185,14 @@ blocks storage, or a full store, keeps the value for the page instead of throwin
 
 ### localStorage
 
-| Key                                 | Purpose                                           |
-| ----------------------------------- | ------------------------------------------------- |
-| `forge:game:playerDeck`             | Last selected player deck                         |
-| `forge:game:opponentDeck`           | Last selected opponent deck                       |
-| `forge:gre:priority-flag:hideStack` | Saved stack-display preference                    |
-| `forge.dismissedPuzzleLoadIds`      | Dismissed puzzle intros                           |
-| `forge.deviceId`                    | Random device id for replay uploads and telemetry |
+| Key                                     | Purpose                                           |
+| --------------------------------------- | ------------------------------------------------- |
+| `forge:game:playerDeck`                 | Last selected player deck                         |
+| `forge:game:opponentDeck`               | Last selected opponent deck                       |
+| `forge:gre:priority-flag:hideCardArt`   | Hide card art on the board                        |
+| `forge-web.gameplay.manualTriggerOrder` | Ask before ordering simultaneous triggers         |
+| `forge.dismissedPuzzleLoadIds`          | Dismissed puzzle intros                           |
+| `forge.deviceId`                        | Random device id for replay uploads and telemetry |
 
 ### sessionStorage
 
