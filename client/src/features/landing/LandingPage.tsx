@@ -96,19 +96,19 @@ export function LandingPage({
                 </p>
               </div>
               <div className={styles.actions}>
-                {import.meta.env.MODE === 'board-review' && (
-                  <a className={styles.secondary} href="/dev/board">
-                    Board review
-                  </a>
-                )}
+                <a className="public-primary" href="/play/game" onClick={follow}>
+                  Play a game
+                </a>
                 {friendsAvailable && (
                   <a className={styles.secondary} href="/play/friends">
                     Play with a friend
                   </a>
                 )}
-                <a className="public-primary" href="/play/game" onClick={follow}>
-                  Play a game
-                </a>
+                {import.meta.env.MODE === 'board-review' && (
+                  <a className={styles.secondary} href="/dev/board">
+                    Board review
+                  </a>
+                )}
               </div>
             </>
           )}

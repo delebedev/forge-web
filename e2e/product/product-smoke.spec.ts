@@ -293,13 +293,14 @@ test('switching format keeps the deck the player picked', async ({ page }) => {
   }
 })
 
-test('the landing fits one screen with its button above the game', async ({ page }) => {
+test('the landing fits one screen with its button beside the words', async ({ page }) => {
   await page.route('**/api/friends/availability', (route) =>
     route.fulfill({ json: { enabled: true } }),
   )
   const play = page.getByRole('link', { name: 'Play a game', exact: true })
   const friend = page.getByRole('link', { name: 'Play with a friend', exact: true })
   const game = page.getByRole('region', { name: 'Continuous gameplay', exact: true })
+  const words = page.getByText('Commander and 60-card games on the Forge rules engine.')
   await page.setViewportSize({ width: 1366, height: 768 })
   await page.goto('/')
   await expect(friend).toBeVisible()
@@ -310,12 +311,22 @@ test('the landing fits one screen with its button above the game', async ({ page
     })
   expect(await size()).toEqual({ scrollWidth: 1366, scrollHeight: 768 })
   await expect(page.getByText('Not affiliated with or endorsed by')).toBeInViewport({ ratio: 1 })
-  expect((await game.boundingBox())!.width).toBe(1366)
+  const boxes = () =>
+    Promise.all([words, play, friend, game].map(async (part) => (await part.boundingBox())!))
+  const [wordsBox, besideBox, quietBox, wideBox] = await boxes()
+  expect(wideBox!.width).toBe(1366)
+  // One group in the middle: words, a fixed gap, Play a game, Play with a friend.
+  expect(besideBox!.x - (wordsBox!.x + wordsBox!.width)).toBeCloseTo(40, 0)
+  expect(besideBox!.y).toBeLessThan(wordsBox!.y + wordsBox!.height)
+  expect(quietBox!.x).toBeGreaterThan(besideBox!.x + besideBox!.width)
+  expect(wordsBox!.x).toBeCloseTo(1366 - (quietBox!.x + quietBox!.width), 0)
+
+  await page.setViewportSize({ width: 701, height: 900 })
+  expect((await size()).scrollWidth).toBe(701)
 
   await page.setViewportSize({ width: 390, height: 844 })
-  const [playBox, friendBox, gameBox] = await Promise.all(
-    [play, friend, game].map(async (part) => (await part.boundingBox())!),
-  )
+  const [, playBox, friendBox, gameBox] = await boxes()
+  expect(friendBox!.x).toBeLessThan(playBox!.x)
   expect(friendBox!.y).toBe(playBox!.y)
   expect(gameBox!.y).toBeLessThanOrEqual(844 * 0.3)
   expect((await size()).scrollWidth).toBe(390)
