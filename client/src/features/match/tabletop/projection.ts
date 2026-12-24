@@ -166,13 +166,14 @@ export function project(
       seat.player.isViewer && !spectator ? 'You' : seatName(seat),
     ]),
   )
-  // "Krenko" for "Krenko, Mob Boss", unless another seat would read the same.
+  // "Krenko" for "Krenko, Mob Boss". Where another seat would read the same, the
+  // seat number shown under each opponent's name, which also fits on a card.
   const shortName = (name: string) => name.split(/,| & /)[0]!
   const shortNames = [...seatNames.values()].map(shortName)
   const nameSeat = (id: number) => {
     const name = seatNames.get(id)
     const short = name && shortName(name)
-    return shortNames.filter((other) => other === short).length === 1 ? short : name
+    return shortNames.filter((other) => other === short).length > 1 ? 'Seat ' + id : short
   }
   const emblems = seats.length
     ? seats.flatMap((s) => s.emblems)

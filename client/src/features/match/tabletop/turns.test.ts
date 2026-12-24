@@ -139,13 +139,36 @@ test('Select all works beside creatures that must attack one player', () => {
   })
 })
 
-test('Select all sends each creature to the defender it must attack, not all at the player', () => {
-  const { board } = createFixture(100)
-  const state = board({})
-  const row = (
-    attackerInstanceId: number,
-    damageRecipient: { type: number; playerSystemSeatId?: number; planeswalkerInstanceId?: number },
-  ) => ({
+/** The rows a declaration sends for a board of `attackers`, or 'all' for the shared default. */
+function declaring(attackers: ReturnType<typeof attackRow>[], required: number[]) {
+  const view = {
+    kind: 'attackers' as const,
+    interactionKey: 1,
+    message: '',
+    canSubmit: false,
+    attackers,
+    required: required.map((attackerInstanceId) => ({
+      attackerInstanceId,
+      name: 'Creature',
+      met: false,
+      recipients: [],
+    })),
+  }
+  const sent: unknown[] = []
+  const controls = { all: () => sent.push('all'), choose: (rows: unknown) => sent.push(rows) }
+  const table = createTable()
+  table.update({
+    board: { ...createFixture(100).board({}), prompt: view },
+    commands: { binding: { kind: 'attackers', view, controls } },
+  } as unknown as TableFrame)
+  return { table, sent }
+}
+
+function attackRow(
+  attackerInstanceId: number,
+  damageRecipient: { type: number; playerSystemSeatId?: number; planeswalkerInstanceId?: number },
+) {
+  return {
     attackerInstanceId,
     optionIndex: attackerInstanceId,
     damageRecipient,
@@ -154,34 +177,89 @@ test('Select all sends each creature to the defender it must attack, not all at 
     name: 'Creature',
     grpId: 1,
     selected: false,
-  })
+  }
+}
+
+test('Select all sends each creature to the defender it must attack, not all at the player', () => {
   const player = { type: 1, playerSystemSeatId: 2 }
   const walker = { type: 2, planeswalkerInstanceId: 150 }
-  const selectAll = (attackers: ReturnType<typeof row>[]) => {
-    const view = {
-      kind: 'attackers' as const,
-      interactionKey: 1,
-      message: '',
-      canSubmit: false,
-      attackers,
-      required: attackers.map(({ attackerInstanceId }) => ({
-        attackerInstanceId,
-        name: 'Creature',
-        met: false,
-        recipients: [],
-      })),
-    }
-    const sent: unknown[] = []
-    const controls = { all: () => sent.push('all'), choose: (rows: unknown) => sent.push(rows) }
-    const table = createTable()
-    table.update({
-      board: { ...state, prompt: view },
-      commands: { binding: { kind: 'attackers', view, controls } },
-    } as unknown as TableFrame)
+  const selectAll = (rows: ReturnType<typeof attackRow>[]) => {
+    const { table, sent } = declaring(rows, [1, 2])
     void table.editAttack()
     return sent
   }
-  const split = [row(1, player), row(2, walker)]
+  const split = [attackRow(1, player), attackRow(2, walker)]
   expect(selectAll(split)).toEqual([split])
-  expect(selectAll([row(1, player), row(2, player)])).toEqual(['all'])
+  expect(selectAll([attackRow(1, player), attackRow(2, player)])).toEqual(['all'])
+})
+
+test('a picked defender takes the free creatures, and the required ones go where they must', () => {
+  const seat = (id: number, playerSystemSeatId: number) =>
+    attackRow(id, { type: 1, playerSystemSeatId })
+  const rows = [
+    seat(1, 2),
+    seat(2, 3),
+    ...[3, 4].flatMap((id) => [2, 3, 4].map((s) => seat(id, s))),
+  ]
+  const picked = seat(3, 4).damageRecipientKey
+  const { table, sent } = declaring(rows, [1, 2])
+  void table.attack([1, 2, 3, 4], picked)
+  expect(sent).toEqual([[seat(1, 2), seat(2, 3), seat(3, 4), seat(4, 4)]])
+  // One creature on its own goes only where the player sends it.
+  void table.attack([1], picked)
+  expect(sent).toHaveLength(1)
+})
+
+test('the reason and the marks name each opponent so that no two read the same', () => {
+  const { board } = createFixture(100)
+  const state = board({})
+  const seat = (seatId: number, commander: string) => ({
+    player: { ...state.viewer, seatId, isViewer: seatId === 1, isActive: seatId === 1 },
+    libraryTop: null,
+    emblems: [],
+    dungeon: null,
+    dungeonCard: null,
+    commanderNames: [commander],
+    battlefield: [],
+    commanders: [],
+    hand: [],
+    graveyard: [],
+    exile: [],
+  })
+  const names = (...commanders: string[]) => {
+    const scene = project(
+      {
+        ...state,
+        seatBoards: ['Tajic', ...commanders].map((name, i) => seat(i + 1, name)),
+        prompt: {
+          kind: 'attackers',
+          interactionKey: 1,
+          message: '',
+          canSubmit: false,
+          attackers: [],
+          required: [2, 3].map((seatId) => ({
+            attackerInstanceId: 100 + seatId,
+            name: 'Jubilation',
+            met: false,
+            recipients: [{ seatId, name: 'Seat ' + seatId }],
+          })),
+        },
+      },
+      'attack',
+      '',
+    )
+    return [scene.refusal, ...[...scene.requirements.values()].map((r) => r.label)]
+  }
+  expect(names('Krenko, Mob Boss', 'Talrand, Sky Summoner')).toEqual([
+    'Jubilation must attack Krenko. Jubilation must attack Talrand.',
+    'Attack Krenko',
+    'Attack Talrand',
+  ])
+  const bySeat = [
+    'Jubilation must attack Seat 2. Jubilation must attack Seat 3.',
+    'Attack Seat 2',
+    'Attack Seat 3',
+  ]
+  expect(names('Krenko, Mob Boss', 'Krenko, Tin Street Kingpin')).toEqual(bySeat)
+  expect(names('Krenko, Mob Boss', 'Krenko, Mob Boss')).toEqual(bySeat)
 })

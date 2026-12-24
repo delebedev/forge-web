@@ -15,11 +15,12 @@
   .lands em {
     position:absolute; inset:auto 0 0; padding:3px 1px; background:#171614df; overflow-wrap:anywhere;
   }
-  .row [data-must-attack]::after {
-    content:attr(data-must-attack-label); position:absolute; inset:auto 0 45%; padding:1px; text-align:center;
+  /* The attack caret of a declared creature is its ::after. */
+  .row [data-must-attack]::before {
+    content:attr(data-must-attack-label); position:absolute; z-index:1; inset:auto 0 45%; padding:1px; text-align:center;
     font-size:11px; font-weight:700; background:#171614e6; color:var(--ink);
   }
-  #game .row [data-must-attack=unmet]::after { background:var(--warm); color:var(--card-stock) }
+  #game .row [data-must-attack=unmet]::before { background:var(--warm); color:var(--card-stock) }
   .tile svg, .tile small {
     position:absolute; inset:0 auto auto 0; padding:1px; background:#171614e6; color:var(--ink);
   }
