@@ -266,6 +266,16 @@ try {
   await expect(changelog.locator(`[id="${oldestDay}"] li`).first()).toBeInViewport()
   await changelog.close()
   await checkCardPreviews()
+  const withoutPreviews = await browser.newPage()
+  await withoutPreviews.route('**/CardPreviews-*.js', (route) => route.abort())
+  const previewsFailed = withoutPreviews.waitForEvent('requestfailed', (request) =>
+    request.url().includes('/CardPreviews-'),
+  )
+  await withoutPreviews.goto(new URL('/changelog', base).href)
+  await previewsFailed
+  await withoutPreviews.waitForLoadState('networkidle')
+  await expect(withoutPreviews.locator('.changelog-day li').first()).toBeVisible()
+  await withoutPreviews.close()
   for (const path of ['/challenges', '/challenges/random', '/challenges/bolt-face']) {
     const response = await app.goto(new URL(path, base).href)
     assert.equal(response?.status(), 404)

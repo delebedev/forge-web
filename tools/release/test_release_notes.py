@@ -114,6 +114,9 @@ class ReleaseNotesTest(unittest.TestCase):
         for group, text in (('New', 'Reworded'), ('Fixed', settled['title'])):
             self.assertIn('carried:0 must stay as published', self.style_errors([(group, text, ['carried:0'])], [settled, {'id': 'web:a'}]))
         self.assertIsNone(self.style_errors([('New', 'Now for everyone', ['carried:0', 'web:a'])], [settled, {'id': 'web:a'}]))
+        # A change the line already announced is no reason to reword it.
+        self.assertIn('carried:0 must stay as published', self.style_errors(
+            [('New', 'Now for everyone', ['carried:0', 'web:a'])], [settled, {'id': 'web:a', 'announced_in': ['carried:0']}]))
 
     def test_a_deployment_reads_the_groups_and_marks_of_the_days_earlier_entry(self):
         def carried(run_id, body):
@@ -261,6 +264,14 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertRegex(result['error'], r"^attempt 1: .*carried:0.*; attempt 2: .*carried:0[^;]*$")
         result, _ = draft(reply(dropped), OSError('connection reset'))
         self.assertRegex(result['error'], r"^attempt 1: .*carried:0.*; attempt 2: connection reset$")
+        long = copy.deepcopy(cited)
+        long['bullets'][0]['text'] = ' '.join(['word'] * 13)
+        result, urlopen = draft(reply(long), reply(cited))
+        self.assertEqual(result['candidate']['bullets'], cited['bullets'])
+        retry = notes.json.loads(urlopen.call_args.args[0].data)['messages'][-1]['content']
+        self.assertIn(f'"{long["bullets"][0]["text"]}" is 13 words, over the 12-word limit', retry)
+        result, _ = draft(reply(long), reply(long))
+        self.assertEqual(result['error'].count('over the 12-word limit'), 2)
         no_coverage = MagicMock()
         no_coverage.__enter__.return_value = io.BytesIO(notes.json.dumps({'choices': [{'message': {'content': notes.json.dumps(
             {'headline': cited['headline'], 'bullets': cited['bullets']})}}]}).encode())

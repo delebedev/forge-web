@@ -323,6 +323,8 @@ def validate_style(candidate, manifest):
     Lines published earlier today are exempt from the limit. A name that lost its mark counts as words."""
     carried = {item['id']: item for item in manifest['changes'] if item['id'].startswith('carried:')}
     settled = {(item['group'], item['title']) for item in carried.values() if item.get('group')}
+    # Changes an earlier deployment today announced are listed again, but they are not news.
+    newer = {item['id'] for item in manifest['changes'] if item['id'] not in carried and not item.get('announced_in')}
     problems = []
     # A headline publishes without marks, so a marked name counts in it.
     headline_words = word_count(candidate['headline'].replace('**', ''))
@@ -342,7 +344,7 @@ def validate_style(candidate, manifest):
         if not item.get('group') or (item['group'], item['title']) in kept:
             continue
         # Only a newer change may replace a line that already follows the style.
-        if not any(carried_id in bullet['sources'] and any(source not in carried for source in bullet['sources'])
+        if not any(carried_id in bullet['sources'] and newer.intersection(bullet['sources'])
                    for bullet in candidate['bullets']):
             problems.append(f'{carried_id} must stay as published: "{item["title"]}" under {item["group"]}, '
                             'unless its bullet also cites the newer change that made it outdated')

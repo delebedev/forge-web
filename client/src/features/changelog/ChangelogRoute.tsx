@@ -1,9 +1,13 @@
-import { lazy, Suspense, useLayoutEffect, useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useState, type ComponentType } from 'react'
 import { ChangelogPage } from './ChangelogPage'
 import { CHANGELOG_UNAVAILABLE } from './entries'
 
-const CardPreviews = lazy(() =>
-  import('./CardPreviews').then((module) => ({ default: module.CardPreviews })),
+const CardPreviews = lazy<ComponentType<{ entries: HTMLElement }>>(() =>
+  import('./CardPreviews').then(
+    (module) => ({ default: module.CardPreviews }),
+    // The entries are readable without previews.
+    () => ({ default: () => null }),
+  ),
 )
 
 // Read before React replaces the initial HTML. Links to /changelog load the page in full, so
