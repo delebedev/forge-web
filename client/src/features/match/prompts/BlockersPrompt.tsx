@@ -21,6 +21,7 @@ export function BlockersPrompt({
   controls: BlockerControls | null
   cards: CardView[]
 }) {
+  const required = new Set(view.required?.map((r) => r.instanceId))
   return (
     <>
       <div className={styles.promptBody}>
@@ -40,6 +41,7 @@ export function BlockersPrompt({
                 <strong>
                   {blocker.blockerName}
                   <ObjectIdentity card={blockerCard} />
+                  {required.has(blocker.blockerInstanceId) && ' · must block'}
                 </strong>
                 {blocker.attackers.map((attacker) => {
                   const attackerCard = choiceCard(cards, attacker.attackerInstanceId)

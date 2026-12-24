@@ -282,16 +282,18 @@ export function project(
       (!!target?.canCancel ||
         (phase === 'select' && prompt?.kind === 'selectN' && !!prompt.canCancel)),
     ...turnFacts(board, attacks),
-    refusal: prompt?.kind === 'attackers' ? attackRefusal(prompt, nameSeat) : undefined,
-    requirements: new Map(
-      (prompt?.kind === 'attackers' ? (prompt.required ?? []) : []).map((r) => [
-        r.attackerInstanceId,
-        {
-          met: r.met,
-          text: requiredAttackText(r, nameSeat),
-          label: requiredAttackLabel(r, nameSeat),
-        },
-      ]),
+    refusal: prompt?.kind === 'attackers' ? attackRefusal(prompt, nameSeat) : draft?.refusal,
+    requirements: new Map<number, { met: boolean; text: string; label: string }>(
+      prompt?.kind === 'attackers'
+        ? (prompt.required ?? []).map((r) => [
+            r.attackerInstanceId,
+            {
+              met: r.met,
+              text: requiredAttackText(r, nameSeat),
+              label: requiredAttackLabel(r, nameSeat),
+            },
+          ])
+        : (draft?.required ?? []).map((r) => [r.instanceId, r]),
     ),
     passing: !!board.passing,
     manaSources: offers.filter(isMana).map((a) => a.instanceId),

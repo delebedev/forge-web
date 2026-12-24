@@ -152,8 +152,8 @@ export function meshes(
       card.counters?.map((c) => c.type + ':' + c.count).join(),
       card.tapped,
       card.sick,
-      el.dataset['mustAttack'],
-      el.dataset['mustAttackLabel'],
+      el.dataset['requirement'],
+      el.dataset['requirementLabel'],
       card.value,
       kind,
       card.modifiers?.some((m) => m.warning),
@@ -199,9 +199,9 @@ export function meshes(
         Number(el.dataset['count'] ?? 1),
         paying,
         battlefieldCaption,
-        el.dataset['mustAttack'] && {
-          label: el.dataset['mustAttackLabel'] ?? '',
-          met: el.dataset['mustAttack'] === 'met',
+        el.dataset['requirement'] && {
+          label: el.dataset['requirementLabel'] ?? '',
+          met: el.dataset['requirement'] === 'met',
         },
       ),
     )

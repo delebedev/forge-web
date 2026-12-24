@@ -12,6 +12,7 @@ import type {
   PayCostCandidate,
   ReplacementCandidate,
   RequiredAttack,
+  RequiredBlock,
   SearchCandidate,
   SearchGroupView,
   SelectNCandidate,
@@ -58,6 +59,10 @@ export type AttackersPromptView = PromptPresentation & {
 export type BlockersPromptView = PromptPresentation & {
   kind: 'blockers'
   blockers: BlockCandidate[]
+  /** Creatures that must block, and attackers that still must be blocked. */
+  required?: RequiredBlock[]
+  /** What the game's warnings say is wrong with the declaration. */
+  refusal?: string
 }
 
 export type PaymentPromptView = PromptPresentation & {

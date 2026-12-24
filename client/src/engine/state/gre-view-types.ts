@@ -227,6 +227,17 @@ export type RequiredAttack = {
   recipients: { seatId?: number; name: string }[]
 }
 
+/** A creature a block requirement names, and whether the declaration so far meets it. */
+export type RequiredBlock = {
+  instanceId: number
+  name: string
+  met: boolean
+  /** The short mark on its card. */
+  label: 'Must block' | 'Must be blocked'
+  /** "must block Craw Wurm", or "must be blocked" for an attacker. */
+  text: string
+}
+
 export type BlockCandidate = {
   blockerInstanceId: number
   blockerName: string

@@ -1,8 +1,10 @@
 import type { BlockersPromptView } from '@engine/state/gre-prompt-types'
 import { blockCandidateView } from '@engine/state/gre-candidates'
 import { BlockWarningType, type GREToClientMessage } from '@engine/generated/gre'
-import { objectIsPhasedOut } from '@engine/state/gre-tables'
+import type { RequiredBlock } from '@engine/state/gre-view-types'
+import { objectIsPhasedOut, objectLabel } from '@engine/state/gre-tables'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
+import { requirementReasons } from './requirement-text'
 
 /** `DeclareBlockersReq` carries no prompt id; the key was always `0` and stays so. */
 const BLOCKERS_CONTINUATION_KEY = '0'
@@ -18,21 +20,84 @@ export function blockersPrompt(message: GREToClientMessage): PromptFamily | null
       const candidate = blockCandidateView(row, new Map(), context.tables, context.cardMeta)
       return candidate ? [candidate] : []
     })
-  const insufficientBlockers = (req.blockWarnings ?? [])
-    .filter((warning) => warning.type === BlockWarningType.InsufficientBlockers)
-    .map((warning) => warning.instanceId ?? 0)
+  const warned = (type: BlockWarningType) =>
+    (req.blockWarnings ?? [])
+      .filter((warning) => warning.type === type)
+      .map((warning) => warning.instanceId ?? 0)
+  const insufficientBlockers = warned(BlockWarningType.InsufficientBlockers)
+  const byAnyOne = warned(BlockWarningType.MustBeBlocked)
+  const byAll = warned(BlockWarningType.MustBeBlockedByAll)
+  const requiredRows = rows.filter((row) => row.mustBlock)
+  // A row with no room left does not list the attackers it could block instead.
+  const mayOweBlock = (row: (typeof rows)[number], attacker: number) =>
+    row.attackerInstanceIds?.length
+      ? row.attackerInstanceIds.includes(attacker)
+      : !row.selectedAttackerInstanceIds?.includes(attacker)
+  /** Each creature that still has to block, and whom; an empty list means any attacker. */
+  const owed = new Map<number, number[]>(
+    warned(BlockWarningType.MustBlock).map((id) => {
+      const row = rows.find((row) => row.blockerInstanceId === id)
+      return [id, row ? byAll.filter((attacker) => mayOweBlock(row, attacker)) : []]
+    }),
+  )
+  for (const attacker of byAnyOne) {
+    const [only, other] = requiredRows.filter((row) => mayOweBlock(row, attacker))
+    const id = other ? 0 : (only?.blockerInstanceId ?? 0)
+    if (id) {
+      owed.set(id, [...(owed.get(id) ?? []), attacker])
+    }
+  }
+  const unblocked = [...new Set([...byAnyOne, ...byAll])]
+  const required = (context: PromptContext): RequiredBlock[] => {
+    const name = (id: number) => objectLabel(id, context.tables, context.cardMeta, 'Creature')
+    const blocker = (id: number, met: boolean, attackers: number[] = []): RequiredBlock => ({
+      instanceId: id,
+      name: name(id),
+      met,
+      label: 'Must block',
+      text: ['must block', attackers.map(name).join(' or ')].filter(Boolean).join(' '),
+    })
+    return [
+      ...[...owed].map(([id, attackers]) => blocker(id, false, attackers)),
+      ...unblocked.map((id): RequiredBlock => ({
+        instanceId: id,
+        name: name(id),
+        met: false,
+        label: 'Must be blocked',
+        text: 'must be blocked',
+      })),
+      ...requiredRows
+        .filter((row) => row.selectedAttackerInstanceIds?.length)
+        .map((row) => row.blockerInstanceId ?? 0)
+        .filter((id) => !owed.has(id))
+        .map((id) => blocker(id, true)),
+    ]
+  }
+  const requirementInstruction = (context: PromptContext) => {
+    // An attacker needs its own sentence only when no creature's sentence names it.
+    const said = new Set([...owed.values()].flat())
+    return requirementReasons(
+      required(context).filter((entry) => !entry.met && !said.has(entry.instanceId)),
+      'must block or be blocked',
+    )
+  }
   const warningInstruction = (context: PromptContext) =>
-    insufficientBlockers
-      .map((id) => {
+    [
+      requirementInstruction(context),
+      ...insufficientBlockers.map((id) => {
         const attacker = candidates(context)
           .flatMap((blocker) => blocker.attackers)
           .find((candidate) => candidate.attackerInstanceId === id)
         return `${attacker?.name ?? 'An attacking creature'} needs more blockers. Assign more creatures to it or remove its block.`
-      })
+      }),
+    ]
+      .filter(Boolean)
       .join(' ')
   const available = (id: number, context: PromptContext) => !objectIsPhasedOut(id, context.tables)
   const legal = (context: PromptContext) =>
     insufficientBlockers.length === 0 &&
+    unblocked.length === 0 &&
+    owed.size === 0 &&
     !candidates(context).some((blocker) =>
       blocker.attackers.some(
         (attacker) =>
@@ -64,12 +129,13 @@ export function blockersPrompt(message: GREToClientMessage): PromptFamily | null
             ),
           }))
           .filter((blocker) => blocker.attackers.length > 0),
+        required: required(context),
+        refusal: warningInstruction(context) || undefined,
         canSubmit: legal(context),
       }
       return {
         ...view,
-        instruction:
-          warningInstruction(context) || blockersInstruction({ ...view, waiting: context.waiting }),
+        instruction: view.refusal || blockersInstruction({ ...view, waiting: context.waiting }),
       }
     },
     bind(view, scope) {
