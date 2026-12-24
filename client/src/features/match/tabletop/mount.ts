@@ -522,6 +522,7 @@ export function mountSurface(
   )
   return {
     replay: playback.replay,
+    readAt: desktopView.readAt,
     update(frame: TableFrame) {
       if (signal.aborted) {
         return

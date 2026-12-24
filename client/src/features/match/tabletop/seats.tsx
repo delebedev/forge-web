@@ -303,7 +303,9 @@ export function createSeats(
     }
     byId('rival').textContent = scene.rival
     byId('player').toggleAttribute('data-out', scene.out)
-    byId('player').querySelector('small')!.textContent = scene.out ? 'You’re out' : 'You'
+    byId('player').querySelector('small')!.textContent = scene.out
+      ? 'You’re out'
+      : (scene.viewerName ?? 'You')
     for (const [id, lane] of ENEMY_LANES) {
       byId(id).setAttribute('aria-label', opponentName(scene) + ' ' + lane)
     }

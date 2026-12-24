@@ -15,7 +15,9 @@ import { PhaseRail } from '@features/match/board/PhaseRail'
 import { TableNotices } from '@features/match/board/TableNotices'
 import { useTablePeople } from '@features/match/people'
 import { mountSurface } from './mount'
+import { type BoardShows, hiddenParts, MATCH_BOARD } from './board-shows'
 import {
+  commanderNames,
   nameBinding,
   nameBoard,
   otherPeople,
@@ -30,6 +32,7 @@ import './zone-piles.css'
 import './stack.css'
 import './decisions.css'
 import './fallback.css'
+import './board-shows.css'
 import styles from './Board.module.css'
 
 export type BoardProps = {
@@ -37,6 +40,8 @@ export type BoardProps = {
   commands?: Commands
   interactive: boolean
   replay?: boolean
+  /** How this board differs from a match's. */
+  shows?: Partial<BoardShows>
   onStopPassing?: () => void
   stops?: Set<string>
   fullControl?: boolean
@@ -62,10 +67,12 @@ type Recap = { play: () => void; label: RecapLabel }
 function Surface({
   frame,
   silent,
+  controls,
   onRecap,
 }: {
   frame: TableFrame
   silent: boolean
+  controls: boolean
   onRecap: (value: Recap | null) => void
 }) {
   const element = useRef<HTMLDivElement>(null)
@@ -105,7 +112,23 @@ function Surface({
       }
     })
   }, [frame, silent, fallback])
-  return <div className="tabletop-surface" ref={element} />
+  // Inert leaves nothing on the table to click, focus or type at. Reading a card still follows the pointer.
+  useEffect(() => {
+    const board = element.current?.parentElement
+    if (controls || !board) {
+      return
+    }
+    const listening = new AbortController()
+    for (const event of ['pointermove', 'pointerleave'] as const) {
+      board.addEventListener(
+        event,
+        ({ clientX, clientY }) => renderer.current?.readAt(clientX, clientY),
+        { signal: listening.signal },
+      )
+    }
+    return () => listening.abort()
+  }, [controls])
+  return <div className="tabletop-surface" inert={!controls} ref={element} />
 }
 
 export function Board({
@@ -113,6 +136,7 @@ export function Board({
   commands,
   interactive,
   replay = false,
+  shows: differences,
   onStopPassing,
   stops,
   fullControl,
@@ -132,8 +156,16 @@ export function Board({
   bugReport,
 }: BoardProps) {
   const people = useTablePeople()
-  const names = useMemo(() => playerNames(snapshot, people), [snapshot, people])
-  const board = useMemo(() => nameBoard(snapshot, names), [snapshot, names])
+  const shows = { ...MATCH_BOARD, ...differences }
+  const names = useMemo(
+    () =>
+      shows.players === 'commanders' ? commanderNames(snapshot) : playerNames(snapshot, people),
+    [snapshot, people, shows.players],
+  )
+  const board = useMemo(() => {
+    const named = nameBoard(snapshot, names)
+    return shows.hand ? named : { ...named, hand: [] }
+  }, [snapshot, names, shows.hand])
   const view = useBoardView()
   const [recap, setRecap] = useState<Recap | null>(null)
   const [gameLogOpen, setGameLogOpen] = useState(false)
@@ -256,6 +288,7 @@ export function Board({
       className={styles.board}
       aria-label="Battlefield"
       data-board="true"
+      data-hides={hiddenParts(shows)}
       data-challenge={context?.turns ? 'true' : undefined}
       data-replay={replay}
       data-player-count={board.seatBoards?.length ?? 2}
@@ -267,12 +300,18 @@ export function Board({
       data-phase={board.phaseName + ' ' + board.stepName}
       data-priority={board.prioritySeatId}
       data-stack={board.stackCount}
-      data-playmat={view.playmat}
+      data-playmat={shows.playmat ?? view.playmat}
       data-card-art={view.hideCardArt ? 'off' : 'on'}
       data-presentation-seq={board.presentation?.seq}
       data-win-hold={winHold}
     >
-      <Surface key={board.currentMatchId} frame={frame} silent={!interactive} onRecap={setRecap} />
+      <Surface
+        key={board.currentMatchId}
+        frame={frame}
+        silent={!interactive}
+        controls={shows.controls}
+        onRecap={setRecap}
+      />
       <div className={styles.phases}>{phases}</div>
       {control && <div className={styles.control}>{control}</div>}
       <div className={styles.options}>
@@ -281,14 +320,16 @@ export function Board({
             {recap.label}
           </button>
         )}
-        <button
-          className={styles.log}
-          type="button"
-          aria-expanded={gameLogOpen}
-          onClick={() => setGameLogOpen(!gameLogOpen)}
-        >
-          Game log
-        </button>
+        {shows.log && (
+          <button
+            className={styles.log}
+            type="button"
+            aria-expanded={gameLogOpen}
+            onClick={() => setGameLogOpen(!gameLogOpen)}
+          >
+            Game log
+          </button>
+        )}
         {interactive && bugReport && (
           <a
             className={styles.report}
@@ -300,74 +341,76 @@ export function Board({
             Report a bug ↗
           </a>
         )}
-        <BoardSettings
-          links={
-            <>
-              {extraSettings}
-              {interactive && bugReport && (
-                <a
-                  className={styles.mobileReport}
-                  href={bugReport.url}
-                  onClick={bugReport.onOpen}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Report a bug ↗
-                </a>
-              )}
-              {tableControls}
-              <div className={styles.actions}>
-                {!replay && onBackToPlay && (
-                  <button data-close-options type="button" onClick={onBackToPlay}>
-                    {context
-                      ? backLabel
-                      : canEndMatch
-                        ? 'End Match'
-                        : board.gameOver || board.connectionClose
-                          ? backLabel
-                          : 'Leave Match'}
-                  </button>
+        {shows.menu && (
+          <BoardSettings
+            links={
+              <>
+                {extraSettings}
+                {interactive && bugReport && (
+                  <a
+                    className={styles.mobileReport}
+                    href={bugReport.url}
+                    onClick={bugReport.onOpen}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Report a bug ↗
+                  </a>
                 )}
-                {!replay && context && onPlayAgain && !board.gameOver && (
-                  <button data-close-options type="button" onClick={onPlayAgain}>
-                    {playAgainLabel}
-                  </button>
-                )}
-                {interactive && recap && (
-                  <button data-close-options type="button" onClick={recap.play}>
-                    {recap.label}
-                  </button>
-                )}
-                <button
-                  className={styles.mobileLog}
-                  data-close-options
-                  type="button"
-                  aria-expanded={gameLogOpen}
-                  onClick={() => setGameLogOpen(true)}
-                >
-                  Game log
-                </button>
-                {control && <div className={styles.mobileControl}>{control}</div>}
-              </div>
-              {interactive && stops && onToggleStop && (
-                <details className={styles.stops}>
-                  <summary>Turn stops</summary>
-                  {phases}
-                </details>
-              )}
-              {interactive && (
-                <div className={styles.support}>
-                  <BoardConnectionDetails board={board} />
-                  {bugReport && (
-                    <>
-                      <a {...discordLinkProps('bug-report')}>Discord ↗</a>
-                    </>
+                {tableControls}
+                <div className={styles.actions}>
+                  {!replay && onBackToPlay && (
+                    <button data-close-options type="button" onClick={onBackToPlay}>
+                      {context
+                        ? backLabel
+                        : canEndMatch
+                          ? 'End Match'
+                          : board.gameOver || board.connectionClose
+                            ? backLabel
+                            : 'Leave Match'}
+                    </button>
                   )}
+                  {!replay && context && onPlayAgain && !board.gameOver && (
+                    <button data-close-options type="button" onClick={onPlayAgain}>
+                      {playAgainLabel}
+                    </button>
+                  )}
+                  {interactive && recap && (
+                    <button data-close-options type="button" onClick={recap.play}>
+                      {recap.label}
+                    </button>
+                  )}
+                  <button
+                    className={styles.mobileLog}
+                    data-close-options
+                    type="button"
+                    aria-expanded={gameLogOpen}
+                    onClick={() => setGameLogOpen(true)}
+                  >
+                    Game log
+                  </button>
+                  {control && <div className={styles.mobileControl}>{control}</div>}
                 </div>
-              )}
-            </>
-          }
-        />
+                {interactive && stops && onToggleStop && (
+                  <details className={styles.stops}>
+                    <summary>Turn stops</summary>
+                    {phases}
+                  </details>
+                )}
+                {interactive && (
+                  <div className={styles.support}>
+                    <BoardConnectionDetails board={board} />
+                    {bugReport && (
+                      <>
+                        <a {...discordLinkProps('bug-report')}>Discord ↗</a>
+                      </>
+                    )}
+                  </div>
+                )}
+              </>
+            }
+          />
+        )}
       </div>
       {gameLogOpen && (
         <GameLogDrawer entries={board.gameLog ?? []} onClose={() => setGameLogOpen(false)} />
@@ -404,30 +447,32 @@ export function Board({
         names={names}
         opening={friendOpening}
       />
-      <div className={styles.matchState} aria-label="Match status" role="status">
-        <span>
-          {board.turnNumber > 0
-            ? `Turn ${board.turnNumber}`
-            : board.prompt?.kind === 'mulligan' || friendOpening
-              ? 'Opening hand'
-              : 'Preparing game'}
-        </span>
-        <strong>
-          {board.turnNumber === 0
-            ? ''
-            : interactive
-              ? turnText(board, friend, names)
-              : yourTurn
-                ? 'Near side'
-                : 'Far side'}
-        </strong>
-        <span>
-          {board.phaseName === '-' ? '' : board.phaseName.replace(/Main([12])/, 'Main $1')}
-          {board.stepName && board.stepName !== '-' && board.stepName !== board.phaseName
-            ? ` · ${board.stepName}`
-            : ''}
-        </span>
-      </div>
+      {shows.turn && (
+        <div className={styles.matchState} aria-label="Match status" role="status">
+          <span>
+            {board.turnNumber > 0
+              ? `Turn ${board.turnNumber}`
+              : board.prompt?.kind === 'mulligan' || friendOpening
+                ? 'Opening hand'
+                : 'Preparing game'}
+          </span>
+          <strong>
+            {board.turnNumber === 0
+              ? ''
+              : interactive
+                ? turnText(board, friend, names)
+                : yourTurn
+                  ? 'Near side'
+                  : 'Far side'}
+          </strong>
+          <span>
+            {board.phaseName === '-' ? '' : board.phaseName.replace(/Main([12])/, 'Main $1')}
+            {board.stepName && board.stepName !== '-' && board.stepName !== board.phaseName
+              ? ` · ${board.stepName}`
+              : ''}
+          </span>
+        </div>
+      )}
       {/* Only for someone who played the game. A spectator has no "victory", and
           the surface hosting the feed names the decks instead. */}
       {outcome && interactive && holdingWin && (

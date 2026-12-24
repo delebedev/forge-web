@@ -19,6 +19,7 @@ import {
 } from '../catalogue/table-fixtures'
 import {
   awayNotice,
+  commanderNames,
   nameBinding,
   nameBoard,
   playerNames,
@@ -256,4 +257,22 @@ test('the result names the winner for everyone who did not win', () => {
   const unknown = { ...teamless.outcome, viewerResult: 'unknown' as const }
   const playing = { ...tableBoard({ out: [3, 4] }), outcome: unknown }
   expect(result(playing)).toEqual({ title: 'Game over', detail: 'The game has ended.' })
+})
+
+test('a watched game calls every player, the near one too, by their commander', () => {
+  for (const [active, turnTitle] of [
+    [1, 'Atraxa’s turn'],
+    [3, 'Muldrotha’s turn'],
+  ] as const) {
+    const board = tableBoard({ active })
+    const names = commanderNames(board)
+    const scene = project(nameBoard(board, names), 'watch', '', 0, undefined, true, false, names)
+    expect([...names.values()]).toEqual(['Atraxa', 'Kraum', 'Muldrotha', 'Tymna the Weaver'])
+    expect(turnText(board, false, names)).toBe(turnTitle)
+    expect(scene.turnTitle).toBe(turnTitle)
+    expect(scene.viewerName).toBe('Atraxa')
+    expect(JSON.stringify([scene.rival, scene.piles, scene.stack])).not.toMatch(
+      /\b(You|Your|Opponent|Near side|Far side)\b/,
+    )
+  }
 })

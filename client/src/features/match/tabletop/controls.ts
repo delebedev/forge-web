@@ -285,14 +285,7 @@ export function drawControls(
         confirmButton.disabled = true
         return
       }
-      display(
-        scene.myTurn ? 'Your turn' : scene.rival + '’s turn',
-        '',
-        'Pass',
-        'right',
-        false,
-        true,
-      )
+      display(scene.turnTitle, '', 'Pass', 'right', false, true)
     } else if (scene.phase === 'done') {
       display('Game over', '', 'Result', 'check', false)
     } else if (scene.freeCast.length) {

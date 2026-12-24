@@ -256,7 +256,10 @@ export function layoutRow(
   // the same buttons used by keyboard focus, touch, combat and the camera.
   const small = row.classList.contains('lands')
   const stride = small ? 48 : options.wide ? 78 : 62
-  const overflow = (small || row.classList.contains('row')) && count * stride > lane.width
+  const overflow =
+    (small || row.classList.contains('row')) &&
+    count * stride > lane.width &&
+    !row.closest('[inert]')
   row.toggleAttribute('data-scroll', overflow)
   const scroll = overflow ? row.scrollLeft : 0
   if (overflow) {

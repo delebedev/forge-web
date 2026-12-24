@@ -15,6 +15,7 @@ import { submitsNoTargets, targetCountText } from '@engine/runtime/prompts/targe
 import { actionVerb } from '@engine/state/game-events'
 import { singleCastPrice, legalActionKey, type CardView } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import { type PlayerNames, shortName } from './player-names'
 import { controllerLabel, stackEntries, stackTargetNames } from './stack'
 import type { SeatBoard } from '@engine/state/gre-projection'
 import { card, type Card, battlefield, seatDetails } from './cards'
@@ -63,11 +64,8 @@ function zonePiles(board: TableBoard, spectator: boolean, seatNames: ReadonlyMap
     }
     const id = player.seatId
     const own = id === board.viewerSeatId
-    const owner = own
-      ? spectator
-        ? 'Near side'
-        : 'Your'
-      : controllerLabel(id, board.viewerSeatId, spectator, seatNames)
+    const owner =
+      own && !spectator ? 'Your' : controllerLabel(id, board.viewerSeatId, spectator, seatNames)
     // The snapshot only supplies an authorized library top. Never promote a
     // known card from farther down a pile into an unknown first position.
     const zones = [
@@ -93,7 +91,7 @@ export function project(
   paymentHint?: string,
   spectator = false,
   friend = false,
-  names?: ReadonlyMap<number, string>,
+  names?: PlayerNames,
 ) {
   const seats: NamedSeat[] = (board.seatBoards ?? []).map((seat) => {
     const person = names?.get(seat.player.seatId)
@@ -175,9 +173,8 @@ export function project(
   )
   // A duel has no seats to name, only the other player.
   const labels = seats.length ? seatNames : (names ?? seatNames)
-  // "Krenko" for "Krenko, Mob Boss". Where another seat would read the same, the
-  // seat number shown under each opponent's name, which also fits on a card.
-  const shortName = (name: string) => name.split(/,| & /)[0]!
+  // Where another seat's short name would read the same, the seat number shown
+  // under each opponent's name, which also fits on a card.
   const shortNames = [...seatNames.values()].map(shortName)
   const nameSeat = (id: number) => {
     // The names at a private table already differ, and no part of one may be dropped.
@@ -217,9 +214,11 @@ export function project(
         spectator,
         seatNames,
         names?.get(board.opponentSeatId),
+        names?.get(board.viewerSeatId),
       )
     : undefined
   const attacks = sharedAttackChoices(board)
+  const viewerName = names?.get(board.viewerSeatId)
   const stack = stackEntries(
     board.stack,
     board.viewerSeatId,
@@ -228,18 +227,24 @@ export function project(
     spectator,
     labels,
   ).map((entry) =>
-    names && !entry.mine ? { ...entry, seat: undefined, player: entry.owner } : entry,
+    names && (viewerName || !entry.mine)
+      ? { ...entry, seat: undefined, player: entry.owner }
+      : entry,
   )
   const top = stack[0]
+  const rival = activeOpponent
+    ? seatName(activeOpponent)
+    : (names?.get(board.opponentSeatId) ?? (friend ? 'Your friend' : 'Opponent'))
+  const myTurn = board.activeSeatId === board.viewerSeatId
   const ready = phase === 'mulligan' && prompt?.kind === 'mulligan' && !prompt.waiting
   return {
     phase,
     names,
-    rival: activeOpponent
-      ? seatName(activeOpponent)
-      : (names?.get(board.opponentSeatId) ?? (friend ? 'Your friend' : 'Opponent')),
+    rival,
+    viewerName,
+    turnTitle: myTurn && !viewerName ? 'Your turn' : (myTurn ? viewerName : rival) + '’s turn',
     // Out of a game that others are still playing.
-    out: !!names && !!board.viewer.eliminated,
+    out: !!names && !spectator && !!board.viewer.eliminated,
     links: board.targetArrows
       .filter((a) => a.kind === 'targetSpec')
       .map((a): { from: number; to: number | Seat } => ({
@@ -359,7 +364,7 @@ export function project(
     presentationSeq: board.presentation?.seq,
     contact: board.presentation?.contact,
     phaseName: board.phaseName,
-    myTurn: board.activeSeatId === board.viewerSeatId,
+    myTurn,
     ownDetails: seatDetails(board, true),
     enemyDetails: seatDetails(board, false),
     knownHand: board.opponentHand.map(card),

@@ -47,7 +47,7 @@ function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Be
     return {
       ms: TURN_HANDOFF_MS,
       kind: 'turn',
-      label: (other ? scene.rival + '’s turn' : 'Your turn') + ' · ' + scene.turn,
+      label: scene.turnTitle + ' · ' + scene.turn,
     }
   }
   if (top && !top.pending && !top.mine && !prev?.stack.some((c) => c.id === top.id && !c.pending)) {

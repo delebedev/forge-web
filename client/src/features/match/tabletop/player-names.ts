@@ -11,7 +11,7 @@ import { playerLabel } from '@engine/state/gre-constants'
 import type { TablePeople } from '@features/match/people'
 import { viewerHasDecision } from '@features/match/board/board-derive'
 
-/** The other players by seat, people and computers. */
+/** Players by seat, people and computers. A viewer who plays is left out, and stays "You". */
 export type PlayerNames = ReadonlyMap<number, string>
 
 export function playerNames(
@@ -21,6 +21,19 @@ export function playerNames(
   return people
     ? new Map(Array.from(people.names).filter(([id]) => id !== board.viewerSeatId))
     : undefined
+}
+
+/** Every player by the short name of their commander, "Krenko" for "Krenko, Mob Boss", for a game nobody here plays. */
+export function commanderNames(board: Pick<BoardSnapshot, 'commanderNames'>): PlayerNames {
+  return new Map(
+    Array.from(board.commanderNames ?? []).flatMap(([id, names]) =>
+      names.length ? [[id, names.map(shortName).join(' & ')]] : [],
+    ),
+  )
+}
+
+export function shortName(name: string): string {
+  return name.split(/,| & /)[0]!
 }
 
 /** The other players still in the game. */
@@ -42,12 +55,12 @@ export function otherPeople(board: Pick<BoardSnapshot, 'viewerSeatId'>, people: 
 /** Whose turn it is. Outside a private table the names are absent and the texts stay general. */
 export function turnText(board: BoardSnapshot, friend: boolean, names?: PlayerNames): string {
   const id = board.activeSeatId
-  if (id === board.viewerSeatId) {
+  const known = names?.get(id)
+  if (!known && id === board.viewerSeatId) {
     return 'Your turn'
   }
   const name =
-    names?.get(id) ??
-    (friend ? 'Your friend' : board.seatBoards ? 'Seat ' + String(id) : 'Opponent')
+    known ?? (friend ? 'Your friend' : board.seatBoards ? 'Seat ' + String(id) : 'Opponent')
   return name + '’s turn'
 }
 
