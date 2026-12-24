@@ -35,6 +35,7 @@ current state and cite both the carried ID and the newer change ID. Do not repea
 the outdated claim.
 
 Write each bullet as one line to skim, not a paragraph:
+
 - At most 12 words, not counting marked card names. The headline has the same limit.
 - One result per line. Several changes behind one result share a line that cites them all.
 - A fix names the card or place first, then what went wrong: "**Ponder**: froze after
@@ -44,6 +45,7 @@ Write each bullet as one line to skim, not a paragraph:
 - Mark a card as **Card Name**, with its exact printed name, each time a bullet names one.
   Mark nothing else, not even a set, deck or mechanic, and no card in the headline.
   Use no other markdown.
+
 A carried entry with a group already follows these rules: copy its group and text unchanged.
 Change it only when a newer change made it outdated, and cite that change. A carried entry with
 rewrite: true predates these rules: rewrite it as one or more lines that keep every result.

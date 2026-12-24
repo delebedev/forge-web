@@ -244,13 +244,17 @@ def announcements(manifest, candidate, carried):
     result = {}
     for bullet in candidate['bullets']:
         text = bullet['text'].strip()
-        if text not in carried:
+        if text in carried:
+            targets = [f'carried:{carried.index(text)}']
+        elif manifest['run_id'] <= REWRITTEN_THROUGH:
+            # history.md reworded this entry, so any of its lines may be the one.
+            targets = [f'carried:{index}' for index in range(len(carried))]
+        else:
             continue
-        target = f'carried:{carried.index(text)}'
         for source in bullet['sources']:
             for change in inherited.get(source, []) if source.startswith('carried:') else [source]:
-                if target not in result.setdefault(change, []):
-                    result[change].append(target)
+                known = result.setdefault(change, [])
+                known += [target for target in targets if target not in known]
     return result
 
 
@@ -320,8 +324,10 @@ def validate_style(candidate, manifest):
     carried = {item['id']: item for item in manifest['changes'] if item['id'].startswith('carried:')}
     settled = {(item['group'], item['title']) for item in carried.values() if item.get('group')}
     problems = []
-    if word_count(candidate['headline']) > LINE_WORDS:
-        problems.append(f'headline "{candidate["headline"]}" is {word_count(candidate["headline"])} words, over the {LINE_WORDS}-word limit')
+    # A headline publishes without marks, so a marked name counts in it.
+    headline_words = word_count(candidate['headline'].replace('**', ''))
+    if headline_words > LINE_WORDS:
+        problems.append(f'headline "{candidate["headline"]}" is {headline_words} words, over the {LINE_WORDS}-word limit')
     kept = set()
     for number, bullet in enumerate(candidate['bullets'], 1):
         if (bullet['group'], bullet['text']) in settled:

@@ -43,7 +43,10 @@ export function CardPreviews({ entries }: { entries: HTMLElement }) {
       const cardOf = (element: Element) => index.card(element.textContent)
       for (const other of entries.querySelectorAll<HTMLElement>(CARD_NAME)) {
         if (!cardOf(other)) {
-          other.replaceWith(other.textContent)
+          // The element stays, so a keyboard reader on it keeps their place.
+          other.classList.remove('changelog-card')
+          other.removeAttribute('role')
+          other.removeAttribute('tabindex')
         }
       }
       const card = cardOf(name)
@@ -61,9 +64,16 @@ export function CardPreviews({ entries }: { entries: HTMLElement }) {
         hide()
       }
     }
-    const escape = (event: KeyboardEvent) => {
+    const press = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         hide()
+      } else if (
+        (event.key === 'Enter' || event.key === ' ') &&
+        (event.target as Element).matches(CARD_NAME)
+      ) {
+        // Space would scroll the page.
+        event.preventDefault()
+        void show(event)
       }
     }
     const follow = () => {
@@ -90,7 +100,7 @@ export function CardPreviews({ entries }: { entries: HTMLElement }) {
     entries.addEventListener('focusout', leave, options)
     entries.addEventListener('click', open, options)
     document.addEventListener('pointerdown', pressOutside, options)
-    document.addEventListener('keydown', escape, options)
+    document.addEventListener('keydown', press, options)
     document.addEventListener('scroll', follow, { ...options, capture: true, passive: true })
     return () => abort.abort()
   }, [entries])

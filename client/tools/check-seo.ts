@@ -88,6 +88,8 @@ async function checkCardPreviews(): Promise<void> {
       await expect(card).toBeInViewport({ ratio: 1 })
       await page.keyboard.press('Escape')
       await expect(card).toHaveCount(0)
+      await page.keyboard.press('Enter')
+      await expect(card).toBeInViewport({ ratio: 1 })
       await page.keyboard.press('Tab')
       await expect(name.last()).toBeFocused()
       await expect(card).toBeInViewport({ ratio: 1 })

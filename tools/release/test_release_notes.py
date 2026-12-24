@@ -83,7 +83,8 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertIsNone(self.style_errors([('Fixed', f'{name}: {twelve}', ['web:a']), ('New', f"{name}'s {twelve}", ['web:a'])], change))
         self.assertEqual(self.style_errors([('New', 'Fine', ['web:a']), ('Fixed', f'{name}: {twelve} more', ['web:a'])], change),
                          f'bullet 2 "{name}: {twelve} more" is 13 words, over the 12-word limit')
-        self.assertIn('headline "', self.style_errors([], change, headline=twelve + ' more'))
+        for headline in (twelve + ' more', f'**{twelve}** more'):
+            self.assertIn('is 13 words', self.style_errors([], change, headline=headline))
         self.assertIn('says nothing besides a card name', self.style_errors([('Fixed', name, ['web:a'])], change))
         candidate = self.superseding_candidate(['carried:0', 'web:b'])
         for group in ('', 'Improved', None):
@@ -224,6 +225,11 @@ class ReleaseNotesTest(unittest.TestCase):
         notes.validate_candidate(complete, second)
         public, draft = notes.publication_snapshot(second, complete)
         notes.validate_candidate(draft['candidate'], public)
+        # history.md reworded the entries up to REWRITTEN_THROUGH; their changes stay announced.
+        manifest = {'day': '2026-12-12', 'run_id': notes.REWRITTEN_THROUGH, 'changes': [{'id': 'web:ui'}]}
+        after = deploy(NEWER, (notes.REWRITTEN_THROUGH, manifest, first_draft), ['web:ui', 'leyline:irma'])
+        carried_ids = [i['id'] for i in after['changes'] if i['id'].startswith('carried:')]
+        self.assertEqual([i.get('announced_in') for i in after['changes'][:2]], [carried_ids, None])
         third = deploy(NEWER + 15, (NEWER + 14, public, draft['candidate']), ['web:ui', 'leyline:irma'])
         self.assertEqual([i.get('announced_in') for i in third['changes'][:2]], [['carried:0', 'carried:1'], ['carried:2']])
 
