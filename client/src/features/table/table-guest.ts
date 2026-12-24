@@ -1,0 +1,104 @@
+/** A guest's side of the game: the board is fed by the host's page, and card details come from its engine. */
+import { greStore } from '@engine/runtime/gre-store'
+import { parseGreCardMeta } from '@engine/runtime/gre-card-meta'
+import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
+import type { CardMeta } from '@engine/state/gre-view-types'
+import type { TablePeer } from '@contract/table-wire'
+import type { TablePacket } from './table-link'
+
+const HOST_SEAT = 1
+const CATALOG_PAGE = 80
+const CATALOG_WAIT_MS = 15_000
+/** The host's engine may still be loading when the first list arrives. */
+const CHECK_WAIT_MS = 90_000
+
+export class TableGuest {
+  private readonly send: (packet: TablePacket) => void
+  private source?: RemoteMatchSource
+  private request = 0
+  private waiting = new Map<number, (answer: unknown) => void>()
+  /** The game this page is in; 0 for none. */
+  game = 0
+
+  constructor(send: (seat: number, packet: TablePacket) => void) {
+    this.send = (packet) => send(HOST_SEAT, packet)
+  }
+
+  private ask(packet: (id: number) => TablePacket, wait: number): Promise<unknown> {
+    const id = ++this.request
+    return new Promise((resolve) => {
+      const answer = (value: unknown) => {
+        clearTimeout(timer)
+        this.waiting.delete(id)
+        resolve(value)
+      }
+      const timer = setTimeout(() => answer(null), wait)
+      this.waiting.set(id, answer)
+      this.send(packet(id))
+    })
+  }
+
+  checkDeck(text: string, importing: boolean): Promise<unknown> {
+    return text.length > 100_000
+      ? Promise.resolve(null)
+      : this.ask((id) => ({ kind: 'check', id, text, importing }), CHECK_WAIT_MS)
+  }
+
+  join({ game, player, format, matchId }: Extract<TablePeer, { kind: 'play' }>): void {
+    this.reset()
+    this.game = game
+    const source = new RemoteMatchSource((bytes) => this.send({ kind: 'frame', game, bytes }))
+    this.source = source
+    greStore.connectSource(source, {
+      matchId,
+      gameType: format,
+      privateMatch: true,
+      viewerSeat: player,
+      fetchCardMeta: async (ids) => {
+        const cards = new Map<number, CardMeta>()
+        for (let at = 0; at < ids.length && this.source === source; at += CATALOG_PAGE) {
+          const page = ids.slice(at, at + CATALOG_PAGE)
+          const answer = await this.ask(
+            (id) => ({ kind: 'catalog', id, ids: page }),
+            CATALOG_WAIT_MS,
+          )
+          for (const [id, card] of answer ? parseGreCardMeta(answer) : []) {
+            cards.set(id, card)
+          }
+        }
+        return cards
+      },
+    })
+  }
+
+  receive(packet: TablePacket): void {
+    switch (packet.kind) {
+      case 'frame':
+        if (packet.game === this.game) {
+          this.source?.receiveFrame(packet.bytes)
+        }
+        break
+      case 'checked':
+        this.waiting.get(packet.id)?.(packet.result)
+        break
+      case 'cards':
+        this.waiting.get(packet.id)?.(packet.cards)
+    }
+  }
+
+  /** The host's page or this one lost its connection, and what was asked over it. */
+  unanswered(): void {
+    for (const answer of [...this.waiting.values()]) {
+      answer(null)
+    }
+  }
+
+  reset(): void {
+    this.game = 0
+    this.unanswered()
+    if (this.source) {
+      this.source = undefined
+      greStore.clearSession()
+    }
+  }
+}

@@ -57,16 +57,26 @@ Home and Play check `GET /api/friends/availability` without credentials. It
 returns `{ enabled: boolean }` without creating a session. On the origin set by `LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN`, both browsers first
 request `GET /api/friends/status`. It issues or reuses a session cookie scoped
 to `/api/friends` (HttpOnly, SameSite=Lax, Secure on HTTPS). Neither seat needs
-an account. The host creates a table with an empty `POST /api/friends/rooms`.
+an account. The host creates a two-player room with an empty `POST /api/friends/rooms`.
 A missing browser cookie returns 401. A 201 response contains a random code and
 `expiresAt` as Unix milliseconds. The server returns 409 if the host already
 has a table, 429 for creation limits and 503 at capacity. An empty setting
 keeps discovery false and leaves the session, room and socket routes unregistered.
 
 `/api/friends/socket/<code>` upgrades the same-origin request using the table
-cookie. Text events have the `FriendRelayEventSchema` shape. The server forwards
-only binary peer packets. See [ADR 010](adr/010-invite-only-tables.md) for the
-packet format, seat assignment, lifetime and disconnect behavior.
+cookie. Text events have the `FriendRelayEventSchema` shape: who is in the two
+seats, and when the room expires. The server forwards only binary peer packets.
+Kind 0 carries validated JSON for deck selection, catalog lookups and next-game
+choices. Kind 1 carries a big-endian 32-bit round number and the original GRE
+envelope. Only the host answers deck checks and catalog lookups.
+
+The first other browser to open the link claims seat two. Opening it again in the
+same browser within ten minutes asks for a fresh connection to that seat: the old
+one detaches before the new handshake, and the guest rebuilds its board from a full
+projection and the outstanding decision. After ten minutes the host can claim an
+informal win. A finished game's result and the host's next-game vote survive a
+guest reload. A rematch or a deck swap needs matching votes and starts a new match
+and seed. Host departure or a server restart ends the room.
 
 ## Private tables for up to four people
 

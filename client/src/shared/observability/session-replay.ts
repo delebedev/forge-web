@@ -1,5 +1,6 @@
 import { firstDeviceSession } from '../device-id'
 import { analyticsTraffic, productionAudience, type TrafficPage } from './analytics'
+import { isPrivateTablePath } from './private-path'
 
 const SAMPLE_KEY = 'forgeweb:replay:sampled'
 const RECORDER_ID = 'forgeweb-session-recorder'
@@ -39,7 +40,7 @@ export function shouldLoadSessionReplay(input: {
 }): boolean {
   if (
     !productionAudience(input) ||
-    input.pathname.startsWith('/play/friend') ||
+    isPrivateTablePath(input.pathname) ||
     input.pathname === '/dev' ||
     input.pathname.startsWith('/dev/')
   ) {

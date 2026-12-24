@@ -39,12 +39,17 @@ test('the lobby names what the start waits for and whom, to each person', () => 
 })
 
 test('every end of a table has its own title and a next step, for host and guest', () => {
-  const ends: TableEnd[] = [...(Object.keys(TABLE_CLOSE) as TableCloseReason[]), 'crashed', 'lost']
+  const ends: TableEnd[] = [
+    ...(Object.keys(TABLE_CLOSE) as TableCloseReason[]),
+    'crashed',
+    'lost',
+    'leaving',
+  ]
   expect(new Set(ends.map((end) => ending(end, false).title)).size).toBe(ends.length)
   for (const end of ends) {
     for (const host of [true, false]) {
       const { again, open } = ending(end, host)
-      expect([end, !!again || !!open || end === 'hosting']).toEqual([end, true])
+      expect([end, !!again || !!open || ['hosting', 'leaving'].includes(end)]).toEqual([end, true])
     }
   }
 })

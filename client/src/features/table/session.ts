@@ -9,6 +9,8 @@ export type TableEnd =
   | 'crashed'
   /** The connection did not come back. */
   | 'lost'
+  /** Left while the connection was down; `left` once the table has heard it. */
+  | 'leaving'
 
 export interface TableView {
   /** `retrying`: the connection dropped and the page is getting it back. */

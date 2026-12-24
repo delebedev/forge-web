@@ -32,6 +32,7 @@ import { CuratedWatch } from '@features/replay/CuratedWatch'
 import { useAuthSnapshot } from '@shared/auth/hooks'
 
 const Friends = lazy(() => import('@features/friends/Friends'))
+const Table = lazy(() => import('@features/table/table-route'))
 
 const BoardReview =
   import.meta.env.MODE === 'board-review' ? lazy(() => import('@features/dev/BoardReview')) : null
@@ -48,7 +49,7 @@ export function ShellRoot() {
   // Any route can be left open across a release, challenges outside the shell included. Friends
   // games run their own engine outside the game session, so the notice cannot tell when one is
   // being played there; it stays off those routes.
-  const friends = route === 'friends' || route === 'friend'
+  const friends = ['friends', 'friend', 'table'].includes(route)
   return (
     <>
       <ShellRoute />
@@ -69,16 +70,28 @@ function ShellRoute() {
   if (router.route === 'landing' || router.route === 'login' || router.route === 'about') {
     return <LandingPage screen={router.route} login={<LoginPage />} about={<AboutPage />} />
   }
-  if (router.route === 'friends' || router.route === 'friend') {
-    const invite = router.route === 'friend' ? location.hash.slice(1) : undefined
+  if (['friends', 'friend', 'table'].includes(router.route)) {
+    const code = router.route === 'friends' ? undefined : location.hash.slice(1)
+    const canUseSavedDecks = auth.isAuthenticated && !auth.guest
     return (
       <Suspense fallback={null}>
-        <Friends
-          key={invite ?? 'host'}
-          invite={invite}
-          canUseSavedDecks={auth.isAuthenticated && !auth.guest}
-          unavailable={<NotFoundPage />}
-        />
+        {/* Two-player invites from pages opened before tables had a lobby. In development, no code hosts such a room. */}
+        {router.route === 'friend' ? (
+          <Friends
+            key={code}
+            invite={import.meta.env.DEV && !code ? undefined : code}
+            canUseSavedDecks={canUseSavedDecks}
+            unavailable={<NotFoundPage />}
+          />
+        ) : (
+          <Table
+            key={code ?? 'open'}
+            code={code}
+            as={Number(router.query.get('as')) || 1}
+            canUseSavedDecks={canUseSavedDecks}
+            unavailable={<NotFoundPage />}
+          />
+        )}
       </Suspense>
     )
   }

@@ -1,0 +1,233 @@
+/** The host's game: one match in this page's engine, with the guests' pages playing through the relay. */
+import type { TableEvent, TableSeat } from '@contract/table-wire'
+import { greStore } from '@engine/runtime/gre-store'
+import { buildBootstrapMessages } from '@engine/wire/gre-bootstrap'
+import { buildGreWrapper } from '@engine/wire/gre-proto'
+import { ClientMessageType } from '@engine/generated/gre'
+import { BrowserDeckRejected, BrowserEngine } from '@engine/worker/browser-engine'
+import type { BrowserFriendMatch } from '@engine/worker/friend-match'
+import type { TablePacket } from './table-link'
+
+export type Deal = Extract<TableEvent, { type: 'deal' }>
+export type HostEngine = Pick<
+  BrowserEngine,
+  'checkDecklist' | 'createFriendMatch' | 'fetchCardMeta' | 'dispose'
+>
+type Guest = {
+  player: number
+  /** The connection this guest's board was built on; 0 before the first. */
+  link: number
+  /** Frames flow only between `play` and the next drop. */
+  attached: boolean
+  gone: boolean
+}
+
+/** No connection has this number, so the guest is joined afresh. */
+const STALE_LINK = -1
+
+export class TableHost {
+  private readonly send: (seat: number, packet: TablePacket) => void
+  private readonly crashed: () => void
+  private readonly makeEngine: (crashed: () => void) => HostEngine
+  private engine?: HostEngine
+  private match?: BrowserFriendMatch
+  private format: Deal['format'] = 'commander'
+  private guests = new Map<number, Guest>()
+  /** This page's own connection; packets to every guest may be missing after a new one. */
+  private link = 0
+  /** The game being dealt or played; 0 for none. */
+  game = 0
+
+  constructor(
+    send: (seat: number, packet: TablePacket) => void,
+    crashed: () => void,
+    makeEngine = browserEngine,
+  ) {
+    this.send = send
+    this.crashed = crashed
+    this.makeEngine = makeEngine
+  }
+
+  private getEngine(): HostEngine {
+    return (this.engine ??= this.makeEngine(() => {
+      // While a game is still being dealt, `start` reports the failure.
+      if (this.match) {
+        this.crashed()
+      }
+    }))
+  }
+
+  checkDeck(text: string, importing: boolean): Promise<unknown> {
+    return this.getEngine().checkDecklist(text, undefined, importing)
+  }
+
+  /** Resolves to whether this game now runs, or to whose deck the engine refused. */
+  async start({ game, format, players }: Deal): Promise<'started' | 'stale' | { player?: number }> {
+    this.reset()
+    this.game = game
+    this.format = format
+    const guests = new Map<number, Guest>()
+    const people: number[] = []
+    players.forEach(({ seat, person }, index) => {
+      if (person) {
+        people.push(index + 1)
+        if (index) {
+          guests.set(seat, { player: index + 1, link: 0, attached: false, gone: false })
+        }
+      }
+    })
+    const seatOf = new Map([...guests].map(([seat, { player }]) => [player, seat]))
+    const engine = this.getEngine()
+    try {
+      const match = await engine.createFriendMatch(
+        players.map(({ deck }) => deck.list),
+        people,
+        crypto.getRandomValues(new Int32Array(1))[0]! & 0x7fffffff,
+        format,
+        (player, bytes) => {
+          const seat = seatOf.get(player)
+          if (seat !== undefined && this.game === game && guests.get(seat)?.attached) {
+            this.send(seat, { kind: 'frame', game, bytes })
+          }
+        },
+        crypto.randomUUID(),
+      )
+      if (this.game !== game) {
+        return 'stale'
+      }
+      this.match = match
+      this.guests = guests
+      greStore.connectSource(match.source, {
+        matchId: match.matchId,
+        gameType: format,
+        privateMatch: true,
+        viewerSeat: 1,
+        fetchCardMeta: (ids) => engine.fetchCardMeta(ids),
+      })
+      return 'started'
+    } catch (error) {
+      if (this.game !== game) {
+        return 'stale'
+      }
+      this.reset()
+      return error instanceof BrowserDeckRejected ? { player: error.seat } : {}
+    }
+  }
+
+  /** Follows the table: rejoins whoever has a new connection, and concedes for whoever left. */
+  async follow(seats: readonly TableSeat[]): Promise<void> {
+    const { match, game } = this
+    const mine = seats.find(({ host }) => host)?.link ?? 0
+    if (mine !== this.link) {
+      this.link = mine
+      for (const guest of this.guests.values()) {
+        guest.link = guest.link && STALE_LINK
+      }
+    }
+    if (!match) {
+      return
+    }
+    await Promise.all(
+      seats.map(async ({ seat, connected, link, left, player }) => {
+        const guest = this.guests.get(seat)
+        // A person who took the seat after the game holds no player in it.
+        if (!guest || guest.gone || player !== guest.player) {
+          return
+        }
+        if (left) {
+          guest.gone = true
+          guest.attached = false
+          await this.concede(game, match, guest.player)
+        } else if (!connected) {
+          guest.attached = false
+        } else if (link !== guest.link) {
+          const first = guest.link === 0
+          guest.link = link
+          guest.attached = false
+          if (!first) {
+            await match.detachGuest(guest.player)
+          }
+          if (this.game === game && guest.link === link && !guest.gone) {
+            guest.attached = true
+            this.send(seat, {
+              kind: 'play',
+              game,
+              player: guest.player,
+              format: this.format,
+              matchId: match.matchId,
+            })
+          }
+        }
+      }),
+    ).catch((error: unknown) => {
+      // The engine drops a finished or stopped game's work; only a running game can break.
+      if (this.game === game && !greStore.gameOver) {
+        throw error
+      }
+    })
+  }
+
+  /** Nobody is connected as this player any more, so the host connects once more and concedes. */
+  private async concede(game: number, match: BrowserFriendMatch, player: number): Promise<void> {
+    await match.detachGuest(player)
+    const messages = [
+      ...(await buildBootstrapMessages(match.matchId, player)),
+      await buildGreWrapper({
+        type: ClientMessageType.ConcedeReq,
+        systemSeatId: player,
+        gameStateId: 0,
+        concedeReq: { scope: 1, gameNumber: 1 },
+      }),
+    ]
+    for (const message of messages) {
+      if (this.game !== game) {
+        return
+      }
+      await match.receiveGuest(player, message)
+    }
+  }
+
+  async receive(seat: number, packet: TablePacket): Promise<void> {
+    switch (packet.kind) {
+      case 'frame': {
+        const guest = this.guests.get(seat)
+        if (packet.game === this.game && guest?.attached) {
+          await this.match?.receiveGuest(guest.player, packet.bytes)
+        }
+        break
+      }
+      case 'check': {
+        const result = await this.checkDeck(packet.text, packet.importing).catch(() => null)
+        this.send(seat, { kind: 'checked', id: packet.id, result })
+        break
+      }
+      case 'catalog': {
+        const cards = await this.getEngine().fetchCardMeta(packet.ids)
+        this.send(seat, { kind: 'cards', id: packet.id, cards: Object.fromEntries(cards) })
+      }
+    }
+  }
+
+  reset(): void {
+    this.game = 0
+    this.guests = new Map()
+    if (this.match) {
+      this.match = undefined
+      greStore.clearSession()
+    }
+  }
+
+  dispose(): void {
+    this.reset()
+    this.engine?.dispose()
+    this.engine = undefined
+  }
+}
+
+function browserEngine(crashed: () => void): HostEngine {
+  return new BrowserEngine(({ event }) => {
+    if (event === 'error') {
+      crashed()
+    }
+  })
+}

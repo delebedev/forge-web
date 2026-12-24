@@ -15,7 +15,7 @@ same production-host filter and URL normalization as pageviews and custom
 events. Operator smoke sessions do not emit performance payloads because Umami
 3.3.1 does not persist their `tag` or `data` fields.
 
-Private games at `/play/friends` and `/play/friend` are excluded from tracking,
+Private games at `/play/friends`, `/play/friend` and `/play/table` are excluded from tracking,
 session recording and browser error reporting. Crossing that boundary loads a
 separate document. Private game sources have no replay upload or saved solo
 match marker.

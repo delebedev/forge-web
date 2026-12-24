@@ -57,7 +57,7 @@ run nightly and when the engine changes.
 | Test on the list                                           | Fault only it shows                                      |
 | ---------------------------------------------------------- | -------------------------------------------------------- |
 | Commander, then Constructed, start and play from the lobby | A default game does not start, or a second game breaks   |
-| Two friends play, and the guest reloads                    | Crossed hands, or a table that cannot continue           |
+| Four friends gather and play, and one of them reloads      | Crossed hands, or a table that cannot continue           |
 | A reloaded match resumes and plays on, in Chromium         | The saved match and the engine's replay disagree         |
 | The same in WebKit at iPhone size                          | Safari's engine or storage fails where Chromium's works  |
 | A match recovers after its worker dies, and plays on       | A new worker cannot rebuild the game                     |

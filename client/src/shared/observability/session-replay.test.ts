@@ -121,7 +121,7 @@ describe('session replay inputs', () => {
 })
 
 it('does not record either side of a private table even for first visits', () => {
-  for (const pathname of ['/play/friends', '/play/friend']) {
+  for (const pathname of ['/play/friends', '/play/friend', '/play/friend/', '/play/table']) {
     expect(policy({ pathname, sampled: true, firstDeviceSession: true })).toBe(false)
   }
 })

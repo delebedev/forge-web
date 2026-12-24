@@ -74,6 +74,11 @@ export function ending(end: End, host: boolean): Ending {
           : 'Your seat is free for someone else.',
         open: true,
       }
+    case 'leaving':
+      return {
+        title: host ? 'Closing your table' : 'Leaving the table',
+        text: 'You lost the connection, so the table does not know yet. Keep this page open until it does.',
+      }
     case 'protocol':
       return {
         title: 'This page is out of date',
