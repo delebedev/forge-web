@@ -1,5 +1,9 @@
 package forge.web.browser.limited
 
+import forge.card.MagicColor
+import forge.deck.DeckSection
+import forge.gamemodes.limited.LimitedPlayerAI
+import forge.model.FModel
 import forge.util.MyRandom
 import forge.web.browser.catalog.BrowserCardIndex
 import leyline.bridge.bootstrap.GameBootstrap
@@ -79,7 +83,22 @@ class BrowserLimitedTest {
             assertTrue(result.botDecks.all { it.size == 40 })
             assertEquals(40, result.suggestedDeck.size)
             val pool = state.pool.toMutableList()
-            result.suggestedDeck.forEach { assertTrue(it in forge.card.MagicColor.Constant.BASIC_LANDS || pool.remove(it), it) }
+            result.suggestedDeck.forEach { assertTrue(it in MagicColor.Constant.BASIC_LANDS || pool.remove(it), it) }
+        }
+    }
+
+    @Test
+    fun `colorless pools build a playable deck for the player and bot`() {
+        val card = requireNotNull(FModel.getMagicDb().commonCards.getCard("Juggernaut"))
+        val pool = List(30) { card }
+        val player = LimitedPlayerAI(1, null)
+        player.deck.getOrCreate(DeckSection.Sideboard).add(card, pool.size)
+        assertEquals("Add Lands to empty deck list!", assertFailsWith<RuntimeException> { player.buildDeck("FDN") }.message)
+        for (deck in listOf(BrowserLimited.botDeck(player, "FDN"), BrowserLimited.suggestedDeck(pool, "FDN"))) {
+            assertEquals(40, deck.size)
+            assertTrue(deck.any { it in MagicColor.Constant.BASIC_LANDS })
+            assertTrue(deck.count { it == card.name } in 1..pool.size)
+            assertTrue(deck.all { it == card.name || it in MagicColor.Constant.BASIC_LANDS })
         }
     }
 

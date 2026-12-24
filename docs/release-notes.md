@@ -41,6 +41,18 @@ notes action fails visibly. The application deployment remains successful.
 The server refuses a feed over 65,536 bytes, so the feed holds the newest whole days that
 fit; the action log names the days left out. Their full text stays in their GitHub releases,
 or in `tools/release/notes/history.md` for days before the first release.
+
+`https://forgeweb.app/changelog` shows every day. After the feed and the GitHub release are
+published, the same job renders the whole history from those two sources to
+`changelog-entries.html`, checks that no day on the public page is missing from it, sends it
+with `changelog SHA256`, and checks that the public page carries it. The web server adds the
+file to the built page ([seo.md](seo.md#changelog)). A failure there fails the action but leaves
+the feed, the release and the current page as they are; the next run with player changes
+rebuilds the whole page, or rerun the job. To take a published statement back, edit its
+release body, or `history.md` for days before the first release. The edit shows after the next
+deployment with player changes is published. Do not rerun the edited release's own run: it
+restores the text from the attached `draft.json`. Do not delete the release either: a missing
+day stops the page from updating.
 An internal-only day does not create an empty public entry. Retries of already-generated snapshots
 reuse stored copy without a model call.
 
@@ -116,5 +128,5 @@ the printed entry as its body and `manifest.json` and `draft.json` attached, the
 
 The OpenRouter repository secret is `OPEN_ROUTER_API_KEY`. The publisher uses the
 `production-release` environment's restricted static SSH key and pinned host key,
-with the narrow command `notes OLD_SHA256 NEW_SHA256`. Mode **verify** republishes
+with the narrow commands `notes OLD_SHA256 NEW_SHA256` and `changelog SHA256`. Mode **verify** republishes
 current public bytes unchanged to check the key and checksum without a model call.

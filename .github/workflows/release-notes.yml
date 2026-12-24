@@ -117,3 +117,21 @@ jobs:
             gh release edit "$NOTES_TAG" --notes-file "$RUNNER_TEMP/notes/selected.md" --draft=false --latest=false
           fi
           printf 'Completed %s, checksum %s\n' "$NOTES_TAG" "$new" >> "$GITHUB_STEP_SUMMARY"
+          # The changelog page comes last: the popup feed and the release are already published,
+          # so a failure here only leaves the page as it was until the next run.
+          if test "$NOTES_MODE" != verify; then
+            page=https://forgeweb.app/changelog
+            entries="$RUNNER_TEMP/notes/changelog-entries.html"
+            status=$(curl --silent --show-error -A forge-web-release/1 -H 'Cache-Control: no-cache' \
+              -o "$RUNNER_TEMP/current-changelog.html" -w '%{http_code}' "$page")
+            # 404 is a site from before the page existed; any other answer cannot show what is public.
+            [[ "$status" = 200 || "$status" = 404 ]]
+            python3 tools/release/release_notes.py changelog --source "$RUNNER_TEMP/notes/changelog.md" \
+              --current "$RUNNER_TEMP/current-changelog.html" --output "$entries"
+            sum=$(sha256sum "$entries" | cut -d' ' -f1)
+            ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$known_hosts" "$DEPLOY_USER@$DEPLOY_HOST" "changelog $sum" < "$entries"
+            curl --fail --silent --show-error -A forge-web-release/1 "$page?v=$sum" > "$RUNNER_TEMP/verified-changelog.html"
+            grep -qF "$(grep -o 'data-version="[0-9a-f]*"' "$entries")" "$RUNNER_TEMP/verified-changelog.html"
+            echo "Changelog page updated" >> "$GITHUB_STEP_SUMMARY"
+          fi

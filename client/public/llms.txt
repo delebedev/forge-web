@@ -11,6 +11,7 @@ Forge catalog. Catalog availability does not guarantee browser gameplay support.
 ## Public pages
 
 - [Home](https://forgeweb.app/): Watch a saved AI game or start playing.
+- [Changelog](https://forgeweb.app/changelog): Every update by date.
 - [About](https://forgeweb.app/about): Project background and contact form.
 - [More information](https://forgeweb.app/llms-full.txt): Current scope and account requirements.
 
