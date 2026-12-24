@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, jest, test } from 'bun:test'
 import { midgameBoard } from '../catalogue/fixtures'
 import type { MotionFrame } from './motion'
 import { createPlayback } from './playback'
@@ -24,11 +24,21 @@ afterEach(() => {
   }
 })
 
-test('a land announced before its name has loaded is named once it has', () => {
+const motion = {
+  timing: { land: 100 },
+  strikes: [],
+  transfers: [],
+  payments: [],
+  resolving: [],
+  hits: [],
+  cues: [],
+} as unknown as MotionFrame
+
+/** A playback on a board where an opponent, `rival`, has only `land` in play. */
+function table() {
   const said: (string | undefined)[] = []
-  const game = { inert: false, parentElement: { dataset: {} } } as unknown as HTMLElement
   const playback = createPlayback(
-    game,
+    { inert: false, parentElement: { dataset: {} } } as unknown as HTMLElement,
     {
       announce: (_kind?: string, label?: string) => said.push(label),
       sync() {},
@@ -41,28 +51,45 @@ test('a land announced before its name has loaded is named once it has', () => {
     () => {},
   )
   const base = project(midgameBoard(), 'watch', '')
-  const [land] = base.enemyLands
-  const board = (enemyLands: Scene['enemyLands']): Scene => ({
-    ...base,
-    enemyLands,
-    stack: [],
-    links: [],
-    phase: 'watch',
-    names: new Map([[land!.controller, 'Ben']]),
-  })
-  const motion = {
-    timing: { land: 100 },
-    strikes: [],
-    transfers: [],
-    payments: [],
-    resolving: [],
-    hits: [],
-    cues: [],
-  } as unknown as MotionFrame
-  for (const lands of [[], [{ ...land!, name: 'Card' }], [{ ...land!, name: 'Swamp' }]]) {
+  const show = (land: string | null, scene: Partial<Scene> = {}) => {
     playback.stage({ ...motion })
-    playback.present(board(lands))
+    playback.present({
+      ...base,
+      enemyLands: land ? [{ ...base.enemyLands[0]!, name: land }] : [],
+      stack: [],
+      links: [],
+      rival: 'Ben',
+      busy: true,
+      ...scene,
+    })
   }
+  return { said, playback, show }
+}
+
+test('a land announced before its name has loaded is named once it has', () => {
+  const { said, playback, show } = table()
+  show(null)
+  show('Card')
+  // The turn has passed on by then, and the caption still says who played it.
+  show('Swamp', { rival: 'Cat' })
   expect(said).toEqual(['Ben plays Card', 'Ben plays Swamp'])
   playback.reset()
+})
+
+test('the recap says a name that loaded after the caption had gone', () => {
+  jest.useFakeTimers()
+  try {
+    const { said, playback, show } = table()
+    show(null)
+    show('Card')
+    jest.advanceTimersByTime(500)
+    show('Swamp', { busy: false })
+    expect(said).toEqual(['Ben plays Card', undefined])
+    playback.replay()
+    jest.advanceTimersByTime(300)
+    expect(said.at(-1)).toBe('Ben plays Swamp')
+    playback.reset()
+  } finally {
+    jest.useRealTimers()
+  }
 })

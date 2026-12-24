@@ -5,15 +5,20 @@ import type { MotionFrame } from './motion'
 import type { createTimeline } from './timeline'
 import type { createFeedback } from './feedback'
 
-type Beat = { ms: number; label?: string; kind?: string; land?: number }
+/** `unnamed` is a land announced before its name had loaded, and who played it. */
+type Beat = {
+  ms: number
+  label?: string
+  kind?: string
+  unnamed?: { land: number; player: string }
+}
 export type RecapLabel =
   'Replay combat' | 'Replay resolution' | 'Replay last action' | 'Stop replay'
 type Frame = { scene: Scene; motion: MotionFrame; at: number; beat?: Beat }
 const key = (s: Scene) => s.links.map((a) => a.from + '>' + a.to).join('/')
 
-function landLabel(scene: Scene, land: Scene['enemyLands'][number]): string {
-  return (scene.names?.get(land.controller) ?? scene.rival) + ' plays ' + land.name
-}
+/** What a card is called until its name has loaded. */
+const NO_NAME = 'Card'
 
 /** Several players can block in one combat. Name one only when no other does. */
 function blockerName(scene: Scene): string {
@@ -81,11 +86,12 @@ function beatFor(prev: Scene | undefined, scene: Scene, motion: MotionFrame): Be
   }
   const land = scene.enemyLands.find((c) => !prev.enemyLands.some((p) => p.id === c.id))
   if (land) {
+    const player = scene.names?.get(land.controller) ?? scene.rival
     return {
       ms: timing.land + 300,
       kind: 'land',
-      label: landLabel(scene, land),
-      land: land.id,
+      label: player + ' plays ' + land.name,
+      unnamed: land.name === NO_NAME ? { land: land.id, player } : undefined,
     }
   }
   if (motion.strikes.length) {
@@ -151,17 +157,20 @@ export function createPlayback(
     announced = undefined
     timeline.reset()
   }
-  // A card's name can load just after its play is announced. The recap keeps
-  // the same beat, so it reads the loaded name too.
-  function nameLand(scene: Scene) {
-    const land = announced?.land && scene.enemyLands.find((c) => c.id === announced?.land)
-    if (!announced || !land) {
-      return
-    }
-    const label = landLabel(scene, land)
-    if (label !== announced.label) {
-      announced.label = label
-      timeline.announce(announced.kind, label)
+  // A name can load after its land was announced, or after that caption has gone.
+  // The recorded beats take it too, so that the recap says it.
+  function nameLands(scene: Scene) {
+    const beats = new Set([...recording, ...clip].map((frame) => frame.beat))
+    for (const beat of beats.add(announced)) {
+      const land = beat?.unnamed && scene.enemyLands.find((c) => c.id === beat.unnamed?.land)
+      if (!beat?.unnamed || !land || land.name === NO_NAME) {
+        continue
+      }
+      beat.label = beat.unnamed.player + ' plays ' + land.name
+      beat.unnamed = undefined
+      if (beat === announced) {
+        timeline.announce(beat.kind, beat.label)
+      }
     }
   }
   function reset() {
@@ -273,9 +282,7 @@ export function createPlayback(
     if (document.hidden) {
       return
     }
-    if (!replaying) {
-      nameLand(scene)
-    }
+    nameLands(scene)
     if (!motion || scene.recordedPrompt) {
       timeline.sync(scene)
       draw(scene)
