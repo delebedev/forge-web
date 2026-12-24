@@ -1,0 +1,66 @@
+{
+  "description": "Ancient shrines sit beneath neon rail lines. A cheap artifact creature or an enchantment that turns into a creature can keep several decks open.",
+  "mechanics": ["Ninjutsu", "Channel", "Reconfigure", "Modified"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Vehicles",
+      "strategy": "Draft cheap creatures to crew your Vehicles. Keep enough pilots to attack with more than one.",
+      "signposts": ["Prodigy's Prototype", "Kitsune Ace"]
+    },
+    {
+      "pair": "UB",
+      "name": "Ninjas",
+      "strategy": "Get through with a cheap flier, then use ninjutsu to return a creature worth replaying.",
+      "signposts": ["Silver-Fur Master", "Moon-Circuit Hacker"]
+    },
+    {
+      "pair": "BR",
+      "name": "Artifact sacrifice",
+      "strategy": "Feed spare artifacts to sacrifice outlets and turn the pieces into a steady drain.",
+      "signposts": ["Oni-Cult Anvil", "Experimental Synthesizer"]
+    },
+    {
+      "pair": "RG",
+      "name": "Modified attackers",
+      "strategy": "Spread counters and Equipment across cheap threats to turn on your attack bonuses.",
+      "signposts": ["Invigorating Hot Spring", "Kami's Flare"]
+    },
+    {
+      "pair": "GW",
+      "name": "Enchantments",
+      "strategy": "Chain discounted enchantments and Sagas. Their back faces keep your creature count high.",
+      "signposts": ["Jukai Naturalist", "Spirited Companion"]
+    },
+    {
+      "pair": "WB",
+      "name": "Balance",
+      "strategy": "Keep both an artifact and an enchantment in play to earn extra bodies in combat.",
+      "signposts": ["Naomi, Pillar of Order", "Okiba Salvage"]
+    },
+    {
+      "pair": "UR",
+      "name": "Artifact tempo",
+      "strategy": "Reduce artifact costs and chain cheap plays while bouncing opposing blockers.",
+      "signposts": ["Enthusiastic Mechanaut", "Moonfolk Puzzlemaker"]
+    },
+    {
+      "pair": "BG",
+      "name": "Graveyard value",
+      "strategy": "Channel a permanent for an early effect and return it later for a second use.",
+      "signposts": ["Gloomshrieker", "Season of Renewal"]
+    },
+    {
+      "pair": "RW",
+      "name": "Samurai",
+      "strategy": "Attack alone with a Samurai or Warrior to stack triggers from the rest of the team.",
+      "signposts": ["Asari Captain", "Imperial Subduer"]
+    },
+    {
+      "pair": "GU",
+      "name": "Channel",
+      "strategy": "Trade channel cards for time and replay them later as large finishers.",
+      "signposts": ["Colossal Skyturtle", "Greater Tanuki"]
+    }
+  ]
+}

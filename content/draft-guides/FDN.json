@@ -1,0 +1,66 @@
+{
+  "description": "Start with efficient creatures and removal. A two-color uncommon can point your next few picks toward a plan.",
+  "mechanics": ["Raid", "Threshold", "Morbid"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Flying",
+      "strategy": "Stall the ground and boost evasive creatures.",
+      "signposts": ["Empyrean Eagle"]
+    },
+    {
+      "pair": "UB",
+      "name": "Threshold",
+      "strategy": "Loot and trade until you have seven cards in the graveyard.",
+      "signposts": ["Dreadwing Scavenger"]
+    },
+    {
+      "pair": "BR",
+      "name": "Raid",
+      "strategy": "Attack before playing your second main phase threats.",
+      "signposts": ["Perforating Artist"]
+    },
+    {
+      "pair": "RG",
+      "name": "Power four",
+      "strategy": "Accelerate into large creatures to enable attacks.",
+      "signposts": ["Ruby, Daring Tracker"]
+    },
+    {
+      "pair": "GW",
+      "name": "Counters",
+      "strategy": "Turn each new creature into a permanent boost.",
+      "signposts": ["Good-Fortune Unicorn"]
+    },
+    {
+      "pair": "WB",
+      "name": "Life gain",
+      "strategy": "Gain life repeatedly and grow a threat.",
+      "signposts": ["Fiendish Panda"]
+    },
+    {
+      "pair": "UR",
+      "name": "Spells",
+      "strategy": "Time cheap spells to amplify combat damage.",
+      "signposts": ["Balmor, Battlemage Captain"]
+    },
+    {
+      "pair": "BG",
+      "name": "Morbid",
+      "strategy": "Trade creatures on your turn to draw extra cards.",
+      "signposts": ["Wardens of the Cycle"]
+    },
+    {
+      "pair": "RW",
+      "name": "Go wide",
+      "strategy": "Set up a wide board before a team pump effect.",
+      "signposts": ["Heroic Reinforcements"]
+    },
+    {
+      "pair": "GU",
+      "name": "Ramp",
+      "strategy": "Use extra lands to draw cards and cast finishers.",
+      "signposts": ["Tatyova, Benthic Druid"]
+    }
+  ]
+}

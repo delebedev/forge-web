@@ -142,9 +142,15 @@ graph TB
 ## Limited-to-GRE Flow
 
 1. Draft or sealed starts in the browser engine (`draft`, `sealed` worker commands). Each command replays the course from `{set, seed, picks, catalogVersion}` alone, so no engine state outlives a command.
-   Forge Web builds its set list in `BrowserCardIndex`. The catalog and worker both use `BrowserLimited.isSupported` to check Forge's draft boosters and rankings. Commander and Conspiracy need additional draft interactions. The catalog validates the color groups and signpost cards in [draft guides](../content/draft-guides.json) against the selected editions. For other sets it lists early commons and uncommons from Forge's rankings.
+   Forge Web builds its set list in `BrowserCardIndex`. The catalog and worker both use `BrowserLimited.isSupported` to check Forge's draft boosters and rankings. Commander and Conspiracy need additional draft interactions. The catalog validates the color groups and signpost cards in [draft guides](../content/draft-guides) against the selected editions. For other sets it lists early commons and uncommons from Forge's rankings.
 2. The course document is saved under `/api/course-records/{eventName}` after every pick, the completed draft's pool and bot decks, the submitted deck, and every game result. A save names the revision it read; a 409 reloads the saved document. A reload or another browser on the same account resumes from the document.
 3. A draft whose catalog version differs from the loaded worker cannot replay its picks; the player discards it and starts again. Courses copied from the old schema have no seed and open at deck building or games.
 4. The worker ranks each pack against the player's picks. Auto-pick uses the same save path as a manual pick. The course keeps picks set aside for the sideboard, the suggested build from Forge and the submitted deck separately. The deck_build phase builds a deck client-side in `LimitedDeckBuilder.tsx`. `greSession.startBrowser` launches the course's next game locally: draft opponents take the pod's bot decks in seat order, and a sealed opponent plays a copy of the player's deck. Limited games use the constructed rules runtime while retaining draft/sealed product context.
 5. A terminal local outcome adds the win or loss to the course document. The launch names the number of games already recorded, so a repeated report saves nothing. Seven wins or three losses finish the course. This solo progression trusts the browser outcome.
 6. The next game is unavailable until the result is saved. A failed save stays visible with retry. Leaving before saving requires confirmation. Reload resumes a live local game from its save.
+
+### Add a draft guide
+
+1. Copy [RAV.json](../content/draft-guides/RAV.json) beside it under the uppercase set code shown in the picker. The filename identifies the set. The build discovers every guide in this directory.
+2. Write the description and mechanics. For each archetype, give a name, a short strategy and signposts using exact card names from that edition. Use two or three distinct letters from `WUBRG` for `pair`. List each color group once, in display order.
+3. Run `bun run draft:check` to validate the guides against Forge without building Wasm. The next browser asset build includes them in the existing card index.

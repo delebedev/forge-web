@@ -1,0 +1,66 @@
+{
+  "description": "An unopened door is a spell for later. Balance Rooms with creatures that can hold the board until you unlock them.",
+  "mechanics": ["Rooms", "Eerie", "Manifest dread", "Survival"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Eerie",
+      "strategy": "Play enchantments and unlock Rooms to build a swarm.",
+      "signposts": ["Gremlin Tamer"]
+    },
+    {
+      "pair": "UB",
+      "name": "Evasive control",
+      "strategy": "Keep triggering eerie while attacking in the air.",
+      "signposts": ["Skullsnap Nuisance"]
+    },
+    {
+      "pair": "BR",
+      "name": "Sacrifice",
+      "strategy": "Cash in spent enchantments and small creatures.",
+      "signposts": ["Disturbing Mirth"]
+    },
+    {
+      "pair": "RG",
+      "name": "Delirium beatdown",
+      "strategy": "Mix card types to power up aggressive threats.",
+      "signposts": ["Wildfire Wickerfolk"]
+    },
+    {
+      "pair": "GW",
+      "name": "Survival",
+      "strategy": "Keep creatures tapped through combat for rewards.",
+      "signposts": ["Shrewd Storyteller"]
+    },
+    {
+      "pair": "WB",
+      "name": "Reanimation",
+      "strategy": "Discard a huge threat and bring it back.",
+      "signposts": ["Rite of the Moth"]
+    },
+    {
+      "pair": "UR",
+      "name": "Rooms",
+      "strategy": "Unlock both doors before sacrificing a Room.",
+      "signposts": ["Intruding Soulrager"]
+    },
+    {
+      "pair": "BG",
+      "name": "Delirium",
+      "strategy": "Fill your graveyard with different card types.",
+      "signposts": ["Broodspinner"]
+    },
+    {
+      "pair": "RW",
+      "name": "Power two",
+      "strategy": "Attack with a crowd of small creatures.",
+      "signposts": ["Arabella, Abandoned Doll"]
+    },
+    {
+      "pair": "GU",
+      "name": "Manifest dread",
+      "strategy": "Hide large creatures and turn them up in combat.",
+      "signposts": ["Growing Dread"]
+    }
+  ]
+}

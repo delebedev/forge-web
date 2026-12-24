@@ -1,0 +1,66 @@
+{
+  "description": "Get on the board early. Three poison counters unlock corrupted, even if you plan to finish the game with damage.",
+  "mechanics": ["Toxic", "Corrupted", "Proliferate", "For Mirrodin!"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Artifacts",
+      "strategy": "Build a large flier with cheap artifacts.",
+      "signposts": ["Cephalopod Sentry"]
+    },
+    {
+      "pair": "UB",
+      "name": "Proliferate",
+      "strategy": "Give the first poison counter and proliferate.",
+      "signposts": ["Voidwing Hybrid"]
+    },
+    {
+      "pair": "BR",
+      "name": "Oil sacrifice",
+      "strategy": "Trade creatures to build up oil counters.",
+      "signposts": ["Charforger"]
+    },
+    {
+      "pair": "RG",
+      "name": "Oil",
+      "strategy": "Spread oil across permanents to reduce costs.",
+      "signposts": ["Cinderslash Ravager"]
+    },
+    {
+      "pair": "GW",
+      "name": "Toxic swarm",
+      "strategy": "Attack with many small toxic creatures.",
+      "signposts": ["Slaughter Singer"]
+    },
+    {
+      "pair": "WB",
+      "name": "Corrupted",
+      "strategy": "Rush to three poison counters to improve removal.",
+      "signposts": ["Vivisection Evangelist"]
+    },
+    {
+      "pair": "UR",
+      "name": "Oil spells",
+      "strategy": "Cast noncreature spells to store up oil.",
+      "signposts": ["Serum-Core Chimera"]
+    },
+    {
+      "pair": "BG",
+      "name": "Toxic",
+      "strategy": "Push poison through with large toxic creatures.",
+      "signposts": ["Necrogen Rotpriest"]
+    },
+    {
+      "pair": "RW",
+      "name": "Equipment",
+      "strategy": "Move Equipment between expendable Rebels.",
+      "signposts": ["Bladehold War-Whip"]
+    },
+    {
+      "pair": "GU",
+      "name": "Proliferate value",
+      "strategy": "Add counters whenever creatures arrive.",
+      "signposts": ["Tainted Observer"]
+    }
+  ]
+}

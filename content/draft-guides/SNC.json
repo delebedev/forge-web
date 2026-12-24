@@ -1,0 +1,36 @@
+{
+  "description": "Start in two allied colors. Dual lands keep two families open before you choose your third color.",
+  "mechanics": ["Connive", "Casualty", "Blitz", "Alliance", "Shield counters"],
+  "archetypes": [
+    {
+      "pair": "GWU",
+      "name": "Brokers",
+      "strategy": "Protect a growing team with shield counters.",
+      "signposts": ["Disciplined Duelist"]
+    },
+    {
+      "pair": "WUB",
+      "name": "Obscura",
+      "strategy": "Connive to filter draws and improve evasive attackers.",
+      "signposts": ["Nimble Larcenist"]
+    },
+    {
+      "pair": "UBR",
+      "name": "Maestros",
+      "strategy": "Sacrifice small creatures to copy spells.",
+      "signposts": ["Corpse Appraiser"]
+    },
+    {
+      "pair": "BRG",
+      "name": "Riveteers",
+      "strategy": "Blitz threats through and profit when they die.",
+      "signposts": ["Mr. Orfeo, the Boulder"]
+    },
+    {
+      "pair": "RGW",
+      "name": "Cabaretti",
+      "strategy": "Create multiple creatures to trigger alliance.",
+      "signposts": ["Brazen Upstart"]
+    }
+  ]
+}

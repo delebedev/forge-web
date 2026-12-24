@@ -1,0 +1,66 @@
+{
+  "description": "Powerstones pay for artifacts and activated abilities. Take cheap plays that leave mana behind for the machines.",
+  "mechanics": ["Prototype", "Unearth", "Powerstones"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Soldiers",
+      "strategy": "Build a wide formation and reward every Soldier.",
+      "signposts": ["Yotian Tactician"]
+    },
+    {
+      "pair": "UB",
+      "name": "Second draw",
+      "strategy": "Draw twice each turn to grow your attackers.",
+      "signposts": ["Evangel of Synthesis"]
+    },
+    {
+      "pair": "BR",
+      "name": "Sacrifice",
+      "strategy": "Turn obsolete artifacts into combat damage.",
+      "signposts": ["Junkyard Genius"]
+    },
+    {
+      "pair": "RG",
+      "name": "Powerstones",
+      "strategy": "Ramp into giant artifacts and spend spare mana.",
+      "signposts": ["Arbalest Engineers"]
+    },
+    {
+      "pair": "GW",
+      "name": "Artifact counters",
+      "strategy": "Play cheap artifacts to grow a creature every turn.",
+      "signposts": ["Yotian Dissident"]
+    },
+    {
+      "pair": "WB",
+      "name": "Small creatures",
+      "strategy": "Return low-cost threats for a team attack.",
+      "signposts": ["Hero of the Dunes"]
+    },
+    {
+      "pair": "UR",
+      "name": "Noncreature spells",
+      "strategy": "Cast artifacts and tricks to create tokens.",
+      "signposts": ["Third Path Iconoclast"]
+    },
+    {
+      "pair": "BG",
+      "name": "Graveyard",
+      "strategy": "Trade artifacts and creatures for removal and life.",
+      "signposts": ["Skyfisher Spider"]
+    },
+    {
+      "pair": "RW",
+      "name": "Go wide",
+      "strategy": "Make multiple creatures before attacking.",
+      "signposts": ["Fallaji Vanguard"]
+    },
+    {
+      "pair": "GU",
+      "name": "Big artifacts",
+      "strategy": "Turn small creatures into mana for machines.",
+      "signposts": ["Battery Bearer"]
+    }
+  ]
+}

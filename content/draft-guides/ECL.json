@@ -1,0 +1,36 @@
+{
+  "description": "Start with a creature type. Changelings can bridge two groups while you wait to see which one is open.",
+  "mechanics": ["Changeling", "Vivid", "Blight"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Merfolk",
+      "strategy": "Tap Merfolk for value before untapping them for combat.",
+      "signposts": ["Deepchannel Duelist"]
+    },
+    {
+      "pair": "BR",
+      "name": "Goblins",
+      "strategy": "Trade small Goblins for damage as they die.",
+      "signposts": ["Boggart Cursecrafter"]
+    },
+    {
+      "pair": "GW",
+      "name": "Kithkin",
+      "strategy": "Build a wide board of Kithkin and boost the team.",
+      "signposts": ["Thoughtweft Lieutenant"]
+    },
+    {
+      "pair": "UR",
+      "name": "Elementals",
+      "strategy": "Stack triggered abilities from Elementals.",
+      "signposts": ["Twinflame Travelers"]
+    },
+    {
+      "pair": "BG",
+      "name": "Elves",
+      "strategy": "Fill the battlefield and graveyard with Elves.",
+      "signposts": ["Morcant's Loyalist"]
+    }
+  ]
+}

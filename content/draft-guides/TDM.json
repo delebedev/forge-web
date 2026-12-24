@@ -1,0 +1,36 @@
+{
+  "description": "Draft a two-color base and pick up lands to reach a third. Omen spells buy time before your Dragons arrive.",
+  "mechanics": ["Mobilize", "Endure", "Renew", "Harmonize", "Flurry"],
+  "archetypes": [
+    {
+      "pair": "WBG",
+      "name": "Abzan",
+      "strategy": "Use endure to grow one threat or spread out across the board.",
+      "signposts": ["Armament Dragon"]
+    },
+    {
+      "pair": "URW",
+      "name": "Jeskai",
+      "strategy": "Save cheap spells for the second cast each turn.",
+      "signposts": ["Jeskai Brushmaster"]
+    },
+    {
+      "pair": "BGU",
+      "name": "Sultai",
+      "strategy": "Use renew to turn creatures in the graveyard into counters.",
+      "signposts": ["Kheru Goldkeeper"]
+    },
+    {
+      "pair": "RWB",
+      "name": "Mardu",
+      "strategy": "Attack with mobilize and sacrifice the tokens before they leave.",
+      "signposts": ["Bone-Cairn Butcher"]
+    },
+    {
+      "pair": "GUR",
+      "name": "Temur",
+      "strategy": "Use large creatures to pay for harmonize spells.",
+      "signposts": ["Karakyk Guardian"]
+    }
+  ]
+}

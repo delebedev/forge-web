@@ -1,0 +1,66 @@
+{
+  "description": "Vehicles need drivers. Balance Mounts and machines with cheap creatures so you can keep increasing your speed.",
+  "mechanics": ["Start your engines!", "Exhaust", "Saddle"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Artifacts",
+      "strategy": "Deploy cheap artifacts to discount card draw.",
+      "signposts": ["Voyage Home"]
+    },
+    {
+      "pair": "UB",
+      "name": "Artifact value",
+      "strategy": "Stock the garage with artifacts to make a swarm.",
+      "signposts": ["Haunt the Network"]
+    },
+    {
+      "pair": "BR",
+      "name": "Max speed",
+      "strategy": "Hit the opponent every turn to reach max speed.",
+      "signposts": ["Gastal Thrillseeker"]
+    },
+    {
+      "pair": "RG",
+      "name": "Exhaust",
+      "strategy": "Build up mana for repeat activations across your board.",
+      "signposts": ["Boom Scholar"]
+    },
+    {
+      "pair": "GW",
+      "name": "Mounts",
+      "strategy": "Saddle up early and keep attacking.",
+      "signposts": ["Veteran Beastrider"]
+    },
+    {
+      "pair": "WB",
+      "name": "Reanimation",
+      "strategy": "Cycle expensive threats before returning them.",
+      "signposts": ["Dune Drifter"]
+    },
+    {
+      "pair": "UR",
+      "name": "Discard",
+      "strategy": "Trade extra cards for fresh draws and damage.",
+      "signposts": ["Boosted Sloop"]
+    },
+    {
+      "pair": "BG",
+      "name": "Graveyard",
+      "strategy": "Fill your graveyard and bring back threats.",
+      "signposts": ["Broodheart Engine"]
+    },
+    {
+      "pair": "RW",
+      "name": "Vehicles",
+      "strategy": "Create Pilots and attack with a crewed fleet.",
+      "signposts": ["Cloudspire Coordinator"]
+    },
+    {
+      "pair": "GU",
+      "name": "Exhaust value",
+      "strategy": "Save mana for activated abilities and their rewards.",
+      "signposts": ["Rangers' Aetherhive"]
+    }
+  ]
+}

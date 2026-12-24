@@ -1,0 +1,66 @@
+{
+  "description": "Look for animal types that overlap across two decks. A late Mentor can tell you which family is open.",
+  "mechanics": ["Offspring", "Forage", "Gift", "Valiant"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Birds",
+      "strategy": "Pair fliers with ground creatures that benefit from their support.",
+      "signposts": ["Plumecreed Mentor"]
+    },
+    {
+      "pair": "UB",
+      "name": "Rats",
+      "strategy": "Fill your graveyard to unlock threshold.",
+      "signposts": ["Tidecaller Mentor"]
+    },
+    {
+      "pair": "BR",
+      "name": "Lizards",
+      "strategy": "Deal damage before casting your payoffs.",
+      "signposts": ["Fireglass Mentor"]
+    },
+    {
+      "pair": "RG",
+      "name": "Raccoons",
+      "strategy": "Spend four mana in a turn to trigger expend.",
+      "signposts": ["Wandertale Mentor"]
+    },
+    {
+      "pair": "GW",
+      "name": "Rabbits",
+      "strategy": "Multiply tokens and attack together.",
+      "signposts": ["Burrowguard Mentor"]
+    },
+    {
+      "pair": "WB",
+      "name": "Bats",
+      "strategy": "Gain or lose life on your turn for extra value.",
+      "signposts": ["Starseer Mentor"]
+    },
+    {
+      "pair": "UR",
+      "name": "Otters",
+      "strategy": "Chain cheap spells to power up attacks.",
+      "signposts": ["Stormcatch Mentor"]
+    },
+    {
+      "pair": "BG",
+      "name": "Squirrels",
+      "strategy": "Stock Food and the graveyard for forage.",
+      "signposts": ["Vinereap Mentor"]
+    },
+    {
+      "pair": "RW",
+      "name": "Mice",
+      "strategy": "Target your own attackers to trigger valiant.",
+      "signposts": ["Seedglaive Mentor"]
+    },
+    {
+      "pair": "GU",
+      "name": "Frogs",
+      "strategy": "Return creatures and repeat their entry effects.",
+      "signposts": ["Lilysplash Mentor"]
+    }
+  ]
+}

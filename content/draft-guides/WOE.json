@@ -1,0 +1,66 @@
+{
+  "description": "An Adventure gives you two spells from one card. Save spare Food, Roles and tokens to bargain with later.",
+  "mechanics": ["Adventure", "Bargain", "Roles", "Celebration"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Tap down",
+      "strategy": "Keep blockers tapped and collect extra cards.",
+      "signposts": ["Sharae of Numbing Depths"]
+    },
+    {
+      "pair": "UB",
+      "name": "Faeries",
+      "strategy": "Play at instant speed and drain with Faeries.",
+      "signposts": ["Obyra, Dreaming Duelist"]
+    },
+    {
+      "pair": "BR",
+      "name": "Rats",
+      "strategy": "Trade creatures and attack with the Rats left behind.",
+      "signposts": ["Totentanz, Swarm Piper"]
+    },
+    {
+      "pair": "RG",
+      "name": "Power four",
+      "strategy": "Accelerate into large creatures to enable attacks.",
+      "signposts": ["Ruby, Daring Tracker"]
+    },
+    {
+      "pair": "GW",
+      "name": "Roles",
+      "strategy": "Enchant creatures and boost the entire team.",
+      "signposts": ["Syr Armont, the Redeemer"]
+    },
+    {
+      "pair": "WB",
+      "name": "Enchantment sacrifice",
+      "strategy": "Bargain away Roles to grow your threats.",
+      "signposts": ["Neva, Stalked by Nightmares"]
+    },
+    {
+      "pair": "UR",
+      "name": "Spells",
+      "strategy": "Use Adventures to keep casting instants and sorceries.",
+      "signposts": ["Johann, Apprentice Sorcerer"]
+    },
+    {
+      "pair": "BG",
+      "name": "Food",
+      "strategy": "Trade Food for counters and cards.",
+      "signposts": ["Greta, Sweettooth Scourge"]
+    },
+    {
+      "pair": "RW",
+      "name": "Celebration",
+      "strategy": "Put two nonland permanents into play before combat.",
+      "signposts": ["Ash, Party Crasher"]
+    },
+    {
+      "pair": "GU",
+      "name": "Mana value five",
+      "strategy": "Ramp into expensive spells and Adventures.",
+      "signposts": ["Troyan, Gutsy Explorer"]
+    }
+  ]
+}
