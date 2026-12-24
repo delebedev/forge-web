@@ -146,9 +146,12 @@ export interface GameSpec {
   additionalAiDecks?: string[]
   seed: number
   matchId: string
-  /** `ai-vs-ai` needs no inputs beyond the bootstrap; `constructed` and `puzzle` replay `inputs` for seat 1. */
-  gameType: 'ai-vs-ai' | 'constructed' | 'commander' | 'puzzle'
-  humanVsHuman?: boolean
+  gameType: 'constructed' | 'commander' | 'puzzle'
+  /**
+   * The seats people play, seat 1 by default; `inputs` holds their messages. Empty is a game only the AI plays: the
+   * harness watches it and needs no inputs beyond the bootstrap.
+   */
+  people?: number[]
   /** For `puzzle`: its id and text (the decks are then empty). */
   puzzleId?: string
   puzzleText?: string
@@ -360,6 +363,9 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     longStretches: [],
   }
   const inputs = spec.inputs ?? []
+  const people = spec.people ?? [1]
+  // The seats with a connection: a watched game has one, on seat 1.
+  const seats = people.length > 0 ? people : [1]
   const feed = new InputFeed(inputs)
   let settle: () => void = () => {}
   const finished = new Promise<void>((resolve) => {
@@ -413,7 +419,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
       } else if (isMatchCompleted(payload)) {
         // A watched AI-vs-AI match sends no `result`; its last frame is the outcome.
         completedSeats.add(seat)
-        if (completedSeats.size === (spec.humanVsHuman ? 2 : 1)) {
+        if (completedSeats.size === seats.length) {
           completed = true
           settle()
         }
@@ -473,7 +479,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     spec.puzzleId ?? '',
     spec.puzzleText ?? '',
     spec.aiTimeoutSeconds,
-    spec.humanVsHuman ? '1,2' : '1',
+    people.join(','),
     spec.aiCuts !== undefined,
     spec.aiCuts?.join(',') ?? '',
     JSON.stringify(spec.additionalAiDecks ?? []),
@@ -484,7 +490,7 @@ export async function playGame(node: NodeEngine, spec: GameSpec): Promise<GameRu
     throw new Error(`start failed: ${response || run.errors.join('\n')}`)
   }
   if (inputs.length === 0) {
-    for (const seat of spec.humanVsHuman ? [1, 2] : [1]) {
+    for (const seat of seats) {
       for (const message of bootstrapMessages(spec.matchId, seat)) {
         send(base64(message), seat)
       }

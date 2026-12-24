@@ -105,6 +105,7 @@ for (const game of games) {
     // An ai-limit row is an AI-vs-AI game at a one-second limit, played on its own: it must report an
     // ai-timeout and play on.
     const aiLimit = game.gameType === 'ai-limit'
+    const watched = game.gameType === 'ai-vs-ai' || aiLimit
     const friends = game.gameType === 'human-vs-human'
     const lateAi = game.gameType === 'late-ai'
     const puzzle = game.gameType === 'puzzle' || lateAi || startOnly
@@ -122,12 +123,10 @@ for (const game of games) {
       gameType:
         startOnly || lateAi
           ? 'puzzle'
-          : aiLimit
-            ? 'ai-vs-ai'
-            : friends
-              ? 'constructed'
-              : (game.gameType as 'ai-vs-ai' | 'constructed' | 'puzzle'),
-      humanVsHuman: friends,
+          : watched || friends
+            ? 'constructed'
+            : (game.gameType as 'constructed' | 'puzzle'),
+      people: watched ? [] : friends ? [1, 2] : [1],
       ...(startOnly ? { untilFrames: jvmFrames(game.name) } : {}),
       ...(aiLimit ? { framesAfterAiTimeout: FRAMES_AFTER_AI_TIMEOUT } : {}),
       inputs,
