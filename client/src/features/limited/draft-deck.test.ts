@@ -1,7 +1,7 @@
 import { defaultDraftSet } from './draft-art'
 import { expect, test } from 'bun:test'
 import { webDraftCard } from '@shared/cards/catalog'
-import { deckSelection, startingDeck } from './draft-deck'
+import { deckSelection, mainPickIndices, startingDeck } from './draft-deck'
 import { leaningTheme } from './SetGuide'
 import { matchingSets } from './SetPicker'
 import { limitedSets } from './Limited.stories.fixtures'
@@ -15,6 +15,7 @@ test('restore two physical copies and count unlimited basics separately', () => 
   expect(deckSelection(pool, ['Elf', 'Elf'])).toBeNull()
 })
 test('a side pick sets aside one copy until the player saves their own deck', () => {
+  expect(mainPickIndices(pool, ['Bear'])).toEqual(new Set([1, 2, 3]))
   expect(startingDeck(pool, true, undefined, ['Bear']).indices).toEqual(new Set([1, 2, 3]))
   expect(startingDeck(pool, true, ['Bear', 'Bear'], ['Bear']).indices).toEqual(new Set([0, 1]))
 })

@@ -121,6 +121,9 @@ export class DraftStore {
       unfinished: drafts
         .filter(({ phase, deck }) => phase === 'drafting' || (phase === 'deck_build' && !deck))
         .map(({ set }) => set),
+      editable: drafts
+        .filter(({ phase, deck }) => phase === 'games' || (phase === 'deck_build' && deck))
+        .map(({ set }) => set),
       recent: drafts.map(({ set }) => set),
     }
   }
@@ -271,6 +274,17 @@ export class DraftStore {
       this.setError(err instanceof Error ? err.message : 'network_error')
     } finally {
       this.discarding = false
+    }
+  }
+
+  async restartInterruptedDraft(): Promise<void> {
+    const set = this.course?.document.set
+    if (this.phase !== 'interrupted' || !set) {
+      return
+    }
+    await this.discardDraft()
+    if (this.snapshot().phase === 'idle') {
+      await this.startDraft(set)
     }
   }
 

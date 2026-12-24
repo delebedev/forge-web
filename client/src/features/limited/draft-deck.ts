@@ -19,6 +19,21 @@ export function deckSelection(pool: DraftCard[], names: string[]) {
   return { indices, lands }
 }
 
+// Match one physical card for each side pick, in the order the cards were picked.
+export function mainPickIndices(pool: DraftCard[], sidePicks: string[]) {
+  const indices = new Set<number>()
+  const remaining = [...sidePicks]
+  pool.forEach(({ name }, index) => {
+    const side = remaining.indexOf(name)
+    if (side === -1) {
+      indices.add(index)
+    } else {
+      remaining.splice(side, 1)
+    }
+  })
+  return indices
+}
+
 export function startingDeck(
   pool: DraftCard[],
   main: boolean,
@@ -29,17 +44,8 @@ export function startingDeck(
   if (restored) {
     return restored
   }
-  const indices = new Set<number>()
-  const side = [...sidePicks]
-  if (main) {
-    pool.forEach(({ name }, i) => {
-      const skip = side.indexOf(name)
-      if (skip !== -1) {
-        side.splice(skip, 1)
-      } else {
-        indices.add(i)
-      }
-    })
+  return {
+    indices: main ? mainPickIndices(pool, sidePicks) : new Set<number>(),
+    lands: emptyLandCounts(),
   }
-  return { indices, lands: emptyLandCounts() }
 }

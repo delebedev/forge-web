@@ -41,8 +41,8 @@ export function SavedPools({
   onplay,
   onedit,
 }: {
-  /** Filter to show only these formats (e.g. ['draft'] or ['sealed']) */
   sets?: SealedSet[]
+  /** Filter to show only these formats (e.g. ['draft'] or ['sealed']) */
   formats: string[]
   onplay: (eventName: string) => Promise<void>
   onedit: (eventName: string) => void

@@ -171,10 +171,7 @@ export function LimitedView({
     }
     setStarting(true)
     try {
-      await draftStore.discardDraft()
-      if (draftStore.snapshot().phase === 'idle') {
-        await draftStore.startDraft(selectedSetCode)
-      }
+      await draftStore.restartInterruptedDraft()
     } finally {
       setStarting(false)
     }
@@ -227,6 +224,14 @@ export function LimitedView({
 
   const selected = sets.find((set) => set.code === selectedSetCode)
   const draftSet = sets.find((set) => set.code === draft.set)
+  let startLabel: string = cfg.startLabel
+  if (mode === 'draft') {
+    if (unfinished.includes(selectedSetCode)) {
+      startLabel = 'Resume draft'
+    } else if (history?.editable.includes(selectedSetCode)) {
+      startLabel = 'Edit deck'
+    }
+  }
   if (phase === 'idle') {
     return (
       <div className={styles.setupScreen}>
@@ -270,11 +275,7 @@ export function LimitedView({
             onSelect={setChoice}
           >
             <Button onClick={() => void handleStart()} disabled={starting || !selected}>
-              {starting
-                ? cfg.startingLabel
-                : mode === 'draft' && unfinished.includes(selectedSetCode)
-                  ? 'Resume draft'
-                  : cfg.startLabel}
+              {starting ? cfg.startingLabel : startLabel}
             </Button>
           </SetPicker>
         </section>

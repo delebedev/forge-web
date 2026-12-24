@@ -76,6 +76,40 @@ test('a draft pick survives a reload and resumes the same pool and pack', async 
       .locator('button[data-card]')
       .evaluateAll((cards) => cards.map((card) => card.getAttribute('data-card'))),
   ).toEqual(packBefore)
+
+  // A failed save pauses auto-pick. Retry the same recommendation and pause
+  // before its response completes so the next recommendation remains untouched.
+  const record = `**/api/course-records/${EVENT}`
+  await page.route(record, (route) => route.fulfill({ status: 503 }), { times: 1 })
+  const autoPick = page.getByRole('button', { name: 'Auto-pick draft' })
+  await autoPick.click()
+  const failedSave = page.getByText('The course could not be saved (503).')
+  await expect(failedSave).toBeVisible()
+  await expect(page.getByText('Pick 2', { exact: true })).toBeVisible()
+
+  let releaseSave!: () => void
+  const paused = new Promise<void>((resolve) => (releaseSave = resolve))
+  await page.route(
+    record,
+    async (route) => {
+      await paused
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  try {
+    const retry = page.waitForRequest(
+      (request) => request.url().endsWith(EVENT) && request.method() === 'PUT',
+    )
+    await autoPick.click()
+    await retry
+    await page.getByRole('button', { name: 'Pause auto-pick' }).click()
+  } finally {
+    releaseSave()
+  }
+  await expect(failedSave).not.toBeVisible()
+  await expect(page.getByText('Pick 3', { exact: true })).toBeVisible()
+  await expect(pool).toContainText('2 cards')
 })
 
 test('a complete draft course plays its three games and saves the result', async ({

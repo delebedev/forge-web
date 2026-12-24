@@ -5,7 +5,8 @@
 import type { DraftCard, SealedSet } from '@shared/api/contracts'
 import { parseManaSymbols } from '@shared/cards/mana'
 import { ColorPips, leaningTheme, poolColors } from '../SetGuide'
-import { cmcOf } from '@shared/cards/deck-builder'
+import { CMC_BUCKETS, cmcBucketKey } from '@shared/cards/deck-builder'
+import { mainPickIndices } from '../draft-deck'
 import styles from './DraftPoolSidebar.module.css'
 
 const COLOR_LABELS: Record<string, string> = {
@@ -68,23 +69,14 @@ export function DraftPoolSidebar({
   onCardHover: (card: DraftCard, y: number) => void
   onCardLeave: () => void
 }) {
-  const remaining = [...sidePicks]
-  const side: DraftCard[] = []
-  const main = pool.filter((card) => {
-    const index = remaining.indexOf(card.name)
-    if (index === -1) {
-      return true
-    }
-    side.push(card)
-    remaining.splice(index, 1)
-    return false
-  })
+  const mainIndices = mainPickIndices(pool, sidePicks)
+  const main = pool.filter((_, index) => mainIndices.has(index))
+  const side = pool.filter((_, index) => !mainIndices.has(index))
   const poolByColor = { ...groupByColor(main), Sideboard: side }
   const lean = set && leaningTheme(set, main)
-  const spells = main.filter((card) => !card.typeLine?.includes('Land'))
-  const curve = [0, 1, 2, 3, 4, 5, 6].map(
-    (cost) => spells.filter((card) => Math.min(6, cmcOf(card)) === cost).length,
-  )
+  const buckets = main.map(cmcBucketKey)
+  const curve = CMC_BUCKETS.map((cost) => buckets.filter((bucket) => bucket === cost).length)
+  const curveMax = Math.max(...curve, 1)
 
   return (
     <aside className={styles.poolSidebar} aria-label="Draft pool">
@@ -102,11 +94,11 @@ export function DraftPoolSidebar({
         ))}
       </div>
       <div className={styles.curve} aria-label="Mana curve">
-        {curve.map((count, cost) => (
+        {CMC_BUCKETS.map((cost, index) => (
           <div key={cost}>
-            <span>{count || ''}</span>
-            <div style={{ height: (count * 36) / Math.max(...curve, 1) }} />
-            {cost === 6 ? '6+' : cost}
+            <span>{curve[index] || ''}</span>
+            <div style={{ height: (curve[index]! * 36) / curveMax }} />
+            {cost}
           </div>
         ))}
       </div>

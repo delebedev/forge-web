@@ -39,6 +39,13 @@ export function DraftPicking({ set }: { set?: SealedSet }) {
     void draftStore.pickCard(card.name, sideboard)
   }
 
+  function toggleAutoPick(): void {
+    if (!autoPicking) {
+      draftStore.setError(null)
+    }
+    setAutoPicking(!autoPicking)
+  }
+
   return (
     <DraftWorkspace
       pack={draft.pack}
@@ -55,7 +62,7 @@ export function DraftPicking({ set }: { set?: SealedSet }) {
       sideboard={sideboard}
       onToggleSideboard={() => setSideboard(!sideboard)}
       recommendation={draft.recommendation}
-      onAutoPick={draft.recommendation ? () => setAutoPicking(!autoPicking) : undefined}
+      onAutoPick={draft.recommendation ? toggleAutoPick : undefined}
     />
   )
 }

@@ -38,3 +38,24 @@ export const FortyCardDeck: Story = {
     await expect(args.onSubmit).toHaveBeenCalledOnce()
   },
 }
+
+const suggestedPoolCards = deckPool.slice(20).map(({ name }) => name)
+const suggestedDeck = [...suggestedPoolCards, ...Array<string>(20).fill('Forest')]
+
+export const ApplyForgeSuggestion: Story = {
+  args: { suggestedDeck, onSubmit: fn() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: 'Auto-build deck' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Start Game' }))
+    await expect(args.onSubmit).toHaveBeenCalledOnce()
+    const [mainboard, sideboard] = (args.onSubmit as ReturnType<typeof fn>).mock.calls[0]!
+    await expect([...mainboard].sort()).toEqual([...suggestedDeck].sort())
+    await expect([...sideboard].sort()).toEqual(
+      deckPool
+        .slice(0, 20)
+        .map(({ name }) => name)
+        .sort(),
+    )
+  },
+}
