@@ -2,6 +2,8 @@ import { viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import { bindingFor, encodedPromptHarness, decodeGre } from '../../testing/prompt-test-harness'
 import { type GREToClientMessage, type DamageRecipient } from '@engine/generated/gre'
+import type { AttackersPromptView } from '@engine/state/gre-prompt-types'
+import { attackRefusal, requiredAttackLabel } from './attackers'
 import { promptHeading, promptInstruction } from '@engine/state/gre-prompt-view'
 
 test('the attackers heading names the step and only the instruction counts attackers', () => {
@@ -113,6 +115,120 @@ test('attacker submit stays closed when the encoded request omits a false can-su
   expect(binding.view.canSubmit).toBe(false)
   await binding.controls.submit()
   expect(h.sent).toEqual([])
+})
+
+const seat = (playerSystemSeatId: number): DamageRecipient => ({ type: 1, playerSystemSeatId })
+
+/** Four seats: 100 must attack seat 2, 101 seat 3; 102 is free. All three attack seat 3. */
+function encoreRequest(): GREToClientMessage {
+  const row = (attackerInstanceId: number, legal: number[]) => ({
+    attackerInstanceId,
+    legalDamageRecipients: legal.map(seat),
+  })
+  const everyone = [2, 3, 4]
+  return {
+    msgId: 50,
+    gameStateId: 60,
+    type: 26,
+    declareAttackersReq: {
+      canSubmitAttackers: false,
+      hasRequirements: true,
+      attackers: [
+        { ...row(100, [2]), mustAttack: true, selectedDamageRecipient: seat(3) },
+        { ...row(101, [3]), mustAttack: true, selectedDamageRecipient: seat(3) },
+        { ...row(102, everyone), selectedDamageRecipient: seat(3) },
+      ],
+      attackWarnings: [{ instanceId: 100, type: 1, warningPromptId: 124 }],
+      qualifiedAttackers: [100, 101, 102].map((id) => row(id, everyone)),
+    },
+  }
+}
+
+test('a creature required to attack one player says whom, and only while it does not', () => {
+  const { owner } = encodedPromptHarness()
+  owner.applyFamilyRequest(encoreRequest())
+  const view = viewFor(owner, 'attackers')
+  expect(view.required).toEqual([
+    {
+      attackerInstanceId: 100,
+      name: 'Creature',
+      met: false,
+      recipients: [{ seatId: 2, name: 'Opponent' }],
+    },
+    {
+      attackerInstanceId: 101,
+      name: 'Coral Merfolk',
+      met: true,
+      recipients: [{ seatId: 3, name: 'Opponent' }],
+    },
+  ])
+  expect(promptInstruction(view)).toBe('Creature must attack Opponent.')
+  expect(attackRefusal(view, (id) => ['', '', 'Krenko', 'Talrand'][id])).toBe(
+    'Creature must attack Krenko.',
+  )
+})
+
+test('three tokens of one name each carry the player they must attack', () => {
+  const { owner } = encodedPromptHarness()
+  const request = encoreRequest()
+  const req = request.declareAttackersReq!
+  req.attackers = [201, 202, 203].map((attackerInstanceId, index) => ({
+    attackerInstanceId,
+    legalDamageRecipients: [seat(index + 2)],
+    mustAttack: true,
+  }))
+  req.attackWarnings = [201, 202, 203].map((instanceId) => ({ instanceId, type: 1 }))
+  owner.applyFamilyRequest(request)
+  const view = viewFor(owner, 'attackers')
+  const names = (id: number) => ({ 2: 'Krenko', 3: 'Talrand', 4: 'Thrasios' })[id]
+  expect(view.required?.map((attack) => requiredAttackLabel(attack, names))).toEqual([
+    'Attack Krenko',
+    'Attack Talrand',
+    'Attack Thrasios',
+  ])
+  expect(attackRefusal(view, names)).toBe(
+    'Creature must attack Krenko. Creature must attack Talrand. Creature must attack Thrasios.',
+  )
+})
+
+test('several unmet requirements read as one short list', () => {
+  const required = (name: string, ...seats: string[]) => ({
+    attackerInstanceId: 1,
+    name,
+    met: false,
+    recipients: seats.map((name) => ({ name })),
+  })
+  const refusal = (required: AttackersPromptView['required']) =>
+    attackRefusal({
+      kind: 'attackers',
+      interactionKey: 1,
+      message: '',
+      attackers: [],
+      canSubmit: false,
+      required,
+    })
+  expect(
+    refusal([
+      required('Jubilation', 'Krenko'),
+      required('Jubilation', 'Talrand'),
+      required('Bears', 'Krenko', 'Talrand'),
+    ]),
+  ).toBe(
+    'Jubilation must attack Krenko. Jubilation must attack Talrand. Bears must attack Krenko or Talrand.',
+  )
+  expect(
+    refusal(['Goblin', 'Goblin', 'Ox', 'Elk', 'Cat', 'Dog'].map((name) => required(name))),
+  ).toBe('2 × Goblin, Ox, Elk and 2 more must attack.')
+})
+
+test('an attack refused for any other reason still gets a reason', () => {
+  const { owner } = encodedPromptHarness()
+  const request = attackerRequest(50, 60, [seat(2)], seat(2))
+  request.declareAttackersReq!.canSubmitAttackers = false
+  owner.applyFamilyRequest(request)
+  expect(promptInstruction(viewFor(owner, 'attackers'))).toBe(
+    'This attack isn’t legal. Add or remove attackers, or change who they attack.',
+  )
 })
 
 function attackerRequest(

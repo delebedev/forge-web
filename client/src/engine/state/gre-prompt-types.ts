@@ -11,6 +11,7 @@ import type {
   OrderCandidate,
   PayCostCandidate,
   ReplacementCandidate,
+  RequiredAttack,
   SearchCandidate,
   SearchGroupView,
   SelectNCandidate,
@@ -50,6 +51,8 @@ export type DamagePromptView = PromptPresentation & {
 export type AttackersPromptView = PromptPresentation & {
   kind: 'attackers'
   attackers: AttackCandidate[]
+  /** Creatures that must attack. */
+  required?: RequiredAttack[]
 }
 
 export type BlockersPromptView = PromptPresentation & {

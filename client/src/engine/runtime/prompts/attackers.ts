@@ -3,9 +3,11 @@ import {
   attackCandidateView,
   attackOptionKey,
   damageRecipientIdentity,
+  damageRecipientLabel,
 } from '@engine/state/gre-candidates'
+import type { RequiredAttack } from '@engine/state/gre-view-types'
 import type { GREToClientMessage } from '@engine/generated/gre'
-import { objectIsPhasedOut } from '@engine/state/gre-tables'
+import { objectIsPhasedOut, objectLabel } from '@engine/state/gre-tables'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
 
 /** `DeclareAttackersReq` carries no prompt id; the key was always `0` and stays so. */
@@ -49,6 +51,44 @@ export function attackersPrompt(message: GREToClientMessage): PromptFamily | nul
         return candidate ? [candidate] : []
       })
     })
+  // A row that must attack offers only the recipients that meet its requirement.
+  // Name them when another attacker, or the same one by its own choice, has more.
+  const everyRecipient = new Set(
+    [...rows, ...(req.qualifiedAttackers ?? [])].flatMap((row) =>
+      (row.legalDamageRecipients ?? []).map(damageRecipientIdentity),
+    ),
+  )
+  const required = (context: PromptContext): RequiredAttack[] => {
+    const unmet = new Set((req.attackWarnings ?? []).map((warning) => warning.instanceId ?? 0))
+    const ids = new Set([
+      ...rows.filter((row) => row.mustAttack).map((row) => row.attackerInstanceId ?? 0),
+      ...unmet,
+    ])
+    return [...ids]
+      .filter((id) => id > 0 && available(id, context))
+      .map((id) => {
+        const recipients =
+          rows.find((row) => row.attackerInstanceId === id && row.mustAttack)
+            ?.legalDamageRecipients ?? []
+        return {
+          attackerInstanceId: id,
+          name: objectLabel(id, context.tables, context.cardMeta, 'Creature'),
+          met: !unmet.has(id),
+          recipients:
+            recipients.length < everyRecipient.size
+              ? recipients.map((recipient) => ({
+                  ...(recipient.playerSystemSeatId ? { seatId: recipient.playerSystemSeatId } : {}),
+                  name: damageRecipientLabel(
+                    recipient,
+                    context.viewerSeatId,
+                    context.tables,
+                    context.cardMeta,
+                  ),
+                }))
+              : [],
+        }
+      })
+  }
   const legal = (context: PromptContext) =>
     req.canSubmitAttackers === true &&
     !candidates(context).some(
@@ -72,6 +112,7 @@ export function attackersPrompt(message: GREToClientMessage): PromptFamily | nul
             available(candidate.attackerInstanceId, context) &&
             available(candidate.damageRecipient.planeswalkerInstanceId ?? 0, context),
         ),
+        required: required(context),
         canSubmit: legal(context),
       }
       return { ...view, instruction: attackersInstruction({ ...view, waiting: context.waiting }) }
@@ -155,6 +196,82 @@ export function attackersInstruction(prompt: AttackersPromptView): string {
   if (prompt.waiting) {
     return 'Waiting for the game to confirm your attackers.'
   }
+  const refusal = attackRefusal(prompt)
+  if (refusal) {
+    return refusal
+  }
   const selected = (prompt.attackers ?? []).filter((attacker) => attacker.selected).length
   return `${selected} ${selected === 1 ? 'attacker' : 'attackers'} selected. Choose attackers, then submit.`
+}
+
+/** "must attack", and whom. `seatName` replaces the plain seat label where the table knows a better one. */
+export function requiredAttackText(
+  attack: RequiredAttack,
+  seatName: (seatId: number) => string | undefined = () => undefined,
+): string {
+  const names = attack.recipients.map(
+    ({ seatId, name }) => (seatId ? seatName(seatId) : undefined) ?? name,
+  )
+  return ['must attack', names.join(' or ')].filter(Boolean).join(' ')
+}
+
+/** The same on the card itself, short enough to tell two tokens of one name apart. */
+export function requiredAttackLabel(
+  attack: RequiredAttack,
+  seatName?: (seatId: number) => string | undefined,
+): string {
+  const [only, other] = attack.recipients
+  if (!only || other) {
+    return 'Must attack'
+  }
+  const name = (only.seatId ? seatName?.(only.seatId) : undefined) ?? only.name
+  return `Attack ${name}`
+}
+
+const MAX_REASONS = 3
+const MAX_NAMES = 3
+
+/** "Ox", "2 × Goblin and Ox", "Ox, Elk, Cat and 2 more". */
+function creatureList(names: string[]): string {
+  const counts = new Map<string, number>()
+  for (const name of names) {
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  const all = [...counts].map(([name, count]) => ({
+    text: count > 1 ? `${count} × ${name}` : name,
+    count,
+  }))
+  const rest = all.slice(MAX_NAMES).reduce((sum, { count }) => sum + count, 0)
+  const parts = [
+    ...all.slice(0, MAX_NAMES).map(({ text }) => text),
+    ...(rest ? [`${rest} more`] : []),
+  ]
+  const last = parts.pop()!
+  return parts.length ? `${parts.join(', ')} and ${last}` : last
+}
+
+/** Why the declaration cannot be confirmed yet, or nothing when it can. */
+export function attackRefusal(
+  prompt: AttackersPromptView,
+  seatName?: (seatId: number) => string | undefined,
+): string | undefined {
+  if (prompt.canSubmit !== false || prompt.waiting) {
+    return undefined
+  }
+  const unmet = (prompt.required ?? []).filter((attack) => !attack.met)
+  if (!unmet.length) {
+    return 'This attack isn’t legal. Add or remove attackers, or change who they attack.'
+  }
+  // One sentence for everything with the same requirement.
+  const reasons = new Map<string, string[]>()
+  for (const attack of unmet) {
+    const text = requiredAttackText(attack, seatName)
+    reasons.set(text, [...(reasons.get(text) ?? []), attack.name])
+  }
+  const all = [...reasons]
+  const rest = all.slice(MAX_REASONS).reduce((sum, [, names]) => sum + names.length, 0)
+  return [
+    ...all.slice(0, MAX_REASONS).map(([text, names]) => `${creatureList(names)} ${text}.`),
+    ...(rest ? [`${rest} more must attack.`] : []),
+  ].join(' ')
 }

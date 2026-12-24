@@ -109,6 +109,7 @@ export function paint(
   count = 1,
   paying = 0,
   battlefieldCaption = false,
+  mustAttack?: { label: string; met: boolean } | '',
 ) {
   const { ink: ivory, stock: graphite, ui: sans, title: serif } = palette
   const canvas = document.createElement('canvas')
@@ -354,7 +355,13 @@ export function paint(
       counter.name === '-1/-1' ? palette.damage : palette.available,
     )
   }
-  if (card.identity || card.face.layout === 'two-faced') {
+  if (mustAttack) {
+    // Stays while the creature is declared; it stands out until the requirement is met.
+    const label = mustAttack.label + (count > 1 ? ' ×' + count : '')
+    const { met } = mustAttack
+    panel(3, h / 2 - 10, 94, 20, 4, met ? graphite : palette.paired)
+    text(label, 50, h / 2, 86, 'bold 14px ' + sans, met ? ivory : graphite)
+  } else if (card.identity || card.face.layout === 'two-faced') {
     panel(53, h / 2 - 10, 44, 19, 4, graphite)
     text(
       card.identity?.includes('copy') ? 'Copy' : (card.identity ?? '⇄'),
@@ -378,7 +385,7 @@ export function paint(
     ctx.stroke()
     text('!', 16, y + 2, 10, '800 12px ' + sans, palette.paired)
   }
-  if (count > 1 && kind !== 'land') {
+  if (count > 1 && kind !== 'land' && !mustAttack) {
     const x = badges.length > 1 || card.tapped ? 75 : 23
     panel(x - 20, h / 2 - 12, 40, 24, 4, graphite)
     text('×' + count, x, h / 2 + 1, 37, 'bold 18px ' + sans, ivory, 'center')

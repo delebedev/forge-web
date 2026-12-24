@@ -152,6 +152,8 @@ export function meshes(
       card.counters?.map((c) => c.type + ':' + c.count).join(),
       card.tapped,
       card.sick,
+      el.dataset['mustAttack'],
+      el.dataset['mustAttackLabel'],
       card.value,
       kind,
       card.modifiers?.some((m) => m.warning),
@@ -197,6 +199,10 @@ export function meshes(
         Number(el.dataset['count'] ?? 1),
         paying,
         battlefieldCaption,
+        el.dataset['mustAttack'] && {
+          label: el.dataset['mustAttackLabel'] ?? '',
+          met: el.dataset['mustAttack'] === 'met',
+        },
       ),
     )
     map.colorSpace = SRGBColorSpace

@@ -218,6 +218,15 @@ export type AttackCandidate = {
   selected: boolean
 }
 
+/** A creature the game requires to attack, and whether the declaration so far does it. */
+export type RequiredAttack = {
+  attackerInstanceId: number
+  name: string
+  met: boolean
+  /** Whom it must attack, when that is fewer than the other attackers may choose from. */
+  recipients: { seatId?: number; name: string }[]
+}
+
 export type BlockCandidate = {
   blockerInstanceId: number
   blockerName: string

@@ -3,6 +3,11 @@ import { actionCardIds, isMana } from '@features/match/board/board-derive'
 import { payPreviewOf } from '@features/match/board/pay-preview'
 import { nonHandActionEntries } from '@features/match/board/non-hand-actions'
 import { type TableBoard } from './session'
+import {
+  attackRefusal,
+  requiredAttackLabel,
+  requiredAttackText,
+} from '@engine/runtime/prompts/attackers'
 import { sharedAttackChoices, opposingZones, type turnDecision, turnFacts } from './turns'
 import { offerOf } from './casting'
 import { ActionType } from '@engine/generated/gre'
@@ -161,6 +166,15 @@ export function project(
       seat.player.isViewer && !spectator ? 'You' : seatName(seat),
     ]),
   )
+  // "Krenko" for "Krenko, Mob Boss". Where another seat would read the same, the
+  // seat number shown under each opponent's name, which also fits on a card.
+  const shortName = (name: string) => name.split(/,| & /)[0]!
+  const shortNames = [...seatNames.values()].map(shortName)
+  const nameSeat = (id: number) => {
+    const name = seatNames.get(id)
+    const short = name && shortName(name)
+    return shortNames.filter((other) => other === short).length > 1 ? 'Seat ' + id : short
+  }
   const emblems = seats.length
     ? seats.flatMap((s) => s.emblems)
     : [...(board.emblems ?? []), ...(board.opponentEmblems ?? [])]
@@ -268,6 +282,17 @@ export function project(
       (!!target?.canCancel ||
         (phase === 'select' && prompt?.kind === 'selectN' && !!prompt.canCancel)),
     ...turnFacts(board, attacks),
+    refusal: prompt?.kind === 'attackers' ? attackRefusal(prompt, nameSeat) : undefined,
+    requirements: new Map(
+      (prompt?.kind === 'attackers' ? (prompt.required ?? []) : []).map((r) => [
+        r.attackerInstanceId,
+        {
+          met: r.met,
+          text: requiredAttackText(r, nameSeat),
+          label: requiredAttackLabel(r, nameSeat),
+        },
+      ]),
+    ),
     passing: !!board.passing,
     manaSources: offers.filter(isMana).map((a) => a.instanceId),
     targetPrompt: target,

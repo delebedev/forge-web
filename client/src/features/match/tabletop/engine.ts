@@ -162,7 +162,7 @@ export function createTable() {
         return
       }
       // The default recipient is unambiguous only for the opposing player in a duel.
-      return scene.attackOptions[0]?.to === 'opponent'
+      return scene.attackOptions.every((option) => option.to === 'opponent')
         ? b.controls?.all()
         : b.controls?.choose(b.view.attackers)
     },
@@ -171,9 +171,14 @@ export function createTable() {
       if (b?.kind !== 'attackers') {
         return
       }
-      const rows = b.view.attackers.filter(
-        (a) => ids.includes(a.attackerInstanceId) && a.damageRecipientKey === recipient,
-      )
+      const required = new Set(b.view.required?.map((r) => r.attackerInstanceId))
+      const rows = ids.flatMap((id) => {
+        const offers = b.view.attackers.filter((a) => a.attackerInstanceId === id)
+        const row =
+          offers.find((a) => a.damageRecipientKey === recipient) ??
+          (ids.length > 1 && required.has(id) ? offers[0] : undefined)
+        return row ? [row] : []
+      })
       if (rows.length !== ids.length) {
         return
       }
