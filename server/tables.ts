@@ -9,6 +9,7 @@ import {
   TableCommandSchema,
   TableSocketQuerySchema,
   type CreateTable,
+  type LastGame,
   type TableCloseReason,
   type TableCode,
   type TableCommand,
@@ -49,7 +50,7 @@ const MAX_CREATE_BYTES = 4096
 type EndReason = 'host-closed' | 'host-gone' | 'shutdown'
 
 /**
- * One line per table, when it ends. `table` is a random id made for the log and `host` a one-way
+ * One line per table when it ends, and one when each of its games starts and ends. `table` is a random id made for the log and `host` a one-way
  * hash of the host's relay cookie. Lines never carry codes, names, lists, cookies or addresses.
  */
 const log = new Logger('forge.web.server.friends.TableRelay')
@@ -151,6 +152,7 @@ export class TableRelay {
       // The game runs in the host's page: only that page, still running it, can go on.
       if (table.stage !== 'lobby' && (seat.page !== page || game !== table.game)) {
         toLobby(table, { how: 'host-reloaded', game: table.game })
+        this.logGame('Table game ended', table, 'host-reloaded')
       }
     }
     if (seat.socket !== null && seat.page === page) {
@@ -178,6 +180,7 @@ export class TableRelay {
       return
     }
     const { table, seat } = place
+    const { stage } = table
     const size = Buffer.byteLength(data)
     if (!acceptFrame(socket.data, size, Date.now())) {
       socket.close(1008, 'Frame rate exceeded')
@@ -196,6 +199,9 @@ export class TableRelay {
         publish(table)
         if (command.type === 'start') {
           deal(table)
+          this.logGame('Table game started', table)
+        } else if (stage !== 'lobby' && table.stage === 'lobby') {
+          this.logGame('Table game ended', table, table.last?.how)
         }
       } else {
         // The page acted on an older table.
@@ -273,6 +279,24 @@ export class TableRelay {
     return empty(status, NO_STORE)
   }
 
+  /** The counts say what a restart of the relay would cut off at that moment. */
+  private logGame(
+    message: 'Table game started' | 'Table game ended',
+    table: Table,
+    how?: LastGame['how'] | EndReason,
+  ) {
+    const tables = [...this.tables.values()]
+    const connected = tables.flatMap(({ seats }) => seats.filter(({ socket }) => socket !== null))
+    log.info(message, {
+      table: table.logId,
+      game: table.game,
+      how,
+      open: tables.length,
+      inGame: tables.filter(({ stage }) => stage !== 'lobby').length,
+      connected: connected.length,
+    })
+  }
+
   private end(table: Table, why: EndReason, reason: TableCloseReason) {
     if (!this.tables.delete(table.code)) {
       return
@@ -280,6 +304,9 @@ export class TableRelay {
     clearTimeout(table.grace)
     for (const seat of table.seats) {
       hangUp(seat, reason)
+    }
+    if (table.stage !== 'lobby') {
+      this.logGame('Table game ended', table, why)
     }
     log.info('Table closed', {
       table: table.logId,
