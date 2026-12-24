@@ -37,7 +37,7 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
   const [hoveredCard, setHoveredCard] = useState<DeckCard | null>(null)
   const [tooltipY, setTooltipY] = useState(0)
 
-  const readyMade = useReadyMadeDecks()
+  const readyMade = useReadyMadeDecks(initialDeckId)
   const readyMadeOpen = isReadyMadeDeck(initialDeckId)
   const selectedDeck = readyMadeOpen
     ? (readyMade.decks.find((deck) => deck.id === initialDeckId) ?? null)
@@ -57,6 +57,16 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
       generation.current++
     }
   }, [initialDeckId, decks.accountId])
+
+  // Sign-in returns to the page it was asked from.
+  const signInPath = `/login?returnTo=${encodeURIComponent(router.path)}`
+  const lostAccount = mode === 'edit' && !decks.accountId
+  // A session that ends under an open editor asks for sign-in, not silently the guest list.
+  useEffect(() => {
+    if (lostAccount) {
+      router.navigate(signInPath, true)
+    }
+  }, [lostAccount, router, signInPath])
 
   function selectDeck(deck: DeckSummary): void {
     viewGeneration.current++
@@ -91,12 +101,12 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
     }
   }
 
-  /** Adding a deck needs an account; sign-in returns to the page it was asked from. */
+  /** Adding a deck needs an account. */
   function signInToAdd(): boolean {
     if (decks.accountId) {
       return false
     }
-    router.navigate(`/login?returnTo=${encodeURIComponent(router.path)}`)
+    router.navigate(signInPath)
     return true
   }
 

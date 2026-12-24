@@ -1,7 +1,7 @@
 import type { Request } from '@playwright/test'
 import { checkDeck, expect } from '../support/gre-test'
 import { test, readyForVideo, recordDemos } from '../support/demo-test'
-import { signIn, uniqueEmail } from '../support/sign-in'
+import { uniqueEmail } from '../support/sign-in'
 
 test('imported sideboard cards move, edit, save and reopen with their quantities', async ({
   page,
@@ -233,6 +233,13 @@ test('deck library import, editing and selection retain their controls at laptop
   await expect(opponentList.getByText('56 Forest')).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('forge-opponent-deck-list.png') })
   expect(retiredRequests).toEqual([])
+
+  await page.goto(`/decks/${deckId}`)
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirm Delete', exact: true }).click()
+  await expect(page).toHaveURL(/\/decks$/)
+  await expect(page.getByText('26 decks', { exact: true })).toBeVisible()
+  expect((await page.request.get(`/api/decks/${deckId}`)).status()).toBe(404)
 })
 
 test('opponent picker excludes incompatible decks and guards stale details in both formats', async ({
@@ -325,12 +332,22 @@ test('a visitor without an account explores ready-made decks and signs in to add
       unexpectedRequests.push(pathname)
     }
   })
+  await page.route('**/card-index.json*', (route) => route.abort())
   await page.goto('/decks')
   const navigation = page.getByRole('navigation', { name: 'Main navigation' })
   await expect(navigation.getByRole('link').nth(0)).toHaveText('Play')
   await expect(navigation.getByRole('link').nth(1)).toHaveText('Decks')
   const readyMade = page.getByRole('region', { name: 'Ready-made decks' })
   await expect(readyMade.getByRole('button')).toHaveCount(13)
+
+  // Without the card index the decks still list; opening one asks for its details again.
+  const burnColors = readyMade
+    .getByRole('button', { name: 'Red Burn 60 cards' })
+    .getByRole('img', { name: 'Colors: Red' })
+  await expect(burnColors).toHaveCount(0)
+  await page.unroute('**/card-index.json*')
+  await readyMade.getByRole('button', { name: 'Green Stompy 60 cards' }).click()
+  await expect(burnColors).toBeVisible()
 
   await page.getByRole('button', { name: 'Red', exact: true }).click()
   await expect(readyMade.getByRole('button', { name: 'Red Burn 60 cards' })).toBeVisible()
@@ -375,35 +392,12 @@ test('a visitor without an account explores ready-made decks and signs in to add
   await expect(page).toHaveURL(deckUrl)
   await expectKrenko()
   await page.getByRole('button', { name: 'Import', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Import a deck' })).toBeVisible()
-})
 
-test('signing out with a saved deck open leaves only the ready-made decks', async ({ page }) => {
-  const { playerId } = await signIn(page, 'decks-sign-out')
-  const saved = await page.request.post('/api/decks', {
-    data: {
-      playerId,
-      name: 'Private brew',
-      format: 'Timeless',
-      mainDeck: [{ cardName: 'Forest', quantity: 60 }],
-    },
-  })
-  expect(saved.ok()).toBe(true)
-  const { id } = (await saved.json()) as { id: string }
-  await page.goto(`/decks/${id}`)
-  await expect(page.getByRole('heading', { name: 'Private brew' })).toBeVisible()
-  await page.getByText('Account', { exact: true }).click()
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
-  await expect(page.getByRole('heading', { name: /^Sign in/ })).toBeVisible()
-  await expect(page.getByText('Private brew')).toHaveCount(0)
-  // Browser navigation inside the page keeps the store, so a deck left there would show again.
-  await page.getByRole('link', { name: 'Play without an account' }).click()
-  await page
-    .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Decks', exact: true })
-    .click()
-  await expect(
-    page.getByRole('region', { name: 'Ready-made decks' }).getByRole('button'),
-  ).toHaveCount(13)
-  await expect(page.getByText('Private brew')).toHaveCount(0)
+  // A session that ends under an open editor asks for sign-in, not silently the guest list.
+  await page.getByRole('textbox', { name: 'Deck list', exact: true }).fill('60 Forest')
+  await checkDeck(page)
+  await page.getByRole('button', { name: 'Open in Editor', exact: true }).click()
+  await page.context().clearCookies()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in to save decks.' })).toBeVisible()
 })

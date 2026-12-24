@@ -20,18 +20,28 @@ function readyMadeDecks(index: CardIndex | null): SavedDeck[] {
   })
 }
 
-/** Every ready-made deck, once the card index has loaded or failed to. */
-export function useReadyMadeDecks(): { decks: SavedDeck[]; loading: boolean } {
+/**
+ * Every ready-made deck, once the card index has loaded or failed to. After a
+ * failure the decks lack card details; opening another deck asks for them again.
+ */
+export function useReadyMadeDecks(openDeckId: string | undefined): {
+  decks: SavedDeck[]
+  loading: boolean
+} {
   const [index, setIndex] = useState<CardIndex | null>()
+  const loaded = Boolean(index)
   useEffect(() => {
+    if (loaded) {
+      return
+    }
     let active = true
     void loadCardIndex()
       .catch(() => null)
-      .then((loaded) => active && setIndex(loaded))
+      .then((result) => active && setIndex(result))
     return () => {
       active = false
     }
-  }, [])
+  }, [openDeckId, loaded])
   const decks = useMemo(() => (index === undefined ? [] : readyMadeDecks(index)), [index])
   return { decks, loading: index === undefined }
 }
