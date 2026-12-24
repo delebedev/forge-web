@@ -28,6 +28,7 @@
 .pick { display: grid; gap: 14px; padding: 20px 24px 24px; }
 .pick select, .wait input { width: 100%; min-width: 0; padding: 11px 12px; border-radius: var(--public-radius); font: inherit; font-size: 14px; background: var(--public-bg); border: 1px solid var(--public-line); color: var(--public-text); }
 .pick select { cursor: pointer; }
+.pick p[role='alert'] { color: var(--public-error); }
 .actions { flex-wrap: wrap; gap: 8px; }
 .pick button { flex: 1; }
 .other, .wait { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; padding: 32px; text-align: center; }

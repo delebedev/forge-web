@@ -1,0 +1,433 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, fn, screen, spyOn, userEvent, waitFor, within } from 'storybook/test'
+import { TABLE_CLOSE, type LastGame, type TableCloseReason } from '@contract/table-wire'
+import { greStore } from '@engine/runtime/gre-store'
+import { outcomeBoard } from '@features/match/catalogue/fixtures'
+import { installCardIndexForTest } from '@shared/cards/card-index'
+import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
+import { NeedsDesktop } from './NeedsDesktop'
+import { OpenTable } from './OpenTable'
+import { ending } from './TableEnd'
+import { TablePage } from './TablePage'
+import {
+  ana,
+  ben,
+  cleo,
+  computer,
+  empty,
+  fakeSession,
+  playing,
+  STARTERS,
+  tableOf,
+  viewOf,
+} from './Table.stories.fixtures'
+import type { CreateTableFn, CreateTableResult, TableEnd, TableView } from './session'
+
+type Args = { view: TableView; canUseSavedDecks: boolean }
+type Session = ReturnType<typeof fakeSession>
+/** The session of the story on screen, for its `play`. */
+let session: Session
+
+export default {
+  title: 'Play/Table',
+  id: 'play-table',
+  parameters: { layout: 'fullscreen' },
+  args: { canUseSavedDecks: false, view: viewOf(tableOf([ana()])) },
+  argTypes: { view: { table: { disable: true } } },
+  loaders: [
+    ({ args }) => {
+      session = fakeSession(args.view)
+      return { session }
+    },
+  ],
+  render: ({ canUseSavedDecks }, { loaded }) => (
+    <TablePage session={loaded['session'] as Session} canUseSavedDecks={canUseSavedDecks} />
+  ),
+} satisfies Meta<Args>
+
+type Story = StoryObj<Args>
+
+const button = (name: string) => screen.getByRole('button', { name })
+const seat = (number: number) => within(screen.getByRole('region', { name: `Seat ${number}` }))
+const press = (name: string) => userEvent.click(button(name))
+
+/** The host fills the table alone: a computer, a closed seat, and the start opens. */
+export const HostLobby: Story = {
+  args: { view: viewOf(tableOf([ana({ deck: null, ready: false }), ben()])) },
+  play: async () => {
+    await expect(screen.getByText('Waiting for someone to take seat 3.')).toBeVisible()
+    await press('Add computer to seat 3')
+    await expect(seat(3).getByRole('heading', { name: 'Krenko' })).toHaveFocus()
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Deck for seat 3' }),
+      `precon:${STARTERS.vivi}`,
+    )
+    await expect(seat(3).getByRole('heading', { name: 'Vivi' })).toBeVisible()
+    await press('Close seat 4')
+    await press('Open seat 4')
+    await press('Close seat 4')
+    await expect(screen.getByText('Waiting for you to choose a deck.')).toBeVisible()
+    await expect(button('Start game')).toBeDisabled()
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Deck for seat 1' }),
+      `precon:${STARTERS.krenko}`,
+    )
+    await press('Remove Ben from seat 2')
+    await expect(screen.getByText(/Ben loses their seat/)).toBeVisible()
+    await press('Cancel')
+    await expect(session.remove).not.toHaveBeenCalled()
+    await expect(button('Start game')).toBeEnabled()
+    await expect(button('Copy invite link')).toBeVisible()
+    await press('Remove computer from seat 3')
+    await expect(button('Add computer to seat 3')).toBeVisible()
+    await expect(button('Start game')).toBeDisabled()
+  },
+}
+
+export const GuestLobby: Story = {
+  args: { view: viewOf(tableOf([ana(), ben({ deck: null, ready: false })], { you: 2 })) },
+  play: async () => {
+    await expect(button('I’m ready, seat 2')).toBeDisabled()
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Deck for seat 2' }),
+      `precon:${STARTERS.teval}`,
+    )
+    await press('I’m ready, seat 2')
+    await expect(button('I’m not ready, seat 2')).toBeVisible()
+    await press('Change name in seat 2')
+    const name = screen.getByRole('textbox', { name: 'Your name in seat 2' })
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Benno{Enter}')
+    await expect(screen.getByRole('heading', { name: 'Benno' })).toBeVisible()
+    await expect(button('Change name in seat 2')).toHaveFocus()
+    await expect(screen.queryByRole('button', { name: /computer|Close seat|Start/ })).toBeNull()
+  },
+}
+
+/** A pasted list that carries a starter's name stays apart from the starter, and nothing is lost unsaid. */
+export const PastedDeck: Story = {
+  args: { view: viewOf(tableOf([ana({ deck: null, ready: false }), ben()])) },
+  beforeEach: () => {
+    const cards = ['Plains', 'Akroma, Angel of Fury'].map((name, i) => ({ grpId: i + 1, name }))
+    installCardIndexForTest(testCardIndex(cards))
+    return () => installCardIndexForTest(null)
+  },
+  play: async () => {
+    async function paste() {
+      await press('Paste deck list for seat 1')
+      const dialog = within(await screen.findByRole('dialog'))
+      await userEvent.type(await dialog.findByRole('textbox', { name: 'Deck list' }), '99 Plains')
+      await userEvent.click(dialog.getByRole('button', { name: 'Check deck' }))
+      const name = await dialog.findByRole('textbox', { name: /name/i })
+      await userEvent.clear(name)
+      await userEvent.type(name, STARTERS.krenko)
+      return dialog.getByRole('button', { name: 'Import and select' })
+    }
+    const lost = await paste()
+    session.show({ link: 'retrying' })
+    await userEvent.click(lost)
+    await expect(await seat(1).findByRole('alert')).toHaveTextContent('Choose it again')
+    await expect(session.pickDeck).not.toHaveBeenCalled()
+    session.show({ link: 'open' })
+    await userEvent.click(await paste())
+    const deck = screen.getByRole('combobox', { name: 'Deck for seat 1' })
+    await waitFor(() => expect(deck).toHaveDisplayValue(`${STARTERS.krenko} (custom)`))
+    await userEvent.selectOptions(deck, `precon:${STARTERS.krenko}`)
+    await expect(deck).toHaveDisplayValue(STARTERS.krenko)
+  },
+}
+
+export const ConstructedTable: Story = {
+  args: { view: viewOf(tableOf([ana({ deck: 'Red Burn' })], { format: 'constructed' })) },
+  play: async () => {
+    await expect(screen.getAllByRole('region', { name: /^Seat/ })).toHaveLength(2)
+  },
+}
+
+/** Everything the start can wait for, each as the page says it. */
+const START_WAITS = {
+  few: [ana(), empty(2, 'closed'), empty(3, 'closed'), empty(4, 'closed')],
+  open: [ana(), ben(), cleo()],
+  away: [ana(), ben(), cleo({ connected: false }), empty(4, 'closed')],
+  deck: [ana(), ben(), cleo({ deck: null, ready: false }), empty(4, 'closed')],
+  ready: [ana(), ben({ ready: false }), cleo(), empty(4, 'closed')],
+}
+type StartWait = keyof typeof START_WAITS
+
+function startWait(why: StartWait, you: number, says: string): Story {
+  return {
+    args: { view: viewOf(tableOf(START_WAITS[why], { you })) },
+    play: async () => {
+      await expect(screen.getByRole('status')).toHaveTextContent(says)
+    },
+  }
+}
+export const WaitsForPlayers = startWait('few', 1, 'Waiting for a second player.')
+export const WaitsForASeat = startWait('open', 2, 'Waiting for someone to take seat 4.')
+export const WaitsForSomeoneAway: Story = {
+  ...startWait('away', 1, 'Waiting for Cleo to reconnect.'),
+  play: async () => {
+    await expect(screen.getByRole('status')).toHaveTextContent('Waiting for Cleo to reconnect.')
+    for (const text of ['Lands and dragons', 'Ready', 'Not connected']) {
+      await expect(seat(3).getByText(text)).toBeVisible()
+    }
+    await expect(seat(2).getByText('Connected')).toBeVisible()
+  },
+}
+export const WaitsForADeck = startWait('deck', 3, 'Waiting for you to choose a deck.')
+export const WaitsForReady = startWait('ready', 1, 'Waiting for Ben to be ready.')
+
+const full = [ana(), ben(), cleo(), computer(4, STARTERS.vivi)]
+
+export const FullTableReady: Story = {
+  args: { view: viewOf(tableOf(full)) },
+  play: async () => {
+    await press('Start game')
+    await expect(screen.getByRole('heading', { name: 'Dealing opening hands…' })).toBeVisible()
+  },
+}
+
+export const WaitsForTheHost: Story = { args: { view: viewOf(tableOf(full, { you: 2 })) } }
+
+export const HostAway: Story = {
+  args: { view: viewOf(tableOf([ana({ connected: false }), ben(), cleo()], { you: 2 })) },
+  play: async () => {
+    await expect(screen.getByText(/Waiting for Ana to reconnect/)).toBeVisible()
+  },
+}
+
+/** Nothing can be sent, so nothing can be pressed but leaving. */
+export const ConnectionDropped: Story = {
+  args: { view: viewOf(tableOf(full, { you: 2 }), { link: 'retrying' }) },
+  play: async () => {
+    await expect(screen.getByRole('alert')).toHaveTextContent('Getting it back')
+    await expect(button('I’m not ready, seat 2')).toBeDisabled()
+    await expect(button('Leave table')).toBeEnabled()
+  },
+}
+
+export const Connecting: Story = { args: { view: viewOf(null, { link: 'connecting' }) } }
+
+export const Dealing: Story = {
+  args: {
+    view: viewOf(tableOf(full, { you: 2, stage: 'starting', game: 1 }), { screen: 'dealing' }),
+  },
+}
+
+/** Back at the table while the others still play. */
+export const GameStillRunning: Story = {
+  args: { view: viewOf(playing([ana(), ben({ connected: false }), cleo()])) },
+  play: async () => {
+    await expect(screen.queryByRole('combobox')).toBeNull()
+    await press('Remove Ben from seat 2')
+    await expect(screen.getByText(/lose this game and their seat/)).toBeVisible()
+    const away = session.snapshot().table
+    session.show({ table: playing([ana(), ben(), cleo()]) })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await expect(session.remove).not.toHaveBeenCalled()
+    session.show({ table: away })
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Ben from seat 2' }))
+    await press('Remove Ben')
+    await expect(session.remove).toHaveBeenCalledWith(2)
+  },
+}
+
+const LAST: Record<string, LastGame> = {
+  won: { how: 'won', game: 1, name: 'Ana' },
+  draw: { how: 'draw', game: 1 },
+  stopped: { how: 'stopped', game: 1 },
+  reloaded: { how: 'host-reloaded', game: 1 },
+  failed: { how: 'failed', game: 1, refused: { name: 'Cleo', deck: 'Lands and dragons' } },
+}
+
+function after(last: LastGame, says: string): Story {
+  return {
+    play: async () => {
+      await expect(screen.getByText(says)).toBeVisible()
+    },
+    args: {
+      view: viewOf(
+        tableOf([ana(), ben({ ready: false }), cleo({ ready: false }), full[3]!], {
+          game: 1,
+          last,
+        }),
+      ),
+    },
+  }
+}
+export const LastGameWon = after(LAST['won']!, 'Ana won the last game.')
+export const LastGameDrawn = after(LAST['draw']!, 'The last game was a draw.')
+export const LastGameStopped = after(
+  LAST['stopped']!,
+  'The host stopped the last game, so nobody won.',
+)
+export const LastGameLostWithTheHostPage = after(
+  LAST['reloaded']!,
+  'The last game ended when the host’s page reloaded. Nobody won.',
+)
+export const LastGameFailedWithADeck = after(
+  LAST['failed']!,
+  'The last game could not start with Cleo’s deck, Lands and dragons.',
+)
+
+const ENDS: TableEnd[] = [...(Object.keys(TABLE_CLOSE) as TableCloseReason[]), 'crashed', 'lost']
+
+/** Every way a table ends, one after the other in the same page. */
+export const Ended: StoryObj<Args & { end: TableEnd }> = {
+  args: { end: 'hostLeft', view: viewOf(tableOf(full, { you: 2 })) },
+  argTypes: { end: { control: 'select', options: ENDS } },
+  loaders: [
+    ({ args }) => {
+      session = fakeSession({ ...args.view, link: 'over', end: args.end })
+      return { session }
+    },
+  ],
+  play: async ({ args }) => {
+    const again = ['full', 'started', 'elsewhere', 'protocol', 'lost']
+    const wrong: string[] = []
+    for (const you of [1, 2]) {
+      for (const end of ENDS) {
+        session.show({ end, table: tableOf(full, { you }) })
+        const { title, text } = ending(end, you === 1)
+        const step = again.includes(end) ? 'button' : end === 'hosting' ? undefined : 'a'
+        await waitFor(() => {
+          const page = screen.getByRole('main')
+          if (
+            page.querySelector('h1')?.textContent !== title ||
+            page.querySelector('h1 + p')?.textContent !== text ||
+            page.querySelector('h1 ~ button, h1 ~ a')?.localName !== step
+          ) {
+            throw new Error('Not shown yet')
+          }
+        }).catch(() => wrong.push(`${end} for seat ${you}`))
+      }
+    }
+    await expect(wrong).toEqual([])
+    session.show({ end: args.end, table: args.view.table })
+  },
+}
+
+async function openMenu() {
+  await userEvent.click(screen.getByRole('button', { name: 'Board options' }))
+}
+
+/** The three ways out of a game read differently and each asks first. */
+export const InGameAsHost: Story = {
+  args: {
+    view: viewOf(playing([ana(), ben({ connected: false }), cleo(), full[3]!]), { screen: 'game' }),
+  },
+  play: async () => {
+    for (const [item, title, act] of [
+      ['Concede', 'Concede this game?', 'concede'],
+      ['Stop game', 'Stop the game for everyone?', 'stopGame'],
+      ['Close table', 'Close the table for everyone?', 'leave'],
+      ['Remove Ben from seat 2', 'Remove Ben?', 'remove'],
+    ] as const) {
+      await openMenu()
+      await press(item)
+      const dialog = within(await screen.findByRole('dialog', { name: title }))
+      await expect(session[act]).not.toHaveBeenCalled()
+      await userEvent.click(dialog.getByRole('button', { name: /^(Concede|Stop|Close|Remove) \w/ }))
+      await expect(session[act]).toHaveBeenCalledOnce()
+    }
+  },
+}
+
+export const InGameAsGuest: Story = {
+  args: {
+    view: viewOf(playing([ana(), ben(), cleo(), full[3]!], { you: 2 }), { screen: 'game' }),
+  },
+  play: async () => {
+    await openMenu()
+    await expect(screen.queryByRole('button', { name: /Stop game|Remove/ })).toBeNull()
+    await press('Leave table')
+    await expect(await screen.findByRole('dialog', { name: 'Leave the table?' })).toBeVisible()
+    await press('Stay')
+    await openMenu()
+    await press('Concede')
+    await expect(await screen.findByRole('dialog', { name: 'Concede this game?' })).toBeVisible()
+    session.show({ table: playing([ana(), ben(), cleo(), full[3]!], { you: 2, game: 2 }) })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await expect(session.concede).not.toHaveBeenCalled()
+  },
+}
+
+/** The board stays when the table ends under it, and says why. */
+export const TableEndedDuringTheGame: Story = {
+  args: {
+    view: viewOf(playing([ana(), ben()], { you: 2 }), {
+      screen: 'game',
+      link: 'over',
+      end: 'hostLeft',
+    }),
+  },
+  play: async () => {
+    await expect(screen.getByRole('alert')).toHaveTextContent('The host left.')
+    await expect(button('Close the board')).toBeVisible()
+  },
+}
+
+/** Any card makes the live store tell the board to read it again. */
+function publishBoard() {
+  greStore.seedCardMeta(new Map([[1, { grpId: 1, name: 'Forest' }]]))
+}
+
+/** The board stays up after the last turn, until the person goes back to the table. */
+export const FinishedGame: Story = {
+  args: {
+    view: viewOf(tableOf([ana(), ben({ ready: false })], { game: 1, last: LAST['won']! }), {
+      screen: 'game',
+    }),
+  },
+  beforeEach: () => {
+    const board = spyOn(greStore, 'snapshot').mockReturnValue(outcomeBoard())
+    publishBoard()
+    return () => {
+      board.mockRestore()
+      publishBoard()
+    }
+  },
+  play: async () => {
+    const outcome = within(await screen.findByRole('dialog', { name: 'Victory' }))
+    await userEvent.click(outcome.getByRole('button', { name: 'Back to the table' }))
+    await expect(screen.getByText('Ana won the last game.')).toBeVisible()
+  },
+}
+
+function open(result: CreateTableResult) {
+  const onCreated = fn()
+  const create = fn<CreateTableFn>(async () => result)
+  return {
+    render: ({ canUseSavedDecks }: Args) => (
+      <OpenTable create={create} onCreated={onCreated} canUseSavedDecks={canUseSavedDecks} />
+    ),
+    create,
+    onCreated,
+  }
+}
+
+const opens = open({ code: 'a'.repeat(32) })
+export const OpenATable: Story = {
+  render: opens.render,
+  play: async () => {
+    await expect(button('Open table')).toBeDisabled()
+    await userEvent.click(screen.getByRole('radio', { name: /Constructed/ }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Your name' }), 'Ana')
+    await press('Open table')
+    await waitFor(() => expect(opens.onCreated).toHaveBeenCalledWith('a'.repeat(32)))
+    await expect(opens.create).toHaveBeenCalledWith('constructed', 'Ana')
+  },
+}
+
+const busy = open({ problem: 'busy', code: 'b'.repeat(32) })
+export const AlreadyHosting: Story = {
+  render: busy.render,
+  play: async () => {
+    await userEvent.type(screen.getByRole('textbox', { name: 'Your name' }), 'Ana')
+    await press('Open table')
+    await userEvent.click(await screen.findByRole('button', { name: 'Go to your table' }))
+    await expect(busy.onCreated).toHaveBeenCalledWith('b'.repeat(32))
+  },
+}
+
+export const DesktopOnly: Story = { render: () => <NeedsDesktop /> }
