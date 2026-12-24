@@ -3,13 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { LegalAction } from '@engine/state/gre-view-types'
 import { Board } from '@features/match/tabletop/Board'
-import {
-  BOARD_VIEW_DEFAULTS,
-  BOARD_WIDTHS,
-  boardView,
-  type BoardViewSnapshot,
-} from '@features/match/board/board-view'
-import { useBoardView } from '@features/match/board/BoardSettings'
+import { boardView, BOARD_VIEW_DEFAULTS } from '@features/match/board/board-view'
 import styles from './BoardStory.module.css'
 
 export type BoardStoryProps = {
@@ -25,17 +19,6 @@ export type BoardStoryProps = {
   onEndTurn?: () => void
 }
 
-function setBoardView(view: BoardViewSnapshot): void {
-  boardView.setWidth(view.width)
-  boardView.setCardScale(view.cardScale)
-  boardView.setHandScale(view.handScale)
-  boardView.setHandOverlap(view.handOverlap)
-  boardView.setPreviewScale(view.previewScale)
-  boardView.setPlayerPanelScale(view.playerPanelScale)
-  boardView.setHideStack(view.hideStack)
-  boardView.setHideCardArt(view.hideCardArt)
-}
-
 export function BoardStory({
   board,
   interactive = true,
@@ -47,18 +30,15 @@ export function BoardStory({
   onResolveAll = () => {},
   onEndTurn = () => {},
 }: BoardStoryProps) {
-  const view = useBoardView()
-  const width = BOARD_WIDTHS[view.width].px
-
   useEffect(() => {
     const previous = boardView.snapshot()
-    setBoardView(BOARD_VIEW_DEFAULTS)
-    return () => setBoardView(previous)
+    boardView.setHideCardArt(BOARD_VIEW_DEFAULTS.hideCardArt)
+    return () => boardView.setHideCardArt(previous.hideCardArt)
   }, [])
 
   return (
     <main className={styles.canvas}>
-      <div className={styles.frame} style={width ? { width } : undefined}>
+      <div className={styles.frame}>
         <Board
           board={board}
           interactive={interactive}

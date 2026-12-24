@@ -1,3 +1,4 @@
+import { TriggerOrder } from './trigger-order'
 import { AnnotationHistory } from './annotation-history'
 import { isOpeningHandRequest } from './prompts/opening-hand'
 import { noCardMeta } from './gre-card-meta'
@@ -288,9 +289,9 @@ export class GreStore {
     return this.dependencies.annotationHistory?.snapshot() ?? []
   }
 
+  private readonly triggerOrder = new TriggerOrder()
   get prompt(): PromptView | null {
-    const prompt = this.dispatch.prompt
-    return prompt
+    return this.triggerOrder.visible(this.dispatch.prompt)
   }
   set prompt(value: PromptView | null) {
     this.dispatch.prompt = value
@@ -1163,6 +1164,9 @@ export class GreStore {
         break
       case GREMessageType.SelectNreq:
         this.dispatch.applyFamilyRequest(message)
+        void this.triggerOrder
+          .offer(this.dispatch, this.sourceGeneration, this.prioritySettings)
+          ?.catch((error: unknown) => this.log(String(error)))
         this.requestMissingMeta()
         break
       case GREMessageType.PayCostsReq:
@@ -1208,17 +1212,9 @@ export class GreStore {
         this.applyIntermissionReq(message)
         break
       case GREMessageType.SelectReplacementReq:
-        this.dispatch.applyFamilyRequest(message)
-        break
       case GREMessageType.SearchReq:
-        this.dispatch.applyFamilyRequest(message)
-        break
       case GREMessageType.SearchFromGroupsReq:
-        this.dispatch.applyFamilyRequest(message)
-        break
       case GREMessageType.OptionalActionMessage:
-        this.dispatch.applyFamilyRequest(message)
-        break
       case GREMessageType.CastingTimeOptionsReq:
         this.dispatch.applyFamilyRequest(message)
         break

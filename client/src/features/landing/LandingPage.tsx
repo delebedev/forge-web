@@ -1,3 +1,4 @@
+import { SettingsButton } from '@features/match/board/BoardSettings'
 import { useState, type ReactNode, type MouseEvent } from 'react'
 import { SiteHeader } from '@shell/SiteHeader'
 import { useRouter } from '@shared/router'
@@ -78,6 +79,7 @@ export function LandingPage({
           <a href={showingAbout ? '/' : '/about'} onClick={follow}>
             {showingAbout ? 'Home' : 'About'}
           </a>
+          <SettingsButton />
           {!signingIn && auth.ready && !auth.isAuthenticated && (
             <a className="site-optional" href="/login" onClick={follow}>
               Sign in to save decks

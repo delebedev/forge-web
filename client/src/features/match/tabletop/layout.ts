@@ -6,8 +6,6 @@ export type Settings = {
   front?: boolean
   outsideCount?: number
   arrival?: Arrival | null
-  handScale: number
-  cardScale: number
   spread: number
 }
 export type Pose = {
@@ -24,7 +22,7 @@ export type Base = Pose & { w: number; h: number; exposed?: number; clipped?: bo
 // The title edges share a circle. Tightening the spacing also reduces the
 // angle between neighbours, so drawing a card never changes the stock size.
 function desktopHand(lane: DOMRect, i: number, count: number, options: Settings): Base {
-  const w = Math.min(lane.height * 1.3 * options.handScale, lane.height * 1.5, lane.width * 0.22)
+  const w = Math.min(lane.height * 1.3, lane.width * 0.22)
   const h = (w * 88) / 63
   const side = options.outsideCount ?? 0
   const hand = count - side
@@ -116,10 +114,7 @@ function pose(
     return desktopHand(lane, i, count, options)
   }
   if (kind === 'hand') {
-    const h = Math.min(
-      lane.height,
-      options.handScale * Math.min(lane.height * 0.9, lane.width * (count > 5 ? 0.303 : 0.34)),
-    )
+    const h = Math.min(lane.height * 0.9, lane.width * (count > 5 ? 0.303 : 0.34))
     const w = (h * 63) / 88
     const side = options.outsideCount ?? 0
     if (side) {
@@ -174,8 +169,8 @@ function pose(
   }
   if (kind === 'land') {
     const w = Math.min(
-      (options.wide ? 70 : 45) * options.cardScale,
-      (lane.height * Math.min(0.96, 0.8 * options.cardScale)) / miniatureHeight,
+      options.wide ? 70 : 45,
+      (lane.height * 0.8) / miniatureHeight,
       lane.width / (count + 0.5),
     )
     const h = w * miniatureHeight
@@ -202,8 +197,8 @@ function pose(
       ? 148
       : lane.width * (kind === 'blocker' ? 0.18 : 0.23)
   const w = Math.min(
-    widthLimit * options.cardScale,
-    (lane.height * Math.min(1, 0.96 * options.cardScale)) / ratio,
+    widthLimit,
+    (lane.height * 0.96) / ratio,
     (lane.width * 0.95 - gap * (count - 1)) / count,
   )
   const fit = card.tapped ? 0.86 : 1

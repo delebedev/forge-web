@@ -137,7 +137,7 @@ export const CHALLENGE_PLAYS: Record<string, ChallengePlay> = {
     ],
   },
   'last-rites-v1': {
-    solution: [cast('Pyroclasm'), choose('Let the game order them')],
+    solution: [cast('Pyroclasm')],
     miss: [{ attack: ['Zulaport Cutthroat', "Mons's Goblin Raiders", "Mons's Goblin Raiders"] }],
   },
   'borrowed-strength-v1': {

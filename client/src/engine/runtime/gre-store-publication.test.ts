@@ -1,7 +1,13 @@
-import { viewFor } from '@engine/testing/prompt-test-harness'
+import { manualTriggerOrder } from '@shared/gameplay-settings'
+import { decodeGre, viewFor } from '@engine/testing/prompt-test-harness'
 import { expect, test } from 'bun:test'
 import {
   ActionType,
+  AutoPassOption,
+  SelectionContext,
+  OptionContext,
+  IdType,
+  OrderingType,
   GREMessageType,
   PlayerStatus,
   type GREToClientMessage,
@@ -452,4 +458,93 @@ test('an opening-hand actions request opens its checklist, never priority action
     { index: 0, instanceId: 101, selected: true },
   ])
   expect(store.snapshot().legalActions).toEqual([])
+})
+
+const simultaneousTriggers: GREToClientMessage = {
+  type: GREMessageType.SelectNreq,
+  msgId: 73,
+  gameStateId: 42,
+  selectNReq: {
+    context: SelectionContext.TriggeredAbility,
+    optionContext: OptionContext.Stacking,
+    idType: IdType.InstanceId,
+    ids: [14, 15, 16],
+    minSel: 1,
+    maxSel: 3,
+  },
+}
+
+test('live trigger ordering uses the offered response without showing the chooser, once per request', async () => {
+  const { store, source } = await publicationHarness()
+  const prompts: string[] = []
+  const unsubscribe = store.subscribe(() => {
+    const prompt = store.snapshot().prompt
+    if (prompt) {
+      prompts.push(prompt.kind)
+    }
+  })
+  const batch = { byteLength: 0, messages: [simultaneousTriggers] }
+  source.sink!.onBatch(batch)
+  await Bun.sleep(0)
+  expect(source.sent).toHaveLength(1)
+  expect(await decodeGre(source.sent[0])).toMatchObject({
+    respId: 73,
+    gameStateId: 42,
+    selectNResp: { ids: [0], useArbitrary: OrderingType.OrderArbitraryOnce },
+  })
+  expect(prompts).toEqual([])
+  source.sink!.onBatch(batch)
+  expect(store.prompt).toMatchObject({ kind: 'selectN', waiting: false })
+  expect(source.sent).toHaveLength(1)
+  unsubscribe()
+})
+
+test('manual ordering, Full Control and read-only frames preserve trigger choices', async () => {
+  const { store, source } = await publicationHarness()
+  const ask = (msgId: number) =>
+    source.sink!.onBatch({ byteLength: 0, messages: [{ ...simultaneousTriggers, msgId }] })
+  manualTriggerOrder.set(true)
+  try {
+    ask(31)
+    expect(store.prompt).toMatchObject({ kind: 'selectN', waiting: false })
+  } finally {
+    manualTriggerOrder.set(false)
+  }
+  store.prioritySettings = { autoPassOption: AutoPassOption.FullControl }
+  ask(32)
+  expect(store.prompt).toMatchObject({ kind: 'selectN', waiting: false })
+  expect(manualTriggerOrder.snapshot()).toBe(false)
+  store.prioritySettings = {}
+  Object.defineProperty(source, 'canSend', { value: false })
+  ask(33)
+  expect(store.prompt).toMatchObject({ kind: 'selectN', waiting: false })
+  await Bun.sleep(0)
+  expect(source.sent).toHaveLength(0)
+})
+
+test('failed trigger ordering restores the manual controls and never hides a successor', async () => {
+  const { store, source } = await publicationHarness()
+  source.failSends = true
+  source.sink!.onBatch({ byteLength: 0, messages: [simultaneousTriggers] })
+  await Bun.sleep(0)
+  expect(store.prompt).toMatchObject({ kind: 'selectN', waiting: false })
+  const binding = store.bindPrompt(store.prompt)
+  expect(binding?.kind === 'selectN' && !!binding.controls?.automatic).toBe(true)
+  source.failSends = false
+  source.sink!.onBatch({
+    byteLength: 0,
+    messages: [
+      { ...simultaneousTriggers, msgId: 80 },
+      {
+        type: GREMessageType.SelectNreq,
+        msgId: 81,
+        gameStateId: 43,
+        selectNReq: { ids: [9, 10], minSel: 1, maxSel: 1 },
+      },
+    ],
+  })
+  await Bun.sleep(0)
+  expect(store.decisionHorizon?.respId).toBe(81)
+  expect(store.prompt).toMatchObject({ kind: 'selectN', waiting: false })
+  expect(source.sent).toHaveLength(0)
 })

@@ -7,7 +7,6 @@
   display:flex; flex-direction:column; align-items:end; isolation:isolate;
   pointer-events:none;
 }
-&[data-hide-stack=true]:not([data-phase=target]) #stack {display:none}
 #stack:has(button:nth-child(3)) {
   max-height:40%; overflow-y:auto; touch-action:pan-y; pointer-events:auto; padding:4px;
 }
@@ -33,7 +32,7 @@
   /* A single item fits at the crossing. Reserve a lane for the stack
      once it would cover the last creature on either side. */
   &[data-card-art=off] { --stack-space:105px }
-  &:is([data-hide-stack=false],[data-phase=target]) #field:has(#stack:not([hidden]) button+button) .row:has(button:nth-child(4)) {
+  & #field:has(#stack:not([hidden]) button+button) .row:has(button:nth-child(4)) {
     margin-right:var(--stack-space,84px);
   }
   &[data-card-art=off] #stack button, #stack button[data-missing-art] {

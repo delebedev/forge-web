@@ -1,6 +1,4 @@
 import type { RecapLabel } from './playback'
-import { BOARD_WIDTHS, BOARD_VIEW_DEFAULTS } from '@features/match/board/board-view'
-import type { CSSProperties } from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { finalBoardDetail, tableResult } from '@engine/state/gre-outcome'
@@ -258,19 +256,12 @@ export function Board({
       className={styles.board}
       aria-label="Battlefield"
       data-board="true"
-      style={
-        {
-          maxWidth: BOARD_WIDTHS[view.width].px ?? undefined,
-          '--player-scale': view.playerPanelScale / BOARD_VIEW_DEFAULTS.playerPanelScale,
-          '--preview-scale': view.previewScale / BOARD_VIEW_DEFAULTS.previewScale,
-        } as CSSProperties
-      }
       data-challenge={context?.turns ? 'true' : undefined}
       data-replay={replay}
       data-player-count={board.seatBoards?.length ?? 2}
       data-commander-game={board.commanderGame || undefined}
       data-decision={commands || replay ? board.prompt?.kind : undefined}
-      data-has-stack={!view.hideStack && board.stack.length > 0}
+      data-has-stack={board.stack.length > 0}
       data-has-priority={Boolean(commands && board.canPass)}
       data-turn={board.turnNumber}
       data-phase={board.phaseName + ' ' + board.stepName}
