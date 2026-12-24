@@ -33,16 +33,22 @@ export function blockersPrompt(message: GREToClientMessage): PromptFamily | null
     row.attackerInstanceIds?.length
       ? row.attackerInstanceIds.includes(attacker)
       : !row.selectedAttackerInstanceIds?.includes(attacker)
+  // So whom a full row owes is certain only when a single attacker is left.
+  const owes = (row: (typeof rows)[number], attackers: number[]) =>
+    row.attackerInstanceIds?.length || attackers.length === 1
+      ? attackers.filter((attacker) => mayOweBlock(row, attacker))
+      : []
   /** Each creature that still has to block, and whom; an empty list means any attacker. */
   const owed = new Map<number, number[]>(
     warned(BlockWarningType.MustBlock).map((id) => {
       const row = rows.find((row) => row.blockerInstanceId === id)
-      return [id, row ? byAll.filter((attacker) => mayOweBlock(row, attacker)) : []]
+      return [id, row ? owes(row, byAll) : []]
     }),
   )
   for (const attacker of byAnyOne) {
     const [only, other] = requiredRows.filter((row) => mayOweBlock(row, attacker))
-    const id = other ? 0 : (only?.blockerInstanceId ?? 0)
+    const id =
+      !other && only && owes(only, byAnyOne).includes(attacker) ? only.blockerInstanceId : 0
     if (id) {
       owed.set(id, [...(owed.get(id) ?? []), attacker])
     }
@@ -67,7 +73,11 @@ export function blockersPrompt(message: GREToClientMessage): PromptFamily | null
         text: 'must be blocked',
       })),
       ...requiredRows
-        .filter((row) => row.selectedAttackerInstanceIds?.length)
+        .filter(
+          (row) =>
+            row.selectedAttackerInstanceIds?.length &&
+            !byAnyOne.some((attacker) => mayOweBlock(row, attacker)),
+        )
         .map((row) => row.blockerInstanceId ?? 0)
         .filter((id) => !owed.has(id))
         .map((id) => blocker(id, true)),

@@ -239,3 +239,27 @@ test('a creature that may block any attacker is named without one', () => {
     marks: ['Grizzly Bears: Must block'],
   })
 })
+
+test('a creature blocking another attacker is not marked as done while one must still be blocked', () => {
+  const request = lureRequest({ 101: 102 })
+  request.declareBlockersReq!.blockWarnings = [
+    { instanceId: 100, type: BlockWarningType.MustBeBlocked, warningPromptId: 121 },
+  ]
+  expect(named(request)).toMatchObject({
+    refusal: 'Colossal Dreadmaw must be blocked.',
+    marks: ['Colossal Dreadmaw: Must be blocked'],
+  })
+})
+
+test('a creature with no room left is not told which of two lures it could block', () => {
+  const request = lureRequest({ 101: 102 })
+  request.declareBlockersReq!.blockers![0]!.selectedAttackerInstanceIds = [104]
+  request.declareBlockersReq!.blockWarnings = [
+    { instanceId: 100, type: BlockWarningType.MustBeBlockedByAll, warningPromptId: 121 },
+    { instanceId: 102, type: BlockWarningType.MustBeBlockedByAll, warningPromptId: 121 },
+    { instanceId: 101, type: BlockWarningType.MustBlock, warningPromptId: 125 },
+  ]
+  expect(named(request).refusal).toBe(
+    'Grizzly Bears must block. Colossal Dreadmaw and Craw Wurm must be blocked.',
+  )
+})
