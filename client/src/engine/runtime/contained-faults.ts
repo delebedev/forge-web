@@ -9,8 +9,9 @@ const SENTRY_TAG_LIMIT = 200
 /**
  * Reports each card whose actions the engine could not list (`contained-fault`), once per card per
  * match: a card that faults on every priority pass reports once. The game goes on without that
- * card's actions, so nothing else would tell us the card is unplayable. The faults have their own
- * budget, so they never crowd out other diagnostics.
+ * card's actions, so nothing else would tell us the card is unplayable. A question from Forge that no
+ * client can answer arrives the same way, with `UnansweredInputException` as its class. The faults
+ * have their own budget, so they never crowd out other diagnostics.
  */
 export class ContainedFaultReporter {
   private readonly reported = new Set<string>()

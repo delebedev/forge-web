@@ -525,6 +525,10 @@ class (`exception_class`) and the match. The exception message is not sent. Each
 reports once per match, and these warnings have their own ten-report page budget, so
 they never crowd out the diagnostics below.
 
+The same warning with an `exception_class` ending in `UnansweredInputException` means that Forge
+asked something no client can answer. `listing` is then the name of Forge's input. The engine
+declined it for the player, or ended the game when declining was not possible.
+
 Before retiring a failed worker, the host asks the worker for one engine snapshot, which it
 reads from the module's synchronous `failureDiagnostic()` outside the serialized command
 queue, and waits at most one second. It includes receive
