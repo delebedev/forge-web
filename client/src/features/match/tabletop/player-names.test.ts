@@ -208,6 +208,8 @@ test('the away notice names people still in the game', () => {
   expect(awayNotice({ ...tableBoard(), canPass: true }, tablePeople({ away: [2] }))).toBe(
     'Ada is away.',
   )
+  const moving = { ...tableBoard({ out: [3, 4] }), presentation: { lagging: true, seq: 1 } }
+  expect(awayNotice(moving as BoardSnapshot, tablePeople({ away: [2] }))).toBe('Ada is away.')
 })
 
 test('a wait names a player only when one other is left', () => {

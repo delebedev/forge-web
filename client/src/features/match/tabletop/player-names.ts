@@ -86,7 +86,8 @@ export function awayNotice(board: BoardSnapshot, people: TablePeople): string | 
     return null
   }
   const away = `${listNames(names)} ${names.length > 1 ? 'are' : 'is'} away.`
-  if (viewerHasDecision(board)) {
+  // While motion plays, the board holds back the viewer's own decision too.
+  if (viewerHasDecision(board) || board.presentation?.lagging) {
     return away
   }
   return `${away} The game ${names.length === left.length ? 'waits' : 'will wait'} for them.`
