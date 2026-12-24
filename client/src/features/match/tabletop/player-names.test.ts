@@ -92,6 +92,32 @@ test('a spell on the stack says whose it is and whom it aims at', () => {
   expect(plain).toMatchObject({ seat: 'Seat 3', player: undefined })
 })
 
+test('a creature that must attack a person says their name in full', () => {
+  const board: BoardSnapshot = {
+    ...tableBoard(),
+    prompt: {
+      kind: 'attackers',
+      interactionKey: 1,
+      message: '',
+      canSubmit: false,
+      attackers: [],
+      required: [
+        {
+          attackerInstanceId: 100,
+          name: 'Ox',
+          met: false,
+          recipients: [{ seatId: 2, name: 'Seat 2' }],
+        },
+      ],
+    },
+  }
+  const who = { ...people, names: new Map([...people.names, [2, 'Ada, again']]) }
+  const { names, board: shown } = named(board, who)
+  const scene = project(shown, 'attack', '', 0, undefined, false, false, names)
+  expect(scene.refusal).toBe('Ox must attack Ada, again.')
+  expect(scene.requirements.get(100)?.label).toBe('Attack Ada, again')
+})
+
 test('a card offered from another hand says whose hand', () => {
   const board = tableBoard()
   const { card, action: offer } = createFixture(3000)
