@@ -62,7 +62,7 @@
 .importTile:hover { border-color: var(--public-accent); background: #ffffff04; }
 
 @media (min-width: 1051px) and (max-height: 800px) {
-  .deckGrid { gap: 12px; }
+  .deckGrid { gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .deckTile > img { height: 68px; }
   .deckTile > div { padding: 8px 10px; }
   .deckTile .deckName { font-size: 21px; margin-bottom: 4px; }

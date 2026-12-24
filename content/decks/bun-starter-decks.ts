@@ -5,6 +5,7 @@ import blue from './Pauper Blue Tempo.txt' with { type: 'text' }
 import white from './Pauper White Lifegain.txt' with { type: 'text' }
 import black from './Pauper Black Sacrifice.txt' with { type: 'text' }
 import atraxa from './commander/Atraxa - Counter Growth.txt' with { type: 'text' }
+import giada from './commander/Giada - Angel Tribal.txt' with { type: 'text' }
 import krenko from './commander/Krenko - Goblin Swarm.txt' with { type: 'text' }
 import teval from './commander/Teval - Graveyard Lands.txt' with { type: 'text' }
 import vivi from './commander/Vivi - Spellslinger.txt' with { type: 'text' }
@@ -22,6 +23,7 @@ const lists: Record<string, string> = {
   'Pauper White Lifegain.txt': white,
   'Pauper Black Sacrifice.txt': black,
   'commander/Atraxa - Counter Growth.txt': atraxa,
+  'commander/Giada - Angel Tribal.txt': giada,
   'commander/Krenko - Goblin Swarm.txt': krenko,
   'commander/Teval - Graveyard Lands.txt': teval,
   'commander/Vivi - Spellslinger.txt': vivi,

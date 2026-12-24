@@ -10,13 +10,13 @@
     "origin": "Archidekt deck list."
   },
   {
-    "name": "Krenko - Goblin Swarm",
-    "commander": "Krenko, Mob Boss",
-    "source": "https://archidekt.com/decks/7582532",
-    "sourceTitle": "Krenko, Mob Boss: Goblin Mode",
-    "sourceUpdatedAt": "2026-09-25",
-    "importedAt": "2026-12-23",
-    "sha256": "74e9ad2cf7997106ac7d1a7164e3615e6692612fe44939ab74e3dd5b8fbe7d67",
+    "name": "Giada - Angel Tribal",
+    "commander": "Giada, Font of Hope",
+    "source": "https://archidekt.com/decks/3370911",
+    "sourceTitle": "Giada Rocks the Spaghetti",
+    "sourceUpdatedAt": "2026-12-19",
+    "importedAt": "2026-12-24",
+    "sha256": "99cb9a27b78965479259c268b4c50ca6a4b213d2e57ce4f5b00966a682dbae59",
     "origin": "Archidekt deck list."
   },
   {
@@ -77,6 +77,16 @@
     "sourceUpdatedAt": "2026-12-22",
     "importedAt": "2026-12-23",
     "sha256": "34a9b6d9ceebae0bfd6ee5fa1c8dd789d59b04ee7c5131916d69fe67cf909311",
+    "origin": "Archidekt deck list."
+  },
+  {
+    "name": "Krenko - Goblin Swarm",
+    "commander": "Krenko, Mob Boss",
+    "source": "https://archidekt.com/decks/7582532",
+    "sourceTitle": "Krenko, Mob Boss: Goblin Mode",
+    "sourceUpdatedAt": "2026-09-25",
+    "importedAt": "2026-12-23",
+    "sha256": "74e9ad2cf7997106ac7d1a7164e3615e6692612fe44939ab74e3dd5b8fbe7d67",
     "origin": "Archidekt deck list."
   }
 ]

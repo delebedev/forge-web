@@ -102,7 +102,7 @@ test('deck library import, editing and selection retain their controls at laptop
   const login = await page.request.post('/api/auth/verify', { data: { email, code: '123456' } })
   expect(login.ok()).toBe(true)
   await page.goto('/decks')
-  await expect(page.getByText('26 decks', { exact: true })).toBeVisible()
+  await expect(page.getByText('28 decks', { exact: true })).toBeVisible()
   await expect(page.getByText('Previous decks', { exact: true })).toHaveCount(0)
   await page.getByRole('textbox', { name: 'Search decks' }).fill('no-such-deck')
   await expect(page.getByText('No decks found.', { exact: true })).toBeVisible()
@@ -238,7 +238,7 @@ test('deck library import, editing and selection retain their controls at laptop
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByRole('button', { name: 'Confirm Delete', exact: true }).click()
   await expect(page).toHaveURL(/\/decks$/)
-  await expect(page.getByText('26 decks', { exact: true })).toBeVisible()
+  await expect(page.getByText('28 decks', { exact: true })).toBeVisible()
   expect((await page.request.get(`/api/decks/${deckId}`)).status()).toBe(404)
 })
 
@@ -338,7 +338,7 @@ test('a visitor without an account explores ready-made decks and signs in to add
   await expect(navigation.getByRole('link').nth(0)).toHaveText('Play')
   await expect(navigation.getByRole('link').nth(1)).toHaveText('Decks')
   const readyMade = page.getByRole('region', { name: 'Ready-made decks' })
-  await expect(readyMade.getByRole('button')).toHaveCount(13)
+  await expect(readyMade.getByRole('button')).toHaveCount(14)
 
   // Without the card index the decks still list; opening one asks for its details again.
   const burnColors = readyMade
@@ -381,7 +381,7 @@ test('a visitor without an account explores ready-made decks and signs in to add
   await expect(page.getByRole('heading', { name: 'Sign in to save decks.' })).toBeVisible()
   await page.getByRole('link', { name: 'Back', exact: true }).click()
   await expect(page).toHaveURL(/\/decks$/)
-  await expect(readyMade.getByRole('button')).toHaveCount(13)
+  await expect(readyMade.getByRole('button')).toHaveCount(14)
   await page.goto(deckUrl)
   await page.getByRole('button', { name: 'Import', exact: true }).click()
   expect(unexpectedRequests).toEqual([])

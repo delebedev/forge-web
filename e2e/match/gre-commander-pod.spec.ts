@@ -30,13 +30,14 @@ test('start a four-deck Commander game from desktop setup and keep the opening h
   for (const slot of await lineup.getByRole('combobox').all()) {
     await expect(slot.getByRole('option')).toHaveText([
       "Atraxa, Praetors' Voice",
-      'Krenko, Mob Boss',
+      'Giada, Font of Hope',
       'Teval, the Balanced Scale',
       'Vivi Ornitier',
       "Y'shtola, Night's Blessed",
       'Cloud, Ex-SOLDIER',
       'The Ur-Dragon',
       'Hearthhull, the Worldseed',
+      'Krenko, Mob Boss',
     ])
   }
   const selected = lineup.locator('option:checked')
