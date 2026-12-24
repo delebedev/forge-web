@@ -72,7 +72,7 @@ describe("What's new analytics", () => {
         Reflect.deleteProperty(globalThis, 'window')
       }
     }
-    expect(() => trackWhatsNewOpened({ source: 'landing', latestDate: '' })).not.toThrow()
+    expect(() => trackWhatsNewOpened({ source: 'header', latestDate: '' })).not.toThrow()
 
     Object.defineProperty(globalThis, 'window', {
       configurable: true,

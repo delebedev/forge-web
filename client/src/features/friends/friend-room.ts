@@ -6,6 +6,7 @@ import {
 } from '@contract/wire-schemas'
 import { greStore } from '@engine/runtime/gre-store'
 import { readJson } from '@shared/api/decoding'
+import { markPlayed } from '@shared/home'
 import { FriendGame } from './friend-game'
 import {
   FriendLink,
@@ -277,6 +278,7 @@ export class FriendRoom {
       case 'start':
         if (!host && message.round > round && (phase === 'loading' || phase === 'connecting')) {
           this.game.join(message.round, message.format, message.matchId)
+          markPlayed()
           this.update({
             phase: 'playing',
             finalTitle: undefined,
@@ -334,6 +336,7 @@ export class FriendRoom {
     try {
       await this.game.start(round + 1, format, this.decks)
       if (this.state.phase === 'loading') {
+        markPlayed()
         this.update({ phase: 'playing', round: round + 1 })
         this.game.invite(format)
       }

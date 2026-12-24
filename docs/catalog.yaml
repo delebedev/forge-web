@@ -67,7 +67,7 @@ game-modes:
   private-tables:
     status: wired
     notes: >
-      On an enabled origin, Invite a friend appears on Home and beside Play.
+      On an enabled origin, Home offers Play with a friend and the app menu offers Invite a friend.
       One invite link opens a lobby for two people at Constructed or up to four players at
       Commander, with the computer in any seat the host gives it. Everybody picks a starter,
       pasted or saved deck; only saved decks need an account. The host's browser runs the game.
@@ -126,10 +126,10 @@ game-modes:
       the browser engine and saves the pool as a course document. The player
       builds a deck and plays against a copy of it; sealed has no pod opponents.
 
-  curated-watch:
+  landing-games:
     status: works
     notes: >
-      Landing and /watch offer complete saved games. Playback uses static
+      The landing page plays complete saved games. Playback uses static
       transcripts and starts no engine.
 
 # ─── GRE Match Runtime ────────────────────────────────────────────
@@ -187,7 +187,7 @@ gre-runtime:
       The next resolution appears first. Each entry shows its controller
       and opens the source, effect and confirmed targets for inspection.
       Player controls include Pass, Pass turn, Resolve and Resolve all.
-      Settings on Home, Play and the board share this device's preferences.
+      Settings in the app menu and on the board share this device's preferences.
       Simultaneous triggers use the game's order by default. Manual ordering
       or Full Control lets the player choose.
 
@@ -262,7 +262,7 @@ ux:
     notes: >
       The shared What's new modal reads the independently published production
       feed. Authenticated Play and Decks visits present new publication days
-      once per account; landing and lobby header entries open it manually.
+      once per account; the lobby header's More menu opens it manually.
 
   diagnostics:
     status: partial

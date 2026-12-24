@@ -4,7 +4,7 @@
 
 Bring a deck or pick a starter and play against Forge's AI. No account required.
 
-**[Play a game](https://forgeweb.app/play/game)** · [Solve a puzzle](https://forgeweb.app/challenge/bolt-at-three-v1) · [Watch a match](https://forgeweb.app/watch)
+**[Play a game](https://forgeweb.app/play/game)** · [Solve a puzzle](https://forgeweb.app/challenge/bolt-at-three-v1)
 
 ## Inside the browser
 

@@ -1,5 +1,3 @@
-import { curatedReplay } from '@features/replay/curated-replays'
-
 const DECK_PATH = /^\/decks(\/[^/]+)?\/?$/
 const LIMITED_MODES = new Set(['draft', 'sealed'])
 
@@ -22,10 +20,7 @@ export function loginReturnPath(value: string | null, currentPath: string | null
     const mode = url.searchParams.get('mode')
     return mode && LIMITED_MODES.has(mode) ? `/play/limited?mode=${mode}` : '/play/limited'
   }
-  const id = url.searchParams.get('replay')
-  return url.pathname === '/play/game' && id && curatedReplay(id)
-    ? `/play/game?replay=${encodeURIComponent(id)}`
-    : '/play/game'
+  return '/play/game'
 }
 
 /** Where Back leads from sign-in: the public page that asked for it, else Home. */

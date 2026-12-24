@@ -1,5 +1,5 @@
 /**
- * Settings shared by the Home, Play and match controls.
+ * Settings shared by the app menu and the match controls.
  *
  * Everything in here is a durable viewer preference rather than a game action,
  * which is why it lives behind a menu instead of on the table: you set it once

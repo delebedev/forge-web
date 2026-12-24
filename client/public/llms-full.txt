@@ -6,11 +6,6 @@ There is nothing to install.
 
 ## What you can do
 
-### Watch games
-
-The homepage at https://forgeweb.app/ plays complete saved AI-versus-AI games.
-Watching does not require an account. A new game follows each result.
-
 ### Import a deck and play
 
 Play against AI with a starter deck or a pasted decklist without an account.
@@ -36,9 +31,9 @@ through Scryfall.
 
 ## Questions
 
-Is it free? Yes, watching and playing are free.
+Is it free? Yes.
 
-Do I need an account? Watching and playing do not require an account. Saving decks and drafting require email sign-in.
+Do I need an account? Playing does not require an account. Saving decks and drafting require email sign-in.
 
 Do I need to install anything? No game installation is required to use the
 website. A web app manifest is supplied for browsers that support adding the

@@ -73,7 +73,7 @@ Two-player rooms (`/api/friends/rooms`, `/play/friend#<code>`) stay for pages an
 tables had a lobby. They can go a release later.
 
 Set LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN to one exact frontend origin without a trailing slash. The
-homepage and Play navigation offer Invite a friend there. The availability check creates no
+homepage offers Play with a friend there and the app menu offers Invite a friend. The availability check creates no
 session. Only opening the private game page sets a browser cookie. An empty setting hides the entry
 and disables the relay. Tables need a desktop browser. There is no public directory, spectator mode,
 chat or matchmaking.

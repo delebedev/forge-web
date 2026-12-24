@@ -13,12 +13,12 @@ game survives. For other routes navigation is client-side.
 
 | Path                       | Component                      | Auth?       | Purpose                                                                                                                                                                |
 | -------------------------- | ------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                        | `LandingPage`                  | no          | Public homepage with curated full-game replay                                                                                                                          |
+| `/`                        | `LandingPage`                  | no          | Introduction for new visitors; opens Play once this browser has played                                                                                                                         |
 | `/about`                   | `AboutPage`                    | no          | Marketing/info page                                                                                                                                                    |
 | `/roadmap`                 | `RoadmapPage`                  | no          | Curated public feature board; voting needs an account                                                                                                                  |
 | `/changelog`               | `ChangelogRoute`               | no          | Every published update; the web server adds the entries, so links load the page in full                                                                                |
 | `/login`                   | `LoginPage`                    | no          | Login/signup forms, replay backdrop                                                                                                                                    |
-| `/play/friends`            | `TableRoute` → `OpenTable`     | no          | Invite a friend from Home or Play on an enabled origin. Choose a format and a name and open a table.                                                                   |
+| `/play/friends`            | `TableRoute` → `OpenTable`     | no          | On an enabled origin, Play with a friend on Home and Invite a friend in the app menu. Choose a format and a name and open a table.                                     |
 | `/play/table#<code>`       | `TableRoute` → `TablePage`     | no          | The table: lobby, game and result, for its host and its guests. The code is the invite and stays in the fragment. `?as=2` seats a second person from the same browser. |
 | `/play/friend#<code>`      | `Friends`                      | no          | Two-player invites from a page opened before tables had a lobby. Without a code it hosts such a room in development; production returns 404.                           |
 | `/play/game`               | `GameSetupRoute` → `GameSetup` | no          | Constructed setup: deck, format, opponent; saved decks need an account                                                                                                 |
@@ -26,8 +26,6 @@ game survives. For other routes navigation is client-side.
 | `/challenges`              | `ChallengesView`               | dev         | Curated puzzle browser; production returns 404                                                                                                                         |
 | `/challenges/:challengeId` | `ChallengesView` → `GrePlay`   | dev         | Launch a curated puzzle on the standard match route                                                                                                                    |
 | `/challenge/:challengeId`  | `BrowserChallenge` → `GrePlay` | no          | Daily bundled puzzle rotation and the sixteen bundled puzzles, easy to hard by `Order:`                                                                                |
-| `/watch`                   | `CuratedWatch`                 | no          | Curated full-game replays with automatic playback and card inspection                                                                                                  |
-| `/watch/:replayId`         | `CuratedWatch`                 | no          | Allowlisted static replay; fresh-game deck handoff                                                                                                                     |
 | `/play/replay`             | `ReplayView`                   | dev         | Local operator transcript viewer with completeness and submitted-choice inspection; production returns 404                                                             |
 | `/decks`                   | `DecksView`                    | no          | Deck browser: list + detail pane + filters. Ready-made decks are open; saved decks, New and Import need an account                                                     |
 | `/decks/:deckId`           | `DecksView`                    | saved decks | Auto-select a deck by its stable ID. A ready-made deck opens without an account                                                                                        |
@@ -36,6 +34,10 @@ game survives. For other routes navigation is client-side.
 | `/dev/puzzle/:puzzleId`    | `DevLoader`                    | dev, review | Auto-boot puzzle                                                                                                                                                       |
 | `/dev/game`                | `DevLoader`                    | dev, review | Auto-boot constructed with default deck                                                                                                                                |
 | `/*`                       | `NotFoundPage`                 | no          | 404 fallback                                                                                                                                                           |
+
+`/` introduces the site to someone new. Once this browser has picked a deck or started a game, `/`,
+the logo and every Home link open `/play/game` instead (`client/src/shared/home.ts`). Opening Play or
+solving a puzzle does not count. The old `/watch` addresses redirect permanently to `/`.
 
 Roadmap curation and status changes are described in [roadmap.md](roadmap.md).
 
@@ -188,6 +190,7 @@ blocks storage, or a full store, keeps the value for the page instead of throwin
 | Key                                     | Purpose                                           |
 | --------------------------------------- | ------------------------------------------------- |
 | `forge:game:playerDeck`                 | Last selected player deck                         |
+| `forge:played`                          | A game with a deck started here; Home opens Play  |
 | `forge:game:opponentDeck`               | Last selected opponent deck                       |
 | `forge:gre:priority-flag:hideCardArt`   | Hide card art on the board                        |
 | `forge-web.board-view.playmat`          | Selected board playmat                            |
@@ -221,8 +224,7 @@ Draft/sealed refresh-resume reads course state from
    and roadmap votes.
 5. `LoginPage` navigates to the allowlisted destination after sign-in:
    `returnTo`, else the current path. `loginReturnPath` allows `/roadmap`,
-   `/decks`, `/decks/:deckId`, `/play/limited` with its mode, and the curated
-   replay handoff; anything else returns to `/play/game`. `authStore.logout()`
+   `/decks`, `/decks/:deckId` and `/play/limited` with its mode; anything else returns to `/play/game`. `authStore.logout()`
    navigates to `/login`.
 6. Without an account, game setup offers starter decks and pasted decklists for
    one game; saving an import needs an account.
@@ -262,9 +264,9 @@ in the Commander launch list. Browser storage remembers a selection; the account
 database owns saved decks. New libraries receive nine Commander starter lists.
 [Commander deck sources and plans](../content/decks/commander/README.md) records their origins.
 
-## Curated watch
+## Landing games
 
-The landing table and `/watch` play allowlisted complete games from `client/public/replays/` through `TranscriptFrameSource` and the production board. They do not initialize the browser engine. Each game starts from normal opening hands and plays through its terminal outcome. After a short result dwell, the next game starts automatically. Public viewing has no playback controls, timeline, picker or live-status claim. Card inspection stays available. Playback and pending rotation pause when the page or table is hidden, and stop on unmount. The current matchup's `Play these decks` link opens `/play/game?replay=<known-id>` for a fresh game using those complete decks. The operator file picker, arbitrary `?src` loading and full playback controls remain development-only at `/play/replay`. Exact deck inputs and provenance live in `docs/curated-replays.md`.
+The landing table plays allowlisted complete games from `client/public/replays/` through `TranscriptFrameSource` and the production board. It does not initialize the browser engine. Each game starts from normal opening hands and plays through its terminal outcome. After a short result dwell, the next game starts automatically. Public viewing has no playback controls, timeline, picker or live-status claim. Card inspection stays available. Playback and pending rotation pause when the page or table is hidden, and stop on unmount. The operator file picker, arbitrary `?src` loading and full playback controls remain development-only at `/play/replay`. Provenance lives in `docs/curated-replays.md`.
 
 ## Private tables
 
