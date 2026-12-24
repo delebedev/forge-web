@@ -46,9 +46,7 @@ function endsWithout(table: TableState, gone: number, out: readonly number[]): s
   )
   const [last] = rest
   if (last && rest.length === 1) {
-    return last.seat === table.you
-      ? 'You win the game.'
-      : `${last.kind === 'person' ? last.name : 'The computer'} wins the game.`
+    return last.seat === table.you ? 'You win the game.' : `${last.name} wins the game.`
   }
   return rest.some(({ kind }) => kind === 'person')
     ? undefined

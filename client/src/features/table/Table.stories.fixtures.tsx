@@ -1,5 +1,6 @@
 import { fn } from 'storybook/test'
 import {
+  computerName,
   TABLE_SEATS,
   type TableFormat,
   type TableSeat,
@@ -19,7 +20,7 @@ export function person(seat: number, name: string, more: Partial<TableSeat> = {}
 }
 
 export function computer(seat: number, deck: string, more: Partial<TableSeat> = {}): TableSeat {
-  return { ...empty(seat), kind: 'computer', deck, ready: true, ...more }
+  return { ...empty(seat), kind: 'computer', name: computerName(deck), deck, ready: true, ...more }
 }
 
 export function empty(seat: number, kind: 'open' | 'closed' = 'open'): TableSeat {
@@ -81,6 +82,9 @@ export function viewOf(table: TableState | null, more: Partial<TableView> = {}):
     gameKey: String(table?.game ?? 0),
     people: {
       names: new Map(players.flatMap(({ player, name }) => (name ? [[player!, name]] : []))),
+      computers: new Set(
+        players.flatMap(({ kind, player }) => (kind === 'computer' ? [player!] : [])),
+      ),
       away: new Set(
         players
           .filter(({ kind, connected }) => kind === 'person' && !connected)

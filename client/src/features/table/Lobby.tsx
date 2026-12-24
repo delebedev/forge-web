@@ -9,12 +9,7 @@ import type { TableSession } from './session'
 import styles from './Table.module.css'
 
 function playerIn(table: TableState, number: number): string {
-  const seat = seatAt(table, number)
-  return number === table.you
-    ? 'you'
-    : seat?.kind === 'person' && seat.name
-      ? seat.name
-      : `the computer in seat ${number}`
+  return number === table.you ? 'you' : (seatAt(table, number)?.name ?? `seat ${number}`)
 }
 
 /** What the start still waits for, and for whom. */
@@ -59,17 +54,16 @@ export function lastGame(last: LastGame): string {
       return `${last.name} won the last game.`
     case 'draw':
       return 'The last game was a draw.'
+    case 'computers':
+      return 'The computers won the last game.'
     case 'stopped':
       return 'The host stopped the last game, so nobody won.'
     case 'host-reloaded':
       return 'The last game ended when the host’s page reloaded. Nobody won.'
-    case 'failed': {
-      if (last.seat === null) {
-        return 'The game could not start. Try again, or choose other decks.'
-      }
-      // True for as long as it shows: the deck and the person in the seat may have changed since.
-      return `The last game could not start with the deck seat ${last.seat} had. It takes another deck there.`
-    }
+    case 'failed':
+      return last.refused
+        ? `The last game could not start with ${last.refused.name}’s deck, ${last.refused.deck}.`
+        : 'The game could not start. Try again, or choose other decks.'
   }
 }
 

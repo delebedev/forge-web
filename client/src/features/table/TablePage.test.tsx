@@ -23,11 +23,10 @@ test('the lobby names what the start waits for and whom, to each person', () => 
     [[ana(), ben(), cleo({ deck: null }), closed], 2, 'Waiting for Cleo to choose a deck.'],
     [[ana(), ben(), cleo({ deck: null }), closed], 3, 'Waiting for you to choose a deck.'],
     [
-      [ana(), ben({ name: 'the computer', deck: null }), cleo(), closed],
-      1,
-      'Waiting for the computer to choose a deck.',
+      [ana(), ben(), cleo(), computer(4, 'Vivi', { deck: null })],
+      2,
+      'Waiting for Ana to choose a deck for Vivi.',
     ],
-    [[ana(), ben(), cleo(), computer(4, 'Vivi', { deck: null })], 2, 'Waiting for Ana to choose'],
     [[ana(), ben({ ready: false }), cleo(), closed], 2, 'Waiting for you to be ready.'],
     [[ana(), ben(), cleo(), computer(4, 'Vivi')], 1, 'You can start the game.'],
     [[ana(), ben(), cleo(), computer(4, 'Vivi')], 3, 'Waiting for Ana to start the game.'],
@@ -53,10 +52,14 @@ test('every end of a table has its own title and a next step, for host and guest
 test('the lobby says how the last game ended', () => {
   expect(lastGame({ how: 'won', game: 1, name: 'Cleo' })).toBe('Cleo won the last game.')
   expect(lastGame({ how: 'draw', game: 1 })).toContain('a draw')
+  expect(lastGame({ how: 'computers', game: 1 })).toContain('The computers won')
   expect(lastGame({ how: 'stopped', game: 1 })).toContain('host stopped')
   expect(lastGame({ how: 'host-reloaded', game: 1 })).toContain('page reloaded')
-  expect(lastGame({ how: 'failed', game: 1, seat: 3 })).toContain('the deck seat 3 had')
-  expect(lastGame({ how: 'failed', game: 1, seat: null })).toContain('could not start')
+  const refused = { name: 'Vivi', deck: 'Vivi - Spellslinger' }
+  expect(lastGame({ how: 'failed', game: 1, refused })).toContain(
+    'Vivi’s deck, Vivi - Spellslinger',
+  )
+  expect(lastGame({ how: 'failed', game: 1, refused: null })).toContain('could not start')
 })
 
 test('a question to remove someone falls away once they are back or gone', () => {
@@ -99,7 +102,7 @@ test('conceding and removing say when they end the game', () => {
   expect(says(playing([ana(), ben(), cleo()]))).toContain('the others play on')
   expect(says(playing([ana(), ben(), cleo()]), [3])).toContain('Ben wins')
   expect(says(playing([ana(), ben({ left: true }), cleo()]))).toContain('Cleo wins')
-  expect(says(playing([ana(), bots[0]!]))).toContain('The computer wins')
+  expect(says(playing([ana(), bots[0]!]))).toContain('Vivi wins')
   expect(says(playing([ana(), ...bots]))).toContain('the game ends')
   expect(removal(playing([ana(), away]))).toContain('You win')
   expect(removal(playing([ana(), away, cleo()]))).toContain('The others play on')

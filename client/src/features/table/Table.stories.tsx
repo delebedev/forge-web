@@ -57,11 +57,12 @@ export const HostLobby: Story = {
   play: async () => {
     await expect(screen.getByText('Waiting for someone to take seat 3.')).toBeVisible()
     await press('Add computer to seat 3')
-    await expect(seat(3).getByRole('heading', { name: 'Computer' })).toHaveFocus()
+    await expect(seat(3).getByRole('heading', { name: 'Krenko' })).toHaveFocus()
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Deck for seat 3' }),
       `precon:${STARTERS.vivi}`,
     )
+    await expect(seat(3).getByRole('heading', { name: 'Vivi' })).toBeVisible()
     await press('Close seat 4')
     await press('Open seat 4')
     await press('Close seat 4')
@@ -236,7 +237,7 @@ const LAST: Record<string, LastGame> = {
   draw: { how: 'draw', game: 1 },
   stopped: { how: 'stopped', game: 1 },
   reloaded: { how: 'host-reloaded', game: 1 },
-  failed: { how: 'failed', game: 1, seat: 3 },
+  failed: { how: 'failed', game: 1, refused: { name: 'Cleo', deck: 'Lands and dragons' } },
 }
 
 function after(last: LastGame, says: string): Story {
@@ -266,7 +267,7 @@ export const LastGameLostWithTheHostPage = after(
 )
 export const LastGameFailedWithADeck = after(
   LAST['failed']!,
-  'The last game could not start with the deck seat 3 had. It takes another deck there.',
+  'The last game could not start with Cleo’s deck, Lands and dragons.',
 )
 
 const ENDS: TableEnd[] = [...(Object.keys(TABLE_CLOSE) as TableCloseReason[]), 'crashed', 'lost']

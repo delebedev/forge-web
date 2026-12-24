@@ -119,13 +119,7 @@ function OwnName({ seat, session }: { seat: Seat; session: TableSession }) {
 }
 
 function seatTitle({ kind, name }: Seat): string {
-  return kind === 'person'
-    ? (name ?? 'Player')
-    : kind === 'computer'
-      ? 'Computer'
-      : kind === 'open'
-        ? 'Open seat'
-        : 'Closed seat'
+  return name ?? (kind === 'open' ? 'Open seat' : 'Closed seat')
 }
 
 function SeatStatus({ seat, lobby }: { seat: Seat; lobby: boolean }) {
@@ -240,6 +234,7 @@ export function TableSeat({ seat, table, session, connected, canUseSavedDecks, o
           Seat {seat.seat}
           {mine && ' · You'}
           {seat.host && ' · Host'}
+          {seat.kind === 'computer' && ' · Computer'}
         </span>
         <h2 ref={heading} tabIndex={-1}>
           {seatTitle(seat)}
