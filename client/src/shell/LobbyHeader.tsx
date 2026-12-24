@@ -51,6 +51,13 @@ export function LobbyHeader() {
         >
           Play
         </a>
+        <a
+          href="/decks"
+          onClick={follow}
+          aria-current={router.route === 'decks' ? 'page' : undefined}
+        >
+          Decks
+        </a>
         {friendsAvailable && (
           <a className={styles.inviteFriend} href="/play/friends">
             Invite a friend
@@ -64,13 +71,6 @@ export function LobbyHeader() {
         >
           Draft
           <span className={`nav-badge ${styles.draftBadge}`}>New</span>
-        </a>
-        <a
-          href="/decks"
-          onClick={follow}
-          aria-current={router.route === 'decks' ? 'page' : undefined}
-        >
-          Decks
         </a>
         <a className="nav-link-with-badge" href={dailyBrowserChallengePath()} onClick={follow}>
           Daily puzzle

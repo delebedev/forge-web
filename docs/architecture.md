@@ -135,7 +135,7 @@ graph TB
   resolves curated challenge identities. It passes puzzle identity, label,
   objective, and return path into `greSession`; the normal `GrePlay` board owns
   every puzzle interaction and terminal state.
-- `features/decks/decks-store.ts` owns account-scoped saved-deck values, metadata loading, selection freshness, and mutation aftermath. Editors keep unsaved drafts with original card identities and all sections. The library publishes committed values and rejects old-account completions. [ADR-007](adr/007-own-complete-decks-in-the-library.md) records the ownership and presentation limits.
+- `features/decks/decks-store.ts` owns account-scoped saved-deck values, metadata loading, selection freshness, and mutation aftermath. Editors keep unsaved drafts with original card identities and all sections. The library publishes committed values and rejects old-account completions. [ADR-007](adr/007-own-complete-decks-in-the-library.md) records the ownership and presentation limits. `features/decks/ready-made-decks.ts` turns the bundled lists into the same deck values from the card index; they stay outside the store, need no account and cannot be edited.
 - `features/limited/draft-store.ts` and `features/limited/sealed-store.ts` own limited course state (pool, phase, submitted deck, match launch). They run draft and sealed commands in the browser engine and save the course as one document under `/api/course-records`.
 - `shared/cards/catalog.ts` projects card index entries to DraftCards, holds the placeholder shape, and counts card names into deck rows.
 

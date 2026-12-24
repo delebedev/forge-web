@@ -27,8 +27,8 @@ navigation is client-side.
 | `/watch`                   | `CuratedWatch`                 | no          | Curated full-game replays with automatic playback and card inspection                                                                                                  |
 | `/watch/:replayId`         | `CuratedWatch`                 | no          | Allowlisted static replay; fresh-game deck handoff                                                                                                                     |
 | `/play/replay`             | `ReplayView`                   | dev         | Local operator transcript viewer with completeness and submitted-choice inspection; production returns 404                                                             |
-| `/decks`                   | `DecksView`                    | account     | Deck browser: list + detail pane + filters                                                                                                                             |
-| `/decks/:deckId`           | `DecksView`                    | account     | Auto-select a deck by its stable ID                                                                                                                                    |
+| `/decks`                   | `DecksView`                    | no          | Deck browser: list + detail pane + filters. Ready-made decks are open; saved decks, New and Import need an account                                                     |
+| `/decks/:deckId`           | `DecksView`                    | saved decks | Auto-select a deck by its stable ID. A ready-made deck opens without an account                                                                                        |
 | `/match/:matchId`          | `MatchRoute` → `GrePlay`       | no          | Active GRE match route with stored launch config                                                                                                                       |
 | `/dev/board`               | `BoardReview`                  | review      | Seeded interactions and read-only moments in the [opt-in preview](local-iteration.md#review-a-decision-on-another-screen)                                              |
 | `/dev/puzzle/:puzzleId`    | `DevLoader`                    | dev, review | Auto-boot puzzle                                                                                                                                                       |
@@ -46,7 +46,7 @@ to the 404 case like any other unmatched path.
 ```
 ShellRoot
 ├─ landing, about, login, not-found, dev, board-review — standalone
-└─ AppShell (game, replay, match, decks, limited, challenges; only decks and limited need an account)
+└─ AppShell (game, replay, match, decks, limited, challenges; only limited and a saved deck's page need an account)
    ├─ TopBar or LobbyHeader (navigation, account, and match controls)
    └─ Content
       ├─ /play/* routes: padded glass panel

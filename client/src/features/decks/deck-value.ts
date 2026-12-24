@@ -9,6 +9,7 @@ import type {
 import type { DeckView, WebDeckCard } from '@contract/wire-schemas'
 import { formatDecklist } from '@shared/cards/parse-decklist'
 import { cmcOf } from '@shared/cards/deck-builder'
+import type { CardIndex } from '@shared/cards/card-index'
 
 export type { DeckView }
 export type CardMetadata = GreCardMetaDto & {
@@ -91,6 +92,23 @@ export function hydratedCard(row: WebDeckCard, meta?: CardMetadata): LibraryCard
   }
 }
 
+/** Card details for every name in the decks; a name the index lacks keeps only its identity. */
+export function cardMetadata(
+  decks: DeckView[],
+  index: CardIndex | null,
+): ReadonlyMap<string, LibraryCard> {
+  const metadata = new Map<string, LibraryCard>()
+  for (const deck of decks) {
+    for (const row of [...deck.mainDeck, ...deck.sideboard, ...deck.commandZone]) {
+      const card = index?.card(row.cardName)
+      if (card && !metadata.has(row.cardName)) {
+        metadata.set(row.cardName, hydratedCard({ cardName: row.cardName, quantity: 1 }, card))
+      }
+    }
+  }
+  return metadata
+}
+
 export function savedDeck(deck: DeckView, metadata: ReadonlyMap<string, LibraryCard>): SavedDeck {
   const hydrate = (rows: DeckView['mainDeck']) =>
     mergeCardQuantities(
@@ -147,12 +165,12 @@ export function deckSummary(deck: SavedDeck): DeckSummary {
   return {
     id: deck.id,
     name: deck.name,
-    description: deck.format,
+    description: deck.description,
     coverName: (deck.commandZone[0] ?? deck.cards[0])?.name,
     set: null,
     colors: deck.colors,
     cardCount: deck.stats.totalCards,
     hasCommander: deck.hasCommander,
-    userOwned: true,
+    userOwned: deck.userOwned,
   }
 }

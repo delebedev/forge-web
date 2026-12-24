@@ -28,6 +28,14 @@ export function loginReturnPath(value: string | null, currentPath: string | null
     : '/play/game'
 }
 
+/** Where Back leads from sign-in: the public page that asked for it, else Home. */
+export function signInBackPath(returnPath: string): string {
+  if (DECK_PATH.test(returnPath)) {
+    return '/decks'
+  }
+  return returnPath === '/roadmap' ? returnPath : '/'
+}
+
 /** The sign-in heading names what the account is needed for at that destination. */
 export function signInHeading(returnPath: string): string {
   if (returnPath === '/roadmap') {

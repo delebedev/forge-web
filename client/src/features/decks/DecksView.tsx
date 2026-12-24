@@ -1,12 +1,10 @@
 /**
- * Container for `/decks` and `/decks/:deckId`, and the deck-picker modal's
- * pick-mode body (see `DeckPickerModal.tsx`, which composes `DeckList` +
- * `DeckDetailPane` directly rather than through this component). Owns the
- * browse/edit mode switch, deck selection, and the create/edit/import entry
- * points.
+ * Container for `/decks` and `/decks/:deckId`. Owns the browse/edit mode
+ * switch, deck selection, and the create/edit/import entry points. Ready-made
+ * decks open for everyone; adding a deck leads to sign-in without an account.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from '@shared/router'
 import { decksStore } from '@features/decks/decks-store'
 import type { DeckSummary, DeckCard, DeckDetail } from '@shared/api/contracts'
@@ -24,19 +22,19 @@ import { DeckDetailPane } from './DeckDetailPane'
 import { DeckEditor } from './DeckEditor'
 import { DeckImportDialog, type ImportedDeck } from '@shared/cards/DeckImportDialog'
 import styles from './DecksView.module.css'
-import { importedContent, type DeckDraft } from './deck-value'
+import { deckSummary, importedContent, type DeckDraft } from './deck-value'
+import { isReadyMadeDeck, useReadyMadeDecks } from './ready-made-decks'
 
-export function DecksView({
-  pickMode = false,
-  requireCommander = false,
-  onSelect,
-  initialDeckId,
-}: {
-  pickMode?: boolean
-  requireCommander?: boolean
-  onSelect?: (deck: DeckDetail) => void
-  initialDeckId?: string
-}) {
+function matchesFilters(deck: DeckSummary, search: string, colors: ReadonlySet<string>): boolean {
+  const query = search.toLowerCase().trim()
+  return (
+    (deck.name.toLowerCase().includes(query) ||
+      (deck.description?.toLowerCase().includes(query) ?? false)) &&
+    [...colors].every((color) => deck.colors.includes(color))
+  )
+}
+
+export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
   const router = useRouter()
   const decks = useDecksSnapshot()
   const importScope = useAccountScope(decks.accountId)
@@ -48,29 +46,21 @@ export function DecksView({
   const [hoveredCard, setHoveredCard] = useState<DeckCard | null>(null)
   const [tooltipY, setTooltipY] = useState(0)
 
-  const filteredDecks = useMemo(() => {
-    let list = decks.decks
-    if (requireCommander) {
-      list = list.filter((d) => d.hasCommander)
-    }
-    const q = decks.searchQuery.toLowerCase().trim()
-    if (q) {
-      list = list.filter(
-        (d) =>
-          d.name.toLowerCase().includes(q) || (d.description?.toLowerCase().includes(q) ?? false),
-      )
-    }
-    if (decks.colorFilter.size > 0) {
-      list = list.filter((d) => [...decks.colorFilter].every((c) => d.colors.includes(c)))
-    }
-    return list
-  }, [decks.decks, decks.searchQuery, decks.colorFilter, requireCommander])
+  const readyMade = useReadyMadeDecks()
+  const readyMadeOpen = isReadyMadeDeck(initialDeckId)
+  const selectedDeck = readyMadeOpen
+    ? (readyMade.decks.find((deck) => deck.id === initialDeckId) ?? null)
+    : decks.selectedDeck
+  const visible = (list: DeckSummary[]) =>
+    list.filter((deck) => matchesFilters(deck, decks.searchQuery, decks.colorFilter))
 
   useEffect(() => {
     const generation = viewGeneration
     generation.current++
     void decksStore.fetchDecks()
-    if (initialDeckId && decksStore.snapshot().selectedDeck?.id !== initialDeckId) {
+    if (isReadyMadeDeck(initialDeckId)) {
+      decksStore.closeDeck()
+    } else if (initialDeckId && decksStore.snapshot().selectedDeck?.id !== initialDeckId) {
       void decksStore.fetchDeckDetail(initialDeckId)
     }
     return () => {
@@ -81,9 +71,9 @@ export function DecksView({
   function selectDeck(deck: DeckSummary): void {
     viewGeneration.current++
     const path = `/decks/${encodeURIComponent(deck.id)}`
-    if (!pickMode && router.path !== path) {
+    if (router.path !== path) {
       router.navigate(path, true)
-    } else {
+    } else if (!isReadyMadeDeck(deck.id)) {
       void decksStore.fetchDeckDetail(deck.id)
     }
   }
@@ -111,10 +101,30 @@ export function DecksView({
     }
   }
 
+  /** Adding a deck needs an account; sign-in returns to the page it was asked from. */
+  function signInToAdd(): boolean {
+    if (decks.accountId) {
+      return false
+    }
+    router.navigate(`/login?returnTo=${encodeURIComponent(router.path)}`)
+    return true
+  }
+
   function handleNewDeck(): void {
+    if (signInToAdd()) {
+      return
+    }
     viewGeneration.current++
     setEditSeed(decksStore.draft())
     setMode('edit')
+  }
+
+  function handleOpenImport(): void {
+    if (signInToAdd()) {
+      return
+    }
+    setImportOpen(true)
+    trackDeckImportOpened('decks')
   }
 
   function handleImport({ name, deck }: ImportedDeck): void {
@@ -163,49 +173,33 @@ export function DecksView({
       <div className={styles.decksLayout}>
         <div className={styles.deckLibraryColumn}>
           <DeckList
-            decks={filteredDecks}
-            selectedDeckId={decks.selectedDeck?.id ?? null}
-            loading={decks.loading}
+            decks={visible(decks.decks)}
+            readyMade={visible(readyMade.decks.map(deckSummary))}
+            selectedDeckId={selectedDeck?.id ?? null}
+            loading={decks.loading || readyMade.loading}
             searchQuery={decks.searchQuery}
             colorFilter={decks.colorFilter}
             onSearch={(q) => decksStore.setSearchQuery(q)}
             onToggleColor={(c) => decksStore.toggleColor(c)}
             onSelect={selectDeck}
             headerActions={
-              !pickMode && (
-                <div className={styles.headerBtns}>
-                  <Button variant="secondary" size="compact" onClick={handleNewDeck}>
-                    New
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="compact"
-                    onClick={() => {
-                      setImportOpen(true)
-                      trackDeckImportOpened('decks')
-                    }}
-                  >
-                    Import
-                  </Button>
-                </div>
-              )
+              <div className={styles.headerBtns}>
+                <Button variant="secondary" size="compact" onClick={handleNewDeck}>
+                  New
+                </Button>
+                <Button variant="secondary" size="compact" onClick={handleOpenImport}>
+                  Import
+                </Button>
+              </div>
             }
           />
         </div>
         <DeckDetailPane
-          deck={decks.selectedDeck}
-          loading={decks.loadingDetail}
-          pickMode={pickMode}
-          onSelect={onSelect}
+          deck={selectedDeck}
+          loading={readyMadeOpen ? readyMade.loading : decks.loadingDetail}
           error={decks.error}
-          onEdit={pickMode ? undefined : decks.selectedDeck?.userOwned ? handleEdit : undefined}
-          onDelete={
-            pickMode
-              ? undefined
-              : decks.selectedDeck?.userOwned
-                ? (deck) => void handleDelete(deck)
-                : undefined
-          }
+          onEdit={selectedDeck?.userOwned ? handleEdit : undefined}
+          onDelete={selectedDeck?.userOwned ? (deck) => void handleDelete(deck) : undefined}
           onCardHover={handleCardHover}
         />
         <CardHoverPreview card={hoveredCard} y={tooltipY} position="fixed-left" />

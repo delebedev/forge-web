@@ -64,8 +64,8 @@ export const ROUTE_META: Record<string, PageMeta> = {
     robots: NOINDEX_ROBOTS,
   },
   decks: {
-    title: `Your decks | ${SITE_NAME}`,
-    description: 'Paste a decklist, then edit it and save it to your account.',
+    title: `Decks | ${SITE_NAME}`,
+    description: 'Browse ready-made decks, or sign in to build and save your own.',
     robots: NOINDEX_ROBOTS,
   },
   match: {

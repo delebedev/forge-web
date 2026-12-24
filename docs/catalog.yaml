@@ -47,8 +47,9 @@ decks:
   precon-and-saved-decks:
     status: works
     notes: >
-      decksStore (client/src/features/decks/decks-store.ts) lists precons + user-owned
-      decks. DecksView (client/src/features/decks/) shows list + detail pane;
+      decksStore (client/src/features/decks/decks-store.ts) lists user-owned decks and
+      ready-made-decks.ts the bundled ones, which are open without an account.
+      DecksView (client/src/features/decks/) shows list + detail pane;
       DeckEditor.tsx builds/edits constructed decks (card search, land
       controls, stats bar); DeckImportDialog.tsx is a view over the shared
       pasted-deck check (client/src/shared/cards/decklist-check.ts), which parses
