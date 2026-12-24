@@ -61,12 +61,27 @@ object BrowserCardIndex {
             val version = BrowserRuntime.initialize(File(directory, "catalog.zip").absolutePath, root.path)
             check(version.isNotEmpty()) { "Catalog initialization failed" }
             val output = File(directory, "card-index.json.gz")
-            val guides = json.decodeFromString<Map<String, Guide>>(File(args[1]).readText())
+            val guides = readGuides(File(args[1]))
             val text = write(BrowserRuntime.repository(), version, guides = guides)
             GZIPOutputStream(output.outputStream()).use { it.write(text.toByteArray()) }
             println("card-index.json.gz ${text.length} bytes, ${output.length()} gzipped")
         } finally {
             root.deleteRecursively()
+        }
+    }
+
+    internal fun readGuides(directory: File): Map<String, Guide> {
+        val files = requireNotNull(directory.listFiles()) { "Cannot read draft guides in $directory" }
+        val guides = files.filter { it.extension.equals("json", ignoreCase = true) }.sortedBy { it.name }
+        require(guides.isNotEmpty()) { "No draft guides in $directory" }
+        return guides.associate { file ->
+            val code = file.nameWithoutExtension
+            require(file.name == "${code.uppercase()}.json") { "Expected ${code.uppercase()}.json, found ${file.name}" }
+            try {
+                code to json.decodeFromString<Guide>(file.readText())
+            } catch (e: IllegalArgumentException) {
+                throw IllegalArgumentException("${file.name}: ${e.message}", e)
+            }
         }
     }
 

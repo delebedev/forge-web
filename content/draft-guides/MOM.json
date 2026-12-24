@@ -1,0 +1,66 @@
+{
+  "description": "Pick evasive threats that can defeat battles. Incubator tokens give you something to do with mana between attacks.",
+  "mechanics": ["Battles", "Backup", "Incubate", "Convoke"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Knights",
+      "strategy": "Curve Knights into team buffs and tap blockers.",
+      "signposts": ["Marshal of Zhalfir"]
+    },
+    {
+      "pair": "UB",
+      "name": "Control",
+      "strategy": "Fill graveyards and reuse a spell.",
+      "signposts": ["Halo Forager"]
+    },
+    {
+      "pair": "BR",
+      "name": "Sacrifice",
+      "strategy": "Turn tokens into cards and a growing attacker.",
+      "signposts": ["Stormclaw Rager"]
+    },
+    {
+      "pair": "RG",
+      "name": "Battles",
+      "strategy": "Attack battles with large trampling creatures.",
+      "signposts": ["Rampaging Geoderm"]
+    },
+    {
+      "pair": "GW",
+      "name": "Counters",
+      "strategy": "Spread counters across your team.",
+      "signposts": ["Botanical Brawler"]
+    },
+    {
+      "pair": "WB",
+      "name": "Phyrexians",
+      "strategy": "Incubate and boost your transformed Phyrexians.",
+      "signposts": ["Sculpted Perfection"]
+    },
+    {
+      "pair": "UR",
+      "name": "Convoke",
+      "strategy": "Make tokens and tap them to cast spells.",
+      "signposts": ["Joyful Stormsculptor"]
+    },
+    {
+      "pair": "BG",
+      "name": "Incubate",
+      "strategy": "Build large Incubators before transforming them.",
+      "signposts": ["Elvish Vatkeeper"]
+    },
+    {
+      "pair": "RW",
+      "name": "Backup",
+      "strategy": "Stack backup abilities on one attacker.",
+      "signposts": ["Mirror-Shield Hoplite"]
+    },
+    {
+      "pair": "GU",
+      "name": "Transform",
+      "strategy": "Play double-faced permanents and transform them.",
+      "signposts": ["Mutagen Connoisseur"]
+    }
+  ]
+}

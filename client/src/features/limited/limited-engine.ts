@@ -7,10 +7,12 @@ const DraftStateSchema = z.object({
   pack: z.array(z.string()),
   pool: z.array(z.string()),
   complete: z.boolean(),
+  recommendation: z.string().nullish(),
 })
 const DraftResultSchema = z.object({
   pool: z.array(z.string()),
   botDecks: z.array(z.array(z.string())),
+  suggestedDeck: z.array(z.string()).optional(),
 })
 const SealedPoolSchema = z.object({ pool: z.array(z.string()) })
 

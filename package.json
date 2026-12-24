@@ -13,6 +13,7 @@
     "dev": "vite",
     "dev:seed": "bun tools/dev/seed-dev.mjs",
     "build": "bun run challenge:manifest:check && bun run css:types && tsc && vite build && bun run board:timings:check",
+    "draft:check": "./leyline/gradlew -p browser-engine test --tests '*BrowserCardIndexTest'",
     "browser:assets": "./leyline/gradlew -p browser-engine browserAssets",
     "release:build": "bun run browser:assets && bun run build",
     "preview": "vite preview",

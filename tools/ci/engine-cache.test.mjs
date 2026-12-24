@@ -121,7 +121,7 @@ test(
       'browser-engine',
       'browser-engine/tools/build-browser-catalog.py',
       'content/card-images.sqlite',
-      'content/draft-guides.json',
+      'content/draft-guides',
       'jdk',
       'python',
       'command',

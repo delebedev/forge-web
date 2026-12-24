@@ -1,0 +1,66 @@
+{
+  "description": "Crew a ship, explore new worlds or build a team around a shared mission. Start with useful crew members and check how quickly you can get a Spacecraft online.",
+  "mechanics": ["Station", "Dilemma", "Landfall", "Strange new worlds"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Spacecraft",
+      "strategy": "Pick creatures that have already earned their keep when they enter. Tap them to station your ships.",
+      "signposts": ["Hemmer, Fixing What Is Broken", "Constable Odo"]
+    },
+    {
+      "pair": "UB",
+      "name": "Dilemmas",
+      "strategy": "Look for spells and abilities that let you choose a mode. Each choice is a dilemma that can draw a card with Seven of Nine.",
+      "signposts": ["Seven of Nine", "Lore, Positronic Provocateur"]
+    },
+    {
+      "pair": "BR",
+      "name": "Klingon assault",
+      "strategy": "Attack with expendable Klingons and look for ways to sacrifice them before the end step.",
+      "signposts": ["L'Rell, Fierce Visionary", "The Duras Sisters"]
+    },
+    {
+      "pair": "RG",
+      "name": "Landfall",
+      "strategy": "Save an extra land drop for the turn you want a burst of mana or another attacker.",
+      "signposts": ["Dal R'El, Augment Orphan", "Cleveland Booker, Empath"]
+    },
+    {
+      "pair": "GW",
+      "name": "Counters",
+      "strategy": "Spread counters across the crew so a single blocker cannot stop every chance to draw a card.",
+      "signposts": ["Phlox, Unorthodox Doctor", "The Doctor, EMH"]
+    },
+    {
+      "pair": "WB",
+      "name": "Artifact crew",
+      "strategy": "Favor artifact creatures early so one team boost affects several attackers.",
+      "signposts": ["Locutus, the One Who Speaks", "Zero, Incorporeal Sensate"]
+    },
+    {
+      "pair": "UR",
+      "name": "Noncreature spells",
+      "strategy": "Keep a cheap spell for the turn you can copy a creature before combat.",
+      "signposts": ["Spock, Always Your Friend", "Gray and Adira, Forever Joined"]
+    },
+    {
+      "pair": "BG",
+      "name": "Temporal salvage",
+      "strategy": "Surveil creatures into the graveyard and bring back the most useful one for the current board.",
+      "signposts": ["Vash, Freelance Archaeologist", "Daniels, Temporal Agent"]
+    },
+    {
+      "pair": "RW",
+      "name": "Eight power",
+      "strategy": "Add up the power of your whole team before combat. A small extra body can switch on both attack rewards.",
+      "signposts": ["Kirk, Commanding Officer", "Worf, Honor-Bound Warrior"]
+    },
+    {
+      "pair": "GU",
+      "name": "New worlds",
+      "strategy": "Draft lands with different names that still produce the colors you need. They make your explorers bigger.",
+      "signposts": ["The Traveler", "D'Vana Tendi, Optimistic Ensign"]
+    }
+  ]
+}

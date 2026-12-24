@@ -3,19 +3,19 @@
   border-left: 1px solid var(--panel-border);
   border-right: 1px solid var(--panel-border);
   padding: 0.4rem 0.5rem;
-  max-height: 280px;
+  max-height: 29vh;
   overflow: hidden;
 }
 
 .columnsPoolColumns {
   display: flex;
-  gap: 0.25rem;
+  gap: 8px;
   flex: 1;
   min-height: 0;
   overflow-x: auto;
   overflow-y: auto;
   align-items: flex-start;
-  max-height: 260px;
+  max-height: 27vh;
 }
 
 .emptyHint {

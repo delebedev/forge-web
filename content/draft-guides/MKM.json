@@ -1,0 +1,66 @@
+{
+  "description": "Face-down creatures make three mana a busy spot. Take two-drops early and keep an eye on how much evidence your spells consume.",
+  "mechanics": ["Disguise", "Investigate", "Collect evidence"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Detectives",
+      "strategy": "Attack with Detectives and tap blockers.",
+      "signposts": ["Private Eye"]
+    },
+    {
+      "pair": "UB",
+      "name": "Clues",
+      "strategy": "Sacrifice Clues to recycle threats.",
+      "signposts": ["Curious Cadaver"]
+    },
+    {
+      "pair": "BR",
+      "name": "Suspect",
+      "strategy": "Give attackers menace and punish suspected blockers.",
+      "signposts": ["Rune-Brand Juggler"]
+    },
+    {
+      "pair": "RG",
+      "name": "Big mana",
+      "strategy": "Accelerate into expensive creatures and disguise costs.",
+      "signposts": ["Tin Street Gossip"]
+    },
+    {
+      "pair": "GW",
+      "name": "Disguise",
+      "strategy": "Grow your board as creatures turn face up.",
+      "signposts": ["Sumala Sentry"]
+    },
+    {
+      "pair": "WB",
+      "name": "Small creatures",
+      "strategy": "Play creatures with low power to drain life.",
+      "signposts": ["Wispdrinker Vampire"]
+    },
+    {
+      "pair": "UR",
+      "name": "Artifacts",
+      "strategy": "Create and crack Clues to grow a flier.",
+      "signposts": ["Gleaming Geardrake"]
+    },
+    {
+      "pair": "BG",
+      "name": "Graveyard",
+      "strategy": "Move creature cards out of the graveyard for tokens.",
+      "signposts": ["Insidious Roots"]
+    },
+    {
+      "pair": "RW",
+      "name": "Battalion",
+      "strategy": "Attack with three or more creatures.",
+      "signposts": ["Meddling Youths"]
+    },
+    {
+      "pair": "GU",
+      "name": "Evidence",
+      "strategy": "Fill the graveyard to pay evidence costs.",
+      "signposts": ["Evidence Examiner"]
+    }
+  ]
+}

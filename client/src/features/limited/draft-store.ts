@@ -26,6 +26,11 @@ const DEFAULT_SET = 'FDN'
 
 /** React reads this store through `snapshot()`/`subscribe()`. */
 export interface DraftSnapshot {
+  set: string | null
+  recommendation: string | null
+  suggestedDeck?: string[]
+  savedDeck?: string[]
+  sidePicks?: string[]
   phase: DraftPhase
   sessionId: string | null
   pack: DraftCard[]
@@ -56,6 +61,7 @@ export class DraftStore {
   picking = false
   submitting = false
 
+  private recommendation: string | null = null
   private course: Course | null = null
   private discarding = false
   private pickInFlight: Promise<void> = Promise.resolve()
@@ -70,6 +76,13 @@ export class DraftStore {
   snapshot(): DraftSnapshot {
     return {
       phase: this.phase,
+      set: this.course?.document.set ?? null,
+      recommendation: this.recommendation,
+      suggestedDeck: this.course?.document.suggestedDeck,
+      savedDeck: this.course?.document.deck?.mainDeck.flatMap(({ cardName, quantity }) =>
+        Array<string>(quantity).fill(cardName),
+      ),
+      sidePicks: this.course?.document.sidePicks,
       sessionId: this.sessionId,
       pack: this.pack,
       pool: this.pool,
@@ -100,18 +113,19 @@ export class DraftStore {
     this.notify()
   }
 
-  /** The set of a draft still picking or awaiting its first deck, if the account has one. */
-  async unfinishedSet(): Promise<string | null> {
-    if (!authStore.player?.id) {
-      return null
+  /** Course records are newest first. Finished courses can suggest a set but never show Resume. */
+  async draftHistory() {
+    const courses = authStore.player?.id ? await listCourses().catch(() => []) : []
+    const drafts = courses.map(({ document }) => document).filter(({ kind }) => kind === 'draft')
+    return {
+      unfinished: drafts
+        .filter(({ phase, deck }) => phase === 'drafting' || (phase === 'deck_build' && !deck))
+        .map(({ set }) => set),
+      editable: drafts
+        .filter(({ phase, deck }) => phase === 'games' || (phase === 'deck_build' && deck))
+        .map(({ set }) => set),
+      recent: drafts.map(({ set }) => set),
     }
-    const courses = await listCourses().catch(() => [])
-    const course = courses.find(
-      ({ document }) =>
-        document.kind === 'draft' &&
-        (document.phase === 'drafting' || (document.phase === 'deck_build' && !document.deck)),
-    )
-    return course?.document.set ?? null
   }
 
   /** Start a new draft for a set, or reopen the unfinished one. */
@@ -158,7 +172,7 @@ export class DraftStore {
   }
 
   /** Pick a card from the current pack; the pick counts once the course is saved. */
-  async pickCard(cardName: string): Promise<void> {
+  async pickCard(cardName: string, toSideboard = false): Promise<void> {
     const course = this.course
     if (this.picking || this.phase !== 'drafting' || !course) {
       return
@@ -175,6 +189,9 @@ export class DraftStore {
       const request = { ...this.draftRequest(course.document), picks }
       const state = await this.engine.draft(request)
       const document = { ...course.document, picks }
+      if (toSideboard) {
+        document.sidePicks = [...(document.sidePicks ?? []), cardName]
+      }
       if (state.complete) {
         const result = await this.engine.completeDraft(request)
         this.course = await saveCourse({
@@ -183,6 +200,7 @@ export class DraftStore {
             ...document,
             pool: result.pool,
             botDecks: result.botDecks,
+            suggestedDeck: result.suggestedDeck,
             phase: 'deck_build',
           },
         })
@@ -259,6 +277,17 @@ export class DraftStore {
     }
   }
 
+  async restartInterruptedDraft(): Promise<void> {
+    const set = this.course?.document.set
+    if (this.phase !== 'interrupted' || !set) {
+      return
+    }
+    await this.discardDraft()
+    if (this.snapshot().phase === 'idle') {
+      await this.startDraft(set)
+    }
+  }
+
   /** Reset to idle. */
   reset(): void {
     this.phase = 'idle'
@@ -266,6 +295,7 @@ export class DraftStore {
     this.course = null
     this.pack = []
     this.pool = []
+    this.recommendation = null
     this.round = 0
     this.pick = 0
     this.poolSize = 0
@@ -307,6 +337,7 @@ export class DraftStore {
   }
 
   private async showPack(state: DraftState): Promise<void> {
+    this.recommendation = state.recommendation ?? null
     this.round = state.packNumber
     this.pick = state.pickNumber
     this.pack = await webDraftCards(state.pack)

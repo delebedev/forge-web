@@ -1,0 +1,66 @@
+{
+  "description": "Look for creatures that come prepared with a spell. A body for the early turns and a spell for later can free up space for an extra land.",
+  "mechanics": ["Prepared", "Empower", "Surveil", "Prowess"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Foresight",
+      "strategy": "Save scry and surveil effects for the turn your whole team can attack.",
+      "signposts": ["Desperate Futurescribe", "Prudent Fateseer"]
+    },
+    {
+      "pair": "UB",
+      "name": "Second chances",
+      "strategy": "Mill cards that can be cast again. Spend removal early to buy time to use the graveyard.",
+      "signposts": ["Paradox Shaper", "Recursive Recruitment"]
+    },
+    {
+      "pair": "BR",
+      "name": "Spell pressure",
+      "strategy": "Land an early attacker and keep flexible spells that can clear a blocker or finish the opponent.",
+      "signposts": ["Stingerquill Voxmancer", "Stingerquill Charm"]
+    },
+    {
+      "pair": "RG",
+      "name": "Heavy hitters",
+      "strategy": "Draft early blockers and mana sources before taking another expensive finisher.",
+      "signposts": ["Craftwork Crusher", "Woodwork Prodigy"]
+    },
+    {
+      "pair": "GW",
+      "name": "Life gain",
+      "strategy": "Look for small, repeatable life gains on both turns to get extra draws from Bloombrute.",
+      "signposts": ["Bloombrute", "Vigorbloom Charm"]
+    },
+    {
+      "pair": "WB",
+      "name": "Cadets and sacrifice",
+      "strategy": "Make several bodies and sacrifice the least useful one in response to removal.",
+      "signposts": ["Edgar, Ancient Bloodlord", "Twisted Fates"]
+    },
+    {
+      "pair": "UR",
+      "name": "Thopters",
+      "strategy": "Cast cheap noncreature spells after your token maker resolves so every spell adds pressure.",
+      "signposts": ["Saheeli, Jewel of Avishkar", "Clash of Elements"]
+    },
+    {
+      "pair": "BG",
+      "name": "Attrition",
+      "strategy": "Discard an expensive card before playing Hapatra to put more counters on the opponent’s largest threat.",
+      "signposts": ["Hapatra, the Desert Fang", "Primal Witchstalker"]
+    },
+    {
+      "pair": "RW",
+      "name": "Reinforcements",
+      "strategy": "Put counters on cheap attackers to reduce the cost of moving the Blades between them.",
+      "signposts": ["Mabel, Valley Hero", "Warrior's Blades"]
+    },
+    {
+      "pair": "GU",
+      "name": "Planeswalker support",
+      "strategy": "Pick sturdy defenders and creatures that can clear a path for a planeswalker to survive another turn.",
+      "signposts": ["Kiora of Salt and Sand", "Mind Meanderer"]
+    }
+  ]
+}

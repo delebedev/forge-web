@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react'
 import { CourseConflict, deleteCourse, listCourses, type Course } from '@shared/api/course-records'
+import type { SealedSet } from '@shared/api/contracts'
 import styles from './SavedPools.module.css'
 
 /** Saved courses the list shows: those with a deck. */
@@ -35,14 +36,18 @@ export async function deleteSavedCourse(
 }
 
 export function SavedPools({
+  sets,
   formats,
   onplay,
   onedit,
+  onDeleted,
 }: {
+  sets?: SealedSet[]
   /** Filter to show only these formats (e.g. ['draft'] or ['sealed']) */
   formats: string[]
   onplay: (eventName: string) => Promise<void>
   onedit: (eventName: string) => void
+  onDeleted?: () => void
 }) {
   const [courses, setCourses] = useState<Course[]>([])
   const [loading, setLoading] = useState(true)
@@ -96,6 +101,9 @@ export function SavedPools({
       const result = await deleteSavedCourse(course)
       setCourses(result.courses ?? ((prev) => prev.filter((c) => c.eventName !== course.eventName)))
       setActionError(result.error)
+      if (!result.error) {
+        onDeleted?.()
+      }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Network error')
     } finally {
@@ -128,7 +136,9 @@ export function SavedPools({
             aria-label={course.eventName}
           >
             <div className={styles.savedInfo}>
-              <span className={styles.savedEvent}>{course.eventName}</span>
+              <span className={styles.savedEvent}>
+                {sets?.find((set) => set.code === course.document.set)?.name ?? course.document.set}
+              </span>
               <span className={styles.savedRecord}>
                 {course.document.wins}-{course.document.losses}
               </span>

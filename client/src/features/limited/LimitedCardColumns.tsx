@@ -1,43 +1,7 @@
 import type { CmcBucket, IndexedCard } from '@shared/cards/deck-builder'
-import { handleImageError, scryfallUrl } from '@shared/cards/scryfall'
+import { Card } from '@shared/cards/Card'
+import { catalogCardView } from '@shared/cards/catalog-card-view'
 import styles from './LimitedCardColumns.module.css'
-
-export function LimitedCardThumbnail({
-  name,
-  imageUrl,
-  count,
-  onClick,
-  onHover,
-  onLeave,
-}: {
-  name: string
-  imageUrl: string
-  count?: number
-  onClick: () => void
-  onHover?: (x: number, y: number) => void
-  onLeave?: () => void
-}) {
-  return (
-    <button
-      className={styles.cardThumb}
-      type="button"
-      onClick={onClick}
-      onMouseEnter={(event) => onHover?.(event.clientX, event.clientY)}
-      onMouseLeave={onLeave}
-      data-card={name}
-    >
-      <img
-        src={imageUrl}
-        alt={name}
-        className={styles.thumbImg}
-        loading="lazy"
-        decoding="async"
-        onError={(event) => handleImageError(event.nativeEvent)}
-      />
-      {count != null && count > 1 && <span className={styles.countBadge}>×{count}</span>}
-    </button>
-  )
-}
 
 /** Shared CMC columns used by both halves of the limited deck builder. */
 export function LimitedCardColumns({
@@ -59,14 +23,27 @@ export function LimitedCardColumns({
       </div>
       <div className={styles.cardStack}>
         {group.cards.map((card) => (
-          <LimitedCardThumbnail
+          <div
             key={card.poolIndex}
-            name={card.name}
-            imageUrl={scryfallUrl(card)}
-            onClick={() => onCardClick(card)}
-            onHover={(x, y) => onCardHover(card, x, y)}
-            onLeave={onCardLeave}
-          />
+            className={styles.cardThumb}
+            onMouseEnter={(event) => onCardHover(card, event.clientX, event.clientY)}
+            onMouseLeave={onCardLeave}
+            onFocus={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect()
+              onCardHover(card, rect.left, rect.top)
+            }}
+            onBlur={onCardLeave}
+          >
+            <Card
+              card={catalogCardView(card, card.poolIndex)}
+              variant="preview"
+              actionChrome={false}
+              onClick={() => {
+                onCardLeave()
+                onCardClick(card)
+              }}
+            />
+          </div>
         ))}
       </div>
     </div>

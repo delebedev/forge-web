@@ -1,0 +1,42 @@
+{
+  "description": "Echo borrows mana from your next turn. Plan the upkeep before casting a second echo creature, and take cycling lands to smooth late draws.",
+  "mechanics": ["Echo", "Cycling", "Enchantments"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Enchanted fliers",
+      "strategy": "Pair a cheap blocker with a flying threat. Wait until the opponent taps out before committing an Aura.",
+      "signposts": ["Serra's Embrace", "Pendrell Drake"]
+    },
+    {
+      "pair": "UB",
+      "name": "Repeatable damage",
+      "strategy": "Put Hermetic Study on Horseshoe Crab so every spare blue mana can deal another point of damage.",
+      "signposts": ["Horseshoe Crab", "Hermetic Study"]
+    },
+    {
+      "pair": "BR",
+      "name": "Sweep and survive",
+      "strategy": "Favor creatures that live through small sweepers. Leave a creature in play to keep Pestilence around.",
+      "signposts": ["Pestilence", "Steam Blast"]
+    },
+    {
+      "pair": "RG",
+      "name": "Echo pressure",
+      "strategy": "Use large creatures ahead of schedule and cheap burn on turns when echo ties up your mana.",
+      "signposts": ["Albino Troll", "Arc Lightning"]
+    },
+    {
+      "pair": "GW",
+      "name": "Efficient attackers",
+      "strategy": "Follow an early threat with cheap interaction. A cycling land gives you another draw when the board stalls.",
+      "signposts": ["Cradle Guard", "Pacifism"]
+    },
+    {
+      "pair": "BG",
+      "name": "Graveyard value",
+      "strategy": "Trade away creatures with useful entry effects and bring two back with Victimize.",
+      "signposts": ["Victimize", "Diabolic Servitude"]
+    }
+  ]
+}

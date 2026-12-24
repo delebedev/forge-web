@@ -2,8 +2,11 @@
  * Picked cards grouped by color with hover inspection callbacks.
  */
 
-import type { DraftCard } from '@shared/api/contracts'
+import type { DraftCard, SealedSet } from '@shared/api/contracts'
 import { parseManaSymbols } from '@shared/cards/mana'
+import { ColorPips, leaningTheme, poolColors } from '../SetGuide'
+import { CMC_BUCKETS, cmcBucketKey } from '@shared/cards/deck-builder'
+import { mainPickIndices } from '../draft-deck'
 import styles from './DraftPoolSidebar.module.css'
 
 const COLOR_LABELS: Record<string, string> = {
@@ -48,22 +51,75 @@ function groupByColor(pool: DraftCard[]): Record<string, DraftCard[]> {
 }
 
 export function DraftPoolSidebar({
+  set,
+  sidePicks = [],
+  sideboard,
+  onToggleSideboard,
+  autoPicking,
   pool,
   onCardHover,
   onCardLeave,
 }: {
+  set?: SealedSet
+  sidePicks?: string[]
+  sideboard?: boolean
+  onToggleSideboard?: () => void
+  autoPicking: boolean
   pool: DraftCard[]
   onCardHover: (card: DraftCard, y: number) => void
   onCardLeave: () => void
 }) {
-  const poolByColor = groupByColor(pool)
+  const mainIndices = mainPickIndices(pool, sidePicks)
+  const main = pool.filter((_, index) => mainIndices.has(index))
+  const side = pool.filter((_, index) => !mainIndices.has(index))
+  const poolByColor = { ...groupByColor(main), Sideboard: side }
+  const lean = set && leaningTheme(set, main)
+  const buckets = main.map(cmcBucketKey)
+  const curve = CMC_BUCKETS.map((cost) => buckets.filter((bucket) => bucket === cost).length)
+  const curveMax = Math.max(...curve, 1)
 
   return (
     <aside className={styles.poolSidebar} aria-label="Draft pool">
       <div className={styles.poolHeader}>
         <span className={styles.poolTitle}>Pool</span>
-        <span className={styles.poolCount}>{pool.length} cards</span>
+        <span className={styles.poolCount}>
+          {pool.length} {pool.length === 1 ? 'card' : 'cards'}
+        </span>
       </div>
+      <div className={styles.colors}>
+        {poolColors(main).map(({ color, count }) => (
+          <span key={color}>
+            <ColorPips colors={color} /> {count}
+          </span>
+        ))}
+      </div>
+      <div className={styles.curve} aria-label="Mana curve">
+        {CMC_BUCKETS.map((cost, index) => (
+          <div key={cost}>
+            <span>{curve[index] || ''}</span>
+            <div style={{ height: (curve[index]! * 36) / curveMax }} />
+            {cost}
+          </div>
+        ))}
+      </div>
+      {lean && (
+        <div className={styles.lean}>
+          <ColorPips colors={lean.pair} />
+          {lean.name}
+        </div>
+      )}
+      {onToggleSideboard && (
+        <button
+          className={styles.destination}
+          type="button"
+          disabled={autoPicking}
+          aria-label="Pick to sideboard"
+          aria-pressed={!!sideboard && !autoPicking}
+          onClick={onToggleSideboard}
+        >
+          {sideboard && !autoPicking ? '✓ ' : ''}Pick to sideboard
+        </button>
+      )}
       <div className={styles.poolGroups} role="list">
         {Object.entries(poolByColor).map(
           ([color, cards]) =>

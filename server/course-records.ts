@@ -75,7 +75,7 @@ export class CourseRecordStore {
     return (
       this.db
         .query(
-          'SELECT event_name, revision, document FROM course_records WHERE player_id = ? AND document <> ? ORDER BY event_name',
+          'SELECT event_name, revision, document FROM course_records WHERE player_id = ? AND document <> ? ORDER BY updated_at DESC, event_name',
         )
         .all(playerId, DELETED) as Row[]
     ).map(record)

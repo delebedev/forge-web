@@ -3,7 +3,7 @@ import { authStore } from '@shared/auth/auth'
 import { courseRecordServer } from '@shared/api/course-records-test-server'
 import { installCardIndexForTest } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
-import { emptyCourse } from './course'
+import { draftEventName, emptyCourse } from './course'
 import { DraftStore } from './draft-store'
 import type { DraftRequest, LimitedEngine } from './limited-engine'
 
@@ -27,6 +27,7 @@ function fakeEngine(catalogVersion = 'catalog-1') {
         packNumber: Math.min(request.picks.length, PICKS_PER_DRAFT - 1),
         pickNumber: 0,
         pack: complete ? [] : pack(request),
+        recommendation: complete ? null : pack(request)[1],
         pool: request.picks,
         complete,
       }
@@ -34,6 +35,7 @@ function fakeEngine(catalogVersion = 'catalog-1') {
     completeDraft: async (request) => ({
       pool: request.picks,
       botDecks: [['Bot One', 'Bot One'], ['Bot Two']],
+      suggestedDeck: [request.picks[1]!, 'Island'],
     }),
     sealed: async () => [],
     release: () => {},
@@ -56,8 +58,8 @@ afterEach(() => {
   installCardIndexForTest(null)
 })
 
-async function draftTwoPicks(store: DraftStore) {
-  expect(await store.startDraft('FDN')).toBe(true)
+async function draftTwoPicks(store: DraftStore, set = 'FDN') {
+  expect(await store.startDraft(set)).toBe(true)
   await store.pickCard(store.snapshot().pack[0]!.name)
   await store.pickCard(store.snapshot().pack[1]!.name)
 }
@@ -71,7 +73,11 @@ it('saves the course after every pick and resumes the same picks in another brow
 
   const other = fakeEngine()
   const resumed = new DraftStore(other.engine)
-  expect(await resumed.unfinishedSet()).toBe('FDN')
+  expect(await resumed.draftHistory()).toEqual({
+    unfinished: ['FDN'],
+    editable: [],
+    recent: ['FDN'],
+  })
   expect(await resumed.startDraft('FDN')).toBe(true)
   expect(other.draftCalls).toEqual([
     { set: 'FDN', seed: saved.seed, picks: saved.picks, catalogVersion: 'catalog-1' },
@@ -103,6 +109,7 @@ it('a completed draft saves its pool and bot decks, and the deck launches agains
       sideboard: [{ cardName: 'Elk', quantity: 1 }],
     },
   })
+  expect(await store.draftHistory()).toEqual({ unfinished: [], editable: ['FDN'], recent: ['FDN'] })
   expect(store.snapshot().matchLaunch).toEqual({
     seat1Deck: '[Deck]\n2 Forest\n1 Bear\n[Sideboard]\n1 Elk',
     seat2Deck: '[Deck]\n2 Bot One',
@@ -222,21 +229,28 @@ it('a stale pick reloads the pick another window saved and continues from it', a
   expect(server.document(EVENT).picks).toEqual([...theirs.picks, expect.any(String)])
 })
 
-it('a changed catalog keeps the picks visible until the draft is discarded', async () => {
-  await draftTwoPicks(new DraftStore(fakeEngine('catalog-1').engine))
+it('an interrupted draft restarts its own set on the current catalog', async () => {
+  const set = 'NEO'
+  const event = draftEventName(set)
+  await draftTwoPicks(new DraftStore(fakeEngine('catalog-1').engine), set)
   const updated = fakeEngine('catalog-2')
   const store = new DraftStore(updated.engine)
-  expect(await store.startDraft('FDN')).toBe(true)
-  expect(store.snapshot()).toMatchObject({ phase: 'interrupted', poolSize: 2, pack: [] })
+  expect(await store.startDraft(set)).toBe(true)
+  expect(store.snapshot()).toMatchObject({ phase: 'interrupted', set, poolSize: 2, pack: [] })
   expect(updated.draftCalls).toEqual([])
   await store.pickCard('anything')
-  expect(server.document(EVENT).picks).toHaveLength(2)
+  expect(server.document(event).picks).toHaveLength(2)
 
-  await store.discardDraft()
-  expect(server.document(EVENT)).toBeUndefined()
-  expect(store.snapshot().phase).toBe('idle')
-  expect(await store.startDraft('FDN')).toBe(true)
-  expect(server.document(EVENT)).toMatchObject({ revision: 1, catalogVersion: 'catalog-2' })
+  await store.restartInterruptedDraft()
+  expect(store.snapshot()).toMatchObject({ phase: 'drafting', set, poolSize: 0 })
+  expect(server.document(event)).toMatchObject({
+    revision: 1,
+    catalogVersion: 'catalog-2',
+    picks: [],
+  })
+  expect(updated.draftCalls).toEqual([
+    { set, seed: server.document(event).seed, picks: [], catalogVersion: 'catalog-2' },
+  ])
 })
 
 it('a migrated course without a seed opens at deck building and plays its games', async () => {
@@ -287,4 +301,26 @@ it('a finished course is replaced by a new draft', async () => {
   expect(await store.startDraft('FDN')).toBe(true)
   expect(store.snapshot().phase).toBe('drafting')
   expect(server.document(EVENT)).toMatchObject({ revision: 5, phase: 'drafting', wins: 0 })
+})
+
+it('persists side picks and the Forge suggestion across draft and build reloads', async () => {
+  const store = new DraftStore(fakeEngine().engine)
+  await store.startDraft('FDN')
+  const first = store.snapshot()
+  expect(first.recommendation).toBe(first.pack[1]!.name)
+  await store.pickCard(first.recommendation!, true)
+  const resumed = new DraftStore(fakeEngine().engine)
+  await resumed.startDraft('FDN')
+  expect(resumed.snapshot().sidePicks).toEqual([first.recommendation!])
+  const second = resumed.snapshot().recommendation!
+  await resumed.pickCard(second)
+  await resumed.pickCard(resumed.snapshot().recommendation!)
+  const builder = new DraftStore(fakeEngine().engine)
+  await builder.startDraft('FDN')
+  expect(builder.snapshot()).toMatchObject({
+    phase: 'deck_build',
+    set: 'FDN',
+    suggestedDeck: [second, 'Island'],
+    sidePicks: [first.recommendation!],
+  })
 })

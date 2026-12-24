@@ -93,3 +93,61 @@
     max-height: 200px;
   }
 }
+.colors,
+.lean,
+.colors > span,
+.curve {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.colors,
+.curve {
+  justify-content: space-between;
+}
+.curve {
+  height: 68px;
+  align-items: flex-end;
+  font-size: 11px;
+  color: var(--public-muted);
+}
+.curve > div {
+  flex: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.curve > div > div {
+  background: #c6b7a5;
+  border-bottom: 1px solid var(--public-line);
+  border-radius: 2px;
+}
+.lean {
+  gap: 10px;
+  font-size: 15px;
+}
+.destination {
+  background: none;
+  border: 1px solid var(--public-line);
+  border-radius: 4px;
+  color: var(--public-text);
+  font: 500 14px var(--public-body);
+  padding: 8px;
+  cursor: pointer;
+}
+.destination[aria-pressed='true'],
+.destination:hover {
+  border-color: var(--public-text);
+  background: var(--selected-bg);
+}
+.poolCardName {
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .curve {
+    display: none;
+  }
+  .poolSidebar {
+    max-height: 320px;
+  }
+}

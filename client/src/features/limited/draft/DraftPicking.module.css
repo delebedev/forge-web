@@ -1,15 +1,28 @@
 .draftLayout {
+  box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 250px;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 21vw, 360px);
   gap: 24px;
   height: 100%;
   min-height: 0;
-  padding: 24px 4%;
+  padding: 18px 2%;
   position: relative;
+  background-size: cover;
+  background-position: 68% center;
+  isolation: isolate;
 }
-
+.draftLayout::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #171618f5, #171618c4 55%, #171618eb);
+}
 @media (max-width: 900px) {
   .draftLayout {
     grid-template-columns: 1fr;
+    grid-template-rows: minmax(320px, 1fr) auto;
+    gap: 10px;
+    overflow: auto;
   }
 }

@@ -8,6 +8,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import leyline.bridge.bootstrap.GameBootstrap
 import leyline.game.data.ForgeCardRepository
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,6 +51,25 @@ class BrowserCardIndexTest {
         val sets = index.getValue("sets").jsonArray.map { it.jsonObject }
         assertTrue(sets.any { it.getValue("code").jsonPrimitive.content == "FDN" })
         assertTrue(sets.all { "description" in it && "archetypes" in it })
+    }
+
+    @Test
+    fun `each published guide is valid for the edition named by its file`() {
+        val guides = BrowserCardIndex.readGuides(File(System.getProperty("forge.web.draftGuides")))
+        val sets = BrowserCardIndex.limitedSets(guides)
+        assertEquals(guides.keys, sets.filter { it.archetypes != null }.map { it.code }.toSet())
+    }
+
+    @Test
+    fun `adding a file discovers a guide and a malformed guide identifies its file`(
+        @TempDir directory: File,
+    ) {
+        val source = File(System.getProperty("forge.web.draftGuides"), "NEO.json")
+        source.copyTo(directory.resolve("NEO.json"))
+        assertEquals(setOf("NEO"), BrowserCardIndex.readGuides(directory).keys)
+        directory.resolve("RAV.json").writeText("{}")
+        val error = assertFailsWith<IllegalArgumentException> { BrowserCardIndex.readGuides(directory) }
+        assertTrue(error.message.orEmpty().contains("RAV.json"))
     }
 
     @Test

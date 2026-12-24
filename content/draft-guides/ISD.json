@@ -1,0 +1,66 @@
+{
+  "description": "A full graveyard is a second hand. Look for flashback spells that fit your colors and watch what comes back when creatures die.",
+  "mechanics": ["Flashback", "Morbid", "Transform"],
+  "archetypes": [
+    {
+      "pair": "GW",
+      "name": "Travel Preparations",
+      "strategy": "Lead with cheap Humans. Put counters on two attackers, then flash it back to keep pressing.",
+      "signposts": ["Travel Preparations", "Avacyn's Pilgrim"]
+    },
+    {
+      "pair": "GU",
+      "name": "Self-mill",
+      "strategy": "Fill the graveyard with creatures to grow your threats. A black splash unlocks Spider Spawning again.",
+      "signposts": ["Boneyard Wurm", "Spider Spawning"]
+    },
+    {
+      "pair": "UR",
+      "name": "Burning Vengeance",
+      "strategy": "Trade early and stock up on cheap flashback spells to turn each replay into removal.",
+      "signposts": ["Burning Vengeance", "Geistflame"]
+    },
+    {
+      "pair": "WU",
+      "name": "Spirits",
+      "strategy": "Hold the ground with defensive creatures and race through the air with Spirits.",
+      "signposts": ["Battleground Geist", "Chapel Geist"]
+    },
+    {
+      "pair": "BR",
+      "name": "Vampires",
+      "strategy": "Clear a path for Vampires to connect and grow before your opponent stabilizes.",
+      "signposts": ["Vampiric Fury", "Crossway Vampire"]
+    },
+    {
+      "pair": "RG",
+      "name": "Werewolves",
+      "strategy": "Use instants to pass a turn without casting a spell and let your Werewolves transform.",
+      "signposts": ["Moonmist", "Villagers of Estwald"]
+    },
+    {
+      "pair": "UB",
+      "name": "Skaabs",
+      "strategy": "Mill creatures to pay for oversized Zombies and use the spells you mill a second time.",
+      "signposts": ["Stitched Drake", "Forbidden Alchemy"]
+    },
+    {
+      "pair": "WB",
+      "name": "Reanimator",
+      "strategy": "Discard expensive creatures and bring them back from the graveyard ahead of curve.",
+      "signposts": ["Unburial Rites", "Falkenrath Noble"]
+    },
+    {
+      "pair": "RW",
+      "name": "Rally the Peasants",
+      "strategy": "Go wide with small creatures and use flashback for a second lethal attack.",
+      "signposts": ["Rally the Peasants", "Doomed Traveler"]
+    },
+    {
+      "pair": "BG",
+      "name": "Morbid",
+      "strategy": "Keep a sacrifice outlet ready so you can turn on morbid before casting a creature.",
+      "signposts": ["Woodland Sleuth", "Morkrut Banshee"]
+    }
+  ]
+}

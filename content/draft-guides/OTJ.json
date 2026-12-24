@@ -1,0 +1,66 @@
+{
+  "description": "Target an opponent or their cards to commit a crime. Plot lets you save spells for a bigger turn later.",
+  "mechanics": ["Plot", "Crime", "Saddle", "Spree"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Draw-go",
+      "strategy": "Pass with mana open and play on their turn.",
+      "signposts": ["Wrangler of the Damned"]
+    },
+    {
+      "pair": "UB",
+      "name": "Crimes",
+      "strategy": "Commit crimes to replay your card advantage engine.",
+      "signposts": ["Intimidation Campaign"]
+    },
+    {
+      "pair": "BR",
+      "name": "Outlaws",
+      "strategy": "Play Outlaws to deal damage and commit crimes.",
+      "signposts": ["Vial Smasher, Gleeful Grenadier"]
+    },
+    {
+      "pair": "RG",
+      "name": "Power four",
+      "strategy": "Attack with large creatures backed by trample.",
+      "signposts": ["Cactusfolk Sureshot"]
+    },
+    {
+      "pair": "GW",
+      "name": "Mounts",
+      "strategy": "Saddle Mounts to keep adding counters.",
+      "signposts": ["Miriam, Herd Whisperer"]
+    },
+    {
+      "pair": "WB",
+      "name": "Sacrifice",
+      "strategy": "Turn spare tokens into a steady supply of cards.",
+      "signposts": ["Baron Bertram Graywater"]
+    },
+    {
+      "pair": "UR",
+      "name": "Double spell",
+      "strategy": "Use plot to cast two spells in one turn.",
+      "signposts": ["Slick Sequence"]
+    },
+    {
+      "pair": "BG",
+      "name": "Recursion",
+      "strategy": "Trade creatures and buy back the strongest.",
+      "signposts": ["Honest Rutstein"]
+    },
+    {
+      "pair": "RW",
+      "name": "Mercenaries",
+      "strategy": "Aim activated abilities at your own attackers.",
+      "signposts": ["Ertha Jo, Frontier Mentor"]
+    },
+    {
+      "pair": "GU",
+      "name": "Plot",
+      "strategy": "Cast spells from exile at a discount.",
+      "signposts": ["Doc Aurlock, Grizzled Genius"]
+    }
+  ]
+}

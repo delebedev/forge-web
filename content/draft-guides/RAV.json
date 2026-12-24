@@ -1,0 +1,30 @@
+{
+  "description": "Four guilds share this city. Pick up Signets and bounce lands early so you can borrow a third color without losing a turn to bad mana.",
+  "mechanics": ["Convoke", "Dredge", "Transmute", "Radiance"],
+  "archetypes": [
+    {
+      "pair": "GW",
+      "name": "Selesnya tokens",
+      "strategy": "Make Saprolings, tap them to cast bigger threats, then pump the whole team.",
+      "signposts": ["Selesnya Guildmage", "Siege Wurm"]
+    },
+    {
+      "pair": "UB",
+      "name": "Dimir control",
+      "strategy": "Stall the ground and transmute for a finisher. A late mill plan can win without attacking.",
+      "signposts": ["Dimir Guildmage", "Psychic Drain"]
+    },
+    {
+      "pair": "BG",
+      "name": "Golgari recursion",
+      "strategy": "Trade creatures freely. Dredge the good ones back when your next draw would matter less.",
+      "signposts": ["Golgari Germination", "Stinkweed Imp"]
+    },
+    {
+      "pair": "RW",
+      "name": "Boros assault",
+      "strategy": "Curve out with cheap attackers and save a pump spell for double strike.",
+      "signposts": ["Boros Swiftblade", "Lightning Helix"]
+    }
+  ]
+}

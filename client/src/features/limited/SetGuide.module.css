@@ -1,0 +1,127 @@
+.guideBody {
+  overflow: auto;
+  padding: 24px;
+}
+.guide h2,
+.guide h3 {
+  font: 600 22px/1.2 var(--public-display);
+  letter-spacing: -0.035em;
+  color: var(--public-text);
+  margin: 0 0 18px;
+}
+.guide h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.guide p {
+  margin: 0 0 16px;
+  color: var(--public-muted);
+  line-height: 1.48;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(380px, 0.88fr) minmax(0, 1.12fr);
+  gap: clamp(22px, 3vw, 55px);
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 10px;
+  align-content: start;
+}
+.choices button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  font: 500 15px/1.3 var(--public-body);
+  text-align: left;
+  color: var(--public-text);
+  min-height: 49px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--public-line);
+  padding: 8px 12px;
+}
+.choices button:hover {
+  background: var(--public-field);
+}
+.choices button[aria-pressed='true'] {
+  background: var(--selected-bg);
+  box-shadow: inset 3px 0 var(--public-text);
+}
+.pips {
+  display: inline-flex;
+  gap: 3px;
+  font-size: 15px;
+}
+.detail {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  padding-top: 4px;
+}
+.plan {
+  flex: 1;
+  min-width: 0;
+  color: var(--public-text);
+  font-size: 15px;
+}
+.guide small {
+  font: 600 11px var(--public-body);
+  color: var(--public-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  display: block;
+  margin-bottom: 5px;
+}
+.choices small {
+  margin: 0 0 0 auto;
+}
+.cards {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+.detail .cards {
+  flex: 0 0 auto;
+}
+.cards > div {
+  width: min(16vw, 208px);
+  aspect-ratio: 63/88;
+  position: relative;
+}
+.detail .cards > div {
+  width: clamp(124px, 11.5vw, 188px);
+}
+.cards > div > [data-card] {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 63/88;
+}
+@media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .cards {
+    flex-wrap: wrap;
+  }
+  .cards > div {
+    width: 134px;
+  }
+}
+@media (max-width: 640px) {
+  .choices {
+    grid-template-columns: 1fr;
+  }
+  .detail {
+    flex-direction: column;
+  }
+  .guideBody {
+    padding: 16px;
+  }
+}

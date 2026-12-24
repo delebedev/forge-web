@@ -1,0 +1,36 @@
+{
+  "description": "Start with a fellowship that works together. Check the creature types on your early picks before deciding which rewards are worth building around.",
+  "mechanics": ["Storied", "Amass Goblins", "Landfall", "Ferocious"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Second draw",
+      "strategy": "Find cheap ways to draw a second card before combat and send a growing attacker over the blockers.",
+      "signposts": ["Bard the Bowman", "Eagle's Rescue"]
+    },
+    {
+      "pair": "BR",
+      "name": "Goblin sacrifice",
+      "strategy": "Feed a Goblin with a death trigger to a sacrifice effect so you still have an Army afterward.",
+      "signposts": ["Fearsome Goblin Pair", "Bolg of the North"]
+    },
+    {
+      "pair": "GU",
+      "name": "Elf country",
+      "strategy": "Use extra land drops to build a board of Elves. Keep the creatures that boost the team out of danger.",
+      "signposts": ["Thranduil, Sindarin Liege", "Silvan Reveler"]
+    },
+    {
+      "pair": "RW",
+      "name": "Storied Dwarves",
+      "strategy": "Use cheap artifacts alongside legends and Sagas to reach three qualifying permanents. Your Dwarves keep the reward even if one leaves.",
+      "signposts": ["Thorin Oakenshield", "Bifur, Melodic Rider"]
+    },
+    {
+      "pair": "BG",
+      "name": "Wargs and beasts",
+      "strategy": "Pick creatures with four power for ferocious. The Chief Warg can draw you a card even if only a smaller creature attacks.",
+      "signposts": ["The Chief Warg", "Large Bear"]
+    }
+  ]
+}

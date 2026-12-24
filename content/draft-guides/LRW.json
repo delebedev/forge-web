@@ -1,0 +1,42 @@
+{
+  "description": "A changeling keeps several creature types open. Count the creatures that actually trigger a payoff before taking it over a strong standalone card.",
+  "mechanics": ["Changeling", "Evoke", "Champion", "Clash"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Merfolk",
+      "strategy": "Use tap abilities to turn Merfolk into a source of cards or a way to empty the opponent’s library.",
+      "signposts": ["Drowner of Secrets", "Silvergill Douser"]
+    },
+    {
+      "pair": "UB",
+      "name": "Faeries",
+      "strategy": "Cast flash creatures on the opponent’s turn to trigger your Witches and disrupt combat.",
+      "signposts": ["Dreamspoiler Witches", "Pestermite"]
+    },
+    {
+      "pair": "BR",
+      "name": "Goblins",
+      "strategy": "Trade away Goblins with death triggers to make your removal spells do double duty.",
+      "signposts": ["Fodder Launch", "Mudbutton Torchrunner"]
+    },
+    {
+      "pair": "BG",
+      "name": "Elves",
+      "strategy": "Grow a wide board and count changelings as Elves when deciding whether your payoffs are ready.",
+      "signposts": ["Imperious Perfect", "Wren's Run Vanquisher"]
+    },
+    {
+      "pair": "RW",
+      "name": "Giants",
+      "strategy": "Use small creatures to hold the fort, then count your Giants before sweeping away the smaller creatures.",
+      "signposts": ["Thundercloud Shaman", "Cloudgoat Ranger"]
+    },
+    {
+      "pair": "GW",
+      "name": "Kithkin",
+      "strategy": "Curve out with cheap Kithkin and changelings so your team bonus arrives before the first big blocker.",
+      "signposts": ["Wizened Cenn", "Knight of Meadowgrain"]
+    }
+  ]
+}

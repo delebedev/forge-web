@@ -1,0 +1,36 @@
+{
+  "description": "Landfall rewards an extra land in hand and aggressive openings punish slow starts. Draft two-drops before filling up on expensive Allies.",
+  "mechanics": ["Landfall", "Allies", "Kicker", "Traps"],
+  "archetypes": [
+    {
+      "pair": "RW",
+      "name": "Landfall sprint",
+      "strategy": "Play your land before combat. An Equipment bonus on a landfall attacker can end the race in a few swings.",
+      "signposts": ["Plated Geopede", "Adventuring Gear"]
+    },
+    {
+      "pair": "WU",
+      "name": "Flying tempo",
+      "strategy": "Use a cheap flier to start the clock and tap a ground blocker for the turn you race.",
+      "signposts": ["Welkin Tern", "Kor Hookmaster"]
+    },
+    {
+      "pair": "BR",
+      "name": "Vampire pressure",
+      "strategy": "Pick removal you can cast alongside an attacker. Mind the heavy black costs before adding a second color.",
+      "signposts": ["Vampire Nighthawk", "Disfigure"]
+    },
+    {
+      "pair": "GW",
+      "name": "Allies",
+      "strategy": "Take low-cost Allies to keep triggering the ones already in play. Count Stonework Puma as a flexible addition.",
+      "signposts": ["Oran-Rief Survivalist", "Kazandu Blademaster"]
+    },
+    {
+      "pair": "GU",
+      "name": "Landfall tricks",
+      "strategy": "Keep Harrow for combat to trigger landfall twice at instant speed while the opponent is blocking.",
+      "signposts": ["Harrow", "Windrider Eel"]
+    }
+  ]
+}

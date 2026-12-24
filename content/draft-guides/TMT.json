@@ -1,0 +1,36 @@
+{
+  "description": "Small attackers can hide a much bigger play. Leave mana for sneak and look for creatures you would happily return to your hand.",
+  "mechanics": ["Sneak", "Alliance", "Disappear", "Mutagen"],
+  "archetypes": [
+    {
+      "pair": "WB",
+      "name": "Sneak",
+      "strategy": "Send evasive creatures past blockers. Return one with a useful entry effect to pay for sneak.",
+      "signposts": ["Karai, Future of the Foot", "Karai's Technique"]
+    },
+    {
+      "pair": "UR",
+      "name": "Robot workshop",
+      "strategy": "Pick artifact creatures early so Baxter can boost one that is ready to attack the turn he arrives.",
+      "signposts": ["Baxter Stockman", "Brilliance Unleashed"]
+    },
+    {
+      "pair": "BG",
+      "name": "Disappear",
+      "strategy": "Save a Food token to sacrifice before the end step when you need a permanent to leave play.",
+      "signposts": ["Pizza Face, Gastromancer", "Tainted Treats"]
+    },
+    {
+      "pair": "RW",
+      "name": "Alliance",
+      "strategy": "Play creatures before combat to increase the pressure. Blink a creature for another entry trigger.",
+      "signposts": ["The Neutrinos", "Go Ninja Go"]
+    },
+    {
+      "pair": "GU",
+      "name": "Mutants",
+      "strategy": "Draft Mutants that leave behind Mutagen. Spend the counters where they change combat.",
+      "signposts": ["Genghis Frog", "Lessons from Life"]
+    }
+  ]
+}

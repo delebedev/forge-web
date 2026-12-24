@@ -1,140 +1,122 @@
-/**
- * Leaf: choose the set to draft or open sealed packs from. Search-filtered
- * popup with a compact summary of the selected set.
- */
-
-import { useMemo, useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { SealedSet } from '@shared/api/contracts'
-import { cx } from '@shared/react/cx'
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
 import { Modal } from '@shared/ui/Modal'
+import { setArt } from './draft-art'
 import styles from './SetPicker.module.css'
+import 'keyrune/css/keyrune.css'
 
-const COLOR_CSS: Record<string, string> = {
-  W: '#f9faf4',
-  U: '#0e68ab',
-  B: '#150b00',
-  R: '#d3202a',
-  G: '#00733e',
+export function matchingSets(sets: SealedSet[], search: string) {
+  const query = search.trim().toLowerCase()
+  return sets.filter((set) =>
+    [set.name, set.code, set.date?.slice(0, 4), ...(set.mechanics ?? [])].some((value) =>
+      value?.toLowerCase().includes(query),
+    ),
+  )
 }
 
-function formatDate(dateStr: string | null | undefined): string {
-  if (!dateStr) {
-    return ''
-  }
-  try {
-    const d = new Date(dateStr)
-    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', timeZone: 'UTC' })
-  } catch {
-    return dateStr
-  }
+function SetSymbol({ code }: { code: string }) {
+  return <i aria-hidden="true" className={'ss ss-' + code.toLowerCase()} />
 }
 
 export function SetPicker({
   sets,
   selectedCode,
+  unfinished = [],
   loading = false,
   onSelect,
+  children,
 }: {
   sets: SealedSet[]
   selectedCode: string
+  unfinished?: string[]
   loading?: boolean
   onSelect: (code: string) => void
+  children?: ReactNode
 }) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
   const selected = sets.find((set) => set.code === selectedCode)
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) {
-      return sets
-    }
-    return sets.filter((s) => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q))
-  }, [sets, search])
-
+  const matches = matchingSets(sets, search)
+  const resume = matches.filter((set) => unfinished.includes(set.code))
+  const filtered = [...resume, ...matches.filter((set) => !unfinished.includes(set.code))]
   if (loading) {
-    return <div className={styles.pickerLoading}>Loading sets...</div>
+    return <p role="status">Loading sets…</p>
   }
-
+  const art = setArt(selectedCode)
   return (
-    <div className={styles.setPicker}>
-      <div className={styles.selection}>
-        <span className={styles.setCode}>{selected?.code ?? selectedCode}</span>
-        <span className={styles.selectionName}>{selected?.name ?? 'Choose a set'}</span>
-        {selected?.description && <p className={styles.selectionDesc}>{selected.description}</p>}
-        {selected?.cardCount && <span className={styles.setCards}>{selected.cardCount} cards</span>}
+    <div>
+      <div className={styles.selection} style={{ backgroundImage: art }}>
+        {selected && (
+          <div className={styles.copy}>
+            <div className={styles.eyebrow}>
+              <SetSymbol code={selected.code} /> {selected.code}
+              <span>{selected.date?.slice(0, 4)}</span>
+              {selected.cardCount && <span>{selected.cardCount} cards</span>}
+              {selected.packSize && <span>{selected.packSize} per pack</span>}
+            </div>
+            <h1>{selected.name}</h1>
+            {selected.description && <p>{selected.description}</p>}
+            {selected.mechanics && (
+              <div className={styles.mechanics}>{selected.mechanics.join('   ·   ')}</div>
+            )}
+          </div>
+        )}
+        <div className={styles.actions}>
+          {children}
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setSearch('')
+              setOpen(true)
+            }}
+          >
+            Change set
+          </Button>
+        </div>
       </div>
-      <Button
-        variant="secondary"
-        onClick={() => {
-          setSearch('')
-          setOpen(true)
-        }}
-      >
-        Change set
-      </Button>
       <Modal open={open} onClose={() => setOpen(false)} title="Choose a set" maxWidth="760px">
         <div className={styles.popupContent}>
           <TextField
             aria-label="Search sets"
-            className={styles.searchInput}
-            type="text"
-            placeholder="Search sets..."
+            placeholder="Search by set, code, year or mechanic"
             value={search}
-            onChange={(e) => setSearch(e.currentTarget.value)}
+            onChange={(event) => setSearch(event.currentTarget.value)}
           />
-          <div className={styles.setList}>
-            {filtered.map((set) => (
-              <button
-                key={set.code}
-                className={cx(styles.setRow, set.code === selectedCode && styles.selected)}
-                type="button"
-                aria-pressed={set.code === selectedCode}
-                onClick={() => {
-                  onSelect(set.code)
-                  setOpen(false)
-                }}
-              >
-                <div className={styles.setMain}>
-                  <div className={styles.setTopLine}>
-                    <span className={styles.setCode}>{set.code}</span>
-                    <span className={styles.setName}>{set.name}</span>
-                    {set.cardCount && (
-                      <span className={styles.setCards}>{set.cardCount} cards</span>
+          <div className={styles.results} role="status">
+            {filtered.length} of {sets.length} sets
+          </div>
+          <div className={styles.setList} key={search}>
+            {filtered.map((set, i) => {
+              const year = i < resume.length ? 'In progress' : set.date?.slice(0, 4)
+              return (
+                <div key={set.code}>
+                  {year &&
+                    (i === 0 ||
+                      i === resume.length ||
+                      (i > resume.length && year !== filtered[i - 1]?.date?.slice(0, 4))) && (
+                      <h3>{year}</h3>
                     )}
-                    {set.date && <span className={styles.setDate}>{formatDate(set.date)}</span>}
-                  </div>
-                  {set.description && <div className={styles.setDesc}>{set.description}</div>}
+                  <button
+                    className={styles.setRow}
+                    type="button"
+                    aria-pressed={set.code === selectedCode}
+                    onClick={() => {
+                      onSelect(set.code)
+                      setOpen(false)
+                    }}
+                  >
+                    <SetSymbol code={set.code} />
+                    <span>{set.code}</span>
+                    <strong>{set.name}</strong>
+                    {set.archetypes?.length && <small>Guide</small>}
+                    <span>{set.cardCount} cards</span>
+                  </button>
                 </div>
-                {set.archetypes && set.archetypes.length > 0 && (
-                  <div className={styles.archetypePills}>
-                    {set.archetypes.map((arch) => {
-                      return (
-                        <span
-                          key={arch.pair}
-                          className={styles.archPill}
-                          title={`${arch.pair}: ${arch.name} — ${arch.strategy ?? ''}`}
-                        >
-                          {Array.from(arch.pair, (color) => (
-                            <span
-                              key={color}
-                              className={styles.pip}
-                              style={{ background: COLOR_CSS[color] ?? '#888' }}
-                            />
-                          ))}
-                          <span className={styles.archName}>{arch.name}</span>
-                        </span>
-                      )
-                    })}
-                  </div>
-                )}
-              </button>
-            ))}
-            {filtered.length === 0 && (
-              <div className={styles.noResults}>No sets match "{search}"</div>
-            )}
+              )
+            })}
+            {!filtered.length && <p>No sets match “{search}”</p>}
           </div>
         </div>
       </Modal>

@@ -1,0 +1,66 @@
+{
+  "description": "Plan when to cast your most expensive spell. Early Equipment, Towns and small creatures help your party get there.",
+  "mechanics": ["Job select", "Level up", "Flashback"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Artifacts",
+      "strategy": "Use Equipment and artifact creatures to grow a threat.",
+      "signposts": ["Cid, Timeless Artificer"]
+    },
+    {
+      "pair": "UB",
+      "name": "Graveyard",
+      "strategy": "Surveil to set up your next draw and fill the graveyard.",
+      "signposts": ["Ultimecia, Time Sorceress"]
+    },
+    {
+      "pair": "BR",
+      "name": "Black Mages",
+      "strategy": "Cast noncreature spells to drain your opponent.",
+      "signposts": ["Black Waltz No. 3"]
+    },
+    {
+      "pair": "RG",
+      "name": "Landfall",
+      "strategy": "Find extra lands and turn them into damage.",
+      "signposts": ["Gladiolus Amicitia"]
+    },
+    {
+      "pair": "GW",
+      "name": "Sagas",
+      "strategy": "Keep your Summons on the battlefield with extra lore control.",
+      "signposts": ["Garnet, Princess of Alexandria"]
+    },
+    {
+      "pair": "WB",
+      "name": "Sacrifice",
+      "strategy": "Cash in tokens for stronger attackers.",
+      "signposts": ["Judge Magister Gabranth"]
+    },
+    {
+      "pair": "UR",
+      "name": "Big spells",
+      "strategy": "Play for time until you can cast expensive spells.",
+      "signposts": ["Shantotto, Tactician Magician"]
+    },
+    {
+      "pair": "BG",
+      "name": "Graveyard",
+      "strategy": "Mill permanents to power up your late game.",
+      "signposts": ["Exdeath, Void Warlock"]
+    },
+    {
+      "pair": "RW",
+      "name": "Equipment",
+      "strategy": "Arm a steady stream of attackers.",
+      "signposts": ["Giott, King of the Dwarves"]
+    },
+    {
+      "pair": "GU",
+      "name": "Towns",
+      "strategy": "Find different Towns to unlock land payoffs.",
+      "signposts": ["Ignis Scientia"]
+    }
+  ]
+}

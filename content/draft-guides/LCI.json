@@ -1,0 +1,66 @@
+{
+  "description": "Count permanents as you draft. Putting one in the graveyard can turn on descend, and artifacts can become crafting material.",
+  "mechanics": ["Descend", "Explore", "Craft", "Discover"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Craft",
+      "strategy": "Make spare artifacts to craft a late threat.",
+      "signposts": ["Master's Guide-Mural"]
+    },
+    {
+      "pair": "UB",
+      "name": "Descend",
+      "strategy": "Trade permanents to reach descend thresholds.",
+      "signposts": ["Uchbenbak, the Great Mistake"]
+    },
+    {
+      "pair": "BR",
+      "name": "Descend each turn",
+      "strategy": "Sacrifice a permanent before your end step.",
+      "signposts": ["Zoyowa Lava-Tongue"]
+    },
+    {
+      "pair": "RG",
+      "name": "Dinosaurs",
+      "strategy": "Ramp into Dinosaurs that dominate combat.",
+      "signposts": ["Itzquinth, Firstborn of Gishath"]
+    },
+    {
+      "pair": "GW",
+      "name": "Power boosts",
+      "strategy": "Grow creatures above their base power and connect.",
+      "signposts": ["Kutzil, Malamet Exemplar"]
+    },
+    {
+      "pair": "WB",
+      "name": "Sacrifice",
+      "strategy": "Feed artifacts or creatures to a growing threat.",
+      "signposts": ["Bartolomé del Presidio"]
+    },
+    {
+      "pair": "UR",
+      "name": "Pirates",
+      "strategy": "Play artifacts to put counters on Pirates.",
+      "signposts": ["Captain Storm, Cosmium Raider"]
+    },
+    {
+      "pair": "BG",
+      "name": "Deep descent",
+      "strategy": "Load your graveyard with permanent cards.",
+      "signposts": ["Akawalli, the Seething Tower"]
+    },
+    {
+      "pair": "RW",
+      "name": "Tap artifacts",
+      "strategy": "Keep cheap artifacts around to tap for value.",
+      "signposts": ["Caparocti Sunborn"]
+    },
+    {
+      "pair": "GU",
+      "name": "Explore",
+      "strategy": "Explore often to grow threats and smooth draws.",
+      "signposts": ["Nicanzil, Current Conductor"]
+    }
+  ]
+}

@@ -74,10 +74,19 @@ export const SealedSetSchema = z.object({
   date: z.string().nullable(),
   type: z.string().nullable(),
   cardCount: z.number().int().nullable(),
+  packSize: z.number().int().positive().optional(),
+  highlights: z.array(z.string()).optional(),
   description: z.string().nullable(),
   mechanics: z.array(z.string()).nullable(),
   archetypes: z
-    .array(z.object({ pair: z.string(), name: z.string(), strategy: z.string().nullable() }))
+    .array(
+      z.object({
+        pair: z.string(),
+        name: z.string(),
+        strategy: z.string().nullable(),
+        signposts: z.array(z.string()).optional(),
+      }),
+    )
     .nullable(),
 })
 export type SealedSet = z.output<typeof SealedSetSchema>

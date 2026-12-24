@@ -52,3 +52,15 @@ test('documents are limited per record and per account', () => {
   )
   expect(records.save('p1', 'Sealed_A', 1, `{"a":"${'y'.repeat(6)}"}`).revision).toBe(2)
 })
+
+test('course history lists the most recently played set first, breaking ties by event', () => {
+  const db = testDatabase()
+  const records = new CourseRecordStore(db)
+  for (const event of ['C', 'A', 'B']) {
+    records.save('p1', event, 0, '{}')
+  }
+  db.run(
+    "UPDATE course_records SET updated_at = CASE WHEN event_name = 'C' THEN '2026-01-02' ELSE '2026-01-01' END",
+  )
+  expect(records.list('p1').map((r) => r.eventName)).toEqual(['C', 'A', 'B'])
+})

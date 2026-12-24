@@ -1,0 +1,66 @@
+{
+  "description": "Typed dual lands build domain and unlock off-color kicker costs. Take them before settling on a splash.",
+  "mechanics": ["Domain", "Kicker", "Enlist", "Read ahead"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Spell tokens",
+      "strategy": "Use instants to build a board of fliers.",
+      "signposts": ["Tura Kennerüd, Skyknight"]
+    },
+    {
+      "pair": "UB",
+      "name": "Spells",
+      "strategy": "Loot away extra lands and reuse spells.",
+      "signposts": ["Vohar, Vodalian Desecrator"]
+    },
+    {
+      "pair": "BR",
+      "name": "Sacrifice",
+      "strategy": "Trade expendable bodies for cards and damage.",
+      "signposts": ["Garna, Bloodfist of Keld"]
+    },
+    {
+      "pair": "RG",
+      "name": "Domain attacks",
+      "strategy": "Collect land types and enlist for big attacks.",
+      "signposts": ["Radha, Coalition Warlord"]
+    },
+    {
+      "pair": "GW",
+      "name": "Tokens",
+      "strategy": "Multiply creatures and boost the whole board.",
+      "signposts": ["Queen Allenal of Ruadach"]
+    },
+    {
+      "pair": "WB",
+      "name": "Death triggers",
+      "strategy": "Drain the opponent as creatures arrive and die.",
+      "signposts": ["Elas il-Kor, Sadistic Pilgrim"]
+    },
+    {
+      "pair": "UR",
+      "name": "Tempo",
+      "strategy": "Use cheap spells to push attackers through.",
+      "signposts": ["Balmor, Battlemage Captain"]
+    },
+    {
+      "pair": "BG",
+      "name": "Recursion",
+      "strategy": "Use domain to return your best creatures.",
+      "signposts": ["Bortuk Bonerattle"]
+    },
+    {
+      "pair": "RW",
+      "name": "Aggro",
+      "strategy": "Build up your attackers to make extra Soldiers.",
+      "signposts": ["Baird, Argivian Recruiter"]
+    },
+    {
+      "pair": "GU",
+      "name": "Domain ramp",
+      "strategy": "Find dual lands and play powerful splash cards.",
+      "signposts": ["Nael, Avizoa Aeronaut"]
+    }
+  ]
+}

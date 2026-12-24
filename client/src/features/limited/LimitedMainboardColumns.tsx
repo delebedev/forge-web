@@ -6,7 +6,6 @@ import type { DraftCard } from '@shared/api/contracts'
 import {
   LAND_COLORS,
   LAND_PIPS,
-  basicLandImageUrl,
   type BasicLandCounts,
   type CmcBucket,
   type IndexedCard,
@@ -14,7 +13,7 @@ import {
 } from '@shared/cards/deck-builder'
 import { parseManaSymbols } from '@shared/cards/mana'
 import { cx } from '@shared/react/cx'
-import { LimitedCardColumns, LimitedCardThumbnail } from './LimitedCardColumns'
+import { LimitedCardColumns } from './LimitedCardColumns'
 import styles from './LimitedMainboardColumns.module.css'
 
 export function LimitedMainboardColumns({
@@ -52,20 +51,6 @@ export function LimitedMainboardColumns({
           <div className={styles.colLabel}>
             <span className={styles.colLabelText}>Basics</span>
             <span className={styles.colLabelCount}>{totalLands}</span>
-          </div>
-          <div className={styles.cardStack}>
-            {LAND_COLORS.map(
-              (land) =>
-                landCounts[land] > 0 && (
-                  <LimitedCardThumbnail
-                    key={land}
-                    name={land}
-                    imageUrl={basicLandImageUrl(land)}
-                    count={landCounts[land]}
-                    onClick={() => onDecrementLand(land)}
-                  />
-                ),
-            )}
           </div>
           <div className={styles.landControls}>
             {LAND_COLORS.map((land) => (

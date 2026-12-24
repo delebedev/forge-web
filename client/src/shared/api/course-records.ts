@@ -14,12 +14,14 @@ export const CourseDocumentSchema = z.object({
   set: z.string(),
   seed: z.number().int().nullable(),
   picks: z.array(z.string()),
+  sidePicks: z.array(z.string()).optional(),
   catalogVersion: z.string().nullable(),
   pool: z.array(z.string()),
   deck: z
     .object({ mainDeck: z.array(DeckRowSchema), sideboard: z.array(DeckRowSchema) })
     .nullable(),
   botDecks: z.array(z.array(z.string())),
+  suggestedDeck: z.array(z.string()).optional(),
   wins: z.number().int().nonnegative(),
   losses: z.number().int().nonnegative(),
   /** Each recorded game's outcome in order; a migrated course starts without its earlier games. */

@@ -1,0 +1,36 @@
+{
+  "description": "Artifacts keep your first picks flexible. Count both the artifacts that power your deck and the creatures that can carry your Equipment.",
+  "mechanics": ["Affinity", "Equipment", "Imprint", "Entwine"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Equipped fliers",
+      "strategy": "Put cheap Equipment on an evasive attacker. Keep enough creatures to pick it up after removal.",
+      "signposts": ["Skyhunter Cub", "Bonesplitter"]
+    },
+    {
+      "pair": "UB",
+      "name": "Affinity",
+      "strategy": "Pick low-cost artifacts early. They discount your fliers and make your card draw cheaper.",
+      "signposts": ["Somber Hoverguard", "Thoughtcast"]
+    },
+    {
+      "pair": "BR",
+      "name": "Sacrifice",
+      "strategy": "Attack first, then sacrifice artifacts that were going to die anyway to turn combat into extra damage.",
+      "signposts": ["Disciple of the Vault", "Shrapnel Blast"]
+    },
+    {
+      "pair": "RG",
+      "name": "Artifact hunters",
+      "strategy": "Prioritize creatures that destroy artifacts on arrival so you can remove a blocker and add a threat.",
+      "signposts": ["Viridian Shaman", "Electrostatic Bolt"]
+    },
+    {
+      "pair": "RW",
+      "name": "Armed attackers",
+      "strategy": "Raise Spikeshot Goblin’s power with Equipment, then use its ability to clear the next blocker.",
+      "signposts": ["Spikeshot Goblin", "Loxodon Warhammer"]
+    }
+  ]
+}

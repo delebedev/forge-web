@@ -51,7 +51,11 @@ dependencies {
     testImplementation(kotlin("test"))
 }
 
+val draftGuides = repository.dir("content/draft-guides")
+
 tasks.test {
+    inputs.dir(draftGuides)
+    systemProperty("forge.web.draftGuides", draftGuides.asFile.absolutePath)
     useJUnitPlatform()
     systemProperty("leyline.res.dir", repository.dir("leyline/forge/forge-gui/res").asFile.absolutePath)
     systemProperty("forge.web.test.root", repository.asFile.absolutePath)
@@ -78,7 +82,8 @@ tasks.register<JavaExec>("cardIndex") {
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("forge.web.browser.catalog.BrowserCardIndex")
     args(repository.dir("client/public/browser-engine/catalog").asFile.absolutePath)
-    args(repository.file("content/draft-guides.json").asFile.absolutePath)
+    inputs.dir(draftGuides)
+    args(draftGuides.asFile.absolutePath)
     maxHeapSize = "1g"
 }
 
