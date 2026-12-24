@@ -228,6 +228,14 @@
     .amount-row .stepper { align-self:center }
     .pick-list { padding:6px 4px; gap:14px }
     .pick-list .pick { width:100% }
+    /* A list of choices is its own scroll box, between the question and its actions. */
+    .decision-body:has(> .pick-scroll) { display:flex; flex-direction:column }
+    /* The column is short: words pair up, and a long choice keeps its own row. */
+    .pick-list[data-text] {
+      padding:4px; gap:4px;
+      .pick { width:auto; min-width:44%; flex:1 1 auto }
+      .pick-face { min-height:44px; padding-block:10px }
+    }
     .cast-action { width:100%; padding-inline:6px }
   }
 }
