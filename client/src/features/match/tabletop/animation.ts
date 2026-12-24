@@ -6,6 +6,7 @@ export type Motion = {
   from: Pose
   to: Pose
   duration?: number
+  turn?: boolean
   arrival?: boolean
   dealing?: boolean
   destination?: 'exile' | 'graveyard' | 'hand'

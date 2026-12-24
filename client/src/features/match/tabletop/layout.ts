@@ -1,3 +1,4 @@
+import { tuckToggle } from './effects/groups'
 import type { Card } from './cards'
 export type Arrival = { id: number; ability: boolean; start: number; duration: number }
 export type Settings = {
@@ -19,6 +20,16 @@ export type Pose = {
 }
 export type Base = Pose & { w: number; h: number; exposed?: number; clipped?: boolean }
 
+// Keep outside offers in a tight fold and give any spare room back to the hand.
+function handSpacing(w: number, room: number, hand: number, side: number, spread: number) {
+  const handSteps = Math.max(0, hand - 1)
+  const sideSteps = Math.max(0, side - 1)
+  const available = Math.max(0, room)
+  const sideStep = Math.min(w / 3, w * spread, available / Math.max(1, handSteps + sideSteps))
+  const step = Math.min(w * spread, (available - sideSteps * sideStep) / Math.max(1, handSteps))
+  return { step, sideStep }
+}
+
 // The title edges share a circle. Tightening the spacing also reduces the
 // angle between neighbours, so drawing a card never changes the stock size.
 function desktopHand(lane: DOMRect, i: number, count: number, options: Settings): Base {
@@ -28,30 +39,33 @@ function desktopHand(lane: DOMRect, i: number, count: number, options: Settings)
   const hand = count - side
   const gap = hand && side ? w * 0.16 : 0
   const groups = Number(hand > 0) + Number(side > 0)
-  const step = Math.min(
-    w * options.spread,
-    (lane.width - groups * w - gap) / Math.max(1, count - groups),
+  const { step, sideStep } = handSpacing(
+    w,
+    lane.width - groups * w - gap,
+    hand,
+    side,
+    options.spread,
   )
   const y = lane.bottom + h / 2 - Math.min(w * 0.75, lane.height - 18)
   const z = 22 + i * 4
   const pitch = 0.24
   if (i >= hand) {
     return {
-      x: lane.right - w / 2 - (count - i - 1) * step,
+      x: lane.right - w / 2 - (count - i - 1) * sideStep,
       y,
       w,
       h,
       z,
       pitch,
       yaw: 0,
-      exposed: i < count - 1 ? step / w : 1,
+      exposed: i < count - 1 ? sideStep / w : 1,
     }
   }
   // On very wide screens limit the drop at the ends of a full hand.
   const radius = Math.max(16 * w, ((hand - 1) * step) ** 2 / (2 * w))
   const halfAngle = ((hand - 1) * step) / (2 * radius)
   // Shift left only if the hand would overlap a card from another zone.
-  const right = lane.right - (side ? w + (side - 1) * step + gap : 0)
+  const right = lane.right - (side ? w + (side - 1) * sideStep + gap : 0)
   const center = Math.min(lane.left + lane.width / 2, right - w / 2 - radius * Math.sin(halfAngle))
   const angle = ((i - (hand - 1) / 2) * step) / radius
   return {
@@ -124,22 +138,22 @@ function pose(
       const margin = 10
       const gap = 14
       const room = lane.width - 2 * margin - w - (hand ? w + gap : 0)
-      const step = Math.min(w * options.spread, room / Math.max(1, count - (hand ? 2 : 1)))
+      const { step, sideStep } = handSpacing(w, room, hand, side, options.spread)
       const last = x + lane.width / 2 - margin - w / 2
       const pos = (i - (hand - 1) / 2) * Math.min(1, 6 / Math.max(1, hand - 1))
       if (i >= hand) {
         return {
-          x: last - (count - i - 1) * step,
+          x: last - (count - i - 1) * sideStep,
           y,
           w,
           h,
-          exposed: i < count - 1 ? step / w : 1,
+          exposed: i < count - 1 ? sideStep / w : 1,
           yaw: 0,
           z: 24 + i * 4,
           pitch: 0.18,
         }
       }
-      const right = last - (side - 1) * step - w - gap
+      const right = last - (side - 1) * sideStep - w - gap
       return {
         x: right - (hand - i - 1) * step,
         y: y + pos * pos * 1.4,
@@ -212,6 +226,13 @@ function pose(
   }
 }
 
+function attachmentWidth(el: HTMLElement, wide = false) {
+  if (el.matches('.selected') || (el.matches('.possible') && el.closest('[data-phase=target]'))) {
+    return 0.62
+  }
+  return wide && !el.matches('.source,.possible') ? 0.21 : 0.36
+}
+
 // Attachments buy just a strip of lane width, more while selectable.
 // Give the exposed strip its own DOM bounds for targeting, focus and arrows.
 // The whole mesh stays underneath the host for a continuous card edge.
@@ -226,8 +247,7 @@ export function layoutRow(
     row.querySelectorAll<HTMLElement>('button:is([data-piece],[data-choice])'),
     (el) => {
       const kind = el.dataset['piece'] || 'choice'
-      const share =
-        kind !== 'attachment' ? 1 : el.matches('.possible,.source,.selected') ? 0.68 : 0.36
+      const share = kind === 'attachment' ? attachmentWidth(el, options.wide) : 1
       return { el, kind, card: find(Number(el.dataset['id'])), share }
     },
   )
@@ -273,6 +293,8 @@ export function layoutRow(
       // The exposed title strip is the focus target of an overlapped card.
       let width = base.w * Math.min(1, base.exposed ?? 1)
       if (i !== last) {
+        el.dataset['host'] = String(host.card.id)
+        el.dataset['depth'] = String(last - i)
         width = at(column).x - base.x
         base.yaw = 0
         base.h *= 0.95
@@ -280,6 +302,10 @@ export function layoutRow(
       layout.push({ kind, el, card, base, width, left: base.x - lane.x + scroll - base.w / 2 })
     }
     first = last + 1
+  }
+  const end = layout.at(-1)
+  if (end && (small || row.classList.contains('row'))) {
+    tuckToggle(row, end.base.x + end.base.w / 2, lane)
   }
   return layout
 }

@@ -74,8 +74,14 @@ export function createTimeline(
         dy = to.top - from.top + (to.height - from.height) / 2
       const animation = ghost.animate(
         [
-          { transform: 'none' },
+          { transform: 'none', boxShadow: '0 0 3px #9ddfff' },
           {
+            transform: `translate(${dx * 0.65}px,${dy * 0.65}px) scale(0.64)`,
+            boxShadow: '0 0 12px 3px #d5ffff,0 0 36px 9px #60cbff',
+            offset: 0.47,
+          },
+          {
+            boxShadow: '0 0 19px 9px #d5ffff,0 0 40px 18px #60cbff',
             transform: `translate(${dx}px,${dy}px) scale(${printed ? 0.45 : 0.78})`,
             opacity: 0.8,
             offset: 0.72,

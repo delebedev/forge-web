@@ -1,3 +1,4 @@
+@import './effects/regalia.css';
 .tabletop-surface {
 & {
   color-scheme:dark;
@@ -22,7 +23,7 @@
   --caption-size:13px;
   --action-size:16px;
   --prompt-title:600 clamp(24px,6.6vw,32px)/1.14 var(--public-body);
-  --life:550 24px/1 var(--public-body);
+  --life:700 24px/1 var(--face-title);
   --decision-size:20px;
 
   /* Scene measurements use px for spacing and lift, ms for durations.
@@ -85,9 +86,11 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 .supports button { width:43%; height:80% }
 .seat { position:relative; gap:10px; min-width:48px; text-align:left; font-size:var(--body-size); font-weight:550 }
 .seat b {
-  display:grid; place-items:center; width:48px; aspect-ratio:1; flex:none; border-radius:50%;
-  border:1px solid #aaa79c69; background:#211f1e; box-shadow:inset 0 0 0 3px #191918,0 1px 4px #0004;
-  font:var(--life); font-size:24px; letter-spacing:-.04em; font-variant-numeric:tabular-nums
+  --diameter:var(--opponent-life-size,48px);
+  display:grid; place-items:center; min-width:var(--diameter); height:var(--diameter); flex:none; border-radius:999px; padding-inline:.35em;
+  border:1px solid #aaa79c69; color:#fff3dc; background:linear-gradient(#39342f,#191716 75%);
+  box-shadow:inset 0 0 0 2px #171514,inset 0 0 0 3px #e7cba032,0 2px 5px #0005; text-shadow:0 1px 2px #000;
+  font:var(--life); font-size:22px; letter-spacing:-.04em; font-variant-numeric:tabular-nums
 }
 .seat.enemy b { border-color:var(--warm) }
 .life-change {
@@ -117,6 +120,8 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 #links { position:absolute; inset:0; height:100%; width:100%; overflow:visible; pointer-events:none; z-index:5; stroke-linecap:round }
 .drag-guide { stroke:var(--available); stroke-width:2; stroke-dasharray:6 5 }
 .arrow { color:var(--warm); stroke:currentColor; stroke-width:1.6 }
+.arrow[data-kind=block].lit { color:#ffb057; stroke-width:2.5 }
+.arrow.lit .halo { opacity:.9; stroke-width:9 }
 .arrow.subdued { opacity:.16 }
 .arrow[data-owner=own] { color:var(--available) }
 .arrow[data-kind=spell] { color:var(--available) }
@@ -533,6 +538,12 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 }
 .creature-lane { display:flex; min-width:0; min-height:0 }
 .creature-lane .row { flex:1; min-width:0 }
+.token-toggle,.pile-toggle {
+  translate:var(--tuck,0px) 0;
+  background:linear-gradient(160deg,#fff1,transparent 70%);
+  border:1px solid #e1d6bb33; border-radius:8px;
+}
+.token-toggle[aria-expanded=true],.pile-toggle[aria-expanded=true] { color:var(--available) }
 .token-toggle {
   align-self:center; flex-direction:column; gap:2px; position:relative; z-index:3; min-width:48px; min-height:44px;
   padding:0 6px; border-radius:5px; color:var(--secondary); font-size:12px;
@@ -559,15 +570,14 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 .recent small { min-width:27px; font-size:12px; color:var(--warm); padding-top:3px }
 
 #detail>button { min-height:44px; width:100%; color:var(--available); border-top:1px solid var(--line) }
-#hand .origin {
+#hand .concealed-offer {
   position:absolute; left:0; top:-17px; z-index:2; max-width:100%; padding:2px 4px;
-  border-radius:4px 4px 0 0; background:var(--stock); color:var(--ink);
-  text-align:left; font-size:11px; line-height:1.18; font-weight:600; white-space:nowrap;
-  overflow:hidden; text-overflow:ellipsis; pointer-events:none;
+  border-radius:4px 4px 0 0; background:var(--mat); border:1px solid var(--available); color:var(--ink);
+  text-align:left; font-size:11px; line-height:1.18; font-weight:600; white-space:normal;
+  overflow:hidden; overflow-wrap:anywhere; pointer-events:none;
 }
-#hand .origin:has(strong) {white-space:normal; overflow-wrap:anywhere; background:var(--mat); border:1px solid var(--available)}
-#hand .origin strong {display:block; padding-top:3px; font-size:13px}
-&[data-dragging] #hand .origin {display:none}
+#hand .concealed-offer strong {display:block; padding-top:3px; font-size:13px}
+&[data-dragging] #hand .concealed-offer {display:none}
 
 &:has(#decline:not([hidden])) {
   #decline { font-size:14px; padding:0 9px; white-space:nowrap }

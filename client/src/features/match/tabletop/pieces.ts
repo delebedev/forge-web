@@ -90,21 +90,18 @@ function markDecision(el: HTMLElement, scene: Scene, id: number) {
   }
 }
 
-function originTag(card: Card) {
-  if (!card.zone) {
+function concealedOffer(card: Card) {
+  const offer = card.outsideOffer
+  if (!card.view.faceDown || !offer) {
     return ''
   }
-  const offer = card.outsideOffer
-  const cost = offer?.cost
-  const special = offer?.method || (cost && cost !== card.view.manaCost)
-  const title = card.view.faceDown && offer ? offer.name : ''
-  const price = special || title ? cost : ''
-  const caption = [offer?.method || card.zone, price].filter(Boolean).join(' ')
+  // A concealed face has no visible name or mana row.
   return (
-    '<span class="origin">' +
-    escape(caption) +
-    (title ? '<strong>' + escape(title) + '</strong>' : '') +
-    '</span>'
+    '<span class="concealed-offer">' +
+    escape(offer.cost ?? '') +
+    '<strong>' +
+    escape(offer.name) +
+    '</strong></span>'
   )
 }
 
@@ -220,7 +217,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
     (style ? ' style="' + escape(style) + '"' : '') +
     '>' +
     details +
-    originTag(card) +
+    concealedOffer(card) +
     pt +
     '</button>'
   )

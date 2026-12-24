@@ -1,5 +1,6 @@
 import {
   CanvasTexture,
+  type Vector3,
   ExtrudeGeometry,
   Group,
   Mesh,
@@ -9,6 +10,8 @@ import {
   Shape,
   SRGBColorSpace,
 } from 'three'
+import type { CardEffects } from './effects/card-effects'
+import { protectiveKeyword } from './effects/finishes'
 import { markOf, paint, type cardStyle } from './paint'
 import type { Card } from './cards'
 
@@ -52,6 +55,7 @@ function contactMap() {
 }
 
 export type Model = {
+  effects?: CardEffects
   handFace?: ReturnType<typeof addHandFace>
   group: Group
   face: Mesh<PlaneGeometry, MeshBasicMaterial>
@@ -101,6 +105,7 @@ export function meshes(
     palette: ReturnType<typeof cardStyle>,
     paintKey: number,
     hovered?: Card,
+    targeting = false,
   ) {
     const { card, el, kind, base, face } = node
     const art = images.get(card.art)
@@ -123,16 +128,31 @@ export function meshes(
     el.toggleAttribute('data-inspected-source', !!source)
     const mark = markOf(el, kind, !!paying, drag?.el === el, !!source || drag?.hover === el)
     if (node.handFace) {
+      node.handFace.host.toggleAttribute('data-offered', el.classList.contains('possible'))
       node.handFace.host.dataset['mark'] = mark
       return
+    }
+    if (node.effects) {
+      const offered = mark === 'possible' || (mark === 'hover' && el.classList.contains('possible'))
+      node.effects.offer = el.hasAttribute('data-linked')
+        ? 'combat'
+        : offered
+          ? targeting
+            ? 'target'
+            : 'action'
+          : undefined
     }
     // Keep a full mip level for the small lettering on a 1× screen.
     const scale = Math.max(2, dpr * 1.15)
     const w = Math.round(base.w * scale),
       h = Math.round(base.h * scale)
     const battlefieldCaption =
-      (kind === 'attacker' || kind === 'blocker') && base.w >= minCaptionWidth
+      ((kind === 'attacker' || kind === 'blocker') && base.w >= minCaptionWidth) ||
+      (kind === 'attachment' && el.hasAttribute('data-spread'))
+    const aiming = targeting && card.keywords.some(protectiveKeyword)
     const key = [
+      aiming,
+      card.view.objectType,
       battlefieldCaption,
       w,
       h,
@@ -149,7 +169,7 @@ export function meshes(
       card.toughness,
       card.damage,
       card.view.modifiedStats,
-      card.counters?.map((c) => c.type + ':' + c.count).join(),
+      node.effects?.counterKey,
       card.tapped,
       card.sick,
       el.dataset['requirement'],
@@ -203,6 +223,7 @@ export function meshes(
           label: el.dataset['requirementLabel'] ?? '',
           met: el.dataset['requirement'] === 'met',
         },
+        aiming,
       ),
     )
     map.colorSpace = SRGBColorSpace
@@ -212,6 +233,7 @@ export function meshes(
   }
 
   function release(node: Model) {
+    node.effects?.dispose()
     node.handFace?.dispose()
     scene.remove(node.group, node.shadow)
     node.face.material.map?.dispose()
@@ -248,4 +270,16 @@ export function loadArt(
       () => images.set(url, null),
     )
     .then(request)
+}
+
+export function positionModel({ base, group, shadow, unit }: Placed, p: Pose, point: Vector3) {
+  const scale = unit * (p.fit ?? 1)
+  group.position.copy(point)
+  group.scale.set(base.w * scale, base.h * scale, 1.15)
+  group.rotation.set(p.pitch || 0, p.roll || 0, p.yaw)
+  const spread = 1.4 + p.z * 0.003
+  shadow.scale.set(base.w * scale * spread, base.h * scale * spread, 1)
+  shadow.position.set(point.x + p.z * 0.06, point.y - 3 - p.z * 0.14, 0)
+  shadow.rotation.z = p.yaw
+  shadow.material.opacity = 0.52 - p.z * 0.0027
 }
