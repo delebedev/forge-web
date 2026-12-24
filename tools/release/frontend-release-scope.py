@@ -20,7 +20,7 @@ TOOLING_PREFIXES = ('tools/browser-driver/', 'tools/ci/', 'tools/dev/', 'tools/l
 
 def frontend_only(path):
     return (
-        path.startswith(('client/', 'content/tools/', 'e2e/', 'docs/', '.storybook/',
+        path.startswith(('client/', 'content/decks/', 'content/tools/', 'e2e/', 'docs/', '.storybook/',
                          'browser-engine/', 'leyline/') + TOOLING_PREFIXES) or path in ALLOWED_FILES or
         re.fullmatch(r'tsconfig(?:\.[\w-]+)?\.json', path) is not None
     )

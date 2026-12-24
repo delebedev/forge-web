@@ -87,8 +87,6 @@ export interface WebAuthOptions {
   sendEmail: EmailSender
   rateLimit?: AuthRateLimitConfig
   fixedLoginCode?: string | null
-  /** Runs inside the signup transaction, so a failure leaves no player. */
-  onPlayerCreated?: (player: WebPlayer) => void
   now?: () => number
   rateLimiter?: InMemoryRateLimiter
 }
@@ -284,7 +282,6 @@ export class WebAuth {
       this.db
         .query('INSERT INTO web_players (player_id, email, created_at) VALUES (?, ?, ?)')
         .run(player.playerId, email, javaInstant(Date.now()))
-      this.options.onPlayerCreated?.(player)
       return { player, created: true }
     })
   }

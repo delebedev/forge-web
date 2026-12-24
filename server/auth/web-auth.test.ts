@@ -220,21 +220,6 @@ describe('WebAuth', () => {
     expect(auth.verify('player@example.test', TEST_LOGIN_CODE, 'ip', null).kind).toBe('success')
   })
 
-  test('signup rolls back when its seeding fails', async () => {
-    const db = testDatabase()
-    const auth = testAuth({
-      db,
-      onPlayerCreated: () => {
-        throw new Error('seed failed')
-      },
-    })
-    await auth.requestCode('player@example.test', 'ip', null)
-    expect(() => auth.verify('player@example.test', TEST_LOGIN_CODE, 'ip', null)).toThrow(
-      'seed failed',
-    )
-    expect(db.query('SELECT COUNT(*) AS n FROM web_players').get()).toEqual({ n: 0 })
-  })
-
   test('login requests are limited per email', async () => {
     let now = 0
     const auth = testAuth({

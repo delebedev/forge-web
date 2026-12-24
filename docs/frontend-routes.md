@@ -270,7 +270,8 @@ The library owns list/detail loading and save/delete aftermath; callers do not i
 
 The lobby filters library decks by presence of commandZone and sends that zone
 in the Commander launch list. Browser storage remembers a selection; the account
-database owns saved decks. New libraries receive nine Commander starter lists.
+database owns saved decks. A new library is empty: ready-made decks come with the
+client, and Copy Decklist then Import saves an editable version of one.
 [Commander deck sources and plans](../content/decks/commander/README.md) records their origins.
 
 ## Landing games

@@ -15,7 +15,7 @@ import cloud from './commander/Cloud - Equipment.txt' with { type: 'text' }
 import hearthhull from './commander/Hearthhull - Land Sacrifice.txt' with { type: 'text' }
 import urDragon from './commander/The Ur-Dragon - Dragon Tribal.txt' with { type: 'text' }
 
-// Static imports embed the lists in the compiled server binary.
+// The lists for Bun scripts and tests; the client loads the same files through Vite.
 const lists: Record<string, string> = {
   'Pauper Green Stompy.txt': green,
   'Pauper Red Burn.txt': red,

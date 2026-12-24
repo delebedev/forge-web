@@ -102,7 +102,7 @@ test('deck library import, editing and selection retain their controls at laptop
   const login = await page.request.post('/api/auth/verify', { data: { email, code: '123456' } })
   expect(login.ok()).toBe(true)
   await page.goto('/decks')
-  await expect(page.getByText('28 decks', { exact: true })).toBeVisible()
+  await expect(page.getByText('14 decks', { exact: true })).toBeVisible()
   await expect(page.getByText('Previous decks', { exact: true })).toHaveCount(0)
   await page.getByRole('textbox', { name: 'Search decks' }).fill('no-such-deck')
   await expect(page.getByText('No decks found.', { exact: true })).toBeVisible()
@@ -238,7 +238,7 @@ test('deck library import, editing and selection retain their controls at laptop
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByRole('button', { name: 'Confirm Delete', exact: true }).click()
   await expect(page).toHaveURL(/\/decks$/)
-  await expect(page.getByText('28 decks', { exact: true })).toBeVisible()
+  await expect(page.getByText('14 decks', { exact: true })).toBeVisible()
   expect((await page.request.get(`/api/decks/${deckId}`)).status()).toBe(404)
 })
 
