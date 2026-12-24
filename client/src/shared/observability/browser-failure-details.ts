@@ -37,7 +37,8 @@ export function browserFailureDetails(error: unknown): {
     const detail = stack.includes(error.message) ? stack : `${error.message}\n${stack}`
     text += `\n${detail}`.slice(0, 16_384)
     // A worker failure arrives as text; its leading error name identifies the thrown class.
-    const firstLine = error.message.split('\n', 1)[0] ?? ''
+    // Chromium puts `Uncaught ` before an error that reaches the page through `worker.onerror`.
+    const firstLine = (error.message.split('\n', 1)[0] ?? '').replace(/^Uncaught /, '')
     const relayed = /^((?:[A-Z][\w$]{0,110})?(?:Error|Exception))(?::|$)/.exec(firstLine)
     message = relayed ? firstLine.slice(relayed[0].length) : firstLine
     name = relayed?.[1] ?? (/^[\w.$]{1,120}$/.test(error.name) ? error.name : 'unknown')

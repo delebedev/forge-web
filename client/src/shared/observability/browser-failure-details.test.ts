@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { browserFailureDetails } from './browser-failure-details'
 
-test('terminal Java cause and numeric projection context survive wrappers without message text', () => {
+test('terminal Java cause and numeric projection context survive wrappers', () => {
   const error = new Error(`java.lang.IllegalStateException: Game loop terminated
     at leyline.match.MatchSession.receive(Unknown Source)
 Caused by: java.lang.IllegalStateException: Card projection failed: grpId=42 field=subtypes value=7
@@ -119,6 +119,7 @@ test('one crash keeps one name whatever the match, and other failures have none'
     'RangeError: Maximum call stack size exceeded',
   )
   expect(crash(`java.lang.IllegalStateException: ${'long '.repeat(100)}`)).toHaveLength(200)
-  expect(crash('TypeError: typed text')).toBeUndefined()
+  expect(crash('Uncaught RuntimeError: unreachable')).toBe('RuntimeError: unreachable')
+  expect(crash('Uncaught TypeError: typed text')).toBeUndefined()
   expect(crash('Asset download failed: catalog.zip (404)')).toBeUndefined()
 })

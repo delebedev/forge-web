@@ -298,8 +298,8 @@ Play-to-first-engine-stage duration by warmup and engine build; do not interpret
 requested bytes as transferred bytes when browser HTTP-cache transfer sizes are
 unavailable. The attempt
 identity joins the local game start to its browser attempt. Startup failures remain
-local and explicit. Events never include a decklist, card name, GRE payload,
-or browser error text.
+local and explicit. Events never include a decklist or GRE payload, and never a card name or browser error
+text except in an engine crash's `crash` name.
 
 Earlier releases also sent `engine_runtime` on browser-local `game-*`,
 `turn-milestone`, `browser-lifecycle` and `game-recovery` events, as an error
