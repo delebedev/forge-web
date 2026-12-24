@@ -4,7 +4,7 @@ Keep the battlefield in view while the player makes a decision. At a glance,
 they should see both life totals, whose turn it is, the current phase and
 what they can do next. Keep the primary action visible as choices scroll.
 
-Use warm charcoal for the table, off-white for text and clay for actions.
+Use warm charcoal for the default table, off-white for text and clay for actions.
 Card art supplies most of the color. Keep names and game state readable
 when artwork is unavailable.
 
@@ -18,7 +18,7 @@ Primary clay marks an available commitment, active priority and combat links. It
 
 **The Action Accent Rule.** Use clay for commitments, priority, combat and legal-action cues outside the hand. Use soft yellow for playable hand-card rings. Use off-white boundaries and explicit selection marks to distinguish selection from availability.
 
-The board uses a quiet radial tonal gradient. Card faces, mana symbols, state colors and card backs keep their own semantics; the interface palette does not recolor them. Shared colors and typefaces live in [public-theme.css](../client/src/shell/public-theme.css) and apply to the root, `.public-theme` and `[data-board]`.
+The Classic board uses a quiet radial tonal gradient. Settings also offers illustrated playmats, so board text and cues must stay readable over each of them. Card faces, mana symbols, state colors and card backs keep their own semantics; the interface palette does not recolor them. Shared colors and typefaces live in [public-theme.css](../client/src/shell/public-theme.css) and apply to the root, `.public-theme` and `[data-board]`.
 
 ## Typography
 

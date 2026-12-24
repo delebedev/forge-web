@@ -33,7 +33,11 @@ export function BoardStory({
   useEffect(() => {
     const previous = boardView.snapshot()
     boardView.setHideCardArt(BOARD_VIEW_DEFAULTS.hideCardArt)
-    return () => boardView.setHideCardArt(previous.hideCardArt)
+    boardView.setPlaymat(BOARD_VIEW_DEFAULTS.playmat)
+    return () => {
+      boardView.setHideCardArt(previous.hideCardArt)
+      boardView.setPlaymat(previous.playmat)
+    }
   }, [])
 
   return (

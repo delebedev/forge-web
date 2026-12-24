@@ -155,3 +155,18 @@ test('card art preference publishes once and remains independent of game state',
   unsubscribe()
   boardView.setHideCardArt(initial)
 })
+
+test('the saved playmat survives card art changes and a settings reload', () => {
+  const initial = boardView.snapshot()
+  try {
+    boardView.setPlaymat('Ginkgo')
+    boardView.setHideCardArt(!initial.hideCardArt)
+    boardView.reload()
+    expect(boardView.snapshot()).toEqual({ playmat: 'Ginkgo', hideCardArt: !initial.hideCardArt })
+    boardView.setPlaymat('Classic')
+    expect(boardView.snapshot().hideCardArt).toBe(!initial.hideCardArt)
+  } finally {
+    boardView.setHideCardArt(initial.hideCardArt)
+    boardView.setPlaymat(initial.playmat)
+  }
+})

@@ -1,0 +1,91 @@
+/* Leave a pixel of bleed between the three rows of the mineral atlas. */
+.playmat-picker {
+  --mat-image: initial;
+  --playmat: initial;
+}
+[data-playmat='Jade'] {
+  --mat-position: 0.25%;
+  --mat-light: #4a988928;
+}
+[data-playmat='Celestial'] {
+  --mat-position: 50%;
+  --mat-light: #738acc28;
+}
+[data-playmat='Ember'] {
+  --mat-position: 99.75%;
+  --mat-light: #cc6a3828;
+}
+[data-playmat='Ginkgo'] {
+  --mat-image: url('./ginkgo.webp') center/100% 100%;
+  --mat-light: #12091755;
+}
+[data-playmat]:not([data-playmat='Classic']) {
+  --playmat:
+    radial-gradient(ellipse at 50% 44%, var(--mat-light), transparent 64%),
+    var(--mat-image, url('./mats.webp') center var(--mat-position)/100% 302%) no-repeat;
+}
+[data-board][data-playmat]:not([data-playmat='Classic']) > .tabletop-surface::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  /* Below the opening-hand scrim (#game::before), which dims the table. */
+  z-index: -3;
+  background:
+    linear-gradient(180deg, #07090f80, transparent 22%, transparent 70%, #08090e88),
+    linear-gradient(90deg, #090b1070, transparent 22% 70%, #090b1066), var(--playmat);
+}
+@media (orientation: portrait) {
+  [data-board][data-playmat]:not([data-playmat='Classic']) > .tabletop-surface::before {
+    inset: 50% auto auto 50%;
+    /* An installed iPhone can report a short dvh; the table uses the same maximum. */
+    width: max(100vh, 100dvh);
+    height: 100vw;
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+}
+.playmat-picker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  border: 0;
+  margin: 6px 4px;
+  padding: 0;
+  min-width: 0;
+}
+.playmat-picker legend {
+  font: 500 13px var(--public-body);
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+.playmat-picker label {
+  position: relative;
+  cursor: pointer;
+  text-align: center;
+  font: 12px var(--public-body);
+  color: var(--ink);
+}
+.playmat-picker input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.playmat-picker span {
+  display: block;
+  height: 34px;
+  margin-bottom: 5px;
+  border-radius: 5px;
+  background: var(--playmat, radial-gradient(#31302d, #171716));
+  box-shadow: inset 0 0 0 1px #ffffff38;
+}
+.playmat-picker input:checked + span {
+  outline: 2px solid var(--public-accent, #e9967d);
+}
+.playmat-picker input:focus-visible + span {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
