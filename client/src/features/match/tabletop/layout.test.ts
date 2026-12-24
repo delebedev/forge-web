@@ -3,7 +3,7 @@ import { card } from './cards'
 import { layoutRow } from './layout'
 import { createFixture } from '../catalogue/fixture-builder'
 
-const settings = { wide: true, handScale: 1, cardScale: 1, spread: 0.5 }
+const settings = { wide: true, spread: 0.5 }
 const lane = { left: 0, top: 0, x: 0, y: 0, width: 900, height: 160, right: 900 } as DOMRect
 
 function strip(classes: string[], settingsForRow = settings) {
