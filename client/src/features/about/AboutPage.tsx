@@ -63,6 +63,13 @@ export function AboutPage() {
             </a>
             . Code, puzzles and fixes to the docs are welcome.
           </p>
+          <p>
+            The{' '}
+            <a href="/changelog" target="_blank" rel="noopener noreferrer">
+              changelog
+            </a>{' '}
+            lists every update by date.
+          </p>
           <p className={styles.affiliation}>
             An independent project, not affiliated with the Card-Forge team.
           </p>

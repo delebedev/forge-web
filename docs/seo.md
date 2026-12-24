@@ -25,10 +25,27 @@ puzzles, says in the app that the puzzle is no longer available. The older plura
 `/challenges` launcher and detail URLs remain
 development-only and return 404 in production.
 
+## Changelog
+
+`/changelog` is built like the other public pages, except that its entries change after each
+release without a build. `changelog.html` holds an nginx server-side include for
+`/changelog-entries.html`, and `seo-routes.conf` maps that to
+`/usr/share/nginx/content/changelog-entries.html`, an internal location outside the build. The
+[release-notes job](release-notes.md) writes the file. So the entries are in the initial HTML,
+beside the current build's styles and scripts. If the file is missing, or the server does not
+process includes, the page links to the GitHub releases instead.
+
+React shows the entries that arrived in the HTML, so links to `/changelog` load the page in full
+instead of navigating in the client. Each day has the address `/changelog#YYYY-MM-DD`. The
+preview server and `bun run seo:check` stand in for the include with the file named by
+`CHANGELOG_ENTRIES`; the check defaults to `client/tools/fixtures/changelog-entries.html`.
+
 ## Serving the build
 
 The [nginx example](examples/nginx.conf) serves a self-hosted build with `dist/`
 mounted at `/usr/share/nginx/html` and the product server at `backend:8080`.
+To fill the changelog, also mount a directory with
+`changelog-entries.html` at `/usr/share/nginx/content`.
 The generated `seo-routes.conf` must be included inside the server block.
 It serves public pages directly, preserves private SPA deep links, redirects
 HTML/trailing-slash aliases, and returns HTTP 404 with `404.html` for unknown

@@ -69,6 +69,12 @@
   font-size: 13px;
 }
 
+.all {
+  margin: 0 0 20px;
+  font-size: 13px;
+}
+
+.all a,
 .community a {
   color: var(--public-accent);
   text-underline-offset: 3px;

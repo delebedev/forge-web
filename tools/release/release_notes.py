@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Deployment evidence, a release-note draft, and one public entry per day."""
 import argparse
-from datetime import datetime
+from datetime import date, datetime
+import hashlib
+from html import escape
+from itertools import groupby
 import json
 import os
 from pathlib import Path
@@ -531,9 +534,61 @@ def feed(tag, output):
     (output / 'selected.md').write_text(selected)
     text, omitted = bounded_feed({day: block for day, (_, block) in entries.items()})
     (output / 'whats-new.md').write_text(text, encoding='utf-8')
+    # The changelog page keeps every day; publishing it is a separate, later step.
+    (output / 'changelog.md').write_text(
+        '\n'.join(entries[day][1].strip() + '\n' for day in sorted(entries, reverse=True)), encoding='utf-8')
     if omitted:
         print(f'Left out of the feed to fit {FEED_LIMIT} bytes: {", ".join(omitted)}')
     print(f'Ready: {output / "whats-new.md"}, {len(text.encode())} bytes')
+
+
+# Changes shown for a day before the rest fold into a "more changes" control.
+OPEN_BULLETS = 3
+DAY_ID = re.compile(r'<article class="changelog-day" id="([0-9-]+)"')
+
+
+def changelog_day(block):
+    day, headline, bullets = None, None, []
+    for line in filter(None, map(str.strip, block.splitlines())):
+        if line.startswith('## '):
+            day = date.fromisoformat(line[3:])
+        elif line.startswith('### '):
+            headline = line[4:]
+        elif line.startswith(('- ', '* ')):
+            bullets.append(f'<li>{escape(line[2:])}</li>')
+        else:
+            raise ValueError(f'Unsupported changelog line: {line}')
+    # Folding a single change would take as much room as showing it.
+    shown = bullets if len(bullets) <= OPEN_BULLETS + 1 else bullets[:OPEN_BULLETS]
+    rest = bullets[len(shown):]
+    return day, ''.join((
+        f'<article class="changelog-day" id="{day}">',
+        f'<a class="changelog-date" href="#{day}"><time datetime="{day}">{day:%B} {day.day}</time></a><div>',
+        f'<h3>{escape(headline)}</h3>' if headline else '',
+        f'<ul>{"".join(shown)}</ul>' if shown else '',
+        f'<details><summary>{len(rest)} more changes</summary><ul>{"".join(rest)}</ul></details>' if rest else '',
+        '</div></article>\n'))
+
+
+def changelog_html(source):
+    """The changelog page's entries, from a full history of dated blocks, newest first.
+
+    The web server puts them in the built page, whose styles and scripts change with each release."""
+    days = [changelog_day(block) for block in re.split(r'(?=^## )', source, flags=re.M) if block.strip()]
+    months = [(month, [html for _, html in group]) for month, group in groupby(days, lambda item: item[0].replace(day=1))]
+    links = ''.join(f'<a href="#{month:%Y-%m}">{month:%B %Y}</a>' for month, _ in months)
+    sections = ''.join(f'<section id="{month:%Y-%m}"><h2>{month:%B %Y}</h2>\n{"".join(items)}</section>\n' for month, items in months)
+    version = hashlib.sha256(source.encode()).hexdigest()
+    return f'<nav class="changelog-months" aria-label="Months" data-version="{version}">{links}</nav>\n{sections}'
+
+
+def changelog(source, current, output):
+    """Render the entries, refusing to drop a day the public page already shows."""
+    rendered = changelog_html(source.read_text(encoding='utf-8'))
+    lost = sorted(set(DAY_ID.findall(current.read_text(encoding='utf-8'))) - set(DAY_ID.findall(rendered)))
+    if lost:
+        raise ValueError(f'The new changelog would lose published days: {", ".join(lost)}')
+    output.write_text(rendered, encoding='utf-8')
 
 
 def main():
@@ -547,6 +602,9 @@ def main():
     feed_parser = sub.add_parser('feed')
     feed_parser.add_argument('--tag', required=True)
     feed_parser.add_argument('--output', type=Path, required=True)
+    changelog_parser = sub.add_parser('changelog')
+    for name in ('source', 'current', 'output'):
+        changelog_parser.add_argument(f'--{name}', type=Path, required=True)
     feedback = sub.add_parser('feedback')
     feedback.add_argument('kind', choices=['like', 'dislike', 'bs'])
     feedback.add_argument('--text', required=True)
@@ -560,6 +618,8 @@ def main():
         draft(deployment, args.output.resolve(), args.base, args.reuse_existing)
     elif args.command == 'feed':
         feed(args.tag, args.output.resolve())
+    elif args.command == 'changelog':
+        changelog(args.source, args.current, args.output)
     else:
         examples = json.loads((DATA / 'taste.json').read_text())
         examples.append({'kind': args.kind, 'text': args.text, 'reason': args.reason})

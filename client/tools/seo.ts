@@ -3,6 +3,8 @@ import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { ChangelogPage } from '../src/features/changelog/ChangelogPage'
+import { CHANGELOG_ENTRIES_PATH, CHANGELOG_INCLUDE } from '../src/features/changelog/entries'
 import { NotFoundPage } from '../src/features/not-found/NotFoundPage'
 import {
   BROWSER_CHALLENGES,
@@ -87,11 +89,18 @@ export function renderHtml(template: string, meta: PageMeta): string {
   const content =
     meta === pageMeta('not-found')
       ? renderToStaticMarkup(createElement(NotFoundPage))
-      : `<div class="public-theme public-static"><main class="public-static-content">
+      : path === '/changelog'
+        ? renderToStaticMarkup(
+            createElement(ChangelogPage, {
+              entries: CHANGELOG_INCLUDE,
+              className: 'public-static',
+            }),
+          )
+        : `<div class="public-theme public-static"><main class="public-static-content">
     <h1>${escapeHtml(heading)}</h1>
     <p>${escapeHtml(meta.description)}</p>
     ${path === '/' || path === '/about' ? '<p>No account needed to play. Sign in with your email to save decks and draft.</p>' : ''}
-    <nav aria-label="Site navigation"><a href="/">Home</a> · <a href="/watch">Watch</a> · <a href="/roadmap">Roadmap</a> · <a href="/about">About</a> · <a href="/login">Sign in</a></nav>
+    <nav aria-label="Site navigation"><a href="/">Home</a> · <a href="/watch">Watch</a> · <a href="/roadmap">Roadmap</a> · <a href="/changelog">Changelog</a> · <a href="/about">About</a> · <a href="/login">Sign in</a></nav>
     <noscript><p>Forge Web needs JavaScript to play and watch games.</p></noscript>
   </main></div>`
   return template
@@ -119,7 +128,9 @@ export function nginxRoutes(): string {
     .map((path) => {
       const file = htmlFile(path)
       return [
-        `location = ${path} { try_files /${file} =404; }`,
+        path === '/changelog'
+          ? `location = ${path} { ssi on; ssi_silent_errors on; try_files /${file} =404; }`
+          : `location = ${path} { try_files /${file} =404; }`,
         `location = /${file} { return 308 ${path}$is_args$args; }`,
         ...(path === '/' ? [] : [`location = ${path}/ { return 308 ${path}$is_args$args; }`]),
       ].join('\n')
@@ -129,6 +140,8 @@ export function nginxRoutes(): string {
 location ~ ^/play/(friends?|table)/?$ { try_files /private.html =404; }
 location ~ ^/(decks|match)/[^/]+/?$ { try_files /private.html =404; }
 location ~ "^/challenge/(random|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})/?$" { try_files /private.html =404; }
+# The release-notes job replaces this file after each release, outside the build.
+location = ${CHANGELOG_ENTRIES_PATH} { internal; alias /usr/share/nginx/content${CHANGELOG_ENTRIES_PATH}; }
 location = /private.html { internal; }
 location = /404.html { internal; }
 location = /seo-routes.conf { return 404; }
@@ -222,7 +235,16 @@ export function seo(): Plugin {
         }
         res.statusCode = file ? 200 : 404
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
-        res.end(req.method === 'HEAD' ? undefined : readFileSync(resolve(dir, file ?? '404.html')))
+        const html = readFileSync(resolve(dir, file ?? '404.html'), 'utf8')
+        // Stands in for the edge's server-side include; without the file the fallback shows.
+        const entries = path === '/changelog' && process.env['CHANGELOG_ENTRIES']
+        res.end(
+          req.method === 'HEAD'
+            ? undefined
+            : entries
+              ? html.replace(CHANGELOG_INCLUDE, () => readFileSync(entries, 'utf8'))
+              : html,
+        )
       })
     },
   }

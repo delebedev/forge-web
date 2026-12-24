@@ -1,0 +1,36 @@
+import { memo } from 'react'
+import { SiteHeader } from '../../shell/SiteHeader'
+
+/**
+ * Shared by the React route and the build's initial HTML, which holds a server-side include in
+ * place of the entries. `tools/release/release_notes.py` renders the entries and escapes their text.
+ * Memoized because a second render would insert the entries again and fold the days a reader opened.
+ */
+export const ChangelogPage = memo(function ChangelogPage({
+  entries,
+  className = '',
+}: {
+  entries: string
+  className?: string
+}) {
+  return (
+    <div className={`public-theme changelog-page ${className}`.trim()}>
+      <SiteHeader>
+        <nav className="site-header-links" aria-label="Main navigation">
+          <a href="/">Home</a>
+          <a href="/roadmap">Roadmap</a>
+          <a href="/changelog" aria-current="page">
+            Changelog
+          </a>
+          <a href="/about">About</a>
+          <a href="/play/game">Play</a>
+        </nav>
+      </SiteHeader>
+      <main className="changelog-main">
+        <h1>Changelog</h1>
+        <p className="changelog-lede">What changed in Forge Web, day by day.</p>
+        <div className="changelog-entries" dangerouslySetInnerHTML={{ __html: entries }} />
+      </main>
+    </div>
+  )
+})
