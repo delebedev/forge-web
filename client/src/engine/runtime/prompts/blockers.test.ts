@@ -263,3 +263,43 @@ test('a creature with no room left is not told which of two lures it could block
     'Grizzly Bears must block. Colossal Dreadmaw and Craw Wurm must be blocked.',
   )
 })
+
+/** 101 and 103 can each block 100 or 102, with no requirement. */
+function restrictedRequest(
+  blocks: Record<number, number>,
+  type: BlockWarningType | undefined,
+  warned: number[],
+): GREToClientMessage {
+  const request = lureRequest(blocks)
+  request.declareBlockersReq!.hasRequirements = false
+  request.declareBlockersReq!.hasRestrictions = true
+  request.declareBlockersReq!.blockers!.forEach((row) => (row.mustBlock = false))
+  request.declareBlockersReq!.blockWarnings = warned.map((instanceId) => ({ instanceId, type }))
+  return request
+}
+
+test("a creature that can't block alone is named, and holds back the submit until others join it", async () => {
+  const type = BlockWarningType.CannotBlockAlone
+  const alone = named(restrictedRequest({ 101: 100 }, type, [101]))
+  expect(alone).toMatchObject({ canSubmit: false, refusal: "Grizzly Bears can't block alone." })
+  expect(await bindingFor(alone.owner, 'blockers').controls.submit()).toBe(false)
+  expect(named(restrictedRequest({ 101: 100, 103: 102 }, type, [101, 103]))).toMatchObject({
+    canSubmit: false,
+    refusal: "Grizzly Bears and Lions can't block with only these creatures.",
+  })
+  expect(named(restrictedRequest({ 101: 100, 103: 102 }, type, []))).toMatchObject({
+    canSubmit: true,
+    refusal: undefined,
+  })
+})
+
+test('a limit on how many creatures block is said while the declaration is over it', () => {
+  const blocks = { 101: 100, 103: 102 }
+  for (const type of [undefined, BlockWarningType.None]) {
+    expect(named(restrictedRequest(blocks, type, [103]))).toMatchObject({
+      canSubmit: false,
+      refusal: 'No more than 1 creature can block.',
+    })
+  }
+  expect(named(restrictedRequest({ 101: 100 }, undefined, [])).canSubmit).toBe(true)
+})

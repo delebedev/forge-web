@@ -27,6 +27,9 @@ export function blockersPrompt(message: GREToClientMessage): PromptFamily | null
   const insufficientBlockers = warned(BlockWarningType.InsufficientBlockers)
   const byAnyOne = warned(BlockWarningType.MustBeBlocked)
   const byAll = warned(BlockWarningType.MustBeBlockedByAll)
+  const cannotBlockAlone = warned(BlockWarningType.CannotBlockAlone)
+  // No type stands for a limit on how many creatures block: each one over it has an untyped warning.
+  const overLimit = (req.blockWarnings ?? []).filter((warning) => !warning.type).length
   const requiredRows = rows.filter((row) => row.mustBlock)
   // A row with no room left does not list the attackers it could block instead.
   const mayOweBlock = (row: (typeof rows)[number], attacker: number) =>
@@ -91,9 +94,27 @@ export function blockersPrompt(message: GREToClientMessage): PromptFamily | null
       'must block or be blocked',
     )
   }
+  const restrictionInstruction = (context: PromptContext) => {
+    const blocking = rows.filter((row) => row.selectedAttackerInstanceIds?.length).length
+    const text = blocking > 1 ? "can't block with only these creatures" : "can't block alone"
+    const limit = blocking - overLimit
+    return [
+      requirementReasons(
+        cannotBlockAlone.map((id) => ({
+          name: objectLabel(id, context.tables, context.cardMeta, 'Creature'),
+          text,
+        })),
+        "can't block",
+      ),
+      overLimit && `No more than ${limit} ${limit === 1 ? 'creature' : 'creatures'} can block.`,
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
   const warningInstruction = (context: PromptContext) =>
     [
       requirementInstruction(context),
+      restrictionInstruction(context),
       ...insufficientBlockers.map((id) => {
         const attacker = candidates(context)
           .flatMap((blocker) => blocker.attackers)
@@ -106,6 +127,8 @@ export function blockersPrompt(message: GREToClientMessage): PromptFamily | null
   const available = (id: number, context: PromptContext) => !objectIsPhasedOut(id, context.tables)
   const legal = (context: PromptContext) =>
     insufficientBlockers.length === 0 &&
+    cannotBlockAlone.length === 0 &&
+    overLimit === 0 &&
     unblocked.length === 0 &&
     owed.size === 0 &&
     !candidates(context).some((blocker) =>
