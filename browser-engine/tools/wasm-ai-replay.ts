@@ -51,7 +51,8 @@ async function play(scale: number, aiCuts?: number[]): Promise<GameRun> {
       seed: GAME.seed,
       // Frames carry the match id, so every run is the same match.
       matchId: 'ai-replay',
-      gameType: 'ai-vs-ai',
+      gameType: 'constructed',
+      people: [],
       aiTimeoutSeconds: AI_LIMIT_SECONDS,
       untilTurn: TURNS,
       stallMs: 600_000,

@@ -195,6 +195,7 @@ private fun recordGame(
     // A puzzle row names its .pzl file (relative to the decks directory) in the first deck column.
     val startOnly = game.gameType == PUZZLE_START
     val aiLimit = game.gameType == AI_LIMIT
+    val watched = game.gameType == "ai-vs-ai" || aiLimit
     val friends = game.gameType == FRIENDS
     val puzzle = game.gameType == "puzzle" || game.gameType == LATE_AI || startOnly
     AITimeoutTracker.scaleClock(if (aiLimit) LOW_AI_LIMIT_CLOCK else 1)
@@ -206,9 +207,7 @@ private fun recordGame(
             matchId,
             if (startOnly || game.gameType == LATE_AI) {
                 "puzzle"
-            } else if (aiLimit) {
-                "ai-vs-ai"
-            } else if (friends) {
+            } else if (watched || friends) {
                 "constructed"
             } else {
                 game.gameType
@@ -216,7 +215,13 @@ private fun recordGame(
             if (puzzle) game.name else "",
             if (puzzle) File(decks, game.deck1).readText() else "",
             if (aiLimit) LOW_AI_LIMIT_SECONDS else AI_LIMIT_SECONDS,
-            if (friends) "1,2" else "1",
+            if (watched) {
+                ""
+            } else if (friends) {
+                "1,2"
+            } else {
+                "1"
+            },
         )
     check(response.isNotEmpty() && "deckRejected" !in response) { "${game.name}: start failed: $response" }
     val inputs = StringBuilder()
@@ -236,7 +241,7 @@ private fun recordGame(
         send(connect(matchId, 2), 2)
     }
     var outcome = "completed"
-    val seat = if (game.gameType != "ai-vs-ai" && !aiLimit) Seat(1) else null
+    val seat = if (watched) null else Seat(1)
     val guest = if (friends) Seat(2) else null
     var guestDecisions = 0
     var answers = 0

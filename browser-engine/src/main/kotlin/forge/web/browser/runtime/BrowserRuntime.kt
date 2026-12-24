@@ -179,7 +179,8 @@ object BrowserRuntime {
      * replays a recorded one sets [replayAiCuts] and passes the recorded numbers as [aiCuts], comma-separated: until
      * [liveAiClock], the AI is cut exactly there and the clock is not read.
      *
-     * [people] lists the seats people play, comma-separated and always with seat 1; AI plays the rest.
+     * [people] lists the seats people play, comma-separated and with seat 1 among them; AI plays the rest. Empty is
+     * a game only the AI plays, which the connected client watches from seat 1, in the format [gameType] names.
      * [additionalDecksJson] holds the decks of seats 3 and 4.
      */
     @JvmStatic
@@ -210,13 +211,13 @@ object BrowserRuntime {
                 )
             }
             val variant = gameType.trim().lowercase()
-            require(
-                variant == "constructed" || variant == "commander" || variant == "puzzle" || variant == AI_VS_AI,
-            ) { "Unsupported browser game type: $gameType" }
+            require(variant == "constructed" || variant == "commander" || variant == "puzzle") {
+                "Unsupported browser game type: $gameType"
+            }
             val commander = variant == "commander"
             val additionalDecks = json.decodeFromString<List<String>>(additionalDecksJson)
             require(additionalDecks.isEmpty() || commander) { "Tables of three or four play Commander" }
-            val seats = people.split(',').map { it.trim().toInt() }.toSet()
+            val seats = people.split(',').filter { it.isNotBlank() }.map { it.trim().toInt() }.toSet()
             val guests = seats - 1
             require(guests.isEmpty() || variant == "constructed" || commander) { "Friends matches require Constructed or Commander" }
             if (variant == "puzzle") {
@@ -235,7 +236,6 @@ object BrowserRuntime {
                     EngineSettings(
                         seed = seed.toLong(),
                         aiSpeed = 0.0,
-                        spectatorMode = false,
                         promptFailsafeMs = null,
                         dieRollWinner = 1.takeIf { guests.isEmpty() },
                         costChoicePresentation = CostChoicePresentation.ForgeText,
@@ -301,15 +301,8 @@ object BrowserRuntime {
         additionalAiDecks = additionalDecks.map(DeckSource::ForgeText),
         gameVariant = gameType.takeIf { it == "commander" },
         puzzleDefinition = puzzleId.takeIf { gameType == "puzzle" }?.let { PuzzleDefinition(it, puzzleText) },
-        spectatorMode = gameType == AI_VS_AI,
         people = people,
     )
-
-    /**
-     * Both seats are played by the AI and the connected client only watches. The product does not offer it;
-     * the Wasm module's Node harness and parity gate use it to play whole games without a scripted player.
-     */
-    private const val AI_VS_AI = "ai-vs-ai"
 
     /** Advice draws from a stream of its own, seeded alike each time. */
     private const val ADVICE_SEED = 0L

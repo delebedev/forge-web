@@ -34,7 +34,8 @@ const run = await playGame(node, {
   deck2: readFileSync(values.deck2!, 'utf8'),
   seed,
   matchId: `wasm-play-${seed}`,
-  gameType: 'ai-vs-ai',
+  gameType: 'constructed',
+  people: [],
   aiTimeoutSeconds: Number(values['ai-limit']),
 })
 console.log(
