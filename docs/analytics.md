@@ -49,7 +49,11 @@ Tables for up to four people write one line each, `Table closed`, when they end:
 `reason` (`host-closed`, `host-gone` or `shutdown`), `format`, `stage` (lobby,
 starting or playing), `games`, `guests`, `rejoins`, `durationS`, `messages`,
 `bytes`, `open`, and the host's `host` and `hostAccount` as above. `Table refused`
-follows only a rate limit or full capacity. The same things are never logged.
+follows only a rate limit or full capacity. `Table game started` and
+`Table game ended` give the `game` number, for an ended one `how` (`won`, `draw`,
+`computers`, `stopped`, `failed`, `host-reloaded` or the table's `reason`), and
+what a restart of the server would cut off at that moment: `open` tables, those
+`inGame`, and `connected` people. The same things are never logged.
 
 Session replay and heatmaps use Umami's recorder for every new browser's first
 session in full, and for a stable 10% sample of all other browser sessions. A

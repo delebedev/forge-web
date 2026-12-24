@@ -123,6 +123,28 @@ test('at most 64 tables are open', async () => {
   expect(refused.status).toBe(503)
 })
 
+test('the log says when each game starts and ends, and what is open then', async () => {
+  start()
+  using info = spyOn(Logger.prototype, 'info').mockImplementation(() => {})
+  await seated(1)
+  const { host, guests } = await playing(2)
+  await host.say({ type: 'finished', game: 1, winner: 2 })
+  for (const guest of guests) {
+    await guest.say({ type: 'ready', ready: true })
+  }
+  await host.say({ type: 'start' })
+  host.ws.send(CLOSE)
+  await host.closed
+  const table = expect.stringMatching(/^[0-9a-f]{8}$/)
+  const everybody = { table, open: 2, connected: 5 }
+  expect(info.mock.calls.filter(([message]) => message.startsWith('Table game'))).toEqual([
+    ['Table game started', { ...everybody, game: 1, how: undefined, inGame: 1 }],
+    ['Table game ended', { ...everybody, game: 1, how: 'won', inGame: 0 }],
+    ['Table game started', { ...everybody, game: 2, how: undefined, inGame: 1 }],
+    ['Table game ended', { table, open: 1, connected: 2, game: 2, how: 'host-closed', inGame: 0 }],
+  ])
+})
+
 test('the log has one line per table without codes, names, lists, cookies or addresses', async () => {
   start()
   using info = spyOn(Logger.prototype, 'info').mockImplementation(() => {})
@@ -133,7 +155,7 @@ test('the log has one line per table without codes, names, lists, cookies or add
   host.ws.send(CLOSE)
   await host.closed
   const lines = info.mock.calls.filter(([message]) => message.startsWith('Table'))
-  expect(lines).toEqual([
+  expect(lines.filter(([message]) => !message.startsWith('Table game'))).toEqual([
     [
       'Table closed',
       {
