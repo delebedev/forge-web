@@ -257,7 +257,20 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
     await expect(opponent.locator('option[value="library"]')).toHaveCount(0)
     await opponent.selectOption({ label: name })
     const list = page.getByRole('group', { name: 'Opponent deck list' })
-    await list.locator('summary').click()
+    // Only a real worker loads the packaged combo lists that explain this minimum.
+    if (format === 'Commander') {
+      await expect(page.getByText('100 cards', { exact: true })).toHaveCount(0)
+      const help = list.getByRole('button', { name: 'Minimum bracket 4' })
+      await help.click({ timeout: 90_000 })
+      const explanation = page.getByRole('dialog', { name: 'Commander brackets' })
+      await expect(explanation).toContainText('Blasphemous Act')
+      await expect(explanation).toContainText('Repercussion')
+      await expect(explanation).not.toContainText('None')
+      await page.keyboard.press('Escape')
+      await expect(explanation).toBeHidden()
+      await expect(list.locator('pre')).toBeHidden()
+    }
+    await list.getByText('View opponent deck list', { exact: true }).click()
     await expect(list.locator('pre')).toContainText(cards)
     await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled()
   }
@@ -318,6 +331,27 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
     await page.keyboard.press('Escape')
     await expect(picker).toHaveCount(0)
   }
+  // A saved pick belongs to the seat that opened the shared library, even after the duel picker was used.
+  await page.getByRole('combobox', { name: 'Commander table' }).selectOption('pod')
+  const lineup = page.getByRole('group', { name: 'Opposing commanders' })
+  const before = await lineup.locator('option:checked').allTextContents()
+  await lineup.getByRole('combobox', { name: 'Opponent 2' }).selectOption('library')
+  const library = page.getByRole('dialog', { name: 'Choose a Deck' })
+  await library.getByRole('button', { name: /^Commander fixture / }).click()
+  await library.getByRole('button', { name: 'Select This Deck' }).click()
+  await expect(lineup.getByText('Saved · Commander fixture')).toBeVisible()
+  const saved = lineup.getByRole('group', { name: 'Opponent 2 deck list' })
+  await saved.getByText('View deck list').click()
+  await expect(saved.locator('pre')).toContainText('1 Ezuri, Renegade Leader')
+  await expect(saved.locator('pre')).toContainText('99 Forest')
+  await expect(saved.getByRole('button', { name: 'Minimum bracket 1' })).toBeVisible({
+    timeout: 90_000,
+  })
+  await expect(lineup.locator('option:checked')).toHaveText([
+    before[0]!,
+    'Ezuri, Renegade Leader',
+    before[2]!,
+  ])
 
   // An error about one format's deck goes away with the format.
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()

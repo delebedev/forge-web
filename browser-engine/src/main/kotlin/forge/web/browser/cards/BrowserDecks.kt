@@ -1,8 +1,10 @@
 package forge.web.browser.cards
 
+import forge.deck.CommanderBracketCalculator
 import forge.deck.Deck
 import forge.deck.DeckFormat
 import forge.deck.DeckSection
+import forge.localinstance.properties.ForgeConstants
 import kotlinx.serialization.Serializable
 import leyline.bridge.bootstrap.DeckLoader
 import leyline.bridge.bootstrap.DeckRealizationException
@@ -10,6 +12,7 @@ import leyline.domain.DeckCard
 import leyline.domain.deck.DeckSource
 import leyline.domain.deck.DecklistException
 import leyline.game.data.CardRepository
+import java.io.File
 
 internal object BrowserDecks {
     private const val MAX_TEXT_LENGTH = 32_768
@@ -19,12 +22,33 @@ internal object BrowserDecks {
     data class Row(val name: String, val quantity: Int)
 
     @Serializable
+    data class Bracket(val minimum: Int, val explanation: String)
+
+    @Serializable
     data class Checked(
         val mainboard: List<Row> = emptyList(),
         val sideboard: List<Row> = emptyList(),
         val commandZone: List<Row> = emptyList(),
         val errors: List<String> = emptyList(),
+        val bracket: Bracket? = null,
     )
+
+    // Forge treats absent lists as empty, which could make any deck look like bracket 1.
+    private val hasBracketData by lazy {
+        listOf(
+            ForgeConstants.COMMANDER_BRACKET_GAMECHANGERS_FILE,
+            ForgeConstants.COMMANDER_BRACKET_MASS_LAND_DENIAL_FILE,
+            ForgeConstants.COMMANDER_BRACKET_EXTRA_TURNS_FILE,
+            ForgeConstants.COMMANDER_BRACKET_CHAINED_EXTRA_TURNS_FILE,
+            ForgeConstants.COMMANDER_BRACKET_COMBOS_FILE,
+        ).all { File(it).length() > 0 }
+    }
+
+    private fun bracket(deck: Deck): Bracket? {
+        if (!hasBracketData) return null
+        val result = CommanderBracketCalculator.calculate(deck)
+        return Bracket(result.bracket, result.toExplanation().trim())
+    }
 
     /**
      * Applies the product's decklist rules: `import` resolves a pasted list, otherwise the
@@ -37,10 +61,21 @@ internal object BrowserDecks {
         import: Boolean,
     ): Checked =
         try {
-            val deck = if (import) cards.importWebDecklist(text) else cards.validateWebDecklist(text, gameType)
+            val deck =
+                if (import) {
+                    cards.importWebDecklist(text)
+                } else {
+                    cards.validateWebDecklist(text, gameType)
+                }
+            val minimum =
+                if (!import && gameType == "commander") {
+                    bracket(DeckLoader.load(DeckSource.Cards(deck), cards::findNameByGrpId))
+                } else {
+                    null
+                }
 
             fun rows(entries: List<DeckCard>) = entries.map { Row(checkNotNull(cards.findNameByGrpId(it.grpId)), it.quantity) }
-            Checked(rows(deck.mainDeck), rows(deck.sideboard), rows(deck.commandZone))
+            Checked(rows(deck.mainDeck), rows(deck.sideboard), rows(deck.commandZone), bracket = minimum)
         } catch (error: DecklistException) {
             Checked(errors = error.errors)
         } catch (error: IllegalArgumentException) {

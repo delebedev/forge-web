@@ -1,4 +1,4 @@
-import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
+import { DeckInspection } from './DeckInspection'
 import type { AiMode, DeckDetail } from '@shared/api/contracts'
 import styles from './GameSetup.module.css'
 
@@ -61,12 +61,7 @@ export function DuelOpponentPicker({
               {hasSavedDecks && <option value="library">Browse saved decks…</option>}
             </select>
           </label>
-          {selected && (
-            <details className={styles.deckList} aria-label="Opponent deck list">
-              <summary>View opponent deck list</summary>
-              <pre>{deckDetailToGreDeck(selected)}</pre>
-            </details>
-          )}
+          {selected && <DeckInspection deck={selected} opponent="Opponent" />}
         </>
       )}
     </>

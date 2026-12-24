@@ -511,9 +511,9 @@ test('lobby imports a playable deck into the library and launches it', async ({ 
   await page.getByRole('button', { name: 'Import and select', exact: true }).click()
   await expect(page.getByText('Imported and saved to your library.', { exact: true })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.locator('[aria-label="Choose your deck"] button').first()).toHaveAccessibleName(
-    'Forest test deck 60 cards',
-  )
+  const tiles = page.getByRole('region', { name: 'Choose your deck' }).getByRole('button')
+  await expect(tiles.first()).toHaveAccessibleName('Import a deck')
+  await expect(tiles.nth(1)).toHaveAccessibleName('Forest test deck 60 cards')
   await page.getByRole('button', { name: 'Forest test deck 60 cards' }).last().click()
   await localStart(page).click()
   await page.waitForURL(/\/match\/(?:commander|constructed)$/)

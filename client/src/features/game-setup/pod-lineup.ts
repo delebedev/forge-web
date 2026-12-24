@@ -7,13 +7,15 @@ import type { DeckDetail } from '@shared/api/contracts'
 export function podLineup<Deck extends Pick<DeckDetail, 'id' | 'commandZone'>>(
   decks: Deck[],
   playerCommander: string | undefined,
-  picks: Record<number, string>,
+  picks: Record<number, Deck>,
 ): Deck[] {
-  const chosen = [0, 1, 2].map((seat) => decks.find((deck) => deck.id === picks[seat]))
+  const chosen = [0, 1, 2].map((seat) => picks[seat])
   const recommended = decks.filter((deck) => deck.commandZone?.[0]?.name !== playerCommander)
+  const taken = (deck: Deck | undefined) =>
+    chosen.some((pick) => pick && pick.commandZone?.[0]?.name === deck?.commandZone?.[0]?.name)
   const lineup = chosen.map(
-    (pick, seat) => pick ?? (!chosen.includes(recommended[seat]) ? recommended[seat] : undefined),
+    (pick, seat) => pick ?? (!taken(recommended[seat]) ? recommended[seat] : undefined),
   )
-  const alternatives = recommended.filter((deck) => !lineup.includes(deck))
+  const alternatives = recommended.filter((deck) => !lineup.includes(deck) && !taken(deck))
   return lineup.map((deck) => deck ?? alternatives.shift()).filter((deck) => deck != null)
 }

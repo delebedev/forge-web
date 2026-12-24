@@ -1,15 +1,20 @@
 import { warmBrowserRelease } from '@engine/worker/browser-release'
 import { currentBrowserPreflight } from '@engine/worker/browser-support'
 
-/** Warm the desktop picker. On a phone, wait until a supported game is actually started. */
-export function warmEngine(signal: AbortSignal): void {
+/** Whether setup may load the engine before the player asks for it. False on phones and with Save-Data. */
+export function canWarmEngine(): boolean {
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
     ?.saveData
   // Keep the portrait and landscape conditions in sync with GameSetup.module.css.
   const phone = window.matchMedia(
     '(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px)',
   ).matches
-  if (phone || currentBrowserPreflight() || saveData === true) {
+  return !phone && !currentBrowserPreflight() && saveData !== true
+}
+
+/** Warm the desktop picker. A phone waits until a game starts or a Commander list is opened. */
+export function warmEngine(signal: AbortSignal): void {
+  if (!canWarmEngine()) {
     return
   }
   void warmBrowserRelease(signal).catch(() => undefined)

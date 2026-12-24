@@ -27,6 +27,11 @@ FORMAT_DIRECTORIES = ("formats/Sanctioned", "formats/Casual")
 RESOURCE_FILES = (
     "lists/TypeLists.txt",
     "lists/NonStackingKWList.txt",
+    "lists/gamechangers.txt",
+    "lists/mass-land-denial.txt",
+    "lists/extra-turns.txt",
+    "lists/chained-extra-turns.txt",
+    "lists/commander-bracket-combos.txt",
     "languages/en-US.properties",
 )
 

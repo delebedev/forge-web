@@ -11,7 +11,13 @@ const decks = starterDecks
   })
 const commanders = decks.map(({ id }) => id)
 const seated = (player: string | undefined, picks: Record<number, string> = {}) =>
-  podLineup(decks, player, picks).map(({ id }) => id)
+  podLineup(
+    decks,
+    player,
+    Object.fromEntries(
+      Object.entries(picks).map(([seat, id]) => [seat, decks.find((deck) => deck.id === id)!]),
+    ),
+  ).map(({ id }) => id)
 
 test('no four-player game seats Krenko unless the player picks it', () => {
   expect(seated('A commander of their own')).toEqual([
@@ -36,5 +42,15 @@ test('Krenko takes the seat the player picks it for', () => {
     const lineup = seated("Atraxa, Praetors' Voice", { [seat]: KRENKO })
     expect(lineup[seat]).toBe(KRENKO)
     expect(lineup.filter((name) => name === KRENKO)).toHaveLength(1)
+  }
+})
+
+test('a saved list takes its chosen seat and displaces a matching default commander', () => {
+  const saved = { ...decks[0]!, id: 'saved' }
+  for (const seat of [0, 1, 2]) {
+    const pod = podLineup(decks, undefined, { [seat]: saved })
+    expect(pod[seat]).toBe(saved)
+    expect(pod).not.toContain(decks[0]!)
+    expect(pod).toHaveLength(3)
   }
 })

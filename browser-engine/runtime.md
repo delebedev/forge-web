@@ -17,7 +17,9 @@ UI loads separately. See the [release builder](tools/build-browser-release.mjs).
 The signed-in lobby can warm the browser's HTTP cache for the startup set with
 up to three concurrent downloads. On phones, a duel begins downloading the
 engine at Start game so visiting four-player setup can show the desktop notice
-without fetching the engine. Save-Data also disables warmup. Play still
+without fetching the engine. Save-Data also disables warmup. Opening a Commander
+deck list in setup starts the engine on any device to compute its minimum
+bracket. On desktop, comparing a Commander matchup does so too. Play still
 downloads what it needs after a warmup failure.
 See [browser release loading](../client/src/engine/worker/browser-release.ts).
 

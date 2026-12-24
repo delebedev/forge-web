@@ -47,7 +47,10 @@ async function startCommander(page: Page) {
   await button(page, 'Constructed').click()
   await button(page, 'Commander').click()
   const decks = page.getByRole('region', { name: 'Choose your deck' })
-  await decks.getByRole('button', { pressed: false }).filter({ hasText: /\d/ }).last().click()
+  await decks
+    .getByRole('button', { name: /100 cards$/, pressed: false })
+    .last()
+    .click()
   const loads = documentLoads(page)
   await button(page, 'Start game').click()
   return loads

@@ -84,11 +84,18 @@ export function formatDecklist(deck: {
 }
 
 const CheckedRowSchema = z.object({ name: z.string(), quantity: z.number().int().positive() })
+const BracketSchema = z.object({
+  minimum: z.number().int().min(1).max(4),
+  explanation: z.string().trim().min(1),
+})
+export type CommanderBracket = z.output<typeof BracketSchema>
+
 const CheckedDecklistSchema = z.object({
   mainboard: z.array(CheckedRowSchema),
   sideboard: z.array(CheckedRowSchema),
   commandZone: z.array(CheckedRowSchema),
   errors: z.array(z.string()),
+  bracket: BracketSchema.nullish(),
 })
 type CheckedDecklist = z.output<typeof CheckedDecklistSchema>
 export type DecklistChecker = (
@@ -122,6 +129,15 @@ async function check(
   } catch {
     return { ok: false, errors: ['Could not check this decklist. Try again.'] }
   }
+}
+
+/** A missing report (including an older engine) says nothing about the deck's power. */
+export async function commanderBracket(
+  text: string,
+  checker: DecklistChecker = checkInEngine,
+): Promise<CommanderBracket | null> {
+  const result = await check(text, 'commander', false, checker)
+  return result.ok ? (result.deck.bracket ?? null) : null
 }
 
 /** Resolves a pasted decklist with the engine's rules; card fields come from the card index. */

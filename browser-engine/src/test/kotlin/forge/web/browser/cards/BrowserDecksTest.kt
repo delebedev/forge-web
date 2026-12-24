@@ -165,6 +165,23 @@ class BrowserDecksTest {
     }
 
     @Test
+    fun `checks minimum Commander brackets against the launch list and explains the combo`() {
+        val cards = ForgeCardRepository.open()
+        val root = Path.of(checkNotNull(System.getProperty("forge.web.test.root"))).resolve("content/decks/commander")
+        val goblins = Files.readString(root.resolve("Krenko - Goblin Swarm.txt"))
+        val checked = BrowserDecks.check(cards, goblins, "commander", import = false)
+        assertEquals(emptyList(), checked.errors)
+        assertEquals(4, checked.bracket?.minimum)
+        assertContains(checkNotNull(checked.bracket).explanation, "Blasphemous Act")
+        assertContains(checked.bracket.explanation, "Repercussion")
+        val counters = Files.readString(root.resolve("Atraxa - Counter Growth.txt"))
+        assertEquals(1, BrowserDecks.check(cards, counters, "commander", import = false).bracket?.minimum)
+        assertNull(BrowserDecks.check(cards, goblins, null, import = true).bracket)
+        assertNull(BrowserDecks.check(cards, "60 Mountain", "constructed", import = false).bracket)
+        assertNull(BrowserDecks.check(cards, "99 Island", "commander", import = false).bracket)
+    }
+
+    @Test
     fun `checks product decklists by card name`() {
         val cards = ForgeCardRepository.open()
         val imported = BrowserDecks.check(cards, "Deck\n2 dead // gone\n1 Gone\n57 Forest\nSideboard\n1 Negate", null, import = true)
