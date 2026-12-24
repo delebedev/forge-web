@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { DeckInspection } from './DeckInspection'
+import { PodOpponents } from './PodOpponents'
 import { DuelOpponentPicker } from './DuelOpponentPicker'
 import { useAccountScope } from '@features/decks/account-scope'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
@@ -67,12 +69,16 @@ export function GameSetup({
   const [importOpen, setImportOpen] = useState(false)
   const [aiMode, setAiMode] = useState<AiMode>(initialAiMode)
   const [fourPlayer, setFourPlayer] = useState(false)
-  const [opponentPicks, setOpponentPicks] = useState<Record<number, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const library = useDecksSnapshot()
   const router = useRouter()
   const importScope = useAccountScope(library.accountId)
+  const [pod, setPod] = useState<{ scope: number; picks: Record<number, DeckDetail> }>({
+    scope: importScope,
+    picks: {},
+  })
+  const opponentPicks = pod.scope === importScope ? pod.picks : {}
   useEffect(() => {
     void decksStore.fetchDecks()
   }, [library.accountId])
@@ -125,8 +131,8 @@ export function GameSetup({
       return {
         gameType: 'commander',
         mode: 'play',
-        opponentDeckList: podDecks[0]!.content!,
-        additionalAiDecks: podDecks.slice(1).map((deck) => deck.content!),
+        opponentDeckList: deckDetailToGreDeck(podDecks[0])!,
+        additionalAiDecks: podDecks.slice(1).map((deck) => deckDetailToGreDeck(deck)!),
       }
     }
     const random = readyDecks[Math.floor(Math.random() * readyDecks.length)]!
@@ -226,6 +232,18 @@ export function GameSetup({
               </p>
             )}
             <div className={styles.deckGrid}>
+              <button
+                type="button"
+                className={styles.importTile}
+                onClick={() => {
+                  setError(null)
+                  setImportOpen(true)
+                  trackDeckImportOpened('setup')
+                }}
+                aria-label="Import a deck"
+              >
+                <span aria-hidden="true">+</span>Import deck
+              </button>
               {visibleDecks.map((deck) => (
                 <button
                   type="button"
@@ -250,7 +268,7 @@ export function GameSetup({
                   />
                   <div>
                     <span className={styles.deckName}>{deck.name}</span>
-                    <span>{deck.cardCount} cards</span>
+                    {!commander && <span>{deck.cardCount} cards</span>}
                   </div>
                 </button>
               ))}
@@ -309,22 +327,10 @@ export function GameSetup({
                   />
                   <div>
                     <span className={styles.deckName}>{deck.name}</span>
-                    <span>{deck.stats.totalCards} cards</span>
+                    {!commander && <span>{deck.stats.totalCards} cards</span>}
                   </div>
                 </button>
               ))}
-              <button
-                type="button"
-                className={styles.importTile}
-                onClick={() => {
-                  setError(null)
-                  setImportOpen(true)
-                  trackDeckImportOpened('setup')
-                }}
-                aria-label="Import a deck"
-              >
-                <span aria-hidden="true">+</span>Import deck
-              </button>
             </div>
           </div>
           {importOpen && (
@@ -365,21 +371,21 @@ export function GameSetup({
             <div>
               <span className={styles.caption}>Your deck</span>
               <h3>{usable ? playerDeck.name : 'Choose your deck'}</h3>
-              <p>
-                {usable ? `${playerDeck.stats.totalCards} cards` : 'Pick a deck from the list.'}
-              </p>
+              {!usable && <p>Pick a deck from the list.</p>}
+              {usable && !commander && <p>{playerDeck.stats.totalCards} cards</p>}
             </div>
           </div>
           {usable && (
-            <details className={styles.deckList}>
-              <summary>View deck list</summary>
+            <DeckInspection
+              deck={playerDeck}
+              compare={fourPlayer || (aiMode === 'pick' && opponentUsable)}
+            >
               {offersCurrentList && (
                 <button type="button" onClick={() => choose(selectedStarter, 'starter')}>
                   Play the current starter list
                 </button>
               )}
-              <pre>{deckDetailToGreDeck(playerDeck)}</pre>
-            </details>
+            </DeckInspection>
           )}
           {commander && (
             <label className={styles.opponent}>
@@ -394,27 +400,14 @@ export function GameSetup({
             </label>
           )}
           {fourPlayer ? (
-            <fieldset className={styles.lineup}>
-              <legend>Opposing commanders</legend>
-              {podDecks.map((deck, seat) => (
-                <label className={styles.opponent} key={seat}>
-                  Opponent {seat + 1}
-                  <select
-                    value={deck.id}
-                    onChange={(event) => {
-                      const id = event.target.value
-                      setOpponentPicks((picks) => ({ ...picks, [seat]: id }))
-                    }}
-                  >
-                    {COMMANDER_DECKS.map((choice) => (
-                      <option key={choice.id} value={choice.id}>
-                        {choice.commandZone?.[0]?.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </fieldset>
+            <PodOpponents
+              key={importScope}
+              decks={podDecks}
+              hasSavedDecks={librarySizes.playable.length > 0}
+              onChoose={(seat, deck) =>
+                setPod({ scope: importScope, picks: { ...opponentPicks, [seat]: deck } })
+              }
+            />
           ) : (
             <DuelOpponentPicker
               mode={aiMode}

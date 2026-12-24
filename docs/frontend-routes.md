@@ -90,6 +90,15 @@ Single-writer pattern — one store owns each signal.
 
 ## Navigation flows
 
+### Commander setup
+
+On `/play/game`, your deck, a chosen duel opponent and every four-player
+opponent expose the same list used at launch. Each opponent seat accepts
+a ready-made deck or a saved Commander deck. Only the duel pick persists.
+The worker's decklist check returns Forge's suggested minimum bracket and
+explanation when all five lists are available. The report is optional and
+never gates Start game.
+
 ### Constructed game
 
 ```

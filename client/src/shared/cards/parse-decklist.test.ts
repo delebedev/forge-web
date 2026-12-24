@@ -3,6 +3,7 @@ import type { ParseDecklistResponse } from '@shared/api/contracts'
 import { installCardIndexForTest } from './card-index'
 import { testCardIndex } from './card-index-test-fixtures'
 import {
+  commanderBracket,
   commandersFromSideboard,
   formatDecklist,
   parseDecklist,
@@ -201,5 +202,23 @@ test('a lone commander-capable sideboard of a 100-card list becomes the command 
     deck(100, []),
   ]) {
     expect(commandersFromSideboard(unchanged, leaders)).toBe(unchanged)
+  }
+})
+
+test('only a validated Commander report supplies a minimum bracket', async () => {
+  const bracket = { minimum: 4, explanation: 'Blasphemous Act + Repercussion' }
+  expect(
+    await commanderBracket('list', async (...args) => {
+      expect(args).toEqual(['list', 'commander', false])
+      return checked({ bracket })
+    }),
+  ).toEqual(bracket)
+  for (const response of [
+    checked(),
+    checked({ bracket: null }),
+    checked({ bracket, errors: ['invalid'] }),
+    checked({ bracket: { ...bracket, minimum: 0 } }),
+  ]) {
+    expect(await commanderBracket('list', async () => response)).toBeNull()
   }
 })
