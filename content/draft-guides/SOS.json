@@ -1,0 +1,36 @@
+{
+  "description": "Five colleges compete for the same flexible spells. Look for a college payoff you can trigger with the cards already in your pile.",
+  "mechanics": ["Prepared", "Repartee", "Infusion", "Increment", "Opus"],
+  "archetypes": [
+    {
+      "pair": "WB",
+      "name": "Silverquill",
+      "strategy": "Choose tricks and removal that target creatures so you can trigger repartee on either turn.",
+      "signposts": ["Snooping Page", "Killian's Confidence"]
+    },
+    {
+      "pair": "UR",
+      "name": "Prismari",
+      "strategy": "Pick cheap instants to keep attackers moving and a few expensive spells for a bigger opus turn.",
+      "signposts": ["Spectacular Skywhale", "Vibrant Outburst"]
+    },
+    {
+      "pair": "BG",
+      "name": "Witherbloom",
+      "strategy": "Use Pest tokens to trade, gain life and turn on infusion before playing a bigger threat.",
+      "signposts": ["Old-Growth Educator", "Essenceknit Scholar"]
+    },
+    {
+      "pair": "RW",
+      "name": "Lorehold",
+      "strategy": "Stock the graveyard with spells and look for ways to move one out each turn to prepare Kirol.",
+      "signposts": ["Kirol, History Buff", "Practiced Scrollsmith"]
+    },
+    {
+      "pair": "GU",
+      "name": "Quandrix",
+      "strategy": "Curve out with increment creatures, then draft a mix of larger spells that keep growing them.",
+      "signposts": ["Fractal Tender", "Cuboid Colony"]
+    }
+  ]
+}

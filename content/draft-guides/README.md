@@ -18,3 +18,9 @@ One archetype from [NEO.json](NEO.json) shows the intended level of detail.
 ```
 
 From the project root, run `bun run draft:check` to check the files, set codes, color groups and signposts against Forge. Review the advice yourself. To preview the guide, run `bun run browser:assets` and open the set in Draft.
+
+## Optional background
+
+Add an original wide WebP to [the art folder](../../client/src/features/limited/art) with the same uppercase code, such as `MIR.webp`. Aim for 1920 × 640. Keep the subject near the right third and leave room for text on the left. The banner crops to fit the screen.
+
+Sets with both a guide and their own art join the daily rotation for new players. Other sets use `fallback.webp` when they have no artwork. Vite fingerprints the files so replacing one changes its URL.

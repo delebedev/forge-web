@@ -1,0 +1,36 @@
+{
+  "description": "Flanking makes small blockers risky. Watch which creatures will phase out before you commit to a race.",
+  "mechanics": ["Flanking", "Phasing", "Rampage"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Drakes and Griffins",
+      "strategy": "Neutralize ground threats cheaply so your evasive creatures can win the race.",
+      "signposts": ["Hazerider Drake", "Pacifism"]
+    },
+    {
+      "pair": "UB",
+      "name": "Evasive tempo",
+      "strategy": "Deploy a cheap flier and keep mana open for a counterspell or a removal spell.",
+      "signposts": ["Haunting Apparition", "Dark Banishing"]
+    },
+    {
+      "pair": "BR",
+      "name": "Flanking assault",
+      "strategy": "Force blocks with Knights and use burn to finish a creature weakened by flanking.",
+      "signposts": ["Cadaverous Knight", "Incinerate"]
+    },
+    {
+      "pair": "RG",
+      "name": "Big mana",
+      "strategy": "Build up mana behind a sturdy defender. Choose a sweeper size that leaves your largest creatures alive.",
+      "signposts": ["Wall of Roots", "Savage Twister"]
+    },
+    {
+      "pair": "GW",
+      "name": "Knights and tricks",
+      "strategy": "Lead with a flanking Knight and keep up a trick to punish double blocks.",
+      "signposts": ["Zhalfirin Knight", "Zhalfirin Commander"]
+    }
+  ]
+}

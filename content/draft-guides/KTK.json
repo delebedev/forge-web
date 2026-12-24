@@ -1,0 +1,36 @@
+{
+  "description": "Start in two colors and draft lands that let you choose a clan later. Morph gives you a play on turn three while you find the third color.",
+  "mechanics": ["Morph", "Outlast", "Prowess", "Delve", "Raid", "Ferocious"],
+  "archetypes": [
+    {
+      "pair": "WBG",
+      "name": "Abzan counters",
+      "strategy": "Place counters on creatures that can use the abilities your outlast creatures share.",
+      "signposts": ["Armament Corps", "Abzan Falconer"]
+    },
+    {
+      "pair": "URW",
+      "name": "Jeskai spells",
+      "strategy": "Draft cheap noncreature spells so your prowess creatures can win combat without slowing down your next turn.",
+      "signposts": ["Jeskai Charm", "Seeker of the Way"]
+    },
+    {
+      "pair": "BGU",
+      "name": "Sultai delve",
+      "strategy": "Use self-mill to pay for a few delve spells. Leave enough cards in the graveyard for the next one.",
+      "signposts": ["Sultai Soothsayer", "Murderous Cut"]
+    },
+    {
+      "pair": "RWB",
+      "name": "Mardu raid",
+      "strategy": "Pick attackers that survive early blocks and wait until after combat to play raid creatures.",
+      "signposts": ["Mardu Heart-Piercer", "Mardu Hordechief"]
+    },
+    {
+      "pair": "GUR",
+      "name": "Temur ferocious",
+      "strategy": "Count creatures with four power before taking another ferocious payoff. Morph lets you reveal one during combat.",
+      "signposts": ["Bear's Companion", "Savage Punch"]
+    }
+  ]
+}

@@ -12,7 +12,7 @@
   padding: clamp(24px, 3.2vw, 58px);
   background: radial-gradient(ellipse at 80% 70%, #74503e, #343239 50%, #151718);
   background-size: cover;
-  background-position: center 42%;
+  background-position: 68% 48%;
   color: #fff9ed;
   box-shadow: inset 0 0 0 1px #ffffff14;
 }
@@ -25,21 +25,11 @@
     linear-gradient(90deg, #090a0cf7 0%, #0b0c10cf 27%, #0c0e1291 46%, transparent 72%),
     linear-gradient(0deg, #08090c91, transparent 40%);
 }
-.watermark {
-  position: absolute;
-  right: 12%;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: clamp(130px, 16vw, 320px);
-  opacity: 0.15;
-  z-index: -1;
-}
 .copy {
   max-width: min(53%, 640px);
 }
 .eyebrow,
-.actions,
-.featured {
+.actions {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -93,29 +83,6 @@
 }
 .actions button:last-child:hover {
   border-color: white;
-}
-.featured {
-  position: absolute;
-  right: 28px;
-  bottom: 28px;
-}
-.featured button {
-  padding: 25px 8px 4px;
-  min-width: 86px;
-  border-radius: 4px;
-  border: 1px solid #ffffff66;
-  color: white;
-  background-position: 70% center;
-  background-size: cover;
-  box-shadow: inset 0 -25px 15px -8px #080808bc;
-  text-align: left;
-  cursor: pointer;
-  font: 700 12px var(--public-body);
-  letter-spacing: 0.06em;
-}
-.featured button:is(:hover, [aria-pressed='true']) {
-  outline: 2px solid white;
-  outline-offset: 2px;
 }
 .popupContent {
   display: flex;
@@ -184,21 +151,15 @@
 }
 @media (max-width: 900px) {
   .selection {
-    background-position: 70% center;
+    padding: 28px;
+    background-position: 72% center;
     background-color: #111;
   }
   .selection::before {
-    background: linear-gradient(90deg, #101012ed, #10101278);
+    background: linear-gradient(90deg, #101012f5, #101012bc 48%, #10101210 98%);
   }
   .copy {
-    max-width: 100%;
-  }
-  .featured {
-    position: static;
-    margin-top: 20px;
-  }
-  .featured button {
-    min-width: 66px;
+    max-width: min(72%, 460px);
   }
   .actions button:first-child {
     min-width: auto;

@@ -1,0 +1,66 @@
+{
+  "description": "Every pack offers a legendary creature. Count artifacts and Sagas too when deciding how often your historic cards will trigger.",
+  "mechanics": ["Historic", "Kicker", "Sagas", "Legends"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Historic flash",
+      "strategy": "Hold mana for interaction and use Raff to play a historic threat if nothing needs an answer.",
+      "signposts": ["Raff Capashen, Ship's Mage", "D'Avenant Trapper"]
+    },
+    {
+      "pair": "UB",
+      "name": "Historic recursion",
+      "strategy": "Trade off artifacts and small legends early so Rona has a useful target when she enters.",
+      "signposts": ["Rona, Disciple of Gix", "The Eldest Reborn"]
+    },
+    {
+      "pair": "BR",
+      "name": "Sacrifice and return",
+      "strategy": "Trade creatures in combat and flash in Garna on the same turn to refill your hand.",
+      "signposts": ["Garna, the Bloodflame", "Vicious Offering"]
+    },
+    {
+      "pair": "RG",
+      "name": "Kicker",
+      "strategy": "Draft spells that work early without kicker. Save a few to grow Hallar later.",
+      "signposts": ["Hallar, the Firefletcher", "Untamed Kavu"]
+    },
+    {
+      "pair": "GW",
+      "name": "Go wide",
+      "strategy": "Make several bodies from one card and save your team boost until blocks are difficult.",
+      "signposts": ["Shanna, Sisay's Legacy", "Call the Cavalry"]
+    },
+    {
+      "pair": "WB",
+      "name": "Legends",
+      "strategy": "Take low-cost legends that benefit from Arvad immediately, then protect the strongest one.",
+      "signposts": ["Arvad the Cursed", "Danitha Capashen, Paragon"]
+    },
+    {
+      "pair": "UR",
+      "name": "Wizards",
+      "strategy": "Count Wizards before taking the discounted spells. Save instants to boost the whole team with Adeliz.",
+      "signposts": ["Adeliz, the Cinder Wind", "Wizard's Lightning"]
+    },
+    {
+      "pair": "BG",
+      "name": "Saprolings",
+      "strategy": "Grow a supply of tokens and sacrifice them for value once Slimefoot is on the battlefield.",
+      "signposts": ["Slimefoot, the Stowaway", "Yavimaya Sapherd"]
+    },
+    {
+      "pair": "RW",
+      "name": "Auras and Equipment",
+      "strategy": "Choose cheap threats to carry your enhancements. Tiana can recover an Aura lost when its creature dies.",
+      "signposts": ["Tiana, Ship's Caretaker", "Valduk, Keeper of the Flame"]
+    },
+    {
+      "pair": "GU",
+      "name": "Land ramp",
+      "strategy": "Prioritize ways to find lands and let Tatyova turn late land drops into fresh cards.",
+      "signposts": ["Tatyova, Benthic Druid", "Llanowar Elves"]
+    }
+  ]
+}

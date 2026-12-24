@@ -18,6 +18,7 @@ import { LimitedDeckBuilder } from './LimitedDeckBuilder'
 import { SetGuide, GuideButton } from './SetGuide'
 import { COURSE_MAX_WINS, COURSE_MAX_LOSSES } from '@shared/api/course-records'
 import { SetPicker } from './SetPicker'
+import { defaultDraftSet } from './draft-art'
 import { SavedPools } from './SavedPools'
 import { cx } from '@shared/react/cx'
 import { Modal } from '@shared/ui/Modal'
@@ -80,11 +81,13 @@ export function LimitedView({
   const { phase, pool, error } = active
 
   const [sets, setSets] = useState<SealedSet[]>([])
-  const [selectedSetCode, setSelectedSetCode] = useState('NEO')
-  // Set once the player picks a set; the unfinished-draft lookup then leaves the choice alone.
-  const pickedSet = useRef(false)
+  const [choice, setChoice] = useState<string>()
+  const [day] = useState(() => Math.floor(Date.now() / 86400000))
+  const [history, setHistory] = useState<Awaited<ReturnType<typeof draftStore.draftHistory>>>()
+  const unfinished = history?.unfinished ?? []
+  const selectedSetCode =
+    choice ?? (mode === 'draft' ? (history ? defaultDraftSet(sets, history, day) : '') : 'NEO')
   const [loadingSets, setLoadingSets] = useState(true)
-  const [unfinished, setUnfinished] = useState<string[]>([])
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [starting, setStarting] = useState(false)
   const [enteringGame, setEnteringGame] = useState(false)
@@ -103,13 +106,9 @@ export function LimitedView({
   useEffect(() => {
     if (mode === 'draft' && phase === 'idle') {
       let current = true
-      void draftStore.unfinishedSets().then((codes) => {
-        const set = codes[0]
+      void draftStore.draftHistory().then((result) => {
         if (current) {
-          setUnfinished(codes)
-        }
-        if (set && current && !pickedSet.current) {
-          setSelectedSetCode(set)
+          setHistory(result)
         }
       })
       return () => {
@@ -130,17 +129,12 @@ export function LimitedView({
       try {
         const { sets } = await loadCardIndex()
         setSets(sets)
-        if (sets.length > 0 && !sets.some((s) => s.code === selectedSetCode)) {
-          setSelectedSetCode(sets[0]!.code)
-        }
       } catch (err) {
         console.warn('[limited] Failed to fetch sets', err)
       } finally {
         setLoadingSets(false)
       }
     })()
-    // Runs once per mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const launch = active.matchLaunch
@@ -161,6 +155,7 @@ export function LimitedView({
     if (starting) {
       return
     }
+    setChoice(selectedSetCode)
     setStarting(true)
     if (mode === 'draft') {
       await draftStore.startDraft(selectedSetCode)
@@ -271,11 +266,8 @@ export function LimitedView({
             sets={sets}
             selectedCode={selectedSetCode}
             unfinished={mode === 'draft' ? unfinished : undefined}
-            loading={loadingSets}
-            onSelect={(code) => {
-              pickedSet.current = true
-              setSelectedSetCode(code)
-            }}
+            loading={loadingSets || (mode === 'draft' && !history)}
+            onSelect={setChoice}
           >
             <Button onClick={() => void handleStart()} disabled={starting || !selected}>
               {starting

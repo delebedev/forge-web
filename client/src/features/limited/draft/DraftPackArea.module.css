@@ -258,3 +258,8 @@
     width: min(21vw, 360px, calc((100dvh - 370px) * 0.715));
   }
 }
+@media (min-width: 740px) and (max-width: 900px) and (orientation: portrait) {
+  .packGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

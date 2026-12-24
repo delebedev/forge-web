@@ -1,0 +1,36 @@
+{
+  "description": "Pick fixing while the powerful gold cards are still plentiful. Count basic land types separately from the colors your lands can produce.",
+  "mechanics": ["Kicker", "Domain", "Multicolor"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Domain skies",
+      "strategy": "Draft basic land types to increase your Bird count, with defensive creatures to buy time.",
+      "signposts": ["Ordered Migration", "Riptide Crab"]
+    },
+    {
+      "pair": "UB",
+      "name": "Discard and bounce",
+      "strategy": "Empty the opponent’s hand before casting Recoil so the permanent you return is the card they discard.",
+      "signposts": ["Recoil", "Probe"]
+    },
+    {
+      "pair": "BR",
+      "name": "Removal and pressure",
+      "strategy": "Start with a two-drop and use flexible removal to keep the opponent from stabilizing.",
+      "signposts": ["Shivan Zombie", "Agonizing Demise"]
+    },
+    {
+      "pair": "RG",
+      "name": "Hasty Kavu",
+      "strategy": "Play a threat each turn after Fires. Hold its pump effect for the last block that matters.",
+      "signposts": ["Fires of Yavimaya", "Kavu Runner"]
+    },
+    {
+      "pair": "GW",
+      "name": "Cloaked attackers",
+      "strategy": "Put Armadillo Cloak on a creature that can survive combat and keep mana available to regenerate it.",
+      "signposts": ["Armadillo Cloak", "Charging Troll"]
+    }
+  ]
+}

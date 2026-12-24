@@ -3,13 +3,9 @@ import type { SealedSet } from '@shared/api/contracts'
 import { Button } from '@shared/ui/Button'
 import { TextField } from '@shared/ui/Field'
 import { Modal } from '@shared/ui/Modal'
+import { setArt } from './draft-art'
 import styles from './SetPicker.module.css'
 import 'keyrune/css/keyrune.css'
-
-const featured = ['NEO', 'ISD', 'RAV']
-export function setArt(code: string) {
-  return featured.includes(code) ? 'url(/draft/' + code.toLowerCase() + '.webp)' : undefined
-}
 
 export function matchingSets(sets: SealedSet[], search: string) {
   const query = search.trim().toLowerCase()
@@ -52,11 +48,6 @@ export function SetPicker({
   return (
     <div>
       <div className={styles.selection} style={{ backgroundImage: art }}>
-        {!art && (
-          <div className={styles.watermark}>
-            <SetSymbol code={selectedCode} />
-          </div>
-        )}
         {selected && (
           <div className={styles.copy}>
             <div className={styles.eyebrow}>
@@ -83,26 +74,6 @@ export function SetPicker({
           >
             Change set
           </Button>
-        </div>
-        <div className={styles.featured} aria-label="Featured sets" role="group">
-          {featured.map((code) => {
-            const set = sets.find((item) => item.code === code)
-            return (
-              set && (
-                <button
-                  type="button"
-                  key={code}
-                  aria-label={set.name}
-                  title={set.name}
-                  aria-pressed={selectedCode === code}
-                  onClick={() => onSelect(code)}
-                  style={{ backgroundImage: setArt(code) }}
-                >
-                  {code}
-                </button>
-              )
-            )
-          })}
         </div>
       </div>
       <Modal open={open} onClose={() => setOpen(false)} title="Choose a set" maxWidth="760px">

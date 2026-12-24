@@ -113,19 +113,16 @@ export class DraftStore {
     this.notify()
   }
 
-  /** Each edition can have its own draft waiting for picks or the first build. */
-  async unfinishedSets(): Promise<string[]> {
-    if (!authStore.player?.id) {
-      return []
+  /** Course records are newest first. Finished courses can suggest a set but never show Resume. */
+  async draftHistory() {
+    const courses = authStore.player?.id ? await listCourses().catch(() => []) : []
+    const drafts = courses.map(({ document }) => document).filter(({ kind }) => kind === 'draft')
+    return {
+      unfinished: drafts
+        .filter(({ phase, deck }) => phase === 'drafting' || (phase === 'deck_build' && !deck))
+        .map(({ set }) => set),
+      recent: drafts.map(({ set }) => set),
     }
-    const courses = await listCourses().catch(() => [])
-    return courses
-      .filter(
-        ({ document }) =>
-          document.kind === 'draft' &&
-          (document.phase === 'drafting' || (document.phase === 'deck_build' && !document.deck)),
-      )
-      .map(({ document }) => document.set)
   }
 
   /** Start a new draft for a set, or reopen the unfinished one. */

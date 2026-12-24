@@ -73,7 +73,7 @@ it('saves the course after every pick and resumes the same picks in another brow
 
   const other = fakeEngine()
   const resumed = new DraftStore(other.engine)
-  expect(await resumed.unfinishedSets()).toEqual(['FDN'])
+  expect(await resumed.draftHistory()).toEqual({ unfinished: ['FDN'], recent: ['FDN'] })
   expect(await resumed.startDraft('FDN')).toBe(true)
   expect(other.draftCalls).toEqual([
     { set: 'FDN', seed: saved.seed, picks: saved.picks, catalogVersion: 'catalog-1' },

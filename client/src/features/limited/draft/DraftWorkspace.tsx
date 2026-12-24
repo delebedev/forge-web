@@ -3,7 +3,7 @@ import type { DraftCard, SealedSet } from '@shared/api/contracts'
 import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
 import { DraftPackArea } from './DraftPackArea'
 import { DraftPoolSidebar } from './DraftPoolSidebar'
-import { setArt } from '../SetPicker'
+import { setArt } from '../draft-art'
 import styles from './DraftPicking.module.css'
 
 const RARITY_ORDER: Record<string, number> = {

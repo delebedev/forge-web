@@ -1,0 +1,36 @@
+{
+  "description": "Alpha rewards efficient spells. Colorless mana is powerful, but count your colored sources before putting two demanding spells in the same deck.",
+  "mechanics": ["Flying", "First strike", "Regeneration", "Trample"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Air superiority",
+      "strategy": "Hold the ground with cheap defenders, then protect a flier with countermagic.",
+      "signposts": ["Serra Angel", "Counterspell"]
+    },
+    {
+      "pair": "UB",
+      "name": "Control magic",
+      "strategy": "Keep removal for early threats and steal the biggest creature your opponent resolves.",
+      "signposts": ["Control Magic", "Terror"]
+    },
+    {
+      "pair": "BR",
+      "name": "Burn and discard",
+      "strategy": "Force a discard with a flying attacker. Save burn for its blockers until you can finish the game.",
+      "signposts": ["Hypnotic Specter", "Lightning Bolt"]
+    },
+    {
+      "pair": "RG",
+      "name": "Fast mana",
+      "strategy": "Turn early mana creatures into a lead on the board and a late Fireball into a win.",
+      "signposts": ["Llanowar Elves", "Fireball"]
+    },
+    {
+      "pair": "GW",
+      "name": "Bigger creatures",
+      "strategy": "Use reach to slow enemy fliers. Save your best removal for creatures that can stop your largest attacker.",
+      "signposts": ["Giant Spider", "Swords to Plowshares"]
+    }
+  ]
+}

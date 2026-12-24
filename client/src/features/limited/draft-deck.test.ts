@@ -1,3 +1,4 @@
+import { defaultDraftSet } from './draft-art'
 import { expect, test } from 'bun:test'
 import { webDraftCard } from '@shared/cards/catalog'
 import { deckSelection, startingDeck } from './draft-deck'
@@ -25,4 +26,21 @@ test('search by year or mechanic and show an archetype only once its colors appe
   const white = { ...webDraftCard('B'), colors: ['W'] }
   expect(leaningTheme(fdn!, [blue])).toBeUndefined()
   expect(leaningTheme(fdn!, [white, blue])?.pair).toBe('WU')
+})
+
+test('draft defaults favor unfinished, then recent, then rotate illustrated guides daily', () => {
+  const [sample] = limitedSets
+  const sets = ['NOART', 'NOGUIDE', 'A', 'B'].map((code) => ({
+    ...sample!,
+    code,
+    archetypes: code === 'NOGUIDE' ? null : [{ pair: 'WU', name: 'A', strategy: null }],
+  }))
+  const choose = (day: number, unfinished: string[] = [], recent: string[] = []) =>
+    defaultDraftSet(sets, { unfinished, recent }, day, (code) => code !== 'NOART')
+  expect(choose(0)).toBe('A')
+  expect(choose(1)).toBe('B')
+  expect(choose(2)).toBe('A')
+  expect(choose(1, ['GONE', 'NOART'], ['A'])).toBe('NOART')
+  expect(choose(1, [], ['GONE', 'NOGUIDE'])).toBe('NOGUIDE')
+  expect(defaultDraftSet([], { unfinished: [], recent: [] }, 0)).toBe('')
 })

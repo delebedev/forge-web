@@ -1,0 +1,66 @@
+{
+  "description": "Read the type line as closely as the power and toughness. A cheap Hero or Villain can complete a team, and power-up gives spare mana a job later.",
+  "mechanics": ["Power-up", "Prowess", "Connive", "Flash"],
+  "archetypes": [
+    {
+      "pair": "WU",
+      "name": "Tap and rescue",
+      "strategy": "Use flash creatures to change combat after attackers are declared. Look for ways to tap your own team for value.",
+      "signposts": ["Captain America, Living Legend", "Spider-Woman, Secret Agent"]
+    },
+    {
+      "pair": "UB",
+      "name": "Evasive attacks",
+      "strategy": "Attack with creatures that slip through defenses and use connive to trade spare lands for action.",
+      "signposts": ["Kang, Temporal Tyrant", "Ghost, Spectral Saboteur"]
+    },
+    {
+      "pair": "BR",
+      "name": "Villains",
+      "strategy": "Check your Villain count before taking a payoff. Let tokens attack while removal clears larger blockers.",
+      "signposts": ["Madame Hydra", "Bullseye, Death Dealer"]
+    },
+    {
+      "pair": "RG",
+      "name": "Power-up",
+      "strategy": "Accelerate into a threat and leave room for repeatable abilities at the top of your curve.",
+      "signposts": ["Hulk, Gamma Goliath", "Abomination, Terrifying Titan"]
+    },
+    {
+      "pair": "GW",
+      "name": "Hero team",
+      "strategy": "Lead with creatures that make extra bodies. Save a Hero for the combat where a team boost matters most.",
+      "signposts": ["Black Panther, Vanguard", "Spider-Man, To the Rescue"]
+    },
+    {
+      "pair": "WB",
+      "name": "Solo attack",
+      "strategy": "Suit up a single attacker and keep the rest of the team back to defend.",
+      "signposts": ["Black Widow, Double Agent", "U.S.Agent, John Walker"]
+    },
+    {
+      "pair": "UR",
+      "name": "Artifact tempo",
+      "strategy": "Use cheap artifacts to grow a flying threat. Keep a few to play just before combat.",
+      "signposts": ["Iron Man, Master of Machines", "Speedball, New Warrior"]
+    },
+    {
+      "pair": "BG",
+      "name": "Resource trades",
+      "strategy": "Draft spare bodies and cards you can afford to discard so your expensive threats arrive on time.",
+      "signposts": ["Killmonger, Scourge of Wakanda", "Titania, Rugged Rumbler"]
+    },
+    {
+      "pair": "RW",
+      "name": "Combat tricks",
+      "strategy": "Keep mana up as your fliers attack. One cheap noncreature spell can trigger prowess twice on Thor.",
+      "signposts": ["Thor Odinson", "War Machine, Legacy of Iron"]
+    },
+    {
+      "pair": "GU",
+      "name": "Counter engine",
+      "strategy": "Spread counters when you can make tokens. Put the first one on a creature that can draw cards in combat.",
+      "signposts": ["Ant-Man, Colony Commander", "Beast, Erudite Aerialist"]
+    }
+  ]
+}
