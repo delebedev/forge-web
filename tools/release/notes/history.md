@@ -138,7 +138,7 @@
 - **Space Beleren**: its blocking restriction stayed after it left
 - **Glasspool Mimic** copying **Emeritus of Ideation**: ended the game
 - Copying a face-down double-faced creature ended the game
-- Endless drain loops ran forever; they're now a draw
+- Endless drain loops ran forever instead of ending in a draw
 - One card's failed action could end the game
 - The log listed energy or life payments as named choices
 - Damage numbers disappeared during fast turns
@@ -557,7 +557,7 @@
 
 #### Fixed
 
-- An invalid opponent deck crashed Commander; now you're told which
+- Commander crashed on an invalid opponent deck instead of naming it
 
 ## 2026-11-24
 
@@ -833,7 +833,7 @@
 
 #### Fixed
 
-- **Selvala's Stampede**: now asks for your vote
+- **Selvala's Stampede**: didn't ask for your vote
 - Cards under another player's control moved wrongly
 
 ## 2026-09-30
