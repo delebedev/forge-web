@@ -50,7 +50,8 @@ export class TableHost {
 
   private getEngine(): HostEngine {
     return (this.engine ??= this.makeEngine(() => {
-      if (this.game) {
+      // While a game is still being dealt, `start` reports the failure.
+      if (this.match) {
         this.crashed()
       }
     }))
@@ -136,7 +137,7 @@ export class TableHost {
         if (left) {
           guest.gone = true
           guest.attached = false
-          await this.concede(match, guest.player)
+          await this.concede(game, match, guest.player)
         } else if (!connected) {
           guest.attached = false
         } else if (link !== guest.link) {
@@ -158,11 +159,16 @@ export class TableHost {
           }
         }
       }),
-    )
+    ).catch((error: unknown) => {
+      // The engine drops a finished or stopped game's work; only a running game can break.
+      if (this.game === game && !greStore.gameOver) {
+        throw error
+      }
+    })
   }
 
   /** Nobody is connected as this player any more, so the host connects once more and concedes. */
-  private async concede(match: BrowserFriendMatch, player: number): Promise<void> {
+  private async concede(game: number, match: BrowserFriendMatch, player: number): Promise<void> {
     await match.detachGuest(player)
     const messages = [
       ...(await buildBootstrapMessages(match.matchId, player)),
@@ -174,6 +180,9 @@ export class TableHost {
       }),
     ]
     for (const message of messages) {
+      if (this.game !== game) {
+        return
+      }
       await match.receiveGuest(player, message)
     }
   }

@@ -69,6 +69,8 @@ export class TableRoom implements TableSession {
   private joins = 0
   private named = false
   private reported = 0
+  /** The host's connection as a guest last saw it; 0 while the host is away. */
+  private hostLink = 0
   /** What the relay must know about the game, repeated when it may have been lost with a connection. */
   private news?: Extract<TableCommand, { type: 'started' | 'failed' | 'finished' }>
   private stopWatching?: () => void
@@ -82,7 +84,7 @@ export class TableRoom implements TableSession {
     this.link = new TableLink(code, as, () => this.host.game || (this.news?.game ?? 0), {
       event: (event) => this.hear(event),
       packet: (seat, packet) => this.receive(seat, packet),
-      retrying: () => this.update({ link: 'retrying' }),
+      retrying: () => this.retrying(),
       over: (reason) => this.end(reason),
     })
   }
@@ -113,14 +115,25 @@ export class TableRoom implements TableSession {
 
   /** Other people's game would end with this page. */
   get runsGame(): boolean {
-    return this.view.table?.stage === 'playing' && this.isHost
+    return this.view.link !== 'over' && this.view.table?.stage === 'playing' && this.isHost
   }
 
   private get isHost(): boolean {
     return this.me()?.host === true
   }
 
+  private retrying(): void {
+    this.guest.unanswered()
+    if (this.view.link !== 'over') {
+      this.update({ link: 'retrying' })
+    }
+  }
+
   private hear(event: TableEvent): void {
+    if (this.view.end === 'leaving') {
+      this.sayGoodbye()
+      return
+    }
     if (event.type === 'deal') {
       void this.deal(event)
       return
@@ -128,6 +141,12 @@ export class TableRoom implements TableSession {
     const { table } = event
     const mine = this.me(table)
     const { screen, link } = this.view
+    const host = table.seats.find((seat) => seat.host)
+    const hostLink = host?.connected ? host.link : 0
+    if (hostLink !== this.hostLink) {
+      this.hostLink = hostLink
+      this.guest.unanswered()
+    }
     if (link === 'retrying') {
       this.repeatNews(table)
     }
@@ -245,8 +264,14 @@ export class TableRoom implements TableSession {
   }
   pickDeck = (deck: TableDeck | null) => this.command({ type: 'deck', deck })
   setReady = (ready: boolean) => this.command({ type: 'ready', ready })
-  checkDeck = (text: string, _gameType: string | undefined, importing: boolean) =>
-    this.isHost ? this.host.checkDeck(text, importing) : this.guest.checkDeck(text, importing)
+  checkDeck = (text: string, _gameType: string | undefined, importing: boolean) => {
+    if (this.isHost) {
+      return this.host.checkDeck(text, importing)
+    }
+    return this.view.link === 'open' && this.hostLink
+      ? this.guest.checkDeck(text, importing)
+      : Promise.resolve(null)
+  }
   concede = () => void greStore.concede()
   setSeat = (seat: number, to: 'open' | 'closed') => this.command({ type: 'seat', seat, to })
   seatComputer = (seat: number, deck: TableDeck) => this.command({ type: 'computer', seat, deck })
@@ -256,6 +281,11 @@ export class TableRoom implements TableSession {
 
   backToTable = () => {
     const stage = this.view.table?.stage
+    if (this.view.link === 'over') {
+      this.dispose()
+      this.update({ screen: 'lobby', people: nobody })
+      return
+    }
     if (stage === 'playing' && !greStore.gameOver) {
       return
     }
@@ -265,6 +295,18 @@ export class TableRoom implements TableSession {
   }
 
   leave = () => {
+    if (this.view.link === 'open') {
+      this.sayGoodbye()
+      return
+    }
+    // The table must hear it, or it waits for somebody who will not return.
+    this.host.dispose()
+    this.guest.reset()
+    this.news = undefined
+    this.update({ link: 'over', end: 'leaving', screen: 'lobby', people: nobody })
+  }
+
+  private sayGoodbye(): void {
     this.command({ type: this.isHost ? 'close' : 'leave' })
     this.end('left')
   }
@@ -276,19 +318,30 @@ export class TableRoom implements TableSession {
     }
   }
 
+  /** A board stays up, cut off from the table, until the person closes it. */
   private end(reason: TableEnd): void {
-    if (this.view.link !== 'over') {
-      this.update({ link: 'over', end: reason, screen: 'lobby' })
+    if (this.view.link === 'over' && this.view.end !== 'leaving') {
+      return
+    }
+    const screen = this.view.screen === 'game' && reason !== 'left' ? 'game' : 'lobby'
+    this.update({ link: 'over', end: reason, screen })
+    if (screen === 'game') {
+      this.disconnect()
+    } else {
       this.dispose()
     }
   }
 
-  /** Also a page exit or unmount: the seat stays, and this person can come back to it. */
-  dispose = () => {
+  private disconnect(): void {
     clearTimeout(this.finalBoard)
     this.stopWatching?.()
     this.stopWatching = undefined
     this.link.close()
+  }
+
+  /** Also a page exit or unmount: the seat stays, and this person can come back to it. */
+  dispose = () => {
+    this.disconnect()
     this.host.dispose()
     this.guest.reset()
   }

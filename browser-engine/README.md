@@ -31,7 +31,7 @@ library and then decide whether to shuffle.
 
 The same worker validates decks and runs draft and sealed. At a
 [private table](../docs/adr/010-invite-only-tables.md), the host's worker
-runs both seats. The server relays the guest's view of the game.
+runs every player. The server relays each guest's view of the game.
 
 See the [worker and release reference](runtime.md) for startup, the card
 catalog, the command queue and timeouts.
@@ -89,12 +89,12 @@ Follow [local setup](../docs/local-iteration.md#select-and-start) to bootstrap
 the pinned dependencies with JDK 21 and start the app. Run these commands from
 the repository root.
 
-| Command | What it does |
-| --- | --- |
-| `bun run browser:assets` | Builds the module, worker, card catalog, indexes, and release manifest under `client/public/browser-engine/` |
-| `./leyline/gradlew -p browser-engine check` | Runs the browser facade's JVM checks |
-| `./leyline/gradlew -p browser-engine wasmParity` | Compares the Wasm module with the JVM reference using Node 26 from `PATH` |
-| `bun run e2e engine` | Runs the [engine journeys](../docs/local-iteration.md#engine-journeys-in-other-browsers) in desktop Chrome by default |
+| Command                                          | What it does                                                                                                          |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `bun run browser:assets`                         | Builds the module, worker, card catalog, indexes, and release manifest under `client/public/browser-engine/`          |
+| `./leyline/gradlew -p browser-engine check`      | Runs the browser facade's JVM checks                                                                                  |
+| `./leyline/gradlew -p browser-engine wasmParity` | Compares the Wasm module with the JVM reference using Node 26 from `PATH`                                             |
+| `bun run e2e engine`                             | Runs the [engine journeys](../docs/local-iteration.md#engine-journeys-in-other-browsers) in desktop Chrome by default |
 
 The [Gradle build](build.gradle.kts) uses the pinned Leyline checkout.
 The browser classpath excludes server and database libraries and Forge's

@@ -86,11 +86,16 @@ export class TableGuest {
     }
   }
 
-  reset(): void {
-    this.game = 0
+  /** The host's page or this one lost its connection, and what was asked over it. */
+  unanswered(): void {
     for (const answer of [...this.waiting.values()]) {
       answer(null)
     }
+  }
+
+  reset(): void {
+    this.game = 0
+    this.unanswered()
     if (this.source) {
       this.source = undefined
       greStore.clearSession()

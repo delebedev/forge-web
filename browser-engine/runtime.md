@@ -87,8 +87,8 @@ the page reloads onto the live release and a page from before the flag shows the
 - The page reuses a worker for up to five valid match starts and replaces it
   before the next start or after a runtime failure. Deck rejection leaves
   the count unchanged. In a friends match the host's worker emits one stream
-  per seat. The guest receives seat 2's stream without loading the catalog
-  or module. The host keeps an ordered, size-limited journal of both seats'
+  per person. A guest receives only their own stream, without loading the catalog
+  or module. The host keeps an ordered, size-limited journal of every person's
   inputs in memory.
 
 ## Worker to Wasm

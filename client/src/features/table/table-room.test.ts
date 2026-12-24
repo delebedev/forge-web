@@ -54,15 +54,19 @@ class FakeEngine implements HostEngine {
   received: { player: number; bytes: Uint8Array }[] = []
   frame: (player: number, bytes: Uint8Array) => void = () => undefined
   people: number[] = []
+  decks: string[] = []
   refuse?: Error
+  /** Work the engine has not finished; a test settles it. */
+  detaching = Promise.resolve()
   checkDecklist = () => Promise.resolve({ ok: true }) as never
   fetchCardMeta = () => Promise.resolve(new Map())
   dispose = () => undefined
-  createFriendMatch: HostEngine['createFriendMatch'] = (_decks, people, _seed, _type, frame) => {
+  createFriendMatch: HostEngine['createFriendMatch'] = (decks, people, _seed, _type, frame) => {
     if (this.refuse) {
       return Promise.reject(this.refuse)
     }
     this.people = people
+    this.decks = decks
     this.frame = frame
     return Promise.resolve({
       matchId: 'match',
@@ -74,13 +78,13 @@ class FakeEngine implements HostEngine {
       },
       detachGuest: (player) => {
         this.calls.push(`detach ${player}`)
-        return Promise.resolve()
+        return this.detaching
       },
     })
   }
 }
 
-const deck: TableDeck = { name: 'Goblins', list: '60 Mountain' }
+const deck = (seat: number): TableDeck => ({ name: 'Goblins', list: `deck of seat ${seat}` })
 const person = (seat: number, patch: Partial<TableSeat> = {}): TableSeat => ({
   seat,
   kind: 'person',
@@ -151,8 +155,15 @@ afterEach(() => {
   })
 })
 
-async function hosting(engine = new FakeEngine(), state = playing(1)) {
-  room = new TableRoom('a'.repeat(32), 1, () => engine)
+async function hosting(
+  engine = new FakeEngine(),
+  state = playing(1),
+  onMake: (crashed: () => void) => void = () => undefined,
+) {
+  room = new TableRoom('a'.repeat(32), 1, (crashed) => {
+    onMake(crashed)
+    return engine
+  })
   room.open()
   const socket = RelaySocket.opened[0]!
   socket.say({ type: 'table', table: table(1) })
@@ -161,7 +172,9 @@ async function hosting(engine = new FakeEngine(), state = playing(1)) {
     type: 'deal',
     game: 1,
     format: 'commander',
-    players: [1, 3, 4].map((seat) => ({ seat, person: true, deck })),
+    players: state.seats.flatMap(({ seat, kind, player }) =>
+      player ? [{ seat, person: kind === 'person', deck: deck(seat) }] : [],
+    ),
   })
   await settle()
   return { room, socket, engine }
@@ -172,6 +185,7 @@ const to = (socket: RelaySocket, seat: number) =>
 test('the host deals to the seats people hold and invites each as their own player', async () => {
   const { room, socket, engine } = await hosting()
   expect(engine.people).toEqual([1, 2, 3])
+  expect(engine.decks).toEqual(['deck of seat 1', 'deck of seat 3', 'deck of seat 4'])
   expect(socket.commands).toContainEqual({ type: 'started', game: 1 })
   expect(room.snapshot().screen).toBe('game')
   expect(to(socket, 3)).toMatchObject([{ kind: 'play', game: 1, player: 2 }])
@@ -237,11 +251,15 @@ test('a game that ended while the host was cut off is still reported in full', a
   ])
 })
 
-test('a host beaten by nobody in particular reports that the computers won', async () => {
-  const { room, socket } = await hosting(
+test('a computer plays the deck of its seat, and a host beaten by nobody in particular lost to it', async () => {
+  const { room, socket, engine } = await hosting(
     new FakeEngine(),
     playing(1, { kind: 'computer', name: 'Krenko' }),
   )
+  expect(engine.people).toEqual([1, 3])
+  expect(engine.decks).toEqual(['deck of seat 1', 'deck of seat 3', 'deck of seat 4'])
+  expect(to(socket, 3)).toEqual([])
+  expect(to(socket, 4)).toMatchObject([{ kind: 'play', player: 3 }])
   const { people } = room.snapshot()
   expect([...people.names]).toEqual([
     [1, 'Ann'],
@@ -270,6 +288,97 @@ test('the host concedes once for a guest who left', async () => {
   const wrapper = await decodeMessage('ClientToMatchServiceMessage', engine.received.at(-1)!.bytes)
   const sent = await decodeMessage('ClientToGREMessage', wrapper.payload!)
   expect(sent).toMatchObject({ type: ClientMessageType.ConcedeReq, systemSeatId: 2 })
+})
+
+test('a game stopped while the host still concedes for somebody does not close the table', async () => {
+  const { room, socket, engine } = await hosting()
+  let fail = (_: Error) => undefined as void
+  engine.detaching = new Promise((_resolve, reject) => (fail = reject))
+  socket.say({ type: 'table', table: playing(1, { connected: false, left: true }) })
+  socket.say({ type: 'table', table: table(1, { game: 1, last: { how: 'stopped', game: 1 } }) })
+  fail(new Error('The match is closed'))
+  await settle()
+  expect(engine.calls).toEqual(['detach 2'])
+  expect(room.snapshot()).toMatchObject({ link: 'open', screen: 'lobby' })
+  expect(socket.commands).not.toContainEqual({ type: 'close' })
+})
+
+test('an engine that breaks closes the table in a game, and only fails the start before one', async () => {
+  const engine = new FakeEngine()
+  const deal = engine.createFriendMatch
+  let broken = () => undefined as void
+  engine.createFriendMatch = (...args) => {
+    broken()
+    return deal(...args)
+  }
+  engine.refuse = new Error('The engine did not load')
+  const { room, socket } = await hosting(engine, playing(1), (crashed) => (broken = crashed))
+  expect(socket.commands).toEqual([{ type: 'failed', game: 1, player: null }])
+  expect(room.snapshot().link).toBe('open')
+
+  engine.refuse = undefined
+  engine.createFriendMatch = deal
+  socket.say({
+    type: 'deal',
+    game: 2,
+    format: 'commander',
+    players: [1, 3].map((seat) => ({ seat, person: true, deck: deck(seat) })),
+  })
+  await settle()
+  broken()
+  expect(socket.commands.at(-1)).toEqual({ type: 'close' })
+  expect(room.snapshot()).toMatchObject({ end: 'crashed', screen: 'game' })
+})
+
+test('only the page that runs a game warns before it closes', async () => {
+  const { room: host, socket } = await hosting()
+  socket.say({ type: 'table', table: playing(1) })
+  expect(host.runsGame).toBe(true)
+  socket.drop(TABLE_CLOSE.hostLeft)
+  expect(host.runsGame).toBe(false)
+  host.dispose()
+
+  room = new TableRoom('d'.repeat(32))
+  room.open()
+  RelaySocket.opened.at(-1)!.say({ type: 'table', table: playing(3) })
+  expect(room.runsGame).toBe(false)
+})
+
+test('leaving without a connection reaches the table once it is back', async () => {
+  room = new TableRoom('e'.repeat(32))
+  room.open()
+  const socket = RelaySocket.opened[0]!
+  socket.say({ type: 'table', table: table(3) })
+  socket.drop()
+  room.leave()
+  expect(room.snapshot()).toMatchObject({ link: 'over', end: 'leaving' })
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  const again = RelaySocket.opened[1]!
+  again.say({ type: 'table', table: table(3) })
+  expect(again.commands).toEqual([{ type: 'leave' }])
+  expect(room.snapshot()).toMatchObject({ link: 'over', end: 'left' })
+})
+
+test('a deck check that cannot reach the host ends at once', async () => {
+  room = new TableRoom('f'.repeat(32))
+  room.open()
+  const socket = RelaySocket.opened[0]!
+  const say = (host: Partial<TableSeat>) =>
+    socket.say({
+      type: 'table',
+      table: table(3, { seats: [person(1, host), closed(2), person(3), closed(4)] }),
+    })
+  say({})
+  const asked = room.checkDeck('60 Forest', undefined, true)
+  expect(to(socket, 1)).toMatchObject([{ kind: 'check', text: '60 Forest' }])
+  say({ connected: false })
+  expect(await asked).toBeNull()
+  expect(await room.checkDeck('60 Forest', undefined, true)).toBeNull()
+
+  say({ link: 2 })
+  const second = room.checkDeck('60 Forest', undefined, true)
+  socket.drop()
+  expect(await second).toBeNull()
 })
 
 test('a refused deck names its player and sends everybody back to the lobby', async () => {
@@ -317,8 +426,12 @@ test('a guest joins as the player the host names, and again after a dropped conn
   expect(room.snapshot().link).toBe('open')
   expect(room.snapshot().gameKey).not.toBe(first.gameKey)
 
-  again.say({ type: 'table', table: table(3, { game: 1, last: { how: 'stopped', game: 1 } }) })
-  expect(room.snapshot().screen).toBe('lobby')
+  // The table ends under the board, which stays until this person closes it.
+  again.drop(TABLE_CLOSE.hostLeft)
+  expect(room.snapshot()).toMatchObject({ screen: 'game', link: 'over', end: 'hostLeft' })
+  expect(greStore['matchId']).toBe('match')
+  room.backToTable()
+  expect(room.snapshot()).toMatchObject({ screen: 'lobby', link: 'over', end: 'hostLeft' })
 })
 
 test('a relay reason ends the table for good; a page that left does not reconnect', () => {

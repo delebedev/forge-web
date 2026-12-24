@@ -17,7 +17,7 @@ const LIST = [
   'core.spec.ts: browser play is the lazy default and opens both shared match formats',
   'core.spec.ts: a corrupt module offers a retry that plays on a fresh worker',
   'diagnostics.spec.ts: a bug report carries a replay that opens',
-  'friends.spec.ts: signed-out friends keep private hands through guest reload and agree to exchange decks',
+  'friends.spec.ts: four friends gather at a table, play, and learn who won',
   'recovery.spec.ts: recover after the engine worker dies (puzzle growth-curve-v1)',
   `resume.spec.ts: ${RESUME}`,
   'resume.spec.ts: a closed match is offered on the next visit, and resumes',

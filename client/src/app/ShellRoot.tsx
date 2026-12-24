@@ -75,11 +75,11 @@ function ShellRoute() {
     const canUseSavedDecks = auth.isAuthenticated && !auth.guest
     return (
       <Suspense fallback={null}>
-        {/* Two-player invites from pages opened before tables had a lobby. No code hosts such a room. */}
+        {/* Two-player invites from pages opened before tables had a lobby. In development, no code hosts such a room. */}
         {router.route === 'friend' ? (
           <Friends
             key={code}
-            invite={code || undefined}
+            invite={import.meta.env.DEV && !code ? undefined : code}
             canUseSavedDecks={canUseSavedDecks}
             unavailable={<NotFoundPage />}
           />
