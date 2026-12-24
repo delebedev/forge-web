@@ -1,5 +1,6 @@
 import { ActionType, type DamageRecipient } from '@engine/generated/gre'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
+import type { AttackersPromptView } from '@engine/state/gre-prompt-types'
 
 export function opposingZones(board: BoardSnapshot, zone: 'battlefield' | 'graveyard' | 'exile') {
   if (board.seatBoards?.length) {
@@ -125,21 +126,61 @@ function defender(recipient: DamageRecipient, board: BoardSnapshot) {
   return recipient.planeswalkerInstanceId || undefined
 }
 
-export function turnFacts(board: BoardSnapshot) {
-  const attackers = board.prompt?.kind === 'attackers' ? board.prompt.attackers : []
+const requiredIds = (prompt: AttackersPromptView) =>
+  new Set((prompt.required ?? []).map((r) => r.attackerInstanceId))
+
+// Only interchangeable, unassigned declarations can share a defender picker.
+// An alternative attack row needs its own choice, even on the same creature.
+export function sharedAttackChoices(board: BoardSnapshot) {
+  const keys = new Map<number, string>()
+  if (board.prompt?.kind !== 'attackers') {
+    return keys
+  }
+  const attackers = board.prompt.attackers
+  const required = requiredIds(board.prompt)
+  const byCreature = new Map<number, typeof attackers>()
+  for (const a of attackers) {
+    const rows = byCreature.get(a.attackerInstanceId) ?? []
+    rows.push(a)
+    byCreature.set(a.attackerInstanceId, rows)
+  }
+  for (const [id, rows] of byCreature) {
+    if (rows.some((a) => a.selected || a.optionIndex !== rows[0]!.optionIndex)) {
+      continue
+    }
+    const recipients = rows.map((a) => a.damageRecipientKey)
+    if (new Set(recipients).size === rows.length) {
+      keys.set(id, JSON.stringify([...recipients.sort(), ...(required.has(id) ? ['must'] : [])]))
+    }
+  }
+  return keys
+}
+
+export function turnFacts(board: BoardSnapshot, choices = sharedAttackChoices(board)) {
+  const prompt = board.prompt?.kind === 'attackers' ? board.prompt : null
+  const attackers = prompt?.attackers ?? []
+  const required = prompt ? requiredIds(prompt) : new Set<number>()
+  const attackable = [...new Set(attackers.map((a) => a.attackerInstanceId))]
+  const multipleDefenders = attackers.length > attackable.length
+  // A creature that must attack goes where it has to, whatever defender the rest share.
+  const free = attackable.filter((id) => !required.has(id))
+  const offers = (id: number) => attackers.filter((a) => a.attackerInstanceId === id).length
   return {
     canAttackAll:
-      attackers.length > 0 &&
-      new Set(attackers.map((a) => a.attackerInstanceId)).size === attackers.length &&
-      new Set(attackers.map((a) => a.damageRecipientKey)).size === 1 &&
-      attackers.some((a) => !a.selected),
+      attackable.length > 0 &&
+      choices.size === attackable.length &&
+      new Set(free.map((id) => choices.get(id))).size <= 1 &&
+      (!multipleDefenders || attackable.length > 1),
+    multipleDefenders,
     attackOptions: attackers.map((a) => ({
       from: a.attackerInstanceId,
       to: defender(a.damageRecipient, board),
       key: a.damageRecipientKey,
       selected: a.selected,
     })),
-    attackable: attackers.map((a) => a.attackerInstanceId),
+    attackable,
+    // Whose defenders "Select all" offers.
+    attackLead: free[0] ?? [...attackable].sort((a, b) => offers(b) - offers(a))[0],
     attacking: attackers.filter((a) => a.selected).map((a) => a.attackerInstanceId),
   }
 }

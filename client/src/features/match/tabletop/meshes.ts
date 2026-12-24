@@ -16,6 +16,9 @@ import type { Gesture } from './gestures'
 import type { Base, Pose } from './layout'
 import type { Motion } from './animation'
 import type { addHandFace } from './hand-face'
+// A crowded desktop row leaves about 60px on a tapped creature.
+const minCaptionWidth = 60
+
 function cardEdge() {
   const shape = new Shape()
   const r = 0.05
@@ -112,14 +115,23 @@ export function meshes(
     } else if (el.dataset['payCount']) {
       delete el.dataset['payCount']
     }
-    const mark = markOf(el, kind, !!paying, drag?.el === el, drag?.hover === el)
+    const source =
+      !drag &&
+      (kind === 'hand' || !payment?.length) &&
+      hovered &&
+      (hovered.id === card.id || card.pileIds?.includes(hovered.id))
+    el.toggleAttribute('data-inspected-source', !!source)
+    const mark = markOf(el, kind, !!paying, drag?.el === el, !!source || drag?.hover === el)
     if (node.handFace) {
       node.handFace.host.dataset['mark'] = mark
       return
     }
-    const w = Math.round(base.w * dpr * 1.15),
-      h = Math.round(base.h * dpr * 1.15)
-    const battlefieldCaption = (kind === 'attacker' || kind === 'blocker') && base.w >= 74
+    // Keep a full mip level for the small lettering on a 1× screen.
+    const scale = Math.max(2, dpr * 1.15)
+    const w = Math.round(base.w * scale),
+      h = Math.round(base.h * scale)
+    const battlefieldCaption =
+      (kind === 'attacker' || kind === 'blocker') && base.w >= minCaptionWidth
     const key = [
       battlefieldCaption,
       w,
@@ -136,9 +148,12 @@ export function meshes(
       card.power,
       card.toughness,
       card.damage,
+      card.view.modifiedStats,
       card.counters?.map((c) => c.type + ':' + c.count).join(),
       card.tapped,
       card.sick,
+      el.dataset['requirement'],
+      el.dataset['requirementLabel'],
       card.value,
       kind,
       card.modifiers?.some((m) => m.warning),
@@ -159,7 +174,7 @@ export function meshes(
     }
     // The rim of each lower card shares the face texture, without another
     // pick target or another texture allocation.
-    if (kind === 'land') {
+    if (kind === 'land' || kind === 'attacker' || kind === 'blocker') {
       const layers = Math.min(2, Number(el.dataset['count'] ?? 1) - 1)
       for (const child of node.copies ?? []) {
         node.group.remove(child)
@@ -167,7 +182,7 @@ export function meshes(
       node.copies = []
       for (let i = 1; i <= layers; i++) {
         const lower = new Mesh(quad, face.material)
-        lower.position.set(-0.13 * i, 0.045 * i, -1.5 * i)
+        lower.position.set((kind === 'land' ? -0.13 : -0.065) * i, 0.035 * i, -1.5 * i)
         node.group.add(lower)
         node.copies.push(lower)
       }
@@ -184,6 +199,10 @@ export function meshes(
         Number(el.dataset['count'] ?? 1),
         paying,
         battlefieldCaption,
+        el.dataset['requirement'] && {
+          label: el.dataset['requirementLabel'] ?? '',
+          met: el.dataset['requirement'] === 'met',
+        },
       ),
     )
     map.colorSpace = SRGBColorSpace

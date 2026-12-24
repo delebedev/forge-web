@@ -1,0 +1,15 @@
+[metadata]
+Name:Lethal combat replay
+Goal:Win
+Turns:2
+Difficulty:Easy
+Description:Attack for lethal damage and replay the final combat.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=5
+humanbattlefield=Charging Monstrosaur
+humanlibrary=Mountain;Mountain
+ailibrary=Plains;Plains

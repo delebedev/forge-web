@@ -1,16 +1,18 @@
 import { type Card, exileLabel } from './cards'
-import { seatName, type Scene } from './projection'
+import { opponentName, seatName, type Scene, type ZonePile } from './projection'
 import { type ById, escape } from './dom'
 import { stats, counterLabels } from './pieces'
 import { mayAttack } from './attack-hint'
 
-export function modifierNote(m: Card['modifiers'][number]) {
+export function modifierNote(m: Card['modifiers'][number], names?: Scene['names']) {
   const note = document.createElement('span')
   note.className = 'modifier-note'
   const source = document.createElement('strong')
   source.textContent = m.name
   const controller = document.createElement('span')
-  controller.textContent = m.mine ? 'You control' : 'Opponent controls'
+  controller.textContent = m.mine
+    ? 'You control'
+    : (names?.get(m.controller) ?? 'Opponent') + ' controls'
   source.append(controller)
   note.append(source)
   if (m.text) {
@@ -42,15 +44,26 @@ export function createReader(
   const inspect = byId('inspect')
   let clearInspection: (() => void) | null = null
   byId('back-to-game').onclick = () => byId('zones').close()
-  function showZones(seat: 'own' | 'enemy', known = false) {
+  function showZones(seat: 'own' | 'enemy', known = false, pile?: ZonePile) {
     const dialog = byId('zones')
     dialog.dataset['seat'] = seat
     dialog.toggleAttribute('data-known', known)
-    byId('zone-title').textContent = known
-      ? 'Known opponent hand — ' + current().knownHand.length
-      : seat === 'own'
-        ? 'Your zones'
-        : 'Opponent zones'
+    if (pile) {
+      dialog.dataset['pile'] = pile.key
+    } else {
+      delete dialog.dataset['pile']
+    }
+    byId('zone-title').textContent = pile
+      ? pile.own && !current().spectator
+        ? 'Your ' + pile.name.toLowerCase()
+        : pile.owner + ' · ' + pile.name
+      : known
+        ? (current().names?.size ? opponentName(current()) + '’s known' : 'Known opponent') +
+          ' hand — ' +
+          current().knownHand.length
+        : seat === 'own'
+          ? 'Your zones'
+          : opponentName(current()) + ' zones'
     if (!dialog.open) {
       if (current().spectator) {
         dialog.show()
@@ -59,6 +72,7 @@ export function createReader(
       }
     }
     dialog.scrollTop = 0
+    byId('pile-view').scrollTop = 0
   }
 
   function cardLink(card: Card, prefix: string) {
@@ -88,14 +102,14 @@ export function createReader(
       card.zone,
       card.siege && !scene.seats.length && (yours || theirs)
         ? yours
-          ? 'Opponent protects'
+          ? opponentName(scene) + ' protects'
           : 'You protect'
         : '',
       card.identity,
       yours
         ? 'You control'
         : theirs
-          ? (controller ? seatName(controller) : 'Opponent') + ' controls'
+          ? (controller ? seatName(controller) : opponentName(scene)) + ' controls'
           : '',
       ...(yours || theirs
         ? card.keywords.filter((k) => !card.help?.some((h) => h.keyword === k))
@@ -120,6 +134,8 @@ export function createReader(
       '<div class="reading"></div><p>' + escape(details.join(' · ')) + '</p>'
     const host = byId('detail').firstElementChild as HTMLElement
     clearInspection = render(host, card)
+    byId('dismiss').textContent =
+      byId('zones').open && byId('zones').dataset['pile'] ? 'Back to pile' : 'Return to table'
     for (const id of [card.attachedTo, ...(card.attachments ?? [])]) {
       const related = id && lookup(id)
       if (!related) {
@@ -128,7 +144,7 @@ export function createReader(
       const button = cardLink(related, id === card.attachedTo ? 'Attached to ' : 'Attachment · ')
       const effect = card.modifiers?.find((m) => m.source === id)
       if (effect) {
-        button.replaceChildren(modifierNote(effect))
+        button.replaceChildren(modifierNote(effect, scene.names))
       }
       byId('detail').append(button)
     }
@@ -148,6 +164,10 @@ export function createReader(
     inspect.scrollTop = 0
   }
   inspect.onclose = () => {
+    // A queued close from the last card can arrive after another one opened.
+    if (inspect.open) {
+      return
+    }
     clearInspection?.()
     clearInspection = null
   }

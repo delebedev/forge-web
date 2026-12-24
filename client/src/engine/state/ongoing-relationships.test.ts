@@ -84,9 +84,33 @@ const project = (shown: ReturnType<typeof initial>, current = shown) =>
 
 test('the trigger event, ability source and chosen targets are distinct', () => {
   const board = project(initial([trigger]))
-  expect(board.stack[0]?.triggeredBy).toEqual(['Banishing Light'])
+  expect(board.stack[0]?.triggeredBy).toEqual([{ instanceId: 101, name: 'Banishing Light' }])
   expect(board.stack[0]?.sourceCard?.name).toBe('Soul Warden')
   expect(board.targetArrows).toEqual([])
+})
+test('a stack ability retains distinct event objects alongside its damage estimate until retirement', () => {
+  const start = initial([
+    { ...trigger, affectedIds: [101, 103] },
+    {
+      id: 13,
+      type: [A.PredictedDirectDamage],
+      affectorId: 104,
+      affectedIds: [104],
+      details: [detail('value', 0)],
+    },
+  ])
+  expect(project(start).stack[0]).toMatchObject({
+    triggeredBy: [
+      { instanceId: 101, name: 'Banishing Light' },
+      { instanceId: 103, name: 'Soul Warden' },
+    ],
+    predictedDamage: 0,
+  })
+  const after = project(
+    applyGsm(start, { gameStateId: 2, diffDeletedPersistentAnnotationIds: [11, 13] }),
+  )
+  expect(after.stack[0]?.triggeredBy).toBeUndefined()
+  expect(after.stack[0]?.predictedDamage).toBeUndefined()
 })
 test('exile link and permission live independently and grant no action', () => {
   const start = initial([link, permission])
@@ -112,6 +136,31 @@ test('exile link and permission live independently and grant no action', () => {
   ).not.toBe(true)
   const removed = applyGsm(expired, { gameStateId: 3, diffDeletedPersistentAnnotationIds: [10] })
   expect(project(removed).opponentExile[0]?.exileLinks).toBeUndefined()
+})
+
+test('a triggering ability keeps its stack identity when only its parent has a printed face', () => {
+  const shown = applyGsm(initial([]), {
+    gameStateId: 2,
+    zones: [{ zoneId: 30, type: ZoneType.Stack, objectInstanceIds: [105, 104] }],
+    gameObjects: [
+      {
+        instanceId: 105,
+        grpId: 705,
+        type: O.Ability,
+        parentId: 101,
+        zoneId: 30,
+        ownerSeatId: 1,
+        visibility: Visibility.Public,
+      },
+    ],
+    persistentAnnotations: [{ ...trigger, affectedIds: [105] }],
+  })
+  const cause = (current = shown) =>
+    project(shown, current).stack.find((item) => item.instanceId === 104)?.triggeredBy
+  expect(cause()).toEqual([{ instanceId: 105, name: 'Banishing Light ability' }])
+  expect(cause(applyGsm(shown, { gameStateId: 3, diffDeletedInstanceIds: [101] }))).toEqual([
+    { instanceId: 105, name: 'Ability' },
+  ])
 })
 test('a full snapshot replaces relationships, and an unmarked link promises no return', () => {
   const start = initial([trigger, link])

@@ -5,7 +5,7 @@ const piece = (byId: ById, id: number) =>
   byId('game').querySelector<HTMLElement>('[data-piece][data-id="' + id + '"]')
 
 type Link = {
-  kind: 'block' | 'attack' | 'spell'
+  kind: 'block' | 'attack' | 'spell' | 'cause' | 'draft'
   from: number
   to: Scene['links'][number]['to']
   own: boolean
@@ -21,26 +21,31 @@ export function linkTarget(byId: ById, to: Link['to']) {
   }
   const seat = byId('game').querySelector<HTMLElement>(`button[data-player-seat="${to}"]`)
   return (
-    seat ?? piece(byId, to) ?? byId('stack').querySelector<HTMLElement>(`[data-stack-id="${to}"]`)
+    seat?.querySelector<HTMLElement>('b') ??
+    seat ??
+    piece(byId, to) ??
+    byId('stack').querySelector<HTMLElement>(`[data-stack-id="${to}"]`)
   )
 }
 
 // Use the settled stack slot, even while the spell is flying towards it.
-function sourceBox(byId: ById, link: Link) {
-  if (link.kind !== 'spell') {
-    return piece(byId, link.from)?.getBoundingClientRect()
-  }
+export function stackBox(byId: ById, id: number) {
   const stack = byId('stack')
-  const item = stack.querySelector<HTMLElement>(`[data-stack-id="${link.from}"]`)
+  const item = stack.querySelector<HTMLElement>(`[data-stack-id="${id}"]`)
   if (!item) {
     return
   }
   const box = stack.getBoundingClientRect()
+  const y = box.top + item.offsetTop - stack.scrollTop
+  if (!box.width || y >= box.bottom || y + item.offsetHeight <= box.top) {
+    return
+  }
+  const top = Math.max(box.top, y)
   return new DOMRect(
     box.left + item.offsetLeft,
-    box.top + item.offsetTop,
+    top,
     item.offsetWidth,
-    item.offsetHeight,
+    Math.min(box.bottom, y + item.offsetHeight) - top,
   )
 }
 
@@ -53,23 +58,49 @@ function arrow(
   target: DOMRect,
   slot: number,
   count: number,
+  stackTarget: boolean,
 ) {
   const { from, to, kind, own } = link
   const down = target.top + target.height / 2 > source.top + source.height / 2 ? 1 : -1
-  const spell = kind === 'spell'
+  const spell = kind === 'spell' || kind === 'cause' || kind === 'draft'
   const x = source.left - origin.left + (spell ? 0 : source.width / 2)
   const y = source.top - origin.top + source.height * (spell ? 0.5 : down > 0 ? 1 : 0)
   const spacing = Math.min(19, target.width / (count + 1))
-  const u = target.left - origin.left + target.width / 2 + slot * spacing
-  const v = (down > 0 ? target.top : target.bottom) - origin.top - down * 3
+  const u = target.left - origin.left + (stackTarget ? -3 : target.width / 2 + slot * spacing)
+  const v = stackTarget
+    ? target.top - origin.top + target.height / 2 + slot * spacing
+    : (down > 0 ? target.top : target.bottom) - origin.top - down * 3
   const mid = (y + v) / 2
   const curve = spell ? `Q${u},${y - down * 18}` : `C${x},${mid} ${u},${mid}`
-  const path = `M${x},${y} ${curve} ${u},${v - down * 6}`
+  const path = stackTarget
+    ? `M${x},${y} C${x - 35},${y} ${u - 35},${v} ${u - 6},${v}`
+    : `M${x},${y} ${curve} ${u},${v - down * 6}`
+  const direction = stackTarget ? 'rotate(-90)' : `scale(1 ${down})`
+  const tip =
+    kind === 'cause'
+      ? `<circle class="tip" cx="${u}" cy="${v}" r="4"/>`
+      : `<path class="tip" transform="translate(${u} ${v}) ${direction}" d="M0 0 Q-2 -6 -6 -11 Q0 -7 6 -11 Q2 -6 0 0Z"/>`
   return `<g class="arrow" data-kind="${kind}" data-owner="${own ? 'own' : 'enemy'}">
     <path class="halo" d="${path}"/>
     <path class="stem" data-from="${from}" data-to="${to}" d="${path}"/>
-    <path class="tip" transform="translate(${u} ${v}) scale(1 ${down})" d="M0 0 Q-2 -6 -6 -11 Q0 -7 6 -11 Q2 -6 0 0Z"/>
+    ${tip}
   </g>`
+}
+
+/** Keep incoming and outgoing links for the exact entry being read. */
+export function highlightLinks(byId: ById) {
+  const stack = byId('stack')
+  const focused =
+    stack.querySelector<HTMLElement>('[data-stack-id]:focus-visible') ??
+    stack.querySelector<HTMLElement>('[data-stack-id]:hover')
+  const combatant = byId('game').querySelector<HTMLElement>(
+    '[data-piece]:is(.attacking,.paired):is(:hover,:focus-visible)',
+  )
+  const id = focused?.dataset['stackId'] ?? combatant?.dataset['id']
+  for (const line of byId('connections').querySelectorAll<SVGElement>('.stem')) {
+    const active = line.dataset['from'] === id || line.dataset['to'] === id
+    line.parentElement?.classList.toggle('subdued', !!id && !active)
+  }
 }
 
 export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, preview = false) {
@@ -95,13 +126,15 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
       if (
         c.attacking &&
         c.attackTargetId &&
-        (c.attackTarget || scene.seats.some((s) => s.player.seatId === c.attackTargetId)) &&
+        (c.attackTarget ||
+          scene.seats.some((s) => s.player.seatId === c.attackTargetId) ||
+          (scene.phase === 'block' && c.attackTargetId === scene.viewerSeatId)) &&
         !scene.pairs.some(([, to]) => to === c.id)
       ) {
         links.push({
           kind: 'attack',
           from: c.id,
-          to: c.attackTargetId,
+          to: c.attackTargetId === scene.viewerSeatId ? 'self' : c.attackTargetId,
           own: scene.blockers.includes(c),
         })
       }
@@ -113,16 +146,50 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
       links.push({ kind: 'spell', from, to, own: spell.mine })
     }
   }
+  // An echoed target is still editable. Keep it out of the resolution timeline.
+  const prompt = scene.targetPrompt
+  const source = scene.stack.find((entry) => entry.id === prompt?.source?.instanceId)
+  if (source && prompt) {
+    for (const candidate of prompt.candidates) {
+      const to = candidate.targetInstanceId
+      if (candidate.selected && !links.some((link) => link.from === source.id && link.to === to)) {
+        links.push({ kind: 'draft', from: source.id, to, own: source.mine })
+      }
+    }
+  }
+  // Only confirmed targets drive the impact animation. Causes explain the trigger.
+  for (const entry of scene.stack) {
+    for (const cause of entry.causes) {
+      links.push({ kind: 'cause', from: entry.id, to: cause.instanceId, own: entry.mine })
+    }
+  }
   const visible = links.flatMap((link) => {
-    const source = sourceBox(byId, link),
-      target = linkTarget(byId, link.to)?.getBoundingClientRect()
-    return source && target ? [{ link, source, target }] : []
+    const source =
+      link.kind === 'block' || link.kind === 'attack'
+        ? piece(byId, link.from)?.getBoundingClientRect()
+        : stackBox(byId, link.from)
+    const stackTarget = scene.stack.some((s) => s.id === link.to)
+    const object = stackTarget ? undefined : linkTarget(byId, link.to)
+    const target = stackTarget ? stackBox(byId, Number(link.to)) : object?.getBoundingClientRect()
+    // The native button stays still while the miniature lifts above its slot.
+    if (target && object?.matches('[data-piece].selected')) {
+      target.y -= parseFloat(getComputedStyle(object).getPropertyValue('--lift')) || 0
+    }
+    return source?.width && target?.width ? [{ link, source, target, stackTarget }] : []
   })
   let svg = ''
   for (const entry of visible) {
     const group = visible.filter((other) => other.link.to === entry.link.to)
     const slot = group.indexOf(entry) - (group.length - 1) / 2
-    svg += arrow(entry.link, origin, entry.source, entry.target, slot, group.length)
+    svg += arrow(
+      entry.link,
+      origin,
+      entry.source,
+      entry.target,
+      slot,
+      group.length,
+      entry.stackTarget,
+    )
   }
   // Only the DOM comparison needs a drag preview. Three.js lifts the card.
   if (preview && pointer) {
@@ -131,5 +198,8 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
     svg += `<path class="drag-guide" d="M${x},${y} L${pointer.x - origin.left},${pointer.y - origin.top}"/>`
   }
   byId('connections').innerHTML = svg
+  if (svg) {
+    highlightLinks(byId)
+  }
   byId('crossing').style.opacity = svg || pointer || scene.phase === 'done' ? '0' : '1'
 }

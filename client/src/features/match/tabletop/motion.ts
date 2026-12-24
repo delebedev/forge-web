@@ -1,6 +1,9 @@
 import type { SoundCue } from '@features/match/board/sound-cues'
+import { pendingHits } from '@features/match/board/DamageNumbers'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import {
+  COMBAT_MS,
+  type Payment,
   presentationZoneDuration,
   type PresentationZone,
   STACK_ABILITY_DWELL_MS,
@@ -12,7 +15,7 @@ import { battlefieldOf, isLand } from '@features/match/board/board-derive'
 export type Strike = {
   attacker: number
   blockers: number[]
-  target: number | 'human-life' | 'enemy-life' | `opponent-${number}-plate`
+  target: number | 'human-life' | 'enemy-life' | `opponent-${number}-life`
 }
 export type Transfer = {
   from?: number
@@ -66,6 +69,10 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
   }
   const removed = missing(old, next)
   function origin(c: (typeof old)[number]) {
+    const prior = moves.find((m) => !m.hidden && m.instanceId === c.instanceId)?.previousInstanceId
+    if (prior != null && removed.some((v) => v.instanceId === prior)) {
+      return out.some((t) => t.from === prior) ? undefined : prior
+    }
     const possible = removed.filter(
       (v) =>
         v.instanceId === c.instanceId ||
@@ -128,7 +135,7 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
     out.push({
       from,
       to: c.instanceId,
-      zone: move?.from ?? (from != null ? 'battlefield' : 'library'),
+      zone: from != null || move?.from === 'battlefield' ? 'hand' : (move?.from ?? 'library'),
       own: true,
       duration: presentationZoneDuration(move?.category ?? (from != null ? 'Bounce' : 'Draw')),
     })
@@ -202,6 +209,9 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
 }
 
 export type MotionFrame = {
+  resolving: number[]
+  payments: Payment[]
+  hits: ReturnType<typeof pendingHits>
   transfers: Transfer[]
   strikes: Strike[]
   timing: typeof timings
@@ -210,8 +220,9 @@ export type MotionFrame = {
 type Effects = { reset(): void; stage(frame: MotionFrame): void }
 
 const timings = {
+  place: 160,
   land: presentationZoneDuration('PlayLand'),
-  combat: 680,
+  combat: COMBAT_MS,
   tap: TAP_DWELL_MS,
   cast: presentationZoneDuration('CastSpell'),
   resolve: presentationZoneDuration('Resolve'),
@@ -220,7 +231,7 @@ const timings = {
 
 // Damage can remove an attacker and its blocker in the same update. Keep the
 // confirmed assignments from the preceding board, never a selection draft.
-function assignments(board: BoardSnapshot) {
+function assignments(board: BoardSnapshot, sources: number[]) {
   const cards = battlefieldOf(board)
   const strikes: Strike[] = []
   for (const c of cards) {
@@ -230,6 +241,9 @@ function assignments(board: BoardSnapshot) {
     const blockers = cards
       .filter((b) => b.blocking?.includes(c.instanceId))
       .map((b) => b.instanceId)
+    if (!sources.includes(c.instanceId) && !blockers.some((id) => sources.includes(id))) {
+      continue
+    }
     if (c.blocked && !blockers.length) {
       continue
     }
@@ -237,7 +251,7 @@ function assignments(board: BoardSnapshot) {
       c.attackTargetId === board.viewerSeatId
         ? 'human-life'
         : board.seatBoards?.some((s) => s.player.seatId === c.attackTargetId)
-          ? `opponent-${c.attackTargetId}-plate`
+          ? `opponent-${c.attackTargetId}-life`
           : c.attackTargetId === board.opponent?.seatId
             ? 'enemy-life'
             : c.attackTargetId
@@ -268,14 +282,21 @@ export function createPresentation(
       const cues = audio.observe(live)
       let strikes: Strike[] = []
       const frame = live.presentation
-      if (
+      const contact = frame?.contact
+      if (contact && contact.seq !== previous?.presentation?.contact?.seq) {
+        strikes = assignments(live, contact.sources)
+      } else if (
         previous &&
-        previous.turnNumber === live.turnNumber &&
-        previous.stepName !== live.stepName &&
-        (live.stepName === 'CombatDamage' ||
-          (live.stepName === 'FirstStrikeDamage' && frame?.hints.some((h) => h.kind === 'damage')))
+        frame &&
+        !contact &&
+        previous.presentation?.seq !== frame.seq &&
+        previous.presentation?.contact?.seq !== frame.seq
       ) {
-        strikes = assignments(previous)
+        // A saved replay or an interrupted passage can arrive at the hit directly.
+        const sources = frame.hints.flatMap((h) => (h.combatSourceId ? [h.combatSourceId] : []))
+        if (sources.length) {
+          strikes = assignments(previous, sources)
+        }
       }
       // A batch can end after the cast hint. A newly visible opponent
       // spell still has a definite place in the shared picture and sound.
@@ -293,6 +314,13 @@ export function createPresentation(
         }
       }
       effects.stage({
+        resolving:
+          frame && previous?.presentation?.seq !== frame.seq
+            ? frame.hints.flatMap((h) => (h.kind === 'resolve' ? h.affectedIds : []))
+            : [],
+        payments:
+          frame && previous?.presentation?.seq !== frame.seq ? (frame.payments?.slice() ?? []) : [],
+        hits: frame ? pendingHits(frame, previous?.presentation?.seq) : [],
         strikes,
         timing: timings,
         cues,

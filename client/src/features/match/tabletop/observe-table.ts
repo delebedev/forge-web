@@ -1,0 +1,88 @@
+import type { ById } from './dom'
+
+type Geometry = { resize(): void; updateBoard(): void; drawLinks(): void }
+
+/** Track battlefield geometry independently of the timing of game messages. */
+export function observeTable(
+  byId: ById,
+  wide: MediaQueryList,
+  signal: AbortSignal,
+  view: Geometry,
+) {
+  const field = byId('field')
+  const resize = new ResizeObserver(view.resize)
+  resize.observe(field)
+  wide.addEventListener('change', view.resize, { signal })
+  field.addEventListener(
+    'scroll',
+    () => {
+      view.updateBoard()
+      view.drawLinks()
+    },
+    { capture: true, signal },
+  )
+
+  // Long prompts can extend above the hand. Keep the stack and recent
+  // plays clear of them without guessing the number of wrapped lines.
+  const answers = byId('answers')
+  const stack = byId('stack')
+  const game = byId('game')
+  function alignRail() {
+    if (wide.matches) {
+      const panel = answers.querySelector('.casting[data-beside][open]')
+      const bounds = field.getBoundingClientRect()
+      const top = (panel ?? byId('decision')).getBoundingClientRect().top
+      const clearance = Math.max(8, bounds.bottom - top + 12)
+      // The table reaches below the field at a Commander pod, and the plays stand on the table.
+      const floor = Math.max(bounds.bottom, byId('table').getBoundingClientRect().bottom)
+      game.style.setProperty('--plays-clearance', Math.max(8, floor - top + 12) + 'px')
+      game.style.setProperty('--command-clearance', clearance + 'px')
+      // The top half of the Commander rail belongs to the far seat.
+      const room = bounds.height * (game.dataset['tabletop'] === 'pod' ? 0.47 : 1) - clearance
+      const covered = Math.max(0, stack.childElementCount - 1)
+      // Allow for the controller caption and each exposed title in stack.css.
+      const height = room - 32 - covered * 42
+      stack.toggleAttribute('data-room', height >= 120)
+      stack.toggleAttribute('data-short', height < 222)
+      stack.style.setProperty('--stack-height', Math.max(0, height) + 'px')
+      view.drawLinks()
+    }
+  }
+  const rail = new ResizeObserver(alignRail)
+  for (const id of ['decision', 'stack', 'end-turn', 'field']) {
+    rail.observe(byId(id))
+  }
+  // React can move an unchanged stack after the board has rendered.
+  const dialogs = new MutationObserver(() => {
+    const panel = answers.querySelector('.casting[data-beside][open]')
+    if (panel) {
+      rail.observe(panel)
+    }
+    alignRail()
+  })
+  dialogs.observe(answers, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ['open', 'data-beside'],
+  })
+  dialogs.observe(stack, { childList: true })
+  signal.addEventListener(
+    'abort',
+    () => {
+      resize.disconnect()
+      rail.disconnect()
+      dialogs.disconnect()
+    },
+    { once: true },
+  )
+
+  const observed = new WeakSet<Element>()
+  return function observeLanes() {
+    for (const row of field.querySelectorAll('.row,.lands')) {
+      if (!observed.has(row)) {
+        resize.observe(row)
+        observed.add(row)
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { CONTACT_AT } from '@engine/state/presentation-policy'
 import type { Piece, Placed, Model } from './meshes'
 import type { Pose } from './layout'
 import type { Strike } from './motion'
@@ -60,6 +61,21 @@ export function combatAnimation(
         }
       }
     }
+    // Fan a team around its destination. Keep battlefield order so the
+    // attackers don't all cross paths or collapse into one card at contact.
+    const groups = new Map<Strike['target'], Piece[]>()
+    for (const { attacker, blockers, target } of strikes) {
+      const piece = pieces.get(attacker)
+      if (piece && !blockers.length) {
+        const group = groups.get(target) ?? []
+        group.push(piece)
+        groups.set(target, group)
+      }
+    }
+    for (const group of groups.values()) {
+      group.sort((a, b) => a.base.x - b.base.x)
+    }
+    const bounds = canvas.getBoundingClientRect()
     for (const { attacker, blockers, target } of strikes) {
       const a = pieces.get(attacker)
       if (!a) {
@@ -93,7 +109,15 @@ export function combatAnimation(
             ? pieces.get(target)?.base
             : undefined
         if (end) {
-          fly(a, end.x + (a.base.x - end.x) * 0.19, end.y + (a.base.y - end.y) * 0.16)
+          const group = groups.get(target)!
+          const gap = Math.min(a.base.w * 0.8, (bounds.width * 0.36) / group.length)
+          const span = gap * (group.length - 1)
+          const centre = end.x + (group[Math.floor(group.length / 2)]!.base.x - end.x) * 0.19
+          const left = Math.max(
+            bounds.left + a.base.w / 2,
+            Math.min(centre - span / 2, bounds.right - a.base.w / 2 - span),
+          )
+          fly(a, left + gap * group.indexOf(a), end.y + (a.base.y - end.y) * 0.16)
         }
       }
     }
@@ -120,7 +144,7 @@ export function combatAnimation(
     const inward = t < 0.55
     const u = Math.min(1, inward ? (t / 0.43) ** 2 : ((1 - t) / 0.37) ** 2)
     const arc = Math.sin(Math.PI * t)
-    const hit = Math.max(0, 1 - Math.abs(t - 0.46) * 9)
+    const hit = Math.max(0, 1 - Math.abs(t - CONTACT_AT) * 9)
     for (const n of nodes.values()) {
       if (flights.has(n.card.id)) {
         n.group.visible = n.shadow.visible = false
@@ -138,11 +162,12 @@ export function combatAnimation(
       const home =
         nodes.get('attacker/' + id) ?? nodes.get('blocker/' + id) ?? nodes.get('support/' + id)
       const p = inward ? f.from : (home?.base ?? f.from)
-      const fade = home ? 1 : Math.max(0, 1 - Math.max(0, t - 0.61) / 0.39)
+      const fade = home ? 1 : Math.max(0, 1 - Math.max(0, t - 0.63) / 0.37)
+      const reach = !home && !inward ? 1 : u
       const direction = Math.sign(f.y - p.y)
       place(f, {
-        x: p.x + (f.x - p.x) * u,
-        y: p.y + (f.y - p.y) * u,
+        x: p.x + (f.x - p.x) * reach,
+        y: p.y + (f.y - p.y) * reach,
         z: 6 + f.base.z + arc * 48,
         pitch: direction * (arc * 0.22 - hit * 0.33),
         yaw: (p.yaw || 0) + direction * 0.055 * arc,

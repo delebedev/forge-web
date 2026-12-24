@@ -54,7 +54,7 @@ test('marked damage reads as the toughness left, and an undamaged creature reads
     <Card card={{ ...creature, powerToughness: '0/1', damage: 2 }} variant="board" />,
   )
   expect(overkill).toContain('aria-label="0/1, 2 damage marked"')
-  expect(overkill).toMatch(/>0\/<span[^>]*>0<\/span><\/span>/)
+  expect(overkill).toMatch(/>0\/<span[^>]*>-1<\/span><\/span>/)
 })
 
 test('a Class shows its reached level on the board alongside counters', () => {

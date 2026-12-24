@@ -10,6 +10,7 @@ export function GameLogDrawer({
   onClose: () => void
 }) {
   const closeRef = useRef<HTMLButtonElement>(null)
+  const newest = [...entries].reverse()
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
     closeRef.current?.focus()
@@ -40,9 +41,13 @@ export function GameLogDrawer({
         <p className={styles.empty}>No gameplay events yet.</p>
       ) : (
         <ol className={styles.entries} aria-label="Recent gameplay events">
-          {[...entries].reverse().map((entry) => (
+          {newest.map((entry, index) => (
             <li key={entry.id}>
-              <span className={styles.turn}>Turn {entry.turn}</span>
+              {newest[index - 1]?.turn !== entry.turn && (
+                <h3 className={styles.turn}>
+                  {entry.turn ? 'Turn ' + entry.turn : 'Opening hand'}
+                </h3>
+              )}
               <p>{entry.text}</p>
             </li>
           ))}

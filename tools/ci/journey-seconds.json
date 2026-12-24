@@ -4,7 +4,7 @@
     "e2e/engine/core.spec.ts": 48,
     "e2e/engine/diagnostics.spec.ts": 38,
     "e2e/engine/forge-catalog.spec.ts": 156,
-    "e2e/engine/friends.spec.ts": 20,
+    "e2e/engine/friends.spec.ts": 33,
     "e2e/engine/recovery.spec.ts": 17,
     "e2e/engine/resume.spec.ts": 63,
     "e2e/engine/stale-page.spec.ts": 13,

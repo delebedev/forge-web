@@ -95,6 +95,20 @@ export function parseManaSymbols(cost: string): ManaSymbol[] {
   return symbols
 }
 
+/** Keep adjacent symbols together and preserve unknown notation as written. */
+export function manaText(text: string) {
+  return text
+    .split(/((?:\{[^{}]+\})+)/)
+    .filter(Boolean)
+    .map((part) => {
+      const tokens = part.match(/\{[^{}]+\}/g)
+      if (!tokens) {
+        return part
+      }
+      return tokens.map((token) => parseManaSymbols(token)[0] ?? token)
+    })
+}
+
 /** Map of Forge keyword enum names (lowercase) → mana-font ability class suffixes. */
 const KEYWORD_ICONS: Record<string, string> = {
   flying: 'flying',

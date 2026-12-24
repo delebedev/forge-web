@@ -43,7 +43,7 @@ import type {
 } from '@engine/state/gre-view-types'
 
 export type AttackerControls = {
-  choose(candidate: AttackCandidate): Promise<boolean>
+  choose(candidate: AttackCandidate | AttackCandidate[]): Promise<boolean>
   all(): Promise<boolean>
   submit(): Promise<boolean>
 }

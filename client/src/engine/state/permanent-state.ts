@@ -44,6 +44,7 @@ export function permanentState(
   }
   const attachments = new Map<number, number>()
   const counters = counterTotals(persistent)
+  const modified = new Map<number, CardView['modifiedStats']>()
   const grantedAbilities = new Map<number, Set<number>>()
   const classLevels = new Map<number, number>()
   const loyaltyUses = new Map<number, number>()
@@ -61,6 +62,18 @@ export function permanentState(
       ])
     }
     const affected = (annotation.affectedIds ?? []).filter((id) => id > 0)
+    // The printed pair is not a baseline for tokens, copies or a set-base effect.
+    // Rebuild from standing modifiers so expiration clears either half independently.
+    const power = annotationHasType(annotation, AnnotationType.ModifiedPower)
+    const toughness = annotationHasType(annotation, AnnotationType.ModifiedToughness)
+    if (power || toughness) {
+      for (const id of affected) {
+        const prior = modified.get(id)
+        const p = power || prior === 'power' || prior === 'both'
+        const t = toughness || prior === 'toughness' || prior === 'both'
+        modified.set(id, p && t ? 'both' : p ? 'power' : 'toughness')
+      }
+    }
     if (annotationHasType(annotation, AnnotationType.Attachment)) {
       const source = annotation.affectorId ?? 0
       if (source > 0 && affected[0] && source !== affected[0]) {
@@ -132,6 +145,7 @@ export function permanentState(
         ...card,
         attachedTo: attachments.get(card.instanceId),
         counters: counters.get(card.instanceId) ?? [],
+        modifiedStats: card.powerToughness ? modified.get(card.instanceId) : undefined,
         keywords: [...new Set([...(card.keywords ?? []), ...grantedNames])],
         grantedKeywords: [...grantedNames],
         mechanicHelp: [

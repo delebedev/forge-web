@@ -1,4 +1,5 @@
-import { BrowserEngine, type BrowserFriendMatch } from '@engine/worker/browser-engine'
+import { BrowserEngine } from '@engine/worker/browser-engine'
+import type { BrowserFriendMatch } from '@engine/worker/friend-match'
 import { RemoteMatchSource } from '@engine/runtime/remote-match-source'
 import { greStore } from '@engine/runtime/gre-store'
 import { parseGreCardMeta } from '@engine/runtime/gre-card-meta'
@@ -42,11 +43,11 @@ export class FriendGame {
     this.round = round
     const engine = this.getEngine()
     const match = await engine.createFriendMatch(
-      decks[0],
-      decks[1],
+      decks,
+      [1, 2],
       crypto.getRandomValues(new Int32Array(1))[0] & 0x7fffffff,
       gameType,
-      (bytes) => {
+      (_seat, bytes) => {
         if (round === this.round && this.attached) {
           this.send({ kind: 'frame', round, bytes })
         }
@@ -76,7 +77,7 @@ export class FriendGame {
   async detach() {
     if (this.attached) {
       this.attached = false
-      await this.host?.detachGuest()
+      await this.host?.detachGuest(2)
     }
   }
 
@@ -122,7 +123,7 @@ export class FriendGame {
     switch (packet.kind) {
       case 'frame':
         if (this.host && this.attached) {
-          await this.host.receiveGuest(packet.bytes)
+          await this.host.receiveGuest(2, packet.bytes)
         } else {
           this.guest?.receiveFrame(packet.bytes)
         }

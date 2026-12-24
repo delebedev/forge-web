@@ -6,6 +6,7 @@
 
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react'
 import { considerSessionReplay } from '@shared/observability/session-replay'
+import { isPrivateTablePath } from '@shared/observability/private-path'
 
 export interface RouterState {
   path: string
@@ -52,9 +53,7 @@ class RouterStore {
     if (this.resolve) {
       // A recorder already running on a public page cannot be unloaded by a
       // route change. Isolate private games in their own document, including Back.
-      if (
-        this.state.path.startsWith('/play/friend') !== location.pathname.startsWith('/play/friend')
-      ) {
+      if (isPrivateTablePath(this.state.path) !== isPrivateTablePath(location.pathname)) {
         location.reload()
         return
       }

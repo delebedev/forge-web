@@ -242,6 +242,29 @@ test('single-target selection waits for the echo and submits its fresh envelope'
   expect(dispatch.prompt?.interactionKey).toBe(interactionKey)
 })
 
+test('a full pair of required targets remains editable until confirmed', async () => {
+  const { owner, sent } = encodedPromptHarness()
+  const request = (n: number) => {
+    const req = targetRequest(40 + n, 58 + n, 7, 1, n)
+    const group = req.selectTargetsReq!.targets![0]!
+    group.minTargets = group.maxTargets = 2
+    group.targets = [2, 3].map((targetInstanceId, i) => ({
+      targetInstanceId,
+      legalAction: i < n ? 2 : 1,
+    }))
+    return { ...req, type: 34 as const }
+  }
+  owner.applyFamilyRequest(request(1))
+  const before = bindingFor(owner, 'targets')
+  await before.controls.choose(before.view.candidates[1]!)
+  owner.applyFamilyRequest(request(2))
+  await Bun.sleep(0)
+  expect(sent).toHaveLength(1)
+  expect(await before.controls.submit()).toBe(false)
+  expect(await bindingFor(owner, 'targets').controls.submit()).toBe(true)
+  expect(await decodeGre(sent[1])).toMatchObject({ gameStateId: 60, respId: 42 })
+})
+
 test('optional targets wait for explicit submit against the echoed envelope', async () => {
   const h = encodedPromptHarness({})
   const dispatch = h.owner

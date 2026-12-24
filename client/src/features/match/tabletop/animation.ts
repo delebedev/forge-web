@@ -8,50 +8,67 @@ export type Motion = {
   duration?: number
   arrival?: boolean
   dealing?: boolean
+  destination?: 'exile' | 'graveyard' | 'hand'
 }
 // Open a little space at the thumb. Keep the original slots fixed for
 // picking, so the neighbours moving out of the way cannot change the pick.
 export function inHand(
   node: Piece,
   now: number,
-  drag: Gesture,
+  drag: Gesture | null,
+  fan: Piece | undefined,
   rect: DOMRect,
   reduced: MediaQueryList,
   request: () => void,
 ): Pose {
   const { base, el } = node
-  const held = drag.el === el
-  const dx = base.x - drag.slot
+  const held = drag ? drag.el === el : fan === node
+  const dx = base.x - (fan?.base.x ?? drag?.slot ?? base.x)
   const offset = Math.sign(dx) * Math.max(0, 19 - Math.abs(dx) * 0.1)
   const yaw = base.yaw - Math.sign(dx) * 0.055
   const margin = (base.w * Math.cos(yaw) + base.h * Math.abs(Math.sin(yaw))) / 2 + 3
-  const target: Pose = held
-    ? {
-        x: Math.max(
-          rect.left + base.w * 0.77,
-          Math.min(rect.right - base.w * 0.77, drag.lift ? drag.x : base.x),
-        ),
-        y: drag.lift
-          ? Math.max(rect.top + base.h * 0.8, drag.y - base.h * 0.63)
-          : base.y - base.h * 0.57,
-        z: 118,
-        pitch: 0.24,
-        yaw: 0,
-        roll: drag.lift
-          ? Math.max(-0.13, Math.min(0.13, (drag.x - base.x) / 700))
-          : base.yaw * 0.24,
-        fit: drag.lift ? 1.14 : 1.32,
-      }
-    : {
-        ...base,
-        x: Math.max(rect.left + margin, Math.min(rect.right - margin, base.x + offset)),
-        yaw,
-      }
+  // Project the upright face just inside the lower edge, even at the ends of a deep fan.
+  const height = Math.min(392, Math.max(268, rect.height * 0.41))
+  let target: Pose = base
+  if (held && fan) {
+    target = {
+      ...base,
+      y: rect.bottom - height / 2 - 12,
+      z: 118,
+      yaw: 0,
+      pitch: 0.24,
+      fit: height / base.h / 1.11,
+    }
+  } else if (held && drag) {
+    target = {
+      x: Math.max(
+        rect.left + base.w * 0.77,
+        Math.min(rect.right - base.w * 0.77, drag.lift ? drag.x : base.x),
+      ),
+      y: drag.lift
+        ? Math.max(rect.top + base.h * 0.8, drag.y - base.h * 0.63)
+        : base.y - base.h * 0.57,
+      z: 118,
+      pitch: 0.24,
+      yaw: 0,
+      roll: drag.lift ? Math.max(-0.13, Math.min(0.13, (drag.x - base.x) / 700)) : base.yaw * 0.24,
+      fit: drag.lift ? 1.14 : 1.32,
+    }
+  } else if (fan || drag?.hand) {
+    target = {
+      ...base,
+      x: Math.max(rect.left + margin, Math.min(rect.right - margin, base.x + offset)),
+      yaw,
+    }
+  }
+  const last = node.lastFrame
+  node.lastFrame = undefined
   if (reduced.matches || !node.current) {
     return target
   }
   const weight =
-    1 - Math.exp(-Math.max(1, now - (node.lastFrame ?? now - 16)) / (held && drag.lift ? 16 : 34))
+    1 -
+    Math.exp(-Math.min(48, Math.max(1, now - (last ?? now - 16))) / (held && drag?.lift ? 16 : 34))
   const p: Pose = { ...base }
   for (const key of ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'fit'] as const) {
     const fallback = key === 'fit' ? 1 : 0
@@ -60,6 +77,7 @@ export function inHand(
     p[key] = dest
     if (Math.abs(diff) > (['x', 'y', 'z'].includes(key) ? 0.25 : 0.002)) {
       p[key] -= diff * (1 - weight)
+      node.lastFrame = now
       request()
     }
   }
@@ -93,6 +111,22 @@ export function interpolate(motion: Motion, now: number, speed: number) {
     pose.z += 42 * arc
     pose.pitch = (pose.pitch ?? 0) + 0.16 * arc
     pose.roll = (pose.roll ?? 0) - 0.07 * arc
+    switch (motion.destination) {
+      case 'exile':
+        // Lift away and turn edge-on as the card leaves the battlefield.
+        pose.y -= 68 * arc
+        pose.roll += 1.45 * t
+        pose.fit *= 1 - t * t
+        break
+      case 'graveyard':
+        pose.y += 35 * arc
+        pose.yaw += 0.45 * arc
+        break
+      case 'hand':
+        pose.y -= 54 * arc
+        pose.fit += 0.14 * arc
+        break
+    }
   }
   return { t, pose }
 }

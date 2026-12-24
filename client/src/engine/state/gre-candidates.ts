@@ -68,7 +68,7 @@ export function damageRecipientIdentity(recipient: DamageRecipient): string {
   ].join(':')
 }
 
-function damageRecipientLabel(
+export function damageRecipientLabel(
   recipient: DamageRecipient,
   viewerSeatId: number,
   tables: GreTables,

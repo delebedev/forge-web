@@ -425,51 +425,57 @@ describe('BrowserEngine', () => {
   it('routes frames and inputs only to their designated seat in a friends match', async () => {
     const worker = new FakeWorker()
     const engine = engineWith(worker)
-    const guestFrames: Uint8Array[] = []
+    const guestFrames: [number, Uint8Array][] = []
     try {
       const matchId = '38a3b49f-0751-4490-a844-386a166c5a07'
       const match = await engine.createFriendMatch(
-        'host',
-        'guest',
+        ['host', 'two', 'computer', 'four'],
+        [1, 2, 4],
         42,
         'commander',
-        (bytes) => guestFrames.push(bytes),
+        (seat, bytes) => guestFrames.push([seat, bytes]),
         matchId,
       )
       expect(match.matchId).toBe(matchId)
       expect(worker.commands.find((command) => command.type === 'start')).toMatchObject({
         gameType: 'commander',
-        humanVsHuman: true,
+        people: [1, 2, 4],
+        additionalAiDecks: ['computer', 'four'],
         matchId,
       })
       const host = sink()
       match.source.start(host.value)
       const hostFrame = await encodeMessage('MatchServiceToClientMessage', {})
       const guestFrame = Uint8Array.of(2)
-      worker.emit({
-        event: 'frame',
-        data: { matchId: match.matchId, seat: 2, payload: guestFrame },
-        at: 0,
-      })
+      for (const seat of [4, 2]) {
+        worker.emit({
+          event: 'frame',
+          data: { matchId: match.matchId, seat, payload: guestFrame },
+          at: 0,
+        })
+      }
       worker.emit({
         event: 'frame',
         data: { matchId: match.matchId, seat: 1, payload: hostFrame },
         at: 0,
       })
       await match.source.flush()
-      expect(guestFrames).toEqual([guestFrame])
+      expect(guestFrames).toEqual([
+        [4, guestFrame],
+        [2, guestFrame],
+      ])
       expect(host.batches).toHaveLength(1)
       expect(host.errors()).toBe(0)
 
       match.source.send(Uint8Array.of(1))
-      await match.receiveGuest(Uint8Array.of(2))
-      await match.detachGuest()
+      await match.receiveGuest(4, Uint8Array.of(2))
+      await match.detachGuest(4)
       expect(
         worker.commands.filter((command) => command.type === 'send').map(({ seat }) => seat),
-      ).toEqual([1, 2])
-      expect(worker.commands.at(-1)?.type).toBe('detach-guest')
+      ).toEqual([1, 4])
+      expect(worker.commands.at(-1)).toMatchObject({ type: 'detach-guest', seat: 4 })
       await engine.createMatch('solo', 'computer', 42)
-      await match.receiveGuest(Uint8Array.of(2)).then(
+      await match.receiveGuest(4, Uint8Array.of(2)).then(
         () => {
           throw new Error('A retired guest could still send')
         },

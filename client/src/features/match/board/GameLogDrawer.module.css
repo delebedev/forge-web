@@ -1,13 +1,14 @@
 .drawer {
   position: absolute;
-  top: 80px;
-  right: 24px;
-  bottom: 155px;
+  top: min(76px, 15%);
+  left: max(12px, env(safe-area-inset-left));
+  bottom: min(160px, 21%);
   z-index: 300;
-  width: min(420px, 54%);
+  width: min(360px, 32%);
   display: flex;
   flex-direction: column;
-  background: #242623;
+  background: var(--public-surface);
+  border: 1px solid var(--public-line);
   color: var(--ink);
   border-radius: 4px;
   box-shadow: 0 16px 48px #0008;
@@ -17,7 +18,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--public-line);
 }
 .header h2 {
@@ -41,22 +42,37 @@
 }
 .entries {
   margin: 0;
-  padding: 0 20px;
+  padding: 0 16px 16px;
   list-style: none;
   min-height: 0;
   overflow-y: auto;
-}
-.entries li {
-  padding: 14px 0;
-  border-bottom: 1px solid var(--public-line);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .entries p {
-  margin: 5px 0 0;
-  font: 14px/1.5 var(--public-body);
+  margin: 0;
+  padding: 5px 0;
+  font: 14px/1.4 var(--public-body);
+  overflow-wrap: anywhere;
 }
 .turn {
-  color: var(--muted);
-  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 4px;
+  color: var(--accent);
+  font: 600 13px/1.4 var(--public-body);
+}
+.turn::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--public-line);
+}
+@media (max-width: 919px), (max-height: 589px) {
+  .drawer {
+    width: min(360px, calc(100% - 24px));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
 }
 .empty {
   margin: 40px 20px;

@@ -32,7 +32,9 @@ export type ExileLink =
   { kind: 'linked'; name?: string; temporary: boolean } | { kind: 'permission'; name?: string }
 
 export type CardView = {
-  triggeredBy?: string[]
+  triggeredBy?: { instanceId: number; name: string }[]
+  /** Estimate published for this stack object when it was cast or activated. */
+  predictedDamage?: number
   exileLinks?: ExileLink[]
   instanceId: number
   grpId: number
@@ -83,6 +85,8 @@ export type CardView = {
   copy?: boolean
   attachedTo?: number
   counters?: CardCounter[]
+  /** Active effects on each number. A new base value alone is not a modifier. */
+  modifiedStats?: 'power' | 'toughness' | 'both'
   /** Damage marked on the permanent this turn. Set only when above zero. */
   damage?: number
   tapped: boolean
@@ -212,6 +216,26 @@ export type AttackCandidate = {
   name: string
   grpId: number
   selected: boolean
+}
+
+/** A creature the game requires to attack, and whether the declaration so far does it. */
+export type RequiredAttack = {
+  attackerInstanceId: number
+  name: string
+  met: boolean
+  /** Whom it must attack, when that is fewer than the other attackers may choose from. */
+  recipients: { seatId?: number; name: string }[]
+}
+
+/** A creature a block requirement names, and whether the declaration so far meets it. */
+export type RequiredBlock = {
+  instanceId: number
+  name: string
+  met: boolean
+  /** The short mark on its card. */
+  label: 'Must block' | 'Must be blocked'
+  /** "must block Craw Wurm", or "must be blocked" for an attacker. */
+  text: string
 }
 
 export type BlockCandidate = {

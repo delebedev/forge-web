@@ -3,26 +3,86 @@ import { actionCardIds, isMana } from '@features/match/board/board-derive'
 import { payPreviewOf } from '@features/match/board/pay-preview'
 import { nonHandActionEntries } from '@features/match/board/non-hand-actions'
 import { type TableBoard } from './session'
-import { opposingZones, type turnDecision, turnFacts } from './turns'
+import {
+  attackRefusal,
+  requiredAttackLabel,
+  requiredAttackText,
+} from '@engine/runtime/prompts/attackers'
+import { sharedAttackChoices, opposingZones, type turnDecision, turnFacts } from './turns'
 import { offerOf } from './casting'
 import { ActionType } from '@engine/generated/gre'
 import { submitsNoTargets, targetCountText } from '@engine/runtime/prompts/targeting'
 import { legalActionKey, type CardView } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
-import { stackEntries, stackTargetNames } from './stack'
+import { controllerLabel, stackEntries, stackTargetNames } from './stack'
 import type { SeatBoard } from '@engine/state/gre-projection'
 import { card, type Card, battlefield, seatDetails } from './cards'
 export type Seat = 'self' | 'opponent'
 type Pair = [number, number]
 type Phase = ReturnType<typeof turnDecision>
 
-export function seatName(seat: SeatBoard) {
+/** A seat with the name its player goes by at a private table. */
+export type NamedSeat = SeatBoard & { person?: string }
+
+export function seatName(seat: NamedSeat) {
   return (
+    seat.person ||
     (seat.commanderNames.length ? seat.commanderNames : seat.commanders.map((c) => c.name))
       .filter(Boolean)
-      .join(' & ') || 'Seat ' + seat.player.seatId
+      .join(' & ') ||
+    'Seat ' + seat.player.seatId
   )
 }
+
+/** The opponent whose plate or zones are shown, where a duel's texts say "Opponent". */
+export function opponentName(scene: Pick<Scene, 'names' | 'opponentSeatId'>, unnamed = 'Opponent') {
+  return scene.names?.get(scene.opponentSeatId) ?? unnamed
+}
+
+function zonePiles(board: TableBoard, spectator: boolean, seatNames: ReadonlyMap<number, string>) {
+  const views = board.seatBoards?.length
+    ? board.seatBoards
+    : [
+        {
+          player: board.viewer,
+          libraryTop: board.libraryTop,
+          graveyard: board.graveyard,
+          exile: board.exile,
+        },
+        {
+          player: board.opponent,
+          libraryTop: board.opponentLibraryTop,
+          graveyard: board.opponentGraveyard,
+          exile: board.opponentExile,
+        },
+      ]
+  return views.flatMap(({ player, libraryTop, graveyard, exile }) => {
+    if (!player) {
+      return []
+    }
+    const id = player.seatId
+    const own = id === board.viewerSeatId
+    const owner = own
+      ? spectator
+        ? 'Near side'
+        : 'Your'
+      : controllerLabel(id, board.viewerSeatId, spectator, seatNames)
+    // The snapshot only supplies an authorized library top. Never promote a
+    // known card from farther down a pile into an unknown first position.
+    const zones = [
+      ['Library', player.libraryCount, libraryTop ? [libraryTop] : []],
+      ['Graveyard', player.graveyardCount, graveyard],
+      ['Exile', player.exileCount, exile],
+    ] as const
+    return zones.map(([name, count, views]) => {
+      const cards = views.map(card)
+      const first = name === 'Library' || cards.length === count ? cards[0] : undefined
+      const top = first?.view.faceDown ? undefined : first
+      return { id, own, owner, name, count, cards, top, key: id + '-' + name.toLowerCase() }
+    })
+  })
+}
+export type ZonePile = ReturnType<typeof zonePiles>[number]
 
 export function project(
   board: TableBoard,
@@ -32,8 +92,12 @@ export function project(
   paymentHint?: string,
   spectator = false,
   friend = false,
+  names?: ReadonlyMap<number, string>,
 ) {
-  const seats = board.seatBoards ?? []
+  const seats: NamedSeat[] = (board.seatBoards ?? []).map((seat) => {
+    const person = names?.get(seat.player.seatId)
+    return person ? { ...seat, person } : seat
+  })
   if (seats.length) {
     board = {
       ...board,
@@ -64,10 +128,25 @@ export function project(
     }
   }
   const offers = phase === 'priority' ? plays(board) : []
-  const heldCard = (c: CardView): Card => ({
-    ...card(c),
-    payment: payPreviewOf(offers.filter((a) => a.instanceId === c.instanceId)),
-  })
+  const heldCard = (c: CardView): Card => {
+    const actions = offers.filter((a) => a.instanceId === c.instanceId)
+    const cast = actions.length === 1 ? actions[0] : undefined
+    // A choice between faces or costs belongs in the casting menu. Only
+    // replace the printed price for an unambiguous offer on this face.
+    const cost =
+      cast?.actionType === ActionType.Cast &&
+      !cast.hasAlternativeCost &&
+      cast.cardName === c.name &&
+      !c.faceDown &&
+      !c.linkedFaces?.length
+        ? cast.manaCost
+        : undefined
+    return {
+      ...card(c),
+      payment: payPreviewOf(actions),
+      offeredCost: cost && cost !== c.manaCost ? cost : undefined,
+    }
+  }
   const outside = nonHandActionEntries(board)
     .sort((a, b) => Number(a.zone === 'Command zone') - Number(b.zone === 'Command zone'))
     .map((entry) => ({
@@ -75,7 +154,10 @@ export function project(
         board.commandZone?.find((c) => c.instanceId === entry.card.instanceId) ?? entry.card,
       ),
       outsideOffer: entry.actions.length === 1 ? outsideOffer(entry.actions[0]) : undefined,
-      zone: entry.zone,
+      zone:
+        entry.zone === 'Opponent hand' && names?.has(entry.card.controllerSeatId)
+          ? names.get(entry.card.controllerSeatId) + '’s hand'
+          : entry.zone,
       zoneType: entry.zoneType,
     }))
   const faces = new Map(
@@ -101,7 +183,35 @@ export function project(
       seat.player.isViewer && !spectator ? 'You' : seatName(seat),
     ]),
   )
-  const names = board.stack.length
+  // A duel has no seats to name, only the other player.
+  const labels = seats.length ? seatNames : (names ?? seatNames)
+  // "Krenko" for "Krenko, Mob Boss". Where another seat would read the same, the
+  // seat number shown under each opponent's name, which also fits on a card.
+  const shortName = (name: string) => name.split(/,| & /)[0]!
+  const shortNames = [...seatNames.values()].map(shortName)
+  const nameSeat = (id: number) => {
+    // The names at a private table already differ, and no part of one may be dropped.
+    const person = names?.get(id)
+    if (person) {
+      return person
+    }
+    const name = seatNames.get(id)
+    const short = name && shortName(name)
+    return shortNames.filter((other) => other === short).length > 1 ? 'Seat ' + id : short
+  }
+  const emblems = seats.length
+    ? seats.flatMap((s) => s.emblems)
+    : [...(board.emblems ?? []), ...(board.opponentEmblems ?? [])]
+  const effects = [
+    ...emblems.map((source) => ({ source, label: 'Emblem', count: 1 })),
+    ...(board.pendingEffects ?? []),
+  ].map(({ source, label, count }) => ({
+    card: card(source),
+    label,
+    count,
+    owner: controllerLabel(source.controllerSeatId, board.viewerSeatId, spectator, labels),
+  }))
+  const targetNames = board.stack.length
     ? stackTargetNames(
         board.targetArrows,
         [
@@ -116,21 +226,30 @@ export function project(
         ],
         spectator,
         seatNames,
+        names?.get(board.opponentSeatId),
       )
     : undefined
+  const attacks = sharedAttackChoices(board)
   const stack = stackEntries(
     board.stack,
     board.viewerSeatId,
-    names,
+    targetNames,
     prompt?.kind === 'targets' ? prompt : undefined,
     spectator,
-    seatNames,
+    labels,
+  ).map((entry) =>
+    names && !entry.mine ? { ...entry, seat: undefined, player: entry.owner } : entry,
   )
   const top = stack[0]
   const ready = phase === 'mulligan' && prompt?.kind === 'mulligan' && !prompt.waiting
   return {
     phase,
-    rival: activeOpponent ? seatName(activeOpponent) : friend ? 'Your friend' : 'Opponent',
+    names,
+    rival: activeOpponent
+      ? seatName(activeOpponent)
+      : (names?.get(board.opponentSeatId) ?? (friend ? 'Your friend' : 'Opponent')),
+    // Out of a game that others are still playing.
+    out: !!names && !!board.viewer.eliminated,
     links: board.targetArrows
       .filter((a) => a.kind === 'targetSpec')
       .map((a): { from: number; to: number | Seat } => ({
@@ -167,7 +286,8 @@ export function project(
     stack,
     human: board.viewer.lifeTotal,
     enemy: board.opponent?.lifeTotal ?? 0,
-    ...battlefield(board, seatNames),
+    ...battlefield(board, seatNames, attacks),
+    effects,
     hand: board.hand.map(heldCard),
     pairs,
     legal,
@@ -185,14 +305,28 @@ export function project(
         : undefined,
     targetsNone: !!target && submitsNoTargets(target),
     targets: target?.candidates.filter((c) => !c.isPlayer).map((c) => c.targetInstanceId) ?? [],
-    busy: phase === 'watch' || !!prompt?.waiting,
+    busy:
+      phase === 'watch' || !!prompt?.waiting || (phase === 'done' && !!board.presentation?.lagging),
     canSubmit: !!prompt?.canSubmit,
     canPass: phase === 'priority' && board.canPass,
     canCancel:
       !prompt?.waiting &&
       (!!target?.canCancel ||
         (phase === 'select' && prompt?.kind === 'selectN' && !!prompt.canCancel)),
-    ...turnFacts(board),
+    ...turnFacts(board, attacks),
+    refusal: prompt?.kind === 'attackers' ? attackRefusal(prompt, nameSeat) : draft?.refusal,
+    requirements: new Map<number, { met: boolean; text: string; label: string }>(
+      prompt?.kind === 'attackers'
+        ? (prompt.required ?? []).map((r) => [
+            r.attackerInstanceId,
+            {
+              met: r.met,
+              text: requiredAttackText(r, nameSeat),
+              label: requiredAttackLabel(r, nameSeat),
+            },
+          ])
+        : (draft?.required ?? []).map((r) => [r.instanceId, r]),
+    ),
     passing: !!board.passing,
     manaSources: offers.filter(isMana).map((a) => a.instanceId),
     targetPrompt: target,
@@ -232,6 +366,8 @@ export function project(
           : choices.map((c) => c.instanceId),
     turn: board.turnNumber,
     turnHandoff: board.presentation?.turnHandoff,
+    presentationSeq: board.presentation?.seq,
+    contact: board.presentation?.contact,
     phaseName: board.phaseName,
     myTurn: board.activeSeatId === board.viewerSeatId,
     ownDetails: seatDetails(board, true),
@@ -241,14 +377,7 @@ export function project(
     enemyHandCount: opponent?.handCount ?? 0,
     ownLibraryCount: viewer.libraryCount,
     enemyLibraryCount: opponent?.libraryCount ?? 0,
-    ownGraveyardCount: viewer.graveyardCount,
-    enemyGraveyardCount: opponent?.graveyardCount ?? 0,
-    ownExileCount: viewer.exileCount,
-    enemyExileCount: opponent?.exileCount ?? 0,
-    ownGraveyard: board.graveyard.map(card),
-    enemyGraveyard: board.opponentGraveyard.map(card),
-    ownExile: board.exile.map(card),
-    enemyExile: board.opponentExile.map(card),
+    piles: zonePiles(board, spectator, labels),
   }
 }
 

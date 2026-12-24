@@ -10,6 +10,7 @@ import {
 import { browserFailureDetails } from './browser-failure-details'
 import { browserEnvironment } from './browser-environment'
 import { sanitizeBrowserFailureSnapshot } from './browser-failure-snapshot'
+import { isPrivateTablePath } from './private-path'
 
 const dsn = import.meta.env['VITE_SENTRY_DSN']?.trim()
 const environment =
@@ -233,7 +234,7 @@ export function initReporting(): void {
       maxBreadcrumbs: 20,
       normalizeDepth: 6,
       beforeSend: (event) =>
-        location.pathname.startsWith('/play/friend') ? null : sanitizeReportingEvent(event),
+        isPrivateTablePath(location.pathname) ? null : sanitizeReportingEvent(event),
     })
   } catch {
     // A reporting configuration or transport failure must not stop the app.

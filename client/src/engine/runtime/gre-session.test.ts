@@ -850,7 +850,7 @@ it('names the failed command and its exception on the failure event', async () =
     }
     retired.browserEngine = engine
     await retired.failBrowser(
-      new BrowserEngineFailure('TypeError: Failed to fetch\n    at worker.js:1', {
+      new BrowserEngineFailure('RuntimeError: table 12 is full\n    at worker.js:1', {
         category: 'runtime',
         operation: 'initialize',
         kind: 'command-error',
@@ -866,7 +866,8 @@ it('names the failed command and its exception on the failure event', async () =
         operation: 'initialize',
         kind: 'command-error',
         lastStage: 'engine-ready',
-        exception: 'TypeError',
+        exception: 'RuntimeError',
+        crash: 'RuntimeError: table N is full',
       }),
     )
     expect(reportFailure.mock.calls[0]?.[1]).toMatchObject({

@@ -79,6 +79,7 @@ export function createTable() {
         : undefined,
       next.spectator || next.replay,
       next.friend,
+      next.names,
     )
     scene.readOnly = !commands
     // Only rank the original deal. Subsequent draws stay in arrival order.
@@ -149,25 +150,40 @@ export function createTable() {
     cancelPass() {
       frame.onStopPassing?.()
     },
-    attackAll() {
-      const b = binding()
-      if (b?.kind !== 'attackers' || !scene.canAttackAll) {
-        return
-      }
-      return b.controls?.all()
-    },
-    attack(id: number, recipient: string) {
+    editAttack() {
       const b = binding()
       if (b?.kind !== 'attackers') {
         return
       }
-      const rows = b.view.attackers.filter(
-        (a) => a.attackerInstanceId === id && a.damageRecipientKey === recipient,
-      )
-      if (rows.length !== 1) {
+      const chosen = b.view.attackers.filter((a) => a.selected)
+      if (chosen.length) {
+        return b.controls?.choose(chosen)
+      }
+      if (!scene.canAttackAll || scene.multipleDefenders) {
         return
       }
-      return b.controls?.choose(rows[0]!)
+      // The default recipient is unambiguous only for the opposing player in a duel.
+      return scene.attackOptions.every((option) => option.to === 'opponent')
+        ? b.controls?.all()
+        : b.controls?.choose(b.view.attackers)
+    },
+    attack(ids: number[], recipient: string) {
+      const b = binding()
+      if (b?.kind !== 'attackers') {
+        return
+      }
+      const required = new Set(b.view.required?.map((r) => r.attackerInstanceId))
+      const rows = ids.flatMap((id) => {
+        const offers = b.view.attackers.filter((a) => a.attackerInstanceId === id)
+        const row =
+          offers.find((a) => a.damageRecipientKey === recipient) ??
+          (ids.length > 1 && required.has(id) ? offers[0] : undefined)
+        return row ? [row] : []
+      })
+      if (rows.length !== ids.length) {
+        return
+      }
+      return b.controls?.choose(rows.length === 1 ? rows[0]! : rows)
     },
   }
 }

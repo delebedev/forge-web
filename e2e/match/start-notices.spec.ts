@@ -214,11 +214,22 @@ test('a saved match the player lets go is not offered again', async ({ page }) =
 
 test('home and Play lead to a private table when friends can play', async ({ page }) => {
   const invite = page.getByRole('link', { name: 'Invite a friend', exact: true })
-  const setup = page.getByRole('heading', { name: 'Play with a friend' })
+  const setup = page.getByRole('heading', { name: 'Open a private table' })
   await page.goto('/')
   await invite.click()
   await expect(setup).toBeVisible()
   await page.goto('/play/game')
   await page.getByRole('navigation', { name: 'Main navigation' }).locator(invite).click()
   await expect(setup).toBeVisible()
+})
+
+test.describe('on a phone', () => {
+  test.use({ userAgent: 'iPhone', viewport: { width: 390, height: 844 } })
+  test('an invite says to use a computer and takes no seat', async ({ page }) => {
+    const sockets: string[] = []
+    page.on('websocket', (socket) => sockets.push(new URL(socket.url()).pathname))
+    await page.goto('/play/table#' + 'a'.repeat(32))
+    await expect(page.getByRole('heading', { name: 'Tables need a desktop browser' })).toBeVisible()
+    expect(sockets.filter((path) => path.startsWith('/api/friends/'))).toEqual([])
+  })
 })

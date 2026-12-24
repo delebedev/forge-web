@@ -27,14 +27,19 @@
       </div>
       <div id="enemy-supports" role="group" aria-label="Opponent other permanents" data-owner="opponent" data-zone="battlefield" class="lands supports"></div>
     </div>
-    <div class="row" id="attackers" role="region" aria-label="Opponent creatures" data-owner="opponent" data-zone="battlefield"></div>
+    <div class="creature-lane">
+      <div class="row" id="attackers" role="region" aria-label="Opponent creatures" data-owner="opponent" data-zone="battlefield"></div>
+      <button class="token-toggle" id="attackers-tokens" aria-controls="attackers" hidden></button>
+    </div>
     <div id="opponent-fields" hidden></div>
     <div id="announcement" role="status" hidden></div>
     <div id="crossing" aria-hidden="true"><span></span><svg><use href="#i-attack"/></svg><span></span></div>
-    <div class="row" id="blockers" role="region" aria-label="Your creatures" data-owner="self" data-zone="battlefield"></div>
+    <div class="creature-lane">
+      <div class="row" id="blockers" role="region" aria-label="Your creatures" data-owner="self" data-zone="battlefield"></div>
+      <button class="token-toggle" id="blockers-tokens" aria-controls="blockers" hidden></button>
+    </div>
     <div id="stack" role="complementary" data-zone="stack" aria-live="polite" aria-label="Stack" hidden></div>
     <svg id="links" aria-hidden="true">
-     <defs><filter id="arrow-light" filterUnits="userSpaceOnUse" x="-32" y="-32" width="125%" height="125%"><feGaussianBlur stdDeviation="3.8"/></filter></defs>
      <g id="connections"></g>
     </svg>
     <div id="near" class="score">
@@ -51,11 +56,14 @@
   <div id="own-info" class="seat-info"></div>
   </div>
   <div id="answers" hidden></div>
+  <div id="own-piles" class="zone-piles"></div>
+  <div id="enemy-piles" class="zone-piles"></div>
   <div id="preview" aria-hidden="true">
     <div id="lens"></div>
     <div id="lens-effects"></div>
   </div>
   <aside id="plays" aria-label="Recent plays"></aside>
+  <div id="pod-seat"></div>
   <div id="keys"><kbd>← →</kbd> Cards · <kbd>I</kbd> Inspect<br><kbd>Z</kbd> Zones · <kbd>R</kbd> Replay</div>
   <div id="prompt">
     <div id="decision" aria-live="polite">
@@ -86,5 +94,6 @@
 <dialog id="zones" aria-labelledby="zone-title">
   <h1 id="zone-title"></h1>
   <div id="zone-list"></div>
+  <div id="pile-view"></div>
   <button id="back-to-game">Return to table</button>
 </dialog>

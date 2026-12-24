@@ -1,4 +1,7 @@
 .tabletop-surface {
+@media (min-width:920px) and (min-height:590px) {
+  .seat-info [data-emblem] { display:none }
+}
 .seat-info,.seat-info [role=region] { display:flex; align-items:center; gap:6px; min-width:0 }
 .seat-info { flex-wrap:nowrap; padding-inline:3%; overflow-x:auto; touch-action:pan-x; scrollbar-width:none; font-size:13px; position:relative; z-index:3 }
 @media (min-width: 960px) and (min-height:650px) { .seat-info {min-height:34px} }
@@ -48,7 +51,7 @@
     #field { grid-row: 2; }
     #own-info { grid-row: 3; }
 
-    > header, #enemy-info, #field > .score:first-child, #attackers {
+    > header, #enemy-info, #field > .score:first-child, .creature-lane:has(#attackers) {
       display: none;
     }
   }
@@ -87,6 +90,7 @@
   }
 
   .opponent-heading .seat {
+    --opponent-life-size: clamp(30px, 3vw, 42px);
     justify-content: flex-start;
     gap: 8px;
     min-width: 0;
@@ -95,8 +99,14 @@
   }
 
   .opponent-heading .seat b {
-    width: clamp(30px, 3vw, 42px);
+    width: var(--opponent-life-size);
     font-size: clamp(17px, 1.8vw, 22px);
+  }
+
+  .opponent-heading .seat .life-change {
+    left: calc(var(--opponent-life-size) / 2);
+    translate: -50% 0;
+    top: -14px;
   }
 
   .opponent-heading .seat.enemy > .seat-identity {
@@ -163,9 +173,26 @@
         margin-bottom: 4%;
       }
 
-      #stack {
-        top: 57%;
+      /* Keep the viewer's life and zones clear of a card being read. */
+      #pod-seat {
+        grid-area: 3 / 1;
+        position: relative;
+        width: 160px;
       }
+      #pod-seat #player {
+        left: 0;
+        top: 30px;
+      }
+      #pod-seat #own-zones {
+        left: calc(clamp(40px,48px * var(--player-scale),60px) + 10px);
+        top: 30px;
+      }
+      #pod-seat #look {
+        left: 128px;
+        top: auto;
+        bottom: -4px;
+      }
+      #keys { display: none }
 
       #plays {
         max-height: 35%;

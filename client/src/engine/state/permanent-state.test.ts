@@ -8,7 +8,7 @@ import { GameStateType, ZoneType, type AnnotationInfo } from '../generated/gre'
 function counter(id: number, type: number, count: number): AnnotationInfo {
   return {
     id,
-    type: [5, 6, 14],
+    type: type === 1 ? [5, 6, 14] : [14],
     affectedIds: [101],
     details: [
       { key: 'counter_type', valueInt32: [type] },
@@ -48,10 +48,25 @@ test('projects cross-controller attachments and counter totals without altering 
   const board = project(initial())
   expect(board.opponentBattlefield[0]?.attachedTo).toBe(101)
   expect(board.battlefield[0]?.powerToughness).toBe('5/5')
+  expect(board.battlefield[0]?.modifiedStats).toBe('both')
   expect(board.battlefield[0]?.counters).toEqual([
     { type: 1, name: '+1/+1', count: 3 },
     { type: 172, name: 'Stun', count: 2 },
   ])
+})
+
+test('independent power and toughness modifiers expire without comparing to a printed base', () => {
+  const power: AnnotationInfo = { id: 4, type: [5, 51], affectedIds: [101] }
+  const toughness: AnnotationInfo = { id: 5, type: [6, 51], affectedIds: [101] }
+  const state = applyGsm(initial(), {
+    diffDeletedPersistentAnnotationIds: [2],
+    persistentAnnotations: [power, toughness],
+  })
+  expect(project(state).battlefield[0]?.modifiedStats).toBe('both')
+  const next = applyGsm(state, { diffDeletedPersistentAnnotationIds: [5] })
+  expect(project(next).battlefield[0]?.modifiedStats).toBe('power')
+  const base = applyGsm(next, { diffDeletedPersistentAnnotationIds: [4] })
+  expect(project(base).battlefield[0]?.modifiedStats).toBeUndefined()
 })
 
 test('a remembered type or colour stays on its permanent until the row retires', () => {

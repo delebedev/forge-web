@@ -3,10 +3,13 @@ import {
   attackCandidateView,
   attackOptionKey,
   damageRecipientIdentity,
+  damageRecipientLabel,
 } from '@engine/state/gre-candidates'
+import type { RequiredAttack } from '@engine/state/gre-view-types'
 import type { GREToClientMessage } from '@engine/generated/gre'
-import { objectIsPhasedOut } from '@engine/state/gre-tables'
+import { objectIsPhasedOut, objectLabel } from '@engine/state/gre-tables'
 import type { PromptContext, PromptFamily, PromptResponse } from './family'
+import { requirementReasons } from './requirement-text'
 
 /** `DeclareAttackersReq` carries no prompt id; the key was always `0` and stays so. */
 const ATTACKERS_CONTINUATION_KEY = '0'
@@ -49,6 +52,44 @@ export function attackersPrompt(message: GREToClientMessage): PromptFamily | nul
         return candidate ? [candidate] : []
       })
     })
+  // A row that must attack offers only the recipients that meet its requirement.
+  // Name them when another attacker, or the same one by its own choice, has more.
+  const everyRecipient = new Set(
+    [...rows, ...(req.qualifiedAttackers ?? [])].flatMap((row) =>
+      (row.legalDamageRecipients ?? []).map(damageRecipientIdentity),
+    ),
+  )
+  const required = (context: PromptContext): RequiredAttack[] => {
+    const unmet = new Set((req.attackWarnings ?? []).map((warning) => warning.instanceId ?? 0))
+    const ids = new Set([
+      ...rows.filter((row) => row.mustAttack).map((row) => row.attackerInstanceId ?? 0),
+      ...unmet,
+    ])
+    return [...ids]
+      .filter((id) => id > 0 && available(id, context))
+      .map((id) => {
+        const recipients =
+          rows.find((row) => row.attackerInstanceId === id && row.mustAttack)
+            ?.legalDamageRecipients ?? []
+        return {
+          attackerInstanceId: id,
+          name: objectLabel(id, context.tables, context.cardMeta, 'Creature'),
+          met: !unmet.has(id),
+          recipients:
+            recipients.length < everyRecipient.size
+              ? recipients.map((recipient) => ({
+                  ...(recipient.playerSystemSeatId ? { seatId: recipient.playerSystemSeatId } : {}),
+                  name: damageRecipientLabel(
+                    recipient,
+                    context.viewerSeatId,
+                    context.tables,
+                    context.cardMeta,
+                  ),
+                }))
+              : [],
+        }
+      })
+  }
   const legal = (context: PromptContext) =>
     req.canSubmitAttackers === true &&
     !candidates(context).some(
@@ -72,6 +113,7 @@ export function attackersPrompt(message: GREToClientMessage): PromptFamily | nul
             available(candidate.attackerInstanceId, context) &&
             available(candidate.damageRecipient.planeswalkerInstanceId ?? 0, context),
         ),
+        required: required(context),
         canSubmit: legal(context),
       }
       return { ...view, instruction: attackersInstruction({ ...view, waiting: context.waiting }) }
@@ -86,35 +128,43 @@ export function attackersPrompt(message: GREToClientMessage): PromptFamily | nul
         controls: scope && {
           choose: (candidate) =>
             scope.continue(() => {
-              const offered = candidates(scope.context()).find(
-                (item) =>
-                  item.optionIndex === candidate.optionIndex &&
-                  item.attackerInstanceId === candidate.attackerInstanceId &&
-                  item.damageRecipientKey === candidate.damageRecipientKey,
-              )
+              // A pile and a cleared declaration are each one reversible edit.
+              // Resolve every descriptor again against this exact prompt.
+              const changes = Array.isArray(candidate) ? candidate : [candidate]
               if (
-                !offered ||
-                !available(offered.attackerInstanceId, scope.context()) ||
-                !available(offered.damageRecipient.planeswalkerInstanceId ?? 0, scope.context())
+                !changes.length ||
+                new Set(changes.map((c) => c.attackerInstanceId)).size !== changes.length
               ) {
                 return null
               }
-              const row = rows[offered.optionIndex]
-              if (!row) {
-                return null
+              const context = scope.context()
+              const offers = candidates(context)
+              const selectedAttackers = []
+              for (const change of changes) {
+                const offered = offers.find(
+                  (item) =>
+                    item.optionIndex === change.optionIndex &&
+                    item.attackerInstanceId === change.attackerInstanceId &&
+                    item.damageRecipientKey === change.damageRecipientKey,
+                )
+                if (
+                  !offered ||
+                  !available(offered.attackerInstanceId, context) ||
+                  !available(offered.damageRecipient.planeswalkerInstanceId ?? 0, context)
+                ) {
+                  return null
+                }
+                const { selectedDamageRecipient: _selected, ...descriptor } =
+                  rows[offered.optionIndex]!
+                selectedAttackers.push(
+                  offered.selected
+                    ? descriptor
+                    : { ...descriptor, selectedDamageRecipient: offered.damageRecipient },
+                )
               }
-              const { selectedDamageRecipient: _selected, ...descriptor } = row
               return {
                 type: 'DeclareAttackersResp_097b',
-                payload: {
-                  declareAttackersResp: {
-                    selectedAttackers: [
-                      offered.selected
-                        ? descriptor
-                        : { ...descriptor, selectedDamageRecipient: offered.damageRecipient },
-                    ],
-                  },
-                },
+                payload: { declareAttackersResp: { selectedAttackers } },
               }
             }, 'request'),
           all: () =>
@@ -147,6 +197,52 @@ export function attackersInstruction(prompt: AttackersPromptView): string {
   if (prompt.waiting) {
     return 'Waiting for the game to confirm your attackers.'
   }
+  const refusal = attackRefusal(prompt)
+  if (refusal) {
+    return refusal
+  }
   const selected = (prompt.attackers ?? []).filter((attacker) => attacker.selected).length
   return `${selected} ${selected === 1 ? 'attacker' : 'attackers'} selected. Choose attackers, then submit.`
+}
+
+/** "must attack", and whom. `seatName` replaces the plain seat label where the table knows a better one. */
+export function requiredAttackText(
+  attack: RequiredAttack,
+  seatName: (seatId: number) => string | undefined = () => undefined,
+): string {
+  const names = attack.recipients.map(
+    ({ seatId, name }) => (seatId ? seatName(seatId) : undefined) ?? name,
+  )
+  return ['must attack', names.join(' or ')].filter(Boolean).join(' ')
+}
+
+/** The same on the card itself, short enough to tell two tokens of one name apart. */
+export function requiredAttackLabel(
+  attack: RequiredAttack,
+  seatName?: (seatId: number) => string | undefined,
+): string {
+  const [only, other] = attack.recipients
+  if (!only || other) {
+    return 'Must attack'
+  }
+  const name = (only.seatId ? seatName?.(only.seatId) : undefined) ?? only.name
+  return `Attack ${name}`
+}
+
+/** Why the declaration cannot be confirmed yet, or nothing when it can. */
+export function attackRefusal(
+  prompt: AttackersPromptView,
+  seatName?: (seatId: number) => string | undefined,
+): string | undefined {
+  if (prompt.canSubmit !== false || prompt.waiting) {
+    return undefined
+  }
+  const unmet = (prompt.required ?? []).filter((attack) => !attack.met)
+  if (!unmet.length) {
+    return 'This attack isn’t legal. Add or remove attackers, or change who they attack.'
+  }
+  return requirementReasons(
+    unmet.map((attack) => ({ name: attack.name, text: requiredAttackText(attack, seatName) })),
+    'must attack',
+  )
 }

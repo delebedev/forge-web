@@ -24,7 +24,7 @@ export type Base = Pose & { w: number; h: number; exposed?: number; clipped?: bo
 // The title edges share a circle. Tightening the spacing also reduces the
 // angle between neighbours, so drawing a card never changes the stock size.
 function desktopHand(lane: DOMRect, i: number, count: number, options: Settings): Base {
-  const w = Math.min(lane.height * options.handScale, lane.height * 1.2, lane.width * 0.21)
+  const w = Math.min(lane.height * 1.3 * options.handScale, lane.height * 1.5, lane.width * 0.22)
   const h = (w * 88) / 63
   const side = options.outsideCount ?? 0
   const hand = count - side
@@ -34,7 +34,7 @@ function desktopHand(lane: DOMRect, i: number, count: number, options: Settings)
     w * options.spread,
     (lane.width - groups * w - gap) / Math.max(1, count - groups),
   )
-  const y = lane.bottom + h / 2 - w * 0.7
+  const y = lane.bottom + h / 2 - Math.min(w * 0.75, lane.height - 18)
   const z = 22 + i * 4
   const pitch = 0.24
   if (i >= hand) {
@@ -50,7 +50,7 @@ function desktopHand(lane: DOMRect, i: number, count: number, options: Settings)
     }
   }
   // On very wide screens limit the drop at the ends of a full hand.
-  const radius = Math.max(12 * w, ((hand - 1) * step) ** 2 / (3 * w))
+  const radius = Math.max(16 * w, ((hand - 1) * step) ** 2 / (2 * w))
   const halfAngle = ((hand - 1) * step) / (2 * radius)
   // Shift left only if the hand would overlap a card from another zone.
   const right = lane.right - (side ? w + (side - 1) * step + gap : 0)
@@ -209,10 +209,10 @@ function pose(
   const fit = card.tapped ? 0.86 : 1
   return {
     x: x + n * (support ? lane.width / count : w + gap),
-    y,
+    y: card.flying ? y - Math.min(7, w * 0.065) : y,
     w: w * fit,
     h: w * ratio * fit,
-    z: support ? 4 : 2,
+    z: card.flying ? 34 : support ? 4 : 2,
     yaw: card.tapped ? (support ? -0.8 : -0.33) : 0,
   }
 }

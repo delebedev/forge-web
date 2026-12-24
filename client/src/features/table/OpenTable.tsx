@@ -1,0 +1,116 @@
+import { useState, type FormEvent } from 'react'
+import { TableNameSchema, type TableFormat } from '@contract/table-wire'
+import { Button } from '@shared/ui/Button'
+import { TextField } from '@shared/ui/Field'
+import { TableFrame } from './TableFrame'
+import type { CreateProblem, CreateTableFn, CreateTableResult } from './session'
+import styles from './Table.module.css'
+
+const FORMATS: { value: TableFormat; name: string; people: string }[] = [
+  { value: 'commander', name: 'Commander', people: 'Two to four players' },
+  { value: 'constructed', name: 'Constructed', people: 'Two players' },
+]
+
+export const CREATE_PROBLEMS: Record<CreateProblem, string> = {
+  busy: 'You already have a table open. Go back to it, or close it before you open another.',
+  'slow-down': 'You opened several tables in a short time. Wait a few minutes, then try again.',
+  cookies:
+    'Your browser blocks cookies for this site. A cookie holds your seat, so allow them and try again.',
+  capacity: 'Too many tables are open right now. Try again in a few minutes.',
+  unavailable: 'The table could not open. Check your connection, then try again.',
+}
+
+/** The host's first form. */
+export function OpenTable({
+  create,
+  onCreated,
+  canUseSavedDecks,
+}: {
+  create: CreateTableFn
+  onCreated: (code: string) => void
+  canUseSavedDecks: boolean
+}) {
+  const [format, setFormat] = useState<TableFormat>('commander')
+  const [name, setName] = useState('')
+  const [opening, setOpening] = useState(false)
+  const [failure, setFailure] = useState<Extract<CreateTableResult, { problem: unknown }>>()
+  const parsedName = TableNameSchema.safeParse(name)
+
+  async function open(event: FormEvent) {
+    event.preventDefault()
+    if (opening || !parsedName.success) {
+      return
+    }
+    setOpening(true)
+    setFailure(undefined)
+    const result = await create(format, parsedName.data).catch(
+      () => ({ problem: 'unavailable' }) as const,
+    )
+    setOpening(false)
+    if ('problem' in result) {
+      setFailure(result)
+    } else {
+      onCreated(result.code)
+    }
+  }
+
+  const running = failure?.problem === 'busy' ? failure.code : undefined
+  return (
+    <TableFrame>
+      <form className={styles.open} onSubmit={(event) => void open(event)}>
+        <h1>Open a private table</h1>
+        <fieldset className={styles.formats} disabled={opening}>
+          <legend>Format</legend>
+          {FORMATS.map(({ value, name, people }) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name="format"
+                value={value}
+                checked={value === format}
+                onChange={() => setFormat(value)}
+              />
+              <span>
+                <strong>{name}</strong>
+                <small>{people}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <label className={styles.field}>
+          Your name
+          <TextField
+            value={name}
+            maxLength={TableNameSchema.maxLength ?? undefined}
+            required
+            autoComplete="nickname"
+            disabled={opening}
+            onChange={(event) => setName(event.currentTarget.value)}
+          />
+        </label>
+        <p>
+          <strong>The game runs in your browser. Closing this tab ends the table.</strong> Your
+          browser can see every hand and deck.
+        </p>
+        {!canUseSavedDecks && (
+          <p>
+            To play one of your saved decks, <a href="/login">sign in</a> before you open the table.
+          </p>
+        )}
+        {failure && (
+          <div className={styles.problem} role="alert">
+            <p>{CREATE_PROBLEMS[failure.problem]}</p>
+            {running && (
+              <Button variant="secondary" size="compact" onClick={() => onCreated(running)}>
+                Go to your table
+              </Button>
+            )}
+          </div>
+        )}
+        <Button type="submit" disabled={opening || !parsedName.success}>
+          {opening ? 'Opening the table…' : 'Open table'}
+        </Button>
+      </form>
+    </TableFrame>
+  )
+}

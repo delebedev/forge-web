@@ -15,12 +15,13 @@ same production-host filter and URL normalization as pageviews and custom
 events. Operator smoke sessions do not emit performance payloads because Umami
 3.3.1 does not persist their `tag` or `data` fields.
 
-Private games at `/play/friends` and `/play/friend` are excluded from tracking,
+Private games at `/play/friends`, `/play/friend` and `/play/table` are excluded from tracking,
 session recording and browser error reporting. Crossing that boundary loads a
 separate document. Private game sources have no replay upload or saved solo
 match marker.
 
-Usage of private tables is counted only from the relay's server log. It writes
+Usage of private tables is counted only from the relay's server log. For the
+two-player rooms it writes
 INFO lines when a table is created, a guest joins or rejoins, a table ends (with
 its reason, duration, whether a guest ever joined, and relayed message and byte
 totals) and a creation is refused (busy host, rate limit, capacity). Every ended
@@ -43,6 +44,16 @@ digits of a SHA-256 of its relay cookie, so returning browsers are countable; a
 signed-in player adds the account UUID (`hostAccount`, `guestAccount`). Lines
 never carry invite codes, socket paths, browser session cookies, client
 addresses or game content.
+
+Tables for up to four people write one line each, `Table closed`, when they end:
+`reason` (`host-closed`, `host-gone` or `shutdown`), `format`, `stage` (lobby,
+starting or playing), `games`, `guests`, `rejoins`, `durationS`, `messages`,
+`bytes`, `open`, and the host's `host` and `hostAccount` as above. `Table refused`
+follows only a rate limit or full capacity. `Table game started` and
+`Table game ended` give the `game` number, for an ended one `how` (`won`, `draw`,
+`computers`, `stopped`, `failed`, `host-reloaded` or the table's `reason`), and
+what a restart of the server would cut off at that moment: `open` tables, those
+`inGame`, and `connected` people. The same things are never logged.
 
 Session replay and heatmaps use Umami's recorder for every new browser's first
 session in full, and for a stable 10% sample of all other browser sessions. A
@@ -177,10 +188,10 @@ also carries `format`, the dialect the text was written in, from the closed set 
 | Event                                                                                                     | Event-specific properties                                                                                                                                                                                                                                                                                                                                                                  |
 | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `login`                                                                                                   | `method` (`email-code`), `success`, optional bounded `reason`, `new_account` on success when the response says whether the login created the account                                                                                                                                                                                                                                       |
-| `game-start`                                                                                              | `mode`, `gameType`, `match_id`, `table_size` for solo deck matches, optional `format`, `deck_id`, `auto_retry`                                                                                                                                                                                                                                                                                                                 |
+| `game-start`                                                                                              | `mode`, `gameType`, `match_id`, `table_size` for solo deck matches, optional `format`, `deck_id`, `auto_retry`                                                                                                                                                                                                                                                                             |
 | `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`, `lossReason`; browser games also `hidden_ms`, `hidden` and the board weight fields (Board weight)                                                                                                                                                                                                                                           |
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                                                                                                                                                                 |
-| `turn-milestone`                                                                                          | start fields except `table_size`, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                                                                                                                                                               |
+| `turn-milestone`                                                                                          | start fields except `table_size`, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                                                                                                                                           |
 | `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`, `replay_ms` on `succeeded` (the replay's share, once the engine ran), `reason` on a failed replay                                                                                                                            |
 | `browser-lifecycle`                                                                                       | Browser context and bounded `stage`: `attempt`, `worker-online`, `initializing`, `runtime-ready`, `engine-ready`, `catalog-ready`, `match-started`, `board-ready`, `busy-wait`, `cancelled`, `left`, `retry`, `auto-retry`, `failed`, `lost`, `page-exit`, `page-freeze` or `page-resume`; stage fields below                                                                              |
 | `engine-unsupported`                                                                                      | `capability` (the first missing browser feature), `device_class`                                                                                                                                                                                                                                                                                                                           |
@@ -263,6 +274,12 @@ the attempt that did not start, starts nothing and tells the player the game cou
 one whose page was killed has no other end.
 A failure also carries `exception`, the thrown class name only (the innermost Java
 exception, or the JavaScript error name of a worker failure).
+An engine crash (a Java exception, or a `RuntimeError`, `RangeError` or
+`InternalError`) also carries `crash`, a name that stays the same for one cause across
+matches and builds: the class and the first line of its message, with quoted text, addresses
+and ids removed and every number written as `N`, or the first stack frame when there is no
+message and the trace has one. It is at most 200 characters. It can hold engine words and a card's name, never
+text the player typed.
 The engine's AI decision limit (15 s) counts the decisions its engine
 cut off at that limit in the current match: `game-complete` carries the count as
 `ai_timeouts` for every browser game, and a failed match carries it as
@@ -281,8 +298,8 @@ Play-to-first-engine-stage duration by warmup and engine build; do not interpret
 requested bytes as transferred bytes when browser HTTP-cache transfer sizes are
 unavailable. The attempt
 identity joins the local game start to its browser attempt. Startup failures remain
-local and explicit. Events never include a decklist, card name, GRE payload,
-or browser error text.
+local and explicit. Events never include a decklist or GRE payload, and never a card name or browser error
+text except in an engine crash's `crash` name.
 
 Earlier releases also sent `engine_runtime` on browser-local `game-*`,
 `turn-milestone`, `browser-lifecycle` and `game-recovery` events, as an error
@@ -526,7 +543,7 @@ fingerprint. Numeric card projection context (group ID, field and value) is
 included when available. The worker's runtime loader version accompanies the browser
 and OS tags every report carries and the existing engine/frontend build identities.
 The full user agent and exception messages are not copied into these diagnostic
-fields. Version claims are the browser's advertised versions and the selected
+fields; only an engine crash's `crash` name keeps its normalized message. Version claims are the browser's advertised versions and the selected
 loader channel, not independently verified runtime builds. Existing once-per-attempt
 deduplication and the three-report page budget remain unchanged.
 

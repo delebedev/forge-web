@@ -13,6 +13,8 @@ import { matchesCardName } from '@shared/cards/card-search'
 import { Decision } from './decision'
 import { card, type Card } from './cards'
 
+const FILTER_THRESHOLD = 8
+
 type PickBinding = Extract<
   PromptBinding,
   { kind: 'group' | 'selectN' | 'order' | 'search' | 'targets' }
@@ -336,6 +338,7 @@ export function Choices({
   const groups = search?.searchGroups.length ? search.searchGroups : [undefined]
   return (
     <Decision
+      besideBoard={b.kind === 'selectN' && textChoices && rows.length <= FILTER_THRESHOLD}
       family={b.kind}
       kind={b.kind}
       heading={heading}
@@ -374,9 +377,9 @@ export function Choices({
     >
       {placement || (
         <>
-          {(rows.length > 8 || hasOthers) && (
+          {(rows.length > FILTER_THRESHOLD || hasOthers) && (
             <div className="pick-filter">
-              {rows.length > 8 && (
+              {rows.length > FILTER_THRESHOLD && (
                 <input
                   type="search"
                   aria-label={textChoices ? 'Filter choices' : 'Filter by card name'}

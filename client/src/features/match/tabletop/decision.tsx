@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { WIDE_TABLE_QUERY } from './dom'
+import { Cost } from './mana'
 
 // Mounted with the live interaction key. Looking away never clears its draft.
 export function Decision({
@@ -8,6 +10,7 @@ export function Decision({
   source,
   kind,
   compare = true,
+  besideBoard = false,
   payment = false,
   hint,
   notice,
@@ -22,6 +25,7 @@ export function Decision({
   source?: string
   kind?: string
   compare?: boolean
+  besideBoard?: boolean
   payment?: boolean
   hint?: ReactNode
   notice?: string
@@ -32,16 +36,34 @@ export function Decision({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [aside, setAside] = useState(false)
+  const [wide, setWide] = useState(
+    () => typeof matchMedia === 'function' && matchMedia(WIDE_TABLE_QUERY).matches,
+  )
+  const beside = besideBoard && wide
+  useLayoutEffect(() => {
+    if (!besideBoard) {
+      return
+    }
+    const layout = matchMedia(WIDE_TABLE_QUERY)
+    const update = () => setWide(layout.matches)
+    update()
+    layout.addEventListener('change', update)
+    return () => layout.removeEventListener('change', update)
+  }, [besideBoard])
   const pressed = useRef<Element | null>(null)
   useLayoutEffect(() => {
     const dialog = ref.current!
     if (!aside) {
-      dialog.showModal()
+      if (beside) {
+        dialog.show()
+      } else {
+        dialog.showModal()
+      }
       dialog.querySelector('h2')?.focus({ preventScroll: true })
     }
     return () => dialog.close()
-  }, [aside])
-  const viewBoard = (
+  }, [aside, beside])
+  const viewBoard = !beside && (
     <button className="view-board" onClick={() => setAside(true)}>
       <svg aria-hidden="true">
         <use href="#i-eye" />
@@ -58,8 +80,9 @@ export function Decision({
       )}
       <dialog
         className="casting"
+        data-beside={beside || undefined}
         data-compare={compare || undefined}
-        data-payment={payment || undefined}
+        data-payment={(!beside && payment) || undefined}
         data-kind={kind}
         data-prompt={family}
         ref={ref}
@@ -75,6 +98,12 @@ export function Decision({
           }
           pressed.current = null
         }}
+        onKeyDown={(e) => {
+          if (beside && e.key === 'Escape' && !disabled && !e.repeat) {
+            e.preventDefault()
+            cancel?.()
+          }
+        }}
         onCancel={(e) => {
           e.preventDefault()
           if (!disabled) {
@@ -84,8 +113,10 @@ export function Decision({
       >
         <div className="cast-layout">
           <div className="cast-copy">
-            <h2 tabIndex={-1}>{heading}</h2>
-            {hint && <p>{hint}</p>}
+            <h2 tabIndex={-1}>
+              <Cost text={heading} />
+            </h2>
+            {hint && <p>{typeof hint === 'string' ? <Cost text={hint} /> : hint}</p>}
             {notice && <p role="status">{notice}</p>}
           </div>
           <fieldset className="decision-body" disabled={disabled}>

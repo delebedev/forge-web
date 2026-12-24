@@ -34,10 +34,12 @@ Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or lar
 
 - The two battlefields face each other across the center. Lands group from the left. Creatures, planeswalkers and other permanents use the same frame language. Attachments sit behind the affected permanent and retain their own hit targets.
 - The desktop table reserves side space for inspection on the left and the stack on the right. On smaller screens use a compact stack, tap or hold for inspection and keep the current action within thumb reach. Preserve the browser and installed app safe areas.
-- Keep the report link and one menu in the desktop corner. On a phone put the report link in that menu. Keep game log, settings, connection details and match actions together.
-- A hand fans from the center. Playable cards get an edge highlight without moving out of the arc. Available cards from other zones keep a gap to the right of the hand, at hand scale. Mark their origin and any commander tax.
+- Keep emblems, pending abilities and marked temporary permanents beside their controller’s piles as compact markers. Hover or focus to read the effect, and click for detail. Its trigger goes on the stack separately. A waiting ability follows its public object's lifetime. It can outlast its source or a turn boundary.
+- Keep the game log, the available replay button, the report link and one menu in the desktop corner. Put those controls in the menu on a phone, with settings, connection details and match actions.
+- A hand fans from the center. Playable cards get an edge highlight without moving out of the arc. On desktop, hovering raises the printed card upright over its original slot. The adjacent slots stay put. Keyboard focus keeps the inspection column and its scrollable help available. Available cards from other zones keep a gap to the right of the hand, at hand scale. Mark their origin and any commander tax.
 - Answer questions about visible objects directly on the board. A choice that requires comparison, a hidden zone, or several valid meanings for the same tap gets a separate decision surface. Keep the commit action reachable as its contents scroll. The opening hand has its own layer. Viewing the board and returning to a choice retains the draft.
 - At a friend table, show who is choosing an opening hand, whether the player has kept, and elapsed waiting time. Use “Your friend’s turn” in the track, status and handoff. Opening actions offered together stay in one checklist.
+- At a private table, call people by the names they gave and computer players by their commander. Name whose turn it is and who is away. Say “An opponent is thinking” unless only one other player is left: the board does not know who has to act. A player who is out keeps the board until the game ends, and the result names the winner.
 - Puzzle end: a solved puzzle stays on the board for 1.2 seconds after its last motion (a tap shows the result sooner), so the winning damage and life total are seen; a missed one opens its result at once. The result speaks in puzzle terms: Solved or Not solved yet, how it ended, the tries it took and the daily streak, the bundled set as one dot per puzzle, and one primary action: the next unsolved puzzle by name after a solve, Retry after a miss. Progress stays on the device.
 - Shell: the shared public header remains compact (64px). Existing landing/login continuity, deck setup, library and editor compositions retain their local ownership while inheriting shared theme tokens.
 
@@ -47,7 +49,7 @@ Desktop acceptance covers 1280×720, 1440×900, 1440×1080 and 1920×1080 or lar
 
 ## Elevation & Depth
 
-Open space, tonal contrast and thin lines define the resting table. Card shadows and slight tap rotation distinguish physical objects. Previews, zone drawers and dialogs use soft shadows to rise above the table. Ordinary stack and docked prompt surfaces stay transparent; a tray rises over a dimmed table, and dialogs remain appropriate for outcomes and ambiguous action choices. Component styles define shadows. The [presentation policy](../client/src/engine/state/presentation-policy.ts) sets card travel times.
+Open space, tonal contrast and thin lines define the resting table. Card shadows and slight tap rotation distinguish physical objects. Previews, zone drawers and dialogs use soft shadows to rise above the table. Desktop stack entries use card faces or filled rows. Docked prompts stay transparent. A tray rises over a dimmed table, and dialogs remain appropriate for outcomes and ambiguous action choices. Component styles define shadows. The [presentation policy](../client/src/engine/state/presentation-policy.ts) sets card travel times.
 
 Motion follows presentation snapshots and protocol-derived moves. Card travel starts from the previous measured visible card position when available, with zone anchors as fallbacks. Missing endpoints produce no travel. Hidden moves use card backs. Battlefield controller changes move the visible card between its measured positions on each side. Draw, cast, resolution and zone changes have short semantic durations; tap, damage, counters, turn changes and signed life deltas add brief feedback. Presentation does not hold a pending decision or a full-state replacement. Reduced motion removes travel and life-delta effects, disables the related animations and uses no presentation dwell. Inspection remains available.
 
@@ -69,7 +71,7 @@ Shared primary actions use clay with dark text, at least 48px high. Keep the cur
 
 Pointing at a hand card whose one offered play carries the engine's proposed automatic payment marks the permanents that payment taps: an off-white ring, a small lift (none under reduced motion) and a "Taps" tag in the top-right corner; on a pile the tag reads "2 tap" beside the ×N count, naming how many of the pile pay. Without a mouse, pressing or dragging the card shows the same marks for the play a drop submits; a still hold also opens the card's inspection, which can cover them on a phone, so dragging is the touch path. A card with several offers, or an offer without a proposed payment, shows no preview; the board never works out a payment itself.
 
-Single-action cards can click or drag to submit that action. Cards with several legal actions open an explicit chooser. Board target selection mirrors the prompt's candidates; the inspectable list preserves exact target identity. Use the same arrow geometry and controller colors for targets, attacks and blocks. Only the engine can confirm a move.
+Single-action cards can click or drag to submit that action. Cards with several legal actions open an explicit chooser. Board target selection mirrors the prompt's candidates. The inspectable list preserves exact target identity. Confirmed targets use blue arrows and triggers use dotted amber links. Attacks and blocks use controller colors. Only the engine can confirm a move.
 
 ### Cards and inspection
 
@@ -81,11 +83,13 @@ Life is a round medallion (68px, 48px on phones) beside the seat name: its ring 
 
 ### Stack and decisions
 
-The next resolution comes first. A stack entry identifies its source and controller. Confirmed targets share the same connectors as combat assignments. Keep long rules text and the details of selected modes in inspection. Keep the next action visible while the player reads.
+The next resolution comes first. A desktop stack entry identifies its source and controller. It shows the effect, chosen modes, cause, estimated damage and targets when available. Clamp the effect to the face and keep the full text in inspection. Keep the next action visible while the player reads.
 
 Keep a decision tied to its source. Compare casting costs and modes on equal-size versions of that card. Surface the distinguishing ability or cost. Group legal search results first and allow viewing ineligible cards when supplied. Preserve authoritative ordering when it matters, such as ordering a library or resolving a stack.
 
 ### Public zones and replay
+
+On desktop, put the library, graveyard and exile beside the seat. A pile shows its count and only a visible top card. Hover or focus to inspect it. Click to browse that pile first and switch zones within the same seat. Draws and departing cards travel to or from the corresponding pile. Keep plays from other zones in the hand row so browsing never commits an action.
 
 Open a seat's zones from its counts. Show only cards available in the current snapshot. A revealed opponent hand displays the known cards and the number concealed. A permission ending, a seek or leaving the match must retire stale inspection. Replay and spectator views permit reading without issuing gameplay commands.
 

@@ -32,6 +32,7 @@ test('challenge and utility routes are noindex', () => {
     'match',
     'friend',
     'friends',
+    'table',
     'dev',
     'limited',
     'puzzle',
@@ -70,6 +71,7 @@ test('valid initial routes never flash a not-found page before JavaScript mounts
     '/match/constructed',
     '/play/friend',
     '/play/friends',
+    '/play/table',
   ]) {
     const meta = initialPageMeta(path)
     expect(meta).not.toBe(pageMeta('not-found'))

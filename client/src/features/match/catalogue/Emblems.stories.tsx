@@ -7,7 +7,7 @@ import { GameObjectType, GameStateType, ZoneType, type GameObjectInfo } from '@e
 import { createFixture } from './fixture-builder'
 import { BoardStory } from './BoardStory'
 
-type EmblemsArgs = { stage: 'persistent' | 'trigger'; onLegalAction: ReturnType<typeof fn> }
+type EmblemsArgs = { stage: 'persistent' | 'trigger' | 'pod'; onLegalAction: ReturnType<typeof fn> }
 
 function emblemBoard(stage: EmblemsArgs['stage']) {
   const sourceId = 1000
@@ -76,6 +76,12 @@ function emblemBoard(stage: EmblemsArgs['stage']) {
     players: [
       { systemSeatNumber: 1, lifeTotal: 25 },
       { systemSeatNumber: 2, lifeTotal: 1 },
+      ...(stage === 'pod'
+        ? [
+            { systemSeatNumber: 3, lifeTotal: 40 },
+            { systemSeatNumber: 4, lifeTotal: 40 },
+          ]
+        : []),
     ],
     turnInfo: { turnNumber: 1, phase: 5, activePlayer: 1, priorityPlayer: 1 },
     zones: [
@@ -114,7 +120,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: { stage: 'persistent', onLegalAction: fn() },
   argTypes: {
-    stage: { control: { type: 'inline-radio' }, options: ['persistent', 'trigger'] },
+    stage: { control: { type: 'inline-radio' }, options: ['persistent', 'trigger', 'pod'] },
     onLegalAction: { table: { disable: true } },
   },
   render: (args) => (
@@ -125,12 +131,27 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 export const Persistent: Story = {}
+export const Pod: Story = {
+  args: { stage: 'pod' },
+  play: async ({ canvasElement }) => {
+    const seat = canvasElement.querySelector<HTMLElement>('#opponent-2-piles')!
+    const pin = await within(seat).findByRole('button', { name: /emblem: Sephiroth/ })
+    await userEvent.hover(pin)
+    await expect(
+      await screen.findByRole('complementary', {
+        name: 'Sephiroth, One-Winged Angel inspection',
+      }),
+    ).toHaveTextContent('Whenever a creature dies')
+    await userEvent.unhover(pin)
+  },
+}
 export const Trigger: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const buttons = await canvas.findAllByRole('button', { name: /^Your emblem: Sephiroth/ })
     await expect(buttons).toHaveLength(2)
     const [button] = buttons
+    await expect(button.closest('#own-piles')).not.toBeNull()
     button.focus()
     const inspection = await screen.findByRole('complementary', {
       name: 'Sephiroth, One-Winged Angel inspection',
@@ -140,10 +161,17 @@ export const Trigger: Story = {
     await userEvent.click(button)
     const dialog = await canvas.findByRole('dialog')
     await expect(dialog).toHaveTextContent('Whenever a creature dies')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Return to table' }))
-    await userEvent.click(canvas.getByRole('button', { name: /^Opponent's emblem:/ }))
-    await expect(await canvas.findByRole('dialog')).toHaveTextContent('Whenever a creature dies')
-    await userEvent.keyboard('{Escape}')
+    // Open the next card before the browser delivers the first dialog's close event.
+    const closed = new Promise<void>((resolve) => {
+      dialog.addEventListener('close', () => resolve(), { once: true })
+    })
+    within(dialog).getByRole('button', { name: 'Return to table' }).click()
+    canvas.getByRole('button', { name: /^Opponent's emblem:/ }).click()
+    await closed
+    const other = await canvas.findByRole('dialog')
+    await expect(other).toHaveTextContent('Whenever a creature dies')
+    await userEvent.click(within(other).getByRole('button', { name: 'Return to table' }))
+    await expect(canvas.queryByRole('dialog')).not.toBeInTheDocument()
     canvas.getByRole('button', { name: 'Board options' }).focus()
   },
   args: { stage: 'trigger' },

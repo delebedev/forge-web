@@ -1,5 +1,5 @@
 import type { Server, ServerWebSocket, WebSocketHandler } from 'bun'
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import {
   friendPacketStage,
   readHostClose,
@@ -7,18 +7,26 @@ import {
   type FriendRelayEvent,
   type FriendRoom,
 } from './contract/wire-schemas.ts'
-import { cookie, empty, json, type Routes } from './platform/http.ts'
+import {
+  acceptFrame,
+  browserLogId,
+  FriendAccess,
+  NO_STORE,
+  ping,
+  PING_MS,
+  secondsSince,
+  sendOrClose,
+  socketUse,
+  type SocketUse,
+} from './friend-access.ts'
+import { empty, json, type Routes } from './platform/http.ts'
 import { Logger } from './platform/log.ts'
-import { InMemoryRateLimiter } from './platform/rate-limit.ts'
+import { TableRelay } from './tables.ts'
 
 const INVITE_MS = 30 * 60_000
 const IDLE_MS = 10 * 60_000
-const PING_MS = 30_000
 const MAX_ROOMS = 64
-const MAX_FRAME_BYTES = 1024 * 1024
 const SOCKET_PREFIX = '/api/friends/socket/'
-const FRIEND_SESSION_COOKIE = 'friend_session'
-const SESSION_TOKEN = /^[0-9a-f]{64}$/
 
 type Role = 'host' | 'guest'
 type EndReason = 'host-left' | 'guest-gone' | 'idle' | 'invite-expired' | 'replaced' | 'shutdown'
@@ -47,18 +55,13 @@ interface Room {
   guestLeftAt: number | null
 }
 
-export interface FriendSocketData {
+export interface FriendSocketData extends SocketUse {
   room: Room
   role: Role
   browserId: string
   account: string | null
-  lastPong: number
-  budgetStart: number
-  messages: number
-  bytes: number
 }
 
-const NO_STORE = { 'Cache-Control': 'no-store' }
 /**
  * Anonymous table lifecycle for usage counts. `table` is a random id that exists only for log
  * correlation; lines never carry invite codes, socket paths, cookies or client addresses. `host`
@@ -69,16 +72,6 @@ const log = new Logger('forge.web.server.friends.FriendRelay')
 
 function control(socket: Socket, event: FriendRelayEvent) {
   socket.sendText(JSON.stringify(event))
-}
-
-function friendBrowserId(req: Request): string | null {
-  const token = cookie(req, FRIEND_SESSION_COOKIE)
-  return token !== undefined && SESSION_TOKEN.test(token) ? token : null
-}
-
-/** The cookie lets its browser take its table back, so the log carries only a hash of it. */
-function browserLogId(browserId: string): string {
-  return createHash('sha256').update(browserId).digest('hex').slice(0, 12)
 }
 
 /**
@@ -99,23 +92,19 @@ function observe(room: Room, bytes: Uint8Array) {
 
 export class FriendRelay {
   private readonly rooms = new Map<string, Room>()
-  private readonly limiter = new InMemoryRateLimiter()
   private timer: ReturnType<typeof setInterval> | undefined
 
-  private readonly origin: string
-  private readonly originHost: string
-  private readonly secureCookie: boolean
+  /** Tables for up to four people, beside the two-player rooms. */
+  readonly tables: TableRelay
+  private readonly access: FriendAccess
 
   constructor(origin: string) {
-    const url = new URL(origin)
-    this.origin = origin
-    this.originHost = url.host
-    this.secureCookie = url.protocol === 'https:'
+    this.access = new FriendAccess(origin)
+    this.tables = new TableRelay(this.access)
   }
 
   available(req: Request, url: URL): boolean {
-    const origin = req.headers.get('Origin')
-    return origin === null ? url.host === this.originHost : origin === this.origin
+    return this.access.available(req, url)
   }
 
   routes(playerOf: PlayerOf = () => null): Routes {
@@ -126,33 +115,20 @@ export class FriendRelay {
             return empty(404, NO_STORE)
           }
           const headers = new Headers(NO_STORE)
-          if (friendBrowserId(req) === null) {
-            const token = randomBytes(32).toString('hex')
-            const secure = this.secureCookie ? '; Secure' : ''
-            headers.set(
-              'Set-Cookie',
-              `${FRIEND_SESSION_COOKIE}=${token}; Path=/api/friends; HttpOnly; SameSite=Lax${secure}`,
-            )
+          if (this.access.browserId(req) === null) {
+            headers.set('Set-Cookie', this.access.newSessionCookie())
           }
           return json({ enabled: true }, 200, headers)
         },
       },
       '/api/friends/rooms': {
         POST: ({ req, ip }) => {
-          if (req.headers.get('Origin') !== this.origin) {
-            return empty(403, NO_STORE)
-          }
-          const browserId = friendBrowserId(req)
-          if (browserId === null) {
-            return empty(401, NO_STORE)
-          }
-          if (
-            !this.limiter.check(
-              { key: `create:browser:${browserId}`, limit: 5, windowMs: 60_000 },
-              { key: `create:ip:${ip}`, limit: 30, windowMs: 60_000 },
-            )
-          ) {
+          const browserId = this.access.creator(req, ip)
+          if (browserId === 429) {
             return this.refuse(429, 'rate-limit')
+          }
+          if (typeof browserId === 'number') {
+            return empty(browserId, NO_STORE)
           }
           const now = Date.now()
           for (const room of this.rooms.values()) {
@@ -201,6 +177,7 @@ export class FriendRelay {
           return json(invite, 201, NO_STORE)
         },
       },
+      ...this.tables.routes(playerOf),
     }
   }
 
@@ -215,17 +192,8 @@ export class FriendRelay {
     ip: string,
     account: string | null = null,
   ): Response | undefined {
-    if (req.method !== 'GET' || req.headers.get('Origin') !== this.origin) {
-      return empty(404, NO_STORE)
-    }
-    const browserId = friendBrowserId(req)
-    if (
-      browserId === null ||
-      !this.limiter.check(
-        { key: `socket:browser:${browserId}`, limit: 30, windowMs: 60_000 },
-        { key: `socket:ip:${ip}`, limit: 300, windowMs: 60_000 },
-      )
-    ) {
+    const browserId = this.access.connector(req, ip)
+    if (browserId === null) {
       return empty(404, NO_STORE)
     }
     const code = url.pathname.slice(SOCKET_PREFIX.length)
@@ -242,10 +210,7 @@ export class FriendRelay {
             role,
             browserId,
             account,
-            lastPong: now,
-            budgetStart: now,
-            messages: 0,
-            bytes: 0,
+            ...socketUse(now),
           },
         })
       ) {
@@ -256,11 +221,6 @@ export class FriendRelay {
   }
 
   readonly websocket: WebSocketHandler<FriendSocketData> = {
-    maxPayloadLength: MAX_FRAME_BYTES,
-    backpressureLimit: 2 * MAX_FRAME_BYTES,
-    closeOnBackpressureLimit: true,
-    idleTimeout: 90,
-    sendPings: false,
     open: (socket) => {
       const { room, role, browserId, account } = socket.data
       const now = Date.now()
@@ -281,7 +241,7 @@ export class FriendRelay {
           table: room.logId,
           ...this.players(room),
           rejoin: room.joins > 1,
-          afterS: seconds(now - since),
+          afterS: secondsSince(since, now),
           ...this.counts(),
         })
         control(socket, { type: 'peer-joined' })
@@ -298,7 +258,7 @@ export class FriendRelay {
         return
       }
       const now = Date.now()
-      if (!this.acceptFrame(socket.data, bytes.byteLength, now)) {
+      if (!acceptFrame(socket.data, bytes.byteLength, now)) {
         socket.close(1008, 'Frame rate exceeded')
         return
       }
@@ -309,13 +269,8 @@ export class FriendRelay {
       const peer = role === 'host' ? room.guest : room.host
       if (peer !== null && peer.readyState === WebSocket.OPEN) {
         room.lastTraffic = now
-        if (peer.sendBinary(bytes) === 0 && bytes.byteLength > 0) {
-          peer.close(1013, 'Relay backpressure')
-        }
+        sendOrClose(peer, bytes)
       }
-    },
-    pong: (socket) => {
-      socket.data.lastPong = Date.now()
     },
     close: (socket, code, reason) => {
       const { room, role } = socket.data
@@ -359,29 +314,13 @@ export class FriendRelay {
     return null
   }
 
-  private acceptFrame(data: FriendSocketData, size: number, now: number): boolean {
-    if (now - data.budgetStart >= 1000) {
-      data.budgetStart = now
-      data.messages = 0
-      data.bytes = 0
-    }
-    data.messages++
-    data.bytes += size
-    return data.messages <= 240 && data.bytes <= 4 * MAX_FRAME_BYTES
-  }
-
   private tick() {
     const now = Date.now()
     for (const room of this.rooms.values()) {
       this.expire(room, now)
       for (const socket of [room.host, room.guest]) {
-        if (socket === null) {
-          continue
-        }
-        if (now - socket.data.lastPong >= 2 * PING_MS) {
-          socket.terminate()
-        } else {
-          socket.ping()
+        if (socket !== null) {
+          ping(socket, now)
         }
       }
     }
@@ -413,6 +352,7 @@ export class FriendRelay {
 
   /** Ends every open table before the server stops, so each is counted with its traffic. */
   stop() {
+    this.tables.stop()
     for (const room of [...this.rooms.values()]) {
       this.end(room, 'shutdown', 4003, 'Server restarting')
     }
@@ -464,7 +404,7 @@ export class FriendRelay {
       // The host's own close says where its table was; otherwise the relay's reading of its packets.
       ...(said ?? { stage: room.stage, games: room.games }),
       stageFrom: said ? 'host' : 'relay',
-      durationS: seconds(Date.now() - room.createdAt),
+      durationS: secondsSince(room.createdAt),
       guestJoined: room.joins > 0,
       rejoins: Math.max(0, room.joins - 1),
       messages: room.messages,
@@ -476,8 +416,4 @@ export class FriendRelay {
       this.timer = undefined
     }
   }
-}
-
-function seconds(ms: number): number {
-  return Math.max(0, Math.round(ms / 1000))
 }

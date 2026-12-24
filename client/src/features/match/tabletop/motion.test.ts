@@ -26,6 +26,26 @@ function step(
   }
 }
 
+test('two identical departing cards use the public id changes for their different destinations', () => {
+  const a = land('Island', { id: 81 })
+  const b = { ...a, instanceId: 82 }
+  const before = step(board({ battlefield: [a, b] }), 1, {})
+  const move = { from: 'battlefield', fromOwnerSeatId: 1, toOwnerSeatId: 1, hidden: false } as const
+  const after = step(
+    before,
+    2,
+    { battlefield: [], graveyard: [{ ...a, instanceId: 83 }], exile: [{ ...b, instanceId: 84 }] },
+    [
+      { ...move, key: 'bury', to: 'graveyard', instanceId: 83, previousInstanceId: 82 },
+      { ...move, key: 'banish', to: 'exile', instanceId: 84, previousInstanceId: 81 },
+    ],
+  )
+  expect(transfers(before, after)).toMatchObject([
+    { from: 82, zone: 'graveyard' },
+    { from: 81, zone: 'exile' },
+  ])
+})
+
 test("the player's land travels from the hand piece to its lane", () => {
   const plains = land('Plains', { id: 9001 })
   const before = step(board({ hand: [plains] }), 1, {})

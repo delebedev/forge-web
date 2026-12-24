@@ -62,6 +62,20 @@ test('renders ordinary rules text, inline mana, and power/toughness', () => {
   expect(html).toContain('1/1')
 })
 
+test('inspection distinguishes a power-only change and keeps full toughness', () => {
+  const card: OrdinaryCardBody = {
+    ...base,
+    layout: 'ordinary',
+    name: 'A creature',
+    rulesText: '',
+    powerToughness: '6/5',
+    modifiedStats: 'power',
+  }
+  const html = renderToStaticMarkup(<ComposedCardBody card={card} />)
+  expect(html).toContain('aria-label="6/5, Power modified"')
+  expect(html).toContain('<span data-modified="true">6</span>/<span>5</span>')
+})
+
 test('draws a remembered choice above the rules text', () => {
   const card: OrdinaryCardBody = {
     ...base,

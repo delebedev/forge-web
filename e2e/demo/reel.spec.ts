@@ -86,7 +86,7 @@ async function enableFullControl(scene: Scene) {
 async function submitTargetsIfPending(scene: Scene) {
   const submit = scene.page
     .locator('[data-prompt="targets"]')
-    .getByRole('button', { name: 'Confirm', exact: true })
+    .getByRole('button', { name: /^Confirm(?: \(\d+\))?$/ })
   await beat(scene, 800)
   if (await submit.isVisible().catch(() => false)) {
     await press(scene, submit)
@@ -294,7 +294,7 @@ const scenes: SceneDef[] = [
         scene,
         'The commander returning to the command zone',
         page.getByRole('region', { name: 'Cards outside your hand' }).getByRole('button', {
-          name: /^Cast Arabella, Abandoned Doll from command zone(?: · Cost .+)?$/,
+          name: /^Cast Arabella, Abandoned Doll from command zone, costs /,
         }),
       )
       await beat(scene, 2500)
@@ -311,7 +311,7 @@ const scenes: SceneDef[] = [
       await press(scene, onBattlefield(scene, 'Craw Wurm', 'self'), {
         read: 3000,
       })
-      await press(scene, prompt.getByRole('button', { name: 'Attack 1', exact: true }))
+      await press(scene, prompt.getByRole('button', { name: 'Attack with 1', exact: true }))
       const assign = page.locator('[data-prompt="assignDamage"]')
       await assign.waitFor({ state: 'visible', timeout: 15_000 })
       await setCaption(scene, 'Combat damage assignment: split six damage')

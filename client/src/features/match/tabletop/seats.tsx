@@ -4,13 +4,14 @@ import { ManaPool } from '@features/match/board/ManaPool'
 import { SeatMarkers } from '@features/match/board/SeatMarkers'
 import { offerAttributes } from './mana'
 import { type ById } from './dom'
-import { seatName, type Scene } from './projection'
+import { PileButton, PileView } from './zone-piles'
+import { opponentName, seatName, type Scene, type ZonePile } from './projection'
 import type { SeatBoard } from '@engine/state/gre-projection'
 import { card, type Card, exileLabel } from './cards'
 
 type Seat = 'own' | 'enemy'
 type Inspect = (c: Card, context?: string) => void
-type Zones = (seat: Seat, known?: boolean) => void
+type Zones = (seat: Seat, known?: boolean, pile?: ZonePile) => void
 type SeatProps = {
   scene: Scene
   seat: Seat
@@ -24,9 +25,58 @@ function Icon({ card, hideArt }: { card: Card; hideArt: boolean }) {
     <img alt={card.name} loading="lazy" draggable={false} src={card.art} />
   ) : null
 }
+function EffectPins({
+  scene,
+  inspect,
+  hideArt,
+  id,
+}: Pick<SeatProps, 'scene' | 'inspect' | 'hideArt'> & { id: number }) {
+  const effects = scene.effects.filter((e) => e.card.controller === id)
+  if (!effects.length) {
+    return null
+  }
+  return (
+    <aside className="effect-pins" aria-label="Emblems and pending effects">
+      {effects.map(({ card: c, owner, label, count }) => {
+        const you = c.controller === scene.viewerSeatId && !scene.spectator
+        const prefix = you ? 'Your' : owner + "'s"
+        const title =
+          c.name + (c.view.ringAbilities == null ? '' : ' ' + c.view.ringAbilities + '/4')
+        const name =
+          (label === 'Emblem' ? prefix + ' emblem: ' : owner + ' · ' + label + ' · ') +
+          title +
+          (count > 1 ? ' × ' + count : '')
+        return (
+          <button
+            key={c.id}
+            data-card-id={c.id}
+            data-pending={label !== 'Emblem' || undefined}
+            data-owner={you ? 'self' : 'enemy'}
+            aria-label={name}
+            onClick={() => inspect(c, name)}
+          >
+            <span aria-hidden="true">
+              {c.art && !hideArt ? (
+                <img alt="" src={c.art} draggable={false} />
+              ) : (
+                c.name.slice(0, 2)
+              )}
+            </span>
+            {count > 1 ? (
+              <b>×{count}</b>
+            ) : (
+              c.view.ringAbilities != null && <b>{c.view.ringAbilities}/4</b>
+            )}
+          </button>
+        )
+      })}
+    </aside>
+  )
+}
+
 export function SeatInfo({ scene, seat, inspect, hideArt, open, play }: SeatProps) {
   const mine = seat === 'own'
-  const owner = mine ? 'Your' : "Opponent's"
+  const owner = mine ? 'Your' : opponentName(scene) + "'s"
   const info = scene[`${seat}Details`]
   function tile(card: Card, label: string, value: string) {
     return (
@@ -34,6 +84,8 @@ export function SeatInfo({ scene, seat, inspect, hideArt, open, play }: SeatProp
         key={card.id}
         aria-label={label}
         data-card={card.name}
+        data-emblem={info.emblems.includes(card) || undefined}
+        data-library-top={info.top.includes(card) || undefined}
         data-instance-id={card.id}
         onClick={() => inspect(card, value)}
       >
@@ -99,7 +151,7 @@ export function SeatInfo({ scene, seat, inspect, hideArt, open, play }: SeatProp
       {!mine && known.length > 0 && (
         <section
           role="region"
-          aria-label={'Opponent hand: ' + scene.enemyHandCount + ' cards'}
+          aria-label={opponentName(scene) + ' hand: ' + scene.enemyHandCount + ' cards'}
           data-zone="hand"
           data-owner="opponent"
           data-zone-count={scene.enemyHandCount}
@@ -110,7 +162,9 @@ export function SeatInfo({ scene, seat, inspect, hideArt, open, play }: SeatProp
           {known.map((c) => (
             <button
               key={c.id}
-              aria-label={'Inspect ' + c.name + " in opponent's hand"}
+              aria-label={
+                'Inspect ' + c.name + ' in ' + opponentName(scene, 'opponent') + "'s hand"
+              }
               data-card={c.name}
               data-instance-id={c.id}
               onClick={() => open(seat, true)}
@@ -132,10 +186,10 @@ export function ZoneList({ scene, seat, inspect, hideArt }: SeatProps) {
   const hand = mine ? scene.hand : scene.knownHand
   const zones = [
     ['Hand', mine ? hand.length : scene.enemyHandCount, hand],
-    ['Library', scene[`${seat}LibraryCount`], info.top],
-    ['Graveyard', scene[`${seat}GraveyardCount`], scene[`${seat}Graveyard`]],
+    ...scene.piles
+      .filter((p) => p.id === (mine ? scene.viewerSeatId : scene.opponentSeatId))
+      .map((p) => [p.name, p.count, p.cards] as const),
     ['Command zone', scene[`${seat}Command`].length, scene[`${seat}Command`]],
-    ['Exile', scene[`${seat}ExileCount`], scene[`${seat}Exile`]],
     ['Sideboard', info.sideboard.length, info.sideboard],
     ['Dungeon', info.dungeon.length, info.dungeon],
     ['Emblems', info.emblems.length, info.emblems],
@@ -195,6 +249,12 @@ export function ZoneList({ scene, seat, inspect, hideArt }: SeatProps) {
   )
 }
 
+const ENEMY_LANES = [
+  ['far', 'lands'],
+  ['enemy-supports', 'other permanents'],
+  ['attackers', 'creatures'],
+] as const
+
 export function createSeats(
   byId: ById,
   body: HTMLElement,
@@ -211,10 +271,7 @@ export function createSeats(
       ...scene,
       enemyHandCount: player.handCount,
       enemyLibraryCount: player.libraryCount,
-      enemyGraveyardCount: player.graveyardCount,
-      enemyExileCount: player.exileCount,
-      enemyGraveyard: seat.graveyard.map(card),
-      enemyExile: seat.exile.map(card),
+      opponentSeatId: player.seatId,
       knownHand: seat.hand.map(card),
       enemyCommand: seat.commanders.map(card),
       enemyDetails: {
@@ -245,6 +302,11 @@ export function createSeats(
       delete game.dataset['prompt']
     }
     byId('rival').textContent = scene.rival
+    byId('player').toggleAttribute('data-out', scene.out)
+    byId('player').querySelector('small')!.textContent = scene.out ? 'You’re out' : 'You'
+    for (const [id, lane] of ENEMY_LANES) {
+      byId(id).setAttribute('aria-label', opponentName(scene) + ' ' + lane)
+    }
     byId('timing').textContent = turn ? 'Turn ' + turn : 'Opening hand'
     body.dataset['active'] = scene.myTurn ? 'self' : 'opponent'
 
@@ -273,46 +335,88 @@ export function createSeats(
         '">Deck ' +
         deck +
         '</span>'
-      zone.setAttribute('aria-label', (own ? 'Your' : 'Opponent') + ' zones, ' + label.textContent)
+      zone.setAttribute(
+        'aria-label',
+        (own ? 'Your' : opponentName(scene)) + ' zones, ' + label.textContent,
+      )
     }
     // The field's ResizeObserver measures the committed rows.
     const hideArt = body.dataset['cardArt'] === 'off'
+    const dialog = byId('zones')
+    const activePile = dialog.open && scene.piles.find((p) => p.key === dialog.dataset['pile'])
+    function openPile(pile: ZonePile) {
+      open(pile.own ? 'own' : 'enemy', false, pile)
+      render(scene)
+    }
     root.render(
-      seats.map((seat) => {
-        const opponent = seat === 'enemy' && scene.seats.find((s) => s.player.seatId === browsing)
-        const props = {
-          scene: opponent ? enemyView(scene, opponent) : scene,
-          seat,
-          inspect,
-          hideArt,
-          open,
-          play,
-        }
-        return (
-          <div key={seat}>
-            <ZoneList {...props} />
-            {(seat === 'own' || !scene.seats.length) &&
-              createPortal(<SeatInfo {...props} />, byId(seat + '-info'))}
-            {seat === 'enemy' &&
-              scene.seats
-                .filter((s) => !s.player.isViewer)
-                .map((s) =>
-                  createPortal(
-                    <>
-                      <ManaPool owner={seatName(s)} pool={s.player.manaPool} />
-                      <SeatMarkers
-                        owner={seatName(s)}
-                        markers={s.player.markers ?? []}
-                        hideCardArt={hideArt}
-                      />
-                    </>,
-                    byId('opponent-' + s.player.seatId + '-markers'),
-                    String(s.player.seatId),
-                  ),
-                )}
-          </div>
-        )
-      }),
+      <>
+        {Array.from(new Set(scene.piles.map((p) => p.id)), (id) => {
+          const host =
+            id === scene.viewerSeatId
+              ? 'own-piles'
+              : scene.seats.length
+                ? 'opponent-' + id + '-piles'
+                : 'enemy-piles'
+          return createPortal(
+            <>
+              <EffectPins scene={scene} id={id} inspect={inspect} hideArt={hideArt} />
+              {scene.piles
+                .filter((p) => p.id === id)
+                .map((pile) => (
+                  <PileButton key={pile.key} pile={pile} hideArt={hideArt} open={openPile} />
+                ))}
+            </>,
+            byId(host),
+            host,
+          )
+        })}
+        {activePile &&
+          createPortal(
+            <PileView
+              pile={activePile}
+              piles={scene.piles}
+              open={openPile}
+              hideArt={hideArt}
+              inspect={inspect}
+            />,
+            byId('pile-view'),
+          )}
+        {seats.map((seat) => {
+          const opponent = seat === 'enemy' && scene.seats.find((s) => s.player.seatId === browsing)
+          const props = {
+            scene: opponent ? enemyView(scene, opponent) : scene,
+            seat,
+            inspect,
+            hideArt,
+            open,
+            play,
+          }
+          return (
+            <div key={seat}>
+              <ZoneList {...props} />
+              {(seat === 'own' || !scene.seats.length) &&
+                createPortal(<SeatInfo {...props} />, byId(seat + '-info'))}
+              {seat === 'enemy' &&
+                scene.seats
+                  .filter((s) => !s.player.isViewer)
+                  .map((s) =>
+                    createPortal(
+                      <>
+                        <ManaPool owner={seatName(s)} pool={s.player.manaPool} />
+                        <SeatMarkers
+                          owner={seatName(s)}
+                          markers={s.player.markers ?? []}
+                          hideCardArt={hideArt}
+                        />
+                      </>,
+                      byId('opponent-' + s.player.seatId + '-markers'),
+                      String(s.player.seatId),
+                    ),
+                  )}
+            </div>
+          )
+        })}
+      </>,
     )
   }
   return {

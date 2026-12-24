@@ -1,0 +1,189 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import type { PromptBinding } from '@engine/runtime/prompts/family'
+import { TablePeopleContext, type TablePeople } from '@features/match/people'
+import { BoardStory, type BoardStoryProps } from './BoardStory'
+import {
+  COMPUTER,
+  tableBoard,
+  tableOpeningBoard,
+  tablePeople,
+  tableResultBoard,
+  tableTargetBoard,
+} from './table-fixtures'
+
+const targeting = tableTargetBoard()
+const choose = fn(async () => true)
+const targetBinding: PromptBinding | null =
+  targeting.prompt?.kind === 'targets'
+    ? {
+        kind: 'targets',
+        view: targeting.prompt,
+        controls: { choose, submit: async () => true, cancel: async () => true },
+      }
+    : null
+
+type TableArgs = BoardStoryProps & { people: TablePeople | null }
+
+const meta = {
+  title: 'Gameplay/Private table',
+  id: 'private-table',
+  parameters: { layout: 'fullscreen', controls: { disable: true } },
+  args: {
+    board: tableBoard(),
+    people: tablePeople(),
+    onLegalAction: fn(),
+    tableControls: <button type="button">Leave table</button>,
+  },
+  render: ({ people, ...props }) => (
+    <TablePeopleContext.Provider value={people}>
+      <BoardStory {...props} />
+    </TablePeopleContext.Provider>
+  ),
+} satisfies Meta<TableArgs>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+const plate = (root: HTMLElement, seat: number) =>
+  root.querySelector<HTMLElement>(`.opponent-field[data-seat-id="${seat}"]`)
+
+export const Names: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() => expect(plate(canvasElement, 2)).toHaveTextContent('Ada'))
+    await expect(plate(canvasElement, 3)).toHaveTextContent('Bo')
+    await expect(plate(canvasElement, 4)).toHaveTextContent(COMPUTER)
+    await expect(canvas.getByRole('button', { name: /^Bo zones/ })).toBeInTheDocument()
+    await expect(canvas.getByLabelText('Match status')).toHaveTextContent('Bo’s turn')
+    // Nobody is guessed at: the board does not know which of the three it waits for.
+    await canvas.findByText('An opponent is thinking', undefined, { timeout: 4000 })
+    await expect(canvas.queryByText(/Your friend/)).toBeNull()
+  },
+}
+
+export const Targets: Story = {
+  args: { board: targeting, promptBinding: targetBinding },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    choose.mockClear()
+    const ada = await canvas.findByRole('button', { name: /Target Seat 2, Ada/ })
+    const stack = await canvas.findByRole('complementary', { name: 'Stack' })
+    await waitFor(() => expect(stack).toHaveTextContent('Bo'))
+    await expect(stack).toHaveTextContent('Ada')
+    await expect(stack).not.toHaveTextContent('Seat 3')
+    // A named prompt still takes the player's answer.
+    await waitFor(() => expect(ada).toBeEnabled())
+    await userEvent.click(ada)
+    await waitFor(() =>
+      expect(choose).toHaveBeenCalledWith(expect.objectContaining({ targetInstanceId: 2 })),
+    )
+  },
+}
+
+export const Away: Story = {
+  args: { people: tablePeople({ away: [2] }) },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText('Ada is away. The game will wait for them.')
+  },
+}
+
+export const KnockedOut: Story = {
+  name: 'Knocked out',
+  args: { board: tableBoard({ out: [1] }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('You’re out. You can watch until the game ends.')
+    await waitFor(() =>
+      expect(canvasElement.querySelector('#player')).toHaveTextContent('You’re out'),
+    )
+    await expect(canvas.queryByRole('dialog')).toBeNull()
+  },
+}
+
+export const OpeningWaitForSeveral: Story = {
+  name: 'Opening wait for several',
+  args: { board: tableOpeningBoard() },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByRole('heading', {
+      name: 'The other players are choosing their opening hands',
+    })
+    await expect(canvas.getByText('You choose yours when your turn comes.')).toBeInTheDocument()
+  },
+}
+
+export const OpeningWaitForOne: Story = {
+  name: 'Opening wait for one',
+  args: { board: tableOpeningBoard(), people: tablePeople({ computer: [3, 4] }) },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('heading', {
+      name: 'Ada is choosing their opening hand',
+    })
+  },
+}
+
+export const SomebodyElseWon: Story = {
+  name: 'Somebody else won',
+  args: { board: tableResultBoard() },
+  play: async ({ canvasElement }) => {
+    const dialog = await within(canvasElement).findByRole('dialog')
+    await expect(dialog).toHaveTextContent('Defeat')
+    await expect(dialog).toHaveTextContent('Ada won the game.')
+  },
+}
+
+export const Log: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /game log/i }))
+    const log = await canvas.findByRole('dialog', { name: 'Game log' })
+    await expect(log).toHaveTextContent('Ada plays Forest.')
+    await expect(log).toHaveTextContent(`2 damage to ${COMPUTER}.`)
+  },
+}
+
+/** Combat puts its marker on the phase track right above the waiting text. */
+export const WaitingInCombat: Story = {
+  name: 'Waiting in combat',
+  args: { board: tableBoard({ phase: 3 }), people: tablePeople({ away: [2] }) },
+  parameters: {
+    modes: {
+      laptop: { viewport: { width: 1280, height: 720 } },
+      desktop: { viewport: { width: 1440, height: 900 } },
+      large: { viewport: { width: 1920, height: 1080 } },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const notice = await canvas.findByText('Ada is away. The game will wait for them.')
+    const track = canvas.getByRole('navigation', { name: 'Turn phases' })
+    const combat = within(track).getByText('Combat')
+    // The marker hangs 3px below the track's own line.
+    await expect(notice.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      combat.getBoundingClientRect().bottom + 3,
+    )
+    await expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      plate(canvasElement, 2)!.getBoundingClientRect().top,
+    )
+    // The phase's stop menu opens over the notice, not under it.
+    await userEvent.click(combat)
+    const menu = canvas.getByText('Combat stops').parentElement!
+    const box = menu.getBoundingClientRect()
+    await expect(
+      menu.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 4)),
+    ).toBe(true)
+    await userEvent.click(combat)
+  },
+}
+
+/** A table of four with the computer only: the same board as before private tables. */
+export const WithoutPeople: Story = {
+  name: 'Without people',
+  args: { people: null, tableControls: undefined },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await waitFor(() => expect(plate(canvasElement, 2)).toHaveTextContent("Kraum, Ludevic's Opus"))
+    await expect(canvas.getByLabelText('Match status')).toHaveTextContent('Seat 3’s turn')
+  },
+}

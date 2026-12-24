@@ -15,6 +15,7 @@ export function AttackersPrompt({
   cards: CardView[]
 }) {
   const cardFor = (id: number) => choiceCard(cards, id)
+  const required = new Set(view.required?.map((r) => r.attackerInstanceId))
   return (
     <>
       <div className={styles.promptBody}>
@@ -51,6 +52,7 @@ export function AttackersPrompt({
                   selected={attacker.selected}
                 >
                   {attacker.name} attacks {attacker.damageRecipientName}
+                  {required.has(attacker.attackerInstanceId) && ' · must attack'}
                 </ChoiceLabel>
               </button>
             )

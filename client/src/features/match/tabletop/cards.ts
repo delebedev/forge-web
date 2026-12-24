@@ -5,10 +5,12 @@ import {
   lanesOf,
   manaOffersOf,
   supportKindsOf,
+  type Pile,
   pilesOf,
   promptCandidateIds,
 } from '@features/match/board/board-derive'
 import { GameObjectType } from '@engine/generated/gre'
+import { sharedAttackChoices } from './turns'
 import type { TableBoard } from './session'
 import type { CardView, ExileLink } from '@engine/state/gre-view-types'
 import { cardBodyFromView } from '@shared/cards/ComposedCardBody'
@@ -18,7 +20,14 @@ import { artCropUrl } from '@shared/cards/scryfall'
 
 // A caption quotes the attached card, never a rules verdict. The worker
 // exposes the link and printed text, not the continuous-effect layer.
-type Modifier = { source: number; name: string; mine: boolean; text: string; warning: boolean }
+type Modifier = {
+  source: number
+  name: string
+  mine: boolean
+  controller: number
+  text: string
+  warning: boolean
+}
 function modifier(c: CardView, viewer: number): Modifier {
   const lines =
     c.faceDown || c.phasedOut
@@ -30,6 +39,7 @@ function modifier(c: CardView, viewer: number): Modifier {
   return {
     source: c.instanceId,
     mine: c.controllerSeatId === viewer,
+    controller: c.controllerSeatId,
     name: c.faceDown ? 'Face-down card' : c.name,
     text: lines.join(' '),
     warning: lines.some((s) =>
@@ -93,6 +103,7 @@ export function card(c: CardView) {
     art: c.faceDown ? '' : artCropUrl(c.imageUrl),
     tapped: c.tapped,
     sick: false,
+    flying: false,
     pile: 1,
     attacking: c.attacking,
     damage: c.damage,
@@ -102,8 +113,16 @@ export function card(c: CardView) {
 }
 export type Card = ReturnType<typeof card> & {
   payment?: number[]
+  offeredCost?: string
   pileIds?: number[]
   outsideOffer?: { name: string; label: string; cost: string; method?: string }
+}
+
+/** Only the playable face uses the offer. Inspection keeps the printed cost. */
+export function handFace(card: Card) {
+  const manaCost = card.outsideOffer?.cost || card.offeredCost || card.face.manaCost
+  const name = (card.view.faceDown && card.outsideOffer?.name) || card.face.name
+  return { ...card.face, name, manaCost }
 }
 
 // These are the faces the viewer knows, even on the opponent's turn.
@@ -130,18 +149,34 @@ export function seatDetails(board: TableBoard, mine: boolean) {
 
 // Keep controller lanes authoritative even for cross-controller attachments.
 // Only the displayed row moves. Actions, ownership and IDs never move with it.
-export function battlefield(board: TableBoard, seatNames: ReadonlyMap<number, string>) {
+export function battlefield(
+  board: TableBoard,
+  seatNames: ReadonlyMap<number, string>,
+  choices = sharedAttackChoices(board),
+) {
   const attachments = attachmentsOf([...board.battlefield, ...board.opponentBattlefield])
   const solo = new Set([
     ...actionCardIds(board.legalActions),
-    ...promptCandidateIds(board.prompt),
     ...attachments.keys(),
     ...Array.from(attachments.values())
       .flat()
       .map((c) => c.instanceId),
     ...board.targetArrows.flatMap((a) => [Number(a.from), Number(a.to)]),
+    ...board.stack.flatMap((entry) => entry.triggeredBy?.map((object) => object.instanceId) ?? []),
   ])
+  // Always expose the exact object for a target, block, payment or assigned attack.
+  // Unassigned tokens can act together only with identical attack choices.
   const offers = manaOffersOf(board.legalActions)
+  const candidates = promptCandidateIds(board.prompt)
+  const ungrouped = new Set([...solo, ...candidates])
+  for (const id of candidates) {
+    const choice = choices.get(id)
+    if (choice) {
+      offers.set(id, JSON.stringify([offers.get(id), choice]))
+    } else {
+      solo.add(id)
+    }
+  }
   // Preserve one pile when all copies are valid payment hints.
   for (const id of board.manaSourceHints ?? []) {
     offers.set(id, (offers.get(id) ?? '') + '/hint')
@@ -152,40 +187,46 @@ export function battlefield(board: TableBoard, seatNames: ReadonlyMap<number, st
       item.attackTarget ??= seatNames.get(c.attackTargetId)
     }
     item.sick = !!c.hasSummoningSickness && isCreature(c)
+    item.flying =
+      !c.phasedOut && isCreature(c) && item.keywords.some((k) => k.toLowerCase() === 'flying')
     item.modifiers =
       attachments.get(c.instanceId)?.map((a) => modifier(a, board.viewerSeatId)) ?? []
     item.attachments = item.modifiers.map((m) => m.source)
     return item
   }
-  // Only identical, idle tokens can share a miniature. A targeted, moving
-  // or actionable token needs its own target before anyone can choose it.
+  function membersOf(pile: Pile) {
+    return pile.members.map((c, i) => ({
+      ...permanent(c),
+      pile: i === 0 ? pile.members.length : 0,
+      pileIds:
+        i === 0 && pile.members.length > 1 ? pile.members.map((m) => m.instanceId) : undefined,
+    }))
+  }
   function tokens(row: CardView[], supports = false) {
-    const separate = new Set(solo)
+    const separate = new Set(supports ? ungrouped : solo)
     for (const c of row) {
       if (c.objectType !== GameObjectType.Token) {
         separate.add(c.instanceId)
       }
     }
     const piles = pilesOf(row, separate, offers)
-    const sorted = supports ? supportKindsOf(piles).flatMap((g) => g.piles) : piles
-    return sorted.map(({ card, members }) => ({
-      ...permanent(card),
-      pile: members.length,
-      pileIds: members.length > 1 ? members.map((c) => c.instanceId) : undefined,
-    }))
+    if (!supports) {
+      return piles.flatMap(membersOf)
+    }
+    return supportKindsOf(piles)
+      .flatMap((g) => g.piles)
+      .map(({ card, members }) => ({
+        ...permanent(card),
+        pile: members.length,
+        pileIds: members.length > 1 ? members.map((c) => c.instanceId) : undefined,
+      }))
   }
   function side(cards: CardView[]) {
     const { lands, creatures, permanents } = lanesOf(cards)
     return {
       creatures: tokens(creatures),
       supports: tokens(permanents, true),
-      lands: pilesOf(lands, solo, offers).flatMap((p) =>
-        p.members.map((c, i) => ({
-          ...permanent(c),
-          pile: i === 0 ? p.members.length : 0,
-          pileIds: i === 0 && p.members.length > 1 ? p.members.map((m) => m.instanceId) : undefined,
-        })),
-      ),
+      lands: pilesOf(lands, ungrouped, offers).flatMap(membersOf),
     }
   }
   const own = side(board.battlefield),

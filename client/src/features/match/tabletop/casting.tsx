@@ -6,7 +6,11 @@ import type { CastingControls } from '@engine/runtime/prompts/family'
 import { isMana } from '@features/match/board/board-derive'
 import { actionCostSuffix } from '@features/match/board/action-label'
 import { CastingPrompt } from '@features/match/prompts/CastingPrompt'
-import { ComposedCardBody, cardFrame } from '@shared/cards/ComposedCardBody'
+import {
+  ComposedCardBody,
+  cardFrame,
+  parsePlaneswalkerRulesText,
+} from '@shared/cards/ComposedCardBody'
 import { Cost, Payments, ManaAbilities, offerAttributes } from './mana'
 import type { Card } from './cards'
 
@@ -105,8 +109,15 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
           face.layout === 'planeswalker'
             ? face.abilities.filter((a) => a.label && a.text === ability)
             : []
-        const loyalty = printed.length === 1 ? printed[0].label : undefined
-        return { title: loyalty || 'Activate', cost, choose, face: withRules(face, ability) }
+        const lines = face.layout === 'planeswalker' ? parsePlaneswalkerRulesText(ability) : []
+        const explicit = lines.length === 1 && lines[0].label ? lines[0] : undefined
+        const loyalty = explicit?.label ?? (printed.length === 1 ? printed[0].label : undefined)
+        return {
+          title: loyalty || 'Activate',
+          cost,
+          choose,
+          face: withRules(face, explicit?.text ?? ability),
+        }
       }
       const other =
         type === Action.CastAdventure || type === Action.CastOmen || type === Action.CastRight
@@ -268,7 +279,7 @@ export function CastSheet({
       !source.zone &&
       menu.offers.some((o) => o.ability)
     ) {
-      return 'Choose a loyalty ability'
+      return 'Activate a loyalty ability'
     }
     if (actions) {
       return 'Choose mana'
@@ -286,14 +297,20 @@ export function CastSheet({
       const { minSelect: min, maxSelect: max } = draft
       return 'Choose ' + (min === max ? min : min + '–' + max) + ' modes'
     }
+    if (versions.length && options?.[0].modalOptions.length) {
+      return 'Choose one mode'
+    }
     if (complex) {
       return cast?.view.instruction || 'Choose modes'
     }
     return 'Choose one'
   }
   const heading = instruction()
+  const effects =
+    versions.length > 0 && versions.every((v) => v.offer?.ability || v.option?.modalOptions.length)
   return (
     <Decision
+      besideBoard={effects || !!either || !!actions}
       family={cast?.view.kind}
       label={menu ? 'Choose an action for ' + source.name : undefined}
       heading={heading}
@@ -301,7 +318,7 @@ export function CastSheet({
       compare={compare}
       payment={!!either}
       disabled={!!cast && (!cast.controls || !!cast.view.waiting)}
-      hint={!versions.length && !either ? source.name : undefined}
+      hint={effects || !versions.length ? source.name : undefined}
       notice={notice}
       cancel={complex ? undefined : cancel}
       actions={
@@ -365,6 +382,11 @@ export function CastSheet({
                       </span>
                     )}
                   </span>
+                  {effects && face.layout === 'ordinary' && (
+                    <span className="cast-effect">
+                      <Cost text={face.rulesText} />
+                    </span>
+                  )}
                   <div className="cast-face">
                     <ComposedCardBody card={face} showFaceRules />
                   </div>

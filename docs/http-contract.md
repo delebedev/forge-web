@@ -8,6 +8,11 @@ schemas and type their responses with the contract types, so a schema change
 fails to compile against a route that disagrees. The parity suite checks the
 running server over HTTP.
 
+`server/contract/table-wire.ts` is the one exception: it holds everything the tables
+for up to four people (`/api/friends/tables`) exchange, HTTP bodies included, beside the
+socket messages they share their types with. The two-player rooms (`/api/friends/rooms`)
+stay in `wire-schemas.ts`.
+
 `responseSchemas` maps each `METHOD /path` and status to its JSON body schema.
 Empty and text responses have no entry. DTO schemas can also be used directly.
 
@@ -52,13 +57,60 @@ Home and Play check `GET /api/friends/availability` without credentials. It
 returns `{ enabled: boolean }` without creating a session. On the origin set by `LEYLINE_WEB_FRIENDS_PREVIEW_ORIGIN`, both browsers first
 request `GET /api/friends/status`. It issues or reuses a session cookie scoped
 to `/api/friends` (HttpOnly, SameSite=Lax, Secure on HTTPS). Neither seat needs
-an account. The host creates a table with an empty `POST /api/friends/rooms`.
+an account. The host creates a two-player room with an empty `POST /api/friends/rooms`.
 A missing browser cookie returns 401. A 201 response contains a random code and
 `expiresAt` as Unix milliseconds. The server returns 409 if the host already
 has a table, 429 for creation limits and 503 at capacity. An empty setting
 keeps discovery false and leaves the session, room and socket routes unregistered.
 
 `/api/friends/socket/<code>` upgrades the same-origin request using the table
-cookie. Text events have the `FriendRelayEventSchema` shape. The server forwards
-only binary peer packets. See [ADR 010](adr/010-invite-only-tables.md) for the
-packet format, seat assignment, lifetime and disconnect behavior.
+cookie. Text events have the `FriendRelayEventSchema` shape: who is in the two
+seats, and when the room expires. The server forwards only binary peer packets.
+Kind 0 carries validated JSON for deck selection, catalog lookups and next-game
+choices. Kind 1 carries a big-endian 32-bit round number and the original GRE
+envelope. Only the host answers deck checks and catalog lookups.
+
+The first other browser to open the link claims seat two. Opening it again in the
+same browser within ten minutes asks for a fresh connection to that seat: the old
+one detaches before the new handshake, and the guest rebuilds its board from a full
+projection and the outstanding decision. After ten minutes the host can claim an
+informal win. A finished game's result and the host's next-game vote survive a
+guest reload. A rematch or a deck swap needs matching votes and starts a new match
+and seed. Host departure or a server restart ends the room.
+
+## Private tables for up to four people
+
+These run beside the two-player rooms, on the same origin setting, cookie, creation and connection
+limits. [`table-wire.ts`](../server/contract/table-wire.ts) has every shape and says what each command
+needs. `server/table-lobby.ts` holds the rules of a table, `server/tables.ts` its connections.
+
+`POST /api/friends/tables` takes `{ format, name }` and answers 201 with `{ code }`. It answers 400
+for a body it cannot read, 401 without the cookie, 403 from another origin, 429 over the creation
+limits and 503 at 64 open tables. A browser hosts one table at a time: 409 carries the code of the
+one it has.
+
+`/api/friends/socket/table/<code>?v=1&page=<id>&as=<n>&game=<n>` accepts every connection that has the
+cookie and is within the limits, then closes it with a `TABLE_CLOSE` code if it cannot stay, because
+a page cannot read the status of a refused upgrade. Anything else that ends it is a lost connection.
+
+- A person is the browser's cookie plus `as`. The browser that creates the table hosts it as `as=1`.
+  A new person gets the lowest open seat and the name `Player <seat>` until the page sends `name`. A name
+  somebody else has gets a number behind it.
+- Each text message to a page is the whole table, except `deal`. That one follows the start, goes to the
+  host's page only and is the only message with deck lists.
+- Each command is answered with the table. One that does not fit the stage or the seat changes nothing.
+  Commands sent on a connection that broke may be lost, so after a reconnect the host's page compares
+  the table with its game and sends `started` or `finished` again if the relay missed it.
+- `ready` needs a deck. Every return to the lobby, a failed start included, takes back the guests'
+  `ready`.
+- Somebody removed in the lobby can open the link again while a seat is open. Somebody who left or was
+  removed during a game is refused with `started` until it ends.
+- A computer is named after its deck, up to the first `-`. Computers and people share one set of names, so
+  no two players at a table are called the same.
+- A table has no idle limit. It closes when its host has been away for 60 seconds, counted from its
+  creation until the host first connects.
+
+When a table closes the server logs one line: a random id, the reason, the format, the stage, counts of
+games, guests, reconnects, messages and bytes, the duration, a hash of the host's cookie and the host's
+account id if signed in. A creation refused with 429 or 503 logs its status and reason. No line carries a code, name,
+list, cookie or address.

@@ -105,7 +105,32 @@ export function formatWait(seconds: number): string {
   return `${minutes}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-export function FriendOpeningWait({ kept }: { kept: boolean }) {
+/** Players answer one at a time and the board does not say whose turn it is, so only a single other player is named. */
+export function openingWaitText(kept: boolean, others?: readonly string[]) {
+  const many = !!others && others.length > 1
+  return {
+    heading: many
+      ? 'The other players are choosing their opening hands'
+      : `${others?.[0] ?? 'Your friend'} is choosing their opening hand`,
+    detail: kept
+      ? many
+        ? 'The game starts when everyone is done.'
+        : 'The game starts when they’re done.'
+      : many
+        ? 'You choose yours when your turn comes.'
+        : 'You choose yours next.',
+  }
+}
+
+export function FriendOpeningWait({
+  kept,
+  others,
+}: {
+  kept: boolean
+  /** The other people at a private table, by name. */
+  others?: readonly string[]
+}) {
+  const { heading, detail } = openingWaitText(kept, others)
   const seconds = useElapsedSeconds()
   return (
     <section
@@ -116,8 +141,8 @@ export function FriendOpeningWait({ kept }: { kept: boolean }) {
       {/* The status names the wait once; the ticking time stays out of it so it is not read out every second. */}
       <div role="status">
         {kept && <p className={styles.kept}>Hand kept</p>}
-        <h2 id="friend-opening-wait">Your friend is choosing their opening hand</h2>
-        <p>{kept ? 'The game starts when they’re done.' : 'You choose yours next.'}</p>
+        <h2 id="friend-opening-wait">{heading}</h2>
+        <p>{detail}</p>
       </div>
       <p className={styles.elapsed}>
         <span className={styles.mark} aria-hidden="true" />

@@ -1,3 +1,6 @@
+import { manaText } from '@shared/cards/mana'
+export const WIDE_TABLE_QUERY = '(min-width: 920px) and (min-height: 590px)'
+
 type ElementFor<K> = K extends 'inspect' | 'zones'
   ? HTMLDialogElement
   : K extends 'player' | 'opponent' | 'confirm' | 'decline' | 'mulligan' | 'end-turn'
@@ -32,4 +35,19 @@ export function picture(card: { art: string }) {
         escape(card.art) +
         '"></span>'
     : ''
+}
+
+/** The accessible stack label keeps the original rules text. */
+export function rulesMarkup(text: string) {
+  return manaText(text)
+    .map((part) => {
+      if (typeof part === 'string') {
+        return escape(part)
+      }
+      const icons = part.map((pip) =>
+        typeof pip === 'string' ? escape(pip) : '<i class="' + escape(pip.classes) + '"></i>',
+      )
+      return '<span class="cost">' + icons.join('') + '</span>'
+    })
+    .join('')
 }

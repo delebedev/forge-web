@@ -348,6 +348,63 @@ export const Casting: Story = {
   },
 }
 
+function ResizableModes({ onLegalAction }: Pick<DecisionStoryArgs, 'onLegalAction'>) {
+  const [chosen, setChosen] = useState<number[]>([])
+  const [submissions, setSubmissions] = useState<string[]>([])
+  const board = castingBoard('multiple modes')
+  const prompt = board.prompt
+  if (prompt?.kind !== 'castingOptions') {
+    throw new Error('Expected the multiple modes fixture')
+  }
+  const view = {
+    ...prompt,
+    source: { instanceId: board.stack[0]!.instanceId, name: board.stack[0]!.name },
+    castingOptions: prompt.castingOptions.map((option) => ({
+      ...option,
+      modalOptions: option.modalOptions.map((mode) => ({
+        ...mode,
+        selected: chosen.includes(mode.index),
+      })),
+    })),
+  }
+  return (
+    <>
+      <BoardStory
+        board={{ ...board, prompt: view }}
+        onLegalAction={onLegalAction}
+        promptBinding={{
+          kind: 'castingOptions',
+          view,
+          controls: {
+            ...castingControls,
+            toggleModalOption: (_option, { index }) => {
+              setChosen((current) =>
+                current.includes(index)
+                  ? current.filter((mode) => mode !== index)
+                  : [...current, index],
+              )
+              return true
+            },
+            submitModalOptions: async (option) => {
+              const modes = option.modalOptions
+                .filter((mode) => mode.selected)
+                .map((mode) => mode.index)
+              setSubmissions((previous) => [...previous, modes.join(',')])
+              return true
+            },
+          },
+        }}
+      />
+      <output aria-label="Submitted modes">{submissions.join(' / ')}</output>
+    </>
+  )
+}
+
+export const ResizeDraft: Story = {
+  render: ({ onLegalAction }) => <ResizableModes onLegalAction={onLegalAction} />,
+  parameters: { controls: { disable: true } },
+}
+
 export const Selection: Story = {
   play: async ({ canvasElement, args, globals }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-prompt]')).toBeInTheDocument())
@@ -560,7 +617,7 @@ export const Combat: Story = {
     choice.focus()
     await userEvent.keyboard('{Enter}')
     await expect(attackerControls.choose).toHaveBeenCalledTimes(1)
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Attack 1' }))
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Attack with 1' }))
     await expect(attackerControls.submit).toHaveBeenCalledTimes(1)
   },
   args: { case: 'combat' },

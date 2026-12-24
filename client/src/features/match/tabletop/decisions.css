@@ -2,6 +2,7 @@
 /* The same decision panel used by the full board. The tray can be set
    aside to inspect the position without clearing a draft. */
 #answers {
+  --cast-gap:var(--gap);
   --accent:var(--commit); --accent-hover:var(--ink); --public-bg:var(--mat); --public-text:var(--ink);
   --muted:var(--secondary); --public-muted:var(--muted); --public-error:var(--damage);
   --panel-border:var(--line); --public-line:var(--line);
@@ -28,7 +29,7 @@
 .casting::backdrop { background:radial-gradient(ellipse,#1c1915e8,#0d0c0bf2); backdrop-filter:blur(5px) }
 .cast-layout { text-align:center }
 .casting:not([data-compare]) .cast-layout { padding:18px 0 10px }
-.casting:not([data-compare]) .cast-copy { margin-bottom:var(--gap) }
+.casting:not([data-compare]) .cast-copy { margin-bottom:var(--cast-gap) }
 .casting[data-compare] .cast-layout { padding:6px 0 }
 .casting fieldset { min-width:0; border:none; padding:0 }
 .casting .decision-body {width:100%;margin:0}
@@ -39,7 +40,7 @@
 #answers .cast-version {
   display:flex; flex-direction:column; justify-content:flex-start;
   width:min(43vw,calc(var(--room)*.385),298px); min-width:136px; flex:none;
-  scroll-snap-align:center; gap:var(--gap); touch-action:pan-x pan-y; position:relative;
+  scroll-snap-align:center; gap:var(--cast-gap); touch-action:pan-x pan-y; position:relative;
 }
 .cast-version:focus-visible,.casting h2 { outline:none }
 .cast-face [data-density] { font-size:clamp(11px,7.5cqi,17px); line-height:1.12; text-align:left; padding:4px 5px 7px; flex-basis:39% }
@@ -49,7 +50,7 @@
 }
 .cast-label { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; font:600 var(--action-size)/1.16 var(--public-body); margin-top:auto }
 .cast-mana { display:inline-flex; align-items:center; gap:3px; font-size:21px; font-weight:500 }
-.casting .ms-cost { font-size:.93em; text-shadow:none; border-radius:50%; box-shadow:0 2px 1px #000b }
+:is(.casting,#stack) .ms-cost { font-size:.93em; text-shadow:none; border-radius:50%; box-shadow:0 2px 1px #000b }
 .cast-version[aria-pressed=true] .cast-face,.cast-version:focus-visible .cast-face,.cast-version:active:not(:disabled) .cast-face {
   box-shadow:0 0 0 2px var(--chosen),0 0 26px color-mix(in srgb,var(--available) 45%,transparent)
 }
@@ -57,7 +58,7 @@
   .cast-version:hover:not(:disabled) .cast-face {box-shadow:0 0 0 2px var(--available),0 0 24px color-mix(in srgb,var(--available) 34%,transparent)}
 }
 .unavailable { position:absolute; bottom:8px; padding:4px 9px; background:#141311; border-radius:2px }
-.cast-tools,.pay-symbols { display:flex; justify-content:center; align-items:center; gap:var(--gap); margin:16px auto 0 }
+.cast-tools,.pay-symbols { display:flex; justify-content:center; align-items:center; gap:var(--cast-gap); margin:16px auto 0 }
 #answers :where(.cast-tools button,.cast-action,.cast-submit,.pay-symbols button,.cast-return) {
   min-height:var(--action-height); padding:10px 17px; font-size:var(--action-size); font-weight:550;
   border-radius:var(--radius); border:1px solid var(--line); background:var(--stock); pointer-events:auto;
@@ -74,7 +75,7 @@
 .mana-abilities .pay-symbols { gap:6px; margin-top:6px }
 #answers .pay-symbols button { font-size:20px; min-width:98px; min-height:62px; width:100%; margin:6px auto }
 #answers .pay-symbols button[aria-pressed=true] { border-color:var(--chosen); background:color-mix(in srgb,var(--available) 19%,var(--stock)) }
-.casting:not([data-compare]) .decision-body:has([data-option-type]) { max-width:min(94%,540px); margin:auto; display:grid; gap:var(--gap) }
+.casting:not([data-compare]) .decision-body:has([data-option-type]) { max-width:min(94%,540px); margin:auto; display:grid; gap:var(--cast-gap) }
 @media(max-width:600px) {
   #answers .cast-versions[data-count="3"] .cast-version { min-width:0; width:29vw }
   .cast-versions[data-count="3"] { gap:2vw }
@@ -102,7 +103,7 @@
 .casting[data-kind] .cast-copy p { max-width:min(92%,52ch); font-size:var(--caption-size) }
 .casting[data-kind] .decision-body { display:flex; flex-direction:column; max-height:min(58dvh,calc(var(--room) - 250px)); touch-action:pan-y }
 .pick-scroll { overflow:auto; min-height:0; touch-action:pan-y; overscroll-behavior:contain }
-.pick-filter,.pick-list { display:flex; justify-content:center; align-items:start; gap:var(--gap); flex-wrap:wrap; padding:14px 10px }
+.pick-filter,.pick-list { display:flex; justify-content:center; align-items:start; gap:var(--cast-gap); flex-wrap:wrap; padding:14px 10px }
 .pick-filter { align-items:center; padding-block:4px; flex-wrap:nowrap }
 .pick-filter input { width:min(58%,300px); height:44px; padding:0 10px; font-size:16px; background:var(--stock); border:1px solid var(--line); border-radius:var(--radius) }
 .pick-filter button,.pick-read { min-height:44px; color:var(--available); font-size:var(--caption-size) }
@@ -175,3 +176,68 @@
 .placed>* { pointer-events:none }
 
 }
+
+/* Short questions fit in the command column. Keep the table and the
+   inspection column live, with room above the question for the stack. */
+.tabletop-surface:has(.casting[data-beside][open]) {
+  :is(#decision, footer, #plays) { visibility:hidden }
+  #answers { grid-area:2 / 3 / -1 / 4; padding-left:12px }
+  &:not([data-hide-stack=true]):has(#stack:not([hidden])) #answers { --choice-height:69cqh }
+  /* The far seats use the top half of both rails. The question can use
+     the lower field and the whole command row, even with the stack open. */
+  #game[data-tabletop=pod] #answers {
+    align-self:end; height:calc(47% + .53 * var(--command-row)); --choice-height:100cqh
+  }
+  &:not([data-hide-stack=true]):has(#stack:not([hidden])) #game[data-tabletop=pod] #answers {
+    height:calc(25% + .75 * var(--command-row)); --choice-height:100cqh
+  }
+  #answers .casting[data-beside] {
+    --cast-gap:8px; --action-size:14px; --action-height:48px;
+    position:static; margin:0; width:100%; max-height:100%; overflow:auto;
+    .cast-layout {
+      display:grid; grid-template-columns:minmax(0,1fr);
+      grid-template-rows:auto minmax(60px,1fr) auto;
+      gap:10px; padding:6px 0; max-height:var(--choice-height,100cqh); text-align:left;
+    }
+    .cast-copy { margin:0 }
+    .cast-copy h2 { font-size:clamp(18px,1.5vw,24px) }
+    .cast-copy p { font-size:14px; margin:5px 0 0; max-width:none }
+    .decision-body { display:block; margin:0; padding:5px; min-height:0; max-height:100%; overflow:auto; touch-action:pan-y }
+    .cast-layout:has(.decision-body:empty) { grid-template-rows:auto auto }
+    .decision-body:empty { display:none }
+    .cast-tools { width:100%; margin:0; flex-wrap:wrap }
+    .cast-tools button { min-width:0; flex:1 1 80px; padding:4px 6px }
+    .cast-tools button[data-optional-response] { flex:1 1 0; min-width:0; padding-inline:2px }
+    .cast-versions { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:0; overflow:visible }
+    .cast-version {
+      display:grid; grid-template-columns:minmax(0,1fr); gap:5px; min-height:48px;
+      width:100%; padding:10px; border:1px solid var(--line); border-radius:var(--radius);
+      background:var(--stock); text-align:left; overflow-wrap:anywhere;
+    }
+    .cast-version:enabled:hover { border-color:var(--available) }
+    .cast-version:focus-visible { outline:2px solid var(--chosen); outline-offset:2px }
+    .cast-version[aria-pressed=true] { background:var(--selected-bg); border-color:var(--chosen) }
+    .cast-version[aria-pressed=true] .cast-label::after { content:'✓'; margin-left:auto }
+    .cast-label { flex-direction:row; justify-content:start; color:var(--commit); font-size:16px }
+    .cast-version[aria-pressed] .cast-label { color:var(--available) }
+    .cast-mana { font-size:16px }
+    .cast-face, .cast-version:has(.unavailable) + .stepper { display:none }
+    .cast-effect { display:block; line-height:1.32; font-size:clamp(14px,1.1vw,16px) }
+    .unavailable { position:static }
+    .amount-row { align-items:start; flex-direction:column; margin-bottom:10px }
+    .amount-row .stepper { align-self:center }
+    /* A list of choices is its own scroll box, between the question and its actions. */
+    .decision-body:has(> .pick-scroll) { display:flex; flex-direction:column }
+    /* The column is short: words pair up, and a long choice keeps its own row.
+       Focus and selection stay inside each button, clear of its neighbours. */
+    .pick-list {
+      padding:6px 4px 4px; gap:4px;
+      .pick { width:auto; min-width:44%; flex:1 1 auto }
+      .pick-face { min-height:44px; padding-block:10px }
+      .pick-face[aria-pressed=true] { translate:none }
+      .pick-face:focus-visible { outline:3px solid var(--warm); outline-offset:-3px }
+    }
+    .cast-action { width:100%; padding-inline:6px }
+  }
+}
+.tabletop-surface .cast-effect { display:none }

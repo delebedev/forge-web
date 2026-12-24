@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs'
+import type { Page } from '@playwright/test'
 import { test, readyForVideo, recordDemos } from '../support/demo-test'
 import { expect } from '../support/gre-test'
 
@@ -214,3 +215,134 @@ test('static choice filtering preserves hidden selections and resets for a repla
     JSON.stringify(await responses(), null, 2),
   )
 })
+
+// The wheel over a short list in the narrow choice column: only a real layout
+// shows which box it scrolls and which choices stay clipped.
+const columnSizes = [
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+]
+
+async function askBesideStack(page: Page, selectNReq: object) {
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ json: { playerId: 'static-choice-player', guest: false } }),
+  )
+  await page.route('**/api/browser-replays/**', (route) => route.fulfill({ status: 204 }))
+  await page.addInitScript(() =>
+    localStorage.setItem('forge:gre:priority-flag:hideCardArt', 'true'),
+  )
+  await page.goto('/play/game?traffic=smoke')
+  await page.evaluate(async (selectNReq) => {
+    const storePath = '/src/engine/runtime/gre-store.ts'
+    const sessionPath = '/src/engine/runtime/gre-session.ts'
+    const { greStore } = await import(storePath)
+    const { greSession } = await import(sessionPath)
+    greSession.connectBrowser = async () => 'column-choice-proof'
+    greSession.startBrowser({
+      gameType: 'puzzle',
+      challengeId: 'column-choice-proof',
+      puzzleText: '[metadata]\nName: Column choice proof',
+    })
+    greStore.connectSource(
+      {
+        canSend: true,
+        isOpen: true,
+        start(sink: { onOpen: () => void; onBatch: (batch: unknown) => void }) {
+          sink.onOpen()
+          // Four seats and two objects on the stack leave the question the least room.
+          sink.onBatch({
+            byteLength: 0,
+            messages: [
+              {
+                type: 1,
+                gameStateId: 40,
+                gameStateMessage: {
+                  type: 1,
+                  gameStateId: 40,
+                  players: [1, 2, 3, 4].map((seat) => ({
+                    systemSeatNumber: seat,
+                    lifeTotal: 40,
+                  })),
+                  zones: [{ zoneId: 27, type: 4, objectInstanceIds: [101, 102] }],
+                  gameObjects: [101, 102].map((instanceId) => ({
+                    instanceId,
+                    grpId: instanceId,
+                    zoneId: 27,
+                    type: 1,
+                    ownerSeatId: 1,
+                    controllerSeatId: 1,
+                  })),
+                },
+              },
+              { type: 22, gameStateId: 40, msgId: 7, selectNReq },
+            ],
+          })
+        },
+        stop() {},
+        async send() {},
+      },
+      { execution: 'browser', matchId: 'column-choice-proof', fetchCardMeta: async () => ({}) },
+    )
+  }, selectNReq)
+  await expect(page.locator('#stack button')).toHaveCount(2)
+}
+
+/** Turns the wheel over the first choice, then clicks the last one where it lies. */
+async function wheelToLastChoice(page: Page) {
+  const choices = page.locator('[data-prompt="selectN"] button.pick-face')
+  await choices.first().hover()
+  await page.mouse.wheel(0, 2000)
+  const last = choices.last()
+  // A locator click would scroll the list itself and hide a dead wheel.
+  await expect(last).toBeInViewport({ ratio: 1 })
+  const box = (await last.boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(last).toHaveAttribute('aria-pressed', 'true')
+}
+
+for (const viewport of columnSizes) {
+  test(`every colour shows and the last can be picked at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize(viewport)
+    await askBesideStack(page, {
+      listType: 1,
+      staticList: 6,
+      context: 3,
+      validationType: 1,
+      minSel: 1,
+      maxSel: 1,
+    })
+    const choices = page.locator('[data-prompt="selectN"] button.pick-face')
+    await expect(choices).toHaveText(['White', 'Blue', 'Black', 'Red', 'Green'])
+    await page.screenshot({ path: info.outputPath(`colours-${viewport.width}.png`) })
+    await wheelToLastChoice(page)
+    for (const choice of await choices.all()) {
+      await expect(choice).toBeInViewport({ ratio: 1 })
+    }
+  })
+
+  test(`the wheel scrolls long text choices at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize(viewport)
+    const options = Array.from(
+      { length: 8 },
+      (_, index) =>
+        `Option ${index + 1}: each opponent sacrifices a creature of their choice, then discards a card.`,
+    )
+    await askBesideStack(page, {
+      listType: 2,
+      idType: 2,
+      ids: options.map((_, index) => index + 1),
+      minSel: 1,
+      maxSel: 1,
+      prompt: { parameters: options.map((stringValue) => ({ type: 1, stringValue })) },
+    })
+    const choices = page.locator('[data-prompt="selectN"] button.pick-face')
+    await expect(choices).toHaveCount(8)
+    await expect(choices.last()).not.toBeInViewport()
+    await page.screenshot({ path: info.outputPath(`long-text-${viewport.width}.png`) })
+    await wheelToLastChoice(page)
+  })
+}

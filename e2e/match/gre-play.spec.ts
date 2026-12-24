@@ -31,7 +31,8 @@ test('commander returns after self-bolt and recasts from the hand-side rail with
   const commander = page
     .getByRole('region', { name: 'Cards outside your hand' })
     .getByRole('button', {
-      name: /^Cast Arabella, Abandoned Doll from command zone(?: · Cost .+)?$/,
+      name: 'Cast Arabella, Abandoned Doll from command zone, costs {2}{W}{R}',
+      exact: true,
     })
   await expect(commander).toBeVisible()
   await expect(commander).toBeEnabled()
@@ -196,12 +197,15 @@ test('GRE UI screenshot states render cleanly', async ({ page }, testInfo) => {
   const shock = handZone(page).filter({ hasText: 'Shock' }).first()
   await expect(shock).toHaveAccessibleName(/Shock/)
   await shock.focus()
+  await page.keyboard.press('i')
   const inspection = page.getByRole('complementary', { name: 'Shock inspection' })
   const symbol = inspection.getByRole('img', { name: /^Set / })
   await expect(symbol).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   expect(await symbol.evaluate((element) => getComputedStyle(element).fontFamily)).toBe('Keyrune')
-  await screenshotGreShell(page, testInfo, 'gre-set-symbols.png')
+  const details = page.getByRole('dialog', { name: 'Card details' })
+  await details.screenshot({ path: testInfo.outputPath('gre-set-symbols.png') })
+  await details.getByRole('button', { name: 'Return to table' }).click()
 
   await expect(shock).toBeEnabled()
   await shock.press('Enter')
@@ -237,6 +241,17 @@ test('handles game over after lethal burn puzzle', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Pass turn', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Concede', exact: true })).toBeHidden()
   await expect(handZone(page).first()).toHaveAttribute('aria-disabled', 'true')
+  await page.keyboard.press('Escape')
+  const result = page.getByRole('button', { name: 'Return to result' })
+  await expect(result).toBeVisible()
+  await page.getByRole('button', { name: 'Game log', exact: true }).click()
+  const history = page.getByRole('dialog', { name: 'Game log' })
+  await expect(history).toContainText('Lightning Bolt')
+  await page.keyboard.press('Escape')
+  await expect(history).toBeHidden()
+  await result.click()
+  await page.getByRole('button', { name: 'View battlefield' }).click()
+  await result.click()
   await page.getByRole('button', { name: 'Back to Play', exact: true }).click()
   await expect(page).toHaveURL(/\/play\/game$/)
   await expect(page.getByRole('region', { name: 'Battlefield', exact: true })).toHaveCount(0)
@@ -260,7 +275,11 @@ test('concede shows GRE defeat outcome', async ({ page }) => {
     timeout: 10_000,
   })
   await expect(page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Back to Play', exact: true }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Return to result' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Back to Play', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/play\/game$/)
   expect(await page.evaluate(() => sessionStorage.getItem('forge:gre:lastMatchConfig'))).toBeNull()
   expect(consoleErrors).toEqual([])

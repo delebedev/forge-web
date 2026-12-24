@@ -57,7 +57,7 @@ button { cursor:pointer; border:0; background:none; padding:0; display:flex; ali
 button:focus-visible { outline:3px solid var(--warm); outline-offset:3px }
 button:disabled { opacity:var(--disabled); cursor:default }
 button:active:not([data-id],:disabled) { scale:.97 }
-small { display:block; font:700 10px/1.25 var(--public-body); text-transform:uppercase; letter-spacing:.025em }
+:where(.seat,.seat>span,.seat-identity,.tile,.recent p,.stack-info,#plays p,#zone-list button,.pick-face) > small { display:block; font:700 10px/1.25 var(--public-body); text-transform:uppercase; letter-spacing:.025em }
 /* Focus announces a new decision. Only actionable controls get a ring. */
 #headline:focus { outline:none }
 h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; font-weight:550 }
@@ -117,8 +117,14 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 #links { position:absolute; inset:0; height:100%; width:100%; overflow:visible; pointer-events:none; z-index:5; stroke-linecap:round }
 .drag-guide { stroke:var(--available); stroke-width:2; stroke-dasharray:6 5 }
 .arrow { color:var(--warm); stroke:currentColor; stroke-width:1.6 }
+.arrow.subdued { opacity:.16 }
 .arrow[data-owner=own] { color:var(--available) }
-.arrow .halo { stroke-width:7; opacity:.6; filter:url(#arrow-light) }
+.arrow[data-kind=spell] { color:var(--available) }
+.arrow[data-kind=draft] { color:var(--available); stroke-dasharray:5 4 }
+.arrow[data-kind=draft] .tip { stroke-dasharray:none }
+.arrow[data-kind=cause] { color:#f3b473 }
+.arrow[data-kind=cause] .stem { stroke-dasharray:4 5 }
+.arrow .halo { stroke-width:6; opacity:.55; filter:blur(3.8px) }
 .arrow .stem { stroke:color-mix(in srgb,currentColor 78%,var(--ink)); opacity:.92 }
 .arrow .tip {
   fill:color-mix(in srgb,currentColor 70%,var(--ink)); stroke-width:.8; stroke-linejoin:round;
@@ -147,7 +153,8 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
   padding:0 6px; color:var(--ink); font-size:var(--body-size); letter-spacing:-.02em; font-variant-numeric:tabular-nums;
   line-height:1.28; font-weight:650; transition:transform var(--pickup);
 }
-.stats.hurt { color:var(--damage) }
+.stats .hurt { color:var(--damage) }
+.stats .changed { color:var(--available) }
 #attackers button:not(.paired)::after {
   position:absolute; content:''; width:18px; height:10px; left:calc(50% - 9px); bottom:-16px;
   background:var(--warm); clip-path:polygon(0 0,50% 58%,100% 0,100% 37%,50% 100%,0 37%);
@@ -155,7 +162,7 @@ h1 { font-size:var(--decision-size); line-height:1.12; letter-spacing:-.035em; f
 &:is([data-phase=done],[data-dragging]) #attackers button::after { display:none }
 .row .paired .tile { box-shadow:0 0 0 1.5px var(--warm),0 5px 15px #0005 }
 [data-id].possible .tile { outline:2px solid var(--available) }
-[data-id].possible .stats { background:var(--available); color:var(--mat); border-color:var(--available) }
+[data-id].possible .stats { border-color:var(--available) }
 [data-id]:active .tile { box-shadow:0 0 0 2px var(--ink) }
 #blockers .selected,#blockers .pressed { z-index:4 }
 :is(.selected,.pressed) .tile {
@@ -275,7 +282,10 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 & #near .zones { font-size:12px }
 & #board { z-index:1 }
 .printed-hand { position:absolute; inset:0; pointer-events:none; z-index:1 }
+.printed-hand:has([data-lifted]) { z-index:6 }
 .printed-hand-face { --covered-title-width:var(--hand-overlap); text-align:left; border-radius:5px }
+/* In a narrow strip give the cost its own line under the name. */
+.printed-hand-face[data-crowded]:not([data-mark=hover],[data-mark=selected],[data-mark=chosen]) { --card-name-basis:100%; --card-title-wrap:wrap }
 .printed-hand-face:is([data-mark=hover],[data-mark=selected],[data-mark=chosen]) { --covered-title-width:0% }
 .printed-hand-face[data-mark=possible] {outline:2px solid var(--available)}
 .printed-hand-face:is([data-mark=hover],[data-mark=selected],[data-mark=chosen]) {outline:2px solid var(--chosen)}
@@ -381,7 +391,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 &[data-active=self] #player b { border-color:var(--warm) }
 
 &[data-phase=attack] #blockers button.attacking::after {
-  content:''; position:absolute; left:calc(50% - 9px); top:-25px; width:18px; height:10px;
+  content:''; position:absolute; left:calc(50% - 9px); top:-31px; width:18px; height:10px;
   background:var(--warm); clip-path:polygon(50% 0,100% 54%,100% 100%,50% 44%,0 100%,0 54%);
 }
 
@@ -395,6 +405,10 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 }
 &[data-replay] footer { opacity:.45 }
 
+.mana-flight {
+  position:absolute; pointer-events:none; z-index:8; width:10px; height:10px; margin:-5px;
+  border-radius:50%; background:#fff8df; box-shadow:0 0 7px 3px var(--warm),0 0 20px 7px #ffb96688
+}
 .resolving-card { position:absolute; pointer-events:none; z-index:8; border:2px solid var(--mat); border-radius:5px; overflow:hidden; box-shadow:0 5px 12px #0009 }
 
 #under-hand { display:flex; align-items:center; justify-content:center; gap:8px }
@@ -411,13 +425,14 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 #assign [data-damage-recipient-id] { min-height:44px }
 &[data-phase=damage] #game { grid-template-rows:60px minmax(0,1fr) 135px 75px }
 
-#preview,#plays,#keys { display:none }
+#preview,#plays,#keys,#pod-seat:empty { display:none }
 /* A persistent reading surface and a separate stack and command column. */
 @media (min-width:920px) and (min-height:590px) {
   & { width:100%; --rail:clamp(192px,20cqw,318px); --edge:clamp(18px,2vw,40px) }
   #game,&[data-phase=damage] #game {
     grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);
-    grid-template-rows:68px minmax(0,1fr) clamp(114px,16dvh,196px);
+    --command-row:clamp(114px,16dvh,196px);
+    grid-template-rows:68px minmax(0,1fr) var(--command-row);
     padding:8px var(--edge) 24px;
   }
   #game > header { grid-area:1 / 1 / 2 / 4; margin:0; justify-content:start; gap:24px }
@@ -425,9 +440,15 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #field { grid-template-rows:18% 27% 10% 27% 18% }
   #near { padding:0; gap:6px }
   #player { position:absolute; left:calc(0px - var(--rail)); top:50%; translate:0 -50% }
-  #player small { display:block; color:var(--ink); font-size:var(--action-size) }
-  #own-zones { position:absolute; left:calc(98px - var(--rail)); top:50%; translate:0 -50% }
-  #look { position:absolute; left:calc(0px - var(--rail)); top:calc(50% + 45px) }
+  #player small { display:block; color:var(--ink); font-size:var(--action-size); margin:0 0 22px }
+  #own-zones {
+    position:absolute; left:calc(clamp(40px,48px * var(--player-scale),60px) + 10px - var(--rail));
+    top:50%; height:28px; font-size:clamp(12px,1vw,15px); gap:4px
+  }
+  #look { position:absolute; left:calc(0px - var(--rail)); top:calc(50% + 30px) }
+  @media (max-height:660px) {
+    #look { left:calc(120px - var(--rail)) }
+  }
   #crossing { transform:none }
   #preview {
     display:flex; flex-direction:column; justify-content:center; grid-area:2 / 1;
@@ -450,35 +471,42 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #preview #lens-effects:not(:empty) { bottom:var(--face-top); max-height:calc(var(--face) * .4); overflow:hidden }
   #lens-effects .modifier-note { padding:8px 0 0 }
   #game:not(:has(#stack:not([hidden]))) #plays:not(:empty) {
-    grid-area:2 / 3; align-self:end; display:grid; gap:10px; margin:0 0 30px 20px; pointer-events:none;
+    grid-area:2 / 3; align-self:end; display:grid; gap:10px; margin:0 0 max(30px,var(--plays-clearance,0px)) 20px; pointer-events:none;
     font-size:clamp(12px,1vw,15px); color:var(--secondary); line-height:1.3
   }
   #plays p { margin:0; display:grid; grid-template-columns:28px auto; align-items:baseline }
   #plays p:last-child { color:var(--ink) }
   #plays small { color:var(--secondary) }
+  #plays > div { color:var(--ink); font-size:clamp(14px,1.1vw,16px); text-wrap:balance }
   #keys { display:block; grid-area:3 / 1; align-self:end; font-size:12px; line-height:2; color:var(--secondary); pointer-events:none }
   #keys kbd { color:var(--ink); font:600 12px var(--public-body) }
   &:not([data-deal=off]) #keys { visibility:hidden }
   #game [data-piece]:focus-visible { outline:2px solid var(--chosen); outline-offset:4px }
   #prompt:not([role=dialog]) {
     #palm { grid-area:3 / 2 }
-    #decision { grid-area:3 / 3; align-self:start; margin:0; padding:0 0 0 20px }
+    #decision { grid-area:3 / 3; align-self:end; margin:0 0 calc(var(--action-height) + 14px); padding:0 0 0 20px }
+    /* Leave Full control and shortcuts a column. The rest of the left
+       rail can hold the end of a full hand, clear of the action buttons. */
+    #hand { margin-left:calc(156px - var(--rail)) }
     #headline { font-size:clamp(20px,1.8vw,29px) }
-    #hint { font-size:14px; max-width:32ch; margin-top:10px }
+    #hint { font-size:14px; max-width:32ch; margin-top:6px }
     footer { grid-area:3 / 3; align-self:end; margin:0; padding:0 0 0 20px; width:100%; gap:7px }
-    #confirm,#decline { flex:1; font-size:var(--action-size); padding:0 7px }
+    /* The pod's narrow command column fits two lines inside the normal button height. */
+    footer :is(#confirm,#decline) {
+      flex:1; font-size:var(--action-size); padding:0 4px; white-space:normal; text-wrap:balance;
+    }
   }
   #drop-guide { grid-area:3 / 3 }
-  /* A target prompt quotes its ability, so it grows upward from the confirm. */
-  &[data-phase=target] #prompt:not([role=dialog]) {
-    #decision { align-self:end; margin-bottom:calc(var(--action-height) + 14px) }
-    #hint { display:block }
+  &[data-phase=target] #prompt:not([role=dialog]) #hint { display:block }
+  #prompt:not([role=dialog]) footer:has(#end-turn:not([hidden])) {
+    flex-wrap:wrap;
+    #end-turn { width:100%; height:32px; min-height:32px; padding:0; background:none; border:0; color:var(--secondary); font-size:14px }
+    #end-turn:is(:hover,:focus-visible) { color:var(--ink); text-decoration:underline }
+  }
+  #prompt:has(#end-turn:not([hidden])) #decision {
+    margin-bottom:calc(var(--action-height) + 48px)
   }
   &[data-deal=front] #prompt { grid-area:1 / 1 / 4 / 4; --choice-space:min(39dvh,22vw) }
-}
-
-@media (min-width:920px) and (max-width:1160px) {
-  #own-zones { font-size:12px; left:calc(82px - var(--rail)) }
 }
 
 #graphics {
@@ -502,6 +530,21 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
   #near:has(.supports:not(:empty)) #look { display:none }
   #near:has(.supports:not(:empty)) .zone-counts { display:grid; text-align:left; row-gap:2px }
   #near:has(.supports:not(:empty)) .zone-counts .separator { display:none }
+}
+.creature-lane { display:flex; min-width:0; min-height:0 }
+.creature-lane .row { flex:1; min-width:0 }
+.token-toggle {
+  align-self:center; flex-direction:column; gap:2px; position:relative; z-index:3; min-width:48px; min-height:44px;
+  padding:0 6px; border-radius:5px; color:var(--secondary); font-size:12px;
+}
+.token-toggle::before {
+  content:""; display:block; margin:0 auto 4px; width:11px; height:13px;
+  border:1px solid currentColor; border-radius:2px; box-shadow:-3px 2px var(--mat),-4px 3px currentColor;
+}
+.token-toggle[aria-expanded=false]::before { box-shadow:-7px 0 var(--mat),-8px 0 currentColor,7px 0 var(--mat),8px 0 currentColor }
+.token-toggle:hover { background:var(--stock);color:var(--ink) }
+&[data-phase=attack] #decline:has(~ #confirm.subtle) {
+  color:var(--available); border-color:currentColor;
 }
 .pile-toggle { order:1; z-index:2; flex:0 0 44px; height:44px; color:var(--ink) }
 .land-row:has(.lands:not(:empty)) { min-width:62px }

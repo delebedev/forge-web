@@ -1536,7 +1536,7 @@ export async function resolveStack(page: Page, following: RawStep[] = []): Promi
 
 async function attackAll(page: Page): Promise<void> {
   await expect(promptLocator(page, 'DeclareAttackersReq')).toBeVisible({ timeout: 20_000 })
-  const all = page.getByRole('button', { name: 'Attack with all', exact: true })
+  const all = page.getByRole('button', { name: 'Select all', exact: true })
   if (await all.isVisible()) {
     await all.click()
   }
@@ -1546,7 +1546,7 @@ async function attackAll(page: Page): Promise<void> {
   }
   await page
     .locator('[data-prompt="attackers"]')
-    .getByRole('button', { name: /^(?:Attack \d+|No attacks|Submit attackers)$/ })
+    .getByRole('button', { name: /^(?:Attack with \d+|No attacks|Submit attackers)$/ })
     .click()
 }
 
@@ -1598,7 +1598,7 @@ async function attack(page: Page, spec: AttackSpec): Promise<void> {
   }
   await page
     .locator('[data-prompt="attackers"]')
-    .getByRole('button', { name: /^(?:Attack \d+|No attacks|Submit attackers)$/ })
+    .getByRole('button', { name: /^(?:Attack with \d+|No attacks|Submit attackers)$/ })
     .click()
 }
 
@@ -1729,7 +1729,7 @@ async function satisfyVisibleIncidentalPrompt(
   }
   const submitAttackers = page
     .locator('[data-prompt="attackers"]')
-    .getByRole('button', { name: /^(?:Attack \d+|No attacks|Submit attackers)$/ })
+    .getByRole('button', { name: /^(?:Attack with \d+|No attacks|Submit attackers)$/ })
   if (
     !awaitedPrompts.has('DeclareAttackersReq') &&
     (await submitAttackers.isVisible({ timeout: 100 }).catch(() => false))

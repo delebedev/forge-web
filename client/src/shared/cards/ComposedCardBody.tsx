@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { CardFaceView, CardView, ChosenValue } from '@engine/state/gre-view-types'
+import { creatureValues } from './creature-values'
 import { parseManaSymbols } from './mana'
 import { cx } from '@shared/react/cx'
 import { artCropUrl } from './scryfall'
@@ -17,6 +18,7 @@ type CardMaterial = 'ordinary' | 'artifact' | 'land'
 type RulesSection = { label: string; text: string; cost?: string }
 
 interface CardBodyBase {
+  modifiedStats?: CardView['modifiedStats']
   name: string
   manaCost: string
   typeLine: string
@@ -111,13 +113,17 @@ export function ComposedCardBody({
   card,
   decorativeArt = false,
   showFaceRules = false,
+  stack,
 }: {
   card: ComposedCardBodyModel
   decorativeArt?: boolean
   /** Shows the other face's rules text; meant for inspection-sized cards. */
   showFaceRules?: boolean
+  /** Display just the spell or ability currently resolving inside the printed frame. */
+  stack?: { effect: string; ability: boolean; details: ReactNode }
 }) {
-  const mana = parseManaSymbols(card.manaCost)
+  const cost = stack?.ability ? '' : card.manaCost
+  const mana = parseManaSymbols(cost)
   const faceDown = card.layout === 'face-down'
 
   return (
@@ -129,21 +135,33 @@ export function ComposedCardBody({
         faceDown && styles.back,
       )}
       data-layout={card.layout}
+      data-stack-face={stack && (stack.ability ? 'ability' : 'spell')}
       aria-label={card.name}
     >
       <div className={styles.innerFrame}>
         <div className={styles.titleBar}>
-          <CardName name={card.name} manaCost={card.manaCost} />
-          <span className={styles.mana} aria-label={card.manaCost}>
+          <CardName name={card.name} manaCost={cost} />
+          <span className={styles.mana} aria-label={cost}>
             {mana.map((symbol, index) => (
               <i key={`${symbol.label}-${index}`} className={symbol.classes} aria-hidden="true" />
             ))}
           </span>
         </div>
 
-        <CardBody card={card} decorativeArt={decorativeArt} showFaceRules={showFaceRules} />
+        {stack ? (
+          <>
+            <CardArt card={card} decorative />
+            <TypeLine card={stack.ability ? { ...card, typeLine: 'Ability' } : card} />
+            <div className={styles.stackText}>
+              <div>{renderRulesText(stack.effect)}</div>
+              {stack.details}
+            </div>
+          </>
+        ) : (
+          <CardBody card={card} decorativeArt={decorativeArt} showFaceRules={showFaceRules} />
+        )}
 
-        {card.stateLabels.length > 0 && (
+        {!stack && card.stateLabels.length > 0 && (
           <div className={styles.stateRail} aria-label="Current card state">
             {card.stateLabels.map((label) => (
               <span key={label}>{label}</span>
@@ -216,7 +234,9 @@ function OrdinaryBody({ card, decorativeArt }: BodyProps<OrdinaryCardBody>) {
       <RulesBox text={card.rulesText} chosen={card.chosenValues}>
         {renderRulesText(card.rulesText)}
       </RulesBox>
-      {card.powerToughness && <ValueBadge>{card.powerToughness}</ValueBadge>}
+      {card.powerToughness && (
+        <CreatureBadge pair={card.powerToughness} modified={card.modifiedStats} />
+      )}
     </>
   )
 }
@@ -307,7 +327,9 @@ function TwoFacedBody({
           <FaceCue face={card.reverseFace} label="Other face" rulesText={faceRules} />
         )}
       </RulesBox>
-      {card.powerToughness && <ValueBadge>{card.powerToughness}</ValueBadge>}
+      {card.powerToughness && (
+        <CreatureBadge pair={card.powerToughness} modified={card.modifiedStats} />
+      )}
     </>
   )
 }
@@ -341,7 +363,9 @@ function ProgressionBody({ card, decorativeArt }: BodyProps<ProgressionCardBody>
         )}
         <SectionList sections={card.sections} activeLabel={card.activeLabel} />
       </div>
-      {card.powerToughness && <ValueBadge>{card.powerToughness}</ValueBadge>}
+      {card.powerToughness && (
+        <CreatureBadge pair={card.powerToughness} modified={card.modifiedStats} />
+      )}
     </>
   )
 }
@@ -517,6 +541,19 @@ function RulesBox({
   )
 }
 
+function CreatureBadge({ pair, modified }: { pair: string; modified?: CardView['modifiedStats'] }) {
+  const values = modified && creatureValues(pair, modified)
+  if (!values) {
+    return <ValueBadge>{pair}</ValueBadge>
+  }
+  return (
+    <ValueBadge label={values.label}>
+      <span data-modified={values.powerChanged || undefined}>{values.power}</span>/
+      <span data-modified={values.toughnessChanged || undefined}>{values.toughness}</span>
+    </ValueBadge>
+  )
+}
+
 function ValueBadge({ children, label }: { children: ReactNode; label?: string }) {
   return (
     <strong className={styles.valueBadge} aria-label={label}>
@@ -583,6 +620,7 @@ export function cardBodyFromView(
     rarity: card.rarity,
     ...cardFrame(card),
     stateLabels: cardStateLabels(card),
+    modifiedStats: card.modifiedStats,
     chosenValues: card.chosenValues,
   }
   const saga = /(?:^|\s|—)Saga(?:$|\s)/i.test(card.typeLine) ? parseSagaRulesText(rulesText) : null

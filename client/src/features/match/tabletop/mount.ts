@@ -1,19 +1,20 @@
+import { observeTable } from './observe-table'
 import { bindCommands } from './commands'
 import { BOARD_VIEW_DEFAULTS } from '@features/match/board/board-view'
 import { unofferedTargetNotice } from './target-notice'
 import { blockTap, blockerFull, dragTargets } from './block-tap'
 import type { OfferMenu } from './casting'
 import { desktop } from './desktop'
-import { surfaceElements } from './dom'
+import { surfaceElements, WIDE_TABLE_QUERY } from './dom'
 import { createPieces, requiresMenu, optionsFor as legalTargets } from './pieces'
-import { drawConnections } from './connections'
+import { drawConnections, highlightLinks } from './connections'
 import { createReader } from './reader'
 import { createBoard } from './scene'
 import type { TableFrame } from './session'
 import { seatName, type Scene } from './projection'
 import { bindGestures, type Gesture } from './gestures'
 import { arrangeFooter, drawControls, openingControls } from './controls'
-import { createPlayback } from './playback'
+import { createPlayback, type RecapLabel } from './playback'
 import { createTimeline } from './timeline'
 import { createPresentation } from './motion'
 import { createFeedback } from './feedback'
@@ -32,7 +33,7 @@ let unavailableReported = false
 export function mountSurface(
   body: HTMLElement,
   silent: boolean,
-  onRecap: (available: boolean) => void,
+  onRecap: (label: RecapLabel | null) => void,
   fallback: boolean,
   onContextLoss: () => void,
 ) {
@@ -41,7 +42,7 @@ export function mountSurface(
   const { signal } = abort
   const byId = surfaceElements(body)
   const game = byId('game')
-  const wide = matchMedia('(min-width: 920px) and (min-height: 590px)')
+  const wide = matchMedia(WIDE_TABLE_QUERY)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   body.dataset['installed'] = String(
     Boolean(
@@ -101,12 +102,12 @@ export function mountSurface(
   const feedback = createFeedback(silent, signal)
   let scene: Scene
   let selected: number | null = null
+  let team: number[] | undefined
   let looking = false
   let viewingBoard = false
   const promptLayer = byId('prompt')
   const front = () => body.dataset['deal'] === 'front'
   const choosing = () => ['mulligan', 'bottom'].includes(scene?.phase)
-  const field = byId('field')
   const inspect = byId('inspect')
 
   const pieces = createPieces(byId, refresh, drawFace, !world)
@@ -115,7 +116,7 @@ export function mountSurface(
   let replayView = false
   const reader = createReader(
     byId,
-    () => scene,
+    () => (menu ? { ...scene, readOnly: true } : scene),
     pieces.lookup,
     (host, card) =>
       drawFace(host, card, {
@@ -136,11 +137,17 @@ export function mountSurface(
     byId('zone-title').textContent = seatName(seat) + ' zones'
   })
   const timeline = createTimeline(byId, {
+    wide,
+    silent,
+    signal,
     world: () => world,
     reduced,
   })
   function drawLinks(pointer?: Gesture) {
     drawConnections(byId, scene, pointer, !world)
+  }
+  for (const event of ['pointerover', 'pointerleave', 'focusin', 'focusout']) {
+    byId('field').addEventListener(event, () => highlightLinks(byId), { signal })
   }
 
   const optionsFor = (id: number) => legalTargets(scene, id)
@@ -181,7 +188,7 @@ export function mountSurface(
         handScale: view.handScale / BOARD_VIEW_DEFAULTS.handScale,
         cardScale: view.cardScale / BOARD_VIEW_DEFAULTS.cardScale,
         spread:
-          ((wide.matches ? 0.86 : 0.78) * (1 - view.handOverlap)) /
+          ((wide.matches ? 0.95 : 0.78) * (1 - view.handOverlap)) /
           (1 - BOARD_VIEW_DEFAULTS.handOverlap),
         wide: wide.matches,
         arrival: timeline.arrival,
@@ -202,6 +209,7 @@ export function mountSurface(
     body.dataset['layout'] = layout
     pieces.mark(scene, {
       selected,
+      team,
       looking,
       reach: layout === 'reach',
       assignedChoice: scene.phase === 'damage',
@@ -210,6 +218,7 @@ export function mountSurface(
     drawControls(byId, {
       scene,
       selected,
+      team,
       looking,
       viewingBoard,
       layout,
@@ -267,6 +276,7 @@ export function mountSurface(
       // A new question or a lost permission takes precedence over browsing.
       reader.transition(scene)
       selected = null
+      team = undefined
       looking = false
     }
     opponentFields(scene)
@@ -309,7 +319,8 @@ export function mountSurface(
     })
   }
 
-  function select(id: number) {
+  function select(id: number, attackers?: number[]) {
+    team = attackers
     selected = selected === id ? null : id
     refresh()
   }
@@ -325,7 +336,7 @@ export function mountSurface(
           ? options[0]
           : options.find((a) => a.selected)
     if (option) {
-      return void table.attack(id, option.key)
+      return void table.attack((selected === id && team) || find(id).pileIds || [id], option.key)
     }
     if (to == null) {
       select(id)
@@ -338,8 +349,8 @@ export function mountSurface(
       refresh()
       return showCard(card)
     }
-    if (card.phasedOut || scene.readOnly || scene.busy || viewingBoard || menu) {
-      return showCard(card)
+    if (card.phasedOut || scene.readOnly || scene.busy || viewingBoard || menu || scene.choice) {
+      return desktopView.readBeside(card) || showCard(card)
     }
     if (scene.phase === 'block') {
       const tap = blockTap(scene, selected, id)
@@ -426,7 +437,8 @@ export function mountSurface(
     () => !!menu || !!gestures.active || viewingBoard,
     signal,
     () => playback.replay(),
-    (card) => world?.preview(card),
+    (card, lift) => world?.preview(card, lift),
+    () => !!world,
   )
   const gestures = bindGestures(
     byId,
@@ -441,7 +453,7 @@ export function mountSurface(
         return feedback
       },
       get looking() {
-        return looking
+        return looking || !!menu
       },
       activate: (id) => void activate(id),
       spell(id, target) {
@@ -473,33 +485,30 @@ export function mountSurface(
   )
   const releaseGesture = gestures.release
 
-  const resize = new ResizeObserver(() => {
-    releaseGesture()
-    if (scene) {
+  const observeLanes = observeTable(byId, wide, signal, {
+    resize() {
+      releaseGesture()
       refresh()
-    }
-  })
-  const observedLanes = new WeakSet<Element>()
-  function observeLanes() {
-    for (const row of field.querySelectorAll('.row,.lands')) {
-      if (observedLanes.has(row)) {
-        continue
-      }
-      resize.observe(row)
-      observedLanes.add(row)
-    }
-  }
-  field.addEventListener(
-    'scroll',
-    () => {
-      updateBoard()
-      drawLinks()
     },
-    { capture: true, signal },
-  )
-  wide.addEventListener('change', refresh, { signal })
-  resize.observe(field)
+    updateBoard,
+    drawLinks() {
+      if (scene) {
+        drawLinks()
+      }
+    },
+  })
   const playback = createPlayback(game, timeline, feedback, receive, reduced, onRecap)
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Escape' && playback.replaying) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        playback.replay()
+      }
+    },
+    { signal, capture: true },
+  )
   const effects = createPresentation(feedback, playback)
   document.addEventListener(
     'visibilitychange',
@@ -530,7 +539,6 @@ export function mountSurface(
     },
     dispose() {
       abort.abort()
-      resize.disconnect()
       releaseGesture()
       reader.close()
       desktopView.clear()

@@ -1,28 +1,46 @@
+import { CONTACT_AT } from '@engine/state/presentation-policy'
 import { linkTarget } from './connections'
+import { showPayments } from './payment-motion'
 import type { MotionFrame, Strike } from './motion'
 import type { World } from './scene'
 import type { Arrival } from './layout'
 import type { Scene } from './projection'
-import { type ById, picture, escape } from './dom'
+import { type ById, picture } from './dom'
+import { mountStackPanel } from './stack-panel'
+import { mountDamageNumbers } from '../board/DamageNumbers'
+
 export function createTimeline(
   byId: ById,
   {
+    wide,
+    silent,
+    signal,
     world: currentWorld,
     reduced,
   }: {
+    wide: MediaQueryList
+    silent: boolean
+    signal: AbortSignal
     world: () => World | undefined
     reduced: MediaQueryList
   },
 ) {
   const field = byId('field')
+  const damage = silent ? null : mountDamageNumbers(byId('game').parentElement!, signal)
   const stackPanel = byId('stack')
+  const renderStack = mountStackPanel(stackPanel, wide, signal)
   let prior: Scene | undefined
   const flights = new Set<HTMLElement>()
   // Only trace a departure that had a confirmed target. Cancelling a cast
   // removes an uncommitted item and must never look like it hit a creature.
-  function resolveTarget(next: Scene, ms: number) {
+  function resolveTarget(next: Scene, ms: number, resolving: number[]) {
     const top = prior?.stack[0]
-    if (!top || next.stack.some((c) => c.id === top.id) || reduced.matches) {
+    if (
+      !top ||
+      !resolving.includes(top.id) ||
+      next.stack.some((c) => c.id === top.id) ||
+      reduced.matches
+    ) {
       return
     }
     for (const arrow of prior?.links.filter((link) => link.from === top.id) ?? []) {
@@ -37,7 +55,13 @@ export function createTimeline(
       const ghost = document.createElement('div')
       ghost.className = 'resolving-card'
       ghost.setAttribute('aria-hidden', 'true')
-      ghost.innerHTML = picture(top.source)
+      const face = item.querySelector<HTMLElement>('.stack-face')
+      const printed = face?.offsetWidth && face.firstElementChild
+      if (printed) {
+        ghost.append(printed.cloneNode(true))
+      } else {
+        ghost.innerHTML = picture(top.source)
+      }
       Object.assign(ghost.style, {
         left: from.left - bounds.left + 'px',
         top: from.top - bounds.top + 'px',
@@ -51,8 +75,12 @@ export function createTimeline(
       const animation = ghost.animate(
         [
           { transform: 'none' },
-          { transform: `translate(${dx}px,${dy}px) scale(.78)`, opacity: 0.8, offset: 0.72 },
-          { transform: `translate(${dx}px,${dy}px) scale(.48)`, opacity: 0 },
+          {
+            transform: `translate(${dx}px,${dy}px) scale(${printed ? 0.45 : 0.78})`,
+            opacity: 0.8,
+            offset: 0.72,
+          },
+          { transform: `translate(${dx}px,${dy}px) scale(${printed ? 0.25 : 0.48})`, opacity: 0 },
         ],
         { duration: ms * 0.8, easing: 'ease-out' },
       )
@@ -73,60 +101,6 @@ export function createTimeline(
     arrival: Arrival | null = null,
     departAt = 0,
     impactAt = 0
-  function renderStack(entries: Entries) {
-    stackPanel.dataset['count'] = String(entries.length)
-    stackPanel.hidden = !entries.length
-    stackPanel.dataset['past'] = 'false'
-    stackPanel.replaceChildren()
-    for (const [i, entry] of entries.entries()) {
-      const el = document.createElement('button')
-      const { mine, ability, label, source, owner, context } = entry
-      el.dataset['card'] = source.name
-      el.dataset['instanceId'] = String(entry.id)
-      if (source.id !== entry.id) {
-        el.dataset['sourceId'] = String(source.id)
-      }
-      const caption = [source.name, context].filter(Boolean).join(' · ')
-      el.setAttribute('aria-label', caption)
-      el.dataset['owner'] = mine ? 'own' : 'enemy'
-      el.style.zIndex = String(entries.length - i)
-      // A short keyword fits on its source. Longer instructions belong
-      // to the current decision or to inspection, never over the art.
-      const tag = entry.copy
-        ? 'Copy'
-        : entry.emblem
-          ? 'Emblem'
-          : ability
-            ? label.length <= 11
-              ? label
-              : 'Ability'
-            : ''
-      el.innerHTML =
-        ((entry.hasFace && picture(source)) || '') + (tag ? '<b>' + escape(tag) + '</b>' : '')
-      const art = el.querySelector('img')
-      if (art) {
-        art.onerror = () => {
-          el.dataset['missingArt'] = 'true'
-        }
-      } else {
-        el.dataset['missingArt'] = 'true'
-      }
-      const info = document.createElement('span')
-      info.className = 'stack-info'
-      const position = document.createElement('small')
-      position.textContent = (i ? '#' + (i + 1) : 'Next') + ' · ' + owner
-      info.append(position, source.name)
-      if (entry.target) {
-        const target = document.createElement('span')
-        target.textContent = entry.target
-        info.append(target)
-      }
-      el.append(info)
-      el.dataset['stackId'] = String(entry.id)
-      stackPanel.append(el)
-    }
-  }
-
   function announce(kind?: string, label?: string) {
     const el = byId('announcement')
     el.hidden = !label
@@ -135,13 +109,14 @@ export function createTimeline(
   }
 
   function clearEffects() {
+    damage?.clear()
     announce()
     prior = undefined
     for (const ghost of flights) {
       ghost.remove()
     }
     flights.clear()
-    for (const change of byId('game').querySelectorAll('.life-change')) {
+    for (const change of byId('game').querySelectorAll('.life-change,.mana-flight')) {
       change.remove()
     }
     stackPanel.getAnimations().forEach((a) => a.cancel())
@@ -154,7 +129,9 @@ export function createTimeline(
   }
 
   function stackKey(entries: Entries) {
-    return entries.map((e) => [e.id, e.context, e.source.name, e.source.art].join('|')).join('/')
+    return entries
+      .map((e) => [e.id, e.context, e.effect, e.source.name, e.source.art].join('|'))
+      .join('/')
   }
 
   function showStack(entries: Entries, timing: Timing) {
@@ -175,7 +152,10 @@ export function createTimeline(
       const item = stackPanel.firstElementChild as HTMLButtonElement
       stackPanel.dataset['past'] = 'true'
       item.disabled = true
-      item.setAttribute('aria-label', [entry.mine ? 'You' : 'Opponent', entry.label].join(' · '))
+      item.setAttribute(
+        'aria-label',
+        [entry.mine ? 'You' : (entry.player ?? 'Opponent'), entry.label].join(' · '),
+      )
       const duration = reduced.matches ? 1 : timing.resolve * 0.55
       const delay = Math.max(0, until - now)
       departAt = now + delay + duration
@@ -209,6 +189,7 @@ export function createTimeline(
       }
       return
     }
+    const entering = next.ability && next.source.id === stackTop?.entry.id
     const promoted = stackTop?.entries.some((e) => e.id === next.id)
     const key = stackKey(entries)
     if (next.id === stackTop?.entry.id) {
@@ -222,7 +203,7 @@ export function createTimeline(
     }
     stackPanel.getAnimations().forEach((a) => a.cancel())
     renderStack(entries)
-    const delay = Math.max(0, impactAt - now)
+    const delay = Math.max(entering ? timing.place : 0, impactAt - now)
     const duration = next.ability ? timing.ability : timing.cast
     stackTop = {
       entries,
@@ -233,7 +214,25 @@ export function createTimeline(
     arrival = null
     departAt = 0
     if (!reduced.matches) {
-      const origin = next.ability ? 32 : field.offsetHeight * 0.5
+      // A fresh ability belongs to its source. Let it light in place rather
+      // than sending a second copy of the permanent across the battlefield.
+      if (next.ability && !promoted) {
+        stackPanel.firstElementChild!.animate(
+          [
+            { transform: 'scale(.94)', opacity: entering ? 0 : 0.45 },
+            {
+              transform: 'scale(1.015)',
+              opacity: 1,
+              filter: 'drop-shadow(0 0 7px var(--warm))',
+              offset: 0.34,
+            },
+            { transform: 'none', filter: 'drop-shadow(0 0 0 transparent)' },
+          ],
+          { delay, duration: timing.ability * 0.7, fill: 'backwards', easing: 'ease-out' },
+        )
+        return
+      }
+      const origin = field.offsetHeight * 0.5
       const from = promoted
         ? 'translateY(23px) scale(.94)'
         : 'translate(-' +
@@ -264,7 +263,7 @@ export function createTimeline(
     }
     const delay = Math.max(0, departAt - performance.now())
     world.strike(strikes, delay, duration)
-    impactAt = performance.now() + delay + duration * 0.7
+    impactAt = performance.now() + delay + duration * CONTACT_AT
   }
   // Use the two confirmed life totals. Damage, life gain and payments
   // all arrive through this path, including both sides of a lifelink hit.
@@ -307,7 +306,19 @@ export function createTimeline(
       return arrival
     },
     animate(frame: MotionFrame, scene: Scene) {
-      resolveTarget(scene, frame.timing.resolve)
+      if (!reduced.matches && frame.hits.length) {
+        const remaining = new Set(
+          [...scene.attackers, ...scene.blockers, ...scene.ownSupports, ...scene.enemySupports].map(
+            (c) => c.id,
+          ),
+        )
+        damage?.show(
+          { seq: scene.presentationSeq ?? 0, hints: frame.hits },
+          (id) => currentWorld()?.contactRect(id),
+          (id) => remaining.has(id),
+        )
+      }
+      resolveTarget(scene, frame.timing.resolve, frame.resolving)
       if (!reduced.matches && frame.transfers.length) {
         currentWorld()?.transfer(frame.transfers)
       }
@@ -333,8 +344,11 @@ export function createTimeline(
           lifeChange('opponent', scene.enemy - prior.enemy)
         }
       }
-      prior = scene
       showStack(scene.stack, frame.timing)
+      if (prior && frame.payments.length && !reduced.matches) {
+        showPayments(byId, prior, frame.payments, frame.timing.cast)
+      }
+      prior = scene
     },
   }
 }

@@ -1,12 +1,13 @@
 import { markTarget } from './pieces'
 import { blockHint } from './block-tap'
 import { type ById, escape, icon } from './dom'
-import { seatName, type Scene } from './projection'
+import { opponentName, seatName, type Scene } from './projection'
 import type { Card } from './cards'
 import { freeCastOffer } from './free-cast'
 import { mayAttack } from './attack-hint'
 type Context = {
   scene: Scene
+  team?: number[] | undefined
   selected: number | null
   looking: boolean
   viewingBoard: boolean
@@ -55,7 +56,16 @@ function drawPlayerControls(byId: ById, scene: Scene, selected: number | null, l
     if (seat) {
       const action = canAttack ? 'Attack ' : canTarget ? 'Target ' : ''
       const name = own ? 'You' : seatName(seat)
-      label = action + 'Seat ' + id + ', ' + name + ', ' + seat.player.lifeTotal + ' life'
+      label =
+        action +
+        'Seat ' +
+        id +
+        ', ' +
+        name +
+        ', ' +
+        seat.player.lifeTotal +
+        ' life' +
+        (own && scene.out ? ', out of the game' : '')
     } else if (own) {
       label = canTarget
         ? 'Target yourself'
@@ -63,7 +73,9 @@ function drawPlayerControls(byId: ById, scene: Scene, selected: number | null, l
           ? 'You'
           : 'Your life and zones'
     } else {
-      label = canTarget ? 'Target opponent' : scene.enemy + ' life, ' + scene.rival
+      label = canTarget
+        ? 'Target ' + opponentName(scene, 'opponent')
+        : scene.enemy + ' life, ' + scene.rival
     }
     button.setAttribute('aria-label', label)
   }
@@ -71,7 +83,7 @@ function drawPlayerControls(byId: ById, scene: Scene, selected: number | null, l
 
 export function drawControls(
   byId: ById,
-  { scene, selected, looking, viewingBoard, layout, front, find }: Context,
+  { scene, selected, team, looking, viewingBoard, layout, front, find }: Context,
 ) {
   const confirmButton = byId('confirm')
   const secondary = byId('decline')
@@ -121,9 +133,10 @@ export function drawControls(
     subtle = false,
   ) {
     byId('headline').textContent = headline
-    byId('hint').toggleAttribute('data-notice', !!scene.notice)
-    byId('hint').textContent =
+    const shown =
       scene.notice || (!scene.canSubmit && scene.phase === 'block' && scene.instruction) || hint
+    byId('hint').toggleAttribute('data-notice', !!scene.notice || shown === scene.refusal)
+    byId('hint').textContent = shown
     confirmButton.innerHTML = icon(symbol) + escape(label)
     confirmButton.disabled = !active || (!looking && scene.busy)
     confirmButton.classList.toggle('subtle', subtle)
@@ -184,7 +197,15 @@ export function drawControls(
         alternative('Cancel')
       }
       if (scene.canSubmit || !scene.canCancel) {
-        const confirm = scene.targetsNone ? 'Choose none' : 'Confirm'
+        const count = scene.targetPrompt?.targetGroups?.reduce(
+          (sum, group) => sum + group.selected,
+          0,
+        )
+        const confirm = scene.targetsNone
+          ? 'Choose none'
+          : count
+            ? 'Confirm (' + count + ')'
+            : 'Confirm'
         display(scene.source || 'Choose target', hint, confirm, 'check', scene.canSubmit)
       } else {
         display(scene.source || 'Choose target', hint, 'Cancel', 'x', true, true)
@@ -210,7 +231,9 @@ export function drawControls(
         scene.paymentHint ?? scene.message,
         scene.payingCost
           ? 'Pay cost'
-          : (!scene.selected.length && scene.declineSelection) || 'Confirm',
+          : scene.selected.length
+            ? 'Confirm (' + scene.selected.length + ')'
+            : scene.declineSelection || 'Confirm',
         'check',
         scene.canSubmit,
       )
@@ -221,7 +244,9 @@ export function drawControls(
     } else if (scene.phase === 'attack') {
       if (selected != null) {
         display(
-          'Attack with ' + find(selected).name,
+          'Attack with ' +
+            (team?.length ??
+              (find(selected).pile > 1 ? find(selected).pile + ' tokens' : find(selected).name)),
           'Choose a highlighted defender.',
           'Cancel',
           'x',
@@ -231,13 +256,23 @@ export function drawControls(
         return
       }
       const n = scene.attacking.length
-      if (scene.canAttackAll) {
-        alternative('Attack with all')
+      if (n) {
+        alternative('Cancel attacks')
+      } else if (scene.canAttackAll) {
+        alternative('Select all')
       }
       display(
         'Declare attackers',
-        n ? 'Tap to add or remove.' : 'Tap a creature to attack.',
-        n ? 'Attack ' + n : 'No attacks',
+        scene.refusal
+          ? scene.refusal
+          : reach
+            ? n
+              ? 'Tap to remove.'
+              : 'Tap to select.'
+            : n
+              ? 'Select again to remove an attacker.'
+              : 'Choose attackers, then confirm.',
+        n ? 'Attack with ' + n : 'No attacks',
         'right',
         scene.canSubmit,
         !n,
@@ -369,7 +404,9 @@ export function priorityCopy(
     return {
       toCombat: false,
       title: 'Your response',
-      hint: playable ? 'Respond or resolve.' : 'Resolve the next spell or ability.',
+      hint:
+        (scene.myTurn ? 'Your turn' : scene.rival + '’s turn') +
+        (playable ? ' · Respond or resolve.' : ' · Resolve the top of the stack.'),
     }
   }
   if (!scene.myTurn) {
@@ -442,13 +479,10 @@ export function arrangeFooter(byId: ById, body: HTMLElement, scene: Scene, wide:
   const player = byId('player')
   const zones = byId('own-zones')
   const look = byId('look')
-  const decision = byId('decision')
-  if (compact && player.parentElement !== decision) {
-    decision.prepend(player)
-    decision.append(zones, look)
-  } else if (!compact && player.parentElement === decision) {
-    byId('near').prepend(player)
-    byId('near').append(zones)
-    byId('near').append(look)
+  const pod = wide && scene.seats.length && body.dataset['deal'] !== 'front'
+  const host = byId(compact ? 'decision' : pod ? 'pod-seat' : 'near')
+  if (player.parentElement !== host) {
+    host.prepend(player)
+    host.append(zones, look)
   }
 }
