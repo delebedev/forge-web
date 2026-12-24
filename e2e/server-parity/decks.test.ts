@@ -12,13 +12,14 @@ const STARTER_DECKS = [
   'Pauper White Lifegain',
   'Pauper Black Sacrifice',
   'Atraxa - Counter Growth',
-  'Krenko - Goblin Swarm',
+  'Giada - Angel Tribal',
   'Teval - Graveyard Lands',
   'Vivi - Spellslinger',
   "Y'shtola - Spell Control",
   'Cloud - Equipment',
   'The Ur-Dragon - Dragon Tribal',
   'Hearthhull - Land Sacrifice',
+  'Krenko - Goblin Swarm',
 ]
 
 describe('decks', () => {

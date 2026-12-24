@@ -476,13 +476,14 @@ test('an exported Commander list with set codes, tags and a bare card name impor
 
 const commanderFixtures = [
   'Atraxa - Counter Growth',
-  'Krenko - Goblin Swarm',
+  'Giada - Angel Tribal',
   'Teval - Graveyard Lands',
   'Vivi - Spellslinger',
   "Y'shtola - Spell Control",
   'Cloud - Equipment',
   'The Ur-Dragon - Dragon Tribal',
   'Hearthhull - Land Sacrifice',
+  'Krenko - Goblin Swarm',
 ]
 test('all Commander starters have playable saved deck contents', async ({ page }) => {
   await signIn(page)

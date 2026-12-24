@@ -3,6 +3,10 @@ interface StarterDeckEntry {
   preview?: { color: string; cover: string; description: string }
 }
 
+/**
+ * The first Commander decks take the computer seats nobody chose a deck for. Keep Krenko last:
+ * its Goblin tokens flood the board.
+ */
 const inventory: StarterDeckEntry[] = [
   {
     file: 'Pauper Green Stompy.txt',
@@ -41,13 +45,14 @@ const inventory: StarterDeckEntry[] = [
     },
   },
   { file: 'commander/Atraxa - Counter Growth.txt' },
-  { file: 'commander/Krenko - Goblin Swarm.txt' },
+  { file: 'commander/Giada - Angel Tribal.txt' },
   { file: 'commander/Teval - Graveyard Lands.txt' },
   { file: 'commander/Vivi - Spellslinger.txt' },
   { file: "commander/Y'shtola - Spell Control.txt" },
   { file: 'commander/Cloud - Equipment.txt' },
   { file: 'commander/The Ur-Dragon - Dragon Tribal.txt' },
   { file: 'commander/Hearthhull - Land Sacrifice.txt' },
+  { file: 'commander/Krenko - Goblin Swarm.txt' },
 ]
 
 interface StarterCard {

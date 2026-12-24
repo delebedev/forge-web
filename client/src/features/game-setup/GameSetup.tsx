@@ -10,6 +10,7 @@ import type { DeckDetail, AiMode } from '@shared/api/contracts'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import type { GameTypeId } from './game-types'
 import { PRECONSTRUCTED_DECKS, COMMANDER_DECKS, pastedDeck } from './preconstructed'
+import { podLineup } from './pod-lineup'
 import { deckFitsGameType, pickedDeckPlayable } from './setup-game-start'
 import { partitionByDeckSize } from './deck-size'
 import { useRouter } from '@shared/router'
@@ -78,17 +79,7 @@ export function GameSetup({
   const commander = gameType === 'commander'
   const readyDecks = commander ? COMMANDER_DECKS : PRECONSTRUCTED_DECKS
   const playerCommander = playerDeck?.commandZone?.[0]?.name
-  const chosen = [0, 1, 2].map((seat) =>
-    COMMANDER_DECKS.find((deck) => deck.id === opponentPicks[seat]),
-  )
-  const recommended = COMMANDER_DECKS.filter(
-    (deck) => deck.commandZone?.[0]?.name !== playerCommander,
-  )
-  const lineup = chosen.map(
-    (pick, seat) => pick ?? (!chosen.includes(recommended[seat]) ? recommended[seat] : undefined),
-  )
-  const alternatives = recommended.filter((deck) => !lineup.includes(deck))
-  const podDecks = lineup.map((deck) => deck ?? alternatives.shift()).filter((deck) => deck != null)
+  const podDecks = podLineup(COMMANDER_DECKS, playerCommander, opponentPicks)
   const isReadyMade = (name: string) =>
     readyDecks.some((deck) => deck.name === name.replace(/^Pauper /, ''))
   const librarySizes = partitionByDeckSize(
