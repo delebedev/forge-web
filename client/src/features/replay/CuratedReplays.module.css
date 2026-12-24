@@ -1,3 +1,2 @@
 .viewer { display: flex; flex: 1; flex-direction: column; height: 100%; min-height: 0; color: var(--public-text); }
-.heading { display: flex; align-items: center; min-height: 32px; padding: 0 var(--page-gutter, 0); color: var(--public-muted); font-size: 12px; }
 .board { flex: 1; min-height: 0; border-block: 1px solid var(--public-line); overflow: hidden; }

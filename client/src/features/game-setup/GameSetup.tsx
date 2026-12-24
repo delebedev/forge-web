@@ -42,7 +42,7 @@ export function GameSetup({
   onBrowseOpponentDecks,
   onChooseOpponentDeck,
   onChooseDeck,
-  onRefreshDeck,
+  onShowDeck,
   onStartDefault,
   onGameTypeChange,
   deckError,
@@ -56,8 +56,8 @@ export function GameSetup({
   onBrowseOpponentDecks: () => void
   onChooseOpponentDeck: (deck: DeckDetail) => void
   onChooseDeck: (deck: DeckDetail) => void
-  /** The selected deck's current contents; not a pick by the player. */
-  onRefreshDeck: (deck: DeckDetail) => void
+  /** Selects a deck the player did not pick: a format's own, or a remembered pick's new contents. */
+  onShowDeck: (deck: DeckDetail) => void
   onStartDefault: (config: GameStartConfig) => void
   onGameTypeChange?: (type: GameTypeId) => void
   deckError?: string | null
@@ -117,9 +117,9 @@ export function GameSetup({
     }
     if (refreshedPick.current !== key) {
       refreshedPick.current = key
-      void decksStore.fetchDeckDetail(saved.id).then((deck) => deck && onRefreshDeck(deck))
+      void decksStore.fetchDeckDetail(saved.id).then((deck) => deck && onShowDeck(deck))
     }
-  }, [library.decks, playerDeck, onRefreshDeck])
+  }, [library.decks, playerDeck, onShowDeck])
 
   function startConfig(): GameStartConfig {
     if (fourPlayer) {
@@ -162,7 +162,7 @@ export function GameSetup({
     setFourPlayer(false)
     setAiMode('random')
     onGameTypeChange?.(type)
-    onChooseDeck(
+    onShowDeck(
       formatSelections.current[type] ??
         (type === 'commander' ? COMMANDER_DECKS[0]! : PRECONSTRUCTED_DECKS[0]!),
     )

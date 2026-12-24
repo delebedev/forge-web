@@ -1,9 +1,9 @@
-.page { --notice-height: 32px; --page-gutter: 4%; min-height: 100svh; background: var(--public-bg); }
+.page { --notice-height: 32px; min-height: 100svh; background: var(--public-bg); }
 .main { display: flex; flex-direction: column; box-sizing: border-box; height: max(560px, calc(100svh - var(--public-header-height) - var(--notice-height))); }
 .invitation[hidden], .form[hidden], .match[hidden] { display: none; }
 
 /* One row of words and actions above the game. */
-.invitation { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 12px var(--page-gutter) 4px; }
+.invitation { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 12px 4%; }
 .words { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; }
 .words h1 { margin: 0; font: 500 1.5rem/1.25 var(--public-display); letter-spacing: -.4px; white-space: nowrap; }
 .words p { margin: 0; color: var(--public-muted); font-size: 14px; line-height: 1.45; }
@@ -14,7 +14,7 @@
 .match { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 /* Sign-in keeps its form beside the game. */
-.signIn { --page-gutter: 0; display: grid; grid-template-columns: minmax(240px, .85fr) minmax(0, 2.7fr); gap: clamp(24px, 3vw, 56px); padding: 0 2.5% 0 4%; }
+.signIn { display: grid; grid-template-columns: minmax(240px, .85fr) minmax(0, 2.7fr); gap: clamp(24px, 3vw, 56px); padding: 0 2.5% 0 4%; }
 .form { align-self: center; padding-bottom: 38px; }
 .form h1 { font: 500 clamp(36px, 3.4vw, 60px)/1.06 var(--public-display); letter-spacing: -1.5px; margin: 0 0 26px; }
 .description { color: var(--public-muted); font-size: 15px; line-height: 1.7; margin: 0 0 28px; max-width: 30ch; }

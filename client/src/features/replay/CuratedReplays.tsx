@@ -36,7 +36,6 @@ export function CuratedReplays({ active }: { active: boolean }) {
 
   return (
     <section className={styles.viewer} aria-label="Continuous gameplay">
-      <div className={styles.heading}>{sample.title}</div>
       <div className={styles.board}>
         <ReplayView key={sample.id} curated={sample} active={active} onComplete={complete} />
       </div>

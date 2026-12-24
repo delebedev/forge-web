@@ -1,19 +1,16 @@
 [
   {
     "id": "green-stompy-v-red-burn-v1",
-    "title": "Green Stompy vs Red Burn",
     "gameType": "constructed",
     "url": "/replays/green-stompy-v-red-burn-v1.greplay.json"
   },
   {
     "id": "krenko-v-atraxa-v1",
-    "title": "Krenko vs Atraxa",
     "gameType": "commander",
     "url": "/replays/krenko-v-atraxa-v1.greplay.json"
   },
   {
     "id": "lifegain-v-sacrifice-v1",
-    "title": "Lifegain vs Sacrifice",
     "gameType": "constructed",
     "url": "/replays/lifegain-v-sacrifice-v1.greplay.json"
   }

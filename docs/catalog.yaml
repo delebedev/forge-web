@@ -262,7 +262,7 @@ ux:
     notes: >
       The shared What's new modal reads the independently published production
       feed. Authenticated Play and Decks visits present new publication days
-      once per account; landing and lobby header entries open it manually.
+      once per account; the lobby header's More menu opens it manually.
 
   diagnostics:
     status: partial

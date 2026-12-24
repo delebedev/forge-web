@@ -228,6 +228,7 @@ test('Home is the landing until this browser picks a deck, then Play', async ({ 
   // Looking at Play is not playing, even once setup has offered one of the account's decks.
   await expect(page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' })).toBeVisible()
   await expect(page.getByText('Loading your decks…')).toBeHidden()
+  await page.getByRole('button', { name: 'Constructed', exact: true }).click()
   await home.click()
   await expect(landing).toBeVisible()
 

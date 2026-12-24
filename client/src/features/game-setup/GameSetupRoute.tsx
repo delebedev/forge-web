@@ -233,7 +233,7 @@ export function GameSetupRoute() {
           setDeckSelectionError(null)
           saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
         }}
-        onRefreshDeck={(deck) => {
+        onShowDeck={(deck) => {
           selectionRef.current.player = deck
           setPlayerDeck(deck)
           // Updates a remembered pick; a deck setup offered by itself is not one.
