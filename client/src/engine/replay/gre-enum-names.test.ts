@@ -6,7 +6,7 @@ import { ActionType, ControllerType, GameStateType, SelectionContext } from '@en
 import { greRoot } from '@engine/wire/gre-proto'
 
 const BUNDLE_URL = new URL(
-  '../../../public/replays/green-stompy-v-red-burn-v1.greplay.json',
+  '../../../public/replays/cloud-atraxa-vivi-hearthhull-v1.greplay.json',
   import.meta.url,
 )
 

@@ -21,20 +21,29 @@ import { ChangelogRoute } from '@features/changelog/ChangelogRoute'
 import { LoginPage } from '@features/auth/LoginPage'
 import { NotFoundPage } from '@features/not-found/NotFoundPage'
 import { ChallengesView } from '@features/challenges/ChallengesView'
-import { BrowserChallenge } from '@features/challenges/BrowserChallenge'
 import { AppShell } from '@shell/AppShell'
 import { ReloadNotice } from '@shell/ReloadNotice'
 import { ResumeOffer } from '@shell/ResumeOffer'
 import noticeStyles from '@shell/ReloadNotice.module.css'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { GameSetupRoute } from '@features/game-setup/GameSetupRoute'
 import { LimitedRoute } from '@features/limited/LimitedRoute'
-import { MatchRoute } from '@features/match/MatchRoute'
-import { ReplayView } from '@features/replay/ReplayView'
 import { useAuthSnapshot } from '@shared/auth/hooks'
 
 const Friends = lazy(() => import('@features/friends/Friends'))
 const Table = lazy(() => import('@features/table/table-route'))
+
+// The board comes with the first page that needs it, so the landing on a phone never downloads it.
+const loadMatch = () => import('@features/match/MatchRoute')
+const MatchRoute = lazy(() => loadMatch().then((module) => ({ default: module.MatchRoute })))
+const BrowserChallenge = lazy(() =>
+  import('@features/challenges/BrowserChallenge').then((module) => ({
+    default: module.BrowserChallenge,
+  })),
+)
+const ReplayView = lazy(() =>
+  import('@features/replay/ReplayView').then((module) => ({ default: module.ReplayView })),
+)
 
 const BoardReview =
   import.meta.env.MODE === 'board-review' ? lazy(() => import('@features/dev/BoardReview')) : null
@@ -68,6 +77,13 @@ export function ShellRoot() {
 function ShellRoute() {
   const router = useRouter()
   const auth = useAuthSnapshot()
+
+  // A game starts from setup, so the board is there before it is needed.
+  useEffect(() => {
+    if (router.route === 'game') {
+      void loadMatch().catch(() => {})
+    }
+  }, [router.route])
 
   if (router.route === 'landing' || router.route === 'login' || router.route === 'about') {
     return <LandingPage screen={router.route} login={<LoginPage />} about={<AboutPage />} />
@@ -108,7 +124,11 @@ function ShellRoute() {
   }
   if (router.route === 'browser-challenge') {
     const id = router.params['challengeId'] ?? ''
-    return <BrowserChallenge challengeId={id} />
+    return (
+      <Suspense fallback={null}>
+        <BrowserChallenge challengeId={id} />
+      </Suspense>
+    )
   }
   if (router.route === 'board-review' && BoardReview) {
     return (
@@ -150,8 +170,10 @@ function ShellRoute() {
   return (
     <AppShell onLeaveMatch={() => void greSession.leave()}>
       {router.route === 'game' && <GameSetupRoute />}
-      {router.route === 'replay' && <ReplayView />}
-      {router.route === 'match' && <MatchRoute />}
+      <Suspense fallback={null}>
+        {router.route === 'replay' && <ReplayView />}
+        {router.route === 'match' && <MatchRoute />}
+      </Suspense>
       {router.route === 'decks' && <DecksView initialDeckId={router.params['deckId']} />}
       {router.route === 'limited' && <LimitedRoute />}
       {router.route === 'challenges' && (

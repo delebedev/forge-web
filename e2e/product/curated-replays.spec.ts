@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { test } from '../support/demo-test'
-import { CURATED_REPLAYS } from '../../client/src/features/replay/curated-replays'
+import { LANDING_GAME } from '../../client/src/features/replay/curated-replays'
 
 async function publicViewer(page: Page) {
   await page.route('**/api/auth/me', (route) => route.fulfill({ status: 401, body: '{}' }))
@@ -9,73 +9,131 @@ async function publicViewer(page: Page) {
   )
 }
 
-test('full games rotate after the outcome, pause while hidden, and stop on unmount', async ({
-  page,
-}, info) => {
+function setHidden(page: Page, hidden: boolean) {
+  return page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+}
+
+test('the recorded game loops, waits while hidden and stops on unmount', async ({ page }) => {
   test.setTimeout(60_000)
   await publicViewer(page)
   // Exercise every replay step without making a software renderer draw all
-  // the in-between animation frames as the clock advances through a full game.
+  // the in-between animation frames as the clock advances through the game.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install()
-  const first = CURATED_REPLAYS[0]!
-  const next = CURATED_REPLAYS[1]!
-  const response = await page.request.get(first.url)
+  const response = await page.request.get(LANDING_GAME.url)
   expect(response.ok()).toBe(true)
-  const bundle = (await response.json()) as {
-    batches: { messages: unknown[] }[]
-  }
-  const frames = bundle.batches.reduce((sum, batch) => sum + batch.messages.length, 0)
+  const { batches } = (await response.json()) as { batches: { messages: unknown[] }[] }
+  const frames = batches.reduce((sum, batch) => sum + batch.messages.length, 0)
   const requests: string[] = []
   page.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/replays/')) {
-      requests.push(new URL(request.url()).pathname)
+    const { pathname } = new URL(request.url())
+    if (pathname.startsWith('/replays/')) {
+      requests.push(pathname)
     }
   })
   await page.goto('/')
-  const board = page.locator('[data-board]')
-  await expect(board.locator('[data-card]').first()).toBeVisible()
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
-  const replay = page.locator(`[data-replay-id="${first.id}"]`)
-  const frozen = (await replay.getAttribute('data-replay-frame'))!
+  const replay = page.locator(`[data-replay-id="${LANDING_GAME.id}"]`)
+  const frame = async () => Number(await replay.getAttribute('data-replay-frame'))
+  await expect(replay.locator('[data-card]').first()).toBeVisible()
+  await setHidden(page, true)
+  const frozen = await frame()
   await page.clock.runFor(frames * 200 + 4_000)
-  await expect(replay).toHaveAttribute('data-replay-frame', frozen)
-  expect(requests).toEqual([first.url])
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: false })
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
-  await page.clock.runFor(frames * 200)
-  await expect(page.locator(`[data-replay-id="${first.id}"]`)).toBeVisible()
-  await page.screenshot({ path: info.outputPath('completed-game-before-rotation.png') })
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
+  expect(await frame()).toBe(frozen)
+  await setHidden(page, false)
+  for (let step = 0; step < 100 && (await frame()) < frames; step += 1) {
+    await page.clock.runFor(2_000)
+  }
+  expect(await frame()).toBe(frames)
+  await setHidden(page, true)
   await page.clock.runFor(4_000)
-  await expect(page.locator(`[data-replay-id="${first.id}"]`)).toBeVisible()
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: false })
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
-  await page.clock.runFor(3_000)
-  await expect(page.locator(`[data-replay-id="${next.id}"]`)).toBeVisible()
-  await expect.poll(() => requests).toEqual([first.url, next.url])
+  expect(await frame()).toBe(frames)
+  await setHidden(page, false)
+  await page.clock.runFor(3_500)
+  await expect.poll(frame).toBeLessThan(frames)
   await page.getByRole('link', { name: 'Play a game' }).click()
   await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Continuous gameplay' })).toHaveCount(0)
-  const afterUnmount = requests.length
   await page.clock.runFor(frames * 200 + 4_000)
-  expect(requests).toHaveLength(afterUnmount)
+  expect(requests).toEqual([LANDING_GAME.url])
+})
+
+test('the landing board shows only the game: nothing to press, focus or type at', async ({
+  page,
+}, info) => {
+  await publicViewer(page)
+  let arrive = () => {}
+  const arrived = new Promise<void>((resolve) => {
+    arrive = resolve
+  })
+  await page.route(`**${LANDING_GAME.url}`, async (route) => {
+    await arrived
+    await route.continue()
+  })
+  await page.goto('/')
+  const board = page.locator('[data-board]')
+  // Until the game arrives there is only the page's background.
+  await expect(board).toBeAttached()
+  await expect(page.getByText('Joining the table…')).toHaveCount(0)
+  arrive()
+  await expect(board.locator('[data-card]').first()).toBeVisible()
+  const hidden = '#timing, .opponent-heading small, #keys, #plays, #decision, footer, #palm, #look'
+  for (const part of await board.locator(hidden).all()) {
+    await expect(part).toBeHidden()
+  }
+  await expect(board.locator('.pile-toggle, .token-toggle').filter({ visible: true })).toHaveCount(
+    0,
+  )
+  for (const name of ['Game log', 'Board options']) {
+    await expect(page.getByRole('button', { name })).toHaveCount(0)
+  }
+  // The cards stay in the page, under an inert table.
+  await expect(board.locator('button:not([inert] *), [tabindex]:not([inert] *)')).toHaveCount(0)
+
+  const inside = () => page.evaluate(() => !!document.activeElement?.closest('[data-board]'))
+  await page.locator('body').click({ position: { x: 5, y: 5 } })
+  for (let stop = 0; stop < 12; stop += 1) {
+    await page.keyboard.press('Tab')
+    expect(await inside()).toBe(false)
+  }
+  const card = (await board.locator('[data-card]').first().boundingBox())!
+  const [x, y] = [card.x + card.width / 2, card.y + card.height / 2]
+  await page.mouse.click(x, y)
+  expect(await inside()).toBe(false)
+  await page.mouse.move(0, 0)
+  for (const key of ['i', 'z', 'r', 'l', 'ArrowRight', 'Enter', ' ']) {
+    await page.keyboard.press(key)
+  }
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('complementary', { name: /inspection$/ })).toHaveCount(0)
+  await expect(page).toHaveURL('/')
+  // Reading a card by pointing at it is all that is left.
+  await page.mouse.move(x, y)
+  await page.mouse.move(x + 2, y)
+  await expect(page.getByRole('complementary', { name: /inspection$/ })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('landing-board.png') })
+})
+
+test('a phone gets a picture and downloads neither the board nor the game', async ({ page }) => {
+  await publicViewer(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const requests: string[] = []
+  page.on('request', (request) => requests.push(new URL(request.url()).pathname))
+  await page.goto('/')
+  await expect(page.getByRole('img', { name: 'A Commander game in Forge Web' })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await expect(page.locator('[data-board]')).toHaveCount(0)
+  expect(requests.filter((path) => /\/replays\/|ReplayView|GrePlay|Board-/.test(path))).toEqual([])
 })
 
 test('landing plays without controls and suspends its hidden table on About', async ({
   page,
 }, info) => {
+  test.setTimeout(60_000)
   await publicViewer(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const forbidden: string[] = []
   page.on('request', (request) => {
     const { pathname } = new URL(request.url())
@@ -94,12 +152,6 @@ test('landing plays without controls and suspends its hidden table on About', as
   await expect(board.locator('[data-card]').first()).toBeVisible()
   await expect(page.getByRole('slider')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Replay transport' })).toHaveCount(0)
-  const card = board.locator('[data-zone="hand"][data-owner="self"] [data-card]').first()
-  const cardName = await card.getAttribute('data-card')
-  await card.hover()
-  await page.clock.runFor(1_000)
-  await expect(page.getByRole('complementary', { name: `${cardName} inspection` })).toBeVisible()
-  await page.mouse.move(0, 0)
   await page.clock.runFor(10_000)
   expect(forbidden).toEqual([])
   await page.screenshot({ path: info.outputPath('landing-automatic-gameplay.png') })
@@ -115,11 +167,7 @@ test('landing plays without controls and suspends its hidden table on About', as
   await expect
     .poll(async () => Number(await replay.getAttribute('data-replay-frame')))
     .toBeGreaterThan(Number(frozen))
-  await page.goto(`/watch/${CURATED_REPLAYS[0]!.id}`)
+  await page.goto(`/watch/${LANDING_GAME.id}`)
   await expect(page).toHaveURL('/')
-  expect(
-    (
-      await page.goto('/play/replay?src=/replays/green-stompy-v-red-burn-v1.greplay.json')
-    )?.status(),
-  ).toBe(404)
+  expect((await page.goto(`/play/replay?src=${LANDING_GAME.url}`))?.status()).toBe(404)
 })

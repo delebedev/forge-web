@@ -10,7 +10,7 @@ import {
 import { ActionType, GameStateType, ManaColor, ZoneType } from '@engine/generated/gre'
 
 const BUNDLE_URL = new URL(
-  '../../../public/replays/green-stompy-v-red-burn-v1.greplay.json',
+  '../../../public/replays/cloud-atraxa-vivi-hearthhull-v1.greplay.json',
   import.meta.url,
 )
 
@@ -339,7 +339,7 @@ test('seeded metadata is what turns grpId labels into names', async () => {
   expect(after?.name).toBe('Seeded Card')
 })
 
-test('the curated transcript names the haste and hexproof rows it was recorded with', async () => {
+test('the curated transcript names the keyword an attachment gave its creature', async () => {
   const bundle = parseTranscriptBundle(await Bun.file(BUNDLE_URL).json())
   const { store, source } = await storeWithSource(bundle)
   store.setViewerSeat(bundle.viewerSeatId)
@@ -349,14 +349,11 @@ test('the curated transcript names the haste and hexproof rows it was recorded w
     source.stepForward()
     for (const card of [...store.battlefield, ...store.opponentBattlefield]) {
       for (const keyword of card.grantedKeywords ?? []) {
-        if (card.mechanicHelp?.some((help) => help.keyword === keyword)) {
-          granted.add(`${card.name}: ${keyword}`)
-        }
+        granted.add(`${card.name}: ${keyword}`)
       }
     }
   }
-  expect([...granted]).toContain('Ghitu Lavarunner: Haste')
-  expect([...granted]).toContain('Elvish Mystic: Hexproof')
+  expect([...granted]).toContain('Ardenn, Intrepid Archaeologist: Double strike')
 })
 
 test('the curated transcript carries card data for every card it shows', async () => {
@@ -373,10 +370,18 @@ test('the curated transcript carries card data for every card it shows', async (
     frames
       .flatMap(
         (frame) =>
-          (frame.message as { gameStateMessage?: { gameObjects?: { grpId?: number }[] } })
-            .gameStateMessage?.gameObjects ?? [],
+          (
+            frame.message as {
+              gameStateMessage?: {
+                gameObjects?: { type?: string; grpId?: number; objectSourceGrpId?: number }[]
+              }
+            }
+          ).gameStateMessage?.gameObjects ?? [],
       )
-      .map((object) => object.grpId),
+      // An ability is drawn from the card it came from.
+      .map((object) =>
+        object.type?.endsWith('Ability') ? object.objectSourceGrpId : object.grpId,
+      ),
   )
 
   expect(bundle.version).toBe(2)

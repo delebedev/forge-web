@@ -20,6 +20,7 @@ import {
   TranscriptFrameSource,
   parseTranscriptBundle,
   attachTranscript,
+  transcriptCardMeta,
   transcriptFrames,
   type TranscriptBundle,
   type TranscriptEvent,
@@ -27,7 +28,9 @@ import {
 } from '@engine/replay/gre-transcript'
 import { createExternalStore } from '@shared/react/create-external-store'
 import { cx } from '@shared/react/cx'
+import { artCropUrl } from '@shared/cards/scryfall'
 import { Board } from '@features/match/tabletop/Board'
+import type { BoardShows } from '@features/match/tabletop/board-shows'
 import { buildReplayTimeline, nextStackRun, type ReplayTimeline } from './replay-timeline'
 import type { CuratedReplay } from './curated-replays'
 import styles from './ReplayView.module.css'
@@ -41,6 +44,26 @@ const EMPTY_POSITION: TranscriptPosition = {
 }
 const EMPTY_TIMELINE: ReplayTimeline = { occupied: [], runs: [] }
 
+/** A recorded game on the landing page is only watched: nobody there plays it or sets it up. */
+const RECORDED_GAME: Partial<BoardShows> = {
+  players: 'commanders',
+  turn: false,
+  log: false,
+  menu: false,
+  shortcuts: false,
+  recentPlays: false,
+  hand: false,
+  prompt: false,
+  controls: false,
+  playmat: 'Classic',
+}
+
+/** How long the last board of a recorded game stays before it starts again. */
+const END_DWELL_MS = 3_000
+
+/** The longest a recorded game waits for the art of its first board. */
+const ART_WAIT_MS = 2_000
+
 /** Slow enough to read a board between frames; the transport can outrun it. */
 const STEP_MS = 200
 
@@ -48,12 +71,10 @@ export function ReplayView({
   curated,
   moment,
   active = true,
-  onComplete,
 }: {
   moment?: TranscriptBundle
   curated?: CuratedReplay
   active?: boolean
-  onComplete?: () => void
 }) {
   const [{ store, external }] = useState(() => {
     const store = new GreStore()
@@ -65,8 +86,6 @@ export function ReplayView({
   const loadGeneration = useRef(0)
   const playbackActive = useRef(active)
   playbackActive.current = active
-  const completeCallback = useRef(onComplete)
-  completeCallback.current = onComplete
   const [position, setPosition] = useState<TranscriptPosition>(EMPTY_POSITION)
   const [timeline, setTimeline] = useState<ReplayTimeline>(EMPTY_TIMELINE)
   const [label, setLabel] = useState('')
@@ -77,28 +96,26 @@ export function ReplayView({
   const [started, setStarted] = useState(false)
   const [misses, setMisses] = useState(0)
   const [idle, setIdle] = useState(false)
+  const loaded = position.total > 0
+  const atEnd = loaded && position.index >= position.total
   const load = useCallback(
     async (raw: unknown) => {
       const generation = ++loadGeneration.current
       try {
         const bundle = parseTranscriptBundle(raw)
         sourceRef.current?.stop()
-        let completed = false
         const source = new TranscriptFrameSource(bundle, {
           playback: curated ? 'message' : 'batch',
           stepMs: STEP_MS,
-          onPosition: (next) => {
-            setPosition(next)
-            if (curated && next.total > 0 && next.index >= next.total && !completed) {
-              completed = true
-              completeCallback.current?.()
-            }
-          },
+          onPosition: setPosition,
         })
         await source.ready()
         const nextTimeline = curated
           ? EMPTY_TIMELINE
           : buildReplayTimeline(transcriptFrames(bundle), await greNormalizer())
+        if (curated) {
+          await openingArt(bundle, source)
+        }
         if (generation !== loadGeneration.current) {
           source.stop()
           return
@@ -117,11 +134,7 @@ export function ReplayView({
         if (moment) {
           source.seek(source.frames.length)
         } else if (curated) {
-          const opening = source.frames.findIndex((frame) => {
-            const message = frame.message as { gameStateMessage?: { gameObjects?: unknown[] } }
-            return (message.gameStateMessage?.gameObjects?.length ?? 0) > 0
-          })
-          source.seek(Math.max(opening + 1, 1))
+          source.seek(openingFrame(source))
           if (playbackActive.current && !document.hidden) {
             source.play()
           }
@@ -172,24 +185,31 @@ export function ReplayView({
     [external],
   )
 
+  // A recorded game plays in a loop, and waits while nobody sees it.
   useEffect(() => {
     if (!curated) {
       return
     }
+    let restart: ReturnType<typeof setTimeout> | undefined
     function updatePlayback() {
-      if (active && !document.hidden) {
-        sourceRef.current?.play()
+      clearTimeout(restart)
+      const recorded = sourceRef.current
+      if (!active || document.hidden) {
+        recorded?.pause()
+      } else if (recorded && atEnd) {
+        restart = setTimeout(() => recorded.seek(openingFrame(recorded)), END_DWELL_MS)
       } else {
-        sourceRef.current?.pause()
+        recorded?.play()
       }
     }
     updatePlayback()
     document.addEventListener('visibilitychange', updatePlayback)
     return () => {
+      clearTimeout(restart)
       document.removeEventListener('visibilitychange', updatePlayback)
       sourceRef.current?.pause()
     }
-  }, [curated, active])
+  }, [curated, active, atEnd])
 
   // Enum names the descriptor could not match. Zero for a well-formed bundle;
   // anything else means values are being read as something they are not.
@@ -234,8 +254,6 @@ export function ReplayView({
   }
 
   const source = sourceRef.current
-  const loaded = position.total > 0
-  const atEnd = loaded && position.index >= position.total
   const inbound = bundleInfo?.events?.filter((event) => event.direction === 'inbound') ?? []
 
   function start(): void {
@@ -268,7 +286,7 @@ export function ReplayView({
       data-replay-id={curated?.id}
       data-replay-frame={curated ? position.index : undefined}
     >
-      <Board board={board} interactive={false} replay />
+      <Board board={board} interactive={false} replay shows={curated ? RECORDED_GAME : undefined} />
 
       {!started && !curated && (
         <div className={styles.curtain}>
@@ -453,9 +471,13 @@ export function ReplayView({
           </details>
         </aside>
       )}
-      {curated && !loaded && (
-        <p className={styles.loading} role={error ? 'alert' : 'status'}>
-          {error || 'Joining the table…'}
+      {curated && (
+        <p
+          className={styles.loading}
+          role={error ? 'alert' : undefined}
+          data-lifted={loaded || undefined}
+        >
+          {loaded ? '' : error}
         </p>
       )}
     </div>
@@ -473,6 +495,40 @@ export function ReplayView({
     setSelectedChoice(event)
     setStarted(true)
   }
+}
+
+/** Loads the art of the first board, so the table does not open on empty frames; a slow network opens it anyway. */
+function openingArt(bundle: TranscriptBundle, source: TranscriptFrameSource): Promise<unknown> {
+  const { message } = source.frames[openingFrame(source) - 1] ?? {}
+  const objects = (message as { gameStateMessage?: { gameObjects?: { grpId?: number }[] } })
+    ?.gameStateMessage?.gameObjects
+  const cards = transcriptCardMeta(bundle)
+  const art = new Set(
+    (objects ?? []).flatMap(({ grpId = 0 }) => {
+      const url = cards.get(grpId)?.imageUrl
+      return url ? [artCropUrl(url)] : []
+    }),
+  )
+  const loads = [...art].map((url) => {
+    const image = new Image()
+    // The board asks the same way, and so finds the picture in the cache.
+    image.crossOrigin = 'anonymous'
+    image.src = url
+    return image.decode()
+  })
+  return Promise.race([
+    Promise.allSettled(loads),
+    new Promise((resolve) => setTimeout(resolve, ART_WAIT_MS)),
+  ])
+}
+
+/** The first frame with cards on it. */
+function openingFrame(source: TranscriptFrameSource): number {
+  const opening = source.frames.findIndex((frame) => {
+    const message = frame.message as { gameStateMessage?: { gameObjects?: unknown[] } }
+    return (message.gameStateMessage?.gameObjects?.length ?? 0) > 0
+  })
+  return Math.max(opening + 1, 1)
 }
 
 function responseName(raw: unknown): string {
