@@ -24,8 +24,8 @@ import {
 
 export const WEB_SESSION_COOKIE = 'web_session'
 
-const sessionCookie = (token: string) =>
-  `${WEB_SESSION_COOKIE}=${token}; Max-Age=${SESSION_MAX_AGE_SECONDS}; Path=/; HttpOnly; SameSite=Lax; $x-enc=URI_ENCODING`
+const sessionCookie = (token: string, maxAgeSeconds: number) =>
+  `${WEB_SESSION_COOKIE}=${token}; Max-Age=${maxAgeSeconds}; Path=/; HttpOnly; SameSite=Lax; $x-enc=URI_ENCODING`
 
 export function sessionPlayer(auth: WebAuth, req: Request): WebPlayer | null {
   return auth.validate(cookie(req, WEB_SESSION_COOKIE))
@@ -79,10 +79,16 @@ export function authRoutes(auth: WebAuth, operatorToken: string): Routes {
   return {
     '/api/auth/me': {
       GET: (ctx) => {
-        const player = sessionPlayer(auth, ctx.req)
+        ctx.headers.set('Cache-Control', 'no-store')
+        const token = cookie(ctx.req, WEB_SESSION_COOKIE)
+        const session = auth.useSession(token)
+        if (token && session) {
+          // The client asks on load, so the browser's cookie slides along with the session.
+          ctx.headers.set('Set-Cookie', sessionCookie(token, session.maxAgeSeconds))
+        }
         const view: AuthView = {
-          playerId: player?.playerId ?? null,
-          guest: player ? isGuestEmail(player.email) : false,
+          playerId: session?.player.playerId ?? null,
+          guest: session ? isGuestEmail(session.player.email) : false,
         }
         return json(view)
       },
@@ -109,7 +115,10 @@ export function authRoutes(auth: WebAuth, operatorToken: string): Routes {
           email: result.player.email,
           newAccount: result.created,
         }
-        return json(login, 200, { 'Set-Cookie': sessionCookie(result.token) })
+        return json(login, 200, {
+          'Cache-Control': 'no-store',
+          'Set-Cookie': sessionCookie(result.token, SESSION_MAX_AGE_SECONDS),
+        })
       },
     },
     '/api/auth/logout': {

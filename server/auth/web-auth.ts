@@ -21,6 +21,12 @@ export interface WebPlayer {
   email: string
 }
 
+export interface WebSession {
+  player: WebPlayer
+  /** Seconds until the session expires if it is not used again; never past its absolute expiry. */
+  maxAgeSeconds: number
+}
+
 export const isGuestEmail = (email: string) => email.endsWith(`@${GUEST_EMAIL_DOMAIN}`)
 
 const log = new Logger('forge.web.server.auth.WebAuth')
@@ -212,8 +218,12 @@ export class WebAuth {
     return { kind: 'success', token, player, created }
   }
 
-  /** The session's player; each use slides the idle expiry, capped by the absolute expiry. */
   validate(token: string | undefined): WebPlayer | null {
+    return this.useSession(token)?.player ?? null
+  }
+
+  /** The valid session; each use slides the idle expiry, capped by the absolute expiry. */
+  useSession(token: string | undefined): WebSession | null {
     if (!token?.trim()) {
       return null
     }
@@ -237,14 +247,12 @@ export class WebAuth {
       if (parseInstant(session.idle_expires_at) < now || absolute < now) {
         return null
       }
-      const idle =
-        now + SESSION_IDLE_MS < absolute
-          ? javaInstant(now + SESSION_IDLE_MS)
-          : session.absolute_expires_at
+      const idle = Math.min(now + SESSION_IDLE_MS, absolute)
       this.db
         .query('UPDATE web_sessions SET last_seen_at = ?, idle_expires_at = ? WHERE id = ?')
-        .run(javaInstant(now), idle, session.id)
-      return this.findPlayer(session.player_id)
+        .run(javaInstant(now), javaInstant(idle), session.id)
+      const player = this.findPlayer(session.player_id)
+      return player && { player, maxAgeSeconds: Math.floor((idle - now) / 1000) }
     })
   }
 
