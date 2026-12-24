@@ -1,6 +1,9 @@
 import type { DeckDetail } from '@shared/api/contracts'
 
-/** The three computer decks of a four-player game: the player's picks, then the first decks nobody plays. */
+/**
+ * The three computer decks of a four-player game. A seat without a pick keeps its default deck, so
+ * changing one opponent leaves the others alone, unless that default was picked for another seat.
+ */
 export function podLineup<Deck extends Pick<DeckDetail, 'id' | 'commandZone'>>(
   decks: Deck[],
   playerCommander: string | undefined,

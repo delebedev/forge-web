@@ -57,7 +57,7 @@ export const HostLobby: Story = {
   play: async () => {
     await expect(screen.getByText('Waiting for someone to take seat 3.')).toBeVisible()
     await press('Add computer to seat 3')
-    await expect(seat(3).getByRole('heading', { name: 'Krenko' })).toHaveFocus()
+    await expect(seat(3).getByRole('heading', { name: 'Giada' })).toHaveFocus()
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Deck for seat 3' }),
       `precon:${STARTERS.vivi}`,
