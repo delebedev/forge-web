@@ -1,7 +1,7 @@
 import { CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js'
 import { CardEffects } from './effects/card-effects'
 import { addHandFace } from './hand-face'
-import { BOARD_DEFAULTS, cssTime, inHand, interpolate } from './animation'
+import { BOARD_DEFAULTS, cssTime, drift, inHand, interpolate } from './animation'
 import { arrivalStart, zoneTransfers } from './transfers'
 import { loadArt, meshes, positionModel, type Piece, type Placed } from './meshes'
 import { combatAnimation } from './combat'
@@ -164,10 +164,7 @@ export function createBoard(
         !flights.size &&
         !drag
       ) {
-        // A small drift around the raised resting pose leaves the hit area stable.
-        // It never sinks below that pose, where the card would pass behind its own attachments.
-        const wave = Math.sin(now / 690 + node.card.id * 1.3)
-        p = { ...base, y: base.y - wave * 1.9, z: base.z + (1 + wave) * 2, pitch: wave * 0.025 }
+        p = drift(base, now, node.card.id)
         hovering = true
       }
       if (node.kind === 'hand' && (drag?.hand || fan || (node.lastFrame != null && !motion))) {

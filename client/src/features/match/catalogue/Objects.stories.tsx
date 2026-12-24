@@ -37,39 +37,64 @@ export const Attachments: Story = {
   },
 }
 
+function settled(root: HTMLElement, id: number) {
+  const el = root.querySelector<HTMLElement>(`[data-piece][data-id="${id}"]`)
+  if (!el || el.hasAttribute('data-moving')) {
+    throw new Error('The card has not settled')
+  }
+  return el
+}
+
+/** Presses a point and returns the cards that took the pointer. */
+async function press(el: HTMLElement, clientX: number, clientY: number) {
+  const at = { clientX, clientY, button: 0, isPrimary: true, pointerId: 1 }
+  const captured: Element[] = []
+  const { setPointerCapture } = Element.prototype
+  // A synthetic pointer cannot be captured. The capture names the pressed card.
+  Element.prototype.setPointerCapture = function () {
+    captured.push(this)
+  }
+  try {
+    await fireEvent.pointerDown(el, at)
+    await fireEvent.pointerUp(el, at)
+  } finally {
+    Element.prototype.setPointerCapture = setPointerCapture
+  }
+  return captured
+}
+
 /** A previewed attachment is drawn above its slot. A press on the slot must still reach it. */
 export const PressRaisedAttachment: Story = {
   play: async ({ canvasElement: root }) => {
-    const strip = await waitFor(() => {
-      const el = root.querySelector<HTMLElement>('[data-piece="attachment"][data-id="103"]')
-      if (!el || el.hasAttribute('data-moving')) {
-        throw new Error('The attachment has not settled')
-      }
-      return el
-    })
+    const strip = await waitFor(() => settled(root, 103))
     strip.focus({ focusVisible: true } as FocusOptions)
     await waitFor(() => expect(strip).toHaveAttribute('data-spread'))
     await new Promise((resolve) => setTimeout(resolve, 400))
     const box = strip.getBoundingClientRect()
-    const at = {
-      clientX: box.left + box.width / 2,
-      clientY: box.bottom - 3,
-      button: 0,
-      isPrimary: true,
-      pointerId: 1,
-    }
-    const captured: Element[] = []
-    const { setPointerCapture } = Element.prototype
-    // A synthetic pointer cannot be captured. The capture names the pressed card.
-    Element.prototype.setPointerCapture = function () {
-      captured.push(this)
-    }
-    try {
-      await fireEvent.pointerDown(strip, at)
-      await fireEvent.pointerUp(strip, at)
-    } finally {
-      Element.prototype.setPointerCapture = setPointerCapture
-    }
-    await expect(captured).toEqual([strip])
+    await expect(await press(strip, box.left + box.width / 2, box.bottom - 3)).toEqual([strip])
+  },
+}
+
+const tappedHost = attachmentsBoard('attached')
+
+/** The edge of a tapped creature is drawn over its nearest attachment. A press there means the creature. */
+export const PressTappedHostEdge: Story = {
+  render: (args) => (
+    <BoardStory
+      board={{
+        ...tappedHost,
+        battlefield: tappedHost.battlefield.map((card) =>
+          card.instanceId === 101 ? { ...card, tapped: true } : card,
+        ),
+      }}
+      onLegalAction={args.onLegalAction}
+    />
+  ),
+  play: async ({ canvasElement: root }) => {
+    const piece = (id: number) => waitFor(() => settled(root, id))
+    const [host, strip] = [await piece(101), await piece(102)]
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    const box = strip.getBoundingClientRect()
+    await expect(await press(strip, box.right - 3, box.top + box.height / 2)).toEqual([host])
   },
 }

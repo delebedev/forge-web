@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { cssTime, interpolate } from './animation'
+import { cssTime, drift, interpolate } from './animation'
 
 const from = { x: 0, y: 0, w: 63, h: 88, z: 0, yaw: 0 }
 const to = { x: 100, y: 40, w: 63, h: 88, z: 10, yaw: 0.2 }
@@ -36,4 +36,11 @@ describe('board motion timing', () => {
       expect(pose.x).toBe(100)
     }
   })
+})
+
+test('a flying card drifts without sinking to its attachments', () => {
+  const base = { x: 0, y: 0, z: 12, yaw: 0 }
+  const depths = Array.from({ length: 200 }, (_, i) => drift(base, i * 25, 7).z)
+  expect(Math.min(...depths)).toBeGreaterThanOrEqual(base.z)
+  expect(Math.max(...depths)).toBeGreaterThan(base.z)
 })

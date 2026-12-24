@@ -12,7 +12,7 @@ import type { BoardArrow } from './arrow-view'
 import { cardView, cardViewForAction } from './gre-card-view'
 import { deriveLegalActions, freeCastOfferKeys, passAction } from './gre-legal-actions'
 import {
-  changedCastCost,
+  singleCastPrice,
   type CardMeta,
   type CardView,
   type LegalAction,
@@ -116,7 +116,7 @@ function displayPrices(
     const offered = active.filter(forCard)
     // An open offer carries its own price until it is submitted.
     const offers = offered.length ? (inFlight ? offered : []) : inactive.filter(forCard)
-    const cost = changedCastCost(card, offers)
+    const cost = singleCastPrice(card, offers)
     return cost ? { ...card, inactiveCastCost: cost } : card
   }
 }
