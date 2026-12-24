@@ -91,16 +91,17 @@ function arrow(
 export function observeHighlights(byId: ById, signal: AbortSignal, request: () => void) {
   const field = byId('field')
   function update() {
-    highlightLinks(byId)
-    previewGroups(field)
-    request()
+    const linked = highlightLinks(byId)
+    if (previewGroups(field) || linked) {
+      request()
+    }
   }
   for (const event of ['pointerover', 'pointerleave', 'focusin', 'focusout']) {
     field.addEventListener(event, update, { signal })
   }
 }
 
-/** Keep incoming and outgoing links for the exact entry being read. */
+/** Keep incoming and outgoing links for the exact entry being read. Returns whether a card's light changed. */
 export function highlightLinks(byId: ById) {
   const stack = byId('stack')
   const focused =
@@ -121,11 +122,15 @@ export function highlightLinks(byId: ById) {
       linked.add(line.dataset['to']!)
     }
   }
+  let changed = false
   for (const card of byId('field').querySelectorAll<HTMLElement>(
     '[data-piece]:is(.attacking,.paired,[data-linked])',
   )) {
-    card.toggleAttribute('data-linked', linked.has(card.dataset['id']!))
+    const lit = linked.has(card.dataset['id']!)
+    changed ||= lit !== card.hasAttribute('data-linked')
+    card.toggleAttribute('data-linked', lit)
   }
+  return changed
 }
 
 export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, preview = false) {
@@ -223,6 +228,6 @@ export function drawConnections(byId: ById, scene: Scene, pointer?: Gesture, pre
     svg += `<path class="drag-guide" d="M${x},${y} L${pointer.x - origin.left},${pointer.y - origin.top}"/>`
   }
   byId('connections').innerHTML = svg
-  highlightLinks(byId)
   byId('crossing').style.opacity = svg || pointer || scene.phase === 'done' ? '0' : '1'
+  return highlightLinks(byId)
 }

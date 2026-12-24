@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test'
 import { CounterType } from '@engine/generated/gre'
+import { offerLight } from './meshes'
 import { markOf, counterBadges } from './paint'
+import { originCaption } from './pieces'
+import type { Card } from './cards'
 
 const piece = (classes: string[], dataset: Record<string, string> = {}) => ({
   classList: { contains: (name: string) => classes.includes(name) } as DOMTokenList,
@@ -28,4 +31,25 @@ test('a Saga keeps lore beside a modifier, and the crest only replaces its own c
   expect(counterBadges([loyalty, plus], 'planeswalker').visible).toEqual([plus])
   expect(counterBadges([plus, defense], 'battle').visible).toEqual([plus])
   expect(counterBadges([loyalty, defense], 'battle').visible).toEqual([loyalty])
+})
+
+test('an offer is lit by what it does, and a combat pair outranks it', () => {
+  expect(offerLight(false, 'possible', true, false)).toBe('action')
+  expect(offerLight(false, 'possible', true, true)).toBe('target')
+  expect(offerLight(false, 'hover', true, false)).toBe('action')
+  expect(offerLight(false, 'hover', false, false)).toBeUndefined()
+  expect(offerLight(false, 'normal', false, false)).toBeUndefined()
+  expect(offerLight(true, 'possible', true, true)).toBe('combat')
+})
+
+test('an outside card names its zone unless its printed frame already does', () => {
+  const card = (zone: string) =>
+    ({ zone, view: {} }) as Pick<Card, 'zone' | 'outsideOffer' | 'view'>
+  for (const zone of ['Graveyard', 'Exile', 'Command zone']) {
+    expect(originCaption(false, card(zone))).toBe('')
+    expect(originCaption(true, card(zone))).toContain(zone)
+  }
+  expect(originCaption(false, card('Library top'))).toContain('Library top')
+  expect(originCaption(false, card('Ada’s hand'))).toContain('Ada’s hand')
+  expect(originCaption(true, card(''))).toBe('')
 })

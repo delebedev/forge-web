@@ -125,7 +125,8 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     if (
       slot &&
       slot !== skip &&
-      (slot.matches('[data-scroll] > :not([data-moving])') ||
+      // A previewed attachment is drawn above its slot, and the slot keeps the pointer.
+      (slot.matches(':is([data-scroll] > *,[data-piece=attachment]):not([data-moving])') ||
         (body.dataset['layout'] === 'table' && slot.dataset['piece'] === 'hand'))
     ) {
       return slot

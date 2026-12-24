@@ -144,7 +144,10 @@ export function mountSurface(
     reduced,
   })
   function drawLinks(pointer?: Gesture) {
-    drawConnections(byId, scene, pointer, !world)
+    // The board has already drawn this update with the previous combat light.
+    if (drawConnections(byId, scene, pointer, !world)) {
+      world?.request()
+    }
   }
   observeHighlights(byId, signal, () => world?.request())
 

@@ -28,7 +28,7 @@
   .tile small { left:auto; right:0 }
   .tapped .crop { opacity:.5 }
   #hand button { height:90%; width:auto; aspect-ratio:63/88; transform:none }
-  #hand .concealed-offer { top:0 }
+  #hand .origin { top:0 }
   #palm { min-width:0 }
   &[data-deal=front] #hand {
     flex-wrap:wrap; align-content:center; overflow:visible;

@@ -18,12 +18,12 @@ export class CardEffects {
     this.node = node
   }
 
-  pose(pose: Pose, now: number, reduced: boolean, request: () => void) {
+  pose(pose: Pose, now: number, reduced: boolean, request: () => void, moving: boolean) {
     if (this.node.kind !== 'attachment' && !this.node.copies?.length) {
       return pose
     }
     this.spread ??= new Spread()
-    return this.spread.pose(this.node, pose, now, reduced, request)
+    return this.spread.pose(this.node, pose, now, reduced, request, moving)
   }
 
   get counterKey() {

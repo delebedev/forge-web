@@ -570,14 +570,15 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 .recent small { min-width:27px; font-size:12px; color:var(--warm); padding-top:3px }
 
 #detail>button { min-height:44px; width:100%; color:var(--available); border-top:1px solid var(--line) }
-#hand .concealed-offer {
+#hand .origin {
   position:absolute; left:0; top:-17px; z-index:2; max-width:100%; padding:2px 4px;
-  border-radius:4px 4px 0 0; background:var(--mat); border:1px solid var(--available); color:var(--ink);
-  text-align:left; font-size:11px; line-height:1.18; font-weight:600; white-space:normal;
-  overflow:hidden; overflow-wrap:anywhere; pointer-events:none;
+  border-radius:4px 4px 0 0; background:var(--stock); color:var(--ink);
+  text-align:left; font-size:11px; line-height:1.18; font-weight:600; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; pointer-events:none;
 }
-#hand .concealed-offer strong {display:block; padding-top:3px; font-size:13px}
-&[data-dragging] #hand .concealed-offer {display:none}
+#hand .origin:has(strong) { white-space:normal; overflow-wrap:anywhere; background:var(--mat); border:1px solid var(--available) }
+#hand .origin strong {display:block; padding-top:3px; font-size:13px}
+&[data-dragging] #hand .origin {display:none}
 
 &:has(#decline:not([hidden])) {
   #decline { font-size:14px; padding:0 9px; white-space:nowrap }

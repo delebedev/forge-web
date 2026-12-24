@@ -11,6 +11,7 @@ import {
   midgameBoard,
   mixedSupportBoard,
   paymentPreviewBoard,
+  blockedCombatBoard,
   unavailablePricesBoard,
   unpayableCostBoard,
   unpayableCostPileBoard,
@@ -408,6 +409,30 @@ export const PaymentPreviewBesideBadges: Story = {
   parameters: { modes: { phonePortrait } },
   play: async ({ canvasElement }) =>
     payment(canvasElement, { Forest: '1', Mountain: '1', Mutavault: '1' }),
+}
+export const BlockedCombatPair: Story = {
+  args: { board: blockedCombatBoard() },
+  play: async ({ canvasElement: root }) => {
+    const piece = (name: string) =>
+      waitFor(() => {
+        const el = root.querySelector<HTMLElement>(`#field [data-piece][data-card="${name}"]`)
+        if (!el) {
+          throw new Error(name + ' is not on the board')
+        }
+        return el
+      })
+    const [giant, bears, courser, bear] = await Promise.all(
+      ['Hill Giant', 'Grizzly Bears', 'Centaur Courser', 'Runeclaw Bear'].map(piece),
+    )
+    const lit = () => [giant, bears, courser, bear].map((card) => card!.hasAttribute('data-linked'))
+    await expect(lit()).toEqual([false, false, false, false])
+    giant!.focus({ focusVisible: true } as FocusOptions)
+    await waitFor(() => expect(lit()).toEqual([true, true, false, false]))
+    bear!.focus({ focusVisible: true } as FocusOptions)
+    await waitFor(() => expect(lit()).toEqual([false, false, true, true]))
+    bear!.blur()
+    await waitFor(() => expect(lit()).toEqual([false, false, false, false]))
+  },
 }
 export const UnavailablePrices: Story = {
   args: { board: unavailablePricesBoard() },

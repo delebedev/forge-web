@@ -165,8 +165,9 @@ export function createBoard(
         !drag
       ) {
         // A small drift around the raised resting pose leaves the hit area stable.
+        // It never sinks below that pose, where the card would pass behind its own attachments.
         const wave = Math.sin(now / 690 + node.card.id * 1.3)
-        p = { ...base, y: base.y - wave * 1.9, z: base.z + wave * 4, pitch: wave * 0.025 }
+        p = { ...base, y: base.y - wave * 1.9, z: base.z + (1 + wave) * 2, pitch: wave * 0.025 }
         hovering = true
       }
       if (node.kind === 'hand' && (drag?.hand || fan || (node.lastFrame != null && !motion))) {
@@ -207,8 +208,8 @@ export function createBoard(
         delete el.dataset['arriving']
       }
       hovering = node.effects?.draw(now, reduced.matches, request) || hovering
-      if (node.effects && !motion && !drag) {
-        p = node.effects.pose(p, now, reduced.matches, request)
+      if (node.effects) {
+        p = node.effects.pose(p, now, reduced.matches, request, !!node.motion || !!drag)
       }
       node.current = p
       place(node, p)

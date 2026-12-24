@@ -90,14 +90,19 @@ function markDecision(el: HTMLElement, scene: Scene, id: number) {
   }
 }
 
-function concealedOffer(card: Card) {
+// The printed faces of these zones carry their origin in the frame (effects/regalia.css).
+const framedOrigins = ['Command zone', 'Graveyard', 'Exile']
+
+export function originCaption(dom: boolean, card: Pick<Card, 'zone' | 'outsideOffer' | 'view'>) {
   const offer = card.outsideOffer
   if (!card.view.faceDown || !offer) {
-    return ''
+    return card.zone && (dom || !framedOrigins.includes(card.zone))
+      ? '<span class="origin">' + escape(card.zone) + '</span>'
+      : ''
   }
   // A concealed face has no visible name or mana row.
   return (
-    '<span class="concealed-offer">' +
+    '<span class="origin">' +
     escape(offer.cost ?? '') +
     '<strong>' +
     escape(offer.name) +
@@ -217,7 +222,7 @@ function tile(dom: boolean, card: Card, kind: string, index: number, length: num
     (style ? ' style="' + escape(style) + '"' : '') +
     '>' +
     details +
-    concealedOffer(card) +
+    originCaption(dom, card) +
     pt +
     '</button>'
   )

@@ -12,6 +12,7 @@ import {
 } from 'three'
 import type { CardEffects } from './effects/card-effects'
 import { protectiveKeyword } from './effects/finishes'
+import { placeCopy } from './effects/groups'
 import { markOf, paint, type cardStyle } from './paint'
 import type { Card } from './cards'
 
@@ -77,6 +78,20 @@ export type Piece = Placed & {
   combatPosition?: Pose
 }
 
+/** The light around a permanent. A combat pair under the pointer outranks an offer. */
+export function offerLight(
+  linked: boolean,
+  mark: ReturnType<typeof markOf>,
+  possible: boolean,
+  targeting: boolean,
+) {
+  if (linked) {
+    return 'combat'
+  }
+  const offered = mark === 'possible' || (mark === 'hover' && possible)
+  return offered ? (targeting ? 'target' : 'action') : undefined
+}
+
 export function meshes(
   scene: Scene,
   nodes: Map<string, Piece>,
@@ -133,14 +148,12 @@ export function meshes(
       return
     }
     if (node.effects) {
-      const offered = mark === 'possible' || (mark === 'hover' && el.classList.contains('possible'))
-      node.effects.offer = el.hasAttribute('data-linked')
-        ? 'combat'
-        : offered
-          ? targeting
-            ? 'target'
-            : 'action'
-          : undefined
+      node.effects.offer = offerLight(
+        el.hasAttribute('data-linked'),
+        mark,
+        el.classList.contains('possible'),
+        targeting,
+      )
     }
     // Keep a full mip level for the small lettering on a 1× screen.
     const scale = Math.max(2, dpr * 1.15)
@@ -171,7 +184,6 @@ export function meshes(
       card.view.modifiedStats,
       node.effects?.counterKey,
       card.tapped,
-      card.sick,
       el.dataset['requirement'],
       el.dataset['requirementLabel'],
       card.value,
@@ -202,7 +214,7 @@ export function meshes(
       node.copies = []
       for (let i = 1; i <= layers; i++) {
         const lower = new Mesh(quad, face.material)
-        lower.position.set((kind === 'land' ? -0.13 : -0.065) * i, 0.035 * i, -1.5 * i)
+        placeCopy(lower, kind === 'land', i, 0)
         node.group.add(lower)
         node.copies.push(lower)
       }

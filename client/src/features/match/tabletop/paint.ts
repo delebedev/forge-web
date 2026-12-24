@@ -30,7 +30,9 @@ function symbols(card: Card, kind: string) {
   if (kind === 'support' || kind === 'attachment') {
     return []
   }
-  const marks = keywordIcons(card.keywords.map((keyword) => ({ keyword, text: keyword })))
+  const marks: { glyph: string; tone?: string }[] = keywordIcons(
+    card.keywords.map((keyword) => ({ keyword, text: keyword })),
+  )
     .map((icon) => ({
       tone: enamel[icon.label.toLowerCase()],
       glyph: symbol(
@@ -39,7 +41,7 @@ function symbols(card: Card, kind: string) {
     }))
     .filter((icon) => icon.glyph)
   if (card.view.ringBearer) {
-    marks.unshift({ glyph: symbol('ms ms-ability-ring-bearer'), tone: '' })
+    marks.unshift({ glyph: symbol('ms ms-ability-ring-bearer') })
   }
   return marks
 }
@@ -53,7 +55,6 @@ export function cardStyle(style: CSSStyleDeclaration) {
     available: read('available'),
     selected: read('chosen'),
     paired: read('warm'),
-    damage: read('damage'),
     ui: read('public-body'),
     title: read('face-title'),
   }
@@ -257,9 +258,7 @@ export function paint(
     }
     const marks = symbols(card, kind)
     const limit = 4
-    for (const [i, icon] of marks.slice(0, limit).entries()) {
-      const glyph = typeof icon === 'string' ? icon : icon.glyph
-      const tone = typeof icon === 'string' ? '' : icon.tone
+    for (const [i, { glyph, tone }] of marks.slice(0, limit).entries()) {
       const r = 10
       const x = 2 + r + i * r * 2,
         y = top + r
