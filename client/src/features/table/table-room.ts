@@ -1,0 +1,311 @@
+/** `TableSession` over the relay: the table as the relay says it is, and this page's side of the game. */
+import {
+  TableCodeSchema,
+  type TableCommand,
+  type TableDeck,
+  type TableEvent,
+  type TableSeat,
+  type TableState,
+} from '@contract/table-wire'
+import { greStore } from '@engine/runtime/gre-store'
+import type { TablePeople } from '@features/match/people'
+import { readJson } from '@shared/api/decoding'
+import { localStore } from '@shared/browser-storage'
+import type { CreateTableFn, TableEnd, TableSession, TableView } from './session'
+import { TableGuest } from './table-guest'
+import { TableHost, type Deal } from './table-host'
+import { TableLink, type TablePacket } from './table-link'
+
+const NAME_KEY = 'forge-table-name'
+/** A guest who missed the last frames of a game stops waiting for them after this. */
+const FINAL_BOARD_MS = 5_000
+
+export function savedTableName(): string {
+  return localStore.getItem(NAME_KEY) ?? ''
+}
+
+export const createTable: CreateTableFn = async (format, name) => {
+  localStore.setItem(NAME_KEY, name)
+  try {
+    const response = await fetch('/api/friends/tables', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format, name }),
+    })
+    if (response.ok) {
+      return { code: (await readJson(response, TableCodeSchema)).code }
+    }
+    switch (response.status) {
+      case 409:
+        return { problem: 'busy', code: (await readJson(response, TableCodeSchema)).code }
+      case 401:
+        return { problem: 'cookies' }
+      case 429:
+        return { problem: 'slow-down' }
+      case 503:
+        return { problem: 'capacity' }
+      default:
+        return { problem: 'unavailable' }
+    }
+  } catch {
+    return { problem: 'unavailable' }
+  }
+}
+
+const nobody: TablePeople = { names: new Map(), computers: new Set(), away: new Set() }
+
+export class TableRoom implements TableSession {
+  private view: TableView = {
+    link: 'connecting',
+    table: null,
+    screen: 'lobby',
+    gameKey: '',
+    people: nobody,
+  }
+  private listeners = new Set<() => void>()
+  private readonly link: TableLink
+  private readonly host: TableHost
+  private readonly guest: TableGuest
+  private joins = 0
+  private named = false
+  private reported = 0
+  /** What the relay must know about the game, repeated when it may have been lost with a connection. */
+  private news?: Extract<TableCommand, { type: 'started' | 'failed' | 'finished' }>
+  private stopWatching?: () => void
+  private finalBoard?: ReturnType<typeof setTimeout>
+
+  constructor(code: string, as = 1, makeHost?: ConstructorParameters<typeof TableHost>[2]) {
+    const send = (seat: number, packet: TablePacket) => this.link.send(seat, packet)
+    this.host = new TableHost(send, () => this.crash(), makeHost)
+    this.guest = new TableGuest(send)
+    // A result the relay has not heard still belongs to the game it ended.
+    this.link = new TableLink(code, as, () => this.host.game || (this.news?.game ?? 0), {
+      event: (event) => this.hear(event),
+      packet: (seat, packet) => this.receive(seat, packet),
+      retrying: () => this.update({ link: 'retrying' }),
+      over: (reason) => this.end(reason),
+    })
+  }
+
+  open(): void {
+    this.stopWatching = greStore.subscribe(() => this.watchGame())
+    this.link.connect()
+  }
+
+  snapshot = () => this.view
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  private update(patch: Partial<TableView>): void {
+    this.view = { ...this.view, ...patch }
+    for (const notify of this.listeners) {
+      notify()
+    }
+  }
+
+  private me(table = this.view.table): TableSeat | undefined {
+    return table?.seats[table.you - 1]
+  }
+
+  /** Other people's game would end with this page. */
+  get runsGame(): boolean {
+    return this.view.table?.stage === 'playing' && this.isHost
+  }
+
+  private get isHost(): boolean {
+    return this.me()?.host === true
+  }
+
+  private hear(event: TableEvent): void {
+    if (event.type === 'deal') {
+      void this.deal(event)
+      return
+    }
+    const { table } = event
+    const mine = this.me(table)
+    const { screen, link } = this.view
+    if (link === 'retrying') {
+      this.repeatNews(table)
+    }
+    this.update({
+      link: 'open',
+      table,
+      people: table.stage === 'lobby' ? this.view.people : peopleAt(table, this.view),
+      screen:
+        screen === 'game' ? screen : table.stage === 'lobby' || mine?.left ? 'lobby' : 'dealing',
+    })
+    if (!this.named) {
+      this.named = true
+      const name = savedTableName()
+      if (name && name !== mine?.name) {
+        this.command({ type: 'name', name })
+      }
+    }
+    if (mine?.host) {
+      void this.host.follow(table.seats).catch(() => this.crash())
+    }
+    if (table.stage === 'lobby') {
+      this.gameEnded(table)
+    }
+  }
+
+  /** The relay's table is a lobby again. Whoever sees a final board keeps it until they go back. */
+  private gameEnded({ last }: TableState): void {
+    if (this.view.screen !== 'game' || greStore.gameOver) {
+      return
+    }
+    if (last?.how === 'won' || last?.how === 'computers' || last?.how === 'draw') {
+      this.finalBoard ??= setTimeout(() => {
+        this.finalBoard = undefined
+        if (!greStore.gameOver && this.view.table?.stage === 'lobby') {
+          this.backToTable()
+        }
+      }, FINAL_BOARD_MS)
+    } else {
+      this.backToTable()
+    }
+  }
+
+  private async deal(deal: Deal): Promise<void> {
+    clearTimeout(this.finalBoard)
+    this.finalBoard = undefined
+    this.update({ screen: 'dealing' })
+    const outcome = await this.host.start(deal)
+    const { game } = deal
+    if (outcome === 'stale') {
+      return
+    }
+    if (outcome !== 'started') {
+      this.report({ type: 'failed', game, player: outcome.player ?? null })
+      return
+    }
+    this.report({ type: 'started', game })
+    this.enterGame(game)
+    await this.host.follow(this.view.table?.seats ?? []).catch(() => this.crash())
+  }
+
+  private enterGame(game: number): void {
+    this.update({ screen: 'game', gameKey: `${game}:${++this.joins}` })
+  }
+
+  private receive(seat: number, packet: TablePacket): void {
+    if (this.isHost) {
+      void this.host.receive(seat, packet).catch(() => undefined)
+    } else if (packet.kind === 'play') {
+      clearTimeout(this.finalBoard)
+      this.finalBoard = undefined
+      this.guest.join(packet)
+      this.enterGame(packet.game)
+    } else {
+      this.guest.receive(packet)
+    }
+  }
+
+  /** The host's own board says when the game is over, and who won. */
+  private watchGame(): void {
+    const { game } = this.host
+    if (!game || this.reported === game || !greStore.gameOver) {
+      return
+    }
+    this.reported = game
+    const { viewerResult, winningTeamId = 0 } = greStore.outcome ?? {}
+    // A host who lost to nobody was the last person in: the game ends without the computers playing it out.
+    const winner = winningTeamId || (viewerResult === 'loss' ? 'computers' : null)
+    this.report({ type: 'finished', game, winner })
+  }
+
+  private report(news: NonNullable<TableRoom['news']>): void {
+    this.news = news
+    this.command(news)
+  }
+
+  /** The relay takes a result only for a game it knows has started. */
+  private repeatNews({ game, stage }: TableState): void {
+    const { news } = this
+    if (news?.game !== game || stage === 'lobby') {
+      return
+    }
+    if (news.type === 'finished' && stage === 'starting') {
+      this.command({ type: 'started', game })
+    }
+    this.command(news)
+  }
+
+  private command(command: TableCommand): void {
+    this.link.command(command)
+  }
+
+  rename = (name: string) => {
+    localStore.setItem(NAME_KEY, name)
+    this.command({ type: 'name', name })
+  }
+  pickDeck = (deck: TableDeck | null) => this.command({ type: 'deck', deck })
+  setReady = (ready: boolean) => this.command({ type: 'ready', ready })
+  checkDeck = (text: string, _gameType: string | undefined, importing: boolean) =>
+    this.isHost ? this.host.checkDeck(text, importing) : this.guest.checkDeck(text, importing)
+  concede = () => void greStore.concede()
+  setSeat = (seat: number, to: 'open' | 'closed') => this.command({ type: 'seat', seat, to })
+  seatComputer = (seat: number, deck: TableDeck) => this.command({ type: 'computer', seat, deck })
+  remove = (seat: number) => this.command({ type: 'remove', seat })
+  start = () => this.command({ type: 'start' })
+  stopGame = () => this.command({ type: 'stop', game: this.view.table?.game ?? 0 })
+
+  backToTable = () => {
+    const stage = this.view.table?.stage
+    if (stage === 'playing' && !greStore.gameOver) {
+      return
+    }
+    this.host.reset()
+    this.guest.reset()
+    this.update({ screen: stage === 'lobby' ? 'lobby' : 'dealing', people: nobody })
+  }
+
+  leave = () => {
+    this.command({ type: this.isHost ? 'close' : 'leave' })
+    this.end('left')
+  }
+
+  private crash(): void {
+    if (this.view.link !== 'over') {
+      this.command({ type: 'close' })
+      this.end('crashed')
+    }
+  }
+
+  private end(reason: TableEnd): void {
+    if (this.view.link !== 'over') {
+      this.update({ link: 'over', end: reason, screen: 'lobby' })
+      this.dispose()
+    }
+  }
+
+  /** Also a page exit or unmount: the seat stays, and this person can come back to it. */
+  dispose = () => {
+    clearTimeout(this.finalBoard)
+    this.stopWatching?.()
+    this.stopWatching = undefined
+    this.link.close()
+    this.host.dispose()
+    this.guest.reset()
+  }
+}
+
+function peopleAt({ game, seats }: TableState, previous: TableView): TablePeople {
+  const players = seats.flatMap((seat) =>
+    seat.player === null ? [] : [{ ...seat, id: seat.player }],
+  )
+  const numbers = (which: (seat: TableSeat) => boolean) =>
+    new Set(players.filter(which).map(({ id }) => id))
+  return {
+    names:
+      previous.table?.game === game && previous.people.names.size
+        ? previous.people.names
+        : new Map(players.map(({ id, name }) => [id, name ?? `Player ${id}`])),
+    computers: numbers(({ kind }) => kind === 'computer'),
+    away: numbers(({ kind, connected, left }) => kind === 'person' && !connected && !left),
+  }
+}

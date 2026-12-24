@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { ROUTES } from '../../app/routes'
+import { isPrivateTablePath } from './private-path'
 
 const source = readFileSync(new URL('../../../public/analytics-filter.js', import.meta.url), 'utf8')
 const document = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8')
@@ -29,7 +30,7 @@ function filter(hostname = 'forgeweb.app', smoke = false, deniedStorage = false)
 
 describe('production analytics filter', () => {
   it('opts the existing tracker into performance without eagerly loading replay', () => {
-    expect(document).toContain('src="/analytics-filter.js?v=6"')
+    expect(document).toContain('src="/analytics-filter.js?v=7"')
     expect(document).toContain('src="https://a.forgeweb.app/script.js?v=3.3.1"')
     expect(document).toContain('data-performance="true"')
     expect(document).not.toContain('src="https://a.forgeweb.app/recorder.js?v=3.3.1"')
@@ -66,7 +67,7 @@ describe('production analytics filter', () => {
     expect(production.length).toBeGreaterThan(10)
     for (const { pattern } of production) {
       const path = pattern.replace(/:\w+/g, 'some-id')
-      if (pattern.startsWith('/play/friend')) {
+      if (isPrivateTablePath(pattern)) {
         expect(track({ url: path + '#private' })).toBe(false)
         continue
       }

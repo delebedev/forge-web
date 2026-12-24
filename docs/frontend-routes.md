@@ -10,29 +10,30 @@ navigation is client-side.
 
 ## Routes
 
-| Path                       | Component                      | Auth?       | Purpose                                                                                                                    |
-| -------------------------- | ------------------------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `/`                        | `LandingPage`                  | no          | Public homepage with curated full-game replay                                                                              |
-| `/about`                   | `AboutPage`                    | no          | Marketing/info page                                                                                                        |
-| `/roadmap`                 | `RoadmapPage`                  | no          | Curated public feature board; voting needs an account                                                                      |
-| `/login`                   | `LoginPage`                    | no          | Login/signup forms, replay backdrop                                                                                        |
-| `/play/friends`            | `Friends`                      | no          | Invite a friend from Home or Play on an enabled origin. Create a table, choose a format and optionally lend a second deck. |
-| `/play/friend#<code>`      | `Friends`                      | no          | Claim a seat or reconnect in the same browser. The invite code stays in the fragment.                                      |
-| `/play/game`               | `GameSetupRoute` → `GameSetup` | no          | Constructed setup: deck, format, opponent; saved decks need an account                                                     |
-| `/play/limited`            | `LimitedRoute` → `LimitedView` | account     | Draft/sealed mode picker, `?mode=draft\|sealed`                                                                            |
-| `/challenges`              | `ChallengesView`               | dev         | Curated puzzle browser; production returns 404                                                                             |
-| `/challenges/:challengeId` | `ChallengesView` → `GrePlay`   | dev         | Launch a curated puzzle on the standard match route                                                                        |
-| `/challenge/:challengeId`  | `BrowserChallenge` → `GrePlay` | no          | Daily bundled puzzle rotation and the sixteen bundled puzzles, easy to hard by `Order:`                                    |
-| `/watch`                   | `CuratedWatch`                 | no          | Curated full-game replays with automatic playback and card inspection                                                      |
-| `/watch/:replayId`         | `CuratedWatch`                 | no          | Allowlisted static replay; fresh-game deck handoff                                                                         |
-| `/play/replay`             | `ReplayView`                   | dev         | Local operator transcript viewer with completeness and submitted-choice inspection; production returns 404                 |
-| `/decks`                   | `DecksView`                    | account     | Deck browser: list + detail pane + filters                                                                                 |
-| `/decks/:deckId`           | `DecksView`                    | account     | Auto-select a deck by its stable ID                                                                                        |
-| `/match/:matchId`          | `MatchRoute` → `GrePlay`       | no          | Active GRE match route with stored launch config                                                                           |
-| `/dev/board`               | `BoardReview`                  | review      | Seeded interactions and read-only moments in the [opt-in preview](local-iteration.md#review-a-decision-on-another-screen)  |
-| `/dev/puzzle/:puzzleId`    | `DevLoader`                    | dev, review | Auto-boot puzzle                                                                                                           |
-| `/dev/game`                | `DevLoader`                    | dev, review | Auto-boot constructed with default deck                                                                                    |
-| `/*`                       | `NotFoundPage`                 | no          | 404 fallback                                                                                                               |
+| Path                       | Component                      | Auth?       | Purpose                                                                                                                                                                |
+| -------------------------- | ------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                        | `LandingPage`                  | no          | Public homepage with curated full-game replay                                                                                                                          |
+| `/about`                   | `AboutPage`                    | no          | Marketing/info page                                                                                                                                                    |
+| `/roadmap`                 | `RoadmapPage`                  | no          | Curated public feature board; voting needs an account                                                                                                                  |
+| `/login`                   | `LoginPage`                    | no          | Login/signup forms, replay backdrop                                                                                                                                    |
+| `/play/friends`            | `TableRoute` → `OpenTable`     | no          | Invite a friend from Home or Play on an enabled origin. Choose a format and a name and open a table.                                                                   |
+| `/play/table#<code>`       | `TableRoute` → `TablePage`     | no          | The table: lobby, game and result, for its host and its guests. The code is the invite and stays in the fragment. `?as=2` seats a second person from the same browser. |
+| `/play/friend#<code>`      | `Friends`                      | no          | Two-player invites from a page opened before tables had a lobby.                                                                                                       |
+| `/play/game`               | `GameSetupRoute` → `GameSetup` | no          | Constructed setup: deck, format, opponent; saved decks need an account                                                                                                 |
+| `/play/limited`            | `LimitedRoute` → `LimitedView` | account     | Draft/sealed mode picker, `?mode=draft\|sealed`                                                                                                                        |
+| `/challenges`              | `ChallengesView`               | dev         | Curated puzzle browser; production returns 404                                                                                                                         |
+| `/challenges/:challengeId` | `ChallengesView` → `GrePlay`   | dev         | Launch a curated puzzle on the standard match route                                                                                                                    |
+| `/challenge/:challengeId`  | `BrowserChallenge` → `GrePlay` | no          | Daily bundled puzzle rotation and the sixteen bundled puzzles, easy to hard by `Order:`                                                                                |
+| `/watch`                   | `CuratedWatch`                 | no          | Curated full-game replays with automatic playback and card inspection                                                                                                  |
+| `/watch/:replayId`         | `CuratedWatch`                 | no          | Allowlisted static replay; fresh-game deck handoff                                                                                                                     |
+| `/play/replay`             | `ReplayView`                   | dev         | Local operator transcript viewer with completeness and submitted-choice inspection; production returns 404                                                             |
+| `/decks`                   | `DecksView`                    | account     | Deck browser: list + detail pane + filters                                                                                                                             |
+| `/decks/:deckId`           | `DecksView`                    | account     | Auto-select a deck by its stable ID                                                                                                                                    |
+| `/match/:matchId`          | `MatchRoute` → `GrePlay`       | no          | Active GRE match route with stored launch config                                                                                                                       |
+| `/dev/board`               | `BoardReview`                  | review      | Seeded interactions and read-only moments in the [opt-in preview](local-iteration.md#review-a-decision-on-another-screen)                                              |
+| `/dev/puzzle/:puzzleId`    | `DevLoader`                    | dev, review | Auto-boot puzzle                                                                                                                                                       |
+| `/dev/game`                | `DevLoader`                    | dev, review | Auto-boot constructed with default deck                                                                                                                                |
+| `/*`                       | `NotFoundPage`                 | no          | 404 fallback                                                                                                                                                           |
 
 Roadmap curation and status changes are described in [roadmap.md](roadmap.md).
 

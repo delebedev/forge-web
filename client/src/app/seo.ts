@@ -124,7 +124,7 @@ export function pageMeta(routeName: string, params: Record<string, string> = {})
     }
   }
   // Unlisted routes, including dev and parked modes, must not inherit public metadata.
-  if (routeName === 'friends' || routeName === 'friend') {
+  if (['friends', 'friend', 'table'].includes(routeName)) {
     return ROUTE_META['private']!
   }
   return ROUTE_META[routeName] ?? ROUTE_META['not-found']!

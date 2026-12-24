@@ -48,6 +48,7 @@ try {
     ['/challenge/123e4567-e89b-42d3-a456-426614174000', 200],
     ['/play/game', 200],
     ['/play/limited', 200],
+    ['/play/table', 200],
     ['/challenges/random', 404],
     ['/challenges', 404],
     ['/challenges/bolt-face', 404],

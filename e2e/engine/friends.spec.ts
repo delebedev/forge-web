@@ -1,7 +1,9 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from '@playwright/test'
 import { decodeMessage } from '../../client/src/engine/wire/gre-proto'
 import { FriendRoomSchema } from '../../server/contract/wire-schemas'
+import { ZoneType } from '../../client/src/engine/generated/gre'
 import { readPacket } from '../../client/src/features/friends/friend-link'
+import { readTablePacket } from '../../client/src/features/table/table-link'
 import { handZone } from '../support/gre-test'
 import { ENGINE_WORKER } from '../support/engine-worker'
 
@@ -89,7 +91,8 @@ test('signed-out friends keep private hands through guest reload and agree to ex
   })
   const hostCloses = await closeReasons(host)
   try {
-    await host.goto('/play/friends')
+    // Where a page from before tables had a lobby hosts its room.
+    await host.goto('/play/friend')
     await host.getByRole('button', { name: /^constructed$/i }).click()
     await expect(button(host, 'Saved decks')).toHaveCount(0)
     await paste(host, '60 Mountain')
@@ -146,5 +149,137 @@ test('signed-out friends keep private hands through guest reload and agree to ex
     expect(hostCloses).toEqual(['4000 playing close 2'])
   } finally {
     await guest.close()
+  }
+})
+
+/** Cards in somebody else's hand or library whose name these frames gave away. */
+async function othersCards(player: number, frames: readonly Uint8Array[]) {
+  const zones = new Map<number, { type?: number; ownerSeatId?: number }>()
+  const known: number[] = []
+  for (const bytes of frames) {
+    const wrapper = await decodeMessage('MatchServiceToClientMessage', bytes)
+    for (const { gameStateMessage } of wrapper.greToClientEvent?.greToClientMessages ?? []) {
+      for (const zone of gameStateMessage?.zones ?? []) {
+        zones.set(zone.zoneId ?? 0, zone)
+      }
+      for (const { grpId, zoneId } of gameStateMessage?.gameObjects ?? []) {
+        const zone = zones.get(zoneId ?? 0)
+        const hidden = zone?.type === ZoneType.Hand || zone?.type === ZoneType.Library
+        if (grpId && hidden && zone.ownerSeatId !== player) {
+          known.push(grpId)
+        }
+      }
+    }
+  }
+  return known
+}
+
+/** One person in their own browser, with every game frame the relay sent them. */
+async function person(browser: Browser, baseURL: string | undefined) {
+  const page = await browser.newPage({ baseURL })
+  const frames: Uint8Array[] = []
+  page.on('websocket', (socket) => {
+    if (socket.url().includes('/api/friends/socket/table/')) {
+      socket.on('framereceived', ({ payload }) => {
+        if (typeof payload !== 'string') {
+          const { packet } = readTablePacket(Uint8Array.from(payload).buffer)
+          if (packet.kind === 'frame') {
+            frames.push(packet.bytes)
+          }
+        }
+      })
+    }
+  })
+  return { page, frames }
+}
+
+const board = (page: Page) => page.locator('[data-board]')
+async function option(page: Page, name: string, confirm: string) {
+  await button(page, 'Board options').click()
+  await button(page, name).click()
+  await button(page, confirm).click()
+}
+
+test('four friends gather at a table, play, and learn who won', async ({ browser, baseURL }) => {
+  test.setTimeout(180_000)
+  const people = await Promise.all([1, 2, 3, 4].map(() => person(browser, baseURL)))
+  const pages = people.map(({ page }) => page)
+  const [ann, ben, cat, dan] = pages as [Page, Page, Page, Page]
+  // Commanders too dear to cast, so that a turn is a land and a pass.
+  const decks = [
+    ['Ann', 'Krenko, Mob Boss', 'Mountain'],
+    ['Ben', 'Omnath, Locus of Mana', 'Forest'],
+    ['Cat', 'Talrand, Sky Summoner', 'Island'],
+    ['Dan', 'Heliod, God of the Sun', 'Plains'],
+  ] as const
+  try {
+    await ann.goto('/play/friends')
+    await ann.getByLabel('Your name').fill('Ann')
+    await button(ann, 'Open table').click()
+    await ann.waitForURL(/\/play\/table#/)
+    for (const [index, [name, commander, land]] of decks.entries()) {
+      const page = pages[index]!
+      const seat = index + 1
+      if (index) {
+        await page.goto(ann.url())
+        await button(page, `Change name in seat ${seat}`).click()
+        await page.getByLabel(`Your name in seat ${seat}`).fill(name)
+        await button(page, `Save name in seat ${seat}`).click()
+      }
+      await button(page, `Paste deck list for seat ${seat}`).click()
+      const list = `Commander\n1 ${commander}\n\nDeck\n99 ${land}`
+      await page.getByRole('textbox', { name: 'Deck list' }).fill(list)
+      await button(page, 'Check deck').click()
+      await button(page, 'Import and select').click({ timeout: 90_000 })
+      if (index) {
+        await button(page, `I’m ready, seat ${seat}`).click()
+      }
+    }
+    for (const page of pages) {
+      await expect(page.getByRole('region', { name: 'Seat 4' })).toContainText('Dan')
+    }
+    await button(ann, 'Start game').click()
+    // Hands are asked about one after another.
+    await Promise.all(pages.map((page) => button(page, 'Keep hand').click({ timeout: 90_000 })))
+
+    await expect(board(ann)).toHaveAttribute('data-turn', '1')
+    for (let turn = 1; turn <= 4; turn++) {
+      const lands = pages.map((page) =>
+        handZone(page).and(page.locator('[data-action-tuples~="3:0"]')).first(),
+      )
+      const active = async () =>
+        (await Promise.all(lands.map((land) => land.isVisible()))).indexOf(true)
+      await expect.poll(active, { timeout: 15_000 }).toBeGreaterThan(-1)
+      await lands[await active()]!.click()
+      // With nothing left to do, the turn passes by itself.
+      await expect(board(ann)).toHaveAttribute('data-turn', String(turn + 1), { timeout: 15_000 })
+    }
+
+    const hand = await handIds(cat)
+    await cat.reload()
+    await expect(board(cat)).toHaveAttribute('data-turn', '5', { timeout: 30_000 })
+    expect(await handIds(cat)).toEqual(hand)
+
+    await option(dan, 'Leave table', 'Leave table')
+    await option(cat, 'Concede', 'Concede game')
+    await expect(cat.getByRole('dialog', { name: 'Defeat' })).toHaveCount(0)
+    await option(ann, 'Concede', 'Concede game')
+    await expect(ben.getByRole('dialog', { name: 'Victory' })).toBeVisible()
+    for (const page of [ann, cat]) {
+      await expect(page.getByRole('dialog', { name: 'Defeat' })).toContainText('Ben won')
+    }
+    for (const page of [ann, ben, cat]) {
+      await button(page, 'Back to the table').click()
+      await expect(page.getByText('Ben won the last game.')).toBeVisible()
+    }
+    for (const [index, { frames }] of people.slice(1).entries()) {
+      expect(frames.length).toBeGreaterThan(0)
+      expect(await othersCards(index + 2, frames)).toEqual([])
+    }
+    await button(ann, 'Close table').click()
+    await ann.getByRole('dialog').getByRole('button', { name: 'Close table' }).click()
+    await expect(ben.getByRole('heading', { name: 'The host left' })).toBeVisible()
+  } finally {
+    await Promise.all(pages.map((page) => page.close()))
   }
 })

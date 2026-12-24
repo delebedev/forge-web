@@ -82,4 +82,5 @@ test('a newer release shows the reload notice on challenge and game routes', () 
 test('the reload notice stays off friends routes', () => {
   expect(render('friends', '/play/friends')).not.toContain(NOTICE)
   expect(render('friend', '/play/friend')).not.toContain(NOTICE)
+  expect(render('table', '/play/table')).not.toContain(NOTICE)
 })

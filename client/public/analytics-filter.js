@@ -41,7 +41,11 @@ window.forgeWebBeforeAnalytics = function (_type, payload) {
   }
   try {
     let path = new URL(payload.url, window.location.origin).pathname
-    if (path.startsWith('/play/friend') || path === '/dev' || path.startsWith('/dev/')) {
+    if (
+      /^\/play\/(friends?|table)(\/|$)/.test(path) ||
+      path === '/dev' ||
+      path.startsWith('/dev/')
+    ) {
       return false
     }
     path = window.forgeWebAnalyticsPath(path)
