@@ -640,30 +640,59 @@ const commanderFixtures = [
   'Hearthhull - Land Sacrifice',
   'Krenko - Goblin Swarm',
 ]
-test('all Commander starters have playable saved deck contents', async ({ page }) => {
-  await signIn(page)
-  const response = await page.request.get('/api/decks')
+const constructedFixtures = [
+  'Black Sacrifice',
+  'Blue Tempo',
+  'Green Stompy',
+  'Red Burn',
+  'White Lifegain',
+]
+
+/** Saves a Krenko list under the ready-made deck's name, like the copies older accounts keep. */
+async function saveKrenko(page: Page, playerId: string, mainDeck: DeckView['mainDeck']) {
+  const response = await page.request.post('/api/decks', {
+    data: {
+      playerId,
+      name: 'Krenko - Goblin Swarm',
+      format: 'Commander',
+      commandZone: [{ cardName: 'Krenko, Mob Boss', quantity: 1 }],
+      mainDeck,
+    },
+  })
   expect(response.ok()).toBe(true)
-  const saved = (await response.json()) as DeckView[]
-  for (const name of commanderFixtures) {
-    const deck = saved.find((deck) => deck.name === name)!
-    expect(deck, name).toBeTruthy()
-    const detailResponse = await page.request.get(`/api/decks/${deck.id}`)
-    expect(detailResponse.ok(), name).toBe(true)
-    const detail = (await detailResponse.json()) as DeckView
-    expect(detail.id).toBe(deck.id)
-    expect(
-      detail.mainDeck.reduce((n, card) => n + card.quantity, 0),
-      name,
-    ).toBe(99)
-    const commandZone = detail.commandZone ?? []
-    expect(commandZone, name).toHaveLength(1)
-    expect(commandZone[0]!.quantity, name).toBe(1)
-    for (const card of [...detail.mainDeck, ...commandZone]) {
-      expect(card.cardName, name).toBeTruthy()
-      expect(card.quantity, name).toBeGreaterThan(0)
+  return (await response.json()) as DeckView
+}
+
+// The account's empty library, the bundled lists and the launch meet only in the browser: a break
+// in any of them leaves a new player without a deck to play.
+test('a new account has no saved decks and plays a ready-made one', async ({ page }, testInfo) => {
+  await signIn(page)
+  expect(await (await page.request.get('/api/decks')).json()).toEqual([])
+  await page.goto('/decks')
+  const readyMade = page.getByRole('region', { name: 'Ready-made decks' })
+  await expect(readyMade.getByRole('button')).toHaveCount(14)
+  await expect(page.locator('[data-deck-id]')).toHaveCount(14)
+  await expect(page.getByText('14 decks', { exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('new-account-decks.png') })
+
+  await page.goto('/play/game')
+  const decks = page.getByRole('region', { name: 'Choose your deck' })
+  const nextGame = page.getByRole('complementary', { name: 'Next game' })
+  for (const [format, names, cards] of [
+    ['Commander', commanderFixtures, 100],
+    ['Constructed', constructedFixtures, 60],
+  ] as const) {
+    await page.getByRole('button', { name: format, exact: true }).click()
+    await expect(decks.getByRole('button', { name: / cards$/ })).toHaveCount(names.length)
+    for (const name of names) {
+      await decks.getByRole('button', { name: `${name} ${cards} cards`, exact: true }).click()
+      await expect(nextGame.getByRole('heading', { name, exact: true })).toBeVisible()
+      await expect(localStart(page)).toBeEnabled()
     }
   }
+  await localStart(page).click()
+  await page.waitForURL(/\/match\/constructed$/)
+  await waitForLocalBoard(page)
 })
 
 test('a guest returning to a bundled Commander deck gets the current list', async ({ page }) => {
@@ -686,20 +715,9 @@ test('an edited Commander deck can play the current starter and keep its saved l
   page,
 }) => {
   const playerId = await signIn(page)
-  const list = (await (await page.request.get('/api/decks')).json()) as DeckView[]
-  const saved = list.find((deck) => deck.name === 'Krenko - Goblin Swarm')!
   const mainDeck = [{ cardName: 'Mountain', quantity: 99 }]
+  const saved = await saveKrenko(page, playerId, mainDeck)
   const path = `/api/decks/${saved.id}`
-  const edit = await page.request.put(path, {
-    data: {
-      playerId,
-      name: saved.name,
-      format: saved.format,
-      commandZone: saved.commandZone,
-      mainDeck,
-    },
-  })
-  expect(edit.ok()).toBe(true)
   await Promise.all([
     page.waitForResponse((response) => new URL(response.url()).pathname === '/api/decks'),
     page.goto('/play/game'),
@@ -715,15 +733,8 @@ test('an edited Commander deck can play the current starter and keep its saved l
 })
 
 test('Commander selection waits for detail before launching the saved deck', async ({ page }) => {
-  const name = commanderFixtures[0]!
-  await signIn(page)
-  const saved = await (await page.request.get('/api/decks')).json()
-  const deck = saved.find((deck: { name: string }) => deck.name === name)
-  expect(deck).toBeTruthy()
-  expect(
-    deck.mainDeck.reduce((n: number, card: { quantity: number }) => n + card.quantity, 0),
-  ).toBe(99)
-  expect(deck.commandZone).toHaveLength(1)
+  const playerId = await signIn(page)
+  const deck = await saveKrenko(page, playerId, [{ cardName: 'Mountain', quantity: 99 }])
   await page.goto('/play/game')
   await page.getByRole('button', { name: 'Commander', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Loading your decks' })).toBeHidden({
@@ -739,7 +750,7 @@ test('Commander selection waits for detail before launching the saved deck', asy
   })
   const browserStart = page.getByRole('button', { name: 'Start game', exact: true })
   await expect(browserStart).toBeEnabled()
-  await page.getByRole('button', { name: `${name} 100 cards`, exact: true }).click()
+  await page.getByRole('button', { name: `${deck.name} 100 cards`, exact: true }).click()
   await expect(browserStart).toBeDisabled()
   releaseDeckDetail()
   await expect(page.getByRole('combobox', { name: 'AI opponent' })).toHaveValue('random')
@@ -783,7 +794,7 @@ test('lobby fits a laptop viewport and imports through a card dialog', async ({ 
   await expect(page.getByText(/take a seat|private game against/i)).toHaveCount(0)
   await page.getByRole('button', { name: 'Constructed', exact: true }).click()
   await expect(
-    page.getByRole('button', { name: 'Pauper Green Stompy 60 cards', exact: true }),
+    page.getByRole('button', { name: 'Green Stompy 60 cards', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true')
   await expect(localStart(page)).toBeEnabled()
   await page.getByRole('button', { name: 'Commander', exact: true }).click()

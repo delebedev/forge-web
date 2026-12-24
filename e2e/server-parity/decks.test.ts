@@ -5,22 +5,6 @@ import { expectEmpty, expectText, readJson, useServer } from './support'
 const { api, signIn } = useServer()
 
 const OUT_OF_DATE = 'This page is out of date. Reload the page, then save your deck again.'
-const STARTER_DECKS = [
-  'Pauper Green Stompy',
-  'Pauper Red Burn',
-  'Pauper Blue Tempo',
-  'Pauper White Lifegain',
-  'Pauper Black Sacrifice',
-  'Atraxa - Counter Growth',
-  'Giada - Angel Tribal',
-  'Teval - Graveyard Lands',
-  'Vivi - Spellslinger',
-  "Y'shtola - Spell Control",
-  'Cloud - Equipment',
-  'The Ur-Dragon - Dragon Tribal',
-  'Hearthhull - Land Sacrifice',
-  'Krenko - Goblin Swarm',
-]
 
 describe('decks', () => {
   const deck = (playerId: string, name = 'Parity Burn') => ({
@@ -29,27 +13,27 @@ describe('decks', () => {
     mainDeck: [{ cardName: 'Mountain', quantity: 60 }],
   })
 
-  test('signup seeds the starter decks', async () => {
-    const player = await signIn('starter@example.com')
-    const decks = await readJson(
-      await api('/api/decks', { session: player.token }),
-      'GET /api/decks',
-      '200',
-    )
-    expect(decks.map((it) => it.name).sort()).toEqual([...STARTER_DECKS].sort())
-    for (const it of decks) {
-      expect(it.playerId).toBe(player.playerId)
-      const cards = [...it.mainDeck, ...it.commandZone].reduce(
-        (sum, card) => sum + card.quantity,
-        0,
+  test('a new account has no saved decks and signing in again keeps the ones it saved', async () => {
+    const list = async (session: string) =>
+      readJson(await api('/api/decks', { session }), 'GET /api/decks', '200')
+    const player = await signIn('library@example.com')
+    expect(await list(player.token)).toEqual([])
+    for (const name of ['Pauper Red Burn', 'Parity Burn']) {
+      await readJson(
+        await api('/api/decks', {
+          method: 'POST',
+          session: player.token,
+          json: deck(player.playerId, name),
+        }),
+        'POST /api/decks',
+        '200',
       )
-      expect(it.format).toBe(it.commandZone.length > 0 ? 'Commander' : 'Timeless')
-      expect(cards).toBe(it.commandZone.length > 0 ? 100 : 60)
     }
-    const relogin = await signIn('starter@example.com')
-    expect(
-      await readJson(await api('/api/decks', { session: relogin.token }), 'GET /api/decks', '200'),
-    ).toHaveLength(STARTER_DECKS.length)
+    const saved = await list(player.token)
+    expect(saved.map((it) => it.name).sort()).toEqual(['Parity Burn', 'Pauper Red Burn'])
+    const relogin = await signIn('library@example.com')
+    expect(relogin.playerId).toBe(player.playerId)
+    expect(await list(relogin.token)).toEqual(saved)
   })
 
   test('create, read, update and delete a deck', async () => {

@@ -107,7 +107,6 @@ class FrontendScopeTest(unittest.TestCase):
         inputs = server_inputs()
         self.assertIn('server/platform/resources.ts', inputs)
         self.assertIn('content/card-images.sqlite', inputs)
-        self.assertIn('content/decks/Pauper Red Burn.txt', inputs)
         self.assertEqual(set(), {path for path in inputs if scope.frontend_only(path)})
 
     def test_changing_or_moving_embedded_content_requires_a_full_release(self):
@@ -120,7 +119,7 @@ class FrontendScopeTest(unittest.TestCase):
             git('init', '-q')
             git('config', 'user.name', 'Scope Test')
             git('config', 'user.email', 'scope@example.test')
-            paths = ['content/card-images.sqlite', 'content/decks/Pauper Red Burn.txt']
+            paths = ['content/card-images.sqlite']
             for path in paths:
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).write_text('initial')

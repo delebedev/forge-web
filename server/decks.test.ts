@@ -2,8 +2,8 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { fileURLToPath } from 'node:url'
 import { starterDecks } from '../content/decks/bun-starter-decks.ts'
 import { parseStarterDeck } from '../content/decks/starter-decks.ts'
-import { DeckStore, OUT_OF_DATE_DECK_SAVE, starterDeckSeeder, type DeckRequest } from './decks.ts'
-import { TEST_LOGIN_CODE, testAuth, testDatabase, testServer } from './test/test-support.ts'
+import { DeckStore, OUT_OF_DATE_DECK_SAVE, validateDeck, type DeckRequest } from './decks.ts'
+import { TEST_LOGIN_CODE, testDatabase, testServer } from './test/test-support.ts'
 
 let server: ReturnType<typeof testServer>
 afterEach(() => server?.stop())
@@ -100,7 +100,7 @@ describe('DeckStore', () => {
   })
 })
 
-test('starter decks are complete and seed in order at signup', async () => {
+test('starter decks are complete and can be saved', () => {
   const starters = starterDecks.map(({ request }) => request)
   expect(starters.map((starter) => [starter.name, starter.format])).toEqual([
     ['Pauper Green Stompy', 'Timeless'],
@@ -119,18 +119,9 @@ test('starter decks are complete and seed in order at signup', async () => {
     ['Krenko - Goblin Swarm', 'Commander'],
   ])
   expect(() => parseStarterDeck('Short', '59 Forest')).toThrow('Invalid starter deck size: Short')
-  const db = testDatabase()
-  const decks = new DeckStore(db)
-  server = testServer({
-    db,
-    decks,
-    auth: testAuth({ db, onPlayerCreated: starterDeckSeeder(decks, starters) }),
-  })
-  const { cookie } = await server.signIn()
-  const listed = (await (
-    await server.request('/api/decks', { headers: { Cookie: cookie } })
-  ).json()) as { name: string }[]
-  expect(listed.map((saved) => saved.name)).toEqual(starters.map((starter) => starter.name))
+  for (const starter of starters) {
+    expect(() => validateDeck({ ...starter, playerId: '' })).not.toThrow()
+  }
 })
 
 test('the starter inventory loads every bundled deck from its declared file', async () => {

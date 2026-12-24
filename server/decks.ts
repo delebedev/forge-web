@@ -281,15 +281,3 @@ export function deckRoutes(auth: WebAuth, decks: DeckStore): Routes {
     },
   }
 }
-
-/** Checks starter lists at startup and saves them inside the signup transaction. */
-export function starterDeckSeeder(decks: DeckStore, starters: Omit<DeckRequest, 'playerId'>[]) {
-  for (const deck of starters) {
-    validateDeck({ ...deck, playerId: '' })
-  }
-  return (player: { playerId: string }) => {
-    for (const deck of starters) {
-      decks.create(player.playerId, { ...deck, playerId: player.playerId })
-    }
-  }
-}

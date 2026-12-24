@@ -55,7 +55,7 @@ graph TB
 | `client/src/engine/generated`                                      | Generated GRE message descriptor                                                                                                |
 
 - `server/` is the product server, TypeScript on Bun. `server/main.ts` is the entry point; releases ship
-  it compiled by `bun build --compile` as one binary, embedding migrations, starter decks and
+  it compiled by `bun build --compile` as one binary, embedding migrations and
   `content/card-images.sqlite`.
   The database remains `<resolved stateDir>/player.db`.
   The server imports nothing from Leyline; only `browser-engine/`
@@ -97,7 +97,8 @@ graph TB
   `server/decks.ts` checks only a save's shape: name, format,
   positive card rows, at most 250 cards per main deck or sideboard, at most two
   commanders, a commander for Commander decks, and 200 decks per account.
-  Starter decks are name lists seeded at registration.
+  Ready-made decks are name lists bundled with the client; a new account starts
+  with no saved decks.
 - Deck rows are stored by exact card name in `decks.cards` as
   `{MainDeck,Sideboard,CommandZone,Companions}` lists of `{cardName,quantity}`.
   `decks.tile_name` is text. Catalog content changes alone do not invalidate

@@ -1,5 +1,4 @@
 import { join } from 'node:path'
-import { starterDecks } from '../content/decks/bun-starter-decks.ts'
 import { startHttpServer } from './app.ts'
 import { CourseRecordStore } from './course-records.ts'
 import { devEmailSender, resendEmailSender } from './auth/email.ts'
@@ -12,7 +11,7 @@ import {
   resolveServerConfig,
 } from './platform/config.ts'
 import { openPlayerDatabase } from './platform/db.ts'
-import { DeckStore, starterDeckSeeder } from './decks.ts'
+import { DeckStore } from './decks.ts'
 import { FriendRelay } from './friends.ts'
 import { backendRelease } from './platform/http.ts'
 import { Logger, configureLogging } from './platform/log.ts'
@@ -62,10 +61,6 @@ const auth = new WebAuth({
     loginWindowMs: web.rateLimitWindowMs,
   },
   fixedLoginCode: web.loginCode.trim() || null,
-  onPlayerCreated: starterDeckSeeder(
-    decks,
-    starterDecks.map(({ request }) => request),
-  ),
 })
 const friends = web.friendsPreviewOrigin ? new FriendRelay(web.friendsPreviewOrigin) : null
 const server = startHttpServer(
