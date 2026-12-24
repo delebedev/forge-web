@@ -161,3 +161,6 @@
 .deckArt { width: 48px; height: 56px; border-radius: 3px; object-fit: cover; flex-shrink: 0; }
 .deckRowBody { flex: 1; min-width: 0; }
 .emptyList { margin: 16px 8px; color: var(--public-muted); font-size: 14px; }
+.deckGroup { display: flex; flex-direction: column; gap: 6px; }
+.deckGroup:not(:first-child) { margin-top: 18px; }
+.groupTitle { margin: 0 10px 2px; font: 500 13px var(--public-body); color: var(--public-muted); }

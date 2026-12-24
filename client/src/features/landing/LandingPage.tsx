@@ -2,7 +2,7 @@ import { useState, type ReactNode, type MouseEvent } from 'react'
 import { SiteHeader } from '@shell/SiteHeader'
 import { useRouter } from '@shared/router'
 import { useAuthSnapshot } from '@shared/auth/hooks'
-import { loginReturnPath, signInHeading } from '@features/auth/login-return'
+import { loginReturnPath, signInBackPath, signInHeading } from '@features/auth/login-return'
 import { CuratedWatch } from '@features/replay/CuratedWatch'
 import { useWhatsNew } from '@features/whats-new/WhatsNewController'
 import '@shell/public-theme.css'
@@ -95,11 +95,7 @@ export function LandingPage({
         >
           {signingIn ? (
             <>
-              <a
-                className={styles.back}
-                href={returnPath === '/roadmap' ? '/roadmap' : '/'}
-                onClick={follow}
-              >
+              <a className={styles.back} href={signInBackPath(returnPath)} onClick={follow}>
                 Back
               </a>
               <h1 id="entry-title">{signInHeading(returnPath)}</h1>

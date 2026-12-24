@@ -3,8 +3,9 @@
  * views get the shell chrome around them.
  *
  * `game`, `replay`, `match`, `decks`, `limited` and `challenges` render inside
- * `AppShell`. Only `decks` and `limited` need an account; without one they show
- * the sign-in prompt in place and return there after sign-in.
+ * `AppShell`. Only `limited` and a saved deck's own page need an account; without
+ * one they show the sign-in prompt in place and return there after sign-in.
+ * `/decks` itself and the ready-made decks are open to everyone.
  *
  * `dev`, `landing`, `about`, `login`, `roadmap`, `changelog`, and `not-found` render standalone.
  */
@@ -12,6 +13,7 @@
 import { greSession } from '@engine/runtime/gre-session'
 import { useRouter } from '@shared/router'
 import { DecksView } from '@features/decks/DecksView'
+import { isReadyMadeDeck } from '@features/decks/ready-made-decks'
 import { LandingPage } from '@features/landing/LandingPage'
 import { AboutPage } from '@features/about/AboutPage'
 import { RoadmapPage } from '@features/roadmap/RoadmapPage'
@@ -135,12 +137,20 @@ function ShellRoute() {
     return <NotFoundPage />
   }
 
-  // Account routes wait for the session to resolve: their views read the player
-  // id on mount and do not retry, so rendering them earlier leaves an empty page.
-  if ((router.route === 'decks' || router.route === 'limited') && !auth.isAuthenticated) {
-    return auth.ready ? (
-      <LandingPage screen="login" login={<LoginPage />} about={<AboutPage />} />
-    ) : null
+  // Routes that depend on the account wait for the session to resolve. Limited reads the
+  // player id on mount and does not retry, and Decks would first show a player the guest page.
+  if (router.route === 'decks' || router.route === 'limited') {
+    if (!auth.ready && !auth.isAuthenticated) {
+      return null
+    }
+    const deckId = router.params['deckId']
+    const needsSignIn =
+      router.route === 'limited'
+        ? !auth.isAuthenticated
+        : deckId && !isReadyMadeDeck(deckId) && (!auth.isAuthenticated || auth.guest)
+    if (needsSignIn) {
+      return <LandingPage screen="login" login={<LoginPage />} about={<AboutPage />} />
+    }
   }
 
   return (

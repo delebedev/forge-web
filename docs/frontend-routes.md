@@ -29,8 +29,8 @@ game survives. For other routes navigation is client-side.
 | `/watch`                   | `CuratedWatch`                 | no          | Curated full-game replays with automatic playback and card inspection                                                                                                  |
 | `/watch/:replayId`         | `CuratedWatch`                 | no          | Allowlisted static replay; fresh-game deck handoff                                                                                                                     |
 | `/play/replay`             | `ReplayView`                   | dev         | Local operator transcript viewer with completeness and submitted-choice inspection; production returns 404                                                             |
-| `/decks`                   | `DecksView`                    | account     | Deck browser: list + detail pane + filters                                                                                                                             |
-| `/decks/:deckId`           | `DecksView`                    | account     | Auto-select a deck by its stable ID                                                                                                                                    |
+| `/decks`                   | `DecksView`                    | no          | Deck browser: list + detail pane + filters. Ready-made decks are open; saved decks, New and Import need an account                                                     |
+| `/decks/:deckId`           | `DecksView`                    | saved decks | Auto-select a deck by its stable ID. A ready-made deck opens without an account                                                                                        |
 | `/match/:matchId`          | `MatchRoute` → `GrePlay`       | no          | Active GRE match route with stored launch config                                                                                                                       |
 | `/dev/board`               | `BoardReview`                  | review      | Seeded interactions and read-only moments in the [opt-in preview](local-iteration.md#review-a-decision-on-another-screen)                                              |
 | `/dev/puzzle/:puzzleId`    | `DevLoader`                    | dev, review | Auto-boot puzzle                                                                                                                                                       |
@@ -48,7 +48,7 @@ to the 404 case like any other unmatched path.
 ```
 ShellRoot
 ├─ landing, about, login, not-found, dev, board-review — standalone
-└─ AppShell (game, replay, match, decks, limited, challenges; only decks and limited need an account)
+└─ AppShell (game, replay, match, decks, limited, challenges; only limited and a saved deck's page need an account)
    ├─ TopBar or LobbyHeader (navigation, account, and match controls)
    └─ Content
       ├─ /play/* routes: padded glass panel
@@ -209,9 +209,11 @@ Draft/sealed refresh-resume reads course state from
 1. `authStore` probes `/api/auth/me` with credentials on startup, except for the
    public browser challenge route.
 2. Dev mode can bootstrap a session through fake email-code endpoints.
-3. `decks` and `limited` need an account. Without a session, `ShellRoot` renders
-   the sign-in prompt in place at the requested URL once `authStore` is ready,
-   and nothing before then. Every other route renders without an account.
+3. `limited` and a saved deck's page need an account. Without a session,
+   `ShellRoot` renders the sign-in prompt in place at the requested URL once
+   `authStore` is ready, and nothing before then. `/decks` and the ready-made
+   decks also wait for `authStore`, then render without an account; New and
+   Import lead to sign-in. Every other route renders without an account.
 4. The sign-in heading names what the account is for at that destination, and
    the description lists what an account keeps: decks, draft and sealed runs,
    and roadmap votes.

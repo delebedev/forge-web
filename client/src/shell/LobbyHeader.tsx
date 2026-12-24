@@ -24,7 +24,8 @@ export function LobbyHeader() {
   const returnToGame =
     session.config?.matchId && board.connected && !board.gameOver ? router.lastMatchPath : null
   const friendsAvailable = useFriendAvailability(!returnToGame)
-  const reportDeckId = router.route === 'decks' ? decks.selectedDeck?.id : undefined
+  const onDecks = router.route === 'decks'
+  const reportDeckId = onDecks ? (decks.selectedDeck?.id ?? router.params['deckId']) : undefined
   const report = useMemo(
     () =>
       prepareBugReport({
@@ -51,6 +52,9 @@ export function LobbyHeader() {
         >
           Play
         </a>
+        <a href="/decks" onClick={follow} aria-current={onDecks ? 'page' : undefined}>
+          Decks
+        </a>
         {friendsAvailable && (
           <a className={styles.inviteFriend} href="/play/friends">
             Invite a friend
@@ -64,13 +68,6 @@ export function LobbyHeader() {
         >
           Draft
           <span className={`nav-badge ${styles.draftBadge}`}>New</span>
-        </a>
-        <a
-          href="/decks"
-          onClick={follow}
-          aria-current={router.route === 'decks' ? 'page' : undefined}
-        >
-          Decks
         </a>
         <a className="nav-link-with-badge" href={dailyBrowserChallengePath()} onClick={follow}>
           Daily puzzle
@@ -125,7 +122,10 @@ export function LobbyHeader() {
             </div>
           </details>
         ) : (
-          <a href="/login" onClick={follow}>
+          <a
+            href={onDecks ? `/login?returnTo=${encodeURIComponent(router.path)}` : '/login'}
+            onClick={follow}
+          >
             Sign in
           </a>
         )}

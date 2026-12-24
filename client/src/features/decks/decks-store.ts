@@ -12,9 +12,9 @@ import {
 } from '@shared/cards/parse-decklist'
 import { authStore } from '@shared/auth/auth'
 import {
+  cardMetadata,
   deckSummary,
   savedDeck,
-  hydratedCard,
   libraryCard,
   type DeckContent,
   type DeckDraft,
@@ -128,16 +128,15 @@ export class DecksStore {
     }
     this.commit({ colorFilter })
   }
-  clearSelection(): void {
+  /** Closes the open saved deck and retires a pending one; the list keeps its filters. */
+  closeDeck(): void {
     this.selectionVersion++
     this.selectedId = null
-    this.commit({
-      selectedDeck: null,
-      loadingDetail: false,
-      error: null,
-      searchQuery: '',
-      colorFilter: new Set(),
-    })
+    this.commit({ selectedDeck: null, loadingDetail: false, error: null })
+  }
+  clearSelection(): void {
+    this.closeDeck()
+    this.commit({ searchQuery: '', colorFilter: new Set() })
   }
   reset(): void {
     this.generation++
@@ -149,22 +148,8 @@ export class DecksStore {
   }
 
   private async loadMetadata(decks: DeckView[]): Promise<ReadonlyMap<string, LibraryCard>> {
-    let index: CardIndex | null = null
-    try {
-      index = await this.cards()
-    } catch {
-      /* Retain persisted identities when the card index is unavailable. */
-    }
-    const metadata = new Map<string, LibraryCard>()
-    for (const deck of decks) {
-      for (const row of [...deck.mainDeck, ...deck.sideboard, ...deck.commandZone]) {
-        const card = index?.card(row.cardName)
-        if (card && !metadata.has(row.cardName)) {
-          metadata.set(row.cardName, hydratedCard({ cardName: row.cardName, quantity: 1 }, card))
-        }
-      }
-    }
-    return metadata
+    // Retain persisted identities when the card index is unavailable.
+    return cardMetadata(decks, await this.cards().catch(() => null))
   }
 
   async fetchDecks(refresh = false): Promise<void> {

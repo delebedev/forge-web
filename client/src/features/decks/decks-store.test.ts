@@ -252,6 +252,17 @@ test('account switch synchronously clears library, filters and cached metadata a
   expect(requests.some(({ init }) => init?.method === 'PUT')).toBe(false)
 })
 
+test('signing out leaves nothing of the saved decks', async () => {
+  const { store, switchAccount } = harness((path) =>
+    json(path.includes('?') ? [fixture()] : fixture()),
+  )
+  await store.fetchDecks()
+  await store.fetchDeckDetail('A')
+  expect(store.snapshot().selectedDeck?.id).toBe('A')
+  switchAccount(null)
+  expect(store.snapshot()).toMatchObject({ accountId: null, decks: [], selectedDeck: null })
+})
+
 test('reset invalidates pending list and detail without late publications', async () => {
   const listResponse = deferred<Response>(),
     detailResponse = deferred<Response>()

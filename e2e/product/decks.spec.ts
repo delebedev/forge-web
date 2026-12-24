@@ -102,7 +102,7 @@ test('deck library import, editing and selection retain their controls at laptop
   const login = await page.request.post('/api/auth/verify', { data: { email, code: '123456' } })
   expect(login.ok()).toBe(true)
   await page.goto('/decks')
-  await expect(page.getByText('13 decks', { exact: true })).toBeVisible()
+  await expect(page.getByText('26 decks', { exact: true })).toBeVisible()
   await expect(page.getByText('Previous decks', { exact: true })).toHaveCount(0)
   await page.getByRole('textbox', { name: 'Search decks' }).fill('no-such-deck')
   await expect(page.getByText('No decks found.', { exact: true })).toBeVisible()
@@ -233,6 +233,13 @@ test('deck library import, editing and selection retain their controls at laptop
   await expect(opponentList.getByText('56 Forest')).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('forge-opponent-deck-list.png') })
   expect(retiredRequests).toEqual([])
+
+  await page.goto(`/decks/${deckId}`)
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirm Delete', exact: true }).click()
+  await expect(page).toHaveURL(/\/decks$/)
+  await expect(page.getByText('26 decks', { exact: true })).toBeVisible()
+  expect((await page.request.get(`/api/decks/${deckId}`)).status()).toBe(404)
 })
 
 test('opponent picker excludes incompatible decks and guards stale details in both formats', async ({
@@ -310,4 +317,87 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
     await page.keyboard.press('Escape')
     await expect(picker).toHaveCount(0)
   }
+})
+
+// The route's access, the bundled lists, the card index and the return from sign-in meet only in
+// the browser: a break in any of them leaves a visitor without decks or without a way to add one.
+test('a visitor without an account explores ready-made decks and signs in to add one', async ({
+  page,
+}, testInfo) => {
+  // Browsing asks for no saved decks and never starts the game engine.
+  const unexpectedRequests: string[] = []
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url())
+    if (pathname.startsWith('/api/decks') || pathname.includes('/engine-wasm')) {
+      unexpectedRequests.push(pathname)
+    }
+  })
+  await page.route('**/card-index.json*', (route) => route.abort())
+  await page.goto('/decks')
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' })
+  await expect(navigation.getByRole('link').nth(0)).toHaveText('Play')
+  await expect(navigation.getByRole('link').nth(1)).toHaveText('Decks')
+  const readyMade = page.getByRole('region', { name: 'Ready-made decks' })
+  await expect(readyMade.getByRole('button')).toHaveCount(13)
+
+  // Without the card index the decks still list; opening one asks for its details again.
+  const burnColors = readyMade
+    .getByRole('button', { name: 'Red Burn 60 cards' })
+    .getByRole('img', { name: 'Colors: Red' })
+  await expect(burnColors).toHaveCount(0)
+  await page.unroute('**/card-index.json*')
+  await readyMade.getByRole('button', { name: 'Green Stompy 60 cards' }).click()
+  await expect(burnColors).toBeVisible()
+
+  await page.getByRole('button', { name: 'Red', exact: true }).click()
+  await expect(readyMade.getByRole('button', { name: 'Red Burn 60 cards' })).toBeVisible()
+  await expect(readyMade.getByRole('button', { name: 'Green Stompy 60 cards' })).toHaveCount(0)
+  await page.getByRole('textbox', { name: 'Search decks' }).fill('krenko')
+  await expect(readyMade.getByRole('button')).toHaveCount(1)
+  await readyMade.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' }).click()
+
+  const expectKrenko = async () => {
+    await expect(page.getByRole('heading', { name: 'Krenko - Goblin Swarm' })).toBeVisible()
+    await expect(page.getByText('Commanders', { exact: true })).toBeVisible()
+    await expect(page.getByText('Krenko, Mob Boss', { exact: true })).toBeVisible()
+    // Every listed copy counts: a cover-only or partly loaded list falls short of 100.
+    const quantities = await page.getByText(/^\d+x$/).allTextContents()
+    expect(quantities.reduce((sum, text) => sum + parseInt(text), 0)).toBe(100)
+    await expect(page.getByText('Others', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0)
+  }
+  await expectKrenko()
+  await page.screenshot({ path: testInfo.outputPath('guest-ready-made-deck.png') })
+  await page.reload()
+  await expectKrenko()
+  const deckUrl = page.url()
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute(
+    'href',
+    `/login?returnTo=${encodeURIComponent(new URL(deckUrl).pathname)}`,
+  )
+
+  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in to save decks.' })).toBeVisible()
+  await page.getByRole('link', { name: 'Back', exact: true }).click()
+  await expect(page).toHaveURL(/\/decks$/)
+  await expect(readyMade.getByRole('button')).toHaveCount(13)
+  await page.goto(deckUrl)
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  expect(unexpectedRequests).toEqual([])
+  await page.getByTestId('auth-email').fill(uniqueEmail('guest-decks'))
+  await page.getByTestId('auth-start').click()
+  await page.getByTestId('auth-code').fill('123456')
+  await page.getByTestId('auth-verify').click()
+  await expect(page).toHaveURL(deckUrl)
+  await expectKrenko()
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+
+  // A session that ends under an open editor asks for sign-in, not silently the guest list.
+  await page.getByRole('textbox', { name: 'Deck list', exact: true }).fill('60 Forest')
+  await checkDeck(page)
+  await page.getByRole('button', { name: 'Open in Editor', exact: true }).click()
+  await page.context().clearCookies()
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in to save decks.' })).toBeVisible()
 })

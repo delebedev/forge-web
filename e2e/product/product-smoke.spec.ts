@@ -283,13 +283,13 @@ test('account routes ask for sign-in and return the player there', async ({ page
   await expect(
     page.getByRole('heading', { name: 'Sign in to play draft and sealed.' }),
   ).toBeVisible()
-  await page.goto('/decks')
+  await page.goto('/decks/saved-deck')
   await expect(page.getByRole('heading', { name: 'Sign in to save decks.' })).toBeVisible()
   await page.getByTestId('auth-email').fill(uniqueEmail('decks'))
   await page.getByTestId('auth-start').click()
   await page.getByTestId('auth-code').fill('123456')
   await page.getByTestId('auth-verify').click()
-  await expect(page).toHaveURL(/\/decks$/)
+  await expect(page).toHaveURL(/\/decks\/saved-deck$/)
   await expect(page.getByRole('button', { name: 'Import' })).toBeVisible()
 })
 

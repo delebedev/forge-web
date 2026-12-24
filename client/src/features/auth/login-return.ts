@@ -1,6 +1,6 @@
 import { curatedReplay } from '@features/replay/curated-replays'
 
-const DECK_PATH = /^\/decks(\/[^/]+)?$/
+const DECK_PATH = /^\/decks(\/[^/]+)?\/?$/
 const LIMITED_MODES = new Set(['draft', 'sealed'])
 
 /** The allowlisted in-app path a player returns to after signing in. */
@@ -26,6 +26,14 @@ export function loginReturnPath(value: string | null, currentPath: string | null
   return url.pathname === '/play/game' && id && curatedReplay(id)
     ? `/play/game?replay=${encodeURIComponent(id)}`
     : '/play/game'
+}
+
+/** Where Back leads from sign-in: the public page that asked for it, else Home. */
+export function signInBackPath(returnPath: string): string {
+  if (DECK_PATH.test(returnPath)) {
+    return '/decks'
+  }
+  return returnPath === '/roadmap' ? returnPath : '/'
 }
 
 /** The sign-in heading names what the account is needed for at that destination. */
