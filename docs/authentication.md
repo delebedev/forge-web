@@ -10,6 +10,7 @@ working, and guest accounts cannot vote on the roadmap.
 
 Login codes expire after ten minutes, allow five incorrect attempts, and have a
 30-second resend cooldown. Sessions expire after 30 idle days or 90 absolute days.
+`GET /api/auth/me`, which the client calls on load, renews the cookie to match.
 The deployed HTTPS proxy must add Secure to the HttpOnly, SameSite=Lax cookie.
 Only enable `FORGE_WEB_TRUST_PROXY_HEADERS` behind a proxy that supplies trustworthy
 client addresses. Public callers must not be able to choose those addresses.

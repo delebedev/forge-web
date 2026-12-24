@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite'
 import { afterEach, describe, expect, test } from 'bun:test'
 import { CardImageIndex } from './card-images.ts'
-import { OPERATOR_TOKEN, testServer } from './test/test-support.ts'
+import { OPERATOR_TOKEN, testAuth, testServer } from './test/test-support.ts'
 
 let server: ReturnType<typeof testServer>
 afterEach(() => server?.stop())
@@ -57,6 +57,7 @@ describe('product HTTP surface', () => {
     expect(cookie).toMatch(
       /^web_session=[A-Za-z0-9_-]{43}; Max-Age=2592000; Path=\/; HttpOnly; SameSite=Lax; \$x-enc=URI_ENCODING$/,
     )
+    expect(verified.headers.get('Cache-Control')).toBe('no-store')
     const session = cookie.split(';')[0]!
     const me = await (await server.request('/api/auth/me', { headers: { Cookie: session } })).json()
     expect(me).toEqual({ playerId: expect.any(String), guest: false })
@@ -73,6 +74,67 @@ describe('product HTTP surface', () => {
     ).toEqual({
       playerId: null,
       guest: false,
+    })
+  })
+
+  describe('session cookie renewal', () => {
+    const DAY_MS = 86_400_000
+    const signedInAt = Date.parse('2026-01-01T00:00:00Z')
+    const renewed = (session: string, maxAge: number) =>
+      `${session}; Max-Age=${maxAge}; Path=/; HttpOnly; SameSite=Lax; $x-enc=URI_ENCODING`
+    let now: number
+    const me = (session?: string) =>
+      server.request('/api/auth/me', session ? { headers: { Cookie: session } } : {})
+    const signIn = async () => {
+      now = signedInAt
+      server = testServer({ auth: testAuth({ now: () => now }) })
+      return (await server.signIn()).cookie
+    }
+    const expectSignedOut = async (session?: string) => {
+      const response = await me(session)
+      expect(response.headers.has('Set-Cookie')).toBe(false)
+      expect(response.headers.get('Cache-Control')).toBe('no-store')
+      expect(await response.json()).toEqual({ playerId: null, guest: false })
+    }
+
+    test('each session check renews the cookie, never past the 90-day limit', async () => {
+      const session = await signIn()
+      for (const [day, daysLeft] of [
+        [1, 30],
+        [29, 30],
+        [58, 30],
+        [60, 30],
+        [75, 15],
+        [89.5, 0.5],
+      ] as const) {
+        now = signedInAt + day * DAY_MS
+        const response = await me(session)
+        expect(response.headers.getSetCookie()).toEqual([renewed(session, daysLeft * 86_400)])
+        expect(response.headers.get('Cache-Control')).toBe('no-store')
+      }
+      now = signedInAt + 90 * DAY_MS - 1_500
+      expect((await me(session)).headers.getSetCookie()).toEqual([renewed(session, 1)])
+      now = signedInAt + 90 * DAY_MS + 1
+      await expectSignedOut(session)
+    })
+
+    test('a missing, unknown or idle-expired session gets no cookie', async () => {
+      const session = await signIn()
+      await expectSignedOut()
+      await expectSignedOut('web_session=unknown')
+      now = signedInAt + 30 * DAY_MS + 1
+      await expectSignedOut(session)
+    })
+
+    test('a renewal that arrives after logout does not restore the session', async () => {
+      const session = await signIn()
+      const late = (await me(session)).headers.get('Set-Cookie')!.split(';')[0]!
+      const logout = await server.request('/api/auth/logout', {
+        method: 'POST',
+        headers: { Cookie: session },
+      })
+      expect(logout.headers.get('Set-Cookie')).toStartWith('web_session=; Max-Age=0;')
+      await expectSignedOut(late)
     })
   })
 
