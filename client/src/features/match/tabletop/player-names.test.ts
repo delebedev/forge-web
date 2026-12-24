@@ -11,7 +11,7 @@ import { ZoneType } from '@engine/generated/gre'
 import { targetingBoard } from '../catalogue/fixtures'
 import { createFixture } from '../catalogue/fixture-builder'
 import {
-  COMPUTER_COMMANDER,
+  COMPUTER,
   tableBoard,
   tablePeople,
   tableResultBoard,
@@ -43,12 +43,12 @@ test('without a table the board is the very same object and its texts stay gener
   expect(turnText({ ...board, seatBoards: undefined }, true)).toBe('Your friend’s turn')
 })
 
-test('people go by name and the computer by its commander', () => {
+test('people and computers go by the names the table gave them', () => {
   const { names } = named(tableBoard())
   expect([...names]).toEqual([
     [2, 'Ada'],
     [3, 'Bo'],
-    [4, COMPUTER_COMMANDER],
+    [4, COMPUTER],
   ])
   expect(turnText(tableBoard({ active: 3 }), false, names)).toBe('Bo’s turn')
   expect(turnText(tableBoard({ active: 1 }), false, names)).toBe('Your turn')
@@ -58,13 +58,13 @@ test('the log and the targets name the players', () => {
   const { board } = named(tableTargetBoard())
   expect(board.gameLog?.map((entry) => entry.text)).toEqual([
     'Ada plays Forest.',
-    `Grizzly Bears deals 2 damage to ${COMPUTER_COMMANDER}.`,
+    `Grizzly Bears deals 2 damage to ${COMPUTER}.`,
     'Bo casts Shock.',
   ])
   expect(board.prompt?.kind === 'targets' && board.prompt.candidates.map((c) => c.name)).toEqual([
     'Ada',
     'Bo',
-    COMPUTER_COMMANDER,
+    COMPUTER,
   ])
 })
 
@@ -90,26 +90,6 @@ test('a spell on the stack says whose it is and whom it aims at', () => {
   expect(spell?.caption).toContain('Ada')
   const [plain] = project(tableTargetBoard(), 'target', '').stack
   expect(plain).toMatchObject({ seat: 'Seat 3', player: undefined })
-})
-
-test('two computer players with one commander stay apart', () => {
-  const table = tableTargetBoard()
-  const twin = table.seatBoards![3]!
-  const board = {
-    ...table,
-    seatBoards: table.seatBoards!.map((seat) =>
-      seat.player.seatId === 3
-        ? { ...seat, commanderNames: twin.commanderNames, commanders: twin.commanders }
-        : seat,
-    ),
-  }
-  const { board: shown } = named(board, tablePeople({ computer: [3, 4] }))
-  expect(shown.prompt?.kind === 'targets' && shown.prompt.candidates.map((c) => c.name)).toEqual([
-    'Ada',
-    `${COMPUTER_COMMANDER} (Seat 3)`,
-    `${COMPUTER_COMMANDER} (Seat 4)`,
-  ])
-  expect(shown.gameLog?.at(-1)?.text).toBe(`${COMPUTER_COMMANDER} (Seat 3) casts Shock.`)
 })
 
 test('a card offered from another hand says whose hand', () => {
@@ -245,6 +225,8 @@ test('the result names the winner for everyone who did not win', () => {
   // No winning team in the result: the last player left won, but only once the viewer is out.
   const teamless = { ...lost, outcome: { ...lost.outcome!, winningTeamId: 0 } }
   expect(result(teamless).detail).toBe('Ada won the game.')
+  const outlasted = { ...tableBoard({ out: [1, 2] }), outcome: teamless.outcome }
+  expect(result(outlasted).detail).toBe('The computers won the game.')
   const unknown = { ...teamless.outcome, viewerResult: 'unknown' as const }
   const playing = { ...tableBoard({ out: [3, 4] }), outcome: unknown }
   expect(result(playing)).toEqual({ title: 'Game over', detail: 'The game has ended.' })

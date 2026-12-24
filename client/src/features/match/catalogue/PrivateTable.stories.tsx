@@ -4,7 +4,7 @@ import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { TablePeopleContext, type TablePeople } from '@features/match/people'
 import { BoardStory, type BoardStoryProps } from './BoardStory'
 import {
-  COMPUTER_COMMANDER,
+  COMPUTER,
   tableBoard,
   tableOpeningBoard,
   tablePeople,
@@ -53,7 +53,7 @@ export const Names: Story = {
     const canvas = within(canvasElement)
     await waitFor(() => expect(plate(canvasElement, 2)).toHaveTextContent('Ada'))
     await expect(plate(canvasElement, 3)).toHaveTextContent('Bo')
-    await expect(plate(canvasElement, 4)).toHaveTextContent(COMPUTER_COMMANDER)
+    await expect(plate(canvasElement, 4)).toHaveTextContent(COMPUTER)
     await expect(canvas.getByRole('button', { name: /^Bo zones/ })).toBeInTheDocument()
     await expect(canvas.getByLabelText('Match status')).toHaveTextContent('Bo’s turn')
     // Nobody is guessed at: the board does not know which of the three it waits for.
@@ -139,7 +139,7 @@ export const Log: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: /game log/i }))
     const log = await canvas.findByRole('dialog', { name: 'Game log' })
     await expect(log).toHaveTextContent('Ada plays Forest.')
-    await expect(log).toHaveTextContent(`2 damage to ${COMPUTER_COMMANDER}.`)
+    await expect(log).toHaveTextContent(`2 damage to ${COMPUTER}.`)
   },
 }
 

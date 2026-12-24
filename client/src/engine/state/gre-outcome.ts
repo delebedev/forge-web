@@ -54,7 +54,10 @@ export function tableResult(
           ? 'Nobody won the game.'
           : winner
             ? `${winner} won the game.`
-            : 'The game has ended.',
+            : viewerResult === 'loss'
+              ? // The last person is out, and the game ends with several computers left.
+                'The computers won the game.'
+              : 'The game has ended.',
   }
 }
 

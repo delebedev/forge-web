@@ -10,37 +10,17 @@ import type { GameOutcome } from '@engine/state/gre-outcome'
 import { playerLabel } from '@engine/state/gre-constants'
 import type { TablePeople } from '@features/match/people'
 import { viewerHasDecision } from '@features/match/board/board-derive'
-import { seatName } from './projection'
 
-/** The other players by seat: a person's name, or a computer player's commander at a table of several. */
+/** The other players by seat, people and computers. */
 export type PlayerNames = ReadonlyMap<number, string>
 
 export function playerNames(
-  board: Pick<BoardSnapshot, 'seatBoards' | 'viewerSeatId' | 'opponentSeatId'>,
+  board: Pick<BoardSnapshot, 'viewerSeatId'>,
   people: TablePeople | null,
 ): PlayerNames | undefined {
-  if (!people) {
-    return undefined
-  }
-  const names = new Map<number, string>()
-  for (const seat of board.seatBoards ?? []) {
-    if (!seat.player.isViewer) {
-      const id = seat.player.seatId
-      names.set(id, people.names.get(id) ?? seatName(seat))
-    }
-  }
-  const opponent = people.names.get(board.opponentSeatId)
-  if (!board.seatBoards && opponent) {
-    names.set(board.opponentSeatId, opponent)
-  }
-  // Two computer players can bring the same commander.
-  const all = Array.from(names.values())
-  for (const [id, name] of names) {
-    if (all.filter((other) => other === name).length > 1) {
-      names.set(id, `${name} (Seat ${id})`)
-    }
-  }
-  return names
+  return people
+    ? new Map(Array.from(people.names).filter(([id]) => id !== board.viewerSeatId))
+    : undefined
 }
 
 /** The other players still in the game. */
@@ -54,7 +34,9 @@ export function remaining(board: Pick<BoardSnapshot, 'seatBoards' | 'opponentSea
 
 /** The other people at the table, without the computer players. */
 export function otherPeople(board: Pick<BoardSnapshot, 'viewerSeatId'>, people: TablePeople) {
-  return Array.from(people.names).flatMap(([id, name]) => (id === board.viewerSeatId ? [] : name))
+  return Array.from(people.names).flatMap(([id, name]) =>
+    id === board.viewerSeatId || people.computers.has(id) ? [] : name,
+  )
 }
 
 /** Whose turn it is. Outside a private table the names are absent and the texts stay general. */

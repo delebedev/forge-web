@@ -18,27 +18,25 @@ import { createFixture } from './fixture-builder'
 import { openingHandBoard } from './fixtures'
 
 const SEATS = [1, 2, 3, 4]
-export const COMPUTER_COMMANDER = 'Tymna the Weaver'
+export const COMPUTER = 'Tymna'
 
 const META = new Map<number, CardMeta>([
   [701, { grpId: 701, name: "Atraxa, Praetors' Voice", types: 'Creature' }],
   [702, { grpId: 702, name: "Kraum, Ludevic's Opus", types: 'Creature' }],
   [703, { grpId: 703, name: 'Muldrotha, the Gravetide', types: 'Creature' }],
-  [704, { grpId: 704, name: COMPUTER_COMMANDER, types: 'Creature' }],
+  [704, { grpId: 704, name: 'Tymna the Weaver', types: 'Creature' }],
   [500, { grpId: 500, name: 'Grizzly Bears', types: 'Creature', power: '2', toughness: '2' }],
 ])
 
 export function tablePeople(options: { away?: number[]; computer?: number[] } = {}): TablePeople {
+  const computers = new Set(options.computer ?? [4])
   const names = new Map([
     [1, 'Denny'],
     [2, 'Ada'],
     [3, 'Bo'],
-    [4, 'Cleo'],
+    [4, computers.has(4) ? COMPUTER : 'Cleo'],
   ])
-  for (const seat of options.computer ?? [4]) {
-    names.delete(seat)
-  }
-  return { names, away: new Set(options.away) }
+  return { names, computers, away: new Set(options.away) }
 }
 
 export function tableBoard(
