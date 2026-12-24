@@ -95,7 +95,8 @@ a page cannot read the status of a refused upgrade. Anything else that ends it i
   `ready`.
 - Somebody removed in the lobby can open the link again while a seat is open. Somebody who left or was
   removed during a game is refused with `started` until it ends.
-- A computer that wins is named `Computer` in `last`.
+- A computer is named after its deck, up to the first `-`. Computers and people share one set of names, so
+  no two players at a table are called the same.
 - A table has no idle limit. It closes when its host has been away for 60 seconds, counted from its
   creation until the host first connects.
 

@@ -3,6 +3,7 @@ import type { ServerWebSocket } from 'bun'
 import { randomBytes } from 'node:crypto'
 import type { z } from 'zod'
 import {
+  computerName,
   seatsFor,
   startProblem,
   TABLE_CLOSE,
@@ -281,7 +282,8 @@ function applyHost(
       if (command.type === 'seat') {
         Object.assign(seat, blank(command.to))
       } else {
-        Object.assign(seat, blank('computer'), { deck: command.deck })
+        const name = uniqueName(table, seat, computerName(command.deck.name))
+        Object.assign(seat, blank('computer'), { name, deck: command.deck })
       }
       return true
     }
@@ -310,23 +312,23 @@ function applyHost(
         return false
       }
       const seat = table.seats.find(({ player }) => player !== null && player === command.player)
-      toLobby(table, { how: 'failed', game: table.game, seat: seat?.number ?? null })
+      const refused = seat?.deck ? { name: seat.name ?? '', deck: seat.deck.name } : null
+      toLobby(table, { how: 'failed', game: table.game, refused })
       return true
     }
     case 'finished': {
       const { game, winner } = command
       const seat = table.seats.find(({ player }) => player !== null && player === winner)
-      if (
-        table.stage !== 'playing' ||
-        game !== table.game ||
-        (winner !== null && seat === undefined)
-      ) {
+      if (table.stage !== 'playing' || game !== table.game) {
         return false
       }
-      toLobby(
-        table,
-        seat ? { how: 'won', game, name: seat.name ?? 'Computer' } : { how: 'draw', game },
-      )
+      if (winner === null || winner === 'computers') {
+        toLobby(table, { how: winner ?? 'draw', game })
+      } else if (seat) {
+        toLobby(table, { how: 'won', game, name: seat.name ?? '' })
+      } else {
+        return false
+      }
       return true
     }
     case 'stop':
