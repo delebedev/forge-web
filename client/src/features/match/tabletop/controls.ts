@@ -122,9 +122,10 @@ export function drawControls(
     subtle = false,
   ) {
     byId('headline').textContent = headline
-    byId('hint').toggleAttribute('data-notice', !!scene.notice || hint === scene.refusal)
-    byId('hint').textContent =
+    const shown =
       scene.notice || (!scene.canSubmit && scene.phase === 'block' && scene.instruction) || hint
+    byId('hint').toggleAttribute('data-notice', !!scene.notice || shown === scene.refusal)
+    byId('hint').textContent = shown
     confirmButton.innerHTML = icon(symbol) + escape(label)
     confirmButton.disabled = !active || (!looking && scene.busy)
     confirmButton.classList.toggle('subtle', subtle)

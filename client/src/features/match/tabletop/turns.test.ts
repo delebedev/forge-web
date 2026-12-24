@@ -263,3 +263,35 @@ test('the reason and the marks name each opponent so that no two read the same',
   expect(names('Krenko, Mob Boss', 'Krenko, Tin Street Kingpin')).toEqual(bySeat)
   expect(names('Krenko, Mob Boss', 'Krenko, Mob Boss')).toEqual(bySeat)
 })
+
+test('a required block reaches the table as a reason and a mark on each creature', () => {
+  const { board } = createFixture(100)
+  const refusal = 'Lions must block Colossal Dreadmaw.'
+  const lions = { met: false, label: 'Must block' as const, text: 'must block Colossal Dreadmaw' }
+  const dreadmaw = { met: false, label: 'Must be blocked' as const, text: 'must be blocked' }
+  const bears = { met: true, label: 'Must block' as const, text: 'must block' }
+  const scene = project(
+    {
+      ...board({}),
+      prompt: {
+        kind: 'blockers',
+        interactionKey: 1,
+        message: '',
+        canSubmit: false,
+        blockers: [],
+        refusal,
+        required: [
+          { instanceId: 103, name: 'Lions', ...lions },
+          { instanceId: 100, name: 'Colossal Dreadmaw', ...dreadmaw },
+          { instanceId: 101, name: 'Grizzly Bears', ...bears },
+        ],
+      },
+    },
+    'block',
+    '',
+  )
+  expect(scene.refusal).toBe(refusal)
+  expect(scene.requirements.get(103)).toMatchObject(lions)
+  expect(scene.requirements.get(100)).toMatchObject(dreadmaw)
+  expect(scene.requirements.get(101)).toMatchObject(bears)
+})
