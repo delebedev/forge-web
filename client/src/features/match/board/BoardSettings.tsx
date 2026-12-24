@@ -1,5 +1,5 @@
 /**
- * Settings shared by the Home, Play and match controls.
+ * Settings shared by the app menu and the match controls.
  *
  * Everything in here is a durable viewer preference rather than a game action,
  * which is why it lives behind a menu instead of on the table: you set it once
@@ -13,8 +13,9 @@ import { boardAudio } from './audio'
 import { useSoundPreferences } from './audio-react'
 import { SOUND_DEFAULT_VOLUME, SOUND_VOLUME_STEP } from './sound-cues'
 import { createExternalStore } from '@shared/react/create-external-store'
-import { boardView, type BoardViewSnapshot } from './board-view'
+import { boardView, PLAYMATS, type BoardViewSnapshot } from './board-view'
 import styles from './BoardSettings.module.css'
+import './playmats.css'
 
 const viewExternal = createExternalStore(boardView)
 
@@ -188,6 +189,21 @@ function SettingsContent() {
       </section>
       <section aria-label="Appearance">
         <h3 className={styles.section}>Appearance</h3>
+        <fieldset className="playmat-picker">
+          <legend>Playmat</legend>
+          {PLAYMATS.map((name) => (
+            <label key={name}>
+              <input
+                type="radio"
+                name="playmat"
+                checked={view.playmat === name}
+                onChange={() => boardView.setPlaymat(name)}
+              />
+              <span data-playmat={name} />
+              {name}
+            </label>
+          ))}
+        </fieldset>
         <label className={styles.option}>
           <input
             type="checkbox"

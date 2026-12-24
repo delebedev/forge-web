@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { CURATED_REPLAYS, curatedReplay, replaySetupPath } from './curated-replays'
+import { CURATED_REPLAYS } from './curated-replays'
 import {
   parseTranscriptBundle,
   transcriptCardMeta,
@@ -59,22 +59,5 @@ test('every curated replay folds through the real store to a complete outcome wi
     expect(store.snapshot().gameOver).toBe(true)
     expect(['win', 'loss', 'draw']).toContain(store.snapshot().outcome?.viewerResult ?? 'unknown')
     source.stop()
-    for (const deck of [sample.seat1Deck, sample.seat2Deck]) {
-      const count = [...deck.matchAll(/^(\d+) /gm)].reduce(
-        (sum, match) => sum + Number(match[1]),
-        0,
-      )
-      expect(count).toBe(sample.gameType === 'commander' ? 100 : 60)
-    }
-  }
-})
-
-test('only curated identifiers select a public replay and its fresh-game handoff', () => {
-  expect(curatedReplay('https://example.com/private.json')).toBeUndefined()
-  expect(curatedReplay('../operator-replay')).toBeUndefined()
-  expect(curatedReplay('toString')).toBeUndefined()
-  for (const sample of CURATED_REPLAYS) {
-    expect(curatedReplay(sample.id)).toBe(sample)
-    expect(replaySetupPath(sample.id)).toBe(`/play/game?replay=${sample.id}`)
   }
 })

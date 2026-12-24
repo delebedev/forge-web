@@ -1341,6 +1341,30 @@ export function unavailablePricesBoard(): BoardSnapshot {
   }
 }
 
+/** Two blocked attackers, so one pair can be read apart from the other. */
+export function blockedCombatBoard(): BoardSnapshot {
+  const { board, card } = createFixture(5200)
+  const attacker = (name: string) => ({
+    ...card(name, { pt: '3/3', attacking: true, tapped: true }),
+    attackTargetId: 2,
+    blocked: true,
+  })
+  const [first, second] = [attacker('Hill Giant'), attacker('Centaur Courser')]
+  const blocker = (name: string, id: number) => ({
+    ...card(name, { pt: '2/2', owner: 'opponent' }),
+    blocking: [id],
+  })
+  return board({
+    phase: 'Combat',
+    step: 'DeclareBlock',
+    battlefield: [first, second],
+    opponentBattlefield: [
+      blocker('Grizzly Bears', first.instanceId),
+      blocker('Runeclaw Bear', second.instanceId),
+    ],
+  })
+}
+
 /** Plate markers for counters on a player, read from `Counter` rows as the board reads them. */
 export function playerCounters(seat: number, counters: Array<[type: number, count: number]>) {
   const rows = counters.map(([type, count], index) => ({

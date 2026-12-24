@@ -6,10 +6,20 @@ export type Motion = {
   from: Pose
   to: Pose
   duration?: number
+  turn?: boolean
   arrival?: boolean
   dealing?: boolean
   destination?: 'exile' | 'graveyard' | 'hand'
 }
+/**
+ * A small drift around the raised resting pose of a flying card. It leaves the hit area stable and
+ * never sinks below that pose, where the card would pass behind its own attachments.
+ */
+export function drift(base: Pose, now: number, id: number): Pose {
+  const wave = Math.sin(now / 690 + id * 1.3)
+  return { ...base, y: base.y - wave * 1.9, z: base.z + (1 + wave) * 2, pitch: wave * 0.025 }
+}
+
 // Open a little space at the thumb. Keep the original slots fixed for
 // picking, so the neighbours moving out of the way cannot change the pick.
 export function inHand(

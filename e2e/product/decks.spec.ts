@@ -282,6 +282,7 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
   const decks = []
   for (const [name, format, mainDeck, commandZone] of [
     ['Constructed fixture', 'Standard', [{ cardName: 'Forest', quantity: 60 }], []],
+    ['Short fixture', 'Standard', [{ cardName: 'Forest', quantity: 40 }], []],
     [
       'Commander fixture',
       'Commander',
@@ -297,8 +298,8 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
   }
   await page.goto('/play/game')
   for (const [format, compatible, incompatible] of [
-    ['Constructed', decks[0], decks[1]],
-    ['Commander', decks[1], decks[0]],
+    ['Constructed', decks[0], decks[2]],
+    ['Commander', decks[2], decks[0]],
   ] as const) {
     await page.getByRole('button', { name: format, exact: true }).click()
     await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
@@ -351,6 +352,18 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
     'Ezuri, Renegade Leader',
     before[2]!,
   ])
+
+  // An error about one format's deck goes away with the format.
+  await page.getByRole('button', { name: 'Constructed', exact: true }).click()
+  await page.getByRole('combobox', { name: 'AI opponent' }).selectOption('pick')
+  await page.getByRole('combobox', { name: 'Opponent deck', exact: true }).selectOption('library')
+  const picker = page.getByRole('dialog', { name: 'Choose a Deck' })
+  await picker.getByRole('button', { name: /^Short fixture / }).click()
+  await picker.getByRole('button', { name: 'Select This Deck', exact: true }).click()
+  const sizeError = page.getByText('Short fixture can’t be played yet: 40/60 cards')
+  await expect(sizeError).toBeVisible()
+  await page.getByRole('button', { name: 'Commander', exact: true }).click()
+  await expect(sizeError).toHaveCount(0)
 })
 
 // The route's access, the bundled lists, the card index and the return from sign-in meet only in

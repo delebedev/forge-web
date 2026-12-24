@@ -310,7 +310,7 @@ history expand the affected suite to full coverage.
 | ---------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | Real login and persisted session   | email code login persists after reload                               | all authentication cases                                                          |
 | Public header on upright phones    | public header fits upright phones without wrapping a link            | same case in the full product suite                                               |
-| Deck import, editing and selection | deck library controls; playable deck import and launch               | full product suite, including Draft, challenges, curated watch and local recovery |
+| Deck import, editing and selection | deck library controls; playable deck import and launch               | full product suite, including Draft, challenges and local recovery              |
 | Opening and action                 | first land                                                           | all regular GRE cases                                                             |
 | Combat and catalog identity        | attacker submission; Jungle Lion cast and combat damage              | full catalog and GRE combat cases                                                 |
 | Recovery                           | Urborg and Takenuma survive priority and pay for a spell             | complete recovery suite                                                           |
@@ -445,7 +445,7 @@ engine-backed browser work. Conservative path classification stays in place.
 | JVM engine adapter and shipped dependency graph                                                                                          | browser-engine JVM tests on the pruned class path              |
 | Every Storybook story renders, plays and builds, in each of its modes                                                                    | Storybook job ([storybook.md](storybook.md#storybook-in-ci))   |
 | Replacement prompts, saved-match routes, and starts no engine answers: unsupported browser, cancel, failed download, private-table links | Vite-only transport integration; no engine or real login       |
-| Real login, deck library/import, Draft, lobby-to-game, curated watch and challenge entry                                                 | Product suite in the runtime lanes                             |
+| Real login, deck library/import, Draft, lobby-to-game and challenge entry                                                                | Product suite in the runtime lanes                             |
 | Real action, priority, combat, reconnect, terminal outcome and replay                                                                    | GRE suite in the runtime lanes                                 |
 | Catalog identity and representative mechanics                                                                                            | Catalog suite in the runtime lanes, with its own configuration |
 | Browser Local startup, one generated/bundled puzzle action, every bundled puzzle played                                                  | Browser Local smoke and plays                                  |

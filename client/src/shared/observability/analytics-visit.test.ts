@@ -23,14 +23,18 @@ function stub(key: 'window' | 'localStorage', value: unknown): void {
   )
 }
 
-/** A page at `pathname`, with an analytics filter that knows `/` and `/watch/:replayId`. */
+/** A page at `pathname`, with an analytics filter that knows `/` and `/challenge/:challengeId`. */
 function page(pathname: string, storage: Map<string, string> | null): Event[] {
   const events: Event[] = []
   stub('window', {
     location: { href: `https://forgeweb.app${pathname}`, pathname },
     sessionStorage: { getItem: () => null, setItem: () => undefined },
     forgeWebAnalyticsPath: (path: string) =>
-      path === '/' ? '/' : path.startsWith('/watch/') ? '/watch/:replayId' : '/not-found',
+      path === '/'
+        ? '/'
+        : path.startsWith('/challenge/')
+          ? '/challenge/:challengeId'
+          : '/not-found',
     umami: {
       track: (name: string, data?: Event['data']) => events.push({ name, data }),
       identify: () => undefined,
@@ -54,7 +58,7 @@ function page(pathname: string, storage: Map<string, string> | null): Event[] {
 
 test('a first load creates a persistent device and reports its normalised entry path', () => {
   const storage = new Map<string, string>()
-  const events = page('/watch/some-replay', storage)
+  const events = page('/challenge/some-puzzle', storage)
 
   trackVisitStart()
 
@@ -64,12 +68,12 @@ test('a first load creates a persistent device and reports its normalised entry 
       data: expect.objectContaining({
         new_device: true,
         device_storage: 'persistent',
-        entry_path: '/watch/:replayId',
+        entry_path: '/challenge/:challengeId',
         device_id: storage.get('forge.deviceId'),
       }),
     },
   ])
-  expect(JSON.stringify(events)).not.toContain('some-replay')
+  expect(JSON.stringify(events)).not.toContain('some-puzzle')
 
   // The next page load finds the stored id.
   resetDeviceIdForTest()

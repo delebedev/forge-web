@@ -31,7 +31,6 @@ import { GameSetupRoute } from '@features/game-setup/GameSetupRoute'
 import { LimitedRoute } from '@features/limited/LimitedRoute'
 import { MatchRoute } from '@features/match/MatchRoute'
 import { ReplayView } from '@features/replay/ReplayView'
-import { CuratedWatch } from '@features/replay/CuratedWatch'
 import { useAuthSnapshot } from '@shared/auth/hooks'
 
 const Friends = lazy(() => import('@features/friends/Friends'))
@@ -96,11 +95,6 @@ function ShellRoute() {
           />
         )}
       </Suspense>
-    )
-  }
-  if (router.route === 'watch') {
-    return (
-      <CuratedWatch key={router.params['replayId'] ?? 'default'} id={router.params['replayId']} />
     )
   }
   if (router.route === 'roadmap') {

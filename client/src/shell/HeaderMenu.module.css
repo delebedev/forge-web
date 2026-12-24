@@ -1,0 +1,10 @@
+.trigger { display: inline-flex; align-items: center; gap: 6px; padding: 8px 0; border: 0; background: none; color: var(--public-muted); font: inherit; cursor: pointer; }
+.trigger::after { content: ''; width: 5px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.trigger:hover, .trigger[data-popup-open] { color: var(--public-text); }
+.positioner { z-index: 80; }
+.menu { display: grid; min-width: 170px; box-sizing: border-box; padding: 8px 0; background: var(--public-surface); border: 1px solid var(--public-line); border-radius: var(--public-radius); font-size: 14px; }
+.menu > * { padding: 10px 20px; }
+.menu :is(a, button) { border: 0; background: none; color: var(--public-text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.menu :is(a, button):hover { color: var(--public-accent); }
+.menu :is(a, button):focus-visible { outline-offset: -4px; }
+.menu span { color: var(--public-muted); }

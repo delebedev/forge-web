@@ -1,7 +1,7 @@
 {
   "name": "Forge Web",
   "short_name": "Forge Web",
-  "description": "Watch live AI games, import a supported deck and play Magic: The Gathering against AI in your browser.",
+  "description": "Pick a deck and play Magic: The Gathering against AI in your browser.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0c10",
@@ -22,10 +22,10 @@
   "display_override": ["window-controls-overlay", "standalone"],
   "shortcuts": [
     {
-      "name": "Watch AI Duels",
-      "short_name": "Watch",
-      "url": "/",
-      "description": "Watch live AI vs AI Magic: The Gathering matches"
+      "name": "Play a game",
+      "short_name": "Play",
+      "url": "/play/game",
+      "description": "Pick a deck and start a game"
     },
     {
       "name": "About",

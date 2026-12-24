@@ -1,0 +1,190 @@
+.tabletop-surface {
+  [data-origin='Command zone'] {
+    --aura: #ffc365;
+    --foil: #fff1b4;
+  }
+  [data-origin='Graveyard'] {
+    --aura: #b69bff;
+    --foil: #e3ceff;
+  }
+  [data-origin='Exile'] {
+    --aura: #5ae9d2;
+    --foil: #c1fffb;
+  }
+  .printed-hand-face[data-origin='Command zone'] {
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      border-radius: inherit;
+      box-shadow:
+        inset 0 0 0 2px #d2a468,
+        inset 0 1px 0 2px #fff1c366;
+      background: linear-gradient(
+        114deg,
+        transparent 15%,
+        #fff2c623 36%,
+        #bdeaff0d 43%,
+        transparent 60%
+      );
+    }
+    &[data-offered]::before {
+      box-shadow:
+        inset 0 0 0 2px #ffdf96,
+        inset 0 0 14px #f7aa344d,
+        0 -3px 14px #ffa83745;
+      @media (prefers-reduced-motion: no-preference) {
+        animation: ready-light 1.15s ease-out;
+      }
+    }
+  }
+  .printed-hand-face:is(
+      [data-origin='Command zone'],
+      [data-origin='Graveyard'],
+      [data-origin='Exile']
+    )[data-offered]:is([data-mark='possible'], [data-mark='hover']) {
+    box-shadow: 0 -5px 23px color-mix(in srgb, var(--aura) 28%, transparent);
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      box-shadow:
+        inset 0 1px 0 var(--foil),
+        inset 0 0 0 1px color-mix(in srgb, var(--aura) 78%, transparent);
+      mix-blend-mode: screen;
+      background: linear-gradient(
+          116deg,
+          transparent 38%,
+          color-mix(in srgb, var(--aura) 11%, transparent) 45%,
+          color-mix(in srgb, var(--foil) 32%, transparent) 48%,
+          transparent 52%
+        )
+        100% 0/350% 100%;
+      @media (prefers-reduced-motion: no-preference) {
+        animation: hand-foil 1.4s ease-out both;
+      }
+    }
+    &:not([data-origin='Command zone'])[data-mark='hover']::after {
+      animation-name: hand-glint;
+    }
+  }
+}
+@keyframes hand-foil {
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes hand-glint {
+  to {
+    background-position: 0 0;
+  }
+}
+
+@keyframes ready-light {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  28% {
+    filter: brightness(1.65) drop-shadow(0 0 5px #ffca68a6);
+  }
+  52% {
+    filter: brightness(1.04);
+  }
+  68% {
+    filter: brightness(1.28);
+  }
+}
+
+.tabletop-surface .printed-hand-face[data-origin='Exile'][data-offered]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  border-radius: inherit;
+  background:
+    linear-gradient(
+      115deg,
+      transparent 7%,
+      #aab9ff97 9%,
+      transparent 10% 26%,
+      #affff664 27%,
+      transparent 31%
+    ),
+    linear-gradient(90deg, #65ffeeac, transparent 12%, transparent 93%, #ada3ff76);
+  box-shadow:
+    -3px 0 0 #67e4ff99,
+    -5px 1px 0 #c294ff6b,
+    inset 1px 1px 0 #caffff;
+  mix-blend-mode: screen;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: exile-edge 1.5s ease-out;
+  }
+}
+@keyframes exile-edge {
+  0% {
+    opacity: 0;
+    transform: translateX(-7px);
+  }
+  32% {
+    opacity: 1;
+    filter: brightness(1.65);
+  }
+  100% {
+    transform: translateX(0);
+    filter: brightness(1);
+  }
+}
+
+.tabletop-surface {
+  .printed-hand-face[data-origin=''][data-offered]:is([data-mark='possible'], [data-mark='hover']) {
+    box-shadow:
+      0 -2px 5px #72e6ff91,
+      0 -6px 18px #30bfff45;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      border-radius: 7px;
+      padding: 2px;
+      pointer-events: none;
+      z-index: 1;
+      background: linear-gradient(113deg, #e4ffff, #65daff 16%, #2dabe4 45%, #a8faff 72%, #43c3ff);
+      mask:
+        linear-gradient(black 0 0) content-box,
+        linear-gradient(black 0 0);
+      mask-composite: exclude;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -3px;
+        border-radius: 8px;
+        pointer-events: none;
+        padding: 3px;
+        z-index: 2;
+        background: linear-gradient(112deg, transparent 39%, #f6ffff 50%, transparent 61%) 100%
+          0/300% 100%;
+        mask:
+          linear-gradient(black 0 0) content-box,
+          linear-gradient(black 0 0);
+        mask-composite: exclude;
+        animation: hand-glint 0.76s ease-out both;
+      }
+    }
+  }
+  &[data-phase='target'] .seat.possible b {
+    background-color: #064460;
+    box-shadow:
+      inset 0 0 12px #3ad5ffb0,
+      0 0 8px #59daffad,
+      0 0 20px #27adf84a;
+    outline-color: #a4f1ff;
+  }
+}

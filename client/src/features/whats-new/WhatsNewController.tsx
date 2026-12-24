@@ -16,11 +16,10 @@ import { loadWhatsNew, type WhatsNewDay } from './feed'
 import { WhatsNewModal } from './WhatsNewModal'
 import { WhatsNewSeenState } from './seen'
 
-type ManualSource = 'landing' | 'header'
-type OpenSource = ManualSource | 'auto'
+type OpenSource = 'header' | 'auto'
 
 interface WhatsNewContextValue {
-  openWhatsNew: (source: ManualSource) => void
+  openWhatsNew: () => void
 }
 
 interface OpenState {
@@ -82,21 +81,18 @@ export function WhatsNewProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const openWhatsNew = useCallback(
-    (source: ManualSource): void => {
-      if (openingRef.current) {
-        return
-      }
-      const next: OpenState = {
-        source,
-        accountId: auth.isAuthenticated && !auth.guest ? (auth.player?.id ?? null) : null,
-        presented: false,
-      }
-      openingRef.current = next
-      setOpening(next)
-    },
-    [auth.guest, auth.isAuthenticated, auth.player?.id],
-  )
+  const openWhatsNew = useCallback((): void => {
+    if (openingRef.current) {
+      return
+    }
+    const next: OpenState = {
+      source: 'header',
+      accountId: auth.isAuthenticated && !auth.guest ? (auth.player?.id ?? null) : null,
+      presented: false,
+    }
+    openingRef.current = next
+    setOpening(next)
+  }, [auth.guest, auth.isAuthenticated, auth.player?.id])
 
   const closeWhatsNew = useCallback((): void => {
     const current = openingRef.current

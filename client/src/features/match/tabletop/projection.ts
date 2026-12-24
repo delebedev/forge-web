@@ -12,7 +12,8 @@ import { sharedAttackChoices, opposingZones, type turnDecision, turnFacts } from
 import { offerOf } from './casting'
 import { ActionType } from '@engine/generated/gre'
 import { submitsNoTargets, targetCountText } from '@engine/runtime/prompts/targeting'
-import { changedCastCost, legalActionKey, type CardView } from '@engine/state/gre-view-types'
+import { actionVerb } from '@engine/state/game-events'
+import { singleCastPrice, legalActionKey, type CardView } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { controllerLabel, stackEntries, stackTargetNames } from './stack'
 import type { SeatBoard } from '@engine/state/gre-projection'
@@ -133,7 +134,7 @@ export function project(
     return {
       ...card(c),
       payment: payPreviewOf(actions),
-      offeredCost: changedCastCost(c, actions),
+      offeredCost: singleCastPrice(c, actions),
     }
   }
   const outside = nonHandActionEntries(board)
@@ -376,6 +377,7 @@ export type Scene = ReturnType<typeof project>
 function outsideOffer(action: BoardSnapshot['legalActions'][number]) {
   const method = action.alternativeKeyword
   return {
+    cast: actionVerb(action.actionType) === 'Cast',
     name: action.cardName,
     label: action.label,
     cost: action.manaCost || '',

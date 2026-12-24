@@ -30,7 +30,7 @@ test('email code login persists after reload', async ({ page }) => {
 test('logout clears the session', async ({ page }) => {
   await loginWithEmailCode(page)
 
-  await page.getByText('Account', { exact: true }).click()
+  await page.getByRole('button', { name: 'Account', exact: true }).click()
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page).toHaveURL(/\/login/)
   // Logout is a same-framework transition now that /login is React-owned
@@ -53,11 +53,11 @@ test('invalid email code stays on login', async ({ page }) => {
   await expect(page).toHaveURL(/\/login/)
 })
 
-test('public landing spectator does not require auth', async ({ page }) => {
+test('the landing page does not require auth', async ({ page }) => {
   await page.goto('/')
 
   await expect(page).not.toHaveURL(/\/login/)
-  await expect(page.getByText('Sign in to watch the live GRE spectator.')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Play a game', exact: true })).toBeVisible()
 })
 
 test('a visitor can sign in from the roadmap', async ({ page }, testInfo) => {

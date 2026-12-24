@@ -130,7 +130,16 @@ export function bindGestures(byId: ById, input: Input, signal: AbortSignal) {
     ) {
       return slot
     }
-    return input.world ? input.world.hit(x, y, skip) : slot
+    if (!input.world) {
+      return slot
+    }
+    // A previewed attachment is drawn above its slot, and the empty slot keeps the pointer.
+    return (
+      input.world.hit(x, y, skip) ??
+      (slot !== skip && slot?.matches('[data-piece=attachment]:not([data-moving])')
+        ? slot
+        : undefined)
+    )
   }
 
   function playerTargets(id: number) {

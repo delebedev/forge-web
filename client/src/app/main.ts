@@ -6,11 +6,14 @@ import { initSessionReplay } from '@shared/observability/session-replay'
 import { liveMatchMarkers, pageArrival } from '@engine/runtime/browser-match-marker'
 import { guardTranslatedDom } from '@shared/react/translated-dom-guard'
 import { trackVisitStart } from '@shared/observability/analytics'
+import { settleHome } from '@shared/home'
 import type { mountApp as MountApp } from './mount'
 
 initReporting()
 initSessionReplay()
 guardTranslatedDom()
+// Before the visit is counted and the app mounts: a player's visit starts on Play, not the landing.
+settleHome()
 // The deferred tracker has run by now; the send does not wait on the page.
 trackVisitStart()
 reportLostMatchesAfterLoad()

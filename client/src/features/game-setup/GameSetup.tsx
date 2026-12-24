@@ -38,13 +38,13 @@ export interface GameStartConfig {
 
 export function GameSetup({
   initialGameType = 'commander',
-  initialAiMode = 'random',
   onRetryBrowser,
   playerDeck,
   opponentDeck,
   onBrowseOpponentDecks,
   onChooseOpponentDeck,
   onChooseDeck,
+  onShowDeck,
   onStartDefault,
   onGameTypeChange,
   deckError,
@@ -52,13 +52,14 @@ export function GameSetup({
   browserAvailability,
 }: {
   initialGameType?: GameTypeId
-  initialAiMode?: AiMode
   onRetryBrowser?: () => void
   playerDeck: DeckDetail | null
   opponentDeck: DeckDetail | null
   onBrowseOpponentDecks: () => void
   onChooseOpponentDeck: (deck: DeckDetail) => void
   onChooseDeck: (deck: DeckDetail) => void
+  /** Selects a deck the player did not pick: a format's own, or a remembered pick's new contents. */
+  onShowDeck: (deck: DeckDetail) => void
   onStartDefault: (config: GameStartConfig) => void
   onGameTypeChange?: (type: GameTypeId) => void
   deckError?: string | null
@@ -67,7 +68,7 @@ export function GameSetup({
 }) {
   const [gameType, setGameType] = useState<GameTypeId>(initialGameType)
   const [importOpen, setImportOpen] = useState(false)
-  const [aiMode, setAiMode] = useState<AiMode>(initialAiMode)
+  const [aiMode, setAiMode] = useState<AiMode>('random')
   const [fourPlayer, setFourPlayer] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -122,9 +123,9 @@ export function GameSetup({
     }
     if (refreshedPick.current !== key) {
       refreshedPick.current = key
-      void decksStore.fetchDeckDetail(saved.id).then((deck) => deck && onChooseDeck(deck))
+      void decksStore.fetchDeckDetail(saved.id).then((deck) => deck && onShowDeck(deck))
     }
-  }, [library.decks, playerDeck, onChooseDeck])
+  }, [library.decks, playerDeck, onShowDeck])
 
   function startConfig(): GameStartConfig {
     if (fourPlayer) {
@@ -167,7 +168,7 @@ export function GameSetup({
     setFourPlayer(false)
     setAiMode('random')
     onGameTypeChange?.(type)
-    onChooseDeck(
+    onShowDeck(
       formatSelections.current[type] ??
         (type === 'commander' ? COMMANDER_DECKS[0]! : PRECONSTRUCTED_DECKS[0]!),
     )

@@ -276,6 +276,27 @@ export const LateCardArt: Story = {
   },
 }
 
+/** A playmat chosen in Board options replaces the table background at once. */
+export const Playmat: Story = {
+  name: 'Choosing a playmat',
+  play: async ({ mount }) => {
+    await show(mount, createFixture().board())
+    const board = document.querySelector<HTMLElement>('[data-board]')!
+    const surface = board.querySelector<HTMLElement>('.tabletop-surface')!
+    const background = () => getComputedStyle(surface, '::before').backgroundImage
+    const body = within(document.body)
+    await userEvent.click(await body.findByRole('button', { name: 'Board options' }))
+    const choose = async (name: string) => {
+      await userEvent.click(body.getByRole('radio', { name }))
+      await waitFor(() => expect(board).toHaveAttribute('data-playmat', name))
+      return background()
+    }
+    await expect(await choose('Jade')).toContain('mats')
+    await expect(await choose('Ginkgo')).toContain('ginkgo')
+    await expect(await choose('Classic')).toBe('none')
+  },
+}
+
 export const KnownOpponentHand: Story = {
   name: "Known cards in the opponent's hand",
   play: async ({ mount }) => {

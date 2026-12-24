@@ -107,7 +107,7 @@ async function qualify(): Promise<void> {
   const workers: string[] = []
   page.on('worker', (worker) => workers.push(worker.url()))
 
-  await page.goto(base)
+  await page.goto(`${base}/play/game`)
   const dailyLink = page
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Daily puzzle New' })
@@ -121,6 +121,7 @@ async function qualify(): Promise<void> {
   await expect(page.getByRole('dialog')).toContainText('a new daily tomorrow')
   await page.getByRole('dialog').getByRole('link', { name: 'Home' }).click()
   await expect(page).toHaveURL(new RegExp('/$'))
+  await page.goto(`${base}/play/game`)
   await expect(
     page
       .getByRole('navigation', { name: 'Main navigation' })
@@ -165,7 +166,7 @@ async function qualify(): Promise<void> {
     browser.browserType().name() === 'firefox' ? phoneLayout : devices['iPhone 13'],
   )
   const touchPage = await phone.newPage()
-  await touchPage.goto(base)
+  await touchPage.goto(`${base}/play/game`)
   const puzzleLink = touchPage
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Daily puzzle New' })

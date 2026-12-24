@@ -7,7 +7,7 @@ import type { OfferMenu } from './casting'
 import { desktop } from './desktop'
 import { surfaceElements, WIDE_TABLE_QUERY } from './dom'
 import { createPieces, requiresMenu, optionsFor as legalTargets } from './pieces'
-import { drawConnections, highlightLinks } from './connections'
+import { drawConnections, observeHighlights } from './connections'
 import { createReader } from './reader'
 import { createBoard } from './scene'
 import type { TableFrame } from './session'
@@ -144,11 +144,12 @@ export function mountSurface(
     reduced,
   })
   function drawLinks(pointer?: Gesture) {
-    drawConnections(byId, scene, pointer, !world)
+    // The board has already drawn this update with the previous combat light.
+    if (drawConnections(byId, scene, pointer, !world)) {
+      world?.request()
+    }
   }
-  for (const event of ['pointerover', 'pointerleave', 'focusin', 'focusout']) {
-    byId('field').addEventListener(event, () => highlightLinks(byId), { signal })
-  }
+  observeHighlights(byId, signal, () => world?.request())
 
   const optionsFor = (id: number) => legalTargets(scene, id)
 

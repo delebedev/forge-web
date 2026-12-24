@@ -10,7 +10,8 @@ until React replaces it. The 404
 document renders `NotFoundPage` itself at build time. Its scoped stylesheet
 loads in the initial HTML so the public theme also works without JavaScript.
 
-Public pages, including `/watch` and the three allowlisted `/watch/<id>` game-viewing pages, use self-referencing canonical URLs. Unknown replay identifiers return HTTP 404. Account pages and unavailable
+Public pages use self-referencing canonical URLs. The retired `/watch` addresses redirect
+permanently to `/`. Account pages and unavailable
 routes use `noindex`. The three unlisted invite routes share `private.html` and
 stay out of the sitemap. The product server controls whether a table can open. Robots allows
 crawling so search engines can read those directives. Authentication still

@@ -1,5 +1,14 @@
+import { creaturePlate } from './lettering'
 import { creatureValues } from '@shared/cards/creature-values'
-import { CounterType } from '@engine/generated/gre'
+import {
+  enamel,
+  counterStone,
+  protection,
+  tokenStock,
+  tokenCount,
+  loyaltyShield,
+} from './effects/finishes'
+import { CounterType, GameObjectType } from '@engine/generated/gre'
 import type { Card } from './cards'
 import { counterIcon, keywordIcons } from '@shared/cards/mana'
 
@@ -19,22 +28,20 @@ function symbol(classes: string) {
 }
 function symbols(card: Card, kind: string) {
   if (kind === 'support' || kind === 'attachment') {
-    if (card.face.layout === 'planeswalker') {
-      return [symbol('ms ms-planeswalker')]
-    }
-    return ['artifact', 'enchantment']
-      .filter((t) => card.type.toLowerCase().includes(t))
-      .map((t) => symbol('ms ms-' + t))
+    return []
   }
-  const marks = keywordIcons(card.keywords.map((keyword) => ({ keyword, text: keyword })))
-    .map((icon) =>
-      symbol(
+  const marks: { glyph: string; tone?: string }[] = keywordIcons(
+    card.keywords.map((keyword) => ({ keyword, text: keyword })),
+  )
+    .map((icon) => ({
+      tone: enamel[icon.label.toLowerCase()],
+      glyph: symbol(
         icon.label.toLowerCase() === 'double strike' ? 'ms ms-ability-double-strike' : icon.classes,
       ),
-    )
-    .filter(Boolean)
+    }))
+    .filter((icon) => icon.glyph)
   if (card.view.ringBearer) {
-    marks.unshift(symbol('ms ms-ability-ring-bearer'))
+    marks.unshift({ glyph: symbol('ms ms-ability-ring-bearer') })
   }
   return marks
 }
@@ -48,7 +55,6 @@ export function cardStyle(style: CSSStyleDeclaration) {
     available: read('available'),
     selected: read('chosen'),
     paired: read('warm'),
-    damage: read('damage'),
     ui: read('public-body'),
     title: read('face-title'),
   }
@@ -110,6 +116,7 @@ export function paint(
   paying = 0,
   battlefieldCaption = false,
   requirement?: { label: string; met: boolean } | '',
+  aiming = false,
 ) {
   const { ink: ivory, stock: graphite, ui: sans, title: serif } = palette
   const canvas = document.createElement('canvas')
@@ -130,35 +137,6 @@ export function paint(
     chosen: palette.selected,
   }[mark]
 
-  // Keep the name, keywords and combat numbers above the veil.
-  function veil(top: number) {
-    ctx.save()
-    ctx.beginPath()
-    ctx.roundRect(3, top, 94, h - top - 3, 3)
-    ctx.clip()
-    const mist = ctx.createRadialGradient(51, h * 0.54, 5, 50, h * 0.54, 58)
-    mist.addColorStop(0, 'rgba(65,68,86,.13)')
-    mist.addColorStop(0.7, 'rgba(111,130,158,.38)')
-    mist.addColorStop(1, 'rgba(181,211,227,.62)')
-    ctx.fillStyle = mist
-    ctx.fillRect(3, top, 94, h)
-    ctx.translate(50, (h + top) / 2)
-    ctx.rotate(-0.38)
-    for (let i = 0; i < 2; i++) {
-      const wisp = ctx.createLinearGradient(-54, 0, 54, 0)
-      wisp.addColorStop(0, 'rgba(217,239,255,.08)')
-      wisp.addColorStop(0.55, 'rgba(217,239,255,.62)')
-      wisp.addColorStop(1, 'rgba(217,239,255,.1)')
-      ctx.fillStyle = wisp
-      ctx.beginPath()
-      ctx.moveTo(-65, -1)
-      ctx.bezierCurveTo(-46, -40, 40, -35, 43, -7)
-      ctx.bezierCurveTo(24, -32, -36, -22, -65, 13)
-      ctx.fill()
-      ctx.rotate(Math.PI)
-    }
-    ctx.restore()
-  }
   function panel(x: number, y: number, w: number, height: number, radius: number, colour: string) {
     ctx.beginPath()
     ctx.roundRect(x, y, w, height, radius)
@@ -224,6 +202,7 @@ export function paint(
     ctx.lineTo(32, h - 16)
     ctx.stroke()
   }
+  const token = card.view.objectType === GameObjectType.Token && !card.view.faceDown
   const titled = battlefieldCaption || !image?.naturalWidth
   panel(0, 0, 100, h, 6, graphite)
   if (kind === 'land') {
@@ -235,25 +214,42 @@ export function paint(
       ctx.rotate(Math.PI / 2)
       art(3, 3, h - 6, 94, 3)
       ctx.restore()
+      panel(3, 3, 94, h - 6, 3, 'rgba(18,17,16,.24)')
       tapped()
     }
     if (count > 1) {
-      panel(53, 3, 44, 38, 5, graphite)
-      text(String(count), 75, 23, 39, '700 33px ' + sans, ivory, 'center')
+      const label = String(count)
+      const width = 16 + label.length * 14
+      panel(97 - width, 3, width, 28, 4, graphite)
+      text(label, 97 - width / 2, 18, width - 6, '700 22px ' + sans, ivory)
     }
     if (paying && count > 1) {
-      panel(3, h - 32, 65, 29, 4, palette.paired)
-      text(paying + ' tap', 35, h - 17, 61, 'bold 18px ' + sans, graphite, 'center')
+      panel(4, h - 33, 53, 29, 6, graphite)
+      text(symbol('ms ms-tap') || '↷', 19, h - 18, 22, '20px Mana', palette.paired)
+      text(String(paying), 42, h - 18, 22, 'bold 21px ' + sans, ivory)
     }
   } else {
-    const top = titled ? 17 : 3
-    art(3, top, 94, h - top - 3, 3)
-    if (card.sick) {
-      veil(top)
+    const top = titled ? 15 : 3
+    art(3, 3, 94, h - 6, 3)
+    protection(ctx, card.keywords, top, h, aiming || mark === 'hover')
+    if (token) {
+      tokenStock(ctx, h)
     }
     if (titled) {
       const title = card.name.split(',')[0] || card.name
-      text(title, 6, 9.5, 88, '600 12.7px ' + serif, ivory, 'left')
+      ctx.save()
+      const shade = ctx.createLinearGradient(0, 3, 0, 24)
+      shade.addColorStop(0, '#0e0d0bd9')
+      shade.addColorStop(0.43, '#100e0dcc')
+      shade.addColorStop(1, '#100e0d00')
+      ctx.fillStyle = shade
+      ctx.beginPath()
+      ctx.roundRect(3, 3, 94, 21, 3)
+      ctx.fill()
+      ctx.shadowColor = '#000'
+      ctx.shadowBlur = 2
+      text(title, 6, 9.8, 88, '700 9.8px ' + serif, '#fff7e7', 'left')
+      ctx.restore()
     }
     if (card.tapped) {
       ctx.fillStyle = 'rgba(18,17,16,.32)'
@@ -262,67 +258,37 @@ export function paint(
     }
     const marks = symbols(card, kind)
     const limit = 4
-    for (const [i, glyph] of marks.slice(0, limit).entries()) {
-      const artifact = kind === 'support' && /\bArtifact\b/i.test(card.type)
-      const r = artifact ? 15 : 10
+    for (const [i, { glyph, tone }] of marks.slice(0, limit).entries()) {
+      const r = 10
       const x = 2 + r + i * r * 2,
         y = top + r
-      panel(x - r, y - r, r * 2, r * 2, artifact ? 4 : r, artifact ? ivory : '#191916dd')
+      panel(x - r, y - r, r * 2, r * 2, r, '#191916dd')
+      if (tone) {
+        ctx.strokeStyle = tone
+        ctx.lineWidth = 0.85
+        ctx.stroke()
+      }
       if (i === limit - 1 && marks.length > limit) {
         text('+' + (marks.length - i), x, y + 1, 20, 'bold 14px ' + sans)
       } else {
-        text(glyph, x, y, r * 1.6, r * 1.42 + 'px Mana', artifact ? graphite : ivory)
+        text(glyph, x, y, r * 1.6, r * 1.42 + 'px Mana', tone || ivory)
       }
     }
     if (card.power != null && card.toughness != null) {
-      // Only the miniature counts down marked damage. Inspection retains
-      // actual toughness and the amount marked, including on survivors.
-      const values = creatureValues(card.view.powerToughness, card.view.modifiedStats, card.damage)!
-      const font = 'bold 20px ' + sans
-      ctx.font = font
-      const pw = ctx.measureText(values.power).width
-      const slash = ctx.measureText('/').width
-      const tw = ctx.measureText(values.toughness).width
-      const start = 91 - tw - slash - pw
-      const paper = '#eee8db'
-      const ink = '#272425'
-      const changed = '#1167a0'
-      panel(start - 7, h - 28, pw + slash + tw + 14, 26, 4, graphite)
-      panel(start - 6, h - 27, pw + slash + tw + 12, 24, 3, paper)
-      text(values.power, start, h - 14, pw, font, values.powerChanged ? changed : ink, 'left')
-      text('/', start + pw, h - 14, slash, font, ink, 'left')
-      text(
-        values.toughness,
-        91,
-        h - 14,
-        tw,
-        font,
-        values.hurt ? '#ac2419' : values.toughnessChanged ? changed : ink,
-        'right',
-      )
-      if (values.hurt) {
-        // A scar remains visible when a modified toughness also has damage.
-        ctx.beginPath()
-        ctx.moveTo(82, h - 29)
-        ctx.lineTo(91, h - 48)
-        ctx.lineTo(87, h - 29)
-        ctx.moveTo(90, h - 29)
-        ctx.lineTo(96, h - 43)
-        ctx.lineTo(94, h - 29)
-        ctx.fillStyle = '#ba3225'
-        ctx.fill()
+      const values = creatureValues(card.view.powerToughness, card.view.modifiedStats, card.damage)
+      if (values) {
+        creaturePlate(ctx, values, h, serif)
       }
     }
   }
   const crest = card.power == null ? card.value : undefined
-  if (crest != null) {
-    // A loyalty crest and a defense shield remain legible when the same
-    // illustration changes size. Use the live counter value on both.
-    const battle = card.face.layout === 'battle'
-    const r = battle ? 16 : 22
+  if (crest != null && card.face.layout === 'planeswalker') {
+    loyaltyShield(ctx, h, crest, serif)
+  } else if (crest != null) {
+    const r = 16
     const x = 98 - r,
       y = h - r - 2
-    const glyph = symbol(battle ? 'ms ms-defense' : 'ms ms-loyalty-start')
+    const glyph = symbol('ms ms-defense')
     if (glyph) {
       ctx.lineWidth = 3
       ctx.strokeStyle = ivory
@@ -344,16 +310,7 @@ export function paint(
     const y = bottom - index * 22
     const classes = counterIcon(counter.name)
     const glyph = classes && symbol(classes)
-    panel(3, y - 10, 39, 21, 4, graphite)
-    text(glyph || counter.name.slice(0, 2), 13, y, 16, glyph ? '15px Mana' : 'bold 11px ' + sans)
-    text(
-      String(counter.count) + (index === 1 && more ? '…' : ''),
-      31,
-      y + 1,
-      19,
-      'bold 16px ' + sans,
-      counter.name === '-1/-1' ? palette.damage : palette.available,
-    )
+    counterStone(ctx, counter, glyph, y, index === 1 && more, sans)
   }
   if (requirement) {
     // Stays while the creature is declared; it stands out until the requirement is met.
@@ -387,8 +344,12 @@ export function paint(
   }
   if (count > 1 && kind !== 'land' && !requirement) {
     const x = badges.length > 1 || card.tapped ? 75 : 23
-    panel(x - 20, h / 2 - 12, 40, 24, 4, graphite)
-    text('×' + count, x, h / 2 + 1, 37, 'bold 18px ' + sans, ivory, 'center')
+    if (token) {
+      tokenCount(ctx, x, h / 2, count, sans)
+    } else {
+      panel(x - 20, h / 2 - 12, 40, 24, 4, graphite)
+      text('×' + count, x, h / 2 + 1, 37, 'bold 18px ' + sans, ivory, 'center')
+    }
   }
   for (const [i, door] of card.doors.entries()) {
     const x = i ? 74 : 26

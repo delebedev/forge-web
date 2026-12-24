@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { useEffect, useState } from 'react'
+import type { CardView } from '@engine/state/gre-view-types'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import { STALE_ACTION_NOTICE } from '@engine/runtime/action-notice'
 import { BoardStory, FixtureControls } from './BoardStory'
@@ -11,6 +12,7 @@ import {
   midgameBoard,
   mixedSupportBoard,
   paymentPreviewBoard,
+  blockedCombatBoard,
   unavailablePricesBoard,
   unpayableCostBoard,
   unpayableCostPileBoard,
@@ -408,6 +410,64 @@ export const PaymentPreviewBesideBadges: Story = {
   parameters: { modes: { phonePortrait } },
   play: async ({ canvasElement }) =>
     payment(canvasElement, { Forest: '1', Mountain: '1', Mutavault: '1' }),
+}
+function CombatThatEnds({ board, onLegalAction }: Pick<BoardStoryArgs, 'board' | 'onLegalAction'>) {
+  const [over, setOver] = useState(false)
+  const rest = (card: CardView): CardView => ({
+    ...card,
+    attacking: false,
+    blocked: false,
+    blocking: [],
+    attackTargetId: undefined,
+  })
+  const after = {
+    ...board,
+    battlefield: board.battlefield.map(rest),
+    opponentBattlefield: board.opponentBattlefield.map(rest),
+  }
+  return (
+    <>
+      <BoardStory board={over ? after : board} onLegalAction={onLegalAction} />
+      <FixtureControls>
+        <button type="button" onClick={() => setOver(true)}>
+          End combat
+        </button>
+      </FixtureControls>
+    </>
+  )
+}
+
+export const BlockedCombatPair: Story = {
+  args: { board: blockedCombatBoard() },
+  render: CombatThatEnds,
+  play: async ({ canvasElement: root }) => {
+    const piece = (name: string) =>
+      waitFor(() => {
+        const el = root.querySelector<HTMLElement>(`#field [data-piece][data-card="${name}"]`)
+        if (!el) {
+          throw new Error(name + ' is not on the board')
+        }
+        return el
+      })
+    const [giant, bears, courser, bear] = await Promise.all(
+      ['Hill Giant', 'Grizzly Bears', 'Centaur Courser', 'Runeclaw Bear'].map(piece),
+    )
+    const lit = () => [giant, bears, courser, bear].map((card) => card!.hasAttribute('data-linked'))
+    await expect(lit()).toEqual([false, false, false, false])
+    giant!.focus({ focusVisible: true } as FocusOptions)
+    await waitFor(() => expect(lit()).toEqual([true, true, false, false]))
+    bear!.focus({ focusVisible: true } as FocusOptions)
+    await waitFor(() => expect(lit()).toEqual([false, false, true, true]))
+    bear!.blur()
+    await waitFor(() => expect(lit()).toEqual([false, false, false, false]))
+    // The last link can disappear while its card keeps the focus.
+    giant!.focus({ focusVisible: true } as FocusOptions)
+    await waitFor(() => expect(lit()).toEqual([true, true, false, false]))
+    within(root).getByRole('button', { name: 'End combat' }).click()
+    await waitFor(() => expect(giant).not.toHaveClass('attacking'))
+    await expect(giant).toHaveFocus()
+    await waitFor(() => expect(lit()).toEqual([false, false, false, false]))
+  },
 }
 export const UnavailablePrices: Story = {
   args: { board: unavailablePricesBoard() },

@@ -1,5 +1,4 @@
 import { browserChallenge } from '../features/challenges/browser-challenges'
-import { CURATED_REPLAYS, curatedReplay } from '../features/replay/curated-replays'
 
 export const SITE_NAME = 'Forge Web'
 export const SITE_URL = 'https://forgeweb.app'
@@ -21,7 +20,7 @@ export const ROUTE_META: Record<string, PageMeta> = {
     // Search titles may say "against AI"; text shown on a page does not.
     title: `Play Magic: The Gathering against AI | ${SITE_NAME}`,
     description:
-      'Play Standard or Commander free in your browser. Face one computer opponent, or play four-player Commander against three on desktop. You can also watch a game.',
+      'Play Commander or 60-card Magic (MTG) free in your browser, on the open-source Forge rules engine. Against computer opponents or a friend. No account needed.',
     canonical: `${SITE_URL}/`,
   },
   about: {
@@ -29,12 +28,6 @@ export const ROUTE_META: Record<string, PageMeta> = {
     description:
       'Learn how Forge Web uses the open-source Forge rules engine to run Magic games in your browser, from a Standard duel to four-player Commander on desktop.',
     canonical: `${SITE_URL}/about`,
-  },
-  watch: {
-    title: `Watch a game | ${SITE_NAME}`,
-    description:
-      'Three complete Magic: The Gathering games, from opening hands to the last turn. Read any card as you watch.',
-    canonical: `${SITE_URL}/watch`,
   },
   roadmap: {
     title: `Roadmap | ${SITE_NAME}`,
@@ -86,35 +79,21 @@ export const ROUTE_META: Record<string, PageMeta> = {
   },
   'not-found': {
     title: `Page not found | ${SITE_NAME}`,
-    description: 'Nothing lives at this address. Go back to Forge Web to play or watch a game.',
+    description: 'Nothing lives at this address. Go back to Forge Web to play.',
     robots: NOINDEX_ROBOTS,
   },
 }
 
-export const PUBLIC_META: Record<string, PageMeta> = Object.fromEntries([
-  ...[
+export const PUBLIC_META: Record<string, PageMeta> = Object.fromEntries(
+  [
     ROUTE_META['landing']!,
     ROUTE_META['about']!,
     ROUTE_META['roadmap']!,
     ROUTE_META['changelog']!,
-    ROUTE_META['watch']!,
   ].map((meta) => [new URL(meta.canonical!).pathname, meta]),
-  ...CURATED_REPLAYS.map((sample) => [
-    `/watch/${sample.id}`,
-    {
-      title: `${sample.title} | ${SITE_NAME}`,
-      description: sample.description,
-      canonical: `${SITE_URL}/watch/${sample.id}`,
-    },
-  ]),
-])
+)
 
 export function pageMeta(routeName: string, params: Record<string, string> = {}): PageMeta {
-  if (routeName === 'watch' && params['replayId']) {
-    return curatedReplay(params['replayId'])
-      ? PUBLIC_META[`/watch/${params['replayId']}`]!
-      : ROUTE_META['not-found']!
-  }
   if (routeName === 'browser-challenge') {
     const challenge = browserChallenge(params['challengeId'] ?? '')
     if (challenge) {

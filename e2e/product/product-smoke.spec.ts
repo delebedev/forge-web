@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test'
 import type { DeckView } from '../../server/contract/wire-schemas'
 import { checkDeck, expect, test } from '../support/gre-test'
 import { dailyBrowserChallengePath } from '../../client/src/features/challenges/browser-challenges'
-import { curatedReplay } from '../../client/src/features/replay/curated-replays'
 import { uniqueEmail } from '../support/sign-in'
 
 async function signIn(page: Page): Promise<string> {
@@ -135,20 +134,15 @@ test('constructed setup shell renders with authenticated web user', async ({ pag
   await page.screenshot({ path: testInfo.outputPath('daily-puzzle-lobby-phone.png') })
 })
 
-// The landing page's header carries the most links; /about adds Get in touch.
 test('public header fits upright phones without wrapping a link', async ({ page }, testInfo) => {
   for (const width of [320, 390, 430]) {
     await page.setViewportSize({ width, height: 844 })
-    for (const path of ['/', '/about', '/roadmap', '/watch', '/no-such-page']) {
+    for (const path of ['/', '/about', '/login', '/roadmap', '/no-such-page']) {
       await page.goto(path)
       const nav = page.getByRole('navigation', { name: 'Main navigation' })
       await expect(nav.getByRole('link').first()).toBeVisible({ timeout: 10_000 })
-      // The widest link appears once the session check answers.
-      if (path === '/' || path === '/about') {
-        await expect(nav.getByRole('link', { name: 'Sign in to save decks' })).toBeVisible()
-      }
       if (path === '/') {
-        await expect(nav.getByRole('link', { name: /^Daily puzzle/ })).toBeInViewport({ ratio: 1 })
+        await expect(nav.getByRole('link')).toHaveText(['About'])
         await expect(page.getByRole('link', { name: 'Play a game' })).toBeInViewport({ ratio: 1 })
         await page.screenshot({ path: testInfo.outputPath(`home-phone-${width}.png`) })
       }
@@ -169,6 +163,9 @@ test('public header fits upright phones without wrapping a link', async ({ page 
         }),
       }))
       expect(layout, `${path} at ${width} px`).toEqual({ scrollWidth: width, broken: [] })
+      if (['/', '/about', '/login'].includes(path)) {
+        expect((await page.getByRole('banner').boundingBox())!.height, path).toBeLessThanOrEqual(64)
+      }
     }
   }
 })
@@ -188,47 +185,220 @@ test('unknown development challenge can return to the launcher', async ({ page }
   await expect(page.getByRole('heading', { name: 'Challenges' })).toBeVisible()
 })
 
-test('public navigation preserves the replay through sign-in, About and expansion', async ({
-  page,
-}) => {
-  await page.goto('/')
+test('public navigation preserves the replay through sign-in and About', async ({ page }) => {
+  await page.goto('/login')
+  await expect(page.getByTestId('auth-email')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Play without an account' })).toHaveAttribute(
+    'href',
+    '/play/game',
+  )
   await expect(page.getByRole('main')).toHaveCount(1)
   const table = await page
     .getByRole('region', { name: 'Continuous gameplay', exact: true })
     .elementHandle()
   expect(table).not.toBeNull()
   await expect(page.getByRole('region', { name: 'Battlefield', exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Sign in to save decks', exact: true }).click()
-  await expect(page.getByTestId('auth-email')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Back', exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Play without an account' })).toHaveAttribute(
-    'href',
-    '/play/game',
-  )
+  await page.getByRole('link', { name: 'Back', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Play Magic in your browser' })).toBeVisible()
   expect(await table!.evaluate((node) => node.isConnected)).toBe(true)
   await page.getByRole('link', { name: 'About', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'About Forge Web' })).toBeVisible()
+  await expect(
+    page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link'),
+  ).toHaveText(['Get in touch', 'Play'])
   await expect(page.getByTitle('Contact Forge Web')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Forge Web’s contact page' })).toHaveAttribute(
     'href',
     'https://forgeweb.app/about',
   )
   expect(await table!.evaluate((node) => node.isConnected)).toBe(true)
-  await page.getByRole('link', { name: 'Home', exact: true }).click()
-  await page.getByRole('button', { name: 'Expand game', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Play Magic in your browser' })).toBeHidden()
+  await page.getByRole('link', { name: 'Forge Web home', exact: true }).click()
   expect(await table!.evaluate((node) => node.isConnected)).toBe(true)
-  await page.getByRole('button', { name: 'Shrink game', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Play a game', exact: true })).toBeVisible()
+})
+
+test('Home is the landing until this browser picks a deck, then Play', async ({ page }) => {
+  const landing = page.getByRole('heading', { name: 'Play Magic in your browser' })
+  const setup = page.getByRole('heading', { name: 'What are you playing?' })
+  const home = page.getByRole('link', { name: 'Forge Web home', exact: true })
+  await signIn(page)
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Play a game', exact: true }).click()
+  await expect(setup).toBeVisible()
+  // Looking at Play is not playing, even once setup has offered one of the account's decks.
+  await expect(page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' })).toBeVisible()
+  await expect(page.getByText('Loading your decks…')).toBeHidden()
+  await page.getByRole('button', { name: 'Constructed', exact: true }).click()
+  await home.click()
+  await expect(landing).toBeVisible()
+
+  await page.goto('/play/game')
+  await page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' }).click()
+  // The landing asks for its recorded game as soon as it renders, however briefly.
+  const recordings: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/replays/')) {
+      recordings.push(request.url())
+    }
+  })
+  await page.goto('/roadmap')
+  await page.goto('/')
+  await expect(setup).toBeVisible()
+  await expect(page).toHaveURL(/\/play\/game$/)
+  // The logo on Play leads nowhere new, and Back leaves instead of returning to Home.
+  await home.click()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/roadmap$/)
+  await home.click()
+  await expect(setup).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/roadmap$/)
+  expect(recordings).toEqual([])
+})
+
+test('switching format keeps the deck the player picked', async ({ page }) => {
+  const home = page.getByRole('link', { name: 'Forge Web home', exact: true })
+  const setup = page.getByRole('heading', { name: 'What are you playing?' })
+  const format = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const krenko = page.getByRole('button', { name: 'Krenko - Goblin Swarm 100 cards' })
+  const burn = page.getByRole('button', { name: 'Red Burn 60 cards' })
+  const homeOpensPlay = async () => {
+    await home.click()
+    await expect(setup).toBeVisible()
+    await page.goto('/')
+    await expect(setup).toBeVisible()
+  }
+
+  // A Constructed pick survives a look at Commander.
+  await page.goto('/play/game')
+  await format('Constructed')
+  await burn.click()
+  await format('Commander')
+  await homeOpensPlay()
+
+  // A Commander pick survives a look at Constructed, with or without a pick made there.
+  for (const pickThere of [false, true]) {
+    await page.evaluate(() => localStorage.clear())
+    await page.goto('/play/game')
+    await expect(krenko).toHaveAttribute('aria-pressed', 'false')
+    await krenko.click()
+    await format('Constructed')
+    if (pickThere) {
+      await burn.click()
+    }
+    await format('Commander')
+    await expect(krenko).toHaveAttribute('aria-pressed', 'true')
+    await homeOpensPlay()
+    await expect(krenko).toHaveAttribute('aria-pressed', 'true')
+  }
+
+  // Looking back at an earlier Constructed pick does not replace the newer Commander one.
+  await page.evaluate(() => localStorage.clear())
+  await page.goto('/play/game')
+  await format('Constructed')
+  await burn.click()
+  await format('Commander')
+  await krenko.click()
+  await format('Constructed')
+  await expect(burn).toHaveAttribute('aria-pressed', 'true')
+  await homeOpensPlay()
+  await expect(krenko).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the landing fits one screen with its button beside the words', async ({ page }) => {
+  await page.route('**/api/friends/availability', (route) =>
+    route.fulfill({ json: { enabled: true } }),
+  )
+  const play = page.getByRole('link', { name: 'Play a game', exact: true })
+  const friend = page.getByRole('link', { name: 'Play with a friend', exact: true })
+  const game = page.getByRole('region', { name: 'Continuous gameplay', exact: true })
+  const words = page.getByText('Commander and 60-card games on the Forge rules engine.')
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await expect(friend).toBeVisible()
+  const size = () =>
+    page.evaluate(() => {
+      const { scrollWidth, scrollHeight } = document.documentElement
+      return { scrollWidth, scrollHeight }
+    })
+  expect(await size()).toEqual({ scrollWidth: 1366, scrollHeight: 768 })
+  await expect(page.getByText('Not affiliated with or endorsed by')).toBeInViewport({ ratio: 1 })
+  const boxes = () =>
+    Promise.all([words, play, friend, game].map(async (part) => (await part.boundingBox())!))
+  const [wordsBox, besideBox, quietBox, wideBox] = await boxes()
+  expect(wideBox!.width).toBe(1366)
+  // One group in the middle: words, a fixed gap, Play a game, Play with a friend.
+  expect(besideBox!.x - (wordsBox!.x + wordsBox!.width)).toBeCloseTo(40, 0)
+  expect(besideBox!.y).toBeLessThan(wordsBox!.y + wordsBox!.height)
+  expect(quietBox!.x).toBeGreaterThan(besideBox!.x + besideBox!.width)
+  expect(wordsBox!.x).toBeCloseTo(1366 - (quietBox!.x + quietBox!.width), 0)
+
+  await page.setViewportSize({ width: 701, height: 900 })
+  expect((await size()).scrollWidth).toBe(701)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const [, playBox, friendBox, gameBox] = await boxes()
+  expect(friendBox!.x).toBeLessThan(playBox!.x)
+  expect(friendBox!.y).toBe(playBox!.y)
+  expect(gameBox!.y).toBeLessThanOrEqual(844 * 0.3)
+  expect((await size()).scrollWidth).toBe(390)
+})
+
+test('the app menu fits one row on a tablet and opens More by keyboard and touch', async ({
+  browser,
+}, testInfo) => {
+  const context = await browser.newContext({
+    baseURL: testInfo.project.use.baseURL,
+    viewport: { width: 768, height: 1024 },
+    hasTouch: true,
+  })
+  try {
+    const page = await context.newPage()
+    // The widest menu includes the invite, which this server leaves out.
+    await page.route('**/api/friends/availability', (route) =>
+      route.fulfill({ json: { enabled: true } }),
+    )
+    await page.goto('/play/game')
+    const nav = page.getByRole('navigation', { name: 'Main navigation' })
+    const more = page.getByRole('button', { name: 'More', exact: true })
+    const roadmap = page.getByRole('link', { name: 'Roadmap', exact: true })
+    const about = page.getByRole('link', { name: 'About', exact: true })
+    for (const signedIn of [false, true]) {
+      if (signedIn) {
+        await signIn(page)
+        await page.goto('/play/game')
+        await expect(page.getByRole('button', { name: 'Account', exact: true })).toBeVisible()
+      }
+      await expect(nav.getByRole('link').first()).toHaveText('Play')
+      await expect(nav.getByRole('link', { name: 'Invite a friend' })).toBeVisible()
+      const header = (await page.getByRole('banner').boundingBox())!
+      expect(header.height).toBeLessThanOrEqual(64)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768)
+      await more.tap()
+      await expect(page.getByRole('button', { name: "What's new", exact: true })).toBeVisible()
+      await expect(roadmap).toBeVisible()
+      await expect(about).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(about).toBeHidden()
+      await expect(more).toBeFocused()
+    }
+    await page.keyboard.press('Enter')
+    await expect(about).toBeVisible()
+    await about.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { name: 'About Forge Web' })).toBeVisible()
+    await expect(roadmap).toBeHidden()
+  } finally {
+    await context.close()
+  }
 })
 
 test('replay download failure does not block sign-in', async ({ page }) => {
   await page.route('**/replays/*.greplay.json', (route) =>
     route.fulfill({ status: 503, body: '{}' }),
   )
-  await page.goto('/')
+  await page.goto('/login')
   await expect(page.getByRole('alert')).toContainText(/could not be loaded/)
-  await page.getByRole('link', { name: 'Sign in to save decks', exact: true }).click()
   await expect(page.getByTestId('auth-email')).toBeEnabled()
 })
 
@@ -257,6 +427,9 @@ test('a player without an account plays from the landing page and uploads the re
   expect(upload.request().headers()['x-device-id']).toBe(
     await page.evaluate(() => localStorage.getItem('forge.deviceId')),
   )
+  // A first game with the deck setup offers counts as having played.
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/play\/game$/)
   expect(guests).toEqual([])
   expect(await (await page.request.get('/api/auth/me')).json()).toMatchObject({ playerId: null })
 })
@@ -291,24 +464,6 @@ test('account routes ask for sign-in and return the player there', async ({ page
   await page.getByTestId('auth-verify').click()
   await expect(page).toHaveURL(/\/decks\/saved-deck$/)
   await expect(page.getByRole('button', { name: 'Import' })).toBeVisible()
-})
-
-test('watching hands the current decks to a local game without an account', async ({ page }) => {
-  const sample = curatedReplay('krenko-v-atraxa-v1')!
-  await page.goto(`/watch/${sample.id}`)
-  await page.getByRole('link', { name: 'Play these decks', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible()
-  await expect(page).toHaveURL(`/play/game?replay=${sample.id}`)
-  await expect(page.getByRole('combobox', { name: 'AI opponent' })).toHaveValue('pick')
-  await localStart(page).click()
-  await page.waitForURL(/\/match\/commander$/)
-  expect(await savedConfig(page)).toMatchObject({
-    seat1Deck: sample.seat1Deck.trim(),
-    seat2Deck: sample.seat2Deck.trim(),
-    gameType: 'commander',
-    execution: 'browser',
-  })
-  await waitForLocalBoard(page)
 })
 
 test('lobby selects a ready-made deck and starts a mirrored game', async ({ page }) => {
@@ -662,9 +817,7 @@ test('lobby fits a laptop viewport and imports through a card dialog', async ({ 
   await waitForLocalBoard(page)
 })
 
-test('return to game resumes a local match and stays hidden after leaving and watching', async ({
-  page,
-}) => {
+test('return to game resumes a local match and stays hidden after leaving', async ({ page }) => {
   await signIn(page)
   await page.goto('/play/game')
   await page.getByRole('button', { name: 'Atraxa - Counter Growth 100 cards', exact: true }).click()
@@ -685,8 +838,7 @@ test('return to game resumes a local match and stays hidden after leaving and wa
   await endMatch(page)
   await expect(page.getByRole('link', { name: 'Return to game' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Forge Web home' }).click()
-  await expect(page.getByRole('region', { name: 'Continuous gameplay' })).toBeVisible()
-  await page.getByRole('link', { name: 'Play a game', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'What are you playing?' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Return to game' })).toHaveCount(0)
 })
 

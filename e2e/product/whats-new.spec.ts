@@ -41,6 +41,11 @@ test.beforeEach(async ({ page }) => {
   )
 })
 
+async function openFeed(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: "What's new", exact: true }).click()
+}
+
 async function login(page: Page): Promise<string> {
   const email = uniqueEmail('whats-new')
   await page.goto('/login')
@@ -54,7 +59,7 @@ async function login(page: Page): Promise<string> {
   return ((await session.json()) as { playerId: string }).playerId
 }
 
-test('landing entry opens the production feed and closes with focus restored', async ({
+test('a guest opens the production feed from More and closes with focus restored', async ({
   page,
 }, testInfo) => {
   const changelogRequests: string[] = []
@@ -64,9 +69,9 @@ test('landing entry opens the production feed and closes with focus restored', a
     }
   })
 
-  await page.goto('/')
-  const trigger = page.getByRole('button', { name: "What's new", exact: true })
-  await trigger.click()
+  await page.goto('/play/game')
+  const trigger = page.getByRole('button', { name: 'More', exact: true })
+  await openFeed(page)
 
   const dialog = page.getByRole('dialog', { name: "What's new" })
   await expect(dialog).toBeVisible()
@@ -94,17 +99,17 @@ test('landing entry opens the production feed and closes with focus restored', a
       SEEN_KEY_PREFIX,
     ),
   ).toEqual([])
-  await page.screenshot({ path: testInfo.outputPath('whats-new-landing-desktop.png') })
+  await page.screenshot({ path: testInfo.outputPath('whats-new-guest-desktop.png') })
 
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(trigger).toBeFocused()
 
   await page.setViewportSize({ width: 390, height: 720 })
-  await trigger.click()
+  await openFeed(page)
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport()
-  await page.screenshot({ path: testInfo.outputPath('whats-new-landing-narrow.png') })
+  await page.screenshot({ path: testInfo.outputPath('whats-new-guest-narrow.png') })
 })
 
 test('authenticated lobby stays clear of auto-dialogs, then supports manual header and Decks entries', async ({
@@ -138,8 +143,7 @@ test('authenticated lobby stays clear of auto-dialogs, then supports manual head
   await page.reload()
   await expect(dialog).toBeHidden()
 
-  const headerTrigger = page.getByRole('button', { name: "What's new", exact: true })
-  await headerTrigger.click()
+  await openFeed(page)
   await expect(dialog).toBeVisible()
   await expect.poll(async () => (await opened()).length).toBe(1)
   await expect(dialog).toContainText(DATE_LABEL)
@@ -159,8 +163,7 @@ test('authenticated lobby stays clear of auto-dialogs, then supports manual head
   await page.getByRole('button', { name: 'Close' }).click()
 
   await page.getByRole('link', { name: 'Decks', exact: true }).click()
-  await expect(page.getByRole('button', { name: "What's new", exact: true })).toBeVisible()
-  await page.getByRole('button', { name: "What's new", exact: true }).click()
+  await openFeed(page)
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText('Your commander stays visible beside your hand')
 })

@@ -24,7 +24,7 @@ test('a rendering crash shows a recovery screen that reloads the app', async ({
   await page.goto('/about')
   // The built page shows a static introduction with its own home link until the app
   // mounts; only the mounted page's link proves React renders it.
-  const home = page.getByRole('link', { name: 'Watch a game', exact: true })
+  const home = page.getByRole('link', { name: 'Forge Web home', exact: true })
   await expect(home).toBeVisible()
   // Armed by the click itself, so no other removal takes the failure first.
   await home.evaluate((link) => {
@@ -53,7 +53,7 @@ test('first paint with JavaScript shows neither the static introduction nor a sk
   const held: Route[] = []
   await page.route(/\/assets\/.+\.js$/, (route) => void held.push(route))
   for (const [path, heading] of [
-    ['/', 'Play Magic: The Gathering in your browser'],
+    ['/', 'Play Magic in your browser'],
     ['/play/game', 'New game'],
   ] as const) {
     await page.goto(path, { waitUntil: 'commit' })
@@ -77,9 +77,7 @@ test('first paint with JavaScript shows neither the static introduction nor a sk
     const reader = await context.newPage()
     await reader.route(/\/assets\/.+\.js$/, (route) => route.abort())
     await reader.goto(new URL('/', page.url()).href)
-    await expect(
-      reader.getByRole('heading', { name: 'Play Magic: The Gathering in your browser' }),
-    ).toBeVisible()
+    await expect(reader.getByRole('heading', { name: 'Play Magic in your browser' })).toBeVisible()
     await expect(reader.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
     await context.close()
   }
