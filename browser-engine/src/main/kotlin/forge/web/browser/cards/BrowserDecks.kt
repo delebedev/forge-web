@@ -61,16 +61,17 @@ internal object BrowserDecks {
         import: Boolean,
     ): Checked =
         try {
-            var minimum: Bracket? = null
             val deck =
                 if (import) {
                     cards.importWebDecklist(text)
                 } else {
-                    cards.validateWebDecklist(text, gameType, validateCopies = { resolved, format ->
-                        val loaded = DeckLoader.load(DeckSource.Cards(resolved), cards::findNameByGrpId)
-                        validateDeckCopies(loaded, format)
-                        if (gameType == "commander") minimum = bracket(loaded)
-                    })
+                    cards.validateWebDecklist(text, gameType)
+                }
+            val minimum =
+                if (!import && gameType == "commander") {
+                    bracket(DeckLoader.load(DeckSource.Cards(deck), cards::findNameByGrpId))
+                } else {
+                    null
                 }
 
             fun rows(entries: List<DeckCard>) = entries.map { Row(checkNotNull(cards.findNameByGrpId(it.grpId)), it.quantity) }

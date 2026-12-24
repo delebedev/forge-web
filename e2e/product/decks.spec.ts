@@ -257,8 +257,6 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
     await expect(opponent.locator('option[value="library"]')).toHaveCount(0)
     await opponent.selectOption({ label: name })
     const list = page.getByRole('group', { name: 'Opponent deck list' })
-    await list.getByText('View opponent deck list', { exact: true }).click()
-    await expect(list.locator('pre')).toContainText(cards)
     // Only a real worker loads the packaged combo lists that explain this minimum.
     if (format === 'Commander') {
       await expect(page.getByText('100 cards', { exact: true })).toHaveCount(0)
@@ -270,8 +268,10 @@ test('opponent picker excludes incompatible decks and guards stale details in bo
       await expect(explanation).not.toContainText('None')
       await page.keyboard.press('Escape')
       await expect(explanation).toBeHidden()
-      await expect(list.locator('pre')).toBeVisible()
+      await expect(list.locator('pre')).toBeHidden()
     }
+    await list.getByText('View opponent deck list', { exact: true }).click()
+    await expect(list.locator('pre')).toContainText(cards)
     await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeEnabled()
   }
   const email = uniqueEmail('picker-format')

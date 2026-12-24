@@ -54,6 +54,8 @@ export function DeckInspection({
         onToggle={(event) => {
           if (event.currentTarget.open) {
             setInspected(true)
+            // The engine may have failed to start; opening the list again asks once more.
+            setReport((current) => (current?.bracket === null ? undefined : current))
           }
         }}
       >
