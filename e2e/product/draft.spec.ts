@@ -173,10 +173,19 @@ test('a complete draft course plays its three games and saves the result', async
   await keep.click()
   const pass = page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ }).first()
   const choice = page.locator('[data-prompt="selectN"]')
+  const openingHand = page.locator('[data-prompt="openingHand"]')
   await expect
     .poll(
-      async () =>
-        (await choice.isVisible()) || (await pass.isEnabled({ timeout: 100 }).catch(() => false)),
+      async () => {
+        // A random hand can hold a card that may begin the game on the battlefield.
+        if (await openingHand.isVisible()) {
+          await openingHand.getByRole('button', { name: 'Done', exact: true }).click()
+          return false
+        }
+        return (
+          (await choice.isVisible()) || (await pass.isEnabled({ timeout: 100 }).catch(() => false))
+        )
+      },
       {
         timeout: 20_000,
       },
