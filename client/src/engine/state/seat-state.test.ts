@@ -363,3 +363,16 @@ test('a projection without the totals, as when two states are compared, leaves c
   const hit = applyGsm(commanderGame(), gsm(71, { annotations: [damage(500, 1, 5)] }))
   expect(buildBoardProjection(hit, meta, false).viewer.markers).toEqual([])
 })
+
+test('the monarch marker follows its one row to the seat that takes the title', () => {
+  const held = applyGsm(
+    EMPTY_GAME_STATE,
+    gsm(10, { persistentAnnotations: [designation(9, 1, 2)] }),
+  )
+  expect(plates(held).viewer).toMatchObject([{ kind: 'designation', name: 'Monarch' }])
+  expect(plates(held).opponent).toEqual([])
+
+  const taken = applyGsm(held, gsm(11, { persistentAnnotations: [designation(9, 2, 2)] }))
+  expect(plates(taken).viewer).toEqual([])
+  expect(plates(taken).opponent).toMatchObject([{ kind: 'designation', name: 'Monarch' }])
+})

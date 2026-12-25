@@ -1,7 +1,11 @@
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
 import { AnnotationType, type AnnotationInfo } from '../generated/gre'
 import type { CommanderDamage } from './commander-damage'
-import { DESIGNATION_TYPE_COMMANDER, playerSeatIds } from './gre-constants'
+import {
+  DESIGNATION_TYPE_COMMANDER,
+  DESIGNATION_TYPE_MONARCH,
+  playerSeatIds,
+} from './gre-constants'
 import { counterTotals } from './permanent-state'
 import type { CardMeta } from './gre-view-types'
 
@@ -20,7 +24,7 @@ export type SeatMarker = {
   name: string
   /** The short text that fits a plate chip. */
   label: string
-  /** A mana-font class, or null for a letter mark. */
+  /** A mana-font class, 'crown' for the one mark that font lacks, or null for a letter mark. */
   icon: string | null
   /** The number; null for a state without one, or a total that is not known. */
   value: number | null
@@ -44,6 +48,16 @@ type MarkerStyle = { name: string; label: string; icon: string | null; descripti
  * tile and command zone. A type with no entry is not shown, so the plate never guesses a name.
  */
 const DESIGNATIONS: ReadonlyMap<number, MarkerStyle & { countWord?: string }> = new Map([
+  [
+    DESIGNATION_TYPE_MONARCH,
+    {
+      name: 'Monarch',
+      label: 'Monarch',
+      icon: 'crown',
+      description:
+        'The monarch draws a card at the beginning of their end step. When a creature deals combat damage to them, its controller becomes the monarch.',
+    },
+  ],
   [
     6,
     {

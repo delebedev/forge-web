@@ -37,6 +37,7 @@ import { withAttackTargets } from './combat-view'
 import { permanentState } from './permanent-state'
 import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
 import { pendingEffects, type PendingEffect } from './pending-effects'
+import { MONARCH_SOURCE } from './emblem-projection'
 import { emptyPlayer } from './gre-view'
 import { dungeonCardView, dungeonViews, type DungeonView } from './dungeon-view'
 import { designatedCommanders, seatMarkers } from './seat-state'
@@ -231,9 +232,7 @@ export function buildBoardProjection(
           return {
             player,
             libraryTop: visibleLibraryTop(tables, id, viewerSeatId, actions, cardMeta),
-            emblems: cardsInZone(current.tables, ZoneType.Command, id, [], cardMeta).filter(
-              (c) => c.objectType === GameObjectType.Emblem,
-            ),
+            emblems: shownEmblems(current.tables, id, cardMeta),
             dungeon: dungeons.get(id) ?? null,
             dungeonCard: dungeonCardView(dungeons.get(id) ?? null, id),
             commanderNames: leaders.flatMap((c) => c?.name ?? []),
@@ -267,15 +266,9 @@ export function buildBoardProjection(
         : [],
     commanderGame: hasCommanderRows(currentRows),
     pendingEffects: pendingEffects(tables, visibleRows, fields, cardMeta),
-    emblems: cardsInZone(current.tables, ZoneType.Command, viewerSeatId, [], cardMeta).filter(
-      (card) => card.objectType === GameObjectType.Emblem,
-    ),
+    emblems: shownEmblems(current.tables, viewerSeatId, cardMeta),
     opponentEmblems:
-      opponentSeatId > 0
-        ? cardsInZone(current.tables, ZoneType.Command, opponentSeatId, [], cardMeta).filter(
-            (card) => card.objectType === GameObjectType.Emblem,
-          )
-        : [],
+      opponentSeatId > 0 ? shownEmblems(current.tables, opponentSeatId, cardMeta) : [],
     dungeon,
     dungeonCard: dungeonCardView(dungeon, viewerSeatId),
     opponentDungeon,
@@ -372,4 +365,17 @@ function inOtherPlayersHand(
     }
   }
   return false
+}
+
+/** The monarch's emblem stays out: its holder's plate already carries the crown and both rules. */
+function shownEmblems(
+  tables: GameState['tables'],
+  seatId: number,
+  cardMeta: Map<number, CardMeta>,
+): CardView[] {
+  return cardsInZone(tables, ZoneType.Command, seatId, [], cardMeta).filter(
+    (card) =>
+      card.objectType === GameObjectType.Emblem &&
+      tables.objects.get(card.instanceId)?.objectSourceGrpId !== MONARCH_SOURCE,
+  )
 }

@@ -6,7 +6,7 @@ import { GameStateType, type AnnotationInfo, type GameStateMessage } from '@engi
 import { createFixture } from './fixture-builder'
 import { BoardStory } from './BoardStory'
 
-type Stage = 'count' | 'designation' | 'neither'
+type Stage = 'count' | 'designation' | 'monarch' | 'monarch-moved' | 'neither'
 type SeatDesignationsArgs = { stage: Stage; onLegalAction: ReturnType<typeof fn> }
 
 function countRow(
@@ -33,16 +33,16 @@ function designationRow(
   id: number,
   seat: number,
   designationType: number,
-  prompt: number,
+  prompt?: number,
 ): AnnotationInfo {
   return {
     id,
     type: [45],
-    affectorId: seat,
+    affectorId: prompt == null ? undefined : seat,
     affectedIds: [seat],
     details: [
       { key: 'DesignationType', valueInt32: [designationType] },
-      { key: 'PromptMessage', valueInt32: [prompt] },
+      ...(prompt == null ? [] : [{ key: 'PromptMessage', valueInt32: [prompt] }]),
     ],
   }
 }
@@ -62,8 +62,27 @@ function seatDesignationBoard(stage: Stage) {
   const counting = applyGsm(EMPTY_GAME_STATE, {
     ...base,
     persistentAnnotations:
-      stage === 'neither' ? [] : [countRow(1, 1, 'Storied', 2, 3), countRow(2, 2, 'Ascend', 9, 10)],
+      stage !== 'count' && stage !== 'designation'
+        ? []
+        : [countRow(1, 1, 'Storied', 2, 3), countRow(2, 2, 'Ascend', 9, 10)],
   })
+  if (stage === 'monarch' || stage === 'monarch-moved') {
+    let state = applyGsm(counting, {
+      ...base,
+      type: GameStateType.Diff,
+      gameStateId: 21,
+      persistentAnnotations: [designationRow(3, 1, 2)],
+    })
+    if (stage === 'monarch-moved') {
+      state = applyGsm(state, {
+        ...base,
+        type: GameStateType.Diff,
+        gameStateId: 22,
+        persistentAnnotations: [designationRow(3, 2, 2)],
+      })
+    }
+    return { ...createFixture().board(), ...buildBoardProjection(state, new Map(), false) }
+  }
   const state =
     stage === 'designation'
       ? applyGsm(
@@ -95,7 +114,10 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: { stage: 'count', onLegalAction: fn() },
   argTypes: {
-    stage: { control: { type: 'inline-radio' }, options: ['count', 'designation', 'neither'] },
+    stage: {
+      control: { type: 'inline-radio' },
+      options: ['count', 'designation', 'monarch', 'monarch-moved', 'neither'],
+    },
     onLegalAction: { table: { disable: true } },
   },
   render: (args) => (
@@ -140,6 +162,30 @@ export const Designation: Story = {
       "the city's blessing for the rest of the game",
     )
     await userEvent.keyboard('{Escape}')
+  },
+}
+
+export const Monarch: Story = {
+  args: { stage: 'monarch' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: 'Your designation: Monarch' }))
+    await expect(await screen.findByRole('dialog')).toHaveTextContent('beginning of their end step')
+    await userEvent.keyboard('{Escape}')
+  },
+}
+
+/** The same row names the other seat after combat damage. */
+export const MonarchMoved: Story = {
+  args: { stage: 'monarch-moved' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(
+      await canvas.findByRole('button', { name: "Opponent's designation: Monarch" }),
+    ).toBeInTheDocument()
+    await expect(
+      canvas.queryByRole('button', { name: 'Your designation: Monarch' }),
+    ).not.toBeInTheDocument()
   },
 }
 
