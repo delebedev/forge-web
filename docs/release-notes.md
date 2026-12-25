@@ -180,7 +180,8 @@ n.write_json(n.Path("notes/draft.json"), draft)
 print(n.entry(full["day"], candidate))'
 ```
 
-Tag the deployed frontend commit `deploy-<run id>`, create a draft release on that tag with
+Tag the deployed frontend commit `deploy-<run id>`, create a draft release on that tag, titled with the
+day (`2026-12-25`; `retract` finds the day's runs by it), with
 the printed entry as its body and `manifest.json` and `draft.json` attached, then rerun in
 **publish** mode: the workflow reuses it.
 
