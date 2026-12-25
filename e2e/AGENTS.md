@@ -10,6 +10,8 @@ The `engine` suite only shrinks. While it still holds tests outside the ADR's li
 
 For gameplay action completion, read the module headers in [gre-actions.ts](support/gre-actions.ts), [gre-action-completion.ts](support/gre-action-completion.ts) and [action-completion.ts](support/action-completion.ts) before authoring or changing resolution waits.
 
+Read the answer of an async page call that waits on the engine or the network with [pageAnswer](../tools/browser-driver/page-answer.ts), not `page.evaluate`: Chromium can drop such an answer during garbage collection and blame a navigation that never happened.
+
 At default priority the engine can resolve and advance before the browser stops at
 the next decision. If a named card was absent from our hand at resolution and
 later drawn into our hand before the next decision, the journal can corroborate

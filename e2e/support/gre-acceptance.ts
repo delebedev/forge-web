@@ -1,3 +1,4 @@
+import { pageAnswer } from '../../tools/browser-driver/page-answer.ts'
 import type { GreStore } from '../../client/src/engine/runtime/gre-store'
 import { test, expect, errors, type Locator, type Page } from '@playwright/test'
 import { appLoaded, enterWarmApp, startPuzzleGame, waitForBrowserGameReady } from './gre-test'
@@ -105,11 +106,15 @@ async function startAcceptanceGame(
   } else {
     await page.goto('/play/game')
   }
-  await page.evaluate(
-    async (config) => {
-      const modulePath = '/src/engine/runtime/gre-session.ts'
-      const { greSession } = await import(modulePath)
-      greSession.startBrowser(config)
+  await pageAnswer(
+    page,
+    (config) => {
+      const run = async () => {
+        const modulePath = '/src/engine/runtime/gre-session.ts'
+        const { greSession } = await import(modulePath)
+        greSession.startBrowser(config)
+      }
+      return { answer: run() }
     },
     {
       gameType: 'constructed',
