@@ -1,7 +1,14 @@
 import { expect, test } from 'bun:test'
 import { openingHandBoard } from '../catalogue/fixtures'
 import { createFixture } from '../catalogue/fixture-builder'
-import { battlefield, changedCost, card as tableCard, handFace, unpricedTax } from './cards'
+import {
+  battlefield,
+  changedCost,
+  card as tableCard,
+  exileLabel,
+  handFace,
+  unpricedTax,
+} from './cards'
 import { createTable } from './engine'
 import { project } from './projection'
 import type { TableFrame } from './session'
@@ -81,6 +88,23 @@ test('a commander on the battlefield is named as one, unless it is face down', (
   expect(tableCard({ ...bear, commander: true }).restrictions).toEqual(['Commander'])
   expect(tableCard(bear).restrictions).toEqual([])
   expect(tableCard({ ...bear, commander: true, faceDown: true }).restrictions).toEqual([])
+})
+
+test('a prepared creature and its spell name each other', () => {
+  const { card } = createFixture(250)
+  const page = card('Honorbound Page')
+  const restrictions = (c: Partial<typeof page>) => tableCard({ ...page, ...c }).restrictions
+  expect(restrictions({ prepared: { spell: "Forum's Favor" } })).toEqual([
+    "Prepared · Forum's Favor",
+  ])
+  expect(restrictions({ prepared: {} })).toEqual(['Prepared'])
+  expect(restrictions({ prepared: {}, faceDown: true })).toEqual([])
+  expect(exileLabel({ kind: 'prepared', name: 'Honorbound Page' })).toBe(
+    'Prepared spell · Honorbound Page',
+  )
+  expect(exileLabel({ kind: 'permission' })).toBe('Play permission')
+  expect(exileLabel({ kind: 'linked', temporary: false })).toBe('Linked')
+  expect(exileLabel({ kind: 'linked', temporary: true })).toBe('Temporary exile')
 })
 
 test('pile tops follow visibility and never substitute the next known card', () => {

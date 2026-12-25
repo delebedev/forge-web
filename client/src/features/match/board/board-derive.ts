@@ -161,7 +161,7 @@ export function pilesOf(
       card.blocked != null ||
       (card.blocking?.length ?? 0) > 0 ||
       card.ringBearer ||
-      card.preparedSpell ||
+      card.prepared ||
       standAlone.has(card.instanceId)
     const key = actionable
       ? `solo:${card.instanceId}`

@@ -19,6 +19,7 @@ import {
   type PlayerView,
 } from './gre-view-types'
 import {
+  battlefieldSeat,
   cardsInZone,
   commandZoneCards,
   commanderTaxes,
@@ -31,6 +32,7 @@ import {
   visibleHandCards,
 } from './gre-zone-queries'
 import { GameObjectType, ZoneType, type Action } from '../generated/gre'
+import { objectZoneType } from './gre-tables'
 import { withAttackTargets } from './combat-view'
 import { permanentState } from './permanent-state'
 import { targetSpecAbilityIds, targetSpecArrows } from './target-spec'
@@ -185,16 +187,21 @@ export function buildBoardProjection(
   })
 
   const withRelationships = ongoingRelationships(state, current, cardMeta, visibleRows, currentRows)
-  const preparedIds = new Set(preparedCopies(currentRows).values())
-  const preparedSpells = cardsInZone(
-    current.tables,
-    ZoneType.Exile,
-    viewerSeatId,
-    actions,
-    cardMeta,
-  )
-    .filter((card) => preparedIds.has(card.instanceId))
-    .map((card) => withPrice(withRelationships(card)))
+  // The creature's controller may cast the copy, whoever the copy belongs to.
+  const preparedSpells = [...preparedCopies(currentRows)].flatMap(([sourceId, copyId]) => {
+    const { objects } = current.tables
+    const source = objects.get(sourceId)
+    if (
+      !source ||
+      objectZoneType(sourceId, current.tables) !== ZoneType.Battlefield ||
+      battlefieldSeat(source) !== viewerSeatId ||
+      objectZoneType(copyId, current.tables) !== ZoneType.Exile
+    ) {
+      return []
+    }
+    const card = cardView(objects.get(copyId), actions, cardMeta, undefined, ZoneType.Exile)
+    return card ? [withPrice(withRelationships(card))] : []
+  })
   const stack = cardsInZone(tables, ZoneType.Stack, 0, actions, cardMeta, viewerSeatId)
   const stackTargets = stack.some((card) => card.abilityModes?.length)
     ? targetSpecAbilityIds(visibleRows)

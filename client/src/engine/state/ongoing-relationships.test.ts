@@ -275,9 +275,24 @@ test('a prepared spell stays in view until it is cast, castable or not', () => {
     expect(board.preparedSpells[0]?.exileLinks).toEqual([
       { kind: 'prepared', name: 'Banishing Light' },
     ])
-    expect(board.battlefield.find((c) => c.instanceId === 101)?.preparedSpell).toBe('Grizzly Bears')
+    expect(board.battlefield.find((c) => c.instanceId === 101)?.prepared).toEqual({
+      spell: 'Grizzly Bears',
+    })
   }
   expect(nonHandActionEntries(project(offered))[0]?.actions).toHaveLength(1)
+
+  // A spell without a known name still leaves its creature marked.
+  const nameless = buildBoardProjection(ready, new Map([[501, meta.get(501)!]]), false)
+  expect(nameless.battlefield.find((c) => c.instanceId === 101)?.prepared).toEqual({})
+
+  // The copy keeps its seats when the creature changes controller.
+  const stolen = applyGsm(ready, {
+    type: GameStateType.Diff,
+    gameStateId: 3,
+    gameObjects: [{ ...ready.tables.objects.get(101)!, controllerSeatId: 2 }],
+  })
+  expect(project(stolen).preparedSpells).toEqual([])
+  expect(project({ ...stolen, viewerSeatId: 2 }).preparedSpells).toHaveLength(1)
 
   const spent = applyGsm(ready, {
     type: GameStateType.Diff,
@@ -285,7 +300,5 @@ test('a prepared spell stays in view until it is cast, castable or not', () => {
     diffDeletedPersistentAnnotationIds: [13],
   })
   expect(project(spent).preparedSpells).toEqual([])
-  expect(
-    project(spent).battlefield.find((c) => c.instanceId === 101)?.preparedSpell,
-  ).toBeUndefined()
+  expect(project(spent).battlefield.find((c) => c.instanceId === 101)?.prepared).toBeUndefined()
 })

@@ -127,8 +127,8 @@ export type CardView = {
   ringAbilities?: number
   limitedAbilities?: { text: string; usesRemaining: number }[]
   solved?: boolean
-  /** The spell this prepared permanent lets its controller cast a copy of. */
-  preparedSpell?: string
+  /** Set while the permanent is prepared, with the spell its controller may cast a copy of when known. */
+  prepared?: { spell?: string }
   /** A type or colour the permanent remembers choosing, such as Cavern of Souls' creature type. */
   chosenValues?: ChosenValue[]
   mechanicHelp?: MechanicHelp[]

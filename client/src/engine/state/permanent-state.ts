@@ -170,7 +170,9 @@ export function permanentState(
         ringBearer:
           card.controllerSeatId > 0 && bearerSeats.get(card.instanceId) === card.controllerSeatId,
         solved: solved.has(card.instanceId),
-        preparedSpell: spellName(prepared.get(card.instanceId)),
+        prepared: prepared.has(card.instanceId)
+          ? { spell: spellName(prepared.get(card.instanceId)) }
+          : undefined,
         chosenValues: chosenValues.get(card.instanceId),
         roomDoors: card.roomDoors?.map((door, index) => ({
           ...door,

@@ -92,7 +92,7 @@ export function card(c: CardView) {
           c.commander ? 'Commander' : '',
           c.ringBearer ? 'Ring-bearer' : '',
           c.solved ? 'Solved' : '',
-          c.preparedSpell ? 'Prepared · ' + c.preparedSpell : '',
+          c.prepared ? ['Prepared', c.prepared.spell].filter(Boolean).join(' · ') : '',
         ].filter(Boolean),
     face,
     value:
