@@ -85,7 +85,10 @@ function nameOffset(line: string, name: string): number {
 export function listedName(line: string): string {
   const normalized = normalizeLine(line).trim()
   const rest = normalized.slice(NAME_START.exec(normalized)![0].length)
-  return rest.split(/[([*^|#]/, 1)[0]!.trim()
+  // A CSV row's name field ends at its closing quote, or unquoted at the next comma.
+  const csv = /^"?\d+"?\s*,\s*("?)/.exec(normalized)
+  const name = csv ? rest.split(csv[1] ? '"' : ',', 1)[0]! : rest
+  return name.split(/[([*^|#]/, 1)[0]!.trim()
 }
 
 /** True when some line of [text] names [name]. */

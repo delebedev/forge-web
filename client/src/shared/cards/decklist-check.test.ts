@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { installCardIndexForTest } from './card-index'
 import { testCardIndex } from './card-index-test-fixtures'
 import { cardSearchKey } from './card-search'
+import { listedName } from './unresolved-card-names'
 import { DecklistCheck, PASTED_LINK_MESSAGE } from './decklist-check'
 import type { DecklistChecker } from './parse-decklist'
 
@@ -342,6 +343,9 @@ describe('commander preselection', () => {
   it('reads the first line as loosely as the engine does', async () => {
     for (const line of ['1 Akroma Angel of Fury', '1x Akroma, Angel of Fúry (LEG) 5 *F*']) {
       expect(await chosen(`${line}\n99 Mountain`, 'Commander')).toBe('0')
+    }
+    for (const row of ['1,"Akroma, Angel of Fury",LEG', '1,Zurgo Helmsmasher,KTK']) {
+      expect(listedName(row)).toBe(row.includes('Akroma') ? legends[0]! : legends[1]!)
     }
   })
 })
