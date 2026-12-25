@@ -329,13 +329,13 @@ export const HeMakesWay: Story = {
     })
     await expect(drawn()).toBe(true)
 
-    // Choices fill it: he is not drawn until there is room.
+    // Choices fill it: he is not drawn until they are gone, though the cards stay.
     const choices = put('possible', { left: 0, top: 0, width: width - 1, height: height - 1 })
     await waitFor(() => expect(drawn()).toBe(false), { timeout: 5000 })
     choices.remove()
     choice.remove()
-    cards.remove()
     await waitFor(() => expect(drawn()).toBe(true), { timeout: 5000 })
+    cards.remove()
   },
 }
 

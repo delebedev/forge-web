@@ -176,8 +176,8 @@ export default function Visit({ letter, calm, over, onArrive, onRead, onGone }: 
     if (!to) {
       if (phase === 'waiting') {
         void leave()
-      } else if (onDecision) {
-        hide(true)
+      } else {
+        hide(onDecision)
       }
       return
     }
