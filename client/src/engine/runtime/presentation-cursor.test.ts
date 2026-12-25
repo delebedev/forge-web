@@ -486,20 +486,20 @@ test('priority can overtake damage without losing it or replaying it across rese
   const snap = store.snapshot()
   expect(snap.presentation?.seq).toBe(2)
   expect(snap.presentation?.openingBatch).toBe(true)
-  expect(snap.presentation?.damageSteps).toEqual([
+  expect(snap.presentation?.lastingSteps).toEqual([
     { seq: 1, hints: [{ kind: 'damage', amount: 2, affectedIds: [100] }] },
   ])
   sink.onReset()
   sink.onBatch({ byteLength: 0, messages: [frame(1, false), frame(2, false), frame(3, false)] })
   expect(store.snapshot().motionGeneration).not.toBe(snap.motionGeneration)
-  expect(store.snapshot().presentation?.damageSteps).toEqual([])
+  expect(store.snapshot().presentation?.lastingSteps).toEqual([])
   const generation = store.snapshot().motionGeneration
   sink.onBatch({
     byteLength: 0,
     messages: [frame(4, false, [hit]), frame(1, false), frame(2, false)],
   })
   expect(store.snapshot().motionGeneration).not.toBe(generation)
-  expect(store.snapshot().presentation?.damageSteps).toEqual([])
+  expect(store.snapshot().presentation?.lastingSteps).toEqual([])
 })
 
 test('a hit survives a live burst that evicts its step before the board shows it', async () => {

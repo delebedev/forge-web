@@ -15,7 +15,13 @@
  *   advancing it — a rollback resync is the usual cause — so there is no
  *   transition to show, and holding one would animate the change backwards.
  */
-import { damageFact, isPublicPutIntoLibrary, viewerAnnotations } from './game-events'
+import {
+  chanceFact,
+  damageFact,
+  isPublicPutIntoLibrary,
+  viewerAnnotations,
+  type Chance,
+} from './game-events'
 import { annotationDetail, annotationDetailInt, annotationHasType } from './gre-records'
 import { objectZoneType, type GreTables } from './gre-tables'
 import type { CardMeta, CardView } from './gre-view-types'
@@ -54,7 +60,7 @@ export const CONTACT_MS = Math.round(COMBAT_MS * CONTACT_AT)
 export const CASUALTY_MS = 840
 
 export type PresentationMotionKind =
-  'zone' | 'cast' | 'targets' | 'resolve' | 'damage' | 'tap' | 'counter' | 'turn'
+  'zone' | 'cast' | 'targets' | 'resolve' | 'damage' | 'tap' | 'counter' | 'turn' | 'chance'
 
 export type PresentationHint = {
   kind: PresentationMotionKind
@@ -63,6 +69,7 @@ export type PresentationHint = {
   affectedIds: number[]
   category?: string
   permanentPutIntoLibrary?: true
+  chance?: Chance
 }
 
 export type PresentationZone =
@@ -161,6 +168,11 @@ export function presentationHints(step: Step): PresentationHint[] {
     hints.push({ kind: 'turn', affectedIds: [] })
   }
   for (const annotation of viewerAnnotations(step.state, step.annotations)) {
+    const chance = chanceFact(annotation)
+    if (chance) {
+      hints.push({ kind: 'chance', affectedIds: [], chance })
+      continue
+    }
     const affectedIds = (annotation.affectedIds ?? []).filter((id) => id > 0)
     if (annotationHasType(annotation, AnnotationType.ZoneTransfer)) {
       const category = detailString(annotation, 'category')
@@ -407,6 +419,8 @@ function dwellForHint(hint: PresentationHint): number {
       return presentationZoneDuration('CastSpell')
     case 'resolve':
       return Math.max(presentationZoneDuration('Resolve'), RESOLUTION_DWELL_MS)
+    case 'chance':
+      return RESOLUTION_DWELL_MS
     case 'damage':
       return DAMAGE_DWELL_MS
     case 'tap':

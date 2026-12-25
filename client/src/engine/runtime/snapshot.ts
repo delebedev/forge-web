@@ -17,9 +17,9 @@ export type BoardPresentation = {
   newStackAbility?: boolean
   payments?: Payment[]
   hints: PresentationHint[]
-  /** Damage can be skipped by the presentation cursor when a decision arrives. */
+  /** Damage and rolls can be skipped by the presentation cursor when a decision arrives. */
   openingBatch?: boolean
-  damageSteps?: { seq: number; hints: PresentationHint[] }[]
+  lastingSteps?: { seq: number; hints: PresentationHint[] }[]
   moves: PresentationMove[]
 }
 

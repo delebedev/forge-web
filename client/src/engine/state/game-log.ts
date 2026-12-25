@@ -101,6 +101,25 @@ function logParts(event: GameEvent, viewer: number, seats: number): LogPart[][] 
       const totals = ` (${before} → ${after}).`
       return [source ? [change, ' from ', source, totals] : [change, totals]]
     }
+    case 'chance': {
+      const { chance, source } = event
+      const self = chance.seatId === viewer
+      const who = playerLabel(chance.seatId, viewer, seats)
+      const cause: LogPart[] = source ? [' for ', source] : []
+      if ('won' in chance) {
+        const verb = chance.won ? 'win' : 'lose'
+        return [[`${who} ${verb}${self ? '' : 's'} a coin flip`, ...cause, '.']]
+      }
+      const { sides, natural, result, ignored } = chance
+      const modified = result === natural ? '' : `, changed to ${result}`
+      return [
+        [
+          `${who} roll${self ? '' : 's'} a d${sides}`,
+          ...cause,
+          `: ${natural}${ignored ? ', ignored' : modified}.`,
+        ],
+      ]
+    }
     case 'choice': {
       const self = event.seatId === viewer
       const chosen: LogPart[] = event.chosen.length

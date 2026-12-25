@@ -8,6 +8,7 @@ import type { Scene } from './projection'
 import { type ById, picture } from './dom'
 import { mountStackPanel } from './stack-panel'
 import { mountDamageNumbers } from '../board/DamageNumbers'
+import { mountChanceResults } from './chance-results'
 
 export function createTimeline(
   byId: ById,
@@ -28,6 +29,7 @@ export function createTimeline(
   const field = byId('field')
   const damage = silent ? null : mountDamageNumbers(byId('game').parentElement!, signal)
   const stackPanel = byId('stack')
+  const chances = silent ? null : mountChanceResults(byId)
   const renderStack = mountStackPanel(stackPanel, wide, signal)
   let prior: Scene | undefined
   const flights = new Set<HTMLElement>()
@@ -116,6 +118,7 @@ export function createTimeline(
 
   function clearEffects() {
     damage?.clear()
+    chances?.clear()
     announce()
     prior = undefined
     for (const ghost of flights) {
@@ -324,6 +327,8 @@ export function createTimeline(
           (id) => remaining.has(id),
         )
       }
+      // Before the stack moves: a result takes the place of the spell or ability that asked for it.
+      chances?.show(frame.chances, scene)
       resolveTarget(scene, frame.timing.resolve, frame.resolving)
       if (!reduced.matches && frame.transfers.length) {
         currentWorld()?.transfer(frame.transfers)
