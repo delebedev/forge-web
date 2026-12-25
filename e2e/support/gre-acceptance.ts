@@ -1539,7 +1539,7 @@ export async function resolveStack(page: Page, following: RawStep[] = []): Promi
 
 async function attackAll(page: Page): Promise<void> {
   await expect(promptLocator(page, 'DeclareAttackersReq')).toBeVisible({ timeout: 20_000 })
-  const all = page.getByRole('button', { name: 'Select all', exact: true })
+  const all = page.getByRole('button', { name: 'All attack', exact: true })
   if (await all.isVisible()) {
     await all.click()
   }
@@ -1615,7 +1615,7 @@ async function clickPass(
     requireStack ? '[data-board]:not([data-stack="0"])' : '[data-board]',
   )
   const pass = actionScope
-    .getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })
+    .getByRole('button', { name: /^(Pass|Next|End turn|Resolve)$/ })
     .filter({ visible: true })
     .first()
   if (await pass.isEnabled({ timeout: 100 }).catch(() => false)) {
@@ -1732,7 +1732,7 @@ async function satisfyVisibleIncidentalPrompt(
   }
   const submitBlockers = page
     .locator('[data-prompt="blockers"]')
-    .getByRole('button', { name: /^(?:Confirm|No blocks|Submit blockers)$/ })
+    .getByRole('button', { name: /^(?:Block with \d+|No blocks|Submit blockers)$/ })
   if (
     !awaitedPrompts.has('DeclareBlockersReq') &&
     (await submitBlockers.isVisible({ timeout: 100 }).catch(() => false))
@@ -1989,7 +1989,7 @@ async function block(page: Page, spec: BlockAssignment | BlockAssignment[]): Pro
   }
   await page
     .locator('[data-prompt="blockers"]')
-    .getByRole('button', { name: /^(?:Confirm|No blocks|Submit blockers)$/ })
+    .getByRole('button', { name: /^(?:Block with \d+|No blocks|Submit blockers)$/ })
     .click()
 }
 

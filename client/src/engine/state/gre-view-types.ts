@@ -501,6 +501,8 @@ export type GatherCounterCandidate = {
 export type TurnView = {
   phase: string
   step: string
+  /** The step the engine says follows, or a main phase. '-' when it names none. */
+  next: string
   turnNumber: number
   activeSeatId: number
   prioritySeatId: number

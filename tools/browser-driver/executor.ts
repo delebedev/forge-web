@@ -575,7 +575,7 @@ async function executePrompt(
         page,
         proposal,
         expected,
-        /^(?:Confirm|No blocks|Submit blockers)$/,
+        /^(?:Block with \d+|No blocks|Submit blockers)$/,
         actions,
       )
     }
@@ -606,7 +606,7 @@ async function executePrompt(
         page,
         proposal,
         expected,
-        /^(?:Confirm|No blocks|Submit blockers)$/,
+        /^(?:Block with \d+|No blocks|Submit blockers)$/,
         actions,
       )
     case 'modal': {
@@ -1028,7 +1028,7 @@ export async function executeProposal(
   const actions: VisibleInteraction[] = []
   try {
     if (proposal.intent === 'pass') {
-      const pass = page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })
+      const pass = page.getByRole('button', { name: /^(Pass|Next|End turn|Resolve)$/ })
       await click(page, expected, pass, 'button:Pass', proposal.intent, actions)
     } else if (proposal.intent in ACTION_TYPES) {
       await cardAction(page, proposal, expected, actions)

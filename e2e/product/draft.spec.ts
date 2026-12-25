@@ -171,7 +171,7 @@ test('a complete draft course plays its three games and saves the result', async
   const keep = page.getByRole('button', { name: 'Keep hand', exact: true })
   await expect(keep).toBeVisible({ timeout: 30_000 })
   await keep.click()
-  const pass = page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ }).first()
+  const pass = page.getByRole('button', { name: /^(Pass|Next|End turn|Resolve)$/ }).first()
   const choice = page.locator('[data-prompt="selectN"]')
   const openingHand = page.locator('[data-prompt="openingHand"]')
   await expect

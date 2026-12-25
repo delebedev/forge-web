@@ -57,6 +57,8 @@ export type BoardSnapshot = Omit<BoardProjection, 'players' | OptionalBoardField
     gameStateId: number
     phaseName: string
     stepName: string
+    /** The step the engine says follows the one shown, or a main phase. */
+    nextStepName?: string | undefined
     turnNumber: number
     activeSeatId: number
     prioritySeatId: number

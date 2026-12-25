@@ -86,6 +86,7 @@ const targetControls = {
 
 const blockerControls = {
   choose: fn(async () => true).mockName('chooseBlock'),
+  clear: fn(async () => true).mockName('clearBlocks'),
   submit: fn(async () => true).mockName('submitBlockers'),
 }
 
@@ -741,7 +742,7 @@ export const ClosingDecision: Story = {
     await expect(
       canvasElement.querySelector('#blockers [data-card="Raging Goblin"]'),
     ).not.toHaveAttribute('aria-pressed')
-    await expect(canvas.getByRole('button', { name: 'To combat' })).toBeEnabled()
+    await expect(canvas.getByRole('button', { name: 'Next' })).toBeEnabled()
   },
   parameters: {
     modes: { phonePortrait },

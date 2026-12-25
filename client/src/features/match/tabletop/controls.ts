@@ -4,7 +4,6 @@ import { type ById, escape, icon } from './dom'
 import { opponentName, seatName, type Scene } from './projection'
 import type { Card } from './cards'
 import { freeCastOffer } from './free-cast'
-import { mayAttack } from './attack-hint'
 type Context = {
   scene: Scene
   team?: number[] | undefined
@@ -95,13 +94,16 @@ export function drawControls(
     delete secondary.dataset['optionalResponse']
   }
   const endTurn = byId('end-turn')
-  endTurn.hidden =
-    looking ||
-    scene.phase !== 'priority' ||
-    !scene.stack.length ||
-    scene.passing ||
-    scene.freeCast.length > 0
-  endTurn.disabled = scene.busy || !scene.canPass
+  const stopping = scene.passing && (scene.phase === 'watch' || scene.phase === 'priority')
+  endTurn.hidden = !stopping && (looking || scene.phase !== 'priority' || scene.freeCast.length > 0)
+  endTurn.disabled = !stopping && (scene.busy || !scene.canPass)
+  // Where the fight stands. The heading says it to screen readers.
+  const strip = byId('fight')
+  const choosing = scene.phase === 'attack' || scene.phase === 'block'
+  strip.hidden =
+    selected != null || scene.phase === 'done' || !(choosing || scene.phaseName === 'Combat')
+  strip.dataset['at'] = choosing ? scene.phase : (fightStages[scene.step] ?? '')
+  endTurn.textContent = stopping ? 'Stop passing' : 'Pass turn'
   confirmButton.hidden = viewingBoard || scene.readOnly || scene.phase === 'done'
   byId('mulligan').hidden = true
   secondary.hidden = true
@@ -130,16 +132,32 @@ export function drawControls(
     label: string,
     symbol: string,
     active: boolean,
-    subtle = false,
+    tone: Tone = 'go',
+    { caption = '', turn }: { caption?: string; turn?: string } = {},
   ) {
-    byId('headline').textContent = headline
+    // The button says what it does. The moment stays in the heading for screen
+    // readers; in sight, the heading only says whose turn it is.
+    byId('headline').innerHTML =
+      turn == null
+        ? escape(headline)
+        : escape(turn) + '<span class="spoken">' + escape((turn && ', ') + headline) + '</span>'
     const shown =
       scene.notice || (!scene.canSubmit && scene.phase === 'block' && scene.instruction) || hint
     byId('hint').toggleAttribute('data-notice', !!scene.notice || shown === scene.refusal)
     byId('hint').textContent = shown
-    confirmButton.innerHTML = icon(symbol) + escape(label)
+    confirmButton.innerHTML =
+      (symbol && icon(symbol)) +
+      '<span>' +
+      escape(label) +
+      (caption && '<small aria-hidden="true">' + escape(caption) + '</small>') +
+      '</span>'
+    if (caption) {
+      confirmButton.setAttribute('aria-description', caption)
+    } else {
+      confirmButton.removeAttribute('aria-description')
+    }
     confirmButton.disabled = !active || (!looking && scene.busy)
-    confirmButton.classList.toggle('subtle', subtle)
+    confirmButton.dataset['tone'] = tone
   }
 
   function turnControls() {
@@ -208,7 +226,7 @@ export function drawControls(
             : 'Confirm'
         display(scene.source || 'Choose target', hint, confirm, 'check', scene.canSubmit)
       } else {
-        display(scene.source || 'Choose target', hint, 'Cancel', 'x', true, true)
+        display(scene.source || 'Choose target', hint, 'Cancel', 'x', true, 'plain')
       }
     } else if (scene.phase === 'damage') {
       display(
@@ -251,7 +269,7 @@ export function drawControls(
           'Cancel',
           'x',
           true,
-          true,
+          'plain',
         )
         return
       }
@@ -259,33 +277,23 @@ export function drawControls(
       if (n) {
         alternative('Cancel attacks')
       } else if (scene.canAttackAll) {
-        alternative('Select all')
+        alternative('All attack')
       }
       display(
         'Declare attackers',
-        scene.refusal
-          ? scene.refusal
-          : reach
-            ? n
-              ? 'Tap to remove.'
-              : 'Tap to select.'
-            : n
-              ? 'Select again to remove an attacker.'
-              : 'Choose attackers, then confirm.',
+        scene.refusal ?? '',
         n ? 'Attack with ' + n : 'No attacks',
-        'right',
+        '',
         scene.canSubmit,
-        !n,
+        n ? 'fight' : 'let',
+        // Blocks follow only because a creature attacks, so no message names them yet.
+        { caption: n && directions[scene.next ?? ''] ? 'To blockers' : '', turn: '' },
       )
     } else if (scene.phase === 'watch') {
-      // A pass can cross several empty steps in a single paint. Keep its
-      // caption and footprint while locking input. Show a change of seat once.
-      const held = byId('headline').dataset['passing']
-      if (held === String(scene.turn)) {
-        confirmButton.disabled = true
-        return
-      }
-      display(scene.turnTitle, '', 'Pass', 'right', false, true)
+      // A replay, or a board still catching up, has no button to name the turn.
+      display(scene.turnTitle, '', scene.turnTitle, '', false, 'plain', {
+        turn: scene.readOnly ? undefined : '',
+      })
     } else if (scene.phase === 'done') {
       display('Game over', '', 'Result', 'check', false)
     } else if (scene.freeCast.length) {
@@ -299,38 +307,22 @@ export function drawControls(
         offer.single ? offer.accept : offer.decline,
         offer.single ? 'check' : 'right',
         offer.single || (scene.canPass && !scene.passing),
-        !offer.single,
+        offer.single ? 'go' : 'plain',
       )
     } else {
-      const casting = scene.stack.length > 0
-      if (!scene.passing) {
-        alternative(casting ? 'Resolve all' : 'Pass turn', scene.canPass && !scene.busy)
+      if (scene.stack.length > 1 && !scene.passing) {
+        alternative('Resolve all', scene.canPass && !scene.busy)
       }
-      const { title, hint, toCombat } = priorityCopy(scene)
-      display(
-        title,
-        hint,
-        casting ? 'Resolve' : toCombat ? 'To combat' : 'Pass',
-        'right',
-        scene.canPass && !scene.passing,
-        scene.playable.length > 0,
-      )
+      const { title, label, caption, tone } = priorityCopy(scene)
+      display(title, '', label, '', scene.canPass && !scene.passing, tone, {
+        caption,
+        turn: scene.myTurn ? '' : scene.turnTitle,
+      })
     }
   }
 
   const n = new Set(scene.pairs.map(([from]) => from)).size
   const reach = layout === 'reach'
-  if (scene.passing && (scene.phase === 'watch' || scene.phase === 'priority')) {
-    alternative('Stop passing', true)
-  }
-  const heading = byId('headline')
-  // Hold the caption only on the player's own turn: after a pass on the
-  // opponent's turn the game waits for them, and the heading must say so.
-  if (scene.phase === 'priority' && !scene.stack.length && !looking && scene.myTurn) {
-    heading.dataset['passing'] = String(scene.turn)
-  } else if (scene.phase !== 'watch') {
-    delete heading.dataset['passing']
-  }
   if (scene.phase === 'choice') {
     byId('headline').textContent = scene.source || 'Choose'
     byId('hint').textContent = ''
@@ -338,98 +330,90 @@ export function drawControls(
     return
   }
   if (looking) {
-    display('Inspect a card', 'Tap any card to read it.', 'Cancel', 'x', true, true)
+    display('Inspect a card', 'Tap any card to read it.', 'Cancel', 'x', true, 'plain')
   } else if (scene.phase !== 'block') {
     turnControls()
   } else if (selected != null) {
-    display(find(selected!).name, blockHint(scene, selected, reach), 'Cancel', 'x', true, true)
-  } else if (n) {
-    display(
-      n + (n === 1 ? ' blocker' : ' blockers'),
-      blockHint(scene, null, reach),
-      'Confirm',
-      'block',
-      scene.canSubmit,
-    )
+    display(find(selected!).name, blockHint(scene, selected, reach), 'Cancel', 'x', true, 'plain')
   } else {
+    if (n) {
+      alternative('Cancel blocks')
+    }
     display(
       'Declare blockers',
-      reach ? 'Tap yours for a row of attackers.' : 'Tap yours, then theirs. Or drag.',
-      'No blocks',
-      'right',
+      '',
+      n ? 'Block with ' + n : 'No blocks',
+      '',
       scene.canSubmit,
-      true,
+      n ? 'fight' : 'let',
+      { caption: directions[scene.next ?? ''], turn: scene.turnTitle },
     )
   }
 }
 
-const combatTitles: Record<string, string> = {
-  BeginCombat: 'Begin combat',
-  DeclareAttack: 'After attacks',
-  DeclareBlock: 'Before damage',
-  FirstStrikeDamage: 'After first strike',
-  CombatDamage: 'After damage',
-  EndCombat: 'End combat',
+const fightStages: Record<string, string> = {
+  DeclareAttack: 'attack',
+  DeclareBlock: 'block',
+  FirstStrikeDamage: 'damage',
+  CombatDamage: 'damage',
 }
-const opponentMoments: Record<string, string> = {
-  Upkeep: 'upkeep',
-  Draw: 'draw step',
+
+/** What the button does: go on, send creatures into a fight, let a chance go, or none of these. */
+type Tone = 'go' | 'fight' | 'let' | 'plain'
+
+// Where a pass leads when nobody acts: the engine's own next step. The draw and
+// cleanup steps have no words here, so nothing is named before them. Only
+// "To blockers", while attackers are chosen, runs ahead of the engine.
+const directions: Record<string, string> = {
+  Main1: 'To main phase',
+  BeginCombat: 'To combat',
+  DeclareAttack: 'To attackers',
+  DeclareBlock: 'To blockers',
+  FirstStrikeDamage: 'To damage',
+  CombatDamage: 'To damage',
+  EndCombat: 'To end of combat',
+  Main2: 'To main phase',
+  End: 'To end step',
+}
+const moments: Record<string, string> = {
   BeginCombat: 'beginning of combat',
   DeclareAttack: 'combat, after attacks',
   DeclareBlock: 'combat, before damage',
   FirstStrikeDamage: 'combat, after first strike',
   CombatDamage: 'combat, after damage',
   EndCombat: 'end of combat',
+  Upkeep: 'upkeep',
+  Draw: 'draw step',
   End: 'end step',
   Cleanup: 'cleanup step',
 }
 
 /**
- * Heading and hint for a priority window. A priority window is the player's
- * own decision on either turn: the game waits until they act or pass.
+ * The button and heading for a priority window. A priority window is the
+ * player's own decision on either turn: the game waits until they act or pass.
  */
 export function priorityCopy(
-  scene: Pick<Scene, 'stack' | 'step' | 'phaseName' | 'myTurn' | 'rival' | 'playable'> &
-    Parameters<typeof mayAttack>[0],
-) {
-  const playable = scene.playable.length > 0
+  scene: Pick<Scene, 'stack' | 'step' | 'next' | 'phaseName' | 'myTurn'>,
+): { title: string; label: string; caption: string; tone: Tone } {
   if (scene.stack.length) {
-    return {
-      toCombat: false,
-      title: 'Your response',
-      hint:
-        (scene.myTurn ? 'Your turn' : scene.rival + '’s turn') +
-        (playable ? ' · Respond or resolve.' : ' · Resolve the top of the stack.'),
-    }
+    return { title: 'Your response', label: 'Resolve', caption: '', tone: 'go' }
   }
+  const title =
+    (scene.myTurn ? 'Your ' : 'Your priority, ') +
+    (moments[scene.step] ?? (scene.phaseName === 'Main2' ? 'second main phase' : 'main phase'))
+  const next = scene.next ?? ''
+  const caption = directions[next] ?? ''
   if (!scene.myTurn) {
-    const moment =
-      opponentMoments[scene.step] ??
-      (scene.phaseName === 'Main2' ? 'second main phase' : 'main phase')
-    return {
-      toCombat: false,
-      title: 'Your priority',
-      hint:
-        scene.rival +
-        '’s ' +
-        moment +
-        '. ' +
-        (playable ? 'Play a card, or pass to let them continue.' : 'Pass to let them continue.'),
-    }
+    return { title, label: 'Pass', caption, tone: 'let' }
   }
-  // Only the first main phase leads straight to combat. The engine decides
-  // who can attack once it asks; this only names the step that comes next.
-  const toCombat = scene.blockers.some((c) => mayAttack(scene, c))
+  if (next === 'End' || next === 'Cleanup') {
+    return { title, label: 'End turn', caption: '', tone: 'go' }
+  }
   return {
-    toCombat,
-    title:
-      (scene.phaseName === 'Combat' && (combatTitles[scene.step] ?? 'Combat')) ||
-      { Upkeep: 'Your upkeep', Draw: 'Your draw step', End: 'Your end step' }[scene.step] ||
-      { Main1: 'Your main phase', Main2: 'Second main phase' }[scene.phaseName] ||
-      'Your turn',
-    hint:
-      (playable ? 'Tap or drag a highlighted card to play.' : 'No cards to play.') +
-      (toCombat ? ' Go to combat to attack.' : ''),
+    title,
+    label: caption ? 'Next' : 'Pass',
+    caption,
+    tone: caption === directions['CombatDamage'] ? 'fight' : 'go',
   }
 }
 

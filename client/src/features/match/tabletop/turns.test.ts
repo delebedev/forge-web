@@ -157,7 +157,7 @@ test('pod attackers retain the name of their defending seat or permanent', () =>
   expect(field.attackers.map((c) => c.attackTarget)).toEqual(['You', 'Krenko, Mob Boss', 'Jace'])
 })
 
-test('Select all works beside creatures that must attack one player', () => {
+test('All attack works beside creatures that must attack one player', () => {
   const { board } = createFixture(100)
   const option = (attackerInstanceId: number, seat: number) => ({
     attackerInstanceId,
@@ -247,7 +247,7 @@ function attackRow(
   }
 }
 
-test('Select all sends each creature to the defender it must attack, not all at the player', () => {
+test('All attack sends each creature to the defender it must attack, not all at the player', () => {
   const player = { type: 1, playerSystemSeatId: 2 }
   const walker = { type: 2, planeswalkerInstanceId: 150 }
   const selectAll = (rows: ReturnType<typeof attackRow>[]) => {

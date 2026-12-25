@@ -223,6 +223,24 @@ export function blockersPrompt(message: GREToClientMessage): PromptFamily | null
                 },
               }
             }, 'request'),
+          clear: () =>
+            scope.continue(() => {
+              const blocking = rows.filter((row) => row.selectedAttackerInstanceIds?.length)
+              return blocking.length
+                ? {
+                    type: 'DeclareBlockersResp_097b',
+                    payload: {
+                      declareBlockersResp: {
+                        selectedBlockers: blocking.map((row) => ({
+                          ...row,
+                          attackerInstanceIds: [],
+                          selectedAttackerInstanceIds: [],
+                        })),
+                      },
+                    },
+                  }
+                : null
+            }, 'request'),
           submit: () => scope.continue(() => completion(scope.context()), 'confirmation'),
         },
       }

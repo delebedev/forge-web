@@ -289,7 +289,7 @@ test.describe('priority flow demos', () => {
           }
         }
         const respId = s.horizon!.respId
-        await page.getByRole('button', { name: /^(?:Pass|To combat)$/ }).click()
+        await page.getByRole('button', { name: /^(?:Pass|Next|End turn)$/ }).click()
         await expect
           .poll(async () => (await page.evaluate(() => window.__greState()!)).horizon?.respId, {
             timeout: 30_000,
@@ -508,7 +508,7 @@ test('required graveyard cost cancels and can be completed on retry', async ({ p
   await expect(victory).toHaveCount(1)
   await expect(victory).toBeVisible()
   await expect(page.locator('[data-prompt]')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^(Pass|Resolve|To combat)$/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^(Pass|Next|End turn|Resolve)$/ })).toHaveCount(0)
   const completed = await page.evaluate(() => window.__greState()!)
   expect(completed.gameOver).toBe(true)
   expect(completed.outcome?.title).toBe('Victory')
@@ -746,7 +746,7 @@ test(`mixed stack shows and resolves the first entry`, async ({ page }, info) =>
   await page.getByRole('button', { name: 'Resolve', exact: true }).click()
   await expect(battlefield.locator('[data-card="Bloodbraid Elf"]')).toBeVisible()
   await expect(entries).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^(?:Pass|Next|End turn)$/ })).toBeVisible()
   const state = await page.evaluate(() => window.__greState()!)
   expect(state.diagnostics.errorCount).toBe(0)
   await info.attach('resolved-stack', {

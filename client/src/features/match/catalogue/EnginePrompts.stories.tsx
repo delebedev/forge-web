@@ -143,11 +143,11 @@ export const ShortMenaceBlock: Story = {
     await waitFor(() =>
       expect(short.element).toHaveTextContent('Phyrexian Fleshgorger needs more blockers'),
     )
-    await expect(short.prompt.getByRole('button', { name: 'Confirm' })).toBeDisabled()
+    await expect(short.prompt.getByRole('button', { name: 'Block with 1' })).toBeDisabled()
 
     const enough = await openPrompt(mount, menaceTwoBlockers)
     await waitFor(() =>
-      expect(enough.prompt.getByRole('button', { name: 'Confirm' })).toBeEnabled(),
+      expect(enough.prompt.getByRole('button', { name: 'Block with 2' })).toBeEnabled(),
     )
     await expect(enough.element).not.toHaveTextContent('needs more blockers')
   },
