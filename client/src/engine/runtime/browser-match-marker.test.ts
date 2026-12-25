@@ -134,6 +134,14 @@ it('a restored page clearing the match its config names leaves it to be reported
   )
 })
 
+it('forgets the deck name an older release stored in a pasted deck id', () => {
+  const markers = new LiveMatchMarkers(fakeOrigin().page().marker)
+  markers.set({ ...marker, deckId: 'pasted:My secret brew' })
+  expect(markers.read()[0]).not.toHaveProperty('deckId')
+  markers.set({ ...marker, deckId: 'pasted:0123456789abcdef' })
+  expect(markers.read()[0]).toMatchObject({ deckId: 'pasted:0123456789abcdef' })
+})
+
 it('ignores a corrupt marker store', async () => {
   const origin = fakeOrigin()
   origin.items.set('forge:gre:liveMatches', '{not json')

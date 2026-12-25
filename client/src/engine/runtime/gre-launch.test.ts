@@ -9,6 +9,7 @@ import {
   puzzleToGreStartConfig,
   saveStoredDeck,
 } from './gre-launch'
+import { pastedDeckId } from '@shared/cards/pasted-deck-id'
 import { forgetPageWritesForTest } from '@shared/browser-storage'
 import { replaceBrowserStorage, STORAGE_FAILURES } from '@shared/testing/storage-failures'
 
@@ -38,6 +39,13 @@ function deck(content: string | null): DeckDetail {
     content,
   }
 }
+
+it('a remembered pasted deck loses the name older versions kept in its id', () => {
+  const pasted = deck('[Deck]\n60 Mountain')
+  saveStoredDeck('test:pasted', { ...pasted, id: 'pasted:Saved Deck' })
+  const loaded = loadStoredDeck('test:pasted')
+  expect(loaded).toMatchObject({ id: pastedDeckId('[Deck]\n60 Mountain'), name: 'Saved Deck' })
+})
 
 describe('gameSetupToGreStartConfig', () => {
   it('preserves a fixed seed for local starts', () => {

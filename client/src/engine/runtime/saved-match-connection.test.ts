@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it } from 'bun:test'
+import { pastedDeckId } from '@shared/cards/pasted-deck-id'
 import {
   IndexedDbSavedMatches,
   SAVED_MATCH_TTL_MS,
@@ -149,4 +150,11 @@ it('a match another page replaced is not retried', async () => {
   const failure = await saved.append('a', 0, bytes(1)).catch((error: unknown) => error)
   expect(failure).toBeInstanceOf(SavedMatchReplaced)
   expect(db.connections).toHaveLength(1)
+})
+
+it('a match an older release saved loses the deck name in its pasted deck id', async () => {
+  const old = meta('a')
+  old.config = { ...old.config, deckId: 'pasted:My secret brew', seat1Deck: '60 Forest' }
+  await saved.begin(old, [])
+  expect((await saved.load())!.config.deckId).toBe(pastedDeckId('60 Forest'))
 })

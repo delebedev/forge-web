@@ -1,10 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
-import {
-  COMMANDER_DECKS,
-  PRECONSTRUCTED_DECKS,
-  pastedDeck,
-} from '@features/game-setup/preconstructed'
+import { COMMANDER_DECKS, PRECONSTRUCTED_DECKS } from '@features/game-setup/preconstructed'
+import { pastedDeck } from '@features/game-setup/pasted-deck'
 import { deckFitsGameType } from '@features/game-setup/setup-game-start'
 import { deckDetailSizeProblem } from '@features/game-setup/deck-size'
 import type { DeckDetail } from '@shared/api/contracts'

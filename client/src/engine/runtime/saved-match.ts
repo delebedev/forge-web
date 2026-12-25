@@ -1,5 +1,6 @@
 import type { GREToClientMessage } from '@engine/generated/gre'
 import { replayInputs, replaySlice, type ReplayPlan } from '@engine/worker/browser-match-recovery'
+import { withoutPastedName } from '@shared/cards/pasted-deck-id'
 import type { GreStartConfig } from './start'
 
 /**
@@ -180,6 +181,10 @@ export class IndexedDbSavedMatches implements SavedMatchStorage {
       }
       const range = IDBKeyRange.bound([meta.attemptId, 0], [meta.attemptId, Infinity])
       const stored = (await request(tx.objectStore(INPUTS).getAll(range))) as Uint8Array[]
+      const { deckId, seat1Deck } = meta.config
+      if (deckId) {
+        meta.config.deckId = withoutPastedName(deckId, seat1Deck ?? '')
+      }
       // Inputs are written in order, so a lost write can only shorten the tail.
       return { ...meta, inputs: stored }
     })
