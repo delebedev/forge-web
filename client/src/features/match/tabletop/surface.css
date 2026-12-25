@@ -439,7 +439,7 @@ dialog p { font-size:var(--body-size); line-height:1.32; margin:12px 0 15px; whi
 /* Keep the hit area fixed. A brief lock between priority offers should
    not strobe the button. Input is disabled from the first frame. */
 @media (prefers-reduced-motion:no-preference) {
-  &[data-phase=watch] #confirm:disabled { transition:background-color 120ms ease 120ms,color 120ms ease 120ms }
+  &[data-phase=watch] #confirm:disabled { transition:opacity 120ms ease 120ms,background-color 120ms ease 120ms,color 120ms ease 120ms }
 }
 &[data-replay] footer { opacity:.45 }
 
