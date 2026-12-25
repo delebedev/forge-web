@@ -32,6 +32,8 @@
 }
 .cardThumb {
   position: relative;
+  /* Keep each card face below the next strip, even when it has keyboard focus. */
+  z-index: 0;
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -45,9 +47,11 @@
   min-height: 0;
   vertical-align: top;
 }
-.cardThumb:focus-within {
-  z-index: 1;
+.cardStack .cardThumb:hover > [data-card] {
+  /* A moving face changes the hit target at the edge of an overlapping strip. */
+  transform: none;
 }
-.cardThumb:hover > [data-card] {
+.cardThumb:hover > [data-card],
+.cardThumb > [data-card]:focus-visible {
   box-shadow: 0 0 0 2px var(--public-text);
 }
