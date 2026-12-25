@@ -40,8 +40,8 @@ export type BoardProps = {
   interactive: boolean
   replay?: boolean
   /**
-   * A recorded game that nobody here plays, players named by their commanders. It leaves out the hand, the decision, the
-   * turn line and every control, and takes no focus or keys; pointing at a card still shows it.
+   * A recorded game that nobody here plays. It leaves out the hand, the decision, the turn line and every control, and
+   * takes no focus or keys; pointing at a card still shows it. With three or more players, each goes by their commander.
    */
   watchOnly?: boolean
   onStopPassing?: () => void
