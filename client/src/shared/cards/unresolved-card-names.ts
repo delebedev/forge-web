@@ -98,6 +98,19 @@ export function replaceCardName(text: string, from: string, to: string): string 
     .join('\n')
 }
 
+/** Cards on the lines of [text] that name one of [names]; a line without a quantity is one. */
+export function namedCopies(text: string, names: string[]): number {
+  return text.split('\n').reduce((total, raw) => {
+    const line = normalizeLine(raw).trim()
+    const at = Math.max(...names.map((name) => nameOffset(line, name)))
+    if (at < 0) {
+      return total
+    }
+    const quantity = /\d+/.exec(line.slice(0, at).replace(/\[[^\]]*\]/g, ''))
+    return total + Number(quantity?.[0] ?? 1)
+  }, 0)
+}
+
 /** Drops every line that names one of [names]. */
 export function removeCardLines(text: string, names: string[]): string {
   return text

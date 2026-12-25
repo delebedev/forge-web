@@ -34,7 +34,7 @@ export function DeckImportDialog({
   onClose: () => void
   onImport: (data: ImportedDeck) => void | Promise<void>
 }) {
-  const [state, check] = useDecklistCheck(source, checker)
+  const [state, check] = useDecklistCheck(source, checker, format)
   const [deckName, setDeckName] = useState('')
   const { text: deckText, checking: parsing, saving, deck, errors, unresolved, leftOut } = state
   const mainboard = deck?.mainboard ?? []
