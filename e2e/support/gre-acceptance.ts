@@ -1898,8 +1898,8 @@ function visiblePlayerCard(page: Page, card: string, zone: string | undefined, s
     zone === 'hand'
       ? `[data-zone="hand"][data-owner="self"] [data-card]${suffix}`
       : zone === 'battlefield'
-        ? `[data-zone="battlefield"] [data-controller="self"][data-card]${suffix}`
-        : `[data-zone="hand"][data-owner="self"] [data-card]${suffix}, [data-zone="battlefield"] [data-controller="self"][data-card]${suffix}`
+        ? `[data-zone="battlefield"] [data-controller="self"][data-card]:not([data-held-by])${suffix}`
+        : `[data-zone="hand"][data-owner="self"] [data-card]${suffix}, [data-zone="battlefield"] [data-controller="self"][data-card]:not([data-held-by])${suffix}`
   return page.locator(selector, { hasText: card })
 }
 
@@ -1934,8 +1934,8 @@ function zoneLocator(page: Page, side: string, zone: string, card: string) {
   if (zone === 'battlefield') {
     const selector =
       side === 'opponent'
-        ? '[data-zone="battlefield"] [data-controller="opponent"][data-card]'
-        : '[data-zone="battlefield"] [data-controller="self"][data-card]'
+        ? '[data-zone="battlefield"] [data-controller="opponent"][data-card]:not([data-held-by])'
+        : '[data-zone="battlefield"] [data-controller="self"][data-card]:not([data-held-by])'
     return page.locator(selector, { hasText: visibleCard })
   }
   if (zone === 'hand' && side === 'ours') {

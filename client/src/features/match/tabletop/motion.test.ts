@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { ZoneType } from '@engine/generated/gre'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { PresentationMove } from '@engine/state/presentation-policy'
 import { presentationZoneDuration } from '@engine/state/presentation-policy'
@@ -6,7 +7,7 @@ import { createFixture } from '../catalogue/fixture-builder'
 import { transfers } from './motion'
 import { arrivalStart } from './transfers'
 
-const { board, land, card } = createFixture(9000)
+const { action, board, land, card } = createFixture(9000)
 
 function step(
   base: BoardSnapshot,
@@ -85,6 +86,23 @@ test('an exiled card travels under the permanent that holds it and back from the
     ],
   )
   expect(transfers(after, returned)).toMatchObject([{ from: 93, to: 94, zone: 'battlefield' }])
+})
+
+test('an exiled card its permanent offers for play travels to the exile pile', () => {
+  const bears = card('Grizzly Bears', { id: 95, grpId: 9095 })
+  const exiled = { ...bears, instanceId: 97 }
+  const trap = card('Memory Trap', { id: 96 })
+  const before = step(board({ battlefield: [trap, bears] }), 1, {})
+  const after = step(before, 2, {
+    battlefield: [{ ...trap, exiledCards: [exiled] }],
+    exile: [exiled],
+    nonHandActionCards: [
+      { card: exiled, action: action('Cast', { card: exiled, zoneType: ZoneType.Exile }) },
+    ],
+  })
+  const [route] = transfers(before, after)
+  expect(route).toMatchObject({ from: 95, zone: 'exile' })
+  expect(route).not.toHaveProperty('to')
 })
 
 test("the player's land travels from the hand piece to its lane", () => {

@@ -12,6 +12,7 @@ import {
 import type { Presentation } from './session'
 import { GameObjectType } from '@engine/generated/gre'
 import { battlefieldOf, isLand } from '@features/match/board/board-derive'
+import { heldUnder } from '@features/match/board/non-hand-actions'
 export type Strike = {
   attacker: number
   blockers: number[]
@@ -60,7 +61,7 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
   const moves =
     after.presentation?.seq !== before.presentation?.seq ? (after.presentation?.moves ?? []) : []
   const out: Transfer[] = []
-  const held = (s: BoardSnapshot) => battlefieldOf(s).flatMap((c) => c.exiledCards ?? [])
+  const held = (s: BoardSnapshot) => battlefieldOf(s).flatMap(heldUnder(s))
   const visible = (s: BoardSnapshot) => [...battlefieldOf(s), ...held(s), ...s.hand]
   // A card exiled by a permanent goes under it, not to the exile pile.
   const holding = new Set(held(after).map((c) => c.instanceId))

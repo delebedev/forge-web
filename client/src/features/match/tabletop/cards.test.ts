@@ -7,7 +7,11 @@ const { action, board, card } = createFixture(9500)
 const names = new Map<number, string>()
 
 test('a permanent holding a card stays out of a pile of its equals and names the card', () => {
-  const held = card('Questing Beast', { id: 1, owner: 'opponent' })
+  const held = card('Questing Beast', {
+    id: 1,
+    owner: 'opponent',
+    rules: "Enchanted creature can't attack.",
+  })
   const relic = (id: number) => ({
     ...card('Memory Trap', { id, type: 'Enchantment' }),
     objectType: GameObjectType.Token,
@@ -21,7 +25,9 @@ test('a permanent holding a card stays out of a pile of its equals and names the
     [3, 1, [1]],
   ])
   expect(ownSupports[1]?.held).toMatchObject([{ id: 1, heldBy: 3 }])
-  expect(ownSupports[1]?.modifiers).toMatchObject([{ name: 'Questing Beast', held: true }])
+  expect(ownSupports[1]?.modifiers).toMatchObject([
+    { name: 'Questing Beast', held: true, text: '', warning: false },
+  ])
 })
 
 test('a held card offered for play is shown beside the hand only', () => {

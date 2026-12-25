@@ -1,12 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fireEvent, fn, waitFor } from 'storybook/test'
 import { BoardStory } from './BoardStory'
-import {
-  attachmentsBoard,
-  heldCardsBoard,
-  severalHeldCardsBoard,
-  type AttachmentStage,
-} from './fixtures'
+import { attachmentsBoard, type AttachmentStage } from './fixtures'
+import { heldCardsBoard, severalHeldCardsBoard } from './held-cards-fixture'
 
 type AttachmentsArgs = { stage: AttachmentStage; onLegalAction: ReturnType<typeof fn> }
 
@@ -127,4 +123,21 @@ export const SeveralExiledCards: Story = {
   render: (args) => (
     <BoardStory board={severalHeldCardsBoard()} onLegalAction={args.onLegalAction} />
   ),
+  play: async ({ canvasElement: root }) => {
+    const width = (el: HTMLElement) => el.getBoundingClientRect().width
+    for (const [id, host] of [
+      [302, 301],
+      [303, 301],
+      [304, 301],
+      [307, 306],
+      [308, 306],
+    ] as const) {
+      const held = await waitFor(() => settled(root, id))
+      await expect(held).toHaveAttribute('data-host', String(host))
+      await expect(width(held)).toBeGreaterThan(18)
+    }
+    await expect(settled(root, 304)).toHaveAccessibleName(/^Face-down card/)
+    // Held cards widen their host's lane. They do not shrink the host.
+    await expect(width(settled(root, 306))).toBeGreaterThan(60)
+  },
 }

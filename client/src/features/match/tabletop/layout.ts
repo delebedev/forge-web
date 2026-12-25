@@ -226,11 +226,16 @@ function pose(
   }
 }
 
+const STRIP = 0.36
+
+/** The lane width that the cards a permanent holds in exile add to it, in cards. */
+export const heldWidth = (card: Card) => Math.min(1, STRIP * (card.held?.length ?? 0))
+
 function attachmentWidth(el: HTMLElement, wide = false) {
   if (el.matches('.selected') || (el.matches('.possible') && el.closest('[data-phase=target]'))) {
     return 0.62
   }
-  return wide && !el.matches('.source,.possible') ? 0.21 : 0.36
+  return wide && !el.matches('.source,.possible') ? 0.21 : STRIP
 }
 
 // Attachments buy just a strip of lane width, more while selectable.

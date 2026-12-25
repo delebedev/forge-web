@@ -31,6 +31,15 @@ function zoneLabel(zoneType: number): NonHandActionEntry['zone'] | null {
             : null
 }
 
+/**
+ * The exiled cards to draw under a permanent. One offered from exile is already
+ * beside the hand: one object, one button.
+ */
+export function heldUnder(board: NonHandActionBoard): (host: CardView) => CardView[] {
+  const offered = new Set(nonHandActionEntries(board).map((entry) => entry.card.instanceId))
+  return (host) => (host.exiledCards ?? []).filter((card) => !offered.has(card.instanceId))
+}
+
 export function nonHandActionEntries(board: NonHandActionBoard): NonHandActionEntry[] {
   const entries = new Map<string, NonHandActionEntry>()
   // These stay in view while no action is offered, such as during another spell.

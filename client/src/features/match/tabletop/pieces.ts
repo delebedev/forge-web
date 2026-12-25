@@ -4,6 +4,7 @@ import { creatureValues, modificationLabel } from '@shared/cards/creature-values
 import { changedCost, handFace, type Card } from './cards'
 import type { Scene } from './projection'
 import { type ById, icon, picture, escape } from './dom'
+import { heldWidth } from './layout'
 
 export const stats = (c: Card) => (c.power == null ? '' : c.power + '/' + c.toughness)
 export function counterLabels(card: Card) {
@@ -299,7 +300,10 @@ export function createPieces(
       index.set(card.id, card)
     }
     if (lands) {
-      container.style.setProperty('--tiles', String(visible.length))
+      container.style.setProperty(
+        '--tiles',
+        String(visible.reduce((n, c) => n + 1 + heldWidth(c), 0)),
+      )
       const tapped = cards.filter((c) => c.tapped).length
       container.setAttribute(
         'aria-description',
@@ -324,7 +328,7 @@ export function createPieces(
     }
     if (kind === 'support') {
       const slots = cards.reduce(
-        (n, c) => n + (c.attachedTo ? 0 : c.face.layout === 'battle' ? 1.45 : 1),
+        (n, c) => n + heldWidth(c) + (c.attachedTo ? 0 : c.face.layout === 'battle' ? 1.45 : 1),
         0,
       )
       container.style.setProperty('--slots', String(slots || 1))

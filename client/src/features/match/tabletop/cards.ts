@@ -10,7 +10,7 @@ import {
   promptCandidateIds,
 } from '@features/match/board/board-derive'
 import { GameObjectType } from '@engine/generated/gre'
-import { nonHandActionEntries } from '@features/match/board/non-hand-actions'
+import { heldUnder } from '@features/match/board/non-hand-actions'
 import { sharedAttackChoices } from './turns'
 import type { TableBoard } from './session'
 import type { CardView, ExileLink } from '@engine/state/gre-view-types'
@@ -220,8 +220,7 @@ export function battlefield(
   for (const id of board.manaSourceHints ?? []) {
     offers.set(id, (offers.get(id) ?? '') + '/hint')
   }
-  // A card offered from exile is already beside the hand. One object, one button.
-  const offered = new Set(nonHandActionEntries(board).map((entry) => entry.card.instanceId))
+  const heldBy = heldUnder(board)
   function permanent(c: CardView): Card {
     const item = card(c)
     if (c.attacking && c.attackTargetId != null) {
@@ -230,9 +229,14 @@ export function battlefield(
     item.sick = !!c.hasSummoningSickness && isCreature(c)
     item.flying =
       !c.phasedOut && isCreature(c) && item.keywords.some((k) => k.toLowerCase() === 'flying')
-    const under = (c.exiledCards ?? []).filter((held) => !offered.has(held.instanceId))
+    const under = heldBy(c)
     item.modifiers = [
-      ...under.map((held) => ({ ...modifier(held, board.viewerSeatId), text: '', held: true })),
+      ...under.map((held) => ({
+        ...modifier(held, board.viewerSeatId),
+        text: '',
+        warning: false,
+        held: true,
+      })),
       ...(attachments.get(c.instanceId)?.map((a) => modifier(a, board.viewerSeatId)) ?? []),
     ]
     item.attachments = item.modifiers.map((m) => m.source)
