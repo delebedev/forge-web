@@ -67,7 +67,10 @@ test('a bug report carries a replay that opens', async ({ page, baseURL }, info)
     })
   // The shortcuts act once the player has priority, not on the opening hand.
   await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
-  await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled()
+  // The opponent may take the first turn.
+  await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled({
+    timeout: 60_000,
+  })
   const before = await board()
   const report = page.getByRole('button', { name: 'Report a bug', exact: true })
   await report.click()
