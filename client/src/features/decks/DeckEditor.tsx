@@ -169,10 +169,6 @@ export function DeckEditor({
               colors={[...new Set([...commandZone, ...mainboard].flatMap((card) => card.colors))]}
             />
             <span>{size ?? `${cardCount} cards`}</span>
-            <span role="status" className={styles.problem} title={errors.join('\n')}>
-              {errors[0]}
-              {errors.length > 1 && ` +${errors.length - 1} more`}
-            </span>
           </>
         }
         cards={{ commandZone, cards: mainboard, sideboard }}
@@ -181,7 +177,16 @@ export function DeckEditor({
         onCardMove={(card, pile) =>
           setSections((now) => moveDeckCard(now, sectionOf(pile), card.name))
         }
-        note={saveError && <p role="alert">{saveError}</p>}
+        note={
+          <>
+            {saveError && <p role="alert">{saveError}</p>}
+            <div role="status" className={styles.problems}>
+              {errors.map((error) => (
+                <p key={error}>{error}</p>
+              ))}
+            </div>
+          </>
+        }
       >
         <div className={styles.actions}>
           <Button variant="secondary" size="compact" onClick={onCancel}>

@@ -11,16 +11,16 @@ import {
   useOpenDeck,
   type SeatDeck,
 } from '@features/decks/open-seat'
-import { useAccountScope } from '@features/decks/account-scope'
+import { useAccountScope, useEditSignIn } from '@features/decks/account-scope'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { decksStore } from '@features/decks/decks-store'
-import type { DeckDraft } from '@features/decks/deck-value'
+import type { DeckDraft, SavedDeck } from '@features/decks/deck-value'
 import type { DeckDetail } from '@shared/api/contracts'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import type { GameTypeId } from './game-types'
 import { COMMANDER_DECKS, startersFor } from './preconstructed'
 import { podLineup } from './pod-lineup'
-import { pickedDeckPlayable } from './setup-game-start'
+import { deckFitsGameType, pickedDeckPlayable } from './setup-game-start'
 import { canWarmEngine } from './warm-engine'
 import { Button } from '@shared/ui/Button'
 import { Segmented } from '@shared/ui/Segmented'
@@ -116,7 +116,13 @@ export function GameSetup({
     scope: accountScope,
     picks: {},
   })
-  const opponentPicks = pod.scope === accountScope ? pod.picks : {}
+  const podPicks = pod.scope === accountScope ? pod.picks : {}
+  // A seat whose deck an edit left unfinished plays another until the deck fits again.
+  const opponentPicks = Object.fromEntries(
+    Object.entries(podPicks).filter(([, deck]) =>
+      pickedDeckPlayable(deck, 'commander', library.decks),
+    ),
+  )
   const commander = gameType === 'commander'
   const format = commander ? 'commander' : 'constructed'
   const starters = startersFor(format)
@@ -162,6 +168,8 @@ export function GameSetup({
   const open = useOpenDeck([mine, ...opponents])
   /** The open seat's deck while the player edits it. */
   const [draft, setDraft] = useState<DeckDraft | null>(null)
+  useEditSignIn(open?.view === 'edit' && draft !== null)
+  const editable = library.decks.some(({ id }) => id === open?.deck?.id)
   // Visiting Play alone must not start the engine; opening a deck checks its bracket.
   const compare =
     (fourPlayer || pickedHere) && opponents.some(({ deck }) => deck) && canWarmEngine()
@@ -169,11 +177,9 @@ export function GameSetup({
   useCurrentList(playerDeck, onShowDeck)
   useCurrentList(typeof picked === 'string' ? null : picked, rememberDuel)
 
-  /** The seats, from 1, of decks in the player's library. */
+  /** The seats, from 1, of decks the player saved, also while the library is loading. */
   const savedSeats = (decks: (DeckDetail | null)[]) =>
-    decks.flatMap((deck, index) =>
-      library.decks.some(({ id }) => id === deck?.id) ? [index + 1] : [],
-    )
+    decks.flatMap((deck, index) => (deck?.userOwned ? [index + 1] : []))
 
   function startConfig(): GameStartConfig {
     if (fourPlayer) {
@@ -222,7 +228,23 @@ export function GameSetup({
       return
     }
     const seat = opponents.findIndex((opponent) => opponent.seat === open?.seat)
-    setPod({ scope: accountScope, picks: { ...opponentPicks, [seat]: deck } })
+    setPod({ scope: accountScope, picks: { ...podPicks, [seat]: deck } })
+  }
+
+  /** Gives the edited deck to every seat that holds it. */
+  function takeEdited(deck: SavedDeck) {
+    if (playerDeck?.id === deck.id) {
+      onChooseDeck(deck)
+    }
+    if (typeof picked !== 'string' && picked.id === deck.id) {
+      setDuel(deck)
+    }
+    setPod({
+      scope: accountScope,
+      picks: Object.fromEntries(
+        Object.entries(podPicks).map(([seat, held]) => [seat, held.id === deck.id ? deck : held]),
+      ),
+    })
   }
 
   async function edit({ seat, deck }: SeatDeck) {
@@ -253,12 +275,10 @@ export function GameSetup({
       <DeckEditor
         initialDeck={draft}
         onSaved={(deck) => {
-          if (open.seat === mine.seat) {
-            onChooseDeck(deck)
-          } else {
-            setOpponent(deck)
-          }
-          openSeat(open.seat)
+          takeEdited(deck)
+          // An unfinished deck cannot stay on an opponent's seat. The choices say what it lacks.
+          const unfinished = open.seat !== mine.seat && !deckFitsGameType(deck, gameType)
+          openSeat(open.seat, unfinished ? 'choice' : 'deck')
         }}
         onCancel={() => openSeat(open.seat)}
       />
@@ -283,6 +303,7 @@ export function GameSetup({
         bracket
         open={open}
         back="All decks"
+        note={editable && library.error && <p role="alert">{library.error}</p>}
         actions={
           <>
             {open?.seat === 'mine' && offersCurrentList && (
@@ -294,7 +315,7 @@ export function GameSetup({
                 Play the current starter list
               </Button>
             )}
-            {open && library.decks.some(({ id }) => id === open.deck?.id) && (
+            {open && editable && (
               <Button
                 variant="secondary"
                 size="compact"

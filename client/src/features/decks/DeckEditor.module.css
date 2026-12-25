@@ -4,11 +4,12 @@
   font: 400 24px/1.25 var(--public-display);
 }
 
-.problem {
-  overflow: hidden;
+.problems {
   color: var(--public-error);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.problems p {
+  margin: 0 0 8px;
 }
 
 .actions {

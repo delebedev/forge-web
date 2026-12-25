@@ -27,6 +27,8 @@ function Seats({
 }) {
   const { host, loan, invite } = state
   const { loadingDetail } = useDecksSnapshot()
+  const [checking, setChecking] = useState(false)
+  const choosingDeck = loadingDetail || checking
   const defaults = startersFor(format)
   const [mine, setMine] = useState<DeckDetail | null>(!host && loan ? null : defaults[host ? 0 : 1])
   const [offer, setOffer] = useState(false)
@@ -44,6 +46,7 @@ function Seats({
           format={format}
           chosen={second}
           checkDeck={room.checkDeck}
+          onChecking={setChecking}
           onChoose={(deck) => {
             setSecond(deck)
             closeSeat()
@@ -61,6 +64,7 @@ function Seats({
                 : []
             }
             checkDeck={room.checkDeck}
+            onChecking={setChecking}
             onChoose={(deck) => setMine(deck)}
           />
         </section>
@@ -88,7 +92,7 @@ function Seats({
         </p>
         {host ? (
           <Button
-            disabled={!mine || loadingDetail}
+            disabled={!mine || choosingDeck}
             onClick={() => {
               closeSeat()
               void room.host(format, pack(mine!), offer ? pack(second) : undefined)
@@ -98,7 +102,7 @@ function Seats({
           </Button>
         ) : (
           <Button
-            disabled={loadingDetail}
+            disabled={choosingDeck}
             onClick={() => {
               closeSeat()
               room.join(mine && pack(mine))

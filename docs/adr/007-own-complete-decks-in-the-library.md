@@ -22,10 +22,10 @@ decks and loads bounded batches serially. Known imported metadata remains
 available through lookup failures, and late requests preserve newer fields. The shared import dialog still owns parsing, commander selection, and
 validation. Both import entry points hand its resolved values to the same
 library. The editor changes the main section and sideboard while preserving
-commander cards. Moving a copy retains its identity and quantity. Saving checks
-combined copy limits through Forge without requiring a complete deck.
-Basic-land controls reuse an existing identity or resolve a new
-one explicitly; saving waits for outstanding additions.
+commander cards. Moving a copy retains its identity and quantity. Saving does
+not check legality, so unfinished work is never lost. The editor marks cards
+Forge refuses, and a match or a friend's table checks a saved deck before it
+plays.
 
 The store observes authentication changes synchronously. Changing account or
 resetting clears list, selection, filters, cached metadata, and pending flags.

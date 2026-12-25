@@ -193,8 +193,7 @@ Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/cou
 
 **Key components:**
 
-- `DeckLayout.tsx` — a side column and the deck, shared by the library and the editor
-- `DeckSurface.tsx` — a deck's cards in piles; `OpenDeck.tsx` shows a finished deck on it
+- `DeckSurface.tsx` — `DeckSurface`, a deck's cards in piles; `OpenDeck`, a finished deck shown on it; `DeckLayout`, a side column and the deck, shared by the library and the editor
 - `DeckEditor.tsx` — the editor on the same surface, with `CardSearch.tsx` and basic lands at its side
 - `deck-editing.ts` — the draft's card moves and the legality marks
 - `shared/cards/decklist-check.ts` — the shared pasted-deck check: parse, unresolved-name recovery, commander selection, format rules and validation

@@ -34,15 +34,13 @@ function besideStyle(word: DOMRect, right = window.innerWidth): CSSProperties {
 export function CardHoverPreview({
   card = null,
   y = 0,
-  position,
   beside,
   within,
 }: {
   card?: CatalogCard | null
-  /** With `position`, the height to centre the preview on. */
+  /** The height to centre the preview on, beside a panel at the right. */
   y?: number
-  position?: 'fixed-right' | 'fixed-left'
-  /** Places the preview next to this part of the window, at every width. Replaces `position`. */
+  /** Places the preview next to this part of the window, at every width. Replaces `y`. */
   beside?: DOMRect
   /** With `beside`, goes to the left rather than past the right edge of this part. */
   within?: DOMRect
@@ -53,10 +51,7 @@ export function CardHoverPreview({
 
   const positionStyle: CSSProperties = beside
     ? besideStyle(beside, within?.right)
-    : {
-        top: withinWindow(`${y}px`),
-        ...(position === 'fixed-right' ? { right: 290 } : { left: 360 }),
-      }
+    : { top: withinWindow(`${y}px`), right: 290 }
 
   return (
     <aside

@@ -13,7 +13,7 @@ import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
 import { decksStore } from '@features/decks/decks-store'
 import type { DeckSummary } from '@shared/api/contracts'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
-import { useAccountScope } from '@features/decks/account-scope'
+import { useAccountScope, useEditSignIn, useSignInPath } from '@features/decks/account-scope'
 import {
   trackDeckDeleted,
   trackDeckImportOpened,
@@ -72,15 +72,8 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
     }
   }, [initialDeckId, decks.accountId])
 
-  // Sign-in returns to the page it was asked from.
-  const signInPath = `/login?returnTo=${encodeURIComponent(router.path)}`
-  const lostAccount = draft !== null && !decks.accountId
-  // A session that ends under an open editor asks for sign-in, not silently the guest list.
-  useEffect(() => {
-    if (lostAccount) {
-      router.navigate(signInPath, true)
-    }
-  }, [lostAccount, router, signInPath])
+  const signInPath = useSignInPath()
+  useEditSignIn(draft !== null)
 
   useEffect(() => {
     // The deck went away with the focus.

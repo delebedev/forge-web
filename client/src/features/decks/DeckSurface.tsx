@@ -60,6 +60,7 @@ export function SeatsLayout({
   bracket,
   tiles,
   actions,
+  note,
   children,
 }: {
   open: OpenSeat | null
@@ -72,6 +73,8 @@ export function SeatsLayout({
   tiles?: ReactNode
   /** What else the open deck offers. */
   actions?: ReactNode
+  /** Shown above the open deck's cards. */
+  note?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -91,7 +94,7 @@ export function SeatsLayout({
         </section>
       ) : (
         open?.deck && (
-          <OpenDeck deck={open.deck} owner={open.owner} back={back} bracket={bracket}>
+          <OpenDeck deck={open.deck} owner={open.owner} back={back} bracket={bracket} note={note}>
             {actions}
           </OpenDeck>
         )

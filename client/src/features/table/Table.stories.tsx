@@ -140,15 +140,15 @@ export const SavedDeckRefused: Story = {
   },
   play: async () => {
     const refusal = 'Sol Ring allows at most 1 copy.'
-    session.checkDeck.mockResolvedValue({
-      mainboard: [],
-      sideboard: [],
-      commandZone: [],
-      errors: [refusal],
-    })
+    const checked = Promise.withResolvers<Awaited<ReturnType<typeof session.checkDeck>>>()
+    session.checkDeck.mockReturnValue(checked.promise)
     await userEvent.click(screen.getByRole('button', { name: /^Choose: Your deck/ }))
     await userEvent.click(await screen.findByRole('button', { name: /^Too many rings/ }))
+    await expect(await screen.findByText('Checking this deck…')).toHaveRole('status')
+    await expect(screen.getByRole('group', { name: 'Seats' })).toBeDisabled()
+    checked.resolve({ mainboard: [], sideboard: [], commandZone: [], errors: [refusal] })
     await expect(await screen.findByText(refusal)).toHaveRole('alert')
+    await expect(screen.getByRole('group', { name: 'Seats' })).toBeEnabled()
     await expect(session.pickDeck).not.toHaveBeenCalled()
   },
 }

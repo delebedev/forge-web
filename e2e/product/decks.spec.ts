@@ -130,22 +130,40 @@ test('a deck edited from Play comes back to its seat with the changes', async ({
   await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill('Llanowar Elves')
   await page.getByRole('button', { name: 'Add Llanowar Elves', exact: true }).click()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Your deck: Elves' })).toContainText('63 cards')
   await page.keyboard.press('Escape')
+  // Also when the library does not load.
+  await page.route('**/api/decks**', (route) => route.abort())
+  await page.goto(setupUrl)
+  await expect(page.getByRole('alert')).toBeVisible()
   await page.getByRole('button', { name: 'Start game', exact: true }).click()
   const refusal = page.getByRole('alert').filter({ hasText: "This deck can't be played" })
   await expect(refusal).toContainText('Llanowar Elves allows at most 4 copies', { timeout: 60_000 })
+  await page.unroute('**/api/decks**')
   await page.goto(setupUrl)
+  // A deck that cannot be read for editing says so.
+  await page.getByRole('button', { name: 'View deck: Opponent’s deck' }).click()
+  await page.route('**/api/decks/*', (route) => route.abort())
+  await edit()
+  await expect(
+    page.getByRole('region', { name: 'Opponent’s deck: Elves' }).getByRole('alert'),
+  ).toBeVisible()
+  await page.unroute('**/api/decks/*')
   // A deck saved unfinished says so where it is chosen.
-  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
   await edit()
   await page.getByRole('button', { name: 'Remove one Llanowar Elves', exact: true }).click()
   for (let cards = 62; cards > 59; cards--) {
     await page.getByRole('button', { name: 'Remove Forest', exact: true }).click()
   }
   await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const unfinished = page.getByRole('group', { name: "Elves can't be played yet: 59/60 cards" })
   await expect(
-    page.getByRole('group', { name: "Elves can't be played yet: 59/60 cards" }),
+    page.getByRole('region', { name: 'Choose a deck: Opponent’s deck' }).locator(unfinished),
   ).toBeVisible()
+  await page.keyboard.press('Escape')
+  // The same deck is on the player's own seat, so nothing starts until one is chosen.
+  await expect(unfinished).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start game', exact: true })).toBeDisabled()
   expect(page.url()).toBe(setupUrl)
 })
 
