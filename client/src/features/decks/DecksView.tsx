@@ -24,6 +24,7 @@ import { Button } from '@shared/ui/Button'
 import { DeckList } from './DeckList'
 import { LibraryDeck } from './LibraryDeck'
 import { DeckEditor } from './DeckEditor'
+import { DeckLayout } from './DeckSurface'
 import { DeckImportDialog, type ImportedDeck } from '@shared/cards/DeckImportDialog'
 import styles from './DecksView.module.css'
 import {
@@ -41,14 +42,14 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
   const importScope = useAccountScope(decks.accountId)
   const viewGeneration = useRef(0)
 
-  const [mode, setMode] = useState<'browse' | 'edit'>('browse')
-  const [editSeed, setEditSeed] = useState<DeckDraft | null>(null)
+  /** The deck being edited or made. */
+  const [draft, setDraft] = useState<DeckDraft | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   /** The deck just deleted, ready to save again. */
   const [deleted, setDeleted] = useState<DeckDraft | null>(null)
   const undo = useRef<HTMLButtonElement>(null)
-  /** The deck just made by Duplicate or Undo. */
-  const [addedId, setAddedId] = useState<string | null>(null)
+  /** The deck a control led to that is now gone: Duplicate, Undo, Save or Cancel. */
+  const [ledTo, setLedTo] = useState<string | null>(null)
 
   const readyMade = useReadyMadeDecks(initialDeckId)
   const readyMadeOpen = isReadyMadeDeck(initialDeckId)
@@ -73,7 +74,7 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
 
   // Sign-in returns to the page it was asked from.
   const signInPath = `/login?returnTo=${encodeURIComponent(router.path)}`
-  const lostAccount = mode === 'edit' && !decks.accountId
+  const lostAccount = draft !== null && !decks.accountId
   // A session that ends under an open editor asks for sign-in, not silently the guest list.
   useEffect(() => {
     if (lostAccount) {
@@ -103,8 +104,7 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
     if (!decks.selectedDeck) {
       return
     }
-    setEditSeed(decksStore.draft(decks.selectedDeck))
-    setMode('edit')
+    setDraft(decksStore.draft(decks.selectedDeck))
   }
 
   async function handleDelete(deck: SavedDeck): Promise<void> {
@@ -148,12 +148,12 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
     if (!saved) {
       return
     }
-    reportSaved(saved, draft.id ? 'update' : 'create')
+    trackDeckSaved(saved, draft.id ? 'update' : 'create')
     if (draft === deleted) {
       setDeleted(null)
     }
     if (!draft.id && generation === viewGeneration.current) {
-      setAddedId(saved.id)
+      setLedTo(saved.id)
       router.navigate(`/decks/${encodeURIComponent(saved.id)}`, true)
     }
   }
@@ -163,15 +163,6 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
       const name = `${deck.name.slice(0, MAX_DECK_NAME_LENGTH - 5)} copy`
       void saveKnown(decksStore.draft({ ...deck, id: undefined, name }))
     }
-  }
-
-  function reportSaved(deck: SavedDeck, operation: 'create' | 'update'): void {
-    trackDeckSaved({
-      deckId: deck.id,
-      operation,
-      format: deck.format,
-      cardCount: deck.cards.reduce((total, card) => total + card.quantity, 0),
-    })
   }
 
   /** Adding a deck needs an account. */
@@ -188,8 +179,7 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
       return
     }
     viewGeneration.current++
-    setEditSeed(decksStore.draft())
-    setMode('edit')
+    setDraft(decksStore.draft())
   }
 
   function handleOpenImport(): void {
@@ -202,45 +192,36 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
 
   function handleImport({ name, deck }: ImportedDeck): void {
     viewGeneration.current++
-    setEditSeed(
+    setDraft(
       decksStore.draft(
         importedContent(name, deck, deck.commandZone.length ? 'Commander' : 'Timeless'),
       ),
     )
     setImportOpen(false)
-    setMode('edit')
   }
 
-  async function handleSave(draft: DeckDraft): Promise<void> {
-    const generation = viewGeneration.current
-    const saved = await decksStore.saveDeck(draft)
-    if (!saved) {
-      throw new Error('Your account changed. Reopen this deck before saving.')
-    }
-    if (generation !== viewGeneration.current) {
-      return
-    }
-    reportSaved(saved, draft.id ? 'update' : 'create')
-    setMode('browse')
-    setEditSeed(null)
-    router.navigate(`/decks/${encodeURIComponent(saved.id)}`, true)
+  function handleSaved(deck: SavedDeck): void {
+    setDraft(null)
+    setLedTo(deck.id)
+    router.navigate(`/decks/${encodeURIComponent(deck.id)}`, true)
   }
 
   function handleCancel(): void {
     viewGeneration.current++
-    setMode('browse')
-    setEditSeed(null)
+    setLedTo(draft?.id ?? null)
+    setDraft(null)
   }
 
-  if (mode === 'edit' && editSeed && editSeed.accountId === decks.accountId) {
-    return <DeckEditor initialDeck={editSeed} onSave={handleSave} onCancel={handleCancel} />
+  if (draft && draft.accountId === decks.accountId) {
+    return <DeckEditor initialDeck={draft} onSaved={handleSaved} onCancel={handleCancel} />
   }
 
   const loading = readyMadeOpen ? readyMade.loading : decks.loadingDetail
   return (
     <>
-      <div className={styles.decksLayout} data-open={selectedDeck || loading ? '' : undefined}>
-        <div className={styles.deckLibraryColumn}>
+      <DeckLayout
+        open={Boolean(selectedDeck || loading)}
+        side={
           <DeckList
             decks={visible(decks.decks)}
             readyMade={visible(readyMade.decks.map(deckSummary))}
@@ -262,43 +243,42 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
               </div>
             }
           />
-        </div>
-        <div className={styles.deck}>
-          {decks.error && <p role="alert">{decks.error}</p>}
-          {deleted?.accountId === decks.accountId && deleted && (
-            <p role="status">
-              {deleted.name} is deleted.{' '}
-              <Button
-                ref={undo}
-                variant="secondary"
-                size="compact"
-                aria-disabled={decks.mutating}
-                onClick={() => void saveKnown(deleted)}
-              >
-                Undo
-              </Button>
-            </p>
-          )}
-          {loading ? (
-            <p role="status">Loading deck…</p>
-          ) : selectedDeck ? (
-            <LibraryDeck
-              key={selectedDeck.id}
-              deck={selectedDeck}
-              busy={decks.mutating}
-              added={selectedDeck.id === addedId}
-              onBack={closeDeck}
-              onPlay={() => handlePlay(selectedDeck)}
-              onEdit={handleEdit}
-              onRename={(name) => void saveKnown(decksStore.draft({ ...selectedDeck, name }))}
-              onDuplicate={() => handleDuplicate(selectedDeck)}
-              onDelete={() => void handleDelete(selectedDeck)}
-            />
-          ) : (
-            <p>Choose a deck to see its cards.</p>
-          )}
-        </div>
-      </div>
+        }
+      >
+        {decks.error && <p role="alert">{decks.error}</p>}
+        {deleted?.accountId === decks.accountId && deleted && (
+          <p role="status">
+            {deleted.name} is deleted.{' '}
+            <Button
+              ref={undo}
+              variant="secondary"
+              size="compact"
+              aria-disabled={decks.mutating}
+              onClick={() => void saveKnown(deleted)}
+            >
+              Undo
+            </Button>
+          </p>
+        )}
+        {loading ? (
+          <p role="status">Loading deck…</p>
+        ) : selectedDeck ? (
+          <LibraryDeck
+            key={selectedDeck.id}
+            deck={selectedDeck}
+            busy={decks.mutating}
+            takesFocus={selectedDeck.id === ledTo}
+            onBack={closeDeck}
+            onPlay={() => handlePlay(selectedDeck)}
+            onEdit={handleEdit}
+            onRename={(name) => void saveKnown(decksStore.draft({ ...selectedDeck, name }))}
+            onDuplicate={() => handleDuplicate(selectedDeck)}
+            onDelete={() => void handleDelete(selectedDeck)}
+          />
+        ) : (
+          <p>Choose a deck to see its cards.</p>
+        )}
+      </DeckLayout>
 
       {importOpen && (
         <DeckImportDialog

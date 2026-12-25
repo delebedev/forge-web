@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { DeckBracket } from '@features/decks/DeckBracket'
+import { DeckEditor } from '@features/decks/DeckEditor'
 import { DeckSeat } from '@features/decks/DeckSeat'
 import { SeatsLayout, SeatsPanel } from '@features/decks/DeckSurface'
 import { DeckTiles } from '@features/decks/DeckTiles'
-import { closeSeat, useOpenDeck, type SeatDeck } from '@features/decks/open-seat'
+import {
+  closeSeat,
+  currentSeat,
+  openSeat,
+  useOpenDeck,
+  type SeatDeck,
+} from '@features/decks/open-seat'
 import { useAccountScope } from '@features/decks/account-scope'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
 import { decksStore } from '@features/decks/decks-store'
+import type { DeckDraft } from '@features/decks/deck-value'
 import type { DeckDetail } from '@shared/api/contracts'
 import { deckDetailToGreDeck } from '@engine/runtime/gre-match'
 import type { GameTypeId } from './game-types'
@@ -33,6 +41,7 @@ export interface GameStartConfig {
   deckList?: string
   opponentDeckList?: string
   additionalAiDecks?: string[]
+  savedDecks?: number[]
   deck1List?: string
   deck2List?: string
 }
@@ -151,12 +160,20 @@ export function GameSetup({
         },
       ]
   const open = useOpenDeck([mine, ...opponents])
+  /** The open seat's deck while the player edits it. */
+  const [draft, setDraft] = useState<DeckDraft | null>(null)
   // Visiting Play alone must not start the engine; opening a deck checks its bracket.
   const compare =
     (fourPlayer || pickedHere) && opponents.some(({ deck }) => deck) && canWarmEngine()
   const formatSelections = useRef<Partial<Record<GameTypeId, DeckDetail>>>({})
   useCurrentList(playerDeck, onShowDeck)
   useCurrentList(typeof picked === 'string' ? null : picked, rememberDuel)
+
+  /** The seats, from 1, of decks in the player's library. */
+  const savedSeats = (decks: (DeckDetail | null)[]) =>
+    decks.flatMap((deck, index) =>
+      library.decks.some(({ id }) => id === deck?.id) ? [index + 1] : [],
+    )
 
   function startConfig(): GameStartConfig {
     if (fourPlayer) {
@@ -165,6 +182,7 @@ export function GameSetup({
         mode: 'play',
         opponentDeckList: deckDetailToGreDeck(podDecks[0])!,
         additionalAiDecks: podDecks.slice(1).map((deck) => deckDetailToGreDeck(deck)!),
+        savedDecks: savedSeats([playerDeck, ...podDecks]),
       }
     }
     const opponent =
@@ -173,7 +191,12 @@ export function GameSetup({
         : duel === 'mirror'
           ? playerDeck
           : duel
-    return { gameType, mode: 'play', opponentDeckList: deckDetailToGreDeck(opponent)! }
+    return {
+      gameType,
+      mode: 'play',
+      opponentDeckList: deckDetailToGreDeck(opponent)!,
+      savedDecks: savedSeats([playerDeck, opponent]),
+    }
   }
 
   function choose(deck: DeckDetail, source: SetupDeckSource) {
@@ -187,20 +210,28 @@ export function GameSetup({
     onChooseOpponent?.(typeof opponent === 'string' ? null : opponent)
   }
 
-  function chooseDuel(opponent: DuelOpponent) {
+  function setDuel(opponent: DuelOpponent) {
     rememberDuel(opponent)
     setPickedHere(true)
-    closeSeat()
   }
 
-  function chooseOpponent(deck: DeckDetail) {
+  /** Gives the open opponent's seat this deck. */
+  function setOpponent(deck: DeckDetail) {
     if (!fourPlayer) {
-      chooseDuel(deck)
+      setDuel(deck)
       return
     }
     const seat = opponents.findIndex((opponent) => opponent.seat === open?.seat)
     setPod({ scope: accountScope, picks: { ...opponentPicks, [seat]: deck } })
-    closeSeat()
+  }
+
+  async function edit({ seat, deck }: SeatDeck) {
+    // A remembered deck may lack its sideboard or its latest changes.
+    const saved = await decksStore.fetchDeckDetail(deck!.id)
+    if (saved && currentSeat() === seat) {
+      setDraft(decksStore.draft(saved))
+      openSeat(seat, 'edit')
+    }
   }
 
   function changeGameType(type: GameTypeId) {
@@ -214,6 +245,23 @@ export function GameSetup({
     onShowDeck(
       formatSelections.current[type] ??
         startersFor(type === 'commander' ? type : 'constructed')[0]!,
+    )
+  }
+
+  if (open?.view === 'edit' && draft && draft.accountId === library.accountId) {
+    return (
+      <DeckEditor
+        initialDeck={draft}
+        onSaved={(deck) => {
+          if (open.seat === mine.seat) {
+            onChooseDeck(deck)
+          } else {
+            setOpponent(deck)
+          }
+          openSeat(open.seat)
+        }}
+        onCancel={() => openSeat(open.seat)}
+      />
     )
   }
 
@@ -236,19 +284,30 @@ export function GameSetup({
         open={open}
         back="All decks"
         actions={
-          open?.seat === 'mine' &&
-          offersCurrentList && (
-            <Button
-              variant="secondary"
-              size="compact"
-              onClick={() => choose(selectedStarter, 'starter')}
-            >
-              Play the current starter list
-            </Button>
-          )
+          <>
+            {open?.seat === 'mine' && offersCurrentList && (
+              <Button
+                variant="secondary"
+                size="compact"
+                onClick={() => choose(selectedStarter, 'starter')}
+              >
+                Play the current starter list
+              </Button>
+            )}
+            {open && library.decks.some(({ id }) => id === open.deck?.id) && (
+              <Button
+                variant="secondary"
+                size="compact"
+                disabled={library.loadingDetail || library.mutating}
+                onClick={() => void edit(open)}
+              >
+                Edit
+              </Button>
+            )}
+          </>
         }
         tiles={
-          open?.choosing && (
+          open?.view === 'choice' && (
             <DeckTiles
               format={format}
               chosen={open.deck}
@@ -259,16 +318,19 @@ export function GameSetup({
                       {
                         label: RANDOM,
                         chosen: duel === 'random',
-                        onChoose: () => chooseDuel('random'),
+                        onChoose: () => (setDuel('random'), closeSeat()),
                       },
                       {
                         label: MIRROR,
                         chosen: duel === 'mirror',
-                        onChoose: () => chooseDuel('mirror'),
+                        onChoose: () => (setDuel('mirror'), closeSeat()),
                       },
                     ]
               }
-              onChoose={chooseOpponent}
+              onChoose={(deck) => {
+                setOpponent(deck)
+                closeSeat()
+              }}
             />
           )
         }

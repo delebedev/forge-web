@@ -3,6 +3,7 @@ import { expect, fn, screen, spyOn, userEvent, waitFor, within } from 'storybook
 import { TABLE_CLOSE, type LastGame, type TableCloseReason } from '@contract/table-wire'
 import { greStore } from '@engine/runtime/gre-store'
 import { outcomeBoard } from '@features/match/catalogue/fixtures'
+import { authStore } from '@shared/auth/auth'
 import { installCardIndexForTest } from '@shared/cards/card-index'
 import { testCardIndex } from '@shared/cards/card-index-test-fixtures'
 import { RouterProvider } from '@shared/router'
@@ -104,6 +105,51 @@ export const GuestLobby: Story = {
     await expect(screen.getByRole('heading', { name: 'Benno' })).toBeVisible()
     await expect(button('Change name in seat 2')).toHaveFocus()
     await expect(screen.queryByRole('button', { name: /computer|Close seat|Start/ })).toBeNull()
+  },
+}
+
+/** Decks save with any card, so the table checks a saved one before it takes the seat. */
+export const SavedDeckRefused: Story = {
+  args: { view: viewOf(tableOf([ana({ deck: null, ready: false })])) },
+  beforeEach: async () => {
+    const saved = {
+      id: 'saved',
+      playerId: 'player-1',
+      name: 'Too many rings',
+      format: 'Commander',
+      mainDeck: [
+        { cardName: 'Plains', quantity: 97 },
+        { cardName: 'Sol Ring', quantity: 2 },
+      ],
+      sideboard: [],
+      commandZone: [{ cardName: 'Akroma, Angel of Fury', quantity: 1 }],
+    }
+    const real = window.fetch
+    const request = spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input)
+      return url.includes('/api/decks')
+        ? Response.json(url.includes('/api/decks/') ? saved : [saved])
+        : real.call(window, input, init)
+    })
+    await waitFor(() => expect(authStore.ready).toBe(true))
+    authStore.setAuthenticated({ id: 'player-1', name: 'Player' })
+    return () => {
+      request.mockRestore()
+      authStore.clear()
+    }
+  },
+  play: async () => {
+    const refusal = 'Sol Ring allows at most 1 copy.'
+    session.checkDeck.mockResolvedValue({
+      mainboard: [],
+      sideboard: [],
+      commandZone: [],
+      errors: [refusal],
+    })
+    await userEvent.click(screen.getByRole('button', { name: /^Choose: Your deck/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Too many rings/ }))
+    await expect(await screen.findByText(refusal)).toHaveRole('alert')
+    await expect(session.pickDeck).not.toHaveBeenCalled()
   },
 }
 

@@ -34,7 +34,8 @@
   font-weight: 400;
 }
 
-.cards {
+.cards,
+.grid {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -51,7 +52,13 @@
   outline: none;
 }
 
-.card:not(:last-child) {
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.cards > .card:not(:last-child) {
   /* All that shows of a covered card. */
   height: var(--pile-strip, 22px);
   /* The narrow font of the rules text, so that a whole name fits at a size to read. */
@@ -61,6 +68,7 @@
 }
 
 /* The whole card has room for its cost on a second line. */
+.grid > .card,
 .card:last-child {
   --card-name-basis: auto;
   --card-title-wrap: wrap;
@@ -68,7 +76,7 @@
 
 /* Too narrow for names with costs: then no covered card shows its cost, so the rows stay alike. */
 @container (max-width: 139px) {
-  .card:not(:last-child) {
+  .cards > .card:not(:last-child) {
     --card-cost-display: none;
   }
 }
@@ -105,4 +113,71 @@
   font-weight: 600;
   line-height: 15px;
   pointer-events: none;
+}
+
+/* A card the deck may not have. */
+.card[data-problem] > [data-card] {
+  box-shadow: 0 0 0 2px var(--public-error);
+}
+
+.problem {
+  position: absolute;
+  z-index: 3;
+  top: 3px;
+  left: -5px;
+  width: 16px;
+  border-radius: 50%;
+  background: var(--public-error);
+  color: var(--public-bg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* Sends a card to the sideboard or back. It covers the cost, which the larger card shows. */
+.move {
+  position: absolute;
+  z-index: 4;
+  top: 2px;
+  right: 2px;
+  width: 24px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--public-text);
+  color: var(--public-bg);
+  font-size: 13px;
+  line-height: 18px;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.card:hover > .move,
+.card:focus-within > .move {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .move {
+    opacity: 1;
+  }
+}
+
+/* Where a dragged card can go. */
+.column [data-takes] {
+  border-radius: 4px;
+  outline: 1px dashed var(--public-accent);
+  outline-offset: 4px;
+}
+
+.empty {
+  margin: 0;
+  padding: 18px 8px;
+  border: 1px dashed var(--public-line);
+  border-radius: 4px;
+  color: var(--public-muted);
+  font-size: 12px;
+  text-align: center;
 }

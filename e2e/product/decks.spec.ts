@@ -28,63 +28,131 @@ test('imported sideboard cards move, edit, save and reopen with their quantities
     await page.waitForTimeout(1000)
   }
   await page.getByRole('button', { name: 'Open in Editor', exact: true }).click()
-  await page.screenshot({ path: info.outputPath('imported-editor.png') })
-  await expect(page.getByRole('button', { name: /^Sideboard \(/ })).toBeVisible()
-  await page.getByRole('button', { name: /^Sideboard \(/ }).click()
+  const copies = (pile: string, name: string) =>
+    page
+      .getByRole('region', { name: pile, exact: true })
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('button', { name: `Remove one ${name}`, exact: true }) })
+  await expect(copies('2', 'Grizzly Bears')).toContainText('×2')
   await page
     .getByRole('button', { name: 'Move one Grizzly Bears to main deck', exact: true })
     .click()
-  await page.getByRole('button', { name: /^Main deck \(/ }).click()
-  await page.getByRole('button', { name: 'Move one Forest to sideboard', exact: true }).click()
-  await page.getByRole('button', { name: /^Sideboard \(/ }).click()
-  await page.getByRole('button', { name: 'Remove one Island', exact: true }).click()
+  // A right click and a drag move a card too.
+  await copies('Lands', 'Forest').click({ button: 'right' })
+  await expect(copies('Sideboard', 'Forest')).toBeVisible()
+  await copies('Sideboard', 'Forest').dragTo(page.getByRole('region', { name: 'Lands' }))
+  await expect(copies('Sideboard', 'Forest')).toHaveCount(0)
+  await copies('Lands', 'Forest').dragTo(page.getByRole('region', { name: 'Sideboard' }))
+  await copies('Sideboard', 'Island')
+    .getByRole('button', { name: 'Remove one Island' })
+    // The next card of the pile covers all but the title.
+    .click({ position: { x: 20, y: 10 } })
   await page.screenshot({ path: info.outputPath('edited-sideboard.png') })
   if (recordDemos) {
     await page.waitForTimeout(1000)
   }
+  // A card the deck may not have is marked with the reason, and the deck still saves.
+  const refused = page.getByRole('img', { name: /Grizzly Bears allows at most 4 copies/ })
   await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill('Grizzly Bears')
-  await page.getByRole('button', { name: /^Grizzly Bears/ }).click()
-  await page.getByRole('button', { name: 'Create', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('at most 4 copies')
-  await expect(page.getByRole('textbox', { name: 'Deck name', exact: true })).toHaveValue(
-    'Sideboard editing',
-  )
-  await page.screenshot({ path: info.outputPath('copy-limit-error.png') })
+  await page.getByRole('button', { name: 'Add Grizzly Bears', exact: true }).click()
+  await expect(refused).toHaveCount(2, { timeout: 60_000 })
+  await expect(page.getByRole('status')).toContainText('at most 4 copies')
+  await page.screenshot({ path: info.outputPath('copy-limit.png') })
   if (recordDemos) {
     await page.waitForTimeout(1000)
   }
-  await page.getByRole('button', { name: 'Remove one Grizzly Bears', exact: true }).click()
   await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(refused).toHaveCount(2, { timeout: 60_000 })
+  await copies('2', 'Grizzly Bears')
+    .getByRole('button', { name: /^Remove/ })
+    .click()
+  await expect(refused).toHaveCount(0)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   await page.reload()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await expect(
-    page.getByRole('button', { name: 'Remove one Grizzly Bears', exact: true }),
-  ).toContainText('x3')
-  await expect(page.getByRole('button', { name: 'Remove one Forest', exact: true })).toContainText(
-    'x9',
-  )
-  await page.getByRole('button', { name: /^Sideboard \(/ }).click()
-  await expect(
-    page.getByRole('button', { name: 'Remove one Grizzly Bears', exact: true }),
-  ).toContainText('x1')
-  await expect(page.getByRole('button', { name: 'Remove one Forest', exact: true })).toContainText(
-    'x1',
-  )
-  await expect(page.getByRole('button', { name: 'Remove one Island', exact: true })).toContainText(
-    'x1',
-  )
+  await expect(copies('2', 'Grizzly Bears')).toContainText('×3')
+  await expect(copies('Lands', 'Forest')).toContainText('×9')
+  for (const name of ['Grizzly Bears', 'Forest', 'Island']) {
+    await expect(copies('Sideboard', name)).toBeVisible()
+    await expect(copies('Sideboard', name)).not.toContainText('×')
+  }
   await page.screenshot({ path: info.outputPath('reopened-sideboard.png') })
   if (recordDemos) {
     await page.waitForTimeout(1000)
   }
 })
 
+test('a deck edited from Play comes back to its seat with the changes', async ({ page }) => {
+  // The start loads the browser engine cold.
+  test.setTimeout(120_000)
+  await stubCardArt(page)
+  const { playerId } = await signIn(page, 'edit-from-play')
+  const created = await page.request.post('/api/decks', {
+    data: {
+      playerId,
+      name: 'Elves',
+      format: 'Timeless',
+      mainDeck: [
+        { cardName: 'Llanowar Elves', quantity: 4 },
+        { cardName: 'Forest', quantity: 56 },
+      ],
+    },
+  })
+  expect(created.ok()).toBe(true)
+  await page.goto('/play/game?format=constructed')
+  const setupUrl = page.url()
+  await page.getByRole('button', { name: 'Elves 60 cards' }).click()
+  await chooseDeck(page, 'Opponent’s deck', 'Elves')
+  const edit = () => page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const add = page.getByRole('button', { name: 'Add Forest', exact: true })
+  for (const [seat, before, after] of [
+    ['Your deck', '60 cards', '61 cards'],
+    ['Opponent’s deck', '61 cards', '62 cards'],
+  ] as const) {
+    await page.getByRole('button', { name: `View deck: ${seat}` }).click()
+    const deck = page.getByRole('region', { name: `${seat}: Elves` })
+    await edit()
+    await add.click()
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(deck).toContainText(before)
+    await edit()
+    await add.click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(deck).toContainText(after)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('group', { name: seat }).getByRole('heading')).toHaveText('Elves')
+  }
+  // A deck saved with cards the rules refuse waits for a fix instead of starting a game.
+  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+  await edit()
+  await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill('Llanowar Elves')
+  await page.getByRole('button', { name: 'Add Llanowar Elves', exact: true }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Start game', exact: true }).click()
+  const refusal = page.getByRole('alert').filter({ hasText: "This deck can't be played" })
+  await expect(refusal).toContainText('Llanowar Elves allows at most 4 copies', { timeout: 60_000 })
+  await page.goto(setupUrl)
+  // A deck saved unfinished says so where it is chosen.
+  await page.getByRole('button', { name: 'View deck: Your deck' }).click()
+  await edit()
+  await page.getByRole('button', { name: 'Remove one Llanowar Elves', exact: true }).click()
+  for (let cards = 62; cards > 59; cards--) {
+    await page.getByRole('button', { name: 'Remove Forest', exact: true }).click()
+  }
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(
+    page.getByRole('group', { name: "Elves can't be played yet: 59/60 cards" }),
+  ).toBeVisible()
+  expect(page.url()).toBe(setupUrl)
+})
+
 test('deck library import, editing and selection retain their controls at laptop size', async ({
   page,
 }, testInfo) => {
-  // Import validation and the post-reload save each start the browser engine cold,
-  // which takes 20-30 seconds apiece on a CI runner.
+  // Import validation starts the browser engine cold, which takes 20-30 seconds on a CI runner.
   test.setTimeout(150_000)
   const retiredRequests: string[] = []
   page.on('request', (request) => {
@@ -167,7 +235,7 @@ test('deck library import, editing and selection retain their controls at laptop
   await expect(page.getByRole('button', { name: 'Feedback', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill('  Llanowar Elves  ')
-  await expect(page.getByRole('button', { name: /Llanowar Elves/ }).first()).toBeVisible({
+  await expect(page.getByRole('button', { name: 'Add Llanowar Elves', exact: true })).toBeVisible({
     timeout: 15_000,
   })
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -189,10 +257,7 @@ test('deck library import, editing and selection retain their controls at laptop
   await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
   await expect(page.getByRole('textbox', { name: 'Deck name', exact: true })).toBeDisabled()
   finishSave()
-  // After the reload, the save's legality check starts the browser engine cold.
-  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible({
-    timeout: 60_000,
-  })
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   expect(new URL(page.url()).pathname).toBe(`/decks/${deckId}`)
   await page.reload()
   await expect(

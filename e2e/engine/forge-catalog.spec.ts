@@ -61,21 +61,24 @@ test('imports, saves, reloads, and searches the same catalog identity', async ({
 
   await dialog.getByRole('textbox', { name: 'Deck name' }).fill('Forge catalog proof')
   await dialog.getByRole('button', { name: 'Open in Editor' }).click()
-  const splitEntry = page.getByRole('button', { name: 'Remove one Dead // Gone', exact: true })
+  const entry = (name: string) =>
+    page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('button', { name: `Remove one ${name}`, exact: true }) })
+  const splitEntry = entry(SPLIT_CARD)
   await expect(splitEntry).toHaveCount(1)
-  await expect(splitEntry).toHaveText(/x3$/)
-  await expect(
-    page.getByRole('button', { name: `Remove one ${TRANSFORM_CARD}`, exact: true }),
-  ).toHaveText(/x3$/)
+  await expect(splitEntry).toContainText('×3')
+  await expect(entry(TRANSFORM_CARD)).toContainText('×3')
   await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill(SPLIT_CARD)
-  const splitSearch = page.getByRole('button', { name: /^Dead \/\/ Gone.*Instant$/ })
+  const splitSearch = page.getByRole('button', { name: `Add ${SPLIT_CARD}`, exact: true })
   await expect(splitSearch).toBeVisible()
   await splitSearch.click()
-  await expect(splitEntry).toHaveText(/x4$/)
-  await expect(page.getByText('61/60 cards', { exact: true })).toBeVisible()
-  await splitEntry.click()
-  await expect(splitEntry).toHaveText(/x3$/)
-  await expect(page.getByText('60/60 cards', { exact: true })).toBeVisible()
+  await expect(splitEntry).toContainText('×4')
+  await expect(page.getByText('61 cards', { exact: true })).toBeVisible()
+  // The next card of the pile covers all but the title.
+  await splitEntry.click({ position: { x: 20, y: 10 } })
+  await expect(splitEntry).toContainText('×3')
+  await expect(page.getByText('60 cards', { exact: true })).toBeVisible()
   const saveResponse = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/decks') &&
@@ -97,13 +100,8 @@ test('imports, saves, reloads, and searches the same catalog identity', async ({
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill(FORGE_CARD)
-  await page
-    .getByRole('button', { name: new RegExp(`^${FORGE_CARD}`) })
-    .first()
-    .click()
-  await expect(
-    page.getByRole('button', { name: `Remove one ${FORGE_CARD}`, exact: true }),
-  ).toHaveText(/x2$/)
+  await page.getByRole('button', { name: `Add ${FORGE_CARD}`, exact: true }).click()
+  await expect(entry(FORGE_CARD)).toContainText('×2')
 
   for (const query of [
     SPLIT_CARD,
@@ -116,9 +114,7 @@ test('imports, saves, reloads, and searches the same catalog identity', async ({
     await page.getByRole('textbox', { name: 'Search cards', exact: true }).fill(query)
     const expectedName = query.includes('Dead') || query === 'Gone' ? SPLIT_CARD : TRANSFORM_CARD
     await expect(
-      page
-        .getByRole('button', { name: new RegExp(`^${expectedName.replaceAll('/', '\\/')}`) })
-        .first(),
+      page.getByRole('button', { name: `Add ${expectedName}`, exact: true }),
     ).toBeVisible()
   }
 

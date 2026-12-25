@@ -41,9 +41,8 @@ export function pickedDeckPlayable(
 type StartResult = { ok: true } | { ok: false; error: string; clearPlayerDeck?: true }
 
 /**
- * Starts a game from setup. Decks reach setup already checked: library decks on save,
- * pasted lists on import, and starter decks are trusted. The engine's own start
- * rejects anything else through the match screen's launch failure and retry.
+ * Starts a game from setup. Pasted lists were checked on import and starter decks are trusted.
+ * The match checks saved decks as it starts, and shows a refusal on its own screen.
  */
 export function createGameSetupStarter({
   start,

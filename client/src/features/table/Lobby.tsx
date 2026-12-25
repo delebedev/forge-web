@@ -119,7 +119,8 @@ export function Lobby({
   const title = host ? 'Your table' : `${hostName(table)}’s table`
   const seats = seatsShown(table)
   const open = useOpenDeck(seats.map((seat) => seatDeck(seat, table, session)))
-  const choosing = open?.choosing && seats.find((seat) => `seat-${seat.seat}` === open.seat)
+  const choosing =
+    open?.view === 'choice' && seats.find((seat) => `seat-${seat.seat}` === open.seat)
   return (
     <SeatsLayout
       open={open}

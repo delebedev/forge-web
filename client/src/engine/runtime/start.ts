@@ -20,6 +20,8 @@ export type GreStartConfig = {
   seat1Deck?: string
   seat2Deck?: string
   additionalAiDecks?: string[]
+  /** The seats, from 1, whose decks the player saved. Decks save with any card, so the rules are checked here. */
+  savedDecks?: number[]
   challengeId?: string
   puzzleText?: string
   turnLimit?: number

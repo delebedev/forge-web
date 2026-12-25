@@ -29,6 +29,43 @@
   letter-spacing: normal;
 }
 
+.beside {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 28px;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  padding: 20px 4%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.side {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.side > :first-child {
+  flex: 1;
+}
+
+/* The padding keeps focus rings inside the part that scrolls. */
+.deck {
+  min-width: 0;
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.deck > p {
+  color: var(--public-muted);
+}
+
 .surface {
   min-width: 0;
 }
@@ -143,6 +180,16 @@
   }
 }
 
+@media (max-width: 900px) {
+  .beside {
+    grid-template-columns: 1fr;
+  }
+
+  .side {
+    max-height: 300px;
+  }
+}
+
 @media (max-width: 950px) {
   .split {
     grid-template-columns: minmax(0, 1fr) 290px;
@@ -155,7 +202,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .split[data-viewing] > .seats {
+  .split[data-viewing] > .seats,
+  .beside[data-open] > .side {
     display: none;
   }
 

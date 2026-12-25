@@ -5,7 +5,7 @@ import { pastedDeck, startersFor } from '@features/game-setup/preconstructed'
 import { deckFitsGameType } from '@features/game-setup/setup-game-start'
 import type { DeckDetail } from '@shared/api/contracts'
 import { DeckImportDialog, type ImportedDeck } from '@shared/cards/DeckImportDialog'
-import type { DecklistChecker } from '@shared/cards/parse-decklist'
+import { validateDecklist, type DecklistChecker } from '@shared/cards/parse-decklist'
 import { artCropUrl, CARD_BACK_URL, scryfallUrl } from '@shared/cards/scryfall'
 import { trackDeckImportOpened, type SetupDeckSource } from '@shared/observability/analytics'
 import { cx } from '@shared/react/cx'
@@ -91,9 +91,23 @@ export function DeckTiles({
   async function chooseSaved(id: string): Promise<void> {
     const mine = ++pick.current
     const deck = await decksStore.fetchDeckDetail(id)
-    if (deck && mine === pick.current) {
-      choose(deck, 'saved')
+    if (!deck || mine !== pick.current) {
+      return
     }
+    // Decks save with any card. A solo game checks them as it starts, a table as they are chosen.
+    const checked =
+      checkDeck && !problem(deck)
+        ? await validateDecklist(deckDetailToGreDeck(deck)!, format, checkDeck)
+        : null
+    if (mine !== pick.current) {
+      return
+    }
+    if (checked?.ok === false) {
+      setNotice(null)
+      setError(checked.errors[0]!)
+      return
+    }
+    choose(deck, 'saved')
   }
 
   async function importDeck({ name, deck }: ImportedDeck): Promise<void> {

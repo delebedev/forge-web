@@ -129,12 +129,12 @@ export function fakeSession(start: TableView) {
       })),
     ),
     setReady: fn((ready: boolean) => mine({ ready })),
-    checkDeck: async () => ({
+    checkDeck: fn(async () => ({
       mainboard: [{ name: 'Plains', quantity: 99 }],
       sideboard: [],
       commandZone: [{ name: 'Akroma, Angel of Fury', quantity: 1 }],
-      errors: [],
-    }),
+      errors: [] as string[],
+    })),
     concede: fn(),
     backToTable: fn(() => show({ screen: 'lobby' })),
     leave: fn(),

@@ -90,7 +90,7 @@ const BracketSchema = z.object({
 })
 export type CommanderBracket = z.output<typeof BracketSchema>
 
-const CheckedDecklistSchema = z.object({
+export const CheckedDecklistSchema = z.object({
   mainboard: z.array(CheckedRowSchema),
   sideboard: z.array(CheckedRowSchema),
   commandZone: z.array(CheckedRowSchema),

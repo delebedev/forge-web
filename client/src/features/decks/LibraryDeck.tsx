@@ -5,7 +5,7 @@ import { Button } from '@shared/ui/Button'
 import { TextArea } from '@shared/ui/Field'
 import { Menu } from '@shared/ui/Menu'
 import { RenameForm } from '@shared/ui/RenameForm'
-import { DeckSurface } from './DeckSurface'
+import { OpenDeck } from './DeckSurface'
 import type { SavedDeck } from './deck-value'
 import styles from './LibraryDeck.module.css'
 
@@ -13,7 +13,7 @@ import styles from './LibraryDeck.module.css'
 export function LibraryDeck({
   deck,
   busy,
-  added,
+  takesFocus,
   onBack,
   onPlay,
   onEdit,
@@ -24,8 +24,8 @@ export function LibraryDeck({
   deck: SavedDeck
   /** A change to the library is still being saved. */
   busy: boolean
-  /** The player just made this deck by Duplicate or Undo, whose button went away with the focus. */
-  added: boolean
+  /** The control that led here went away with the focus. */
+  takesFocus: boolean
   onBack: () => void
   onPlay: () => void
   onEdit: () => void
@@ -41,10 +41,10 @@ export function LibraryDeck({
   const problem = deckDetailSizeProblem(deck)
 
   useEffect(() => {
-    if (added && document.activeElement === document.body) {
+    if (takesFocus && document.activeElement === document.body) {
       nameButton.current?.focus()
     }
-  }, [added])
+  }, [takesFocus])
 
   function rename() {
     if (!busy) {
@@ -64,7 +64,7 @@ export function LibraryDeck({
   }
 
   return (
-    <DeckSurface
+    <OpenDeck
       deck={deck}
       owner={deck.userOwned ? 'Your deck' : 'Ready-made deck'}
       about={deck.description ?? undefined}
@@ -158,6 +158,6 @@ export function LibraryDeck({
           Play
         </Button>
       </div>
-    </DeckSurface>
+    </OpenDeck>
   )
 }
