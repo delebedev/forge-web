@@ -3,6 +3,8 @@ import type { BoardSnapshot } from '@engine/runtime/snapshot'
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test'
 import { useState } from 'react'
+import { feedbackForm, prepareBugReport } from '@shared/feedback'
+import { FeedbackDialog } from '@shared/ui/FeedbackDialog'
 import { BoardStory, FixtureControls } from './BoardStory'
 import {
   castingBoard,
@@ -521,6 +523,44 @@ export const Scry: Story = {
         story:
           'Can a player read the library card they are scrying? Hover or focus its row to open the card preview.',
       },
+    },
+  },
+}
+
+export const DecisionDuringFeedback: Story = {
+  name: 'Decision during feedback',
+  args: { case: 'scry' },
+  decorators: [
+    (Story) => (
+      <>
+        <Story />
+        <FeedbackDialog />
+      </>
+    ),
+  ],
+  beforeEach: () => {
+    feedbackForm.open(prepareBugReport({ source: 'board' }))
+    return feedbackForm.close
+  },
+  play: async ({ canvasElement }) => {
+    const decision = await waitFor(() => {
+      const dialog = canvasElement.querySelector<HTMLDialogElement>('dialog[data-prompt="group"]')
+      if (!dialog) {
+        throw new Error('The decision has not arrived')
+      }
+      return dialog
+    })
+    const feedback = await screen.findByRole('dialog', { name: 'Feedback' })
+    await expect(feedback).toBeVisible()
+    await expect(decision).not.toBeVisible()
+    await userEvent.click(within(feedback).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(decision).toBeVisible())
+    await expect(within(decision).getByRole('button', { name: 'Bottom of library' })).toBeEnabled()
+  },
+  parameters: {
+    controls: { disable: true },
+    docs: {
+      description: { story: 'Does a decision wait until the player has closed the feedback form?' },
     },
   },
 }

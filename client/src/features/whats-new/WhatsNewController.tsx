@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { useRouter } from '@shared/router'
 import { trackWhatsNewClosed, trackWhatsNewOpened } from '@shared/observability/analytics'
+import { useFeedbackOpen } from '@shared/ui/FeedbackDialog'
 import { useAuthSnapshot } from '@shared/auth/hooks'
 import { useBoardSnapshot, useGreSessionSnapshot } from '@engine/runtime/hooks'
 import { loadWhatsNew, type WhatsNewDay } from './feed'
@@ -116,6 +117,7 @@ export function WhatsNewProvider({ children }: { children: ReactNode }) {
     }
   }, [latestDate, seenState])
 
+  const writingFeedback = useFeedbackOpen()
   const activePlayerMatch = Boolean(session.config?.matchId && !board.gameOver)
 
   useEffect(() => {
@@ -132,7 +134,8 @@ export function WhatsNewProvider({ children }: { children: ReactNode }) {
         accountId,
         activePlayerMatch,
         anotherDialogOpen:
-          typeof document !== 'undefined' && Boolean(document.querySelector('[role="dialog"]')),
+          writingFeedback ||
+          (typeof document !== 'undefined' && Boolean(document.querySelector('[role="dialog"]'))),
         latestDate,
       })
     ) {
@@ -154,6 +157,7 @@ export function WhatsNewProvider({ children }: { children: ReactNode }) {
     latestDate,
     router.route,
     seenState,
+    writingFeedback,
   ])
 
   return (

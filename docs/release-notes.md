@@ -43,8 +43,8 @@ A draft with a longer line or a line without a group is refused, and the error n
 (`validate_style`, `validate_candidate`). Earlier lines of the day that already have a group are
 kept word for word unless a newer change made them outdated; lines from before the groups are
 rewritten. Card names are checked with Scryfall: a name it does not know, or every new name when
-it does not answer, is published as plain text. What's new shows the names in bold. The changelog
-page shows our card preview for them.
+it does not answer, is published as plain text. What's new and the changelog page show the names in
+bold, with our card preview for the ones our card index has.
 
 ## Drafting
 

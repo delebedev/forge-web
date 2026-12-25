@@ -34,7 +34,7 @@
 @container (max-width: 1179px) {
   .options [data-recap] { display:none }
 }
-.mobileReport { display:none; color:var(--accent); font:500 14px var(--public-body); padding:12px 0 }
+.mobileReport { display:none; border:0; background:none; cursor:pointer; text-align:left; color:var(--accent); font:500 14px var(--public-body); padding:12px 0 }
 .options {
   display:flex;
   align-items:center;

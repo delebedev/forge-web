@@ -19,6 +19,7 @@ export function CardPreviews({ entries }: { entries: HTMLElement }) {
     let active: HTMLElement | null = null
     // Opened by focus, a tap or a click rather than by passing over.
     let pinned = false
+    let visible = false
     for (const name of entries.querySelectorAll<HTMLElement>(CARD_NAME)) {
       name.tabIndex = 0
       name.role = 'button'
@@ -27,6 +28,7 @@ export function CardPreviews({ entries }: { entries: HTMLElement }) {
     const hide = () => {
       active = null
       pinned = false
+      visible = false
       setShown(null)
     }
     const show = async (event: Event) => {
@@ -39,6 +41,7 @@ export function CardPreviews({ entries }: { entries: HTMLElement }) {
         return
       }
       active = name
+      visible = false
       setShown(null)
       const index = await loadCardIndex().catch(() => null)
       if (!index) {
@@ -59,6 +62,7 @@ export function CardPreviews({ entries }: { entries: HTMLElement }) {
       }
       const card = cardOf(name)
       if (active === name && card) {
+        visible = true
         setShown({ card: indexDraftCard(card), at: name.getBoundingClientRect() })
       }
     }
@@ -74,7 +78,7 @@ export function CardPreviews({ entries }: { entries: HTMLElement }) {
     }
     const press = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (pinned) {
+        if (pinned && visible) {
           // A dialog around the entries stays open.
           event.preventDefault()
           event.stopImmediatePropagation()

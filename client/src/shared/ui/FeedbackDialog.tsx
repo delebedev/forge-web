@@ -74,15 +74,21 @@ function FeedbackForm({ report }: { report: BugReport }) {
         setSent(true)
       }
     }
+    // Browsers differ on whether the frame is already the active element during the blur.
+    let settled: ReturnType<typeof setTimeout> | undefined
     const onBlur = () => {
-      if (frameRef.current && document.activeElement === frameRef.current) {
-        touched.current = true
-      }
+      clearTimeout(settled)
+      settled = setTimeout(() => {
+        if (frameRef.current && document.activeElement === frameRef.current) {
+          touched.current = true
+        }
+      })
     }
     window.addEventListener('message', onMessage)
     window.addEventListener('blur', onBlur)
     return () => {
       clearTimeout(slow)
+      clearTimeout(settled)
       window.removeEventListener('message', onMessage)
       window.removeEventListener('blur', onBlur)
     }

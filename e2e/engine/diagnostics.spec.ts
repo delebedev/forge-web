@@ -40,10 +40,7 @@ async function exportReplay(page: Page, matchId: string): Promise<unknown> {
   return response.json()
 }
 
-test('a bug report leaves the match alone and carries a replay that opens', async ({
-  page,
-  baseURL,
-}, info) => {
+test('a bug report carries a replay that opens', async ({ page, baseURL }, info) => {
   await atProductionOrigin(page, baseURL!)
   await authenticate(page)
   const { cookies } = await page.context().storageState()
@@ -68,6 +65,9 @@ test('a bug report leaves the match alone and carries a replay that opens', asyn
       const state = window.__greState!()!
       return { gsId: state.gsId, prompt: state.horizon?.promptKey }
     })
+  // The shortcuts act once the player has priority, not on the opening hand.
+  await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
+  await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled()
   const before = await board()
   const report = page.getByRole('button', { name: 'Report a bug', exact: true })
   await report.click()
@@ -76,10 +76,9 @@ test('a bug report leaves the match alone and carries a replay that opens', asyn
   expect(new URL(src!).searchParams.get('match_id')).toBe(matchId)
   // The board's shortcuts, on the dialog and then in the form.
   await page.keyboard.press('Space')
-  await page.keyboard.press('Enter')
-  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('e')
   await page.frameLocator('iframe[title="Feedback form"]').getByRole('textbox').click()
-  await page.keyboard.type('Wrong card\n1 2 3 q z')
+  await page.keyboard.type('Wrong card\n1 2 e z')
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   await dialog.getByRole('button', { name: 'Discard' }).click()
   await expect(report).toBeFocused()

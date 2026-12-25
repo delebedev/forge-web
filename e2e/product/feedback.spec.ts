@@ -33,6 +33,7 @@ test('feedback opens over the page and is not lost by accident', async ({
   await page.screenshot({ path: info.outputPath('feedback-ask.png') })
   await dialog.getByRole('button', { name: 'Keep writing' }).click()
   await expect(form.getByRole('textbox')).toHaveValue('The table is')
+  // The frame keeps the keys pressed in it, so Escape reaches the dialog only from outside it.
   await dialog.getByRole('button', { name: 'Close', exact: true }).focus()
   await page.keyboard.press('Escape')
   await expect(dialog.getByRole('button', { name: 'Keep writing' })).toBeFocused()
