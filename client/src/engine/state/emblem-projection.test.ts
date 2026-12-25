@@ -245,3 +245,12 @@ test('the Ring shows only abilities present on the emblem, including after resel
     rulesText: '',
   })
 })
+
+test("the monarch's emblem is left to the crown on its holder's plate", () => {
+  const board = buildBoardProjection(
+    applyGsm(EMPTY_GAME_STATE, { ...frame, gameObjects: [emblem(131, 108720), emblem(132, 2000)] }),
+    metadata,
+    false,
+  )
+  expect(board.emblems.map((card) => card.instanceId)).toEqual([132])
+})
