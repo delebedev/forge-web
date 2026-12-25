@@ -1,14 +1,7 @@
-import { lazy, Suspense, useLayoutEffect, useState, type ComponentType } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { ChangelogPage } from './ChangelogPage'
 import { CHANGELOG_UNAVAILABLE } from './entries'
-
-const CardPreviews = lazy<ComponentType<{ entries: HTMLElement }>>(() =>
-  import('./CardPreviews').then(
-    (module) => ({ default: module.CardPreviews }),
-    // The entries are readable without previews.
-    () => ({ default: () => null }),
-  ),
-)
+import { LazyCardPreviews } from './LazyCardPreviews'
 
 // Read before React replaces the initial HTML. Links to /changelog load the page in full, so
 // every document that shows this route arrived with its entries.
@@ -25,7 +18,7 @@ export function ChangelogRoute() {
   return (
     <>
       <ChangelogPage entries={servedEntries ?? CHANGELOG_UNAVAILABLE} />
-      <Suspense fallback={null}>{entries && <CardPreviews entries={entries} />}</Suspense>
+      <LazyCardPreviews entries={entries} />
     </>
   )
 }

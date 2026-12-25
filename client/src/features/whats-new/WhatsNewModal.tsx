@@ -1,6 +1,7 @@
-import { Fragment, useEffect } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Modal } from '@shared/ui/Modal'
 import { discordLinkProps } from '@shared/community'
+import { LazyCardPreviews } from '@features/changelog/LazyCardPreviews'
 import { formatWhatsNewDate, type WhatsNewDay } from './feed'
 import styles from './WhatsNewModal.module.css'
 
@@ -15,6 +16,7 @@ export function WhatsNewModal({
   onClose: () => void
   onPresented: () => void
 }) {
+  const [feed, setFeed] = useState<HTMLElement | null>(null)
   useEffect(() => {
     if (open) {
       onPresented()
@@ -33,7 +35,7 @@ export function WhatsNewModal({
         {days.length === 0 ? (
           <p className={styles.empty}>There’s nothing new right now.</p>
         ) : (
-          <div className={styles.feed}>
+          <div className={styles.feed} ref={setFeed}>
             {days.map((day) => (
               <article className={styles.entry} key={day.date}>
                 <time className={styles.date} dateTime={day.date}>
@@ -59,13 +61,20 @@ export function WhatsNewModal({
           <a {...discordLinkProps('whats-new')}>Join the Forge Web Discord ↗</a>
         </p>
       </section>
+      <LazyCardPreviews entries={feed} />
     </Modal>
   )
 }
 
-/** Shows the card names a line marks as `**Name**` in bold. */
+/** Shows the card names a line marks as `**Name**` in bold, for `LazyCardPreviews` to find. */
 function withCardNames(line: string) {
-  return line
-    .split(/\*\*(.+?)\*\*/)
-    .map((part, index) => (index % 2 ? <strong key={index}>{part}</strong> : part))
+  return line.split(/\*\*(.+?)\*\*/).map((part, index) =>
+    index % 2 ? (
+      <strong className="changelog-card" key={index}>
+        {part}
+      </strong>
+    ) : (
+      part
+    ),
+  )
 }

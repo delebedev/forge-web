@@ -7,6 +7,7 @@ import { deviceId } from './device-id'
 import type { GreCloseCategory } from '@engine/runtime/gre-frame-source'
 
 const TALLY_FORM = 'https://tally.so/r/pbGADP'
+const TALLY_FRAME = 'https://tally.so/embed/pbGADP'
 
 export function productionFeedbackEnabled(): boolean {
   return typeof window !== 'undefined' && window.location?.origin === 'https://forgeweb.app'
@@ -78,6 +79,38 @@ export function trackBugReportOpen(report: BugReport): void {
     closeCode: report.closeCode,
     connectionStatus: report.connectionStatus,
   })
+}
+
+/** The same form for a frame on our page; null where reports are not sent. */
+export function feedbackFrameUrl(report: BugReport): string | null {
+  if (!report.url.startsWith(TALLY_FORM)) {
+    return null
+  }
+  return `${TALLY_FRAME}${report.url.slice(TALLY_FORM.length)}&alignLeft=1&hideTitle=1&transparentBackground=1`
+}
+
+let openReport: BugReport | null = null
+const listeners = new Set<() => void>()
+
+/** The report being written in the feedback dialog (`FeedbackDialog.tsx`). */
+export const feedbackForm = {
+  snapshot: () => openReport,
+  subscribe(listener: () => void) {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  },
+  open(report: BugReport) {
+    trackBugReportOpen(report)
+    setOpenReport(report)
+  },
+  close: () => setOpenReport(null),
+}
+
+function setOpenReport(report: BugReport | null): void {
+  openReport = report
+  for (const listener of listeners) {
+    listener()
+  }
 }
 
 export function createBugReport(context: BugReportContext): BugReport {

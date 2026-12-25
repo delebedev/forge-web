@@ -3,7 +3,7 @@ import { useMemo, type MouseEvent } from 'react'
 import { SiteHeader } from './SiteHeader'
 import { HeaderMenu } from './HeaderMenu'
 import { useRouter } from '@shared/router'
-import { prepareBugReport, trackBugReportOpen } from '@shared/feedback'
+import { feedbackForm, prepareBugReport } from '@shared/feedback'
 import { authStore } from '@shared/auth/auth'
 import { useAuthSnapshot } from '@shared/auth/hooks'
 import { useDecksSnapshot } from '@features/decks/decks-hooks'
@@ -92,14 +92,14 @@ export function LobbyHeader() {
             </a>
           )}
         </HeaderMenu>
-        <a
-          href={report.url}
-          onClick={() => trackBugReportOpen(report)}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
+          className={styles.feedback}
+          aria-haspopup="dialog"
+          onClick={() => feedbackForm.open(report)}
         >
           Feedback
-        </a>
+        </button>
         <SettingsButton />
         {auth.isAuthenticated ? (
           <HeaderMenu label="Account">

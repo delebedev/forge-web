@@ -6,6 +6,7 @@ import { RouterProvider, installRoutes } from '@shared/router'
 import { resolveRoute } from './routes'
 import { ShellRoot } from './ShellRoot'
 import { AppCrashRecovery } from './AppCrashRecovery'
+import { FeedbackDialog } from '@shared/ui/FeedbackDialog'
 import { WhatsNewProvider } from '@features/whats-new/WhatsNewController'
 
 installRoutes(resolveRoute)
@@ -16,12 +17,15 @@ export function mountApp(target: HTMLElement): void {
   updateReportingContext()
   greStore.subscribe(updateReportingContext)
   createRoot(target).render(
-    <ErrorBoundary fallback={<AppCrashRecovery />}>
-      <RouterProvider>
-        <WhatsNewProvider>
-          <ShellRoot />
-        </WhatsNewProvider>
-      </RouterProvider>
-    </ErrorBoundary>,
+    <>
+      <ErrorBoundary fallback={<AppCrashRecovery />}>
+        <RouterProvider>
+          <WhatsNewProvider>
+            <ShellRoot />
+          </WhatsNewProvider>
+        </RouterProvider>
+      </ErrorBoundary>
+      <FeedbackDialog />
+    </>,
   )
 }

@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test'
 import { setAnalyticsAccountId } from './observability/analytics'
 import { deviceId } from './device-id'
-import { createBugReport, prepareBugReport, trackBugReportOpen } from './feedback'
+import { createBugReport, feedbackFrameUrl, prepareBugReport, trackBugReportOpen } from './feedback'
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
 
@@ -36,6 +36,12 @@ test('prepared report links carry context before any analytics event', () => {
     deck_id: 'deck-1',
     source: 'header',
   })
+  // The dialog's frame gets every field of the link.
+  const frame = new URL(feedbackFrameUrl(report)!)
+  expect(frame.origin + frame.pathname).toBe('https://tally.so/embed/pbGADP')
+  expect(Object.fromEntries(frame.searchParams)).toMatchObject(
+    Object.fromEntries(new URL(report.url).searchParams),
+  )
   expect(events).toEqual([])
 
   trackBugReportOpen(report)
@@ -120,6 +126,7 @@ for (const origin of [
       matchId: 'local-match',
     })
     expect(report.url).toBe('/about#contact-title')
+    expect(feedbackFrameUrl(report)).toBeNull()
     expect(tracked).toBe(false)
   })
 }

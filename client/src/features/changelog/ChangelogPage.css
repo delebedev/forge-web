@@ -19,9 +19,6 @@
 .changelog-day li { padding-left: 4px; font-size: 15px; line-height: 1.55; }
 .changelog-day li::marker { color: var(--public-muted); }
 .changelog-card { font-weight: 600; }
-/* Marked as something to point at only once it has a preview. */
-.changelog-card[role="button"] { cursor: help; text-decoration: underline dotted var(--public-muted); text-decoration-thickness: 1px; text-underline-offset: 4px; }
-.changelog-card[role="button"]:is(:hover, :focus-visible) { color: var(--public-accent); text-decoration-color: currentColor; }
 
 @media (max-width: 760px) {
   .changelog-main { padding: 36px 6% 70px; }

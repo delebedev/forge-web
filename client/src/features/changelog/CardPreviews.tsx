@@ -3,12 +3,13 @@ import { indexDraftCard } from '@shared/cards/catalog'
 import type { CatalogCard } from '@shared/cards/catalog-card-view'
 import { loadCardIndex } from '@shared/cards/card-index'
 import { CardHoverPreview } from '@shared/cards/CardHoverPreview'
+import './CardPreviews.css'
 
 const CARD_NAME = '.changelog-card'
 
 /**
- * Previews for the card names in the entries, on hover, keyboard focus and tap. React does not
- * own the entries, so this listens on their container. The card index loads with the first name
+ * Previews for the card names in the entries, on hover, keyboard focus and tap. The entries may be
+ * served HTML that React does not own, so this listens on their container. The card index loads with the first name
  * a reader points at; names it does not have then become plain text.
  */
 export function CardPreviews({ entries }: { entries: HTMLElement }) {
@@ -16,6 +17,8 @@ export function CardPreviews({ entries }: { entries: HTMLElement }) {
 
   useEffect(() => {
     let active: HTMLElement | null = null
+    // Opened by focus, a tap or a click rather than by passing over.
+    let pinned = false
     for (const name of entries.querySelectorAll<HTMLElement>(CARD_NAME)) {
       name.tabIndex = 0
       name.role = 'button'
@@ -23,11 +26,16 @@ export function CardPreviews({ entries }: { entries: HTMLElement }) {
 
     const hide = () => {
       active = null
+      pinned = false
       setShown(null)
     }
     const show = async (event: Event) => {
       const name = (event.target as Element).closest<HTMLElement>(CARD_NAME)
-      if (!name || name === active) {
+      if (!name) {
+        return
+      }
+      pinned = event.type !== 'pointerover' || (pinned && name === active)
+      if (name === active) {
         return
       }
       active = name
@@ -66,6 +74,11 @@ export function CardPreviews({ entries }: { entries: HTMLElement }) {
     }
     const press = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (pinned) {
+          // A dialog around the entries stays open.
+          event.preventDefault()
+          event.stopImmediatePropagation()
+        }
         hide()
       } else if (
         (event.key === 'Enter' || event.key === ' ') &&
@@ -100,7 +113,7 @@ export function CardPreviews({ entries }: { entries: HTMLElement }) {
     entries.addEventListener('focusout', leave, options)
     entries.addEventListener('click', open, options)
     document.addEventListener('pointerdown', pressOutside, options)
-    document.addEventListener('keydown', press, options)
+    window.addEventListener('keydown', press, { ...options, capture: true })
     document.addEventListener('scroll', follow, { ...options, capture: true, passive: true })
     return () => abort.abort()
   }, [entries])

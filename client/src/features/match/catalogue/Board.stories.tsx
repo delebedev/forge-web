@@ -145,7 +145,7 @@ export const Midgame: Story = {
       })
     }
     await expect(canvas.getByRole('button', { name: 'Board options' })).toBeVisible()
-    await expect(canvas.queryByRole('link', { name: /Report a bug/ }) != null).toBe(desktop())
+    await expect(canvas.queryByRole('button', { name: 'Report a bug' }) != null).toBe(desktop())
     await expect(root.querySelector('#stack')).toHaveTextContent('Opt')
     await expect(visibleTargets(root, '[data-piece],#confirm,#player,#opponent')).toEqual([])
     const beast = root.querySelector<HTMLButtonElement>('[data-piece][data-card="Questing Beast"]')!

@@ -9,8 +9,7 @@ export function BrowserStoppedPanel({
   onRecover,
   onStartAgain,
   onChooseDeck,
-  reportUrl,
-  onReportOpen,
+  onReport,
 }: {
   error: string
   recoveryFailed: boolean
@@ -19,8 +18,7 @@ export function BrowserStoppedPanel({
   onRecover?: () => void
   onStartAgain?: () => void
   onChooseDeck?: () => void
-  reportUrl: string
-  onReportOpen?: () => void
+  onReport: () => void
 }) {
   const canStartAgain = !onRecover && onStartAgain && !courseUnsaved
   return (
@@ -50,9 +48,9 @@ export function BrowserStoppedPanel({
             Choose another deck
           </button>
         )}
-        <a href={reportUrl} target="_blank" rel="noreferrer" onClick={onReportOpen}>
+        <button type="button" aria-haspopup="dialog" onClick={onReport}>
           Report a problem
-        </a>
+        </button>
       </div>
     </section>
   )

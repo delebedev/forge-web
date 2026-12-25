@@ -759,8 +759,6 @@ test('Commander selection waits for detail before launching the saved deck', asy
   await expect
     .poll(async () => page.evaluate(() => window.__greState()?.hand.length ?? 0))
     .toBeGreaterThan(0)
-  const reportLink = page.getByRole('link', { name: 'Report a bug ↗' })
-  await expect(reportLink).toHaveAttribute('href', '/about#contact-title')
   const matchContext = await page.evaluate(
     () =>
       JSON.parse(sessionStorage.getItem('forge:gre:lastMatchConfig') ?? '{}') as {
@@ -769,7 +767,12 @@ test('Commander selection waits for detail before launching the saved deck', asy
       },
   )
   expect(matchContext.deckId).toBe(deck.id)
-  await reportLink.click({ trial: true })
+  // This copy sends no reports, and says so without leaving the match.
+  await page.getByRole('button', { name: 'Report a bug', exact: true }).click()
+  const feedback = page.getByRole('dialog', { name: 'Feedback' })
+  await expect(feedback).toContainText('This copy does not send reports')
+  await page.keyboard.press('Escape')
+  await expect(feedback).toBeHidden()
 })
 
 test('lobby fits a laptop viewport and imports through a card dialog', async ({ page }) => {

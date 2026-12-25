@@ -36,8 +36,14 @@
   text-underline-offset: 4px;
 }
 .report {
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--public-text);
+  font: inherit;
   font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
   text-underline-offset: 4px;
   white-space: nowrap;
 }

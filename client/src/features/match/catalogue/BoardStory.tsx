@@ -63,7 +63,7 @@ export function BoardStory({
           fullControl={fullControl}
           onFullControl={() => {}}
           onBackToPlay={() => {}}
-          bugReport={{ url: '#report', onOpen: () => {} }}
+          onReportBug={() => {}}
           onPlayAgain={() => {}}
           tableControls={tableControls}
         />
