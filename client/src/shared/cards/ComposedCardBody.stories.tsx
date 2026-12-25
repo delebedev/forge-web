@@ -111,6 +111,11 @@ export const SectionedRules: Story = {
           }
         }
       }
+      // A chapter's diamond does not grow with the text, so its label must not either.
+      const saga = faces.find((face) => face.ariaLabel === 'Fall of the Thran')!
+      const chapter = saga.querySelector('li:nth-child(2) > :first-child')!
+      await expect(chapter.textContent).toBe('II, III')
+      await expect(size(chapter)).toBeLessThan(saga.clientWidth * 0.025)
       // Ordinary rules text is 4.93% of the card's width.
       const row = faces[0]!.querySelector('li')!
       await expect(size(row)).toBeGreaterThan(faces[0]!.clientWidth * 0.045)
