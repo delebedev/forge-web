@@ -57,3 +57,37 @@ test('outside offers overlap to a third of a card and leave the room to the hand
   // A clear gap separates the two groups.
   expect(step(3)).toBeGreaterThan(1)
 })
+
+test('a crowded row scrolls in a match, a recap included, and is fitted on a board that is only watched', () => {
+  const view = createFixture().card('Forest')
+  const items = Array.from({ length: 30 }, (_, i) => ({
+    dataset: { piece: 'land', id: String(i) } as Record<string, string>,
+    matches: () => false,
+    closest: () => null,
+  }))
+  // A recap makes the table inside the surface inert, the landing page the surface itself.
+  const scrolls = (inert: '#game[inert]' | '.tabletop-surface[inert]') => {
+    let scroll = false
+    const rect = globalThis.DOMRect
+    globalThis.DOMRect = function (left: number, top: number, width: number, height: number) {
+      return { left, top, width, height }
+    } as never
+    const row = {
+      querySelectorAll: () => items,
+      classList: { contains: (name: string) => name === 'lands' },
+      getBoundingClientRect: () => lane,
+      closest: (selector: string) => (inert.endsWith(selector) ? {} : null),
+      toggleAttribute: (_: string, on: boolean) => (scroll = on),
+      style: { setProperty: () => {} },
+      scrollLeft: 0,
+    } as unknown as HTMLElement
+    try {
+      layoutRow(row, lane, () => card(view), settings, 0)
+    } finally {
+      globalThis.DOMRect = rect
+    }
+    return scroll
+  }
+  expect(scrolls('#game[inert]')).toBe(true)
+  expect(scrolls('.tabletop-surface[inert]')).toBe(false)
+})

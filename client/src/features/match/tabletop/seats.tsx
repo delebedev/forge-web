@@ -292,8 +292,15 @@ export function createSeats(
     byId('opponent').setAttribute('aria-description', scene.enemy + ' life')
     human.dataset['life'] = human.textContent = String(scene.human)
     other.dataset['life'] = other.textContent = String(scene.enemy)
-    const { step, turn, mulligans, enemyHandCount, enemyLibraryCount, ownLibraryCount, hand } =
-      scene
+    const {
+      step,
+      turn,
+      mulligans,
+      ownHandCount,
+      enemyHandCount,
+      enemyLibraryCount,
+      ownLibraryCount,
+    } = scene
     Object.assign(body.dataset, { step, mulligans, phaseName: scene.phaseName })
     const game = byId('game')
     if (scene.promptKind && !scene.choice && !scene.readOnly) {
@@ -315,7 +322,7 @@ export function createSeats(
     for (const seat of seats) {
       const own = seat === 'own'
       const zone = byId(seat + '-zones')
-      const count = own ? hand.length : enemyHandCount
+      const count = own ? ownHandCount : enemyHandCount
       const deck = own ? ownLibraryCount : enemyLibraryCount
       const concealed = !own && !scene.knownHand.length && !!count
       const label = zone.querySelector('.zone-counts') ?? document.createElement('span')

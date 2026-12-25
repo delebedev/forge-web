@@ -27,6 +27,7 @@ import {
   winnerName,
 } from './player-names'
 import { project } from './projection'
+import { controllerText } from './reader'
 
 const people = tablePeople()
 const shown = { phase: 'shown', since: 0, still: false } as const
@@ -275,4 +276,20 @@ test('a watched game calls every player, the near one too, by their commander', 
       /\b(You|Your|Opponent|Near side|Far side)\b/,
     )
   }
+})
+
+test('a watched game counts the near hand it leaves out, and a match counts the cards it shows', () => {
+  const board = tableBoard()
+  const dealt = { ...board, hand: [], viewer: { ...board.viewer, handCount: 5 } }
+  const watched = commanderNames(dealt)
+  expect(project(dealt, 'watch', '', 0, undefined, true, false, watched).ownHandCount).toBe(5)
+  expect(project(board, 'priority', '', 0).ownHandCount).toBe(board.hand.length)
+})
+
+test('an attachment on a watched board names the near player, who is "You" in a match', () => {
+  const near = { mine: true, controller: 1 }
+  expect(controllerText(near, new Map([[1, 'Cloud']]))).toBe('Cloud controls')
+  expect(controllerText(near, new Map([[2, 'Ada']]))).toBe('You control')
+  expect(controllerText(near)).toBe('You control')
+  expect(controllerText({ mine: false, controller: 2 })).toBe('Opponent controls')
 })

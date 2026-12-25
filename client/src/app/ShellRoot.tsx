@@ -10,6 +10,7 @@
  * `dev`, `landing`, `about`, `login`, `roadmap`, `changelog`, and `not-found` render standalone.
  */
 
+import { loadPage } from '@shared/release/load-page'
 import { greSession } from '@engine/runtime/gre-session'
 import { useRouter } from '@shared/router'
 import { DecksView } from '@features/decks/DecksView'
@@ -21,6 +22,7 @@ import { ChangelogRoute } from '@features/changelog/ChangelogRoute'
 import { LoginPage } from '@features/auth/LoginPage'
 import { NotFoundPage } from '@features/not-found/NotFoundPage'
 import { ChallengesView } from '@features/challenges/ChallengesView'
+import { PageLoadRetry } from './PageLoadRetry'
 import { AppShell } from '@shell/AppShell'
 import { ReloadNotice } from '@shell/ReloadNotice'
 import { ResumeOffer } from '@shell/ResumeOffer'
@@ -35,11 +37,15 @@ const Table = lazy(() => import('@features/table/table-route'))
 
 // The board comes with the first page that needs it, so the landing on a phone never downloads it.
 const loadMatch = () => import('@features/match/MatchRoute')
-const MatchRoute = lazy(() => loadMatch().then((module) => ({ default: module.MatchRoute })))
+const retry = () => ({ default: PageLoadRetry })
+const MatchRoute = lazy(() =>
+  loadPage(loadMatch).then((module) => ({ default: module.MatchRoute }), retry),
+)
 const BrowserChallenge = lazy(() =>
-  import('@features/challenges/BrowserChallenge').then((module) => ({
-    default: module.BrowserChallenge,
-  })),
+  loadPage(() => import('@features/challenges/BrowserChallenge')).then(
+    (module) => ({ default: module.BrowserChallenge }),
+    retry,
+  ),
 )
 const ReplayView = lazy(() =>
   import('@features/replay/ReplayView').then((module) => ({ default: module.ReplayView })),

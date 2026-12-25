@@ -259,7 +259,7 @@ export function layoutRow(
   const overflow =
     (small || row.classList.contains('row')) &&
     count * stride > lane.width &&
-    !row.closest('[inert]')
+    !row.closest('.tabletop-surface[inert]')
   row.toggleAttribute('data-scroll', overflow)
   const scroll = overflow ? row.scrollLeft : 0
   if (overflow) {

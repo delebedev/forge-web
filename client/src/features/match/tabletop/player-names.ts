@@ -1,8 +1,9 @@
 /**
- * What the board calls the other players at a private table. Names reach the board from the table's page, never
- * from the game's own state. `nameBoard` puts them in the log and the prompt before the board is drawn. Texts the
- * tabletop builds while drawing take them from `scene.names`, through `opponentName` or `seatName` in
- * projection.ts, and a new text about a player must do the same. Without a table nothing is renamed.
+ * What the board calls the players. At a private table the table's page names everyone but the viewer. In a recorded
+ * game that nobody here plays, each player goes by their commander, the near one too. Any other game names nobody.
+ * `nameBoard` puts the names in the log and the prompt before the board is drawn. Texts the tabletop builds while
+ * drawing take them from `scene.names`, through `opponentName` or `seatName` in projection.ts, and from
+ * `scene.viewerName` for the near player, and a new text about a player must do the same.
  */
 import type { PromptBinding } from '@engine/runtime/prompts/family'
 import type { BoardSnapshot } from '@engine/runtime/snapshot'

@@ -369,6 +369,8 @@ export function project(
     enemyDetails: seatDetails(board, false),
     knownHand: board.opponentHand.map(card),
     opening: prompt?.kind === 'mulligan' ? prompt : null,
+    // A watched game shows no near hand, only its count.
+    ownHandCount: viewerName ? viewer.handCount : board.hand.length,
     enemyHandCount: opponent?.handCount ?? 0,
     ownLibraryCount: viewer.libraryCount,
     enemyLibraryCount: opponent?.libraryCount ?? 0,

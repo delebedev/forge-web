@@ -5,6 +5,7 @@ import protobuf from 'protobufjs'
 import messagesDescriptor from '@engine/generated/messages.json' with { type: 'json' }
 import {
   AnnotationType,
+  type CardType,
   GameObjectType,
   GameStateType,
   GREMessageType,
@@ -23,7 +24,7 @@ const PACKAGE = 'wotc.mtgo.gre.external.messaging'
 const root = protobuf.Root.fromJSON(messagesDescriptor as protobuf.INamespace)
 const serviceMessage = root.lookupType(`${PACKAGE}.MatchServiceToClientMessage`)
 const greMessage = root.lookupType(`${PACKAGE}.GREToClientMessage`)
-const CARD_TYPE_LAND = root.lookupEnum(`${PACKAGE}.CardType`).values['Land_a80b']
+const CARD_TYPE_LAND = root.lookupEnum(`${PACKAGE}.CardType`).values['Land_a80b'] as CardType
 
 /** The messages that change the board. The rest are prompts, timers and room news, which a viewer never sees. */
 const BOARD_MESSAGES = new Set<number>([
@@ -220,7 +221,7 @@ export function picturedCards(
   return Object.fromEntries(
     Object.entries(cards).map(([id, { isToken, ...card }]) => {
       const token = isToken && card.types !== 'Dungeon' ? 1 : 0
-      const name = card.name
+      const name = (card.name ?? '')
         .replace(/ Token$/, '')
         .trim()
         .toLowerCase()

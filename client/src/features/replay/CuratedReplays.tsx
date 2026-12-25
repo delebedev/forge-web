@@ -1,4 +1,5 @@
 import { lazy, Suspense, useSyncExternalStore } from 'react'
+import { WIDE_TABLE_QUERY } from '@features/match/tabletop/wide-table'
 import { LANDING_GAME } from './curated-replays'
 import still from './landing-board.webp'
 import styles from './CuratedReplays.module.css'
@@ -16,7 +17,7 @@ const Game = lazy(() =>
 )
 
 /** A table of four needs a laptop's room. Below it neither the board nor the game is downloaded. */
-const room = () => matchMedia('(min-width: 920px) and (min-height: 590px)')
+const room = () => matchMedia(WIDE_TABLE_QUERY)
 
 function watchRoom(changed: () => void) {
   const query = room()

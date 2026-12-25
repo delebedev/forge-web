@@ -79,6 +79,8 @@ test('the landing board shows only the game: nothing to press, focus or type at'
   await expect(page.getByText('Joining the table…')).toHaveCount(0)
   arrive()
   await expect(board.locator('[data-card]').first()).toBeVisible()
+  // The near hand is left out, its count is not.
+  await expect(board.locator('#own-zones')).toContainText(/Hand [1-9]/)
   const hidden = '#timing, .opponent-heading small, #keys, #plays, #decision, footer, #palm, #look'
   for (const part of await board.locator(hidden).all()) {
     await expect(part).toBeHidden()
@@ -116,16 +118,35 @@ test('the landing board shows only the game: nothing to press, focus or type at'
   await page.screenshot({ path: info.outputPath('landing-board.png') })
 })
 
+/** The scripts a page downloaded that hold the board, found by a class name that only the board has. */
+function boardScripts(page: Page) {
+  const found: Promise<string[]>[] = []
+  page.on('response', (response) => {
+    if (response.request().resourceType() === 'script') {
+      found.push(
+        response.text().then((text) => (text.includes('tabletop-surface') ? [response.url()] : [])),
+      )
+    }
+  })
+  return async () => (await Promise.all(found)).flat()
+}
+
 test('a phone gets a picture and downloads neither the board nor the game', async ({ page }) => {
   await publicViewer(page)
   await page.setViewportSize({ width: 390, height: 844 })
   const requests: string[] = []
   page.on('request', (request) => requests.push(new URL(request.url()).pathname))
+  const scripts = boardScripts(page)
   await page.goto('/')
   await expect(page.getByRole('img', { name: 'A Commander game in Forge Web' })).toBeVisible()
   await page.waitForLoadState('networkidle')
   await expect(page.locator('[data-board]')).toHaveCount(0)
-  expect(requests.filter((path) => /\/replays\/|ReplayView|GrePlay|Board-/.test(path))).toEqual([])
+  expect(requests.filter((path) => path.startsWith('/replays/'))).toEqual([])
+  expect(await scripts()).toEqual([])
+  // A wider window does download it, so the check above can fail.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.locator('[data-card]').first()).toBeVisible()
+  expect(await scripts()).not.toEqual([])
 })
 
 test('landing plays without controls and suspends its hidden table on About', async ({
