@@ -45,6 +45,8 @@ export function storedDeck(deck: DeckContent): StoredDeck {
 }
 
 export class DeckSession {
+  /** Tells one opened deck from the next, also before either has an id. */
+  readonly key = crypto.randomUUID()
   private state: DeckSessionState
   /** The deck as it was last seen where it is kept. */
   private base: StoredDeck | null
@@ -144,6 +146,12 @@ export class DeckSession {
         return
       }
     }
+  }
+
+  /** The deck is being deleted, so nothing of it is saved any more. */
+  discard(): void {
+    clearTimeout(this.timer)
+    this.changed = false
   }
 
   /** The page is going away, so a save on its way cannot be waited for. */

@@ -30,7 +30,7 @@ export function cardKind(card: Pick<DraftCard, 'typeLine'>): CardKind {
   return KIND_TYPES.find(([type]) => type.test(card.typeLine ?? ''))?.[1] ?? 'Other'
 }
 
-export type Pile<T extends PileCard = PileCard> = { key: string; cards: T[] }
+export type Pile<T extends PileCard = PileCard> = { key: string; label: string; cards: T[] }
 
 export const cardCount = (cards: readonly { quantity: number }[]) =>
   cards.reduce((sum, card) => sum + card.quantity, 0)
@@ -44,7 +44,7 @@ export function deckPiles<T extends PileCard>(
   const sorted = [...cards].sort((a, b) => cmcOf(a) - cmcOf(b) || a.name.localeCompare(b.name))
   const ofKind = (kind: CardKind) => sorted.filter((card) => cardKind(card) === kind)
   if (sort === 'type') {
-    return CARD_KINDS.map((key) => ({ key, cards: ofKind(key) }))
+    return CARD_KINDS.map((key) => ({ key, label: key, cards: ofKind(key) }))
   }
   // With the lands in a column of their own, every column holds one pile.
   const last = Math.min(6, Math.max(4, columns - 1))
@@ -56,23 +56,25 @@ export function deckPiles<T extends PileCard>(
       return value === last ? cost >= value : cost === value
     })
     const free = value === 1 && own.some((card) => cmcOf(card) === 0)
-    return { key: value === last ? `${value}+` : free ? '0–1' : `${value}`, cards: own }
+    return {
+      key: `${value}`,
+      label: value === last ? `${value}+` : free ? '0–1' : `${value}`,
+      cards: own,
+    }
   })
-  return [...values, { key: 'Lands', cards: ofKind('Lands') }]
+  return [...values, { key: 'Lands', label: 'Lands', cards: ofKind('Lands') }]
 }
 
 /** A covered card's height, and what a pile has besides them. */
 const STRIP = 29
 const PILE_ENDS = 260
 
-/** Every pile starts a column of its own; the ones left over go under the shortest. */
-export function pileColumns<T extends PileCard>(piles: Pile<T>[], columns: number): Pile<T>[][] {
-  const placed: Pile<T>[][] = Array.from({ length: columns }, () => [])
-  const heights = placed.map(() => 0)
-  piles.forEach((pile, index) => {
+/** The column of each pile. Every pile starts one of its own; those left over go under the shortest. */
+export function pileColumns(piles: Pile[], columns: number): number[] {
+  const heights = Array.from({ length: columns }, () => 0)
+  return piles.map((pile, index) => {
     const column = index < columns ? index : heights.indexOf(Math.min(...heights))
-    placed[column]!.push(pile)
     heights[column]! += pile.cards.length * STRIP + PILE_ENDS
+    return column
   })
-  return placed
 }

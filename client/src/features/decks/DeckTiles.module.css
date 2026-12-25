@@ -125,3 +125,17 @@
     min-height: 132px;
   }
 }
+
+.deckTile .about {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.unfinished {
+  border-style: dashed;
+}
+
+.unfinished > img {
+  opacity: 0.45;
+}

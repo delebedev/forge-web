@@ -184,3 +184,25 @@ export function curveCounts(piles: CardPile[]): Record<string, number> {
 export function maxCurveCount(counts: Record<string, number>): number {
   return Math.max(1, ...Object.values(counts))
 }
+
+/** Splits a number of basic lands by the mana symbols in the cards' costs, evenly without any. */
+export function landSplit(cards: PileCard[], total: number): BasicLandCounts {
+  const pips = emptyLandCounts()
+  for (const card of cards) {
+    for (const land of LAND_COLORS) {
+      const own = card.manaCost?.split(`{${LAND_PIPS[land]}}`).length ?? 1
+      pips[land] += (own - 1) * (card.quantity ?? 1)
+    }
+  }
+  const wanted = totalLandCount(pips)
+    ? pips
+    : { Plains: 1, Island: 1, Swamp: 1, Mountain: 1, Forest: 1 }
+  const sum = totalLandCount(wanted)
+  const counts = emptyLandCounts()
+  // Each land goes where the split falls shortest of what the costs ask for.
+  for (let placed = 1; placed <= total; placed++) {
+    const lag = (land: LandName) => (wanted[land] * placed) / sum - counts[land]
+    counts[LAND_COLORS.reduce((best, land) => (lag(land) > lag(best) ? land : best))]++
+  }
+  return counts
+}

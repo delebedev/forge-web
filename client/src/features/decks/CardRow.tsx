@@ -86,6 +86,7 @@ export function CardRow({
   label,
   preview,
   onPress,
+  onDrop,
 }: {
   card: PileCard
   whole?: boolean
@@ -97,11 +98,13 @@ export function CardRow({
   label: string
   preview: CardPreview
   onPress: (row: HTMLElement) => void
+  /** Removes the card for good. */
+  onDrop?: () => void
 }) {
   const view = catalogCardView(card)
   const quantity = card.quantity ?? 1
   return (
-    <li>
+    <li className={styles.item}>
       <button
         type="button"
         className={styles.row}
@@ -117,13 +120,25 @@ export function CardRow({
       >
         <Card
           card={
-            whole ? view : { ...view, name: view.name.split(' // ')[0]!, imageUrl: '', rulesText: '' }
+            whole
+              ? view
+              : { ...view, name: view.name.split(' // ')[0]!, imageUrl: '', rulesText: '' }
           }
           variant="preview"
           actionChrome={false}
         />
         {quantity > 1 && <span className={styles.quantity}>×{quantity}</span>}
       </button>
+      {onDrop && (
+        <button
+          type="button"
+          className={styles.drop}
+          aria-label={`Remove ${card.name}`}
+          onClick={onDrop}
+        >
+          ✕
+        </button>
+      )}
     </li>
   )
 }

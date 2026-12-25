@@ -1,286 +1,255 @@
-/**
- * Container for `/decks` and `/decks/:deckId`. Owns the browse/edit mode
- * switch, deck selection, and the create/edit/import entry points. Ready-made
- * decks open for everyone; adding a deck leads to sign-in without an account.
- */
+/** `/decks` lists every deck, and `/decks/:deckId` opens one on the deck screen over the list. */
 
-import { useEffect, useRef, useState } from 'react'
-import { MAX_DECK_NAME_LENGTH } from '@contract/wire-schemas'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from '@shared/router'
 import { saveStoredDeck } from '@engine/runtime/gre-launch'
+import { deckSizeProblem } from '@features/game-setup/deck-size'
 import { setupPath } from '@features/game-setup/setup-game-start'
 import { STORAGE_KEY_GAME_PLAYER } from '@shared/home'
-import { decksStore } from '@features/decks/decks-store'
-import type { DeckSummary } from '@shared/api/contracts'
-import { useDecksSnapshot } from '@features/decks/decks-hooks'
-import { useAccountScope, useEditSignIn, signInPath } from '@features/decks/account-scope'
+import type { DeckDetail, DeckSummary } from '@shared/api/contracts'
 import {
   trackDeckDeleted,
   trackDeckImportOpened,
-  trackDeckSaved,
   trackSetupDeckSelected,
 } from '@shared/observability/analytics'
 import { Button } from '@shared/ui/Button'
-import { DeckList } from './DeckList'
-import { LibraryDeck } from './LibraryDeck'
-import { DeckEditor } from './DeckEditor'
-import { DeckLayout } from './DeckSurface'
-import { DeckImportDialog, type ImportedDeck } from '@shared/cards/DeckImportDialog'
-import styles from './DecksView.module.css'
-import {
-  deckSummary,
-  importedContent,
-  matchesFilters,
-  type DeckDraft,
-  type SavedDeck,
-} from './deck-value'
+import { TextField } from '@shared/ui/Field'
+import { Menu } from '@shared/ui/Menu'
+import { DeckImportDialog } from '@shared/cards/DeckImportDialog'
+import { COLOR_NAMES } from './DeckColors'
+import type { DeckSession } from './deck-session'
+import { DeckTile } from './DeckTile'
+import { deckSummary, importedContent, matchesFilters, type DeckContent } from './deck-value'
+import { useDecksSnapshot } from './decks-hooks'
+import { decksStore } from './decks-store'
+import { NEW_DECKS, OwnDeck, OtherDeckScreen } from './SavedDeckScreen'
 import { isReadyMadeDeck, useReadyMadeDecks } from './ready-made-decks'
+import tiles from './DeckTiles.module.css'
+import styles from './DecksView.module.css'
 
-export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
+const deckPath = (id: string) => `/decks/${encodeURIComponent(id)}`
+
+export function DecksView({ initialDeckId: openId }: { initialDeckId?: string }) {
   const router = useRouter()
+  const { navigate } = router
   const decks = useDecksSnapshot()
-  const importScope = useAccountScope(decks.accountId)
-  const viewGeneration = useRef(0)
-
-  /** The deck being edited or made. */
-  const [draft, setDraft] = useState<DeckDraft | null>(null)
+  const readyMade = useReadyMadeDecks(openId)
   const [importOpen, setImportOpen] = useState(false)
-  /** The deck just deleted, ready to save again. */
-  const [deleted, setDeleted] = useState<DeckDraft | null>(null)
+  /** A deck made here, which the address knows once it is saved. */
+  const [made, setMade] = useState<DeckSession | null>(null)
+  /** What the deck just deleted held. */
+  const [deleted, setDeleted] = useState<DeckContent | null>(null)
   const undo = useRef<HTMLButtonElement>(null)
-  /** The deck a control led to that is now gone: Duplicate, Undo, Save or Cancel. */
-  const [ledTo, setLedTo] = useState<string | null>(null)
-
-  const readyMade = useReadyMadeDecks(initialDeckId)
-  const readyMadeOpen = isReadyMadeDeck(initialDeckId)
-  const selectedDeck = readyMadeOpen
-    ? (readyMade.decks.find((deck) => deck.id === initialDeckId) ?? null)
-    : decks.selectedDeck
-  const visible = (list: DeckSummary[]) => list.filter((deck) => matchesFilters(deck, decks))
+  /** The list is the page before the open deck. */
+  const fromList = useRef(false)
 
   useEffect(() => {
-    const generation = viewGeneration
-    generation.current++
     void decksStore.fetchDecks()
-    if (isReadyMadeDeck(initialDeckId)) {
-      decksStore.closeDeck()
-    } else if (initialDeckId && decksStore.snapshot().selectedDeck?.id !== initialDeckId) {
-      void decksStore.fetchDeckDetail(initialDeckId)
-    }
-    return () => {
-      generation.current++
-    }
-  }, [initialDeckId, decks.accountId])
-
-  useEditSignIn(draft !== null)
-
+  }, [decks.accountId])
   useEffect(() => {
     // The deck went away with the focus.
-    if (deleted && document.activeElement === document.body) {
+    if (deleted && !openId) {
       undo.current?.focus()
     }
-  }, [deleted])
+  }, [deleted, openId])
 
-  function selectDeck(deck: DeckSummary): void {
-    viewGeneration.current++
-    const path = `/decks/${encodeURIComponent(deck.id)}`
-    if (router.path !== path) {
-      router.navigate(path, true)
-    } else if (!isReadyMadeDeck(deck.id)) {
-      void decksStore.fetchDeckDetail(deck.id)
+  const back = useCallback(() => {
+    setMade(null)
+    if (fromList.current) {
+      fromList.current = false
+      history.back()
+    } else {
+      navigate('/decks', true)
     }
-  }
+  }, [navigate])
 
-  function handleEdit(): void {
-    viewGeneration.current++
-    if (!decks.selectedDeck) {
-      return
-    }
-    setDraft(decksStore.draft(decks.selectedDeck))
+  function open(id: string) {
+    fromList.current ||= !openId
+    setDeleted(null)
+    navigate(deckPath(id), Boolean(openId))
   }
-
-  async function handleDelete(deck: SavedDeck): Promise<void> {
-    const generation = viewGeneration.current
-    const copy = decksStore.draft({ ...deck, id: undefined })
-    const ok = await decksStore.deleteDeck(deck.id)
-    if (!ok) {
-      return
-    }
-    trackDeckDeleted(deck.id)
-    setDeleted(copy)
-    if (generation === viewGeneration.current) {
-      router.navigate('/decks', true)
-    }
+  function make(deck: DeckContent) {
+    setMade(decksStore.create(deck))
+    open('new')
   }
-
-  function closeDeck(): void {
-    viewGeneration.current++
-    decksStore.closeDeck()
-    router.navigate('/decks', true)
-  }
-
-  function handlePlay(deck: SavedDeck): void {
+  function play(deck: DeckDetail) {
     trackSetupDeckSelected({
       source: deck.userOwned ? 'saved' : 'starter',
       format: deck.hasCommander ? 'commander' : 'constructed',
       deckId: deck.id,
     })
     saveStoredDeck(STORAGE_KEY_GAME_PLAYER, deck)
-    router.navigate(setupPath(deck))
+    navigate(setupPath(deck))
   }
-
-  /** Saves cards the library already holds: a new name, a copy, or a deleted deck again. */
-  async function saveKnown(draft: DeckDraft): Promise<void> {
-    if (decks.mutating) {
-      return
-    }
-    const generation = viewGeneration.current
-    // The store shows what went wrong.
-    const saved = await decksStore.saveDeck(draft, true).catch(() => null)
-    if (!saved) {
-      return
-    }
-    trackDeckSaved(saved, draft.id ? 'update' : 'create')
-    if (draft === deleted) {
-      setDeleted(null)
-    }
-    if (!draft.id && generation === viewGeneration.current) {
-      setLedTo(saved.id)
-      router.navigate(`/decks/${encodeURIComponent(saved.id)}`, true)
+  async function remove(session: DeckSession) {
+    const { id } = session.snapshot()
+    const deck = await decksStore.remove(session)
+    if (deck) {
+      if (id) {
+        trackDeckDeleted(id)
+        setDeleted(deck)
+      }
+      back()
     }
   }
 
-  function handleDuplicate(deck: SavedDeck): void {
-    if (!signInToAdd()) {
-      const name = `${deck.name.slice(0, MAX_DECK_NAME_LENGTH - 5)} copy`
-      void saveKnown(decksStore.draft({ ...deck, id: undefined, name }))
-    }
-  }
-
-  /** Adding a deck needs an account. */
-  function signInToAdd(): boolean {
-    if (decks.accountId) {
-      return false
-    }
-    router.navigate(signInPath())
-    return true
-  }
-
-  function handleNewDeck(): void {
-    if (signInToAdd()) {
-      return
-    }
-    viewGeneration.current++
-    setDraft(decksStore.draft())
-  }
-
-  function handleOpenImport(): void {
-    if (signInToAdd()) {
-      return
-    }
-    setImportOpen(true)
-    trackDeckImportOpened('decks')
-  }
-
-  function handleImport({ name, deck }: ImportedDeck): void {
-    viewGeneration.current++
-    setDraft(
-      decksStore.draft(
-        importedContent(name, deck, deck.commandZone.length ? 'Commander' : 'Timeless'),
-      ),
-    )
-    setImportOpen(false)
-  }
-
-  function handleSaved(deck: SavedDeck): void {
-    setDraft(null)
-    setLedTo(deck.id)
-    router.navigate(`/decks/${encodeURIComponent(deck.id)}`, true)
-  }
-
-  function handleCancel(): void {
-    viewGeneration.current++
-    setLedTo(draft?.id ?? null)
-    setDraft(null)
-  }
-
-  if (draft && draft.accountId === decks.accountId) {
-    return <DeckEditor initialDeck={draft} onSaved={handleSaved} onCancel={handleCancel} />
-  }
-
-  const loading = readyMadeOpen ? readyMade.loading : decks.loadingDetail
-  return (
-    <>
-      <DeckLayout
-        open={Boolean(selectedDeck || loading)}
-        side={
-          <DeckList
-            decks={visible(decks.decks)}
-            readyMade={visible(readyMade.decks.map(deckSummary))}
-            selectedDeckId={selectedDeck?.id ?? null}
-            loading={decks.loading || readyMade.loading}
-            searchQuery={decks.searchQuery}
-            colorFilter={decks.colorFilter}
-            onSearch={(q) => decksStore.setSearchQuery(q)}
-            onToggleColor={(c) => decksStore.toggleColor(c)}
-            onSelect={selectDeck}
-            headerActions={
-              <div className={styles.headerBtns}>
-                <Button variant="secondary" size="compact" onClick={handleNewDeck}>
-                  New
-                </Button>
-                <Button variant="secondary" size="compact" onClick={handleOpenImport}>
-                  Import
-                </Button>
-              </div>
-            }
+  const shown = (list: DeckSummary[]) => list.filter((deck) => matchesFilters(deck, decks))
+  const own = shown(decks.decks)
+  const bundled = shown(readyMade.decks.map(deckSummary))
+  const loading = decks.loading || readyMade.loading
+  const unsaved = decksStore.unsaved()?.snapshot()
+  const grid = (list: DeckSummary[]) => (
+    <div className={tiles.deckGrid}>
+      {list.map((deck) => {
+        const problem = deckSizeProblem(deck)
+        return (
+          <DeckTile
+            key={deck.id}
+            name={deck.name}
+            cardCount={deck.cardCount}
+            cover={deck.coverName}
+            colors={deck.colors}
+            about={problem ?? `${deck.cardCount} cards`}
+            unfinished={problem !== null}
+            onChoose={() => open(deck.id)}
           />
-        }
-      >
-        {decks.error && <p role="alert">{decks.error}</p>}
-        {deleted?.accountId === decks.accountId && deleted && (
-          <p role="status">
-            {deleted.name} is deleted.{' '}
-            <Button
-              ref={undo}
-              variant="secondary"
-              size="compact"
-              aria-disabled={decks.mutating}
-              onClick={() => void saveKnown(deleted)}
+        )
+      })}
+    </div>
+  )
+
+  const readyMadeDeck = readyMade.decks.find((deck) => deck.id === openId)
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <h1>Decks</h1>
+        <Menu label="New deck">
+          {Object.entries(NEW_DECKS).map(([label, format]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() =>
+                make({
+                  name: 'New deck',
+                  format,
+                  cards: [],
+                  sideboard: [],
+                  commandZone: [],
+                })
+              }
             >
-              Undo
-            </Button>
-          </p>
-        )}
-        {loading ? (
-          <p role="status">Loading deck…</p>
-        ) : selectedDeck ? (
-          <LibraryDeck
-            key={selectedDeck.id}
-            deck={selectedDeck}
-            busy={decks.mutating}
-            takesFocus={selectedDeck.id === ledTo}
-            onBack={closeDeck}
-            onPlay={() => handlePlay(selectedDeck)}
-            onEdit={handleEdit}
-            onRename={(name) => void saveKnown(decksStore.draft({ ...selectedDeck, name }))}
-            onDuplicate={() => handleDuplicate(selectedDeck)}
-            onDelete={() => void handleDelete(selectedDeck)}
+              {label}
+            </button>
+          ))}
+        </Menu>
+        <Button
+          size="compact"
+          onClick={() => {
+            setImportOpen(true)
+            trackDeckImportOpened('decks')
+          }}
+        >
+          Import deck
+        </Button>
+      </header>
+      {decks.error && (
+        <p role="alert">
+          {decks.error}{' '}
+          <Button
+            variant="secondary"
+            size="compact"
+            onClick={() => void decksStore.fetchDecks(true)}
+          >
+            Try again
+          </Button>
+        </p>
+      )}
+      {deleted && (
+        <p role="status">
+          {deleted.name} is deleted.{' '}
+          <Button ref={undo} variant="secondary" size="compact" onClick={() => make(deleted)}>
+            Undo
+          </Button>
+        </p>
+      )}
+      {!openId && unsaved?.id && (
+        <p role="alert">
+          The last changes to {unsaved.deck.name} are not saved.{' '}
+          <Button variant="secondary" size="compact" onClick={() => open(unsaved.id!)}>
+            Open it
+          </Button>
+        </p>
+      )}
+      <div className={styles.filters}>
+        <TextField
+          placeholder="Search decks"
+          aria-label="Search decks"
+          value={decks.searchQuery}
+          onChange={(event) => decksStore.setSearchQuery(event.currentTarget.value)}
+        />
+        {[...'WUBRG'].map((color) => (
+          <button
+            key={color}
+            type="button"
+            aria-label={COLOR_NAMES[color]}
+            aria-pressed={decks.colorFilter.has(color)}
+            onClick={() => decksStore.toggleColor(color)}
+          >
+            <i className={`ms ms-cost ms-${color.toLowerCase()}`} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+      {own.length > 0 && (
+        <section>
+          <h2>Your decks</h2>
+          {grid(own)}
+        </section>
+      )}
+      {bundled.length > 0 && (
+        <section>
+          <h2>Ready-made decks</h2>
+          {grid(bundled)}
+        </section>
+      )}
+      {loading ? (
+        <p role="status">Loading decks…</p>
+      ) : (
+        !own.length && !bundled.length && <p role="status">No decks match.</p>
+      )}
+
+      {openId &&
+        (isReadyMadeDeck(openId) ? (
+          <OtherDeckScreen
+            deck={readyMadeDeck ?? null}
+            about="Ready-made"
+            back="Decks"
+            onBack={back}
+            onCopy={make}
+            onPlay={play}
           />
         ) : (
-          <p>Choose a deck to see its cards.</p>
-        )}
-      </DeckLayout>
-
+          <OwnDeck
+            id={openId}
+            made={made}
+            back="Decks"
+            onBack={back}
+            onPlay={play}
+            onDuplicate={make}
+            onDelete={(session) => void remove(session)}
+            onKept={(id) => navigate(deckPath(id), true)}
+          />
+        ))}
       {importOpen && (
         <DeckImportDialog
-          key={importScope}
           source="decks"
           destination="editor"
           onClose={() => setImportOpen(false)}
-          onImport={handleImport}
+          onImport={({ name, deck }) => {
+            setImportOpen(false)
+            make(importedContent(name, deck, deck.commandZone.length ? 'Commander' : 'Timeless'))
+          }}
         />
       )}
-    </>
+    </div>
   )
 }

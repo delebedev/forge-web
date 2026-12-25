@@ -1,4 +1,48 @@
-.headerBtns {
+.page {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 28px 4% 60px;
+}
+
+.header {
   display: flex;
-  gap: 0.25rem;
+  align-items: center;
+  gap: 16px;
+}
+
+.header h1 {
+  flex: 1;
+  margin: 0;
+  font: 400 32px/1.2 var(--public-display);
+}
+
+.page h2 {
+  margin: 28px 0 12px;
+  font: 400 24px/1.2 var(--public-display);
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 18px;
+}
+
+.filters input {
+  max-width: 260px;
+  margin-right: 8px;
+}
+
+.filters button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+
+.filters button:is(:hover, [aria-pressed='true']) {
+  background: var(--selected-bg);
 }

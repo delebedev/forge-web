@@ -297,9 +297,27 @@ export class DecksStore {
     return this.session(savedDeck(raw, await this.loadMetadata([raw])), raw)
   }
 
-  /** Starts a deck. It is kept from its first change on. */
+  /** Starts a deck. It is kept from its first change on, or at once when it has cards. */
   create(deck: DeckContent): DeckSession {
-    return this.session(deck, null)
+    const session = this.session(deck, null)
+    if (deck.cards.length || deck.commandZone.length) {
+      session.change((now) => ({ ...now }))
+      void session.flush()
+    }
+    return session
+  }
+
+  /** Deletes an open deck, and gives what it held to make it again. Null when it is still there. */
+  async remove(session: DeckSession): Promise<DeckContent | null> {
+    // A save on its way would bring the deck back.
+    await session.flush()
+    const { id, deck } = session.snapshot()
+    if (id && !(await this.deleteDeck(id))) {
+      return null
+    }
+    session.discard()
+    this.sessions.delete(session)
+    return deck
   }
 
   /** A deck whose last changes could not be saved after its screen closed. */

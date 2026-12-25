@@ -1,0 +1,120 @@
+/** What stands between a deck and a game, apart from its size. */
+import { useEffect, useMemo, useState } from 'react'
+import { canPair, colorIdentity } from '@shared/cards/commander'
+import type { CardIndex } from '@shared/cards/card-index'
+import { decklistRejectionCause } from '@shared/cards/decklist-rejection'
+import { validateDecklist } from '@shared/cards/parse-decklist'
+import { cardProblems, checkedDeck, legalityErrors } from './deck-editing'
+import { deckKind, isUnknown } from './deck-changes'
+import type { DeckContent, LibraryCard } from './deck-value'
+
+/** A pause in the player's changes, so the engine checks a deck and not every step towards it. */
+const CHECK_AFTER_MS = 600
+/** More cards than this outside the commander's colors point at the commander instead. */
+const WRONG_COLOR_ROWS = 3
+
+/** Why the engine would refuse the deck. It keeps the last answer while a new one is on its way. */
+export function useLegality(deck: DeckContent, wanted: boolean): string[] {
+  const [errors, setErrors] = useState<string[]>([])
+  const known = { ...deck, cards: deck.cards.filter((card) => !isUnknown(card)) }
+  const { text, gameType } = checkedDeck(known)
+  const asks = wanted && known.cards.length > 0
+  useEffect(() => {
+    if (!asks) {
+      return
+    }
+    let active = true
+    const wait = setTimeout(() => {
+      void validateDecklist(text, gameType).then((result) => {
+        if (active) {
+          setErrors(result.ok ? [] : legalityErrors(result.errors))
+        }
+      })
+    }, CHECK_AFTER_MS)
+    return () => {
+      active = false
+      clearTimeout(wait)
+    }
+  }, [text, gameType, asks])
+  return asks ? errors : []
+}
+
+export interface DeckProblems {
+  /** Cards of the deck to choose the commander from, or null when it has one or needs none. */
+  commanders: LibraryCard[] | null
+  /** Cards of the deck that can lead it beside its commander. */
+  partners: LibraryCard[]
+  unknown: LibraryCard[]
+  /** Cards to outline, each with its reason. */
+  cards: ReadonlyMap<string, string>
+  /** How many cards the commander's colors leave out, when listing each says less. */
+  wrongColors: number
+  /** What the engine says about the deck as a whole. */
+  other: string[]
+  /** How many things to settle before the deck can start a game. */
+  count: number
+}
+
+export const shortName = (name: string) => name.split(' // ')[0]!.split(',')[0]!
+
+export function deckProblems(
+  deck: DeckContent,
+  errors: string[],
+  index: CardIndex | null,
+): DeckProblems {
+  const commander = deckKind(deck) === 'commander'
+  const { commandZone } = deck
+  // Without the card index nothing is known about any card.
+  const unknown = index ? deck.cards.filter(isUnknown) : []
+  const canLead = (card: LibraryCard) => Boolean(index?.card(card.name)?.canBeCommander)
+  const commanders = commander && !commandZone.length ? deck.cards.filter(canLead) : null
+  const [first] = commandZone
+  const partners =
+    first && commandZone.length === 1
+      ? deck.cards.filter((card) => canLead(card) && canPair(first, card))
+      : []
+
+  const colors = new Set(commandZone.flatMap(colorIdentity))
+  const leaders = commandZone.map((card) => shortName(card.name)).join(' and ')
+  const outside =
+    first && !commandZone.some(isUnknown)
+      ? deck.cards.filter((card) => colorIdentity(card).some((color) => !colors.has(color)))
+      : []
+  const ruled = errors.filter(
+    (error) =>
+      !['color_identity', 'commander_missing', 'card_not_found'].includes(
+        decklistRejectionCause(error),
+      ),
+  )
+  const cards = cardProblems(
+    ruled,
+    [...commandZone, ...deck.cards, ...deck.sideboard].map((card) => card.name),
+  )
+  const other = ruled.filter((error) => ![...cards.values()].includes(error))
+  for (const { name } of outside) {
+    cards.set(name, `Not in ${leaders}’s colors`)
+  }
+  const wrongColors = outside.length > WRONG_COLOR_ROWS ? outside.length : 0
+  return {
+    commanders,
+    partners,
+    unknown,
+    cards,
+    wrongColors,
+    other,
+    count:
+      (commanders ? 1 : 0) +
+      unknown.length +
+      other.length +
+      (wrongColors ? cards.size - wrongColors + 1 : cards.size),
+  }
+}
+
+export function useDeckProblems(
+  deck: DeckContent,
+  index: CardIndex | null,
+  checked: boolean,
+): DeckProblems {
+  const errors = useLegality(deck, checked)
+  return useMemo(() => deckProblems(deck, errors, index), [deck, errors, index])
+}

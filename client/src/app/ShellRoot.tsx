@@ -3,7 +3,7 @@
  * views get the shell chrome around them.
  *
  * `game`, `replay`, `match`, `decks`, `limited` and `challenges` render inside
- * `AppShell`. Only `limited` and a saved deck's own page need an account; without
+ * `AppShell`. Only `limited` and a deck saved in an account need one; without
  * one they show the sign-in prompt in place and return there after sign-in.
  * `/decks` itself and the ready-made decks are open to everyone.
  *
@@ -14,6 +14,7 @@ import { loadPage } from '@shared/release/load-page'
 import { greSession } from '@engine/runtime/gre-session'
 import { useRouter } from '@shared/router'
 import { DecksView } from '@features/decks/DecksView'
+import { isBrowserDeck } from '@features/decks/browser-decks'
 import { isReadyMadeDeck } from '@features/decks/ready-made-decks'
 import { LandingPage, type LandingScreen } from '@features/landing/LandingPage'
 import { AboutPage } from '@features/about/AboutPage'
@@ -60,6 +61,10 @@ const DevLoader =
         import('@features/dev/DevLoader').then((module) => ({ default: module.DevLoader })),
       )
     : null
+
+/** Ready-made decks, decks kept in this browser and one just being made. */
+const opensWithoutAccount = (deckId: string) =>
+  isReadyMadeDeck(deckId) || isBrowserDeck(deckId) || deckId === 'new'
 
 export function ShellRoot() {
   const router = useRouter()
@@ -173,7 +178,7 @@ function ShellRoute() {
     const needsSignIn =
       router.route === 'limited'
         ? !auth.isAuthenticated
-        : deckId && !isReadyMadeDeck(deckId) && (!auth.isAuthenticated || auth.guest)
+        : deckId && !opensWithoutAccount(deckId) && (!auth.isAuthenticated || auth.guest)
     if (needsSignIn) {
       return <LandingPage screen="login" login={<LoginPage />} about={<AboutPage />} />
     }
