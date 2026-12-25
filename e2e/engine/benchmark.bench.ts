@@ -9,9 +9,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pageAnswer } from '../../tools/browser-driver/page-answer.ts'
 import { driveMatch } from '../../tools/browser-driver/runner.ts'
-import type { CopilotProposal } from '../../tools/browser-driver/types.ts'
 import { completedRun, type EngineBenchmarkRun } from '../../tools/lib/engine-browser'
 import { WorkerHeapProbe } from '../support/worker-heap'
 import { signIn } from '../support/sign-in'
@@ -135,8 +133,6 @@ test('engine benchmark', async ({ page, context, browserName }, info) => {
     timeoutMs: GAME_BUDGET_MS,
     progressTimeoutMs: 180_000,
     stallLimit: 8,
-    getAdvice: () =>
-      pageAnswer(page, () => ({ answer: window.__greBrowserAdvice() })) as Promise<CopilotProposal>,
   })
   const gameMs = Math.round(performance.now() - gameStarted)
   step('game over')
