@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   TableNameSchema,
   type TableFormat,
@@ -11,7 +11,7 @@ import { pack } from '@features/friends/pack'
 import { startersFor } from '@features/game-setup/preconstructed'
 import type { DeckDetail } from '@shared/api/contracts'
 import { Button } from '@shared/ui/Button'
-import { TextField } from '@shared/ui/Field'
+import { RenameForm } from '@shared/ui/RenameForm'
 import { cx } from '@shared/react/cx'
 import { isHost } from './TableFrame'
 import type { AskFor } from './TableDialog'
@@ -74,59 +74,34 @@ export function chooseDeck(
 }
 
 function OwnName({ seat, session }: { seat: Seat; session: TableSession }) {
-  const [draft, setDraft] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState(false)
   const [edited, setEdited] = useState(false)
-  function close() {
-    setDraft(null)
-    setEdited(true)
-  }
-  if (draft === null) {
+  if (!renaming) {
     return (
       <Button
         variant="secondary"
         size="compact"
         autoFocus={edited}
         aria-label={`Change name in seat ${seat.seat}`}
-        onClick={() => setDraft(seat.name ?? '')}
+        onClick={() => setRenaming(true)}
       >
         Change name
       </Button>
     )
   }
-  const name = TableNameSchema.safeParse(draft)
-  function save(event: FormEvent) {
-    event.preventDefault()
-    if (name.success) {
-      session.rename(name.data)
-      close()
-    }
-  }
   return (
-    <form className={styles.rename} onSubmit={save}>
-      <TextField
-        autoFocus
-        aria-label={`Your name in seat ${seat.seat}`}
-        value={draft}
-        maxLength={TableNameSchema.maxLength ?? undefined}
-        onChange={(event) => setDraft(event.currentTarget.value)}
-      />
-      <Button
-        type="submit"
-        size="compact"
-        disabled={!name.success}
-        aria-label={`Save name in seat ${seat.seat}`}
-      >
-        Save
-      </Button>
-      <Button
-        variant="secondary"
-        size="compact"
-        aria-label={`Cancel name change in seat ${seat.seat}`}
-        onClick={close}
-      >
-        Cancel
-      </Button>
-    </form>
+    <RenameForm
+      name={seat.name ?? ''}
+      label="Your name"
+      where={`in seat ${seat.seat}`}
+      maxLength={TableNameSchema.maxLength ?? undefined}
+      valid={(draft) => TableNameSchema.safeParse(draft).data ?? null}
+      onSave={(name) => session.rename(name)}
+      onClose={() => {
+        setRenaming(false)
+        setEdited(true)
+      }}
+    />
   )
 }
 

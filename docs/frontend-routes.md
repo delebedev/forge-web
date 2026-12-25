@@ -27,7 +27,7 @@ game survives. For other routes navigation is client-side.
 | `/challenges/:challengeId` | `ChallengesView` → `GrePlay`   | dev         | Launch a curated puzzle on the standard match route                                                                                                                    |
 | `/challenge/:challengeId`  | `BrowserChallenge` → `GrePlay` | no          | Daily bundled puzzle rotation and the sixteen bundled puzzles, easy to hard by `Order:`                                                                                |
 | `/play/replay`             | `ReplayView`                   | dev         | Local operator transcript viewer with completeness and submitted-choice inspection; production returns 404                                                             |
-| `/decks`                   | `DecksView`                    | no          | Deck browser: list + detail pane + filters. Ready-made decks are open; saved decks, New and Import need an account                                                     |
+| `/decks`                   | `DecksView`                    | no          | Deck list with filters; the open deck shows as card piles. Ready-made decks are open; saved decks, New and Import need an account                                                     |
 | `/decks/:deckId`           | `DecksView`                    | saved decks | Auto-select a deck by its stable ID. A ready-made deck opens without an account                                                                                        |
 | `/match/:matchId`          | `MatchRoute` → `GrePlay`       | no          | Active GRE match route with stored launch config                                                                                                                       |
 | `/dev/board`               | `BoardReview`                  | review      | Seeded interactions and read-only moments in the [opt-in preview](local-iteration.md#review-a-decision-on-another-screen)                                              |
@@ -183,7 +183,7 @@ Refresh mid-draft or mid-build: {draft,sealed}Store.tryResume() → GET /api/cou
   → see structured preview → name deck → "Open in Editor"
   → DeckEditor pre-populated → edit → Save
 
-/decks → select user-owned deck → detail pane → Edit button
+/decks → select user-owned deck → Edit button
   → complete selected value → DeckEditor draft → library save (PUT /api/decks/{id})
 ```
 

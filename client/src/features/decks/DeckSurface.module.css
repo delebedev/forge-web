@@ -59,6 +59,10 @@
   border-right: 1px solid var(--public-line);
 }
 
+.back[data-phone] {
+  display: none;
+}
+
 .back:hover,
 .view:hover {
   color: var(--public-text);
@@ -166,6 +170,10 @@
     padding: 6px 0;
     border: 0;
     text-align: left;
+  }
+
+  .back[data-phone] {
+    display: block;
   }
 
   .piles {

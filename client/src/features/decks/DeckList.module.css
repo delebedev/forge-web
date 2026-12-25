@@ -116,13 +116,6 @@
   text-overflow: ellipsis;
 }
 
-.deckRowColors {
-  display: flex;
-  gap: 0.12rem;
-  font-size: 13px;
-  flex-shrink: 0;
-}
-
 .deckRowMeta {
   display: flex;
   gap: 0.5rem;

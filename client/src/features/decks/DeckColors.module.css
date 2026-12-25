@@ -1,0 +1,6 @@
+.colors {
+  display: flex;
+  gap: 0.12rem;
+  font-size: 13px;
+  flex-shrink: 0;
+}

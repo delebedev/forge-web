@@ -136,10 +136,6 @@ export class DecksStore {
     this.selectedId = null
     this.commit({ selectedDeck: null, loadingDetail: false, error: null })
   }
-  clearSelection(): void {
-    this.closeDeck()
-    this.commit({ searchQuery: '', colorFilter: new Set() })
-  }
   reset(): void {
     this.generation++
     this.selectedId = null
@@ -245,7 +241,8 @@ export class DecksStore {
     return libraryCard(indexDraftCard(card), 1)
   }
 
-  async saveDeck(draft: DeckDraft): Promise<SavedDeck | null> {
+  /** `sameCards`: only the name is new, so the cards need no check. */
+  async saveDeck(draft: DeckDraft, sameCards = false): Promise<SavedDeck | null> {
     if (!this.state.accountId || draft.accountId !== this.state.accountId) {
       throw new Error('Your account changed. Reopen this deck before saving.')
     }
@@ -257,7 +254,7 @@ export class DecksStore {
     const current = () => generation === this.generation
     this.commit({ mutating: true, error: null })
     try {
-      const checked = await this.check(draft)
+      const checked = sameCards ? { ok: true as const } : await this.check(draft)
       if (!current()) {
         return null
       }

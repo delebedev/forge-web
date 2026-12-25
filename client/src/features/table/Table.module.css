@@ -39,8 +39,6 @@
 .status span[data-on] { color: var(--public-text); }
 .status span[data-off] { color: var(--public-error); }
 .controls { flex-wrap: wrap; gap: 8px; margin-top: auto; padding: 0 24px 20px; }
-.rename { display: flex; flex: 1 1 260px; gap: 8px; }
-.rename input { flex: 1; min-width: 120px; min-height: 36px; padding-block: 6px; }
 .footer { position: sticky; bottom: 0; gap: 30px; margin-top: 8px; padding: 16px 0 24px; background: var(--public-bg); }
 .footer p { font-size: 14px; }
 .footer .waiting { color: var(--public-text); font-size: 16px; font-weight: 500; }
