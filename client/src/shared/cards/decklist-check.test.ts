@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { installCardIndexForTest } from './card-index'
 import { testCardIndex } from './card-index-test-fixtures'
+import { cardSearchKey } from './card-search'
+import { listedName } from './unresolved-card-names'
 import { DecklistCheck, PASTED_LINK_MESSAGE } from './decklist-check'
 import type { DecklistChecker } from './parse-decklist'
 
@@ -230,5 +232,120 @@ describe('decklist check', () => {
 
     check.setText('60 Mountain')
     expect(check.getState().deck).toBeNull()
+  })
+})
+
+// The commander first and the rest alphabetical, with no heading.
+const HEADINGLESS = '1 Zurgo Helmsmasher\n1 Akroma, Angel of Fury\n98 Mountain'
+
+describe('commander preselection', () => {
+  const legends = ['Akroma, Angel of Fury', 'Zurgo Helmsmasher']
+
+  function indexLegends(): void {
+    installCardIndexForTest(
+      testCardIndex([
+        ...legends.map((name, i) => ({ grpId: i + 1, name, canBeCommander: true })),
+        { grpId: 8, name: 'Lightning Bolt' },
+        { grpId: 9, name: 'Mountain', types: 'Basic Land' },
+      ]),
+    )
+  }
+
+  /** Reads `N Name` lines, and `SB:` or `CMDR:` ones into their sections. */
+  const reader: DecklistChecker = async (text) => {
+    const known = [...legends, 'Lightning Bolt', 'Mountain']
+    const rows = text.split('\n').flatMap((line) => {
+      const [, section, quantity, written] = /^(SB: |CMDR: )?(\d+)x? ([^(]+)/.exec(line) ?? []
+      if (!written) {
+        return []
+      }
+      const name = known.find((card) => cardSearchKey(card) === cardSearchKey(written)) ?? written
+      return [{ section, name, quantity: Number(quantity) }]
+    })
+    const of = (wanted?: string) =>
+      rows
+        .filter(({ section, name }) => section === wanted && known.includes(name))
+        .map(({ name, quantity }) => ({ name, quantity }))
+    return {
+      mainboard: of(),
+      sideboard: of('SB: '),
+      commandZone: of('CMDR: '),
+      errors: rows
+        .filter(({ name }) => !known.includes(name))
+        .map(({ name }) => `Card not found: ${name}`),
+    }
+  }
+
+  async function chosen(text: string, format?: 'Commander' | 'Timeless'): Promise<string> {
+    indexLegends()
+    const check = new DecklistCheck('decks', reader, format)
+    check.setText(text)
+    await check.check()
+    return check.getState().commanderIndex
+  }
+
+  it('offers the first line of a Commander list and imports it as the commander', async () => {
+    indexLegends()
+    const check = new DecklistCheck('setup', reader, 'Commander')
+    check.setText(`\n${HEADINGLESS}`)
+    await check.check()
+    expect(check.getState()).toMatchObject({ commanderIndex: '0', partnerIndex: '' })
+
+    let zone: string[] = []
+    await check.submit('Commander', (deck) => {
+      zone = deck.commandZone.map((row) => row.card.name)
+    })
+    expect(zone).toEqual(['Zurgo Helmsmasher'])
+  })
+
+  it('offers it for an open format only when the list has 100 cards', async () => {
+    expect(await chosen(HEADINGLESS)).toBe('0')
+    expect(await chosen('1 Zurgo Helmsmasher\n59 Mountain')).toBe('')
+    expect(await chosen(HEADINGLESS, 'Timeless')).toBe('')
+  })
+
+  it('leaves the choice empty when the first line cannot lead the deck', async () => {
+    for (const text of [
+      '1 Lightning Bolt\n1 Zurgo Helmsmasher\n98 Mountain',
+      '2 Zurgo Helmsmasher\n98 Mountain',
+      'SB: 1 Zurgo Helmsmasher\n1 Akroma, Angel of Fury\n99 Mountain',
+      'CMDR: 1 Akroma, Angel of Fury\n1 Zurgo Helmsmasher\n98 Mountain',
+    ]) {
+      expect(await chosen(text, 'Commander')).toBe('')
+    }
+  })
+
+  it('counts left-out cards, and offers no other line once the first is left out', async () => {
+    indexLegends()
+    const later = new DecklistCheck('decks', reader)
+    later.setText('1 Zurgo Helmsmasher\n2 Not A Card\n97 Mountain')
+    await later.check()
+    await later.continueWithout()
+    expect(later.getState().commanderIndex).toBe('0')
+
+    const first = new DecklistCheck('setup', reader, 'Commander')
+    first.setText('1 Not A Card\n1 Zurgo Helmsmasher\n98 Mountain')
+    await first.check()
+    await first.continueWithout()
+    expect(first.getState()).toMatchObject({ commanderIndex: '', leftOut: ['Not A Card'] })
+    expect(first.getState().deck).not.toBeNull()
+  })
+
+  it('offers nothing when a later section lost a line', async () => {
+    indexLegends()
+    const check = new DecklistCheck('decks', reader)
+    check.setText('1 Zurgo Helmsmasher\n98 Mountain\n\n1 Not A Card')
+    await check.check()
+    await check.continueWithout()
+    expect(check.getState().commanderIndex).toBe('')
+  })
+
+  it('reads the first line as loosely as the engine does', async () => {
+    for (const line of ['1 Akroma Angel of Fury', '1x Akroma, Angel of Fúry (LEG) 5 *F*']) {
+      expect(await chosen(`${line}\n99 Mountain`, 'Commander')).toBe('0')
+    }
+    for (const row of ['1,"Akroma, Angel of Fury",LEG', '1,Zurgo Helmsmasher,KTK']) {
+      expect(listedName(row)).toBe(row.includes('Akroma') ? legends[0]! : legends[1]!)
+    }
   })
 })

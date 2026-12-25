@@ -96,6 +96,12 @@ export class CardIndex {
     return this.byName.get(lookupKey(name))
   }
 
+  /** True when [written] is one of the catalog names of the card called [name]. */
+  isCalled(name: string, written: string): boolean {
+    const card = this.card(name)
+    return !!card && this.searchNames[this.cards.indexOf(card)]!.includes(cardSearchKey(written))
+  }
+
   /** Resolves an identity issued by the deck and limited APIs of the same release. */
   cardById(grpId: number): IndexedCard | undefined {
     return this.byGrpId.get(grpId)
