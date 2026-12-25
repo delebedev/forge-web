@@ -132,7 +132,9 @@ export function loyaltyVersions({ card: { face }, offers, close }: OfferMenu): V
     const version = { title, face: withRules(face, text), label: `${title}: ${text}` }
     if (at >= 0) {
       const [offer] = left.splice(at, 1)
-      return [{ ...version, offer, cost: offer.cost, choose: () => close(offer.key) }]
+      const { cost, key } = offer
+      const label = [version.label, cost].filter(Boolean).join(' · ')
+      return [{ ...version, label, offer, cost, choose: () => close(key) }]
     }
     const spent = Number(/^−(\d+)$/.exec(title)?.[1])
     // The printed cost is not a threshold: other cards change it. The loyalty is a fact.

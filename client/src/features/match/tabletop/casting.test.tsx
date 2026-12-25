@@ -175,6 +175,21 @@ test('a loyalty choice compares every ability with its cost', () => {
   expect(rows[1]).toEqual({ cost: '−3', state: 'Unavailable', disabled: true })
 })
 
+test('a loyalty ability that also costs mana says so in its name', () => {
+  const offer = offerOf({
+    cardName: JACE.name,
+    label: JACE.name + ' — ' + SURVEIL,
+    actionType: ActionType.Activate,
+    instanceId: JACE.id,
+    abilityGrpId: 1,
+    manaCost: '{1}',
+  } as LegalAction)
+  const html = renderToStaticMarkup(
+    <CastSheet source={JACE} menu={{ card: JACE, offers: [offer], close: () => {} }} />,
+  )
+  expect(html).toContain('aria-label="−1: Surveil 1. · {1}"')
+})
+
 test('an ability the card does not print keeps the list of offers', () => {
   const { layout, rows } = loyaltyChoice(JACE, [SURVEIL, 'Untap target land.'])
   expect(layout).toBe('side panel')
