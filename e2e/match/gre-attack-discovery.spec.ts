@@ -6,8 +6,9 @@ import { expect, test } from '../support/gre-test'
 test('the declare-blockers window marks the creatures that can block', async ({ page }, info) => {
   await signIn(page, 'block-discovery')
   await page.goto('/dev/puzzle/declare-blockers')
-  await expect(page.locator('#headline')).toHaveText('Declare blockers', { timeout: 240_000 })
-  await expect(page.locator('#hint')).toHaveText('Tap yours, then theirs. Or drag.')
+  await expect(page.getByRole('heading', { name: 'Declare blockers' })).toBeVisible({
+    timeout: 240_000,
+  })
   await expect(page.getByRole('button', { name: 'No blocks' })).toBeVisible()
   const blockers = page.locator(
     '[data-zone="battlefield"][data-owner="self"] [data-card="Centaur Courser"]',
@@ -33,7 +34,7 @@ test('the declare-blockers window marks the creatures that can block', async ({ 
   )
   const blockerId = await blockers.last().getAttribute('data-instance-id')
   const attackerId = await attacker.getAttribute('data-instance-id')
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await page.getByRole('button', { name: 'Block with 1', exact: true }).click()
   await expect(page.locator(`[data-damage-recipient="${blockerId}"]`)).toHaveText('−5')
   await expect(page.locator(`[data-damage-recipient="${attackerId}"]`)).toHaveText('−3')
   await page.screenshot({ path: info.outputPath('blocked-hit.png') })
@@ -57,7 +58,7 @@ test('group a token attack, clear it and commit just one creature', async ({ pag
   const hawk = page.locator(`#blockers [data-card="Healer's Hawk"]`)
   await expect(hawk).toHaveAccessibleName(/summoning sickness/)
   await expect(hawk).toHaveAttribute('data-flying', '')
-  await button('To combat').click()
+  await button('Next').click()
   await expect(button('No attacks')).toBeVisible()
   await expect(tokens).toHaveCount(2)
   await expect(hawk).not.toHaveClass(/possible/)
@@ -69,7 +70,7 @@ test('group a token attack, clear it and commit just one creature', async ({ pag
   await button('Cancel attacks').click()
   await expect(button('No attacks')).toBeEnabled()
   await expect(tokens).toHaveAttribute('data-pile-count', '2')
-  await button('Select all').click()
+  await button('All attack').click()
   await expect(button('Attack with 5')).toBeEnabled()
   await expect(hawk).not.toHaveClass(/attacking/)
   await button('Cancel attacks').click()
@@ -96,7 +97,7 @@ test('group a token attack, clear it and commit just one creature', async ({ pag
   await expect(page.locator('#enemy-life')).toHaveText('18')
   await expect(flight).toHaveCount(0)
   await expect(button('No attacks')).toHaveCount(0)
-  await expect(page.locator('#headline')).not.toHaveText('Declare attackers')
+  await expect(page.getByRole('heading', { name: 'Declare attackers' })).toHaveCount(0)
   const recap = button('Replay combat')
   await recap.click()
   await expect(page.locator('body')).toHaveAttribute(
@@ -156,7 +157,7 @@ test('the final attack can be replayed from the result', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await startScenario(page, 'lethal-combat-replay')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  const toCombat = button('To combat')
+  const toCombat = button('Next')
   const attacker = page.locator('#blockers [data-card="Charging Monstrosaur"]')
   await expect(toCombat.or(button('No attacks'))).toBeVisible()
   if (await toCombat.isVisible()) {

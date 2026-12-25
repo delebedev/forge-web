@@ -14,7 +14,7 @@ export function bindCommands(
 ) {
   const confirmButton = byId('confirm')
   const stopsPassing = (button: HTMLElement, scene: Scene) =>
-    button.id === 'decline' && scene.passing && ['priority', 'watch'].includes(scene.phase)
+    button.id === 'end-turn' && scene.passing && ['priority', 'watch'].includes(scene.phase)
   // The same thumb position can mean Cancel, Confirm, then Pass in rapid
   // succession. A press belongs to the decision visible when it began.
   let pressedCommand: {
@@ -69,9 +69,6 @@ export function bindCommands(
         )
       }
       if (button.id === 'decline') {
-        if (stopping) {
-          return void table.cancelPass()
-        }
         if (scene.phase === 'priority') {
           // Declining a free cast passes this one request, never the rest of the stack.
           return void (scene.freeCast.length ? table.pass() : table.passRest())
@@ -87,7 +84,7 @@ export function bindCommands(
         }
       }
       if (button.id === 'end-turn') {
-        return table.endTurn()
+        return stopping ? table.cancelPass() : table.endTurn()
       }
       if (looking) {
         return stopLooking()

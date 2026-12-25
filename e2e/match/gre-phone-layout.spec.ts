@@ -30,7 +30,7 @@ async function startCommanderHand(
   await authenticateShell(page, slug)
   await startScenario(page, 'phone-commander-hand', 42, launch)
   await expect(handZone(page)).toHaveCount(7)
-  await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /^(?:Pass|Next|End turn)$/ })).toBeEnabled()
 }
 
 async function box(target: Locator, label: string): Promise<Box> {
@@ -111,7 +111,7 @@ async function expectApart(a: Locator, b: Locator, label: string): Promise<void>
 function button(page: Page, name: string): Locator {
   // A first main phase with a ready creature names combat on the pass control.
   return page.getByRole('button', {
-    name: name === 'Pass' ? /^(?:Pass|To combat)$/ : name,
+    name: name === 'Pass' ? /^(?:Pass|Next|End turn)$/ : name,
     exact: name !== 'Pass',
   })
 }

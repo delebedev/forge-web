@@ -287,9 +287,7 @@ export function desktop(
           : key === ' ' && view.phase === 'priority'
             ? 'confirm'
             : key === 'e' && view.phase === 'priority'
-              ? view.stack.length
-                ? 'end-turn'
-                : 'decline'
+              ? 'end-turn'
               : undefined
       if (!id) {
         return

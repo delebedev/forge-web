@@ -200,7 +200,7 @@ async function pick(prompt: Locator, name: string): Promise<void> {
 async function passUntil(page: Page, declare: Locator): Promise<void> {
   await expect(async () => {
     if (!(await declare.isVisible())) {
-      const pass = page.getByRole('button', { name: /^(?:Pass|To combat)$/ })
+      const pass = page.getByRole('button', { name: /^(?:Pass|Next|End turn)$/ })
       if ((await pass.isVisible()) && (await pass.isEnabled({ timeout: 500 }).catch(() => false))) {
         await pass.click()
       }
@@ -219,13 +219,13 @@ export async function playChallenge(
   for (const step of steps) {
     await log?.(step)
     if ('click' in step) {
-      // A cast offer can wait for the previous spell to resolve; Resolve all lets it.
+      // A cast offer can wait for the previous spell to resolve.
       if (!step.prompt && step.click.startsWith('Cast ')) {
         const offer = page.getByRole('button', { name: step.click, exact: true }).first()
-        const resolveAll = page.getByRole('button', { name: 'Resolve all', exact: true })
-        await expect(offer.or(resolveAll).first()).toBeVisible({ timeout: 60_000 })
-        if (!(await offer.isVisible()) && (await resolveAll.isVisible())) {
-          await resolveAll.click()
+        const resolve = page.getByRole('button', { name: /^Resolve(?: all)?$/ }).first()
+        await expect(offer.or(resolve).first()).toBeVisible({ timeout: 60_000 })
+        if (!(await offer.isVisible()) && (await resolve.isVisible())) {
+          await resolve.click()
         }
       }
       if (step.click === 'Pass turn') {
@@ -288,7 +288,7 @@ export async function playChallenge(
             .click()
         }
       }
-      await press(prompt, 'Confirm')
+      await press(prompt, `Block with ${step.block.length}`)
     }
   }
   // Pass priority, empty combat steps and the turn until the puzzle reports a result.
@@ -300,11 +300,13 @@ export async function playChallenge(
     }
     for (const name of [
       'Resolve all',
+      'Resolve',
       'No blocks',
       'No attacks',
       'Pass turn',
       'Pass',
-      'To combat',
+      'Next',
+      'End turn',
     ]) {
       const button = page.getByRole('button', { name, exact: true }).first()
       if (

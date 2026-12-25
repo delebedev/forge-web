@@ -68,7 +68,7 @@ test('a bug report carries a replay that opens', async ({ page, baseURL }, info)
   // The shortcuts act once the player has priority, not on the opening hand.
   await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
   // The opponent may take the first turn.
-  await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled({
+  await expect(page.getByRole('button', { name: /^(?:Pass|Next|End turn)$/ })).toBeEnabled({
     timeout: 60_000,
   })
   const before = await board()
@@ -194,7 +194,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
         })
         .not.toBeFalsy()
       await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
-      await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled()
+      await expect(page.getByRole('button', { name: /^(?:Pass|Next|End turn)$/ })).toBeEnabled()
       const before = await page.evaluate(() => window.__greState!()!)
       const worker = page.workers().find((candidate) => ENGINE_WORKER.test(candidate.url()))!
       expect(worker, JSON.stringify(events)).toBeDefined()
@@ -229,7 +229,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
           ;(window as unknown as DeadlineWindow).__deadlines.shorten = true
         })
       }
-      await page.getByRole('button', { name: /^(?:Pass|To combat)$/ }).click()
+      await page.getByRole('button', { name: /^(?:Pass|Next|End turn)$/ }).click()
       await expect(page.getByRole('button', { name: 'Recover game', exact: true })).toBeVisible({
         timeout: 120_000,
       })
@@ -261,7 +261,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
       expect(after.diagnostics.errorCount).toBe(0)
       await page.screenshot({ path: info.outputPath('recovered.png') })
       await page.getByRole('button', { name: 'Continue game', exact: true }).click()
-      await page.getByRole('button', { name: /^(?:Pass|To combat)$/ }).click()
+      await page.getByRole('button', { name: /^(?:Pass|Next|End turn)$/ }).click()
       await expect
         .poll(
           () =>
@@ -375,7 +375,7 @@ for (const format of ['Constructed', 'Commander'] as const) {
           })
           .not.toBeFalsy()
         await page.getByRole('button', { name: 'Keep hand', exact: true }).click()
-        await expect(page.getByRole('button', { name: /^(?:Pass|To combat)$/ })).toBeEnabled()
+        await expect(page.getByRole('button', { name: /^(?:Pass|Next|End turn)$/ })).toBeEnabled()
         await page
           .workers()
           .find((candidate) => ENGINE_WORKER.test(candidate.url()))!

@@ -334,6 +334,7 @@ test('Player views expose life, priority, active player, and zone counts', () =>
     {
       phase: '4',
       step: '0',
+      next: '-',
       turnNumber: 3,
       activeSeatId: 2,
       prioritySeatId: 1,

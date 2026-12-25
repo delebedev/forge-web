@@ -102,6 +102,7 @@ export function tableBoard(
     turnNumber: 9,
     phaseName: phase === Phase.Combat ? 'Combat' : 'Main1',
     stepName: phase === Phase.Combat ? 'DeclareAttack' : '-',
+    nextStepName: phase === Phase.Combat ? 'DeclareBlock' : 'BeginCombat',
     activeSeatId: active,
     prioritySeatId: active,
     decisionSeatId: active,

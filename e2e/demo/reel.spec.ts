@@ -361,7 +361,7 @@ const scenes: SceneDef[] = [
         await press(scene, blocker, { read: PACE.step })
         await press(scene, attacker, { read: PACE.step })
       }
-      await press(scene, prompt.getByRole('button', { name: 'Confirm', exact: true }))
+      await press(scene, prompt.getByRole('button', { name: 'Block with 2', exact: true }))
       await snapshot(scene, 'after-block')
       await showsResult(
         scene,

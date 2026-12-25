@@ -179,7 +179,7 @@ export function turnFacts(board: BoardSnapshot, choices = sharedAttackChoices(bo
       selected: a.selected,
     })),
     attackable,
-    // Whose defenders "Select all" offers.
+    // Whose defenders "All attack" offers.
     attackLead: free[0] ?? [...attackable].sort((a, b) => offers(b) - offers(a))[0],
     attacking: attackers.filter((a) => a.selected).map((a) => a.attackerInstanceId),
   }

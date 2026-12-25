@@ -541,6 +541,7 @@ export class GreStore {
       gameStateId: this.gameStateId,
       phaseName: phaseLabel(displayTurn.phase),
       stepName: stepLabel(displayTurn.step),
+      nextStepName: displayTurn.next,
       turnNumber: displayTurn.turnNumber,
       activeSeatId: displayTurn.activeSeatId,
       prioritySeatId: displayTurn.prioritySeatId,

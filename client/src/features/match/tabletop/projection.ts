@@ -278,6 +278,7 @@ export function project(
     spectator,
     readOnly: false,
     step: board.stepName,
+    next: board.nextStepName,
     stack,
     human: board.viewer.lifeTotal,
     enemy: board.opponent?.lifeTotal ?? 0,

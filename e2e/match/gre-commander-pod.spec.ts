@@ -4,7 +4,7 @@ import { expect, startPuzzleGame, test } from '../support/gre-test'
 /** Pass only a visible priority decision, once per engine position, until the requested UI is ready. */
 async function passTo(page: Page, goal: Locator): Promise<void> {
   const pass = page
-    .getByRole('button', { name: /^(?:Pass|Resolve|To combat)$/ })
+    .getByRole('button', { name: /^(?:Pass|Next|End turn|Resolve)$/ })
     .and(page.locator('button:enabled'))
   for (let step = 0; step < 20; step++) {
     await expect(goal.or(pass).first()).toBeVisible()
@@ -96,7 +96,7 @@ test('split an attack, reload a target choice after eliminating seat 3, and win 
 
   await passTo(page, table.getByRole('heading', { name: 'Declare attackers' }))
   // A pod needs a defender before a whole team can be declared.
-  await table.getByRole('button', { name: 'Select all', exact: true }).click()
+  await table.getByRole('button', { name: 'All attack', exact: true }).click()
   await expect(table.getByText('Choose a highlighted defender.')).toBeVisible()
   await table.locator('button[data-defender-id="4"]').click()
   await expect(table.locator('[data-kind="attack"] [data-to="4"]')).toHaveCount(2)

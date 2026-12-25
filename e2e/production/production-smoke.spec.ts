@@ -247,7 +247,7 @@ test('a guest starts a real game against the AI and the engine answers', async (
     // The action bar's Pass, as the GRE journeys press it (e2e/support/gre-acceptance.ts).
     const pass = page
       .locator('[data-board]')
-      .getByRole('button', { name: /^(?:Pass|To combat)$/ })
+      .getByRole('button', { name: /^(?:Pass|Next|End turn)$/ })
       .filter({ visible: true })
       .first()
     await answered(
