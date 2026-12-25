@@ -50,9 +50,7 @@ export function Amounts({
       notice={notice}
       disabled={!b.controls || !!view.waiting}
       cancel={
-        b.kind === 'payCosts' && rows && costs?.canCancel
-          ? () => void b.controls?.cancel()
-          : undefined
+        b.kind === 'payCosts' && b.view.canCancel ? () => void b.controls?.cancel() : undefined
       }
       actions={
         <>

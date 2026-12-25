@@ -10,7 +10,12 @@ import {
   encodedPromptHarness,
   decodeGre,
 } from '@engine/testing/prompt-test-harness'
-import { AllowCancel, type Action, type ClientToGREMessage } from '@engine/generated/gre'
+import {
+  AllowCancel,
+  type Action,
+  type ClientToGREMessage,
+  type PayCostsReq,
+} from '@engine/generated/gre'
 import type { GreTables } from '@engine/state/gre-tables'
 
 test('payment actions preserve the request envelope and exact server action', async () => {
@@ -384,7 +389,7 @@ function optionalPaymentDispatch(allowCancel: AllowCancel, abilityOnStack = true
     payCostsReq: {
       manaCost: [{ color: [7], count: 2, objectId: 50 }],
       paymentActions: {
-        actions: [{ actionType: 15, instanceId: 70, grpId: 71, abilityGrpId: 1001 }],
+        actions: [{ actionType: 4, instanceId: 70, grpId: 71, abilityGrpId: 1001 }],
       },
       autoTapActionsReq: {},
     },
@@ -427,6 +432,31 @@ test('a payment that abandons the spell on cancel is not optional and cannot be 
   expect(view.message).toBe('Pay costs')
   expect(await bindingFor(dispatch, 'payCosts').controls.decline()).toBe(false)
   expect(sent).toEqual([])
+  expect(view.canCancel).toBe(true)
+  expect(await bindingFor(dispatch, 'payCosts').controls.cancel()).toBe(true)
+  expect(sent).toEqual([{ type: 'CancelActionReq_097b', payload: { gameStateId: 91 } }])
+  expect(viewFor(dispatch, 'payCosts').message).toBe('Cancelling…')
+})
+
+test.each<[string, PayCostsReq]>([
+  ['no cost is left', { manaCost: [], paymentActions: { actions: [{ actionType: 4 }] } }],
+  ['no action is offered', { manaCost: [{ color: [7], count: 1 }], paymentActions: {} }],
+])('a payment offers no Cancel when %s, as the engine would pay on it', async (_, payCostsReq) => {
+  const sent: string[] = []
+  const dispatch = new GreDispatch(
+    dispatchHost({ sendGreResponse: (type) => (sent.push(type), Promise.resolve(true)) }),
+  )
+  dispatch.applyFamilyRequest({
+    type: 36,
+    msgId: 90,
+    gameStateId: 91,
+    allowCancel: AllowCancel.Abort,
+    payCostsReq,
+  })
+  expect(viewFor(dispatch, 'payCosts')).toMatchObject({ canCancel: false, canSubmit: true })
+  expect(await bindingFor(dispatch, 'payCosts').controls.cancel()).toBe(false)
+  expect(await bindingFor(dispatch, 'payCosts').controls.finish()).toBe(true)
+  expect(sent).toEqual(['PerformActionResp_097b'])
 })
 
 test('an optional payment without its ability on the stack falls back to a generic explanation', () => {

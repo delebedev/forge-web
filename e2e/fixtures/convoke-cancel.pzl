@@ -1,0 +1,20 @@
+# Mechanic: take a convoke spell back after one creature was chosen to help pay.
+# Forcing: seven Forests could pay the whole cost, so only a real Cancel leaves them untapped.
+# Card roles: Siege Wurm has convoke; seven Grizzly Bears can help pay, together the whole cost.
+# Protocol path: PayCostsReq, Make_Payment, PayCostsReq, CancelActionReq.
+[metadata]
+Name:Convoke payment taken back
+Goal:Survive
+Turns:5
+Difficulty:Easy
+Description:Cast Siege Wurm, choose a Grizzly Bears to help pay, then cancel.
+
+[state]
+ActivePlayer=Human
+ActivePhase=Main1
+HumanLife=20
+AILife=20
+humanhand=Siege Wurm
+humanbattlefield=Forest;Forest;Forest;Forest;Forest;Forest;Forest;Grizzly Bears;Grizzly Bears;Grizzly Bears;Grizzly Bears;Grizzly Bears;Grizzly Bears;Grizzly Bears
+humanlibrary=Forest;Forest;Forest
+ailibrary=Mountain;Mountain;Mountain
