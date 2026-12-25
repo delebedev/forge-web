@@ -92,7 +92,23 @@ export const LandCreature: Story = {
   },
 }
 
-/** Every loyalty ability side by side with its cost, those out of reach dimmed with the reason. */
+async function openLoyaltyChoice(mount: Mount, rules: string, offered: string) {
+  const fixture = createFixture()
+  const walker = {
+    ...fixture.card('Jace', { type: 'Token Legendary Planeswalker — Jace', rules }),
+    counters: [{ type: 7, name: 'Loyalty', count: 2 }],
+  }
+  const action = fixture.action(`Jace — ${offered}`, {
+    card: walker,
+    actionType: ActionType.Activate,
+    abilityGrpId: 1,
+  })
+  await show(mount, fixture.board({ battlefield: [walker], legalActions: [action] }))
+  await read(await piece(walker.name))
+  return within(document.body).findByRole('dialog', { name: /Jace/ })
+}
+
+/** Every loyalty ability side by side with its cost. The only one available still asks. */
 export const LoyaltyChoice: Story = {
   name: 'Choosing a loyalty ability',
   parameters: {
@@ -102,23 +118,33 @@ export const LoyaltyChoice: Story = {
     },
   },
   play: async ({ mount }) => {
-    const fixture = createFixture()
-    const walker = {
-      ...fixture.card('Jace', {
-        type: 'Token Legendary Planeswalker — Jace',
-        rules: '[−1]: Surveil 1.\n[−3]: Draw a card.',
-      }),
-      counters: [{ type: 7, name: 'Loyalty', count: 2 }],
-    }
-    const surveil = fixture.action(
-      'Jace — Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)',
-      { card: walker, actionType: ActionType.Activate, abilityGrpId: 1 },
+    const choice = await openLoyaltyChoice(
+      mount,
+      '[−1]: Surveil 1.\n[−3]: Draw a card.',
+      'Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)',
     )
-    await show(mount, fixture.board({ battlefield: [walker], legalActions: [surveil] }))
-    await read(await piece(walker.name))
-    const choice = await within(document.body).findByRole('dialog', { name: /Jace/ })
-    await expect(within(choice).getByRole('button', { name: /Surveil 1/ })).toBeEnabled()
-    await expect(within(choice).getByRole('button', { name: /Needs 3 loyalty/ })).toBeDisabled()
+    await expect(within(choice).getByRole('button', { name: '−1: Surveil 1.' })).toBeEnabled()
+    await expect(within(choice).getByRole('button', { name: /^−3.*Loyalty is 2/ })).toBeDisabled()
+  },
+}
+
+/** Four abilities with long texts fit in one row on a desktop. */
+export const FourLoyaltyAbilities: Story = {
+  name: 'Four loyalty abilities',
+  parameters: { modes: { desktop: { viewport: { width: 1440, height: 900 } } } },
+  play: async ({ mount }) => {
+    const look =
+      'Look at the top card of target player’s library. You may put that card on the bottom of that player’s library.'
+    const choice = await openLoyaltyChoice(
+      mount,
+      `[+2]: ${look}\n[0]: Draw three cards, then put two cards from your hand on top of your library in any order.\n[−1]: Return target creature to its owner’s hand.\n[−12]: Exile all cards from target player’s library, then that player shuffles their hand into their library.`,
+      look,
+    )
+    const row = choice.querySelector('.cast-versions')!
+    await expect(row.querySelectorAll('.cast-version')).toHaveLength(4)
+    if (innerWidth >= 1440) {
+      await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth)
+    }
   },
 }
 
@@ -502,8 +528,8 @@ export const SpellOnTheStackLeavesHandReachable: Story = {
 }
 
 /**
- * Read an opposing creature alongside both loyalty abilities. On a phone the fanned hand
- * must leave the return control reachable.
+ * Read an opposing creature alongside the plain list of offers, which a card that prints no
+ * loyalty costs gets. On a phone the fanned hand must leave the return control reachable.
  */
 export const ReturnToChoiceOverFullHand: Story = {
   name: 'Return to a choice over a full hand',

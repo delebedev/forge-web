@@ -56,7 +56,7 @@ type Version = {
   face: Face
   title: string
   cost?: string
-  /** Why it can't be chosen, or true when the client does not know. */
+  /** Shown on what can't be chosen; true for a plain "Unavailable". */
   unavailable?: boolean | string
   selected?: boolean
   choose: () => void
@@ -102,37 +102,47 @@ function withoutReminders(text: string): string {
     .trim()
 }
 
+/** The printed loyalty abilities an offered one can be. */
+function printedAs(face: Face, ability = '') {
+  const [line] = parsePlaneswalkerRulesText(withoutReminders(ability))
+  return face.layout === 'planeswalker'
+    ? face.abilities.filter(
+        ({ label, text }) =>
+          label && line?.text === withoutReminders(text) && (!line.label || line.label === label),
+      )
+    : []
+}
+
 /**
  * Every loyalty ability of a planeswalker with its cost, in printed order, those that can't be
  * activated now included. Null when the menu offers anything else, or an ability whose cost the
  * card does not tell.
  */
-function loyaltyVersions({ card: { face }, offers, close }: OfferMenu): Version[] | null {
+export function loyaltyVersions({ card: { face }, offers, close }: OfferMenu): Version[] | null {
   if (face.layout !== 'planeswalker') {
     return null
   }
   const left = [...offers]
-  const versions = face.abilities.flatMap(({ label: title, text }): Version[] => {
+  const versions = face.abilities.flatMap((printed): Version[] => {
+    const { label: title, text } = printed
     if (!title) {
       return []
     }
-    const at = left.findIndex(({ ability }) => {
-      const [line] = parsePlaneswalkerRulesText(withoutReminders(ability ?? ''))
-      return line?.text === withoutReminders(text) && (!line.label || line.label === title)
-    })
-    const version = { title, face: withRules(face, text) }
+    const at = left.findIndex(({ ability }) => printedAs(face, ability).includes(printed))
+    const version = { title, face: withRules(face, text), label: `${title}: ${text}` }
     if (at >= 0) {
       const [offer] = left.splice(at, 1)
       return [{ ...version, offer, cost: offer.cost, choose: () => close(offer.key) }]
     }
     const spent = Number(/^−(\d+)$/.exec(title)?.[1])
+    // The printed cost is not a threshold: other cards change it. The loyalty is a fact.
     const short = face.loyalty !== undefined && spent > Number(face.loyalty)
-    const unavailable = short ? `Needs ${spent} loyalty` : true
+    const reason = short ? `Loyalty is ${face.loyalty}` : 'Unavailable'
     return [
       {
         ...version,
-        label: `${title}: ${text} ${short ? unavailable : 'Unavailable'}`,
-        unavailable,
+        label: `${version.label} ${reason}`,
+        unavailable: reason,
         choose: () => {},
       },
     ]
@@ -152,10 +162,7 @@ export function offeredVersions({ card, offers, close }: OfferMenu): Version[] {
       const choose = () => close(key)
       if (offer.ability) {
         const ability = offer.ability
-        const printed =
-          face.layout === 'planeswalker'
-            ? face.abilities.filter((a) => a.label && a.text === ability)
-            : []
+        const printed = printedAs(face, ability)
         const lines = face.layout === 'planeswalker' ? parsePlaneswalkerRulesText(ability) : []
         const explicit = lines.length === 1 && lines[0].label ? lines[0] : undefined
         const loyalty = explicit?.label ?? (printed.length === 1 ? printed[0].label : undefined)
