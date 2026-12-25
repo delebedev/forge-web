@@ -95,6 +95,10 @@ export function zoneTransfers(
           zone === 'exile' || zone === 'graveyard' || zone === 'hand' ? zone : undefined
         outgoing.set(from, { start, duration, from: origin, to: edge, dealing: true, destination })
       }
+      // An exiled card with a destination goes under the permanent that holds it.
+      if (zone === 'exile' && to != null) {
+        continue
+      }
       const label = zoneLabels[zone]
       if (anchor === pile) {
         anchor.animate([{ filter: 'brightness(1.6)' }, { filter: 'none' }], {

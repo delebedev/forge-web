@@ -2,8 +2,9 @@
  * Build the card-image index from Scryfall Oracle bulk data.
  *
  * The index is the name-and-token keyed artwork table shipped by both the
- * product server and the browser asset build. Regenerate it when Scryfall
- * publishes a set whose cards are not yet indexed; see
+ * product server and the browser asset build, plus the picture of each Forge
+ * token script. Regenerate it when Scryfall publishes a set whose cards are not
+ * yet indexed, or when Forge adds a token script; see
  * [docs/card-images.md](../../docs/card-images.md).
  */
 import { Database } from 'bun:sqlite'
@@ -13,6 +14,13 @@ import { dirname, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { Readable } from 'node:stream'
 import { createGunzip } from 'node:zlib'
+import {
+  readTokenScripts,
+  tokenImages,
+  isTokenLayout,
+  printingsOf,
+  type Printing,
+} from './token-images'
 
 const BULK_METADATA_URL = 'https://api.scryfall.com/bulk-data/oracle-cards'
 const REQUEST_HEADERS = {
@@ -47,7 +55,7 @@ export function candidateRows(card: Record<string, unknown>): CandidateRow[] {
   }
 
   const layout = String(card['layout'] ?? '')
-  const token = Number(layout === 'token' || layout.endsWith('_token'))
+  const token = Number(isTokenLayout(layout))
   const sourceId = String(card['id'] ?? '')
   const releasedAt = String(card['released_at'] ?? '')
   const normal = normalImageUrl(card['image_uris'])
@@ -96,12 +104,15 @@ export async function buildIndex(
   output: string,
   sourceUri: string,
   sourceUpdatedAt: string,
-): Promise<number> {
+  tokenScripts: Map<string, string> = new Map(),
+): Promise<{ count: number; tokensWithoutImage: string[] }> {
+  const printings: Printing[] = []
   const selected = new Map<string, Map<number, Selected>>()
   for await (const value of cards) {
     if (typeof value !== 'object' || value === null) {
       continue
     }
+    printings.push(...printingsOf(value as Record<string, unknown>))
     for (const [name, token, normal, back, sourceId, releasedAt] of candidateRows(
       value as Record<string, unknown>,
     )) {
@@ -123,6 +134,8 @@ export async function buildIndex(
     }
   }
 
+  const tokens = tokenImages(tokenScripts, printings)
+
   mkdirSync(dirname(output), { recursive: true })
   const temporary = `${output}.${crypto.randomUUID()}.tmp`
   try {
@@ -142,10 +155,17 @@ export async function buildIndex(
           back_url TEXT,
           PRIMARY KEY (lookup_name, is_token)
         ) WITHOUT ROWID;
+        CREATE TABLE token_images (
+          script TEXT PRIMARY KEY,
+          normal_url TEXT
+        ) WITHOUT ROWID;
       `)
       const insertMetadata = database.prepare('INSERT INTO metadata(key, value) VALUES (?, ?)')
       const insertImage = database.prepare(
         'INSERT INTO card_images(lookup_name, is_token, normal_url, back_url) VALUES (?, ?, ?, ?)',
+      )
+      const insertToken = database.prepare(
+        'INSERT INTO token_images(script, normal_url) VALUES (?, ?)',
       )
       database.transaction(() => {
         for (const [key, value] of [
@@ -161,6 +181,9 @@ export async function buildIndex(
             insertImage.run(lookupName, token, row.normal, row.back)
           }
         }
+        for (const [script, normal] of tokens) {
+          insertToken.run(script, normal)
+        }
       })()
       database.exec('ANALYZE')
     } finally {
@@ -170,7 +193,10 @@ export async function buildIndex(
   } finally {
     rmSync(temporary, { force: true })
   }
-  return [...selected.values()].reduce((count, byToken) => count + byToken.size, 0)
+  return {
+    count: [...selected.values()].reduce((count, byToken) => count + byToken.size, 0),
+    tokensWithoutImage: [...tokens].filter(([, normal]) => normal === null).map(([key]) => key),
+  }
 }
 
 async function fetchJson(url: string): Promise<unknown> {
@@ -279,8 +305,18 @@ async function main(): Promise<void> {
     cards = localCards(path)
   }
 
-  const count = await buildIndex(cards, output, sourceUri, sourceUpdatedAt)
-  console.log(`Wrote ${count} image identities to ${output}`)
+  const scripts = readTokenScripts(resolve(repo, 'leyline/forge/forge-gui/res/tokenscripts'))
+  const { count, tokensWithoutImage } = await buildIndex(
+    cards,
+    output,
+    sourceUri,
+    sourceUpdatedAt,
+    scripts,
+  )
+  console.log(`Wrote ${count} image identities and ${scripts.size} token scripts to ${output}`)
+  console.log(
+    `${tokensWithoutImage.length} token scripts have no picture:\n${tokensWithoutImage.join('\n')}`,
+  )
 }
 
 if (import.meta.main) {

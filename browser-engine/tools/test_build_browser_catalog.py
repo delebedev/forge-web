@@ -33,6 +33,7 @@ def write_images(directory, statements):
             "CREATE TABLE metadata (key TEXT, value TEXT);"
             "INSERT INTO metadata VALUES ('schema_version', '1');"
             "CREATE TABLE card_images (lookup_name TEXT, is_token INTEGER, normal_url TEXT, back_url TEXT);"
+            "CREATE TABLE token_images (script TEXT, normal_url TEXT);"
             + statements
         )
     return source, output
@@ -73,6 +74,21 @@ class CoreCatalogFilesTest(unittest.TestCase):
 
 
 class BrowserImageIndexTest(unittest.TestCase):
+    def test_exports_token_pictures_by_script_and_fails_on_a_script_the_index_never_saw(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, output = write_images(
+                directory,
+                "INSERT INTO token_images VALUES ('cadet', 'https://cards.scryfall.io/cadet.jpg');"
+                "INSERT INTO token_images VALUES ('wirefly', NULL);",
+            )
+            write_image_index(source, output, token_scripts=["cadet", "wirefly"])
+            self.assertEqual(
+                {"token:cadet": ["https://cards.scryfall.io/cadet.jpg", None]},
+                json.loads(gzip.decompress(output.read_bytes())),
+            )
+            with self.assertRaisesRegex(ValueError, "picture of new_token: run `bun run cards:index`"):
+                write_image_index(source, output, token_scripts=["cadet", "wirefly", "new_token"])
+
     def test_exports_normal_and_token_images_deterministically(self):
         with tempfile.TemporaryDirectory() as directory:
             source, output = write_images(

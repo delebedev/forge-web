@@ -70,6 +70,7 @@ function ChangingAvailability({
         legalActions: [],
         nonHandActionCards: [],
         preparedSpells: [],
+        playableHeldCards: [],
       }
   return (
     <>

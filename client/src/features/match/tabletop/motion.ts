@@ -60,7 +60,10 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
   const moves =
     after.presentation?.seq !== before.presentation?.seq ? (after.presentation?.moves ?? []) : []
   const out: Transfer[] = []
-  const visible = (s: BoardSnapshot) => [...battlefieldOf(s), ...s.hand]
+  const held = (s: BoardSnapshot) => battlefieldOf(s).flatMap((c) => c.exiledCards ?? [])
+  const visible = (s: BoardSnapshot) => [...battlefieldOf(s), ...held(s), ...s.hand]
+  // A card exiled by a permanent goes under it, not to the exile pile.
+  const holding = new Set(held(after).map((c) => c.instanceId))
   const old = visible(before),
     next = visible(after)
   function missing(a: typeof old, b: typeof old) {
@@ -105,6 +108,7 @@ export function transfers(before: BoardSnapshot, after: BoardSnapshot) {
         }
         out.push({
           from,
+          ...(holding.has(c.instanceId) && { to: c.instanceId }),
           zone,
           own,
           ...(after.seatBoards && { seatId: zones.id }),

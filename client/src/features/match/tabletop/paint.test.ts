@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { CounterType } from '@engine/generated/gre'
 import { offerLight } from './meshes'
-import { markOf, counterBadges } from './paint'
+import { markOf, counterBadges, nameLines } from './paint'
 import { originCaption } from './pieces'
 import type { Card } from './cards'
 
@@ -52,4 +52,11 @@ test('an outside card names its zone unless its printed frame already does', () 
   expect(originCaption(false, card('Library top'))).toContain('Library top')
   expect(originCaption(false, card('Ada’s hand'))).toContain('Ada’s hand')
   expect(originCaption(true, card(''))).toBe('')
+})
+
+test('a name without a picture wraps by word into at most two lines', () => {
+  const lines = (name: string) => nameLines(name, 9, (line) => line.length)
+  expect(lines('Cadet')).toEqual(['Cadet'])
+  expect(lines('Spawn of Azar')).toEqual(['Spawn of', 'Azar'])
+  expect(lines('Goblin Scout of the Hills')).toEqual(['Goblin', 'Scout of the Hills'])
 })

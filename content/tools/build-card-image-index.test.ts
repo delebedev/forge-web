@@ -135,7 +135,7 @@ test('builds normal token and face lookups', async () => {
   ]
 
   await withOutput(async (output) => {
-    expect(await buildIndex(cards, output, 'fixture', '2025-02-01')).toBe(11)
+    expect((await buildIndex(cards, output, 'fixture', '2025-02-01')).count).toBe(11)
     const { rows, metadata } = readIndex(output)
 
     expect(rows.get('treasure:0')).toEqual(['https://cards.scryfall.io/normal/spell.jpg', null])
@@ -184,7 +184,7 @@ test('newest printing wins for a name', async () => {
   ]
 
   await withOutput(async (output) => {
-    expect(await buildIndex(cards, output, 'fixture', '2026-11-01')).toBe(1)
+    expect((await buildIndex(cards, output, 'fixture', '2026-11-01')).count).toBe(1)
     expect(readIndex(output).rows.get('lightning bolt:0')).toEqual([
       'https://cards.scryfall.io/normal/new.jpg',
       null,

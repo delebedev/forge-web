@@ -578,13 +578,10 @@ async function execute(data: CommandMessage): Promise<unknown> {
       const result = (await run(
         'metadata',
         data as unknown as EngineCommandMessages['metadata'],
-      )) as Record<
-        string,
-        { name: string; isToken?: boolean; types?: string; imageUrl?: string | null }
-      >
+      )) as Record<string, { name: string; tokenScript?: string | null; imageUrl?: string | null }>
       for (const card of Object.values(result)) {
         card.imageUrl = cardImage(cardImages, card)
-        delete card.isToken
+        delete card.tokenScript
       }
       return result
     }

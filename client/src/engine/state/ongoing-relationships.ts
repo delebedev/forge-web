@@ -18,6 +18,7 @@ export function ongoingRelationships(
   const causes = new Map<number, Map<number, string>>()
   const damage = new Map<number, number>()
   const exile = new Map<number, ExileLink[]>()
+  const heldBy = new Map<number, Set<number>>()
   function visible(id: number) {
     const obj = tables.objects.get(id)
     const live = current.tables.objects.get(id)
@@ -91,6 +92,17 @@ export function ongoingRelationships(
       continue
     }
     for (const id of ids) {
+      // Only a temporary exile. The engine also links cards exiled for good.
+      // That a face-down card is held is public. The exile view conceals its face.
+      if (
+        held &&
+        annotationDetailInt(row, 'TemporaryZoneTransfer') === 1 &&
+        source !== id &&
+        objectZoneType(id, tables) === ZoneType.Exile &&
+        (visible(id) || tables.objects.get(id)?.isFacedown)
+      ) {
+        heldBy.set(source, (heldBy.get(source) ?? new Set()).add(id))
+      }
       if (!visible(id) || objectZoneType(id, tables) !== ZoneType.Exile) {
         continue
       }
@@ -138,7 +150,7 @@ export function ongoingRelationships(
       exile.set(copy, [...(exile.get(copy) ?? []), { kind: 'prepared', name: named(source) }])
     }
   }
-  return (card: CardView): CardView => {
+  function withRelationships(card: CardView): CardView {
     const trigger = causes.get(card.instanceId)
     const links = exile.get(card.instanceId)
     const predictedDamage = damage.get(card.instanceId)
@@ -156,4 +168,16 @@ export function ongoingRelationships(
     }
     return card
   }
+  /** Attaches the cards each permanent holds, as `exiled` already shows them. */
+  function withHeldCards(exiled: CardView[]) {
+    return (card: CardView): CardView => {
+      const ids = heldBy.get(card.instanceId)
+      const cards = exiled
+        .filter((c) => ids?.has(c.instanceId))
+        .sort((a, b) => a.instanceId - b.instanceId)
+      return cards.length ? { ...card, exiledCards: cards } : card
+    }
+  }
+  const isHeld = (card: CardView) => [...heldBy.values()].some((ids) => ids.has(card.instanceId))
+  return { withRelationships, withHeldCards, isHeld }
 }
