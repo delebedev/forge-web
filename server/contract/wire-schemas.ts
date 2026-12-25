@@ -35,6 +35,34 @@ export const RoadmapItemSchema = z.object({
 })
 export type RoadmapItem = z.infer<typeof RoadmapItemSchema>
 
+/** A letter as its player gets it. Every field is plain text. */
+export const PlayerLetterSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  body: z.string(),
+  flavor: z.string(),
+})
+export type PlayerLetter = z.infer<typeof PlayerLetterSchema>
+
+const letterText = (max: number) => z.string().trim().min(1).max(max)
+/** The limits keep the letter readable on the smallest phone without scrolling. */
+export const SendLetterRequestInputSchema = z.object({
+  playerId: z.string(),
+  title: letterText(40),
+  body: letterText(240),
+  flavor: letterText(100),
+})
+export type SendLetterRequest = z.infer<typeof SendLetterRequestInputSchema>
+
+/** What an operator sees of a letter that was sent. */
+export const LetterReceiptSchema = z.object({
+  id: z.string(),
+  playerId: z.string(),
+  createdAt: z.string(),
+  readAt: z.string().nullable(),
+})
+export type LetterReceipt = z.infer<typeof LetterReceiptSchema>
+
 export const CourseRecordSchema = z.object({
   eventName: z.string(),
   revision: int32,
@@ -171,6 +199,11 @@ export const responseSchemas = {
   'GET /api/roadmap': { '200': z.array(RoadmapItemSchema) },
   'PUT /api/roadmap/{itemId}/vote': {},
   'DELETE /api/roadmap/{itemId}/vote': {},
+  'PUT /api/operator/letters/{id}': {},
+  'GET /api/operator/letters/{id}': { '200': LetterReceiptSchema },
+  'DELETE /api/operator/letters/{id}': {},
+  'GET /api/letters': { '200': z.array(PlayerLetterSchema) },
+  'POST /api/letters/{id}/read': {},
   'GET /api/public/cards/image': {},
   'GET /api/course-records': { '200': z.array(CourseRecordSchema) },
   'PUT /api/course-records/{eventName}': { '200': CourseRecordSchema },
