@@ -577,7 +577,6 @@ export function trackGameComplete(
     durationSec?: number
     turn?: number
     puzzle: boolean
-    lossReason?: string
     matchId: string
     deckId?: string
     /** AI decisions the browser engine cut off at its time limit in this match. */
@@ -605,9 +604,6 @@ export function trackGameComplete(
   }
   if (props.format) {
     data['format'] = props.format
-  }
-  if (props.lossReason) {
-    data['lossReason'] = props.lossReason
   }
   if (props.deckId) {
     data['deck_id'] = props.deckId

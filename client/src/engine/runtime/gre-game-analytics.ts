@@ -1,4 +1,4 @@
-import { ActionType, ResultReason } from '@engine/generated/gre'
+import { ActionType } from '@engine/generated/gre'
 import type { GREToClientMessage } from '@engine/generated/gre'
 import type { GameOutcome } from '@engine/state/gre-outcome'
 import type { BoardWeight } from '@engine/state/board-weight'
@@ -49,23 +49,6 @@ function gameAnalyticsContext(config: GreStartConfig): GameAnalyticsContext {
     engineBuild: config.engineBuild,
     seed: config.seed,
     ...(config.autoRetry ? { autoRetry: true } : {}),
-  }
-}
-
-function gameEndReason(reason: number): string | undefined {
-  switch (reason) {
-    case ResultReason.Game:
-      return 'action'
-    case ResultReason.Concede:
-      return 'concession'
-    case ResultReason.Timeout:
-      return 'timeout'
-    case ResultReason.Loop:
-      return 'loop'
-    case ResultReason.Force:
-      return 'force'
-    default:
-      return reason > 0 ? 'unknown' : undefined
   }
 }
 
@@ -214,7 +197,6 @@ export class GameAnalytics implements Required<
       durationSec,
       turn: turn > 0 ? turn : undefined,
       puzzle: this.gameContext.gameType === 'puzzle',
-      lossReason: outcome ? gameEndReason(outcome.reason) : undefined,
       ...(this.gameContext.execution === 'browser'
         ? { aiTimeouts: this.aiTimeoutsIn(this.matchId), ...attemptVisibility.snapshot() }
         : {}),
