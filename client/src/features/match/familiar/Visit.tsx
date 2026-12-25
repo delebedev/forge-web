@@ -34,12 +34,21 @@ const bodyAt = (p: Point): Box => ({ x: p.x + BODY_OFFSET.x, y: p.y + BODY_OFFSE
 const inside = (box: Box, area: Box) =>
   box.x >= area.x && box.y >= area.y && box.x + box.w <= area.w && box.y + box.h <= area.h
 
-/** Free table for him, nearest to the right edge where he comes in. */
-function standOn(board: HTMLElement): Point | null {
-  const area = { x: 0, y: 0, w: board.clientWidth, h: board.clientHeight }
+const wholeOf = (board: HTMLElement): Box => ({
+  x: 0,
+  y: 0,
+  w: board.clientWidth,
+  h: board.clientHeight,
+})
+
+/** Free table for him, nearest to the right edge where he comes in. `crowded` settles for a place among the cards. */
+function standOn(board: HTMLElement, crowded = false): Point | null {
+  const area = wholeOf(board)
   const { decision, table } = takenOn(board)
   const near = { x: area.w * 0.86, y: area.h * 0.52 }
-  const place = findPlace(BODY, area, near, [...decision, ...table])
+  const place = crowded
+    ? findPlace(BODY, area, near, decision, table)
+    : findPlace(BODY, area, near, [...decision, ...table])
   return place && { x: place.x - BODY_OFFSET.x, y: place.y - BODY_OFFSET.y }
 }
 
@@ -49,9 +58,12 @@ export default function Visit({ letter, calm, over, onArrive, onRead, onGone }: 
   const card = useRef<HTMLDivElement>(null)
   const sprite = useRef<Sprite | null>(null)
   const feed = useRef<HTMLButtonElement>(null)
+  const byKeyboard = useRef(false)
   const returnTo = useRef<HTMLElement | null>(null)
   const stayed = useRef(0)
   const moving = useRef(false)
+  const flown = useRef(false)
+  const hidden = useRef(false)
   // Each act takes over from the one before it, which stops at its next step.
   const act = useRef(0)
   const [still] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -144,19 +156,32 @@ export default function Visit({ letter, calm, over, onArrive, onRead, onGone }: 
     onGone()
   }
 
-  /** The board needs his place: he runs to another one, or away when there is none. */
-  async function makeWay(area: HTMLElement) {
+  function hide(value: boolean) {
+    if (hidden.current !== value) {
+      hidden.current = value
+      sprite.current?.show(!value)
+    }
+  }
+
+  /**
+   * Something else needs his place, so he runs to another one. Without one he runs away; while his letter is open he
+   * stays among the cards, and is not drawn at all if only a decision's place is left.
+   */
+  async function makeWay(area: HTMLElement, onDecision: boolean) {
     const s = sprite.current
-    const to = standOn(area)
-    if (!s || moving.current) {
+    if (!s) {
       return
     }
+    const to = standOn(area) ?? (phase === 'open' && onDecision ? standOn(area, true) : null)
     if (!to) {
       if (phase === 'waiting') {
         void leave()
+      } else if (onDecision) {
+        hide(true)
       }
       return
     }
+    hide(false)
     const mine = act.current
     moving.current = true
     setSpot(to)
@@ -185,21 +210,22 @@ export default function Visit({ letter, calm, over, onArrive, onRead, onGone }: 
     if (!card.current) {
       return
     }
+    const whole = wholeOf(area)
     const size = { w: card.current.offsetWidth, h: card.current.offsetHeight }
     const { decision, table } = takenOn(area)
-    if (letterAt && isFree({ ...letterAt, ...size }, decision)) {
+    const lies = letterAt && { ...letterAt, ...size }
+    if (lies && inside(lies, whole) && isFree(lies, decision)) {
       return
     }
     const body = bodyAt(spot)
-    setLetterAt(
-      findPlace(
-        size,
-        { x: 0, y: 0, w: area.clientWidth, h: area.clientHeight },
-        { x: body.x + body.w / 2 - size.w / 2, y: body.y - size.h - LETTER_GAP },
-        decision,
-        [...table, body],
-      ),
-    )
+    const near = { x: body.x + body.w / 2 - size.w / 2, y: body.y - size.h - LETTER_GAP }
+    const place = findPlace(size, whole, near, decision, [...table, body])
+    if (!place && !flown.current) {
+      // The player has not seen it, so it stays unread and comes again in the next game.
+      void leave()
+      return
+    }
+    setLetterAt(place)
   }
 
   const look = useEffectEvent(() => {
@@ -207,19 +233,21 @@ export default function Visit({ letter, calm, over, onArrive, onRead, onGone }: 
     if (!area || document.hidden) {
       return
     }
+    const current = act.current
     if (phase === 'open') {
       placeLetter(area)
     }
-    if (moving.current) {
+    if (moving.current || act.current !== current) {
       return
     }
     const { decision, table } = takenOn(area)
     const body = bodyAt(spot)
-    const whole = { x: 0, y: 0, w: area.clientWidth, h: area.clientHeight }
-    if (!inside(body, whole) || !isFree(body, [...decision, ...table])) {
-      void makeWay(area)
+    const onDecision = !inside(body, wholeOf(area)) || !isFree(body, decision)
+    if (onDecision || !isFree(body, table)) {
+      void makeWay(area, onDecision)
       return
     }
+    hide(false)
     // Time behind a dialog is time the player could not see him.
     if (phase === 'waiting' && !document.querySelector('dialog:modal')) {
       stayed.current += LOOK_MS
@@ -266,12 +294,13 @@ export default function Visit({ letter, calm, over, onArrive, onRead, onGone }: 
     }
   }, [over])
 
-  async function open(byKeyboard: boolean) {
+  async function open(withKeyboard: boolean) {
     const s = sprite.current
     if (!s || phase !== 'waiting' || moving.current) {
       return
     }
-    returnTo.current = byKeyboard ? (document.activeElement as HTMLElement | null) : null
+    byKeyboard.current = withKeyboard
+    returnTo.current = withKeyboard ? (document.activeElement as HTMLElement | null) : null
     const mine = ++act.current
     setPhase('open')
     s.play('give')
@@ -279,22 +308,21 @@ export default function Visit({ letter, calm, over, onArrive, onRead, onGone }: 
     if (act.current !== mine) {
       return
     }
-    if (byKeyboard) {
-      feed.current?.focus({ preventScroll: true })
-    }
     if (!moving.current) {
       s.play('read')
     }
   }
 
   // The letter grows out of his hand once its place is known.
-  const flown = useRef(false)
   useEffect(() => {
     if (!letterAt || !card.current || flown.current) {
       return
     }
     flown.current = true
     onRead()
+    if (byKeyboard.current) {
+      feed.current?.focus({ preventScroll: true })
+    }
     if (still) {
       return
     }

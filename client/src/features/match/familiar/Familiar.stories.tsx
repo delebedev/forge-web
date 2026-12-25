@@ -8,6 +8,7 @@ import targets from '@engine/testing/saved-messages/graveyard-targets.json'
 import { authStore } from '@shared/auth/auth'
 import { openSavedMatch, SavedMatchBoard } from '@features/match/catalogue/SavedMessagesStory'
 import { BoardFamiliar } from './BoardFamiliar'
+import { BODY, BODY_OFFSET } from './sprite'
 
 const letter = {
   id: 'letter-1',
@@ -44,6 +45,9 @@ const meta = {
           String(input instanceof Request ? input.url : input),
           location.href,
         )
+        if (pathname === '/api/auth/me') {
+          return Response.json({ playerId: '11111111-1111-4111-8111-111111111111', guest: true })
+        }
         if (!pathname.startsWith('/api/letters')) {
           return fetch.call(window, input, init)
         }
@@ -65,14 +69,18 @@ export default meta
 type Story = StoryObj<typeof meta>
 type Mount = (ui: ReactElement) => Promise<unknown>
 
-async function openBoard(mount: Mount, file: unknown, options?: { beforeReply?: boolean }) {
-  sessionStorage.removeItem('forgeweb:familiar:visited')
-  const match = openSavedMatch(file as SavedMessages, options)
+async function openBoard(mount: Mount, file: unknown, matchId?: string) {
+  if (!matchId) {
+    sessionStorage.removeItem('forgeweb:familiar:visited')
+  }
+  const match = openSavedMatch(file as SavedMessages, { beforeReply: true })
   await mount(
     <SavedMatchBoard
       key={crypto.randomUUID()}
       match={match}
-      visitor={(board) => <BoardFamiliar board={board} />}
+      visitor={(board) => (
+        <BoardFamiliar board={{ ...board, currentMatchId: matchId ?? 'game-1' }} />
+      )}
     />,
   )
   return match
@@ -116,15 +124,57 @@ async function takeLetter() {
   return sheet
 }
 
-/** Passes priority with the Space key. Until the board takes keys a press does nothing. */
-const passWithSpace = (answers: () => Promise<unknown[]>) =>
+/** Passes priority with the Space key, pressed only while he is in this phase. The board may not take keys at once. */
+const passWithSpace = (answers: () => Promise<unknown[]>, during?: string) =>
   waitFor(
     async () => {
-      await userEvent.keyboard(' ')
+      if ((await answers()).length === 0) {
+        await expect(familiar()?.getAttribute('data-familiar') ?? undefined).toBe(during)
+        await userEvent.keyboard(' ')
+      }
       await expect(await answers()).toHaveLength(1)
     },
     { timeout: 5000 },
   )
+
+type Area = { left: number; top: number; width: number; height: number }
+
+/** Puts something on the table, below him and his letter: a choice if it is `possible`, otherwise a card. */
+function put(className: string, area: Area) {
+  const element = document.createElement('button')
+  element.className = className
+  Object.assign(element.style, {
+    position: 'absolute',
+    margin: 0,
+    left: `${area.left}px`,
+    top: `${area.top}px`,
+    width: `${area.width}px`,
+    height: `${area.height}px`,
+  })
+  document.querySelector('#game')!.append(element)
+  return element
+}
+
+const boardArea = () => document.querySelector('[data-board]')!.getBoundingClientRect()
+const overlaps = (a: DOMRect, b: DOMRect) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
+/** Where his body is drawn. The button on it is there only while he waits. */
+function bodyBox() {
+  const drawing = familiar()!.querySelector('canvas')!.getBoundingClientRect()
+  return new DOMRect(
+    drawing.x + drawing.width / 2 + BODY_OFFSET.x,
+    drawing.y + drawing.height / 2 + BODY_OFFSET.y,
+    BODY.w,
+    BODY.h,
+  )
+}
+/** Whether any of him is drawn inside his body's box. */
+function drawn() {
+  const canvas = familiar()!.querySelector('canvas')!
+  const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+  return data.some((value, i) => i % 4 === 3 && value > 200)
+}
 
 export const Visit: Story = {
   name: 'A visit',
@@ -135,7 +185,7 @@ export const Visit: Story = {
     },
   },
   play: async ({ mount }) => {
-    await openBoard(mount, fleshgorger, { beforeReply: true })
+    await openBoard(mount, fleshgorger)
     await phase('waiting')
     await expect(document.activeElement).toBe(document.body)
     await expectNothingCovered()
@@ -166,8 +216,9 @@ export const Visit: Story = {
 
 export const Keyboard: Story = {
   name: 'By keyboard',
+  parameters: { modes: { 'reduced motion': { prefersReducedMotion: 'reduce' } } },
   play: async ({ mount }) => {
-    await openBoard(mount, fleshgorger, { beforeReply: true })
+    await openBoard(mount, fleshgorger)
     await phase('waiting')
     const him = within(familiar()!)
     him.getByRole('button', { name: 'Take the letter from Gingerbrute' }).focus()
@@ -183,10 +234,9 @@ export const Shortcut: Story = {
   name: 'Space while he comes and waits',
   play: async ({ mount }) => {
     for (const until of ['running', 'waiting']) {
-      const { answers } = await openBoard(mount, fleshgorger, { beforeReply: true })
+      const { answers } = await openBoard(mount, fleshgorger)
       await phase(until)
-      await expect(await answers()).toEqual([])
-      await passWithSpace(answers)
+      await passWithSpace(answers, until)
     }
   },
 }
@@ -195,15 +245,14 @@ export const ShortcutWithLetter: Story = {
   name: 'Space while the letter is open and he leaves',
   play: async ({ mount }) => {
     for (const until of ['open', 'leaving']) {
-      const { answers } = await openBoard(mount, fleshgorger, { beforeReply: true })
+      const { answers } = await openBoard(mount, fleshgorger)
       await phase('waiting')
       const sheet = await takeLetter()
       if (until === 'leaving') {
         await userEvent.click(within(sheet).getByRole('button', { name: 'Feed it to him' }))
       }
       await phase(until)
-      await expect(await answers()).toEqual([])
-      await passWithSpace(answers)
+      await passWithSpace(answers, until)
     }
   },
 }
@@ -212,7 +261,7 @@ export const Decisions: Story = {
   name: 'A decision comes up beside him',
   play: async ({ mount }) => {
     // Under an open letter.
-    const targeting = await openBoard(mount, targets, { beforeReply: true })
+    const targeting = await openBoard(mount, targets)
     await phase('waiting')
     await takeLetter()
     targeting.reply()
@@ -220,7 +269,7 @@ export const Decisions: Story = {
     await expectNothingCovered()
 
     // Where he stands; its answer goes out as without him.
-    const choosing = await openBoard(mount, counterOrServo, { beforeReply: true })
+    const choosing = await openBoard(mount, counterOrServo)
     await phase('waiting')
     choosing.reply()
     const servo = await within(document.body).findByRole('button', { name: /Servo/ })
@@ -234,22 +283,103 @@ export const Decisions: Story = {
 export const LetterMakesWay: Story = {
   name: 'The letter makes way',
   play: async ({ mount }) => {
-    await openBoard(mount, fleshgorger, { beforeReply: true })
+    await openBoard(mount, fleshgorger)
     await phase('waiting')
-    const at = (await takeLetter()).getBoundingClientRect()
+    const sheet = await takeLetter()
     // A choice appears right where the letter lies.
-    const choice = document.createElement('button')
-    choice.className = 'possible'
-    Object.assign(choice.style, {
-      position: 'absolute',
-      left: `${at.left}px`,
-      top: `${at.top}px`,
-      width: `${at.width}px`,
-      height: '60px',
-    })
-    familiar()!.before(choice)
+    const { left, top, width } = sheet.getBoundingClientRect()
+    const choice = put('possible', { left, top, width, height: 60 })
     await expect(controls().covered).toContain(choice)
     await expectNothingCovered()
+    choice.remove()
+
+    // The window becomes narrower than the letter's place.
+    const board = document.querySelector<HTMLElement>('[data-board]')!
+    board.style.width = `${sheet.getBoundingClientRect().left + 40}px`
+    const inside = () => {
+      const [letterBox, boardBox] = [sheet.getBoundingClientRect(), board.getBoundingClientRect()]
+      return letterBox.left >= boardBox.left && letterBox.right <= boardBox.right
+    }
+    await expect(inside()).toBe(false)
+    await waitFor(() => expect(inside()).toBe(true), { timeout: 5000 })
+  },
+}
+
+export const HeMakesWay: Story = {
+  name: 'He makes way',
+  play: async ({ mount }) => {
+    await openBoard(mount, fleshgorger)
+    await phase('waiting')
+    // A choice appears right where he stands, first while he waits, then while the player reads.
+    let choice = put('possible', bodyBox())
+    await expect(controls().covered).toContain(choice)
+    await waitFor(() => expect(overlaps(bodyBox(), choice.getBoundingClientRect())).toBe(false), {
+      timeout: 5000,
+    })
+    await phase('waiting')
+    choice.remove()
+    await takeLetter()
+
+    // Cards fill the table: he still leaves the choice free.
+    const { width, height } = boardArea()
+    const cards = put('card', { left: 0, top: 0, width: width - 1, height: height - 1 })
+    choice = put('possible', bodyBox())
+    await waitFor(() => expect(overlaps(bodyBox(), choice.getBoundingClientRect())).toBe(false), {
+      timeout: 5000,
+    })
+    await expect(drawn()).toBe(true)
+
+    // Choices fill it: he is not drawn until there is room.
+    const choices = put('possible', { left: 0, top: 0, width: width - 1, height: height - 1 })
+    await waitFor(() => expect(drawn()).toBe(false), { timeout: 5000 })
+    choices.remove()
+    choice.remove()
+    cards.remove()
+    await waitFor(() => expect(drawn()).toBe(true), { timeout: 5000 })
+  },
+}
+
+export const NoRoomForLetter: Story = {
+  name: 'No room for the letter',
+  play: async ({ mount }) => {
+    await openBoard(mount, fleshgorger)
+    await phase('waiting')
+    const body = bodyBox()
+    const { width, height } = boardArea()
+    put('possible', { left: 0, top: 0, width: body.left - 10, height })
+    put('possible', { left: 0, top: 0, width, height: body.top - 10 })
+    await userEvent.click(
+      within(familiar()!).getByRole('button', { name: 'Take the letter from Gingerbrute' }),
+    )
+    await gone()
+    await expect(asked).toEqual(['GET /api/letters'])
+  },
+}
+
+export const Ignored: Story = {
+  name: 'Ignored, he comes again in the next game',
+  play: async ({ mount }) => {
+    const setInterval = window.setInterval
+    // His looks at the board also count his stay: half a minute passes in two seconds.
+    window.setInterval = ((run: () => void, ms: number) =>
+      setInterval(run, ms === 250 ? 16 : ms)) as typeof window.setInterval
+    try {
+      await openBoard(mount, fleshgorger)
+      await phase('waiting')
+      await gone()
+    } finally {
+      window.setInterval = setInterval
+    }
+    await expect(asked).toEqual(['GET /api/letters'])
+
+    // The same game after a reload.
+    const { answers } = await openBoard(mount, fleshgorger, 'game-1')
+    await passWithSpace(answers)
+    await expect(asked).toEqual(['GET /api/letters'])
+
+    await openBoard(mount, fleshgorger, 'game-2')
+    await phase('running')
+    await expect(asked).toEqual(['GET /api/letters', 'GET /api/letters'])
   },
 }
 
@@ -265,7 +395,7 @@ export const NoLetter: Story = {
     for (const reply of replies) {
       letters = reply
       asked = []
-      const { answers } = await openBoard(mount, fleshgorger, { beforeReply: true })
+      const { answers } = await openBoard(mount, fleshgorger)
       await waitFor(() => expect(asked).toEqual(['GET /api/letters']), { timeout: 5000 })
       await passWithSpace(answers)
       await expect(familiar()).toBeNull()
@@ -274,8 +404,15 @@ export const NoLetter: Story = {
     // Nobody signed in: not even a request.
     authStore.clear()
     asked = []
-    const { answers } = await openBoard(mount, fleshgorger, { beforeReply: true })
+    const { answers } = await openBoard(mount, fleshgorger)
     await passWithSpace(answers)
+    await expect(asked).toEqual([])
+
+    // A guest has a player id, but no letters.
+    await authStore.refresh()
+    await expect(authStore.guest).toBe(true)
+    const guest = await openBoard(mount, fleshgorger)
+    await passWithSpace(guest.answers)
     await expect(asked).toEqual([])
   },
 }

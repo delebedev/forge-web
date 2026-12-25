@@ -57,7 +57,7 @@ export function findPlace(
 // What the player reads or uses to answer. The letter never lies on these.
 const DECISION =
   '#decision,#hand,#hand button,#choices,#assign,footer button,#under-hand button,#answers [data-surface],' +
-  '#answers .casting,#stack,.possible,#game .seat,[data-friend-opening]'
+  '#answers .casting,#stack,.possible,#game .seat'
 // Everything else that occupies the table. He never stands on these.
 const TABLE =
   '#game button,#game [data-id],.seat-info > *,.zone-piles,#plays > *,#keys,#graphics,#announcement,#preview[aria-hidden=false],' +
