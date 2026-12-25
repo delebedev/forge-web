@@ -123,7 +123,7 @@ class ReleaseNotesTest(unittest.TestCase):
             manifest = {'day': '2026-12-12', 'run_id': run_id, 'changes': []}
             deployment = {'frontend': 'f'*40, 'backend': 'f'*40, 'run_id': run_id + 1, 'deployed_at': '2026-12-12T15:00:00Z', 'kind': 'full'}
             with patch.object(notes, 'releases', return_value=[{'tag_name': 'deploy-1', 'draft': False, 'body': body}]), \
-                    patch.object(notes, 'asset', side_effect=lambda tag, name: manifest if name == 'manifest.json' else {'candidate': {'bullets': []}}), \
+                    patch.object(notes, 'asset', side_effect=lambda tag, name: manifest if name == 'manifest.json' else {'candidate': {'bullets': [], 'coverage': []}}), \
                     patch.object(notes, 'changes', return_value=[]), patch.object(notes, 'pin', return_value='0'*40):
                 result = notes.collect(deployment, base={'day': '2026-12-11', 'frontend': 'a'*40, 'backend': 'a'*40})
             return result['carried_headline'], [{key: item.get(key) for key in ('title', 'group', 'rewrite')} for item in result['changes']]
@@ -235,6 +235,161 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertEqual([i.get('announced_in') for i in after['changes'][:2]], [carried_ids, None])
         third = deploy(NEWER + 15, (NEWER + 14, public, draft['candidate']), ['web:ui', 'leyline:irma'])
         self.assertEqual([i.get('announced_in') for i in third['changes'][:2]], [['carried:0', 'carried:1'], ['carried:2']])
+
+    def collect_second(self, body, candidate, manifest, found):
+        """What a later deployment of the day collects."""
+        deployment = {'frontend': 'f'*40, 'backend': 'f'*40, 'run_id': NEWER + 1, 'deployed_at': '2026-12-12T15:00:00Z', 'kind': 'full'}
+        with patch.object(notes, 'releases', return_value=[{'tag_name': 'deploy-1', 'draft': False, 'body': body}]), \
+                patch.object(notes, 'asset', side_effect=lambda tag, name: manifest if name == 'manifest.json' else {'candidate': candidate}), \
+                patch.object(notes, 'changes', side_effect=lambda repo, before, after, label: [dict(i) for i in found if i['id'].startswith(label)]), \
+                patch.object(notes, 'pin', return_value='0'*40), patch.object(notes, 'present'), patch.object(notes, 'contains', return_value=False):
+            return notes.collect(deployment, base={'day': '2026-12-11', 'frontend': 'a'*40, 'backend': 'a'*40})
+
+    def test_a_line_taken_back_stays_away_from_the_days_later_entries(self):
+        manifest = {'day': '2026-12-12', 'run_id': NEWER, 'changes': [
+            {'id': 'web:a'}, {'id': 'web:b'}, {'id': 'web:c', 'announced_in': ['carried:0']}, {'id': 'web:d'},
+            {'id': 'carried:0', 'title': 'Gone', 'group': 'Fixed'}]}
+        candidate = {'headline': '', 'bullets': [
+            {'group': 'New', 'text': 'Stays', 'sources': ['web:a', 'web:b']}, {'group': 'Fixed', 'text': 'Untrue', 'sources': ['web:b']},
+            {'group': 'Fixed', 'text': 'Gone', 'sources': ['carried:0']}],
+            'coverage': [{'id': i, 'audience': a, 'fact': 'Fact.', 'reason': 'Reason.'} for i, a in (
+                ('web:a', 'player'), ('web:b', 'player'), ('web:c', 'player'), ('web:d', 'uncertain'), ('carried:0', 'player'))]}
+        notes.validate_candidate(candidate, manifest)
+        public, corrected = notes.without_lines(manifest, candidate, ['Untrue', 'Gone'])
+        self.assertEqual([bullet['text'] for bullet in corrected['bullets']], ['Stays'])
+        self.assertEqual({row['id']: row['audience'] for row in corrected['coverage']},
+                         {'web:a': 'player', 'web:b': 'player', 'web:c': 'internal', 'web:d': 'uncertain'})
+        with self.assertRaisesRegex(ValueError, "Not a line of this entry: .'Typo'"):
+            notes.without_lines(manifest, candidate, ['Typo'])
+        found = [{'id': f'web:{i}', 'title': i, 'revision': i, 'removed': False} for i in 'abcde']
+        def undecided(result):
+            return [i['id'] for i in result['changes'] if 'internal' not in i and not i.get('announced_in')]
+        # The unclear change is judged again and the new one for the first time; the one taken back is settled.
+        after = self.collect_second(notes.entry('2026-12-12', corrected), corrected, public, found)
+        self.assertEqual(undecided(after), ['web:d', 'web:e', 'carried:0'])
+        self.assertNotIn('web:c', notes.response_schema(after)['json_schema']['schema']['properties']['coverage']['properties'])
+        # The same when somebody only edited the release body.
+        after = self.collect_second('## 2026-12-12\n\n#### New\n\n- Stays\n', candidate, manifest, found)
+        self.assertEqual(undecided(after), ['web:d', 'web:e', 'carried:0'])
+
+    def test_leyline_changes_that_web_does_not_ship_are_internal(self):
+        copilot, shared = 'engine/src/main/kotlin/leyline/copilot/Advice.kt', 'engine/src/main/kotlin/leyline/bridge/PlayerController.kt'
+        for title, files, internal in (
+                ('Cast the commander', [copilot, 'engine/src/test/kotlin/AdviceTest.kt', 'docs/copilot.md'], True),
+                ('Copilot: stop repeating an action', [shared], True), ('fix(copilot): stop repeating an action', [shared], True),
+                ('Removed deployed change: Copilot: advise', [shared], True), ('Seat players', ['app/src/main/kotlin/Host.kt'], True),
+                ('Cast the commander', [copilot, shared], False), ('Update Forge', ['forge'], False),
+                ('Rename the copilot: no', [shared], False), ('Move', ['a-new-folder/Rules.kt'], False), ('No files', [], False)):
+            item = {'id': 'leyline:a', 'title': title, 'files': files}
+            notes.mark_unreleased([item])
+            self.assertEqual('internal' in item, internal, (title, files))
+            # An earlier entry of the day that was unsure of it changes nothing.
+            again = {'id': 'leyline:a', 'title': title, 'files': files}
+            notes.mark_unreleased([], seen=[again])
+            self.assertEqual(again, item)
+        web = {'id': 'web:a', 'title': 'Guide', 'files': ['docs/guide.md']}
+        notes.mark_unreleased([web])
+        self.assertNotIn('internal', web)
+
+    def test_a_fix_names_the_changes_of_its_own_release_that_it_mentions(self):
+        def item(repo, number, text='', **more):
+            label = 'web' if repo == 'forge-web' else 'leyline'
+            return {'id': f'{label}:{number}', 'title': 'Title', 'pr': f'https://github.com/delebedev/{repo}/pull/{number}', 'description': text, **more}
+        items = [item('forge-web', 1, 'Fixed later by #2.'),
+                 item('forge-web', 2, 'Doubled since #1, see #1 and #99.'),
+                 item('forge-web', 3, 'Needs https://github.com/delebedev/leyline/pull/7'),
+                 item('forge-web', 4, 'Brings delebedev/leyline#7', files=['leyline']),
+                 item('leyline', 7, 'For delebedev/forge-web#1; not leyline#1 or x/y#1.')]
+        notes.mark_unreleased(items)
+        self.assertEqual([i.get('same_release') for i in items], [None, ['web:1'], ['leyline:7'], None, ['web:1']])
+
+    def test_a_fix_of_a_same_release_change_is_published_only_when_players_had_the_fault(self):
+        # forge-web#660 (web:a) shipped the AI's card lists. #665 (web:b) left one out again, which had made turns slow.
+        manifest = {'day': '2026-12-12', 'changes': [{'id': 'web:a'}, {'id': 'web:b', 'same_release': ['web:a']}]}
+        coverage = notes.response_schema(manifest)['json_schema']['schema']['properties']['coverage']['properties']
+        self.assertEqual(['fault_was_live' in coverage[i]['required'] for i in ('web:a', 'web:b')], [False, True])
+        def error(group, verdict, *beside):
+            row = {'id': 'web:b', 'audience': 'player', 'fact': 'Fact.', 'reason': 'Reason.', **verdict}
+            try:
+                notes.validate_style({'headline': '', 'bullets': [{'group': group, 'text': 'Decks: listed twice', 'sources': ['web:b', *beside]}],
+                                      'coverage': [row]}, manifest)
+            except ValueError as problem:
+                return str(problem)
+        self.assertIsNone(error('Fixed', {'fault_was_live': 'yes'}))
+        self.assertIsNone(error('New', {'fault_was_live': 'no'}))
+        for verdict in ({'fault_was_live': 'no'}, {'fault_was_live': 'none'}, {}):
+            self.assertIn('web:b came with web:a', error('Fixed', verdict))
+        # A change that fixes nothing may stand beside the fix.
+        self.assertIsNone(error('Fixed', {'fault_was_live': 'none'}, 'web:other'))
+        self.assertIn('web:b came with web:a', error('Fixed', {'fault_was_live': 'no'}, 'web:other'))
+        # What the pair leaves behind is still announced.
+        rows = [{'id': 'web:a', 'audience': 'player', 'fact': 'Fact.', 'reason': 'Reason.'},
+                {'id': 'web:b', 'audience': 'internal', 'fact': 'Fact.', 'reason': 'Reason.', 'fault_was_live': 'no'}]
+        lasting = {'headline': '', 'bullets': [{'group': 'New', 'text': 'AI: plays two-card combos', 'sources': ['web:a']}], 'coverage': rows}
+        notes.validate_candidate(lasting, manifest)
+        notes.validate_style(lasting, manifest)
+        # A verdict left open is asked again in the day's next entry.
+        rows[1] = {**rows[1], 'audience': 'uncertain'}
+        public, draft = notes.publication_snapshot({**manifest, 'run_id': NEWER}, lasting)
+        found = [{'id': i, 'title': i, 'revision': i, 'removed': False} for i in ('web:a', 'web:b')]
+        after = self.collect_second(notes.entry('2026-12-12', lasting), draft['candidate'], public, found)
+        self.assertEqual([i.get('same_release') for i in after['changes']], [None, ['web:a'], None])
+
+    def test_a_change_taken_back_before_its_deployment_is_internal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            def git(*args):
+                return notes.run('git', '-c', 'user.name=T', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', *args, cwd=directory)
+            def commit(text, title):
+                (Path(directory) / 'file').write_text(text)
+                git('add', '-A'); git('commit', '-qm', title)
+                return git('rev-parse', 'HEAD')
+            git('init', '-q')
+            base = commit('one\n', 'Base')
+            commit('two\n', 'Add'); commit('one\n', 'Take back')
+            last = commit('three\n', 'Another')
+            items = notes.changes(directory, base, last, 'web')
+        notes.mark_unreleased(items)
+        self.assertEqual(['internal' in item for item in items], [True, True, False])
+        # When players already had the first one, taking it back is news.
+        for item in items:
+            item.pop('internal', None)
+        notes.mark_unreleased(items[1:])
+        self.assertFalse(any('internal' in item for item in items))
+        # Taken back and brought again in one later deployment, it is not.
+        again = [{**items[0], 'id': 'web:again'}, {**items[0], 'id': 'leyline:other'}]
+        notes.mark_unreleased([items[1], *again])
+        self.assertEqual(['internal' in item for item in (items[1], *again)], [True, True, False])
+
+    def test_lines_are_taken_out_of_the_days_latest_run_only(self):
+        manifest = {'day': '2026-12-12', 'run_id': NEWER, 'changes': [{'id': 'web:a'}]}
+        candidate = {'headline': '', 'coverage': [{'id': 'web:a', 'audience': 'player', 'fact': 'Fact.', 'reason': 'Reason.'}],
+                     'bullets': [{'group': 'New', 'text': text, 'sources': ['web:a']} for text in ('Stays', 'Untrue')]}
+        def retract(*later):
+            listed = [{'tag_name': f'deploy-{run}', 'draft': draft, 'name': day} for run, draft, day in ((NEWER, False, '2026-12-12'), *later)]
+            with tempfile.TemporaryDirectory() as directory, patch.object(notes, 'releases', return_value=listed), \
+                    patch.object(notes, 'asset', side_effect=lambda tag, name: manifest if name == 'manifest.json' else {'candidate': candidate}), \
+                    patch.object(notes, 'gh') as gh:
+                try:
+                    notes.retract(f'deploy-{NEWER}', ['Untrue'], Path(directory))
+                    self.assertNotIn('Untrue', (Path(directory) / 'draft.md').read_text())
+                finally:
+                    self.calls = gh.call_count
+        retract((NEWER + 1, False, '2026-12-13'), (NEWER - 1, False, '2026-12-12'))
+        self.assertEqual(self.calls, 2)
+        for draft, name in ((True, 'unpublished draft'), (False, 'published run')):
+            with self.assertRaisesRegex(ValueError, f'later {name}: take the lines out of deploy-{NEWER + 1} '):
+                retract((NEWER + 1, draft, '2026-12-12'))
+            self.assertEqual(self.calls, 0)
+
+    def test_the_model_is_not_asked_about_internal_changes(self):
+        manifest = {**self.SUPERSEDED, 'changes': [*self.SUPERSEDED['changes'], {'id': 'web:z', 'title': 'Hidden', 'internal': 'Decided.', 'diff': 'x'}]}
+        cited = self.superseding_candidate(['carried:0', 'web:b'])
+        response = MagicMock()
+        response.__enter__.return_value = io.BytesIO(notes.json.dumps({'choices': [{'message': {'content': notes.json.dumps(cited)}}]}).encode())
+        with patch.dict(notes.os.environ, {'OPEN_ROUTER_API_KEY': 'test'}), patch.object(notes, 'model_evidence', return_value={}), \
+                patch.object(notes.urllib.request, 'urlopen', return_value=response):
+            result = notes.model_candidate('model', manifest)
+        self.assertEqual(result['candidate']['coverage'][-1], {'id': 'web:z', 'audience': 'internal', 'fact': 'Hidden', 'reason': 'Decided.'})
 
     def test_surrounding_whitespace_is_stripped_before_validation(self):
         candidate = self.superseding_candidate(['carried:0', 'web:b'])

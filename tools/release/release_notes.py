@@ -21,6 +21,7 @@ DATA = ROOT / 'tools/release/notes'
 REPO = 'delebedev/forge-web'
 MODEL = 'deepseek/deepseek-v4.1-flash'
 SHA = re.compile(r'[0-9a-f]{40}\Z')
+REMOVED = 'Removed deployed change: '
 TAG = re.compile(r'deploy-[0-9]+\Z')
 REASONING_EFFORT = 'medium'
 MAX_TOKENS = 128000
@@ -104,8 +105,10 @@ def changes(repo, before, after, label):
     for row in rows.splitlines():
         marked_sha, title = row.split('\t', 1)
         removed, sha = marked_sha[0] == '<', marked_sha[1:]
-        diff = run('git', 'show', '--format=', '--no-color', '--no-ext-diff', '--no-renames', '--diff-merges=first-parent',
-                   *(['-R'] if removed else []), sha, cwd=repo)
+        def show(*direction):
+            return run('git', 'show', '--format=', '--no-color', '--no-ext-diff', '--no-renames', '--diff-merges=first-parent',
+                       *direction, sha, cwd=repo)
+        diff = show(*(['-R'] if removed else []))
         match = re.search(r'\(#(\d+)\)$', title) or re.match(r'Merge pull request #(\d+) ', title)
         pr = {}
         if match:
@@ -113,12 +116,14 @@ def changes(repo, before, after, label):
             pr = api(f'repos/{owner}/pulls/{match[1]}')
             if title.startswith('Merge pull request') and pr.get('title'):
                 title = f"{pr['title']} (#{match[1]})"
-        result.append({'id': f'{label}:{sha[:8]}', 'title': ('Removed deployed change: ' if removed else '') + title,
+        result.append({'id': f'{label}:{sha[:8]}', 'title': (REMOVED if removed else '') + title,
                        'removed': removed, 'revision': sha,
                        'pr': pr.get('html_url'), 'description': pr.get('body', ''),
                        'files': run('git', 'diff-tree', '--no-commit-id', '--name-only', '-r',
                                     '--diff-merges=first-parent', sha, cwd=repo).splitlines(),
                        'diff': diff[:24000], 'diff_truncated': len(diff) > 24000})
+        if not removed:
+            result[-1].update(patch=patch_id(show('--no-prefix')), undoes=patch_id(show('--no-prefix', '-R')))
     return result
 
 
@@ -142,6 +147,65 @@ def new_changes(repo, label, before, after):
             seen.add(item['id'])
             items.append(item)
     return items
+
+
+# Leyline files that never reach a Web player. The rest counts as shipped, a new folder included.
+NOT_ON_WEB = re.compile(r'(app|native|conformance|data|docs|tools|just|\.github|\.githooks)/|[^/]+\.md\Z|justfile\Z'
+                        r'|(engine|domain)/src/(?!main/)|engine/src/main/kotlin/leyline/copilot/')
+# The copilot plays for the person at an Arena seat; Web's AI opponents are Forge's own. Its changes can touch shared files.
+COPILOT_TITLE = re.compile(r'copilot:|\w+\(copilot\)!?:', re.I)
+MENTION = re.compile(r'(?:([\w.-]+/[\w.-]+)#|https://github\.com/([\w.-]+/[\w.-]+)/(?:pull|issues)/|(?<![\w/&])#)(\d+)\b')
+
+
+def patch_id(diff):
+    """The same for two diffs that change the same lines. Empty for one without text, such as a changed mode."""
+    return subprocess.run(['git', 'patch-id', '--stable'], input=diff + '\n', text=True, check=True,
+                          capture_output=True).stdout.split(' ')[0]
+
+
+def off_web(item):
+    """Why a Leyline change cannot reach a Web player, or None."""
+    if COPILOT_TITLE.match(item.get('title', '').removeprefix(REMOVED)):
+        return 'Changes the copilot, which Forge Web does not have.'
+    if item.get('files') and all(map(NOT_ON_WEB.match, item['files'])):
+        return 'Changes only files that Forge Web does not ship.'
+
+
+def mark_unreleased(items, settled=(), seen=()):
+    """Mark what players cannot have seen: `internal` where a rule decides it, `same_release` where the model has to.
+
+    `items` are the changes first deployed now. An earlier entry of the day left out `settled` and was unsure of `seen`."""
+    for item in settled:
+        item['internal'] = "Left out of, or taken back from, this day's earlier entry."
+    for item in [*items, *seen]:
+        reason = off_web(item) if item['id'].startswith('leyline:') else None
+        if reason:
+            item['internal'] = reason
+    standing = {}
+    for item in items:
+        label = item['id'].split(':')[0]
+        before = standing.pop((label, item['undoes']), None) if item.get('undoes') else None
+        if before:
+            item['internal'] = before['internal'] = 'Cancels out with another change of this deployment.'
+        elif item.get('patch'):
+            standing[label, item['patch']] = item
+    pulls = {item['pr']: position for position, item in enumerate(items) if item.get('pr')}
+    for position, item in enumerate(items):
+        # A pin names the changes it brings in; that says nothing about when their faults began.
+        if not item.get('pr') or 'internal' in item or item.get('files') == ['leyline']:
+            continue
+        own = item['pr'].split('/')[-4:-2]
+        named = []
+        for owner, linked, number in MENTION.findall(item.get('description') or ''):
+            repo = owner or linked or '/'.join(own)
+            other = pulls.get(f'https://github.com/{repo}/pull/{number}')
+            # In one repository only an earlier change can hold the fault that this one fixes.
+            if other is None or other == position or (repo.split('/') == own and other > position):
+                continue
+            if items[other]['id'] not in named:
+                named.append(items[other]['id'])
+        if named:
+            item['same_release'] = named
 
 
 def parse_entry(block):
@@ -213,11 +277,24 @@ def collect(deployment, base=None):
                          [pin(deployment[side]) for side in sides])
     latest = max(same_day, key=lambda entry: entry[0]) if same_day else None
     _, carried_headline, carried = parse_entry(latest[1]) if latest else (day, '', [])
+    known, settled = set(), set()
     if latest:
-        announced = announcements(latest[3], asset(latest[2], 'draft.json')['candidate'], [text for _, text in carried])
+        candidate = asset(latest[2], 'draft.json')['candidate']
+        announced = announcements(latest[3], candidate, [text for _, text in carried])
         for item in items:
             if item['id'] in announced:
                 item['announced_in'] = announced[item['id']]
+        known = {item['id'] for item in latest[3]['changes']}
+        named = {item['id']: item['same_release'] for item in latest[3]['changes'] if item.get('same_release')}
+        for item in items:
+            if item['id'] in named and not item.get('announced_in'):
+                item['same_release'] = named[item['id']]
+        # A player change that no published line announces was taken back by editing the release body.
+        settled = {row['id'] for row in candidate['coverage'] if row['audience'] != 'uncertain'} - set(announced)
+    mark_unreleased([item for item in items if item['id'] not in known], [item for item in items if item['id'] in settled],
+                    [item for item in items if item['id'] in known - settled and not item.get('announced_in')])
+    for item in items:
+        item.pop('patch', None), item.pop('undoes', None)
     for index, (group, text) in enumerate(carried):
         # A line without a group predates the current style and has to be rewritten.
         items.append({'id': f'carried:{index}', 'title': text, **({'group': group} if group else {'rewrite': True}),
@@ -325,6 +402,8 @@ def validate_style(candidate, manifest):
     settled = {(item['group'], item['title']) for item in carried.values() if item.get('group')}
     # Changes an earlier deployment today announced are listed again, but they are not news.
     newer = {item['id'] for item in manifest['changes'] if item['id'] not in carried and not item.get('announced_in')}
+    unsure = {item['id']: ', '.join(item['same_release']) for item in manifest['changes'] if item.get('same_release')}
+    verdicts = {row['id']: row.get('fault_was_live') for row in candidate.get('coverage', [])}
     problems = []
     # A headline publishes without marks, so a marked name counts in it.
     headline_words = word_count(candidate['headline'].replace('**', ''))
@@ -335,6 +414,13 @@ def validate_style(candidate, manifest):
         if (bullet['group'], bullet['text']) in settled:
             kept.add((bullet['group'], bullet['text']))
             continue
+        if bullet['group'] == 'Fixed':
+            # A change that fixes nothing may stand beside the fix, but cannot carry the line alone.
+            alone = all(source in unsure and verdicts.get(source) != 'yes' for source in bullet['sources'])
+            for source in bullet['sources']:
+                if source in unsure and (alone or verdicts.get(source) not in ('yes', 'none')):
+                    problems.append(f'bullet {number} "{bullet["text"]}" is a fix, but {source} came with {unsure[source]} and its '
+                                    'fault_was_live is not "yes": drop the line and classify the change internal, or correct the verdict')
         words = word_count(bullet['text'])
         if words > LINE_WORDS:
             problems.append(f'bullet {number} "{bullet["text"]}" is {words} words, over the {LINE_WORDS}-word limit')
@@ -421,6 +507,8 @@ def model_evidence(manifest):
         packet['changes'] = []
         for item in manifest['changes']:
             compact = dict(item)
+            if 'internal' in compact:
+                compact = {key: item[key] for key in ('id', 'title', 'internal') if key in item}
             if 'diff' in compact:
                 compact['diff'] = item['diff'][:limit]
                 compact['diff_truncated'] = item['diff_truncated'] or len(item['diff']) > limit
@@ -435,17 +523,20 @@ def model_evidence(manifest):
 
 
 def response_schema(manifest):
-    ids = [item['id'] for item in manifest['changes']]
+    items = [item for item in manifest['changes'] if 'internal' not in item]
+    ids = [item['id'] for item in items]
     def obj(properties):
         return {'type': 'object', 'properties': properties, 'required': list(properties), 'additionalProperties': False}
     string = {'type': 'string'}
     identifier = {'type': 'string', 'enum': ids}
     bullet = obj({'group': {'type': 'string', 'enum': list(GROUPS)}, 'text': string, 'sources': {'type': 'array', 'items': identifier}})
-    coverage = obj({'audience': {'type': 'string', 'enum': ['player', 'internal', 'uncertain']},
+    def coverage(item):
+        verdict = {'fault_was_live': {'type': 'string', 'enum': ['yes', 'no', 'none']}} if item.get('same_release') else {}
+        return obj({**verdict, 'audience': {'type': 'string', 'enum': ['player', 'internal', 'uncertain']},
                     'fact': string, 'reason': string})
     return {'type': 'json_schema', 'json_schema': {'name': 'release_notes', 'strict': True,
             'schema': obj({'headline': string, 'bullets': {'type': 'array', 'items': bullet},
-                           'coverage': obj({identifier: coverage for identifier in ids})})}}
+                           'coverage': obj({item['id']: coverage(item) for item in items})})}}
 
 
 def request_error(error):
@@ -459,6 +550,12 @@ def request_error(error):
     if not isinstance(message, str) or not message.strip():
         return str(error)
     return f"{error}: {' '.join(message.split())[:ERROR_MESSAGE_LIMIT]}"
+
+
+def internal_rows(manifest):
+    """Coverage of the changes that a rule already decided, which the model is not asked about."""
+    return [{'id': item['id'], 'audience': 'internal', 'fact': item.get('title') or item['id'], 'reason': item['internal']}
+            for item in manifest['changes'] if 'internal' in item]
 
 
 def model_candidate(model, manifest):
@@ -495,6 +592,10 @@ def model_candidate(model, manifest):
                 try:
                     if isinstance(candidate.get('coverage'), dict):
                         candidate['coverage'] = [{'id': key, **value} for key, value in candidate['coverage'].items()]
+                    decided = internal_rows(manifest)
+                    if 'coverage' in candidate:
+                        settled = {row['id'] for row in decided}
+                        candidate['coverage'] = [row for row in candidate['coverage'] if row['id'] not in settled] + decided
                     normalize_candidate(candidate)
                     validate_candidate(candidate, manifest)
                     validate_style(candidate, manifest)
@@ -536,14 +637,15 @@ def generate(manifest, output):
     write_json(output / 'model-evidence.json', evidence)
     if len(json.dumps(evidence)) > EVIDENCE_BUDGET:
         raise ValueError('Evidence exceeds draft budget; publish the backlog in smaller verified bundles')
-    if any(not item['id'].startswith('carried:') or item.get('rewrite') for item in manifest['changes']):
+    if any(item.get('rewrite') or not item['id'].startswith('carried:') and 'internal' not in item for item in manifest['changes']):
         result = model_candidate(MODEL, manifest)
     else:
+        carried = [item for item in manifest['changes'] if 'internal' not in item]
         candidate = {'headline': manifest.get('carried_headline', ''),
-                     'bullets': [{'group': item['group'], 'text': item['title'], 'sources': [item['id']]} for item in manifest['changes']],
+                     'bullets': [{'group': item['group'], 'text': item['title'], 'sources': [item['id']]} for item in carried],
                      'coverage': [{'id': item['id'], 'audience': 'player', 'fact': item['title'],
-                                   'reason': 'Previously published copy retained unchanged.'} for item in manifest['changes']]}
-        result = {'model': MODEL, 'skipped': 'No shipped changes', 'usage': {}, 'total_cost': 0, 'seconds': 0,
+                                   'reason': 'Previously published copy retained unchanged.'} for item in carried] + internal_rows(manifest)}
+        result = {'model': MODEL, 'skipped': 'No shipped changes for players', 'usage': {}, 'total_cost': 0, 'seconds': 0,
                   'candidate': candidate}
     if 'error' not in result:
         check_card_marks(result['candidate'], manifest)
@@ -565,7 +667,7 @@ def publication_snapshot(manifest, candidate):
     public['baseline'] = {key: value for key, value in manifest.get('baseline', {}).items() if key in fields}
     public['changes'] = [{'id': item['id'], **({key: item[key] for key in ('title', 'group', 'rewrite') if key in item}
                                                if item['id'].startswith('carried:') else {}),
-                          **({'announced_in': item['announced_in']} if item.get('announced_in') else {})}
+                          **{key: item[key] for key in ('announced_in', 'same_release') if item.get(key)}}
                          for item in manifest['changes']]
     draft = {'candidate': {'headline': candidate['headline'],
         'bullets': [{'group': bullet['group'], 'text': bullet['text'], 'sources': bullet['sources']} for bullet in candidate['bullets']],
@@ -619,6 +721,58 @@ def draft(deployment, output, base=None, reuse_existing=False):
     write_json(public / 'draft.json', draft_snapshot)
     gh('release', 'upload', tag, str(public / 'manifest.json'), str(public / 'draft.json'), '--clobber')
     print(f'Draft {tag}: {output / "draft.md"}')
+
+
+def without_lines(manifest, candidate, lines):
+    """The stored entry of a published run without these lines, exactly as published.
+
+    A change that no remaining line announces becomes internal, and collect() keeps it so."""
+    kept = [bullet for bullet in candidate['bullets'] if bullet['text'] not in lines]
+    unknown = sorted(set(lines) - {bullet['text'] for bullet in candidate['bullets']})
+    if unknown:
+        raise ValueError(f'Not a line of this entry: {unknown}')
+    if not kept:
+        raise ValueError('This would take back every line of the day; an empty entry cannot be published')
+    cited = {source for bullet in kept for source in bullet['sources']}
+    gone = {item['id'] for item in manifest['changes'] if item['id'].startswith('carried:') and item['id'] not in cited}
+    changes, internal = [], set()
+    for item in manifest['changes']:
+        if item['id'] in gone:
+            continue
+        item = dict(item)
+        announced = [carried for carried in item.pop('announced_in', []) if carried not in gone]
+        if announced:
+            item['announced_in'] = announced
+        elif item['id'] not in cited:
+            internal.add(item['id'])
+        changes.append(item)
+    coverage = [{**row, 'audience': 'internal'} if row['id'] in internal and row['audience'] == 'player' else row
+                for row in candidate['coverage'] if row['id'] not in gone]
+    manifest, candidate = {**manifest, 'changes': changes}, {**candidate, 'bullets': kept, 'coverage': coverage}
+    validate_candidate(candidate, manifest)
+    return manifest, candidate
+
+
+def retract(tag, lines, output):
+    """Take lines out of the stored entry of the day's latest run. Publishing the run again puts it live."""
+    manifest = asset(tag, 'manifest.json')
+    if manifest['run_id'] <= REWRITTEN_THROUGH:
+        raise ValueError('This day is in history.md; edit it there')
+    # A draft counts too: its publication failed, and its rerun would bring the lines back. Its title is the day.
+    later = max(((int(release['tag_name'].split('-')[1]), release['draft']) for release in releases()
+                 if release['name'] == manifest['day']), default=(0, False))
+    if later[0] > manifest['run_id']:
+        raise ValueError(f"The day has a later {'unpublished draft' if later[1] else 'published run'}: "
+                         f'take the lines out of deploy-{later[0]} and publish that run')
+    manifest, candidate = without_lines(manifest, asset(tag, 'draft.json')['candidate'], lines)
+    output.mkdir(parents=True, exist_ok=True)
+    write_json(output / 'manifest.json', manifest)
+    write_json(output / 'draft.json', {'candidate': candidate})
+    (output / 'draft.md').write_text(entry(manifest['day'], candidate))
+    gh('release', 'upload', tag, str(output / 'manifest.json'), str(output / 'draft.json'), '--clobber')
+    gh('release', 'edit', tag, '--notes-file', str(output / 'draft.md'))
+    print(f'Took back {len(lines)} of {tag}. Publish it: gh workflow run release-notes.yml --repo {REPO} '
+          f"-f mode=publish -f run_id={manifest['run_id']}")
 
 
 # The server's `notes` command refuses a larger payload.
@@ -730,6 +884,10 @@ def main():
     feed_parser = sub.add_parser('feed')
     feed_parser.add_argument('--tag', required=True)
     feed_parser.add_argument('--output', type=Path, required=True)
+    retract_parser = sub.add_parser('retract')
+    retract_parser.add_argument('--tag', required=True)
+    retract_parser.add_argument('--line', action='append', required=True, help='A published line, word for word')
+    retract_parser.add_argument('--output', type=Path, required=True)
     changelog_parser = sub.add_parser('changelog')
     for name in ('source', 'current', 'output'):
         changelog_parser.add_argument(f'--{name}', type=Path, required=True)
@@ -746,6 +904,8 @@ def main():
         draft(deployment, args.output.resolve(), args.base, args.reuse_existing)
     elif args.command == 'feed':
         feed(args.tag, args.output.resolve())
+    elif args.command == 'retract':
+        retract(args.tag, args.line, args.output.resolve())
     elif args.command == 'changelog':
         changelog(args.source, args.current, args.output)
     else:
