@@ -101,8 +101,6 @@ export class LetterStore {
 }
 
 async function letterBody(ctx: Context): Promise<SendLetterRequest> {
-  const type = ctx.req.headers.get('Content-Type') ?? ''
-  requireRequest(/^application\/json\s*(;|$)/i.test(type), 'A letter is sent as JSON')
   try {
     return await readJson(ctx, SendLetterRequestInputSchema)
   } catch (cause) {

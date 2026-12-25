@@ -61,7 +61,7 @@ export function json(body: unknown, status = 200, headers?: HeadersInit): Respon
 export async function readJson<T>(ctx: Context, schema: z.ZodType<T>): Promise<T> {
   const type = ctx.req.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase()
   if (type !== 'application/json') {
-    throw new Error(`Cannot read ${type ?? 'missing'} content as JSON`)
+    throw new MalformedBody(`Cannot read ${type ?? 'missing'} content as JSON`)
   }
   let value: unknown
   try {
