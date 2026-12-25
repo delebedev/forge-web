@@ -1,4 +1,6 @@
 const RULES_FONT_SCALES = [1, 13 / 14, 12 / 14, 11 / 14]
+/** Listed abilities stop at the size their CSS keeps as a floor, so every one of them fits. */
+const SECTION_FONT_SCALES = [...RULES_FONT_SCALES, 10 / 14, 9 / 14, 8 / 14, 7 / 14]
 const MIN_RULES_FONT_SIZE = 4
 const MIN_CARD_NAME_SIZE = 6
 const CARD_NAME_FIT_STEP = 0.25
@@ -6,19 +8,21 @@ const CARD_NAME_FIT_STEP = 0.25
 // A search can reveal a whole library at once. Read every card at the
 // current size before changing any of them, so each pass costs one layout.
 const names = new Set<HTMLElement>()
-const rules = new Set<HTMLElement>()
+const rules = new Map<HTMLElement, 'rules' | 'sections'>()
 
 function fitText() {
   const titles = Array.from(names).filter((e) => e.isConnected)
-  const boxes = Array.from(rules).filter((e) => e.isConnected)
+  const boxes = Array.from(rules).filter(([e]) => e.isConnected)
   names.clear()
   rules.clear()
   for (const title of titles) {
     title.style.removeProperty('font-size')
   }
-  for (const box of boxes) {
+  for (const [box, kind] of boxes) {
     box.style.removeProperty('font-size')
-    box.dataset['density'] = 'comfortable'
+    if (kind === 'rules') {
+      box.dataset['density'] = 'comfortable'
+    }
   }
   let shrinking = titles
     .map((title) => {
@@ -31,9 +35,11 @@ function fitText() {
     })
     .filter((t) => t.width > t.available && t.available > 0)
   let overflowing = boxes
-    .filter((box) => box.clientHeight > 0)
-    .map((box) => ({
+    .filter(([box]) => box.clientHeight > 0)
+    .map(([box, kind]) => ({
       box,
+      kind,
+      scales: kind === 'rules' ? RULES_FONT_SCALES : SECTION_FONT_SCALES,
       base: parseFloat(getComputedStyle(box).fontSize),
     }))
   for (const t of shrinking) {
@@ -49,19 +55,23 @@ function fitText() {
       t.title.style.fontSize = t.size + 'px'
     }
   }
-  for (const scale of RULES_FONT_SCALES.slice(1)) {
-    overflowing = overflowing.filter(({ box }) => box.scrollHeight > box.clientHeight + 1)
+  for (let step = 1; ; step++) {
+    overflowing = overflowing.filter(
+      ({ box, scales }) => step < scales.length && box.scrollHeight > box.clientHeight + 1,
+    )
     if (!overflowing.length) {
       break
     }
-    for (const { box, base } of overflowing) {
-      box.dataset['density'] = 'compact'
-      box.style.fontSize = Math.max(MIN_RULES_FONT_SIZE, base * scale) + 'px'
+    for (const { box, kind, scales, base } of overflowing) {
+      if (kind === 'rules') {
+        box.dataset['density'] = 'compact'
+      }
+      box.style.fontSize = Math.max(MIN_RULES_FONT_SIZE, base * scales[step]!) + 'px'
     }
   }
 }
 
-export function fitCardText(element: HTMLElement, kind: 'title' | 'rules') {
+export function fitCardText(element: HTMLElement, kind: 'title' | 'rules' | 'sections') {
   const pending = kind === 'title' ? names : rules
   let active = true
   function schedule() {
@@ -71,11 +81,14 @@ export function fitCardText(element: HTMLElement, kind: 'title' | 'rules') {
     if (!names.size && !rules.size) {
       queueMicrotask(fitText)
     }
-    pending.add(element)
+    if (kind === 'title') {
+      names.add(element)
+    } else {
+      rules.set(element, kind)
+    }
   }
-  if (document.fonts?.status === 'loading') {
-    void document.fonts.ready.then(schedule)
-  }
+  // A font can start loading only once this text is laid out, and changes how it wraps.
+  document.fonts?.addEventListener?.('loadingdone', schedule)
   const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
   observer?.observe(kind === 'title' ? (element.parentElement ?? element) : element)
   schedule()
@@ -83,5 +96,6 @@ export function fitCardText(element: HTMLElement, kind: 'title' | 'rules') {
     active = false
     pending.delete(element)
     observer?.disconnect()
+    document.fonts?.removeEventListener?.('loadingdone', schedule)
   }
 }

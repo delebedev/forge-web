@@ -278,6 +278,56 @@ const supplemental = card({
   imageUrl: image('Lost Mine of Phandelver'),
 })
 
+const jaceToken = card({
+  name: 'Jace',
+  typeLine: 'Token Legendary Planeswalker — Jace',
+  colors: ['U'],
+  rulesText: '[-1]: Surveil 1.\n[-3]: Draw a card.',
+  loyalty: '5',
+})
+
+const jaceMindSculptor = card({
+  name: 'Jace, the Mind Sculptor',
+  manaCost: '{2}{U}{U}',
+  typeLine: 'Legendary Planeswalker — Jace',
+  rulesText:
+    "[+2]: Look at the top card of target player's library. You may put that card on the bottom of that player's library.\n[0]: Draw three cards, then put two cards from your hand on top of your library in any order.\n[-1]: Return target creature to its owner's hand.\n[-12]: Exile all cards from target player's library, then that player shuffles their hand into their library.",
+  loyalty: '3',
+  imageUrl: image('Jace, the Mind Sculptor'),
+})
+
+const wanderingEmperor = card({
+  name: 'The Wandering Emperor',
+  manaCost: '{2}{W}{W}',
+  typeLine: 'Legendary Planeswalker',
+  rulesText:
+    'Flash\nAs long as The Wandering Emperor entered this turn, you may activate her loyalty abilities any time you could cast an instant.\n[+1]: Up to one target creature gets a +1/+1 counter. It gains first strike until end of turn.\n[-1]: Create a 2/2 white Samurai creature token with vigilance.\n[-2]: Exile target tapped creature. You gain 2 life.',
+  loyalty: '4',
+  imageUrl: image('The Wandering Emperor'),
+})
+
+const fallOfTheThran = card({
+  name: 'Fall of the Thran',
+  manaCost: '{5}{W}',
+  typeLine: 'Enchantment — Saga',
+  rulesText:
+    '(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Destroy all lands.\nII, III — Each player returns two land cards from their graveyard to the battlefield.',
+  imageUrl: image('Fall of the Thran'),
+})
+
+/** Rules in rows: short and long planeswalkers, Sagas, a Class, a Case and a leveler. */
+export const sectionViews = [
+  jaceToken,
+  narset,
+  jaceMindSculptor,
+  wanderingEmperor,
+  restorationOfEiganjo,
+  fallOfTheThran,
+  rangerClass,
+  solvedCase,
+  leveler,
+]
+
 const layoutViews = [
   restorationOfEiganjo,
   liliana,

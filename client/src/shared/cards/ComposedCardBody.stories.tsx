@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, waitFor } from 'storybook/test'
 import type { CardView } from '@engine/state/gre-view-types'
 import { Card } from './Card'
 import { ComposedCardBody, cardBodyFromView } from './ComposedCardBody'
@@ -9,6 +10,7 @@ import {
   dynamicViews,
   lightningBolt,
   longMulticolorCard,
+  sectionViews,
   textViews,
 } from './ComposedCardBody.stories.fixtures'
 import './ComposedCardBody.stories.css'
@@ -70,6 +72,55 @@ export const LayoutFamilies: Story = {
           'Do Saga, planeswalker, Battle, split, Adventure, two-faced, Room, progression, and supplemental layouts remain readable at the selected size?',
       },
     },
+  },
+}
+
+export const SectionedRules: Story = {
+  render: ({ size }, { globals }) => (
+    <Gallery
+      views={sectionViews}
+      size={(globals['cardFaceSize'] as FaceSize | undefined) ?? size}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'On an enlarged card, are short loyalty abilities as large as ordinary rules text, and do long ones, Saga chapters and Class levels all still fit?',
+      },
+    },
+  },
+  play: async ({ canvasElement: root }) => {
+    const faces = [...root.querySelectorAll<HTMLElement>('[data-layout]')]
+    const size = (element: Element) => parseFloat(getComputedStyle(element).fontSize)
+    await waitFor(async () => {
+      for (const face of faces) {
+        const name = face.ariaLabel!
+        const rows = face.querySelector('ol')!
+        const box = rows.parentElement!
+        await expect(box.scrollHeight, name).toBeLessThanOrEqual(box.clientHeight + 1)
+        // Without fitting, rows are 2.7% of the card's width. Only the fullest card goes back to that.
+        if (name !== 'The Wandering Emperor') {
+          await expect(size(rows.children[0]!), name).toBeGreaterThan(face.clientWidth * 0.03)
+        }
+        for (const [mark, text] of [...rows.children].map((row) => [...row.children])) {
+          if (mark && text) {
+            await expect(mark.getBoundingClientRect().right, name).toBeLessThanOrEqual(
+              text.getBoundingClientRect().left,
+            )
+          }
+        }
+      }
+      // A chapter's diamond does not grow with the text, so its label must not either.
+      const saga = faces.find((face) => face.ariaLabel === 'Fall of the Thran')!
+      const chapter = saga.querySelector('li:nth-child(2) > :first-child')!
+      await expect(chapter.textContent).toBe('II, III')
+      await expect(size(chapter)).toBeLessThan(saga.clientWidth * 0.025)
+      // Ordinary rules text is 4.93% of the card's width.
+      const row = faces[0]!.querySelector('li')!
+      await expect(size(row)).toBeGreaterThan(faces[0]!.clientWidth * 0.045)
+      await expect(size(row.children[0]!)).toBeCloseTo(size(row))
+    })
   },
 }
 
