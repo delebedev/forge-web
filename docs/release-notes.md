@@ -53,7 +53,7 @@ what a rule can decide, as internal:
 
 - a Leyline change that touches only files outside the web build (`NOT_ON_WEB`), or whose title
   starts with `Copilot:` or `fix(copilot):`. A copilot change in shared code needs such a title;
-- a change and its exact revert, both first deployed now;
+- a change and its exact revert, or a revert and its reland, both first deployed now;
 - a change that an earlier entry of the day left out as internal, or whose line was taken back.
 
 A change whose description mentions another change first deployed with it gets `same_release`. The
@@ -71,7 +71,7 @@ and rule (for example `bullet 3 text contains a newline`), and a failed draft
 reports the error of each attempt in the action log, followed by the rejected
 draft: each attempt's error and the last candidate the model returned. Descriptions
 and diff excerpts are bounded and truncation is marked. Public release attachments
-contain only deployment/checkpoint metadata, source IDs and their `announced_in` links, carried public text, and the validated public candidate. Source descriptions,
+contain only deployment/checkpoint metadata, source IDs and their `announced_in` and `same_release` links, carried public text, and the validated public candidate. Source descriptions,
 diffs, internal explanations, model responses, usage and retries remain temporary
 runner files and are not uploaded; only a failed draft's errors and candidate reach the log.
 
@@ -101,7 +101,8 @@ gh workflow run release-notes.yml -R delebedev/forge-web -f mode=publish -f run_
 ```
 
 This corrects the release body and its attached `manifest.json` and `draft.json`, and later entries
-of the day leave the lines out. Only a day's latest run can be corrected this way. Do not edit only the body: a rerun restores the
+of the day leave the lines out. Only a day's latest run can be corrected this way,
+an unpublished draft included: its rerun would bring the lines back. Do not edit only the body: a rerun restores the
 text from `draft.json`. Do not delete the release either: a missing day stops the page from updating.
 `history.md` holds every day through 24 December 2026, rewritten once in the current style. It
 replaces the bodies of the releases up to the run in `REWRITTEN_THROUGH`, which keep their first
@@ -158,6 +159,10 @@ Write `notes/candidate.json` by hand, with one `coverage` row for every change I
   "coverage": [{ "id": "", "audience": "player", "fact": "", "reason": "" }]
 }
 ```
+
+A change marked `internal` in `full.json` needs a row too, with audience `internal`. The row of a
+change with `same_release` also needs `"fault_was_live"`: `"yes"`, `"no"` or `"none"`. A Fixed line
+may rest on it only with a `"yes"`.
 
 Then validate it and write the two public files. Attach these, never `full.json`, which
 holds source descriptions and diffs:
