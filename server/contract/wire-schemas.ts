@@ -108,6 +108,12 @@ export const CreateDeckRequestInputSchema = z.object({
 })
 export type CreateDeckRequest = z.infer<typeof CreateDeckRequestInputSchema>
 
+/** `replaces` is the deck the page last saw. A save based on an older one is answered 409. */
+export const UpdateDeckRequestInputSchema = CreateDeckRequestInputSchema.extend({
+  replaces: DeckViewSchema.omit({ id: true, playerId: true }).optional(),
+})
+export type UpdateDeckRequest = z.infer<typeof UpdateDeckRequestInputSchema>
+
 export const ParseDecklistErrorResponseSchema = z.object({ errors: z.array(z.string()) })
 export type ParseDecklistErrorResponse = z.infer<typeof ParseDecklistErrorResponseSchema>
 
@@ -213,7 +219,11 @@ export const responseSchemas = {
   'GET /api/course-records/{eventName}': { '200': CourseRecordSchema },
   'POST /api/decks': { '200': DeckViewSchema, '400': ParseDecklistErrorResponseSchema },
   'GET /api/decks': { '200': z.array(DeckViewSchema) },
-  'PUT /api/decks/{deckId}': { '200': DeckViewSchema, '400': ParseDecklistErrorResponseSchema },
+  'PUT /api/decks/{deckId}': {
+    '200': DeckViewSchema,
+    '400': ParseDecklistErrorResponseSchema,
+    '409': DeckViewSchema,
+  },
   'DELETE /api/decks/{deckId}': {},
   'GET /api/decks/{deckId}': { '200': DeckViewSchema },
 } as const
