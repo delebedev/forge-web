@@ -291,7 +291,7 @@ export const Playmat: Story = {
       await waitFor(() => expect(board).toHaveAttribute('data-playmat', name))
       return background()
     }
-    await expect(await choose('Jade')).toContain('mats')
+    await expect(await choose('Jade')).toContain('jade')
     await expect(await choose('Ginkgo')).toContain('ginkgo')
     await expect(await choose('Classic')).toBe('none')
   },

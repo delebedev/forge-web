@@ -1,28 +1,25 @@
-/* Leave a pixel of bleed between the three rows of the mineral atlas. */
+/* The colour stands in until the picture arrives. */
 .playmat-picker {
-  --mat-image: initial;
   --playmat: initial;
 }
 [data-playmat='Jade'] {
-  --mat-position: 0.25%;
+  --mat-image: url('./jade.webp') center/100% 100% no-repeat #0c1a19;
   --mat-light: #4a988928;
 }
 [data-playmat='Celestial'] {
-  --mat-position: 50%;
+  --mat-image: url('./celestial.webp') center/100% 100% no-repeat #1a1e2e;
   --mat-light: #738acc28;
 }
 [data-playmat='Ember'] {
-  --mat-position: 99.75%;
+  --mat-image: url('./ember.webp') center/100% 100% no-repeat #1b1615;
   --mat-light: #cc6a3828;
 }
 [data-playmat='Ginkgo'] {
-  --mat-image: url('./ginkgo.webp') center/100% 100%;
+  --mat-image: url('./ginkgo.webp') center/100% 100% no-repeat #14110f;
   --mat-light: #12091755;
 }
 [data-playmat]:not([data-playmat='Classic']) {
-  --playmat:
-    radial-gradient(ellipse at 50% 44%, var(--mat-light), transparent 64%),
-    var(--mat-image, url('./mats.webp') center var(--mat-position)/100% 302%) no-repeat;
+  --playmat: radial-gradient(ellipse at 50% 44%, var(--mat-light), transparent 64%), var(--mat-image);
 }
 [data-board][data-playmat]:not([data-playmat='Classic']) > .tabletop-surface::before {
   content: '';

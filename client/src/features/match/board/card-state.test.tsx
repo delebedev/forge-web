@@ -3,6 +3,7 @@ import { counterIcon } from '@shared/cards/mana'
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { LegalAction } from '@engine/state/gre-view-types'
+import { localStore } from '@shared/browser-storage'
 import { boardView } from './board-view'
 import { Card, cardIsPlayable } from '@shared/cards/Card'
 
@@ -154,6 +155,26 @@ test('card art preference publishes once and remains independent of game state',
   expect(publishes).toBe(1)
   unsubscribe()
   boardView.setHideCardArt(initial)
+})
+
+test('a board starts on Celestial and keeps a saved Classic', () => {
+  const key = 'forge-web.board-view.playmat'
+  const saved = localStore.getItem(key)
+  try {
+    localStore.removeItem(key)
+    boardView.reload()
+    expect(boardView.snapshot().playmat).toBe('Celestial')
+    localStore.setItem(key, 'Classic')
+    boardView.reload()
+    expect(boardView.snapshot().playmat).toBe('Classic')
+  } finally {
+    if (saved === null) {
+      localStore.removeItem(key)
+    } else {
+      localStore.setItem(key, saved)
+    }
+    boardView.reload()
+  }
 })
 
 test('the saved playmat survives card art changes and a settings reload', () => {
