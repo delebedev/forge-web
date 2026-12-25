@@ -1,3 +1,4 @@
+import { pastedDeckId } from '@shared/cards/pasted-deck-id'
 import { afterEach, describe, expect, it } from 'bun:test'
 import { forgetPageWritesForTest } from '@shared/browser-storage'
 import { replaceBrowserStorage, STORAGE_FAILURES } from '@shared/testing/storage-failures'
@@ -106,4 +107,9 @@ it('restores all four decks and rejects an incomplete Commander pod', () => {
   }
   expect(parseGreMatchConfig(JSON.stringify(config))).toEqual(config)
   expect(parseGreMatchConfig(JSON.stringify({ ...config, additionalAiDecks: ['C'] }))).toBeNull()
+})
+
+it('a saved match loses the deck name older versions kept in its deck id', () => {
+  const saved = { execution: 'browser', seat1Deck: '60 Mountain', deckId: 'pasted:My secret brew' }
+  expect(parseGreMatchConfig(JSON.stringify(saved))?.deckId).toBe(pastedDeckId('60 Mountain'))
 })

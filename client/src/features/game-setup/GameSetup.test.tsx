@@ -9,7 +9,6 @@ import { decksStore } from '@features/decks/decks-store'
 void mock.module('./preconstructed', () => ({
   PRECONSTRUCTED_DECKS: [],
   COMMANDER_DECKS: [],
-  pastedDeck: () => null,
 }))
 const { GameSetup } = await import('./GameSetup')
 

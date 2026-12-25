@@ -135,7 +135,7 @@ test('constructed setup shell renders with authenticated web user', async ({ pag
 test('public header fits upright phones without wrapping a link', async ({ page }, testInfo) => {
   for (const width of [320, 390, 430]) {
     await page.setViewportSize({ width, height: 844 })
-    for (const path of ['/', '/about', '/login', '/roadmap', '/no-such-page']) {
+    for (const path of ['/', '/about', '/privacy', '/login', '/roadmap', '/no-such-page']) {
       await page.goto(path)
       const nav = page.getByRole('navigation', { name: 'Main navigation' })
       await expect(nav.getByRole('link').first()).toBeVisible({ timeout: 10_000 })

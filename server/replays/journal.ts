@@ -35,6 +35,10 @@ const contextSchema = z.object({
   engineBuild: optionalString,
   deviceId: optionalString,
   accountId: optionalString,
+  // The checks where the AI's time limit cut a decision off; absent when not all are known.
+  aiCuts: z.array(long).optional(),
+  aiCutsAt: z.array(long).optional(),
+  aiCutsReplayed: long.optional(),
 })
 const statusSchema = z.object({
   complete: z.boolean(),
@@ -52,6 +56,8 @@ const eventSchema = z.object({
   batchIndex: int,
   messages: z.array(z.unknown()).default([]),
   message: z.unknown().transform((value) => value ?? null),
+  /** Draws the engine's random stream had made when a player's message arrived, when known. */
+  random: long.optional(),
 })
 const headerShape = {
   version: int,

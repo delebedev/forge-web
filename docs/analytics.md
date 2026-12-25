@@ -1,5 +1,9 @@
 # Product analytics contract
 
+`/privacy` (`client/src/features/about/PrivacyPage.tsx`) tells players in plain words what
+this page describes in detail, and what an account stores (`server/migrations`). A change to
+what is collected, how long it is kept or who can see it updates both in the same pull request.
+
 Product analytics is optional. Tracking failures must never interrupt auth,
 deck editing or a match action. Local previews and development
 routes remain excluded by the browser filter.
@@ -74,15 +78,16 @@ recorder has no stop/restart API, so eligibility controls when collection starts
 for the remainder of that page load.
 
 Replay and heatmap expiry is managed by the operator deployment, independently
-of the recorder duration cap. Saved replay retention follows the operator
-policy.
+of the recorder duration cap: both are deleted within about a week, except a replay the
+operator saved to fix a problem it shows.
 
 Match replay journals are separate product diagnostics. They contain one
 player seat's match traffic and submitted gameplay choices, exclude GRE
 authentication handshakes, and are available only through the operator route.
 Normal journals expire after 7 days; report-pinned journals expire after 30
 days. Both periods and the 512 MiB total / 32 MiB per-match bounds are
-server-configurable.
+server-configurable. An operator export may be kept longer, so `/privacy` tells players that
+recorded games may be kept for good.
 
 Replay storage has one dedicated worker for uploads, operator reads, pinning and
 retention maintenance. Requests suspend while it works, with at most eight
@@ -163,7 +168,9 @@ browser and OS it came from: `browser_family` (`Chrome`, `Safari`, `Firefox`, `E
 major.minor). Browser error reports carry the same four tags. Both are parsed in
 `client/src/shared/observability/browser-environment.ts`; the full user agent never
 leaves the page. Match lifecycle
-events carry `match_id` and `deck_id` when a persisted deck launched the match.
+events carry `match_id`, and `deck_id` when a saved, ready-made or pasted deck launched the
+match. A pasted deck's id is `pasted:` and a hash of its cards, so the same list has the same id
+under any name; releases before 26 December 2026 sent `pasted:` and the deck's name.
 Deck events use IDs, formats, counts, and operation names rather than deck or
 card names. Import rejection causes are the bounded categories in
 `client/src/shared/cards/decklist-rejection.ts`; the error text, which quotes card names
@@ -189,7 +196,7 @@ also carries `format`, the dialect the text was written in, from the closed set 
 | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `login`                                                                                                   | `method` (`email-code`), `success`, optional bounded `reason`, `new_account` on success when the response says whether the login created the account                                                                                                                                                                                                                                       |
 | `game-start`                                                                                              | `mode`, `gameType`, `match_id`, `table_size` for solo deck matches, optional `format`, `deck_id`, `auto_retry`                                                                                                                                                                                                                                                                             |
-| `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`, `lossReason`; browser games also `hidden_ms`, `hidden` and the board weight fields (Board weight)                                                                                                                                                                                                                                           |
+| `game-complete`                                                                                           | start fields, `result`, `durationSec`, `turn`; browser games also `hidden_ms`, `hidden` and the board weight fields (Board weight)                                                                                                                                                                                                                                                         |
 | `game-first-action`                                                                                       | start fields, bounded numeric `actionType`                                                                                                                                                                                                                                                                                                                                                 |
 | `turn-milestone`                                                                                          | start fields except `table_size`, `turn` in `1`, `5`, `10`, `20`                                                                                                                                                                                                                                                                                                                           |
 | `game-recovery`                                                                                           | `execution=browser`, opaque match/attempt IDs and browser context, bounded `outcome` (`started`, `succeeded`, `failed`, `cancelled`), terminal `duration_ms`, `replay_ms` on `succeeded` (the replay's share, once the engine ran), `reason` on a failed replay                                                                                                                            |

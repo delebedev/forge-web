@@ -14,6 +14,7 @@ export interface Route {
 export const ROUTES: Route[] = [
   { pattern: '/', component: 'landing' },
   { pattern: '/about', component: 'about' },
+  { pattern: '/privacy', component: 'privacy' },
   { pattern: '/roadmap', component: 'roadmap' },
   { pattern: '/changelog', component: 'changelog' },
   { pattern: '/login', component: 'login' },

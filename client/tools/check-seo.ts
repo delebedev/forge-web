@@ -152,6 +152,7 @@ try {
   for (const [path, target] of [
     ['/about/', '/about'],
     ['/about.html', '/about'],
+    ['/privacy.html', '/privacy'],
     ['/index.html', '/'],
   ]) {
     const response = await fetch(new URL(`${path}?source=seo`, base), { redirect: 'manual' })

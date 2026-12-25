@@ -1,4 +1,4 @@
-import { type ReactNode, type MouseEvent } from 'react'
+import { useLayoutEffect, useRef, type ReactNode, type MouseEvent } from 'react'
 import { SiteHeader } from '@shell/SiteHeader'
 import { useRouter } from '@shared/router'
 import { loginReturnPath, signInBackPath, signInHeading } from '@features/auth/login-return'
@@ -10,13 +10,15 @@ import { productionFeedbackEnabled } from '@shared/feedback'
 import { trackPlayWithoutAccount } from '@shared/observability/analytics'
 import { useFriendAvailability } from '@features/friends/use-friend-availability'
 
-/** One public shell keeps the replay mounted through landing, login and About. */
+export type LandingScreen = 'landing' | 'login' | 'about' | 'privacy'
+
+/** One public shell keeps the replay mounted through landing, login, About and Privacy. */
 export function LandingPage({
   screen,
   login,
   about,
 }: {
-  screen: 'landing' | 'login' | 'about'
+  screen: LandingScreen
   login: ReactNode
   about: ReactNode
 }) {
@@ -27,7 +29,13 @@ export function LandingPage({
     `${router.path}?${router.query.toString()}`,
   )
   const showingAbout = screen === 'about'
+  const reading = showingAbout || screen === 'privacy'
   const friendsAvailable = useFriendAvailability(screen === 'landing')
+  const main = useRef<HTMLElement>(null)
+  // Every screen scrolls in the same element, which must stay mounted for the replay.
+  useLayoutEffect(() => {
+    main.current?.scrollTo(0, 0)
+  }, [screen])
   function follow(event: MouseEvent<HTMLAnchorElement>): void {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return
@@ -57,10 +65,18 @@ export function LandingPage({
           </a>
         </nav>
       </SiteHeader>
-      <main className={cx(styles.main, signingIn && styles.signIn, showingAbout && styles.about)}>
+      <main
+        ref={main}
+        className={cx(
+          styles.main,
+          signingIn && styles.signIn,
+          reading && styles.about,
+          screen === 'privacy' && styles.privacy,
+        )}
+      >
         <section
           className={signingIn ? styles.form : styles.invitation}
-          hidden={showingAbout}
+          hidden={reading}
           aria-labelledby="entry-title"
         >
           {signingIn ? (
@@ -113,9 +129,9 @@ export function LandingPage({
             </>
           )}
         </section>
-        {showingAbout && about}
-        <div className={styles.match} hidden={showingAbout}>
-          <CuratedReplays active={!showingAbout} />
+        {reading && about}
+        <div className={styles.match} hidden={reading}>
+          <CuratedReplays active={!reading} />
         </div>
       </main>
       {/* About ends with the full notice. */}

@@ -98,7 +98,7 @@ export function renderHtml(template: string, meta: PageMeta): string {
     <h1>${escapeHtml(heading)}</h1>
     <p>${escapeHtml(meta.description)}</p>
     ${path === '/' || path === '/about' ? `<p>${path === '/' ? '' : 'No account needed to play. '}Sign in with your email to save decks and draft.</p>` : ''}
-    <nav aria-label="Site navigation"><a href="/">Home</a> · <a href="/roadmap">Roadmap</a> · <a href="/changelog">Changelog</a> · <a href="/about">About</a> · <a href="/login">Sign in</a></nav>
+    <nav aria-label="Site navigation"><a href="/">Home</a> · <a href="/roadmap">Roadmap</a> · <a href="/changelog">Changelog</a> · <a href="/about">About</a> · <a href="/privacy">Privacy</a> · <a href="/login">Sign in</a></nav>
     <noscript><p>Forge Web needs JavaScript to play.</p></noscript>
   </main></div>`
   return template
