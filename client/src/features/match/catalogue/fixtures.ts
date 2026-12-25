@@ -332,6 +332,10 @@ export function tokenPicturesBoard(): BoardSnapshot {
       ...Array.from({ length: 3 }, () => token('Gorilla', { pt: '2/2' })),
       ...Array.from({ length: 3 }, () => token('Vampire Knight', { keywords: ['Lifelink'] })),
       token('Goblin Scout', { keywords: ['Mountainwalk', 'Haste', 'Trample'] }),
+      {
+        ...token('Phyrexian Wurm Token', { pt: '5/5', keywords: ['Lifelink'], tapped: true }),
+        counters: [{ type: 1, name: '+1/+1', count: 2 }],
+      },
       token('Zeppelin', { type: 'Token Artifact — Vehicle', pt: '5/5' }),
     ],
     stack: [],

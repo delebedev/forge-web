@@ -18,7 +18,14 @@ const script = (name: string, types: string, rest = '') =>
   `Name:${name}\nManaCost:no cost\nTypes:${types}\n${rest}`
 
 const card = (name: string, type: string, normal: string) =>
-  printingsOf({ layout: 'normal', name, type_line: type, image_uris: { normal } })
+  printingsOf({
+    id: normal,
+    released_at: '2026-06-01',
+    layout: 'normal',
+    name,
+    type_line: type,
+    image_uris: { normal },
+  })
 
 const choose = (source: string, printings: ReturnType<typeof printing>) =>
   tokenImages(new Map([['script', source]]), printings).get('script')
