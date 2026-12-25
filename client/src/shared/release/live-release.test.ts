@@ -160,6 +160,15 @@ describe('LiveRelease', () => {
     expect(page.reloads()).toBe(1)
   })
 
+  test('a page whose reload was stopped carries on in place', async () => {
+    const page = release(() => ({ revision: 'bbbbbbb' }))
+    expect(page.subject.reload()).toBe(true)
+    page.advance(10_000)
+    expect(await page.subject.reloadBeforeStart()).toBe(false)
+    expect(page.subject.reload()).toBe(false)
+    expect(page.reloads()).toBe(1)
+  })
+
   test('a reload that cannot record its guard does not happen', async () => {
     let reloads = 0
     const make = (storage: () => Pick<Storage, 'getItem' | 'setItem'> | null) =>

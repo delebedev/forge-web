@@ -15,6 +15,9 @@ export const VERSION_PATH = '/version.json'
 /** Checks closer together than this reuse the last answer. */
 const CHECK_INTERVAL_MS = 60_000
 
+/** A reload that has not replaced the page by now was stopped. */
+const RELOAD_MS = 10_000
+
 /** The revision this tab last reloaded itself from: a start, a resume or a missing page (sessionStorage). */
 const START_RELOAD_KEY = 'forge:release:startReloadFrom'
 
@@ -41,8 +44,7 @@ export class LiveRelease {
   private stale = false
   /** The live revision the last answered check named. */
   private live: string | null = null
-  /** This page is reloading: a second caller waits for that reload instead of carrying on here. */
-  private reloading = false
+  private reloadedAt = Number.NEGATIVE_INFINITY
   private checkedAt = Number.NEGATIVE_INFINITY
   private pending: Promise<boolean> | null = null
   private readonly listeners = new Set<() => void>()
@@ -123,6 +125,11 @@ export class LiveRelease {
     )
   }
 
+  /** This page is reloading: a second caller waits for that reload instead of carrying on here. */
+  private get reloading(): boolean {
+    return this.deps.now() - this.reloadedAt < RELOAD_MS
+  }
+
   /** Whether this tab already reloaded from this revision; null when it cannot remember. */
   private reloadedFrom(): boolean | null {
     try {
@@ -153,7 +160,7 @@ export class LiveRelease {
         return false
       }
     }
-    this.reloading = true
+    this.reloadedAt = this.deps.now()
     this.deps.reload()
     return true
   }
