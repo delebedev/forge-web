@@ -172,6 +172,7 @@ export function deckSummary(deck: SavedDeck): DeckSummary {
     set: null,
     colors: deck.colors,
     cardCount: deck.stats.totalCards,
+    content: deck.content,
     hasCommander: deck.hasCommander,
     userOwned: deck.userOwned,
   }

@@ -47,11 +47,11 @@ function useCurrentList(deck: DeckDetail | null, show: (deck: DeckDetail) => voi
   }, [deck])
   useEffect(() => {
     const saved = deck && library.decks.find(({ id }) => id === deck.id)
-    const key = saved && `${saved.id}:${saved.cardCount}`
+    const key = saved && JSON.stringify([saved.id, saved.name, saved.content])
     // The library loads one deck at a time.
     if (
       !key ||
-      saved.cardCount === deck.stats.totalCards ||
+      (saved.name === deck.name && saved.content === deck.content) ||
       refreshed.current === key ||
       decksStore.snapshot().loadingDetail
     ) {

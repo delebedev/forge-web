@@ -100,6 +100,7 @@ export const DeckSummarySchema = z.object({
   set: z.string().nullable().optional(),
   colors: z.array(z.string()),
   cardCount: z.number(),
+  content: z.string().nullable().optional(),
   hasCommander: z.boolean().optional().default(false),
   userOwned: z.boolean().nullable().optional(),
 })

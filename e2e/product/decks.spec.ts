@@ -357,6 +357,25 @@ test('an opponent plays any deck of the format, saved or ready-made', async ({ p
   const duel = page.getByRole('group', { name: 'Opponent’s deck' }).getByRole('heading')
   await page.reload()
   await expect(duel).toHaveText('Commander fixture')
+  // It follows an edit in Decks that keeps the card count.
+  const swapped = await page.request.put(`/api/decks/${decks[2].id}`, {
+    data: {
+      playerId,
+      name: 'Commander fixture',
+      format: 'Commander',
+      mainDeck: [
+        { cardName: 'Forest', quantity: 98 },
+        { cardName: 'Llanowar Elves', quantity: 1 },
+      ],
+      commandZone: [{ cardName: 'Ezuri, Renegade Leader', quantity: 1 }],
+    },
+  })
+  expect(swapped.ok()).toBe(true)
+  await page.reload()
+  await page.getByRole('button', { name: 'View deck: Opponent’s deck' }).click()
+  const edited = page.getByRole('region', { name: 'Opponent’s deck' })
+  await expect(edited.getByRole('region', { name: 'Lands' })).toContainText('×98')
+  await page.keyboard.press('Escape')
   const kept = await page.request.post('/api/decks', {
     data: {
       playerId,
