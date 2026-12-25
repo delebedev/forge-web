@@ -367,7 +367,7 @@ test('the app menu fits one row on a tablet and opens More by keyboard and touch
         await expect(page.getByRole('button', { name: 'Account', exact: true })).toBeVisible()
       }
       await expect(nav.getByRole('link').first()).toHaveText('Play')
-      await expect(nav.getByRole('link', { name: 'Invite a friend' })).toBeVisible()
+      await expect(nav.getByRole('link', { name: 'Play with a friend' })).toBeVisible()
       const header = (await page.getByRole('banner').boundingBox())!
       expect(header.height).toBeLessThanOrEqual(64)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768)

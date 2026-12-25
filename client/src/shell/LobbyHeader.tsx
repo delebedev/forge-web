@@ -68,7 +68,7 @@ export function LobbyHeader() {
           Daily puzzle
           {dailyComplete && <span className="nav-badge">Done</span>}
         </a>
-        {friendsAvailable && <a href="/play/friends">Invite a friend</a>}
+        {friendsAvailable && <a href="/play/friends">Play with a friend</a>}
       </nav>
       <div className={styles.utilities}>
         {returnToGame && (
