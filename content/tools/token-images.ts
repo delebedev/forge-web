@@ -8,8 +8,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export type TokenPrinting = {
+export type Printing = {
   name: string
+  isToken: boolean
   colors: string
   size: string
   types: Set<string>
@@ -28,17 +29,20 @@ const COLOR_LETTERS: Record<string, string> = {
   all: 'WUBRG',
 }
 
+const CARD_TYPES = new Set(
+  'artifact battle creature dungeon enchantment instant land planeswalker sorcery'.split(' '),
+)
+
 const words = (text: string) => new Set(text.toLowerCase().match(/[a-z0-9+]+/g) ?? [])
 const sortedLetters = (letters: string[]) => [...letters.join('')].sort().join('')
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 const size = (power: string, toughness: string) => (power ? `${power}/${toughness}` : '')
 
-/** The token faces of one Scryfall card; none for a card that is not a token. */
-export function tokenPrintings(card: Record<string, unknown>): TokenPrinting[] {
-  const layout = text(card['layout'])
-  if (layout !== 'token' && !layout.endsWith('_token')) {
-    return []
-  }
+export const isTokenLayout = (layout: string) => layout === 'token' || layout.endsWith('_token')
+
+/** The pictured faces of one Scryfall card. */
+export function printingsOf(card: Record<string, unknown>): Printing[] {
+  const isToken = isTokenLayout(text(card['layout']))
   const faces = Array.isArray(card['card_faces'])
     ? (card['card_faces'] as Record<string, unknown>[])
     : [card]
@@ -48,11 +52,12 @@ export function tokenPrintings(card: Record<string, unknown>): TokenPrinting[] {
     if (!normal) {
       return []
     }
-    const types = words(text(face['type_line']))
+    const types = words(text(face['type_line'] ?? card['type_line']))
     types.delete('token')
     return [
       {
         name: text(face['name']).trim().toLowerCase(),
+        isToken,
         colors: sortedLetters((face['colors'] ?? card['colors'] ?? []) as string[]),
         size: size(text(face['power']), text(face['toughness'])),
         types,
@@ -83,12 +88,12 @@ function overlap(left: Set<string>, right: Set<string>): number {
 
 /**
  * The picture of each script, or null when Scryfall has none under that name.
- * A token printed only as a card, such as a conjured one, takes the card's picture.
+ * A token printed only as a card, such as a dungeon or a conjured one, takes the card's
+ * picture; a card of that name and another card type is not the same thing.
  */
 export function tokenImages(
   scripts: Map<string, string>,
-  printings: TokenPrinting[],
-  cardImage: (name: string) => string | null,
+  printings: Printing[],
 ): Map<string, string | null> {
   const byName = Map.groupBy(printings, (printing) => printing.name)
   return new Map(
@@ -107,19 +112,25 @@ export function tokenImages(
       )
       const types = words(field('Types'))
       const rules = words(field('Oracle').replaceAll('\\n', ' '))
-      // Types decide first, then colour and size; rules part tokens that are alike in all three.
-      const score = (printing: TokenPrinting) =>
+      // A token's own printing comes before a card. Then types decide, then colour and size; rules part tokens that are alike in all three.
+      const score = (printing: Printing) =>
+        10_000 * Number(printing.isToken) +
         1000 * overlap(printing.types, types) +
         11 * Number(printing.colors === colors) +
         10 * Number(printing.size === field('PT')) +
         overlap(printing.rules, rules)
-      const [best] = (byName.get(name) ?? []).toSorted(
-        (a, b) =>
-          score(b) - score(a) ||
-          b.releasedAt.localeCompare(a.releasedAt) ||
-          b.id.localeCompare(a.id),
-      )
-      return [script, best?.normal ?? cardImage(name)]
+      const [best] = (byName.get(name) ?? [])
+        .filter(
+          (printing) =>
+            printing.isToken || !types.intersection(printing.types).isDisjointFrom(CARD_TYPES),
+        )
+        .toSorted(
+          (a, b) =>
+            score(b) - score(a) ||
+            b.releasedAt.localeCompare(a.releasedAt) ||
+            b.id.localeCompare(a.id),
+        )
+      return [script, best?.normal ?? null]
     }),
   )
 }

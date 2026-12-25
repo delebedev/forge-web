@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test'
-import { tokenImages, tokenPrintings } from './token-images'
+import { tokenImages, printingsOf } from './token-images'
 
 type Face = { colors?: string[]; power?: string; toughness?: string; oracle_text?: string }
 
 const printing = (name: string, type: string, normal: string, face: Face = {}) =>
-  tokenPrintings({
+  printingsOf({
     id: normal,
     layout: 'token',
     released_at: '2026-01-01',
@@ -17,8 +17,11 @@ const printing = (name: string, type: string, normal: string, face: Face = {}) =
 const script = (name: string, types: string, rest = '') =>
   `Name:${name}\nManaCost:no cost\nTypes:${types}\n${rest}`
 
-const choose = (source: string, printings: ReturnType<typeof printing>, card?: string) =>
-  tokenImages(new Map([['script', source]]), printings, () => card ?? null).get('script')
+const card = (name: string, type: string, normal: string) =>
+  printingsOf({ layout: 'normal', name, type_line: type, image_uris: { normal } })
+
+const choose = (source: string, printings: ReturnType<typeof printing>) =>
+  tokenImages(new Map([['script', source]]), printings).get('script')
 
 test('tokens that share a name take the printing with their own colour, size and rules', () => {
   const zombie = 'Creature — Zombie'
@@ -42,20 +45,24 @@ test('tokens that share a name take the printing with their own colour, size and
 
 test('a token takes its own printing before the card of that name, and the card before nothing', () => {
   const scrap = script('Scrap', 'Artifact', 'Oracle:')
-  expect(choose(scrap, printing('Scrap', 'Artifact', 'token'), 'card')).toBe('token')
-  expect(choose(scrap, [], 'card')).toBe('card')
+  const scrapCard = card('Scrap', 'Artifact', 'card')
+  const scrapToken = printing('Scrap', 'Artifact', 'token')
+  expect(choose(scrap, [...scrapCard, ...scrapToken])).toBe('token')
+  expect(choose(scrap, scrapCard)).toBe('card')
   expect(choose(scrap, [])).toBeNull()
 })
 
-test('both faces of a two-token card are printings, and an ordinary card is none', () => {
+test('a card of another card type does not lend a token its picture', () => {
+  const splinter = script('Splinter Token', 'Creature Splinter', 'Colors:green\nPT:1/1\nOracle:')
+  expect(choose(splinter, card('Splinter', 'Sorcery', 'sorcery'))).toBeNull()
+})
+
+test('both faces of a two-token card are printings', () => {
   const faces = ['Clue', 'Food'].map((name) => ({
     name,
     type_line: `Token Artifact — ${name}`,
     image_uris: { normal: name },
   }))
-  const both = tokenPrintings({ layout: 'double_faced_token', card_faces: faces })
+  const both = printingsOf({ layout: 'double_faced_token', card_faces: faces })
   expect(choose(script('Food Token', 'Artifact Food'), both)).toBe('Food')
-  expect(tokenPrintings({ layout: 'normal', name: 'Food', image_uris: { normal: 'x' } })).toEqual(
-    [],
-  )
 })

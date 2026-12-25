@@ -18,7 +18,7 @@ identity:
   Many tokens share a name, so the script decides: among the tokens printed
   under its name, the index takes the one closest in types, then colour and
   size, then rules. A token printed only as a card, such as a dungeon, takes
-  the card's picture. `normal_url` is null for a token that was never printed;
+  the picture of the card, if both have the same card type. `normal_url` is null for a token that was never printed;
   the board then shows its name.
 - `metadata(key, value)` — `schema_version`, the Scryfall bulk file's
   `source_uri` and `source_updated_at`, and `generated_at`.

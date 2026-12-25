@@ -330,6 +330,7 @@ export function tokenPicturesBoard(): BoardSnapshot {
       token('Kelp', { pt: '0/1', keywords: ['Defender'] }),
       token('Spawn of Azar', { pt: '3/4', tapped: true }),
       ...Array.from({ length: 3 }, () => token('Gorilla', { pt: '2/2' })),
+      ...Array.from({ length: 3 }, () => token('Vampire Knight', { keywords: ['Lifelink'] })),
       token('Goblin Scout', { keywords: ['Mountainwalk', 'Haste', 'Trample'] }),
       token('Zeppelin', { type: 'Token Artifact — Vehicle', pt: '5/5' }),
     ],

@@ -14,7 +14,13 @@ import { dirname, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { Readable } from 'node:stream'
 import { createGunzip } from 'node:zlib'
-import { readTokenScripts, tokenImages, tokenPrintings, type TokenPrinting } from './token-images'
+import {
+  readTokenScripts,
+  tokenImages,
+  isTokenLayout,
+  printingsOf,
+  type Printing,
+} from './token-images'
 
 const BULK_METADATA_URL = 'https://api.scryfall.com/bulk-data/oracle-cards'
 const REQUEST_HEADERS = {
@@ -49,7 +55,7 @@ export function candidateRows(card: Record<string, unknown>): CandidateRow[] {
   }
 
   const layout = String(card['layout'] ?? '')
-  const token = Number(layout === 'token' || layout.endsWith('_token'))
+  const token = Number(isTokenLayout(layout))
   const sourceId = String(card['id'] ?? '')
   const releasedAt = String(card['released_at'] ?? '')
   const normal = normalImageUrl(card['image_uris'])
@@ -100,13 +106,13 @@ export async function buildIndex(
   sourceUpdatedAt: string,
   tokenScripts: Map<string, string> = new Map(),
 ): Promise<{ count: number; tokensWithoutImage: string[] }> {
-  const printings: TokenPrinting[] = []
+  const printings: Printing[] = []
   const selected = new Map<string, Map<number, Selected>>()
   for await (const value of cards) {
     if (typeof value !== 'object' || value === null) {
       continue
     }
-    printings.push(...tokenPrintings(value as Record<string, unknown>))
+    printings.push(...printingsOf(value as Record<string, unknown>))
     for (const [name, token, normal, back, sourceId, releasedAt] of candidateRows(
       value as Record<string, unknown>,
     )) {
@@ -128,11 +134,7 @@ export async function buildIndex(
     }
   }
 
-  const tokens = tokenImages(
-    tokenScripts,
-    printings,
-    (name) => selected.get(name)?.get(0)?.normal ?? null,
-  )
+  const tokens = tokenImages(tokenScripts, printings)
 
   mkdirSync(dirname(output), { recursive: true })
   const temporary = `${output}.${crypto.randomUUID()}.tmp`

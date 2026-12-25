@@ -215,6 +215,7 @@ export function paint(
   const token = card.view.objectType === GameObjectType.Token && !card.view.faceDown
   const titled = battlefieldCaption || !image?.naturalWidth
   panel(0, 0, 100, h, 6, graphite)
+  let middle = h / 2
   if (kind === 'land') {
     if (!card.tapped) {
       art(3, 3, 94, h - 6, 3)
@@ -278,6 +279,10 @@ export function paint(
     }
     const marks = symbols(card, kind)
     const limit = 4
+    if (marks.length) {
+      // Labels across the middle move below the marks when a long name pushes these down.
+      middle = Math.max(middle, top + 34)
+    }
     for (const [i, { glyph, tone }] of marks.slice(0, limit).entries()) {
       const r = 10
       const x = 2 + r + i * r * 2,
@@ -336,14 +341,14 @@ export function paint(
     // Stays while the creature is declared; it stands out until the requirement is met.
     const label = requirement.label + (count > 1 ? ' ×' + count : '')
     const { met } = requirement
-    panel(3, h / 2 - 10, 94, 20, 4, met ? graphite : palette.paired)
-    text(label, 50, h / 2, 86, 'bold 14px ' + sans, met ? ivory : graphite)
+    panel(3, middle - 10, 94, 20, 4, met ? graphite : palette.paired)
+    text(label, 50, middle, 86, 'bold 14px ' + sans, met ? ivory : graphite)
   } else if (card.identity || card.face.layout === 'two-faced') {
-    panel(53, h / 2 - 10, 44, 19, 4, graphite)
+    panel(53, middle - 10, 44, 19, 4, graphite)
     text(
       card.identity?.includes('copy') ? 'Copy' : (card.identity ?? '⇄'),
       75,
-      h / 2,
+      middle,
       39,
       'bold 13px ' + sans,
     )
@@ -365,10 +370,10 @@ export function paint(
   if (count > 1 && kind !== 'land' && !requirement) {
     const x = badges.length > 1 || card.tapped ? 75 : 23
     if (token) {
-      tokenCount(ctx, x, h / 2, count, sans)
+      tokenCount(ctx, x, middle, count, sans)
     } else {
-      panel(x - 20, h / 2 - 12, 40, 24, 4, graphite)
-      text('×' + count, x, h / 2 + 1, 37, 'bold 18px ' + sans, ivory, 'center')
+      panel(x - 20, middle - 12, 40, 24, 4, graphite)
+      text('×' + count, x, middle + 1, 37, 'bold 18px ' + sans, ivory, 'center')
     }
   }
   for (const [i, door] of card.doors.entries()) {
