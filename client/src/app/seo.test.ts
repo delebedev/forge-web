@@ -113,6 +113,8 @@ test('the changelog page leaves its entries to the web server and names a fallba
   expect(html).toContain('GitHub releases')
   expect(renderHtml(template, pageMeta('about'))).not.toContain('<!--#')
   const routes = nginxRoutes()
+  expect(routes.startsWith('absolute_redirect off;\n')).toBe(true)
+  expect(routes.match(/^absolute_redirect off;$/gm)).toHaveLength(1)
   expect(routes).toContain('location = /changelog { ssi on;')
   expect(routes).toContain('location ~ ^/watch(/|$) { return 308 /; }')
   expect(routes).toContain(
