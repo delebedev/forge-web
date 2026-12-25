@@ -272,6 +272,7 @@ export function DecksView({ initialDeckId }: { initialDeckId?: string }) {
                 ref={undo}
                 variant="secondary"
                 size="compact"
+                aria-disabled={decks.mutating}
                 onClick={() => void saveKnown(deleted)}
               >
                 Undo

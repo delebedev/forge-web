@@ -130,15 +130,15 @@ export function LibraryDeck({
           <button type="button" onClick={() => void copy()}>
             Copy as text
           </button>
-          <button type="button" onClick={onDuplicate}>
+          <button type="button" disabled={busy} onClick={onDuplicate}>
             Duplicate
           </button>
           {deck.userOwned && (
             <>
-              <button type="button" onClick={rename}>
+              <button type="button" disabled={busy} onClick={rename}>
                 Rename
               </button>
-              <button type="button" onClick={onDelete}>
+              <button type="button" disabled={busy} onClick={onDelete}>
                 Delete
               </button>
             </>

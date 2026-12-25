@@ -322,7 +322,13 @@ test('a deck in the library is played, renamed, duplicated, deleted and copied a
   await act('Delete')
   await page.getByRole('button', { name: 'Red Burn 60 cards' }).click()
   await expect(page.getByRole('region', { name: 'Ready-made deck: Red Burn' })).toBeVisible()
+  // One change at a time: the menu says so instead of dropping the next one.
+  await page.getByRole('button', { name: 'Deck actions' }).click()
+  await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Copy as text' })).toBeEnabled()
   open()
+  await expect(page.getByRole('button', { name: 'Duplicate', exact: true })).toBeEnabled()
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(heading).toHaveText('Red Burn copy')
   await page.unroute('**/api/decks/*')
