@@ -39,6 +39,7 @@ export function SeatMarkers({
             delay={150}
             className={styles.seatMarker}
             data-marker={marker.kind}
+            data-monarch={marker.icon === 'crown' ? '' : undefined}
             data-wide={wide(marker, hideCardArt) ? '' : undefined}
             aria-label={
               marker.kind === 'designation'

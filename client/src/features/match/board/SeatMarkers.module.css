@@ -4,9 +4,9 @@
   border: 1px solid #efeee82e; border-radius: 11px; background: #efeee808; color: var(--muted); font: 12px/1 var(--public-body); cursor: pointer;
 }
 /* The monarch changes hands in the middle of combat: the new holder's chip lights up as it arrives. */
-.seatMarker[data-marker='designation'] { animation: marker-arrive 1.6s ease-out; }
+.seatMarker[data-monarch] { animation: marker-arrive 1.6s ease-out; }
 @keyframes marker-arrive { 0%, 45% { border-color: #efdfbc; color: var(--ink); background: #efdfbc3d; } }
-@media (prefers-reduced-motion: reduce) { .seatMarker[data-marker='designation'] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .seatMarker[data-monarch] { animation: none; } }
 .seatMarker:hover, .seatMarker:focus-visible { border-color: var(--accent); outline: none; color: var(--ink); }
 .markerIcon { display: grid; flex: 0 0 16px; place-items: center; width: 16px; height: 16px; overflow: hidden; border-radius: 50%; color: #efdfbc; font: 600 10px/1 var(--public-body); }
 .markerIcon i { font-size: 12px; }
